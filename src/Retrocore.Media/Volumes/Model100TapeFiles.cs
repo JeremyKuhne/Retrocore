@@ -89,9 +89,6 @@ internal sealed class Model100TapeFiles : TapeFiles
         return true;
     }
 
-    private static bool IsSame(TapeRecording one, TapeRecording other) =>
-        one.File == other.File && one.Contents.AsSpan().SequenceEqual(other.Contents);
-
     /// <inheritdoc/>
     protected override string OnTape(string name) => name.Replace('/', '_');
 

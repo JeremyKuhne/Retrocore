@@ -50,43 +50,70 @@ public static class AcornTapeBuilder
                     nameof(files));
             }
 
-            tones.Carrier(1500);
-            tones.Byte(0xAA);
-            tones.Carrier(1500);
-            int blocks = Math.Max(1, (file.Data.Length + BlockSize - 1) / BlockSize);
-            for (int block = 0; block < blocks; block++)
-            {
-                if (block > 0) { tones.Carrier(600); }
-                int start = block * BlockSize;
-                int length = Math.Min(BlockSize, file.Data.Length - start);
-                int flag = file.Locked ? 0x01 : 0;
-                if (length == 0) { flag |= 0x40; }
-                if (block == blocks - 1) { flag |= 0x80; }
-
-                List<byte> header = [.. System.Text.Encoding.ASCII.GetBytes(file.Name), 0];
-                Address(header, file.LoadAddress);
-                Address(header, file.ExecutionAddress);
-                header.Add((byte)block);
-                header.Add((byte)(block >> 8));
-                header.Add((byte)length);
-                header.Add((byte)(length >> 8));
-                header.Add((byte)flag);
-                header.AddRange([0, 0, 0, 0]);
-
-                tones.Byte(0x2A);
-                foreach (byte value in header) { tones.Byte(value); }
-                Crc(tones, header.ToArray());
-                if (length == 0) { continue; }
-                ReadOnlySpan<byte> data = file.Data.AsSpan(start, length);
-                foreach (byte value in data) { tones.Byte(value); }
-                Crc(tones, data);
-            }
-
-            tones.Carrier(600);
-            tones.Gap(2 * AcornTape.UnitsPerSecond);
+            File(tones, System.Text.Encoding.ASCII.GetBytes(file.Name), file.LoadAddress, file.ExecutionAddress, file.Data, file.Locked);
         }
 
         return new AcornTape(tones.HalfCycles);
+    }
+
+    /// <summary>
+    ///  Records a file with the carrier before it, and after it a carrier and a pause.
+    /// </summary>
+    /// <param name="tones">The tape, at its rate.</param>
+    /// <param name="name">The file's name, as bytes.</param>
+    /// <param name="load">Where it loads.</param>
+    /// <param name="execute">Where it starts.</param>
+    /// <param name="data">Its bytes.</param>
+    /// <param name="locked">Whether it is locked.</param>
+    internal static void File(AcornTones tones, byte[] name, uint load, uint execute, byte[] data, bool locked)
+    {
+        tones.Carrier(1500);
+        tones.Byte(0xAA);
+        tones.Carrier(1500);
+        Blocks(tones, name, load, execute, data, locked);
+        tones.Carrier(600);
+        tones.Gap(2 * AcornTape.UnitsPerSecond);
+    }
+
+    /// <summary>
+    ///  Records a file's blocks, without the carrier before the first and what is after the last.
+    /// </summary>
+    /// <param name="tones">The tape, at its rate.</param>
+    /// <param name="name">The file's name, as bytes.</param>
+    /// <param name="load">Where it loads.</param>
+    /// <param name="execute">Where it starts.</param>
+    /// <param name="data">Its bytes.</param>
+    /// <param name="locked">Whether it is locked.</param>
+    internal static void Blocks(AcornTones tones, byte[] name, uint load, uint execute, byte[] data, bool locked)
+    {
+        int blocks = Math.Max(1, (data.Length + BlockSize - 1) / BlockSize);
+        for (int block = 0; block < blocks; block++)
+        {
+            if (block > 0) { tones.Carrier(600); }
+            int start = block * BlockSize;
+            int length = Math.Min(BlockSize, data.Length - start);
+            int flag = locked ? 0x01 : 0;
+            if (length == 0) { flag |= 0x40; }
+            if (block == blocks - 1) { flag |= 0x80; }
+
+            List<byte> header = [.. name, 0];
+            Address(header, load);
+            Address(header, execute);
+            header.Add((byte)block);
+            header.Add((byte)(block >> 8));
+            header.Add((byte)length);
+            header.Add((byte)(length >> 8));
+            header.Add((byte)flag);
+            header.AddRange([0, 0, 0, 0]);
+
+            tones.Byte(0x2A);
+            foreach (byte value in header) { tones.Byte(value); }
+            Crc(tones, header.ToArray());
+            if (length == 0) { continue; }
+            ReadOnlySpan<byte> bytes = data.AsSpan(start, length);
+            foreach (byte value in bytes) { tones.Byte(value); }
+            Crc(tones, bytes);
+        }
     }
 
     /// <summary>

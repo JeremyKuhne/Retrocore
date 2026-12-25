@@ -175,6 +175,10 @@ internal sealed class ApplePartitionTable : PartitionTable
         {
             Damage.Add($"The map's entry {found + 1} of {said} is lost.");
         }
+        else if (found == said && IsAnother(disk, found + 1))
+        {
+            Damage.Add($"The map says that it has {said} entries, and it goes on after them.");
+        }
         else if (found != said)
         {
             Mendable.Add($"The map says that it has {said} entries, and it has {found}.");
@@ -200,6 +204,14 @@ internal sealed class ApplePartitionTable : PartitionTable
         {
             Mendable.Add($"The map leaves out {lost:N0} blocks that are free.");
         }
+    }
+
+    // Whether a block after those of the map as it says has an entry that counts itself, of more than free space.
+    private static bool IsAnother(ReadOnlySpan<byte> disk, int number)
+    {
+        if ((number + 1) * BlockSize > disk.Length) { return false; }
+        ReadOnlySpan<byte> sector = disk.Slice(number * BlockSize, BlockSize);
+        return Word(sector, 0) == EntryMark && Long(sector, CountAt) >= number && !Same(Text(sector.Slice(TypeAt, TextLength)), FreeType);
     }
 
     // Each partition's place, and then four letters that say what it is.
@@ -265,6 +277,11 @@ internal sealed class ApplePartitionTable : PartitionTable
         if (MfsVolume.IsVolume(blocks)) { return FlatKind; }
         return ProDosVolume.IsVolume(blocks) ? ProDosKind : null;
     }
+
+    /// <inheritdoc/>
+    internal override bool Takes(string kind, string name, IReadOnlyCollection<string> others) => kind == MacintoshKind
+        ? MacFormatter.NameProblem(name) is null
+        : !others.Contains(name, StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc/>
     internal override byte[] Format(string kind, string? name, int blocks, IReadOnlyCollection<string> others)
@@ -371,9 +388,9 @@ internal sealed class ApplePartitionTable : PartitionTable
     /// <inheritdoc/>
     internal override void SetLength(PartitionEntry entry, int length)
     {
-        // The data can be less than the partition, as A/UX's is.
+        // The data can be less than the partition, as A/UX's is, and never more.
         Span<byte> data = entry.Sector.AsSpan(DataLengthAt);
-        if (BinaryPrimitives.ReadUInt32BigEndian(data) == entry.Length)
+        if (BinaryPrimitives.ReadUInt32BigEndian(data) is uint had && (had == entry.Length || had > length))
         {
             BinaryPrimitives.WriteInt32BigEndian(data, length);
         }

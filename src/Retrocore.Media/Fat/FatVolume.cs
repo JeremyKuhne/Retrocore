@@ -400,7 +400,7 @@ internal sealed class FatVolume : IDirectoryVolume, ISectorVolume, IResizableVol
     {
         get
         {
-            _ = Copy();
+            CheckWhole();
             if (!CanResize) { return _shape.Length; }
             int last = _table.All().Where(cluster => !_table.IsFree(cluster)).DefaultIfEmpty(FatShape.FirstCluster).Max();
             long least = _shape.Place(last) + (long)_shape.ClusterSize;
@@ -456,6 +456,20 @@ internal sealed class FatVolume : IDirectoryVolume, ISectorVolume, IResizableVol
 
         _image.AsSpan(_shape.Root, _shape.Place(FatShape.FirstCluster + clusters) - _shape.Root).CopyTo(image.AsSpan(shape.Root));
         return image;
+    }
+
+    // Refuses a volume whose files lead to clusters that are free, or past the end, where a new size could put others.
+    private void CheckWhole()
+    {
+        _ = Copy();
+        foreach ((FatEntry entry, string path) in Tree())
+        {
+            _ = _table.Follow(entry.Cluster, out string? problem);
+            if (problem is not null)
+            {
+                throw new InvalidDataException($"The volume is damaged, so it is not resized. '{path}' does not read: {problem}");
+            }
+        }
     }
 
     // The volume to make a change in, unless this one is damaged.

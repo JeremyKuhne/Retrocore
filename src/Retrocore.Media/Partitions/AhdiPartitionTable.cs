@@ -95,7 +95,7 @@ internal sealed class AhdiPartitionTable : PartitionTable
         List<PartitionEntry> root = DescriptionsOf(disk);
 
         // A disk whose last partition was deleted has its size and nothing else, and one can have other systems' alone.
-        bool isAtaris = root.Exists(IsVolume) || (Long(disk, SizeAt) == table.Blocks && Long(disk, BadListAt) < table.Blocks);
+        bool isAtaris = root.Exists(IsVolume) || Long(disk, SizeAt) == table.Blocks;
         bool isSound = root.TrueForAll(part => part.Start != 0 && part.Length != 0 && part.Type.All(char.IsAsciiLetterOrDigit));
         if (!isAtaris || !isSound) { return null; }
         uint badStart = Long(disk, BadListAt);
@@ -269,6 +269,9 @@ internal sealed class AhdiPartitionTable : PartitionTable
     /// <inheritdoc/>
     internal override string? KindOf(ReadOnlySpan<byte> blocks) =>
         FatShape.Read(blocks, FatMedium.Partition) is null ? null : FatKind;
+
+    /// <inheritdoc/>
+    internal override bool Takes(string kind, string name, IReadOnlyCollection<string> others) => false;
 
     /// <inheritdoc/>
     internal override byte[] Format(string kind, string? name, int blocks, IReadOnlyCollection<string> others) => name is null

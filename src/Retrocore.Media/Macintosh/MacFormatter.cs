@@ -104,7 +104,7 @@ internal static class MacFormatter
         BinaryPrimitives.WriteUInt16BigEndian(information[34..], Blocks);
     }
 
-    // The two trees are first among the blocks, each of a 128th of the disk.
+    // The two trees are first among the blocks, each of a 128th of the disk, up to 1 MB.
     private static void Hierarchical(byte[] disk, byte[] name, uint now)
     {
         const int MapStart = 3;

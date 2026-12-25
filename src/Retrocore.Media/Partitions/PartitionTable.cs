@@ -107,6 +107,15 @@ internal abstract class PartitionTable
         List<string> notes);
 
     /// <summary>
+    ///  Gets whether a new volume can have the name of the one before it.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="others">The names of the disk's other volumes.</param>
+    /// <returns>Whether it can.</returns>
+    internal abstract bool Takes(string kind, string name, IReadOnlyCollection<string> others);
+
+    /// <summary>
     ///  Makes an empty volume.
     /// </summary>
     /// <param name="kind">One of <see cref="Kinds"/>.</param>

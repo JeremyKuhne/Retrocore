@@ -131,7 +131,7 @@ internal static class FatFormatter
     {
         if (blocks is < LeastPartition or > MostPartition)
         {
-            throw new ArgumentException($"An Atari ST's partition has {LeastPartition / 2}K to 1 GB.", nameof(blocks));
+            throw new ArgumentException($"An Atari ST's partition has {LeastPartition / 2}K to {MostPartition / 2:N0}K.", nameof(blocks));
         }
 
         byte[] volume = new byte[blocks * DiskSector];

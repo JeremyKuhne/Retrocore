@@ -10,9 +10,10 @@ namespace Retrocore.Media.Volumes;
 public interface IResizableVolume : IMediaVolume
 {
     /// <summary>
-    ///  Gets the fewest bytes that hold what is on the volume where it is now.
+    ///  Gets the fewest bytes that hold what is on the volume where it is now, or that a volume of its layout can have.
     /// </summary>
     /// <exception cref="InvalidDataException">The volume is damaged.</exception>
+    /// <exception cref="IOException">The volume is locked.</exception>
     long LeastLength { get; }
 
     /// <summary>
@@ -27,5 +28,6 @@ public interface IResizableVolume : IMediaVolume
     /// <returns>The volume's own bytes, without what is around it on its disk.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The volume cannot have the size.</exception>
     /// <exception cref="InvalidDataException">The volume is damaged.</exception>
+    /// <exception cref="IOException">The volume is locked.</exception>
     byte[] Resize(long length);
 }

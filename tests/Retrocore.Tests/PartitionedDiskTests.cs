@@ -297,7 +297,7 @@ public sealed class PartitionedDiskTests
         disk.Partitions[^1].Blocks.Length.Should().Be(least);
         Volume(disk, number).Read("BIG").Should().Equal(contents);
         VolumeCheck.Check(Volume(disk, number)).Should().BeEmpty();
-        Throws<IOException>(() => disk.Resize(number, least - 1), "*Files are in the part to go*");
+        Throws<IOException>(() => disk.Resize(number, least - 1), "*the files in it need*");
         Throws<IOException>(() => disk.Resize(number, Room), "*as large as*");
 
         byte[] Write(byte[] on, string name, byte[] bytes) => ((IEditableVolume)Volume(Open(on), number)).Write(name, bytes);
@@ -326,6 +326,13 @@ public sealed class PartitionedDiskTests
         disk = Open(changed);
         disk.Faults.Should().ContainSingle().Which.Should().Contain("40 entries, and it has 4");
         disk.Repair().Should().Equal(image);
+
+        // One that counts too few before a partition would lose that.
+        changed = [.. image];
+        Entry(changed, 1, count: 2);
+        disk = Open(changed);
+        disk.Damage.Should().Equal("The map says that it has 2 entries, and it goes on after them.");
+        Throws<InvalidDataException>(() => disk.Repair(), "*damaged*");
 
         // An entry that is gone takes its partition with it.
         changed = [.. image];
@@ -444,6 +451,8 @@ public sealed class PartitionedDiskTests
         PartitionedDisk disk = Open(Open(Open(image).SetType(1, "LNX")).Delete(2));
         disk.Partitions.Should().ContainSingle().Which.Type.Should().Be("LNX");
 
+        image.AsSpan(BadListAt, 4).Fill(0xFF);
+        Open(Open(Open(image).Delete(2)).Delete(1)).Partitions.Should().BeEmpty();
         image.AsSpan(BadListAt, 8).Clear();
         disk = Open(Open(Open(image).Delete(2)).Delete(1));
         disk.Partitions.Should().BeEmpty();
@@ -505,6 +514,50 @@ public sealed class PartitionedDiskTests
         }
 
         Volume(Open(image), 1).Space?.Free.Should().BeGreaterThan(15000 / clusterSectors);
+
+        // A file whose first cluster is marked free, as it is after a crash, is not cut off.
+        image = ((IEditableVolume)Volume(Open(image), 1)).Write("LAST", new byte[100]);
+        PartitionedDisk disk = Open(image);
+        int boot = disk.Partitions[0].Blocks.Start * BlockSize;
+        int tables = BinaryPrimitives.ReadInt16LittleEndian(image.AsSpan(boot + 0x16)) * BlockSize;
+        int entry = image.AsSpan().IndexOf("LAST       "u8);
+        int cluster = BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan(entry + 26));
+        image.AsSpan(boot + BlockSize + (cluster * 2), 2).Clear();
+        image.AsSpan(boot + BlockSize + tables + (cluster * 2), 2).Clear();
+        Throws<InvalidDataException>(() => Open(image).Resize(1, disk.Lengths(1).Least - 8), "*'LAST' does not read*");
+    }
+
+    /// <summary>
+    ///  A volume with 12-bit entries keeps its size, and its partition can lose what is after it.
+    /// </summary>
+    [TestMethod]
+    public void NarrowVolumesKeepTheirSize()
+    {
+        byte[] floppy = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "atarist-1440"), ".st");
+        byte[] image = PartitionedDisk.Create(new byte[20 * Megabyte * BlockSize], PartitionScheme.Atari);
+        image = Open(image).Add(2 * Megabyte);
+        image = Open(image).Put(1, floppy);
+        Open(image).Lengths(1).Should().Be((floppy.Length / BlockSize, 2 * Megabyte));
+        Throws<NotSupportedException>(() => Open(image).Resize(1, 3 * Megabyte), "*does not resize*");
+        Open(image).Resize(1, 2 * Megabyte).Should().Equal(image);
+        image = Open(image).Resize(1, floppy.Length / BlockSize);
+        Open(image).Get(1).Should().Equal(floppy);
+        Throws<ArgumentException>(() => Open(image).Add(Megabyte, name: "Name", formatted: false), "*no name*");
+    }
+
+    /// <summary>
+    ///  A volume with a slash in its name, or with a file in its last block, is formatted and keeps its size.
+    /// </summary>
+    [TestMethod]
+    public void OddMacintoshVolumes()
+    {
+        const int NameAt = (2 * BlockSize) + 36;
+        byte[] image = PartitionedDisk.Create(new byte[10 * Megabyte * BlockSize], PartitionScheme.Apple);
+        image = Open(image).Add(Megabyte, name: "Backup");
+        int start = Open(image).Partitions[1].Blocks.Start * BlockSize;
+        "\u0004A/90"u8.CopyTo(image.AsSpan(start + NameAt));
+        Open(image).Partitions[1].Volume?.Name.Should().Contain("90");
+        Volume(Open(Open(image).Format(2)), 2).Name.Should().Be("Untitled");
     }
 
     /// <summary>

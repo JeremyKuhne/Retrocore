@@ -243,8 +243,13 @@ public sealed class PartitionedDisk
 
         kind = Kind(kind);
         (byte[] disk, PartitionTable table) = Work();
+        if (name is not null && table.LongestName == 0)
+        {
+            throw new ArgumentException("Retrocore gives an Atari ST's partition no name.", nameof(name));
+        }
+
         PartitionEntry entry = table.Add(length, start, kind);
-        if (name is not null && table.LongestName != 0) { entry.Name = NameOf(name); }
+        if (name is not null) { entry.Name = NameOf(name); }
         Span<byte> blocks = Slice(disk, entry.Start, entry.Length);
         if (formatted) { table.Format(kind, name, (int)entry.Length, VolumeNames(except: null)).CopyTo(blocks); }
         else { blocks[..Math.Min(blocks.Length, ClearedBlocks * BlockSize)].Clear(); }
@@ -273,7 +278,8 @@ public sealed class PartitionedDisk
     /// <param name="number">Its number.</param>
     /// <param name="kind">One of <see cref="Kinds"/>, or null for the one that it has, or else the first.</param>
     /// <param name="name">
-    ///  The volume's name, or null for the one it has, or else the usual. An Atari's has none.
+    ///  The volume's name, or null for the one it has where Retrocore can give that, or else the usual. An Atari's has
+    ///  none.
     /// </param>
     /// <returns>The new image.</returns>
     /// <exception cref="ArgumentException">
@@ -288,12 +294,14 @@ public sealed class PartitionedDisk
         CheckOwn(table, entry, "format");
         string? had = table.KindOf(Slice(disk, entry.Start, entry.Length));
         kind = kind is null && had is not null && table.Kinds.Contains(had) ? had : Kind(kind);
-        if (name is null && table.LongestName != 0 && kind == had && VolumeOf(number)?.Name is { Length: not 0 } old)
+        IReadOnlyCollection<string> others = VolumeNames(number);
+        if (name is null && kind == had)
         {
-            name = old;
+            string old = VolumeOf(number)?.Name ?? "";
+            if (old.Length != 0 && table.Takes(kind, old, others)) { name = old; }
         }
 
-        byte[] volume = table.Format(kind, name, (int)entry.Length, VolumeNames(number));
+        byte[] volume = table.Format(kind, name, (int)entry.Length, others);
         volume.CopyTo(Slice(disk, entry.Start, entry.Length));
         table.SetKind(entry, kind);
         return Finish(disk, table);
@@ -303,9 +311,13 @@ public sealed class PartitionedDisk
     ///  Gets the lengths that a partition can be given where it is.
     /// </summary>
     /// <param name="number">Its number.</param>
-    /// <returns>The fewest and the most blocks: its own length for both when it cannot be resized.</returns>
+    /// <returns>
+    ///  The fewest and the most blocks: its own length for both when it cannot be resized, but for one that is larger than
+    ///  its volume, which can lose what is after that.
+    /// </returns>
     /// <exception cref="ArgumentException">The disk has no such partition.</exception>
     /// <exception cref="InvalidDataException">The volume is damaged.</exception>
+    /// <exception cref="IOException">The volume is locked.</exception>
     public (int Least, int Most) Lengths(int number)
     {
         Partition partition = Find(number);
@@ -342,15 +354,15 @@ public sealed class PartitionedDisk
         }
 
         (int least, int most) = Lengths(number);
-        if (length != least && resizable.LeastLength == resizable.MostLength)
+        if ((length < least || length > most) && resizable.LeastLength == resizable.MostLength)
         {
             throw new NotSupportedException(
-                "The volume's layout and files leave it no other size. Add a partition of the size and copy the files to it.");
+                "Retrocore does not resize this kind of volume. Add a partition of the size and copy the files to it.");
         }
 
         if (length < least)
         {
-            throw new IOException($"Files are in the part to go: the partition can be made as small as {PartitionTable.Size(least)}.");
+            throw new IOException($"The partition can be made as small as {PartitionTable.Size(least)}, which its volume and the files in it need.");
         }
 
         if (length > most)
@@ -362,12 +374,19 @@ public sealed class PartitionedDisk
             throw new IOException($"The partition can be made as large as {PartitionTable.Size(most)}. {why}");
         }
 
+        // A volume can have used the last blocks, which a resized one keeps for the copy of its information.
+        long size = Math.Min((long)length * BlockSize, resizable.MostLength);
+        if (size < resizable.LeastLength)
+        {
+            throw new IOException($"The volume needs {PartitionTable.Size(resizable.LeastLength / BlockSize)} to be resized.");
+        }
+
         table.SetLength(entry, length);
         table.CheckLayout();
 
         // A volume can be smaller than its partition, and too small to have all of it.
         Span<byte> blocks = Slice(disk, entry.Start, length);
-        byte[] resized = resizable.Resize(Math.Min((long)length * BlockSize, resizable.MostLength));
+        byte[] resized = resizable.Resize(size);
         resized.CopyTo(blocks);
         blocks[resized.Length..].Clear();
         if (table.KindOf(Slice(disk, entry.Start, length)) is { } kind) { table.SetKind(entry, kind); }

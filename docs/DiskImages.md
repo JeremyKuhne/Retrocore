@@ -601,7 +601,7 @@ edit that is refused changes nothing.
 | `create <image> apple` or `atari` | Puts an empty table on a disk. One with a table or a volume takes `--overwrite`. |
 | `add <image> <size> [kind] [name]` | Makes a partition in the first free space with room, the longest for `rest`, or where `--at <block>` says, with an empty volume. `--unformatted` leaves it to the machine. |
 | `rm <image> <number>` | Deletes one. Its space is free; the others stay where they are. |
-| `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS, and an Atari's has no name. |
+| `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS with a new name, and an Atari's has no name. |
 | `resize <image> <number> <size>` | Makes one larger or smaller with its files. |
 | `move <image> <number> <block>` | Moves one, with all that it has, to where it starts then. The two places can overlap. |
 | `rename <image> <number> <name>` | Changes the name in Apple's map. The volume keeps its own. An Atari's have none. |
@@ -614,17 +614,18 @@ edit that is refused changes nothing.
 - **A size** is in K, or in MB as `10M`, or in blocks of 512 bytes as `800B`. `rest` is all of the longest free space, as far
   as a volume of the kind can have it, or for `resize` as large as the partition can get.
 - **Kinds** are `hfs` and `prodos` on Apple's disks, and `fat` on an Atari's.
-- **Resizing** works on HFS and on the Atari's hard disk volumes, with their 16-bit tables. A volume grows into the free space right after it, and up
-  to what its file system can have. It gets smaller down to its last file, wherever that is, as no file is moved. A
-  damaged volume is not resized: [repair](#checking-and-repairing) it first. For ProDOS and MFS, make a partition of the
-  size and copy the files to it.
+- **Resizing** works on HFS and on the Atari's hard disk volumes, with their 16-bit tables. A volume
+  grows into the free space right after it, as far as its allocation units allow: one made in a 10 MB partition takes up to
+  32 MB as HFS, and a new one can have more. It gets smaller down to its last file, wherever that is, as no file is
+  moved, but an Atari's of 16 MB or more never under that. A damaged volume is not resized:
+  [repair](#checking-and-repairing) it first. For ProDOS and MFS, make a partition of the size and copy the files to it.
 - **A Macintosh's driver** is a partition too, and stays as it is: it is not deleted, moved or resized. A disk without
   one shows no volume on a Macintosh. The driver of HD SC Setup 6.0.8 shows only the first HFS volume of a disk, and
   Apple's 7.3.5 all of them, so the list says when the disk has more than its driver may show.
 - **An Apple II** needs no driver on the disk: its [SCSI card](Apple2.md) finds the ProDOS partitions in the map, and
   starts from the first.
 - **An Atari ST** has drive letters for 14 partitions, `C` to `P`. Up to four are in the root sector, and more go in an extended one,
-  which is made, or deleted, as they need it. One over 16 MB takes version 3 or later of Atari's driver. A disk that
+  which is made, or deleted, as they need it. One of 16 MB or more takes version 3 or later of Atari's driver. A disk that
   starts still does after an edit.
 - **A damaged table** is listed as far as it reads, with what is wrong with it, and is not edited. `media check` says
   what is wrong too, and `media repair` corrects what can be known, such as how many entries an Apple map has.

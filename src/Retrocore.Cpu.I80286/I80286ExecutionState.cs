@@ -33,6 +33,16 @@ internal struct I80286ExecutionState
     public I80286Signals SampledSignals;
 
     /// <summary>
+    ///  Whether HOLD was asserted in each of the last clocks, the latest in bit 0.
+    /// </summary>
+    public byte HoldHistory;
+
+    /// <summary>
+    ///  The last clock of what the processor does by itself after the RESET line.
+    /// </summary>
+    public ulong ResetEnd;
+
+    /// <summary>
     ///  Whether NMI has risen and its interrupt hasn't been taken.
     /// </summary>
     public bool PendingNmi;
@@ -62,6 +72,11 @@ internal struct I80286ExecutionState
     ///  Whether maskable interrupts wait for an instruction more, after one that sets IF.
     /// </summary>
     public bool InhibitMaskable;
+
+    /// <summary>
+    ///  Whether the interrupt being entered is the NMI that ends a shutdown.
+    /// </summary>
+    public bool LeavesShutdown;
 
     /// <summary>
     ///  Whether a shutdown's bus cycle is still to be asked for.

@@ -73,7 +73,7 @@ public sealed partial class I80286Processor<TBus>
     // Decodes for a clock: takes a byte from the prefetch queue, or extends a sign.
     private void RunDecoder()
     {
-        if (_state.DecodeStopped || _state.DecodedCount == I80286InstructionQueue.Length) { return; }
+        if (_state.DecodeStopped) { return; }
         if (_state.DecodedCount != 0 && _state.Decoded[_state.DecodedCount - 1].Overruns)
         {
             // The captures show one fetch more than when a transfer stops decoding.
@@ -81,6 +81,7 @@ public sealed partial class I80286Processor<TBus>
             return;
         }
 
+        if (_state.DecodedCount == I80286InstructionQueue.Length) { return; }
         ref I80286Instruction instruction = ref _state.Decoding;
         if (_state.DecodeStage == I80286DecodeStage.DisplacementSign)
         {
@@ -98,7 +99,14 @@ public sealed partial class I80286Processor<TBus>
 
         if (instruction.Length == MaximumLength || _state.DecodeOffset > _state.Registers.Segments[CS].Limit)
         {
-            if (instruction.Length == MaximumLength) { _state.QueueReserved = 0; }
+            if (instruction.Length == MaximumLength)
+            {
+                // What the queue holds is of no use, and the fetches on their way go on.
+                _state.QueueReserved -= _state.QueueCount;
+                _state.QueueCount = 0;
+                _state.Queue = 0;
+            }
+
             instruction.Overruns = true;
             EndDecoding(stops: false);
             return;

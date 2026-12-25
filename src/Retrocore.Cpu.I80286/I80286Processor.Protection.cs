@@ -354,9 +354,24 @@ public sealed partial class I80286Processor<TBus>
     {
         int level = _state.Registers.Level;
         int target = selector & 3;
-        if (target < level || IsNull(selector))
+        if (target < level)
         {
             FaultSelector(GeneralProtection, selector);
+            return;
+        }
+
+        // The outer level's stack pointer must be there before anything looks at the code segment.
+        ushort outer = (ushort)(_state.Registers.Words[SP] + extra);
+        if (target != level
+            && (!CheckAccess(SS, outer, word: true, writes: false)
+                || !CheckAccess(SS, (ushort)(outer + 2), word: true, writes: false)))
+        {
+            return;
+        }
+
+        if (IsNull(selector))
+        {
+            FaultSelector(GeneralProtection, 0);
             return;
         }
 
@@ -418,7 +433,7 @@ public sealed partial class I80286Processor<TBus>
     {
         ref I80286SegmentRegister register = ref _state.Registers.Segments[segment];
         bool conforms = (register.Access & 0x1C) == 0x1C;
-        if (register.IsValid && !conforms && (register.Access >> 5 & 3) < _state.Registers.Level)
+        if (!register.IsValid || (!conforms && (register.Access >> 5 & 3) < _state.Registers.Level))
         {
             register = default;
         }

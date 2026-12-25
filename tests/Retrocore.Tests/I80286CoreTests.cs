@@ -76,9 +76,89 @@ public class I80286CoreTests
         cpu.Bus.Cycles.Clear();
         cpu.Run(20).Stop.Should().Be(StepStop.Waiting);
         cpu.Bus.Cycles.Should().BeEmpty();
+
+        // The processor needs 38 CLK cycles before its first bus cycle, and doesn't see NMI meanwhile.
+        cpu.Signals = I80286Signals.NonMaskableInterrupt;
+        cpu.StepCycle();
+        cpu.IsTakingInterrupt.Should().BeFalse();
         cpu.Signals = I80286Signals.None;
-        cpu.Run(12);
+        cpu.Run(18);
+        cpu.BusState.Should().Be(I80286BusState.Idle);
+        cpu.StepCycle();
+        cpu.BusState.Should().Be(I80286BusState.SendStatus);
+        cpu.StepCycle();
         cpu.Bus.Cycles[0].Address.Should().Be(0xFF_FFF0);
+        cpu.IsTakingInterrupt.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The queue holds six bytes at the most, also while an instruction that is too long waits to run.
+    /// </summary>
+    [TestMethod]
+    public void QueueNeverOverflows()
+    {
+        // DIV BX twice, NOP twice, ten prefixes and a NOP
+        byte[] prefixes = [.. Enumerable.Repeat((byte)0x26, 10)];
+        I80286Processor<I80286TestBus> cpu = Create([0xF7, 0xF3, 0xF7, 0xF3, 0x90, 0x90, .. prefixes, 0x90]);
+        cpu.Registers = cpu.Registers with { BX = 1 };
+        for (int clock = 0; clock < 80; clock++)
+        {
+            cpu.StepCycle();
+            cpu.QueueLength.Should().BeInRange(0, 6);
+        }
+    }
+
+    /// <summary>
+    ///  The three interrupts that come together are taken in the order of the Programmer's Reference Manual's table 9-4:
+    ///  the single step, NMI, and INTR once IF is set again.
+    /// </summary>
+    [TestMethod]
+    public void InterruptsHaveAnOrder()
+    {
+        // INC AX, and handlers that halt.
+        I80286Processor<I80286TestBus> cpu = Create(0x40, 0x90);
+        SetVector(cpu, 1, 0xF000, 0x0100);
+        SetVector(cpu, 2, 0xF000, 0x0200);
+        cpu.Bus.Memory[0xF_0100] = 0xF4;
+        cpu.Bus.Memory[0xF_0200] = 0xF4;
+        cpu.Registers = cpu.Registers with { Flags = I80286Flags.Trap | I80286Flags.InterruptEnable };
+        while (cpu.IsInstructionBoundary) { cpu.StepCycle(); }
+        cpu.Signals = I80286Signals.NonMaskableInterrupt | I80286Signals.InterruptRequest;
+        while (!cpu.IsHalted) { cpu.StepCycle(); }
+        cpu.Registers.IP.Should().Be(0x0201);
+        Stack(cpu, 0).Should().Be(0x0100, "NMI came before the single step's handler began");
+        Stack(cpu, 3).Should().Be(1);
+        cpu.Bus.Cycles.Should().NotContain(cycle => cycle.Access.Cycle == I80286BusCycle.InterruptAcknowledge);
+    }
+
+    /// <summary>
+    ///  HOLD waits for the second of the two interrupt acknowledge cycles.
+    /// </summary>
+    [TestMethod]
+    public void HoldWaitsForBothAcknowledges()
+    {
+        I80286Processor<I80286TestBus> cpu = Create(0x90, 0x90);
+        cpu.Registers = cpu.Registers with { Flags = I80286Flags.InterruptEnable };
+        cpu.Signals = I80286Signals.InterruptRequest;
+        while (cpu.BusCycle != I80286BusCycle.InterruptAcknowledge) { cpu.StepCycle(); }
+        cpu.Signals = I80286Signals.Hold;
+        while (!cpu.IsHoldAcknowledged) { cpu.StepCycle(); }
+        cpu.Bus.Cycles.Count(cycle => cycle.Access.Cycle == I80286BusCycle.InterruptAcknowledge).Should().Be(2);
+    }
+
+    /// <summary>
+    ///  StepInstruction says that an interrupt was entered also when its budget lets it see only the end of that.
+    /// </summary>
+    [TestMethod]
+    public void SmallStepsReportInterrupts()
+    {
+        I80286Processor<I80286TestBus> cpu = Create(0xCD, 0x20);
+        cpu.Registers = cpu.Registers with { Flags = I80286Flags.InterruptEnable };
+        cpu.Signals = I80286Signals.InterruptRequest;
+        StepStop stop = StepStop.BudgetExhausted;
+        while (cpu.Registers.CS != 0) { stop = cpu.StepInstruction(1).Stop; }
+        while (stop == StepStop.BudgetExhausted) { stop = cpu.StepInstruction(1).Stop; }
+        stop.Should().Be(StepStop.InterruptEntered);
     }
 
     /// <summary>
@@ -164,7 +244,7 @@ public class I80286CoreTests
     }
 
     /// <summary>
-    ///  HOLD gets the bus after the bus cycle in progress and an idle clock, but not between the cycles of an
+    ///  HOLD gets the bus after the bus cycle in progress, but not between the cycles of an
     ///  instruction with a LOCK prefix. Nothing uses the bus until it goes low.
     /// </summary>
     /// <param name="isLocked">Whether the instruction has the prefix.</param>
@@ -185,7 +265,7 @@ public class I80286CoreTests
         cpu.IsHoldAcknowledged.Should().BeTrue();
         cpu.Bus.Cycles.Should().HaveCount(cycles);
         cpu.Signals = I80286Signals.None;
-        cpu.StepCycle();
+        cpu.Run(2);
         cpu.IsHoldAcknowledged.Should().BeFalse();
         cpu.Run(20);
         cpu.Bus.Cycles.Count(cycle => cycle.Access.Cycle == I80286BusCycle.MemoryWrite).Should().Be(1);
@@ -201,11 +281,17 @@ public class I80286CoreTests
         I80286Processor<I80286TestBus> cpu = Create(0xF4);
         cpu.Run(50);
         cpu.IsHalted.Should().BeTrue();
+
+        // HLDA takes two and a half clocks at least, and goes away in one and a half.
         cpu.Signals = I80286Signals.Hold;
-        cpu.Run(3);
+        cpu.Run(2);
+        cpu.IsHoldAcknowledged.Should().BeFalse();
+        cpu.StepCycle();
         cpu.IsHoldAcknowledged.Should().BeTrue();
         cpu.Signals = I80286Signals.None;
-        cpu.Run(3);
+        cpu.StepCycle();
+        cpu.IsHoldAcknowledged.Should().BeTrue();
+        cpu.StepCycle();
         cpu.IsHoldAcknowledged.Should().BeFalse();
         cpu.IsHalted.Should().BeTrue();
     }
@@ -276,11 +362,18 @@ public class I80286CoreTests
         while (!cpu.IsTakingInterrupt) { cpu.StepInstruction(); }
         cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
         cpu.Registers.CS.Should().Be(0xF000);
-        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        for (int count = 0; count < 3; count++) { cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired); }
+        cpu.Registers.CS.Should().Be(0x1000);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired, "the line has stayed high since");
+
+        cpu.Signals = I80286Signals.None;
+        cpu.StepCycle();
+        cpu.Signals = I80286Signals.NonMaskableInterrupt;
+        while (cpu.Registers.CS != 0xF000) { cpu.StepInstruction(); }
         cpu.Signals = I80286Signals.None;
         cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
         cpu.Signals = I80286Signals.NonMaskableInterrupt;
-        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired, "IRET");
+        for (int count = 0; count < 2; count++) { cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired); }
         cpu.Registers.CS.Should().Be(0x1000);
         cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered, "IRET lets the next one in");
     }

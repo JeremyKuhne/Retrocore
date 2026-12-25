@@ -90,6 +90,8 @@ public sealed partial class I80286Processor<TBus>
     {
         if (_state.Source != I80286InterruptSource.None)
         {
+            _state.LeavesShutdown = _state.Operation == I80286Operation.ShutDown;
+            _state.ShutdownRequested = false;
             _state.Operation = I80286Operation.Interrupt;
             _state.HasErrorCode = false;
             switch (_state.Source)
@@ -139,6 +141,7 @@ public sealed partial class I80286Processor<TBus>
     {
         _ended = true;
         ReleaseBus();
+        _state.LeavesShutdown = false;
         if (_state.Operation == I80286Operation.Interrupt) { _state.Source = I80286InterruptSource.None; }
         _state.Operation = _halts ? I80286Operation.Halted : I80286Operation.None;
         _state.ResumeClock = _state.ClockCount + (ulong)_finishClocks;
@@ -149,8 +152,8 @@ public sealed partial class I80286Processor<TBus>
     }
 
     // Puts the registers back and starts entering the exception's handler. An exception while entering another's is a
-    // double fault, and one while entering the double fault's shuts the processor down (80286 Programmer's Reference
-    // Manual, section 9.6.2). TF still traps, at the handler's first instruction (appendix C, item 12).
+    // double fault, and one while entering the double fault's, or the NMI's that would end a shutdown, shuts the processor
+    // down (80286 Programmer's Reference Manual, section 9.6.2). TF still traps, at the handler's first instruction (appendix C, item 12).
     private void BeginFault()
     {
         // The data of a read that is still on its way is no longer for anyone.
@@ -163,12 +166,13 @@ public sealed partial class I80286Processor<TBus>
         _state.DecodeStopped = true;
         _state.FetchStopped = true;
         bool nested = _state.Operation == I80286Operation.Interrupt && _state.Source == I80286InterruptSource.Exception;
-        if (nested && _state.Vector == DoubleFault)
+        if (_state.LeavesShutdown || (nested && _state.Vector == DoubleFault))
         {
             _state.Operation = I80286Operation.ShutDown;
             _state.Source = I80286InterruptSource.None;
             _state.PendingTrap = false;
             _state.Trapping = false;
+            _state.LeavesShutdown = false;
             _state.ShutdownRequested = true;
             return;
         }

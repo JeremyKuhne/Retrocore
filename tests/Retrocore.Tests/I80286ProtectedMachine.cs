@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 internal sealed class I80286ProtectedMachine
 {
     /// <summary>
-    ///  The selectors in the global table. The segments of level 3 ask for level 3.
+    ///  The level 0 code segment. The selectors of level 3's segments ask for level 3.
     /// </summary>
     public const ushort KernelCode = 0x08;
 

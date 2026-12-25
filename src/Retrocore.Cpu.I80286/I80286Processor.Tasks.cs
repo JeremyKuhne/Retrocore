@@ -47,7 +47,6 @@ public sealed partial class I80286Processor<TBus>
         }
         else if (Pause(ReturnTaskClocks))
         {
-            _state.NmiMasked = false;
             SwitchTask(task, InResumedTask);
         }
     }
@@ -58,14 +57,13 @@ public sealed partial class I80286Processor<TBus>
     {
         ref I80286RegisterFile registers = ref _state.Registers;
         I80286SegmentRegister old = registers.Task;
+        const int Busy = 2;
+        if (stage != InResumedTask && !WriteAccess(target.Address, target.Access | Busy)) { return; }
         if (!old.IsValid || old.Limit < LastSavedByte)
         {
             FaultSelector(InvalidTask, target.Selector);
             return;
         }
-
-        const int Busy = 2;
-        if (stage != InResumedTask && !WriteAccess(target.Address, target.Access | Busy)) { return; }
 
         ushort flags = PackedFlags;
         if (stage == InResumedTask) { flags &= unchecked((ushort)~I80286Flags.NestedTask); }
@@ -87,6 +85,7 @@ public sealed partial class I80286Processor<TBus>
 
         if (!written) { return; }
         registers.Task = new(target.Selector, target.Base, target.Limit, (byte)(target.Access | Busy));
+        if (stage == InResumedTask) { _state.NmiMasked = false; }
         Commit(stage);
         ContinueTask();
     }

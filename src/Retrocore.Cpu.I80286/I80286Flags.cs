@@ -66,7 +66,8 @@ public enum I80286Flags : ushort
     IoPrivilege = 0x3000,
 
     /// <summary>
-    ///  NT, set in a task that interrupted or called another, which <c>IRET</c> goes back to. Real mode leaves it 0.
+    ///  NT, set in a task that interrupted another or was called by it. <c>IRET</c> goes back to that one.
+    ///  Real mode leaves it 0.
     /// </summary>
     NestedTask = 0x4000
 }

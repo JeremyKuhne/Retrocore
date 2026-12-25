@@ -315,7 +315,7 @@ public class I80286ProtectedModeTests
     [DataRow(0xE7, 3)]
     public void InterruptGatesSaveTheFlags(int access, int level)
     {
-        const I80286Flags Flags = I80286Flags.InterruptEnable | I80286Flags.Carry;
+        const I80286Flags Flags = I80286Flags.InterruptEnable | I80286Flags.Carry | I80286Flags.NestedTask;
         M machine = new();
         machine.SetInterruptGate(0x20, M.KernelCode, 0x0300, (byte)access);
         machine.Bus.Memory[M.KernelCodeBase + 0x0300] = 0xCF;
@@ -324,7 +324,7 @@ public class I80286ProtectedModeTests
         I80286Registers before = cpu.Registers;
         machine.Step();
         cpu.PrivilegeLevel.Should().Be(0);
-        cpu.Registers.Flags.Should().Be(access == 0xE6 ? I80286Flags.Carry : Flags);
+        cpu.Registers.Flags.Should().Be(access == 0xE6 ? I80286Flags.Carry : Flags & ~I80286Flags.NestedTask);
         machine.Stack(0).Should().Be(M.Start + 2);
         machine.Stack(1).Should().Be(before.CS);
         ((I80286Flags)machine.Stack(2) & Flags).Should().Be(Flags);
@@ -472,10 +472,12 @@ public class I80286ProtectedModeTests
     }
 
     /// <summary>
-    ///  A task that is busy, not present or no task faults in the old task, and one whose state is bad in the new one.
+    ///  A task that is busy or not present faults in the old task, and one whose state is bad in the new one.
     /// </summary>
-    /// <param name="offset">Where in the second task's state a word is bad, or 0 for its descriptor.</param>
-    /// <param name="value">The word, or the descriptor's access rights byte.</param>
+    /// <param name="offset">
+    ///  Where in the second task's state a word is bad, or 0 for its descriptor's access rights byte, or -1 for its limit.
+    /// </param>
+    /// <param name="value">The value there.</param>
     /// <param name="vector">The exception.</param>
     /// <param name="error">The error code.</param>
     [TestMethod]
@@ -486,12 +488,17 @@ public class I80286ProtectedModeTests
     [DataRow(38, (int)M.UserData, InvalidTask, 0x20, DisplayName = "SS of another level")]
     [DataRow(40, (int)M.FirstTask, InvalidTask, (int)M.FirstTask, DisplayName = "DS with a system segment")]
     [DataRow(42, (int)M.KernelData, InvalidTask, (int)M.KernelData, DisplayName = "LDTR with data")]
+    [DataRow(-1, 42, InvalidTask, (int)M.SecondTask, DisplayName = "a state too short")]
     public void TaskSwitchesAreChecked(int offset, int value, int vector, int error)
     {
         M machine = new();
         if (offset == 0)
         {
             machine.SetDescriptor(M.SecondTask, M.SecondTaskBase, 43, (byte)value);
+        }
+        else if (offset < 0)
+        {
+            machine.SetDescriptor(M.SecondTask, M.SecondTaskBase, (ushort)value, 0x81);
         }
         else
         {
@@ -515,7 +522,7 @@ public class I80286ProtectedModeTests
         {
             machine.Cpu.TaskRegister.Selector.Should().Be(HandlerTask);
             machine.Bus.GetWord(HandlerBase).Should().Be(M.SecondTask, "the fault is the new task's");
-            machine.Bus.GetWord(M.SecondTaskBase + 14).Should().Be(M.TaskStart);
+            if (offset > 0) { machine.Bus.GetWord(M.SecondTaskBase + 14).Should().Be(M.TaskStart); }
         }
         else
         {
@@ -597,13 +604,20 @@ public class I80286ProtectedModeTests
         machine.Vector.Should().Be(GeneralProtection);
         machine.Stack(0).Should().Be(0);
         machine.Stack(1).Should().Be(M.Start);
-        if (!needsPortLevel) { return; }
 
         machine = new();
-        machine.Begin(3, (I80286Flags)0x3000, program);
+        machine.Begin(3, I80286Flags.IoPrivilege, program);
         machine.Cpu.StepInstruction();
-        machine.Cpu.PrivilegeLevel.Should().Be(3);
-        machine.Cpu.Registers.IP.Should().Be((ushort)(M.Start + program.Length));
+        if (needsPortLevel)
+        {
+            machine.Cpu.PrivilegeLevel.Should().Be(3);
+            machine.Cpu.Registers.IP.Should().Be((ushort)(M.Start + program.Length));
+        }
+        else
+        {
+            machine.RunToHalt();
+            machine.Vector.Should().Be(GeneralProtection);
+        }
     }
 
     /// <summary>
@@ -763,6 +777,256 @@ public class I80286ProtectedModeTests
         machine.Vector.Should().Be(StackFault);
         machine.Stack(0).Should().Be(0);
         machine.Stack(1).Should().Be(M.Start + 8);
+    }
+
+    /// <summary>
+    ///  A return to an outer level checks that level's stack pointer before the code segment, and a fault puts SP back.
+    /// </summary>
+    [TestMethod]
+    public void OuterStackIsCheckedFirst()
+    {
+        // MOV AX,$50 / MOV SS,AX / MOV SP,$0FFC / RETF to code that isn't present, and a task for #SS.
+        M machine = new();
+        machine.SetDescriptor(M.Free, 0x6_0000, 0x0FFF, 0x92);
+        machine.SetDescriptor(M.UserCode, M.UserCodeBase, 0xFFFF, 0x7B);
+        machine.Bus.SetWord(0x6_0FFC, 0x0300);
+        machine.Bus.SetWord(0x6_0FFE, M.UserCode);
+        machine.SetInterruptGate(StackFault, M.SecondTask, 0, 0x85);
+        machine.Run(0, 0xB8, (byte)M.Free, 0x00, 0x8E, 0xD0, 0xBC, 0xFC, 0x0F, 0xCB);
+        machine.Cpu.TaskRegister.Selector.Should().Be(M.SecondTask);
+        machine.Bus.GetWord(M.FirstTaskBase + 14).Should().Be(M.Start + 8);
+        machine.Bus.GetWord(M.FirstTaskBase + 26).Should().Be(0x0FFC);
+    }
+
+    /// <summary>
+    ///  A return to an outer level whose segments aren't present, or whose stack isn't, faults with their selectors.
+    /// </summary>
+    /// <param name="selector">The segment that isn't present.</param>
+    /// <param name="access">Its access rights byte.</param>
+    /// <param name="vector">The exception.</param>
+    [TestMethod]
+    [DataRow((int)M.UserCode, 0x7B, NotPresent)]
+    [DataRow((int)M.UserData, 0x73, StackFault)]
+    public void OuterSegmentsMustBePresent(int selector, int access, int vector)
+    {
+        // MOV AX,0 / MOV DS,AX / MOV ES,AX, then RETF to $1B:$0300 with the stack at $23:$0800
+        M machine = new();
+        machine.SetDescriptor((ushort)selector, M.UserCodeBase, 0xFFFF, (byte)access);
+        machine.Run(
+            0,
+            0x68, (byte)M.UserData, 0x00, 0x68, 0x00, 0x08, 0x68, (byte)M.UserCode, 0x00, 0x68, 0x00, 0x03, 0xCB);
+
+        machine.Vector.Should().Be(vector);
+        machine.Stack(0).Should().Be((ushort)(selector & 0xFFFC));
+        machine.Stack(4).Should().Be(0x0300, "the frame is still there");
+    }
+
+    /// <summary>
+    ///  An offset past the code segment's limit is a general protection fault with error code 0, before anything is
+    ///  pushed.
+    /// </summary>
+    /// <param name="program">The transfer to $2000.</param>
+    [TestMethod]
+    [DataRow(new byte[] { 0xEA, 0x00, 0x20, 0x50, 0x00 }, DisplayName = "JMP far")]
+    [DataRow(new byte[] { 0x9A, 0x00, 0x20, 0x50, 0x00 }, DisplayName = "CALL far")]
+    [DataRow(new byte[] { 0x9A, 0x00, 0x00, 0x58, 0x00 }, DisplayName = "CALL gate")]
+    [DataRow(new byte[] { 0xCD, 0x20 }, DisplayName = "INT")]
+    public void TargetsMustBeInTheirSegment(byte[] program)
+    {
+        M machine = new();
+        machine.SetDescriptor(M.Free, M.KernelCodeBase, 0x1FFF, 0x9B);
+        machine.SetGate(0x58, M.Free, 0x2000, 0x84);
+        machine.SetInterruptGate(0x20, M.Free, 0x2000, 0x86);
+        machine.Run(0, program);
+        machine.Vector.Should().Be(GeneralProtection);
+        machine.Stack(0).Should().Be(0);
+        machine.Stack(1).Should().Be(M.Start);
+        machine.Cpu.Registers.SP.Should().Be(M.StackTop - 8);
+    }
+
+    /// <summary>
+    ///  An interrupt's vector must be in the table and its gate lead to code, or the error code names what is wrong, with
+    ///  EXT for an interrupt from outside.
+    /// </summary>
+    /// <param name="vector">The vector.</param>
+    /// <param name="target">The selector in its gate.</param>
+    /// <param name="exception">The exception.</param>
+    /// <param name="error">The error code for INT.</param>
+    [TestMethod]
+    [DataRow(0x40, 0, GeneralProtection, 0x202, DisplayName = "past the table")]
+    [DataRow(0x20, 0, GeneralProtection, 0, DisplayName = "null")]
+    [DataRow(0x20, (int)M.KernelData, GeneralProtection, (int)M.KernelData, DisplayName = "data")]
+    [DataRow(0x20, 0x18, GeneralProtection, 0x18, DisplayName = "an outer level's code")]
+    [DataRow(0x20, (int)M.Free, NotPresent, (int)M.Free, DisplayName = "code not present")]
+    public void InterruptTargetsAreChecked(int vector, int target, int exception, int error)
+    {
+        foreach (bool fromOutside in (bool[])[false, true])
+        {
+            M machine = new();
+            machine.SetDescriptor(M.Free, M.KernelCodeBase, 0xFFFF, 0x1B);
+            if (vector == 0x20) { machine.SetInterruptGate(vector, (ushort)target, 0x0300, 0x86); }
+            machine.Bus.InterruptVector = (byte)vector;
+            machine.Begin(0, I80286Flags.InterruptEnable, fromOutside ? [0x90, 0xEB, 0xFD] : [0xCD, (byte)vector]);
+            machine.Cpu.Signals = fromOutside ? I80286Signals.InterruptRequest : I80286Signals.None;
+            machine.RunToHalt();
+            machine.Vector.Should().Be(exception);
+            machine.Stack(0).Should().Be((ushort)(error | (fromOutside ? 1 : 0)));
+        }
+    }
+
+    /// <summary>
+    ///  LLDT takes a local table's selector from the global table, or null, and LTR an available task's.
+    /// </summary>
+    /// <param name="operation">LLDT's or LTR's ModR/M byte, on AX.</param>
+    /// <param name="selector">The selector.</param>
+    /// <param name="access">The access rights byte of the descriptor at <c>$50</c>.</param>
+    /// <param name="vector">The exception, or -1.</param>
+    [TestMethod]
+    [DataRow(0xD0, 0x50, 0x82, -1)]
+    [DataRow(0xD0, 0x00, 0x82, -1, DisplayName = "LLDT null")]
+    [DataRow(0xD0, 0x50, 0x81, GeneralProtection, DisplayName = "LLDT of a task")]
+    [DataRow(0xD0, 0x50, 0x02, NotPresent, DisplayName = "LLDT not present")]
+    [DataRow(0xD0, 0x0C, 0x82, GeneralProtection, DisplayName = "LLDT from the local table")]
+    [DataRow(0xD8, 0x50, 0x81, -1)]
+    [DataRow(0xD8, 0x00, 0x81, GeneralProtection, DisplayName = "LTR null")]
+    [DataRow(0xD8, 0x50, 0x83, GeneralProtection, DisplayName = "LTR busy")]
+    [DataRow(0xD8, 0x50, 0x01, NotPresent, DisplayName = "LTR not present")]
+    [DataRow(0xD8, 0x0C, 0x81, GeneralProtection, DisplayName = "LTR from the local table")]
+    public void SystemSegmentLoadsAreChecked(int operation, int selector, int access, int vector)
+    {
+        M machine = new();
+        machine.SetDescriptor(M.Free, 0x6_0000, 0x0040, (byte)access);
+        machine.WriteDescriptor(M.LocalBase + 8, 0x6_0000, 0x0040, (byte)access);
+        machine.Run(0, 0xB8, (byte)selector, 0x00, 0x0F, 0x00, (byte)operation, Halt);
+        machine.Vector.Should().Be(vector);
+        if (vector >= 0)
+        {
+            machine.Stack(0).Should().Be((ushort)selector);
+            return;
+        }
+
+        I80286Processor<I80286TestBus> cpu = machine.Cpu;
+        (operation == 0xD0 ? cpu.LocalDescriptorTable : cpu.TaskRegister).Selector.Should().Be((ushort)selector);
+    }
+
+    /// <summary>
+    ///  A new task's segments that aren't present fault in the new task: #SS for its stack, #TS for its local table and
+    ///  #NP for the others.
+    /// </summary>
+    /// <param name="offset">Where in the task's state the selector is.</param>
+    /// <param name="access">The access rights byte of the segment it gives.</param>
+    /// <param name="vector">The exception.</param>
+    [TestMethod]
+    [DataRow(34, 0x12, NotPresent, DisplayName = "ES")]
+    [DataRow(36, 0x1A, NotPresent, DisplayName = "CS")]
+    [DataRow(38, 0x12, StackFault, DisplayName = "SS")]
+    [DataRow(40, 0x12, NotPresent, DisplayName = "DS")]
+    [DataRow(42, 0x02, InvalidTask, DisplayName = "LDTR")]
+    public void NewTasksSegmentsMustBePresent(int offset, int access, int vector)
+    {
+        // The handlers go back to the first task, whose stack is good.
+        M machine = new();
+        machine.SetDescriptor(M.Free, 0x6_0000, 0xFFFF, (byte)access);
+        machine.Bus.SetWord(M.SecondTaskBase + (uint)offset, M.Free);
+        machine.SetInterruptGate(vector, M.FirstTask, 0, 0x85);
+        machine.Begin(0, I80286Flags.None, 0xEA, 0x00, 0x00, (byte)M.SecondTask, 0x00, Halt);
+        machine.RunToHalt();
+        machine.Cpu.TaskRegister.Selector.Should().Be(M.FirstTask);
+        machine.Bus.GetWord(M.FirstTaskBase).Should().Be(M.SecondTask);
+        machine.Stack(0).Should().Be(M.Free);
+        machine.Cpu.Registers.IP.Should().Be(M.Start + 6);
+    }
+
+    /// <summary>
+    ///  A task begins at the level its CS asks for, with NT clear after JMP whatever its state says, and traps after an
+    ///  instruction when its state has TF.
+    /// </summary>
+    [TestMethod]
+    public void TasksBeginAsTheirStateSays()
+    {
+        M machine = new();
+        machine.Bus.SetWord(M.SecondTaskBase + 2, 0x0E00);
+        machine.Bus.SetWord(M.SecondTaskBase + 4, M.KernelData);
+        machine.Bus.SetWord(M.SecondTaskBase + 16, (ushort)(I80286Flags.NestedTask | I80286Flags.Trap));
+        machine.Bus.SetWord(M.SecondTaskBase + 36, M.UserCode);
+        machine.Bus.SetWord(M.SecondTaskBase + 38, M.UserData);
+        machine.Bus.SetWord(M.SecondTaskBase + 40, M.UserData);
+        machine.Bus.Memory[M.UserCodeBase + M.TaskStart] = 0x40;
+        machine.Bus.Memory[M.UserCodeBase + M.TaskStart + 1] = 0x40;
+        machine.Begin(0, I80286Flags.None, 0xEA, 0x00, 0x00, (byte)M.SecondTask, 0x00);
+        machine.Cpu.StepInstruction();
+        machine.Cpu.PrivilegeLevel.Should().Be(3);
+        machine.Cpu.Registers.Flags.Should().Be(I80286Flags.Trap);
+        machine.RunToHalt();
+        machine.Vector.Should().Be(1);
+        machine.Stack(0).Should().Be(M.TaskStart + 1);
+        machine.Stack(1).Should().Be(M.UserCode);
+    }
+
+    /// <summary>
+    ///  A switch marks the new task busy before it finds that there is no task to leave.
+    /// </summary>
+    [TestMethod]
+    public void SwitchNeedsACurrentTask()
+    {
+        // JMP to the second task from one whose state is too short to save.
+        M machine = new();
+        machine.SetDescriptor(M.FirstTask, M.FirstTaskBase, 40, 0x81);
+        machine.Run(0, 0xEA, 0x00, 0x00, (byte)M.SecondTask, 0x00);
+        machine.Vector.Should().Be(InvalidTask);
+        machine.Stack(0).Should().Be(M.SecondTask);
+        machine.Bus.Memory[M.GlobalBase + M.SecondTask + 5].Should().Be(0x83);
+    }
+
+    /// <summary>
+    ///  NMI ends a shutdown only when its handler can be entered; otherwise only RESET does.
+    /// </summary>
+    [TestMethod]
+    public void FailedNmiStaysShutDown()
+    {
+        M machine = new();
+        machine.SetInterruptGate(GeneralProtection, M.KernelCode, 0, 0x06);
+        machine.SetInterruptGate(DoubleFault, M.KernelCode, 0, 0x06);
+        machine.SetInterruptGate(2, M.KernelCode, 0, 0x06);
+        machine.Run(0, 0xB8, 0x00, 0x01, 0x8E, 0xD8);
+        I80286Processor<I80286TestBus> cpu = machine.Cpu;
+        cpu.IsShutDown.Should().BeTrue();
+        cpu.Signals = I80286Signals.NonMaskableInterrupt;
+        cpu.Run(200);
+        cpu.IsShutDown.Should().BeTrue();
+        cpu.Signals = I80286Signals.None;
+        cpu.StepCycle();
+        cpu.Signals = I80286Signals.NonMaskableInterrupt;
+        cpu.Run(200);
+        cpu.IsShutDown.Should().BeTrue();
+        cpu.Signals = I80286Signals.Reset;
+        cpu.StepCycle();
+        cpu.IsShutDown.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A snapshot taken in any clock of a task switch carries on from there in another processor.
+    /// </summary>
+    [TestMethod]
+    public void SnapshotResumesInATaskSwitch()
+    {
+        M machine = new();
+        machine.Begin(0, I80286Flags.None, 0x9A, 0x00, 0x00, (byte)M.SecondTask, 0x00);
+        while (!machine.Cpu.IsHalted)
+        {
+            I80286TestBus bus = new();
+            machine.Bus.Memory.CopyTo(bus.Memory, 0);
+            I80286Processor<I80286TestBus> other = new(bus);
+            other.RestoreState(machine.Cpu.CaptureState());
+            while (!other.IsHalted) { other.StepCycle(); }
+            other.ClockCount.Should().BeInRange(machine.Cpu.ClockCount + 1, machine.Cpu.ClockCount + 200);
+            other.Registers.IP.Should().Be(M.TaskStart + 1);
+            other.Registers.Flags.Should().Be(I80286Flags.NestedTask);
+            other.LocalDescriptorTable.Base.Should().Be(M.LocalBase);
+            bus.GetWord(M.SecondTaskBase).Should().Be(M.FirstTask);
+            bus.GetWord(M.FirstTaskBase + 14).Should().Be(M.Start + 5);
+            machine.Cpu.Run(5);
+        }
     }
 
     /// <summary>

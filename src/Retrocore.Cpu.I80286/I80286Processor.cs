@@ -69,6 +69,10 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
     // A present, writable data segment that has been accessed: what every segment register holds in real mode.
     private const byte RealAccess = 0x93;
 
+    // With the two before a fetch's Ts, the 38 CLK cycles from the end of RESET to the first bus cycle (80286 Hardware
+    // Reference Manual, "80286 External Signals").
+    private const int ResetClocks = 17;
+
     private TBus _bus;
     private I80286ExecutionState _state;
 
@@ -266,7 +270,8 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
     }
 
     /// <summary>
-    ///  Puts the processor in the state RESET leaves it in, apart from the clock count and the input lines.
+    ///  Puts the processor in the state RESET leaves it in, apart from the clock count and the input lines, ready to
+    ///  fetch. The RESET line does the same, and takes the clocks the chip needs before that.
     /// </summary>
     public void Reset() => ResetState();
 
@@ -313,8 +318,13 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         if ((_state.SampledSignals & I80286Signals.Reset) != 0)
         {
             ResetState();
+            _state.ResetEnd = _state.ClockCount + ResetClocks;
             return;
         }
+
+        // The bus idles and no interrupt is recognized while the processor resets itself.
+        if (_state.ClockCount <= _state.ResetEnd) { return; }
+        _state.HoldHistory = (byte)(_state.HoldHistory << 1 | ((_state.SampledSignals & I80286Signals.Hold) != 0 ? 1 : 0));
 
         if ((rising & I80286Signals.NonMaskableInterrupt) != 0) { _state.PendingNmi = true; }
 
@@ -346,7 +356,7 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = _state.ClockCount;
-        bool tookInterrupt = false;
+        bool tookInterrupt = _state.Operation == I80286Operation.Interrupt;
         bool started = !IsInstructionBoundary;
         for (int index = 0; index < maximumCycles; index++)
         {

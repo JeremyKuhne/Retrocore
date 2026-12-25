@@ -33,7 +33,7 @@ public sealed partial class I80286Processor<TBus>
 
                 EndCycle();
                 break;
-            case I80286BusState.Hold when (_state.SampledSignals & I80286Signals.Hold) != 0:
+            case I80286BusState.Hold when (_state.HoldHistory & 3) != 0:
                 return;
         }
 
@@ -47,10 +47,11 @@ public sealed partial class I80286Processor<TBus>
         }
 
         // HOLD is honored between cycles, but not between those that LOCK or a word at an odd address ties together. The
-        // bus passes through a Ti first (80286 Hardware Reference Manual, "80286 Bus States").
+        // bus passes through a Ti first (80286 Hardware Reference Manual, "80286 Bus States"). HLDA answers the third clock
+        // that sees HOLD at the earliest, and goes away in the second that doesn't (figures 3-63 and 3-64).
         bool wasIdle = _state.BusState == I80286BusState.Idle;
         _state.BusState = wasIdle
-            && (_state.SampledSignals & I80286Signals.Hold) != 0
+            && (_state.HoldHistory & 7) == 7
             && _state.Next.Cycle == I80286BusCycle.None
             && !_state.IsBusLocked
             && !_state.Current.IsLowHalf

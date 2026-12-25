@@ -5,7 +5,7 @@
 namespace Retrocore.Media.Commodore;
 
 /// <summary>
-///  The sectors that a G64 or G71 image's tracks have.
+///  The sectors that a disk's tracks have, such as a G64's, G71's or NIB's.
 /// </summary>
 /// <param name="Layout">How they are numbered.</param>
 /// <param name="Sectors">Their bytes in order, those that did not read as zeros.</param>
@@ -18,9 +18,15 @@ internal sealed record GcrSectors(GcrDiskLayout Layout, byte[] Sectors, IReadOnl
     /// <param name="image">The image.</param>
     /// <returns>Its sectors.</returns>
     /// <exception cref="InvalidDataException">The image does not read.</exception>
-    internal static GcrSectors Read(ReadOnlySpan<byte> image)
+    internal static GcrSectors Read(ReadOnlySpan<byte> image) => Read(G64Format.Read(image));
+
+    /// <summary>
+    ///  Reads a disk's sectors, as the DOS that formatted it numbers them.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>Its sectors.</returns>
+    internal static GcrSectors Read(CommodoreDisk disk)
     {
-        CommodoreDisk disk = G64Format.Read(image);
         if (disk.Back is { HasWriting: true })
         {
             (byte[] both, IReadOnlyList<string> lost) = D71Format.Write(disk);

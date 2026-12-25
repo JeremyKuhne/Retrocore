@@ -39,6 +39,9 @@ public static partial class NewImage
     private const int Ti99CylinderKilobytes = Ti99HardDisk.Heads * Ti99HardDisk.SectorsPerTrack * Ti99HardDisk.SectorSize / 1024;
     private const int Ti99HardKilobytes = Ti99CylinderKilobytes * 615;
 
+    // Apple's 5 MB drive for the Lisa and Apple III.
+    private const int ProFileKilobytes = ProFileImage.FiveMegabyteBlocks / 2;
+
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
     private static readonly string[] s_adfs = [".adf", ".dmk", ".imd", ".hfe"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd", ".hfe"];
@@ -101,6 +104,7 @@ public static partial class NewImage
         new("tpdd", "Portable Disk Drive", [".pdd1"], Boots: false),
         new("tpdd2", "Portable Disk Drive 2", [".pdd2"], Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
+        new("alto-trident", "Alto (Trident)", [".dsk80", ".dsk300"], Boots: false),
         new("mac400", "Macintosh MFS (400K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
         new("mac800", "Macintosh HFS (800K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
         new("mac1440", "Macintosh HFS (1.4 MB)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
@@ -121,7 +125,8 @@ public static partial class NewImage
         new("blank-35-1440", "Unformatted 3.5-inch (1.4 MB)", [".moof"], Boots: false),
         new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64", ".g71"], Boots: false),
         new("blank-floppy", "Unformatted floppy (FM or MFM)", [".dmk", ".hfe"], Boots: false),
-        new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false)
+        new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false),
+        new("blank-profile", "Empty ProFile (Lisa)", [".image", ".dc42"], Kilobytes: (ProFileKilobytes, 64 * 1024, ProFileKilobytes), Boots: false)
     ];
 
     /// <summary>
@@ -168,6 +173,7 @@ public static partial class NewImage
                     "adam" or "adam-320" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
                     "ti99" or "ti99-double" or "ti99-hd" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
                     "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
+                    "alto-trident" => "The Alto starts from a Diablo pack, not from a Trident one, so it needs no system.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
                     "mac400" or "mac800" or "mac1440" => "A startable Macintosh disk is made with Apple's own Installer.",
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
@@ -232,7 +238,8 @@ public static partial class NewImage
             "ti99-hd" => Ti99Hard(label, kilobytes ?? Ti99HardKilobytes),
             "tpdd" => TpddVolumes.Create(TpddModel.Tpdd1),
             "tpdd2" => TpddVolumes.Create(TpddModel.Tpdd2),
-            "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
+            "alto" => AltoFileSystem.Format(extension == ".dsk44" ? DiabloPages.Model44Cylinders : DiabloPages.Model31Cylinders),
+            "alto-trident" => AltoFileSystem.FormatTrident(extension == ".dsk300" ? TridentPages.T300Heads : TridentPages.T80Heads),
             "mac400" => Macintosh(label, kilobytes: 400, extension),
             "mac800" => Macintosh(label, kilobytes: 800, extension),
             "mac1440" => Macintosh(label, kilobytes: 1440, extension),
@@ -247,6 +254,7 @@ public static partial class NewImage
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
             "blank-floppy" => extension == ".hfe" ? HfeFormat.CreateBlank(cylinders: 80, sides: 2) : UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
+            "blank-profile" => EmptyProFile(kilobytes ?? ProFileKilobytes, extension),
             _ when kind.IsTape => Tape(kind, extension),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
         };
@@ -523,6 +531,14 @@ public static partial class NewImage
     {
         byte[] blocks = new byte[kilobytes * 1024];
         return extension == ".2mg" ? TwoMg(blocks) : blocks;
+    }
+
+    private static byte[] EmptyProFile(int kilobytes, string extension)
+    {
+        // DiskCopy images have whole groups of 16 blocks, as Apple's drives do.
+        uint blocks = (uint)((kilobytes + 7) / 8 * 16);
+        TaggedBlockDevice device = new(blocks, ProFileImage.TagSize);
+        return extension == ".dc42" ? ProFileImage.ToDiskCopyImage(device, ProFileImageCodec.DefaultName) : ProFileImage.ToRawImage(device);
     }
 
     private static string OneOf(IReadOnlyList<string> names) =>

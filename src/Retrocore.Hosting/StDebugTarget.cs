@@ -411,7 +411,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
                 "disk",
                 "Floppy drives",
                 _machine.Model.IsAccelerated ? "Two, double- and high-density" : "Two, double-sided",
-                "Each takes an .st, .msa, .stx, .dmk, .imd or .hfe image of a 3½-inch disk, or a flux capture, with the disks "
+                "Each takes an .st, .msa, .stx, .ipf, .dmk, .imd or .hfe image of a 3½-inch disk, or a flux capture, with the disks "
                     + "option. Only the Mega STE reads high-density ones.",
                 [.. _machine.Drives.Select(drive => drive.Id)]),
             new(

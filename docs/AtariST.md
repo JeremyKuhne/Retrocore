@@ -14,7 +14,7 @@ emulated](#what-isnt-emulated) and the [documents](#the-documents) it is designe
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST**, the **Atari Mega
 ST**, the **Atari STacy**, the **Atari STE** and the **Atari Mega STE**, which start as they are or with a disk image in
-drive A. The desktop app's **Open a Disk or Game** starts an Atari ST with an `.st`, `.msa` or `.stx` disk. A launch
+drive A. The desktop app's **Open a Disk or Game** starts an Atari ST with an `.st`, `.msa`, `.stx` or `.ipf` disk. A launch
 configuration has `"machine": "atarist"`, with `"model": "megast"` for the Mega ST, `"stacy"` for the STacy, `"ste"` for
 the STE or `"megaste"` for the Mega STE, and a project's target is `atarist`, `megast`, `stacy`, `atariste` or
 `megaste`, with `68000` as its CPU.
@@ -42,7 +42,7 @@ B. It reads floppies only, and has nothing that could start an `executable`.
 | `ramKilobytes` | The memory: 512, as in the 520ST, 1024, as in the 1040ST and 1040STE (the default), 2048 or 4096; on the Mega ST, 2048 (the default) or 4096; on the STacy, 1024 (the default), 2048 or 4096; on the Mega STE, 1024, 2048 (the default) or 4096. |
 | `time` | The Mega ST's, STacy's and Mega STE's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. The STacy's own panel is `monochrome`, its default, and `color` puts a color monitor on its port. TOS reads which it is as it starts, so a change restarts the machine. |
-| `disks` | Images for drives A and B: `.st`, `.msa`, `.stx`, `.dmk`, `.imd`, `.hfe`, or a [flux capture](DiskImages.md#flux-captures), which is only read. A `null` leaves its drive empty. |
+| `disks` | Images for drives A and B: `.st`, `.msa`, `.stx`, `.dmk`, `.imd`, `.hfe`, or an `.ipf` or a [flux capture](DiskImages.md#flux-captures), which are only read. A `null` leaves its drive empty. |
 | `hardDisks` | Hard disks on the hard disk port, up to eight raw images of their 512-byte blocks (`.img` or `.hda`), or [CHDs](DiskImages.md#chd-images), by their controllers' numbers from 0. A `null` leaves its number's place empty. Without the option there is one empty place, number 0. |
 | `cartridge` | An image of a cartridge's ROM, up to 128 KB, high byte first. TOS looks for one at `$FA0000` as it starts, so a change asks for a reset. |
 | `executable` | A GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts. See [Programs](#programs). |
@@ -173,7 +173,11 @@ a disk saves as `.stx`; saved as another format, it lists what that leaves out. 
 model or country: a European one may stop at a black screen where the American TOS sets 60 Hz, and one of 1988 may need
 TOS 1.00.
 
-Retrocore also lists, copies, changes and deletes the files on these disks (an `.stx`'s are only listed and copied) and
+An `.ipf` image, the Software Preservation Society's, has what was written on each track. Retrocore reads the same from
+it as an `.stx` has, and the controller plays that. It is only read: a changed disk saves as `.stx`, which keeps the protection, or
+as another format.
+
+Retrocore also lists, copies, changes and deletes the files on these disks (an `.stx`'s and an `.ipf`'s are only listed and copied) and
 on hard disks' partitions, without the machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
 
 ```text
@@ -294,6 +298,9 @@ timing:
 - **`.stx` disks:** a protected track is taken as double density whatever its sectors' lengths, and a write to a sector
   changes its data in the track's image, where that has it whole, but not the CRC there. That a Mega STE has formatted a
   track at high density isn't kept, unless the track's sectors are in order.
+- **`.ipf` disks:** cells without a transition for more than 32 µs read at random. The sixth block of a Copylock ST track
+  plays 5% slower than the others, as copies of two such disks measure it; the speeds of Amiga protections
+  play as usual ones. An unformatted track reads as a gap, not as noise.
 
 Atari's programs and other documents decided some of it. On the STE a bank of memory set too large repeats after the
 bank's own size, as TOS 1.06 needs, and not as the specification has it for the ST; the STE's Microwire data register
@@ -376,6 +383,7 @@ The boards:
 39. For later machines: `tt030-hardware-reference-1990-06`, `tt030-schematic-1990-08-08` and
     `falcon030-developer-documentation-1992-10-01`.
 40. `pasti-stx-format-guerin-2014-01`: *Pasti File Documentation*, version 0.5, on the STX format, from files.
+41. `ipf-documentation-guerin-2016`: *IPF Documentation*, version 1.6, on the IPF format.
 
 Not found, searched for on archive.org and Bitsavers in December 2026: National's LMC1992 data sheet, a hardware
 specification of the Mega STE or the STacy, and any Atari document of the custom chips' internal timing.

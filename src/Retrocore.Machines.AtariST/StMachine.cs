@@ -417,7 +417,7 @@ public sealed class StMachine
             Description = "3½-inch double-sided floppy drive",
             FloppySize = FloppySize.Inch35,
             Controller = "WD1772",
-            Formats = ["st", "msa", "stx", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
+            Formats = ["st", "msa", "stx", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
             SaveFormats = ["st", "msa", "stx", "dmk", "imd", "hfe"],
             Operations = MediaOperations.Insert
                 | MediaOperations.Eject

@@ -489,6 +489,41 @@ public class DocumentationTests
     }
 
     /// <summary>
+    ///  A plain name that is an instruction's means the instruction, not another module's macro of that name, which a
+    ///  link reaches with its module; the source's own macro, and other names, still come first.
+    /// </summary>
+    [TestMethod]
+    public void InstructionsComeBeforeOtherModulesMacros()
+    {
+        static bool IsInstruction(string name) => name.Equals("lda", StringComparison.OrdinalIgnoreCase);
+        const string Macros = """
+            ;; Loads an address of the interpreter's.
+            .macro LDA level
+            .endmacro
+            ;; Pushes a value.
+            .macro PushValue value
+            .endmacro
+            """;
+
+        DocumentationSet interpreter = DocumentationSet.Create(
+            [DocumentationParser.Parse(Macros, "Interpreter.asm")],
+            Assemble(Macros),
+            module: "Interpreter");
+
+        DocumentationSet set = Set(";; See <LDA>, <Interpreter:LDA> and <PushValue>.\nTop:\n    rts\n");
+        DocumentationResolver resolver = new(set, [interpreter], isInstruction: IsInstruction);
+        DocumentationTopic top = Required(set.Find("Top"));
+        resolver.Resolve(top, "LDA").Kind.Should().Be(DocumentationTargetKind.Instruction);
+        Required(resolver.Resolve(top, "Interpreter:LDA").Topic).Set.Should().BeSameAs(interpreter);
+        Required(resolver.Resolve(top, "PushValue").Topic).Set.Should().BeSameAs(interpreter);
+        resolver.Check().Should().BeEmpty();
+
+        DocumentationSet own = Set($"{Macros}\n;; See <LDA>.\nTop:\n    rts\n");
+        DocumentationResolver ownResolver = new(own, [interpreter], isInstruction: IsInstruction);
+        Required(ownResolver.Resolve(Required(own.Find("Top")), "LDA").Topic).Set.Should().BeSameAs(own);
+    }
+
+    /// <summary>
     ///  Inherit takes the target's documentation, the topic's own parts win, and sections can be chosen.
     /// </summary>
     [TestMethod]

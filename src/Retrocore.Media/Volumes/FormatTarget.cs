@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media.Chd;
+using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 
@@ -13,7 +14,7 @@ namespace Retrocore.Media.Volumes;
 /// </summary>
 /// <param name="Extension">Its extension, with its dot, in small letters.</param>
 /// <param name="Container">
-///  The format's name, when it has something around the disk's sectors, or an empty string for sectors alone.
+///  The format's name, when it has something around the disk's sectors or tags in them, or an empty string for sectors alone.
 /// </param>
 /// <param name="Disk">
 ///  Its sectors, or null when it has none, as an unformatted disk does not. A WOZ or MOOF of a 3.5-inch disk says what
@@ -28,11 +29,11 @@ internal sealed record FormatTarget(
     IReadOnlyList<string> Systems,
     IReadOnlyList<string> Names)
 {
-    // The formats with something around the sectors.
+    // The formats with something around the sectors, or tags in them.
     private static readonly string[] s_containers =
     [
-        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MOOF", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "SCP", "STX",
-        NibImage.Name, KryoFluxImage.Name, ChdImage.Name, HfeFormat.Name
+        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MOOF", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "SCP", "STX", "IPF",
+        NibImage.Name, NibFormat.Name, NbzFormat.Name, KryoFluxImage.Name, ChdImage.Name, HfeFormat.Name, MediaRecognizer.ProFile, MediaRecognizer.ProFileDiskCopy
     ];
 
     /// <summary>

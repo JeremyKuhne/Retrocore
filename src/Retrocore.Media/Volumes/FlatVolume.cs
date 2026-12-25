@@ -5,11 +5,11 @@
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A volume whose files were read when it was opened, with no directories unless <see cref="HasDirectories"/> says so.
+///  A volume whose files were found when it was opened, with no directories unless <see cref="HasDirectories"/> says so.
 /// </summary>
 internal sealed class FlatVolume : IMediaVolume
 {
-    private readonly List<(MediaFile File, byte[]? Contents, string HostName, string? Inf, byte[]? Copy)> _files = [];
+    private readonly List<(MediaFile File, Func<byte[]>? Contents, string HostName, string? Inf, byte[]? Copy)> _files = [];
     private readonly HashSet<string> _paths = [];
     private readonly List<string> _problems = [];
 
@@ -65,11 +65,21 @@ internal sealed class FlatVolume : IMediaVolume
     /// <param name="hostName">An exact copy's name, before it is made one every local file system takes.</param>
     /// <param name="inf">An exact copy's <c>.inf</c> file, or null.</param>
     /// <param name="copy">An exact copy's bytes when they are not only the contents, or null when they are.</param>
-    internal void Add(MediaFile file, byte[]? contents, string? hostName = null, string? inf = null, byte[]? copy = null)
+    internal void Add(MediaFile file, byte[]? contents, string? hostName = null, string? inf = null, byte[]? copy = null) =>
+        Add(file, contents is null ? null : () => (byte[])contents.Clone(), hostName ?? file.Name, inf, copy);
+
+    /// <summary>
+    ///  Adds a file whose contents are read when they are asked for, as one of a large disk's are.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Reads its contents, which are not kept.</param>
+    internal void AddUnread(MediaFile file, Func<byte[]> contents) => Add(file, contents, file.Name, inf: null, copy: null);
+
+    private void Add(MediaFile file, Func<byte[]>? contents, string hostName, string? inf, byte[]? copy)
     {
         string path = file.Path;
         for (int number = 2; !_paths.Add(path); number++) { path = $"{file.Path}#{number}"; }
-        _files.Add((file with { Path = path }, contents, hostName ?? file.Name, inf, copy));
+        _files.Add((file with { Path = path }, contents, hostName, inf, copy));
     }
 
     /// <inheritdoc/>
@@ -152,19 +162,19 @@ internal sealed class FlatVolume : IMediaVolume
     /// <inheritdoc/>
     public byte[] Read(string path)
     {
-        (MediaFile file, byte[]? contents, _, _, _) = _files[Require(path)];
-        return (byte[])Whole(file, contents).Clone();
+        (MediaFile file, Func<byte[]>? contents, _, _, _) = _files[Require(path)];
+        return Whole(file, contents);
     }
 
     /// <inheritdoc/>
     public HostFile Export(string path)
     {
-        (MediaFile file, byte[]? contents, string hostName, string? inf, byte[]? copy) = _files[Require(path)];
-        return new(HostFile.SafeName(hostName), (byte[])(copy ?? Whole(file, contents)).Clone(), inf, file.Problem);
+        (MediaFile file, Func<byte[]>? contents, string hostName, string? inf, byte[]? copy) = _files[Require(path)];
+        return new(HostFile.SafeName(hostName), (byte[]?)copy?.Clone() ?? Whole(file, contents), inf, file.Problem);
     }
 
-    private static byte[] Whole(MediaFile file, byte[]? contents) =>
-        contents ?? throw new InvalidDataException(
+    private static byte[] Whole(MediaFile file, Func<byte[]>? contents) =>
+        contents?.Invoke() ?? throw new InvalidDataException(
             file is { IsDirectory: true, Problem: null }
                 ? $"'{file.Path}' is a directory."
                 : $"'{file.Path}' does not read. {file.Problem}");

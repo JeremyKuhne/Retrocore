@@ -171,6 +171,11 @@ internal static class DebugMachines
     internal const string Msx = "msx";
 
     /// <summary>
+    ///  A Tandy 1000; the launch's <c>model</c> says which, the 1000 or the 1000 SX.
+    /// </summary>
+    internal const string Tandy1000 = "tandy1000";
+
+    /// <summary>
     ///  The Apple IIgs; the launch's <c>model</c> says which ROM.
     /// </summary>
     internal const string Apple2gs = "apple2gs";
@@ -214,12 +219,13 @@ internal static class DebugMachines
         Alto => Alto,
         Ti99 => Ti99,
         Msx => Msx,
+        Tandy1000 => Tandy1000,
         null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple2gs}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", \"{Dragon}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Imsai}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", "
                 + $"\"{Atari}\", \"{AtariSt}\", \"{Lisa}\", \"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", "
-                + $"\"{Adam}\", \"{Alto}\", \"{Ti99}\" and \"{Msx}\".")
+                + $"\"{Adam}\", \"{Alto}\", \"{Ti99}\", \"{Msx}\" and \"{Tandy1000}\".")
     };
 }

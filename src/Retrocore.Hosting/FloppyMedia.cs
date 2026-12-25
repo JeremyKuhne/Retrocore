@@ -10,8 +10,8 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Puts TRS-80, Color Computer, Kaypro, Coleco Adam, TI-99/4A, Atari ST, MSX and IMSAI disk images in their drives, recording
-///  where each came from so it saves back.
+///  Puts TRS-80, Color Computer, Kaypro, Coleco Adam, TI-99/4A, Atari ST, MSX, IBM PC and IMSAI disk images in their
+///  drives, recording where each came from so it saves back.
 /// </summary>
 internal static class FloppyMedia
 {
@@ -24,20 +24,34 @@ internal static class FloppyMedia
     /// <param name="family">
     ///  Whose drive it is. Each reads HFE and the flux formats (<see cref="FluxImage"/>); a TRS-80's also reads JV1, JV3,
     ///  DMK, IMD and Teledisk, a Color Computer's or a Dragon's JVC, VDK and DMK, a Kaypro's and an Adam's raw images, IMD
-    ///  and DMK, a TI-99/4A's sector dumps and DMK, an Atari ST's ST, MSA, STX, IPF, IMD and DMK, and an MSX's sectors, IMD
-    ///  and DMK.
+    ///  and DMK, a TI-99/4A's sector dumps and DMK, an Atari ST's ST, MSA, STX, IPF, IMD and DMK, an MSX's sectors, IMD
+    ///  and DMK, and an IBM PC's raw images, DMK, IMD and Teledisk.
     /// </param>
     internal static void Insert(FloppyDrive drive, string path, FloppyFamily family)
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
         string extension = Path.GetExtension(full);
-        (FloppyDisk disk, string format) = FluxImage.Read(bytes, extension) ?? Sectors();
+        (FloppyDisk disk, string format) = Read(bytes, extension, family);
         drive.Eject();
         MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), own);
         drive.Insert(disk, full, format);
+    }
 
-        (FloppyDisk, string) Sectors() => family switch
+    /// <summary>
+    ///  Gets the cylinders a disk image has, to choose a drive that reads it.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <param name="family">Whose drive it is.</param>
+    /// <returns>The cylinders.</returns>
+    internal static int Cylinders(string path, FloppyFamily family)
+    {
+        string full = Path.GetFullPath(path);
+        return Read(KryoFluxImage.ReadFile(full, out _), Path.GetExtension(full), family).Disk.Cylinders;
+    }
+
+    private static (FloppyDisk Disk, string Format) Read(byte[] bytes, string extension, FloppyFamily family) =>
+        FluxImage.Read(bytes, extension) ?? family switch
         {
             FloppyFamily.Coco => Trs80DiskImage.ReadCoco(bytes, extension),
             FloppyFamily.Kaypro => Trs80DiskImage.ReadKaypro(bytes, extension),
@@ -45,9 +59,9 @@ internal static class FloppyMedia
             FloppyFamily.Ti99 => Trs80DiskImage.ReadTi99(bytes, extension),
             FloppyFamily.AtariSt => Trs80DiskImage.ReadAtariSt(bytes, extension),
             FloppyFamily.Msx => Trs80DiskImage.ReadMsx(bytes, extension),
+            FloppyFamily.Pc => Trs80DiskImage.ReadPc(bytes, extension),
             _ => Trs80DiskImage.Read(bytes, extension)
         };
-    }
 
     /// <summary>
     ///  Inserts a disk image in an IMSAI's drive, as <see cref="Insert(FloppyDrive, string, FloppyFamily)"/> does: an

@@ -382,6 +382,24 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  An IBM PC's disk that a Tandy 1000 reads starts one: MS-DOS's by its file system, and one that says nothing of itself
+    ///  by its length.
+    /// </summary>
+    [TestMethod]
+    public void ATandyTakesIbmPcDisks()
+    {
+        byte[] dos = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-720"), ".img");
+        StartFile.Best(Write("dos.img", dos))?.Machine.Id.Should().Be("tandy1000");
+        StartFile.Best(Write("booter.img", new byte[360 * 1024]))?.Machine.Id.Should().Be("tandy1000");
+        byte[] high = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-1440"), ".img");
+        StartFile.Best(Write("high.img", high))?.Machine.Id.Should().NotBe("tandy1000");
+        StartFile.Best(Write("dos.td0", TelediskTests.PackedDisk(dos)))?.Machine.Id.Should().Be("tandy1000");
+        byte[] packed = TelediskTests.PackedDisk(high);
+        packed.Length.Should().BeLessThan(737_280);
+        StartFile.Best(Write("high.td0", packed))?.Machine.Id.Should().NotBe("tandy1000");
+    }
+
+    /// <summary>
     ///  An MSX's tape and cartridge are told from other machines' by how they start.
     /// </summary>
     [TestMethod]

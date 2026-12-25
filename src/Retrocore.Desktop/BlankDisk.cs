@@ -57,6 +57,7 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
                 : ["atari", "mydos"],
             "atarist" => ["atarist", "atarist-360"],
             "msx" => ["msx", "msx-360"],
+            "tandy1000" => info.FloppySize == FloppySize.Inch35 ? ["msdos-720"] : ["msdos", "msdos-180", "msdos-320", "msdos-160"],
             "bbc" => ["acorn"],
             "coco" => ["rsdos", "os9", "os9-180", "os9-360", "os9-720"],
             "dragon" => ["dragondos", "dragondos-360", "dragondos-720", "os9-180", "os9-360", "os9-720"],

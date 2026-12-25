@@ -5,12 +5,13 @@
 using Avalonia.Input;
 using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Tandy1000;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The Apple IIgs's, the Macintosh's or the Atari ST's keys, or the Alto's keyset's, the screen holds down: by a key of
-///  the host's while it is down, or, for Caps Lock, from one press to the next.
+///  The Apple IIgs's, the Macintosh's, the Atari ST's or the Tandy 1000's keys, or the Alto's keyset's, the screen holds
+///  down: by a key of the host's while it is down, or, for Caps Lock, from one press to the next.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -27,6 +28,11 @@ namespace Retrocore.Desktop;
 ///   The Atari ST's keys, as the display panel's <c>stKeys</c> have them, are the host's by their place on a United
 ///   States keyboard. Either Alt is Alternate, Page Up Help and Page Down Undo. Its Caps Lock is a key like the others,
 ///   which TOS turns over.
+///  </para>
+///  <para>
+///   The Tandy 1000's keys, as the display panel's <c>tandyKeys</c> have them, are the host's by their names. Its
+///   keyboard has the backslash and the accent on the keypad's 7 and 2, where NUM LOCK makes them digits; End and the
+///   Page keys are the keypad's 1, 9 and 3, Pause is BREAK and Scroll Lock HOLD.
 ///  </para>
 ///  <para>
 ///   The Alto's keyboard is typed, and its keyset's five keys are host keys that type nothing on it, as the display
@@ -231,6 +237,107 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.NumPad9] = StKey.Keypad9
     };
 
+    private static readonly Dictionary<PhysicalKey, Tandy1000Key> s_tandy1000 = new()
+    {
+        [PhysicalKey.Escape] = Tandy1000Key.Escape,
+        [PhysicalKey.Digit0] = Tandy1000Key.D0,
+        [PhysicalKey.Digit1] = Tandy1000Key.D1,
+        [PhysicalKey.Digit2] = Tandy1000Key.D2,
+        [PhysicalKey.Digit3] = Tandy1000Key.D3,
+        [PhysicalKey.Digit4] = Tandy1000Key.D4,
+        [PhysicalKey.Digit5] = Tandy1000Key.D5,
+        [PhysicalKey.Digit6] = Tandy1000Key.D6,
+        [PhysicalKey.Digit7] = Tandy1000Key.D7,
+        [PhysicalKey.Digit8] = Tandy1000Key.D8,
+        [PhysicalKey.Digit9] = Tandy1000Key.D9,
+        [PhysicalKey.Minus] = Tandy1000Key.Minus,
+        [PhysicalKey.Equal] = Tandy1000Key.EqualSign,
+        [PhysicalKey.Backspace] = Tandy1000Key.Backspace,
+        [PhysicalKey.Tab] = Tandy1000Key.Tab,
+        [PhysicalKey.A] = Tandy1000Key.A,
+        [PhysicalKey.B] = Tandy1000Key.B,
+        [PhysicalKey.C] = Tandy1000Key.C,
+        [PhysicalKey.D] = Tandy1000Key.D,
+        [PhysicalKey.E] = Tandy1000Key.E,
+        [PhysicalKey.F] = Tandy1000Key.F,
+        [PhysicalKey.G] = Tandy1000Key.G,
+        [PhysicalKey.H] = Tandy1000Key.H,
+        [PhysicalKey.I] = Tandy1000Key.I,
+        [PhysicalKey.J] = Tandy1000Key.J,
+        [PhysicalKey.K] = Tandy1000Key.K,
+        [PhysicalKey.L] = Tandy1000Key.L,
+        [PhysicalKey.M] = Tandy1000Key.M,
+        [PhysicalKey.N] = Tandy1000Key.N,
+        [PhysicalKey.O] = Tandy1000Key.O,
+        [PhysicalKey.P] = Tandy1000Key.P,
+        [PhysicalKey.Q] = Tandy1000Key.Q,
+        [PhysicalKey.R] = Tandy1000Key.R,
+        [PhysicalKey.S] = Tandy1000Key.S,
+        [PhysicalKey.T] = Tandy1000Key.T,
+        [PhysicalKey.U] = Tandy1000Key.U,
+        [PhysicalKey.V] = Tandy1000Key.V,
+        [PhysicalKey.W] = Tandy1000Key.W,
+        [PhysicalKey.X] = Tandy1000Key.X,
+        [PhysicalKey.Y] = Tandy1000Key.Y,
+        [PhysicalKey.Z] = Tandy1000Key.Z,
+        [PhysicalKey.BracketLeft] = Tandy1000Key.LeftBracket,
+        [PhysicalKey.BracketRight] = Tandy1000Key.RightBracket,
+        [PhysicalKey.Enter] = Tandy1000Key.Enter,
+        [PhysicalKey.ControlLeft] = Tandy1000Key.Control,
+        [PhysicalKey.ControlRight] = Tandy1000Key.Control,
+        [PhysicalKey.Semicolon] = Tandy1000Key.Semicolon,
+        [PhysicalKey.Quote] = Tandy1000Key.Quote,
+        [PhysicalKey.Comma] = Tandy1000Key.Comma,
+        [PhysicalKey.Period] = Tandy1000Key.Period,
+        [PhysicalKey.Slash] = Tandy1000Key.Slash,
+        [PhysicalKey.ShiftLeft] = Tandy1000Key.LeftShift,
+        [PhysicalKey.ShiftRight] = Tandy1000Key.RightShift,
+        [PhysicalKey.AltLeft] = Tandy1000Key.Alt,
+        [PhysicalKey.AltRight] = Tandy1000Key.Alt,
+        [PhysicalKey.Space] = Tandy1000Key.Space,
+        [PhysicalKey.CapsLock] = Tandy1000Key.CapsLock,
+        [PhysicalKey.F1] = Tandy1000Key.F1,
+        [PhysicalKey.F2] = Tandy1000Key.F2,
+        [PhysicalKey.F3] = Tandy1000Key.F3,
+        [PhysicalKey.F4] = Tandy1000Key.F4,
+        [PhysicalKey.F5] = Tandy1000Key.F5,
+        [PhysicalKey.F6] = Tandy1000Key.F6,
+        [PhysicalKey.F7] = Tandy1000Key.F7,
+        [PhysicalKey.F8] = Tandy1000Key.F8,
+        [PhysicalKey.F9] = Tandy1000Key.F9,
+        [PhysicalKey.F10] = Tandy1000Key.F10,
+        [PhysicalKey.F11] = Tandy1000Key.F11,
+        [PhysicalKey.F12] = Tandy1000Key.F12,
+        [PhysicalKey.NumLock] = Tandy1000Key.NumLock,
+        [PhysicalKey.ScrollLock] = Tandy1000Key.Hold,
+        [PhysicalKey.Pause] = Tandy1000Key.Break,
+        [PhysicalKey.PrintScreen] = Tandy1000Key.Print,
+        [PhysicalKey.Insert] = Tandy1000Key.Insert,
+        [PhysicalKey.Delete] = Tandy1000Key.Delete,
+        [PhysicalKey.Home] = Tandy1000Key.Home,
+        [PhysicalKey.End] = Tandy1000Key.Keypad1,
+        [PhysicalKey.PageUp] = Tandy1000Key.Keypad9,
+        [PhysicalKey.PageDown] = Tandy1000Key.Keypad3,
+        [PhysicalKey.ArrowUp] = Tandy1000Key.Up,
+        [PhysicalKey.ArrowDown] = Tandy1000Key.Down,
+        [PhysicalKey.ArrowLeft] = Tandy1000Key.Left,
+        [PhysicalKey.ArrowRight] = Tandy1000Key.Right,
+        [PhysicalKey.Backslash] = Tandy1000Key.Keypad7,
+        [PhysicalKey.Backquote] = Tandy1000Key.Keypad2,
+        [PhysicalKey.NumPad0] = Tandy1000Key.Keypad0,
+        [PhysicalKey.NumPad1] = Tandy1000Key.Keypad1,
+        [PhysicalKey.NumPad2] = Tandy1000Key.Keypad2,
+        [PhysicalKey.NumPad3] = Tandy1000Key.Keypad3,
+        [PhysicalKey.NumPad4] = Tandy1000Key.Keypad4,
+        [PhysicalKey.NumPad5] = Tandy1000Key.Keypad5,
+        [PhysicalKey.NumPad6] = Tandy1000Key.Keypad6,
+        [PhysicalKey.NumPad7] = Tandy1000Key.Keypad7,
+        [PhysicalKey.NumPad8] = Tandy1000Key.Keypad8,
+        [PhysicalKey.NumPad9] = Tandy1000Key.Keypad9,
+        [PhysicalKey.NumPadDecimal] = Tandy1000Key.KeypadPeriod,
+        [PhysicalKey.NumPadEnter] = Tandy1000Key.KeypadEnter
+    };
+
     private static readonly Dictionary<PhysicalKey, byte> s_altoKeyset = new()
     {
         [PhysicalKey.Home] = 0,
@@ -249,12 +356,12 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// </summary>
     /// <param name="key">The host's key.</param>
     /// <param name="machine">
-    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>alto</c> or a Macintosh's such as <c>mac128k</c>.
+    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>tandy1000</c>, <c>alto</c> or a Macintosh's such as <c>mac128k</c>.
     /// </param>
     /// <returns>Whether the machine has the key.</returns>
     internal bool Press(PhysicalKey key, string machine)
     {
-        if (key == PhysicalKey.CapsLock && machine is not ("atarist" or "alto"))
+        if (key == PhysicalKey.CapsLock && machine is not ("atarist" or "tandy1000" or "alto"))
         {
             if (_capsLockDown) { return true; }
             _capsLockDown = true;
@@ -274,6 +381,11 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     {
         if (machine == "alto") { return s_altoKeyset.TryGetValue(key, out byte keyset) ? keyset : null; }
         if (machine == "atarist") { return s_atariSt.TryGetValue(key, out StKey st) ? (byte)st : null; }
+        if (machine == "tandy1000")
+        {
+            return s_tandy1000.TryGetValue(key, out Tandy1000Key tandy) ? (byte)tandy : null;
+        }
+
         if (!s_codes.TryGetValue(key, out byte code)) { return null; }
         if (machine == "apple2gs" || (machine == "macse" && key == PhysicalKey.ControlRight)) { return code; }
         if (s_macintosh.TryGetValue(key, out byte other)) { return other; }

@@ -107,6 +107,16 @@ internal static class KeyShortcuts
             .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
+        "tandy1000" =>
+        [
+            new("F1 to F12", "F1 to F12"),
+            new("Pause", "BREAK, which stops a program with Ctrl"),
+            new("Scroll Lock", "HOLD"),
+            new("Backslash, `", "\\ and `, the keypad's 7 and 2"),
+            new("Shift+keypad 4, 8", "4 and 8; alone they are | and ~"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
+        ],
         "alto" =>
         [
             new("Ctrl+Letter", "Control character"),

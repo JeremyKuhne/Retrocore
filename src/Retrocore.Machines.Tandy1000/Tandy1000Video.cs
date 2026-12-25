@@ -161,9 +161,13 @@ public sealed class Tandy1000Video : IVideoSource
     /// <inheritdoc/>
     public int Height => FrameHeight;
 
+    /// <summary>
+    ///  Dots in a frame, at 14.31818 MHz.
+    /// </summary>
+    public const int DotsPerFrame = Tandy1000Timing.DotsPerLine * Tandy1000Timing.LinesPerFrame;
+
     /// <inheritdoc/>
-    public int CyclesPerFrame =>
-        Tandy1000Timing.DotsPerLine * Tandy1000Timing.LinesPerFrame / DotsPerClock;
+    public int CyclesPerFrame => DotsPerFrame / DotsPerClock;
 
     /// <summary>
     ///  Gets or sets the dots of a CPU clock, which the 1000 SX's port <c>62h</c> changes.

@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -165,7 +166,7 @@ internal sealed class MediaImage
             throw new InvalidDataException($"{file.Name} is larger than the 288 MB opened here.");
         }
 
-        return Of(File.ReadAllBytes(path));
+        return Of(KryoFluxImage.ReadFile(path));
 
         MediaImage Of(byte[] bytes) => new(file.Name, path, bytes, file.Extension, () => Open(path));
     }

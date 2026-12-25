@@ -5,6 +5,7 @@
 using System.Globalization;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Debug;
@@ -24,7 +25,7 @@ internal static class MediaSectorCommands
     /// <returns>The exit code.</returns>
     internal static int List(string image, int? number, TextWriter output, TextWriter error)
     {
-        RawDisk disk = Open(image, File.ReadAllBytes(image), number, error);
+        RawDisk disk = Open(image, KryoFluxImage.ReadFile(image), number, error);
         string only = disk.CanWrite ? "" : ", only read";
         output.WriteLine($"{disk.Format}, {disk.Sectors.Count:N0} {disk.Unit}s, {disk.Capacity:N0} bytes{only}");
         if (disk.Sectors.Count == 0)
@@ -66,7 +67,7 @@ internal static class MediaSectorCommands
     /// <returns>The exit code.</returns>
     internal static int Read(string image, int? number, string sector, string? target, bool overwrite, TextWriter output, TextWriter error)
     {
-        RawDisk disk = Open(image, File.ReadAllBytes(image), number, error);
+        RawDisk disk = Open(image, KryoFluxImage.ReadFile(image), number, error);
         int index = Find(disk, sector);
         byte[] bytes = disk.ReadSector(index);
         string? problem = disk.Sectors[index].Problem;

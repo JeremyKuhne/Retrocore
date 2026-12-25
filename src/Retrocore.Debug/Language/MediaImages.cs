@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using Touki;
 
@@ -329,16 +330,19 @@ internal sealed partial class MediaImages : DisposableBase
             throw new InvalidDataException($"{file.Name} is larger than the 288 MB opened here.");
         }
 
-        if (there is not null && there.Modified == file.LastWriteTimeUtc && there.Length == file.Length)
+        // A KryoFlux disk's tracks are a file each.
+        IReadOnlyList<FileInfo> files = KryoFluxImage.Files(path);
+        (DateTime modified, long length) = (files.Max(track => track.LastWriteTimeUtc), files.Sum(track => track.Length));
+        if (there is not null && there.Modified == modified && there.Length == length)
         {
             return there;
         }
 
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes = KryoFluxImage.ReadFile(path);
 
         // What was undone and can be made again is of the file as it was.
         if (edit is not null && !edit.IsOf(bytes)) { _edits.Remove(path); }
-        return _open[path] = new(path, file.LastWriteTimeUtc, file.Length, bytes, MediaRecognizer.Read(bytes, file.Extension));
+        return _open[path] = new(path, modified, length, bytes, MediaRecognizer.Read(bytes, file.Extension));
     }
 
     private static IMediaVolume Volume(OpenMediaImage image, JsonObject parameters)

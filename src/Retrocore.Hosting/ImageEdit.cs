@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Floppy;
+
 namespace Retrocore.Hosting;
 
 /// <summary>
@@ -161,7 +163,7 @@ internal sealed class ImageEdit
 
     /// <summary>
     ///  Refuses an image that a save may not write: a read-only one, or one in a library or cache that is, or a drive's
-    ///  disk that cannot be replaced.
+    ///  disk that cannot be replaced, or a KryoFlux disk's track, whose image here is of all the disk's files.
     /// </summary>
     /// <exception cref="IOException">It may not be written.</exception>
     internal void CheckWritable()
@@ -170,6 +172,11 @@ internal sealed class ImageEdit
         {
             if (drive.WhyFixed() is { } reason) { throw new IOException(reason); }
             return;
+        }
+
+        if (KryoFluxImage.IsTrack(Path) && KryoFluxImage.IsKryoFlux(Bytes))
+        {
+            throw new IOException($"{Name} is a track of a disk that a KryoFlux read, which is only read.");
         }
 
         if (MediaActions.IsReadOnlyImage(Path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(Path)))

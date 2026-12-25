@@ -67,7 +67,7 @@ public sealed class CpmVolume
         }
 
         CpmVolume volume;
-        bool raw = kind is not (".jv1" or ".jv3" or ".dmk" or ".imd" or ".td0" or ".a2r" or ".scp");
+        bool raw = kind is not (".jv1" or ".jv3" or ".dmk" or ".imd" or ".td0" or ".a2r" or ".scp") && !KryoFluxImage.IsKryoFlux(bytes);
         if (raw && bytes.Length == CpmSectorOrder.SoftCardBytes)
         {
             volume = new("SoftCard", CpmSectorOrder.SoftCard(bytes), CpmGeometry.SoftCard, records =>

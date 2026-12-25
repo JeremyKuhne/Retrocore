@@ -44,7 +44,8 @@ internal sealed partial class PcDebugTarget
     ///  </para>
     ///  <para>
     ///   The printer is on the monochrome adapter's port, or on a Printer Adapter in a machine with another display
-    ///   adapter. A Game Control Adapter has the joysticks.
+    ///   adapter. A Game Control Adapter has the joysticks, and an Asynchronous Communications Adapter
+    ///   the serial port.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -61,6 +62,7 @@ internal sealed partial class PcDebugTarget
             Adapter = PcLaunch.AdapterOf(args),
             HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
             HasGameAdapter = true,
+            HasSerialAdapter = true,
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
             EgaMonitor = PcLaunch.MonitorOf(args)
         };

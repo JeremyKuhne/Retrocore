@@ -77,6 +77,12 @@ public sealed class PcMachine
             cards.Add(Game);
         }
 
+        if (options.HasSerialAdapter)
+        {
+            Serial = new();
+            cards.Add(Serial);
+        }
+
         Bus = new(roms, options, [.. cards]);
 
         Processor = new(I8086Model.I8088, Bus);
@@ -123,10 +129,19 @@ public sealed class PcMachine
     public PcGameAdapter? Game { get; }
 
     /// <summary>
-    ///  Gets the diskette drives, and the printer port.
+    ///  Gets the serial port's card, or null when the machine has none.
+    /// </summary>
+    public PcSerialAdapter? Serial { get; }
+
+    /// <summary>
+    ///  Gets the diskette drives, and the printer and serial ports.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
-        [.. Bus.Diskettes.Slots, .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : []];
+    [
+        .. Bus.Diskettes.Slots,
+        .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : [],
+        .. Serial is { } serial ? (IDevice[])[serial.Device] : []
+    ];
 
     /// <summary>
     ///  Runs one clock.

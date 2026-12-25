@@ -60,6 +60,7 @@ internal sealed partial class AtDebugTarget
             Adapter = PcLaunch.AdapterOf(args),
             HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
             HasGameAdapter = true,
+            HasSerialAdapter = true,
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
             EgaMonitor = PcLaunch.MonitorOf(args)
         };

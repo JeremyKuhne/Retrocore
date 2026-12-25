@@ -116,6 +116,16 @@ centered without a controller. With `controllers` `false`, neither is until the 
 The PC knows of them only by how long they take: a program fires the adapter with a write to `201h` and counts until
 each axis's bit falls. In BASIC, `STICK(0)` to `STICK(3)` give the positions, and `STRIG` the buttons after `STRIG ON`.
 
+## The serial port
+
+COM1 is an output device, `serial`: what it sends goes to the file that **Record** names, and is held until there is one.
+It takes what the host sends, a file or what is typed in its terminal, at the rate and format that the program set, each
+character once the last has been read. The far end is always ready, so CTS, DSR and the carrier are on. There is no modem,
+no mouse and no second port yet.
+
+DOS sends there with `COPY FILE.TXT COM1:`, after `MODE COM1:9600,N,8,1`, and Advanced BASIC with `OPEN "COM1:9600,N,8,1"
+AS #1`.
+
 ## Debugging
 
 The debugger steps, steps over and steps out of 8088 code, shows CS, DS, ES, SS and the flags, and follows calls near and
@@ -132,7 +142,7 @@ From the schematics of the 64/256K board and of the adapters.
 | Memory | RAM from 0. Cassette BASIC is at `F6000h` and the BIOS at `FE000h` | `PcBus` |
 | 8237 | Channel 0 refreshes memory, 2 is the diskette's; 1 and 3 are free. Page registers at `81h` to `83h` | `Dma8237`, `PcBus` |
 | 8253 | At a quarter of the CPU's clock: counter 0 the tick on IRQ 0, 1 the refresh, 2 the speaker and the cassette | `Pit8253`, `PcBus` |
-| 8259 | IRQ 0 the timer, 1 the keyboard, 6 the diskette, 7 the printer | `Pic8259` |
+| 8259 | IRQ 0 the timer, 1 the keyboard, 4 the serial port, 6 the diskette, 7 the printer | `Pic8259` |
 | 8255 | Port A the keyboard's code or the first switches, B the board's controls, C the second switches and inputs | `Ppi8255`, `PcBus`, `PcSwitches` |
 | Keyboard | 83 keys, with its own processor, buffer and repeat | `PcKeyboard`, `PcTyping` |
 | Speaker | Counter 2 and port B's bit 1 | `PcSpeaker` |
@@ -140,6 +150,7 @@ From the schematics of the 64/256K board and of the adapters.
 | CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |
 | EGA | Four planes of 16 to 64 KB, its BIOS at `C0000h`, ports `3C0h` to `3CFh` and `3B0h` or `3D0h`, IRQ 2 | `Ega`, `EgaMemory`, `EgaCrtc` |
 | MDA | A 6845, 4 KB at `B0000h`, ports `3B0h` to `3BFh`, `3BCh` to `3BEh` the printer's | `Mda`, `PcPrinterPort` |
+| Asynchronous Communications Adapter | A serial port at `3F8h` on IRQ 4, which DOS calls COM1 | `Ins8250`, `PcSerialAdapter` |
 | Game Control Adapter | Two joysticks at `201h`: four one-shots of 24 to 1,124 µs, and four buttons | `PcGameAdapter` |
 | Printer Adapter | A printer port at `378h`, in a PC without an MDA | `PcPrinterAdapter`, `PcPrinterPort` |
 

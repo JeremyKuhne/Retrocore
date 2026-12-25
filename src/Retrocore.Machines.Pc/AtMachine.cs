@@ -74,6 +74,12 @@ public sealed class AtMachine
             cards.Add(Game);
         }
 
+        if (options.HasSerialAdapter)
+        {
+            Serial = new();
+            cards.Add(Serial);
+        }
+
         Bus = new(roms, options, [.. cards]);
 
         Processor = new(Bus);
@@ -125,13 +131,19 @@ public sealed class AtMachine
     public PcGameAdapter? Game { get; }
 
     /// <summary>
-    ///  Gets the diskette drives and the places for fixed disks.
+    ///  Gets the serial port's card, or null when the machine has none.
+    /// </summary>
+    public PcSerialAdapter? Serial { get; }
+
+    /// <summary>
+    ///  Gets the diskette drives, the places for fixed disks, and the printer and serial ports.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
         .. Bus.Diskettes.Slots,
         .. Bus.FixedDisks.Drives,
-        .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : []
+        .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : [],
+        .. Serial is { } serial ? (IDevice[])[serial.Device] : []
     ];
 
     /// <summary>

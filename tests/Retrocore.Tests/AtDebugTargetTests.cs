@@ -43,6 +43,7 @@ public sealed class AtDebugTargetTests
                 ("hardDisk0", "none"),
                 ("hardDisk1", "none"),
                 ("printer", "none"),
+                ("serial", "COM1, to a ready device"),
                 ("video", "Color/Graphics Monitor Adapter"),
                 ("sound", "speaker"),
                 ("joysticks", "controllers off; first not plugged in, second not plugged in"));
@@ -81,6 +82,7 @@ public sealed class AtDebugTargetTests
             ("hardDisk0", "c.img"),
             ("hardDisk1", "none"),
             ("printer", "Epson MX-80"),
+            ("serial", "COM1, to a ready device"),
             ("video", "Enhanced Graphics Adapter, 256 KB, 5154 enhanced color display"),
             ("sound", "off"),
             ("joysticks", "controllers off; first not plugged in, second not plugged in"));
@@ -89,7 +91,12 @@ public sealed class AtDebugTargetTests
         all.Regions.Should().Contain(new DebugRegion("Extended memory", 0x10_0000, 0x10_0000, "ram"));
         all.FastDisk.Should().BeFalse();
         all.Machine.ClockHertz.Should().Be(8_000_000);
-        all.InstalledDevices.Select(device => device.Info.Name).Should().Equal("Drive A", "Fixed disk 0", "Fixed disk 1", "Epson MX-80");
+        all.InstalledDevices.Select(device => device.Info.Name).Should().Equal(
+            "Drive A",
+            "Fixed disk 0",
+            "Fixed disk 1",
+            "Epson MX-80",
+            "Serial port (COM1)");
     }
 
     /// <summary>

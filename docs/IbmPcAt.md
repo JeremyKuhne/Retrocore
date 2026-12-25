@@ -61,6 +61,8 @@ The keys are [the PC's](IbmPc.md#the-keyboard-and-joysticks). The AT's keyboard 
 which only the `ibmpc/key` request holds, with `code` 84. The joysticks are the PC's too, and the AT's BIOS reads them
 for a program with `INT 15h` and AH `84h`.
 
+[The serial port](IbmPc.md#the-serial-port) is the PC's as well.
+
 ## Debugging
 
 The debugger steps, steps over and steps out of 80286 code, and shows the PC's registers and the machine status word.
@@ -84,7 +86,7 @@ From IBM's *Technical Reference* for the board, and *Options and Adapters* for t
 | Memory | RAM from 0 and from `100000h`, 64 KB of ROM at `F0000h` and again at `FF0000h` | `AtBus` |
 | 8237s | Two, at half the CPU's clock: channel 2 is the diskette's, and the others are free | `Dma8237`, `AtBus` |
 | 8254 | The tick on IRQ 0, the refresh and the speaker | `Pit8253`, `AtBus` |
-| 8259s | Two: IRQ 0 the timer, 1 the keyboard, 2 the second one's 8 to 15, 6 the diskette, 8 the clock, 14 the fixed disk | `Pic8259` |
+| 8259s | Two: IRQ 0 the timer, 1 the keyboard, 2 the second one's 8 to 15, 4 the serial port, 6 the diskette, 7 the printer, 8 the clock, 14 the fixed disk | `Pic8259` |
 | MC146818 | The clock and 64 bytes of memory, at `70h` and `71h` | `Mc146818`, `AtConfiguration` |
 | 8042 | The keyboard's codes, turned into the PC's, the processor's RESET and the gate of address line 20, at `60h` and `64h` | `AtKeyboardController` |
 | Keyboard | 84 keys, with commands from the 8042 and a repeat that programs set | `AtKeyboard` |
@@ -100,7 +102,7 @@ memory that it was asked to, and goes on where the program says.
 
 The fixed disks have the times that IBM gives for its 20 MB drive, and an interleave of 3.
 
-What isn't there: the 80287, the serial port, parity errors, and the 101-key keyboard of the last models.
+What isn't there: the 80287, parity errors, and the 101-key keyboard of the last models.
 The machine hasn't been compared with a real AT or with another emulator of one.
 
 ## Documents

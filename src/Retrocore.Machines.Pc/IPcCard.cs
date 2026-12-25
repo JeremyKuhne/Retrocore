@@ -27,7 +27,8 @@ public interface IPcCard
     bool IsReady { get; }
 
     /// <summary>
-    ///  Gets the channel's interrupt lines that the card asks on, a bit to a line: bit 2 for IRQ 2, or bit 7 for IRQ 7.
+    ///  Gets the channel's interrupt lines that the card asks on, a bit to a line: bit 2 for IRQ 2, bit 4 for IRQ 4,
+    ///  or bit 7 for IRQ 7.
     /// </summary>
     int InterruptRequests => 0;
 

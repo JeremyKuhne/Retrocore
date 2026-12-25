@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.S100;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -30,15 +32,20 @@ internal sealed class AltairBasicSession
     }
 
     private AltairBasicSession(AltairConsole console, ushort switches)
-    {
-        Machine = new(new AltairConfiguration
+        : this(new AltairMachine(new AltairConfiguration
         {
             RamKilobytes = 32,
             Console = console,
             Switches = switches,
             UpperCase = true
-        });
+        }))
+    {
+    }
 
+    private AltairBasicSession(AltairMachine machine)
+    {
+        Machine = machine;
+        AltairConsole console = machine.Configuration.Console;
         ISerialLine line = console == AltairConsole.Sio
             ? Machine.Bus.Sio ?? throw new InvalidOperationException("The 88-SIO is missing.")
             : Machine.Bus.SerialA;
@@ -118,10 +125,34 @@ internal sealed class AltairBasicSession
             ?? throw new InvalidOperationException("The 88-ACR is missing.");
 
         cassette.Play(tape, "tape");
-        int character = AltairTiming.CyclesPerCharacter(AltairBus.CassetteBaudRate);
-        session.Machine.Run((ulong)(((long)tape.Length * character) + AltairTiming.ClockHertz));
+        session.RunTape(tape.Length);
         return session;
     }
+
+    /// <summary>
+    ///  Loads a MITS tape as a launch with only the tape does, through MBL, and runs until it has played.
+    /// </summary>
+    /// <param name="path">The tape.</param>
+    /// <param name="console">The launch's <c>console</c>.</param>
+    /// <returns>The session, with BASIC asking its first question.</returns>
+    internal static AltairBasicSession FromTapeLaunch(string path, string console)
+    {
+        AltairBasicSession session = new(AltairDebugTarget.Launch(new JsonObject
+        {
+            ["cassette"] = path,
+            ["console"] = console,
+            ["ramKilobytes"] = 32,
+            ["upperCase"] = true,
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Altair")
+        }).Machine);
+
+        session.RunTape((int)new FileInfo(path).Length);
+        return session;
+    }
+
+    private void RunTape(int length) => Machine.Run(
+        (ulong)(((long)length * AltairTiming.CyclesPerCharacter(AltairBus.CassetteBaudRate)) + AltairTiming.ClockHertz));
 
     /// <summary>
     ///  Gets the machine.

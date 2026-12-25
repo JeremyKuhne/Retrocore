@@ -914,6 +914,12 @@ internal static class MachineCatalog
                     new("None", Value: false),
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
+                new("startProm", "Starts at",
+                [
+                    new("Automatic", "auto", "DBL with the disk controller, MBL with a tape alone, or empty RAM"),
+                    new("DBL", "dbl", "MITS's disk boot loader, at $FF00"),
+                    new("MBL", "mbl", "MITS's tape loader, at $FE00, with the switches set for the 88-ACR"),
+                ], "auto"),
                 .. s_c700Printing,
             ]),
         new("imsai", "IMSAI 8080", "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
@@ -1108,7 +1114,7 @@ internal static class MachineCatalog
         ["stacy"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["atariste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["megaste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
-        ["altair"] = new(["dsk"], [], [], []),
+        ["altair"] = new(["dsk"], ["tap"], [], []),
         ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
@@ -1309,7 +1315,8 @@ internal static class MachineCatalog
                     _ => "the cassette player",
                 };
 
-                choices.Add(new(StartKind.Tape, "A tape", $"Puts it in {player}", media.Tapes));
+                string detail = kind == "altair" ? "Loads it with MBL, MITS's tape loader" : $"Puts it in {player}";
+                choices.Add(new(StartKind.Tape, "A tape", detail, media.Tapes));
             }
         }
 

@@ -4,6 +4,7 @@
 
 using Retrocore.Media.Atari;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Lisa;
 
 namespace Retrocore.Media.Volumes;
 
@@ -101,15 +102,19 @@ public static class ImageFormatter
         {
             // Without sectors there is no size to keep, so the disk is the usual one. An Atari's first three sectors can be
             // half as long as the rest, so a size that is no whole number of K goes up to one, and the disk that is made
-            // says whether it was right.
-            kilobytes = capacity is { } bytes ? (int)((bytes + 1023) / 1024) : sizes.Usual;
+            // says whether it was right. A ProFile's size is without its tags.
+            long? held = target.Container is MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy
+                ? capacity / (ProFileImage.TagSize + LisaDisk.PageSize) * LisaDisk.PageSize
+                : capacity;
+
+            kilobytes = held is { } bytes ? (int)((bytes + 1023) / 1024) : sizes.Usual;
             if (kilobytes < sizes.Least || kilobytes > sizes.Most) { return null; }
         }
 
         // The image's own extension first: it says the order of a disk's sectors, which nothing in one of an empty disk does.
         foreach (string extension in kind.Extensions.OrderBy(extension => extension != target.Extension))
         {
-            if (FormatTarget.ContainerOf(extension) != target.Container) { continue; }
+            if (FormatTarget.ContainerOf(kind, extension) != target.Container) { continue; }
             if (extension is ".dsk" or ".do" && kilobytes > DiskBlocks.DiskSize / 1024) { continue; }
             if (extension == ".woz" && kilobytes is { } size && !NewImage.IsWozSize(size)) { continue; }
             byte[] made = NewImage.Create(kind, extension, name, kilobytes, system);

@@ -231,8 +231,15 @@ public static class TextConversion
                     AfterEnd(from, file, program, contents));
         }
 
-        // ProDOS keeps Pascal's text files as Pascal does.
-        if (FilePreview.IsPascalText(from, file) && family is TextFamily.ProDos or TextFamily.Pascal) { return null; }
+        // ProDOS keeps Pascal's text files as Pascal does. A Lisa's say what they are only by their names.
+        if (FilePreview.IsPascalText(from, file) && family is TextFamily.ProDos or TextFamily.Pascal)
+        {
+            if (to == "Lisa" && EndsWith(name, ".txt")) { name = name[..^".txt".Length]; }
+            return from == "Lisa" && family == TextFamily.ProDos
+                ? new(name, contents, "$03")
+                : to == "Lisa" && !EndsWith(name, ".TEXT") ? new($"{name}.TEXT", contents) : null;
+        }
+
         return Plain(from, file, contents) is { } text ? AsText(to, family, name, text, Inverse(from, contents) ?? LeavesOut(file)) : null;
     }
 
@@ -324,7 +331,7 @@ public static class TextConversion
     {
         "DOS 3.2" or "DOS 3.3" => TextFamily.Dos,
         "ProDOS" or "SOS" => TextFamily.ProDos,
-        "Apple Pascal" => TextFamily.Pascal,
+        "Apple Pascal" or "Lisa" => TextFamily.Pascal,
         "Alto" or "OS-9" => TextFamily.Alto,
         "FAT12" or "FAT16" => TextFamily.Gemdos,
         "MFS" or "HFS" => TextFamily.Macintosh,

@@ -137,6 +137,7 @@ internal sealed partial class CocoDebugTarget
 
         CocoDebugTarget target = Finish(args, configuration, roms, disk, disks, rs232Rom, layout);
         target.SdkRoms = directory is null;
+        if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
         return target;
     }
 

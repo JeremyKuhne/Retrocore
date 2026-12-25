@@ -78,6 +78,7 @@ internal sealed partial class Vic20DebugTarget
         };
 
         target.SetSound(args.String("sound") ?? "speaker");
+        if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
 
         // BASIC's addresses, so a basic launch knows where BASIC's prompt and statements are before the session adds
         // the SDK's modules.

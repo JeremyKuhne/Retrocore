@@ -43,7 +43,7 @@ B. It reads floppies only, and has nothing that could start an `executable`.
 | `time` | The Mega ST's, STacy's and Mega STE's clock's time to start at, as an ISO 8601 date and time; the host's by default. |
 | `monitor` | `color` (the default), for the low and medium resolutions, or `monochrome`, for the high one. The STacy's own panel is `monochrome`, its default, and `color` puts a color monitor on its port. TOS reads which it is as it starts, so a change restarts the machine. |
 | `disks` | Images for drives A and B: `.st`, `.msa`, `.stx`, `.dmk`, `.imd`, or a [flux capture](DiskImages.md#flux-captures), which is only read. A `null` leaves its drive empty. |
-| `hardDisks` | Hard disks on the hard disk port, up to eight raw images of their 512-byte blocks (`.img` or `.hda`), by their controllers' numbers from 0. A `null` leaves its number's place empty. Without the option there is one empty place, number 0. |
+| `hardDisks` | Hard disks on the hard disk port, up to eight raw images of their 512-byte blocks (`.img` or `.hda`), or [CHDs](DiskImages.md#chd-images), by their controllers' numbers from 0. A `null` leaves its number's place empty. Without the option there is one empty place, number 0. |
 | `cartridge` | An image of a cartridge's ROM, up to 128 KB, high byte first. TOS looks for one at `$FA0000` as it starts, so a change asks for a reset. |
 | `executable` | A GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts. See [Programs](#programs). |
 | `programFiles` | Files to put on the disk beside the `executable`. |

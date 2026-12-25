@@ -124,8 +124,8 @@ controller is centered.
 Apple's ProFile is a 5 MB hard disk, cabled to a ProFile interface card in one of the four slots. SOS reaches it through
 the `.PROFILE` driver in `SOS.DRIVER`; the System Utilities disk's copy is configured for slot 4, so a card there (the
 launch's `proFiles`, or **Add Card** in the Machine view) with an image in its ProFile works once SOS boots
-from the floppy. The boot ROM cannot boot from it. The image is a ProDOS-order (`.po` or `.hdv`) image of a SOS volume,
-up to 65535 blocks, of which `.PROFILE` as Apple shipped it uses the first 9728; the machine can write to it, and
+from the floppy. The boot ROM cannot boot from it. The image is a ProDOS-order (`.po`, `.hdv` or `.chd`) image of a SOS
+volume, up to 65535 blocks, of which `.PROFILE` as Apple shipped it uses the first 9728; the machine can write to it, and
 changes stay in memory.
 
 The card follows Apple's driver ([Sos.md](Sos.md)):

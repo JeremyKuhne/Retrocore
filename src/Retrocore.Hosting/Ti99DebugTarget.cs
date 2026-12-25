@@ -525,7 +525,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
                 + "or its ti99_fdc or ti99_4a folder, or else the SDK's build of it; or, for four drives in double "
                 + "density, CorComp's with MAME's ti99_ccdcc or ti99_ccfdc set or Myarc's with its ti99_ddcc1; or "
                 + "Myarc's Hard and Floppy Disk Controller with its ti99_hfdc, for hard disks WDS1-WDS3 too, from the "
-                + "launch's hardDisks (.img). Without those sets they have the SDK's build of their ROMs too.",
+                + "launch's hardDisks (.img or .chd). Without those sets they have the SDK's build of their ROMs too.",
             [
                 .. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? [],
                 .. _machine.DiskController?.HardDrives.Select(drive => drive.Id) ?? []

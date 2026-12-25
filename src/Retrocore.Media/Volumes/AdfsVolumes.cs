@@ -21,6 +21,18 @@ internal static class AdfsVolumes
     private const int MostSectors = 512 * 1024 * 1024 / AdfsDiskFormat.SectorSize;
 
     /// <summary>
+    ///  Reads a hard disk's sectors, from an image that has them in another form.
+    /// </summary>
+    /// <param name="sectors">The sectors.</param>
+    /// <param name="format">The image's format.</param>
+    /// <param name="container">Makes the image with its sectors changed.</param>
+    /// <returns>The reading, or null when it holds no such volume.</returns>
+    internal static MediaReading? Contained(byte[] sectors, string format, Func<byte[], byte[]> container) =>
+        AdfsVolume.IsVolume(sectors) && AdfsDiskFormat.Sectors(sectors) <= MostSectors
+            ? new(format, [AdfsVolume.Read(sectors, isFloppy: false, container)], [])
+            : null;
+
+    /// <summary>
     ///  Reads an image of sectors, with no header.
     /// </summary>
     /// <param name="image">The image.</param>

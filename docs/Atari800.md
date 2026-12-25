@@ -82,12 +82,12 @@ a stretch of it is taken for turbo by the halves of its pulses, which are longer
 6532 and FD1771 running the 810's firmware on a 288 rpm disk; a 1050 its own 6507, 6532 and WD2793 with the 1050's
 firmware, which also reads, writes and formats enhanced density (MFM, 26 sectors a track, 1,040 on a disk: 130 KB) and
 tells a disk's density when it goes in.
-They read and write `.atr` and `.xfd` images, and read `.atx` ones. A disk loads with its `.atr`'s lock (bit 0 of the
+They read and write `.atr` and `.xfd` images, and read `.atx` ones and [flux captures](DiskImages.md#flux-captures). A disk loads with its `.atr`'s lock (bit 0 of the
 header's flags, at offset 15, APE's read-only flag; atari800 takes any bit set there), which a save writes back, so
 locking or unlocking it is a change to save; an `.xfd` has no header, so its disk loads unlocked. A binary load file
 (`.xex`) boots from a disk, or a tape, built for it.
 
-An `.atx` image is a copy-protected disk's: it says where each sector is on its track and how it reads, so the 810 and
+An `.atx` image, or a capture, is a copy-protected disk's: it says where each sector is on its track and how it reads, so the 810 and
 1050 find its bad CRCs, its weakly recorded data, which reads differently each time, its deleted, long and missing
 sectors, and whichever of a sector's several copies comes under the head next
 ([`AtxFormat.cs`](../src/Retrocore.Media/Atari/AtxFormat.cs)). A drive at the command level gives the errors, but has no
@@ -176,7 +176,7 @@ Launch with `"machine": "atari800"`. The options:
 | `cartridge`, `rightCartridge` | A cartridge image for the left slot, which then holds no BASIC (or an XL's or XE's one slot, over its BASIC), or the 800's right slot (an 8 KB `.rom`, or a `.car` of the right-slot type). |
 | `pluggedCartridge` | A cartridge image for the slot on top of a SpartaDOS X `cartridge`. On the 400, 800 and 1200XL, `basicCartridge` puts Atari BASIC there. |
 | `diskDrives`, `diskDrive` | 0 to 4 drives, by default as many as `disks` names, or 1 for an `executable`; `atari810` (the default), `atari1050` or `sio`. |
-| `disks` | `.atr`, `.xfd` and `.atx` images, or an `.xex`, for D1: to D4:. |
+| `disks` | `.atr`, `.xfd` and `.atx` images, [flux captures](DiskImages.md#flux-captures), or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |
 | `cassette` | A `.cas` tape, a `.wav` recording of one, or an `.xex` on a tape that boots it. |
 | `boot` | Whether the machine boots the `cassette` when it is powered on, as holding START and then pressing RETURN does; off by default. |

@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Hosting;
 
@@ -60,8 +61,8 @@ internal static class Apple2Loader
     }
 
     /// <summary>
-    ///  Inserts a WOZ image, or a DOS- or ProDOS-order or 13-sector (<c>.d13</c>) sector image converted to a WOZ
-    ///  disk, in a Disk II drive, in place of any disk there.
+    ///  Inserts a WOZ image, or a flux image or a DOS- or ProDOS-order or 13-sector (<c>.d13</c>) sector image converted to a
+    ///  WOZ disk, in a Disk II drive, in place of any disk there.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -73,10 +74,10 @@ internal static class Apple2Loader
     /// <param name="path">The image's full path.</param>
     internal static void Insert(Apple2FloppyDrive drive, string path)
     {
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
         LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
         drive.Eject();
-        MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
+        MediaActions.Register(loaded.Disk, path, loaded.Codec, own);
         drive.Insert(loaded.Disk, path, loaded.Format);
     }
 

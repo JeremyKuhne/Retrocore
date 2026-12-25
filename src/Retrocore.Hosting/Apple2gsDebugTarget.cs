@@ -11,6 +11,7 @@ using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -429,7 +430,14 @@ internal sealed partial class Apple2gsDebugTarget
     // The image is read before the disk in the drive comes out, so a file that cannot be read leaves it in.
     private static void Insert(Apple2gsDisk35Drive drive, string path)
     {
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
+        if (AppleFlux.LoadDisk35(bytes, Path.GetExtension(path)) is { } flux)
+        {
+            MediaActions.Register(flux.Disk, path, codec: null, own);
+            drive.Insert(flux.Disk, path, flux.Format);
+            return;
+        }
+
         if (RecordedDisk35.IsImage(bytes))
         {
             RecordedDisk35 recorded = RecordedDisk35.Load(bytes, writable: true);
@@ -457,9 +465,9 @@ internal sealed partial class Apple2gsDebugTarget
 
     private static void Insert(Apple2gsFloppyDrive drive, string path)
     {
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
         LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
-        MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
+        MediaActions.Register(loaded.Disk, path, loaded.Codec, own);
         drive.Insert(loaded.Disk, path, loaded.Format);
     }
 

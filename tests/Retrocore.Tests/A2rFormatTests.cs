@@ -334,27 +334,6 @@ public class A2rFormatTests
         [.. disk.Track(0, 0).Select(sector =>
             $"{sector.Sector} {sector.DataAddressMark:X2} {sector.CrcError} {sector.DoubleDensity} {Convert.ToHexString(sector.Data)}")];
 
-    // An A2R 2 image: INFO, then STRM with each capture's location, type xtiming, length and loop point, then $FF.
-    private static byte[] Version2(byte driveType, params (int Location, int[] Intervals, int Revolutions)[] captures)
-    {
-        List<byte> image = [.. "A2R2"u8, 0xFF, 0x0A, 0x0D, 0x0A];
-        Chunk(image, "INFO", [1, .. Creator(), driveType, 0, 1]);
-        List<byte> stream = [];
-        foreach ((int location, int[] intervals, int revolutions) in captures)
-        {
-            byte[] data = Flux(intervals);
-            stream.Add((byte)location);
-            stream.Add(3);
-            Add32(stream, (uint)data.Length);
-            Add32(stream, (uint)(Ticks(intervals) / revolutions));
-            stream.AddRange(data);
-        }
-
-        stream.Add(0xFF);
-        Chunk(image, "STRM", stream);
-        return [.. image];
-    }
-
     // An A2R 3 image: INFO with the hard sector count, an RWCP chunk of captures each with one index time partway
     // into it, as a capture that did not start at the index has, an SLVD chunk and META.
     private static byte[] Version3(
@@ -405,33 +384,5 @@ public class A2rFormatTests
         Chunk(image, "SLVD", slvd);
         Chunk(image, "META", Encoding.UTF8.GetBytes("title\tTest\nside\tDisk 1, Side A\n"));
         return [.. image];
-    }
-
-    private static byte[] Creator() => Encoding.UTF8.GetBytes("Retrocore tests".PadRight(32));
-
-    // A byte of ticks per interval, 255 adding 255 and going on.
-    private static byte[] Flux(int[] intervals)
-    {
-        List<byte> data = [];
-        foreach (int interval in intervals)
-        {
-            int left = interval;
-            while (left >= 255)
-            {
-                data.Add(255);
-                left -= 255;
-            }
-
-            data.Add((byte)left);
-        }
-
-        return [.. data];
-    }
-
-    private static void Chunk(List<byte> image, string id, IReadOnlyCollection<byte> data)
-    {
-        image.AddRange(Encoding.ASCII.GetBytes(id));
-        Add32(image, (uint)data.Count);
-        image.AddRange(data);
     }
 }

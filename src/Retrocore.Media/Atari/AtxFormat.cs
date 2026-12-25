@@ -273,6 +273,39 @@ internal static class AtxFormat
         return bytes;
     }
 
+    /// <summary>
+    ///  Lists what a disk has that an image of it won't.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>A sentence for each.</returns>
+    internal static IEnumerable<string> Losses(FloppyDisk disk)
+    {
+        (int Cylinder, int, IReadOnlyList<FloppySector> Sectors)[] tracks = [.. disk.Tracks()];
+        int[] marks =
+        [
+            .. from track in tracks
+               where track.Sectors.Any(sector => sector.HasData && sector.DataAddressMark is not (NormalMark or DeletedMark))
+               select track.Cylinder
+        ];
+
+        if (marks.Length != 0)
+        {
+            yield return $"The data address marks $F9 and $FA on tracks {string.Join(", ", marks)}, which become deleted data's $F8.";
+        }
+
+        int[] mixed =
+        [
+            .. from track in tracks
+               where track.Sectors.Any(sector => sector.DoubleDensity != track.Sectors[0].DoubleDensity)
+               select track.Cylinder
+        ];
+
+        if (mixed.Length != 0)
+        {
+            yield return $"The density of some sectors of tracks {string.Join(", ", mixed)}, which have both and become their first sector's.";
+        }
+    }
+
     private static byte[] WriteTrack(IReadOnlyList<FloppySector> sectors, int track, int usual)
     {
         int listStart = RecordHeaderSize + TrackHeaderSize;

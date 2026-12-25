@@ -43,7 +43,7 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
             Description = "Apple 3.5 Drive: 400K and 800K disks",
             FloppySize = FloppySize.Inch35,
             Controller = "Disk port, slot 5",
-            Formats = [.. Disk35Disk.Extensions, "woz"],
+            Formats = [.. Disk35Disk.Extensions, "woz", "a2r", "scp", "raw"],
             SaveFormats = ["po", "2mg", "hdv", "img", "woz"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 80,

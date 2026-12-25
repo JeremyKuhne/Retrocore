@@ -11,9 +11,9 @@ namespace Retrocore.Machines.Spectrum;
 /// <remarks>
 ///  <para>
 ///   The ROM reads the keyboard in each frame's interrupt. It takes a key once, and won't take the same one again until
-///   it has been up for five readings, nor a third within five of the first of two others (<i>The Complete Spectrum ROM
+///   it has been up for four readings, nor a third within five of the first of two others (<i>The Complete Spectrum ROM
 ///   Disassembly</i>, "The 'keyboard' subroutine"), so a key is down for <see cref="DownFrames"/> frames and up for
-///   <see cref="UpFrames"/>, one more as typing isn't in step with the readings. After ENTER it is up for
+///   <see cref="UpFrames"/>, with a little to spare. After ENTER it is up for
 ///   <see cref="EnterFrames"/>, as the ROM keeps one key only while it takes the line.
 ///  </para>
 ///  <para>
@@ -92,6 +92,7 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="with">A shift to hold with it, or null.</param>
+    /// <exception cref="ArgumentOutOfRangeException">One of them isn't a key.</exception>
     public void Type(SpectrumKey key, SpectrumKey? with = null)
     {
         SpectrumKeyboard.Contacts(key);

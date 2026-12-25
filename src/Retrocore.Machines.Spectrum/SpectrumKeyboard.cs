@@ -10,9 +10,9 @@ namespace Retrocore.Machines.Spectrum;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Several half-rows selected together read as their keys together. The keys held (<see cref="SetKey"/>), the one
-///   being typed (<see cref="SpectrumTyping"/>) and those a joystick presses are kept apart, so none lets go of
-///   another's. The model has no ghost keys.
+///   Several half-rows selected together read as their keys together. The keys held (<see cref="SetKey"/>) and the one
+///   being typed (<see cref="SpectrumTyping"/>) are kept apart, so neither lets go of the other's. The model has no
+///   ghost keys.
 ///  </para>
 /// </remarks>
 public sealed class SpectrumKeyboard
@@ -34,6 +34,7 @@ public sealed class SpectrumKeyboard
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="down">Whether it is down.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="key"/> isn't a key.</exception>
     public void SetKey(SpectrumKey key, bool down)
     {
         Contacts(key);
@@ -77,7 +78,7 @@ public sealed class SpectrumKeyboard
     }
 
     /// <summary>
-    ///  Adds or takes away one hold on a key, by typing or a joystick.
+    ///  Adds or takes away one hold on a key, as typing does.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="down">Whether it is held.</param>
@@ -95,7 +96,8 @@ public sealed class SpectrumKeyboard
     /// <returns>One of the 40 keys, and a second for a key that closes two.</returns>
     internal static (SpectrumKey First, SpectrumKey? Second) Contacts(SpectrumKey key) => key switch
     {
-        >= 0 and < SpectrumKey.Edit when Enum.IsDefined(key) => (key, null),
+        _ when !Enum.IsDefined(key) => throw new ArgumentOutOfRangeException(nameof(key)),
+        < SpectrumKey.Edit => (key, null),
         <= SpectrumKey.Left => (SpectrumKey.CapsShift, SpectrumKey.D1 + (key - SpectrumKey.Edit)),
         <= SpectrumKey.Delete => (SpectrumKey.CapsShift, SpectrumKey.D6 - (key - SpectrumKey.Down)),
         SpectrumKey.Break => (SpectrumKey.CapsShift, SpectrumKey.Space),

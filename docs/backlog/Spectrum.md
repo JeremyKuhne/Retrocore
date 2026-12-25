@@ -16,7 +16,7 @@ RAM, a second ROM and a sound chip; Amstrad's +2 (1986) is a 128 with a cassette
    `plus2a` and `plus3`. The Spectrum+ is a `48k`: its keyboard's extra keys, which each close two of the
    Spectrum's contacts, are there on every model.
 3. **The British ROMs**, 50 Hz. The Spanish 128, the Timex machines and clones are left out.
-4. **Issue 3 of the 48K board**, the service manual's main one, where issues differ.
+4. **Issue 3 of the 48K board**, one of the two the service manual is mostly about, where issues differ.
 
 ## The hardware
 

@@ -59,8 +59,8 @@ internal static class SpectrumMameTraces
     }
 
     /// <summary>
-    ///  Makes a 48K machine about to run a <c>.sna</c> snapshot, as MAME is at power-on when it is given one, but
-    ///  for the border's colour.
+    ///  Makes a 48K machine about to run a <c>.sna</c> snapshot, as MAME is at power-on when it is given one. It
+    ///  leaves the border as it is.
     /// </summary>
     /// <param name="roms">The ROM.</param>
     /// <param name="file">The snapshot.</param>

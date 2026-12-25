@@ -198,9 +198,15 @@ public class SpectrumMachineTests
         (bus.In(0x00FE) & 0x1F).Should().Be(0x1F);
 
         // A key that isn't one is refused and leaves nothing held.
-        Action unknown = () => bus.Keyboard.SetKey((SpectrumKey)0x7F, down: true);
-        unknown.Should().Throw<ArgumentOutOfRangeException>();
-        ((Action)(() => bus.Typing.Type((SpectrumKey)0x7F))).Should().Throw<ArgumentOutOfRangeException>();
+        foreach (int unknown in (ReadOnlySpan<int>)[-1, 5, 0x3D, 0x7F])
+        {
+            Action hold = () => bus.Keyboard.SetKey((SpectrumKey)unknown, down: true);
+            hold.Should().Throw<ArgumentOutOfRangeException>();
+            Action type = () => bus.Typing.Type((SpectrumKey)unknown);
+            type.Should().Throw<ArgumentOutOfRangeException>();
+        }
+
+        (bus.In(0x00FE) & 0x1F).Should().Be(0x1F);
         bus.Keyboard.ReleaseAll();
         bus.Typing.IsActive.Should().BeFalse();
 

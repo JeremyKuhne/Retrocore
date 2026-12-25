@@ -144,8 +144,11 @@ that did not read, had a bad checksum, or that a D64's error codes mark is not g
   given, or `--text` gives them. A locked file is not replaced, renamed or deleted.
 - On ProDOS, SOS, an Acorn ADFS's, an Atari ST's, a Macintosh's HFS and a TI-99/4A's hard disk a name after the file can
   be a directory, or end in `/`, to copy into it. A new file or directory has the computer's date and time, but an ADFS
-  disk has none. A ProDOS volume with a file of GS/OS's extended kind, with a resource fork, takes renames and locks, but
-  no other change yet.
+  disk has none.
+- A ProDOS file of GS/OS's extended kind has a resource fork, whose length `ls` shows. New contents leave the fork as it
+  is. A [copy](#copies) of such a file puts both forks back on a ProDOS volume, though not the Finder's information that
+  GS/OS can keep beside them. ProDOS 8 lists such files, but does not open them. A volume with a Pascal area, which
+  Apple's Pascal ProFile Manager made, takes renames and locks, but no other change.
 - On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
   new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
   name says another kind. There are no locks. A volume with a duplicate of its directory keeps the two alike.
@@ -984,7 +987,7 @@ both images.
 Files are compared as they read, wherever their sectors are, and disks of two systems can be compared. A name is the
 same in any case, and as either system writes it: LDOS's `READ/TXT` is CP/M's `READ.TXT`. Types and locks are compared
 only between disks of one system. Dates are not compared, nor are the directories and tables of free pages that LDOS
-and the Alto list as files, and of a Macintosh file's resource fork only the length is. Between two disks of one
+and the Alto list as files, and of a resource fork only the length is. Between two disks of one
 system and size that have a [map](#the-disk-map), the sectors that differ are counted too: the system's, the
 directory's, free ones, and those of files that read the same, such as what is after a file's end, or a file that is
 in another place.
@@ -1122,6 +1125,9 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
 - A Macintosh file is `NAME.bin`, a MacBinary II file, which has its two forks, its type and creator, the Finder's flags
   and its icon's place, and when it was made and changed. A `TEXT` file with no resource fork is copied as it is, under
   its own name.
+- A GS/OS file with a resource fork is `NAME.bin` too, a MacBinary II file with the creator `pdos` and a type that has the
+  ProDOS types, as AppleShare gives a Macintosh. So it can go to a Macintosh's volume and back. `--text`
+  converts the data fork of one that is text or BASIC.
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
 - An Adam file ends in its type: `.A` or `.H`, or `.x` and the code in hex for any other, such as `.x02`.
 - A TI-99/4A file is `NAME.tfi`, a [TIFILES](https://ninerpedia.org/wiki/TIFILE_format) file, whose first 128 bytes have

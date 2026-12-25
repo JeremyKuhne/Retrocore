@@ -607,13 +607,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     // The launch's controller, when it has no dos: the one diskController names, else the Disk II in slot six for
-    // diskBootRom or a floppy image, else the Retrocore Block Controller in slot seven for a .po, .hdv or .2mg image.
+    // diskBootRom or a floppy image, else the Retrocore Block Controller in slot seven for a .po, .hdv, .2mg or
+    // .chd image.
     // With no image, the Disk II goes in empty; the launch installs the empty Block Controller itself. The Disk II's
     // ROMs are the given dumps, or the SDK's 16- or 13-sector sources.
     private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, string? sdk)
     {
-        bool blockImage = diskImage is not null
-            && Path.GetExtension(diskImage).ToLowerInvariant() is ".po" or ".hdv" or ".2mg";
+        bool blockImage = diskImage is not null && ProFileMedia.IsBlockImage(diskImage);
 
         string? p5 = args.String("diskBootRom");
         string? p6 = args.String("diskSequencerRom");
@@ -630,7 +630,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         {
             return blockImage || diskImage is null
                 ? null
-                : throw new ArgumentException("The Retrocore Block Controller takes a ProDOS-order .po, .hdv or .2mg image.");
+                : throw new ArgumentException("The Retrocore Block Controller takes a ProDOS-order .po, .hdv, .2mg or .chd image.");
         }
 
         if (p5 is not null)
@@ -1837,7 +1837,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 $"Slot {slot}",
                 "ProFile interface card",
                 "Apple's ProFile hard disk as a ProDOS block device, through Retrocore's firmware for the card. Insert a "
-                    + ".po or .hdv image of up to 65535 blocks; the startup scan boots it from the highest slot. The "
+                    + ".po, .hdv or .chd image of up to 65535 blocks; the startup scan boots it from the highest slot. The "
                     + "launch's proFiles installs it; Remove Card takes it out.",
                 [proFile.Drive.Id],
                 ["removeCard"]);
@@ -1895,7 +1895,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 "slot7",
                 "Slot 7",
                 "Retrocore Block Controller",
-                "Retrocore's own ProDOS block device, for a .po, .hdv or .2mg diskImage not given to the Disk II, or "
+                "Retrocore's own ProDOS block device, for a .po, .hdv, .2mg or .chd diskImage not given to the Disk II, or "
                     + "empty with diskController blockController and no image or dos. Its disk can be inserted and "
                     + "ejected while the machine runs.",
                 [storage.Id]);
@@ -1907,7 +1907,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             6 => " A launch installs one with dos, diskController diskII, or, with no diskController, diskBootRom or a "
                 + "floppy diskImage.",
             7 => " A launch with no dos installs the Retrocore Block Controller here with diskController "
-                + "blockController, or, with no diskController or diskBootRom, a .po, .hdv or .2mg diskImage.",
+                + "blockController, or, with no diskController or diskBootRom, a .po, .hdv, .2mg or .chd diskImage.",
             _ => ""
         };
 

@@ -375,11 +375,11 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     }
 
     /// <summary>
-    ///  Tells whether a file system is Acorn's DFS or ADFS.
+    ///  Tells whether a file system is Acorn's DFS or ADFS, or its tape.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsAcorn(string fileSystem) => fileSystem is "Acorn DFS" or "Acorn ADFS";
+    internal static bool IsAcorn(string fileSystem) => fileSystem is "Acorn DFS" or "Acorn ADFS" or "Acorn tape";
 
     /// <summary>
     ///  Tells whether a file system is one of the Atari 8-bit computers'.
@@ -387,7 +387,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
     internal static bool IsAtari(string fileSystem) =>
-        fileSystem.StartsWith("Atari DOS", StringComparison.Ordinal) || fileSystem == "MyDOS";
+        fileSystem is "MyDOS" or "Atari tape" || fileSystem.StartsWith("Atari DOS", StringComparison.Ordinal);
 
     /// <summary>
     ///  Tells whether a file system is one of CP/M's.

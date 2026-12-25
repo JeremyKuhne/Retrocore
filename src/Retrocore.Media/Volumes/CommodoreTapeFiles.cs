@@ -138,15 +138,7 @@ internal abstract class CommodoreTapeFiles : TapeFiles
     ///   A pause between two parts can be found in either, so the files say that they are the same, not where they are.
     ///  </para>
     /// </remarks>
-    protected override bool AreApart(byte[] tape, List<byte[]> parts)
-    {
-        IReadOnlyList<TapeRecording> found = Reads(tape);
-        return found.Count == parts.Count
-            && parts.Index().All(part => Reads(part.Item) is [{ } alone] && IsSame(alone, found[part.Index]));
-    }
-
-    private static bool IsSame(TapeRecording one, TapeRecording other) =>
-        one.File == other.File && one.Contents.AsSpan().SequenceEqual(other.Contents);
+    protected override bool AreApart(byte[] tape, List<byte[]> parts) => ReadAlike(tape, parts);
 
     /// <inheritdoc/>
     /// <remarks>

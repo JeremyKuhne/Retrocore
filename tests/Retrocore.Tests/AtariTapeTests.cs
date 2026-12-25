@@ -194,8 +194,12 @@ public class AtariTapeTests
             .WithMessage("*Atari tape command*");
     }
 
-    // Types a tape command and presses RETURN at the OS's beep, as the C: handler asks.
-    private static void TapeCommand(AtariMachine machine, string command)
+    /// <summary>
+    ///  Types a tape command and presses RETURN at the OS's beep, as the <c>C:</c> handler asks.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="command">The command.</param>
+    internal static void TapeCommand(AtariMachine machine, string command)
     {
         AtariMachineTests.Type(machine, command + "\r");
         machine.RunFor(TimeSpan.FromSeconds(1));

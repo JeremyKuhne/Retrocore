@@ -35,12 +35,14 @@ internal sealed class Ti99HardVolume : IDirectoryVolume, IRepairableVolume
 
     private readonly Ti99HardTree _tree;
     private readonly TimeProvider _clock;
+    private readonly Func<byte[], byte[]> _container;
     private readonly List<Ti99HardEntry> _entries = [];
 
-    private Ti99HardVolume(Ti99HardTree tree, TimeProvider clock)
+    private Ti99HardVolume(Ti99HardTree tree, TimeProvider clock, Func<byte[], byte[]> container)
     {
         _tree = tree;
         _clock = clock;
+        _container = container;
         Add(tree.Root, "", [0]);
     }
 
@@ -49,9 +51,16 @@ internal sealed class Ti99HardVolume : IDirectoryVolume, IRepairableVolume
     /// </summary>
     /// <param name="image">The image, which is not changed.</param>
     /// <param name="clock">The clock that dates a change, or null for the computer's.</param>
+    /// <param name="container">Makes the file that the changed image goes in, or null when it is the image.</param>
     /// <returns>The volume, or null when it has none.</returns>
-    internal static Ti99HardVolume? Read(byte[] image, TimeProvider? clock = null) =>
-        Ti99HardTree.Read(image) is { } tree ? new(tree, clock ?? TimeProvider.System) : null;
+    internal static Ti99HardVolume? Read(
+        byte[] image,
+        TimeProvider? clock = null,
+        Func<byte[], byte[]>? container = null)
+    {
+        Ti99HardTree? tree = Ti99HardTree.Read(image);
+        return tree is null ? null : new(tree, clock ?? TimeProvider.System, container ?? (changed => changed));
+    }
 
     /// <inheritdoc/>
     public string FileSystem => FileSystemName;
@@ -266,7 +275,7 @@ internal sealed class Ti99HardVolume : IDirectoryVolume, IRepairableVolume
         SectorFiles.CheckSize(contents.Length, Ti99HardTree.SectorSize);
         byte[] changed = _tree.ToSectors();
         contents.CopyTo(changed.AsSpan(index * Ti99HardTree.SectorSize));
-        return changed;
+        return _container(changed);
     }
 
     /// <inheritdoc/>
@@ -460,6 +469,6 @@ internal sealed class Ti99HardVolume : IDirectoryVolume, IRepairableVolume
 
         byte[] disk = _tree.ToSectors();
         change(Ti99HardTree.Read(disk) ?? throw new InvalidOperationException("The disk does not read again."));
-        return disk;
+        return _container(disk);
     }
 }

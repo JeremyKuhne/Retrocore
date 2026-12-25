@@ -5,6 +5,7 @@
 using System.Buffers.Binary;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Atari;
+using Retrocore.Media.Chd;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
@@ -119,6 +120,7 @@ public static class ImageConverter
             "D13" => DiskII(Sectors(image, "D13")),
             "2MG" => TwoImg(image),
             "DiskCopy 4.2" => DiskCopy(image),
+            ChdImage.Name => HardDisk(ChdImage.Read(image)),
             "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
             "Macintosh blocks" when image.Length % BlockSize == 0 => Blocks(Wrap(image, locked: false), locked: false),
             "JV1" or "JV3" or "JVC" or MsaFormat.Name => Floppy(Whole(image, reading.Format), []),
@@ -140,6 +142,8 @@ public static class ImageConverter
             "D64" or "G64" or "G71" => Commodore(image),
             "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(image),
+            "CAS" or "WAV" when reading.Volumes is [AtariTapeFiles tape] => AtariCassette(tape),
+            "UEF" => [],
             "CAS" when reading.Volumes.Count != 0 => [new("WAV", "wav", () => Sound(image, reading))],
             "WAV" when reading.Volumes is [CommodoreTapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
             "TAP" or "T64" when reading.Volumes is [TapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
@@ -291,6 +295,14 @@ public static class ImageConverter
         }
 
         return proDosOrder ? Blocks(image, locked) : throw new InvalidDataException("A 2MG block image must hold its blocks in ProDOS order.");
+    }
+
+    // A hard disk whose machine may be any, as its sectors alone.
+    private static List<ConversionTarget> HardDisk(byte[] sectors)
+    {
+        return [Bare("HDA"), Bare("IMG"), Bare("HDV")];
+
+        ConversionTarget Bare(string name) => new(name, name.ToLowerInvariant(), () => new(sectors, []));
     }
 
     // A 3.5-inch or hard disk, from a 2MG of its blocks.
@@ -472,6 +484,26 @@ public static class ImageConverter
         return [.. formats.Select(name => new ConversionTarget(name, name.ToLowerInvariant(), () => new CommodoreDiskCodec(name).Encode(snapshot)))];
 
         int Lost(string name) => new CommodoreDiskCodec(name).Encode(snapshot).Losses.Count;
+    }
+
+    private static IReadOnlyList<ConversionTarget> AtariCassette(AtariTapeFiles tape)
+    {
+        return [new("CAS", "cas", () => Encode("CAS")), new("WAV", "wav", () => Encode("WAV"))];
+
+        EncodedImage Encode(string format)
+        {
+            AtariTape recorded = tape.Recorded;
+            const int Longest = 45 * 60;
+            if (format == "WAV" && recorded.Duration > Longest)
+            {
+                throw new InvalidDataException("The tape plays for more than 45 minutes.");
+            }
+
+            EncodedImage encoded = new AtariTapeCodec(format).Encode(recorded.Snapshot());
+            return tape.HasSound
+                ? encoded with { Losses = [.. encoded.Losses, "The sound that the recording has beside the files."] }
+                : encoded;
+        }
     }
 
     private static IReadOnlyList<ConversionTarget> Atari(byte[] image)

@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using Retrocore.Media.Chd;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -14,15 +15,24 @@ namespace Retrocore.Hosting;
 internal static class HardDiskMedia
 {
     /// <summary>
-    ///  Connects a hard disk, an image of its sectors alone, whole blocks of 512 bytes, which saves back to its file.
+    ///  Connects a hard disk: an image of its sectors alone, whole blocks of 512 bytes, which saves back to its file, or
+    ///  a CHD, which is only read and saves as another.
     /// </summary>
     /// <param name="place">The place for the disk.</param>
     /// <param name="path">The image's path.</param>
-    /// <exception cref="InvalidDataException">The file is not whole blocks.</exception>
+    /// <exception cref="InvalidDataException">The file is not whole blocks, or is a CHD that does not read.</exception>
     internal static void Insert(IHardDiskSlot place, string path)
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
+        if (ChdImage.IsChd(bytes))
+        {
+            MemoryBlockDevice read = MemoryBlockDevice.Load(ChdImage.Read(bytes));
+            place.Insert(read, full, ChdImage.Name);
+            MediaActions.Register(read, full, codec: null, bytes);
+            return;
+        }
+
         if (bytes.Length == 0 || bytes.Length % 512 != 0)
         {
             throw new InvalidDataException(

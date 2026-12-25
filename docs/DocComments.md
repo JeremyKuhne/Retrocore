@@ -525,7 +525,8 @@ broken link.
     and its name doesn't differ by expansion (section 2.4); and, as information with a quick fix, each use of an
     old name in code;
   - in a source whose first line is `; retrocore: style=strict`, the style guide's checks
-    ([AssemblyStyle.md](AssemblyStyle.md)), unlinked names of documented definitions in prose (other than scopes) among them;
+    ([AssemblyStyle.md](AssemblyStyle.md)), unlinked names of documented definitions in prose among them (other than
+    scopes, and other modules' definitions named by a plain capitalized word, such as `Report`);
   - that every exported symbol is documented, by its own comment or as an `Entry:` (or stacked label) of a
     documented routine.
 

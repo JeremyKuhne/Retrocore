@@ -145,12 +145,13 @@ public sealed class NibImageTests
         MediaRecognizer.Read(nib, extension: null)[0].Format.Should().Be("NIB");
         IEditableVolume volume = reading.Volumes.Should().ContainSingle().Which.Should().BeAssignableTo<IEditableVolume>().Subject;
         volume.Read("MAZE").Should().Equal(1, 2, 3);
-        volume.Invoking(disk => disk.Delete("MAZE")).Should().Throw<InvalidDataException>().WithMessage($"A NIB image is only read. Convert it to {(sectors == 13 ? "D13" : "WOZ or DSK")} to change it.");
+        volume.Invoking(disk => disk.Delete("MAZE")).Should().Throw<InvalidDataException>().WithMessage($"A NIB image is only read. Convert it to {(sectors == 13 ? "WOZ or D13" : "WOZ or DSK")} to change it.");
 
         (ImageMetadata.Read(".nib", nib)["fileSystem"]?.GetValue<string>()).Should().Be(sectors == 13 ? "DOS 3.2" : "DOS 3.3");
 
         RawDisk raw = RawDisk.Open(nib, ".nib");
         raw.CanWrite.Should().BeFalse();
+        raw.Invoking(disk => disk.WriteSector(0, new byte[256])).Should().Throw<InvalidDataException>().WithMessage("*only reads NIB*");
         raw.Sectors.Should().HaveCount(35 * sectors);
 
         string format = sectors == 13 ? "d13" : "dsk";

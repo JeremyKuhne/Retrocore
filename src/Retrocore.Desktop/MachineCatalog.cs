@@ -1049,22 +1049,36 @@ internal static class MachineCatalog
             Options(("machine", "msx")), [s_msxVideo, .. s_printing, s_msxSound]),
     ];
 
-    private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
-    private static readonly string[] s_iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz"];
-    private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "a2r"];
-    private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "a2r"];
-    private static readonly string[] s_petDisks = ["d64", "d67", "g64"];
-    private static readonly string[] s_commodoreDisks = ["d64", "g64"];
+    private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
+    private static readonly string[] s_iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz", "nib", "a2r", "scp", "raw"];
+    private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "hfe", "a2r", "scp", "raw"];
+    private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "hfe", "a2r", "scp", "raw"];
+    private static readonly string[] s_petDisks = ["d64", "d67", "g64", "a2r", "scp", "raw"];
+    private static readonly string[] s_commodoreDisks = ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
-    private static readonly string[] s_stDisks = ["st", "msa", "stx", "dmk", "imd"];
+    private static readonly string[] s_stDisks = ["st", "msa", "stx", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
     private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
 
-    // What the Dragons take.
-    private static readonly MachineMedia s_dragonMedia = new(["vdk", "dsk", "jvc", "dmk"], ["cas", "wav"], ["dgn", "rom"], []);
+    // What the Color Computers and their clones take.
+    private static readonly MachineMedia s_cocoMedia = new(
+        ["dsk", "jvc", "vdk", "dmk", "hfe", "a2r", "scp", "raw"],
+        ["cas", "wav"],
+        ["ccc", "rom"],
+        []);
 
-    private static readonly string[] s_macDisks = ["dc42", "image", "img", "dsk"];
-    private static readonly string[] s_c128Disks = ["d64", "g64", "d71", "g71"];
+    // What the Dragons take.
+    private static readonly MachineMedia s_dragonMedia = new(["vdk", "dsk", "jvc", "dmk", "hfe", "a2r", "scp", "raw"], ["cas", "wav"], ["dgn", "rom"], []);
+
+    // What the 8-bit Ataris take.
+    private static readonly MachineMedia s_atariMedia = new(
+        ["atr", "xfd", "atx", "a2r", "scp", "raw"],
+        ["cas", "wav"],
+        ["rom", "car"],
+        ["xex"]);
+
+    private static readonly string[] s_macDisks = ["dc42", "image", "img", "dsk", "moof", "a2r", "scp", "raw"];
+    private static readonly string[] s_c128Disks = ["d64", "g64", "d71", "g71", "nib", "nbz", "a2r", "scp", "raw"];
 
     // What each machine starts with, by its id, as machines.ts's diskFormats, diskOption, tapeFormats, tapeOption,
     // cartridgeFormats and executableFormats have it; a test reads that file to keep the two the same. A machine left
@@ -1075,8 +1089,8 @@ internal static class MachineCatalog
         ["apple2-iie"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-iiplus"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-ii"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
-        ["apple3"] = new(["dsk", "do", "po", "woz"], [], [], []),
-        ["apple3-plus"] = new(["dsk", "do", "po", "woz"], [], [], []),
+        ["apple3"] = new(["dsk", "do", "po", "woz", "nib", "a2r", "scp", "raw"], [], [], []),
+        ["apple3-plus"] = new(["dsk", "do", "po", "woz", "nib", "a2r", "scp", "raw"], [], [], []),
         ["trs80-model1-level2"] = new(s_trs80Disks, ["cas"], [], []),
         ["trs80-model1-level1"] = new([], ["cas"], [], []),
         ["trs80-model3"] = new(s_trs80Disks, ["cas"], [], []),
@@ -1089,15 +1103,15 @@ internal static class MachineCatalog
         ["trs80-model100"] = new(["pdd1", "pdd2"], ["wav", "ba", "do", "co"], [], [], DiskOption: "tpdd"),
         ["tandy102"] = new(["pdd1", "pdd2"], ["wav", "ba", "do", "co"], [], [], DiskOption: "tpdd"),
         ["apple1"] = new([], ["wav"], [], []),
-        ["coco1"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
-        ["coco2"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
-        ["coco3"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
-        ["cp400"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
-        ["mx1600"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
-        ["color64"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
-        ["cd6809"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
-        ["microsep1600"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
-        ["microsep3"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
+        ["coco1"] = s_cocoMedia,
+        ["coco2"] = s_cocoMedia,
+        ["coco3"] = s_cocoMedia,
+        ["cp400"] = s_cocoMedia,
+        ["mx1600"] = s_cocoMedia,
+        ["color64"] = s_cocoMedia,
+        ["cd6809"] = s_cocoMedia,
+        ["microsep1600"] = s_cocoMedia,
+        ["microsep3"] = s_cocoMedia,
         ["dragon32"] = s_dragonMedia,
         ["dragon64"] = s_dragonMedia,
         ["tano64"] = s_dragonMedia,
@@ -1110,27 +1124,27 @@ internal static class MachineCatalog
         ["vic20"] = new(s_commodoreDisks, s_commodoreTapes, ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"], []),
         ["c64"] = new(s_commodoreDisks, s_commodoreTapes, ["crt", "bin"], []),
         ["c128"] = new(s_c128Disks, s_commodoreTapes, [], []),
-        ["bbcb"] = new(["ssd", "dsd"], ["uef"], [], []),
+        ["bbcb"] = new(["ssd", "dsd", "hfe", "a2r", "scp", "raw"], ["uef"], [], []),
         ["bbca"] = new([], ["uef"], [], []),
-        ["atari800"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
-        ["atari400"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
-        ["atari1200xl"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
-        ["atari600xl"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
-        ["atari800xl"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
-        ["atari65xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
-        ["atari130xe"] = new(["atr", "xfd", "atx"], ["cas", "wav"], ["rom", "car"], ["xex"]),
+        ["atari800"] = s_atariMedia,
+        ["atari400"] = s_atariMedia,
+        ["atari1200xl"] = s_atariMedia,
+        ["atari600xl"] = s_atariMedia,
+        ["atari800xl"] = s_atariMedia,
+        ["atari65xe"] = s_atariMedia,
+        ["atari130xe"] = s_atariMedia,
         ["atarist"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["megast"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["stacy"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["atariste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["megaste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["altair"] = new(["dsk"], ["tap"], [], []),
-        ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0"], [], [], []),
-        ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
-        ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
+        ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0", "hfe", "a2r", "scp", "raw"], [], [], []),
+        ["kaypro2"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
+        ["kaypro4"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
         ["apple2gs"] = new(s_iigsDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2gs-rom03"] = new(s_iigsDisks, [], [], [], DiskOption: "diskImage"),
-        ["lisa"] = new(["image", "dc42"], [], [], []),
+        ["lisa"] = new(["image", "dc42", "a2r", "scp", "raw"], [], [], []),
         ["mac128k"] = new(s_macDisks, [], [], []),
         ["mac512k"] = new(s_macDisks, [], [], []),
         ["mac512ke"] = new(s_macDisks, [], [], []),
@@ -1139,12 +1153,12 @@ internal static class MachineCatalog
         ["macsefdhd"] = new(s_macDisks, [], [], []),
         ["macclassic"] = new(s_macDisks, [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
-        ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
+        ["adam"] = new(["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk", "dsk44"], [], [], []),
         ["alto1"] = new(["dsk", "dsk44"], [], [], []),
-        ["ti99-4a"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
-        ["ti99-4qi"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
-        ["ti99-4"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4a"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4qi"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["msx"] = new([], ["cas", "wav"], ["rom", "bin"], []),
     };
 

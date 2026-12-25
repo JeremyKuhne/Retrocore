@@ -894,7 +894,8 @@ internal sealed class MachineHost : DisposableBase
     ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST has 0 and 2,
     ///  and the others only 0.
     /// </param>
-    internal void StepMouse(int right, int down, bool? pressed = null, int button = 0)
+    /// <param name="place">The pointer's place in the frame, to which the Atari ST's goes when it can.</param>
+    internal void StepMouse(int right, int down, bool? pressed = null, int button = 0, (int X, int Y)? place = null)
     {
         using (Gate())
         {
@@ -912,6 +913,12 @@ internal sealed class MachineHost : DisposableBase
             JsonObject args = new() { ["dx"] = right, ["dy"] = down };
             if (pressed is { } isDown) { args["pressed"] = isDown; }
             if (hasButtons) { args["button"] = button; }
+            if (place is { } at)
+            {
+                args["x"] = at.X;
+                args["y"] = at.Y;
+            }
+
             mouse(args);
         }
     }

@@ -62,8 +62,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     const pet4032 = runChoices(machine("pet4032"));
     assert.match(pet4032.find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 4 \(PET\)/);
     assert.match(pet4032.find(choice => choice.kind === "disk")?.detail ?? "", /4040/);
-    assert.deepEqual(pet4032.find(choice => choice.kind === "disk")?.extensions, ["d64", "d67", "g64"]);
-    assert.deepEqual(runChoices(machine("pet4032-business")).find(choice => choice.kind === "disk")?.extensions, ["d64", "d67", "g64"]);
+    assert.deepEqual(pet4032.find(choice => choice.kind === "disk")?.extensions, ["d64", "d67", "g64", "a2r", "scp", "raw"]);
+    assert.deepEqual(runChoices(machine("pet4032-business")).find(choice => choice.kind === "disk")?.extensions, ["d64", "d67", "g64", "a2r", "scp", "raw"]);
     const pet = runChoices(machine("pet2001-basic2"));
     assert.deepEqual(pet.find(choice => choice.kind === "program")?.extensions, ["prg", "bin"], "a .prg, or a plain binary");
     assert.deepEqual(pet.find(choice => choice.kind === "tape")?.extensions, ["tap", "wav", "prg", "t64"]);
@@ -76,7 +76,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(vic20.find(choice => choice.kind === "cartridge")?.detail ?? "", /expansion port/);
     assert.ok(vic20.find(choice => choice.kind === "cartridge")?.extensions.includes("b0"), "the $B000 chip is offered");
     assert.match(vic20.find(choice => choice.kind === "disk")?.detail ?? "", /1541/);
-    assert.deepEqual(vic20.find(choice => choice.kind === "disk")?.extensions, ["d64", "g64"], "the serial 1541 does not take D67");
+    assert.deepEqual(vic20.find(choice => choice.kind === "disk")?.extensions, ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"], "the serial 1541 does not take D67");
     assert.match(vic20.find(choice => choice.kind === "tape")?.detail ?? "", /Datasette/);
     assert.deepEqual(kinds("c64"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"]);
     assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "tape")?.detail, "Puts it in the Datasette, with PLAY down");
@@ -87,7 +87,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(cartridge.basicCartridge, undefined, "the 64's BASIC stays in its own ROM beside a cartridge");
     assert.equal(setupConfiguration({ machineId: "c64", kind: "tape", path: "game.tap", options: {} }).cassette, "game.tap");
     assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.detail, "Puts it in a 1541 on the serial bus as device 8");
-    assert.deepEqual(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.extensions, ["d64", "g64"]);
+    assert.deepEqual(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.extensions, ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"]);
     assert.match(runChoices(machine("c64")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 2 \(64\)/);
     assert.deepEqual(kinds("c128"), ["machine", "source", "program", "basic", "disk", "tape"]);
     assert.equal(runChoices(machine("c128")).find(choice => choice.kind === "disk")?.detail, "Puts it in the drive on the serial bus as device 8");
@@ -112,7 +112,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(ti99.find(choice => choice.kind === "tape")?.extensions, ["wav"]);
     assert.equal(ti99.find(choice => choice.kind === "tape")?.detail, "Puts it in CS1, played once the console reads it with the motor on");
     assert.equal(setupConfiguration({ machineId: "ti99-4a", kind: "tape", path: "prog.wav", options: {} }).cassette1, "prog.wav");
-    assert.deepEqual(ti99.find(choice => choice.kind === "disk")?.extensions, ["dsk", "dmk"]);
+    assert.deepEqual(ti99.find(choice => choice.kind === "disk")?.extensions, ["dsk", "dmk", "hfe", "a2r", "scp", "raw"]);
     assert.equal(ti99.find(choice => choice.kind === "disk")?.detail, "Puts it in DSK1 of the disk controller in the expansion box");
     const tiDisk: Setup = { machineId: "ti99-4a", kind: "disk", path: "volume.dsk", options: {} };
     assert.deepEqual(setupConfiguration(tiDisk).disks, ["volume.dsk"]);

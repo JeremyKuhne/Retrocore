@@ -120,7 +120,7 @@ public sealed partial class DesktopStartMediaTests
         Choice("ti99-4a", StartKind.Tape).Detail.Should().Be("Puts it in CS1, played once the console reads it with the motor on");
         Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB");
         Choice("ti99-4a", StartKind.Disk).Detail.Should().Be("Puts it in DSK1 of the disk controller in the expansion box");
-        Choice("ti99-4a", StartKind.Disk).Formats.Should().Equal("dsk", "dmk");
+        Choice("ti99-4a", StartKind.Disk).Formats.Should().Equal("dsk", "dmk", "hfe", "a2r", "scp", "raw");
         JsonObject tiDisk = MachineCatalog.Configuration(Machine("ti99-4a"), StartKind.Disk, "volume.dsk");
         tiDisk["disks"]?[0]?.GetValue<string>().Should().Be("volume.dsk");
         MachineChoice tiController = Machine("ti99-4a").Choices.Single(choice => choice.Option == "diskController");
@@ -262,11 +262,11 @@ public sealed partial class DesktopStartMediaTests
         Choice("c64", StartKind.Tape).Detail.Should().Be("Puts it in the Datasette, with PLAY down");
         Choice("coco2", StartKind.Tape).Detail.Should().Be("Puts it in the cassette player");
         Choice("vic20", StartKind.Disk).Detail.Should().Be("Puts it in a 1541 on the serial bus as device 8");
-        Choice("vic20", StartKind.Disk).Formats.Should().Equal("d64", "g64");
-        Choice("c64", StartKind.Disk).Formats.Should().Equal("d64", "g64");
+        Choice("vic20", StartKind.Disk).Formats.Should().Equal("d64", "g64", "nib", "nbz", "a2r", "scp", "raw");
+        Choice("c64", StartKind.Disk).Formats.Should().Equal("d64", "g64", "nib", "nbz", "a2r", "scp", "raw");
         Choice("pet4032", StartKind.Disk).Detail.Should().Be("Puts it in drive 0 of the 4040 at device 8");
-        Choice("pet4032", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64");
-        Choice("pet4032-business", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64");
+        Choice("pet4032", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
+        Choice("pet4032-business", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
         Choice("bbcb", StartKind.Disk).Detail.Should().Be("Boots it from drive 0, as SHIFT-BREAK does");
         Choice("kaypro2", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
         Choice("trs80-model100", StartKind.Disk).Detail.Should().Be("Puts it in the Portable Disk Drive on the RS-232 port");

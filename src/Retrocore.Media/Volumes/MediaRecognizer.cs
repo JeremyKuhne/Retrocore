@@ -209,8 +209,7 @@ public static class MediaRecognizer
             return DiskII(
                 "WOZ",
                 () => WozDisk.Load(image),
-                (before, changed) => WozSectors.Replace(image, before, changed),
-                "A WOZ image of 13 sectors a track is only read. Convert it to D13 to change it.");
+                (before, changed, sectors) => WozSectors.Replace(image, before, changed, sectors));
         }
 
         if (NibImage.IsNib(image))
@@ -218,8 +217,8 @@ public static class MediaRecognizer
             return DiskII(
                 NibImage.Name,
                 () => NibImage.Read(image),
-                (_, _) => throw new InvalidDataException("A NIB image is only read. Convert it to WOZ or DSK to change it."),
-                "A NIB image is only read. Convert it to D13 to change it.");
+                (_, _, sectors) => throw new InvalidDataException(
+                    $"A NIB image is only read. Convert it to {(sectors == 13 ? "WOZ or D13" : "WOZ or DSK")} to change it."));
         }
 
         if (ChdImage.IsChd(image)) { return [Chd(image)]; }
@@ -272,7 +271,7 @@ public static class MediaRecognizer
             string onlyRead = $"A {fluxFormat} image is only read. Convert it to another format to change it.";
             (WozDisk? diskII, RecordedDisk35? disk35) = Attempt<(WozDisk?, RecordedDisk35?)>(() => AppleFlux.Read(image, fluxFormat));
             List<MediaReading>? apple = diskII is not null
-                ? DiskII(fluxFormat, () => diskII, (_, _) => throw new InvalidDataException(onlyRead), onlyRead)
+                ? DiskII(fluxFormat, () => diskII, (_, _, _) => throw new InvalidDataException(onlyRead))
                 : disk35 is not null
                     ? Recorded(disk35, fluxFormat, (_, _, _) => throw new InvalidDataException(onlyRead))
                     : null;
@@ -456,8 +455,9 @@ public static class MediaRecognizer
     private static List<MediaReading> Tape(string format, Func<ITapeVolume?> open) =>
         Attempt(open) is { } tape ? [new(format, [tape], [])] : Or(format, []);
 
-    // The readings of a disk of a Disk II's bits, of 13 sectors a track, which are only read, or 16.
-    private static List<MediaReading> DiskII(string format, Func<WozDisk> load, Func<byte[], byte[], byte[]> replace, string onlyRead)
+    // The readings of a disk of a Disk II's bits, of 13 sectors a track or 16. A change gets the sectors as they are and as
+    // they are to be, and how many a track has.
+    private static List<MediaReading> DiskII(string format, Func<WozDisk> load, Func<byte[], byte[], int, byte[]> replace)
     {
         SectorImage? thirteen = Attempt(() => SectorDiskReader.DecodeThirteenSector(load()));
         if (thirteen is not null && IsThirteenSectorVtoc(thirteen.Bytes))
@@ -465,21 +465,20 @@ public static class MediaRecognizer
             IMediaVolume volume = AppleVolumes.Dos(
                 thirteen.Bytes[..ThirteenSectorDisk],
                 13,
-                _ => throw new InvalidDataException(onlyRead));
+                changed => Replace(thirteen, [.. changed, .. thirteen.Bytes[ThirteenSectorDisk..]], sectorsPerTrack: 13));
 
             return [new(format, [volume], thirteen.Unreadable)];
         }
 
         SectorImage? sectors = Attempt(() => SectorDiskReader.Decode(load(), proDosOrder: false));
         if (sectors is null) { return Or(format, []); }
-        List<MediaReading> found = AppleSectors(sectors.Bytes, [false], sectors.Unreadable, _ => format, Replace);
+        List<MediaReading> found = AppleSectors(sectors.Bytes, [false], sectors.Unreadable, _ => format, changed => Replace(sectors, changed, sectorsPerTrack: 16));
+        return Or(format, found, sectors.Unreadable);
 
         // A sector that did not read is zeros here, which could say that a directory ends or a block is free.
-        byte[] Replace(byte[] changed) => sectors.Unreadable is [string lost, ..]
+        byte[] Replace(SectorImage read, byte[] changed, int sectorsPerTrack) => read.Unreadable is [string lost, ..]
             ? throw new InvalidDataException($"Not all of the {format} image reads, so it is not changed. {lost}")
-            : replace(sectors.Bytes, changed);
-
-        return Or(format, found, sectors.Unreadable);
+            : replace(read.Bytes, changed, sectorsPerTrack);
     }
 
     // The reading of an Atari's disk, when it is one of its DOS.
@@ -558,11 +557,14 @@ public static class MediaRecognizer
             return [new(format, partitions, notes)];
         }
 
-        List<IMediaVolume> volumes = FloppyVolumes(image, disk, format);
+        List<IMediaVolume> volumes = FloppyVolumes(image, disk, format, notes);
         bool isTi = volumes.Exists(volume => volume.FileSystem == PascalFiles.PSystem);
         return isTi || (volumes.Count > 1 && volumes.TrueForAll(volume => volume.FileSystem == "Acorn DFS"))
             ? [new(format, volumes, [.. notes, .. volumes.SelectMany(volume => AcornGaps(volume, disk)).Distinct()])]
-            : volumes.ConvertAll(volume => new MediaReading(format, [volume], [.. notes, .. AcornGaps(volume, disk)]));
+            : volumes.ConvertAll(volume => new MediaReading(
+                format,
+                [volume],
+                [.. notes, .. AcornGaps(volume, disk), .. MacGaps(volume, disk)]));
     }
 
     // The volumes of a 1581's disk whose image has its physical sectors.
@@ -586,6 +588,16 @@ public static class MediaRecognizer
           from side in Enumerable.Range(0, disk.Sides)
           where disk.Track(cylinder, side).Where(IsAcorn).DistinctBy(sector => sector.Sector).Count() < 10
           select $"Track {cylinder}, side {side} is missing sectors, which read as zeros.";
+
+    // The tracks of a Macintosh's disk of a PC's tracks without all their sectors.
+    private static IEnumerable<string> MacGaps(IMediaVolume volume, FloppyDisk disk) => volume.FileSystem is not ("HFS" or "MFS")
+        ? []
+        : from track in MacGeometry(disk).Missing(disk).Select(index => index / MacGeometry(disk).SectorsPerTrack).Distinct()
+          select $"Track {track / 2}, side {track % 2} is missing sectors, which read as zeros. The disk is only read.";
+
+    // A Macintosh's 720K or 1.4 MB disk has a PC's tracks: 80 of 9 or 18 sectors, on two sides.
+    private static StGeometry MacGeometry(FloppyDisk disk) =>
+        new(StGeometry.UsualCylinders, Sides: 2, StGeometry.Of(disk).SectorsPerTrack);
 
     private static bool IsAcorn(FloppySector sector) => sector.Sector < 10 && !sector.DoubleDensity && sector.Data.Length == 256;
 
@@ -616,7 +628,32 @@ public static class MediaRecognizer
         return disk.Track(track, side).FirstOrDefault(sector => sector.Sector == number && IsAcorn(sector));
     }
 
-    private static List<IMediaVolume> FloppyVolumes(byte[] image, FloppyDisk disk, string format)
+    // The volume of a Macintosh's 720K or 1.4 MB disk. One with missing sectors is only read: the zeros in their place
+    // could say that a block is free.
+    private static IMediaVolume? MacFloppy(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make, List<string> notes)
+    {
+        StGeometry geometry = MacGeometry(disk);
+        if (geometry.SectorsPerTrack is not (StGeometry.HighDensitySectors or StGeometry.HighDensitySectors / 2))
+        {
+            return null;
+        }
+
+        return Macintosh.MacDisk.Read(geometry.Write(disk, new()), notes, Replace)?.FirstOrDefault();
+
+        byte[] Replace(byte[] changed)
+        {
+            if (make is null)
+            {
+                throw new InvalidDataException("The image's format is only read. Convert it to another to change it.");
+            }
+
+            return geometry.Missing(disk).Count != 0
+                ? throw new InvalidDataException("The disk is missing sectors, so it is only read.")
+                : make(target => geometry.Change(target, changed));
+        }
+    }
+
+    private static List<IMediaVolume> FloppyVolumes(byte[] image, FloppyDisk disk, string format, List<string> notes)
     {
         Func<Action<FloppyDisk>, byte[]>? make = FloppyChanges.Takes(format)
             ? change => FloppyChanges.Make(image, format, change)
@@ -632,6 +669,7 @@ public static class MediaRecognizer
 
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
         if (found.Count == 0 && FatVolumes.Floppy(disk, make) is { } fat) { found.Add(fat); }
+        if (found.Count == 0 && MacFloppy(disk, make, notes) is { } macintosh) { found.Add(macintosh); }
 
         // The formats that are bare sectors are read as the TI's own already, and below as Acorn's.
         if (found.Count == 0 && format is not ("JV1" or "JVC" or VdkFormat.Name))
@@ -697,10 +735,11 @@ public static class MediaRecognizer
     {
         IMediaVolume? volume = null;
         string format = "";
-        if (AltairDisk.IsImage(image.Length))
+        if (AltairDiskLayout.Find(image.Length) is { } altair)
         {
-            format = "Altair 8-inch";
-            volume = CpmVolumes.Read("Altair", CpmSectorOrder.Altair(image), CpmGeometry.Altair, records =>
+            format = $"Altair {altair.Name}";
+            (string machine, CpmGeometry geometry) = CpmVolumes.Altair(altair);
+            volume = CpmVolumes.Read(machine, CpmSectorOrder.Altair(image), geometry, records =>
             {
                 byte[] changed = [.. image];
                 CpmSectorOrder.Altair(changed, records);

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using Retrocore.Media.Altair;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Media.Volumes;
@@ -13,6 +14,14 @@ namespace Retrocore.Media.Volumes;
 internal static class CpmVolumes
 {
     private const byte Blank = 0xE5;
+
+    /// <summary>
+    ///  Gets what a CP/M 2.2b disk of the Altair's is called, and its geometry.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <returns>The machine, as <see cref="Read"/> takes it, and the geometry.</returns>
+    internal static (string Machine, CpmGeometry Geometry) Altair(AltairDiskLayout layout) =>
+        layout == AltairDiskLayout.Minidisk ? ("Altair Minidisk", CpmGeometry.AltairMinidisk) : ("Altair", CpmGeometry.Altair);
 
     /// <summary>
     ///  Reads a disk.

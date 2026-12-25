@@ -53,7 +53,7 @@ public sealed class ImageConverterTests
     }
 
     /// <summary>
-    ///  A WOZ of a disk of 13 sectors a track lists its files, and is changed only as a D13.
+    ///  A WOZ of a disk of 13 sectors a track lists its files, and takes changes to them and to its sectors.
     /// </summary>
     [TestMethod]
     public void ThirteenSectorRecordingsRead()
@@ -65,8 +65,18 @@ public sealed class ImageConverterTests
         reading.Notes.Should().BeEmpty();
         IEditableVolume volume = reading.Volumes.Should().ContainSingle().Which.Should().BeAssignableTo<IEditableVolume>().Subject;
         volume.List().Should().ContainSingle().Which.Name.Should().Be("HELLO");
-        Action change = () => volume.Delete("HELLO");
-        change.Should().Throw<InvalidDataException>().WithMessage("*Convert it to D13*");
+        Convert(woz, ".woz", "d13").Image.Bytes.Should().Equal(image);
+
+        // The same change to both gives the same disk.
+        byte[] contents = [.. Enumerable.Range(0, 5000).Select(value => (byte)(value * 7))];
+        woz = volume.Write("NUMBERS", contents);
+        image = ((IEditableVolume)MediaRecognizer.Read(image, ".d13")[0].Volumes[0]).Write("NUMBERS", contents);
+        Convert(woz, ".woz", "d13").Image.Bytes.Should().Equal(image);
+
+        RawDisk disk = RawDisk.Open(woz, ".woz");
+        int index = disk.Sectors.Index().Single(each => each.Item is { Track: 20, Number: 5 }).Index;
+        woz = disk.WriteSector(index, contents[..256]);
+        contents.AsSpan(0, 256).CopyTo(image.AsSpan(((20 * 13) + 5) * 256));
         Convert(woz, ".woz", "d13").Image.Bytes.Should().Equal(image);
     }
 

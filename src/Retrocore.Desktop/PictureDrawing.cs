@@ -11,7 +11,7 @@ using SkiaSharp;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Draws a frame on the GPU, with or without its scan lines and a tube's mask: as <see cref="PictureScaler"/> scales it for Authentic, or
+///  Draws a frame on the GPU, with or without its scan lines and a tube's mask, or its panel's dots: as <see cref="PictureScaler"/> scales it for Authentic, or
 ///  with each pixel the one dot its middle is on for Sharp and Fit.
 /// </summary>
 /// <remarks>
@@ -39,11 +39,15 @@ internal sealed class PictureDrawing : ICustomDrawOperation
             () => Compile(PictureShaders.Of(enlarged: (kind & 1) != 0, lines: (kind & 2) != 0, mask: (kind & 4) != 0))))
     ];
 
+    private static readonly Lazy<SKRuntimeEffect?> s_panel = new(() => Compile(PictureShaders.Panel));
+
     private readonly PictureFrame _frame;
     private readonly PixelSize _size;
     private readonly int _lines;
     private readonly PictureMask _mask;
     private readonly bool _hard;
+    private readonly float _gap;
+    private readonly uint _ground;
     private readonly Action _failed;
 
     /// <summary>
@@ -56,13 +60,16 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// <param name="mask">The tube's mask to show, where the picture has room for it.</param>
     /// <param name="hard">Whether each pixel shows one dot, as in Sharp and Fit.</param>
     /// <param name="failed">Called on the render thread when the picture can't be drawn this way.</param>
-    internal PictureDrawing(PictureFrame frame, Rect bounds, PixelSize size, int lines, PictureMask mask, bool hard, Action failed)
+    /// <param name="panel">The liquid crystal whose dots' gaps to show, in place of lines and mask, or null.</param>
+    internal PictureDrawing(PictureFrame frame, Rect bounds, PixelSize size, int lines, PictureMask mask, bool hard, Action failed, LiquidCrystal? panel = null)
     {
         _frame = frame.Hold();
         _size = size;
         _lines = lines;
         _mask = mask;
         _hard = hard;
+        _gap = panel?.Panel.Gap ?? 0;
+        _ground = panel?.Ground ?? 0;
         _failed = failed;
         Bounds = bounds;
     }
@@ -93,6 +100,15 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// <returns>True when they can.</returns>
     internal static bool ShowsLines(int lines, PixelSize size) => lines > 0 && size.Height >= 2 * lines;
 
+    /// <summary>
+    ///  Gets whether the gaps between a panel's dots can be shown at a size, which takes two pixels to a dot.
+    /// </summary>
+    /// <param name="frame">The frame's size.</param>
+    /// <param name="size">The picture's size.</param>
+    /// <returns>True when they can.</returns>
+    internal static bool ShowsGaps(PixelSize frame, PixelSize size) =>
+        size.Width >= 2 * frame.Width && size.Height >= 2 * frame.Height;
+
     /// <inheritdoc/>
     public Rect Bounds { get; }
 
@@ -110,7 +126,11 @@ internal sealed class PictureDrawing : ICustomDrawOperation
         int saved = canvas.Save();
         canvas.Translate((float)Bounds.X, (float)Bounds.Y);
         canvas.Scale((float)(Bounds.Width / _size.Width), (float)(Bounds.Height / _size.Height));
-        bool drawn = Draw(canvas, _frame.Image, _size, lease.CurrentOpacity, _lines, _hard, _mask);
+        double opacity = lease.CurrentOpacity;
+        bool drawn = _gap != 0
+            ? DrawPanel(canvas, _frame.Image, _size, opacity, _gap, _ground)
+            : Draw(canvas, _frame.Image, _size, opacity, _lines, _hard, _mask);
+
         canvas.RestoreToCount(saved);
         if (!drawn) { Fail(); }
     }
@@ -157,6 +177,37 @@ internal sealed class PictureDrawing : ICustomDrawOperation
             uniforms["reach"] = reach;
         }
 
+        return Fill(canvas, effect, uniforms, children, size, opacity);
+    }
+
+    /// <summary>
+    ///  Draws a liquid crystal's frame scaled, with the gaps between its dots, from the canvas's origin.
+    /// </summary>
+    /// <param name="canvas">The canvas, whose units are the picture's pixels.</param>
+    /// <param name="image">The frame, as <see cref="LiquidCrystal"/> has it.</param>
+    /// <param name="size">The picture's size, one <see cref="ShowsGaps"/> takes.</param>
+    /// <param name="opacity">How opaque the picture is, from 0 to 1.</param>
+    /// <param name="gap">How much of the way from one dot to the next is bare.</param>
+    /// <param name="ground">The color between dots, with red in the low byte.</param>
+    /// <returns>False when Skia does not take the shader.</returns>
+    internal static bool DrawPanel(SKCanvas canvas, SKImage image, PixelSize size, double opacity, float gap, uint ground)
+    {
+        if (s_panel.Value is not { } effect) { return false; }
+        float across = (float)image.Width / size.Width;
+        float down = (float)image.Height / size.Height;
+        using SKShader pixels = image.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, new SKSamplingOptions(SKFilterMode.Nearest));
+        using SKRuntimeEffectUniforms uniforms = new(effect);
+        using SKRuntimeEffectChildren children = new(effect);
+        uniforms["dotsPerPixel"] = (float[])[across, down];
+        uniforms["tie"] = HardTie;
+        uniforms["gap"] = (float[])[gap / across, gap / down];
+        uniforms["ground"] = (float[])[(ground & 0xFF) / 255f, ((ground >> 8) & 0xFF) / 255f, ((ground >> 16) & 0xFF) / 255f];
+        children["frame"] = pixels;
+        return Fill(canvas, effect, uniforms, children, size, opacity);
+    }
+
+    private static bool Fill(SKCanvas canvas, SKRuntimeEffect effect, SKRuntimeEffectUniforms uniforms, SKRuntimeEffectChildren children, PixelSize size, double opacity)
+    {
         using SKShader? shader = effect.ToShader(uniforms, children);
         if (shader is null) { return false; }
         using SKPaint paint = new();
@@ -171,7 +222,7 @@ internal sealed class PictureDrawing : ICustomDrawOperation
 
     /// <inheritdoc/>
     public bool Equals(ICustomDrawOperation? other) =>
-        other is PictureDrawing drawing && drawing._frame == _frame && drawing._size == _size && drawing._lines == _lines && drawing._mask == _mask && drawing._hard == _hard && drawing.Bounds == Bounds;
+        other is PictureDrawing drawing && drawing._frame == _frame && drawing._size == _size && drawing._lines == _lines && drawing._mask == _mask && drawing._hard == _hard && drawing._gap == _gap && drawing._ground == _ground && drawing.Bounds == Bounds;
 
     /// <inheritdoc/>
     public void Dispose() => _frame.Release();

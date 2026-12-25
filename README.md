@@ -117,6 +117,8 @@ The display button in the status bar scales the picture: **Sharp** by whole pixe
 **Authentic**, the shape it had on a period monitor. **Effect** there adds **Scanlines**, the
 **Mask** row below it adds a color screen's phosphors, and **Persistence** lets the picture linger as a slow phosphor's
 does, or only steadies what flickers, each kept for each kind of machine.
+For the TRS-80 Model 100, the Tandy 102 and the Atari STacy, **Effect** has **LCD** instead, the look of their liquid
+crystal panels, with a **Contrast** slider.
 **Start Machine** starts a machine as it is or with a file of the machine's formats. To run it:
 
 ```powershell

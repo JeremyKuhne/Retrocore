@@ -7,7 +7,7 @@ import { extname } from "node:path";
 // The choices Import and Export offer for a BASIC program that is a file on a disk image.
 
 /** The extensions of the disk images that hold BASIC programs, and dsk44, an Alto Model 44 pack's. */
-export const diskExtensions = ["dsk", "dsk44", "do", "po", "d13", "2mg", "woz", "hdv", "image", "img", "dc42", "dmk", "jvc", "vdk", "jv1", "jv3", "imd", "td0", "a2r", "ssd", "dsd", "d64", "g64", "pdd1", "pdd2"];
+export const diskExtensions = ["dsk", "dsk44", "do", "po", "d13", "2mg", "woz", "nib", "hdv", "image", "img", "dc42", "dmk", "jvc", "vdk", "jv1", "jv3", "imd", "td0", "hfe", "a2r", "scp", "ssd", "dsd", "d64", "g64", "d67", "d71", "g71", "pdd1", "pdd2"];
 
 /**
  * Whether a file's extension is only a disk image's, so that the import dialog never takes the file for a program. It

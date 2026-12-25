@@ -66,6 +66,8 @@ public sealed class RawDiskTests
     [DataRow("commodore", ".g64", "35/16", "track 35, sector 16")]
     [DataRow("commodore-1571", ".g71", "70/16", "track 70, sector 16")]
     [DataRow("rsdos", ".dsk", "34/18", "track 34, sector 18")]
+    [DataRow("cpm-altair", ".dsk", "76/31", "track 76, sector 31")]
+    [DataRow("cpm-altair-minidisk", ".dsk", "34/15", "track 34, sector 15")]
     [DataRow("cpm-kaypro4", ".img", "39/1/19", "track 39, side 1, sector 19")]
     [DataRow("acorn", ".dsd", "79/1/9", "track 79, side 1, sector 9")]
     [DataRow("atari-double", ".atr", "720", "sector 720")]
@@ -262,17 +264,26 @@ public sealed class RawDiskTests
     }
 
     /// <summary>
-    ///  A format that is only read says so.
+    ///  A WOZ image of 13 sectors a track takes changes, but not when it is write-protected.
     /// </summary>
     [TestMethod]
-    public void AFormatThatIsOnlyReadSaysSo()
+    public void ThirteenSectorWozIsWritten()
     {
         byte[] sectors = NewImage.Create(Kind("dos32"), ".d13");
         byte[] image = ImageConverter.Convert(sectors, ".d13", MediaRecognizer.Read(sectors, ".d13")[0], "woz").Image.Bytes;
         RawDisk disk = RawDisk.Open(image, ".woz");
         disk.Sectors[^1].Address.Should().Be("34/12");
-        disk.CanWrite.Should().BeFalse();
-        disk.Invoking(whole => whole.WriteSector(0, new byte[256])).Should().Throw<InvalidDataException>().WithMessage("*only reads WOZ*");
+        byte[] contents = [.. Enumerable.Range(0, 256).Select(value => (byte)~value)];
+        byte[] written = disk.WriteSector(disk.Sectors.Count - 1, contents);
+        written.Should().HaveCount(image.Length);
+        RawDisk.Open(written, ".woz").ReadSector(disk.Sectors.Count - 1).Should().Equal(contents);
+        RawDisk.Open(written, ".woz").ReadSector(0).Should().Equal(disk.ReadSector(0));
+
+        // The byte of the INFO chunk that says the disk is write-protected, in a file without a checksum.
+        image[22] = 1;
+        image.AsSpan(8, 4).Clear();
+        RawDisk protectedDisk = RawDisk.Open(image, ".woz");
+        protectedDisk.Invoking(whole => whole.WriteSector(0, contents)).Should().Throw<IOException>().WithMessage("*write-protected*");
     }
 
     /// <summary>

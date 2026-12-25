@@ -101,7 +101,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /cartridge slot/);
     assert.doesNotMatch(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /BASIC/);
     assert.deepEqual(kinds("msx"), ["machine", "source", "program", "cartridge", "tape"], "the MSX takes cartridges and tapes");
-    assert.match(runChoices(machine("msx")).find(choice => choice.kind === "cartridge")?.detail ?? "", /up to 64 KB/);
+    assert.match(runChoices(machine("msx")).find(choice => choice.kind === "cartridge")?.detail ?? "", /banked as its program expects/);
     assert.equal(setupConfiguration({ machineId: "msx", kind: "tape", path: "a.cas", options: {} }).cassette, "a.cas");
     assert.deepEqual(kinds("ti99-4a"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"],
         "the TI-99/4A takes programs, BASIC files, cartridges, disks and tapes");

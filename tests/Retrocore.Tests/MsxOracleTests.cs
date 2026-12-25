@@ -36,8 +36,9 @@ public class MsxOracleTests
     }
 
     /// <summary>
-    ///  The screen after 7.9 seconds is MAME's, dot for dot: BASIC's prompt with no cartridge, else the game's.
-    ///  At 8 seconds the Antarctic starts to scroll, a dot a frame, and the frames' clocks have drifted apart.
+    ///  The screen after 7.9 seconds, or for a game a frame later, is MAME's, dot for dot:
+    ///  BASIC's prompt with no cartridge, else the game's. At 8 seconds the Antarctic starts to scroll, a dot a frame,
+    ///  and the frames' clocks have drifted apart; so a game that moves by then can be a frame behind MAME's.
     /// </summary>
     /// <param name="name">The game's name in MAME's list, or empty for none.</param>
     [TestMethod]
@@ -48,18 +49,40 @@ public class MsxOracleTests
     [DataRow("kingval")]
     [DataRow("yiear")]
     [DataRow("pacman")]
+    [DataRow("gradius")]
+    [DataRow("a1spirit")]
+    [DataRow("f1spirit")]
+    [DataRow("1942")]
+    [DataRow("dquest")]
+    [DataRow("megamit")]
+    [DataRow("blckony2")]
+    [DataRow("galforce")]
+    [DataRow("xanadu")]
+    [DataRow("gmaster2")]
+    [DataRow("rtype")]
     public void ScreenMatchesMame(string name)
     {
         MsxRoms roms = MsxMameTraces.LoadRomsOrSkip();
         byte[]? cartridge = name.Length == 0 ? null : MsxMameTraces.LoadMediaOrSkip("msx1_cart", name);
         ColecoMameTraces.SkipWithoutMame();
-        PngImage expected = MsxMameTraces.Screen(7.9, cartridge);
+        PngImage expected = MsxMameTraces.Screen(7.9, cartridge is null ? null : name);
         MsxMachine machine = MsxMameTraces.MameStart(roms);
         if (cartridge is not null) { machine.Bus.Cartridge = new(cartridge); }
         machine.Run((ulong)(7.9 * MsxTiming.ClockHertz));
 
-        // MAME's picture has the CAPS LOCK light beside the screen, on the left.
-        Tms9918 video = machine.Bus.Video;
+        int differences = Differences(machine.Bus.Video, expected);
+        if (differences != 0 && cartridge is not null)
+        {
+            machine.Run((ulong)machine.Bus.Video.CyclesPerFrame);
+            differences = Differences(machine.Bus.Video, expected);
+        }
+
+        differences.Should().Be(0);
+    }
+
+    // The dots that differ from MAME's picture, which has the CAPS LOCK light beside the screen, on the left.
+    private static int Differences(Tms9918 video, PngImage expected)
+    {
         int left = expected.Width - video.Width;
         byte[] pixels = new byte[video.Width * video.Height * 4];
         video.Render(pixels, scanned: true);
@@ -76,7 +99,7 @@ public class MsxOracleTests
             }
         }
 
-        differences.Should().Be(0);
         colours.Count.Should().BeGreaterThan(1, "something shows");
+        return differences;
     }
 }

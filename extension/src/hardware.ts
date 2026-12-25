@@ -219,7 +219,7 @@ const addedHardwareOptions = [
     "cassetteBitRate", "linePrinter", "scsiCards", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
     "printer", "printerSpeed", "printerLayout", "printerDensity", "superSerialCards", "printerUnit", "startProm",
-    "printerLineFeeds"
+    "printerLineFeeds", "cartridgeBoard"
 ] as const;
 
 /**

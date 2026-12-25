@@ -257,7 +257,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
      cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the MSX, a `.rom` or
-     `.bin` of up to 64 KB, which the BIOS starts; on the TI-99/4A, a `.rpk`
+     `.bin`, banked when over 64 KB, which the BIOS starts; on the TI-99/4A, a `.rpk`
      package or a ROM image, banked when over 8 KB, in its cartridge port;
    - on the Atari ST, Mega ST, STacy, STE and Mega STE, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts from a
      disk built for it, or a cartridge (`.bin`, `.img` or `.rom`) in its port;
@@ -266,8 +266,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
 
    The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
    the [cartridge guide](../docs/CartridgeSlots.md) names the machines that also take one while they run.
-   Unsupported hardware and volatile cartridge state remain launch-only, except a TI-99/4A cartridge's
-   RAM, which `cartridgeRam` keeps.
+   Unsupported hardware and volatile cartridge state remain launch-only, except a TI-99/4A or MSX
+   cartridge's RAM, which `cartridgeRam` keeps.
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the

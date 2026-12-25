@@ -30,7 +30,7 @@ From the service manual's schematics, STM-728-001 to 009.
 | Slots | Port A of the 8255 chooses one of four slots for each 16 KB page. A reset shows slot 0 in all four until the 8255 is written | `MsxBus` |
 | Slot 0 | 32 KB of ROM. The board does not decode A15, so the ROM repeats at `$8000` | `MsxRoms` |
 | Slot 1 | 64 KB of RAM | `MsxBus` |
-| Slot 2 | The cartridge slot | `MsxCartridgeSlot` |
+| Slot 2 | The cartridge slot | `MsxCartridgeSlot`, `MsxCartridge` |
 | Slot 3 | The expansion bus, empty | Reads `$FF` |
 | Video | A TMS9118 or TMS9129 (a TMS9918A or TMS9929A with other memory chips) at ports `$98` and `$99`, with its interrupt on INT | `Tms9918` |
 | Sound | An AY-3-8910 at half the CPU's clock, at ports `$A0` to `$A2`; also the 8255's sound bit and the cartridge's sound input | `Ay38910`, `MsxAudio` |
@@ -44,18 +44,19 @@ eight bits from the lowest, and two stop bits. A block starts with a long or a s
 
 ## Checked against MAME
 
-`MsxOracleTests` runs MAME's `svi728` next to this machine. They take the same instructions at the same T-states for
-the first 1.6 seconds, about 740,000 instructions, and draw the same pictures at 7.9 seconds, without a cartridge and
-with six games. The comparison of instructions stops at 1.6 seconds because MAME times its picture with a rounded
-clock, which drifts by about one video clock a second and later moves an interrupt by an instruction.
+`MsxOracleTests` runs MAME's `svi728` next to this machine. They take the same instructions at the same T-states for the
+first 1.6 seconds, about 740,000 instructions, and draw the same pictures at 7.9 seconds without a cartridge, and then
+or a frame later with 17 games, eleven of them with banks. The comparison of instructions stops at 1.6 seconds because
+MAME times its picture with a rounded clock, which drifts by about one video clock a second and later moves an interrupt
+by an instruction.
 
 ## Phases
 
 1. **The machine.** Done: see above.
 2. **Launch and debug.** Done: `"machine": "msx"` in VS Code and the Desktop, with cartridges, `.cas` and `.wav` tapes,
    a printer, joysticks from game controllers, typing, and `bare` projects; `docs/Msx.md`.
-3. **Cartridges over 64 KB**, whose banks switch: Konami's two boards, ASCII's 8 KB and 16 KB ones, battery RAM, and
-   the Konami SCC's sound.
+3. **Cartridges over 64 KB.** Done: Konami's boards, the SCC's sound, ASCII's 8 KB and 16 KB ones, battery RAM and
+   R-Type's; `docs/Msx.md` has the table.
 4. **Disks.** A drive on the expansion bus, Disk BASIC and MSX-DOS. The service manual covers the SVI-707 drive, but
    no dump of its ROM was found, so this starts with another maker's interface whose ROM is in hand.
 5. **MSX-BASIC debugging**, and then the ROM as source.

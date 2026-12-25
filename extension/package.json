@@ -3263,7 +3263,7 @@
                 ],
                 "enumDescriptions": [
                   "No sound, and no cost.",
-                  "The IIe's speaker, in mono. Costs about 2% of emulation speed. On a Color Computer, its sound through the TV: the DAC, cassette and single-bit sound. On a PET, the VIA's CB2, as a speaker on the user port plays it. On a VIC-20, the VIC's three tones and noise, as the TV plays them. On a 64 or 128, the SID. On a BBC Micro, the SN76489. On an Atari, POKEY through the TV, in mono. On an Atari ST, the YM2149, and the STE's and Mega STE's sampled sound, in stereo. On a Model 100, its piezo buzzer. On a Kaypro II or 4, its keyboard's bell and key clicks. On a Lisa, the keyboard VIA's CB2 tone at the volume on its PB1-PB3. On a Macintosh, its speaker: the sound buffer's 370 samples a frame. On a ColecoVision or Adam, the SN76489A through the TV. On a TI-99/4A, the SN76489 through the TV. On an MSX, the AY-3-8910 and the key click. On an Apple IIgs, the speaker and the Ensoniq 5503, in mono. On a Xerox Alto with musicHardware, its digital-to-analog converter.",
+                  "The IIe's speaker, in mono. Costs about 2% of emulation speed. On a Color Computer, its sound through the TV: the DAC, cassette and single-bit sound. On a PET, the VIA's CB2, as a speaker on the user port plays it. On a VIC-20, the VIC's three tones and noise, as the TV plays them. On a 64 or 128, the SID. On a BBC Micro, the SN76489. On an Atari, POKEY through the TV, in mono. On an Atari ST, the YM2149, and the STE's and Mega STE's sampled sound, in stereo. On a Model 100, its piezo buzzer. On a Kaypro II or 4, its keyboard's bell and key clicks. On a Lisa, the keyboard VIA's CB2 tone at the volume on its PB1-PB3. On a Macintosh, its speaker: the sound buffer's 370 samples a frame. On a ColecoVision or Adam, the SN76489A through the TV. On a TI-99/4A, the SN76489 through the TV. On an MSX, the AY-3-8910, the key click and a cartridge's SCC. On an Apple IIgs, the speaker and the Ensoniq 5503, in mono. On a Xerox Alto with musicHardware, its digital-to-analog converter.",
                   "The speaker and the Mockingboard's two sound chips, in stereo, and the Mockingboard in slot 4 unless mockingboard is false. Slows emulation by about a quarter, because the chips' output is worked out every cycle."
                 ],
                 "default": "speaker",
@@ -4215,7 +4215,35 @@
               },
               "cartridgeRam": {
                 "type": "string",
-                "description": "TI-99/4A: a file that keeps the cartridge's RAM between sessions, as its battery does: Mini Memory's 4 KB, SUPER SPACE II's 32 KB or an MBX cartridge's 1 KB. When it exists it loads at the launch; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). Only for a cartridge with RAM."
+                "description": "TI-99/4A: a file that keeps the cartridge's RAM between sessions, as its battery does: Mini Memory's 4 KB, SUPER SPACE II's 32 KB or an MBX cartridge's 1 KB. When it exists it loads at the launch; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). Only for a cartridge with RAM. MSX: the same, for the 8 KB of cartridgeBoard ascii8-ram and game-master-2 and the 2 KB of ascii16-ram, saved too as the cartridge comes out."
+              },
+              "cartridgeBoard": {
+                "enum": [
+                  "auto",
+                  "standard",
+                  "konami",
+                  "konami-scc",
+                  "ascii8",
+                  "ascii8-ram",
+                  "ascii16",
+                  "ascii16-ram",
+                  "game-master-2",
+                  "r-type"
+                ],
+                "enumDescriptions": [
+                  "The board that the image's size and its program's writes tell.",
+                  "ROM alone, up to 64 KB.",
+                  "Konami's board without a sound chip: 8 KB banks.",
+                  "Konami's board with the SCC sound chip: 8 KB banks.",
+                  "ASCII's board with 8 KB banks.",
+                  "ASCII's board with 8 KB banks and 8 KB of battery-backed RAM.",
+                  "ASCII's board with 16 KB banks.",
+                  "ASCII's board with 16 KB banks and 2 KB of battery-backed RAM.",
+                  "Konami's Game Master 2: 8 KB banks and 8 KB of battery-backed RAM.",
+                  "Irem's R-Type: 16 KB banks."
+                ],
+                "default": "auto",
+                "description": "MSX: the board of the launch's cartridge, which its image doesn't name, for one whose program auto takes for another's."
               },
               "cartridgeUltimax": {
                 "type": "boolean",
@@ -4233,7 +4261,7 @@
                     }
                   }
                 ],
-                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Dragon: a ROM image of up to 16 KB, or a .dgn file, in place of a disk controller. Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC (the 1200XL has none): basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. Atari ST: a ROM image of up to 128 KB, high byte first, at $FA0000, where TOS looks for one as it starts. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. MSX: a ROM image of up to 64 KB without bank switching, at the address its header says, which the BIOS starts. TI-99/4A: a .rpk package, whose layout names its board (standard, paged, minimem, super, mbx, paged379i, paged378, paged377, pagedcru or gromemu), or the cartridge ROM's image from >6000, with its GROMs in cartridgeGroms: over 8 KB, up to 2 MB of 8 KB banks selected by writes to >6000, >6002 and so on, in the opposite order when its name ends in 9.bin or 3.bin (up to 128 KB). Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except a TI-99/4A cartridge's RAM in cartridgeRam."
+                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Dragon: a ROM image of up to 16 KB, or a .dgn file, in place of a disk controller. Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC (the 1200XL has none): basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. Atari ST: a ROM image of up to 128 KB, high byte first, at $FA0000, where TOS looks for one as it starts. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. MSX: a ROM image, at the address its header says, or over 64 KB on the board its program tells, unless cartridgeBoard names it, which the BIOS starts. TI-99/4A: a .rpk package, whose layout names its board (standard, paged, minimem, super, mbx, paged379i, paged378, paged377, pagedcru or gromemu), or the cartridge ROM's image from >6000, with its GROMs in cartridgeGroms: over 8 KB, up to 2 MB of 8 KB banks selected by writes to >6000, >6002 and so on, in the opposite order when its name ends in 9.bin or 3.bin (up to 128 KB). Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except a TI-99/4A or MSX cartridge's RAM in cartridgeRam."
               },
               "rightCartridge": {
                 "type": "string",

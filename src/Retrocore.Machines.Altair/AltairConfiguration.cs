@@ -40,6 +40,11 @@ public sealed class AltairConfiguration
     public bool CassetteInterface { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether the 88-C700 printer interface is at ports $02 and $03.
+    /// </summary>
+    public bool LinePrinter { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the terminal types lowercase letters as capitals, as Altair BASIC needs.
     /// </summary>
     public bool UpperCase { get; set; }

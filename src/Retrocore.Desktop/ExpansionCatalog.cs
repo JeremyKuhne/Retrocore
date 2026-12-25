@@ -48,6 +48,7 @@ internal static partial class ExpansionCatalog
         new("coco", "printer", "Serial I/O port", Name: null, "printer"),
         new("apple2gs", "printer", PrinterPort, Name: null, "printer"),
         new("imsai", "printer", "LIF", Name: null, "printer"),
+        new("altair", "printer", "88-C700", Name: null, "printer"),
         new("ti99-4a", "printer", "RS232 card", Name: null, "printer"),
         new("trs80-model3", "diskController", "Drive bays", "Disk drives", "disk"),
         new("atari800", "diskDrives", "Serial bus", "Disk drives", "disk"),

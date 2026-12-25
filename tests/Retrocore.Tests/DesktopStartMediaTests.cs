@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Retrocore.Desktop;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media.Tpdd;
@@ -591,6 +592,24 @@ public sealed partial class DesktopStartMediaTests
             {
                 configuration["diskController"] = "blockController";
                 disks.UnionWith(Taken(Devices(configuration), DeviceKind.BlockStorage));
+            }
+
+            // An Altair's .nsi images go in North Star's drives, which such an image brings, with the controller's PROM.
+            if (family == "altair")
+            {
+                string prom = Path.Join(Path.GetTempPath(), $"retrocore-north-star-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(prom);
+                File.WriteAllBytes(Path.Join(prom, AltairDebugTarget.NorthStarDump), new byte[256]);
+                try
+                {
+                    configuration["diskController"] = "northStar";
+                    configuration["romDirectory"] = prom;
+                    disks.UnionWith(Taken(Devices(configuration), DeviceKind.FloppyDrive));
+                }
+                finally
+                {
+                    Directory.Delete(prom, recursive: true);
+                }
             }
 
             media.Disks.Except(disks).Should().BeEmpty($"{machine.Id}'s drives take {string.Join(", ", disks)}");

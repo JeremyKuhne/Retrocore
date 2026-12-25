@@ -49,11 +49,6 @@ public sealed class AltairMachine
         _card = card;
         Processor = new(Bus, I8080Variant.I8080);
         Bus.InterruptEnable = () => Processor.InterruptEnable;
-        List<IDevice> devices = [];
-        if (Bus.Disk is { } disk) { devices.AddRange(disk.Drives); }
-        if (card is not null) { devices.AddRange(card.Devices); }
-        if (Bus.Cassette is { } cassette) { devices.Add(cassette); }
-        Devices = devices;
     }
 
     /// <summary>
@@ -92,14 +87,20 @@ public sealed class AltairMachine
     public S100PanelLights Lights => FrontPanel.Lights(Processor);
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices =>
+    [
+        .. Bus.Disk?.Drives ?? [],
+        .. _card?.Devices ?? [],
+        .. Bus.Cassette is { } cassette ? (IDevice[])[cassette] : [],
+        .. Bus.Printer is { } printer ? (IDevice[])[printer.Device] : []
+    ];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
     ///  RESET, as the front panel's switch: the 8080 restarts at 0 and the 88-2SIO's ACIAs master reset. RAM keeps its
-    ///  contents, the 88-DCDD its selected drive, and a stopped CPU stays stopped.
+    ///  contents, the 88-DCDD its selected drive and the card its state, and a stopped CPU stays stopped.
     /// </summary>
     public void Reset()
     {
@@ -108,7 +109,7 @@ public sealed class AltairMachine
     }
 
     /// <summary>
-    ///  CLR, as the front panel's switch: the interface boards reset, but not the 88-DCDD or the CPU.
+    ///  CLR, as the front panel's switch: the interface boards that take it reset, and the CPU does not.
     /// </summary>
     public void ExternalClear() => Bus.ExternalClear();
 

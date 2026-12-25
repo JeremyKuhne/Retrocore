@@ -2753,7 +2753,7 @@
               "linePrinter": {
                 "type": "boolean",
                 "default": false,
-                "description": "IMSAI 8080: the LIF line printer interface at port $F6, which a printer brings. Its output is held until Retro Devices' Record names a file."
+                "description": "IMSAI 8080: the LIF line printer interface at port $F6. Altair 8800: the 88-C700 printer interface at ports $02 and $03. A printer brings either. Its output is held until Retro Devices' Record names a file."
               },
               "floppyFirmware": {
                 "type": "string",
@@ -3190,7 +3190,7 @@
                   "Commodore's MPS-803 on the same bus: the MPS-801's commands, printed in both directions."
                 ],
                 "default": "none",
-                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF or an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. A Macintosh's printer port takes only the ImageWriters. The LIF, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer. A VIC-20, 64 and 128 take only Commodore's printers (mps801, mps802 and mps803), on the serial bus."
+                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF, an Altair's 88-C700 or an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. A Macintosh's printer port takes only the ImageWriters. The LIF, the 88-C700, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer. A VIC-20, 64 and 128 take only Commodore's printers (mps801, mps802 and mps803), on the serial bus."
               },
               "printerUnit": {
                 "type": "integer",
@@ -3226,6 +3226,19 @@
                 ],
                 "default": "flowing",
                 "description": "With printer, or a printer on one of grapplerCards: how the Word documents of its pages are laid out."
+              },
+              "printerLineFeeds": {
+                "type": "string",
+                "enum": [
+                  "printer",
+                  "computer"
+                ],
+                "enumDescriptions": [
+                  "The printer feeds the paper after each carriage return, as Altair BASIC and Disk BASIC need.",
+                  "The computer sends its own line feeds, as CP/M does."
+                ],
+                "default": "printer",
+                "description": "Altair 8800 with printer: what feeds the paper after a carriage return."
               },
               "printerDensity": {
                 "type": "number",

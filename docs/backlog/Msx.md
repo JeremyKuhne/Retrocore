@@ -68,10 +68,9 @@ by an instruction.
 7. **The MSX2**, the NMS 8250:
    1. The V9938 video chip. Done: `V9938`, from Yamaha's data book. Its light pen and mouse inputs, digitizing and
       superimposing aren't modeled.
-   2. Expanded slots, the memory mapper and the RP5C01 clock chip.
-   3. The machine, compared with MAME's.
-   4. The built-in disk interface.
-   5. VS Code, the Desktop and the guide.
+   2. The machine. Done: `MsxMachine.CreateNms8250`, with its expanded slot, memory mapper, RP5C01 clock chip and disk
+      interface, and MAME's screens in every mode. The second cartridge slot is empty.
+   3. VS Code, the Desktop and the guide.
 8. **More models**: other makers' memory layouts, the MSX2+ and the turbo R.
 
 ## Documents

@@ -101,9 +101,9 @@ public sealed partial class Apple2Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The drives of each slot's Disk II card or the 3.5 controller, the ProFile on each slot's ProFile card, and the
-    ///   port or printer of each slot's Super Serial Card or Grappler+, in slot order, then slot seven's Retrocore Block
-    ///   Controller. The list is made again only when a card goes in or comes out.
+    ///   The drives of each slot's Disk II card or the 3.5 controller, the ProFile on each slot's ProFile card, the hard
+    ///   disks of its SCSI card, and the port or printer of its Super Serial Card or Grappler+, in slot order, then slot
+    ///   seven's Retrocore Block Controller. The list is made again only when a card goes in or comes out.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices
@@ -119,6 +119,7 @@ public sealed partial class Apple2Machine
                     devices.AddRange(DrivesIn(slot));
                     if (slot == Bus.Disk35ControllerSlot) { devices.AddRange(Bus.Disk35Drives); }
                     if (Bus.ProFileIn(slot) is { } proFile) { devices.Add(proFile.Drive); }
+                    if (Bus.ScsiIn(slot) is { } scsi) { devices.AddRange(scsi.Disks); }
                     if (Bus.SuperSerialIn(slot) is { } serial) { devices.Add(serial.Device); }
                     if (Bus.GrapplerIn(slot) is { } grappler) { devices.Add(grappler.Port.Device); }
                 }

@@ -179,8 +179,9 @@ internal sealed class CpmEnvironment : TargetEnvironment
     ///   the launch fits,
     ///   nor on the Altair <c>proms</c>, as it boots through DBL, or <c>console</c>, as CP/M 2.2b's console is the
     ///   2SIO, nor on the Apple II <c>softCard</c> or the Disk II's options, as the launch fits the card in slot 4 and
-    ///   the Disk II in slot 6, nor the Mockingboard, or a mouse, 3.5-inch controller, ProFile, Super Serial Card or
-    ///   Grappler+ in slot 4, nor on the II Plus a <c>slot0</c> other than its language card; and it fails, naming the system disk, when the build found none.
+    ///   the Disk II in slot 6, nor the Mockingboard, or a mouse, 3.5-inch controller, ProFile, Super Serial Card,
+    ///   Grappler+ or SCSI card in slot 4, nor on the II Plus a <c>slot0</c> other than its language card; and it fails,
+    ///   naming the system disk, when the build found none.
     ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
@@ -222,10 +223,11 @@ internal sealed class CpmEnvironment : TargetEnvironment
                 || launch.Int("disk35") == 4
                 || InSlot4("proFiles")
                 || InSlot4("superSerialCards")
-                || InSlot4("grapplerCards")))
+                || InSlot4("grapplerCards")
+                || InSlot4("scsiCards")))
         {
             throw new ProjectException(
-                $"{where}: a cpm target on the Apple II puts the SoftCard in slot 4, so its options and its launch cannot put the Mockingboard, a mouse, a 3.5-inch controller, a ProFile, a Super Serial Card or a Grappler+ there.");
+                $"{where}: a cpm target on the Apple II puts the SoftCard in slot 4, so its options and its launch cannot put the Mockingboard, a mouse, a 3.5-inch controller, a ProFile, a Super Serial Card, a Grappler+ or a SCSI card there.");
         }
 
         bool InSlot4(string option) => launch[option] is JsonArray cards

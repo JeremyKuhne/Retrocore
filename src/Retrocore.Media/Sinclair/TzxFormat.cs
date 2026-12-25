@@ -108,7 +108,7 @@ public static class TzxFormat
     }
 
     // Whether a generalized data block has the tables and data it says, no symbol
-    // but those, and pulses in each that it repeats.
+    // outside the tables, and pulses in each that it repeats.
     private static bool IsGeneralizedData(ReadOnlySpan<byte> body)
     {
         const int Tables = 0x12;

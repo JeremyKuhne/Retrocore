@@ -120,6 +120,8 @@ public class SpectrumTapeTests
         // Calls the last block twice, then goes on past it.
         Play([0x26, 2, 0, 3, 0, 3, 0], tone, [0x23, 4, 0], tone, [0x27], [0x22]).Should().HaveCount(4);
         Play([0x23, 0, 0], tone).Should().HaveCount(1);
+        Play([0x24, 0xFF, 0xFF], [0x30, 1, 0x20], [0x25], tone).Should().HaveCount(2, "the loop ends");
+        Play([0x12, 0, 0, 0xFF, 0xFF], [0x23, 0xFF, 0xFF], tone).Should().HaveCount(1);
         Play([0x23, 0x00, 0x80], tone).Should().HaveCount(1);
     }
 

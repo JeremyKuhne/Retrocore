@@ -44,6 +44,10 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
     private const int HeaderPilot = 8063;
     private const int DataPilot = 3223;
 
+    // The blocks and pulses of no length, one after another, that end the tape: jumps can go round for ever without a
+    // sound, but no useful tape has a loop that takes as many.
+    private const int MostSilent = 5_000_000;
+
     // The level of the next pulse.
     private bool _level;
 
@@ -74,7 +78,6 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
         {
             ReadOnlyMemory<byte> body = blocks[Block].Slice(1);
             int next = Block + 1;
-            bool played = false;
             switch (blocks[Block].Span[0])
             {
                 case 0x23:
@@ -122,17 +125,20 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
                     foreach ((bool Level, int Length) pulse in Sound(blocks[Block].Span[0], body))
                     {
                         // Only a pause of no length stops the tape; a pulse of none just turns the level.
-                        if (pulse.Length == 0 && blocks[Block].Span[0] != 0x20) { continue; }
-                        played = true;
+                        if (pulse.Length == 0 && blocks[Block].Span[0] != 0x20)
+                        {
+                            if (++silent > MostSilent) { break; }
+                            continue;
+                        }
+
+                        silent = 0;
                         yield return pulse;
                     }
 
                     break;
             }
 
-            // Jumps that go round without a sound never end.
-            silent = played ? 0 : silent + 1;
-            if (silent > blocks.Count * 2 || next < 0) { break; }
+            if (++silent > MostSilent || next < 0) { break; }
             Block = next;
         }
 

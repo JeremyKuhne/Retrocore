@@ -24,7 +24,7 @@ public sealed class SpectrumSnapshot
     private const int SnaHeader = 27;
     private const int Z80Header = 30;
 
-    // The bytes up to the length of what version 2 adds, which any .z80 file has more than.
+    // The bytes up to the length of what version 2 adds, which every .z80 file goes past.
     private const int SmallestZ80 = Z80Header + 2;
 
     private SpectrumSnapshot(Z80Registers registers, byte[] ram, byte border, int? frameCycle, bool is16K)

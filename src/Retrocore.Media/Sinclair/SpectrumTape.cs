@@ -102,9 +102,9 @@ public sealed class SpectrumTape : IMedium
     }
 
     /// <summary>
-    ///  Gets a file's TZX image.
+    ///  Gets the tape's TZX image.
     /// </summary>
-    /// <returns>The file.</returns>
+    /// <returns>The image.</returns>
     public byte[] ToTzx() => TzxFormat.Write(_blocks);
 
     /// <summary>

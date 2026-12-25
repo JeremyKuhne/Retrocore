@@ -138,7 +138,8 @@ public sealed class SpectrumMachine
             throw new ArgumentException("The snapshot is of a 48K Spectrum.", nameof(snapshot));
         }
 
-        Reset();
+        Processor.Reset();
+        IsHeld = false;
         Bus.MapRom();
         ReadOnlySpan<byte> ram = snapshot.Ram.Span;
         for (int i = 0; i < ram.Length; i++) { Bus.Write((ushort)(SpectrumBus.PageSize + i), ram[i]); }

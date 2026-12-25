@@ -67,6 +67,7 @@ public class SpectrumSnapshotTests
         machine.Processor.Registers.Should().Be(s_registers);
         machine.Bus.Ula.Border.Should().Be(5);
         machine.Bus.AreaAt(0).Should().Be(SpectrumMemoryArea.Rom);
+        machine.Bus.CartridgeSlot.ResetRequired.Should().BeTrue("the cartridge still waits for one");
         machine.Bus.Read(0x4001).Should().Be(file[28]);
         machine.Bus.Read(0xFFFF).Should().Be(file[^1]);
         SpectrumMachine small = new(SpectrumModel.Spectrum16K, new(new byte[SpectrumRoms.RomSize]));

@@ -19,8 +19,9 @@ namespace Retrocore.Machines.Altair;
 ///   Status bit 0 is the acknowledge latch, which the end of the printer's <c>ACK</c> pulse sets and the next character
 ///   clears. Bit 1 is high while the printer is not busy: the guide's table 1 has it the other way around, but the
 ///   schematic has one inverter between <c>BUSY</c> and the bus, and the BIOSes of the Altair's CP/M wait for a 1. Bit 2
-///   is high without paper, bit 3 while the printer is not selected and bit 4 on a fault. Bit 5 is a spare wire of the
-///   cable, which reads 0. Bit 6 is high while interrupts are enabled, and bit 7 while the board requests one.
+///   is high without paper, bit 3 while the printer is not selected and bit 4 on a fault. Bit 5 is an optional line of
+///   the printer, <c>LN CT</c> on the schematic, which nothing drives here, so it reads 0. Bit 6 is high while
+///   interrupts are enabled, and bit 7 while the board requests one.
 ///  </para>
 ///  <para>
 ///   Control bit 1 enables the interrupt. Position 4 of switch SW2 chooses its cause, and is on here: the acknowledge

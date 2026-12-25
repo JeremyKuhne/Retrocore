@@ -25,8 +25,8 @@ Commodore's.
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
-the IMSAI 8080, the Altair 8800 and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes only them, and the
-Apple IIgs any but Commodore's. The first ImageWriter also goes on an Apple II's Super Serial Card
+the IMSAI 8080, the Altair 8800 and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes
+only them, and the Apple IIgs any but Commodore's. The first ImageWriter also goes on an Apple II's Super Serial Card
 ([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only Commodore's.
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson

@@ -59,7 +59,7 @@ Printer User's Guide* (1977) and its schematic. Characters go out at port `$03`.
 | --- | --- |
 | 7 | The board requests an interrupt. |
 | 6 | Interrupts are enabled. |
-| 5 | Never: a spare wire of the cable. |
+| 5 | Never here: an optional line of the printer, `LN CT` on the schematic, which nothing drives. |
 | 4, 3, 2 | The printer has a fault, is not selected, is out of paper. |
 | 1 | The printer is not busy. The guide's table has this the other way around, but its schematic and CP/M agree on it. |
 | 0 | The printer acknowledged the last character. The next one clears it. |

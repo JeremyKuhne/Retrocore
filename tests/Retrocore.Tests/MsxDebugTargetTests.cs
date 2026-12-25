@@ -228,7 +228,7 @@ public sealed class MsxDebugTargetTests
                 video.WriteRegister(9, 0);
             }
 
-            // SCREEN 5's page 3 with 212 lines in TEXT 1: the last line's end is at the memory's start.
+            // TEXT 1 of 212 lines with its names at $1FC00: the last line's end is at the memory's start.
             video.WriteRegister(0, 0);
             video.WriteRegister(1, 0x50);
             video.WriteRegister(2, 0x7F);

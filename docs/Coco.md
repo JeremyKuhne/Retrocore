@@ -501,7 +501,8 @@ The options are:
 - `artifacts`: `blue-red` (the default but on a Brazilian clone), `red-blue` or `none`; on a CoCo 3, on the composite monitor, with
   `$FF98`'s burst phase bit clear;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
-- `screen`: `color` (the default), `composite`, `tv`, `white`, `green` or `amber`;
+- `screen`: `color` (the default), `white`, `green` or `amber`, and `composite` or `tv` on an NTSC machine whose
+  composite monitor shows artifact colors;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
 - `cpu`: `6809` (the default) or `6309`; a project target whose `cpu`, its own or its project's, is `6309`
   has the 6309 without this option;

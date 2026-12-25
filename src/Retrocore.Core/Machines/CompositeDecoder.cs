@@ -359,8 +359,9 @@ public sealed class CompositeDecoder
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Where a pattern repeats for <see cref="LeastCycles"/> cycles or more, it shows as one solid color at its mean
-    ///   brightness, from its first dot to its last. Every other dot keeps its own brightness and color.
+    ///   Where a pattern repeats for <see cref="LeastCycles"/> cycles or more, it shows as solid color at its mean
+    ///   brightness, from its first dot to its last, and changes color where the machine's own does. Every other dot
+    ///   keeps its own brightness and color.
     ///  </para>
     /// </remarks>
     /// <param name="luminance">The dots' luminances, 0 black to 1 white, without margins.</param>

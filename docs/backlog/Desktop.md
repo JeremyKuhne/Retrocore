@@ -43,7 +43,8 @@ internals. Its types are internal, visible to the two hosts, the tests and the p
 - **The screen** is a control that draws the machine's latest frame with Skia on the GPU: the frame's pixels are
   copied into a bitmap the control owns, and drawn scaled, sharp (whole pixels), fitted, or in the shape a
   period monitor gave it, with or without scan lines, which Skia runtime effects draw. Persistence and a
-  tube's mask and curve can come later the same way; composite color is the machines' own **Screen** choice. If pacing or latency falls short, the fallback is Avalonia's
+  tube's mask and curve can come later the same way; composite color is the machines' own **Screen** choice.
+  If pacing or latency falls short, the fallback is Avalonia's
   `OpenGlControlBase`, which uses ANGLE over Direct3D on Windows.
 - **SDL3** for audio and game controllers, as the debug host already uses it; Avalonia owns the window.
 - **Native AOT** on win-x64, linux-x64 and osx-arm64. Windows is built and tested first; the others follow once the

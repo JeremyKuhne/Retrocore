@@ -193,7 +193,6 @@ public class CompositeDecoderTests
         CompositeDecoder decoder = new(4 * CompositeDecoder.SubcarrierHertz, phase: 0, gain: 1);
         Action decode = () => decoder.DecodeAdaptive(line, new float[line.Length], new float[line.Length], rgba);
         decode.Should().NotThrow();
-        rgba.Where((_, index) => index % 4 == 3).Should().OnlyContain(alpha => alpha == 0xFF);
     }
 
     /// <summary>

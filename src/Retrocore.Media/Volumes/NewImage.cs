@@ -43,7 +43,7 @@ public static partial class NewImage
     private static readonly string[] s_adfs = [".adf", ".dmk", ".imd"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
     private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk"];
-    private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42"];
+    private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42", ".moof"];
     private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd"];
 
     /// <summary>
@@ -103,6 +103,9 @@ public static partial class NewImage
     public static IReadOnlyList<NewImageKind> Unformatted { get; } =
     [
         new("blank-apple2", "Unformatted 5.25-inch (Apple II)", [".woz"], Boots: false),
+        new("blank-35", "Unformatted 3.5-inch (800K)", [".woz", ".moof"], Boots: false),
+        new("blank-35-400", "Unformatted 3.5-inch (400K)", [".woz", ".moof"], Boots: false),
+        new("blank-35-1440", "Unformatted 3.5-inch (1.4 MB)", [".moof"], Boots: false),
         new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64", ".g71"], Boots: false),
         new("blank-floppy", "Unformatted floppy (DMK)", [".dmk"], Boots: false),
         new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false)
@@ -211,6 +214,9 @@ public static partial class NewImage
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
             "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
             "blank-apple2" => WozDisk.CreateBlank().Export(),
+            "blank-35" => RecordedDisk35.Blank(Disk35Format.Gcr800, isMoof: extension == ".moof").ToImage(),
+            "blank-35-400" => RecordedDisk35.Blank(Disk35Format.Gcr400, isMoof: extension == ".moof").ToImage(),
+            "blank-35-1440" => RecordedDisk35.Blank(Disk35Format.Mfm1440, isMoof: true).ToImage(),
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
             "blank-floppy" => UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
@@ -285,11 +291,15 @@ public static partial class NewImage
     private static byte[] Macintosh(string name, int kilobytes, string extension)
     {
         byte[] blocks = MacFormatter.Floppy(name, kilobytes);
+        if (extension == ".moof") { return Recorded(blocks, isMoof: true); }
         if (extension != ".dc42") { return blocks; }
         return DiskCopyMfmImage.IsSize(blocks.Length)
             ? DiskCopyMfmImage.Write(blocks, name)
             : DiskCopyImage.Create(name, blocks, [], DiskCopyImage.MacintoshFormat(sides: kilobytes / 400)).ToImage();
     }
+
+    // A 3.5-inch disk's blocks on tracks.
+    private static byte[] Recorded(byte[] blocks, bool isMoof) => RecordedSectors35.Record(Disk35Disk.Load(blocks), isMoof).ToImage();
 
     private static byte[] WithSystem(byte[] image, string extension, IMediaVolume system)
     {
@@ -324,6 +334,13 @@ public static partial class NewImage
     private static byte[] TwoMg(byte[] blocks) =>
         TwoImgContainer.Create((uint)(blocks.Length / DiskBlocks.BlockSize)).Wrap(blocks, locked: false);
 
+    /// <summary>
+    ///  Gets whether a WOZ image is of a disk of some size: a 5.25-inch one, or a 3.5-inch one of one or two sides.
+    /// </summary>
+    /// <param name="kilobytes">What the disk holds, in K.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsWozSize(int kilobytes) => kilobytes is FloppyKilobytes or 400 or 800;
+
     private static byte[] ProDos(string name, int kilobytes, string extension)
     {
         byte[] blocks = new SosVolumeBuilder(name, kilobytes * 1024 / DiskBlocks.BlockSize).Build(proDosOrder: true);
@@ -332,7 +349,9 @@ public static partial class NewImage
         {
             ".2mg" => TwoMg(blocks),
             ".po" or ".hdv" => blocks,
-            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv; {extension} holds {FloppyKilobytes}K.", nameof(extension))
+            ".woz" when IsWozSize(kilobytes) => Recorded(blocks, isMoof: false),
+            ".woz" => throw new ArgumentException($"A .woz disk is of {FloppyKilobytes}K, 400K or 800K, not {kilobytes}K.", nameof(extension)),
+            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv, or of 400K or 800K .woz; {extension} holds {FloppyKilobytes}K.", nameof(extension))
         };
     }
 

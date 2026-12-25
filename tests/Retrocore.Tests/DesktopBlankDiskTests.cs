@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Tests;
 
@@ -136,6 +137,17 @@ public sealed class DesktopBlankDiskTests
         proDos.VolumeName("2027 budget and more letters.po").Should().Be("budgetandmorele");
         proDos.VolumeName("1234.po").Should().BeNull();
         disks.First(disk => disk.Kind.Id == "dos33").VolumeName("Work.dsk").Should().BeNull();
+    }
+
+    /// <summary>
+    ///  An Apple IIgs's 3.5-inch drive takes a new disk as a WOZ too.
+    /// </summary>
+    [TestMethod]
+    public void A35InchDriveTakesAWoz()
+    {
+        using MachineSession session = Session("apple2gs", setting: null, card: null);
+        DeviceState drive = session.Host.DeviceStates().First(device => device.Info.FloppySize == FloppySize.Inch35);
+        For(session, drive).Should().ContainSingle().Which.Formats.Should().Contain("woz").And.Contain("po").And.NotContain("dsk");
     }
 
     private static IReadOnlyList<BlankDisk> For(MachineSession session, DeviceState drive) => BlankDisk.For(

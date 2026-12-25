@@ -40,6 +40,8 @@ internal static class RawDisks
                 return Apple(format, image, format == "ProDOS order", changed => changed);
             case "D13":
                 return Flat(format, image, Tracks(image.Length / (13 * DosDisk.SectorSize), 13, DosDisk.SectorSize), changed => changed);
+            case "WOZ" or "MOOF" when RecordedDisk35.IsImage(image):
+                return Recorded(format, image);
             case "WOZ":
                 return Woz(format, WozDisk.Load(image), (before, changed, _) => WozSectors.Replace(image, before, changed));
             case NibImage.Name:
@@ -280,6 +282,26 @@ internal static class RawDisks
                 .Select(place => (Marked(place.Sector, (read.Found[place.Sector.Track ?? 0] & (1 << place.Sector.Number)) != 0), place.Offset)),
             isThirteen ? null : save,
             full: tracks * AppleSectors * DosDisk.SectorSize);
+    }
+
+    // A 3.5-inch disk's sectors, read from its tracks. A track with none is not formatted, or a protected disk's own.
+    private static RawDisk Recorded(string format, byte[] image)
+    {
+        RecordedDisk35 disk = RecordedDisk35.Load(image, writable: true);
+        RecordedSectors35 read = RecordedSectors35.Read(disk);
+        return Flat(
+            format,
+            read.Data,
+            from block in Enumerable.Range(0, read.Found.Length)
+            let place = read.Locate(block)
+            group (Block: block, place.Sector) by (place.Track, place.Side) into track
+            where track.Any(place => read.Found[place.Block])
+            from place in track
+            let number = place.Sector + (disk.IsMfm ? 1 : 0)
+            let sector = new RawSector(track.Key.Track, disk.Sides == 1 ? null : track.Key.Side, number, BlockSize)
+            select (Marked(sector, read.Found[place.Block]), place.Block * BlockSize),
+            (before, changed, _) => RecordedSectors35.Replace(image, before, changed),
+            full: read.Data.Length);
     }
 
     // Notes a sector that did not read.

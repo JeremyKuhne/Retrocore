@@ -127,7 +127,8 @@ public sealed class NewImageTests
     [DataRow("pascal", ".dsk", "TOOLONGNAME", null, "*1 to 7 letters, digits and periods*")]
     [DataRow("ldos", ".dmk", "MY DISK", null, "*1 to 8 letters and digits*")]
     [DataRow("prodos", ".po", null, 100, "*holds 140 to 32767K*")]
-    [DataRow("prodos", ".woz", null, 800, "*.woz holds 140K*")]
+    [DataRow("prodos", ".woz", null, 720, "*.woz disk is of 140K, 400K or 800K*")]
+    [DataRow("prodos", ".do", null, 800, "*.do holds 140K*")]
     [DataRow("rsdos", ".dsk", null, 160, "*has one size*")]
     [DataRow("atarist-hd", ".img", null, 1000, "*holds 1024 to 262144K*")]
     public void RefusesWhatItCannotMake(string kind, string extension, string? name, int? kilobytes, string reason)

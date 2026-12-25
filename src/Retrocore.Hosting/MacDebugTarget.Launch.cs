@@ -7,6 +7,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -330,12 +331,19 @@ internal sealed partial class MacDebugTarget
         }
     }
 
-    // Puts a DiskCopy, raw or MOOF image in a drive, which saves back to its file. The image is read before the disk in it
+    // Puts a DiskCopy, raw or MOOF image in a drive, which saves back to its file, or a flux image, which does not. The image is read before the disk in it
     // comes out, so a file that cannot be read leaves that disk in.
     private static void InsertFloppy(MacFloppyDrive drive, string path)
     {
         string full = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(full);
+        byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
+        if (AppleFlux.LoadMacintosh(bytes, Path.GetExtension(full)) is { } flux)
+        {
+            drive.Mount(flux.Disk, full, flux.Format);
+            MediaActions.Register(flux.Disk, full, codec: null, own);
+            return;
+        }
+
         if (RecordedDisk35.IsImage(bytes))
         {
             RecordedDisk35 recorded = RecordedDisk35.Load(bytes, writable: true);

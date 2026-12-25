@@ -73,6 +73,16 @@ public sealed class TaggedBlockDevice : ITaggedBlockDevice, IMedium
         TagSize = tagSize;
     }
 
+    /// <summary>
+    ///  Gets every block's data, in order.
+    /// </summary>
+    internal ReadOnlySpan<byte> Data => _data;
+
+    /// <summary>
+    ///  Gets every block's tags, in order.
+    /// </summary>
+    internal ReadOnlySpan<byte> Tags => _tags;
+
     /// <inheritdoc/>
     public uint BlockCount { get; }
 

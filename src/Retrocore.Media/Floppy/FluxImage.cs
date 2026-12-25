@@ -52,6 +52,40 @@ public static class FluxImage
         Find(image, extension) is { } format ? (Decode(image, format).Disk, format) : null;
 
     /// <summary>
+    ///  Lists an image's captures, those between the whole tracks too, for a disk that is not recorded in FM or MFM.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <param name="format">Its format, one that <see cref="IsFormat"/> has.</param>
+    /// <returns>The captures, in the image's order; none of an HFE, which has cells.</returns>
+    /// <exception cref="InvalidDataException">The image is damaged, or not in the format.</exception>
+    internal static IReadOnlyList<FluxCapture> Captures(byte[] image, string format) => format switch
+    {
+        "A2R" => [.. A2rFormat.Captures(A2rImage.Read(image))],
+        ScpImage.Name => [.. ScpImage.Read(image).Captures(between: true)],
+        KryoFluxImage.Name => [.. KryoFluxImage.Read(image).Captures()],
+        _ => []
+    };
+
+    /// <summary>
+    ///  Lists what is wrong with an image itself, whatever kind of disk it is of.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <param name="format">Its format, one that <see cref="IsFormat"/> has.</param>
+    /// <returns>What is wrong, a sentence each.</returns>
+    /// <exception cref="InvalidDataException">The image is damaged, or not in the format.</exception>
+    internal static IReadOnlyList<string> Notes(byte[] image, string format) => format switch
+    {
+        ScpImage.Name when ScpImage.Read(image).IsDamaged =>
+            ["The image's checksum does not match, so something in it has changed since it was made."],
+        KryoFluxImage.Name =>
+        [
+            .. KryoFluxImage.Read(image).Failed
+                .Select(track => $"The KryoFlux says that it lost some of track {track.Cylinder}, side {track.Side}, or found no index.")
+        ],
+        _ => []
+    };
+
+    /// <summary>
     ///  Reads an image as a disk, with what each track held.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
@@ -69,12 +103,10 @@ public static class FluxImage
         if (format == HfeFormat.Name) { return HfeFormat.Decode(image); }
         if (format == KryoFluxImage.Name)
         {
-            KryoFluxImage streams = KryoFluxImage.Read(image);
-            (FloppyDisk captured, IReadOnlyList<FluxTrack> places, _) = FluxDisk.Decode(streams.Captures(), FluxDisk.Revolution300);
-            return (
-                captured,
-                places,
-                [.. streams.Failed.Select(track => $"The KryoFlux says that it lost some of track {track.Cylinder}, side {track.Side}, or found no index.")]);
+            (FloppyDisk captured, IReadOnlyList<FluxTrack> places, _) =
+                FluxDisk.Decode(KryoFluxImage.Read(image).Captures(), FluxDisk.Revolution300);
+
+            return (captured, places, Notes(image, format));
         }
 
         ScpImage scp = ScpImage.Read(image);
@@ -82,6 +114,6 @@ public static class FluxImage
             scp.Captures(),
             scp.IsFast ? FluxDisk.Revolution360 : FluxDisk.Revolution300);
 
-        return (disk, tracks, scp.IsDamaged ? ["The image's checksum does not match, so something in it has changed since it was made."] : []);
+        return (disk, tracks, Notes(image, format));
     }
 }

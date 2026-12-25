@@ -2,7 +2,9 @@
 
 ;; The macro languages of PLAY and DRAW: reading their strings of commands.
 
-;; Runs a string of commands, for DRAW and, a string for each voice, for PLAY.
+;; Runs DRAW's string of commands.
+;;
+;; PLAY evaluates its strings itself and enters at <NextMacroCommand>.
 ;;
 ;; In: HL = the text of the string expression, DE = the table of the commands: for each its letter, with bit 7 set if a
 ;;   number follows it, and the address of its routine; then 0

@@ -202,7 +202,7 @@
     CALL EvaluateByte
     OR A
     JP Z,BadFileNumberError             ; 0 is for programs
-    CALL HookOpenWithoutMode
+    CALL HookOpenNumber
     .byte $1E                           ; LD E,n: skips the next byte
 .endproc
 
@@ -244,7 +244,7 @@
 ;;
 ;; File 0 stays open while a program is loaded from it.
 ;;
-;; In: A = the file's number, zero = set for file 0
+;; In: A = the file's number
 ;; Errors: Bad file number above <LastFile>, Internal error for a disk's file without a disk's ROM
 .proc CloseFile
     PUSH HL
@@ -418,8 +418,8 @@
 
 ;; Calls a routine for each file in a list of numbers, or for all of them.
 ;;
-;; In: BC = the routine, which takes the file's number in A, with zero as for the number and carry set for a number
-;;   given, zero = clear if there is a list, A = the last file otherwise, HL = the text
+;; In: BC = the routine, which takes the file's number in A, with carry set for a number given, zero = clear if there is
+;;   a list, A = the last file otherwise, HL = the text
 ;; Out: HL = the text after the list
 .proc ForEachFile
     JR NZ,ReadNumber
@@ -628,7 +628,7 @@
     POP AF
     PUSH AF
     JR Z,ReadCharacter
-    CALL Bios::CharacterIn              ; a key typed ahead
+    CALL Bios::CharacterIn              ; a key, waited for if none was typed ahead
     PUSH AF
     CALL Bios::CheckBreakRunning
     POP AF
@@ -774,10 +774,10 @@
     .byte ','
     LD A,E
     PUSH HL
-    CALL ReadOpenFile::SelectFile       ; C = the mode wanted, HL = the block
+    CALL ReadOpenFile::SelectFile       ; HL = the block
     LD A,[HL]
     POP HL
-    POP BC
+    POP BC                              ; C = the mode wanted
     CP C
     JR Z,Finish
     CP FILE_RANDOM
@@ -973,7 +973,7 @@
     RET                                 ; to the assignment
 .endproc
 
-;; Scans the number read into <LineBuffer> by <InputFileItem> as the type of the variable being read.
+;; Scans the number read into <LineBuffer> by <InputFileItem>, with the type its text gives it.
 ;;
 ;; The text pointer is on the stack.
 ;;
@@ -986,9 +986,9 @@
     RST $10                             ; the first character
     POP AF
     PUSH AF
-    CALL C,ParseNumber                  ; an integer or single
+    CALL C,ParseNumber                  ; for an integer or single variable
     POP AF
-    CALL NC,ParseNumber                 ; a double, keeping its digits
+    CALL NC,ParseNumber                 ; for a double, in the same way
     POP HL                              ; the text
     RET
 .endproc
@@ -1073,7 +1073,7 @@
     ; Any of them ends the loading of a program.
     XOR A
     LD [LoadFlags],A
-    LD [LoadingText],A
+    LD [ProgramLoadFlag],A
     JP ReportError
 .endproc
 
@@ -1117,8 +1117,9 @@
     JP BadFileNameError
 .endproc
 
-;; The BLOAD statement: loads memory from a file, and runs it after `,R`, at addresses moved by an offset if one is
-;; given.
+;; The BLOAD statement: loads memory from a file, and runs it after `,R`.
+;;
+;; An offset moves where it goes, but not the address to run it at.
 ;;
 ;; In: HL = the text after BLOAD
 ;; Errors: <ParseFileName>'s, Bad file name for a device other than the cassette without a disk's ROM

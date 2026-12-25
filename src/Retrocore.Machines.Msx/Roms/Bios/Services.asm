@@ -182,7 +182,7 @@ FunctionKeyTexts:
 .proc PutInQueue
     CALL GetQueue
 
-    ; Full if the next place is the first still to be read.
+    ; Full if the next place is that of the last byte read.
     LD A,B
     INC A
     INC HL
@@ -297,8 +297,8 @@ FunctionKeyTexts:
 
 ;; Gets a queue's state.
 ;; In: A = the queue
-;; Out: B = where the next byte goes; C = where the last read was; A = not 0 if a byte was put back, zero = set if not;
-;;   HL = the address of its <Queue::PUT_BACK>
+;; Out: B = where the last byte put is; C = where the last read was; A = not 0 if a byte was put back, zero = set if
+;;   not; HL = the address of its <Queue::PUT_BACK>
 ;; Keeps: DE
 .proc GetQueue
     CALL FindQueue

@@ -83,7 +83,7 @@
 ;; The name goes to <StatementName>, and each cartridge that <SlotAttributes> says has devices is asked at its DEVICE
 ;; routine, with A = $FF, until one knows the name and gives the number of the device, 0 to 3.
 ;;
-;; In: DE = <StatementName>, B = the characters in the name, on the stack, from the top = the name and HL and DE to
+;; In: B = the characters in the name, on the stack, from the top = the name and HL and DE to
 ;;   restore
 ;; Out: A = the device's code: 4 times its page's place in <SlotAttributes>, plus its number
 ;; Errors: Bad file name

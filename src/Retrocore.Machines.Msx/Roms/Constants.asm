@@ -145,8 +145,8 @@ FIRST_PLAIN_KEY = $30
 ;; The F1 key's number.
 FIRST_FUNCTION_KEY = $35
 
-;; The outputs that choose X on a touch pad.
-PAD_CHANNEL_X = %1010
+;; The outputs that choose Y on a touch pad; 0 chooses X.
+PAD_CHANNEL_Y = %1010
 
 ; The state of a trap, in <Trap::STATE>.
 
@@ -167,7 +167,7 @@ TRAP_HAPPENED = %100
 
 ;; A queue: a buffer of a power of 2 bytes, used as a ring. One place always stays free.
 .struct Queue
-    ;; Where the next byte goes.
+    ;; Where the last byte put is.
     PUT .byte
     ;; Where the last byte taken was.
     GET .byte

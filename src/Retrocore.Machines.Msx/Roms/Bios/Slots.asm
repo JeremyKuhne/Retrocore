@@ -72,12 +72,11 @@
 ;; Calls a routine of BASIC from another slot.
 ;; In: IX = the routine
 .proc CallBasic
-    LD IY,[SaveEntry+1]
+    LD IY,[ExpandedSlots-1]             ; the slot in its high byte is <ExpandedSlots>' first
     JR CallSlot
 .endproc
 
-;; Calls a routine in any slot: the slot's byte and the address's two follow the `RST`.
-;; Keeps: AF', BC', DE', HL'
+;; Calls a routine in any slot, as <CallSlot>: the slot's byte and the address's two follow the `RST`.
 .proc CallSlotInline
     ; Take the slot and the address from after the call, and move the return past them.
     EX [SP],HL

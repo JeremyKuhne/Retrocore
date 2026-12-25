@@ -206,8 +206,8 @@
     LD E,ERROR_TYPE_MISMATCH
 .endproc
 
-;; Reports the error whose code is in E: hands it to the program's own error routine when one is set, and otherwise
-;; records its line for ERL, resets the stack and goes on in <ReportOrTrap>.
+;; Reports the error whose code is in E: records its line for ERL, resets the stack and goes on in <ReportOrTrap>,
+;; which hands it to the program's own error routine when one is set.
 ;;
 ;; An error in <ValFunction> leaves a zero after the string; the byte that was there is put back (<ValAddress>,
 ;; <ValCharacter>). In a program, the line becomes the current line (<DotLine>) for LIST with a period.
@@ -330,7 +330,7 @@
     LD HL,[ErrorLine]
     EX [SP],HL
     Show:
-    CALL HookErrorShown
+    CALL HookErrorMessage
     PUSH HL
     CALL Bios::TextScreen
     POP HL
@@ -365,7 +365,7 @@
     .byte $3E                           ; LD A,n: skips the next byte
 .endproc
 
-;; Drops the zero word <SetStack> left and goes to <ReadyForCommand>.
+;; Drops the word on the stack, such as the zero <SetStack> left, and goes to <ReadyForCommand>.
 ;; Also: STPRDY (GWBAS)
 .proc ShowReady
     POP BC
@@ -455,7 +455,7 @@
     POP DE
     POP AF
     LD [SavedText],HL
-    CALL HookDirectStatement
+    CALL HookLineEntered
     JR C,StoreLine
     XOR A
     LD [AutoFlag],A
@@ -925,7 +925,7 @@
     ;; Also: NOTFN2 (GWBAS)
     CheckLineToken:
     PUSH AF
-    CALL HookCrunchFunction
+    CALL HookCrunchLineToken
     LD DE,LineNumberTokens
     LD C,A
 

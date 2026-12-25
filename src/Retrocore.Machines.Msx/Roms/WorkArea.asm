@@ -384,7 +384,7 @@ NewDescriptor = $F698
 ;; Also: FRETOP (MSXTDB)
 StringsBottom = $F69B
 
-;; A working word for garbage collection and `USR`.
+;; A working word for expressions, arrays, and numbers' text and functions.
 ;; Also: TEMP3 (MSXTDB)
 Scratch3 = $F69D
 
@@ -420,7 +420,7 @@ LinesArePointers = $F6A9
 ;; Also: AUTFLG (MSXTDB)
 AutoFlag = $F6AA
 
-;; The line AUTO gave last.
+;; The line AUTO gives next.
 ;; Also: AUTLIN (MSXTDB)
 AutoLine = $F6AB
 
@@ -512,9 +512,9 @@ NewParametersLength = $F74E
 ;; Also: PARM2 (MSXTDB)
 NewParameters = $F750
 
-;; Whether <Parameters> has been searched for a variable.
+;; Not 0 while <Parameters> is searched for a variable, before the program's.
 ;; Also: PRMFLG (MSXTDB)
-ParametersSearched = $F7B4
+SearchingParameters = $F7B4
 
 ;; Where the variable search ends.
 ;; Also: ARYTA2 (MSXTDB)
@@ -660,7 +660,7 @@ PixelMask = $F92C
 ;; Also: MINDEL (MSXTDB)
 MinorDelta = $F92D
 
-;; The longer of a line's two lengths.
+;; The longer of a line's two lengths, negated.
 ;; Also: MAXDEL (MSXTDB)
 MajorDelta = $F92F
 
@@ -682,7 +682,7 @@ CirclePoints = $F936
 
 ;; Whether a circle's arc goes past the 0 angle.
 ;; Also: CPLOTF (MSXTDB)
-CirclePlotAll = $F938
+CirclePlotOutside = $F938
 
 ;; The point of the eighth being drawn.
 ;; Also: CPCNT (MSXTDB)
@@ -736,7 +736,7 @@ PaintHeldAddress = $F94B
 ;; Also: LOHCNT (MSXTDB)
 PaintHeldCount = $F94D
 
-;; The pixels a scan to the right passed over.
+;; The pixels a scan to the right could still have passed over.
 ;; Also: SKPCNT (MSXTDB)
 PaintSkip = $F94F
 
@@ -766,7 +766,7 @@ MacroCommands = $F956
 ;; Also: MCLFLG (MSXTDB)
 MacroIsPlay = $F958
 
-;; The control blocks of the queues, 6 bytes each: the place to put, the place to get, a returned byte's flag, the
+;; The control blocks of the queues, 6 bytes each: the place last put, the place last got, a returned byte's flag, the
 ;; size less one, and the address.
 ;; Also: QUETAB (MSXTDB)
 Queues = $F959
@@ -901,7 +901,7 @@ PatternWork = $FC40
 ;; Also: BOTTOM (MSXTDB)
 RamStart = $FC48
 
-;; The highest address BASIC may use, from CLEAR.
+;; The first address above the memory BASIC may use, from CLEAR.
 ;; Also: HIMEM (MSXTDB)
 HighMemory = $FC4A
 
@@ -952,7 +952,7 @@ IntervalLength = $FCA0
 ;; Also: INTCNT (MSXTDB)
 IntervalCount = $FCA2
 
-;; The shortest time of a 0's half cycle read from tape.
+;; The time over which a wave read from tape is a 0's.
 ;; Also: LOWLIM (MSX2TH)
 CassetteThreshold = $FCA4
 
@@ -992,9 +992,9 @@ DeadKey = $FCAC
 ;; Also: KANAMD (MSXTDB)
 KeyboardLayout = $FCAD
 
-;; Not 0 while a program loads as text.
+;; Set to 0 when a file's error ends the loading of a program; this ROM never reads it.
 ;; Also: FLBMEM (MSXTDB)
-LoadingText = $FCAE
+ProgramLoadFlag = $FCAE
 
 ;; The screen's mode, 0 to 3.
 ;; Also: SCRMOD (MSXTDB)
@@ -1123,7 +1123,7 @@ HookLoadFont = $FDC7
 ;; Also: H_KEYC (MSXTDB)
 HookKeyDown = $FDCC
 
-;; Called for a function, STOP or SELECT key.
+;; Called for a key that <PlainKey> takes.
 ;; Also: H_KYEA (MSXTDB)
 HookKeyEasy = $FDD1
 
@@ -1143,7 +1143,7 @@ HookQuestionLine = $FDE0
 ;; Also: H_INLI (MSXTDB)
 HookInputLine = $FDE5
 
-;; Called for `ON` with a word that is not one of the events.
+;; Called for `ON` without ERROR, before the word after it is looked at.
 ;; Also: H_ONGO (MSXTDB)
 HookOnEvent = $FDEA
 
@@ -1223,7 +1223,7 @@ HookCvsFunction = $FE44
 ;; Also: H_CVD (MSXTDB)
 HookCvdFunction = $FE49
 
-;; Called when a file's control block is looked up.
+;; Called when a disk's file is taken for use.
 ;; Also: H_GETP (MSXTDB)
 HookFileBlock = $FE4E
 
@@ -1231,15 +1231,15 @@ HookFileBlock = $FE4E
 ;; Also: H_SETF (MSXTDB)
 HookSelectFile = $FE53
 
-;; Called when OPEN has no FOR.
+;; Called when OPEN has read its file's number.
 ;; Also: H_NOFO (MSXTDB)
-HookOpenWithoutMode = $FE58
+HookOpenNumber = $FE58
 
 ;; Called when a file is opened.
 ;; Also: H_NULO (MSXTDB)
 HookOpenFile = $FE5D
 
-;; Called when a file other than 0 is closed.
+;; Called when a disk's file is closed.
 ;; Also: H_NTFL (MSXTDB)
 HookCloseFile = $FE62
 
@@ -1263,15 +1263,15 @@ HookLoadTokens = $FE76
 ;; Also: H_FILE (MSXTDB)
 HookFilesStatement = $FE7B
 
-;; Called by GET and PUT.
+;; Called by GET and PUT for a disk's file.
 ;; Also: H_DGET (MSXTDB)
 HookGetStatement = $FE80
 
-;; Called when a byte goes to a file.
+;; Called when a byte goes to a disk's file.
 ;; Also: H_FILO (MSXTDB)
 HookFileOut = $FE85
 
-;; Called when a byte comes from a file.
+;; Called when a byte comes from a disk's file.
 ;; Also: H_INDS (MSXTDB)
 HookFileIn = $FE8A
 
@@ -1299,7 +1299,7 @@ HookEofFunction = $FEA3
 ;; Also: H_FPOS (MSXTDB)
 HookFposFunction = $FEA8
 
-;; Called when a byte read from a file is given back.
+;; Called when a byte read from a disk's file is given back.
 ;; Also: H_BAKU (MSXTDB)
 HookReturnFileByte = $FEAD
 
@@ -1315,7 +1315,7 @@ HookNoDevice = $FEB7
 ;; Also: H_POSD (MSXTDB)
 HookPossibleDisk = $FEBC
 
-;; Called when a device's name is not one of the ROM's.
+;; For a device's name that is not one of the ROM's; nothing in this ROM calls it.
 ;; Also: H_DEVN (MSXTDB)
 HookUnknownDevice = $FEC1
 
@@ -1351,9 +1351,9 @@ HookOutputCharacter = $FEE4
 ;; Also: H_CRDO (MSXTDB)
 HookNewLine = $FEE9
 
-;; Called before a character is read for `INPUT`.
+;; Called before a program's line is read from a file.
 ;; Also: H_DSKC (MSXTDB)
-HookFileCharacter = $FEEE
+HookReadFileLine = $FEEE
 
 ;; Called before a line is drawn.
 ;; Also: H_DOGR (MSXTDB)
@@ -1367,9 +1367,9 @@ HookProgramEnd = $FEF8
 ;; Also: H_ERRP (MSXTDB)
 HookShowError = $FEFD
 
-;; Called after an error's message.
+;; Called before an error's message.
 ;; Also: H_ERRF (MSXTDB)
-HookErrorShown = $FF02
+HookErrorMessage = $FF02
 
 ;; Called before the prompt.
 ;; Also: H_READ (MSXTDB)
@@ -1379,9 +1379,9 @@ HookReady = $FF07
 ;; Also: H_MAIN (MSXTDB)
 HookMainLoop = $FF0C
 
-;; Called before a direct statement runs.
+;; Called for a typed or loaded line made into tokens, before it is stored or runs.
 ;; Also: H_DIRD (MSXTDB)
-HookDirectStatement = $FF11
+HookLineEntered = $FF11
 
 ;; Called after a program line changes.
 ;; Also: H_FINI (MSXTDB)
@@ -1403,9 +1403,9 @@ HookCrunchWord = $FF25
 ;; Also: H_ISRE (MSXTDB)
 HookCrunchToken = $FF2A
 
-;; Called when the word is one that a line number may follow.
+;; Called for a word's token, before it is looked up among those that a line number may follow.
 ;; Also: H_NTFN (MSXTDB)
-HookCrunchFunction = $FF2F
+HookCrunchLineToken = $FF2F
 
 ;; Called when no word fits.
 ;; Also: H_NOTR (MSXTDB)
@@ -1435,7 +1435,7 @@ HookReturnStatement = $FF4D
 ;; Also: H_PRTF (MSXTDB)
 HookPrintStatement = $FF52
 
-;; Called when PRINT has printed a value.
+;; Called at a comma in `PRINT`.
 ;; Also: H_COMP (MSXTDB)
 HookPrintComma = $FF57
 
@@ -1447,7 +1447,7 @@ HookPrintEnd = $FF5C
 ;; Also: H_TRMN (MSXTDB)
 HookInputError = $FF61
 
-;; Called before a formula is evaluated.
+;; Called before each operand of an expression.
 ;; Also: H_FRME (MSXTDB)
 HookFormula = $FF66
 
@@ -1459,17 +1459,17 @@ HookFormulaOperator = $FF6B
 ;; Also: H_EVAL (MSXTDB)
 HookFormulaOperand = $FF70
 
-;; Called before a transcendental function.
+;; Called before a function of one value other than SGN, INT and ABS.
 ;; Also: H_OKNO (MSXTDB)
 HookMathFunction = $FF75
 
-;; Called before another function.
+;; Called before a function's routine is found in <FunctionTable>.
 ;; Also: H_FING (MSXTDB)
 HookFunctionCall = $FF7A
 
-;; Called by the `MID$` statement.
+;; Called when a statement starts with a function's word other than `MID$`, STRIG and INTERVAL.
 ;; Also: H_ISMI (MSXTDB)
-HookMidStatement = $FF7F
+HookFunctionStatement = $FF7F
 
 ;; Called by WIDTH.
 ;; Also: H_WIDT (MSXTDB)
@@ -1479,9 +1479,9 @@ HookWidthStatement = $FF84
 ;; Also: H_LIST (MSXTDB)
 HookListStatement = $FF89
 
-;; Called before a line is listed.
+;; Called before a word is listed.
 ;; Also: H_BUFL (MSXTDB)
-HookListLine = $FF8E
+HookListWord = $FF8E
 
 ;; Called before a value becomes an integer.
 ;; Also: H_FRQI (MSXTDB)

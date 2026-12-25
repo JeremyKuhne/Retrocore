@@ -167,7 +167,7 @@ BlankMusic:
     EndString:
     CALL EndVoice
 
-    ; Keep the voice's place in the string, and the stack above PlaySavedStack.
+    ; Keep the voice's place in the string, and what is on the stack since <PlaySavedStack>.
     SaveVoice:
     LD A,[PlayVoice]
     CALL Bios::VoiceBuffer

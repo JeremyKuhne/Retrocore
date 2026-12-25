@@ -235,7 +235,7 @@ CursorDirections:
 ;; Reads X and Y from a touch pad.
 ;; Out: D = X; E = Y; carry = set if the pad isn't touched; HL = 0 in H
 .proc ReadPadPlace
-    LD C,PAD_CHANNEL_X
+    LD C,PAD_CHANNEL_Y                  ; it gives X, asked for before
     CALL ReadPadByte
     RET C
     LD D,L
@@ -261,7 +261,7 @@ CursorDirections:
     RES 0,D                             ; the clock's line low
     RES 2,D
     CALL WritePadLines
-    CALL ReadPortA                      ; bit 0: touched, bit 3: the data
+    CALL ReadPortA                      ; bit 0: not touched, bit 2: the data
     LD H,A
     RRA
     RRA
@@ -279,7 +279,7 @@ CursorDirections:
     RET
 .endproc
 
-;; Starts a conversion of a touch pad, after the last has ended.
+;; Waits for a touch pad's last conversion to end, and sets the lines for <ReadPadByte>'s exchange.
 ;; In: C = the lines that choose the channel
 ;; Out: D = the lines' state
 .proc SelectPadChannel
@@ -296,7 +296,7 @@ CursorDirections:
 .endproc
 
 ;; Sets the lines of a touch pad's plug.
-;; In: D = the lines' state for the first plug
+;; In: D = the lines' state for either plug, which <FileName>'s mask picks from
 ;; Keeps: BC, DE, HL
 .proc WritePadLines
     PUSH HL

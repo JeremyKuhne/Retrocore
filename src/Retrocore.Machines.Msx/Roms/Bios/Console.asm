@@ -137,7 +137,7 @@
 
 ;; Finds a character in a table of <CodeEntry> and calls its routine, if there.
 ;; In: A = the character; HL = the table minus 2; C = its length
-;; Out: zero, negative = as the character and count leave them, or zero = set and A = 0 after a routine
+;; Out: zero = clear and A = the character if it isn't there, or zero = set and A = 0 after a routine
 .proc RunCode
     INC HL
     INC HL
@@ -282,7 +282,6 @@ EscapeCodes:
 .endproc
 
 ;; Shows the cursor while a key is waited for, if it is off the rest of the time.
-;; Also: DSPCSR (MSXTDB)
 .proc ShowCursorForInput
     LD A,[CursorShown]
     AND A
@@ -295,6 +294,8 @@ EscapeCodes:
     LD A,[CursorShown]
     AND A
     RET Z
+
+    ;; Also: DSPCSR (MSXTDB)
     Show:
     CALL HookShowCursor
     CALL CheckTextScreen
@@ -339,7 +340,6 @@ EscapeCodes:
 .endproc
 
 ;; Hides the cursor <ShowCursorForInput> showed.
-;; Also: ERACSR (MSXTDB)
 .proc HideCursorAfterInput
     LD A,[CursorShown]
     AND A
@@ -352,6 +352,8 @@ EscapeCodes:
     LD A,[CursorShown]
     AND A
     RET Z
+
+    ;; Also: ERACSR (MSXTDB)
     Hide:
     CALL HookHideCursor
     CALL CheckTextScreen

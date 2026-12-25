@@ -11,7 +11,8 @@
 ;;
 ;; BASIC is Microsoft's BASIC of the time with statements for the MSX's screen, sound, sprites and events:
 ;;
-;; - A typed line becomes tokens, with its numbers in binary (<Tokenize>). With a line number it goes into the program,
+;; - A typed line becomes tokens, its numbers in the forms they are worked with (<Tokenize>). With a line number it goes
+;; into the program,
 ;;   from <ProgramStart>; without one it runs at once.
 ;; - <NextStatement> runs a statement at a time, and <ExecuteStatement> finds each one's routine in <StatementTable>.
 ;;   <EvaluateExpression> works out expressions, and finds functions in <FunctionTable>.

@@ -158,7 +158,7 @@
 ;; Makes the text at HL, up to a zero or a quotation mark, a temporary string.
 ;;
 ;; The text is described in <NewDescriptor> and <MakeTemporary> copies it to a temporary. A closing quotation mark is
-;; skipped; an unquoted string that ends at a comma, as INPUT and `READ` scan them, drops its trailing spaces.
+;; skipped.
 ;;
 ;; In: HL = the text
 ;; Out: HL = the text after the string, A = the character there (flags not set from it), Accumulator = the
@@ -431,7 +431,7 @@
     ADD HL,BC
     INC HL
 
-    ;; Copies the next string of a string array, until <Scratch3>, its end.
+    ;; Checks the next string of a string array, until <Scratch8>, its end.
     ;; Also: CAYSTR (GWBAS)
     NextElement:
     EX DE,HL

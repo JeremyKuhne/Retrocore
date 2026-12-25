@@ -153,7 +153,7 @@ server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Sta
 bare or with a pack; `retrocore bcpl` isn't part of a [project](#projects) yet, so
 Start Machine offers no source or binary and no project targets it.
 The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `RETROCORE_MSX_ROMS` or the cache's
-`msx-roms/extract`, or without it on the SDK's build of the same ROM. `video` `pal` gives it the TMS9929A at 50 Hz. It
+`msx-roms/extract`, or, when no folder is named and the cache has none, on the SDK's build of the same ROM. `video` `pal` gives it the TMS9929A at 50 Hz. It
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
 a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
 empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)).

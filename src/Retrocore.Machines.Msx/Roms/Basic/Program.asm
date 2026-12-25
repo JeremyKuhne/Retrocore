@@ -148,7 +148,7 @@
     LD [ArraysStart],HL
     LD [ArraysEnd],HL                   ; no arrays
     CALL CloseAllFiles                  ; close the files
-    LD A,[LoadFlags]                    ; keep the files open while a program loads
+    LD A,[LoadFlags]                    ; keep the flags while a program loads
     AND $01
     JR NZ,ResetStack
     LD [LoadFlags],A
@@ -759,7 +759,7 @@
 
 ;; Steps the loop variable in DE, or the innermost one, and loops or drops the FOR.
 ;;
-;; In: HL = the text, DE = 0, zero = set if no variable follows
+;; In: HL = the text, DE = 0 for the innermost, zero = set if no variable follows
 .proc StepLoop
     CALL NZ,FindVariable                ; DE = the named variable
     LD [Scratch],HL                     ; the text after it, for FinishLoop
@@ -819,7 +819,7 @@
     ;; Also: INXTDO (GWBAS)
     AddStep:
     CALL AddIntegers
-    LD A,[ValueType]                    ; single precision after an overflow
+    LD A,[ValueType]                    ; no longer an integer after an overflow
     CP 2
     JP NZ,OverflowError
 

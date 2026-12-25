@@ -290,7 +290,7 @@
 
 ;; Shifts the 8 bytes from HL right by A digits, zeros coming in at the top, for <AddDouble>'s alignment.
 ;;
-;; Whole bytes are moved first (<CopyBytesDown>), then an odd digit shifted (<ShiftDigitsRight>). The digits shifted
+;; Whole bytes are moved first, then an odd digit shifted. The digits shifted
 ;; out of the eighth byte are lost.
 ;;
 ;; In: A = the digits, below 16, HL = the first byte (<Argument>+1)
@@ -363,12 +363,12 @@
 
 ;; Multiplies the double-precision <Accumulator> by the double-precision <Argument>.
 ;;
-;; The <Accumulator> is copied to <Hold>, the multiple by 1, and <Hold2>+7 below it gets the multiples by 80, 40, 20,
-;; 10, 8, 4 and 2 (<MakeMultiples>'s doublings, and <AddDigits> for 10). Each byte of <Argument>, from its last back
-;; and skipping the zero bytes at the end, adds the multiples its bits select into the product in the <Accumulator>,
-;; which then moves down a byte (two digits); so the 28-digit product ends from <Accumulator>+1 to <Accumulator>+14,
-;; and is normalized and rounded on its guard byte, the digits past it dropped. The result's sign and exponent wait in
-;; the byte below the <Accumulator>.
+;; The <Accumulator> is copied to <Hold>, the multiple by 1, and the places below it, down to
+;; <Multiples>, get those by 2, 4, 8, 10, 20, 40 and 80 (<MakeMultiples>'s doublings, and <AddDigits> for 10). Each byte
+;; of <Argument>, from its last back and skipping the zero bytes at the end, adds the multiples its bits select into the
+;; product in the <Accumulator>, which then moves down a byte (two digits); so the 28-digit product ends from
+;; <Accumulator>+1 to <Accumulator>+14, and is normalized and rounded on its guard byte, the digits past it dropped. The
+;; result's sign and exponent wait in the byte below the <Accumulator>.
 ;;
 ;; In: Accumulator, Argument = double-precision numbers
 ;; Out: Accumulator = <Accumulator> * <Argument>; zero if either is zero or the exponent falls below the range
@@ -487,7 +487,7 @@
     JP NormalizeNumber
 .endproc
 
-;; Doubles the 8-byte number ending at DE three times into the three 8-byte places below it, for <Hold2>+7.
+;; Doubles the 8-byte number ending at DE three times into the three 8-byte places below it.
 ;;
 ;; In: DE = the number's last byte
 ;; Out: DE = the last byte of the third, the number times 8, HL = the byte before the third
@@ -518,7 +518,7 @@
 ;; divisor's length leaves out its trailing zero bytes (<DecimalWork2>, <DecimalCount>). A first digit of zero takes
 ;; one from the exponent instead of a place in the quotient, and a remainder of zero ends it early. Fifteen digits are
 ;; made, the last one for rounding, and the quotient moves into the <Accumulator> to be normalized and rounded
-;; (<MultiplyDouble>).
+;; (<FinishProduct>).
 ;;
 ;; In: Accumulator, Argument = double-precision numbers
 ;; Out: Accumulator = <Accumulator> / <Argument>; zero if <Accumulator> is zero or the exponent falls below the range
@@ -1140,7 +1140,7 @@
 
 ;; Copies the double-precision <Accumulator> into <Argument>.
 ;;
-;; Out: HL = Accumulator, DE = <Argument>+8
+;; Out: HL = <Accumulator>+8, DE = <Argument>+8
 ;; Keeps: C
 ;; Also: MAF (MSX2TH)
 .proc CopyToArgument

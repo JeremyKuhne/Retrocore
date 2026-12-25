@@ -1001,7 +1001,8 @@ ConstantStandIn:
     JP ReportError
 .endproc
 
-;; Runs AUTO: numbers new lines automatically from a start line by an increment, both 10 by default.
+;; Runs AUTO: numbers new lines automatically from a start line by an increment, both 10 by default; with only
+;; an increment the start is 0.
 ;;
 ;; A period is the current line; a comma with no increment after it keeps the last increment.
 ;;
@@ -1332,12 +1333,12 @@ ConstantStandIn:
     JP PrintStatement::PrintItem
 .endproc
 
-;; Ends PRINT, or INPUT from a file: the output goes to the screen again.
+;; Ends PRINT or INPUT: the output goes to the screen again.
 .proc EndPrint
     CALL HookPrintEnd
 .endproc
 
-;; Ends `PRINT`, INPUT or `READ`: sends output back to the screen.
+;; Ends `PRINT` or INPUT: sends output back to the screen.
 ;;
 ;; In: HL = the text pointer
 ;; Out: PrinterOutput = 0, CurrentFile = 0, A = 0
@@ -1648,7 +1649,7 @@ RedoMessage:
     OR A
     EX DE,HL                            ; HL = the data, DE = the text
     JP NZ,StartDataAtLine::SetPointer   ; READ: keep the data pointer
-    PUSH DE                             ; INPUT: HL = the text pointer
+    PUSH DE                             ; INPUT: keep the text pointer
     CALL Bios::IsFileOutput
     JR NZ,Finish                        ; a file's extra data is left
     LD A,[HL]

@@ -121,8 +121,8 @@
 
 ;; Searches for the simple variable whose name and type <FindVariable> has read, making it if it isn't there.
 ;;
-;; In a user function its parameters, in <Parameters>, are searched first, with <ParametersSearched> set. <SearchEnd> is
-;; where the table being searched ends.
+;; In a user function its parameters, in <Parameters>, are searched first, with <SearchingParameters> set. <SearchEnd>
+;; is where the table being searched ends.
 ;;
 ;; In: HL = the text after the name, C, B = the name, ValueType = the type
 ;; Out: DE = the value's address, HL = the text
@@ -134,7 +134,7 @@
     PUSH HL                             ; keep the text pointer
     LD A,[InFunction]                   ; in a user function?
     OR A
-    LD [ParametersSearched],A           ; its parameters to search first
+    LD [SearchingParameters],A           ; its parameters to search first
     JR Z,SearchVariables
     LD HL,[ParametersLength]
     LD DE,Parameters
@@ -177,11 +177,11 @@
     LD A,[SearchEnd+1]
     CP D
     JR NZ,CheckEntry
-    LD A,[ParametersSearched]           ; were those the parameters?
+    LD A,[SearchingParameters]           ; were those the parameters?
     OR A
     JR Z,CreateVariable
     XOR A
-    LD [ParametersSearched],A
+    LD [SearchingParameters],A
 
     ;; Also: SNFUNS (GWBAS)
     SearchVariables:
@@ -268,7 +268,7 @@
     LD [HL],0
     RST $20                             ; CompareHlDe
     JR NZ,ZeroByte
-    POP DE                              ; D = the type
+    POP DE                              ; E = the type
     LD [HL],E
     INC HL
     POP DE                              ; the name: E the first character, D the second
@@ -363,8 +363,8 @@
     CheckArrays:
     .byte $3E                           ; LD A,n: skips the next byte
     NextArray:
-    ADD HL,DE
-    LD DE,[ArraysEnd]                   ; past the array before
+    ADD HL,DE                           ; past the array before
+    LD DE,[ArraysEnd]
     RST $20                             ; CompareHlDe
     JR Z,CreateArray
     LD E,[HL]                           ; E = the type

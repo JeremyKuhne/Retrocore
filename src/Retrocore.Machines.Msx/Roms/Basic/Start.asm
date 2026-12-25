@@ -287,7 +287,8 @@
 ;; Gives the slot and the address of a page in <SlotAttributes>.
 ;;
 ;; In: B = 64 less its place there
-;; Out: A, C = the slot, as <Bios::CallSlot> takes it, H = the high byte of the page's address, L = as it was
+;; Out: A = the slot, as <Bios::CallSlot> takes it, C = the same without bit 7, H = the high byte of the page's address,
+;;   L = as it was
 ;; Entry: FromPlace = with its place in A
 ;; Keeps: DE
 .proc GetPageSlot

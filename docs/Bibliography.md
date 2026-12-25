@@ -330,5 +330,5 @@ where the check found that the document gives that name for that thing:
   the names cited for the work area were compared with the listing's by a script, and agree.
 - **MSX2TH:** appendix 1 (the BIOS's entries), appendix 2 (the Math-Pack) and appendix 4 (the work area). The addresses of
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
-  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the turbo R's and MSX2's entries too, which this
+  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
   ROM lacks and which aren't cited.

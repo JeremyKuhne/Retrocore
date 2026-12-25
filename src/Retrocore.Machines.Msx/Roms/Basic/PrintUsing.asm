@@ -10,7 +10,7 @@
 ;; the format characters left. The stack holds the format's descriptor, whether values remain, and the text pointer.
 ;; <InputFlag> is whether a pass over the format printed a value.
 ;;
-;; In: HL = the text after USING
+;; In: HL = the text, at the USING token
 ;; Errors: Illegal function call for an empty format, a format without fields, or a field over 24 positions; Syntax
 ;;   error for a bad separator; Type mismatch for a format or string field's value that is not a string
 .proc PrintUsing
@@ -45,7 +45,7 @@
 
     ;; Also: FCERR3 (GWBAS)
     CheckPrinted:
-    JP Z,IllegalFunctionCall            ; no value printed; not taken in the first pass
+    JP Z,IllegalFunctionCall            ; an empty format, or no value printed in the last pass
     INC HL                              ; HL = the format's text
     LD A,[HL]
     INC HL

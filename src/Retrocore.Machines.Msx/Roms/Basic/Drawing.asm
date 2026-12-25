@@ -79,7 +79,7 @@
     PUSH HL
     CALL Bios::ClipPoint
     JR NC,Finish
-    CALL Bios::SetPixelAt
+    CALL Bios::SelectPixel
     CALL Bios::SetPixel
     Finish:
     POP HL
@@ -110,7 +110,7 @@
     CALL Bios::ClipPoint
     LD HL,$FFFF
     JR NC,ReturnColor
-    CALL Bios::SetPixelAt
+    CALL Bios::SelectPixel
     CALL Bios::ReadPixel
     LD L,A
     LD H,0
@@ -259,7 +259,7 @@
     RST $08                             ; CheckNextCharacter
     .byte 'F'
 
-    ; A filled box: from its upper left corner, HL pixels wide and BC high.
+    ; A filled box: from its upper left corner, DE pixels wide and BC high.
     PUSH HL
     CALL Bios::ClipPoint
     CALL ExchangePoints
@@ -272,7 +272,7 @@
     CALL C,ExchangeX
     INC HL
     PUSH HL
-    CALL Bios::SetPixelAt
+    CALL Bios::SelectPixel
     POP DE
     POP BC
     NextRow:
@@ -390,7 +390,7 @@
     PUSH HL
     CALL NegateHl
     LD [MajorDelta],HL
-    CALL Bios::SetPixelAt
+    CALL Bios::SelectPixel
 
     ; The sum starts at half the longer length.
     POP DE
@@ -473,7 +473,7 @@
     POP BC
     PUSH HL
     CALL RequireOnScreen
-    CALL Bios::SetPixelAt
+    CALL Bios::SelectPixel
     LD DE,1
     LD B,0
     CALL PaintSpanRight
@@ -544,7 +544,7 @@
     OR A
     JR Z,KeepRest
 
-    ; What sticks out by more than 2 pixels to the left has to be looked at the other way too.
+    ; What sticks out by 2 pixels or more to the left has to be looked at the other way too.
     DEC HL
     DEC HL
     LD A,H
@@ -591,7 +591,7 @@
     CALL PushSpanIfPainted::HavePlace
     JR NextPart
 
-    ; What sticks out by more than 2 pixels to the right has to be looked at the other way too.
+    ; What sticks out by 2 pixels or more to the right has to be looked at the other way too.
     PastEnd:
     CALL NegateHl
     DEC HL
@@ -738,7 +738,7 @@
     LD [CircleLines],A
     POP AF
     HaveArc:
-    LD [CirclePlotAll],A
+    LD [CirclePlotOutside],A
     LD [CircleStartCount],DE
     LD [CircleEndCount],HL
 
@@ -889,7 +889,7 @@
     PUSH HL
     PUSH DE
 
-    ; DE = the point's number, and that of the next quarter's.
+    ; DE = the point's number; <CircleCount8> goes on by a quarter.
     LD DE,[CircleCount8]
     LD HL,[CirclePoints]
     ADD HL,HL
@@ -907,7 +907,7 @@
     JR Z,AtEnd
     JR NC,Inside
     Outside:
-    LD A,[CirclePlotAll]
+    LD A,[CirclePlotOutside]
     OR A
     JR NZ,Plot
     JR Skip
@@ -927,7 +927,7 @@
     CALL DrawLineFromLast
     JR Turn
     Inside:
-    LD A,[CirclePlotAll]
+    LD A,[CirclePlotOutside]
     OR A
     JR Z,Plot
     Skip:
@@ -940,7 +940,7 @@
     CALL AddLastPoint
     CALL Bios::ClipPoint
     JR NC,Turn
-    CALL Bios::SetPixelAt
+    CALL Bios::SelectPixel
     CALL Bios::SetPixel
     Turn:
     POP DE

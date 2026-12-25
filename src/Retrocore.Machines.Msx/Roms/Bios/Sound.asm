@@ -55,7 +55,7 @@
     JP InitializeSound
 .endproc
 
-;; Waits, 66 clocks for each count.
+;; Waits, 70 clocks for each count, with the MSX's wait in each opcode's fetch.
 ;; In: BC = the count
 ;; Out: BC = 0
 .proc Delay

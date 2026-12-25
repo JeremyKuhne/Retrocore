@@ -461,7 +461,7 @@ ClipPoint:
 
 ;; Makes a point the current pixel: <::SelectPixel>.
 ;; Also: MAPXYC (MSXTDB)
-SetPixelAt:
+SelectPixel:
     JP ::SelectPixel
 
 ;; Gets the current pixel's address and mask: <::GetPixelPlace>.

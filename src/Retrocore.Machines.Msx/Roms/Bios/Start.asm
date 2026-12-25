@@ -14,7 +14,7 @@
     OUT [PpiControl],A
     XOR A
     OUT [SlotSelect],A
-    LD A,$50                            ; the motor and the CAPS LOCK light off, no key row
+    LD A,$50                            ; the motor and the CAPS LOCK light off, key row 0
     OUT [KeyboardRow],A
 
     ; Look for RAM in page 2, from $BFFF down to $8000.
@@ -349,7 +349,7 @@
     LD A,7                              ; the mixer: port A in, port B out
     LD E,$80
     CALL WritePsg
-    LD A,$0F                            ; port B: both joysticks' lines high
+    LD A,$0F                            ; port B: the buttons' lines of both plugs high
     LD E,$CF
     CALL WritePsg
     LD A,$0B                            ; the envelope's period

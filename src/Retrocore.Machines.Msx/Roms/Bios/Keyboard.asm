@@ -528,7 +528,7 @@ PlainKeyCodes:
     .byte 0, 0, 0, 0, 0, 0, 0, 0                          ; row 10
 
 ;; Forgets the dead key, and goes on as <NextKeyPlace>.
-;; Out: A = <L of the place at NextKeyPlace>
+;; Out: HL, A = as <NextKeyPlace> gives them
 .proc AfterKeyTyped
     XOR A
     LD [DeadKey],A

@@ -43,9 +43,9 @@
     LD HL,$8000
 .endproc
 
-;; Drops the return address and stores HL as an integer in the <Accumulator>.
+;; Drops the word on the stack and stores HL as an integer in the <Accumulator>.
 ;; In: HL = the integer
-.proc StoreAndDropReturn
+.proc StoreAndDropWord
     POP DE
     JR CintFunction::StoreInteger
 .endproc
@@ -440,10 +440,10 @@ NegatedPowersOfTen:
     RET
 .endproc
 
-;; Subtracts the integer HL from DE into the <Accumulator>, going to single precision on overflow.
+;; Subtracts the integer HL from DE into the <Accumulator>, as a double on overflow.
 ;;
 ;; In: DE = the first operand, HL = the second
-;; Out: Accumulator = DE - HL, an integer, or single precision if it does not fit
+;; Out: Accumulator = DE - HL, an integer, or double precision if it does not fit
 ;; Also: ISUB (GWBAS, MSX2TH)
 .proc SubtractIntegers
     LD A,H                              ; B = sign extension of HL
@@ -456,10 +456,10 @@ NegatedPowersOfTen:
     JR AddIntegers::WithSign
 .endproc
 
-;; Adds the integers HL and DE into the <Accumulator>, going to single precision on overflow.
+;; Adds the integers HL and DE into the <Accumulator>, as a double on overflow.
 ;;
 ;; In: DE = the first operand, HL = the second
-;; Out: Accumulator = DE + HL, an integer, or single precision if it does not fit
+;; Out: Accumulator = DE + HL, an integer, or double precision if it does not fit
 ;; Entry: WithSign = A = the sign extension of HL, from <SubtractIntegers>
 ;; Also: IADD (GWBAS, MSX2TH)
 .proc AddIntegers
@@ -476,8 +476,8 @@ NegatedPowersOfTen:
     ADC A,B                             ; A = bit 16 and up of the true sum
     RRCA                                ; bit 16 into bit 7
     XOR H                               ; differs from bit 15 only on overflow
-    JP P,StoreAndDropReturn             ; fits, store it as an integer
-    PUSH BC                             ; overflow: redo both operands in single precision
+    JP P,StoreAndDropWord             ; fits, store it as an integer
+    PUSH BC                             ; overflow: add them again as floating numbers
     EX DE,HL                            ; HL = the first operand, floated into the Accumulator
     CALL IntegerToSingle::IntegerInHlToSingle
     POP AF                              ; A = the second operand's sign extension
@@ -486,13 +486,13 @@ NegatedPowersOfTen:
     CALL IntegerToSingle::IntegerInHlToSingle
     POP BC
     POP DE
-    JP AddSingle                        ; add them in single precision
+    JP AddSingle                        ; the sum is a double
 .endproc
 
-;; Multiplies the integers DE and HL into the <Accumulator>, going to single precision on overflow.
+;; Multiplies the integers DE and HL into the <Accumulator>, as a double on overflow.
 ;;
 ;; In: DE = the first operand, HL = the second
-;; Out: Accumulator = DE * HL, an integer, or single precision if it does not fit
+;; Out: Accumulator = DE * HL, an integer, or double precision if it does not fit
 ;; Also: IMULT (GWBAS, MSX2TH)
 .proc MultiplyIntegers
     LD A,H
@@ -536,8 +536,8 @@ NegatedPowersOfTen:
     JP StoreAbsoluteInteger::BySign
 .endproc
 
-;; Handles a result with bit 15 set: exactly 32768 goes to <ReturnInteger32768>, anything larger is redone in single
-;; precision.
+;; Handles a result with bit 15 set: exactly 32768 goes to <ReturnInteger32768>, anything larger is multiplied again,
+;; as a double.
 ;;
 ;; In: HL = the unsigned result, B = its sign in bit 7, DE = the first operand, SP = at the saved second
 ;;   operand (as for <FinishIntegerResult>)
@@ -624,7 +624,7 @@ NegatedPowersOfTen:
     ADC HL,HL
     DEC A
     JR NZ,Loop
-    EX DE,HL                            ; HL = the quotient, DE = the remainder
+    EX DE,HL                            ; HL = the quotient, DE = twice the remainder
     POP BC                              ; B = the quotient's sign
     PUSH DE
     JP FinishIntegerResult

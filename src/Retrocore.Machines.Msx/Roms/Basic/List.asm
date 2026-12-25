@@ -31,7 +31,7 @@
     LD [BC],A                           ; store it as it is
     RET Z                               ; the zero ends the line
     CP OCTAL_CONSTANT                   ; below it: not a constant
-    JR C,UnquoteColon::NotConstant
+    JR C,RestoreColon::NotConstant
     CP DOUBLE_CONSTANT+1                ; tokens $0B-$1F are embedded constants
     JP C,ExpandConstant
     CP '"'                              ; a quote
@@ -42,17 +42,17 @@
     LD A,'"'
     CheckColon:
     CP ':'
-    JR NZ,UnquoteColon::NotConstant
+    JR NZ,RestoreColon::NotConstant
     LD A,[KeepText]
     RRA
-    JR C,UnquoteColon                   ; inside quotes: nothing ends
+    JR C,RestoreColon                   ; inside quotes: nothing ends
     RLA
     AND $FD                             ; DATA ends
     LD [KeepText],A
 .endproc
 
 ;; Goes on with a colon.
-.proc UnquoteColon
+.proc RestoreColon
     LD A,':'
 
     ;; Copies a token as it is inside quotes, DATA or a remark, or expands it; drops the :REM before an apostrophe.
@@ -63,7 +63,7 @@
     JP P,ExpandLine::NextCharacter      ; not a token
     LD A,[KeepText]
     RRA
-    JR C,CheckTokenKind::CopyByte       ; inside quotes
+    JR C,CopyRemarkToken::CopyByte       ; inside quotes
     RRA
     RRA
     JR NC,CheckListFlags                ; not inside a remark
@@ -71,9 +71,9 @@
     CP TOKEN_APOSTROPHE
     PUSH HL
     PUSH BC
-    LD HL,CheckTokenKind                ; a token inside a remark is copied as it is
+    LD HL,CopyRemarkToken                ; a token inside a remark is copied as it is
     PUSH HL
-    RET NZ                              ; to CheckTokenKind
+    RET NZ                              ; to CopyRemarkToken
     DEC BC                              ; an apostrophe: look back for :REM
     LD A,[BC]
     CP 'M'
@@ -90,7 +90,7 @@
     LD A,[BC]
     CP ':'
     RET NZ
-    POP AF                              ; :REM is there: drop CheckTokenKind and BC's copy
+    POP AF                              ; :REM is there: drop CopyRemarkToken and BC's copy
     POP AF
     POP HL                              ; HL = the token
     INC D                               ; the four characters are room again
@@ -101,7 +101,7 @@
 .endproc
 
 ;; Copies a token inside a remark as it is.
-.proc CheckTokenKind
+.proc CopyRemarkToken
     POP BC
     POP HL
     LD A,[HL]                           ; the byte again
@@ -139,7 +139,7 @@
 ;; Copies a token inside DATA as it is; otherwise notes DATA and REM and expands it.
 .proc CheckListFlags
     RLA
-    JR C,CheckTokenKind::CopyByte       ; inside DATA: copied as it is
+    JR C,CopyRemarkToken::CopyByte       ; inside DATA: copied as it is
     LD A,[HL]
     CP TOKEN_DATA
     CALL Z,SetDataFlag
@@ -170,7 +170,7 @@
     PUSH HL
     PUSH BC
     PUSH DE
-    CALL HookListLine
+    CALL HookListWord
     LD HL,WordsA-1                      ; search the reserved word lists, A to Z, then OperatorCharacters
     LD B,A                              ; B = the token to find
     LD C,'A'-1                          ; C = the list's letter
@@ -204,7 +204,7 @@
     POP BC
 
     ;; Also: NTFNEX (GWBAS)
-    NotFunction:
+    CheckOperator:
     CP 'Z'+1                            ; an operator, from OperatorCharacters?
     JR NZ,StoreLetter
 

@@ -181,7 +181,7 @@
     DEC D
     JP NZ,NextMeasure
 
-    ; A 0's wave is known by its length: over one and a half times the average, less 6.
+    ; A 0's wave is known by its length: over about one and a half times the average, plus 4.
     LD BC,1710
     ADD HL,BC
     LD A,H
@@ -254,7 +254,7 @@
     CCF
     RR D
     LD A,C
-    RRCA                                ; after an odd number of changes, wait for one more
+    RRCA                                ; one more half after an odd number of changes, two after an even one
     CALL NC,MeasureHalf
     CALL MeasureHalfOrBreak
     DEC L

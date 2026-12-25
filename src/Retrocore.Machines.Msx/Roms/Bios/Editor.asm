@@ -254,6 +254,8 @@ EditorCodes:
     LD C,' '
     NextRow:
     PUSH HL
+
+    ; Exchange each character with the one before it.
     NextCharacter:
     PUSH BC
     CALL ReadScreen
@@ -262,15 +264,14 @@ EditorCodes:
     LD C,E
     CALL WriteScreen
     POP BC
-
-    ; Exchange each character with the one before it.
     LD A,[LineLength]
     INC H
     CP H
     LD A,D
     JR NC,NextCharacter
 
-    ; A row that ends its line loses its last character to a new one, unless that is a space.
+    ; A row that ends its line loses its last character to a new one, unless that is a space and the
+    ; cursor isn't in the last column.
     POP HL
     CALL GetLineEnd
     JR Z,Continue
@@ -477,7 +478,7 @@ EditorCodes:
 .endproc
 
 ;; Moves the cursor right and looks at the character there.
-;; Out: zero = set if it was at the screen's end; carry = set if it is in a word
+;; Out: zero = set if it is now at the screen's end; carry = set if it is in a word
 .proc StepForward
     LD HL,[CursorRow]
     CALL CursorForward
@@ -489,7 +490,7 @@ EditorCodes:
 .endproc
 
 ;; Moves the cursor left and looks at the character there.
-;; Out: zero = set if it was at the screen's start; carry = set if it is in a word
+;; Out: zero = set if it is now at the screen's start; carry = set if it is in a word
 .proc StepBack
     LD HL,[CursorRow]
     CALL CursorBack

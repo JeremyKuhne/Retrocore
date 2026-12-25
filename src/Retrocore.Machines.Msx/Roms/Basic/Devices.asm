@@ -106,7 +106,7 @@ DeviceTables:
 
 ;; Calls one of a device's routines.
 ;;
-;; The routine gets HL and DE as they are here, and takes AF and what else it needs from the stack or BC.
+;; The routine gets A, BC, DE and HL as they are here.
 ;;
 ;; What the routine gives comes back unchanged.
 ;;
@@ -472,7 +472,7 @@ SkipMessage:
 ;; Reads a program from the cassette, or compares it with memory. Ten zeros end it.
 ;;
 ;; In: HL = the program's start, carry = set to load, clear to compare
-;; Out: zero = clear if a byte differs, HL = the address of that byte, or the end of the program
+;; Out: zero = clear if a byte differs, HL = the address of that byte, or one byte past the program's end
 ;; Errors: Device I/O error, Out of memory
 .proc ReadTapeProgram
     CALL StartCassetteRead
@@ -1024,7 +1024,7 @@ PrinterDevice:
 ;; Out: HL = the line, less one
 ;; Errors: the device's
 .proc ReadLineFromFile
-    CALL HookFileCharacter
+    CALL HookReadFileLine
     LD B,$FF
     LD HL,LineBuffer
     NextCharacter:

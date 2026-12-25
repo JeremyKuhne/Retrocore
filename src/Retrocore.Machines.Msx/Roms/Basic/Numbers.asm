@@ -91,12 +91,12 @@
 ;; An exponent that would reach 120 or more is made 128.
 ;;
 ;; In: C = $FF for a minus sign, E = the exponent so far, HL = the text
-.proc EndExponent
+.proc ReadExponentDigits
     RST $10                             ; GetNextCharacter
-    JR NC,EndExponentDigits             ; not a digit: the end
+    JR NC,ApplyExponentSign             ; not a digit: the end
     LD A,E
     CP $0C                              ; E of 12 or more?
-    JR NC,ScaleNumber
+    JR NC,CapExponent
     RLCA                                ; A = exponent times 4
     RLCA
     ADD A,E                             ; A = exponent times 5
@@ -104,17 +104,17 @@
     ADD A,[HL]
     SUB '0'                             ; remove the ASCII bias from the digit just added
     LD E,A
-    JR EndExponent
+    JR ReadExponentDigits
 .endproc
 
-;; Makes an exponent that is too large 128, for <EndExponent>, which goes on past the digits.
-.proc ScaleNumber
+;; Makes an exponent that is too large 128, for <ReadExponentDigits>, which goes on past the digits.
+.proc CapExponent
     LD E,$80                            ; cap it at 128
-    JR EndExponent
+    JR ReadExponentDigits
 .endproc
 
 ;; Negates the exponent if a minus came before it.
-.proc EndExponentDigits
+.proc ApplyExponentSign
     INC C                               ; a minus?
     JR NZ,FinishNumber
     XOR A
@@ -182,7 +182,7 @@
     JR NC,ConvertAtPoint::NextCharacter
 .endproc
 
-;; Makes an integer that has a point single precision, and goes on with the digits after it.
+;; Converts an integer to single precision at its point, and goes on with the digits after it.
 ;;
 ;; In: zero = set, HL = the text, at the point
 .proc ConvertAtPoint
@@ -267,13 +267,13 @@
 ;; Adds the digit at HL into the number being parsed, as an integer while it fits, else as a single or
 ;; double.
 ;;
-;; In: HL = the text, at the digit, carry = set, B = the digits after the point, C = $FF before the
+;; In: HL = the text, at the digit, B = the digits after the point, C = $FF before the
 ;;   point and 0 after
 ;; Out: B = the digits after the point, this one included if it follows the point (going on at
 ;;   <ParseNumber::NextCharacter>)
 .proc ParseDigit
     PUSH DE
-    LD A,B                              ; C is $FF before the point and 0 after, carry is set for a digit
+    LD A,B                              ; C is $FF before the point and 0 after
     ADD A,C
     INC A
     LD B,A                              ; B counts this digit only if it follows the decimal point
@@ -315,7 +315,7 @@
 
 ;; Puts a digit in a single or double, unless it is a zero before any other digit.
 ;;
-;; In: zero = set for a zero, the stack = the digit in A, the text, the counts in BC and DE
+;; In: the stack = the digit in A and its flags, zero = set for a zero, the text, the counts in BC and DE
 .proc AddDigitToFloat
     POP AF
     POP HL
@@ -538,9 +538,9 @@
     SUB 2                               ; A = the exponent to print, zero for fixed notation
     POP HL
     PUSH AF                             ; save the exponent for after the digits
-    CALL PunctuateFirstDigit            ; the point and leading zeros of a number below 1 in fixed notation
+    CALL PunctuateFirstDigit            ; the point and a zero of a number below 0.1 in fixed notation
     LD [HL],'0'                         ; a leading 0
-    CALL Z,LoadBcde::IncrementHl        ; kept only when the decimal point comes first
+    CALL Z,LoadBcde::IncrementHl        ; kept only if the point was just written
     CALL WriteFloatDigits
 .endproc
 
@@ -732,19 +732,19 @@
 ;; finishing at <PadDecimalPlaces>.
 .proc FormatFixedField
     CALL GetFloatSign
-    CALL NZ,GetFloatExponent            ; scale a nonzero value, A = the powers of ten applied
+    CALL NZ,GetFloatExponent            ; A = the power of ten for the digits as a whole number
     POP HL
     POP BC
-    JP M,FormatFraction                 ; scaled up: the value has digits after the point
+    JP M,FormatFraction                 ; negative: there are digits after the point
     PUSH BC
-    LD E,A                              ; E = the powers of ten divided out, trailing zeros to add
+    LD E,A                              ; E = the power of ten, the trailing zeros to add
     LD A,B
     SUB D                               ; A = the leading zeros the field needs
     SUB E
     CALL P,WriteZeros
     CALL SetDigitCounters               ; set up the point and comma counters
     CALL WriteFloatDigits               ; write the significant digits
-    OR E                                ; the powers of ten divided out come back as zeros
+    OR E                                ; the zeros for the power of ten
     CALL NZ,WritePunctuatedZeros::WriteZero
     OR E
     CALL NZ,PunctuateDigit
@@ -754,7 +754,7 @@
 
 ;; Formats a fixed-point value that has digits after the decimal point, dropping the digits that don't fit.
 .proc FormatFraction
-    LD E,A                              ; E = the powers of ten multiplied in, a negative count
+    LD E,A                              ; E = the power of ten, negative
     LD A,C                              ; A = the places wanted after the decimal point
     OR A
     CALL NZ,DecrementA                  ; one of them is the point itself
@@ -765,7 +765,7 @@
     PUSH BC
     PUSH AF
     DropDigit:
-    CALL M,DropDigits          ; divide by ten once per digit to drop
+    CALL M,DropDigits                   ; divide by ten once per digit to drop
     POP BC
     LD A,E
     SUB B                               ; E = the scale left after the digits dropped
@@ -824,11 +824,11 @@
     LD E,B
     CALL GetFloatSign
     PUSH AF
-    CALL NZ,GetFloatExponent            ; scale a nonzero value, A = the powers of ten applied
+    CALL NZ,GetFloatExponent            ; A = the power of ten for the digits as a whole number
     POP AF
     POP HL
     POP BC
-    PUSH AF                             ; save the scale and the zero-value carry
+    PUSH AF                             ; save the sign's flags: zero = set for a value of zero
     LD A,C                              ; A = the places wanted after the decimal point
     OR A
     PUSH AF
@@ -845,7 +845,7 @@
     SUB E                               ; A = the digits beyond the precision, negative to drop
     PUSH AF
     JP P,FormatExponentialDigits
-    CALL DropDigits            ; drop the digits that don't fit
+    CALL DropDigits                     ; drop the digits that don't fit
     JR NZ,FormatExponentialDigits
     PUSH HL
     CALL ShiftRightOneDigit             ; rounding made another digit
@@ -859,9 +859,9 @@
     POP AF
     PUSH BC
     PUSH AF
-    JP M,CountDigits                    ; digits were dropped: count them as zeros to add
+    JP M,CountDropped                   ; digits were dropped: count them as zeros to add
     XOR A
-    CountDigits:
+    CountDropped:
     CPL
     INC A
     ADD A,B
@@ -932,7 +932,7 @@
 
 ;; Sets B to the digits before the decimal point, plus one, and C to count down to the first comma.
 ;;
-;; In: D = the significant digits, E = the powers of ten divided out, Scratch3 = the format flags
+;; In: D = the significant digits, E = the power of ten, Scratch3 = the format flags
 ;; Out: B = E+D+1, C = the digits before the first comma, plus one, or 0 for no commas
 ;; Keeps: DE, HL
 .proc SetDigitCounters

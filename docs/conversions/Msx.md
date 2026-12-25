@@ -32,7 +32,8 @@ The IDs are MSX.
 
 - MSX-1. The names are the SDK's, after what each routine or variable does. The documented ones are in `Also:`, by the
   book that has them.
-- MSX-2. The BIOS's entries are in the scope `Bios`, and the routines they jump to have the same name outside it:
+- MSX-2. The BIOS's entries are in the scope `Bios`, and the routines they jump to have the same name outside it
+  (but for the start and the interrupt at `$0066`, `Start` and `NonMaskableInterrupt`):
   `Bios::WriteVdp` is the entry at `$0047`, `WriteVdp` the routine. The old name is the entry's. BASIC calls the BIOS
   through the entries, as the ROM does.
 - MSX-3. A name with a period, as the hooks' have, is written with an underscore: `H_CHPU` is the books' `H.CHPU`.

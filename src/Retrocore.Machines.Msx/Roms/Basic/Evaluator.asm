@@ -14,7 +14,7 @@
 ;;
 ;; In: HL = the text, at the expression
 ;; Out: HL = the text after the expression, Accumulator = the value, ValueType = its type: 2 integer, 3 string
-;;   (<Accumulator> = its descriptor), 4 single, 8 double
+;;   (<Accumulator>+2 = its descriptor's address), 4 single, 8 double
 ;; Errors: Missing operand without an operand, Syntax error, Type mismatch, Overflow and the errors of the functions
 ;;   called
 ;; Entry: AfterCharacter = HL at the character before the expression,
@@ -440,7 +440,8 @@
     RET
 .endproc
 
-;; Evaluates VARPTR and the functions that share their token with a statement, or goes on with the other tokens.
+;; Evaluates VARPTR, POINT, `DSKI$`, `ATTR$` and the functions that share their token with a statement, or goes on with
+;; the other tokens.
 ;;
 ;; VARPTR gives a variable's address, or for `#` and a number that of a file's block.
 ;;
@@ -549,7 +550,7 @@
     RET
 .endproc
 
-;; Evaluates a variable: a number's value into the <Accumulator>, a string's descriptor address into <Accumulator>.
+;; Evaluates a variable: a number's value into the <Accumulator>, a string's descriptor address into <Accumulator>+2.
 ;;
 ;; In: HL = the text at the name
 ;; Out: HL = the text after the name, Accumulator = the value or descriptor
@@ -1394,12 +1395,13 @@
     JP Z,TriggerStatement
     CP FUNCTION_INT                     ; INTERVAL is INT, `ER` and VAL
     JP Z,IntervalStatement
-    CALL HookMidStatement
+    CALL HookFunctionStatement
     NotStatement:
     JP SyntaxError
 .endproc
 
-;; Runs WIDTH: sets the width of the text screen's lines, up to 40, or up to 32 in screen 1, and clears the screen.
+;; Runs WIDTH: sets the width of the text screen's lines, up to 40, or up to 32 in screen 1, and clears the
+;; screen if that changes it.
 ;;
 ;; In: HL = the text after WIDTH
 ;; Out: HL = the text after the width

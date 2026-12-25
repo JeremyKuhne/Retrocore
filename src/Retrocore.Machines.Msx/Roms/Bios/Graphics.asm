@@ -713,7 +713,7 @@ LeftMasks:
     .byte %10000000, %11000000, %11100000, %11110000, %11111000, %11111100, %11111110
 
 ;; Draws a row of pixels that ends in its first byte, for <SetPixels>.
-;; In: A = the last pixel's mask; the first one's mask times 2, and the address, are on the stack
+;; In: A = the mask of the pixel after the last; the first one's mask times 2, and the address, are on the stack
 .proc SetPixelsWithin
     ADD A,A
     DEC A
@@ -821,7 +821,7 @@ LeftMasks:
 
 ;; Sets the border's color for `PAINT`: on screen 2 it is always <DrawColor>.
 ;; In: A = the color
-;; Out: carry = set if it is over 15
+;; Out: carry = set if it is over 15, but never on screen 2
 ;; Keeps: BC, DE, HL
 .proc StartPaint
     PUSH AF
@@ -886,7 +886,7 @@ LeftMasks:
     CALL NoteOtherColor
     JR NextPixel
 
-    ; Go back to the first, draw them all, and end at the last.
+    ; Go back to the first, draw them all, and end where the scan did.
     End:
     PUSH DE
     CALL GetPixelPlace

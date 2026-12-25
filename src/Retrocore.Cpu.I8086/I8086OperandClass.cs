@@ -82,5 +82,10 @@ internal enum I8086OperandClass : byte
     /// <summary>
     ///  A jump's or call's target, from an offset and a segment (<c>far</c>).
     /// </summary>
-    Far
+    Far,
+
+    /// <summary>
+    ///  A word register other than <c>AX</c> (<c>other16</c>), whose place <c>NOP</c> has.
+    /// </summary>
+    OtherWordRegister
 }

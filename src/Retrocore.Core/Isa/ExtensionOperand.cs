@@ -31,7 +31,8 @@ public readonly struct ExtensionOperand
     public ReadOnlyMemory<char> Expression { get; init; }
 
     /// <summary>
-    ///  Gets the text of an index after <see cref="Expression"/> that may name constants, or empty when there is none.
+    ///  Gets the text of an index beside <see cref="Expression"/>, such as an 8086 far address's segment before it, that may
+    ///  name constants, or empty when there is none.
     ///  <see cref="ExtensionWordCodec.TryResolve"/> makes it a number.
     /// </summary>
     public ReadOnlyMemory<char> Index { get; init; }

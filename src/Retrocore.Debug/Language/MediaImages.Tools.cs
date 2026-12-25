@@ -220,7 +220,7 @@ internal sealed partial class MediaImages
                         ?? throw new ArgumentException($"The disk cannot be formatted as {id}.");
 
                     string? name = parameters.String("name") is { Length: > 0 } given ? given : null;
-                    byte[] formatted = ImageFormatter.Format(edit.Bytes, edit.Extension, kind, name);
+                    byte[] formatted = MacScsiDriver.Complete(ImageFormatter.Format(edit.Bytes, edit.Extension, kind, name), edit.Extension);
                     List<ImageEdit> changed = [];
                     edit.Apply("Format", formatted, changed);
                     return Changed(changed);

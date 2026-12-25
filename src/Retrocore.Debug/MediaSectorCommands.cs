@@ -137,7 +137,10 @@ internal static class MediaSectorCommands
         byte[] made;
         try
         {
-            made = ImageFormatter.Format(edit.Bytes, edit.Extension, kind, name, system is null ? null : NewImageFile.System(system));
+            made = MacScsiDriver.Complete(
+                ImageFormatter.Format(edit.Bytes, edit.Extension, kind, name, system is null ? null : NewImageFile.System(system)),
+                edit.Extension);
+
         }
         catch (ArgumentException exception)
         {

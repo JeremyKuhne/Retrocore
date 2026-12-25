@@ -580,6 +580,33 @@ public sealed class PartitionedDisk
     }
 
     /// <summary>
+    ///  Puts Apple's driver for a Macintosh's SCSI hard disks, version 7.3.5, on the disk, in place of the one that it has.
+    /// </summary>
+    /// <param name="driver">The driver.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="ArgumentException">A driver has no such size.</exception>
+    /// <exception cref="InvalidDataException">The table is not edited.</exception>
+    /// <exception cref="IOException">The disk or its map has no room for it, or the image is locked.</exception>
+    /// <exception cref="NotSupportedException">The disk has no partition map of Apple's.</exception>
+    public byte[] SetDriver(ReadOnlySpan<byte> driver)
+    {
+        const int MostBytes = 64 * 1024;
+        if (driver.Length is 0 or > MostBytes)
+        {
+            throw new ArgumentException($"A driver has 1 to {MostBytes:N0} bytes.", nameof(driver));
+        }
+
+        (byte[] disk, PartitionTable table) = Work();
+        if (table is not ApplePartitionTable map)
+        {
+            throw new NotSupportedException("Only a disk with Apple's partition map takes a Macintosh's driver.");
+        }
+
+        map.SetDriver(disk, driver);
+        return Finish(disk, table);
+    }
+
+    /// <summary>
     ///  Writes the table again, which mends its <see cref="Faults"/>.
     /// </summary>
     /// <returns>The new image.</returns>

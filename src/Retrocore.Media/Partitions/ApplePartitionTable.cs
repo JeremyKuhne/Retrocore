@@ -58,6 +58,21 @@ internal sealed class ApplePartitionTable : PartitionTable
     private const int StatusAt = 88;
     private const int MapLength = 63;
 
+    // How a driver starts: its bytes, their sum, the processor it is for, and its own settings.
+    private const int BootSizeAt = 96;
+    private const int BootSumAt = 116;
+    private const int ProcessorAt = 120;
+    private const int SettingsAt = 136;
+    private const uint DriverStatus = 0x7F;
+    private const int DriverLength = 32;
+
+    // Block 0's list of drivers, each of which has a place, a length and a system.
+    private const int DriverCountAt = 16;
+    private const int DriversAt = 18;
+    private const int DriverSize = 8;
+    private const int MostDrivers = 60;
+    private const ushort MacintoshSystem = 1;
+
     // A 140K disk's.
     private const int LeastProDosBlocks = 280;
     private const uint VolumeStatus = 0xB7;
@@ -383,6 +398,97 @@ internal sealed class ApplePartitionTable : PartitionTable
         SetKind(entry, kind);
         Entries.Add(entry);
         return entry;
+    }
+
+    /// <summary>
+    ///  Puts Apple's driver for SCSI hard disks, version 7.3.5, on the disk, in place of one for the same.
+    /// </summary>
+    /// <param name="disk">The disk, whose blocks it changes, but for the map's.</param>
+    /// <param name="driver">The driver.</param>
+    /// <exception cref="IOException">The disk has no room for it.</exception>
+    /// <remarks>
+    ///  <para>
+    ///   The driver looks for its own entry in the map, by its name and by the settings there, which no document has. They
+    ///   are as Apple's program writes them.
+    ///  </para>
+    /// </remarks>
+    internal void SetDriver(Span<byte> disk, ReadOnlySpan<byte> driver)
+    {
+        // Other systems' drivers, and those for other kinds of disk, stay.
+        List<PartitionEntry> old = Entries.FindAll(entry => Plain(entry.Type) is "APPLEDRIVER" or "APPLEDRIVER43");
+        int index = Entries.FindIndex(entry => old.Contains(entry) || RoleOf(entry) == PartitionRole.Volume);
+        Entries.RemoveAll(old.Contains);
+        List<BlockRun> free = Free();
+        int needed = (driver.Length + BlockSize - 1) / BlockSize;
+        BlockRun run = free.Find(run => run.Length >= Math.Max(needed, DriverLength));
+        if (run.Length == 0) { run = free.Find(run => run.Length >= needed); }
+        if (run.Length == 0)
+        {
+            throw new IOException($"The driver needs {Size(needed)} of free space in one piece. Move or resize a partition to make some.");
+        }
+
+        List<byte[]> kept = OtherDrivers(disk, old);
+        foreach (PartitionEntry entry in old)
+        {
+            disk.Slice((int)entry.Start * BlockSize, (int)entry.Length * BlockSize).Clear();
+        }
+
+        PartitionEntry own = new()
+        {
+            Name = "Macintosh",
+            Type = "Apple_Driver43",
+            Start = run.Start
+        };
+
+        SetLength(own, Math.Min(run.Length, Math.Max(needed, DriverLength)));
+        Span<byte> sector = own.Sector;
+        BinaryPrimitives.WriteUInt32BigEndian(sector[StatusAt..], DriverStatus);
+        BinaryPrimitives.WriteInt32BigEndian(sector[BootSizeAt..], driver.Length);
+        BinaryPrimitives.WriteUInt32BigEndian(sector[BootSumAt..], DriverSum(driver));
+        "68000"u8.CopyTo(sector[ProcessorAt..]);
+        ReadOnlySpan<byte> settings = [0, 1, 6, 0, 0, 0, 0, 16, 0, 0, 0, 1, 0, 7];
+        settings.CopyTo(sector[SettingsAt..]);
+        Entries.Insert(index < 0 ? Entries.Count : index, own);
+
+        Span<byte> blocks = disk.Slice(run.Start * BlockSize, (int)own.Length * BlockSize);
+        blocks.Clear();
+        driver.CopyTo(blocks);
+
+        disk[DriverCountAt..(DriversAt + (MostDrivers * DriverSize))].Clear();
+        BinaryPrimitives.WriteUInt16BigEndian(disk[DriverCountAt..], (ushort)(kept.Count + 1));
+        BinaryPrimitives.WriteInt32BigEndian(disk[DriversAt..], run.Start);
+        BinaryPrimitives.WriteUInt16BigEndian(disk[(DriversAt + 4)..], (ushort)needed);
+        BinaryPrimitives.WriteUInt16BigEndian(disk[(DriversAt + 6)..], MacintoshSystem);
+        for (int next = 0; next < kept.Count; next++)
+        {
+            kept[next].CopyTo(disk[(DriversAt + ((next + 1) * DriverSize))..]);
+        }
+    }
+
+    // Block 0's drivers that are another system's and not in the partitions to go.
+    private static List<byte[]> OtherDrivers(ReadOnlySpan<byte> disk, List<PartitionEntry> old)
+    {
+        List<byte[]> kept = [];
+        int count = Math.Min((int)Word(disk, DriverCountAt), MostDrivers);
+        for (int index = 0; index < count && kept.Count < MostDrivers - 1; index++)
+        {
+            ReadOnlySpan<byte> driver = disk.Slice(DriversAt + (index * DriverSize), DriverSize);
+            uint start = Long(driver, 0);
+            if (Word(driver, 6) != MacintoshSystem && !old.Exists(entry => entry.Start <= start && start < entry.End))
+            {
+                kept.Add(driver.ToArray());
+            }
+        }
+
+        return kept;
+    }
+
+    // What the ROM checks before it runs a driver.
+    private static ushort DriverSum(ReadOnlySpan<byte> driver)
+    {
+        ushort sum = 0;
+        foreach (byte value in driver) { sum = ushort.RotateLeft((ushort)(sum + value), 1); }
+        return sum == 0 ? ushort.MaxValue : sum;
     }
 
     /// <inheritdoc/>

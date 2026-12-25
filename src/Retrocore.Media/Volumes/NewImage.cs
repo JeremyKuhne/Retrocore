@@ -12,6 +12,7 @@ using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Lisa;
 using Retrocore.Media.Macintosh;
+using Retrocore.Media.Partitions;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Tpdd;
 using Retrocore.Media.Trs80;
@@ -130,6 +131,7 @@ public static partial class NewImage
         new("mac400", "Macintosh MFS (400K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
         new("mac800", "Macintosh HFS (800K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
         new("mac1440", "Macintosh HFS (1.4 MB)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
+        new("mac-hd", "Macintosh HFS (hard)", [".hda", ".img"], LongestName: MacFormatter.LongestName, Kilobytes: (1024, 256 * 1024, HardDiskKilobytes), Boots: false),
         new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
         new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
         new("atarist-1440", "Atari Mega STE (1440K)", s_atariSt, Boots: false),
@@ -201,7 +203,7 @@ public static partial class NewImage
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
                     "lisa" => "A startable Lisa disk is made with the Workshop, which puts the system's own code on it.",
                     "lisa-hd" => "The Office System's and the Workshop's first disks make a ProFile anew as they put the system on it.",
-                    "mac400" or "mac800" or "mac1440" => "A startable Macintosh disk is made with Apple's own Installer.",
+                    "mac400" or "mac800" or "mac1440" or "mac-hd" => "A startable Macintosh disk is made with Apple's own Installer.",
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
                         "An Atari ST has TOS in ROM, so its disks need no system.",
@@ -286,6 +288,7 @@ public static partial class NewImage
             "mac400" => Macintosh(label, kilobytes: 400, extension),
             "mac800" => Macintosh(label, kilobytes: 800, extension),
             "mac1440" => Macintosh(label, kilobytes: 1440, extension),
+            "mac-hd" => MacintoshHardDisk(label, kilobytes ?? HardDiskKilobytes),
             "atarist" => AtariSt(sides: 2, sectorsPerTrack: 9, extension),
             "atarist-360" => AtariSt(sides: 1, sectorsPerTrack: 9, extension),
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
@@ -371,7 +374,16 @@ public static partial class NewImage
         return DiskCopyImage.Create(ImageConverter.NotMacintosh, device.Data, device.Tags, DiskCopyImage.MacintoshFormat(sides: 1)).ToImage();
     }
 
-    private static bool IsMacintosh(NewImageKind kind) => kind.Id is "mac400" or "mac800" or "mac1440";
+    private static bool IsMacintosh(NewImageKind kind) => kind.Id is "mac400" or "mac800" or "mac1440" or "mac-hd";
+
+    // One volume on all of a SCSI disk, with room before it for the driver, which the SDK has the source of.
+    private static byte[] MacintoshHardDisk(string? name, int kilobytes)
+    {
+        const int FirstVolume = 96;
+        byte[] disk = PartitionedDisk.Create(new byte[kilobytes * 1024], PartitionScheme.Apple);
+        return PartitionedDisk.ReadApple(disk, container: null)?.Add(length: null, "hfs", name, FirstVolume)
+            ?? throw new InvalidOperationException("The new disk has no map.");
+    }
 
     private static byte[] Macintosh(string name, int kilobytes, string extension)
     {

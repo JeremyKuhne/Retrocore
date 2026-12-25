@@ -633,6 +633,32 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  New hard disks have the partitions asked for, and a Macintosh's its driver, also once it is formatted.
+    /// </summary>
+    [TestMethod]
+    public void MakesHardDisksWithPartitions()
+    {
+        string disk = Path.Join(_folder, "mac.hda");
+        Run(0, "new", disk, "mac-hd", "My Work", "--size", "10240").Should().Contain("Macintosh HFS (hard) disk");
+        Run(0, "partitions", disk).Should().Contain("Apple_Driver43").And.Contain("HFS \"My Work\"").And.NotContain("no driver");
+        byte[] made = File.ReadAllBytes(disk);
+        Run(0, "format", disk, "mac-hd").Should().Contain("Formatted");
+        Run(0, "partitions", disk).Should().Contain("Apple_Driver43").And.Contain("HFS \"My Work\"");
+        Run(0, "partition", "driver", disk).Should().Contain("Apple_Driver43");
+        Run(0, "new", disk, "mac-hd", "--size", "10240", "--partitions", "2M,rest", "--overwrite");
+        Run(0, "partitions", disk).Should().Contain("4  Apple_HFS").And.NotContain("  free ");
+        File.ReadAllBytes(disk).Should().HaveCount(made.Length);
+
+        string atari = Path.Join(_folder, "atari.img");
+        Run(0, "new", atari, "atarist-hd", "--partitions", "1M,2M,1M,1M,rest");
+        Run(0, "partitions", atari).Should().Contain("G:").And.NotContain("H:");
+        Run(1, "partition", "driver", atari).Should().Contain("Only a disk with Apple's");
+        Run(1, "new", Path.Join(_folder, "b.hda"), "mac-hd", "--partitions", "90M").Should().Contain("no free run");
+        Run(1, "new", Path.Join(_folder, "b.po"), "prodos", "--partitions", "rest").Should().Contain("no partitions to choose");
+        Run(2, "ls", disk, "--partitions", "rest");
+    }
+
+    /// <summary>
     ///  An Atari ST hard disk's partitions show their drives, and the one it starts from can be chosen.
     /// </summary>
     [TestMethod]

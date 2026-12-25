@@ -80,7 +80,7 @@ public sealed partial class Z80Processor<TBus>
             case Z80OpcodeGroup.AddPair:
                 _state.Register = (byte)p;
                 AddPair(GetPair(p, accumulator: false));
-                StartDelay(7);
+                StartDelay(7, r800Length: 0);
                 return;
             case Z80OpcodeGroup.StoreIndirect:
                 Start(Z80Operation.StoreIndirect, p);
@@ -102,7 +102,7 @@ public sealed partial class Z80Processor<TBus>
                 return;
             case Z80OpcodeGroup.StepPair:
                 SetPair(p, (ushort)(GetPair(p, accumulator: false) + (q == 0 ? 1 : -1)), accumulator: false);
-                StartDelay(2);
+                StartDelay(2, r800Length: 0);
                 return;
             case Z80OpcodeGroup.StepMemory:
                 Start(Z80Operation.StepMemory, 0, z - 4);
@@ -125,7 +125,7 @@ public sealed partial class Z80Processor<TBus>
             case Z80OpcodeGroup.Halt:
                 _state.Halted = true;
                 _state.Status = ProcessorExecutionStatus.Waiting;
-                Finish();
+                FinishControl();
                 return;
             case Z80OpcodeGroup.LoadMemory:
                 Start(Z80Operation.LoadMemory, y);
@@ -165,7 +165,7 @@ public sealed partial class Z80Processor<TBus>
                 return;
             case Z80OpcodeGroup.LoadStackIndex:
                 r.SP = Index;
-                StartDelay(2);
+                StartDelay(2, r800Length: 0);
                 return;
             case Z80OpcodeGroup.JumpConditional:
                 Start(Z80Operation.Jump, 0, y);
@@ -190,7 +190,7 @@ public sealed partial class Z80Processor<TBus>
             case Z80OpcodeGroup.DisableInterrupts:
                 r.Iff1 = false;
                 r.Iff2 = false;
-                Finish();
+                FinishControl();
                 return;
             case Z80OpcodeGroup.EnableInterrupts:
                 r.Iff1 = true;
@@ -250,7 +250,7 @@ public sealed partial class Z80Processor<TBus>
         Finish();
     }
 
-    // An ED opcode was fetched; undefined ones act as two-byte NOPs.
+    // An ED opcode was fetched; undefined ones act as two-byte NOPs. The R800 multiplies with two groups of them.
     private void DecodeExtended(byte opcode)
     {
         ref Z80Registers r = ref _state.Registers;
@@ -277,6 +277,20 @@ public sealed partial class Z80Processor<TBus>
 
         if (x != 1)
         {
+            if (_isR800 && x == 3 && z == 1)
+            {
+                MultiplyBytes(Get(y, halves: false));
+                StartDelay(0, r800Length: 12);
+                return;
+            }
+
+            if (_isR800 && x == 3 && z == 3 && q == 0)
+            {
+                MultiplyWords(GetPair(p, accumulator: false));
+                StartDelay(0, r800Length: 34);
+                return;
+            }
+
             Finish();
             return;
         }
@@ -291,7 +305,7 @@ public sealed partial class Z80Processor<TBus>
                 return;
             case 2:
                 CarryPair(GetPair(p, accumulator: false), subtract: q == 0);
-                StartDelay(7);
+                StartDelay(7, r800Length: 0);
                 return;
             case 3:
                 Start(q == 0 ? Z80Operation.StorePairAbsolute : Z80Operation.LoadPairAbsolute, p);
@@ -305,6 +319,14 @@ public sealed partial class Z80Processor<TBus>
             case 5:
                 // RETN and RETI both restore IFF1 from IFF2.
                 r.Iff1 = r.Iff2;
+                if (_isR800)
+                {
+                    _state.Operation = Z80Operation.Return;
+                    Internal(0, r800Length: 1);
+                    _state.Continuation = Z80Continuation.ReturnPop;
+                    return;
+                }
+
                 Start(Z80Operation.Return, 0, 8);
                 return;
             case 6:
@@ -315,25 +337,25 @@ public sealed partial class Z80Processor<TBus>
                     _ => 0
                 });
 
-                Finish();
+                FinishControl();
                 return;
             default:
                 switch (y)
                 {
                     case 0:
                         r.I = r.A;
-                        StartDelay(1);
+                        StartDelay(1, r800Length: 0);
                         return;
                     case 1:
                         r.R = r.A;
-                        StartDelay(1);
+                        StartDelay(1, r800Length: 0);
                         return;
                     case 2:
                     case 3:
                         r.A = y == 2 ? r.I : r.R;
                         SetFlags((r.F & C) | SignZero[r.A] | (r.Iff2 ? PV : 0));
                         _state.AfterLoadInterrupt = true;
-                        StartDelay(1);
+                        StartDelay(1, r800Length: 0);
                         return;
                     case 4:
                     case 5:
@@ -346,10 +368,17 @@ public sealed partial class Z80Processor<TBus>
         }
     }
 
-    private void StartDelay(byte length)
+    private void StartDelay(byte length, byte r800Length)
     {
         _state.Operation = Z80Operation.Delay;
         _state.Step = 0;
-        Internal(length);
+        Internal(length, r800Length);
+    }
+
+    // Ends an instruction that takes the R800 a clock more than its opcode, and the Z80 none.
+    private void FinishControl()
+    {
+        if (_isR800) { StartDelay(0, r800Length: 1); }
+        else { Finish(); }
     }
 }

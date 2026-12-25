@@ -167,7 +167,7 @@ or `.sna` snapshot as its `executable`, a `cartridge`, game controllers as the j
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, and for the EGA `monitor` and
-`egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, a `printer`, game controllers as its two joysticks, and a program or an 8086 source file,
+`egaKilobytes` its display and memory. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
@@ -276,7 +276,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
      in CS1, which plays when the console first reads the tape input with CS1's motor running; on the MSX, a `.cas` or
      `.wav`, which plays as BASIC loads it; on the ZX Spectrum, a `.tzx`, `.tap` or `.wav`, which plays as a program loads
-     it, BASIC's `LOAD ""` first, typed `j""`, or Enter at the 128's and +2's menu;
+     it, BASIC's `LOAD ""` first, typed `j""`, or Enter at the 128's and +2's menu; on the IBM PC, a `.wav`, which plays as
+     Cassette BASIC loads it with `LOAD"CAS1:",R`;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its

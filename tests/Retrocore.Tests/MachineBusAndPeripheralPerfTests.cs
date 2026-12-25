@@ -165,7 +165,7 @@ public sealed class MachineBusAndPeripheralPerfTests
     [TestMethod]
     public void Ti99TapeDeckMatchesExactInt128FramePositionAndRunsConsoleZeroAlloc()
     {
-        Ti99Tape recorded = new();
+        LevelTape recorded = new();
         Ti99TapeDeck recorder = new();
         recorder.Record(recorded);
 
@@ -212,7 +212,7 @@ public sealed class MachineBusAndPeripheralPerfTests
         console.Step(); // Run RESET vector load
 
         // Enable CS1 motor (P6 = CRU bit 22 high), timer period 500, and play a long tape.
-        Ti99Tape consoleTape = new();
+        LevelTape consoleTape = new();
         consoleTape.Append(200_000, high: true);
         consoleTape.Append(200_000, high: false);
         console.Bus.Psi.WriteBit(0, value: true);

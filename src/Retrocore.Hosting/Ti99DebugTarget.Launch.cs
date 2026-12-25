@@ -833,30 +833,8 @@ internal sealed partial class Ti99DebugTarget
     private static void Play(Ti99CassetteDrive drive, string? path)
     {
         if (path is null) { return; }
-        if (!File.Exists(path)) { throw new ArgumentException($"The tape {path} doesn't exist."); }
-        try
-        {
-            drive.Play(ReadTape(path), path);
-        }
-        catch (Exception exception)
-            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            throw new ArgumentException($"The tape {path} cannot be loaded: {exception.Message}", exception);
-        }
-    }
-
-    // A .wav recording read as a tape, which the host keeps with its file for saving.
-    private static Ti99Tape ReadTape(string path)
-    {
-        byte[] bytes = File.ReadAllBytes(path);
-        if (!WaveFile.IsWave(bytes))
-        {
-            throw new ArgumentException($"The tape {path} is not a .wav recording, the only tapes read so far.");
-        }
-
-        Ti99Tape tape = Ti99Tape.FromWave(bytes);
-        MediaActions.Register(tape, path, new Ti99TapeCodec(), bytes);
-        return tape;
+        (LevelTape tape, string full) = TapeMedia.LoadLevels(path);
+        drive.Play(tape, full);
     }
 
     // A cartridge's image, read whole, or none.

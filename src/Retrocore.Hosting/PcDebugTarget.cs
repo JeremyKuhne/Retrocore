@@ -5,12 +5,13 @@
 using Retrocore.Cpu.I8086;
 using Retrocore.Isa;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an IBM PC: its 8088, memory and ports, screen, diskettes and speaker.
+///  Debugs an IBM PC: its 8088, memory and ports, screen, diskettes, cassette and speaker.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -38,6 +39,7 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
             machine.Printer,
             machine.Game,
             machine.Serial,
+            machine.CassetteDrive,
             machine.Bus.Diskettes.Slots,
             hardDisks: [])
     {
@@ -99,10 +101,18 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The machine runs as fast as it can while the diskette controller is busy, unless the launch asks not to.
+    ///   The machine runs as fast as it can while the diskette controller is busy, or the cassette plays or
+    ///   records, unless the launch asks not to.
     ///  </para>
     /// </remarks>
-    public override bool Accelerated => FastDisk && _machine.Bus.Diskettes.Drives.IsBusy;
+    public override bool Accelerated =>
+        (FastDisk && _machine.Bus.Diskettes.Drives.IsBusy)
+            || (FastCassette && _machine.CassetteDrive.Activity != DeviceActivity.Idle);
+
+    /// <summary>
+    ///  Gets or sets whether running outpaces the clock while the cassette plays or records.
+    /// </summary>
+    internal bool FastCassette { get; set; } = true;
 
     /// <inheritdoc/>
     public override IReadOnlyList<DebugRegion> Regions =>

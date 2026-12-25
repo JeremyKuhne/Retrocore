@@ -62,12 +62,12 @@ public sealed class Ti99CassetteDrive : ITapeDrive, IMediumSlot
     /// <summary>
     ///  Gets the tape, or null.
     /// </summary>
-    public Ti99Tape? Tape => _deck.Tape;
+    public LevelTape? Tape => _deck.Tape;
 
     /// <inheritdoc/>
     /// <remarks>A tape that plays is protected; one that records has changed once it holds a sample.</remarks>
     public MediaState? Media => Tape is { } tape
-        ? new(_label, Ti99TapeCodec.Name, WriteProtected: _deck.Mode != TapeMode.Recording, Changed: tape.IsDirty)
+        ? new(_label, LevelTapeCodec.Name, WriteProtected: _deck.Mode != TapeMode.Recording, Changed: tape.IsDirty)
         : null;
 
     /// <inheritdoc/>
@@ -98,7 +98,7 @@ public sealed class Ti99CassetteDrive : ITapeDrive, IMediumSlot
     /// </summary>
     /// <param name="tape">The tape.</param>
     /// <param name="label">What the host calls it, such as its file's path.</param>
-    public void Play(Ti99Tape tape, string label)
+    public void Play(LevelTape tape, string label)
     {
         _deck.Play(tape);
         _label = label;
@@ -110,7 +110,7 @@ public sealed class Ti99CassetteDrive : ITapeDrive, IMediumSlot
     /// </summary>
     /// <param name="tape">The tape, which receives what the console records.</param>
     /// <param name="label">What the host calls it, such as the path it will be saved to.</param>
-    public void Record(Ti99Tape tape, string label)
+    public void Record(LevelTape tape, string label)
     {
         _deck.Record(tape);
         _label = label;
@@ -121,9 +121,9 @@ public sealed class Ti99CassetteDrive : ITapeDrive, IMediumSlot
     ///  Stops the deck and takes the tape out.
     /// </summary>
     /// <returns>The tape, or null when the deck was empty.</returns>
-    public Ti99Tape? Eject()
+    public LevelTape? Eject()
     {
-        Ti99Tape? tape = Tape;
+        LevelTape? tape = Tape;
         _deck.Stop();
         _label = "";
         MountGeneration = MountGenerations.Next();
@@ -147,7 +147,7 @@ public sealed class Ti99CassetteDrive : ITapeDrive, IMediumSlot
     /// </remarks>
     public void Mount(IMedium medium, string label, string format) =>
         Play(
-            medium as Ti99Tape
+            medium as LevelTape
                 ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)),
             label);
 

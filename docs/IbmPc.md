@@ -1,7 +1,7 @@
 # The IBM PC
 
-The IBM Personal Computer, the 5150 of 1981: a 4.77 MHz 8088 with up to 640 KB of memory, Cassette BASIC in ROM, up to
-four diskette drives, a printer, and a color/graphics (CGA), an enhanced graphics (EGA) or a monochrome display and
+The IBM Personal Computer, the 5150 of 1981: a 4.77 MHz 8088 with up to 640 KB of memory, Cassette BASIC in ROM, a
+cassette port, up to four diskette drives, a printer, and a color/graphics (CGA), an enhanced graphics (EGA) or a monochrome display and
 printer adapter (MDA).
 [`PcMachine`](../src/Retrocore.Machines.Pc/PcMachine.cs) runs it. It starts Cassette BASIC, and PC DOS 1.0 to 3.3 from
 a diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
@@ -34,6 +34,8 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 | `floppyDrives` | `none`, or one to four drives, such as `360,360`. `auto`, the default, is two, or as many as the disks |
 | `disks` | Images for drives A to D |
 | `fastDisk` | Runs as fast as it can while the diskette controller works; `false` runs it at its own speed |
+| `cassette` | A `.wav` recording in [the recorder](#the-cassette), with PLAY down |
+| `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads: 5 seconds, 8 with an EGA, or 0 with no program |
@@ -97,6 +99,20 @@ disk's sectors in order. The drives read IMD, Teledisk, DMK, HFE and flux captur
 `msdos-160`, `msdos-180` and `msdos-320`. They hold files but don't start the machine: DOS's own `FORMAT /S` makes one
 that does.
 
+## The cassette
+
+The PC has a port for a cassette recorder, which the AT hasn't. The recorder is the device `cassette`: **Insert** puts a
+`.wav` recording in with PLAY down, and **Record** starts a new one. The PC runs the motor, so the tape moves only while
+a program has it on.
+
+Cassette BASIC, which a PC without a disk starts, uses it: `SAVE "NAME"`, and `LOAD "NAME"`, or `LOAD "CAS1:"` for the
+next program on the tape. DOS's own commands don't, but any program can through the BIOS's `INT 15h`. The tape doesn't
+rewind: put it in again to read it from the start. A tape opened in the Desktop goes in the recorder, and once BASIC is
+ready the Desktop types `LOAD"CAS1:",R`, which loads the first program and runs it.
+
+There are 44,100 samples a second in what it records. A recording of a real tape plays too, as the levels a comparator
+makes of it, which has been tried only with the PC's own recordings.
+
 ## The keyboard and joysticks
 
 The screen's keys are the PC's, held while they are down, by their place on a United States keyboard. The PC has the
@@ -147,6 +163,7 @@ From the schematics of the 64/256K board and of the adapters.
 | 8255 | Port A the keyboard's code or the first switches, B the board's controls, C the second switches and inputs | `Ppi8255`, `PcBus`, `PcSwitches` |
 | Keyboard | 83 keys, with its own processor, buffer and repeat | `PcKeyboard`, `PcTyping` |
 | Speaker | Counter 2 and port B's bit 1 | `PcSpeaker` |
+| Cassette | Port B's bit 3 is the motor, off with a 1. Counter 2 writes, 1 ms for a 1 and 0.5 ms for a 0, and port C's bit 4 reads; with the motor off it reads what counter 2 writes, inverted, which the BIOS tests | `PcCassette`, `PcCassetteDrive` |
 | Diskettes | A µPD765 at `3F4h` and `3F5h` with its drive register at `3F2h` | `Upd765FloppyDrives`, `PcDisketteAdapter` |
 | CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |
 | EGA | Four planes of 16 to 64 KB, its BIOS at `C0000h`, ports `3C0h` to `3CFh` and `3B0h` or `3D0h`, IRQ 2 | `Ega`, `EgaMemory`, `EgaCrtc` |

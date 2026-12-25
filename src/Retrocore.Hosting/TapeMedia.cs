@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Trs80;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The tapes of the drives that record to a file named first, the TRS-80's, the Color Computer's, the Apple-1's,
-///  the Altair's, the Model 100's, the TI-99/4A's, the MSX's and the Spectrum's: read from their images, and recordings started.
+///  the Altair's, the Model 100's, the TI-99/4A's, the IBM PC's, the MSX's and the Spectrum's: read from their images, and recordings started.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -83,6 +85,74 @@ internal static class TapeMedia
         {
             throw new IOException($"{full} could not be written: {written.Reason ?? written.Outcome}.");
         }
+    }
+
+    /// <summary>
+    ///  Reads a <c>.wav</c> recording as a tape of levels and registers the tape as coming from it.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Read before the tape in the recorder comes out, a file that cannot be read leaves that one in.
+    ///  </para>
+    /// </remarks>
+    /// <param name="path">The file, as the request names it.</param>
+    /// <returns>The tape and the file's full path.</returns>
+    /// <exception cref="ArgumentException">There is no path, or the file is not a <c>.wav</c> recording.</exception>
+    internal static (LevelTape Tape, string Path) ReadLevels(string? path)
+    {
+        string full = Path.GetFullPath(path ?? throw new ArgumentException("path is required."));
+        byte[] bytes = File.ReadAllBytes(full);
+        if (!WaveFile.IsWave(bytes))
+        {
+            throw new ArgumentException($"The tape {full} is not a .wav recording, the only tapes read so far.");
+        }
+
+        LevelTape tape = LevelTape.FromWave(bytes);
+        MediaActions.Register(tape, full, new LevelTapeCodec(), bytes);
+        return (tape, full);
+    }
+
+    /// <summary>
+    ///  Reads a launch's <c>.wav</c> recording, as <see cref="ReadLevels"/> does.
+    /// </summary>
+    /// <param name="path">The file, as the launch names it.</param>
+    /// <returns>The tape and the file's full path.</returns>
+    /// <exception cref="ArgumentException">The file is missing, cannot be read or is not a recording.</exception>
+    internal static (LevelTape Tape, string Path) LoadLevels(string path)
+    {
+        if (!File.Exists(path)) { throw new ArgumentException($"The tape {path} doesn't exist."); }
+        try
+        {
+            return ReadLevels(path);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"The tape {path} cannot be loaded: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>
+    ///  Starts a recording of levels: writes its <c>.wav</c> file blank, so a bad path leaves the tape in the recorder.
+    /// </summary>
+    /// <param name="device">The recorder.</param>
+    /// <param name="args">The request, with the recording's <c>path</c>.</param>
+    /// <returns>The blank tape and its file's full path.</returns>
+    /// <exception cref="ArgumentException">There is no path, or it is not a <c>.wav</c> file's.</exception>
+    /// <exception cref="IOException">
+    ///  The file could not be written, or is there without consent to replace it.
+    /// </exception>
+    internal static (LevelTape Tape, string Path) RecordLevels(IDevice device, JsonObject args)
+    {
+        string? path = args.String("path");
+        if (path is not null && !string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"{device.Info.Name} records to a .wav file, not {path}.");
+        }
+
+        LevelTape blank = new();
+        LevelTapeCodec codec = new();
+        return (blank, Record(path, blank, codec, args.Bool("new") == true, MediaActions.Authorized(args)));
     }
 
     /// <summary>

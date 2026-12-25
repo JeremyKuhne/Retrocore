@@ -6,13 +6,14 @@ using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
 ///  What debugging an IBM PC and a PC AT has in common: the display adapters, the diskettes and fixed disks, the
-///  keyboard, the joysticks and the speaker.
+///  PC's cassette, the keyboard, the joysticks and the speaker.
 /// </summary>
 /// <typeparam name="TStepper">The stepper of its processor.</typeparam>
 internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStepper>, IControllerTarget
@@ -32,6 +33,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     private readonly PcPrinterPort? _printer;
     private readonly PcGameAdapter? _game;
     private readonly PcSerialAdapter? _serial;
+    private readonly PcCassetteDrive? _cassette;
     private readonly JoystickPorts _joysticks;
     private readonly JoystickPosition[] _sticks = [JoystickPosition.Centered, JoystickPosition.Centered];
     private readonly bool[] _isPluggedIn = new bool[2];
@@ -49,6 +51,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <param name="printer">Its printer port, or null for none.</param>
     /// <param name="game">Its Game Control Adapter, or null for none.</param>
     /// <param name="serial">Its serial port's card, or null for none.</param>
+    /// <param name="cassette">Its cassette recorder, or null for none.</param>
     /// <param name="diskettes">Its diskette drives.</param>
     /// <param name="hardDisks">Its places for fixed disks.</param>
     protected PcFamilyDebugTarget(
@@ -57,6 +60,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         PcPrinterPort? printer,
         PcGameAdapter? game,
         PcSerialAdapter? serial,
+        PcCassetteDrive? cassette,
         IReadOnlyList<FloppyDrive> diskettes,
         IReadOnlyList<IDevice> hardDisks)
         : base(machine)
@@ -68,6 +72,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         _printer = printer;
         _game = game;
         _serial = serial;
+        _cassette = cassette;
         _joysticks = new(count: 2, first: 1, SetJoystick);
         _isMonochrome = _mda is not null || _ega is { Monitor: EgaMonitor.Monochrome };
         _diskettes = diskettes;
@@ -76,6 +81,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         [
             .. diskettes,
             .. hardDisks,
+            .. cassette is null ? (IDevice[])[] : [cassette],
             .. printer is null ? (IDevice[])[] : [printer.Port.Device],
             .. serial is null ? (IDevice[])[] : [serial.Device]
         ];
@@ -152,7 +158,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     };
 
     /// <summary>
-    ///  Gets the hardware rows of the drives, the printer and serial ports, the display adapter, the speaker and the
+    ///  Gets the hardware rows of the drives, the cassette recorder, the printer and serial ports, the display adapter, the speaker and the
     ///  joysticks.
     /// </summary>
     protected IReadOnlyList<HardwareRow> DeviceRows =>
@@ -164,6 +170,19 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             $"{drive.Info.Description}. The launch's floppyDrives option says how many there are.",
             [drive.Id])),
         .. HardDiskRows,
+        .. _cassette is { } cassette
+            ? (HardwareRow[])
+            [
+                new(
+                    "cassette",
+                    "Cassette",
+                    Path.GetFileName(cassette.Media?.Label) ?? "empty",
+                    "A .wav recording, with PLAY or RECORD down while the machine runs the motor. Cassette BASIC, which "
+                        + "starts without a disk, loads a program with LOAD\"CAS1:\" and saves one with "
+                        + "SAVE\"NAME\".",
+                    [cassette.Id])
+            ]
+            : [],
         .. _printer is { } printer ? (HardwareRow[])[LaunchPrinter.Row(printer.Port)] : [],
         .. _serial is { } serial
             ? (HardwareRow[])
@@ -538,6 +557,19 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
                     args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
 
                 break;
+            case (PcCassetteDrive drive, "insert"):
+                (LevelTape tape, string full) = TapeMedia.ReadLevels(args.String("path"));
+                drive.Eject();
+                drive.Play(tape, full);
+                break;
+            case (PcCassetteDrive drive, "record"):
+                (LevelTape blank, string written) = TapeMedia.RecordLevels(drive, args);
+                drive.Eject();
+                drive.Record(blank, written);
+                break;
+            case (PcCassetteDrive drive, "eject"):
+                drive.Eject();
+                break;
             case (HardDiskSlot disk, _) when HardDiskMedia.Act(disk, action, args):
                 break;
             default:
@@ -545,7 +577,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         }
     }
 
-    // retro/media: inserts, ejects, saves, reverts and undoes the disk in a diskette drive, 0 for A, or a fixed disk.
+    // retro/media: inserts, ejects, saves, reverts and undoes the disk in a diskette drive, 0 for A, a fixed
+    // disk or the tape, which it can also record.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
@@ -553,9 +586,10 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         {
             "disk" => _diskettes,
             "hardDisk" when _hardDisks.Count != 0 => _hardDisks,
+            "cassette" when _cassette is not null => [_cassette],
             _ => throw new ArgumentException(
-                $"device must be {(_hardDisks.Count == 0 ? "disk" : "disk or hardDisk")}; actions include insert, eject, "
-                    + "writeProtect, save, revert and undo.")
+                $"device must be {DeviceNames}; actions include insert, eject, writeProtect, "
+                    + $"{(_cassette is null ? "" : "record, ")}save, revert and undo.")
         };
 
         int number = args.Int("drive") ?? 0;
@@ -573,6 +607,9 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         return MediaActions.WithAnswer(MediaState(), answer);
     }
 
+    private string DeviceNames =>
+        "disk" + (_hardDisks.Count == 0 ? "" : " or hardDisk") + (_cassette is null ? "" : " or cassette");
+
     private JsonObject MediaState()
     {
         JsonObject state = new()
@@ -588,6 +625,19 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         };
 
         if (_hardDisks.Count != 0) { state["hardDisks"] = HardDiskMedia.State(_hardDisks); }
+        if (_cassette is { } cassette)
+        {
+            TapeTransport transport = cassette.Transport;
+            state["cassette"] = new JsonObject
+            {
+                ["path"] = cassette.Media?.Label,
+                ["motor"] = transport.Motor,
+                ["recording"] = transport.Mode == TapeMode.Recording,
+                ["position"] = transport.Position,
+                ["length"] = transport.Length
+            };
+        }
+
         return state;
     }
 }

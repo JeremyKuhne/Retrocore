@@ -79,7 +79,7 @@ public class BlankTapeTests
         switch (id)
         {
             case "tape-ti99":
-                Machines.Ti99.Ti99Tape.FromWave(wave).Frames.Should().Be(0);
+                Media.LevelTape.FromWave(wave).Frames.Should().Be(0);
                 break;
             case "tape-apple1":
                 Machines.Apple1.Apple1Tape.FromWave(wave).HalfCycles.Should().BeEmpty();

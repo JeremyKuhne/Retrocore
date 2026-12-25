@@ -336,7 +336,7 @@ public class Ti99DebugTargetTests
             bus.WriteCru(PortBit + Ti99Cassette.Cs1MotorPort, value: false);
             Step(target, 1);
             cs1.Activity.Should().Be(DeviceActivity.Idle);
-            Ti99Tape tape = cs1.Tape ?? throw new AssertFailedException("No tape.");
+            LevelTape tape = cs1.Tape ?? throw new AssertFailedException("No tape.");
             long frames = cs1.Transport.Length;
             frames.Should().BePositive();
             (cs1.Media?.Changed).Should().BeTrue();
@@ -345,7 +345,7 @@ public class Ti99DebugTargetTests
             // the signal, from the third edge on.
             (Act(target, cs1, "save", [])?.String("outcome")).Should().Be("saved");
             (cs1.Media?.Changed).Should().BeFalse();
-            Ti99Tape read = Ti99Tape.FromWave(File.ReadAllBytes(recorded));
+            LevelTape read = LevelTape.FromWave(File.ReadAllBytes(recorded));
             read.Frames.Should().Be(frames);
             int[] edges = [.. Enumerable.Range(1, (int)frames - 1).Where(frame => tape.Level(frame) != tape.Level(frame - 1))];
             edges.Should().HaveCount(7);
@@ -381,6 +381,12 @@ public class Ti99DebugTargetTests
             byte[] kept = (cs1.Tape ?? throw new AssertFailedException("No tape.")).Snapshot().Image.ToArray();
             RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");
             journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, whole: true), close: true);
+
+            // As a version before the tape's class had its name wrote it.
+            string state = Path.Join(RecoveryJournal.Root, id, "journal.json");
+            string old = File.ReadAllText(state).Replace("\"LevelTape\"", "\"Ti99Tape\"", StringComparison.Ordinal);
+            old.Should().Contain("\"Ti99Tape\"");
+            File.WriteAllText(state, old);
 
             using Ti99DebugTarget next = Launch(folder);
             RecoveryJournal again = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");

@@ -28,6 +28,10 @@ public sealed class PrinterPaper
     // How far above the head's place its top pin is when pages start at the perforation, in the paper's steps.
     private readonly int _pinsAbove;
     private int _start;
+
+    // The grid's row, on a sheet, that the head's top pin was at when a page last started where it is set to. The printer's
+    // own form feeds go on from there, also when the setting has changed since.
+    private int _firstRow;
     private long _tornOff;
 
     /// <summary>
@@ -48,6 +52,7 @@ public sealed class PrinterPaper
         _takeSheet = takeSheet;
         _rowsPerStep = format.RowsPerInch / format.StepsPerInch;
         _margin = _start = position;
+        _firstRow = format.FirstRow;
         _strikeRows = ((pins - 1) * format.PinRows) + format.Dot.Count;
 
         // A printer whose steps are higher than the head, whole lines, would have the first line above the sheet.
@@ -139,9 +144,6 @@ public sealed class PrinterPaper
 
     // The grid's row that the head's top pin is at.
     private long TopPinRow => (Position - (StartsAtPerforation ? _pinsAbove : 0)) * _rowsPerStep;
-
-    // The grid's row that the head's top pin is at, on a sheet, for its first line.
-    private int FirstRow => StartsAtPerforation ? -_pinsAbove * _rowsPerStep : _format.FirstRow;
 
     // The sheet that the head is at, or the first that is there when the paper was moved back past it.
     private long SheetAtHead => Math.Max(_tornOff, Position / _format.SheetSteps);
@@ -259,12 +261,14 @@ public sealed class PrinterPaper
         _sheets.Clear();
         _tornOff = 0;
         Position = _start;
+        StartSheet(0);
     }
 
     // A sheet with only blanks on it can be from before the pages started elsewhere.
     private void StartSheet(long number)
     {
-        if (_sheets.TryGetValue(number, out PrintedSheet? sheet)) { sheet.FirstRow = FirstRow; }
+        _firstRow = StartsAtPerforation ? -_pinsAbove * _rowsPerStep : _format.FirstRow;
+        if (_sheets.TryGetValue(number, out PrintedSheet? sheet)) { sheet.FirstRow = _firstRow; }
     }
 
     // A strike is on each sheet that the head reaches, also where none of its pins that struck do. A line that the edge cuts
@@ -280,7 +284,7 @@ public sealed class PrinterPaper
     {
         if (!_sheets.TryGetValue(number, out PrintedSheet? sheet))
         {
-            sheet = new(_format) { FirstRow = FirstRow };
+            sheet = new(_format) { FirstRow = _firstRow };
             _sheets.Add(number, sheet);
         }
 

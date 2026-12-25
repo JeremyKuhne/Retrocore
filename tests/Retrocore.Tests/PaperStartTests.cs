@@ -278,6 +278,37 @@ public class PaperStartTests
     }
 
     /// <summary>
+    ///  A setting that changes on a printed page leaves the program's own form feeds where they were, until the owner
+    ///  starts a page or loads paper.
+    /// </summary>
+    /// <param name="startsAtPerforation">Whether pages start at the perforation after the change.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AProgramsFormFeedKeepsTheOldStart(bool startsAtPerforation)
+    {
+        List<PrintedSheet> sheets = [];
+        IPagePrinter printer = FxPrinter.Create(FxPrinterModel.Jx80, feedsAfterReturn: true, sheets.Add);
+        printer.StartsAtPerforation = !startsAtPerforation;
+        printer.Print("A\r"u8);
+        printer.StartsAtPerforation = startsAtPerforation;
+        printer.Print("\f\r\r\r\r\r\rB\r"u8);
+        printer.StartNextPage();
+        printer.Print("C\r"u8);
+        printer.TakePaper();
+        printer.Print("D\r"u8);
+        printer.TakePaper();
+        sheets.Should().HaveCount(4);
+
+        // Six lines are an inch.
+        int[] rows = [.. sheets.Select(sheet => sheet.Text.Min(text => text.Row) - sheet.FirstRow)];
+        rows.Should().Equal(0, printer.Paper.RowsPerInch, 0, 0);
+        sheets[1].FirstRow.Should().Be(sheets[0].FirstRow);
+        sheets[2].FirstRow.Should().NotBe(sheets[0].FirstRow);
+        sheets[3].FirstRow.Should().Be(sheets[2].FirstRow);
+    }
+
+    /// <summary>
     ///  Only a dot matrix printer has paper to move, and says so.
     /// </summary>
     [TestMethod]

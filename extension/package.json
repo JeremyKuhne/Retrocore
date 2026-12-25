@@ -2503,7 +2503,18 @@
                   ]
                 },
                 "uniqueItems": true,
-                "description": "Altair 8800: the boot PROMs fitted, MITS's dumps or the SDK's build (see roms); DBL by default with the 88-DCDD, none without it."
+                "description": "Altair 8800: the boot PROMs fitted, MITS's dumps or the SDK's build (see roms); by default DBL with the 88-DCDD, and MBL when a cassette is all the launch starts with."
+              },
+              "startProm": {
+                "type": "string",
+                "enum": ["auto", "dbl", "mbl"],
+                "enumDescriptions": [
+                  "Altair 8800: MBL when a cassette is all the launch starts with, otherwise the first PROM fitted, DBL before MBL; none starts at $0000 in RAM.",
+                  "Altair 8800: DBL at $FF00, which boots the 88-DCDD's drive 0.",
+                  "Altair 8800: MBL at $FE00, which loads a MITS tape."
+                ],
+                "default": "auto",
+                "description": "Altair 8800: the boot PROM to start at, fitted beside those proms lists. A launch that starts at MBL without switches sets them for a tape in the 88-ACR and the terminal on console's board. A source or program starts at its own address instead."
               },
               "cassetteInterface": {
                 "type": "boolean",
@@ -2600,7 +2611,7 @@
                 "minimum": 0,
                 "maximum": 65535,
                 "default": 0,
-                "description": "Altair 8800 and IMSAI 8080: the front panel's 16 address/data switches; IN $FF reads the high 8, which MITS calls the sense switches."
+                "description": "Altair 8800 and IMSAI 8080: the front panel's 16 address/data switches; IN $FF reads the high 8, which MITS calls the sense switches. An Altair that starts at MBL has them set for a tape in the 88-ACR when this is left out (see startProm)."
               },
               "baudRate": {
                 "type": "number",

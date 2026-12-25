@@ -156,7 +156,34 @@ The 4.0 BASICs read A15-A12 as the terminal's device number, where 0 is the 88-2
 
 ### From MITS's tapes
 
-MITS sold BASIC on cassette and paper tape. Loading one takes three steps:
+MITS sold BASIC on cassette and paper tape. A launch with only a tape loads it with MITS's MBL PROM, which it fits and
+starts at:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "8K BASIC 4.0 from tape",
+    "machine": "altair",
+    "cassette": "${workspaceFolder}/8KBAS40.TAP",
+    "upperCase": true
+}
+```
+
+The launch sets the switches as MBL's manual gives them for a tape in the 88-ACR (A9 and A8 up) and for the terminal's
+board, unless it gives `switches`. BASIC 4.0 and later find the terminal on either board. BASIC 3.2 reads the switches its
+own way, so give it `"console": "sio"`: with the 88-2SIO, it needs A11 up, which MBL reads as part of the device's
+number, so an operator changed the switches once the tape had loaded. The launch tells such a tape by its
+leader's `$AE` bytes, where BASIC 4.0's are `$C2`, and leaves A13 down for it.
+
+To load a tape that goes in later, start at MBL with `"startProm": "mbl"`; it waits for the tape. If MBL finds an error,
+it lights INTE and fills the terminal with its code: `C` for a bad checksum, `I` for a device number it does not have,
+`M` for bad memory, and `O` for a load over its own reading routine. In Retrocore Desktop, **Starts at** in the machine's
+settings chooses the PROM, and a new Altair can start with a tape.
+
+### With a bootstrap
+
+Without MBL, loading a tape takes three steps:
 
 1. The operator keys a 20-byte bootstrap in at `$0000` with the front panel.
 2. The bootstrap reads the tape's checksum loader backwards into memory below the load address, skipping the
@@ -260,15 +287,19 @@ can be saved to its image, saved as another, reverted or undone, as for the othe
 CP/M.
 
 A launch with `diskController` and no disks has the drives empty; DBL waits for a disk in drive 0, so inserting one
-boots it. `proms` chooses the PROMs: `["dbl"]` by default with the controller, `["dbl", "mbl"]` to add MBL. They
+boots it. `proms` chooses the PROMs: by default DBL with the controller, and MBL when a cassette is all the launch starts
+with; `["dbl", "mbl"]` fits both. They
 are MITS's dumps, `dbl.bin` and `mbl.bin` (from deramp.com's `DBL.HEX` and `MBL.HEX`), from `romDirectory` or
 `RETROCORE_ALTAIR_ROMS`, and without either, from the cache's `altair-disk` folder when every fitted PROM loads from
 it; otherwise they are assembled from the SDK's sources, or from `sdkRoms` when the launch gives it, which are
 byte-identical to the dumps. `roms` chooses, as on the other machines: `auto` (the default), `sdk` to build them
 whatever dumps there are, or `dumps` to refuse the launch without them. The PROMs' row says which. To run an edited
 `Dbl.asm` or `Mbl.asm` from `sdkRoms` while dumps are about, set `roms` to `sdk`: under `auto` the dumps run, and a
-PROM's source maps to it only while the source assembles to the dump's bytes. The launch still
-starts at DBL; to load a tape with MBL, set the program counter to `$FE00` in the debugger and continue.
+PROM's source maps to it only while the source assembles to the dump's bytes. A folder with only one of the sources
+takes the other from the SDK.
+
+`startProm` chooses the PROM to start at, `dbl` or `mbl`, and fits it. By default (`auto`) a launch whose only medium is a
+cassette starts at MBL, and otherwise one starts at the first PROM fitted, DBL before MBL.
 
 ## Debugging
 
@@ -278,11 +309,11 @@ The launch options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (
 the 88-SIO), `console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a
 `.tap` tape that plays from the start), `fastCassette` (run as fast as possible while a tape plays or records,
 on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskController` (the 88-DCDD, on with disks),
-`command` (typed at CP/M's first prompt, such as a program's name), `proms` (`dbl` and `mbl`), and `roms` and
-`romDirectory` (where the PROMs come from).
+`command` (typed at CP/M's first prompt, such as a program's name), `proms` (`dbl` and `mbl`), `startProm` (the one to
+start at), and `roms` and `romDirectory` (where the PROMs come from).
 
-A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at DBL's
-`$FF00` when DBL is fitted, and otherwise at `$0000` in empty RAM, which executes `NOP`s. MBL's source, and DBL's
+A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at a
+[boot PROM](#disks-and-cpm) when one is fitted, and otherwise at `$0000` in empty RAM, which executes `NOP`s. MBL's source, and DBL's
 copy loop, map to source lines, whether built from the sources or MITS's dumps, which the sources assemble to;
 a PROM the sources do not assemble to has no source map. DBL's loader runs in RAM at `$2C00` once copied, which has no source map, so
 stepping it shows disassembly.
@@ -326,12 +357,14 @@ Screen**.
     back.
   - **From MITS's tapes**, in the folder's `tapes` folder: 4K BASIC 3.2 and 4.0, 8K BASIC 3.2 and 4.0 and Extended
     BASIC 4.1 load through the front panel's bootstrap and the 88-ACR. The three SIMH has images of come up with
-    the images' bytes free; SIMH has no 8K BASIC 3.2 or Extended BASIC 4.1 to compare with.
+    the images' bytes free; SIMH has no 8K BASIC 3.2 or Extended BASIC 4.1 to compare with. 4K and 8K BASIC 3.2 and 4.0
+    and Extended BASIC 4.1 also load through MBL, by a launch with only the tape.
 - [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting
   drives, the status bits, the head's load and settle, stepping's timing and track 0, each byte's arrival and how
   long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit, writing at ENWD's
   handshakes and a late write enable, and write protection. They check the images' sizes and trailer, the drives'
-  mounts, and that DBL's and MBL's sources assemble to the PROMs' digests. With the PROM dumps and disk images in the
+  mounts, that DBL's and MBL's sources assemble to the PROMs' digests, which PROM each kind of launch starts at, and a
+  short tape loading through MBL. With the PROM dumps and disk images in the
   external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS`
   when it is set), the sources match the dumps byte for byte,
   and CP/M 2.2b, Burcon CP/M, Disk BASIC 5.0 and Altair DOS boot through DBL; CP/M lists its disk, saves a file,

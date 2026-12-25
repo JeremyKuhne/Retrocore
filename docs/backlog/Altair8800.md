@@ -11,8 +11,6 @@ Status: **built.** The machine, its front panel, its debugger, BASIC, tapes and 
 - **The 88-MDS Minidisk** (5.25-inch, 16 sectors of 137 bytes on 35 tracks), and the HDBL, MDBL and DBL 3.3 PROMs.
 - **DBL and MBL in the maintained style.** Both sources predate [ConvertingSources.md](../ConvertingSources.md) and
   don't opt in to the strict style check.
-- **A launch option to start at MBL.** `proms` fits MBL, but a launch starts at its program, at DBL's `$FF00` or at
-  `$0000`, so to load a tape the program counter is set to `$FE00` in the debugger.
 - **A drive picture.** The **Drives** view has no 8-inch drive image.
 
 ## Known gaps
@@ -29,8 +27,6 @@ Status: **built.** The machine, its front panel, its debugger, BASIC, tapes and 
   disassembly.
 - **The 88-SIO's status bits** other than 0, 4 and 7 read 0; the board's manual would settle them. Its output interrupt
   is not tested.
-- **A missing PROM source.** A launch whose `sdkRoms` folder lacks `Dbl.asm` or `Mbl.asm`, when it fits that PROM, fails
-  with a file-not-found error. Whether it should fall back to the SDK's copy is open.
 - **Not booted:** Disk BASIC 4.0, 4.1, 300-5-C and 300-5-F, Altair DOS 1.0 with Fortran, the 24K CP/M 2.2b and Burcon's
   48K CP/M. Disk BASIC 5.0 and Altair DOS are checked only as far as `MEMORY SIZE?`.
 - **SIMH for the disks.** No test compares a disk session with SIMH's `altairz80`, as the BASIC tests do; that was

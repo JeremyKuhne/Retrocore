@@ -325,7 +325,7 @@ public static partial class NewImage
     /// </summary>
     /// <param name="kilobytes">What the disk holds, in K.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsWozSize(int kilobytes) => kilobytes is FloppyKilobytes or 400 or 800;
+    public static bool IsWozSize(int kilobytes) => kilobytes is FloppyKilobytes or 400 or 800;
 
     private static byte[] ProDos(string name, int kilobytes, string extension)
     {

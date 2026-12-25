@@ -495,7 +495,7 @@ A WOZ holds a 400K or 800K disk of an Apple II, and a MOOF one of a Macintosh, o
 track, or as the times between its transitions. So they hold a copy-protected disk, whose own marks, gaps and track
 lengths a disk of sectors loses. An Apple IIgs's 3.5-inch drives take a WOZ and a Macintosh's a MOOF, and either takes
 the other of a disk it can read. What the machine writes goes in the tracks where the head was, and saves there; a track
-of times becomes bits when it is written. Where nothing is recorded the drive reads noise, another time each turn, as
+of times becomes bits when it is written. Where nothing is recorded the drive reads noise, different each turn, as
 some protections expect. The Apple II's own 3.5 disk controller does not take them.
 
 A disk's files and sectors read, and change, as the tracks have them, with a Macintosh's tags. A disk of sectors

@@ -28,7 +28,6 @@ public static class ImageConverter
     private const string CommentNote = "The image's comment is not kept.";
     private const string NameNote = "The VDK's name for the disk is not kept.";
     private const string MetaNote = "What the WOZ says of its disk, such as its title, is not kept.";
-    private const string MoofMetaNote = "What the MOOF says of its disk, such as its title, is not kept.";
     private const string NotMacintosh = "-not a Macintosh disk-";
     private const string ExtraNote = "The 2MG's comment and creator data are not kept.";
     private const int Disk400K = DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize;
@@ -347,7 +346,6 @@ public static class ImageConverter
     {
         RecordedDisk35 disk = RecordedDisk35.Load(image, writable: true);
         MediumSnapshot snapshot = disk.Snapshot();
-        string? extra = !HasMeta(image) ? null : disk.IsMoof ? MoofMetaNote : MetaNote;
         List<ConversionTarget> targets =
         [
             new("PO", "po", () => Blocks("PO")),
@@ -370,15 +368,17 @@ public static class ImageConverter
             IImageCodec codec = BlockImageCodec.For(format) ?? throw new ArgumentException($"{format} holds no blocks.", nameof(format));
             EncodedImage encoded = codec.Encode(snapshot);
 
-            // The codec only notes the tags that it leaves out.
-            return With(
-                new(encoded.Bytes, [.. encoded.Losses, .. LostTags(RecordedSectors35.Read(disk).Tags)]),
-                extra,
-                LockNote(format, snapshot.WriteProtected && !codec.KeepsLock));
+            // The codec only notes the tags that it leaves out. They are a loss here, so its notes are made again.
+            encoded = new(encoded.Bytes, [.. encoded.Losses, .. LostTags(RecordedSectors35.Read(disk).Tags)])
+            {
+                Notes = disk.OtherChunksNotes
+            };
+
+            return With(encoded, LockNote(format, snapshot.WriteProtected && !codec.KeepsLock));
         }
 
         EncodedImage Encode(IImageCodec codec, string format) =>
-            With(codec.Encode(snapshot), extra, LockNote(format, snapshot.WriteProtected && !codec.KeepsLock));
+            With(codec.Encode(snapshot), LockNote(format, snapshot.WriteProtected && !codec.KeepsLock));
     }
 
     // A DiskCopy disk, whose tags no other format here has a place for.

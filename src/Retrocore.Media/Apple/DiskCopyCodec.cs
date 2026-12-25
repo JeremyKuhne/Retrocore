@@ -120,7 +120,7 @@ public sealed class DiskCopyCodec : IImageCodec
                 ? sectors.Data
                 : recorded.IsMfm ? DiskCopyMfmImage.Write(sectors.Data, Name) : sectors.ToDiskCopy(Name).ToImage();
 
-            return new(image, losses) { Notes = notes };
+            return new(image, losses) { Notes = [.. notes, .. recorded.OtherChunksNotes] };
         }
 
         if (snapshot.Kind != DiskCopyImage.SnapshotKind)

@@ -78,13 +78,14 @@ public sealed class BlockImageCodec : IImageCodec
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.Kind is RecordedDisk35.WozSnapshotKind or RecordedDisk35.MoofSnapshotKind)
         {
-            RecordedSectors35 sectors = RecordedSectors35.Read(RecordedDisk35.Load(snapshot.Image.Span, writable: true));
+            RecordedDisk35 recorded = RecordedDisk35.Load(snapshot.Image.Span, writable: true);
+            RecordedSectors35 sectors = RecordedSectors35.Read(recorded);
             (IReadOnlyList<string> losses, IReadOnlyList<string> notes) = sectors.Lacks(Format, keepsTags: false);
             byte[] image = IsTwoImg
                 ? Disk35Disk.Load(sectors.Data, snapshot.WriteProtected).Snapshot().Image.ToArray()
                 : sectors.Data;
 
-            return new(image, losses) { Notes = notes };
+            return new(image, losses) { Notes = [.. notes, .. recorded.OtherChunksNotes] };
         }
 
         if (snapshot.Kind != TwoImgContainer.SnapshotKind)

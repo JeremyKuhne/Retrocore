@@ -125,9 +125,12 @@ public sealed class RecordedDisk35 : IImageLock
     public int CellTicks { get; }
 
     /// <summary>
-    ///  Gets whether the image has chunks beside the tracks', such as one with the disk's title.
+    ///  Gets what to say when another image is made of the disk, which leaves out the chunks beside the tracks', such as
+    ///  one with the disk's title: nothing without any.
     /// </summary>
-    public bool HasOtherChunks => _extraChunks.Count != 0;
+    internal IReadOnlyList<string> OtherChunksNotes => _extraChunks.Count == 0
+        ? []
+        : [$"What the {(IsMoof ? "MOOF" : "WOZ")} says of its disk, such as its title, is not kept."];
 
     /// <inheritdoc/>
     public bool IsWriteProtected
@@ -340,7 +343,7 @@ public sealed class RecordedDisk35 : IImageLock
 
     /// <summary>
     ///  Copies the disk to one of the other image: the tracks, whether they are synchronized, and the lock. What the
-    ///  image says of the disk, such as its title, and its other chunks (<see cref="HasOtherChunks"/>) are left out.
+    ///  image says of the disk, such as its title, and its other chunks are left out.
     /// </summary>
     /// <param name="isMoof">Whether the copy's image is a MOOF, rather than a WOZ.</param>
     /// <returns>The copy.</returns>
@@ -443,7 +446,7 @@ public sealed class RecordedDisk35 : IImageLock
         Header(248, TracksId, fluxStart - 256);
         if (hasFlux)
         {
-            // The FLUX chunk must be on a block of its own; its length and name are in that block, as the references draw it.
+            // The FLUX chunk starts a block; any other chunks follow it there.
             Header(fluxStart, FluxId, Places);
         }
 

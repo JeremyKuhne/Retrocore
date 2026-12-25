@@ -62,10 +62,7 @@ public sealed class RecordedDisk35Codec(bool isMoof) : IImageCodec
         bool wasMoof = snapshot.Kind == RecordedDisk35.MoofSnapshotKind;
         if (wasMoof == IsMoof) { return new(snapshot.Image.ToArray(), []); }
         RecordedDisk35 disk = RecordedDisk35.Load(snapshot.Image.Span, writable: true);
-        return new(disk.As(IsMoof).ToImage(), [])
-        {
-            Notes = disk.HasOtherChunks ? [$"What the {(wasMoof ? "MOOF" : "WOZ")} says of its disk, such as its title, is not kept."] : []
-        };
+        return new(disk.As(IsMoof).ToImage(), []) { Notes = disk.OtherChunksNotes };
     }
 
     private EncodedImage Record(DiskCopyImage sectors, bool writeProtected)

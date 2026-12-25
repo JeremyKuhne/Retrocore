@@ -97,12 +97,14 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
         {
             NewImageKind kind = NewImage.Kinds.First(candidate => candidate.Id == id);
 
-            // Only a 140K ProDOS disk comes in the formats of a 5.25-inch one.
+            bool isWozSize = kilobytes is { } size && NewImage.IsWozSize(size);
+
+            // Only a 140K ProDOS disk comes in the formats of a 5.25-inch one, and a 3.5-inch one as a WOZ.
             string[] formats =
             [
                 .. kind.Extensions.Select(extension => extension.TrimStart('.'))
                     .Where(format => info.Formats.Contains(format) && info.SaveFormats.Contains(format))
-                    .Where(format => (kilobytes is null && !asksSize) || format is "po" or "2mg" or "hdv"),
+                    .Where(format => (kilobytes is null && !asksSize) || format is "po" or "2mg" or "hdv" || (format == "woz" && isWozSize)),
             ];
 
             if (formats.Length != 0) { disks.Add(new(kind, formats, kilobytes, asksSize)); }

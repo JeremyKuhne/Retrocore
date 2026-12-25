@@ -142,6 +142,10 @@ public class RecordedDisk35Tests
         converted.IsMoof.Should().Be(!isMoof);
         (converted.Track(0, 0)?.Flux.SequenceEqual(flux)).Should().BeTrue();
         other.Notes.Should().ContainSingle().Which.Should().Contain("title");
+        BlockImageCodec.For("PO")?.Encode(disk.Snapshot()).Notes.Should().ContainSingle().Which.Should().Contain("title");
+        DiskCopyCodec.For(".dc42")?.Encode(disk.Snapshot()).Notes.Should().ContainSingle().Which.Should().Contain("title");
+        ImageConverter.Convert(again, extension: null, reading, "po").Image.Notes.Should().ContainSingle();
+        ImageConverter.Convert(again, extension: null, reading, "dc42").Image.Notes.Should().ContainSingle();
     }
 
     /// <summary>

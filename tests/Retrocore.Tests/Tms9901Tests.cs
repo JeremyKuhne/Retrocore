@@ -213,7 +213,8 @@ public class Tms9901Tests
     }
 
     /// <summary>
-    ///  Clock mode ends when a select value above 15 is accessed, as a port is (§2.5).
+    ///  Clock mode ends when a bit above 15 is accessed, as a port is. A memory cycle with such a value on the select
+    ///  lines only lets a decrement update the clock read register (§2.5).
     /// </summary>
     [TestMethod]
     public void APortAccessEndsClockMode()
@@ -226,8 +227,17 @@ public class Tms9901Tests
         chip.IsClockMode.Should().BeFalse();
 
         chip.WriteBit(0, value: true);
+        WriteClock(chip, 0x3FFF);
+        chip.Advance(5 * Tms9901.ClocksPerDecrement);
+        chip.Select(15);
+        ReadClock(chip).Should().Be(0);
         chip.Select(31);
-        chip.IsClockMode.Should().BeFalse();
+        chip.IsClockMode.Should().BeTrue();
+        ReadClock(chip).Should().Be(0, "nothing has decremented since");
+        chip.Advance(Tms9901.ClocksPerDecrement);
+        ReadClock(chip).Should().Be(0x3FF9);
+        chip.Advance(Tms9901.ClocksPerDecrement);
+        ReadClock(chip).Should().Be(0x3FF9);
     }
 
     /// <summary>

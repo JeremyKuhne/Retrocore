@@ -84,8 +84,8 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   The 9901 is the console's only CRU device: its chip enable is A3-A5 low, the CRU's <c>&gt;0000</c>-
 ///   <c>&gt;03FE</c> in software addresses, and its select lines S0-S4 are A10-A14, so its 32 bits repeat through
-///   that space [8, sheet 3] [3 A.4, D.3.2]. The select lines see every memory cycle too, which can end the 9901's
-///   clock mode [2 §2.5]. The I/O port sees every CRU write and answers the reads the 9901 does not.
+///   that space [8, sheet 3] [3 A.4, D.3.2]. The select lines see every memory cycle too, which can update the 9901's
+///   clock read register [2 §2.5]. The I/O port sees every CRU write and answers the reads the 9901 does not.
 ///  </para>
 ///  <para>
 ///   This model's reading of the schematic (the console's ROMs run on it, which doesn't test each point):

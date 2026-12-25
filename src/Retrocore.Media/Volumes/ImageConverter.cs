@@ -156,6 +156,10 @@ public static class ImageConverter
             MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy => ProFile(image),
             "CAS" or "WAV" when reading.Volumes is [AtariTapeFiles tape] => AtariCassette(tape),
             "UEF" => [],
+
+            // Nothing plays on a blank tape.
+            "CAS" or "WAV" when reading.Volumes is [ITapeVolume { Parts.Count: 0 }] => [],
+            "TAP" when reading.Volumes is [AltairTapeFiles] => [],
             "CAS" when reading.Volumes.Count != 0 => [new("WAV", "wav", () => Sound(image, reading))],
             "WAV" when reading.Volumes is [CommodoreTapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
             "TAP" or "T64" when reading.Volumes is [TapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),

@@ -86,7 +86,7 @@ public class TapeVolumeTests
         volume = Open(volume.Delete("NEWNAM"));
         Names(volume).Should().Equal("Z");
 
-        FluentActions.Invoking(() => volume.Delete("Z")).Should().Throw<IOException>();
+        volume.Delete("Z").Should().Equal(new byte[255], "it is a blank tape");
         FluentActions.Invoking(() => volume.Rename("Z", "TWO")).Should().Throw<ArgumentException>();
         FluentActions.Invoking(() => volume.Write("TEXT", "Hello"u8)).Should().Throw<ArgumentException>();
         FluentActions.Invoking(() => volume.Write("B", [0xFF, 1, 2, 3])).Should().Throw<ArgumentException>();

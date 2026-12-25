@@ -811,6 +811,35 @@ public sealed class TapeMediaTests
     }
 
     /// <summary>
+    ///  A tape in an Altair's and an Apple-1's recorder is changed there.
+    /// </summary>
+    [TestMethod]
+    public void AnAltairAndAnApple1TapeAreChangedInTheirRecorders()
+    {
+        AltairDebugTarget altair = Altair();
+        AltairCassette deck = altair.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        byte[] saved = Convert.FromHexString(AltairBasicTests.Tape);
+        deck.Play(saved, "program.tap");
+        Changed(altair, deck, "program.tap", saved.AsSpan(4)).List().Select(file => file.Name).Should().Equal("P", "Q");
+
+        Apple1DebugTarget apple = Apple1DebugTarget.Launch([]);
+        Apple1CassetteDrive drive = apple.Machine.CassetteDrive ?? throw new InvalidOperationException("No cassette interface.");
+        drive.Play(Apple1Tape.FromData([0x12, 0x34]), "data.wav");
+        ITapeVolume tape = Changed(apple, drive, "data.wav", [5, 6, 7]);
+        tape.List().Should().HaveCount(2);
+        tape.Read(tape.List()[1].Path).Should().Equal(5, 6, 7);
+
+        static ITapeVolume Changed(IDebugTarget target, IDevice drive, string label, ReadOnlySpan<byte> contents)
+        {
+            DeviceState.Of(drive).CanBrowse.Should().BeTrue();
+            DriveImage from = Image(drive);
+            from.IsWhole.Should().BeTrue();
+            Rewrite(target, drive, TapeOf(from).Write("Q", contents), from, label).String("outcome").Should().Be("rewritten");
+            return TapeOf(Image(drive));
+        }
+    }
+
+    /// <summary>
     ///  A Model 100 recording saved as a .BA file, which keeps only its program, stays changed and is kept by the
     ///  recovery journal with that file's format and codec, so the next launch's save asks again.
     /// </summary>

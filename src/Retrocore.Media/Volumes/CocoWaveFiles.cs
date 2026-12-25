@@ -18,6 +18,9 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 internal sealed class CocoWaveFiles : CocoTapeFiles
 {
+    // How loud a file is on a tape that has none.
+    private const int BlankVolume = 16_000;
+
     private readonly byte[] _wave;
     private readonly int _rate;
     private readonly int _frame;
@@ -31,7 +34,7 @@ internal sealed class CocoWaveFiles : CocoTapeFiles
         _wave = wave;
         _rate = file.SampleRate;
         _frame = file.FrameLength;
-        _volume = volume;
+        _volume = found.Count == 0 ? BlankVolume : volume;
         _isInverted = isInverted;
         _headers = [.. found.Select(each => each.Header)];
         if (file.Truncation is { } truncation) { Report(truncation); }
@@ -41,12 +44,14 @@ internal sealed class CocoWaveFiles : CocoTapeFiles
     ///  Opens a recording.
     /// </summary>
     /// <param name="wave">The WAV file.</param>
-    /// <returns>The volume, or null when no file of a Color Computer's reads from it.</returns>
+    /// <returns>
+    ///  The volume, or null when no file of a Color Computer's reads from it and it does not say that it is for one.
+    /// </returns>
     /// <exception cref="InvalidDataException">The WAV file is of a kind that is not read.</exception>
     internal static CocoWaveFiles? OpenWave(byte[] wave)
     {
         (List<(TapeRecording Recording, byte[] Header)> found, int volume, bool isInverted) = Find(wave);
-        return found.Count == 0 ? null : new(wave, WaveFile.Read(wave), found, volume, isInverted);
+        return found.Count == 0 && !TapeMark.Is(wave, Tape) ? null : new(wave, WaveFile.Read(wave), found, volume, isInverted);
     }
 
     private static (List<(TapeRecording Recording, byte[] Header)> Files, int Volume, bool IsInverted) Find(byte[] wave)
@@ -90,7 +95,7 @@ internal sealed class CocoWaveFiles : CocoTapeFiles
     protected override double BytesPerSecond => (double)_rate * _frame;
 
     /// <inheritdoc/>
-    protected override byte[] ToImage(byte[] tape) => WaveFile.Replace(_wave, tape);
+    protected override byte[] ToImage(byte[] tape) => TapeMark.Image(_wave, tape, Tape);
 
     /// <inheritdoc/>
     protected override IReadOnlyList<TapeRecording> Reads(byte[] tape) =>

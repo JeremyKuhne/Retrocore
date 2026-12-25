@@ -38,9 +38,11 @@ namespace Retrocore.Machines.Chips;
 ///   each decrement while not in clock mode, and holds still in clock mode.
 ///  </para>
 ///  <para>
-///   Clock mode ends when bit 0 is written 0 or any select line value above 15 is accessed. On the chip the select
-///   lines see the address bus on memory cycles too (§2.5); here only CRU accesses through <see cref="ReadBit"/> and
-///   <see cref="WriteBit"/>, and <see cref="Select"/> for a machine that passes its memory addresses, count.
+///   Clock mode ends when bit 0 is written 0 or a bit above 15 is accessed. The select lines see the address bus on
+///   memory cycles too, when the chip is not enabled, and one above 15 then makes only the timer "think" that it is out
+///   of clock mode, and a decrement in the clocks counted next updates the clock read register (§2.5). The control bit
+///   stays, as the TI-99/4A's own cassette routine reads the clock with <c>SBO 0</c> and <c>STCR</c>, whose memory
+///   cycles have such values. A machine passes its memory addresses to <see cref="Select"/>.
 ///  </para>
 /// </remarks>
 public sealed class Tms9901
@@ -65,6 +67,9 @@ public sealed class Tms9901
     private ushort _outputs;
     private ushort _outputLatch;
     private bool _clockMode;
+
+    // Whether the select lines had more than 15 since the last count of clocks. Writing the control bit clears it.
+    private bool _isSelectedPast;
     private int _clockRegister;
     private int _decrementer;
     private int _readRegister;
@@ -165,7 +170,7 @@ public sealed class Tms9901
     /// <exception cref="ArgumentOutOfRangeException">The bit is not 0 to 31.</exception>
     public bool ReadBit(int select)
     {
-        Select(select);
+        Access(select);
         return select switch
         {
             0 => _clockMode,
@@ -184,12 +189,13 @@ public sealed class Tms9901
     /// <exception cref="ArgumentOutOfRangeException">The bit is not 0 to 31.</exception>
     public void WriteBit(int select, bool value)
     {
-        Select(select);
+        Access(select);
         int bit = 1 << (select & 15);
         switch (select)
         {
             case 0:
                 _clockMode = value;
+                _isSelectedPast = false;
                 break;
             case <= 14 when _clockMode:
                 _clockRegister = value ? _clockRegister | (bit >> 1) : _clockRegister & ~(bit >> 1);
@@ -230,8 +236,9 @@ public sealed class Tms9901
     }
 
     /// <summary>
-    ///  Puts a value on the select lines without a CRU transfer, as a memory cycle's A10-A14 do: one above 15 ends
-    ///  clock mode (§2.5).
+    ///  Puts a value on the select lines without the chip enabled, as a memory cycle's A10-A14 do: one above 15 lets the
+    ///  clock read register follow a decrement in the clocks that <see cref="Advance"/> counts next, though the chip stays
+    ///  in clock mode (§2.5).
     /// </summary>
     /// <param name="select">The select lines as a bit number, 0 to 31.</param>
     /// <exception cref="ArgumentOutOfRangeException">The value is not 0 to 31.</exception>
@@ -239,10 +246,13 @@ public sealed class Tms9901
     {
         ArgumentOutOfRangeException.ThrowIfNegative(select);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(select, 31);
-        if (select > 15)
-        {
-            _clockMode = false;
-        }
+        if (select > 15) { _isSelectedPast = true; }
+    }
+
+    private void Access(int select)
+    {
+        Select(select);
+        if (select > 15) { _clockMode = false; }
     }
 
     /// <summary>
@@ -255,6 +265,8 @@ public sealed class Tms9901
         ArgumentOutOfRangeException.ThrowIfNegative(clocks);
         ulong total = (ulong)_prescaler + (ulong)clocks;
         _prescaler = (int)(total & (ClocksPerDecrement - 1));
+        bool isRead = !_clockMode || _isSelectedPast;
+        _isSelectedPast = false;
         ulong decrements = total >> 6;
         if (decrements == 0)
         {
@@ -282,7 +294,7 @@ public sealed class Tms9901
             }
         }
 
-        if (!_clockMode)
+        if (isRead)
         {
             _readRegister = _decrementer;
         }
@@ -301,6 +313,7 @@ public sealed class Tms9901
         _outputPins = 0;
         _outputPinLevels = 0;
         _clockMode = false;
+        _isSelectedPast = false;
         _clockRegister = 0;
         _decrementer = 0;
         _readRegister = 0;

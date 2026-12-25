@@ -269,7 +269,8 @@ public sealed partial class I80286Processor<TBus>
             case 0xCE:
                 if ((_state.Registers.Flags & I80286Flags.Overflow) != 0)
                 {
-                    RaiseInterrupt(4, clocks: 3);
+                    // In protected mode it takes a clock more than INT.
+                    if (!IsProtected || Pause(1)) { RaiseInterrupt(4, clocks: 3); }
                 }
                 else
                 {

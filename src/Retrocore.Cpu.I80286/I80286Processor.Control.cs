@@ -264,7 +264,8 @@ public sealed partial class I80286Processor<TBus>
             return;
         }
 
-        if ((_state.SampledSignals & I80286Signals.CoprocessorError) != 0)
+        bool emulates = (_state.Registers.Status & I80286MachineStatus.Emulate) != 0;
+        if (!emulates && (_state.SampledSignals & I80286Signals.CoprocessorError) != 0)
         {
             Fault(16);
             return;
@@ -284,21 +285,29 @@ public sealed partial class I80286Processor<TBus>
 
         ref I80286Instruction instruction = ref _state.Instruction;
 
-        // FNINIT and FNCLEX don't wait for the 80287, and don't mind its error.
-        bool waits = !(instruction.Opcode == 0xDB && instruction.ModRM is 0xE2 or 0xE3);
-        if (waits)
+        // It looks at the 80287 once, before it begins: the command makes the 80287 busy.
+        if (_step < _state.StepCount)
         {
-            if ((_state.SampledSignals & I80286Signals.Busy) != 0)
+            _step++;
+        }
+        else
+        {
+            if (WaitsForCoprocessor(instruction.Opcode, instruction.ModRM))
             {
-                Repeat(1);
-                return;
+                if ((_state.SampledSignals & I80286Signals.Busy) != 0)
+                {
+                    Repeat(1);
+                    return;
+                }
+
+                if ((_state.SampledSignals & I80286Signals.CoprocessorError) != 0)
+                {
+                    Fault(16);
+                    return;
+                }
             }
 
-            if ((_state.SampledSignals & I80286Signals.CoprocessorError) != 0)
-            {
-                Fault(16);
-                return;
-            }
+            AddStep();
         }
 
         const uint CommandPort = 0xF8;
@@ -331,6 +340,21 @@ public sealed partial class I80286Processor<TBus>
         {
             Finish(7);
         }
+    }
+
+    // Whether an ESC waits for the 80287 and minds its error. FNSTENV, FNSTCW, FNCLEX, FNINIT, FSETPM, FNSAVE, FNSTSW and
+    // FNSTSW AX don't (80286 Programmer's Reference Manual, appendix B, on #MF).
+    private static bool WaitsForCoprocessor(byte opcode, byte operand)
+    {
+        int operation = operand >> 3 & 7;
+        bool isRegister = operand >= 0xC0;
+        return opcode switch
+        {
+            0xD9 or 0xDD => isRegister || operation < 6,
+            0xDB => operand is < 0xE2 or > 0xE4,
+            0xDF => operand != 0xE0,
+            _ => true
+        };
     }
 
     private bool WritePort(uint port, ushort value) => Post(I80286BusCycle.IoWrite, port, word: true, value);

@@ -39,7 +39,7 @@ public class I80286ConformanceTests
     private static readonly (string File, int Number)[] s_faulty = [("C6", 1982), ("C8", 904)];
 
     /// <summary>
-    ///  The core passes every test whose opcode begins with a digit. In a few the capture's bus cycles come a clock or
+    ///  The core passes every test whose opcode begins with a hexadecimal digit. In a few the capture's bus cycles come a clock or
     ///  more away from the core's; there may not be more of those than there are now.
     /// </summary>
     /// <param name="digit">The opcode's first digit.</param>

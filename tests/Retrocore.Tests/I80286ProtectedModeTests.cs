@@ -273,25 +273,33 @@ public class I80286ProtectedModeTests
     }
 
     /// <summary>
-    ///  An inner stack that can't be used is an invalid task, and one without room a stack fault with its selector.
+    ///  An inner stack that can't be used is an invalid task, with its selector as the error code, and one without room
+    ///  is a stack fault, with zero.
     /// </summary>
     /// <param name="pointer">The task's SP for level 0.</param>
     /// <param name="selector">Its SS for level 0.</param>
+    /// <param name="vector">The exception, whose handler is a task.</param>
+    /// <param name="error">The error code.</param>
     [TestMethod]
-    [DataRow(0x0F00, (int)M.UserData)]
-    [DataRow(0x0F00, 0)]
-    [DataRow(0x0F00, 0x1F8)]
-    public void InnerStackIsChecked(int pointer, int selector)
+    [DataRow(0x0F00, (int)M.UserData, InvalidTask, 0x20)]
+    [DataRow(0x0F00, 0, InvalidTask, 0)]
+    [DataRow(0x0F00, 0x1F8, InvalidTask, 0x1F8)]
+    [DataRow(0x0006, (int)M.Free, StackFault, 0)]
+    public void InnerStackIsChecked(int pointer, int selector, int vector, int error)
     {
         M machine = new();
-        machine.SetGate(M.Free, M.KernelCode, 0x0300, 0xE4);
+        const ushort Gate = 0x58;
+        machine.SetGate(Gate, M.KernelCode, 0x0300, 0xE4);
+
+        // A stack that expands down has nothing at its limit and below it.
+        machine.SetDescriptor(M.Free, 0x6_0000, 0, 0x96);
         machine.Bus.SetWord(M.FirstTaskBase + 2, (ushort)pointer);
         machine.Bus.SetWord(M.FirstTaskBase + 4, (ushort)selector);
-        machine.SetInterruptGate(InvalidTask, M.SecondTask, 0, 0x85);
-        machine.Run(3, 0x9A, 0x00, 0x00, (byte)(M.Free | 3), 0x00);
+        machine.SetInterruptGate(vector, M.SecondTask, 0, 0x85);
+        machine.Run(3, 0x9A, 0x00, 0x00, (byte)(Gate | 3), 0x00);
         machine.Cpu.TaskRegister.Selector.Should().Be(M.SecondTask, "the exception has a task of its own");
         machine.Cpu.Registers.IP.Should().Be(M.TaskStart + 1);
-        machine.Stack(0).Should().Be((ushort)(selector & 0xFFFC));
+        machine.Stack(0).Should().Be((ushort)error);
         machine.Bus.GetWord(M.FirstTaskBase + 14).Should().Be(M.Start);
     }
 
@@ -370,7 +378,7 @@ public class I80286ProtectedModeTests
         M machine = new();
         machine.SetInterruptGate(GeneralProtection, M.KernelCode, 0, 0x06);
 
-        // MOV DS,[selector beyond the table]
+        // MOV AX,$0100 / MOV DS,AX, a selector beyond the table
         byte[] program = [0xB8, 0x00, 0x01, 0x8E, 0xD8];
         machine.Run(0, program);
         machine.Vector.Should().Be(DoubleFault);
@@ -726,6 +734,67 @@ public class I80286ProtectedModeTests
     }
 
     /// <summary>
+    ///  A fault while a read is still on its way leaves the handler's gate alone: here the outer SS is past the stack's
+    ///  limit, and the outer SP isn't.
+    /// </summary>
+    /// <param name="interrupts">Whether the instruction is IRET rather than RETF.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void FaultsLeaveReadsBehind(bool interrupts)
+    {
+        // MOV AX,$50 / MOV SS,AX / MOV SP,below the limit / RETF or IRET
+        ushort pointer = (ushort)(0x1000 - (interrupts ? 8 : 6));
+        M machine = new();
+        machine.SetDescriptor(M.Free, 0x6_0000, 0x0FFF, 0x92);
+        ushort[] frame = interrupts
+            ? [0x0300, M.UserCode, 0x0002, 0x0800, M.UserData]
+            : [0x0300, M.UserCode, 0x0800, M.UserData];
+
+        for (int index = 0; index < frame.Length; index++)
+        {
+            machine.Bus.SetWord(0x6_0000u + pointer + 2 * (uint)index, frame[index]);
+        }
+
+        machine.Run(
+            0,
+            0xB8, (byte)M.Free, 0x00, 0x8E, 0xD0, 0xBC, (byte)pointer, (byte)(pointer >> 8), interrupts ? (byte)0xCF : (byte)0xCB);
+
+        machine.Vector.Should().Be(StackFault);
+        machine.Stack(0).Should().Be(0);
+        machine.Stack(1).Should().Be(M.Start + 8);
+    }
+
+    /// <summary>
+    ///  A Task State Segment has its descriptor in the global table only.
+    /// </summary>
+    [TestMethod]
+    public void LocalTasksFault()
+    {
+        // JMP $000C:0
+        M machine = new();
+        machine.WriteDescriptor(M.LocalBase + 8, M.SecondTaskBase, 43, 0x81);
+        machine.Run(0, 0xEA, 0x00, 0x00, 0x0C, 0x00);
+        machine.Vector.Should().Be(GeneralProtection);
+        machine.Stack(0).Should().Be(0x000C);
+        machine.Cpu.TaskRegister.Selector.Should().Be(M.FirstTask);
+    }
+
+    /// <summary>
+    ///  EXT is set when the gate for a missing 80287's exception is bad too.
+    /// </summary>
+    [TestMethod]
+    public void MissingCoprocessorIsExternal()
+    {
+        // MOV AX,5 / LMSW AX / FNOP
+        M machine = new();
+        machine.SetInterruptGate(7, M.KernelCode, 0, 0x06);
+        machine.Run(0, 0xB8, 0x05, 0x00, 0x0F, 0x01, 0xF0, 0xD9, 0xD0);
+        machine.Vector.Should().Be(NotPresent);
+        machine.Stack(0).Should().Be(7 * 8 + 3);
+    }
+
+    /// <summary>
     ///  The clocks add up to those of the manual's appendix B, where a transfer takes one more for each byte of the
     ///  instruction it goes to, here a NOP.
     /// </summary>
@@ -764,7 +833,7 @@ public class I80286ProtectedModeTests
         machine.Begin(level, I80286Flags.None, [0x90, 0x90, 0x90, 0x90, 0x90, 0x90, .. program, 0x90, 0x90, 0x90, 0x90]);
         for (int count = 0; count < 6 + before; count++) { machine.Cpu.StepInstruction(); }
         const int NoOperationClocks = 3;
-        bool transfers = program[^1] is 0xCB or 0xCC or 0xCF || program[^2] == 0xCD || program[0] is 0x9A or 0xEA or 0xFF;
+        bool transfers = program[^1] is 0xCB or 0xCC or 0xCE or 0xCF || program[^2] == 0xCD || program[0] is 0x9A or 0xEA or 0xFF;
         ulong measured = machine.Cpu.StepInstruction().Cycles + machine.Cpu.StepInstruction().Cycles;
         measured.Should().Be((ulong)(clocks + (transfers ? 1 : 0) + NoOperationClocks));
     }
@@ -799,6 +868,7 @@ public class I80286ProtectedModeTests
         yield return Case("CALL task gate [m]", 185, 0xFF, 0x1E, 0x68, 0x04);
         yield return Case("INT", 40, 0xCD, 0x20);
         yield return Case("INT3", 40, 0xCC);
+        yield return After("INTO", 41, 0, 2, 0x68, 0x02, 0x08, 0x9D, 0xCE);
         yield return After("INT inner", 78, 3, 0, 0xCD, 0x20);
         yield return Case("INT task", 167, 0xCD, 0x21);
         yield return After("RETF", 25, 0, 2, 0x68, 0x08, 0x00, 0x68, 0x00, 0x03, 0xCB);

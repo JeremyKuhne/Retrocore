@@ -57,9 +57,9 @@ public sealed partial class I80286Processor<TBus>
         _inhibitsMaskable = false;
         _finishClocks = 1;
 
-        // The single step, the interrupts from outside and the 80287's are external events.
+        // The single step, the interrupts from outside, the 80287's and those for its absence are external events.
         _external = _state.Operation == I80286Operation.Interrupt
-            && (_state.Source > I80286InterruptSource.Exception || _state.Vector is 9 or 16) ? 1 : 0;
+            && (_state.Source > I80286InterruptSource.Exception || _state.Vector is 7 or 9 or 16) ? 1 : 0;
 
         if (_state.Stage >= InNewTask)
         {
@@ -127,6 +127,7 @@ public sealed partial class I80286Processor<TBus>
             _state.Trapping = (_state.Registers.Flags & I80286Flags.Trap) != 0;
         }
 
+        _state.Interrupted = false;
         _state.InhibitAll = false;
         _state.InhibitMaskable = false;
         _state.Stage = 0;
@@ -149,9 +150,13 @@ public sealed partial class I80286Processor<TBus>
 
     // Puts the registers back and starts entering the exception's handler. An exception while entering another's is a
     // double fault, and one while entering the double fault's shuts the processor down (80286 Programmer's Reference
-    // Manual, section 9.6.2).
+    // Manual, section 9.6.2). TF still traps, at the handler's first instruction (appendix C, item 12).
     private void BeginFault()
     {
+        // The data of a read that is still on its way is no longer for anyone.
+        _state.Request.Step = I80286BusOperation.NoStep;
+        _state.Next.Step = I80286BusOperation.NoStep;
+        _state.Current.Step = I80286BusOperation.NoStep;
         ReleaseBus();
         _state.Registers = _state.Checkpoint;
         _state.StepCount = 0;
@@ -163,6 +168,7 @@ public sealed partial class I80286Processor<TBus>
             _state.Operation = I80286Operation.ShutDown;
             _state.Source = I80286InterruptSource.None;
             _state.PendingTrap = false;
+            _state.Trapping = false;
             _state.ShutdownRequested = true;
             return;
         }
@@ -178,7 +184,6 @@ public sealed partial class I80286Processor<TBus>
         _state.Vector = _faultVector;
         _state.HasErrorCode = IsProtected && _faultError != NoError;
         _state.ErrorCode = (ushort)_faultError;
-        _state.Trapping = false;
         _state.ResumeClock = _state.ClockCount + (ulong)_faultClocks;
         Commit(0);
     }
@@ -190,6 +195,10 @@ public sealed partial class I80286Processor<TBus>
         bool waiting = _state.Operation is I80286Operation.Halted or I80286Operation.ShutDown;
         if (!waiting && !IsInstructionBoundary) { return; }
         _state.Source = PendingInterrupt();
+        if (_state.Source == I80286InterruptSource.None && _state.Interrupted)
+        {
+            _state.Source = I80286InterruptSource.Maskable;
+        }
     }
 
     private I80286InterruptSource PendingInterrupt()
@@ -230,6 +239,7 @@ public sealed partial class I80286Processor<TBus>
         Commit(Repeating);
         if (_state.Trapping || PendingInterrupt() != I80286InterruptSource.None)
         {
+            _state.Interrupted = true;
             Finish(clocks);
             return false;
         }

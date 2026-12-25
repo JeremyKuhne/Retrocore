@@ -45,6 +45,21 @@ public class I80286CoreTests
     }
 
     /// <summary>
+    ///  RESET leaves the registers alone that the manual doesn't say it sets.
+    /// </summary>
+    [TestMethod]
+    public void ResetKeepsTheGlobalTable()
+    {
+        // LGDT [$0100]
+        I80286Processor<I80286TestBus> cpu = Create(0x0F, 0x01, 0x16, 0x00, 0x01);
+        cpu.Bus.SetWord(0x2_0100, 0x1234);
+        cpu.Bus.SetWord(0x2_0102, 0x5678);
+        cpu.StepInstruction();
+        cpu.Reset();
+        cpu.GlobalDescriptorTable.Should().Be(new I80286TableRegister(0x5678, 0x1234));
+    }
+
+    /// <summary>
     ///  The RESET line does the same, holds the processor while it is high, and is the only way out of protected mode.
     /// </summary>
     [TestMethod]
@@ -290,6 +305,29 @@ public class I80286CoreTests
     }
 
     /// <summary>
+    ///  TF traps at the first instruction of an exception's handler, as it does for INT's (Programmer's Reference Manual,
+    ///  appendix C, item 12).
+    /// </summary>
+    /// <param name="program">The instruction.</param>
+    /// <param name="vector">Its interrupt.</param>
+    [TestMethod]
+    [DataRow(new byte[] { 0xF6, 0xF1 }, 0, DisplayName = "DIV CL")]
+    [DataRow(new byte[] { 0xCD, 0x20 }, 0x20, DisplayName = "INT $20")]
+    public void TrapFlagStepsIntoAHandler(byte[] program, int vector)
+    {
+        I80286Processor<I80286TestBus> cpu = Create(program);
+        SetVector(cpu, 1, 0xF000, 0x0100);
+        SetVector(cpu, vector, 0xF000, 0x0200);
+        cpu.Bus.Memory[0xF_0100] = 0xF4;
+        cpu.Bus.Memory[0xF_0200] = 0xF4;
+        cpu.Registers = cpu.Registers with { Flags = I80286Flags.Trap };
+        while (!cpu.IsHalted) { cpu.StepCycle(); }
+        cpu.Registers.IP.Should().Be(0x0101);
+        Stack(cpu, 0).Should().Be(0x0200);
+        Stack(cpu, 1).Should().Be(0xF000);
+    }
+
+    /// <summary>
     ///  HLT stops the processor until an interrupt, which returns to the instruction after it.
     /// </summary>
     [TestMethod]
@@ -342,6 +380,7 @@ public class I80286CoreTests
     [DataRow(0x2, (byte)0x9B, false)]
     [DataRow(0x8, (byte)0x9B, false)]
     [DataRow(0xA, (byte)0x9B, true)]
+    [DataRow(0x6, (byte)0x9B, false)]
     [DataRow(0x0, (byte)0xD8, false)]
     [DataRow(0x4, (byte)0xD8, true)]
     [DataRow(0x8, (byte)0xD8, true)]
@@ -375,6 +414,56 @@ public class I80286CoreTests
                 (0xFCu, (ushort)0x1000),
                 (0xFCu, (ushort)0x1234),
                 (0xFCu, (ushort)0x3000));
+    }
+
+    /// <summary>
+    ///  An ESC sends its command once, though the 80287 is busy as soon as it has it; the next one waits.
+    /// </summary>
+    [TestMethod]
+    public void EscapeLooksAtTheCoprocessorOnce()
+    {
+        // FLD DWORD PTR [$1234] / FLD1
+        I80286Processor<I80286TestBus> cpu = Create(0xD9, 0x06, 0x34, 0x12, 0xD9, 0xE8, 0x90);
+        while (cpu.BusCycle != I80286BusCycle.IoWrite) { cpu.StepCycle(); }
+        cpu.Signals = I80286Signals.Busy | I80286Signals.CoprocessorError;
+        cpu.Run(200);
+        cpu.Bus.Cycles.Count(cycle => cycle.Access.Cycle == I80286BusCycle.IoWrite).Should().Be(5);
+        cpu.Signals = I80286Signals.None;
+        cpu.Run(30);
+        cpu.Bus.Cycles.Count(cycle => cycle.Access.Cycle == I80286BusCycle.IoWrite).Should().Be(8);
+    }
+
+    /// <summary>
+    ///  The control instructions of the 80287 that don't wait run while it is busy and has an error to report.
+    /// </summary>
+    /// <param name="first">The first byte.</param>
+    /// <param name="second">The second.</param>
+    /// <param name="waits">Whether the instruction waits.</param>
+    [TestMethod]
+    [DataRow(0xD9, 0x37, false, DisplayName = "FNSTENV [BX]")]
+    [DataRow(0xD9, 0x3F, false, DisplayName = "FNSTCW [BX]")]
+    [DataRow(0xDD, 0x37, false, DisplayName = "FNSAVE [BX]")]
+    [DataRow(0xDD, 0x3F, false, DisplayName = "FNSTSW [BX]")]
+    [DataRow(0xDF, 0xE0, false, DisplayName = "FNSTSW AX")]
+    [DataRow(0xDB, 0xE2, false, DisplayName = "FNCLEX")]
+    [DataRow(0xDB, 0xE3, false, DisplayName = "FNINIT")]
+    [DataRow(0xDB, 0xE4, false, DisplayName = "FSETPM")]
+    [DataRow(0xD9, 0x2F, true, DisplayName = "FLDCW [BX]")]
+    [DataRow(0xD9, 0xF0, true, DisplayName = "F2XM1")]
+    [DataRow(0xDB, 0x37, true, DisplayName = "FSTENV's operand with another opcode")]
+    public void ControlInstructionsDontWait(int first, int second, bool waits)
+    {
+        I80286Processor<I80286TestBus> cpu = Create((byte)first, (byte)second, 0xF4);
+        SetVector(cpu, 16, 0xF000, 0x0000);
+        cpu.Bus.Memory[0xF_0000] = 0xF4;
+        cpu.Signals = I80286Signals.CoprocessorError;
+        while (!cpu.IsHalted) { cpu.StepCycle(); }
+        cpu.Registers.CS.Should().Be(waits ? (ushort)0xF000 : (ushort)0x1000);
+
+        cpu = Create((byte)first, (byte)second, 0xF4);
+        cpu.Signals = I80286Signals.Busy;
+        cpu.Run(200);
+        cpu.IsHalted.Should().Be(!waits);
     }
 
     /// <summary>
@@ -456,6 +545,30 @@ public class I80286CoreTests
     }
 
     /// <summary>
+    ///  A repeated instruction that has stopped for INTR gets its interrupt, and moves every element, whichever clock
+    ///  INTR is there for.
+    /// </summary>
+    [TestMethod]
+    public void WithdrawnRequestLosesNoElements()
+    {
+        for (int clock = 20; clock < 60; clock++)
+        {
+            // REP MOVSB / HLT
+            I80286Processor<I80286TestBus> cpu = Create(0xF3, 0xA4, 0xF4);
+            SetVector(cpu, 0x20, 0xF000, 0x0000);
+            cpu.Bus.Memory[0xF_0000] = 0xCF;
+            cpu.Registers = cpu.Registers with { CX = 20, Flags = I80286Flags.InterruptEnable };
+            cpu.Run((ulong)clock);
+            cpu.Signals = I80286Signals.InterruptRequest;
+            cpu.StepCycle();
+            cpu.Signals = I80286Signals.None;
+            while (!cpu.IsHalted) { cpu.StepCycle(); }
+            cpu.Registers.CX.Should().Be(0);
+            cpu.Registers.DI.Should().Be(20);
+        }
+    }
+
+    /// <summary>
     ///  PUSH SP stores the value SP had before the push, which is how software tells the 80286 from the 8086, and a
     ///  shift uses only five bits of its count.
     /// </summary>
@@ -522,34 +635,52 @@ public class I80286CoreTests
     }
 
     /// <summary>
-    ///  A snapshot taken in any clock of a few instructions carries on from there.
+    ///  A snapshot taken in any clock of a few instructions carries on from there in another processor.
     /// </summary>
     [TestMethod]
     public void SnapshotResumesInAnyClock()
     {
+        const int Clocks = 200;
+        const int Further = 24;
+
         // MUL BX / ADD [$0011],AX / PUSHA / REP STOSB / INT $20
-        byte[] program = [0xF7, 0xE3, 0x01, 0x06, 0x11, 0x00, 0x60, 0xF3, 0xAA, 0xCD, 0x20];
-        I80286Processor<I80286TestBus> cpu = Create(program);
+        I80286Processor<I80286TestBus> cpu = Create(0xF7, 0xE3, 0x01, 0x06, 0x11, 0x00, 0x60, 0xF3, 0xAA, 0xCD, 0x20);
         cpu.Registers = cpu.Registers with { AX = 0x1234, BX = 0x5678, CX = 5 };
-        I80286Processor<I80286TestBus> other = Create(program);
         SetVector(cpu, 0x20, 0x5000, 0x0000);
-        SetVector(other, 0x20, 0x5000, 0x0000);
         cpu.Bus.Memory[0x5_0000] = 0xF4;
-        other.Bus.Memory[0x5_0000] = 0xF4;
-        for (int clock = 0; clock < 200; clock++)
+        List<(I80286Registers, I80286BusState, uint, int)> expected = [];
+        List<I80286Processor<I80286TestBus>> others = [];
+        for (int clock = 0; clock < Clocks; clock++)
         {
-            // Each has its own bus, so this one does what the other did.
-            other.RestoreState(cpu.CaptureState());
+            // Every seventh clock begins another processor, which has run something else, on a copy of the memory.
+            if (clock % 7 == 0 && clock + Further <= Clocks)
+            {
+                I80286Processor<I80286TestBus> other = Create(0x61, 0x0F, 0x06);
+                other.Run((ulong)clock);
+                cpu.Bus.Memory.CopyTo(other.Bus.Memory, 0);
+                other.RestoreState(cpu.CaptureState());
+                others.Add(other);
+            }
+
             cpu.StepCycle();
-            other.StepCycle();
-            other.Registers.Should().Be(cpu.Registers);
-            other.BusState.Should().Be(cpu.BusState);
-            other.QueueLength.Should().Be(cpu.QueueLength);
+            expected.Add(State(cpu));
         }
 
-        other.Bus.Cycles.Should().Equal(cpu.Bus.Cycles);
+        for (int index = 0; index < others.Count; index++)
+        {
+            for (int clock = 0; clock < Further; clock++)
+            {
+                others[index].StepCycle();
+                State(others[index]).Should().Be(expected[7 * index + clock], $"clock {clock} after {7 * index}");
+            }
+        }
+
+        cpu.IsHalted.Should().BeTrue();
         cpu.Bus.GetWord(0x2_0011).Should().Be(0x0060);
         Assert.ThrowsExactly<ArgumentException>(() => cpu.RestoreState(snapshot: default));
+
+        static (I80286Registers, I80286BusState, uint, int) State(I80286Processor<I80286TestBus> cpu) =>
+            (cpu.Registers, cpu.BusState, cpu.BusAddress << 16 ^ cpu.BusData, cpu.QueueLength);
     }
 
     /// <summary>

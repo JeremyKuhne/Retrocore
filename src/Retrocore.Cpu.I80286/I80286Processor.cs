@@ -420,7 +420,7 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
     // The others keep what they held.
     private void ResetState()
     {
-        I80286WordRegisters words = _state.Registers.Words;
+        I80286RegisterFile old = _state.Registers;
         ulong clocks = _state.ClockCount;
         I80286Signals signals = _state.Signals;
         I80286Signals sampled = _state.SampledSignals;
@@ -433,7 +433,10 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         };
 
         ref I80286RegisterFile registers = ref _state.Registers;
-        registers.Words = words;
+        registers = old;
+        registers.Flags = I80286Flags.None;
+        registers.Status = I80286MachineStatus.None;
+        registers.Level = 0;
         registers.Segments[ES] = RealSegment(0);
         registers.Segments[CS] = new(0xF000, 0xFF_0000, 0xFFFF, RealAccess);
         registers.Segments[SS] = RealSegment(0);

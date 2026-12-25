@@ -1,4 +1,4 @@
-# Requires PowerShell 7, gh, and git. Downloads approximately 325 MiB into the external, pinned cache that
+# Requires PowerShell 7, gh, and git. Downloads approximately 311 MiB into the external, pinned cache that
 # Fetch-ProcessorTests.ps1 also uses: the real-mode suite of the MIT SingleStepTests 80286, captured from a real
 # processor. Nothing is copied into the workspace.
 # The cache follows the tests' precedence: RETROCORE_TEST_CACHE, then RETROCORE_CACHE\processor-tests, then the

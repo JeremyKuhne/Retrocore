@@ -189,6 +189,7 @@ public sealed partial class I80286Processor<TBus>
     {
         _fetched = 0;
         _state.IsBusLocked = false;
+        _state.Interrupted = false;
         if (_state.Current.Cycle == I80286BusCycle.Fetch) { _state.Current.IsStale = true; }
         if (_state.Next.Cycle == I80286BusCycle.Fetch) { _state.Next.IsStale = true; }
         _state.Queue = 0;

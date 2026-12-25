@@ -38,7 +38,13 @@ internal struct I80286ExecutionState
     public bool PendingNmi;
 
     /// <summary>
-    ///  Whether NMI waits for the <c>IRET</c> of the one before.
+    ///  Whether an instruction that waits or repeats has stopped for an interrupt, which then comes even when INTR is
+    ///  withdrawn.
+    /// </summary>
+    public bool Interrupted;
+
+    /// <summary>
+    ///  Whether an NMI handler is running, which keeps the next NMI waiting for its <c>IRET</c>.
     /// </summary>
     public bool NmiMasked;
 

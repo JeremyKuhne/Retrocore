@@ -203,7 +203,8 @@ public sealed partial class I80286Processor<TBus>
         }
 
         if (target.Type is not (I80286Descriptor.AvailableTask or I80286Descriptor.CallGate or I80286Descriptor.TaskGate)
-            || !target.Allows(level))
+            || !target.Allows(level)
+            || (target.Type == I80286Descriptor.AvailableTask && (selector & 4) != 0))
         {
             FaultSelector(GeneralProtection, selector);
             return;

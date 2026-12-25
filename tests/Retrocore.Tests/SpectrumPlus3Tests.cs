@@ -202,10 +202,10 @@ public class SpectrumPlus3Tests
         SpectrumBus bus = machine.Bus;
         FloppyDrive second = bus.Drives[1];
         second.Insert(new FloppyDisk(), "b", "IMD");
-        SenseDrive(machine, 0).Should().Be(0x10);
+        SenseDrive(machine, 0).Should().Be(0x58, "an empty 3-inch drive reads as write-protected");
         SenseDrive(machine, 1).Should().Be(0x11, "its motor is off");
         bus.Out(SecondBankPort, 0x08);
-        SenseDrive(machine, 0).Should().Be(0x10, "it is empty");
+        SenseDrive(machine, 0).Should().Be(0x58, "it is empty");
         SenseDrive(machine, 1).Should().Be(0x31);
         SenseDrive(machine, 3).Should().Be(0x33, "US1 goes nowhere");
         second.SetWriteProtected(writeProtected: true);
@@ -237,6 +237,13 @@ public class SpectrumPlus3Tests
             machine.Bus.Read(0xC000).Should().Be(0xA7);
         }
 
+        // The register's printer bit starts nothing as a snapshot sets it.
+        SlowPrinter printer = new(ticksPerCharacter: 50_000);
+        SpectrumMachine printing = Machine(SpectrumModel.Plus3);
+        printing.Bus.PrinterPort?.Connect(printer);
+        printing.Load(SpectrumSnapshot.Read(SnapshotFile(hardware, extra: 55, second: 0x14)));
+        printer.Characters.Should().BeEmpty();
+
         SpectrumMachine other = new(SpectrumModel.Plus2, new(new byte[0x4000], new byte[0x4000]));
         ((Action)(() => other.Load(snapshot))).Should().Throw<ArgumentException>().WithMessage("*+3*");
     }
@@ -264,7 +271,7 @@ public class SpectrumPlus3Tests
     }
 
     /// <summary>
-    ///  +3 BASIC formats a disk, saves a program to it, loads it again and lists the disk.
+    ///  The ROM finds both drives, and +3 BASIC formats a disk, saves a program to it, loads it again and lists the disk.
     /// </summary>
     [TestMethod]
     public void RomUsesDisks()
@@ -273,6 +280,8 @@ public class SpectrumPlus3Tests
         FloppyDisk disk = new();
         machine.Bus.Drives[0].Insert(disk, "a", "IMD");
         Frames(machine, 150);
+        string[] menu = [.. Enumerable.Range(0, 24).Select(row => SpectrumMachineTests.ScreenText(machine, row))];
+        menu.Should().Contain("Drives A:, B: and M: available.", "the empty drive B is there");
         Enter("\u001F", seconds: 1);
         Enter("format \"a:\"", seconds: 45);
         disk.Cylinders.Should().Be(40);

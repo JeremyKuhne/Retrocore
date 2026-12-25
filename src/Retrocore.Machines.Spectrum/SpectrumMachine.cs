@@ -91,7 +91,7 @@ public sealed class SpectrumMachine
     public bool IsHeld { get; private set; }
 
     /// <summary>
-    ///  Gets the cassette recorder, the cartridge slot but on a +2A and +3, whose drives and printer port come after.
+    ///  Gets the cassette recorder, the cartridge slot, and in its place a +2A's and +3's printer port, after a +3's drives.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
@@ -188,7 +188,7 @@ public sealed class SpectrumMachine
         for (int page = 0; page < 8; page++) { snapshot.Page(page).Span.CopyTo(Bus.Page(page)); }
         if (Bus.Ula.Timing.HasGateArray)
         {
-            Bus.SetSecondBank(snapshot.SecondBankRegister ?? SpectrumBus.BasicSecondBank);
+            Bus.SetSecondBank(snapshot.SecondBankRegister ?? SpectrumBus.BasicSecondBank, isWritten: false);
         }
 
         if (Bus.Is128) { Bus.SetBank(snapshot.BankRegister ?? SpectrumBus.BasicBank); }

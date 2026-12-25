@@ -81,7 +81,7 @@ public sealed partial class Upd765FloppyDrives
         public bool IsTrackZero => Cylinder == 0;
 
         /// <inheritdoc/>
-        public bool IsWriteProtected => Disk?.IsWriteProtected == true;
+        public bool IsWriteProtected => Disk?.IsWriteProtected ?? kind.IsProtectedWhenEmpty;
 
         /// <inheritdoc/>
         public bool IsTwoSided => drives.IsTwoSideProtection ? IsWriteProtected : kind.Sides == 2;

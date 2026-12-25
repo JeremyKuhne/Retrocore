@@ -4,6 +4,7 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 
@@ -144,7 +145,8 @@ public class IpfFormatTests
             Elements = [(1, Syncs), (2, id), (3, [.. Enumerable.Repeat((byte)0x4E, 22)]), (1, Syncs), (2, [0xFB, .. data])]
         };
 
-        FloppySector sector = IpfFormat.Read(Ipf(new IpfTestTrack(0, 0, [block]))).Track(0, 0).Should().ContainSingle().Subject;
+        FloppyDisk disk = IpfFormat.Read(Ipf(new IpfTestTrack(0, 0, [block])));
+        FloppySector sector = disk.Track(0, 0).Should().ContainSingle().Subject;
         sector.SizeCode.Should().Be(6);
         sector.Data.ToArray().Should().Equal(data[..512]);
         byte[] whole = sector.LongData.ToArray();
@@ -152,6 +154,16 @@ public class IpfFormatTests
         whole[..5000].Should().Equal(data);
         whole.AsSpan(5000).IndexOf(id).Should().BeGreaterThan(0, "the track comes around");
         sector.LongCrcError.Should().BeTrue();
+
+        MediumSnapshot snapshot = disk.Snapshot();
+        StxFormat.IsStx(snapshot.Image.Span).Should().BeTrue();
+        FloppyDisk kept = FloppyDisk.FromSnapshot(snapshot) ?? throw new InvalidOperationException("It isn't a floppy disk's.");
+        FloppySector keptSector = kept.Track(0, 0).Should().ContainSingle().Subject;
+        keptSector.LongData.ToArray().Should().Equal(whole);
+        keptSector.LongCrcError.Should().BeTrue();
+        StxFormat.Encode(disk).Losses.Should().ContainSingle(loss => loss.Contains("longer than the track"));
+        snapshot = snapshot with { Image = snapshot.Image[..^1] };
+        FluentActions.Invoking(() => FloppyDisk.FromSnapshot(snapshot)).Should().Throw<InvalidDataException>();
     }
 
     /// <summary>

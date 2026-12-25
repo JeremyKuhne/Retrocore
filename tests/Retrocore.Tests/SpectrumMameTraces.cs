@@ -250,8 +250,8 @@ internal static class SpectrumMameTraces
     ///   trace's clock too.
     ///  </para>
     ///  <para>
-    ///   MAME's +3 also says that its empty drives have two sides, where the circuit diagram has the controller's input
-    ///   for that joined to the write protection alone; the Z80 gets MAME's answer.
+    ///   MAME's +3 also says that its empty drives aren't write-protected, where a 3-inch drive's manual says that they
+    ///   are; the Z80 gets MAME's answer, with which the ROM finds no drive B.
     ///  </para>
     /// </remarks>
     /// <param name="machine">The machine.</param>
@@ -260,7 +260,7 @@ internal static class SpectrumMameTraces
     public static List<ColecoTraceRow> TraceAsMame(SpectrumMachine machine, List<ColecoTraceRow> expected)
     {
         const int MostWait = 6;
-        const byte TwoSides = 0x08;
+        const byte Protected = 0x40;
         List<ColecoTraceRow> rows = [];
 
         // The T-states by which MAME's clock is ahead.
@@ -271,7 +271,7 @@ internal static class SpectrumMameTraces
             bool readsDisk = Instruction(machine) is (0xED, 0x78) && machine.Processor.Registers.BC == 0x3FFD;
             rows.AddRange(Trace(machine, 1).Select(row => row with { Clocks = (ulong)((long)row.Clocks + ahead) }));
             if (rows.Count == expected.Count) { break; }
-            if (readsDisk && (machine.Processor.Registers.A ^ TwoSides) == expected[rows.Count].AF >> 8)
+            if (readsDisk && (machine.Processor.Registers.A ^ Protected) == expected[rows.Count].AF >> 8)
             {
                 machine.Processor.Registers = machine.Processor.Registers with { AF = expected[rows.Count].AF };
             }

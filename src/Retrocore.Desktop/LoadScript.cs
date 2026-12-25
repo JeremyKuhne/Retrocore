@@ -62,7 +62,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
 
             // The Loader starts the disk in drive A, or without one loads a tape.
             ("spectrum", StartKind.Disk or StartKind.Tape) when machine.Id is "spectrumplus2a" or "spectrumplus3" =>
-                new("Loader", [new("Drive M: available.|Drives A: and M: available.", "\n")]),
+                new("Loader", [new("Drive M: available.|Drives A:, B: and M: available.", "\n")]),
 
             // J is LOAD at the K cursor, which the first key brings in place of the copyright line; the program starts
             // itself, or stays for RUN.

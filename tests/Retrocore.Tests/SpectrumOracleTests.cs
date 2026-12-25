@@ -79,13 +79,17 @@ public class SpectrumOracleTests
     /// <summary>
     ///  The ROM's first screen, its copyright message or a 128's menu, is MAME's.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   MAME's +3 finds no drive B, so its menu's last line is another; <see cref="SpectrumPlus3Tests"/> has this one's.
+    ///  </para>
+    /// </remarks>
     /// <param name="model">The model.</param>
     [TestMethod]
     [DataRow(SpectrumModel.Spectrum48K)]
     [DataRow(SpectrumModel.Spectrum128)]
     [DataRow(SpectrumModel.Plus2)]
     [DataRow(SpectrumModel.Plus2A)]
-    [DataRow(SpectrumModel.Plus3)]
     public void FirstScreenMatchesMame(SpectrumModel model)
     {
         SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);

@@ -90,7 +90,11 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const int NoPage = -1;
 
     // Hitachi's 3-inch drive: one side of 40 tracks, and two more that its head reaches.
-    private static readonly Upd765DriveKind s_driveKind = new(LastCylinder: 41, Sides: 1, HasHighDensity: false);
+    private static readonly Upd765DriveKind s_driveKind = new(
+        LastCylinder: 41,
+        Sides: 1,
+        HasHighDensity: false,
+        IsProtectedWhenEmpty: true);
 
     // The keys that joysticks press, for left, right, down, up and fire.
     private static readonly SpectrumKey[] s_firstSinclair =
@@ -197,6 +201,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             | MediaOperations.Eject
             | MediaOperations.WriteProtect
             | MediaOperations.Save,
+        FloppySize = FloppySize.Inch3,
         Tracks = 40,
         Sides = 1
     };
@@ -548,11 +553,12 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  and the printer's strobe.
     /// </summary>
     /// <param name="value">The value.</param>
-    internal void SetSecondBank(byte value)
+    /// <param name="isWritten">Whether a program writes it, and not a snapshot, which prints nothing.</param>
+    internal void SetSecondBank(byte value, bool isWritten = true)
     {
         // The strobe is low while bit 4 is 0, and the printer takes the character as it goes high again. +3 BASIC changes
         // the character while it is low, and leaves it low in between.
-        bool strobes = (~SecondBankRegister & value & Strobe) != 0;
+        bool strobes = isWritten && (~SecondBankRegister & value & Strobe) != 0;
         int memory = (BankRegister & Locked) != 0 ? SecondBankRegister : value;
         SecondBankRegister = (byte)((memory & MemoryBits) | (value & (Motor | Strobe)));
         if (strobes) { PrinterPort?.Strobe(_printerData); }

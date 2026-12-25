@@ -184,7 +184,7 @@ An explicit new setting wins. Project boot remains unpaced unless Normal is sele
 }
 ```
 
-`floppySize` is `inch35`, `inch525` or `inch8`, and null for a device that takes no floppy disk.
+`floppySize` is `inch3`, `inch35`, `inch525` or `inch8`, and null for a device that takes no floppy disk.
 
 A tape drive has `transport` (`motor`, `mode`, `position`, `length`) instead of `head`, and block storage has
 `blocks` (`count`, `last`). A printer (`kind` `printer`) or serial port (`serialPort`) has `output` (`held`, the bytes

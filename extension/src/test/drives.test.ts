@@ -48,6 +48,7 @@ test("each kind of drive has its own picture, and a disk its lock as a badge col
     assert.equal(form({ ...drive(false), floppySize: "inch8" }), "floppy8");
     assert.equal(iconName({ ...drive(false), floppySize: "inch8" }), "floppy8-unlocked-writing");
     assert.equal(form({ ...drive(false), floppySize: "inch35" }), "floppy35", "the size comes before the formats");
+    assert.equal(form({ ...drive(false), floppySize: "inch3" }), "floppy35");
     assert.equal(form({ ...drive(false), formats: ["2mg"], floppySize: "inch525" }), "floppy525");
     assert.equal(form({ ...drive(false), kind: "blockStorage" }), "hardDisk");
     assert.equal(iconName({ ...drive(false), kind: "tapeDrive", activity: "reading" }), "tape-reading", "a tape has no badge");

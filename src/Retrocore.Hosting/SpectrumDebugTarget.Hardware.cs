@@ -60,7 +60,7 @@ internal sealed partial class SpectrumDebugTarget
                 "Snapshot",
                 _snapshot is null ? "none" : Path.GetFileName(_snapshot),
                 "The launch's executable option: a .sna or .z80 file that the machine starts from."),
-            new("video", "Video", "ULA", "256 by 192 dots; its interrupt is the Z80's INT."),
+            new("video", "Video", bus.TakesCartridges ? "ULA" : "Gate array", "256 by 192 dots; its interrupt is the Z80's INT."),
             new(
                 "sound",
                 "Sound",

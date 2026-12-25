@@ -143,7 +143,7 @@ keypad.
 ## Printing
 
 The +2A and +3 have a parallel port, for one of [the printers](Printers.md) by the `printer` option. `LPRINT` and `LLIST`
-print in +3 BASIC. The other models have no port for one.
+print in +3 BASIC. The 128's and +2's serial port takes none here.
 
 ## The picture
 

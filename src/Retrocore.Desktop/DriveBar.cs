@@ -62,7 +62,7 @@ internal sealed class DriveBar : StackPanel
         ? "cassette"
         : device.Info.FloppySize switch
         {
-            FloppySize.Inch35 => "floppy-35",
+            FloppySize.Inch35 or FloppySize.Inch3 => "floppy-35",
             FloppySize.Inch525 => "floppy-525",
             FloppySize.Inch8 => "floppy-8",
             _ => null,

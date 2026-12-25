@@ -81,7 +81,7 @@ internal sealed partial class SpectrumDebugTarget
 
             if (state.BankRegister is not null && !machine.Bus.Is128)
             {
-                throw new ArgumentException("The snapshot is of a Spectrum 128: launch it with model 128k or plus2.");
+                throw new ArgumentException("The snapshot is of a Spectrum 128: launch it with model 128k or a later one.");
             }
 
             machine.Load(state);

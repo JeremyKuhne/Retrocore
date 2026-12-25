@@ -76,7 +76,8 @@ From the *+3 Service Manual* and its schematics, the +3's own manual, and the FA
   `$1FFD`, goes high again: +3 BASIC writes the second of two characters while it is low.
 - The +3's uPD765 is at `$2FFD` and `$3FFD`. Its terminal count is grounded and its interrupt goes nowhere, so the ROM
   polls it and each transfer ends by itself. US0 chooses the drive and US1 goes nowhere. The pin that is write protection or
-  two sides has only the first, so the ROM sees two sides on a disk that is protected.
+  two sides has only the first, so the ROM sees two sides on a disk that is protected, and in an
+  empty drive, which says it is: that is how the ROM finds drive B.
 - Many copy-protected disks have tracks of one 8K sector, longer than the track. `FloppySector.LongData` has what the
   controller reads of one, past the track's start again.
 - Read ID on a track with nothing on it ends with Missing Address Mark alone. The ROM formats a new disk only then, while
@@ -103,7 +104,8 @@ changing picture, but for three more things in which this machine follows the do
 - MAME makes the Z80 wait for ports as a 48K's does. The FAQ says that they don't, so the program for these two leaves ports
   out.
 - MAME has no wait that starts after the picture's 128 T-states of a line, where the FAQ's pattern has one of a T-state.
-- MAME's drives with no disk say that they have two sides.
+- MAME's drives with no disk say that they have two sides but not that they are protected, so its ROM finds no drive B. This
+  machine has one.
 
 ## Tapes, snapshots and joysticks
 
@@ -114,7 +116,7 @@ changing picture, but for three more things in which this machine follows the do
 - `SpectrumTapeListener` turns what the ROM's SAVE writes back into blocks. Other ways of writing are not kept.
 - Of 27 programs tried from MAME's `spectrum_cass` list, 25 load on the 48K and reach their menu or first screen.
   *Castlevania* loads on the 128, which it needs, and *Shadow of the Unicorn* needs the Mikro-Plus, which isn't modelled. All 18 of its cartridges start.
-- `SpectrumSnapshot` reads `.sna` files, and versions 1 to 3 of `.z80` files, of all the models.
+- `SpectrumSnapshot` reads `.sna` files of a 16K, 48K, 128 or +2, and versions 1 to 3 of `.z80` files, of all the models.
 - A Kempston interface answers ports with A5 to A7 at 0. Sinclair and cursor interfaces press number keys.
 
 ## Phases

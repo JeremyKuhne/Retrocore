@@ -169,7 +169,7 @@ public sealed class SpectrumDebugTargetTests
             }
 
             Action small = () => Launch(folder, ("executable", snapshot));
-            small.Should().Throw<ArgumentException>().WithMessage("*launch it with model 128k or plus2.");
+            small.Should().Throw<ArgumentException>().WithMessage("*launch it with model 128k or a later one.");
         }
         finally
         {

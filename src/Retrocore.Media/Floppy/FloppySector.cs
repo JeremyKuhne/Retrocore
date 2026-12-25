@@ -27,6 +27,7 @@ public sealed class FloppySector
     private int? _weakOffset;
     private ReadOnlyMemory<byte> _randomBits;
     private ReadOnlyMemory<byte> _longData;
+    private bool _longCrcError;
     private ReadOnlyMemory<ushort> _blockTimes;
     private int? _readTime;
 
@@ -193,7 +194,22 @@ public sealed class FloppySector
     /// <summary>
     ///  Gets whether reading <see cref="LongData"/> reports a CRC error.
     /// </summary>
-    public bool LongCrcError { get; init; }
+    public bool LongCrcError
+    {
+        get => _longCrcError;
+        init => _longCrcError = value;
+    }
+
+    /// <summary>
+    ///  Puts back what a snapshot kept of the sector's <see cref="LongData"/>.
+    /// </summary>
+    /// <param name="data">The data.</param>
+    /// <param name="crcError">Whether reading it reports a CRC error.</param>
+    internal void RestoreLongData(ReadOnlyMemory<byte> data, bool crcError)
+    {
+        _longData = data;
+        _longCrcError = crcError;
+    }
 
     /// <summary>
     ///  Writes the data field: new data and mark, recorded with a good CRC unless the write was cut short.
@@ -216,6 +232,7 @@ public sealed class FloppySector
         _weakOffset = null;
         _randomBits = default;
         _longData = default;
+        _longCrcError = false;
         _blockTimes = default;
         _readTime = null;
     }

@@ -397,6 +397,8 @@ READER_BYTES = 14
 .endproc
 
 ;; The devices a tape can be on, by the number in the sense switches: each a <TapeDevice>.
+;;
+;; Numbers 0 and 1 are the same here, as <LoadTape> sets the 88-2SIO for two stop bits either way.
 ;; Also: TABLE1 (MBLGH)
 TapeDevices:
     DefineDevice Sio2Data, OPCODE_JZ, $01       ; 0: the 88-2SIO, for a terminal with two stop bits

@@ -50,7 +50,7 @@ public sealed class PrinterPaper
         _margin = _start = position;
         _strikeRows = ((pins - 1) * format.PinRows) + format.Dot.Count;
 
-        // A printer that only moves its paper by whole lines would have the first one above the sheet.
+        // A printer whose steps are higher than the head, whole lines, would have the first line above the sheet.
         int above = (Math.Min(pins, 8) - 1) * format.PinRows;
         _pinsAbove = _rowsPerStep < _strikeRows ? (above + (_rowsPerStep / 2)) / _rowsPerStep : 0;
         Position = position;
@@ -119,10 +119,12 @@ public sealed class PrinterPaper
         set
         {
             int start = value ? 0 : _margin;
+            bool isAtStart = false;
             long top = SheetAtHead * _format.SheetSteps;
             if (Position == top + _start && !IsPrintedOn(SheetAtHead))
             {
                 Position = top + start;
+                isAtStart = true;
             }
             else if (value != StartsAtPerforation)
             {
@@ -131,6 +133,7 @@ public sealed class PrinterPaper
             }
 
             _start = start;
+            if (isAtStart) { StartSheet(SheetAtHead); }
         }
     }
 
@@ -152,6 +155,7 @@ public sealed class PrinterPaper
         long number = SheetAtHead;
         while (IsPrintedOn(number)) { number++; }
         Position = (number * _format.SheetSteps) + _start;
+        StartSheet(number);
     }
 
     /// <summary>
@@ -255,6 +259,12 @@ public sealed class PrinterPaper
         _sheets.Clear();
         _tornOff = 0;
         Position = _start;
+    }
+
+    // A sheet with only blanks on it can be from before the pages started elsewhere.
+    private void StartSheet(long number)
+    {
+        if (_sheets.TryGetValue(number, out PrintedSheet? sheet)) { sheet.FirstRow = FirstRow; }
     }
 
     // A strike is on each sheet that the head reaches, also where none of its pins that struck do. A line that the edge cuts

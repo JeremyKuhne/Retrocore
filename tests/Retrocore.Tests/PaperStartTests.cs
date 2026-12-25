@@ -243,8 +243,8 @@ public class PaperStartTests
     /// </summary>
     /// <param name="startsAtPerforation">Whether the page starts at the perforation.</param>
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
     public void ATextFileKeepsTheProgramsOwnMargin(bool startsAtPerforation)
     {
         PrinterModel model = PrinterModel.Find("jx80") ?? throw new AssertFailedException();
@@ -257,6 +257,23 @@ public class PaperStartTests
             printer.StartsAtPerforation = startsAtPerforation;
             return printer;
         }
+    }
+
+    /// <summary>
+    ///  A sheet that has only blanks from before the pages started elsewhere has its first line where they start now.
+    /// </summary>
+    [TestMethod]
+    public void ASheetWithBlanksStartsWherePagesDoNow()
+    {
+        List<PrintedSheet> sheets = [];
+        IPagePrinter printer = FxPrinter.Create(FxPrinterModel.Jx80, feedsAfterReturn: true, sheets.Add);
+        printer.Print(" \r"u8);
+        printer.StartsAtPerforation = true;
+        printer.StartNextPage();
+        printer.HeadPosition.Should().Be(0);
+        printer.Print("A\r"u8);
+        printer.TakePaper();
+        sheets.Should().ContainSingle().Which.FirstRow.Should().Be(-7 * printer.Paper.PinRows);
     }
 
     /// <summary>

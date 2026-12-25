@@ -25,7 +25,7 @@ public sealed class PrintedSheet(PaperFormat format)
     ///  Gets the row of the first line when the paper was at the sheet's start: the format's, unless pages started at the
     ///  perforation.
     /// </summary>
-    public int FirstRow { get; init; } = format.FirstRow;
+    public int FirstRow { get; internal set; } = format.FirstRow;
 
     /// <summary>
     ///  Gets the head's strikes.

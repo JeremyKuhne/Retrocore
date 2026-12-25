@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Pc;
 
 /// <summary>
 ///  An IBM Personal Computer (5150, 1981): a 4.77 MHz 8088 with up to 640K of RAM, Cassette BASIC in ROM, a
-///  color/graphics or an enhanced graphics adapter and up to four diskette drives.
+///  color/graphics, an enhanced graphics or a monochrome adapter and up to four diskette drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -42,21 +42,39 @@ public sealed class PcMachine
     {
         ArgumentNullException.ThrowIfNull(roms);
         options ??= new();
-        if (options.Adapter == PcAdapter.Ega)
+        IPcCard display;
+        switch (options.Adapter)
         {
-            Ega = new(roms.EgaBios.Span, options.EgaMonitor, options.EgaKilobytes);
-            Video = Ega;
-            Bus = new(roms, options, Ega);
+            case PcAdapter.Ega:
+                Ega = new(roms.EgaBios.Span, options.EgaMonitor, options.EgaKilobytes);
+                Video = Ega;
+                display = Ega;
+                break;
+            case PcAdapter.Mda:
+                Mda = new(roms.Characters.Span);
+                Video = Mda;
+                display = Mda;
+                Printer = Mda.Printer;
+                break;
+            default:
+                Cga = new(roms.Characters.Span);
+                Video = Cga;
+                display = Cga;
+                break;
+        }
+
+        if (options.HasPrinterAdapter)
+        {
+            PcPrinterAdapter adapter = new();
+            Printer ??= adapter.Printer;
+            Bus = new(roms, options, display, adapter);
         }
         else
         {
-            Cga = new(roms.Characters.Span);
-            Video = Cga;
-            Bus = new(roms, options, Cga);
+            Bus = new(roms, options, display);
         }
 
         Processor = new(I8086Model.I8088, Bus);
-        Devices = [.. Bus.Diskettes.Slots];
     }
 
     /// <summary>
@@ -70,24 +88,35 @@ public sealed class PcMachine
     public I8086Processor<PcBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the picture of the display adapter, <see cref="Cga"/> or <see cref="Ega"/>.
+    ///  Gets the picture of the display adapter, <see cref="Cga"/>, <see cref="Ega"/> or <see cref="Mda"/>.
     /// </summary>
     public IVideoSource Video { get; }
 
     /// <summary>
-    ///  Gets the color/graphics adapter, or null when the machine has the enhanced one.
+    ///  Gets the color/graphics adapter, or null when the machine has another.
     /// </summary>
     public Cga? Cga { get; }
 
     /// <summary>
-    ///  Gets the Enhanced Graphics Adapter, or null when the machine has the color/graphics one.
+    ///  Gets the Enhanced Graphics Adapter, or null when the machine has another.
     /// </summary>
     public Ega? Ega { get; }
 
     /// <summary>
-    ///  Gets the diskette drives.
+    ///  Gets the Monochrome Display and Printer Adapter, or null when the machine has another.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public Mda? Mda { get; }
+
+    /// <summary>
+    ///  Gets the printer port that the BIOS calls the first, or null when the machine has none.
+    /// </summary>
+    public PcPrinterPort? Printer { get; }
+
+    /// <summary>
+    ///  Gets the diskette drives, and the printer port.
+    /// </summary>
+    public IReadOnlyList<IDevice> Devices =>
+        [.. Bus.Diskettes.Slots, .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : []];
 
     /// <summary>
     ///  Runs one clock.

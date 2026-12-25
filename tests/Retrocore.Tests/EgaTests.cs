@@ -42,6 +42,29 @@ public partial class EgaTests
     }
 
     /// <summary>
+    ///  A whole frame drawn from within the vertical retrace is in its place, as from anywhere else.
+    /// </summary>
+    [TestMethod]
+    public void AFrameFromTheRetraceIsInItsPlace()
+    {
+        Ega video = Create("07", EgaMonitor.Monochrome);
+        WriteAttribute(video, 0x11, 0x08);
+        byte[] expected = Whole();
+        expected.Should().Contain(0xAA, "the border is lit");
+        WaitForRetrace(video);
+        for (int clock = 0; clock < 5 * 260; clock++) { video.Clock(); }
+        video.Crtc.VerticalSync.Should().BeTrue();
+        Whole().Should().Equal(expected);
+
+        byte[] Whole()
+        {
+            byte[] pixels = new byte[video.Width * video.Height * 4];
+            video.Render(pixels, scanned: false);
+            return pixels;
+        }
+    }
+
+    /// <summary>
     ///  The horizontal retrace is as wide as its registers say, also when its delay takes it past the line's end.
     /// </summary>
     /// <param name="mode">The mode.</param>

@@ -43,23 +43,34 @@ internal struct EgaBeam
     /// <param name="crtc">The CRT controller.</param>
     /// <param name="frame">The frame, which learns where lines and frames end.</param>
     /// <param name="isTall">Whether a frame that starts now has a negative vertical retrace.</param>
-    public void Advance(int width, EgaCrtc crtc, EgaFrame frame, bool isTall)
+    public void Advance(int width, EgaCrtc crtc, EgaFrame frame, bool isTall) =>
+        Advance(width, crtc.HorizontalSync, crtc.VerticalSync, frame, isTall);
+
+    /// <summary>
+    ///  Goes on by a character.
+    /// </summary>
+    /// <param name="width">The dots of the character before this one.</param>
+    /// <param name="horizontal">Whether the horizontal retrace is on.</param>
+    /// <param name="vertical">Whether the vertical retrace is on.</param>
+    /// <param name="frame">The frame, which learns where lines and frames end.</param>
+    /// <param name="isTall">Whether a frame that starts now has a negative vertical retrace.</param>
+    public void Advance(int width, bool horizontal, bool vertical, EgaFrame frame, bool isTall)
     {
         Dot += width;
-        if (crtc.HorizontalSync && !HorizontalSync)
+        if (horizontal && !HorizontalSync)
         {
             frame.EndLine(Line, Dot);
             Dot = 0;
             Line++;
         }
 
-        if (crtc.VerticalSync && !VerticalSync)
+        if (vertical && !VerticalSync)
         {
             frame.Start(Line, isTall);
             Line = 0;
         }
 
-        HorizontalSync = crtc.HorizontalSync;
-        VerticalSync = crtc.VerticalSync;
+        HorizontalSync = horizontal;
+        VerticalSync = vertical;
     }
 }

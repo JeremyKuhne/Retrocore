@@ -166,12 +166,12 @@ The ZX Spectrum, 48K or with `model` `16k` the 16K, needs MAME's `spectrum` set,
 or `.sna` snapshot as its `executable`, a `cartridge`, game controllers as the joysticks of its `joystickInterface`, and a
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
-`ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA or the EGA, and for the EGA `monitor` and
-`egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, and a program or an 8086 source file,
+`ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), and for the EGA `monitor` and
+`egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, a `printer`, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
-places. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, and an 80286 or 8086 source file
+places. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)).
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
 `RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, which they need, as the SDK has no source for them.
@@ -303,7 +303,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
 SID and sound, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
-memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s program switch and sound, the ZX Spectrum's joystick interface and sound, the IBM PC's and PC AT's memory, display adapter, diskette drives and sound, the PC AT's clock, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
+memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s program switch and sound, the ZX Spectrum's joystick interface and sound, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
 goes back.

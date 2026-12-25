@@ -87,6 +87,7 @@ public sealed partial class PcBus
         Interrupts.SetRequest(1, Keyboard.Interrupt);
         Typing.Clock();
         Speaker.Clock();
+        Cassette.Clock(Timer.Output(2));
         int requests = 0;
         foreach (IPcCard card in _cards)
         {
@@ -95,6 +96,7 @@ public sealed partial class PcBus
         }
 
         Interrupts.SetRequest(2, (requests & 0x04) != 0);
+        Interrupts.SetRequest(4, (requests & 0x10) != 0);
         Interrupts.SetRequest(7, (requests & 0x80) != 0);
     }
 

@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.Z80;
 
 /// <summary>
-///  A caller-clocked, T-state exact Z80 with a caller-owned memory and I/O bus.
+///  A caller-clocked, T-state exact Z80, or an R800, with a caller-owned memory and I/O bus.
 /// </summary>
 /// <typeparam name="TBus">The memory and I/O bus.</typeparam>
 /// <remarks>
@@ -15,11 +15,34 @@ namespace Retrocore.Cpu.Z80;
 ///   of a 4 T-state cycle. WAIT holds an access while it is asserted. The core keeps the undocumented state
 ///   later instructions observe: MEMPTR (WZ), Q for <c>SCF</c> and <c>CCF</c>, and the X and Y flags.
 ///  </para>
+///  <para>
+///   As an R800 (<see cref="Z80Model.R800"/>), each <see cref="StepCycle"/> is one of its clocks, and so is each bus
+///   access. The internal clocks beside them make each instruction as long as the instruction table of the "MSX turbo R
+///   Technical Handbook" (appendix A) has it, which leaves out the waits of memory: the machine adds those through WAIT,
+///   from <see cref="NextPhase"/> and <see cref="NextAddress"/>. Where the table can't be met or is silent:
+///  </para>
+///  <para>
+///   It prints 3 for the last turn of <c>INIR</c> and <c>OTIR</c>, whose four accesses take 4 here. Its <c>DJNZ</c>
+///   takes 2 whether it branches or not. It doesn't time an interrupt's response: here an acknowledge takes the place
+///   of the opcode of an <c>RST</c>, 4 clocks, with 2 more to read mode 2's vector. The flags it leaves undefined, the X
+///   and Y flags and MEMPTR are the Z80's, as are the flags of the block I/O instructions, where the table repeats what
+///   Zilog's manual has and the Z80 doesn't do. The turbo R has no NMI, and this one's is as long as an <c>RST</c>. R
+///   counts opcode fetches as the Z80's does, without a refresh on the bus: the R800 refreshes by itself.
+///  </para>
+///  <para>
+///   <c>SLL</c> shifting a 0 into bit 0 on the R800 follows MAME 0.289's r800.cpp by AJR and Wilbert Pol
+///   (BSD-3-Clause; see <c>THIRD-PARTY-NOTICES</c>).
+///  </para>
 /// </remarks>
 public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     // The activity of a T-state that WAIT stretched; LastCycle reports it as no operation, stalled.
     private const BusOperation StalledActivity = (BusOperation)0xFF;
+
+    // The activity of the R800's opcode read, whose clock already chose the next cycle; LastCycle reports a read.
+    private const BusOperation R800FetchActivity = (BusOperation)0xFE;
+
+    private readonly bool _isR800;
 
     private TBus _bus;
     private Z80ExecutionState _state;
@@ -28,12 +51,15 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     ///  Constructs a processor in its reset state, at an instruction boundary with PC at zero.
     /// </summary>
     /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
+    /// <param name="model">The processor.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The model is undefined.</exception>
     /// <exception cref="ArgumentException">
     ///  The bus implements <see cref="IOpcodeFetchBus{TAddress, TData}"/>, which only the 6502 calls.
     /// </exception>
-    public Z80Processor(TBus bus)
+    public Z80Processor(TBus bus, Z80Model model = Z80Model.Z80)
     {
         ArgumentNullException.ThrowIfNull(bus);
+        if (model > Z80Model.R800) { throw new ArgumentOutOfRangeException(nameof(model)); }
         if (bus is IOpcodeFetchBus<ushort, byte>)
         {
             throw new ArgumentException(
@@ -42,9 +68,15 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         }
 
         _bus = bus;
+        _isR800 = model == Z80Model.R800;
         _state.InterruptData = 0xFF;
         ResetRegisters();
     }
+
+    /// <summary>
+    ///  Gets the processor.
+    /// </summary>
+    public Z80Model Model => _isR800 ? Z80Model.R800 : Z80Model.Z80;
 
     /// <summary>
     ///  Gets a read-only reference to the live bus, through which a struct bus's state can be read without a copy.
@@ -162,11 +194,13 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     ///  which the opcode the device gave runs as an instruction would.
     /// </summary>
     public bool IsTakingInterrupt =>
-        _state.Cycle is Z80MachineCycle.Acknowledge or Z80MachineCycle.NonMaskableFetch
-            || _state.Operation is Z80Operation.Interrupt or Z80Operation.NonMaskable;
+        _state.Cycle is Z80MachineCycle.Acknowledge or Z80MachineCycle.NonMaskableFetch or Z80MachineCycle.R800Acknowledge
+            || _state.Operation is Z80Operation.Interrupt or Z80Operation.NonMaskable
+            || (_isR800 && AcknowledgedInterrupt && !IsInstructionBoundary);
 
     /// <summary>
-    ///  Gets whether the processor waits in <c>HALT</c> for an interrupt or reset, running refresh cycles.
+    ///  Gets whether the processor waits in <c>HALT</c> for an interrupt or reset, running refresh cycles, or an R800's idle
+    ///  clocks.
     /// </summary>
     public bool IsWaiting => _state.Halted;
 
@@ -202,7 +236,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     ///  <see cref="IsHeld"/> is set.
     /// </summary>
     public Z80MemoryAccess AccessSamplingWait => _state.T != 1
-        ? Z80MemoryAccess.None
+        ? _isR800 ? R800Access : Z80MemoryAccess.None
         : _state.Cycle switch
         {
             Z80MachineCycle.Fetch or Z80MachineCycle.HaltFetch or Z80MachineCycle.NonMaskableFetch =>
@@ -218,14 +252,43 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     ///  WAIT holds the write, this stays the same and <see cref="IsHeld"/> is set.
     /// </summary>
     public ushort? OutputSamplingWait =>
-        _state.Cycle == Z80MachineCycle.OutputWrite && _state.T == 2 ? _state.Bus : null;
+        _state.Cycle == Z80MachineCycle.OutputWrite && _state.T == 2
+            ? _state.Bus
+            : _isR800 && R800NextCycle == Z80MachineCycle.R800OutputWrite ? _state.Address : null;
+
+    // The cycle the R800's next clock runs, as each of its accesses is a cycle's first clock: between instructions, the
+    // one it will begin, and an idle one while the bus is released. It doesn't foresee a RESET edge not sampled yet.
+    private Z80MachineCycle R800NextCycle
+    {
+        get
+        {
+            if (_state.BusReleased) { return Z80MachineCycle.Internal; }
+            if (_state.Cycle != Z80MachineCycle.None) { return _state.Cycle; }
+            Z80Signals asserted = _state.Signals & ~_state.PreviousSignals;
+            if (_state.PendingNmi || (asserted & Z80Signals.NonMaskableInterrupt) != 0)
+            {
+                return Z80MachineCycle.Internal;
+            }
+
+            if (InterruptReady()) { return Z80MachineCycle.R800Acknowledge; }
+            return _state.Halted ? Z80MachineCycle.R800Halt : Z80MachineCycle.R800Fetch;
+        }
+    }
+
+    private Z80MemoryAccess R800Access => R800NextCycle switch
+    {
+        Z80MachineCycle.R800Fetch => Z80MemoryAccess.OpcodeFetch,
+        Z80MachineCycle.R800Read => Z80MemoryAccess.Read,
+        Z80MachineCycle.R800Write => Z80MemoryAccess.Write,
+        _ => Z80MemoryAccess.None
+    };
 
     /// <summary>
     ///  Gets what the request lines do as the next T-state starts, for a machine that holds the Z80's clock instead of
     ///  its WAIT line: it runs no <see cref="StepCycle"/> while it holds it.
     /// </summary>
     public Z80BusPhase NextPhase => _state.T == 0
-        ? Z80BusPhase.Idle
+        ? _isR800 ? R800Phase : Z80BusPhase.Idle
         : _state.Cycle switch
         {
             Z80MachineCycle.Internal => Z80BusPhase.Idle,
@@ -233,6 +296,13 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
                 _state.T == 1 ? Z80BusPhase.PortRequest : Z80BusPhase.Port,
             _ => Z80BusPhase.Memory
         };
+
+    private Z80BusPhase R800Phase => R800NextCycle switch
+    {
+        Z80MachineCycle.Internal or Z80MachineCycle.R800Halt => Z80BusPhase.Idle,
+        Z80MachineCycle.R800InputRead or Z80MachineCycle.R800OutputWrite => Z80BusPhase.Port,
+        _ => Z80BusPhase.Memory
+    };
 
     /// <summary>
     ///  Gets whether the next T-state is a memory cycle's T1, in which MREQ goes low, for a machine that makes such a
@@ -243,14 +313,16 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
 
     /// <summary>
     ///  Gets the address on the bus in the next T-state: a new machine cycle's own from its T1, the last one's in an
-    ///  internal operation, which after an opcode's fetch is the refresh's, I and R.
+    ///  internal operation, which after an opcode's fetch is the refresh's, I and R, or the R800's opcode's own.
     /// </summary>
-    public ushort NextAddress => _state.T != 0
+    public ushort NextAddress => _state.T != 0 || (_isR800 && R800Phase == Z80BusPhase.Idle)
         ? _state.Bus
         : _state.Cycle switch
         {
             Z80MachineCycle.Read or Z80MachineCycle.Write or Z80MachineCycle.InputRead or Z80MachineCycle.OutputWrite =>
                 _state.Address,
+            Z80MachineCycle.R800Read or Z80MachineCycle.R800Write => _state.Address,
+            Z80MachineCycle.R800InputRead or Z80MachineCycle.R800OutputWrite => _state.Address,
             Z80MachineCycle.Internal => _state.Bus,
             _ => _state.Registers.PC
         };
@@ -318,9 +390,9 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
             return new()
             {
                 Number = _state.CycleCount,
-                Operation = stalled ? BusOperation.None : activity,
+                Operation = stalled ? BusOperation.None : activity == R800FetchActivity ? BusOperation.Read : activity,
                 Address = _state.Bus,
-                Value = activity is BusOperation.None or BusOperation.Refresh || stalled ? (byte)0 : _state.Value,
+                Value = activity is BusOperation.None or BusOperation.Refresh || stalled ? (byte)0 : LastBusValue,
                 IsOpcodeFetch = FetchedOpcode,
                 IsStalled = stalled
             };
@@ -332,14 +404,14 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     ///  opcode, not stretched by WAIT. Cheaper than <see cref="LastCycle"/> for stepping to instructions.
     /// </summary>
     public bool FetchedOpcode =>
-        _state.Activity == BusOperation.InterruptAcknowledge
+        _state.Activity is BusOperation.InterruptAcknowledge or R800FetchActivity
             || (_state.Activity == BusOperation.Read && _state.Cycle is Z80MachineCycle.Fetch
                 or Z80MachineCycle.HaltFetch
                 or Z80MachineCycle.NonMaskableFetch);
 
     /// <summary>
     ///  Gets whether the last T-state put a refresh address on the bus, once in each opcode fetch and interrupt
-    ///  acknowledge. Cheaper than <see cref="LastCycle"/>.
+    ///  acknowledge. The R800 never does. Cheaper than <see cref="LastCycle"/>.
     /// </summary>
     public bool IsRefreshing => _state.Activity == BusOperation.Refresh;
 
@@ -352,7 +424,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     ///  Gets the byte transferred on the data bus during the last T-state, when that T-state transferred one.
     ///  Cheaper than <see cref="LastCycle"/> when paired with <see cref="FetchedOpcode"/>.
     /// </summary>
-    public byte LastBusValue => _state.Value;
+    public byte LastBusValue => _isR800 ? _state.Transferred : _state.Value;
 
     /// <summary>
     ///  Advances one T-state; <see cref="LastCycle"/> then describes its bus activity.
@@ -402,6 +474,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
             // A T-state without the bus, the one that takes it back included, doesn't reach a boundary.
             bool released = _state.BusReleased;
             StepCycle();
+            tookInterrupt |= AcknowledgedInterrupt;
             if (IsInstructionBoundary && !released)
             {
                 return new()
@@ -475,7 +548,10 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         }
 
         _state.Status = _state.Halted ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.Running;
-        _state.Cycle = _state.Halted ? Z80MachineCycle.HaltFetch : Z80MachineCycle.Fetch;
+        _state.Cycle = _state.Halted
+            ? _isR800 ? Z80MachineCycle.R800Halt : Z80MachineCycle.HaltFetch
+            : _isR800 ? Z80MachineCycle.R800Fetch : Z80MachineCycle.Fetch;
+
         _state.T = 0;
         if (!_state.Halted)
         {
@@ -510,13 +586,14 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
             _state.PendingNmi = false;
             registers.Iff1 = false;
             _state.Operation = Z80Operation.NonMaskable;
-            _state.Cycle = Z80MachineCycle.NonMaskableFetch;
+            _state.Cycle = _isR800 ? Z80MachineCycle.Internal : Z80MachineCycle.NonMaskableFetch;
+            _state.Length = 2;
             return;
         }
 
         registers.Iff1 = false;
         registers.Iff2 = false;
-        _state.Cycle = Z80MachineCycle.Acknowledge;
+        _state.Cycle = _isR800 ? Z80MachineCycle.R800Acknowledge : Z80MachineCycle.Acknowledge;
 
         // Mode 0 executes the byte on the bus as an opcode, normally an RST.
         _state.Operation = registers.InterruptMode == 0 ? Z80Operation.Decode : Z80Operation.Interrupt;
@@ -535,6 +612,13 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         const int Write = (int)Z80MachineCycle.Write << 3;
         const int InputRead = (int)Z80MachineCycle.InputRead << 3;
         const int OutputWrite = (int)Z80MachineCycle.OutputWrite << 3;
+        const int R800Fetch = (int)Z80MachineCycle.R800Fetch << 3;
+        const int R800Halt = (int)Z80MachineCycle.R800Halt << 3;
+        const int R800Acknowledge = (int)Z80MachineCycle.R800Acknowledge << 3;
+        const int R800Read = (int)Z80MachineCycle.R800Read << 3;
+        const int R800Write = (int)Z80MachineCycle.R800Write << 3;
+        const int R800InputRead = (int)Z80MachineCycle.R800InputRead << 3;
+        const int R800OutputWrite = (int)Z80MachineCycle.R800OutputWrite << 3;
 
         switch (((int)_state.Cycle << 3) | _state.T)
         {
@@ -623,6 +707,50 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
             case OutputWrite + 3:
                 EndCycle();
                 return;
+            case R800Fetch:
+                _state.Bus = _state.Registers.PC;
+                if (Stalled()) { return; }
+                _state.Value = _bus.Read(_state.Bus);
+                _state.Registers.PC++;
+                CountFetch();
+                EndR800Cycle(R800FetchActivity);
+                return;
+            case R800Halt:
+                _state.Activity = BusOperation.None;
+                _state.Cycle = Z80MachineCycle.None;
+                SampleBusRequest();
+                return;
+            case R800Acknowledge:
+                _state.Bus = _state.Registers.PC;
+                if (Stalled()) { return; }
+                _state.Value = _state.InterruptData;
+                CountFetch();
+                EndR800Cycle(BusOperation.InterruptAcknowledge);
+                return;
+            case R800Read:
+                _state.Bus = _state.Address;
+                if (Stalled()) { return; }
+                _state.Value = _bus.Read(_state.Bus);
+                EndR800Cycle(BusOperation.Read);
+                return;
+            case R800Write:
+                _state.Bus = _state.Address;
+                if (Stalled()) { return; }
+                _bus.Write(_state.Bus, _state.Value);
+                EndR800Cycle(BusOperation.Write);
+                return;
+            case R800InputRead:
+                _state.Bus = _state.Address;
+                if (Stalled()) { return; }
+                _state.Value = _bus.In(_state.Bus);
+                EndR800Cycle(BusOperation.IoRead);
+                return;
+            case R800OutputWrite:
+                _state.Bus = _state.Address;
+                if (Stalled()) { return; }
+                _bus.Out(_state.Bus, _state.Value);
+                EndR800Cycle(BusOperation.IoWrite);
+                return;
             default:
                 // An internal cycle holds the bus for its length; one of none still takes a T-state.
                 _state.Activity = BusOperation.None;
@@ -632,7 +760,8 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
                     return;
                 }
 
-                EndCycle();
+                if (_isR800) { EndR800Cycle(BusOperation.None); }
+                else { EndCycle(); }
                 return;
         }
     }
@@ -655,6 +784,20 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         Continue();
     }
 
+    // The R800's cycle ends in the clock of its access, and passes over internal work that takes it no clock.
+    private void EndR800Cycle(BusOperation activity)
+    {
+        _state.Transferred = _state.Value;
+        EndCycle();
+        while (_state is { Cycle: Z80MachineCycle.Internal, Length: 0 })
+        {
+            _state.Cycle = Z80MachineCycle.None;
+            Continue();
+        }
+
+        _state.Activity = activity;
+    }
+
     // BUSRQ, sampled in a machine cycle's last T-state, releases the bus from the next one.
     private void SampleBusRequest()
     {
@@ -666,7 +809,14 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     {
         ref Z80Registers registers = ref _state.Registers;
         _state.Bus = (ushort)((registers.I << 8) | registers.R);
-        registers.R = (byte)((registers.R & 0x80) | ((registers.R + 1) & 0x7F));
+        CountFetch();
         _state.Activity = BusOperation.Refresh;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void CountFetch()
+    {
+        ref Z80Registers registers = ref _state.Registers;
+        registers.R = (byte)((registers.R & 0x80) | ((registers.R + 1) & 0x7F));
     }
 }

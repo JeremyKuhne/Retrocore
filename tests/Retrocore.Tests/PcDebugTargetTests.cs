@@ -8,6 +8,7 @@ using Retrocore.Isa;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -83,14 +84,16 @@ public sealed class PcDebugTargetTests
             target.FramesPerSecond.Should().BeApproximately(59.92, 0.01);
             IReadOnlyList<HardwareRow> hardware = target.Hardware();
             hardware.Select(row => row.Id).Should().Equal(
-                "model", "rom", "memory", "drive0", "drive1", "printer", "video", "sound", "joysticks");
+                "model", "rom", "memory", "drive0", "drive1", "cassette", "printer", "serial", "video", "sound", "joysticks");
 
             hardware[1].Value.Should().Be("BIOS 10/27/82");
             hardware[2].Value.Should().Be("640 KB of RAM");
             hardware[3].Value.Should().Be("empty");
             hardware[4].Value.Should().Be("dos.img");
-            hardware[5].Value.Should().Be("none");
-            hardware[6].Value.Should().Be("Color/Graphics Monitor Adapter");
+            hardware[5].Value.Should().Be("empty");
+            hardware[6].Value.Should().Be("none");
+            hardware[7].Value.Should().Be("COM1, to a ready device");
+            hardware[8].Value.Should().Be("Color/Graphics Monitor Adapter");
             target.Accelerated.Should().BeFalse("no disk turns");
             JsonObject state = target.DisplayState(running: false);
             ((string?)state["machine"]).Should().Be("ibmpc");
@@ -117,10 +120,20 @@ public sealed class PcDebugTargetTests
             });
 
         IReadOnlyList<HardwareRow> rows = ega.Hardware();
-        rows.Select(row => row.Id).Should().Equal("model", "rom", "memory", "printer", "video", "sound", "joysticks");
+        rows.Select(row => row.Id).Should().Equal(
+            "model",
+            "rom",
+            "memory",
+            "cassette",
+            "printer",
+            "serial",
+            "video",
+            "sound",
+            "joysticks");
+
         rows[1].Value.Should().Be("BIOS 10/27/82 and Cassette BASIC");
         rows[2].Value.Should().Be("64 KB of RAM");
-        rows[4].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
+        rows[6].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
         ega.ContractModel.Should().Be("IBM PC with EGA");
     }
 
@@ -153,6 +166,7 @@ public sealed class PcDebugTargetTests
         Refused(new() { ["model"] = "5160" }, "model must be 5150 or 5170, not 5160.");
         Refused(new() { ["ramKilobytes"] = 80 }, "ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not 80.");
         Refused(new() { ["displayAdapter"] = "vga" }, "displayAdapter must be cga, ega or mda, not vga.");
+        Refused(new() { ["cgaVersion"] = "1984" }, "cgaVersion must be old or new, not 1984.");
         Refused(new() { ["egaKilobytes"] = 512 }, "egaKilobytes is 64, 128 or 256, not 512.");
         Refused(new() { ["monitor"] = "rgb" }, "monitor must be enhanced, color or monochrome, not rgb.");
         Refused(new() { ["floppyDrives"] = "720" }, "An IBM PC's floppy drive is 360, not \"720\".");
@@ -292,6 +306,106 @@ public sealed class PcDebugTargetTests
     }
 
     /// <summary>
+    ///  The cassette plays a recording from the launch or later, records to a file that is there from the start, and
+    ///  keeps its tape when the next one can't be read.
+    /// </summary>
+    [TestMethod]
+    public void TapesChange()
+    {
+        string tape = Path.Join(_folder, "program.wav");
+        LevelTape levels = new();
+        levels.Append(1000, high: true);
+        File.WriteAllBytes(tape, levels.ToWave());
+        using PcDebugTarget target = Launch(new() { ["cassette"] = tape, ["fastCassette"] = false });
+        PcCassetteDrive drive = target.Machine.CassetteDrive;
+        target.InstalledDevices.Should().Contain(drive);
+        target.Hardware().Single(row => row.Id == "cassette").Value.Should().Be("program.wav");
+        drive.Transport.Should().Be(new TapeTransport(Motor: false, TapeMode.Playing, Position: 0, Length: 1000));
+        target.Accelerated.Should().BeFalse("the motor is off");
+        drive.Cassette.Motor = true;
+        target.Accelerated.Should().BeFalse("the launch asked for the tape's own speed");
+        target.FastCassette = true;
+        target.Accelerated.Should().BeTrue();
+
+        Func<JsonObject, JsonObject> media = target.Requests["retro/media"];
+        string text = Path.Join(_folder, "program.txt");
+        File.WriteAllText(text, "10 PRINT");
+        Action wrong = () => media(new() { ["action"] = "insert", ["device"] = "cassette", ["path"] = text });
+        wrong.Should().Throw<ArgumentException>().WithMessage("*is not a .wav recording*");
+        Action format = () => media(new() { ["action"] = "record", ["device"] = "cassette", ["path"] = text + "2" });
+        format.Should().Throw<ArgumentException>().WithMessage("Cassette records to a .wav file*");
+        (drive.Media?.Label).Should().Be(tape);
+        string second = Path.Join(_folder, "second.wav");
+        levels.Append(500, high: false);
+        File.WriteAllBytes(second, levels.ToWave());
+        JsonObject inserted = media(new() { ["action"] = "insert", ["device"] = "cassette", ["path"] = second });
+        ((string?)inserted["cassette"]?["path"]).Should().Be(second);
+        ((long?)inserted["cassette"]?["length"]).Should().Be(1500);
+
+        string recording = Path.Join(_folder, "new.wav");
+        JsonObject state = media(new() { ["action"] = "record", ["device"] = "cassette", ["path"] = recording });
+        ((bool?)state["cassette"]?["recording"]).Should().BeTrue();
+        File.Exists(recording).Should().BeTrue();
+        target.RunCycles(PcTiming.ClockHertz / 100);
+        (drive.Cassette.Tape?.Frames).Should().BeInRange(440, 442);
+        state = media(new() { ["action"] = "save", ["device"] = "cassette" });
+        (drive.Cassette.Tape?.IsDirty).Should().BeFalse(state.ToJsonString());
+        LevelTape.FromWave(File.ReadAllBytes(recording)).Frames.Should().Be(drive.Cassette.Tape?.Frames);
+        media(new() { ["action"] = "eject", ["device"] = "cassette" });
+        drive.Media.Should().BeNull();
+        target.Accelerated.Should().BeFalse("there is no tape");
+
+        Action missing = () => Launch(new() { ["cassette"] = Path.Join(_folder, "gone.wav") });
+        missing.Should().Throw<ArgumentException>().WithMessage("*doesn't exist*");
+    }
+
+    /// <summary>
+    ///  Without a disk, IBM's BIOS starts Cassette BASIC, and what the Desktop types there loads and runs the program on
+    ///  the tape.
+    /// </summary>
+    [TestMethod]
+    public void TheDesktopLoadsATape()
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
+        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        string path = Path.Join(_folder, "hello.wav");
+        using PcDebugTarget target = PcDebugTarget.Launch(
+            new() { ["romDirectory"] = folder, ["ramKilobytes"] = 64, ["floppyDrives"] = "none" });
+
+        target.Boot(target.ReadySeconds);
+        PcCassetteDrive drive = target.Machine.CassetteDrive;
+        target.DeviceAction(drive, "record", new() { ["path"] = path });
+        LoadStep[] save = [new("Ok", "10 PRINT \"HEL\";\"LO\"\nSAVE\"HELLO\"\n"), new("Ok", "NEW\nCLS\n")];
+        LoadScript saving = new("SAVE", save) { Footer = "1LIST" };
+        Do(saving);
+        LevelTape tape = drive.Eject() ?? throw new AssertFailedException("The recording is gone.");
+        File.WriteAllBytes(path, tape.ToWave());
+        target.DeviceAction(drive, "insert", new() { ["path"] = path });
+        CatalogMachine machine = MachineCatalog.Machines.Single(machine => machine.Id == "ibmpc");
+        Do(LoadScript.For(machine, StartKind.Tape, path) ?? throw new AssertFailedException("No script."));
+        for (int tenth = 0; tenth < 300 && !IsRun(); tenth++) { target.RunCycles(target.ClockHertz / 10); }
+        IsRun().Should().BeTrue(Screen());
+
+        bool IsRun() => Screen().Split('\n').Contains("HELLO");
+
+        string Screen() =>
+            string.Join('\n', target.ReadTextSurface("visibleText")?.Rows.Select(line => line.TrimEnd()) ?? []);
+
+        void Do(LoadScript script)
+        {
+            LoadTyping typing = new(script);
+            for (int tenth = 0; tenth < 600 && !typing.Done; tenth++)
+            {
+                target.RunCycles(target.ClockHertz / 10);
+                if (typing.Next(Screen()) is not { } typed) { continue; }
+                foreach (char character in typed) { target.Key(character).Should().BeTrue(); }
+            }
+
+            typing.Done.Should().BeTrue(Screen());
+        }
+    }
+
+    /// <summary>
     ///  The text surface is the page the CGA shows, in 80 columns, and a graphics mode has none.
     /// </summary>
     [TestMethod]
@@ -412,8 +526,7 @@ public sealed class PcDebugTargetTests
     {
         using PcDebugTarget target = Launch(new() { ["displayAdapter"] = adapter, ["printer"] = "mx80" });
         target.Hardware().Single(row => row.Id == "printer").Value.Should().StartWith("Epson MX-80");
-        OutputDevice printer = target.Devices.Installed.OfType<OutputDevice>().Single();
-        printer.Id.Should().Be("printer");
+        OutputDevice printer = target.Devices.Installed.OfType<OutputDevice>().Single(device => device.Id == "printer");
 
         // MOV DX,port; MOV AL,'A'; OUT DX,AL; ADD DX,2; MOV AL,1; OUT DX,AL; NOP; JMP $.
         target.Load(
@@ -427,6 +540,42 @@ public sealed class PcDebugTargetTests
         while (target.ProgramCounter != 0x1_000D || !target.IsInstructionBoundary) { target.StepCycle(); }
         target.RunCycles(target.ClockHertz / 10);
         printer.Held.ToArray().Should().Equal((byte)'A');
+    }
+
+    /// <summary>
+    ///  The serial port takes what the host sends, and holds what a program sends there.
+    /// </summary>
+    [TestMethod]
+    public void TheSerialPortEchoes()
+    {
+        using PcDebugTarget target = Launch([]);
+        target.Boot(0.001);
+
+        // The divisor 12 and eight bits; then each character that comes is read, incremented and sent.
+        target.Load(
+            0x1_0000,
+            [
+                0xBA, 0xFB, 0x03,       // MOV DX,3FBh
+                0xB0, 0x83, 0xEE,       // MOV AL,83h; OUT DX,AL
+                0xBA, 0xF8, 0x03,       // MOV DX,3F8h
+                0xB8, 0x0C, 0x00, 0xEF, // MOV AX,12; OUT DX,AX
+                0xBA, 0xFB, 0x03,       // MOV DX,3FBh
+                0xB0, 0x03, 0xEE,       // MOV AL,3; OUT DX,AL
+                0xBA, 0xFD, 0x03,       // MOV DX,3FDh
+                0xEC, 0xA8, 0x01,       // IN AL,DX; TEST AL,1
+                0x74, 0xFB,             // JZ to the IN
+                0xBA, 0xF8, 0x03, 0xEC, // MOV DX,3F8h; IN AL,DX
+                0xFE, 0xC0, 0xEE,       // INC AL; OUT DX,AL
+                0xEB, 0xEF              // JMP to MOV DX,3FDh
+            ]);
+
+        target.ProgramCounter = 0x1_0000;
+        target.RunCycles(target.ClockHertz / 1000);
+        OutputDevice serial = target.Devices.Installed.OfType<OutputDevice>().Single(device => device.Id == "serial");
+        (serial.Input is not null).Should().BeTrue();
+        serial.Input?.Send("HAL"u8);
+        target.RunCycles(target.ClockHertz / 100);
+        serial.Held.ToArray().Should().Equal("IBM"u8.ToArray());
     }
 
     /// <summary>
@@ -455,6 +604,7 @@ public sealed class PcDebugTargetTests
     public void EachAdapterHasItsScreens()
     {
         using PcDebugTarget cga = Launch([]);
+        (cga.Machine.Cga?.Version).Should().Be(CgaVersion.Old);
         cga.Screens.Should().Equal("color", "composite", "tv", "white", "green", "amber");
         cga.Screen = "tv";
         (cga.Machine.Cga?.Monitor).Should().Be(CgaMonitor.Television);
@@ -463,6 +613,9 @@ public sealed class PcDebugTargetTests
         cga.Screen = "amber";
         (cga.Machine.Cga?.Monitor).Should().Be(CgaMonitor.Rgb);
 
+        using PcDebugTarget fresh = Launch(new() { ["cgaVersion"] = "new" });
+        (fresh.Machine.Cga?.Version).Should().Be(CgaVersion.New);
+        fresh.Hardware().Single(row => row.Id == "video").Value.Should().EndWith("the new version");
         using PcDebugTarget enhanced = Launch(new() { ["displayAdapter"] = "ega" });
         enhanced.Screens.Should().Equal("color", "white", "green", "amber");
         using PcDebugTarget mono = Launch(new() { ["displayAdapter"] = "ega", ["monitor"] = "monochrome" });

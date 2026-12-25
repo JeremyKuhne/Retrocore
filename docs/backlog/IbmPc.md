@@ -20,7 +20,7 @@ These go ahead as written unless Jeremy changes them.
 1. **The PC with the CGA.** Done.
 2. **The EGA**, with its BIOS in ROM, 64 to 256 KB of memory and IBM's three displays. Done.
 3. **Launch and debug**: a debug target with the 8086's call stacks, VS Code, the Desktop and the guide. Done.
-4. **The PC AT (5170)**, on the 80286, with its 1.2 MB drives and fixed disks. Done. Left out: the 80287, the serial
-   port, and the 101-key keyboard. Its board has not been compared with MAME's `ibm5170` yet.
-5. **Cards and devices**: the monochrome adapter, the printer port and the joysticks are done. Next are the CGA's later
-   version, the serial port and the cassette recorder.
+4. **The PC AT (5170)**, on the 80286, with its 1.2 MB drives and fixed disks. Done. Left out: the 80287 and the
+   101-key keyboard. Its board has not been compared with MAME's `ibm5170` yet.
+5. **Cards and devices**: the monochrome adapter, the printer port, the joysticks, the serial port, the CGA's new
+   version and the PC's cassette recorder are done. Next is a serial mouse.

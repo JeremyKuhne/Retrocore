@@ -16,6 +16,13 @@ internal static class KeyShortcuts
         new("Ctrl", "Fire, when it is on")
     ];
 
+    private static readonly KeyShortcut[] s_japanese =
+    [
+        new("F12", "Kana, by the keys they are on"),
+        new("Shift+F12", "Kana, spelled in letters"),
+        new("Page Down, Page Up", "Execute, Cancel")
+    ];
+
     /// <summary>
     ///  Gets the keys that work with every machine.
     /// </summary>
@@ -184,6 +191,8 @@ internal static class KeyShortcuts
         "msx" =>
         [
             new("F1 to F10", "F1 to F10"),
+            new("F11", "CAPS LOCK"),
+            .. model == "FS-A1WX" ? s_japanese : [],
             new("Pause", "STOP"),
             new("Ctrl+C", "CTRL+STOP, which breaks a program"),
             new("Insert, Delete, Home", "INS, DEL, HOME"),

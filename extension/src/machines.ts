@@ -1055,6 +1055,27 @@ const msxSound: MachineChoice = {
     default: "speaker"
 };
 
+// The FS-A1WX's front switch and sound.
+const msxProgramSwitch: MachineChoice = {
+    option: "programSwitch",
+    label: "Program switch",
+    values: [
+        { label: "Off", detail: "Starts MSX BASIC, or the disk or cartridge in it", value: false },
+        { label: "On", detail: "Starts Panasonic's own programs, a menu with a word processor, in Japanese", value: true }
+    ],
+    default: false
+};
+
+const msxPlusSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The AY-3-8910's three tones and noise, the YM2413's FM music and the key click", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The Spectrum's joystick interface and sound.
 const spectrumJoystick: MachineChoice = {
     option: "joystickInterface",
@@ -1124,6 +1145,16 @@ const pcAdapter: MachineChoice = {
         { label: "MDA", detail: "Monochrome Display and Printer Adapter: sharp green text", value: "mda" }
     ],
     default: "cga"
+};
+
+const pcCgaVersion: MachineChoice = {
+    option: "cgaVersion",
+    label: "CGA's version",
+    values: [
+        { label: "Old", detail: "Its six composite hues are equally bright", value: "old" },
+        { label: "New", detail: "A composite monitor shows each color with a brightness of its own", value: "new" }
+    ],
+    default: "old"
 };
 
 const pcEgaMonitor: MachineChoice = {
@@ -2809,6 +2840,19 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, msxSound]
     },
+    // The first MSX2+: MAME's fsa1wx set, which the SDK can't build.
+    {
+        id: "fsa1wx",
+        label: "Panasonic FS-A1WX (MSX2+)",
+        detail: "Z80 at 3.58 MHz, MSX BASIC 3.0, 64 KB, the V9958's 19,268 colors, FM music and a disk drive",
+        configuration: { machine: "msx", model: "fsa1wx" },
+        diskFormats: ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["cas", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        basicDialects: ["msx"],
+        dos: false,
+        choices: [msxProgramSwitch, ...printing, msxPlusSound]
+    },
     // The Spectrum: MAME's spectrum set, which the SDK can't build. Its tapes load at BASIC's prompt.
     {
         id: "spectrum",
@@ -2888,18 +2932,19 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [plus2Joystick, ...printing, spectrum128Sound]
     },
-    // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk.
+    // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk,
+    // and Cassette BASIC without one, which loads from a tape.
     {
         id: "ibmpc",
         label: "IBM PC",
         detail: "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
         configuration: { machine: "ibmpc" },
         diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
-        tapeFormats: [],
+        tapeFormats: ["wav"],
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSound]
+        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, which the SDK can't build.
     {
@@ -2912,7 +2957,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSound]
     },
     // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
     {

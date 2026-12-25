@@ -1,7 +1,7 @@
 # The IBM PC
 
-The IBM Personal Computer, the 5150 of 1981: a 4.77 MHz 8088 with up to 640 KB of memory, Cassette BASIC in ROM, up to
-four diskette drives, a printer, and a color/graphics (CGA), an enhanced graphics (EGA) or a monochrome display and
+The IBM Personal Computer, the 5150 of 1981: a 4.77 MHz 8088 with up to 640 KB of memory, Cassette BASIC in ROM, a
+cassette port, up to four diskette drives, a printer, and a color/graphics (CGA), an enhanced graphics (EGA) or a monochrome display and
 printer adapter (MDA).
 [`PcMachine`](../src/Retrocore.Machines.Pc/PcMachine.cs) runs it. It starts Cassette BASIC, and PC DOS 1.0 to 3.3 from
 a diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
@@ -26,6 +26,7 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 | --- | --- |
 | `ramKilobytes` | 16, 32, 48, or 64 to 640 (the default) in steps of 32 |
 | `displayAdapter` | `cga` (the default), `ega` or `mda` |
+| `cgaVersion` | The CGA's: `old` (the default) or `new`, which only the screens `composite` and `tv` tell apart ([composite color](#composite-color)) |
 | `monitor` | The EGA's: `enhanced` (the default), IBM's 5154; `color`, the 5153; or `monochrome`, the 5151 |
 | `egaKilobytes` | The EGA's memory: 64, 128 or 256 (the default). With 64, 640×350 has 4 colors |
 | `screen` | With a CGA, `color` is an RGB monitor, `composite` a composite one and `tv` a television. Every display can be `white`, `green` or `amber` |
@@ -33,6 +34,8 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 | `floppyDrives` | `none`, or one to four drives, such as `360,360`. `auto`, the default, is two, or as many as the disks |
 | `disks` | Images for drives A to D |
 | `fastDisk` | Runs as fast as it can while the diskette controller works; `false` runs it at its own speed |
+| `cassette` | A `.wav` recording in [the recorder](#the-cassette), with PLAY down |
+| `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads: 5 seconds, 8 with an EGA, or 0 with no program |
@@ -96,6 +99,20 @@ disk's sectors in order. The drives read IMD, Teledisk, DMK, HFE and flux captur
 `msdos-160`, `msdos-180` and `msdos-320`. They hold files but don't start the machine: DOS's own `FORMAT /S` makes one
 that does.
 
+## The cassette
+
+The PC has a port for a cassette recorder, which the AT hasn't. The recorder is the device `cassette`: **Insert** puts a
+`.wav` recording in with PLAY down, and **Record** starts a new one. The PC runs the motor, so the tape moves only while
+a program has it on.
+
+Cassette BASIC, which a PC without a disk starts, uses it: `SAVE "NAME"`, and `LOAD "NAME"`, or `LOAD "CAS1:"` for the
+next program on the tape. DOS's own commands don't, but any program can through the BIOS's `INT 15h`. The tape doesn't
+rewind: put it in again to read it from the start. A tape opened in the Desktop goes in the recorder, and once BASIC is
+ready the Desktop types `LOAD"CAS1:",R`, which loads the first program and runs it.
+
+There are 44,100 samples a second in what it records. A recording of a real tape plays too, as the levels a comparator
+makes of it, which has been tried only with the PC's own recordings.
+
 ## The keyboard and joysticks
 
 The screen's keys are the PC's, held while they are down, by their place on a United States keyboard. The PC has the
@@ -116,6 +133,16 @@ centered without a controller. With `controllers` `false`, neither is until the 
 The PC knows of them only by how long they take: a program fires the adapter with a write to `201h` and counts until
 each axis's bit falls. In BASIC, `STICK(0)` to `STICK(3)` give the positions, and `STRIG` the buttons after `STRIG ON`.
 
+## The serial port
+
+COM1 is an output device, `serial`: what it sends goes to the file that **Record** names, and is held until there is one.
+It takes what the host sends, a file or what is typed in its terminal, at the rate and format that the program set, each
+character once the last has been read. The far end is always ready, so CTS, DSR and the carrier are on. There is no modem,
+no mouse and no second port yet.
+
+DOS sends there with `COPY FILE.TXT COM1:`, after `MODE COM1:9600,N,8,1`, and Advanced BASIC with `OPEN "COM1:9600,N,8,1"
+AS #1`.
+
 ## Debugging
 
 The debugger steps, steps over and steps out of 8088 code, shows CS, DS, ES, SS and the flags, and follows calls near and
@@ -132,14 +159,16 @@ From the schematics of the 64/256K board and of the adapters.
 | Memory | RAM from 0. Cassette BASIC is at `F6000h` and the BIOS at `FE000h` | `PcBus` |
 | 8237 | Channel 0 refreshes memory, 2 is the diskette's; 1 and 3 are free. Page registers at `81h` to `83h` | `Dma8237`, `PcBus` |
 | 8253 | At a quarter of the CPU's clock: counter 0 the tick on IRQ 0, 1 the refresh, 2 the speaker and the cassette | `Pit8253`, `PcBus` |
-| 8259 | IRQ 0 the timer, 1 the keyboard, 6 the diskette, 7 the printer | `Pic8259` |
+| 8259 | IRQ 0 the timer, 1 the keyboard, 4 the serial port, 6 the diskette, 7 the printer | `Pic8259` |
 | 8255 | Port A the keyboard's code or the first switches, B the board's controls, C the second switches and inputs | `Ppi8255`, `PcBus`, `PcSwitches` |
 | Keyboard | 83 keys, with its own processor, buffer and repeat | `PcKeyboard`, `PcTyping` |
 | Speaker | Counter 2 and port B's bit 1 | `PcSpeaker` |
+| Cassette | Port B's bit 3 is the motor, off with a 1. Counter 2 writes, 1 ms for a 1 and 0.5 ms for a 0, and port C's bit 4 reads; with the motor off it reads what counter 2 writes, inverted, which the BIOS tests | `PcCassette`, `PcCassetteDrive` |
 | Diskettes | A µPD765 at `3F4h` and `3F5h` with its drive register at `3F2h` | `Upd765FloppyDrives`, `PcDisketteAdapter` |
 | CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |
 | EGA | Four planes of 16 to 64 KB, its BIOS at `C0000h`, ports `3C0h` to `3CFh` and `3B0h` or `3D0h`, IRQ 2 | `Ega`, `EgaMemory`, `EgaCrtc` |
 | MDA | A 6845, 4 KB at `B0000h`, ports `3B0h` to `3BFh`, `3BCh` to `3BEh` the printer's | `Mda`, `PcPrinterPort` |
+| Asynchronous Communications Adapter | A serial port at `3F8h` on IRQ 4, which DOS calls COM1 | `Ins8250`, `PcSerialAdapter` |
 | Game Control Adapter | Two joysticks at `201h`: four one-shots of 24 to 1,124 µs, and four buttons | `PcGameAdapter` |
 | Printer Adapter | A printer port at `378h`, in a PC without an MDA | `PcPrinterAdapter`, `PcPrinterPort` |
 
@@ -164,8 +193,13 @@ called a first version without all of the above 2% off, passes: "4.77 MHz 8088: 
 The CGA drives an RGB monitor and a composite one at once, and `Cga.Monitor` chooses which is shown. On the composite
 output each color is a phase of the color subcarrier, so fine patterns of dots turn into other colors, which many games
 draw with. `CgaMonitor.Television` shows all of them, and `CgaMonitor.Composite` only those that go on for three cycles
-of the subcarrier, outside the text modes. `CgaComposite` works both out from the adapter's gates and resistors, for the
-first version of the adapter.
+of the subcarrier, outside the text modes. `CgaComposite` works both out from the adapter's gates and resistors.
+
+IBM changed those resistors. On the old version, in the manual of April 1983, the six hues are equally bright, and in
+black and white only the intensity tells colors apart. The new one, in the manual of April 1984, adds red, green and blue
+to the output too, so that each color has its own brightness and its own gray. A solid color's hue is the same on
+both. That of a pattern of white dots is 19 to 25° apart, because red, green and blue get there before the signal, which
+goes through two more gates.
 
 With 80 columns the BIOS's horizontal sync ends before the adapter's burst would start, so the picture has no color. 8088
 MPH's calibration screen is for this: it makes the sync longer or colors the border until the monitor finds a burst.

@@ -8,6 +8,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Lisa;
 using Retrocore.Machines.Ti99;
+using Retrocore.Media;
 
 namespace Retrocore.Perf;
 
@@ -27,7 +28,7 @@ public class MachineBusAndPeripheralBenchmarks
     private Tms9901? _psi;
     private Ti99Keyboard? _tiKeyboard;
     private Ti99Console? _tiConsole;
-    private Ti99Tape? _tiTape;
+    private LevelTape? _tiTape;
     private LisaMachine? _lisa;
     private C128Machine? _c128;
 
@@ -65,11 +66,11 @@ public class MachineBusAndPeripheralBenchmarks
         _tiConsole.Bus.Psi.WriteBit(0, value: false);
         _tiConsole.Bus.Psi.WriteBit(16 + Ti99Cassette.Cs1MotorPort, value: true);
         byte[] tapeSnapshot = new byte[16 + (250_000 * 8)];
-        BinaryPrimitives.WriteInt32LittleEndian(tapeSnapshot, Ti99Tape.RecordingRate);
+        BinaryPrimitives.WriteInt32LittleEndian(tapeSnapshot, LevelTape.RecordingRate);
         BinaryPrimitives.WriteInt64LittleEndian(tapeSnapshot.AsSpan(4), 250_000L * 64);
         BinaryPrimitives.WriteInt32LittleEndian(tapeSnapshot.AsSpan(12), 1);
         tapeSnapshot.AsSpan(16).Fill(0xAA);
-        _tiTape = Ti99Tape.FromSnapshot(tapeSnapshot);
+        _tiTape = LevelTape.FromSnapshot(tapeSnapshot);
         _tiConsole.Cassette.Cs1.Play(_tiTape);
         _tiConsole.Cassette.Cs1.PressPlay();
 
@@ -209,7 +210,7 @@ public class MachineBusAndPeripheralBenchmarks
         Ti99Console console = _tiConsole ?? throw new InvalidOperationException("Setup not run.");
         if (console.Cassette.Cs1.AtEnd)
         {
-            Ti99Tape tape = _tiTape ?? throw new InvalidOperationException("Setup not run.");
+            LevelTape tape = _tiTape ?? throw new InvalidOperationException("Setup not run.");
             console.Cassette.Cs1.Play(tape);
             console.Cassette.Cs1.PressPlay();
         }

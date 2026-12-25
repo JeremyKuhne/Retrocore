@@ -577,6 +577,7 @@ public sealed partial class DesktopStartMediaTests
             {
                 MsxDebugTargetTests.WriteDiskRom(romFolder);
                 MsxDebugTargetTests.WriteNmsRoms(romFolder);
+                MsxDebugTargetTests.WriteWxRoms(romFolder);
             }
 
             // Stand-ins for the TI-99/4A's disk controller's DSR ROM, so that it isn't built, the 99/4QI's GROM 0 and the

@@ -76,6 +76,7 @@ public sealed class DesktopPictureScalingTests
         PictureShape.Lines("apple3", 384).Should().Be(192);
         PictureShape.Lines("apple3", 192).Should().Be(192);
         PictureShape.Lines("msx", 588).Should().Be(294);
+        PictureShape.Lines("msx", 486).Should().Be(243);
         PictureShape.Lines("msx", 216).Should().Be(216);
         PictureShape.Lines("c64", 235).Should().Be(235);
     }

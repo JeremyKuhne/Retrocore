@@ -246,6 +246,7 @@ public sealed partial class AtBus
 
         // The channel's IRQ 2 is interrupt 9 here.
         SecondInterrupts.SetRequest(1, (requests & 0x04) != 0);
+        Interrupts.SetRequest(4, (requests & 0x10) != 0);
         Interrupts.SetRequest(7, (requests & 0x80) != 0);
         Speaker.Clock();
         if (++_timerPhase < PcTiming.ClocksPerTimerClock) { return; }

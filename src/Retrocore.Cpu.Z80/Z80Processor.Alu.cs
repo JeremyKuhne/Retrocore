@@ -181,7 +181,7 @@ public sealed partial class Z80Processor<TBus>
         return result;
     }
 
-    // CB rotate or shift 0-7: RLC RRC RL RR SLA SRA SLL SRL.
+    // CB rotate or shift 0-7: RLC RRC RL RR SLA SRA SLL SRL. The R800's SLL is another SLA.
     private byte Shift(int operation, byte value)
     {
         int carryIn = _state.Registers.F & C;
@@ -193,7 +193,7 @@ public sealed partial class Z80Processor<TBus>
             3 => ((value >> 1) | (carryIn << 7), value & 1),
             4 => (value << 1, value >> 7),
             5 => ((value >> 1) | (value & 0x80), value & 1),
-            6 => ((value << 1) | 1, value >> 7),
+            6 => ((value << 1) | (_isR800 ? 0 : 1), value >> 7),
             _ => (value >> 1, value & 1)
         };
 
@@ -285,4 +285,25 @@ public sealed partial class Z80Processor<TBus>
 
         _state.Registers.HL = (ushort)result;
     }
+
+    // The R800's MULUB A,r: HL is A times a register.
+    private void MultiplyBytes(byte value)
+    {
+        int product = _state.Registers.A * value;
+        _state.Registers.HL = (ushort)product;
+        SetProductFlags(product == 0, product > 0xFF);
+    }
+
+    // The R800's MULUW HL,rr: DE:HL is HL times a pair.
+    private void MultiplyWords(ushort value)
+    {
+        uint product = (uint)_state.Registers.HL * value;
+        _state.Registers.DE = (ushort)(product >> 16);
+        _state.Registers.HL = (ushort)product;
+        SetProductFlags(product == 0, product > 0xFFFF);
+    }
+
+    // S and P/V clear, H and N stay; the carry tells that the product passes the size of its operands.
+    private void SetProductFlags(bool zero, bool carry) =>
+        SetFlags((_state.Registers.F & (H | N | XY)) | (zero ? Z : 0) | (carry ? C : 0));
 }

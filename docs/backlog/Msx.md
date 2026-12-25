@@ -81,8 +81,17 @@ by an instruction.
    3. The machine. Done: `MsxMachine.CreateFsA1wx`, with both expanded slots, the built-in programs and their battery RAM,
       the Kanji ROM, the TC8566AF disk controller and a Japanese keyboard. The menu, BASIC 3.0's screens and Kanji are
       MAME's, and unlike MAME's it starts without a disk. Its 5.37 MHz mode and rapid-fire slider aren't modeled.
-   4. VS Code, the Desktop and the guide, with the program switch and files for the built-in programs' RAM and the clock.
-9. **More models**: other makers' memory layouts and the turbo R.
+   4. VS Code, the Desktop and the guide. Done: `"model": "fsa1wx"`, with BASIC's debugging, the program switch, and the
+      clock's memory and the built-in programs' RAM in one file; `docs/Msx.md`.
+   5. Typing kana, Execute and Cancel. Done: its keys, with which the built-in word processor writes kanji; `docs/Msx.md`.
+9. **The MSX turbo R**, Panasonic's FS-A1ST (1990), from its technical guide, which has the whole schematic:
+   1. The R800 processor. Done: `Z80Processor` with `Z80Model.R800`, its times and multiplications from the handbook's
+      instruction table. The machine adds the waits of memory. The debugger's disassembly and the assembler don't know
+      `MULUB` and `MULUW` yet.
+   2. The machine: both processors, one held while the other runs, the S1990 that switches them and times each access, 256K
+      of RAM that can stand in for the ROM, the 4 MB ROM, the system timer, the PCM sound and the pause key.
+   3. VS Code, the Desktop and the guide.
+10. **More models**: other makers' memory layouts.
 
 ## Documents
 

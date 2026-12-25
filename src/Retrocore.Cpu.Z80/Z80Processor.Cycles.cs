@@ -9,14 +9,14 @@ public sealed partial class Z80Processor<TBus>
     // Schedules the next machine cycle of the instruction.
     private void Read(ushort address)
     {
-        _state.Cycle = Z80MachineCycle.Read;
+        _state.Cycle = _isR800 ? Z80MachineCycle.R800Read : Z80MachineCycle.Read;
         _state.Address = address;
         _state.T = 0;
     }
 
     private void Write(ushort address, byte value)
     {
-        _state.Cycle = Z80MachineCycle.Write;
+        _state.Cycle = _isR800 ? Z80MachineCycle.R800Write : Z80MachineCycle.Write;
         _state.Address = address;
         _state.Value = value;
         _state.T = 0;
@@ -24,29 +24,31 @@ public sealed partial class Z80Processor<TBus>
 
     private void Input(ushort port)
     {
-        _state.Cycle = Z80MachineCycle.InputRead;
+        _state.Cycle = _isR800 ? Z80MachineCycle.R800InputRead : Z80MachineCycle.InputRead;
         _state.Address = port;
         _state.T = 0;
     }
 
     private void Output(ushort port, byte value)
     {
-        _state.Cycle = Z80MachineCycle.OutputWrite;
+        _state.Cycle = _isR800 ? Z80MachineCycle.R800OutputWrite : Z80MachineCycle.OutputWrite;
         _state.Address = port;
         _state.Value = value;
         _state.T = 0;
     }
 
-    private void Internal(byte length)
+    // The T-states an instruction works without the bus, on the Z80 and on the R800, where there may be none: the
+    // end of the last cycle then passes over it.
+    private void Internal(byte length, byte r800Length)
     {
         _state.Cycle = Z80MachineCycle.Internal;
-        _state.Length = length;
+        _state.Length = _isR800 ? r800Length : length;
         _state.T = 0;
     }
 
     private void Fetch()
     {
-        _state.Cycle = Z80MachineCycle.Fetch;
+        _state.Cycle = _isR800 ? Z80MachineCycle.R800Fetch : Z80MachineCycle.Fetch;
         _state.T = 0;
     }
 

@@ -56,9 +56,10 @@ namespace Retrocore.Machines.Msx;
 ///  </list>
 ///  <para>
 ///   The sound chip's port A reads the joystick that port B's bit 6 selects, in the bits of <see cref="MsxJoystick"/>
-///   (0 is closed), bit 6 tied low and the tape in bit 7. Port B's bits 0 and 1 drive the first joystick's pins 6 and 7
-///   through open collector gates and bits 2 and 3 the second's, so a 0 there reads as a closed trigger; bits 4 and 5
-///   drive their pins 8, which is the common side of a joystick's switches, so they read closed only while it is 0.
+///   (0 is closed), bit 6 tied low, but high on the FS-A1WX, and the tape in bit 7. Port B's bits 0 and 1 drive the
+///   first joystick's pins 6 and 7 through open collector gates and bits 2 and 3 the second's, so a 0 there reads as a
+///   closed trigger; bits 4 and 5 drive their pins 8, which is the common side of a joystick's switches, so they read
+///   closed only while it is 0.
 ///  </para>
 /// </remarks>
 public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
@@ -75,6 +76,10 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const int ExpansionSlot = 3;
 
     private const byte OpenBus = 0xFF;
+
+    // Bit 6 of the sound chip's port A: whether the kana are at the places of the JIS keyboard, not in the order of the
+    // syllabary. The BIOS copies it to KANAMD. The FS-A1WX's jumper J4 ties it to 5 volts (its engine's KLS input).
+    private const byte JisArrangement = 0x40;
 
     private readonly byte[] _bios;
     private readonly byte[] _subRom;
@@ -528,6 +533,6 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
         // Pins 6 and 7, pulled low by the port's own gates.
         closed |= (~(portB >> (selected * 2)) & 3) << 4;
-        return (byte)((~closed & 0x3F) | (Cassette.Input ? 0x80 : 0));
+        return (byte)((~closed & 0x3F) | (Keyboard.IsJapanese ? JisArrangement : 0) | (Cassette.Input ? 0x80 : 0));
     }
 }

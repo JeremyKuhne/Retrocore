@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Pc;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -27,11 +28,13 @@ internal sealed partial class PcDebugTarget
     /// <summary>
     ///  Builds an IBM PC from a launch's arguments: the <c>model</c>, <c>5150</c>, its ROMs, the memory in
     ///  <c>ramKilobytes</c>, <c>16</c>, <c>32</c>, <c>48</c>, or <c>64</c> to <c>640</c> (the default) in steps of 32,
-    ///  the <c>displayAdapter</c>, <c>cga</c> (the default), <c>ega</c> or <c>mda</c>, with the EGA's memory in
+    ///  the <c>displayAdapter</c>, <c>cga</c> (the default), <c>ega</c> or <c>mda</c>, with the CGA's
+    ///  version in <c>cgaVersion</c>, <c>old</c> (the default) or <c>new</c>, the EGA's memory in
     ///  <c>egaKilobytes</c>, <c>64</c>, <c>128</c> or <c>256</c> (the default), and its <c>monitor</c>, <c>enhanced</c>
     ///  (the default), <c>color</c> or <c>monochrome</c>, the <c>floppyDrives</c>, <c>none</c> or one to four of
     ///  <c>360</c> with commas between, or <c>auto</c> (the default), two, or as many as the disks, the disks in
-    ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>printer</c>,
+    ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>cassette</c>,
+    ///  <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
     ///  the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game
     ///  controllers out.
     /// </summary>
@@ -44,7 +47,8 @@ internal sealed partial class PcDebugTarget
     ///  </para>
     ///  <para>
     ///   The printer is on the monochrome adapter's port, or on a Printer Adapter in a machine with another display
-    ///   adapter. A Game Control Adapter has the joysticks.
+    ///   adapter. A Game Control Adapter has the joysticks, and an Asynchronous Communications Adapter
+    ///   the serial port.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -61,6 +65,8 @@ internal sealed partial class PcDebugTarget
             Adapter = PcLaunch.AdapterOf(args),
             HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
             HasGameAdapter = true,
+            HasSerialAdapter = true,
+            CgaVersion = PcLaunch.CgaVersionOf(args),
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
             EgaMonitor = PcLaunch.MonitorOf(args)
         };
@@ -72,13 +78,24 @@ internal sealed partial class PcDebugTarget
 
         PcMachine machine = new(Roms(args, options.Adapter), options);
         if (machine.Printer is { } printer) { LaunchPrinter.Connect(args, printer.Port); }
-        PcDebugTarget target = new(machine) { FastDisk = args.Bool("fastDisk") ?? true };
+        PcDebugTarget target = new(machine)
+        {
+            FastDisk = args.Bool("fastDisk") ?? true,
+            FastCassette = args.Bool("fastCassette") ?? true
+        };
+
         for (int index = 0; index < disks.Length; index++)
         {
             if (disks[index] is { } disk)
             {
                 FloppyMedia.Insert(machine.Bus.Diskettes.Slots[index], disk, FloppyFamily.Pc);
             }
+        }
+
+        if (args.String("cassette") is { } path)
+        {
+            (LevelTape tape, string full) = TapeMedia.LoadLevels(path);
+            machine.CassetteDrive.Play(tape, full);
         }
 
         target.SetSound(args.String("sound") ?? "speaker");

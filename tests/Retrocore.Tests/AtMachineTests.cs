@@ -473,6 +473,26 @@ public class AtMachineTests
         machine.Bus.Peek(0x608).Should().Be(0x60, "the first joystick's button 1 and the second's button 2 are 0");
     }
 
+    /// <summary>
+    ///  The BIOS finds the serial port, and DOS writes a file there.
+    /// </summary>
+    [TestMethod]
+    public void DosWritesToTheSerialPort()
+    {
+        AtOptions options = Options with { HasSerialAdapter = true };
+        AtMachine machine = new(Roms("ibm5170", "6480090.u27", "6480091.u47"), options);
+        if (machine.Serial is not { } serial) { throw new AssertFailedException("There is no port."); }
+        InsertDos(machine);
+        RunUntil(machine, "Enter new date");
+        Type(machine, "\r");
+        RunUntil(machine, "Enter new time");
+        Type(machine, "\r");
+        RunUntil(machine, "A>");
+        Type(machine, "echo To the far end > com1\r");
+        machine.Run(6_000_000);
+        System.Text.Encoding.ASCII.GetString(serial.Device.Held).Should().Be("To the far end \r\n");
+    }
+
     private static AtOptions Options => new()
     {
         RamKilobytes = 256,

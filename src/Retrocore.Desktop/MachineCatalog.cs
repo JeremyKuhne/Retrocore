@@ -338,6 +338,19 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_msxSound = new("sound", "Sound",
         [new("On", "speaker", "The AY-3-8910's three tones and noise, and the key click"), new("Off", "off")], "speaker");
 
+    // The FS-A1WX's front switch and sound.
+    private static readonly MachineChoice s_msxProgramSwitch = new("programSwitch", "Program switch",
+    [
+        new("Off", Value: false, "Starts MSX BASIC, or the disk or cartridge in it"),
+        new("On", Value: true, "Starts Panasonic's own programs, a menu with a word processor, in Japanese"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_msxPlusSound = new("sound", "Sound",
+    [
+        new("On", "speaker", "The AY-3-8910's three tones and noise, the YM2413's FM music and the key click"),
+        new("Off", "off")
+    ], "speaker");
+
     // The Spectrum's joystick interface and sound.
     private static readonly MachineChoice s_spectrumJoystick = new("joystickInterface", "Joystick",
     [
@@ -381,6 +394,12 @@ internal static class MachineCatalog
         new("EGA", "ega", "Enhanced Graphics Adapter: 16 colors at 640x350"),
         new("MDA", "mda", "Monochrome Display and Printer Adapter: sharp green text"),
     ], "cga");
+
+    private static readonly MachineChoice s_pcCgaVersion = new("cgaVersion", "CGA's version",
+    [
+        new("Old", "old", "Its six composite hues are equally bright"),
+        new("New", "new", "A composite monitor shows each color with a brightness of its own"),
+    ], "old");
 
     private static readonly MachineChoice s_pcEgaMonitor = new("monitor", "EGA's monitor",
     [
@@ -1184,6 +1203,9 @@ internal static class MachineCatalog
         new("nms8250", "Philips NMS 8250 (MSX2)",
             "Z80 at 3.58 MHz, MSX BASIC 2.1, 128 KB, the V9938's 512x212 and 256-color screens and two disk drives",
             Options(("machine", "msx"), ("model", "nms8250")), [.. s_printing, s_msxSound]),
+        new("fsa1wx", "Panasonic FS-A1WX (MSX2+)",
+            "Z80 at 3.58 MHz, MSX BASIC 3.0, 64 KB, the V9958's 19,268 colors, FM music and a disk drive",
+            Options(("machine", "msx"), ("model", "fsa1wx")), [s_msxProgramSwitch, .. s_printing, s_msxPlusSound]),
         new("spectrum", "ZX Spectrum 48K",
             "Z80 at 3.5 MHz, Sinclair BASIC, 48 KB and a 256x192 screen in 8 colors, bright or not",
             Options(("machine", "spectrum")), [s_spectrumJoystick, s_spectrumSound]),
@@ -1204,11 +1226,12 @@ internal static class MachineCatalog
             Options(("machine", "spectrum"), ("model", "plus3")), [s_plus2Joystick, .. s_printing, s_spectrum128Sound]),
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
-            Options(("machine", "ibmpc")), [s_pcRam, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, .. s_printing, s_pcSound]),
+            Options(("machine", "ibmpc")),
+                [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, .. s_printing, s_pcSound]),
         new("ibmpcat", "IBM PC AT",
             "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
-            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_atDrives, .. s_printing, s_pcSound]),
+            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_atDrives, .. s_printing, s_pcSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
             Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
@@ -1335,13 +1358,14 @@ internal static class MachineCatalog
         ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["msx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["nms8250"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
+        ["fsa1wx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["spectrum"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrum16"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrum128"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrumplus2"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrumplus2a"] = new([], s_spectrumTapes, [], s_spectrumSnapshots),
         ["spectrumplus3"] = new(s_spectrumDisks, s_spectrumTapes, [], s_spectrumSnapshots),
-        ["ibmpc"] = new(s_pcDisks, [], [], []),
+        ["ibmpc"] = new(s_pcDisks, ["wav"], [], []),
         ["ibmpcat"] = new(s_pcDisks, [], [], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),
         ["tandy1000sx"] = new(s_pcDisks, [], [], []),

@@ -45,6 +45,11 @@ public sealed record AtOptions
     public int EgaKilobytes { get; init; } = 256;
 
     /// <summary>
+    ///  Gets the color/graphics adapter's version.
+    /// </summary>
+    public CgaVersion CgaVersion { get; init; }
+
+    /// <summary>
     ///  Gets the monitor on an Enhanced Graphics Adapter.
     /// </summary>
     public EgaMonitor EgaMonitor { get; init; }
@@ -58,6 +63,11 @@ public sealed record AtOptions
     ///  Gets whether a slot has IBM's Game Control Adapter, for two joysticks.
     /// </summary>
     public bool HasGameAdapter { get; init; }
+
+    /// <summary>
+    ///  Gets whether a slot has IBM's Asynchronous Communications Adapter, a serial port.
+    /// </summary>
+    public bool HasSerialAdapter { get; init; }
 
     /// <summary>
     ///  Gets the time that the battery's clock starts at, or null for the host's.

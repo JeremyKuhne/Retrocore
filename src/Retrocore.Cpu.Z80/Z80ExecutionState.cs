@@ -100,6 +100,11 @@ internal struct Z80ExecutionState
     internal byte Value;
 
     /// <summary>
+    ///  The byte of the R800's last access, when <see cref="Value"/> may already hold the next write's.
+    /// </summary>
+    internal byte Transferred;
+
+    /// <summary>
     ///  The address bus, which internal T-states hold.
     /// </summary>
     internal ushort Bus;

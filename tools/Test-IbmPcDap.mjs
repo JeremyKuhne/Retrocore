@@ -136,7 +136,7 @@ async function testPc(client) {
 
     const hardware = await hardwareRows(client);
     assert.deepEqual(Object.keys(hardware),
-        ["model", "rom", "memory", "drive0", "drive1", "drive2", "printer", "video", "sound", "joysticks"]);
+        ["model", "rom", "memory", "drive0", "drive1", "drive2", "cassette", "printer", "serial", "video", "sound", "joysticks"]);
     assert.equal(hardware.model.name, "IBM PC");
 
     for (const screen of ["composite", "tv", "white", "color"]) {
@@ -187,7 +187,7 @@ async function testAt(client) {
 
     let hardware = await hardwareRows(client);
     assert.deepEqual(Object.keys(hardware),
-        ["model", "rom", "memory", "drive0", "drive1", "hardDisk0", "hardDisk1", "printer", "video", "sound", "joysticks"]);
+        ["model", "rom", "memory", "drive0", "drive1", "hardDisk0", "hardDisk1", "printer", "serial", "video", "sound", "joysticks"]);
     assert.equal(hardware.model.name, "IBM PC AT");
 
     // A drive of the BIOS's type 1.

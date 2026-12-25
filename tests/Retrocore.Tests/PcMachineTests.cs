@@ -5,7 +5,9 @@
 using Retrocore.Cpu.I8086;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
@@ -45,7 +47,7 @@ public class PcMachineTests
         int low = Read(machine, 0x62) & 0x0F;
         Write(machine, 0x61, 0x80);
         ((Read(machine, 0x62) & 1) << 4 | low).Should().Be(second);
-        machine.Devices.Should().HaveCount(drives);
+        machine.Devices.OfType<FloppyDrive>().Should().HaveCount(drives);
     }
 
     /// <summary>
@@ -449,6 +451,82 @@ public class PcMachineTests
         values[2].Should().BeInRange((values[1] / 2) - 5, (values[1] / 2) + 10, line);
         values[3].Should().Be(values[0], line);
         values[4..].Should().Equal([-1, 0], line);
+    }
+
+    /// <summary>
+    ///  The BIOS finds the serial port, and Advanced BASIC sends and receives over it.
+    /// </summary>
+    [TestMethod]
+    public void BasicUsesTheSerialPort()
+    {
+        PcMachine machine = Start(Roms(), new PcOptions() { RamKilobytes = 128, HasSerialAdapter = true });
+        if (machine.Serial is not { } serial) { throw new AssertFailedException("There is no port."); }
+        machine.Devices.Should().Contain(serial.Device);
+        Insert(machine, 0, "pcdos210-disk1.img");
+        RunUntil(machine, "Enter new date");
+        Type(machine, "\r");
+        RunUntil(machine, "Enter new time");
+        Type(machine, "\r");
+        RunUntil(machine, "A>");
+        (machine.Bus.Peek(0x400) | (machine.Bus.Peek(0x401) << 8)).Should().Be(0x3F8);
+        ((machine.Bus.Peek(0x411) >> 1) & 7).Should().Be(1, "the equipment word counts one port");
+        Type(machine, "BASICA\r");
+        RunUntil(machine, "Ok");
+        Type(machine, "10 OPEN \"COM1:9600,N,8,1\" AS #1\r20 PRINT #1,\"HELLO, WORLD\"\r");
+        Type(machine, "30 INPUT #1,A$,B$\r40 PRINT \"GOT \";B$;A$\rRUN\r");
+        machine.Run(PcTiming.ClockHertz);
+        System.Text.Encoding.ASCII.GetString(serial.Device.Held).Should().Be("HELLO, WORLD\r");
+        serial.Uart.Divisor.Should().Be(12);
+        serial.Sender.Send("AS IT SAYS,THE FAR END ANSWERS \r"u8);
+        RunUntil(machine, "GOT THE FAR END ANSWERS AS IT SAYS");
+    }
+
+    /// <summary>
+    ///  Cassette BASIC saves a program on a tape and loads it back, also from the tape's <c>.wav</c> file, and runs the
+    ///  motor only meanwhile.
+    /// </summary>
+    [TestMethod]
+    public void BasicUsesTheCassette()
+    {
+        PcMachine machine = Start(Roms(), new PcOptions() { RamKilobytes = 64, DriveCount = 0 });
+        machine.Devices.Should().Contain(machine.CassetteDrive);
+        RunUntil(machine, "Ok");
+        LevelTape tape = new();
+        PcCassette recorder = machine.Bus.Cassette;
+        machine.CassetteDrive.Record(tape, "tape");
+        Type(machine, "10 PRINT \"FROM THE TAPE\"\r");
+        tape.Frames.Should().Be(0, "the motor is off");
+        Type(machine, "SAVE\"PROG\"\r");
+        machine.Run(PcTiming.ClockHertz);
+        machine.CassetteDrive.Activity.Should().Be(DeviceActivity.Writing);
+        RunMotor(machine);
+
+        // A leader of 256 bytes of 1 bits, two seconds each, before the header and before the program.
+        ((double)tape.Frames / tape.SampleRate).Should().BeInRange(5, 15);
+        Type(machine, "NEW\r");
+        machine.CassetteDrive.Play(LevelTape.FromWave(tape.ToWave()), "copy");
+        Type(machine, "CLS:LOAD\"PROG\"\r");
+        RunUntil(machine, "PROG    .B Found.");
+        RunMotor(machine);
+        recorder.AtEnd.Should().BeFalse("the BIOS stops the motor once it has the program");
+        long position = recorder.Position;
+        Type(machine, "RUN\r");
+        RunUntil(machine, "FROM THE TAPE");
+        recorder.Position.Should().Be(position);
+    }
+
+    // Runs until the motor has been off for a while, as it stops between a file's header and its blocks.
+    private static void RunMotor(PcMachine machine)
+    {
+        int off = 0;
+        for (int step = 0; step < 600; step++)
+        {
+            machine.Run(PcTiming.ClockHertz / 10);
+            off = machine.Bus.Cassette.Motor ? 0 : off + 1;
+            if (off == 10) { return; }
+        }
+
+        Assert.Fail($"The motor still runs:\n{string.Join('\n', Screen(machine))}");
     }
 
     // Puts a raw image in a drive: 8 or 9 sectors on each of 40 tracks, on one side or two.

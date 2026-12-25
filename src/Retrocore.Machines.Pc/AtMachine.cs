@@ -54,7 +54,7 @@ public sealed class AtMachine
                 Printer = Mda.Printer;
                 break;
             default:
-                Cga = new(roms.Characters.Span);
+                Cga = new(roms.Characters.Span, options.CgaVersion);
                 Video = Cga;
                 display = Cga;
                 break;
@@ -72,6 +72,12 @@ public sealed class AtMachine
         {
             Game = new();
             cards.Add(Game);
+        }
+
+        if (options.HasSerialAdapter)
+        {
+            Serial = new();
+            cards.Add(Serial);
         }
 
         Bus = new(roms, options, [.. cards]);
@@ -125,13 +131,19 @@ public sealed class AtMachine
     public PcGameAdapter? Game { get; }
 
     /// <summary>
-    ///  Gets the diskette drives and the places for fixed disks.
+    ///  Gets the serial port's card, or null when the machine has none.
+    /// </summary>
+    public PcSerialAdapter? Serial { get; }
+
+    /// <summary>
+    ///  Gets the diskette drives, the places for fixed disks, and the printer and serial ports.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
         .. Bus.Diskettes.Slots,
         .. Bus.FixedDisks.Drives,
-        .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : []
+        .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : [],
+        .. Serial is { } serial ? (IDevice[])[serial.Device] : []
     ];
 
     /// <summary>

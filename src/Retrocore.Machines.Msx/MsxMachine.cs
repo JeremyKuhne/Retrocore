@@ -89,7 +89,8 @@ public sealed class MsxMachine
     }
 
     /// <summary>
-    ///  Creates an FS-A1WX with its ROMs, empty slots and RAM cleared, and its program switch off.
+    ///  Creates an FS-A1WX with its ROMs, empty slots, RAM cleared but for the built-in programs', and its
+    ///  program switch off.
     /// </summary>
     /// <param name="roms">All its ROMs but the disk interface's.</param>
     /// <param name="diskInterface">Its disk interface, or null to leave it out.</param>
@@ -236,7 +237,7 @@ public sealed class MsxMachine
         return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
-    int IKeyboard.MaximumCode => MsxTyping.StopKey;
+    int IKeyboard.MaximumCode => MsxTyping.CancelKey;
 
     bool IKeyboard.Type(int code) => Bus.Typing.Type(code);
 

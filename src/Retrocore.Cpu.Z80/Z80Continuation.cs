@@ -113,6 +113,11 @@ internal enum Z80Continuation : byte
     ReturnCondition,
 
     /// <summary>
+    ///  The R800's <c>RETI</c> and <c>RETN</c>: the internal clock ended; pop.
+    /// </summary>
+    ReturnPop,
+
+    /// <summary>
     ///  <c>RET</c> and <c>RET cc</c>: the low byte was popped; pop the high byte.
     /// </summary>
     ReturnLow,

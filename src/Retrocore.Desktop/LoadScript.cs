@@ -17,8 +17,9 @@ namespace Retrocore.Desktop;
 /// <remarks>
 ///  <para>
 ///   The commands are those the documents under <c>docs</c> give for each machine: C64.md, Coco.md, Dragon.md,
-///   Trs80ModelI.md, Trs80Model3And2.md, Trs80Model100.md, BbcMicro.md, Atari800.md and Msx.md. The first file on a
-///   tape tells which one it needs. A tape whose contents don't tell has none, so that nothing wrong is typed.
+///   Trs80ModelI.md, Trs80Model3And2.md, Trs80Model100.md, BbcMicro.md, Atari800.md, Msx.md and
+///   IbmPc.md. Where a machine loads each kind of program with its own command, the first file on the tape tells which
+///   one it needs, and a tape whose contents don't tell has none, so that nothing wrong is typed.
 ///  </para>
 /// </remarks>
 internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
@@ -66,6 +67,10 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
             // J is LOAD at the K cursor, which the first key brings in place of the copyright line; the program starts
             // itself, or stays for RUN.
             ("spectrum", StartKind.Tape) => new("LOAD \"\"", [new("\u00A9 1982 Sinclair Research Ltd", "j\"\"\n")]),
+
+            // Cassette BASIC, which a PC without a disk starts, looks for the first program, whatever its name, and has
+            // what the function keys type on the last line.
+            ("ibmpc", StartKind.Tape) => new("LOAD\"CAS1:\",R", [new("Ok", "LOAD\"CAS1:\",R\n")]) { Footer = "1LIST" },
             ("bbc", StartKind.Tape) => new("CHAIN\"\"", [new(">", "CHAIN\"\"\n")]),
             ("atari800", StartKind.Tape) when AtariTapeKind(path) == false =>
                 // The OS beeps for the recorder's PLAY to be pressed, and waits for RETURN.

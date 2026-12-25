@@ -40,6 +40,7 @@ public static partial class NewImage
     private const int Ti99HardKilobytes = Ti99CylinderKilobytes * 615;
 
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
+    private static readonly string[] s_adfs = [".adf", ".dmk", ".imd"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
     private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk"];
     private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42"];
@@ -77,6 +78,9 @@ public static partial class NewImage
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
         new("acorn", "Acorn DFS", [".ssd", ".dsd"], LongestName: AcornDfsDisk.MaximumTitleLength, Boots: false),
+        new("adfs", "Acorn ADFS (640K)", [".adl", ".dmk", ".imd"], LongestName: AdfsVolume.TitleLength, Boots: false),
+        new("adfs-320", "Acorn ADFS (320K)", s_adfs, LongestName: AdfsVolume.TitleLength, Boots: false),
+        new("adfs-160", "Acorn ADFS (160K)", s_adfs, LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adam", "Adam EOS", [".dsk", ".ddp"], LongestName: 11, Boots: false),
         new("ti99", "TI-99/4A", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
         new("ti99-double", "TI-99/4A (double-sided)", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
@@ -144,6 +148,7 @@ public static partial class NewImage
                     "dragondos" or "dragondos-360" or "dragondos-720" => "DragonDOS is in the Dragon's controller's ROM, so its disks need no system.",
                     _ when kind.Id.StartsWith("commodore", StringComparison.Ordinal) => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
+                    "adfs" or "adfs-320" or "adfs-160" => "The ADFS is in ROM, so its disks need no system.",
                     "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
                     "ti99" or "ti99-double" or "ti99-hd" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
                     "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
@@ -188,6 +193,9 @@ public static partial class NewImage
             "atari-enhanced" => Atari(1040, 128, extension),
             "atari-double" => Atari(720, 256, extension),
             "acorn" => Acorn(label, extension),
+            "adfs" => Adfs(label, AdfsDiskFormat.LargestSectors, extension),
+            "adfs-320" => Adfs(label, 80 * AdfsDiskFormat.SectorsPerTrack, extension),
+            "adfs-160" => Adfs(label, 40 * AdfsDiskFormat.SectorsPerTrack, extension),
             "adam" => EosVolumes.Create(label, isPack: extension == ".ddp"),
             "ti99" => Ti99Volumes.Create(label, sides: 1),
             "ti99-double" => Ti99Volumes.Create(label, sides: 2),
@@ -269,7 +277,7 @@ public static partial class NewImage
     private static string Name(NewImageKind kind, string? name)
     {
         if (name is null) { return kind.LongestName == 0 ? "" : "BLANK"; }
-        return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : IsMacintosh(kind) ? name : name.ToUpperInvariant();
+        return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : IsMacintosh(kind) || kind.Id.StartsWith("adfs", StringComparison.Ordinal) ? name : name.ToUpperInvariant();
     }
 
     private static bool IsMacintosh(NewImageKind kind) => kind.Id is "mac400" or "mac800" or "mac1440";
@@ -382,6 +390,17 @@ public static partial class NewImage
         disk.Title = title;
         byte[] side = disk.ToImage();
         return doubleSided ? AcornVolumes.With(AcornVolumes.With([], doubleSided, 0, side, side.Length), doubleSided, 1, side, side.Length) : side;
+    }
+
+    private static byte[] Adfs(string title, int sectors, string extension)
+    {
+        byte[] disk = AdfsVolume.Format(title, sectors);
+        return extension switch
+        {
+            ".adl" => AdfsDiskFormat.Reorder(disk, toImage: true),
+            ".adf" => disk,
+            _ => Trs80(AdfsDiskFormat.Read(disk, AdfsDiskFormat.Name), extension)
+        };
     }
 
     private static FloppyDisk Model4()

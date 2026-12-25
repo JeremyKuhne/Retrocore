@@ -440,7 +440,17 @@ public sealed class VolumeCheckTests
         int count = other.Map().Sectors.Count;
         for (int index = 0; index < count; index++)
         {
-            ((ISectorVolume)volume).ReadSector(index).Should().Equal(other.ReadSector(index));
+            byte[] sector = ((ISectorVolume)volume).ReadSector(index);
+            byte[] expected = other.ReadSector(index);
+
+            // The ADFS gives a disk another identifier, and so a checksum, each time its map is written.
+            if (volume.FileSystem == "Acorn ADFS" && index == 1)
+            {
+                sector.AsSpan(251).Clear();
+                expected.AsSpan(251).Clear();
+            }
+
+            sector.Should().Equal(expected);
         }
     }
 

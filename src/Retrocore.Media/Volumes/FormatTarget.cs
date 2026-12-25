@@ -71,7 +71,7 @@ internal sealed record FormatTarget(
         const int Told = 4;
         if (disk.Sectors.Count < Told
             || disk.FullCapacity > PcDiskShape.All[^1].Disk.Length
-            || disk.Sectors.Take(Told).Any(sector => sector.Size != StGeometry.SectorSize))
+            || disk.Sectors.Take(Told).Any(sector => !sector.HasData || sector.Size != StGeometry.SectorSize))
         {
             return false;
         }

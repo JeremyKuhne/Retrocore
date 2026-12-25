@@ -274,7 +274,7 @@ that did not read, had a bad checksum, or that a D64's error codes mark is not g
   from 0.
 - On an Atari ST's or MS-DOS disk a name is up to 8 characters and 3 more after a period, its letters in capitals.
   There are no types or addresses, and a locked file is a read-only one. `\` divides directories as `/` does. The root
-  directory has a fixed number of entries, 112 on most floppy disks, 64 on MS-DOS's of one side and 224 on its high
+  directory has a fixed number of entries, 112 on most floppy disks, 64 on MS-DOS's of one side and 224 on high
   density ones. A volume whose two file allocation tables differ, or that has sectors the disk lacks, is not changed.
 - A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on a
   TRS-80, RS-DOS, DragonDOS, OS-9 or Acorn disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops
@@ -672,7 +672,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK, IMD and HFE for the 1581's; from a 1541's [NIB and NBZ](#1541-nib-and-nbz-images), and from [flux](#flux-captures) |
 | Atari 8-bit | ATR, XFD; from ATX; from [flux](#flux-captures) to those and ATX |
 | Atari ST, floppy | ST, MSA, DMK, IMD, HFE, and STX from an IPF; from STX, IPF and [flux](#flux-captures) |
-| IBM PC, floppy | IMG, whose format's name here is `pc`, DMK, IMD, HFE, ST, MSA; from Teledisk and [flux](#flux-captures) |
+| IBM PC, floppy | IMG or IMA, DMK, IMD, HFE, ST, MSA; from Teledisk and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 | Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
 | Atari 8-bit tapes | CAS, WAV |

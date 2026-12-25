@@ -191,6 +191,22 @@ public class PcDiskFormatTests
     }
 
     /// <summary>
+    ///  An Atari ST's disk with more tracks than an IBM PC's is still read by its tracks in a file with the PC's extension.
+    /// </summary>
+    /// <param name="cylinders">The cylinders.</param>
+    /// <param name="sectors">The sectors on a track.</param>
+    [TestMethod]
+    [DataRow(82, 9)]
+    [DataRow(80, 10)]
+    public void LongerAtariDisksRead(int cylinders, int sectors)
+    {
+        byte[] atari = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "atarist"), ".st");
+        byte[] image = [.. atari, .. new byte[(cylinders * 2 * sectors * SectorSize) - atari.Length]];
+        image[0x18] = (byte)sectors;
+        MediaRecognizer.Read(image, ".img")[0].Format.Should().Be("ST");
+    }
+
+    /// <summary>
     ///  Images convert to an IBM PC's and back, whether or not a file system reads on the disk, and a Kaypro's disk is
     ///  still written as its own.
     /// </summary>
@@ -206,6 +222,7 @@ public class PcDiskFormatTests
         ConvertedImage back = ImageConverter.Convert(dmk, ".dmk", MediaRecognizer.Read(dmk, ".dmk")[0], "img");
         (back.Format, back.Extension).Should().Be(("PC", "img"));
         back.Image.Bytes.Should().Equal(image);
+        ImageConverter.Convert(dmk, ".dmk", MediaRecognizer.Read(dmk, ".dmk")[0], ".ima").Image.Bytes.Should().Equal(image);
 
         byte[] kaypro = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "cpm-kaypro4"), ".dmk");
         ImageConverter.Convert(kaypro, ".dmk", MediaRecognizer.Read(kaypro, ".dmk")[0], "img").Format.Should().Be("IMG");

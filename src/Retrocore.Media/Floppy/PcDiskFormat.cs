@@ -98,8 +98,8 @@ public static class PcDiskFormat
     internal static bool IsPcExtension(string kind) => kind is "IMG" or "IMA";
 
     /// <summary>
-    ///  Gets whether a disk has the tracks of one of an IBM PC's: 8, 9, 15 or 18 sectors of 512 bytes, numbered from 1,
-    ///  on 40 or 80 tracks.
+    ///  Gets whether a disk has the tracks of one of an IBM PC's, 8, 9, 15 or 18 sectors of 512 bytes, numbered from 1,
+    ///  on 40 or 80 tracks, or those that its boot sector says.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <returns>Whether it does.</returns>
@@ -114,7 +114,8 @@ public static class PcDiskFormat
 
     /// <summary>
     ///  Gets whether a disk's sectors look like an IBM PC's and not an Atari ST's, which can have the same file system:
-    ///  the boot sector starts with a jump of the 8088's and ends with the PC's mark, or gives no shape, as MS-DOS 1's.
+    ///  the boot sector starts with a jump of the 8088's and ends with the PC's mark, or the tables are those of a 40-track
+    ///  disk, as MS-DOS 1's are, whose boot sector has no mark.
     /// </summary>
     /// <param name="image">The sectors, of which the start is enough for the boot sector's mark.</param>
     /// <returns>Whether they do.</returns>

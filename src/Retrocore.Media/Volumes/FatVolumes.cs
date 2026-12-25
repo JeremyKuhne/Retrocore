@@ -29,7 +29,11 @@ internal static class FatVolumes
     {
         // The two machines' disks can have the same sectors.
         bool isPc = kind != StDiskFormat.Name && (PcDiskFormat.IsPcExtension(kind) || PcDiskFormat.IsPc(image));
-        StGeometry? found = isPc ? PcDiskFormat.Find(image) : StGeometry.Find(image);
+        StGeometry? found = isPc ? PcDiskFormat.Find(image) : null;
+
+        // An Atari ST's disk with more tracks than its boot sector says has a length that no PC's has.
+        isPc = found is not null;
+        found ??= StGeometry.Find(image);
         if (found is { } geometry)
         {
             if (Floppy(geometry.Read(image), Make) is { } floppy)

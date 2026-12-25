@@ -87,7 +87,7 @@ public static class ImageConverter
         // A floppy disk's .image is a DiskCopy image, and a ProFile's is not.
         string name = Normalize(format) is "IMAGE" && reading.Format is not (MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy)
             ? "DC42"
-            : Normalize(format);
+            : Normalize(format) is "IMA" ? PcDiskFormat.Name : Normalize(format);
 
         ConversionTarget target = targets.FirstOrDefault(target => string.Equals(target.Format, name, StringComparison.OrdinalIgnoreCase))
             ?? targets.FirstOrDefault(target => string.Equals(target.Extension, name, StringComparison.OrdinalIgnoreCase))

@@ -18,13 +18,14 @@ public static partial class IsaParser
     // order named, so $1=MR reads M's bits above R's wherever they are in the word. An ext field names its class
     // after a colon, such as $1=MR:alterable, which the set's ExtensionWordCodec knows. The options of an opcode
     // line follow as usual. A word that two lines match decodes as the line that fixes more bits; one where the
-    // two fix as many is an error, found when the set is built. A set may have patterns of both lengths, as the 8086's
-    // opcodes have a second byte only where it selects the instruction or its operands; its 16-bit patterns are the
-    // first byte and then the second, whatever the set's byte order.
-    private const int PatternBits = 16;
+    // two fix as many is an error, found when the set is built. A set may have patterns of several lengths, as the
+    // 8086's opcodes have a second byte only where it selects the instruction or its operands; its patterns give the
+    // first byte first, whatever the set's byte order. So does a 24-bit pattern, for an opcode whose third byte does
+    // that, as the 80286's after 0F: it fixes the two bytes before.
+    private const int MaximumPatternBits = 24;
 
-    // A pattern token: eight or sixteen 0, 1 or letter characters, with underscores between groups.
-    private static bool IsPattern(string token) => PatternLength(token) is 8 or PatternBits;
+    // A pattern token: 8, 16 or 24 characters that are 0, 1 or a letter, with underscores between groups.
+    private static bool IsPattern(string token) => PatternLength(token) is 8 or 16 or MaximumPatternBits;
 
     // The bits of a token of 0, 1, letter and underscore characters, or 0 for any other token.
     private static int PatternLength(string token)
@@ -128,8 +129,20 @@ public static partial class IsaParser
             }
         }
 
-        // An 8-bit pattern's key is marked apart, so it never stands for a 16-bit one with the same fixed bits.
-        ulong key = (1UL << 63) | (width == 8 ? 1UL << 62 : 0) | ((ulong)mask << PatternBits) | value;
+        if (width == MaximumPatternBits && mask >> 8 != 0xFFFF)
+        {
+            throw Error(number, "A pattern of three bytes must fix the first two.");
+        }
+
+        // A pattern's length is in its key, so it never stands for one of another length with the same fixed bits.
+        ulong length = width switch
+        {
+            8 => 1UL << 62,
+            MaximumPatternBits => 1UL << 61,
+            _ => 0
+        };
+
+        ulong key = (1UL << 63) | length | ((ulong)mask << MaximumPatternBits) | value;
         if (!listed.Add((section, key))) { throw Error(number, "The section lists this pattern twice."); }
         bindings.Sort((left, right) => left.Field.CompareTo(right.Field));
         // The set puts the word into bytes once the description's byte order is known.
@@ -138,7 +151,7 @@ public static partial class IsaParser
         {
             Cycles = cycles,
             CyclesTaken = taken,
-            Pattern = new((ushort)value, (ushort)mask, [.. bindings], size)
+            Pattern = new(value, mask, [.. bindings], size)
         };
     }
 

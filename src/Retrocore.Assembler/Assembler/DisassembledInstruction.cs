@@ -411,7 +411,7 @@ public readonly struct DisassembledInstruction
 
     private uint OpcodeWord(InstructionSet set)
     {
-        set.TryReadOpcodeWord([GetByte(0), Size > 1 ? GetByte(1) : (byte)0], out uint word);
+        set.TryReadOpcodeWord([GetByte(0), Size > 1 ? GetByte(1) : (byte)0, Size > 2 ? GetByte(2) : (byte)0], out uint word);
         return word;
     }
 

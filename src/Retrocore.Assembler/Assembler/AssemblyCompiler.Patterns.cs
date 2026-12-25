@@ -307,8 +307,8 @@ internal static partial class AssemblyCompiler
         IsaEncoding opcode = codes.Encodings[encoding];
         OperandForm form = codes.Forms[opcode.Form];
         bool big = codes.Endianness == Endianness.Big;
-        // The encoding's opcode bytes, of which the set reads its one or two.
-        Span<byte> opcodeBytes = [opcode.OpcodeByte(0), opcode.OpcodeByte(1)];
+        // The encoding's opcode bytes, of which the set reads its one to three.
+        Span<byte> opcodeBytes = [opcode.OpcodeByte(0), opcode.OpcodeByte(1), opcode.OpcodeByte(2)];
         codes.TryReadOpcodeWord(opcodeBytes, out uint word);
 
         Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
@@ -367,14 +367,20 @@ internal static partial class AssemblyCompiler
             }
         }
 
-        // Another pattern that fixes more of these bits would read the word back as a different instruction, and one of
-        // two bytes could take a one-byte opcode with the operand after it. It is harmless where the name is the same,
-        // as with the 8086's AAM, whose usual base has an opcode of its own.
-        bool hasOperandByte = opcode.OpcodeLength < codes.OpcodeWordSize && destination.Length > 1;
-        uint readBack = hasOperandByte ? (word & 0xFF00) | destination[1] : word;
+        // Another pattern that fixes more of these bits would read the word back as a different instruction, and a longer
+        // one could take a shorter opcode with the operand after it. It is harmless where the name is the same, as with
+        // the 8086's AAM, whose usual base has an opcode of its own.
+        uint readBack = word;
+        for (int index = opcode.OpcodeLength; index < Math.Min(codes.OpcodeWordSize, destination.Length); index++)
+        {
+            int shift = (codes.OpcodeWordSize - 1 - index) * 8;
+            readBack = readBack & ~(0xFFu << shift) | (uint)destination[index] << shift;
+        }
 
         if (!codes.TryDecodeOpcodeWord(readBack, out int decoded)
-            || (decoded != encoding && (!hasOperandByte || codes.Encodings[decoded].Mnemonic != opcode.Mnemonic)))
+            || (decoded != encoding
+                && (codes.Encodings[decoded].OpcodeLength <= opcode.OpcodeLength
+                    || codes.Encodings[decoded].Mnemonic != opcode.Mnemonic)))
         {
             throw new AssemblyError(line, $"{codes.MnemonicName(statement.Mnemonic)} cannot take '{statement.EncodingOperand}'.");
         }

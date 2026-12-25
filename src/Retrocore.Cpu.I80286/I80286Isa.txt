@@ -1,0 +1,423 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# The Intel 80286's instruction-set description. Reference: 80286 and 80287 Programmer's Reference Manual (Intel, 1987,
+# 210498-005), Appendix B (each instruction's opcode, and Tables B-1 and following for the mod reg r/m byte).
+#
+# The 80286 runs the 8086's instructions, and I8086Isa.txt has their description. What that file says of patterns,
+# operands, native syntax and prefixes is so here too. What differs:
+#
+# - The 8086's unused opcodes 60 to 6F, C0, C1, C8 and C9 have instructions, and 0F, its POP CS, begins an opcode of two
+#   bytes. After 0F 00 and 0F 01 the reg field of a third selects the instruction.
+# - Addresses have 24 bits. A jump or call within the segment names its target's address, which is right in both modes. The
+#   address of a far one is right in real mode only: in protected mode the first word selects a descriptor.
+# - MOV can't load CS.
+#
+# The opcodes that the manual doesn't list and the processor runs all the same are at the end, as undocumented. The others
+# take interrupt 6, and don't decode.
+
+[isa]
+endian little
+address-bits 24
+registers AX:16 BX:16 CX:16 DX:16 AL:8 AH:8 BL:8 BH:8 CL:8 CH:8 DL:8 DH:8
+registers SI:16 DI:16 BP:16 SP:16 CS:16 DS:16 SS:16 ES:16 IP:16 FLAGS:16 MSW:16
+flags FLAGS N=14 O=11 D=10 I=9 T=8 S=7 Z=6 A=4 P=2 C=0
+flag N nested-task "Set when IRET goes back to the task that this one interrupted or was called by."
+flag O overflow "Set when signed arithmetic overflows two's-complement range."
+flag D direction "Set when the string instructions step to lower addresses."
+flag I interrupt "Set when interrupt requests are taken."
+flag T trap "Set when a trap follows each instruction."
+flag S sign "Set when a result's most significant bit is 1, a negative number in two's complement."
+flag Z zero "Set when a result is zero."
+flag A auxiliary "Set when an operation carries out of or borrows into a byte's low four bits, for the decimal adjustments."
+flag P parity "Set when a result's low byte has an even number of 1 bits."
+flag C carry "Set when an add carries out of the top bit, a subtract or compare borrows, or a shift moves a 1 out."
+
+# Intel's other names for the same opcodes (8086 Family User's Manual, Tables 4-12 and 4-13, and Appendix B).
+alias JC=JB JNAE=JB JNC=JAE JNB=JAE JZ=JE JNZ=JNE JNA=JBE JNBE=JA JPE=JP JPO=JNP JNGE=JL JNL=JGE JNG=JLE JNLE=JG
+alias LOOPZ=LOOPE LOOPNZ=LOOPNE SAL=SHL REPE=REP REPZ=REP REPNZ=REPNE
+
+# Control flow. INT comes back, as a call does; INTO and BOUND interrupt only on an
+# error, so they go on.
+flow branch JO JNO JB JAE JE JNE JBE JA JS JNS JP JNP JL JGE JLE JG LOOP LOOPE LOOPNE JCXZ
+flow jump JMP JMPS JMPF
+flow call CALL CALLF INT
+flow return RET RETF IRET
+flow break INT3
+flow wait HLT
+
+# Forms in matching order: where two take the same text, the shorter opcode comes first. Between two registers, the one
+# whose first operand is reg comes first, as in IBM's listings.
+[forms]
+Implied             ""
+PortToByte          "AL,DX"
+PortToWord          "AX,DX"
+ByteToPort          "DX,AL"
+WordToPort          "DX,AX"
+AddressToAl         "AL,{}"      fields=ext
+AddressToAx         "AX,{}"      fields=ext
+AlToAddress         "{},AL"      fields=ext
+AxToAddress         "{},AX"      fields=ext
+ImmediateToAl       "AL,{}"      fields=ext
+ImmediateToAx       "AX,{}"      fields=ext
+RegisterWithAx      "AX,{}"      fields=ext
+Word                "{}"         fields=ext
+Segment             "{}"         fields=ext
+Short               "{}"         fields=ext
+Near                "{}"         fields=ext
+Far                 "{}"         fields=ext
+SignedImmediate     "{}"         fields=ext
+Immediate           "{}"         fields=ext
+Frame               "{},{}"      fields=ext,ext
+ByteOperand         "{}"         fields=ext
+WordOperand         "{}"         fields=ext
+Memory              "{}"         fields=ext
+OperandToByte       "{},{}"      fields=ext,ext
+OperandToWord       "{},{}"      fields=ext,ext
+ByteToOperand       "{},{}"      fields=ext,ext
+WordToOperand       "{},{}"      fields=ext,ext
+SegmentToOperand    "{},{}"      fields=ext,ext
+OperandToSegment    "{},{}"      fields=ext,ext
+OperandBySignedByte "{},{},{}"   fields=ext,ext,ext
+OperandByWord       "{},{},{}"   fields=ext,ext,ext
+ByteOnce            "{},1"       fields=ext
+WordOnce            "{},1"       fields=ext
+ByteByCl            "{},CL"      fields=ext
+WordByCl            "{},CL"      fields=ext
+ImmediateToByte     "{},{}"      fields=ext,ext
+ImmediateToWord     "{},{}"      fields=ext,ext
+ImmediateByteOperand "{},{}"     fields=ext,ext
+SignedWordOperand   "{},{}"      fields=ext,ext
+ImmediateWordOperand "{},{}"     fields=ext,ext
+Escape              "{},{}"      fields=bits,ext
+
+[I80286]
+# Arithmetic and logic with a register: opcode bit 0 is a word, and bit 1 makes the register the destination.
+0000_0000_MM_RRR_mmm  ADD    ByteToOperand         $1=Mm:rm8 $2=R:reg8
+0000_0001_MM_RRR_mmm  ADD    WordToOperand         $1=Mm:rm16 $2=R:reg16
+0000_0010_MM_RRR_mmm  ADD    OperandToByte         $1=R:reg8 $2=Mm:rm8
+0000_0011_MM_RRR_mmm  ADD    OperandToWord         $1=R:reg16 $2=Mm:rm16
+0000_0100             ADD    ImmediateToAl         $1=:imm8
+0000_0101             ADD    ImmediateToAx         $1=:imm16
+0000_1000_MM_RRR_mmm  OR     ByteToOperand         $1=Mm:rm8 $2=R:reg8
+0000_1001_MM_RRR_mmm  OR     WordToOperand         $1=Mm:rm16 $2=R:reg16
+0000_1010_MM_RRR_mmm  OR     OperandToByte         $1=R:reg8 $2=Mm:rm8
+0000_1011_MM_RRR_mmm  OR     OperandToWord         $1=R:reg16 $2=Mm:rm16
+0000_1100             OR     ImmediateToAl         $1=:imm8
+0000_1101             OR     ImmediateToAx         $1=:imm16
+0001_0000_MM_RRR_mmm  ADC    ByteToOperand         $1=Mm:rm8 $2=R:reg8
+0001_0001_MM_RRR_mmm  ADC    WordToOperand         $1=Mm:rm16 $2=R:reg16
+0001_0010_MM_RRR_mmm  ADC    OperandToByte         $1=R:reg8 $2=Mm:rm8
+0001_0011_MM_RRR_mmm  ADC    OperandToWord         $1=R:reg16 $2=Mm:rm16
+0001_0100             ADC    ImmediateToAl         $1=:imm8
+0001_0101             ADC    ImmediateToAx         $1=:imm16
+0001_1000_MM_RRR_mmm  SBB    ByteToOperand         $1=Mm:rm8 $2=R:reg8
+0001_1001_MM_RRR_mmm  SBB    WordToOperand         $1=Mm:rm16 $2=R:reg16
+0001_1010_MM_RRR_mmm  SBB    OperandToByte         $1=R:reg8 $2=Mm:rm8
+0001_1011_MM_RRR_mmm  SBB    OperandToWord         $1=R:reg16 $2=Mm:rm16
+0001_1100             SBB    ImmediateToAl         $1=:imm8
+0001_1101             SBB    ImmediateToAx         $1=:imm16
+0010_0000_MM_RRR_mmm  AND    ByteToOperand         $1=Mm:rm8 $2=R:reg8
+0010_0001_MM_RRR_mmm  AND    WordToOperand         $1=Mm:rm16 $2=R:reg16
+0010_0010_MM_RRR_mmm  AND    OperandToByte         $1=R:reg8 $2=Mm:rm8
+0010_0011_MM_RRR_mmm  AND    OperandToWord         $1=R:reg16 $2=Mm:rm16
+0010_0100             AND    ImmediateToAl         $1=:imm8
+0010_0101             AND    ImmediateToAx         $1=:imm16
+0010_1000_MM_RRR_mmm  SUB    ByteToOperand         $1=Mm:rm8 $2=R:reg8
+0010_1001_MM_RRR_mmm  SUB    WordToOperand         $1=Mm:rm16 $2=R:reg16
+0010_1010_MM_RRR_mmm  SUB    OperandToByte         $1=R:reg8 $2=Mm:rm8
+0010_1011_MM_RRR_mmm  SUB    OperandToWord         $1=R:reg16 $2=Mm:rm16
+0010_1100             SUB    ImmediateToAl         $1=:imm8
+0010_1101             SUB    ImmediateToAx         $1=:imm16
+0011_0000_MM_RRR_mmm  XOR    ByteToOperand         $1=Mm:rm8 $2=R:reg8
+0011_0001_MM_RRR_mmm  XOR    WordToOperand         $1=Mm:rm16 $2=R:reg16
+0011_0010_MM_RRR_mmm  XOR    OperandToByte         $1=R:reg8 $2=Mm:rm8
+0011_0011_MM_RRR_mmm  XOR    OperandToWord         $1=R:reg16 $2=Mm:rm16
+0011_0100             XOR    ImmediateToAl         $1=:imm8
+0011_0101             XOR    ImmediateToAx         $1=:imm16
+0011_1000_MM_RRR_mmm  CMP    ByteToOperand         $1=Mm:rm8 $2=R:reg8
+0011_1001_MM_RRR_mmm  CMP    WordToOperand         $1=Mm:rm16 $2=R:reg16
+0011_1010_MM_RRR_mmm  CMP    OperandToByte         $1=R:reg8 $2=Mm:rm8
+0011_1011_MM_RRR_mmm  CMP    OperandToWord         $1=R:reg16 $2=Mm:rm16
+0011_1100             CMP    ImmediateToAl         $1=:imm8
+0011_1101             CMP    ImmediateToAx         $1=:imm16
+
+# Arithmetic and logic with an immediate. 83 extends a byte's sign.
+1000_0000_MM_000_mmm  ADD    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1000_0001_MM_000_mmm  ADD    ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1000_0011_MM_000_mmm  ADD    SignedWordOperand     $1=Mm:word-rm $2=:signed8
+1000_0000_MM_001_mmm  OR     ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1000_0001_MM_001_mmm  OR     ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1000_0000_MM_010_mmm  ADC    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1000_0001_MM_010_mmm  ADC    ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1000_0011_MM_010_mmm  ADC    SignedWordOperand     $1=Mm:word-rm $2=:signed8
+1000_0000_MM_011_mmm  SBB    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1000_0001_MM_011_mmm  SBB    ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1000_0011_MM_011_mmm  SBB    SignedWordOperand     $1=Mm:word-rm $2=:signed8
+1000_0000_MM_100_mmm  AND    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1000_0001_MM_100_mmm  AND    ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1000_0000_MM_101_mmm  SUB    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1000_0001_MM_101_mmm  SUB    ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1000_0011_MM_101_mmm  SUB    SignedWordOperand     $1=Mm:word-rm $2=:signed8
+1000_0000_MM_110_mmm  XOR    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1000_0001_MM_110_mmm  XOR    ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1000_0000_MM_111_mmm  CMP    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1000_0001_MM_111_mmm  CMP    ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1000_0011_MM_111_mmm  CMP    SignedWordOperand     $1=Mm:word-rm $2=:signed8
+
+# Segment overrides and the other prefixes.
+0010_0110             ES     Implied
+0010_1110             CS     Implied
+0011_0110             SS     Implied
+0011_1110             DS     Implied
+1111_0000             LOCK   Implied
+1111_0010             REPNE  Implied
+1111_0011             REP    Implied
+
+# The stack.
+0101_0RRR             PUSH   Word                  $1=R:reg16
+0101_1RRR             POP    Word                  $1=R:reg16
+000S_S110             PUSH   Segment               $1=S:segment
+000S_S111             POP    Segment               $1=S:load-segment
+1111_1111_MM_110_mmm  PUSH   WordOperand           $1=Mm:rm16
+1000_1111_MM_000_mmm  POP    WordOperand           $1=Mm:rm16
+1001_1100             PUSHF  Implied
+1001_1101             POPF   Implied
+0110_0000             PUSHA  Implied
+0110_0001             POPA   Implied
+0110_1010             PUSH   SignedImmediate       $1=:signed8
+0110_1000             PUSH   Immediate             $1=:imm16
+1100_1000             ENTER  Frame                 $1=:imm16 $2=:imm8
+1100_1001             LEAVE  Implied
+
+# One operand.
+0100_0RRR             INC    Word                  $1=R:reg16
+0100_1RRR             DEC    Word                  $1=R:reg16
+1111_1110_MM_000_mmm  INC    ByteOperand           $1=Mm:byte-rm
+1111_1111_MM_000_mmm  INC    WordOperand           $1=Mm:word-rm
+1111_1110_MM_001_mmm  DEC    ByteOperand           $1=Mm:byte-rm
+1111_1111_MM_001_mmm  DEC    WordOperand           $1=Mm:word-rm
+1111_0110_MM_010_mmm  NOT    ByteOperand           $1=Mm:byte-rm
+1111_0111_MM_010_mmm  NOT    WordOperand           $1=Mm:word-rm
+1111_0110_MM_011_mmm  NEG    ByteOperand           $1=Mm:byte-rm
+1111_0111_MM_011_mmm  NEG    WordOperand           $1=Mm:word-rm
+1111_0110_MM_100_mmm  MUL    ByteOperand           $1=Mm:byte-rm
+1111_0111_MM_100_mmm  MUL    WordOperand           $1=Mm:word-rm
+1111_0110_MM_101_mmm  IMUL   ByteOperand           $1=Mm:byte-rm
+1111_0111_MM_101_mmm  IMUL   WordOperand           $1=Mm:word-rm
+0110_1011_MM_RRR_mmm  IMUL   OperandBySignedByte   $1=R:reg16 $2=Mm:rm16 $3=:signed8
+0110_1001_MM_RRR_mmm  IMUL   OperandByWord         $1=R:reg16 $2=Mm:rm16 $3=:imm16
+1111_0110_MM_110_mmm  DIV    ByteOperand           $1=Mm:byte-rm
+1111_0111_MM_110_mmm  DIV    WordOperand           $1=Mm:word-rm
+1111_0110_MM_111_mmm  IDIV   ByteOperand           $1=Mm:byte-rm
+1111_0111_MM_111_mmm  IDIV   WordOperand           $1=Mm:word-rm
+
+# Shifts and rotates, by one, by CL or by an immediate.
+1101_0000_MM_000_mmm  ROL    ByteOnce              $1=Mm:byte-rm
+1101_0001_MM_000_mmm  ROL    WordOnce              $1=Mm:word-rm
+1101_0010_MM_000_mmm  ROL    ByteByCl              $1=Mm:byte-rm
+1101_0011_MM_000_mmm  ROL    WordByCl              $1=Mm:word-rm
+1100_0000_MM_000_mmm  ROL    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1100_0001_MM_000_mmm  ROL    ImmediateWordOperand  $1=Mm:word-rm $2=:imm8
+1101_0000_MM_001_mmm  ROR    ByteOnce              $1=Mm:byte-rm
+1101_0001_MM_001_mmm  ROR    WordOnce              $1=Mm:word-rm
+1101_0010_MM_001_mmm  ROR    ByteByCl              $1=Mm:byte-rm
+1101_0011_MM_001_mmm  ROR    WordByCl              $1=Mm:word-rm
+1100_0000_MM_001_mmm  ROR    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1100_0001_MM_001_mmm  ROR    ImmediateWordOperand  $1=Mm:word-rm $2=:imm8
+1101_0000_MM_010_mmm  RCL    ByteOnce              $1=Mm:byte-rm
+1101_0001_MM_010_mmm  RCL    WordOnce              $1=Mm:word-rm
+1101_0010_MM_010_mmm  RCL    ByteByCl              $1=Mm:byte-rm
+1101_0011_MM_010_mmm  RCL    WordByCl              $1=Mm:word-rm
+1100_0000_MM_010_mmm  RCL    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1100_0001_MM_010_mmm  RCL    ImmediateWordOperand  $1=Mm:word-rm $2=:imm8
+1101_0000_MM_011_mmm  RCR    ByteOnce              $1=Mm:byte-rm
+1101_0001_MM_011_mmm  RCR    WordOnce              $1=Mm:word-rm
+1101_0010_MM_011_mmm  RCR    ByteByCl              $1=Mm:byte-rm
+1101_0011_MM_011_mmm  RCR    WordByCl              $1=Mm:word-rm
+1100_0000_MM_011_mmm  RCR    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1100_0001_MM_011_mmm  RCR    ImmediateWordOperand  $1=Mm:word-rm $2=:imm8
+1101_0000_MM_100_mmm  SHL    ByteOnce              $1=Mm:byte-rm
+1101_0001_MM_100_mmm  SHL    WordOnce              $1=Mm:word-rm
+1101_0010_MM_100_mmm  SHL    ByteByCl              $1=Mm:byte-rm
+1101_0011_MM_100_mmm  SHL    WordByCl              $1=Mm:word-rm
+1100_0000_MM_100_mmm  SHL    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1100_0001_MM_100_mmm  SHL    ImmediateWordOperand  $1=Mm:word-rm $2=:imm8
+1101_0000_MM_101_mmm  SHR    ByteOnce              $1=Mm:byte-rm
+1101_0001_MM_101_mmm  SHR    WordOnce              $1=Mm:word-rm
+1101_0010_MM_101_mmm  SHR    ByteByCl              $1=Mm:byte-rm
+1101_0011_MM_101_mmm  SHR    WordByCl              $1=Mm:word-rm
+1100_0000_MM_101_mmm  SHR    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1100_0001_MM_101_mmm  SHR    ImmediateWordOperand  $1=Mm:word-rm $2=:imm8
+1101_0000_MM_111_mmm  SAR    ByteOnce              $1=Mm:byte-rm
+1101_0001_MM_111_mmm  SAR    WordOnce              $1=Mm:word-rm
+1101_0010_MM_111_mmm  SAR    ByteByCl              $1=Mm:byte-rm
+1101_0011_MM_111_mmm  SAR    WordByCl              $1=Mm:word-rm
+1100_0000_MM_111_mmm  SAR    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1100_0001_MM_111_mmm  SAR    ImmediateWordOperand  $1=Mm:word-rm $2=:imm8
+
+# TEST and XCHG.
+1000_0100_MM_RRR_mmm  TEST   ByteToOperand         $1=Mm:rm8 $2=R:reg8
+1000_0101_MM_RRR_mmm  TEST   WordToOperand         $1=Mm:rm16 $2=R:reg16
+1000_0110_MM_RRR_mmm  XCHG   OperandToByte         $1=R:reg8 $2=Mm:rm8
+1000_0111_MM_RRR_mmm  XCHG   OperandToWord         $1=R:reg16 $2=Mm:rm16
+1010_1000             TEST   ImmediateToAl         $1=:imm8
+1010_1001             TEST   ImmediateToAx         $1=:imm16
+1111_0110_MM_000_mmm  TEST   ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1111_0111_MM_000_mmm  TEST   ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1001_0RRR             XCHG   RegisterWithAx        $1=R:other16
+1001_0000             NOP    Implied
+
+# Moves.
+1000_1000_MM_RRR_mmm  MOV    ByteToOperand         $1=Mm:rm8 $2=R:reg8
+1000_1001_MM_RRR_mmm  MOV    WordToOperand         $1=Mm:rm16 $2=R:reg16
+1000_1010_MM_RRR_mmm  MOV    OperandToByte         $1=R:reg8 $2=Mm:rm8
+1000_1011_MM_RRR_mmm  MOV    OperandToWord         $1=R:reg16 $2=Mm:rm16
+1000_1100_MM_0SS_mmm  MOV    SegmentToOperand      $1=Mm:rm16 $2=S:segment
+1000_1110_MM_0SS_mmm  MOV    OperandToSegment      $1=S:load-segment $2=Mm:rm16
+1010_0000             MOV    AddressToAl           $1=:address8
+1010_0001             MOV    AddressToAx           $1=:address16
+1010_0010             MOV    AlToAddress           $1=:address8
+1010_0011             MOV    AxToAddress           $1=:address16
+1011_0RRR             MOV    ImmediateToByte       $1=R:reg8 $2=:imm8
+1011_1RRR             MOV    ImmediateToWord       $1=R:reg16 $2=:imm16
+1100_0110_MM_000_mmm  MOV    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
+1100_0111_MM_000_mmm  MOV    ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
+1000_1101_MM_RRR_mmm  LEA    OperandToWord         $1=R:reg16 $2=Mm:memory
+1100_0100_MM_RRR_mmm  LES    OperandToWord         $1=R:reg16 $2=Mm:memory
+1100_0101_MM_RRR_mmm  LDS    OperandToWord         $1=R:reg16 $2=Mm:memory
+1101_0111             XLAT   Implied
+
+# The string instructions.
+1010_0100             MOVSB  Implied
+1010_0101             MOVSW  Implied
+1010_0110             CMPSB  Implied
+1010_0111             CMPSW  Implied
+1010_1010             STOSB  Implied
+1010_1011             STOSW  Implied
+1010_1100             LODSB  Implied
+1010_1101             LODSW  Implied
+1010_1110             SCASB  Implied
+1010_1111             SCASW  Implied
+0110_1100             INSB   Implied
+0110_1101             INSW   Implied
+0110_1110             OUTSB  Implied
+0110_1111             OUTSW  Implied
+
+# Input and output.
+1110_0100             IN     ImmediateToAl         $1=:imm8
+1110_0101             IN     ImmediateToAx         $1=:imm8
+1110_0110             OUT    AlToAddress           $1=:imm8
+1110_0111             OUT    AxToAddress           $1=:imm8
+1110_1100             IN     PortToByte
+1110_1101             IN     PortToWord
+1110_1110             OUT    ByteToPort
+1110_1111             OUT    WordToPort
+
+# Jumps and calls.
+0111_0000             JO     Short                 $1=:short
+0111_0001             JNO    Short                 $1=:short
+0111_0010             JB     Short                 $1=:short
+0111_0011             JAE    Short                 $1=:short
+0111_0100             JE     Short                 $1=:short
+0111_0101             JNE    Short                 $1=:short
+0111_0110             JBE    Short                 $1=:short
+0111_0111             JA     Short                 $1=:short
+0111_1000             JS     Short                 $1=:short
+0111_1001             JNS    Short                 $1=:short
+0111_1010             JP     Short                 $1=:short
+0111_1011             JNP    Short                 $1=:short
+0111_1100             JL     Short                 $1=:short
+0111_1101             JGE    Short                 $1=:short
+0111_1110             JLE    Short                 $1=:short
+0111_1111             JG     Short                 $1=:short
+1110_0000             LOOPNE Short                 $1=:short
+1110_0001             LOOPE  Short                 $1=:short
+1110_0010             LOOP   Short                 $1=:short
+1110_0011             JCXZ   Short                 $1=:short
+1110_1011             JMPS   Short                 $1=:short
+1110_1000             CALL   Near                  $1=:near
+1110_1001             JMP    Near                  $1=:near
+1001_1010             CALLF  Far                   $1=:far
+1110_1010             JMPF   Far                   $1=:far
+1111_1111_MM_010_mmm  CALL   WordOperand           $1=Mm:rm16
+1111_1111_MM_011_mmm  CALLF  Memory                $1=Mm:memory
+1111_1111_MM_100_mmm  JMP    WordOperand           $1=Mm:rm16
+1111_1111_MM_101_mmm  JMPF   Memory                $1=Mm:memory
+1100_0010             RET    Immediate             $1=:imm16
+1100_0011             RET    Implied
+1100_1010             RETF   Immediate             $1=:imm16
+1100_1011             RETF   Implied
+1100_1100             INT3   Implied
+1100_1101             INT    Immediate             $1=:imm8
+1100_1110             INTO   Implied
+1100_1111             IRET   Implied
+
+# Decimal adjustment and sign extension. AAM and AAD have a second byte, the base they divide or multiply by.
+0010_0111             DAA    Implied
+0010_1111             DAS    Implied
+0011_0111             AAA    Implied
+0011_1111             AAS    Implied
+1001_1000             CBW    Implied
+1001_1001             CWD    Implied
+1101_0100_0000_1010   AAM    Implied
+1101_0101_0000_1010   AAD    Implied
+
+# Flags and processor control. ESC's number is the coprocessor's opcode, three bits of each byte.
+1001_1011             WAIT   Implied
+1001_1110             SAHF   Implied
+1001_1111             LAHF   Implied
+1111_0100             HLT    Implied
+1111_0101             CMC    Implied
+1111_1000             CLC    Implied
+1111_1001             STC    Implied
+1111_1010             CLI    Implied
+1111_1011             STI    Implied
+1111_1100             CLD    Implied
+1111_1101             STD    Implied
+0110_0010_MM_RRR_mmm  BOUND  OperandToWord         $1=R:reg16 $2=Mm:memory
+1101_1XXX_MM_YYY_mmm  ESC    Escape                $1=XY $2=Mm:rm16
+
+# Protected mode. LGDT, LIDT, LMSW, SMSW, SGDT, SIDT and CLTS run in real mode too, to go to protected mode.
+0000_1111_0000_0000_MM_000_mmm  SLDT  WordOperand    $1=Mm:rm16
+0000_1111_0000_0000_MM_001_mmm  STR   WordOperand    $1=Mm:rm16
+0000_1111_0000_0000_MM_010_mmm  LLDT  WordOperand    $1=Mm:rm16
+0000_1111_0000_0000_MM_011_mmm  LTR   WordOperand    $1=Mm:rm16
+0000_1111_0000_0000_MM_100_mmm  VERR  WordOperand    $1=Mm:rm16
+0000_1111_0000_0000_MM_101_mmm  VERW  WordOperand    $1=Mm:rm16
+0000_1111_0000_0001_MM_000_mmm  SGDT  Memory         $1=Mm:memory
+0000_1111_0000_0001_MM_001_mmm  SIDT  Memory         $1=Mm:memory
+0000_1111_0000_0001_MM_010_mmm  LGDT  Memory         $1=Mm:memory
+0000_1111_0000_0001_MM_011_mmm  LIDT  Memory         $1=Mm:memory
+0000_1111_0000_0001_MM_100_mmm  SMSW  WordOperand    $1=Mm:rm16
+0000_1111_0000_0001_MM_110_mmm  LMSW  WordOperand    $1=Mm:rm16
+0000_1111_0000_0010_MM_RRR_mmm  LAR   OperandToWord  $1=R:reg16 $2=Mm:rm16
+0000_1111_0000_0011_MM_RRR_mmm  LSL   OperandToWord  $1=R:reg16 $2=Mm:rm16
+0000_1111_0000_0110   CLTS   Implied
+0110_0011_MM_RRR_mmm  ARPL   WordToOperand         $1=Mm:rm16 $2=R:reg16
+
+# Not in the manual. SingleStepTests' captures of an 80286 show what each does. AND, OR and XOR with a byte whose sign is
+# extended are in the manuals of the later processors, 82 is 80 again, and AAM and AAD take any base.
+1000_0010_MM_000_mmm  ADD    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1000_0010_MM_001_mmm  OR     ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1000_0010_MM_010_mmm  ADC    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1000_0010_MM_011_mmm  SBB    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1000_0010_MM_100_mmm  AND    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1000_0010_MM_101_mmm  SUB    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1000_0010_MM_110_mmm  XOR    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1000_0010_MM_111_mmm  CMP    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1000_0011_MM_001_mmm  OR     SignedWordOperand     $1=Mm:word-rm $2=:signed8 undocumented
+1000_0011_MM_100_mmm  AND    SignedWordOperand     $1=Mm:word-rm $2=:signed8 undocumented
+1000_0011_MM_110_mmm  XOR    SignedWordOperand     $1=Mm:word-rm $2=:signed8 undocumented
+1100_0000_MM_110_mmm  SHL    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1100_0001_MM_110_mmm  SHL    ImmediateWordOperand  $1=Mm:word-rm $2=:imm8 undocumented
+1101_0000_MM_110_mmm  SHL    ByteOnce              $1=Mm:byte-rm undocumented
+1101_0001_MM_110_mmm  SHL    WordOnce              $1=Mm:word-rm undocumented
+1101_0010_MM_110_mmm  SHL    ByteByCl              $1=Mm:byte-rm undocumented
+1101_0011_MM_110_mmm  SHL    WordByCl              $1=Mm:word-rm undocumented
+1101_0100             AAM    Immediate             $1=:imm8 undocumented
+1101_0101             AAD    Immediate             $1=:imm8 undocumented
+1101_0110             SALC   Implied               undocumented
+1111_0110_MM_001_mmm  TEST   ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8 undocumented
+1111_0111_MM_001_mmm  TEST   ImmediateWordOperand  $1=Mm:word-rm $2=:imm16 undocumented

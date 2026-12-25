@@ -91,15 +91,16 @@ public sealed partial class InstructionSet
         // The :Form keys effects are looked up by, built once per form rather than once per encoding.
         string?[] formKeys = new string?[description.Forms.Count];
         int patterns = 0;
-        int bytePatterns = 0;
+        int shortest = int.MaxValue;
         foreach (IsaEntry entry in entries.Values)
         {
             if (entry.Pattern is not { } pattern) { continue; }
             patterns++;
-            if (pattern.Size == 1) { bytePatterns++; }
+            shortest = Math.Min(shortest, pattern.Size);
+            set.OpcodeWordSize = Math.Max(set.OpcodeWordSize, pattern.Size);
         }
 
-        set._mixedPatterns = bytePatterns != 0 && bytePatterns != patterns;
+        set._opcodesInByteOrder = patterns != 0 && (shortest != set.OpcodeWordSize || shortest > 2);
 
         if (patterns != 0 && patterns != entries.Count)
         {

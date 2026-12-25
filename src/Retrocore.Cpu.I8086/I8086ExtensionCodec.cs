@@ -8,7 +8,7 @@ using static Retrocore.Cpu.I8086.I8086OperandClass;
 namespace Retrocore.Cpu.I8086;
 
 /// <summary>
-///  Reads the 8086's operands: registers, the r/m operand and its displacement, immediates, jump targets and far
+///  Reads the operands of the 8086 and the 80286: registers, the r/m operand and its displacement, immediates, jump targets and far
 ///  pointers (The 8086 Family User's Manual, October 1979, Tables 4-8 to 4-12).
 /// </summary>
 /// <remarks>
@@ -19,9 +19,10 @@ namespace Retrocore.Cpu.I8086;
 ///   <see cref="I8086OperandClass"/> lists them.
 ///  </para>
 ///  <para>
-///   The set's addresses are the 20-bit ones on the bus. A jump within the segment adds its displacement to the address
+///   The set's addresses are the ones on the bus, of 20 bits, or of 24 for the 80286. A jump within the segment adds its displacement to the address
 ///   after it, so its target is right unless IP wraps around the segment's 64K, where the processor stays in the
-///   segment and the target shown is 64K away.
+///   segment and the target shown is 64K away. A far target is its segment's paragraph and its offset, which isn't so in
+///   the 80286's protected mode, where the first word selects a descriptor.
 ///  </para>
 /// </remarks>
 public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
@@ -33,14 +34,14 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
     // Mod 0's r/m for an offset alone, in place of [BP].
     private const uint DirectAddress = 6;
 
-    private const uint AddressMask = 0xF_FFFF;
-    private const int AddressDigits = 5;
+    // CS's number, which the 80286 can't load.
+    private const uint CodeSegment = 1;
 
     // The class names, in I8086OperandClass's order.
     private static readonly string[] s_classes =
     [
         "reg8", "reg16", "segment", "rm8", "rm16", "byte-rm", "word-rm", "memory", "address8", "address16", "imm8",
-        "signed8", "imm16", "short", "near", "far", "other16"
+        "signed8", "imm16", "short", "near", "far", "other16", "load-segment"
     ];
 
     private static readonly string[] s_byteRegisters = ["AL", "CL", "DL", "BL", "AH", "CH", "DH", "BH"];
@@ -50,17 +51,27 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
     // The base and index registers by r/m.
     private static readonly string[] s_bases = ["BX+SI", "BX+DI", "BP+SI", "BP+DI", "SI", "DI", "BP", "BX"];
 
-    private I8086ExtensionCodec()
+    private readonly int _addressBits;
+    private readonly uint _addressMask;
+
+    private I8086ExtensionCodec(int addressBits)
     {
+        _addressBits = addressBits;
+        _addressMask = (1u << addressBits) - 1;
     }
 
     /// <summary>
-    ///  Gets the codec.
+    ///  Gets the codec of the 8086 and 8088, whose addresses have 20 bits.
     /// </summary>
-    public static I8086ExtensionCodec Instance { get; } = new();
+    public static I8086ExtensionCodec Instance { get; } = new(20);
+
+    /// <summary>
+    ///  Gets the codec of the 80286, whose addresses have 24 bits.
+    /// </summary>
+    public static I8086ExtensionCodec I80286 { get; } = new(24);
 
     /// <inheritdoc/>
-    public override int? RequiredAddressBits => 20;
+    public override int? RequiredAddressBits => _addressBits;
 
     /// <inheritdoc/>
     public override bool TryGetClass(string name, out byte fieldClass)
@@ -74,13 +85,15 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Memory alone rejects a mod of 3, a register, and a register other than <c>AX</c> rejects that one.
+    ///   Memory alone rejects a mod of 3, a register, and a register other than <c>AX</c> and a segment register
+    ///   that is loaded reject <c>AX</c> and <c>CS</c>.
     ///  </para>
     /// </remarks>
     public override bool IsValid(byte fieldClass, uint bits) => (I8086OperandClass)fieldClass switch
     {
         Memory => Mode(bits) != RegisterMode,
         OtherWordRegister => bits != 0,
+        LoadedSegment => bits != CodeSegment,
         _ => true
     };
 
@@ -102,7 +115,7 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A jump's or call's target is its 20-bit address, an immediate its value, with its sign extended where the
+    ///   A jump's or call's target is its address, an immediate its value, with its sign extended where the
     ///   processor extends it, and memory its displacement or offset. A register, or memory without a displacement, is
     ///   its bits.
     ///  </para>
@@ -113,9 +126,9 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
             Immediate8 => extension[0],
             SignedImmediate8 => (ushort)(sbyte)extension[0],
             ByteAddress or WordAddress or Immediate16 => Word(extension),
-            Short => (extensionAddress + 1 + (uint)(sbyte)extension[0]) & AddressMask,
-            Near => (extensionAddress + 2 + (uint)(short)Word(extension)) & AddressMask,
-            Far => (((uint)Word(extension[2..]) << 4) + Word(extension)) & AddressMask,
+            Short => (extensionAddress + 1 + (uint)(sbyte)extension[0]) & _addressMask,
+            Near => (extensionAddress + 2 + (uint)(short)Word(extension)) & _addressMask,
+            Far => (((uint)Word(extension[2..]) << 4) + Word(extension)) & _addressMask,
             ByteOperand or WordOperand or SizedByteOperand or SizedWordOperand or Memory => DisplacementSize(bits) switch
             {
                 1 => (ushort)(sbyte)extension[0],
@@ -164,7 +177,7 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
             case WordRegister or OtherWordRegister:
                 Append(buffer, ref length, s_wordRegisters[bits]);
                 break;
-            case Segment:
+            case Segment or LoadedSegment:
                 Append(buffer, ref length, s_segments[bits]);
                 break;
             case ByteAddress or WordAddress:
@@ -184,7 +197,7 @@ public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
                 AppendHex(buffer, ref length, Word(extension), 4);
                 break;
             case Short or Near:
-                AppendHex(buffer, ref length, Decode(fieldClass, bits, extension, extensionAddress), AddressDigits);
+                AppendHex(buffer, ref length, Decode(fieldClass, bits, extension, extensionAddress), _addressBits / 4);
                 break;
             case Far:
                 AppendHex(buffer, ref length, Word(extension[2..]), 4);

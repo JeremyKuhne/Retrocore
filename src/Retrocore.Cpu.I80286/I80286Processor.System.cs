@@ -107,11 +107,7 @@ public sealed partial class I80286Processor<TBus>
                 return;
             case 6:
                 if (!CheckMostPrivileged() || !ReadOperand(word: true, out ushort loaded)) { return; }
-
-                // Only RESET leaves protected mode.
-                _state.Registers.Status = (I80286MachineStatus)(loaded & ~FixedStatus)
-                    | _state.Registers.Status & I80286MachineStatus.ProtectionEnable;
-
+                SetMachineStatus(loaded);
                 Finish(OperandIsRegister ? 3 : 2);
                 return;
             default:
@@ -119,6 +115,11 @@ public sealed partial class I80286Processor<TBus>
                 return;
         }
     }
+
+    // Only RESET leaves protected mode.
+    private void SetMachineStatus(ushort value) =>
+        _state.Registers.Status = (I80286MachineStatus)(value & ~FixedStatus)
+            | _state.Registers.Status & I80286MachineStatus.ProtectionEnable;
 
     // Moves a table register's six bytes, of which the last means nothing: it is stored as $FF.
     private void MoveTableRegister(int operation)

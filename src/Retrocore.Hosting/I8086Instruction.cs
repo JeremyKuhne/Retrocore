@@ -24,14 +24,26 @@ internal readonly record struct I8086Instruction(byte Opcode, byte Operand, int 
     /// <param name="segment">Its code segment.</param>
     /// <param name="offset">Its offset, where its prefixes begin.</param>
     /// <returns>The instruction.</returns>
-    internal static I8086Instruction At(IDebugMemory memory, ushort segment, ushort offset)
+    internal static I8086Instruction At(IDebugMemory memory, ushort segment, ushort offset) =>
+        At(memory, (uint)segment << 4, I8086Frames.AddressMask, offset);
+
+    /// <summary>
+    ///  Reads the instruction at an address of a code segment with another base than its selector's, as an 80286's in
+    ///  protected mode has.
+    /// </summary>
+    /// <param name="memory">The memory.</param>
+    /// <param name="codeBase">The code segment's first address.</param>
+    /// <param name="mask">The mask of the address lines.</param>
+    /// <param name="offset">The instruction's offset, where its prefixes begin.</param>
+    /// <returns>The instruction.</returns>
+    internal static I8086Instruction At(IDebugMemory memory, uint codeBase, uint mask, ushort offset)
     {
         int prefixes = 0;
         byte opcode = Next(0);
         while (prefixes < MostPrefixes && IsPrefix(opcode)) { opcode = Next(++prefixes); }
         return new(opcode, Next(prefixes + 1), prefixes);
 
-        byte Next(int index) => memory.Peek(I8086Frames.Address(segment, (ushort)(offset + index)));
+        byte Next(int index) => memory.Peek((codeBase + (ushort)(offset + index)) & mask);
     }
 
     /// <summary>

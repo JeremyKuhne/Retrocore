@@ -1,0 +1,232 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Pc;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+internal sealed partial class AtDebugTarget
+{
+    /// <summary>
+    ///  The launch's <c>model</c> that is a PC AT, of the machine <c>ibmpc</c>.
+    /// </summary>
+    internal const string Model = "5170";
+
+    // The BIOS's RESET_FLAG, what Ctrl+Alt+Del puts there.
+    private const uint ResetFlagAddress = 0x472;
+    private const int WarmReset = 0x1234;
+
+    // The dumps by MAME's names, the even addresses' first: the 6 MHz AT's BIOSes, the newer one first, and the 8 MHz
+    // one's.
+    private static readonly AtRomPair[] s_slow =
+    [
+        new("ibm5170", "6480090.u27", "6480091.u47", "06/10/85"),
+        new("ibm5170", "6181028.u27", "6181029.u47", "01/10/84")
+    ];
+
+    private static readonly AtRomPair[] s_fast = [new("ibm5170a", "62x0820.u27", "62x0821.u47", "11/15/85")];
+
+    /// <summary>
+    ///  Builds a PC AT from a launch's arguments: the <c>processorMegahertz</c>, <c>6</c> (the default) or <c>8</c>,
+    ///  each with its own BIOS, the memory in <c>ramKilobytes</c>, <c>256</c>, <c>512</c> or <c>640</c> (the default),
+    ///  and above the first megabyte in <c>extendedKilobytes</c>, <c>0</c> (the default) to <c>14848</c> in steps of
+    ///  512, the <c>displayAdapter</c>, <c>egaKilobytes</c>, <c>monitor</c> and <c>sound</c> as
+    ///  <see cref="PcDebugTarget.Launch"/> takes them, the <c>floppyDrives</c>, one or two of <c>1200</c> and
+    ///  <c>360</c> with a comma between, or <c>auto</c> (the default), one of each, the diskettes in <c>disks</c>, the
+    ///  fixed disks' images in <c>hardDisks</c>, up to two, and <c>fastDisk</c> false to run them all at their own
+    ///  speed.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The ROMs are the BIOS of MAME's <c>ibm5170</c> set, or of its <c>ibm5170a</c> set at 8 MHz, and the display
+    ///   adapter's, found as <see cref="PcDebugTarget.Launch"/> finds the PC's.
+    ///  </para>
+    /// </remarks>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The target, at power-on and not yet run.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
+    internal static AtDebugTarget Launch(JsonObject args)
+    {
+        string?[] disks = args.ImagePaths("disks", "PC-DOS.img");
+        string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
+        AtOptions options = new()
+        {
+            ClockHertz = MegahertzOf(args) * 1_000_000,
+            RamKilobytes = RamOf(args),
+            ExtendedKilobytes = ExtendedOf(args),
+            Drives = DrivesOf(args.String("floppyDrives")),
+            Adapter = PcLaunch.AdapterOf(args),
+            EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
+            EgaMonitor = PcLaunch.MonitorOf(args)
+        };
+
+        if (disks.Length > options.Drives.Count)
+        {
+            throw new ArgumentException($"There are {disks.Length} disks for {options.Drives.Count} floppy drives.");
+        }
+
+        (AtRoms roms, string bios) = Roms(args, options.Adapter);
+        AtMachine machine = new(roms, options);
+        AtDebugTarget target = new(machine, bios) { FastDisk = args.Bool("fastDisk") ?? true };
+        for (int index = 0; index < disks.Length; index++)
+        {
+            if (disks[index] is { } disk)
+            {
+                FloppyMedia.Insert(machine.Bus.Diskettes.Slots[index], disk, FloppyFamily.Pc);
+            }
+        }
+
+        IReadOnlyList<AtFixedDisk> places = machine.Bus.FixedDisks.Drives;
+        if (hardDisks.Length > places.Count)
+        {
+            throw new ArgumentException($"The PC AT's adapter takes {places.Count} hard disks, not {hardDisks.Length}.");
+        }
+
+        for (int index = 0; index < hardDisks.Length; index++)
+        {
+            if (hardDisks[index] is { } disk) { HardDiskMedia.Insert(places[index], disk); }
+        }
+
+        target.SetSound(args.String("sound") ?? "speaker");
+        return target;
+    }
+
+    /// <summary>
+    ///  Gets whether a launch of the machine <c>ibmpc</c> asks for a PC AT.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool IsAskedFor(JsonObject args) => args.String("model") == Model;
+
+    /// <summary>
+    ///  What a launch's ROMs lack, or <see langword="null"/> when they are there.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The message, without its full stop.</returns>
+    internal static string? MissingRoms(JsonObject args)
+    {
+        try
+        {
+            Roms(args, PcLaunch.AdapterOf(args));
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
+    private static int MegahertzOf(JsonObject args)
+    {
+        int megahertz = args.Int("processorMegahertz") ?? 6;
+        return megahertz is 6 or 8
+            ? megahertz
+            : throw new ArgumentException($"processorMegahertz is 6 or 8, not {megahertz}.");
+    }
+
+    private static int RamOf(JsonObject args)
+    {
+        int kilobytes = args.Int("ramKilobytes") ?? 640;
+        return kilobytes is 256 or 512 or 640
+            ? kilobytes
+            : throw new ArgumentException($"A PC AT's ramKilobytes is 256, 512 or 640, not {kilobytes}.");
+    }
+
+    private static int ExtendedOf(JsonObject args)
+    {
+        int kilobytes = args.Int("extendedKilobytes") ?? 0;
+        return kilobytes is >= 0 and <= AtOptions.MostExtendedKilobytes && kilobytes % 512 == 0
+            ? kilobytes
+            : throw new ArgumentException(
+                $"extendedKilobytes is 0 to {AtOptions.MostExtendedKilobytes} in steps of 512, not {kilobytes}.");
+    }
+
+    private static AtDriveKind[] DrivesOf(string? given)
+    {
+        if (given is null or "" or "auto") { return [AtDriveKind.HighCapacity, AtDriveKind.DoubleSided]; }
+        string[] names = given.Split(',', StringSplitOptions.TrimEntries);
+        return names.Length > 2
+            ? throw new ArgumentException($"A PC AT has one or two floppy drives, not {names.Length}.")
+            : [.. names.Select(static name => name switch
+            {
+                "1200" => AtDriveKind.HighCapacity,
+                "360" => AtDriveKind.DoubleSided,
+                _ => throw new ArgumentException($"A PC AT's floppy drive is 1200 or 360, not \"{name}\".")
+            })];
+    }
+
+    private static (AtRoms Roms, string Bios) Roms(JsonObject args, PcAdapter adapter)
+    {
+        bool isEga = adapter == PcAdapter.Ega;
+        AtRomPair[] pairs = MegahertzOf(args) == 8 ? s_fast : s_slow;
+        (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
+        string set = pairs[0].Set;
+        ((AtRoms, string) found, _) = LaunchRoms.Choose(
+            args,
+            PcLaunch.RomVariable,
+            PcLaunch.RomFolder,
+            directory => LaunchRoms.Load(
+                () =>
+                {
+                    AtRomPair pair = Array.Find(pairs, pair => File.Exists(PcLaunch.Chip(directory, set, pair.Even)))
+                        ?? pairs[0];
+
+                    byte[] card = File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName));
+                    AtRoms roms = new(
+                        File.ReadAllBytes(PcLaunch.Chip(directory, set, pair.Even)),
+                        File.ReadAllBytes(PcLaunch.Chip(directory, set, pair.Odd)),
+                        isEga ? [] : card,
+                        isEga ? card : []);
+
+                    return (roms, pair.Date);
+                },
+                $"MAME's {set} and {cardSet} sets unzipped, each in its folder or both alone"),
+            () => throw new MissingRomsException(
+                $"The IBM PC AT needs its ROMs, MAME's {set} and {cardSet} sets, as the SDK has no build of them: set "
+                    + $"romDirectory or {PcLaunch.RomVariable} to a folder with {pairs[0].Even}, {pairs[0].Odd} and "
+                    + $"{cardName}, or with folders {set} and {cardSet} that have them."));
+
+        return found;
+    }
+
+    /// <summary>
+    ///  Gets the seconds that <see cref="Boot"/> takes to get past the BIOS's tests, to where it looks for a disk.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The BIOS clears and counts the memory above the first megabyte then too, about three quarters of a second a
+    ///   megabyte at 6 MHz.
+    ///  </para>
+    /// </remarks>
+    internal double ReadySeconds =>
+        (_machine.Ega is null ? 13 : 15) + (0.8 * _machine.Bus.ExtendedRam.Length / 0x10_0000);
+
+    /// <summary>
+    ///  Runs the machine in emulated time, before a program loads, so the BIOS sets up its vectors and the screen. It
+    ///  leaves the memory test out, as after Ctrl+Alt+Del.
+    /// </summary>
+    /// <param name="seconds">The emulated seconds.</param>
+    /// <exception cref="ArgumentException">The processor has halted, and nothing ends its wait.</exception>
+    internal void Boot(double seconds)
+    {
+        if (seconds <= 0) { return; }
+        Poke(ResetFlagAddress, WarmReset & 0xFF);
+        Poke(ResetFlagAddress + 1, WarmReset >> 8);
+        RunCycles((int)(seconds * _machine.ClockHertz));
+
+        // The program counter can't be set in an instruction or in a HLT, whose end the timer's interrupt brings.
+        int most = _machine.ClockHertz;
+        while (!(IsInstructionBoundary && _machine.Processor.IsInstructionBoundary) && most-- > 0)
+        {
+            _machine.StepCycle();
+        }
+
+        Stepper.Forget();
+        if (!_machine.Processor.IsInstructionBoundary)
+        {
+            throw new ArgumentException("The BIOS halted the 80286 before the program was loaded.");
+        }
+    }
+}

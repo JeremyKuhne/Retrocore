@@ -70,7 +70,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
                 "An AT has 256, 512 or 640 KB of RAM below the display adapter.");
         }
 
-        if (options.ExtendedKilobytes is < 0 or > 14_848 || options.ExtendedKilobytes % 512 != 0)
+        if (options.ExtendedKilobytes is < 0 or > AtOptions.MostExtendedKilobytes || options.ExtendedKilobytes % 512 != 0)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(options),

@@ -57,6 +57,8 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
                 : ["atari", "mydos"],
             "atarist" => ["atarist", "atarist-360"],
             "msx" => ["msx", "msx-360"],
+            // The AT's High Capacity Diskette Drive reads the PC's disks too, but what it writes on them a PC may not read.
+            "ibmpc" when info.Description.Contains("1.2 MB", StringComparison.Ordinal) => ["msdos-1200", "msdos"],
             "ibmpc" => ["msdos", "msdos-180", "msdos-320", "msdos-160"],
             "tandy1000" => info.FloppySize == FloppySize.Inch35 ? ["msdos-720"] : ["msdos", "msdos-180", "msdos-320", "msdos-160"],
             "bbc" => ["acorn"],

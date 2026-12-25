@@ -67,6 +67,11 @@ public sealed class AtMachine
     public I80286Processor<AtBus> Processor { get; }
 
     /// <summary>
+    ///  Gets the processor's clock in hertz.
+    /// </summary>
+    public int ClockHertz => _clockHertz;
+
+    /// <summary>
     ///  Gets the picture of the display adapter, <see cref="Cga"/> or <see cref="Ega"/>.
     /// </summary>
     public IVideoSource Video { get; }

@@ -3,7 +3,7 @@
 The IBM Personal Computer, the 5150 of 1981: a 4.77 MHz 8088 with up to 640 KB of memory, Cassette BASIC in ROM, up to
 four diskette drives, and a color/graphics (CGA) or an enhanced graphics adapter (EGA).
 [`PcMachine`](../src/Retrocore.Machines.Pc/PcMachine.cs) runs it. It starts Cassette BASIC, and PC DOS 1.0 to 3.3 from
-a diskette.
+a diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
 
 ## The ROMs
 
@@ -19,7 +19,7 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 
 ## Launching
 
-`"machine": "ibmpc"` starts it, as Start Machine and the Desktop's machine list do.
+`"machine": "ibmpc"`, with `"model": "5150"` or none, starts it, as Start Machine and the Desktop's machine list do.
 
 | Option | What it does |
 | --- | --- |
@@ -185,7 +185,6 @@ dark bands above and below; the 200-line modes have two.
 In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where each came from.
 
 - *IBM Personal Computer Technical Reference*, April 1983 (1502234): the boards, the BIOS's listing and schematics
-- *IBM Personal Computer AT Technical Reference*, March 1984 (1502494)
 - *IBM Options and Adapters Technical Reference*: the CGA, the diskette adapters and drives, and in volume 2 the EGA
   with its schematics and its BIOS's listing
 - *IBM DOS Technical Reference*, February 1985 (6138536): DOS 2.10 to 3.10's functions, for `msdos` projects

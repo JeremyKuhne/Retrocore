@@ -15,7 +15,8 @@
 # - MOV can't load CS.
 #
 # The opcodes that the manual doesn't list and the processor runs all the same are at the end, as undocumented. F1, which
-# does nothing, is left out. The others take interrupt 6, and don't decode.
+# does nothing, and LOADALL (0F 05), which the core doesn't have, are left out. The others take interrupt 6, and don't
+# decode.
 
 [isa]
 endian little

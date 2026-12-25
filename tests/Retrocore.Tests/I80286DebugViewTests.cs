@@ -99,7 +99,7 @@ public class I80286DebugViewTests
     }
 
     /// <summary>
-    ///  HLT waits, and the registers can't be set until an interrupt ends it.
+    ///  HLT waits, and the registers can't be set meanwhile.
     /// </summary>
     [TestMethod]
     public void StatusFollowsTheProcessor()

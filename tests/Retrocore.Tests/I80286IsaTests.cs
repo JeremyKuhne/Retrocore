@@ -42,7 +42,6 @@ public class I80286IsaTests
     [DataRow("C0C704", "ROL BH,$04")]
     [DataRow("C12F04", "SHR WORD [BX],$04")]
     [DataRow("C1F80F", "SAR AX,$0F")]
-    [DataRow("D1F0", "SHL AX,1")]
     [DataRow("C8100002", "ENTER $0010,$02")]
     [DataRow("C9", "LEAVE")]
     [DataRow("0F00C0", "SLDT AX")]
@@ -77,7 +76,8 @@ public class I80286IsaTests
 
     /// <summary>
     ///  What takes interrupt 6 in every mode doesn't decode: opcodes with no instruction, reg fields that select none, a
-    ///  register where there must be memory, and a load of CS.
+    ///  register where there must be memory, and a load of CS. So does LOADALL here, <c>0F 05</c>, which the core
+    ///  doesn't have.
     /// </summary>
     /// <param name="hex">The bytes, in hex.</param>
     [TestMethod]

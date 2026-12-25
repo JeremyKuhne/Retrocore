@@ -1012,14 +1012,14 @@ The 80286's operands are [the 8086's](#8086-operands), and its addresses have 24
 names:
 
 - Shifts and rotates take a count as well as `1` and `CL`, as `SHL AX,4`.
-- `PUSH` takes an immediate. `PUSHA` pushes every general word register, `POPA` pops them, except `SP`, and `ENTER bytes,level` and `LEAVE` make and
-  drop a stack frame.
+- `PUSH` takes an immediate. `PUSHA` pushes every general word register, and `POPA` pops them, except `SP`.
+  `ENTER bytes,level` and `LEAVE` make and drop a stack frame.
 - `IMUL AX,[Width],10` multiplies by an immediate. Where the register is multiplied itself, both are written, as
   `IMUL AX,AX,10`.
 - `PUSH` and `IMUL` use the short form, which extends a byte's sign, for a number from -128 to 127, as `ADD` does.
 - `INSB`, `INSW`, `OUTSB` and `OUTSW` are the string instructions for ports, and `BOUND BX,[Limits]` checks an index.
-- Protected mode, and going to it, has `LGDT`, `SGDT`, `LIDT`, `SIDT`, `LLDT`, `SLDT`, `LTR`, `STR`, `LMSW`, `SMSW`, `CLTS`, `LAR`, `LSL`,
-  `VERR`, `VERW` and `ARPL`.
+- `LGDT`, `SGDT`, `LIDT`, `SIDT`, `LMSW`, `SMSW` and `CLTS` run in either mode, and `LLDT`, `SLDT`, `LTR`, `STR`, `LAR`,
+  `LSL`, `VERR`, `VERW` and `ARPL` in protected mode only.
 - In protected mode a far address is a selector and an offset. The assembler writes both words as they are, so the
   offset is a plain number or a label whose segment's base is subtracted.
 

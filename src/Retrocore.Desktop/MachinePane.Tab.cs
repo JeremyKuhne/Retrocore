@@ -35,7 +35,8 @@ internal sealed partial class MachinePane
     // The hardware rows the other sections, the header and the status bar show.
     private static readonly HashSet<string> s_elsewhere =
     [
-        "model", "joysticks", "gamePort", "koalaPad", "auxiliary", "cartridge", "cassette", "cassette1", "cassette2", "tpdd",
+        "model", "joysticks", "gamePort", "koalaPad", "auxiliary", "cartridge", "cartridge2", "cassette", "cassette1",
+        "cassette2", "tpdd",
     ];
 
     private AddExpansionPanel? _adding;

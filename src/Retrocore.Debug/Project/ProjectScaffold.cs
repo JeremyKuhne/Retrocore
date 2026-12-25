@@ -243,6 +243,7 @@ internal static class ProjectScaffold
         "level2" => "a SYSTEM tape",
         "trsdos" => "a /CMD file on its DOS's disk",
         "cpm" => "a .COM file on its CP/M disk",
+        "msdos" => "a .COM file on its DOS's disk",
         "colorbasic" => "a cassette that CLOADM loads",
         "diskbasic" => "a BIN file on an RS-DOS disk",
         _ => "a program the debugger loads"

@@ -2747,7 +2747,7 @@
                   "The Coleco Adam: a Z80, SmartWriter and EOS (revision 57), 64 KB, the TMS9928A, the SN76489A, ADAMnet's master and keyboard 6801s, the printer, the Digital Data Pack drive and two disk drives where their sets are there, and two controllers, on MAME's adam and adam_kb sets (and adam_prn, adam_ddp and adam_fdc) or the SDK's build of every chip, with the printer and all its drives (see romDirectory); it starts SmartWriter, or a cartridge's game, and types on its keyboard.",
                   "The Xerox Alto II, or with model alto1 the Alto I: its microcoded processor running the SDK's ROM microcode, 256K words (the XM, four banks of 64K) and Mesa's emulator on the Alto II (controlStore picks its ROMs and control RAM), 64K words on the Alto I, the 606x808 bitmap display, the keyboard, a three-button mouse, the five-key keyset (Home and the arrows) and two Diablo Model 31 drives or one Model 44 (diabloModel), the Ethernet when ethernet asks for it and Trident drives when tridentDrives or hardDisks does; it boots the pack in disks[0], or what bootKeys picks, as the boot button does.",
                   "The TI-99/4A: a TMS 9900, the console ROM and GROMs, 256 bytes of scratchpad, the TMS9918A, the SN76489 and the keyboard, on MAME's ti99_4a set from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract, else the SDK's build of it (for the 99/4, model 99-4, MAME's ti99_4 set, else the SDK's build of it); typed characters press its keys.",
-                  "An MSX (model picks which): Spectravideo's SVI-728, with a Z80, the BIOS and MSX BASIC 1.0, 64 KB, the TMS9918A, the AY-3-8910, a cassette port, a cartridge slot, two joystick ports, a printer port and two disk drives with disks or diskController, on MAME's svi728 set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract, or the SDK's build of it; or Philips's NMS 8250, an MSX2, with MSX BASIC 2.1, 128 KB, the V9938, a clock and its disk drives built in, on MAME's nms8250 set from the same places; typed characters press its keys.",
+                  "An MSX (model picks which): Spectravideo's SVI-728, with a Z80, the BIOS and MSX BASIC 1.0, 64 KB, the TMS9918A, the AY-3-8910, a cassette port, a cartridge slot, two joystick ports, a printer port and two disk drives with disks or diskController, on MAME's svi728 set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract, or the SDK's build of it; or Philips's NMS 8250, an MSX2, with MSX BASIC 2.1, 128 KB, the V9938, a second cartridge slot, a clock and its disk drives built in, on MAME's nms8250 set from the same places; typed characters press its keys.",
                   "The IBM PC, the 5150 of 1981: an 8088 at 4.77 MHz, a Color/Graphics Monitor Adapter or an Enhanced Graphics Adapter (displayAdapter), the speaker and up to four 360K diskette drives, on MAME's ibm5150 set and cga's or ega's from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract, which it needs (the SDK has no source for them); it boots PC DOS from disks, starts Cassette BASIC without one, and the screen's keys are its own, held while they are down.",
                   "The Tandy 1000 or 1000 SX (model picks which): an 8088 at 4.77 MHz, or 7.16 on the SX, CGA's modes with 16 colors at 160x200 and 320x200 and four at 640x200, the SN76489's three tones and noise, one or two floppy drives, two joysticks and a printer port, on MAME's t1000 or t1000sx set from romDirectory, RETROCORE_TANDY1000_ROMS or the cache's tandy1000-roms/extract, which it needs (the SDK has no source for it); it boots MS-DOS from disks, and the screen's keys are its own, held while they are down.",
                   "The Apple IIgs: a 65C816 at 2.8 MHz, Super Hi-Res, the Ensoniq 5503, the Apple Desktop Bus keyboard and mouse, two 3.5-inch and two 5.25-inch drives and the IIe's slots, on MAME's apple2gsr1, apple2gs or apple2gsr0 set or the SDK's build of the first two (see roms and romDirectory); model says which ROM (rom01 by default).",
@@ -4383,6 +4383,42 @@
                 "default": "auto",
                 "description": "MSX: the board of the launch's cartridge, which its image doesn't name, for one whose program auto takes for another's."
               },
+              "cartridge2": {
+                "type": "string",
+                "description": "MSX: a cartridge's ROM image for the second slot of the NMS 8250, as cartridge is for the first."
+              },
+              "cartridge2Ram": {
+                "type": "string",
+                "description": "MSX: a file that keeps the RAM of cartridge2 between sessions, as cartridgeRam does the first's."
+              },
+              "cartridge2Board": {
+                "enum": [
+                  "auto",
+                  "standard",
+                  "konami",
+                  "konami-scc",
+                  "ascii8",
+                  "ascii8-ram",
+                  "ascii16",
+                  "ascii16-ram",
+                  "game-master-2",
+                  "r-type"
+                ],
+                "enumDescriptions": [
+                  "The board that the image's size and its program's writes tell.",
+                  "ROM alone, up to 64 KB.",
+                  "Konami's board without a sound chip: 8 KB banks.",
+                  "Konami's board with the SCC sound chip: 8 KB banks.",
+                  "ASCII's board with 8 KB banks.",
+                  "ASCII's board with 8 KB banks and 8 KB of battery-backed RAM.",
+                  "ASCII's board with 16 KB banks.",
+                  "ASCII's board with 16 KB banks and 2 KB of battery-backed RAM.",
+                  "Konami's Game Master 2: 8 KB banks and 8 KB of battery-backed RAM.",
+                  "Irem's R-Type: 16 KB banks."
+                ],
+                "default": "auto",
+                "description": "MSX: the same as cartridgeBoard, for cartridge2."
+              },
               "cartridgeUltimax": {
                 "type": "boolean",
                 "description": "64: whether a raw 4K or 8K cartridge (not a .crt) is an Ultimax one, its ROM at $E000 in the kernal's place, rather than 8K at $8000."
@@ -4399,7 +4435,7 @@
                     }
                   }
                 ],
-                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Dragon: a ROM image of up to 16 KB, or a .dgn file, in place of a disk controller. Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC (the 1200XL has none): basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. Atari ST: a ROM image of up to 128 KB, high byte first, at $FA0000, where TOS looks for one as it starts. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. MSX: a ROM image, at the address its header says, or over 64 KB on the board its program tells, unless cartridgeBoard names it, which the BIOS starts. TI-99/4A: a .rpk package, whose layout names its board (standard, paged, minimem, super, mbx, paged379i, paged378, paged377, pagedcru or gromemu), or the cartridge ROM's image from >6000, with its GROMs in cartridgeGroms: over 8 KB, up to 2 MB of 8 KB banks selected by writes to >6000, >6002 and so on, in the opposite order when its name ends in 9.bin or 3.bin (up to 128 KB). Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except a TI-99/4A or MSX cartridge's RAM in cartridgeRam."
+                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Dragon: a ROM image of up to 16 KB, or a .dgn file, in place of a disk controller. Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC (the 1200XL has none): basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. Atari ST: a ROM image of up to 128 KB, high byte first, at $FA0000, where TOS looks for one as it starts. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. MSX: a ROM image, at the address its header says, or over 64 KB on the board its program tells, unless cartridgeBoard names it, which the BIOS starts. TI-99/4A: a .rpk package, whose layout names its board (standard, paged, minimem, super, mbx, paged379i, paged378, paged377, pagedcru or gromemu), or the cartridge ROM's image from >6000, with its GROMs in cartridgeGroms: over 8 KB, up to 2 MB of 8 KB banks selected by writes to >6000, >6002 and so on, in the opposite order when its name ends in 9.bin or 3.bin (up to 128 KB). Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except a TI-99/4A or MSX cartridge's RAM in cartridgeRam or cartridge2Ram."
               },
               "rightCartridge": {
                 "type": "string",

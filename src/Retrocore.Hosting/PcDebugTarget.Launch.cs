@@ -208,23 +208,34 @@ internal sealed partial class PcDebugTarget
     internal void Boot(double seconds)
     {
         if (seconds <= 0) { return; }
+        ulong end = CycleCount + (ulong)(seconds * PcTiming.ClockHertz);
+        PassMemoryTest(end);
+        while (CycleCount < end) { _machine.StepCycle(); }
+        while (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted) { _machine.StepCycle(); }
+        Stepper.Forget();
+    }
+
+    /// <summary>
+    ///  Runs the machine from power-on to where its BIOS chooses whether to test the memory, and has it leave the test
+    ///  out, as <see cref="Boot"/> says.
+    /// </summary>
+    internal void PassMemoryTest() => PassMemoryTest(CycleCount + (ulong)(ReadySeconds * PcTiming.ClockHertz));
+
+    private void PassMemoryTest(ulong end)
+    {
         Poke(ResetFlagAddress, WarmReset & 0xFF);
         Poke(ResetFlagAddress + 1, WarmReset >> 8);
-        ulong end = CycleCount + (ulong)(seconds * PcTiming.ClockHertz);
-        bool checks = Peek(MemoryTestCheck) == 0x81 && Peek(MemoryTestCheck + 1) == 0xFD;
+        if (Peek(MemoryTestCheck) != 0x81 || Peek(MemoryTestCheck + 1) != 0xFD) { return; }
         while (CycleCount < end)
         {
-            if (checks && IsInstructionBoundary && ProgramCounter == MemoryTestCheck)
+            if (IsInstructionBoundary && ProgramCounter == MemoryTestCheck)
             {
                 _machine.Processor.Registers = _machine.Processor.Registers with { BP = WarmReset };
-                checks = false;
+                return;
             }
 
             _machine.StepCycle();
         }
-
-        while (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted) { _machine.StepCycle(); }
-        Stepper.Forget();
     }
 
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>

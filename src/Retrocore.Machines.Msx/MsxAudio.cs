@@ -70,13 +70,15 @@ public sealed class MsxAudio
     /// </summary>
     /// <param name="soundBit">The 8255's software sound bit.</param>
     /// <param name="cartridge">The cartridge's sound chip, or null for none.</param>
-    internal void Tick(bool soundBit, K051649? cartridge)
+    /// <param name="second">The second cartridge's, or null for none.</param>
+    internal void Tick(bool soundBit, K051649? cartridge, K051649? second)
     {
         _half = !_half;
         if (_half) { Chip.Tick(); }
         cartridge?.Tick();
+        second?.Tick();
         _pcm.Tick(_pcm.Listening
-            ? Chip.Output + (soundBit ? ClickLevel : 0) + ((cartridge?.Output ?? 0) * CartridgeLevel)
+            ? Chip.Output + (soundBit ? ClickLevel : 0) + (((cartridge?.Output ?? 0) + (second?.Output ?? 0)) * CartridgeLevel)
             : 0);
     }
 }

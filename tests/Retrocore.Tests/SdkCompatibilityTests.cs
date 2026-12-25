@@ -95,6 +95,8 @@ public sealed class SdkCompatibilityTests
         ("coco1", "diskbasic", "cpu machine"),
         ("coco2", "diskbasic", "cpu machine"),
         ("coco3", "diskbasic", "cpu machine"),
+        ("ibmpc", "msdos", "cpu machine"),
+        ("tandy1000", "msdos", "cpu machine"),
     ];
 
     // The constants the test adds to each target's source to ask which of the SDK's macros its headers define.

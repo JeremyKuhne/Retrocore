@@ -31,6 +31,11 @@ public enum MsxMemoryArea
     Cartridge,
 
     /// <summary>
+    ///  The second cartridge, in the NMS 8250's slot 2.
+    /// </summary>
+    Cartridge2,
+
+    /// <summary>
     ///  The disk interface's ROM and registers, on the expansion bus, the SVI-728's slot 3, or in the NMS 8250's slot
     ///  3-3.
     /// </summary>

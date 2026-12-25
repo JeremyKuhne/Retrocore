@@ -6,14 +6,14 @@ namespace Retrocore.Machines.Chips;
 
 // The screen modes. A table's registers give the high bits of its addresses, and the low bits the data book has as 1
 // are a mask: a 0 there keeps that address bit 0.
-public sealed partial class V9938
+public partial class V9938
 {
     private const int AllBits = VideoMemorySize - 1;
 
     // The text modes' picture starts nine dots into the other modes'.
     private const int TextMargin = (TextStartClock - PictureStartClock) / 2;
 
-    private int NameTable => ((_registers[2] << 10) | 0x3FF) & AllBits;
+    private int NameTable => ((NameRegister << 10) | 0x3FF) & AllBits;
 
     private int PatternTable => ((_registers[4] << 11) | 0x7FF) & AllBits;
 
@@ -27,19 +27,7 @@ public sealed partial class V9938
     {
         V9938Mode mode = Mode;
         (ushort evenBackdrop, ushort oddBackdrop) = GetBackdrop(mode);
-        if (evenBackdrop == oddBackdrop)
-        {
-            row.Fill(evenBackdrop);
-        }
-        else
-        {
-            for (int index = 0; index < row.Length; index += 2)
-            {
-                row[index] = evenBackdrop;
-                row[index + 1] = oddBackdrop;
-            }
-        }
-
+        FillBackdrop(row, evenBackdrop, oddBackdrop);
         if (!inPicture || !IsScreenOn) { return; }
 
         // The backdrop shows through color 0.
@@ -49,6 +37,24 @@ public sealed partial class V9938
 
         Span<ushort> picture = row.Slice(Border - (Signed(_registers[18]) * 2), PictureWidth);
         int y = (line + _registers[23]) & 0xFF;
+        bool hasSprites = IsScrolledAcross(mode)
+            ? DrawScrolledAcross(mode, y, picture, colors, evenBackdrop, oddBackdrop)
+            : DrawPicture(mode, y, picture, colors, evenBackdrop, oddBackdrop);
+
+        if (!hasSprites) { return; }
+        DrawSprites(mode, line, picture, updateStatus);
+        if (IsLeftMasked) { FillBackdrop(picture[..MaskedPixels], evenBackdrop, oddBackdrop); }
+    }
+
+    // Draws a line of what a screen mode's tables hold, and gives whether the mode has sprites to go over it.
+    private bool DrawPicture(
+        V9938Mode mode,
+        int y,
+        Span<ushort> picture,
+        ReadOnlySpan<ushort> colors,
+        ushort evenBackdrop,
+        ushort oddBackdrop)
+    {
         switch (mode)
         {
             case V9938Mode.Graphic1:
@@ -61,10 +67,10 @@ public sealed partial class V9938
                 break;
             case V9938Mode.Text1:
                 DrawText1(y, picture, colors);
-                return;
+                return false;
             case V9938Mode.Text2:
                 DrawText2(y, picture, colors);
-                return;
+                return false;
             case V9938Mode.Graphic4:
                 DrawGraphic4(y, picture, colors);
                 break;
@@ -74,14 +80,32 @@ public sealed partial class V9938
             case V9938Mode.Graphic6:
                 DrawGraphic6(y, picture, colors);
                 break;
+            case V9938Mode.Graphic7 when IsYjk:
+                DrawYjk(y, picture, evenBackdrop);
+                break;
             case V9938Mode.Graphic7:
                 DrawGraphic7(y, picture, evenBackdrop);
                 break;
             default:
-                return;
+                return false;
         }
 
-        DrawSprites(mode, line, picture, updateStatus);
+        return true;
+    }
+
+    private static void FillBackdrop(Span<ushort> row, ushort evenBackdrop, ushort oddBackdrop)
+    {
+        if (evenBackdrop == oddBackdrop)
+        {
+            row.Fill(evenBackdrop);
+            return;
+        }
+
+        for (int index = 0; index < row.Length; index += 2)
+        {
+            row[index] = evenBackdrop;
+            row[index + 1] = oddBackdrop;
+        }
     }
 
     // Register 7's color, or two that take turns across the line in GRAPHIC 5.
@@ -183,13 +207,14 @@ public sealed partial class V9938
 
     // Whether the bitmap modes show the even page of the pair register 2 names the odd one of: for part of the time
     // with register 13, and in every first field with register 9's bit 2.
-    private bool ShowsEvenPage => _alternate || ((_registers[9] & 0x04) != 0 && !_drawsSecondField);
+    private bool ShowsEvenPage =>
+        !HasTwoPages && (_alternate || ((_registers[9] & 0x04) != 0 && !_drawsSecondField));
 
     // The address of a bitmap's line: 128 bytes a line and four pages of 32 KB, or 256 and two of 64 KB, whose page bit
     // is register 2's bit 5 too.
     private int BitmapLine(int y, bool wide)
     {
-        int table = wide ? ((_registers[2] << 11) | 0x7FF) & AllBits : NameTable;
+        int table = wide ? ((NameRegister << 11) | 0x7FF) & AllBits : NameTable;
         int line = wide ? 0x1_0000 | (y << 8) : 0x1_8000 | (y << 7);
         if (ShowsEvenPage) { line &= wide ? ~0x1_0000 : ~0x8000; }
         return table & (line | (wide ? 0xFF : 0x7F));

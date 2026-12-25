@@ -107,8 +107,8 @@ asks for a reset ([CartridgeSlots.md](CartridgeSlots.md) has the rules). The VIC
 8-bit Atari's slots, and the Adam's and the TI-99/4A's are filled at launch only. Where a format names unsupported
 cartridge hardware it is refused, and cartridges with volatile RAM or other runtime state remain launch-only, except the
 MSX's, whose banks start again when they go in. That state, except a TI-99/4A or MSX cartridge's battery-backed RAM
-(`cartridgeRam`), is not written back, journalled or offered Undo; flash is not saved either. CoCo disk-controller and
-RS-232 paks are hardware, not ROM-only cartridges.
+(`cartridgeRam` and `cartridge2Ram`), is not written back, journalled or offered Undo; flash is not saved either. CoCo
+disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
 
 ## Media speed
 

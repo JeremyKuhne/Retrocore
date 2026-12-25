@@ -44,6 +44,7 @@ machine list have both.
 | `cartridge` | A `.rom` or `.bin` image of a cartridge's ROM |
 | `cartridgeBoard` | The [board](#cartridges) the cartridge is on, when `auto` (the default) takes it for another |
 | `cartridgeRam` | A file that keeps the cartridge's RAM between sessions, as its battery does |
+| `cartridge2`, `cartridge2Board`, `cartridge2Ram` | The same three for the NMS 8250's second slot |
 | `disks` | Images for drives A and B, which fit the [disk interface](#disks) |
 | `diskController` | `true` fits the disk interface with no disk in it, as the NMS 8250 has it; `false` leaves it out and refuses `disks` |
 | `time` | The NMS 8250's clock's time to start at, such as `1986-09-15T09:30:00`; the PC's by default |
@@ -99,6 +100,9 @@ it goes, so its header decides: `$8000` for one of up to 16 KB that starts there
 and none at its start, or of more than 48 KB, and `$4000` for the rest. A cartridge can go in or out while the machine
 runs; it starts at the next reset ([CartridgeSlots.md](CartridgeSlots.md)).
 
+The NMS 8250 has two slots, `cartridge` and `cartridge2`. The BIOS starts the first slot's program before the second's,
+so a cartridge that works with another, such as Konami's Game Master 2 with one of their games, goes in the first.
+
 An image of more than 64 KB is on a board that shows a part of it at `$4000`-`$BFFF` and switches the parts, the banks,
 when the program writes to certain ROM addresses:
 
@@ -119,10 +123,10 @@ usually write, and looks for the values that select RAM. If a game stops at a bl
 board. A smaller image is taken as `standard`, so one of 64 KB or less that switches banks needs its board named.
 Boards that only one or two games used, such as Cross Blaim's and the Konami Synthesizer's, aren't here.
 
-The RAM holds saved games. Name a file with `cartridgeRam` to keep it: the file is read as the cartridge goes in, if it
-exists, and written as the session ends, at the recovery journal's checkpoints and as the cartridge comes out. It is the
-launch's cartridge's alone. Another one put in while the machine runs has RAM only until it comes out or the machine
-stops.
+The RAM holds saved games. Name a file with `cartridgeRam` to keep it, and another with `cartridge2Ram` for the second
+slot's: the file is read as the cartridge goes in, if it exists, and written as the session ends, at the recovery
+journal's checkpoints and as the cartridge comes out. It is the launch's cartridge's alone. Another one put in while
+the machine runs has RAM only until it comes out or the machine stops.
 
 The banks' addresses are the ones that the games of each board write. The SCC's test register and the effects of
 changing its registers in the middle of a sample aren't modeled, and nothing says how loud a cartridge is beside the
@@ -230,9 +234,8 @@ journal's checkpoints.
 
 What isn't here is as on the SVI-728.
 
-- **Slots:** 0 is the ROM, at `$0000`-`$7FFF` alone, and 1 the cartridge. 2, the second cartridge slot, is empty. 3 is
-  four more, which the byte at `$FFFF` picks for each 16 KB: 3-0 the extension ROM, 3-2 the RAM and 3-3 the disk
-  interface; 3-1 is empty.
+- **Slots:** 0 is the ROM, at `$0000`-`$7FFF` alone, 1 and 2 the cartridges, and 3 is four more, which
+  the byte at `$FFFF` picks for each 16 KB: 3-0 the extension ROM, 3-2 the RAM and 3-3 the disk interface; 3-1 is empty.
 - **The RAM** is eight segments of 16 KB. Ports `$FC`-`$FF` choose the one that each 16 KB of memory shows.
 - **The video** is a V9938 at ports `$98`-`$9B`, whose light pen, mouse and digitizer inputs aren't here.
 - **The clock** is an RP5C01 at ports `$B4` and `$B5`, which answers while bit 7 of port `$F5` is set.
@@ -250,7 +253,7 @@ rounded clock, which later moves an interrupt by an instruction. With the disk i
 disk, the screens match too. `MsxDiskTests` run MSX-DOS and Disk BASIC, which lists, copies, formats and saves.
 
 `Msx2OracleTests` match MAME's `nms8250` for the first 1.8 seconds, with the V9938 and the clock set to come up as MAME's
-do, and its pictures in every mode. Four of SCREEN 8's sprite colors are the V9938 data book's, not MAME's.
+do, and its pictures in every mode and of two cartridges. Four of SCREEN 8's sprite colors are the V9938 data book's, not MAME's.
 `Msx2RomTests` format, save and copy disks in BASIC and read, set and keep the clock.
 
 `MsxBasicDialectTests` have the ROM itself store and list about 4,000 made-up lines and those of the BASIC programs on

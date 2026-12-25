@@ -109,6 +109,35 @@ public class Msx2OracleTests
         ShouldMatch(Disk(program + "990 GOTO 990\n"), seconds: 40, isText: mode == 0);
     }
 
+    /// <summary>
+    ///  With Konami's Game Master 2 in the first slot and a game of theirs in the second, the screen is MAME's, the Game
+    ///  Master's menu, whose first choice starts the game. The game's alone there is MAME's too.
+    /// </summary>
+    /// <param name="first">The first slot's cartridge in MAME's list, or empty for none.</param>
+    /// <param name="second">The second's.</param>
+    /// <param name="seconds">The emulated seconds until the menu or the title.</param>
+    [TestMethod]
+    [DataRow("gmaster2", "gradius", 24)]
+    [DataRow("", "gradius", 14)]
+    public void CartridgesMatchMame(string first, string second, int seconds)
+    {
+        (MsxRoms roms, MsxDiskInterface disks) = MsxMameTraces.LoadNmsOrSkip();
+        byte[]? firstImage = first.Length == 0 ? null : MsxMameTraces.LoadMediaOrSkip("msx1_cart", first);
+        byte[] secondImage = MsxMameTraces.LoadMediaOrSkip("msx1_cart", second);
+        ColecoMameTraces.SkipWithoutMame();
+        PngImage expected = MsxMameTraces.Screen(seconds, firstImage is null ? null : first, disk: null, System, second);
+        MsxMachine machine = MsxMameTraces.MameStartNms(roms, disks);
+        if (firstImage is not null) { machine.Bus.Cartridge = new(firstImage); }
+        machine.Bus.SecondCartridge = new(secondImage);
+        machine.Run((ulong)seconds * MsxTiming.ClockHertz);
+        Differences(machine.Bus.Video, expected, isText: false).Should().Be(0);
+        if (firstImage is null) { return; }
+        machine.Bus.Typing.Type(' ').Should().BeTrue();
+        machine.Run(10UL * MsxTiming.ClockHertz);
+        PngImage title = MsxMameTraces.Screen(14, cartridge: null, disk: null, System, second);
+        Differences(machine.Bus.Video, title, isText: false).Should().BeLessThan(400, "only the pointer at the choice blinks");
+    }
+
     // A disk whose program Disk BASIC runs as it starts.
     private static byte[] Disk(string program)
     {

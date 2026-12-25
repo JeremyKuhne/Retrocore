@@ -41,9 +41,10 @@ namespace Retrocore.Debug.Project;
 ///   <c>high</c> that the target's areas leave outside the free RAM the program loads in ends with that RAM instead.
 ///  </para>
 ///  <para>
-///   A map for the 8088 gives the <c>segment</c> its program runs in, and every other address is an offset in it. The
-///   program has that one 64K for its code, data and stack, as a <c>.COM</c> program has under MS-DOS, so its labels
-///   are the offsets that its instructions use. A launch loads it at <see cref="Base"/> and its offset. A target's
+///   A map for the 8088 has offsets in its program's segment, which the map gives as <c>segment</c>, or the DOS picks
+///   for an <c>msdos</c> target, whose map gives none and whose <c>memoryMap</c> cannot. The program has that one 64K
+///   for its code, data and stack, as a <c>.COM</c> program has under MS-DOS, so its labels are the offsets that its
+///   instructions use. A <c>bare</c> launch loads it at <see cref="Base"/> and its offset, and that target's
 ///   <c>memoryMap</c> can give another <c>segment</c>.
 ///  </para>
 /// </remarks>
@@ -90,7 +91,7 @@ internal sealed class MemoryMap
 
     /// <summary>
     ///  Gets the 8088's segment the program runs in, which every other address is an offset in, or null on a CPU
-    ///  without segments.
+    ///  without segments and where the DOS picks it.
     /// </summary>
     internal int? Segment { get; }
 
@@ -398,7 +399,7 @@ internal sealed class MemoryMap
         List<string> errors =
         [
             // An offset is a word, so nothing of a program in one segment is past its 64K.
-            .. result.Sections.Where(section => Segment is not null && section.Size > 0 && section.Origin + section.Size > 0x10000)
+            .. result.Sections.Where(section => target.Cpu == ProjectCpu.I8088 && section.Size > 0 && section.Origin + section.Size > 0x10000)
                 .Select(section => $"section {section.Name} ends at ${section.Origin + section.Size - 1:X}, past the 64K segment that the program runs in on target {target.Name}.")
         ];
 

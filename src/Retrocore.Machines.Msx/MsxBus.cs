@@ -85,6 +85,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private readonly Tms9918? _tms9918;
     private readonly V9938? _v9938;
     private readonly MsxCartridgeSlot _cartridgeSlot;
+    private readonly MsxCartridgeSlot? _secondCartridgeSlot;
     private readonly MsxJoystick[] _joysticks = new MsxJoystick[2];
 
     // Whether the 8255 has been written since the reset (IC37), which lets its port A select the slots.
@@ -106,7 +107,16 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Model = model;
         DiskInterface = diskInterface;
         Keyboard = new(model);
-        _cartridgeSlot = new(model == MsxModel.Nms8250 ? NmsCartridgeSlot : CartridgeSlotNumber);
+        if (model == MsxModel.Nms8250)
+        {
+            _cartridgeSlot = new(NmsCartridgeSlot, CartridgeSlotIds.Cartridge, "Cartridge 1");
+            _secondCartridgeSlot = new(NmsSecondCartridgeSlot, CartridgeSlotIds.SecondCartridge, "Cartridge 2");
+        }
+        else
+        {
+            _cartridgeSlot = new(CartridgeSlotNumber, CartridgeSlotIds.Cartridge, "Cartridge");
+        }
+
         _bios = roms.Bios.ToArray();
         _subRom = roms.SubRom.ToArray();
         if (model == MsxModel.Nms8250)
@@ -197,6 +207,21 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ICartridgeSlot<MsxCartridge> CartridgeSlot => _cartridgeSlot;
 
     /// <summary>
+    ///  Gets or sets the cartridge in the NMS 8250's slot 2, or null for none.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The model has no second slot.</exception>
+    public MsxCartridge? SecondCartridge
+    {
+        get => _secondCartridgeSlot?.Current;
+        set => (_secondCartridgeSlot ?? throw NoSecondSlot()).SetDirect(value);
+    }
+
+    /// <summary>
+    ///  Gets the second cartridge slot as a device, or null on a model without one.
+    /// </summary>
+    public ICartridgeSlot<MsxCartridge>? SecondCartridgeSlot => _secondCartridgeSlot;
+
+    /// <summary>
     ///  Gets the disk interface, on the SVI-728's expansion bus or in the NMS 8250's slot 3-3, or null for none.
     /// </summary>
     public MsxDiskInterface? DiskInterface { get; }
@@ -233,10 +258,20 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public void MountCartridgeAtLaunch(CartridgeMount<MsxCartridge> mount) => _cartridgeSlot.MountAtLaunch(mount);
 
     /// <summary>
+    ///  Sets the cartridge a launch chose for the second slot.
+    /// </summary>
+    /// <param name="mount">The cartridge and its source.</param>
+    /// <exception cref="InvalidOperationException">The model has no second slot.</exception>
+    public void MountSecondCartridgeAtLaunch(CartridgeMount<MsxCartridge> mount) =>
+        (_secondCartridgeSlot ?? throw NoSecondSlot()).MountAtLaunch(mount);
+
+    /// <summary>
     ///  Sets a debugger-loaded cartridge overlay, distinct from an image.
     /// </summary>
     /// <param name="cartridge">The program's cartridge.</param>
     public void MountCartridgeOverlay(MsxCartridge cartridge) => _cartridgeSlot.MountOverlay(cartridge);
+
+    private static InvalidOperationException NoSecondSlot() => new("The machine has no second cartridge slot.");
 
     /// <summary>
     ///  Sets a joystick's switches.
@@ -411,7 +446,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         RunVideo();
         int portC = Ppi.PortC;
-        Audio.Tick((portC & 0x80) != 0, Cartridge?.Scc);
+        Audio.Tick((portC & 0x80) != 0, Cartridge?.Scc, SecondCartridge?.Scc);
         PrinterPort.Advance(1);
         DiskInterface?.Chip.Tick();
         if (Typing.IsActive) { Typing.Tick(); }
@@ -429,7 +464,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Resets what the board's reset line reaches, the cartridge's banks among it; the RAM and the video display
+    ///  Resets what the board's reset line reaches, the cartridges' banks among it; the RAM and the video display
     ///  processor's memory keep what they hold. The NMS 8250's line doesn't reach the V9938, whose own reset pin is
     ///  open (its service manual, PDF page 14), nor the mapper's registers.
     /// </summary>
@@ -443,8 +478,10 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         _slotsEnabled = false;
         _strobe = true;
         Cartridge?.Reset();
+        SecondCartridge?.Reset();
         DiskInterface?.Reset();
         _cartridgeSlot.AcknowledgeReset();
+        _secondCartridgeSlot?.AcknowledgeReset();
     }
 
     // The sound chip's port A.

@@ -115,13 +115,15 @@ internal sealed partial class SpectrumDebugTarget
     internal void LeaveMenu()
     {
         SpectrumBus bus = _machine.Bus;
-        if (!bus.Is128 || bus.AreaAt(0) == SpectrumMemoryArea.Cartridge) { return; }
+
+        // Before the ROM has set the menu up there is nothing to leave.
+        if (!bus.Is128 || bus.AreaAt(0) == SpectrumMemoryArea.Cartridge || bus.Read(SavedStack + 1) == 0) { return; }
 
         // The menu's interrupts and calls go through the other ROM, with BASIC's stack or with interrupts off, so it
-        // runs until it is on its own again. Before the ROM has set it up, it isn't, and there is nothing to leave.
-        for (int limit = 2 * bus.Ula.CyclesPerFrame; !InMenu(); limit--)
+        // runs until it is on its own again, or for two frames if it isn't there yet.
+        for (int cycles = 0; !InMenu(); cycles++)
         {
-            if (limit == 0) { return; }
+            if (cycles >= 2 * bus.Ula.CyclesPerFrame && _machine.Processor.IsInstructionBoundary) { return; }
             _machine.StepCycle();
         }
 

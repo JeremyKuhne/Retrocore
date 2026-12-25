@@ -185,17 +185,26 @@ public class PcMachineTests
     }
 
     /// <summary>
-    ///  An access to the display's memory waits from four to nine clocks, as the 16 dots that it can find the adapter in
-    ///  have it, and a fetch from ROM not at all.
+    ///  An access to the display's memory waits for as long as the dots that it can find the adapter in have it, 16 of
+    ///  the color/graphics adapter's and 9 of the monochrome one's, and a fetch from ROM not at all.
     /// </summary>
+    /// <param name="adapter">The display adapter.</param>
+    /// <param name="segment">Its memory's segment.</param>
+    /// <param name="least">The fewest clocks.</param>
+    /// <param name="most">The most clocks.</param>
     [TestMethod]
-    public void DisplayMemoryWaits()
+    [DataRow(PcAdapter.Cga, 0xB800, 4, 9)]
+    [DataRow(PcAdapter.Mda, 0xB000, 3, 5)]
+    public void DisplayMemoryWaits(PcAdapter adapter, int segment, int least, int most)
     {
-        // MOV AX,B800h; MOV DS,AX; then MOV AL,[0] and an odd number of clocks of other work, over and over.
+        // MOV AX,the segment; MOV DS,AX; then MOV AL,[0], ROL AL,CL and INC CL, whose clocks vary, over and over.
         byte[] bios = new byte[PcRoms.BiosSize];
-        new byte[] { 0xB8, 0x00, 0xB8, 0x8E, 0xD8, 0xA0, 0x00, 0x00, 0xD2, 0xC0, 0xF8, 0xEB, 0xF8 }.CopyTo(bios, 0);
+        byte high = (byte)(segment >> 8);
+        byte[] loop = [0xB8, 0x00, high, 0x8E, 0xD8, 0xA0, 0x00, 0x00, 0xD2, 0xC0, 0xFE, 0xC1, 0x90, 0xEB, 0xF6];
+        loop.CopyTo(bios, 0);
         new byte[] { 0xEA, 0x00, 0x00, 0x00, 0xFE }.CopyTo(bios, 0x1FF0);
-        PcMachine machine = new(new(bios, [], new byte[PcRoms.CharacterSize]));
+        PcMachine machine = new(new(bios, [], new byte[PcRoms.CharacterSize]), new() { Adapter = adapter });
+        machine.Mda?.WritePort(0x3B8, 0x01);
         SortedSet<int> waits = [];
         int wait = 0;
         for (int clock = 0; clock < 100_000; clock++)
@@ -215,7 +224,7 @@ public class PcMachineTests
             wait = 0;
         }
 
-        waits.Should().OnlyContain(count => count >= 4 && count <= 9).And.HaveCountGreaterThan(2);
+        waits.Should().OnlyContain(count => count >= least && count <= most).And.HaveCountGreaterThan(2);
     }
 
     /// <summary>
@@ -381,6 +390,39 @@ public class PcMachineTests
         RunUntil(machine, "The IBM Personal Computer Basic");
         machine.Bus.Peek(0x449).Should().Be((byte)mode);
         machine.Bus.Peek(0x487).Should().Be((byte)info);
+    }
+
+    /// <summary>
+    ///  The BIOS finds the printer port, the monochrome adapter's or a Printer Adapter's, and BASIC prints there.
+    /// </summary>
+    /// <param name="adapter">The display adapter.</param>
+    /// <param name="mode">The BIOS's video mode.</param>
+    /// <param name="port">The port that the BIOS finds.</param>
+    [TestMethod]
+    [DataRow(PcAdapter.Mda, 0x07, 0x3BC)]
+    [DataRow(PcAdapter.Cga, 0x03, 0x378)]
+    public void BasicPrints(PcAdapter adapter, int mode, int port)
+    {
+        PcOptions options = new()
+        {
+            RamKilobytes = 64,
+            DriveCount = 0,
+            Adapter = adapter,
+            HasPrinterAdapter = adapter != PcAdapter.Mda
+        };
+
+        PcMachine machine = Start(Roms(), options);
+        RunUntil(machine, "The IBM Personal Computer Basic");
+        machine.Bus.Peek(0x449).Should().Be((byte)mode);
+        (machine.Bus.Peek(0x408) | (machine.Bus.Peek(0x409) << 8)).Should().Be(port);
+        machine.Bus.Peek(0x40A).Should().Be(0x00, "there is no other port");
+        if (machine.Printer?.Port.Device is not { } printer) { throw new AssertFailedException("There is no port."); }
+        machine.Devices.Should().Contain(printer);
+        printer.Watched = true;
+        Type(machine, "LPRINT \"HELLO, 5152\"\r");
+        RunUntil(machine, "Ok");
+        machine.Run(PcTiming.ClockHertz);
+        System.Text.Encoding.ASCII.GetString(printer.TakeWatched()).Should().StartWith("HELLO, 5152\r\n");
     }
 
     // Puts a raw image in a drive: 8 or 9 sectors on each of 40 tracks, on one side or two.

@@ -2750,7 +2750,7 @@
                   "The TI-99/4A: a TMS 9900, the console ROM and GROMs, 256 bytes of scratchpad, the TMS9918A, the SN76489 and the keyboard, on MAME's ti99_4a set from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract, else the SDK's build of it (for the 99/4, model 99-4, MAME's ti99_4 set, else the SDK's build of it); typed characters press its keys.",
                   "An MSX (model picks which): Spectravideo's SVI-728, with a Z80, the BIOS and MSX BASIC 1.0, 64 KB, the TMS9918A, the AY-3-8910, a cassette port, a cartridge slot, two joystick ports, a printer port and two disk drives with disks or diskController, on MAME's svi728 set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract, or the SDK's build of it; or Philips's NMS 8250, an MSX2, with MSX BASIC 2.1, 128 KB, the V9938, a second cartridge slot, a clock and its disk drives built in, on MAME's nms8250 set from the same places; typed characters press its keys.",
                   "Sinclair's ZX Spectrum, 48K or 16K, the ZX Spectrum 128 or the +2 (model picks which): a Z80, Sinclair BASIC, the ULA's 256x192 screen in 8 colors, the loudspeaker, on the 128 and +2 the AY-3-8912, a cassette port, the ZX Interface 2's cartridge slot and a joystick interface, on MAME's spectrum, spec128 or specpls2 set from romDirectory, RETROCORE_SPECTRUM_ROMS or the cache's spectrum-roms/extract; the SDK has no build of their ROMs.",
-                  "The IBM PC, the 5150 of 1981: an 8088 at 4.77 MHz, a Color/Graphics Monitor Adapter or an Enhanced Graphics Adapter (displayAdapter), the speaker and up to four 360K diskette drives, on MAME's ibm5150 set and cga's or ega's from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract, which it needs (the SDK has no source for them); it boots PC DOS from disks, starts Cassette BASIC without one, and the screen's keys are its own, held while they are down. With model 5170 it is the PC AT of 1984: an 80286 at 6 or 8 MHz (processorMegahertz), extended memory (extendedKilobytes), 1.2 MB diskette drives and fixed disks (hardDisks), on MAME's ibm5170 or ibm5170a set.",
+                  "The IBM PC, the 5150 of 1981: an 8088 at 4.77 MHz, a Color/Graphics Monitor Adapter, an Enhanced Graphics Adapter or a Monochrome Display and Printer Adapter (displayAdapter), the speaker and up to four 360K diskette drives, on MAME's ibm5150 set and cga's or ega's from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract, which it needs (the SDK has no source for them); it boots PC DOS from disks, starts Cassette BASIC without one, and the screen's keys are its own, held while they are down. With model 5170 it is the PC AT of 1984: an 80286 at 6 or 8 MHz (processorMegahertz), extended memory (extendedKilobytes), 1.2 MB diskette drives and fixed disks (hardDisks), on MAME's ibm5170 or ibm5170a set.",
                   "The Tandy 1000 or 1000 SX (model picks which): an 8088 at 4.77 MHz, or 7.16 on the SX, CGA's modes with 16 colors at 160x200 and 320x200 and four at 640x200, the SN76489's three tones and noise, one or two floppy drives, two joysticks and a printer port, on MAME's t1000 or t1000sx set from romDirectory, RETROCORE_TANDY1000_ROMS or the cache's tandy1000-roms/extract, which it needs (the SDK has no source for it); it boots MS-DOS from disks, and the screen's keys are its own, held while they are down.",
                   "The Apple IIgs: a 65C816 at 2.8 MHz, Super Hi-Res, the Ensoniq 5503, the Apple Desktop Bus keyboard and mouse, two 3.5-inch and two 5.25-inch drives and the IIe's slots, on MAME's apple2gsr1, apple2gs or apple2gsr0 set or the SDK's build of the first two (see roms and romDirectory); model says which ROM (rom01 by default).",
                   "The older name for apple2, from when only the IIe was emulated."
@@ -3124,11 +3124,13 @@
                 "type": "string",
                 "enum": [
                   "cga",
-                  "ega"
+                  "ega",
+                  "mda"
                 ],
                 "enumDescriptions": [
                   "IBM's Color/Graphics Monitor Adapter: text, 320x200 with 4 colors and 640x200 with 2, on an RGB monitor, a composite one or a television (screen).",
-                  "IBM's Enhanced Graphics Adapter: up to 640x350 with 16 colors of 64, with the monitor that monitor names."
+                  "IBM's Enhanced Graphics Adapter: up to 640x350 with 16 colors of 64, with the monitor that monitor names.",
+                  "IBM's Monochrome Display and Printer Adapter: text of 80 columns and 25 lines on the 5151, with underlining."
                 ],
                 "default": "cga",
                 "description": "IBM PC and PC AT: its display adapter."
@@ -3451,7 +3453,7 @@
                   "A green-phosphor monochrome monitor.",
                   "An amber-phosphor monochrome monitor."
                 ],
-                "description": "The monitor the video is shown on: color on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari, the Atari ST with its color monitor, the ColecoVision, the TI-99/4A, the MSX, the ZX Spectrum, the IBM PC with a color display, the Tandy 1000 and the Apple IIgs, or a white, green or amber monochrome one on any machine (green is the default on the Apple-1, the Model I and the Kaypro II and 4, which have no color, and with the EGA's monochrome display; the PET 2001 is white, and with BASIC 2 green). The display panel's Screen menu changes it, and its choice is kept for later launches on machines that have it."
+                "description": "The monitor the video is shown on: color on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari, the Atari ST with its color monitor, the ColecoVision, the TI-99/4A, the MSX, the ZX Spectrum, the IBM PC with a color display, the Tandy 1000 and the Apple IIgs, or a white, green or amber monochrome one on any machine (green is the default on the Apple-1, the Model I and the Kaypro II and 4, which have no color, and with the IBM PC's monochrome display; the PET 2001 is white, and with BASIC 2 green). The display panel's Screen menu changes it, and its choice is kept for later launches on machines that have it."
               },
               "mouse": {
                 "type": "integer",
@@ -3579,7 +3581,7 @@
                   "Commodore's MPS-803 on the same bus: the MPS-801's commands, printed in both directions."
                 ],
                 "default": "none",
-                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro, an Atari ST, an MSX or a Tandy 1000, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF, an Altair's 88-C700 or an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. A Macintosh's printer port takes only the ImageWriters. The LIF, the 88-C700, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer. A VIC-20, 64 and 128 take only Commodore's printers (mps801, mps802 and mps803), on the serial bus."
+                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro, an Atari ST, an MSX, an IBM PC or PC AT or a Tandy 1000, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF, an Altair's 88-C700 or an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. A Macintosh's printer port takes only the ImageWriters. The LIF, the 88-C700, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer. A VIC-20, 64 and 128 take only Commodore's printers (mps801, mps802 and mps803), on the serial bus."
               },
               "printerUnit": {
                 "type": "integer",

@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Pc;
 public interface IPcCard
 {
     /// <summary>
-    ///  Gets whether the card lets the memory cycle in progress end: I/O CH RDY.
+    ///  Gets whether the card lets the cycle in progress end: I/O CH RDY.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -27,9 +27,9 @@ public interface IPcCard
     bool IsReady { get; }
 
     /// <summary>
-    ///  Gets whether the card asks for an interrupt on the channel's IRQ 2, the line that no part of the PC has.
+    ///  Gets the channel's interrupt lines that the card asks on, a bit to a line: bit 2 for IRQ 2, or bit 7 for IRQ 7.
     /// </summary>
-    bool InterruptRequest => false;
+    int InterruptRequests => 0;
 
     /// <summary>
     ///  Gets what the card has at a memory address.
@@ -75,6 +75,13 @@ public interface IPcCard
     /// <param name="port">The port, of which the channel's cards see ten bits.</param>
     /// <returns>Whether it is.</returns>
     bool HasPort(int port);
+
+    /// <summary>
+    ///  Takes the start of a cycle at one of the card's ports.
+    /// </summary>
+    /// <param name="port">The port.</param>
+    /// <returns>Whether the card holds the cycle, for as long as <see cref="IsReady"/> is false.</returns>
+    bool SelectPort(int port) => false;
 
     /// <summary>
     ///  Reads one of the card's ports.

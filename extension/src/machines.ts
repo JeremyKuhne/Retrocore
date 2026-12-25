@@ -1120,7 +1120,8 @@ const pcAdapter: MachineChoice = {
     label: "Display adapter",
     values: [
         { label: "CGA", detail: "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output", value: "cga" },
-        { label: "EGA", detail: "Enhanced Graphics Adapter: 16 colors at 640x350", value: "ega" }
+        { label: "EGA", detail: "Enhanced Graphics Adapter: 16 colors at 640x350", value: "ega" },
+        { label: "MDA", detail: "Monochrome Display and Printer Adapter: sharp green text", value: "mda" }
     ],
     default: "cga"
 };
@@ -2866,27 +2867,27 @@ export const machines: readonly Machine[] = [
     {
         id: "ibmpc",
         label: "IBM PC",
-        detail: "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
+        detail: "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
         configuration: { machine: "ibmpc" },
         diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
         tapeFormats: [],
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcEgaMonitor, pcEgaMemory, pcDrives, pcSound]
+        choices: [pcRam, pcAdapter, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, which the SDK can't build.
     {
         id: "ibmpcat",
         label: "IBM PC AT",
-        detail: "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA or an EGA, 1.2 MB diskettes, fixed disks and PC DOS",
+        detail: "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
         configuration: { machine: "ibmpc", model: "5170" },
         diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
         tapeFormats: [],
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcEgaMonitor, pcEgaMemory, atDrives, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSound]
     },
     // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
     {

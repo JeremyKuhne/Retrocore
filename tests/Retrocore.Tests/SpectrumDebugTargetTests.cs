@@ -192,7 +192,17 @@ public sealed class SpectrumDebugTargetTests
         using SpectrumDebugTarget target = new(new(model, SpectrumMameTraces.LoadRomsOrSkip(model)));
 
         target.LeaveMenu();
-        target.Machine.Bus.BankRegister.Should().Be(0, "the ROM hasn't run");
+        target.Machine.Clock.Should().Be(0, "the ROM hasn't run");
+
+        // Wherever the ROM is as it starts, a program can be put in its place.
+        for (int tenth = 0; tenth < 12; tenth++)
+        {
+            target.Boot(0.1);
+            target.LeaveMenu();
+            target.Machine.Processor.IsInstructionBoundary.Should().BeTrue();
+        }
+
+        target.Machine.Reset();
         target.Boot(3);
         (target.ReadTextSurface("visibleText")?.Rows[8]).Should().Contain("Tape Loader");
         SpectrumMachine machine = target.Machine;

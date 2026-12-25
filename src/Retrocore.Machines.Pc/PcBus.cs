@@ -171,6 +171,18 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         return default;
     }
 
+    // The card that holds a cycle at one of its ports.
+    private IPcCard? PortCardAt(int port)
+    {
+        if (port < 0x200) { return null; }
+        foreach (IPcCard card in _cards)
+        {
+            if (card.HasPort(port) && card.SelectPort(port)) { return card; }
+        }
+
+        return null;
+    }
+
     private IPcCard? CardAt(uint address)
     {
         foreach (IPcCard card in _cards)

@@ -70,6 +70,7 @@ public class VideoSourceFrameTests
             new MacBus(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]).Video,
         [typeof(Cga)] = () => new Cga(new byte[PcRoms.CharacterSize]),
         [typeof(Ega)] = () => new Ega(new byte[PcRoms.EgaBiosSize]),
+        [typeof(Mda)] = () => new Mda(new byte[PcRoms.CharacterSize]),
         [typeof(Tandy1000Video)] = () => new Tandy1000Video(new byte[0x1000], extended: true),
         [typeof(Trs80Model2Video)] = () => new Trs80Model2Video(new byte[0x1000]),
         [typeof(Trs80Model3Video)] = () => new Trs80Model3Video(new byte[0x1000], model4: false),

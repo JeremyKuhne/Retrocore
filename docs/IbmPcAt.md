@@ -1,9 +1,9 @@
 # The IBM PC AT
 
 The IBM Personal Computer AT, the 5170 of 1984: an 80286 at 6 or 8 MHz with memory above the first megabyte, a clock
-kept by a battery, 1.2 MB diskette drives, fixed disks, and [the PC](IbmPc.md)'s color/graphics or enhanced graphics
-adapter. [`AtMachine`](../src/Retrocore.Machines.Pc/AtMachine.cs) runs it. It starts PC DOS 3.3 from a diskette or from
-a fixed disk.
+kept by a battery, 1.2 MB diskette drives, fixed disks, and [the PC](IbmPc.md)'s printer and color/graphics, enhanced
+graphics or monochrome adapter. [`AtMachine`](../src/Retrocore.Machines.Pc/AtMachine.cs) runs it. It starts PC DOS 3.3
+from a diskette or from a fixed disk.
 
 ## The ROMs
 
@@ -19,8 +19,8 @@ for the same files for the display adapter. The BIOS is in two chips:
 ## Launching
 
 `"machine": "ibmpc"` with `"model": "5170"` starts it, as Start Machine and the Desktop's machine list do.
-`displayAdapter`, `monitor`, `egaKilobytes`, `screen` and `sound` are [the PC's](IbmPc.md#launching), and these are its
-own:
+`displayAdapter`, `monitor`, `egaKilobytes`, `screen`, `printer` and `sound` are [the PC's](IbmPc.md#launching), and
+these are its own:
 
 | Option | What it does |
 | --- | --- |
@@ -99,7 +99,7 @@ memory that it was asked to, and goes on where the program says.
 
 The fixed disks have the times that IBM gives for its 20 MB drive, and an interleave of 3.
 
-What isn't there: the 80287, the serial and parallel ports, parity errors, and the 101-key keyboard of the last models.
+What isn't there: the 80287, the serial port, parity errors, and the 101-key keyboard of the last models.
 The machine hasn't been compared with a real AT or with another emulator of one.
 
 ## Documents

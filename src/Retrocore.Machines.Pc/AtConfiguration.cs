@@ -73,7 +73,7 @@ internal static class AtConfiguration
     // Bit 0 for diskettes, 4 and 5 the display, 0 for one with a BIOS of its own, and 6 for a second drive.
     private static byte Equipment(AtOptions options)
     {
-        int display = options.Adapter == PcAdapter.Ega ? 0 : 0x20;
+        int display = options.Adapter switch { PcAdapter.Cga => 0x20, PcAdapter.Mda => 0x30, _ => 0 };
         return (byte)(1 | display | (options.Drives.Count > 1 ? 0x40 : 0));
     }
 }

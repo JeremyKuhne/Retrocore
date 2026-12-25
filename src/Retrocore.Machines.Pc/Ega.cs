@@ -124,7 +124,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
     public bool IsReady => _readyDots <= 0;
 
     /// <inheritdoc/>
-    public bool InterruptRequest => Crtc.Interrupt;
+    public int InterruptRequests => Crtc.Interrupt ? 1 << 2 : 0;
 
     // The sequencer runs with both of its resets off, and with a clock: the feature connector gives none.
     private bool IsRunning => (Memory.Sequencer[0] & 3) == 3 && (Miscellaneous & 0x08) == 0;

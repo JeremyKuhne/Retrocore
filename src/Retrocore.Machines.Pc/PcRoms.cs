@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  The ROMs of an IBM PC: the BIOS, Cassette BASIC, which an empty socket may stand for, and the character generator of
-///  the color/graphics adapter.
+///  The ROMs of an IBM PC: the BIOS, Cassette BASIC, which an empty socket may stand for, and the display adapter's:
+///  the character generator of the color/graphics one, or the BIOS of the enhanced one.
 /// </summary>
 public sealed class PcRoms
 {
@@ -26,13 +26,29 @@ public sealed class PcRoms
     public const int CharacterSize = 0x2000;
 
     /// <summary>
+    ///  The size of the Enhanced Graphics Adapter's BIOS.
+    /// </summary>
+    public const int EgaBiosSize = 0x4000;
+
+    /// <summary>
     ///  Creates the ROM set.
     /// </summary>
     /// <param name="bios">The 8K BIOS, copied: MAME's <c>ibm5150</c> set has the three IBM made.</param>
     /// <param name="basic">The 32K Cassette BASIC, copied, or nothing for a machine without it.</param>
-    /// <param name="characters">The 8K character generator, copied: MAME's <c>cga</c> set's <c>5788005.u33</c>.</param>
+    /// <param name="characters">
+    ///  The 8K character generator, copied: MAME's <c>cga</c> set's <c>5788005.u33</c>. Nothing for a machine without a
+    ///  color/graphics adapter.
+    /// </param>
+    /// <param name="egaBios">
+    ///  The 16K BIOS of the Enhanced Graphics Adapter, copied: MAME's <c>ega</c> set's <c>6277356.u44</c>, or nothing
+    ///  for a machine without one.
+    /// </param>
     /// <exception cref="ArgumentException">A ROM has another size.</exception>
-    public PcRoms(ReadOnlySpan<byte> bios, ReadOnlySpan<byte> basic, ReadOnlySpan<byte> characters)
+    public PcRoms(
+        ReadOnlySpan<byte> bios,
+        ReadOnlySpan<byte> basic,
+        ReadOnlySpan<byte> characters,
+        ReadOnlySpan<byte> egaBios = default)
     {
         if (bios.Length != BiosSize)
         {
@@ -44,16 +60,24 @@ public sealed class PcRoms
             throw new ArgumentException($"Cassette BASIC is 32K, not {basic.Length} bytes.", nameof(basic));
         }
 
-        if (characters.Length != CharacterSize)
+        if (characters.Length != 0 && characters.Length != CharacterSize)
         {
             throw new ArgumentException(
                 $"The character generator is 8K, not {characters.Length} bytes.",
                 nameof(characters));
         }
 
+        if (egaBios.Length != 0 && egaBios.Length != EgaBiosSize)
+        {
+            throw new ArgumentException(
+                $"The Enhanced Graphics Adapter's BIOS is 16K, not {egaBios.Length} bytes.",
+                nameof(egaBios));
+        }
+
         Bios = bios.ToArray();
         Basic = basic.ToArray();
         Characters = characters.ToArray();
+        EgaBios = egaBios.ToArray();
     }
 
     /// <summary>
@@ -67,7 +91,12 @@ public sealed class PcRoms
     public ReadOnlyMemory<byte> Basic { get; }
 
     /// <summary>
-    ///  Gets the character generator.
+    ///  Gets the character generator, or nothing.
     /// </summary>
     public ReadOnlyMemory<byte> Characters { get; }
+
+    /// <summary>
+    ///  Gets the Enhanced Graphics Adapter's BIOS, or nothing.
+    /// </summary>
+    public ReadOnlyMemory<byte> EgaBios { get; }
 }

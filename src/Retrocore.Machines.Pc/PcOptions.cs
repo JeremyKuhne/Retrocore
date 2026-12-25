@@ -20,7 +20,23 @@ public sealed record PcOptions
     public int DriveCount { get; init; } = 2;
 
     /// <summary>
-    ///  Gets the display the switches name.
+    ///  Gets the display adapter.
+    /// </summary>
+    public PcAdapter Adapter { get; init; }
+
+    /// <summary>
+    ///  Gets the memory of an Enhanced Graphics Adapter in kilobytes: 64, 128 or 256.
+    /// </summary>
+    public int EgaKilobytes { get; init; } = 256;
+
+    /// <summary>
+    ///  Gets the monitor on an Enhanced Graphics Adapter.
+    /// </summary>
+    public EgaMonitor EgaMonitor { get; init; }
+
+    /// <summary>
+    ///  Gets the display the switches name for a color/graphics adapter. With an Enhanced Graphics Adapter they say
+    ///  none, and it has switches of its own.
     /// </summary>
     public PcDisplay Display { get; init; } = PcDisplay.Color80;
 }

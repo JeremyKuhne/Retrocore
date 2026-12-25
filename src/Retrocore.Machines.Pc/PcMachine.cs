@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Pc;
 
 /// <summary>
 ///  An IBM Personal Computer (5150, 1981): a 4.77 MHz 8088 with up to 640K of RAM, Cassette BASIC in ROM, a
-///  color/graphics adapter and up to four diskette drives.
+///  color/graphics or an enhanced graphics adapter and up to four diskette drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -36,12 +36,25 @@ public sealed class PcMachine
     /// <param name="roms">The ROMs.</param>
     /// <param name="options">What the machine has, or null for 640K, two drives and an 80-column color display.</param>
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
+    /// <exception cref="ArgumentException">The display adapter's ROM is missing.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The machine can't have what the options say.</exception>
     public PcMachine(PcRoms roms, PcOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(roms);
-        Video = new(roms.Characters.Span);
-        Bus = new(roms, options ?? new(), Video);
+        options ??= new();
+        if (options.Adapter == PcAdapter.Ega)
+        {
+            Ega = new(roms.EgaBios.Span, options.EgaMonitor, options.EgaKilobytes);
+            Video = Ega;
+            Bus = new(roms, options, Ega);
+        }
+        else
+        {
+            Cga = new(roms.Characters.Span);
+            Video = Cga;
+            Bus = new(roms, options, Cga);
+        }
+
         Processor = new(I8086Model.I8088, Bus);
         Devices = [.. Bus.Diskettes.Slots];
     }
@@ -57,9 +70,19 @@ public sealed class PcMachine
     public I8086Processor<PcBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the display adapter.
+    ///  Gets the picture of the display adapter, <see cref="Cga"/> or <see cref="Ega"/>.
     /// </summary>
-    public Cga Video { get; }
+    public IVideoSource Video { get; }
+
+    /// <summary>
+    ///  Gets the color/graphics adapter, or null when the machine has the enhanced one.
+    /// </summary>
+    public Cga? Cga { get; }
+
+    /// <summary>
+    ///  Gets the Enhanced Graphics Adapter, or null when the machine has the color/graphics one.
+    /// </summary>
+    public Ega? Ega { get; }
 
     /// <summary>
     ///  Gets the diskette drives.
@@ -187,9 +210,6 @@ public sealed class PcMachine
 
     /// <inheritdoc/>
     ICpuDebugView IMachine.Cpu => Processor;
-
-    /// <inheritdoc/>
-    IVideoSource IMachine.Video => Video;
 
     /// <inheritdoc/>
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;

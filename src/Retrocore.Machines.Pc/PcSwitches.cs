@@ -40,7 +40,7 @@ internal readonly record struct PcSwitches(byte First, byte Second)
         }
 
         int banks = Math.Min(ram / 16, 4) - 1;
-        int display = options.Display switch
+        int display = options.Adapter == PcAdapter.Ega ? 0 : options.Display switch
         {
             PcDisplay.Color40 => 1,
             PcDisplay.Color80 => 2,

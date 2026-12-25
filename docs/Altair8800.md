@@ -152,7 +152,40 @@ BASIC picks its terminal by the sense switches:
 | 4K BASIC 3.2 | A11 up: `"switches": 2048` | All down: `"switches": 0` |
 | 4K BASIC 4.0, 8K BASIC 4.0 | All down: `"switches": 0` | A13 up: `"switches": 8192` |
 
-The 4.0 BASICs read A15-A12 as the terminal's device number, where 0 is the 88-2SIO and 2 the 88-SIO.
+The 4.0 BASICs read A15-A12 as the terminal's device number, where 0 is the 88-2SIO and 2 the 88-SIO. 8K BASIC 3.2
+takes the same switches as 4K BASIC 3.2.
+
+### Debugging BASIC programs
+
+4K and 8K BASIC, 3.2 and 4.0, have the [BASIC thread](../extension/README.md#the-basic-thread) of the other machines'
+BASICs while one is in memory, however it got there: breakpoints and steps by statement, GOSUB's frames, variables,
+arrays and FOR loops, and the program as text in the editor. A `basic` launch puts a program in and runs it, with
+`program` naming BASIC's memory image, which loads and starts at `$0000`:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "A BASIC program",
+    "machine": "altair",
+    "basic": "${workspaceFolder}/squares.altair8k.bas",
+    "program": "${workspaceFolder}/8kbas.bin"
+}
+```
+
+The launch turns caps lock on and answers BASIC's questions itself, taking all of RAM and keeping every function. A 3.2
+BASIC needs `"switches": 2048` for the 88-2SIO, and 4K BASIC 3.2 also `"ramKilobytes"` under 64 (below). A file is
+`.altair4k.bas` or `.altair8k.bas`, or a `.bas` whose first line is `REM retrocore altair4k` or `REM retrocore
+altair8k`; both releases of each have the same words. Start Machine asks for the image after the program.
+
+- **Errors** stop as BASIC errors, with the meaning the reference manual gives their two letters, such as `US: Undefined
+  statement`. No Altair BASIC here has an error handler.
+- **4K BASIC** has numbers alone: names are a letter, or a letter and a digit; arrays have one dimension; only `IF`
+  compares; and there is no `CONT`. It crunches the text of a `DATA` statement as it does any other.
+- **An empty line at INPUT** stops the program in 8K BASIC 3.2, as Ctrl-C does, and **BASIC program end** stops there.
+
+The releases are known by their own code in memory, and the debugger's places in it are for the images as MITS sold them;
+a patched BASIC, another release, Extended BASIC and Disk BASIC run with no BASIC thread.
 
 ### From MITS's tapes
 
@@ -327,6 +360,10 @@ Screen**.
   - **From MITS's tapes**, in the folder's `tapes` folder: 4K BASIC 3.2 and 4.0, 8K BASIC 3.2 and 4.0 and Extended
     BASIC 4.1 load through the front panel's bootstrap and the 88-ACR. The three SIMH has images of come up with
     the images' bytes free; SIMH has no 8K BASIC 3.2 or Extended BASIC 4.1 to compare with.
+- [`AltairBasicDebuggingTests`](../tests/Retrocore.Tests/AltairBasicDebuggingTests.cs) run 4K and 8K BASIC 3.2 and 4.0
+  from the same images and MITS's 8K BASIC 3.2 tape. Lines typed to each are stored and listed as the dialect stores and
+  lists them, `PRINT` shows what the debugger works out, variables go both ways, and launched programs stop at
+  breakpoints, steps, errors and `STOP`, move to another statement, and are replaced while they wait at `INPUT`.
 - [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting
   drives, the status bits, the head's load and settle, stepping's timing and track 0, each byte's arrival and how
   long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit, writing at ENWD's

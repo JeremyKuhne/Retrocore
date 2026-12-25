@@ -4,7 +4,6 @@
 
 using Retrocore.Basic;
 using Retrocore.Hosting;
-using Retrocore.Machines.Altair;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Apple2;
 
@@ -86,12 +85,12 @@ public sealed class LanguageRuntimeTests
     }
 
     /// <summary>
-    ///  A machine that hosts no BASIC the debugger knows, the Altair, lists no runtime.
+    ///  A machine that hosts no BASIC the debugger knows, the IMSAI, lists no runtime.
     /// </summary>
     [TestMethod]
     public void MachineWithoutBasicListsNoRuntime()
     {
-        using AltairDebugTarget target = new(new AltairMachine(new AltairConfiguration()));
+        using ImsaiDebugTarget target = ImsaiDebugTarget.Launch([]);
         target.Runtimes.Should().BeEmpty();
     }
 

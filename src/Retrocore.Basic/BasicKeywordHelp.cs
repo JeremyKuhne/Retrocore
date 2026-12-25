@@ -35,6 +35,8 @@ public static class BasicKeywordHelp
             "cbmbasic" => 'p',
             "basic7" => '7',
             "atari" => 't',
+            "altair4k" => '4',
+            "altair8k" => '8',
 
             // The Model 100's and the TI BASICs' words have no help of their own yet, and AppleSoft's would mislead.
             "model100" or "tibasic" or "tiextendedbasic" => '\0',

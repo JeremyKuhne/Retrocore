@@ -28,7 +28,9 @@ const dialects: Record<string, string> = {
     smartbasic: "retrocore-smartbasic",
     tibasic: "retrocore-tibasic",
     tiextendedbasic: "retrocore-tiextendedbasic",
-    tixb: "retrocore-tiextendedbasic"
+    tixb: "retrocore-tiextendedbasic",
+    altair4k: "retrocore-altair4k",
+    altair8k: "retrocore-altair8k"
 };
 
 /** The language of a dialect's listings, by the name the language server gives the dialect. */
@@ -74,6 +76,8 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "bbc") return "bbcbasic";
     if (session.configuration.machine === "atari800") return "atari";
     if (session.configuration.machine === "adam") return "smartbasic";
+    // The host knows which of its BASICs is in memory; 8K BASIC has all of 4K BASIC's words.
+    if (session.configuration.machine === "altair") return "altair8k";
     if (session.configuration.machine === "ti99-4a") {
         // With Extended BASIC's cartridge in, a launch's program runs in that, unless it is TI BASIC's. The cartridge is in
         // when the launch asks for it, or names a program for it. The host knows a given cartridge by its contents; here any

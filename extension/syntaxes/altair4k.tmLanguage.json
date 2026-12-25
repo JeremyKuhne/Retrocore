@@ -1,0 +1,228 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Altair 4K BASIC",
+  "scopeName": "source.retrocore-altair4k",
+  "patterns": [
+    {
+      "include": "#pragma"
+    },
+    {
+      "match": "^\\s*(?:@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*:)\\s*$",
+      "name": "entity.name.label.retrocore-altair4k"
+    },
+    {
+      "match": "^\\s*(\\d+)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.line-number.retrocore-altair4k"
+        }
+      }
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "pragma": {
+      "match": "^\\s*(?:REM|')\\s*retrocore\\s+\\S+.*$",
+      "name": "comment.line.pragma.retrocore-altair4k"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#remark"
+        },
+        {
+          "include": "#data"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        },
+        {
+          "match": "@[A-Za-z_][A-Za-z0-9_]*",
+          "name": "entity.name.label.retrocore-altair4k"
+        },
+        {
+          "match": "(?i:(END)|(FOR)|(NEXT)|(INPUT)|(DIM)|(READ)|(LET)|(G\\s*O\\s*T\\s*O)|(RUN)|(IF)|(RESTORE)|(GOSUB)|(RETURN)|(STOP)|(PRINT)|(LIST)|(CLEAR)|(NEW)|(TAB\\()|(TO)|(THEN)|(STEP)|(\\+)|(-)|(\\*)|(/)|(>)|(=)|(<)|(SGN)|(INT)|(ABS)|(USR)|(SQR)|(RND)|(SIN))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "2": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "3": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "4": {
+              "name": "keyword.other.retrocore-altair4k"
+            },
+            "5": {
+              "name": "keyword.other.retrocore-altair4k"
+            },
+            "6": {
+              "name": "keyword.other.retrocore-altair4k"
+            },
+            "7": {
+              "name": "keyword.other.retrocore-altair4k"
+            },
+            "8": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "9": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "10": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "11": {
+              "name": "keyword.other.retrocore-altair4k"
+            },
+            "12": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "13": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "14": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "15": {
+              "name": "keyword.other.retrocore-altair4k"
+            },
+            "16": {
+              "name": "keyword.other.retrocore-altair4k"
+            },
+            "17": {
+              "name": "keyword.other.retrocore-altair4k"
+            },
+            "18": {
+              "name": "keyword.other.retrocore-altair4k"
+            },
+            "19": {
+              "name": "support.function.retrocore-altair4k"
+            },
+            "20": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "21": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "22": {
+              "name": "keyword.control.retrocore-altair4k"
+            },
+            "23": {
+              "name": "keyword.operator.retrocore-altair4k"
+            },
+            "24": {
+              "name": "keyword.operator.retrocore-altair4k"
+            },
+            "25": {
+              "name": "keyword.operator.retrocore-altair4k"
+            },
+            "26": {
+              "name": "keyword.operator.retrocore-altair4k"
+            },
+            "27": {
+              "name": "keyword.operator.retrocore-altair4k"
+            },
+            "28": {
+              "name": "keyword.operator.retrocore-altair4k"
+            },
+            "29": {
+              "name": "keyword.operator.retrocore-altair4k"
+            },
+            "30": {
+              "name": "support.function.retrocore-altair4k"
+            },
+            "31": {
+              "name": "support.function.retrocore-altair4k"
+            },
+            "32": {
+              "name": "support.function.retrocore-altair4k"
+            },
+            "33": {
+              "name": "support.function.retrocore-altair4k"
+            },
+            "34": {
+              "name": "support.function.retrocore-altair4k"
+            },
+            "35": {
+              "name": "support.function.retrocore-altair4k"
+            },
+            "36": {
+              "name": "support.function.retrocore-altair4k"
+            }
+          }
+        },
+        {
+          "match": "\\?",
+          "name": "keyword.other.retrocore-altair4k"
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[EeDd][+-]?\\d+)?",
+          "name": "constant.numeric.retrocore-altair4k"
+        },
+        {
+          "match": "[A-Za-z][0-9]?",
+          "name": "variable.other.retrocore-altair4k"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.statement.retrocore-altair4k"
+        },
+        {
+          "match": "[;,]",
+          "name": "punctuation.separator.retrocore-altair4k"
+        }
+      ]
+    },
+    "remark": {
+      "match": "(?i:(REM)).*$",
+      "name": "comment.line.retrocore-altair4k",
+      "captures": {
+        "1": {
+          "name": "keyword.other.remark.retrocore-altair4k"
+        },
+        "2": {
+          "name": "keyword.other.remark.retrocore-altair4k"
+        }
+      }
+    },
+    "data": {
+      "begin": "(?i:(DATA))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.retrocore-altair4k"
+        }
+      },
+      "end": "(?=:|$)",
+      "contentName": "string.unquoted.data.retrocore-altair4k",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.retrocore-altair4k",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\{(?:\\{|\\$[0-9A-Fa-f]{2}|CTRL-.)\\}",
+      "name": "constant.character.escape.retrocore-altair4k"
+    }
+  }
+}

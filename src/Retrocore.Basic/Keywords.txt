@@ -1,77 +1,77 @@
-# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC) | syntax | what it does.
+# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC, 4 = Altair 4K BASIC, 8 = Altair 8K BASIC) | syntax | what it does.
 # Written for Retrocore from the interpreters' behavior; one line per word and dialect group.
-END|a2b|END|Stops the program and returns to the prompt; CONT continues after it.
-FOR|a2b|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
-NEXT|a2b|NEXT [v [, v ...]]|Ends a FOR loop: adds the step and loops back while the variable has not passed the end.
-DATA|a2|DATA item [, item ...]|Holds constants for READ. Items are numbers or strings; quotes are needed only around commas, colons or leading spaces.
-INPUT|a2|INPUT ["prompt";] v [, v ...]|Reads values typed at the keyboard into variables, asking again when they do not fit.
-DIM|a2b|DIM a(size [, size ...]) [, ...]|Makes arrays; each dimension runs from 0 to its size. An array used without DIM has 11 elements per dimension (0-10).
-READ|a2|READ v [, v ...]|Takes the next items from DATA statements into variables.
-LET|a2b|[LET] v = expression|Assigns a value; LET itself can be left out.
-GOTO|a2b|GOTO line|Continues at a line.
-RUN|a2|RUN [line]|Clears the variables and runs the program, from its first line or from the line given.
+END|a2b8|END|Stops the program and returns to the prompt; CONT continues after it.
+FOR|a2b48|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
+NEXT|a2b8|NEXT [v [, v ...]]|Ends a FOR loop: adds the step and loops back while the variable has not passed the end.
+DATA|a28|DATA item [, item ...]|Holds constants for READ. Items are numbers or strings; quotes are needed only around commas, colons or leading spaces.
+INPUT|a28|INPUT ["prompt";] v [, v ...]|Reads values typed at the keyboard into variables, asking again when they do not fit.
+DIM|a2b8|DIM a(size [, size ...]) [, ...]|Makes arrays; each dimension runs from 0 to its size. An array used without DIM has 11 elements per dimension (0-10).
+READ|a248|READ v [, v ...]|Takes the next items from DATA statements into variables.
+LET|a2b48|[LET] v = expression|Assigns a value; LET itself can be left out.
+GOTO|a2b48|GOTO line|Continues at a line.
+RUN|a28|RUN [line]|Clears the variables and runs the program, from its first line or from the line given.
 IF|a2|IF condition THEN statements|Runs the rest of the line when the condition is not zero; otherwise goes on with the next line.
-RESTORE|a2b|RESTORE|Makes READ start again at the program's first DATA item.
-GOSUB|a2b|GOSUB line|Calls the subroutine at a line; RETURN comes back to the statement after the GOSUB.
-RETURN|a2b|RETURN|Returns from a GOSUB to the statement after it.
-REM|a2b|REM text|A remark: the rest of the line is ignored.
-STOP|a2|STOP|Stops the program with a BREAK message; CONT continues after it.
-ON|a2|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...]|Jumps to, or calls, the nth line of the list; goes on with the next statement when n is 0 or past the list.
+RESTORE|a2b48|RESTORE|Makes READ start again at the program's first DATA item.
+GOSUB|a2b48|GOSUB line|Calls the subroutine at a line; RETURN comes back to the statement after the GOSUB.
+RETURN|a2b48|RETURN|Returns from a GOSUB to the statement after it.
+REM|a2b48|REM text|A remark: the rest of the line is ignored.
+STOP|a28|STOP|Stops the program with a BREAK message; CONT continues after it.
+ON|a28|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...]|Jumps to, or calls, the nth line of the list; goes on with the next statement when n is 0 or past the list.
 WAIT|a|WAIT address, mask [, flip]|Waits until the byte at the address, exclusive-ored with flip and then anded with mask, is not zero.
 LOAD|a|LOAD [name]|Loads a program from cassette, or under DOS from disk.
 SAVE|a|SAVE [name]|Saves the program to cassette, or under DOS to disk.
-DEF|a2b|DEF FN f(x) = expression|Defines a one-line function of one parameter, called as FN f(value).
-POKE|a2|POKE address, value|Stores a byte in memory.
-PRINT|a2|PRINT [items]|Prints numbers and strings: a semicolon keeps the cursor where it is, a comma moves to the next print zone, and no punctuation at the end starts a new line. ? is short for PRINT.
-CONT|a2|CONT|Continues a program after STOP, END or BREAK, if it has not been changed.
+DEF|a2b8|DEF FN f(x) = expression|Defines a one-line function of one parameter, called as FN f(value).
+POKE|a28|POKE address, value|Stores a byte in memory.
+PRINT|a28|PRINT [items]|Prints numbers and strings: a semicolon keeps the cursor where it is, a comma moves to the next print zone, and no punctuation at the end starts a new line. ? is short for PRINT.
+CONT|a28|CONT|Continues a program after STOP, END or BREAK, if it has not been changed.
 LIST|a2|LIST [first] [- last]|Lists the program, or the lines given.
 CLEAR|a|CLEAR|Clears every variable, array and string, and BASIC's stack.
 GET|a|GET v|Waits for one key and puts it in a string variable, or its digit in a numeric one, without echoing it.
-NEW|a2|NEW|Erases the program and its variables.
-TAB(|a2b|TAB(column)|In PRINT: moves to a column.
-TO|a2|FOR v = start TO end|Gives the end value of a FOR loop.
-FN|a2b|FN f(value)|Calls a function DEF FN defined.
-SPC(|ab|SPC(count)|In PRINT: prints that many spaces.
-THEN|a2b|IF condition THEN statements / THEN line|Starts what IF runs when its condition holds; a line number alone jumps there.
+NEW|a248|NEW|Erases the program and its variables.
+TAB(|a2b48|TAB(column)|In PRINT: moves to a column.
+TO|a248|FOR v = start TO end|Gives the end value of a FOR loop.
+FN|a2b8|FN f(value)|Calls a function DEF FN defined.
+SPC(|ab8|SPC(count)|In PRINT: prints that many spaces.
+THEN|a2b48|IF condition THEN statements / THEN line|Starts what IF runs when its condition holds; a line number alone jumps there.
 AT|a|HLIN x1, x2 AT y / VLIN y1, y2 AT x / DRAW n AT x, y|Gives the row, column or position of a line or shape.
 NOT|a2|NOT x|Logical not: 1 when x is 0, else 0 in AppleSoft; the bitwise complement of an integer in Level II.
-STEP|a2b|FOR v = start TO end STEP increment|Gives a FOR loop's increment, which may be negative.
-+|a2|a + b|Adds numbers, or joins strings.
--|a2|a - b, -a|Subtracts, or negates.
-*|a2|a * b|Multiplies.
-/|a2|a / b|Divides.
-^|a|a ^ b|Raises a to the power b.
+STEP|a2b48|FOR v = start TO end STEP increment|Gives a FOR loop's increment, which may be negative.
++|a28|a + b|Adds numbers, or joins strings.
+-|a248|a - b, -a|Subtracts, or negates.
+*|a248|a * b|Multiplies.
+/|a248|a / b|Divides.
+^|a8|a ^ b|Raises a to the power b.
 [|2|a [ b|Raises a to the power b; the key shows as an up arrow on the Model I.
 AND|a2|a AND b|Logical and in AppleSoft (1 when both are not zero); bitwise and of integers in Level II, where true is -1.
 OR|a2|a OR b|Logical or in AppleSoft; bitwise or of integers in Level II, where true is -1.
->|a2|a > b|Greater than: true when a is greater than b. Also part of >= and <>.
-=|a2|a = b|Assigns in LET; compares elsewhere.
-<|a2|a < b|Less than. Also part of <=, <> and =<.
-SGN|a2|SGN(x)|-1, 0 or 1 as x is negative, zero or positive.
-INT|a2|INT(x)|The greatest whole number not greater than x.
-ABS|a2|ABS(x)|The absolute value of x.
+>|a248|a > b|Greater than: true when a is greater than b. Also part of >= and <>.
+=|a248|a = b|Assigns in LET; compares elsewhere.
+<|a248|a < b|Less than. Also part of <=, <> and =<.
+SGN|a248|SGN(x)|-1, 0 or 1 as x is negative, zero or positive.
+INT|a248|INT(x)|The greatest whole number not greater than x.
+ABS|a248|ABS(x)|The absolute value of x.
 USR|a|USR(x)|Calls the machine code that the JMP at $0A sends it to, with x in the floating-point accumulator, and returns what is left there.
 FRE|a2|FRE(x)|The free memory in bytes. In AppleSoft it also compacts the strings first; in Level II, FRE of a string gives the free string space.
 SCRN(|a|SCRN(x, y)|The color of a low-resolution graphics point.
 PDL|a|PDL(n)|Reads game paddle n, 0-255.
-POS|a2|POS(x)|The cursor's column; x is ignored.
-SQR|a2|SQR(x)|The square root of x.
+POS|a28|POS(x)|The cursor's column; x is ignored.
+SQR|a248|SQR(x)|The square root of x.
 RND|a2|RND(x)|A random number. AppleSoft: between 0 and 1; a negative x seeds the sequence, and 0 repeats the last. Level II: RND(0) is between 0 and 1, and RND(n) is a whole number from 1 to n.
-LOG|a2|LOG(x)|The natural logarithm of x.
-EXP|a2|EXP(x)|e raised to the power x.
-COS|a2|COS(x)|The cosine of an angle in radians.
-SIN|a2|SIN(x)|The sine of an angle in radians.
-TAN|a2|TAN(x)|The tangent of an angle in radians.
-ATN|a2|ATN(x)|The arctangent of x, in radians.
-PEEK|a2|PEEK(address)|The byte in memory at an address.
-LEN|a2|LEN(s$)|The number of characters in a string.
-STR$|a2|STR$(x)|A number as a string, as PRINT would write it.
-VAL|a2|VAL(s$)|The number at the start of a string, or 0.
-ASC|a2|ASC(s$)|The code of a string's first character.
-CHR$|a2|CHR$(code)|A one-character string with that code.
-LEFT$|a2|LEFT$(s$, n)|A string's first n characters.
-RIGHT$|a2|RIGHT$(s$, n)|A string's last n characters.
-MID$|a2|MID$(s$, start [, n])|Characters from a string, starting at position start (1 is the first).
+LOG|a28|LOG(x)|The natural logarithm of x.
+EXP|a28|EXP(x)|e raised to the power x.
+COS|a28|COS(x)|The cosine of an angle in radians.
+SIN|a248|SIN(x)|The sine of an angle in radians.
+TAN|a28|TAN(x)|The tangent of an angle in radians.
+ATN|a28|ATN(x)|The arctangent of x, in radians.
+PEEK|a28|PEEK(address)|The byte in memory at an address.
+LEN|a28|LEN(s$)|The number of characters in a string.
+STR$|a28|STR$(x)|A number as a string, as PRINT would write it.
+VAL|a28|VAL(s$)|The number at the start of a string, or 0.
+ASC|a28|ASC(s$)|The code of a string's first character.
+CHR$|a28|CHR$(code)|A one-character string with that code.
+LEFT$|a28|LEFT$(s$, n)|A string's first n characters.
+RIGHT$|a28|RIGHT$(s$, n)|A string's last n characters.
+MID$|a28|MID$(s$, start [, n])|Characters from a string, starting at position start (1 is the first).
 DEL|a|DEL first, last|Deletes the lines from first to last.
 GR|a|GR|Switches to low-resolution graphics with four lines of text, and clears the graphics.
 TEXT|a|TEXT|Switches to the full text screen.
@@ -1152,3 +1152,29 @@ LOC|d|LOC "file"|DragonDOS: the byte a file's next FREAD starts at.
 FRE$|d|FRE$|DragonDOS: the free bytes of string space, a number, after collecting the strings no longer used.
 EXP|d|EXP(x)|e raised to the power x.
 FIX|d|FIX(x)|x with its fraction dropped, toward zero.
+END|4|END|Stops the program and returns to the prompt.
+NEXT|4|NEXT v|Ends the FOR loop of v: adds the step and loops back while the variable has not passed the end.
+DATA|4|DATA x [, x ...]|Holds numbers, or expressions, for READ. It must be the first statement on its line.
+INPUT|4|INPUT v [, v ...]|Reads values typed at the terminal into variables, showing ?; an expression such as 2*SIN(.16) may be typed.
+DIM|4|DIM a(size) [, ...]|Makes arrays of one dimension, from 0 to the size. An array used without DIM has 11 elements (0-10).
+RUN|4|RUN|Clears the variables and runs the program from its first line.
+IF|4|IF a < b THEN statements|Runs the rest of the line when the comparison, by =, <, > or two of them together, holds; otherwise goes on with the next line. A line number after THEN jumps there.
+IF|8|IF condition THEN statements / IF condition GOTO line|Runs the rest of the line when the condition is not zero; otherwise goes on with the next line.
+STOP|4|STOP|Stops the program and returns to the prompt.
+PRINT|4|PRINT [items]|Prints numbers and quoted text: a semicolon keeps the printing where it is, a comma moves to the next column of 14, and no punctuation at the end starts a new line.
+LIST|48|LIST [line]|Lists the program, from the line given if there is one, until a Ctrl-C.
+CLEAR|4|CLEAR|Clears every variable and array.
+CLEAR|8|CLEAR [bytes]|Clears every variable, array and string, and with a number sets aside that much memory for strings.
++|4|a + b|Adds.
+USR|48|USR(x)|Calls a machine-language routine with x and returns what it leaves.
+RND|48|RND(x)|A random number between 0 and 1: the next one when x is positive; 0 gives the last again, and a negative x starts a sequence of its own.
+OUT|8|OUT port, value|Writes a byte to an 8080 port.
+INP|8|INP(port)|Reads a byte from an 8080 port.
+WAIT|8|WAIT port, mask [, flip]|Waits until the byte read from a port, exclusive-ored with flip and then anded with mask, is not zero.
+NULL|8|NULL n|Sets how many null characters, 0-71, follow each printed line, for slow terminals.
+CLOAD|8|CLOAD c|Loads the program with that one-character name from the 88-ACR's cassette, clearing the one in memory first.
+CSAVE|8|CSAVE c|Saves the program to the 88-ACR's cassette under a one-character name.
+NOT|8|NOT x|The bitwise complement of a 16-bit integer; true is -1, so NOT reverses a condition.
+AND|8|a AND b|Bitwise and of 16-bit integers; true is -1, so it also joins conditions.
+OR|8|a OR b|Bitwise or of 16-bit integers; true is -1, so it also joins conditions.
+FRE|8|FRE(x)|The free memory in bytes, without the space for strings; FRE of a string gives the free string space.

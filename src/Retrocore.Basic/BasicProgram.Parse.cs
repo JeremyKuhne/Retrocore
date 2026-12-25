@@ -87,7 +87,7 @@ public sealed partial class BasicProgram
                 diagnostics.Add(new(
                     Math.Max(first, 0),
                     BasicSeverity.Error,
-                    $"'{named}' is not a BASIC dialect; use applesoft, integer, apple1, level2, level1, business, colorbasic, dragonbasic, mbasic, model100, cbmbasic, basic7, bbcbasic, atari, smartbasic, tibasic or tiextendedbasic."));
+                    $"'{named}' is not a BASIC dialect; use applesoft, integer, apple1, level2, level1, business, colorbasic, dragonbasic, mbasic, model100, cbmbasic, basic7, bbcbasic, atari, smartbasic, tibasic, tiextendedbasic, altair4k or altair8k."));
 
                 return Failed(diagnostics);
             }

@@ -1,6 +1,6 @@
 # Backlog: BASIC programs on disks and tapes
 
-Status: **debugging is built** for every BASIC here. The [extension README](../../extension/README.md#basic-programs)
+Status: **debugging is built** for every BASIC here but the Altair's Extended and Disk BASIC. The [extension README](../../extension/README.md#basic-programs)
 describes the program documents, the BASIC thread, variables, language support and `basic` launches. What is left is
 **Import** and **Export** with more kinds of media, beside text listings, tokenized files, and the tapes and disk images
 they take now:

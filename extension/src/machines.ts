@@ -57,6 +57,8 @@ export interface Machine {
     basicDisk?: string;
     /** The tape a basic launch loads its BASIC from, in its tapeOption, as the open dialog asks for it; none by default. */
     basicTape?: string;
+    /** The memory image that is its BASIC, for a machine whose BASIC is a program in RAM, as the open dialog asks for it. */
+    basicImage?: string;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
@@ -2053,7 +2055,8 @@ export const machines: readonly Machine[] = [
         // A tape alone cannot start an Altair, which needs a bootstrap keyed in to read it, so tapes go in through
         // Retro Devices or a launch's cassette option instead.
         tapeFormats: [],
-        basicDialects: [],
+        basicDialects: ["altair4k", "altair8k"],
+        basicImage: "Altair BASIC's memory image, 4K or 8K",
         dos: false,
         choices: [
             {

@@ -50,7 +50,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], id);
     }
     assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
-    assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
+    assert.deepEqual(kinds("altair"), ["machine", "source", "program", "basic", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
     assert.deepEqual(kinds("tandy102"), kinds("trs80-model100"), "the Tandy 102 has the same Portable Disk Drive");
@@ -252,6 +252,18 @@ test("the Adam's BASIC setup round trips with SmartBASIC's Data Pack", () => {
     const configuration = setupConfiguration(setup);
     assert.equal(configuration.dataPack1, "smartbas.ddp");
     assert.deepEqual(setupFromConfiguration(configuration), setup);
+});
+
+test("the Altair's BASIC setup round trips with BASIC's memory image", () => {
+    const altair = machine("altair");
+    assert.match(runChoices(altair).find(choice => choice.kind === "basic")?.detail ?? "", /Altair 4K BASIC or Altair 8K BASIC/);
+    const setup: Setup = { machineId: "altair", kind: "basic", path: "a.altair4k.bas", basicImage: "4kbas40.bin", options: {} };
+    const configuration = setupConfiguration(setup);
+    assert.equal(configuration.basic, "a.altair4k.bas");
+    assert.equal(configuration.program, "4kbas40.bin");
+    assert.deepEqual(setupFromConfiguration(configuration), setup);
+    const program: Setup = { machineId: "altair", kind: "program", path: "8kbas.bin", options: {} };
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(program)), program, "the image alone is a program");
 });
 
 test("a program for TI Extended BASIC needs no cartridge, and its setup round trips with one", () => {

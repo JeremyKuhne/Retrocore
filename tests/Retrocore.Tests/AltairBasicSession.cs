@@ -23,9 +23,15 @@ internal sealed class AltairBasicSession
     /// <param name="console">The board the terminal is on.</param>
     /// <param name="switches">The front panel's switches, whose high 8 BASIC reads to pick its terminal.</param>
     internal AltairBasicSession(string name, AltairConsole console, ushort switches)
+        : this(AltairBasicTests.Image(name), console, switches)
+    {
+    }
+
+    /// <inheritdoc cref="AltairBasicSession(string, AltairConsole, ushort)"/>
+    /// <param name="image">The image's bytes.</param>
+    internal AltairBasicSession(byte[] image, AltairConsole console, ushort switches)
         : this(console, switches)
     {
-        byte[] image = AltairBasicTests.Image(name);
         for (int index = 0; index < image.Length; index++) { Machine.Bus.Write((ushort)index, image[index]); }
     }
 

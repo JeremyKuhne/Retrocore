@@ -45,6 +45,8 @@ internal sealed class BasicDocuments
         LanguageHost.Basic7Id => BasicDialect.Basic7,
         LanguageHost.AtariBasicId => BasicDialect.AtariBasic,
         LanguageHost.SmartBasicId => SmartBasicDialect.Instance,
+        LanguageHost.Altair4KId => BasicDialect.Altair4K,
+        LanguageHost.Altair8KId => BasicDialect.Altair8K,
         LanguageHost.TiBasicId => TiBasicDialect.Instance,
         LanguageHost.TiExtendedBasicId => TiExtendedBasicDialect.Instance,
         _ => null

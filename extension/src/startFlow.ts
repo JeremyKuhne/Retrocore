@@ -38,6 +38,8 @@ export interface Setup {
     basicTape?: string;
     /** For a basic launch, the cartridge the program's BASIC is in, when it is on one, as TI Extended BASIC is. */
     basicModule?: string;
+    /** For a basic launch, the memory image that is the machine's BASIC, when it is a program in RAM, as the Altair's is. */
+    basicImage?: string;
     /** For a source on a fresh DOS disk, DOS 3.2 (13-sector) rather than 3.3. */
     dos?: "3.2";
     /** The machine's choices changed from their defaults, by launch option. */
@@ -184,6 +186,8 @@ function dialectName(dialect: string, machine: Machine): string {
         case "smartbasic": return "SmartBASIC";
         case "tibasic": return "TI BASIC";
         case "tiextendedbasic": return "TI Extended BASIC";
+        case "altair4k": return "Altair 4K BASIC";
+        case "altair8k": return "Altair 8K BASIC";
         default: return dialect;
     }
 }
@@ -255,6 +259,7 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];
             if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;
             if (setup.basicModule !== undefined) configuration.cartridge = setup.basicModule;
+            if (setup.basicImage !== undefined) configuration.program = setup.basicImage;
             break;
         case "disk": {
             const diskOption = machine.diskOption ?? "disks";
@@ -491,8 +496,9 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         if (text("dos") === undefined) return { machineId: machine.id, kind: "source", path: source, options };
         return { machineId: machine.id, kind: "dosSource", path: source, options, ...text("dos") === "3.2" ? { dos: "3.2" as const } : {} };
     }
+    // A program with a BASIC file is the BASIC the file runs in, as on the Altair.
     const program = text("program");
-    if (program !== undefined) return { machineId: machine.id, kind: "program", path: program, options };
+    if (program !== undefined && text("basic") === undefined) return { machineId: machine.id, kind: "program", path: program, options };
     const basic = text("basic");
     if (basic !== undefined) {
         // SmartBASIC's Data Pack, which the Adam loads BASIC from, goes with the file it runs.
@@ -502,7 +508,8 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         return {
             machineId: machine.id, kind: "basic", path: basic, options,
             ...tape !== undefined ? { basicTape: tape } : {},
-            ...module !== undefined ? { basicModule: module } : {}
+            ...module !== undefined ? { basicModule: module } : {},
+            ...program !== undefined ? { basicImage: program } : {}
         };
     }
     const executable = text("executable");

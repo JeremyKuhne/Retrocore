@@ -42,7 +42,9 @@ public abstract partial class BasicDialect
         AtariBasicDialect.Instance,
         SmartBasicDialect.Instance,
         TiBasicDialect.Instance,
-        TiExtendedBasicDialect.Instance
+        TiExtendedBasicDialect.Instance,
+        AltairBasicDialect.FourK40,
+        AltairBasicDialect.EightK40
     ];
 
     /// <summary>
@@ -106,6 +108,16 @@ public abstract partial class BasicDialect
     ///  Gets MBASIC, Microsoft's BASIC-80 5.21 for CP/M.
     /// </summary>
     public static BasicDialect Mbasic => MbasicDialect.Instance;
+
+    /// <summary>
+    ///  Gets the Altair 8800's 4K BASIC 4.0. 3.2's programs have the same tokens.
+    /// </summary>
+    public static BasicDialect Altair4K => AltairBasicDialect.FourK40;
+
+    /// <summary>
+    ///  Gets the Altair 8800's 8K BASIC 4.0. 3.2's programs have the same tokens.
+    /// </summary>
+    public static BasicDialect Altair8K => AltairBasicDialect.EightK40;
 
     /// <summary>
     ///  Gets Atari BASIC, as rev. C tokenizes it.

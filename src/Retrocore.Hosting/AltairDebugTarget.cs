@@ -87,7 +87,7 @@ internal sealed partial class AltairDebugTarget
                 _ => throw new ArgumentException("console must be 2sio or sio.")
             },
             CassetteInterface = args.Bool("cassetteInterface") ?? true,
-            UpperCase = args.Bool("upperCase") ?? false
+            UpperCase = args.Bool("upperCase") ?? (args.String("basic") is not null)
         };
 
         // The 88-DCDD, with four drives, is fitted when the launch gives disks or asks for it.

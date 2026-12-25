@@ -5,8 +5,8 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Where NEWSTT leaves SAVTXT for a statement in Microsoft's 8080 family BASICs (Level II, MBASIC and the Model
-///  100's), so that moving to a statement leaves RESUME and CONT where the ROM would.
+///  Where NEWSTT leaves SAVTXT for a statement in Microsoft's 8080 family BASICs (Altair 8K BASIC, Level II, MBASIC
+///  and the Model 100's), so that moving to a statement leaves RESUME and CONT where the ROM would.
 /// </summary>
 /// <remarks>
 ///  <para>

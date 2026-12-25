@@ -71,12 +71,15 @@ public sealed partial class BasicEvaluator
     // The Model 100 has Level II's types and suffixes, MBASIC's operators and ^, and BCD doubles of 14 digits.
     private bool Model100 => _dialect == BasicDialect.Model100;
 
+    // Altair BASIC has only single precision, with no suffix, and in 8K BASIC strings.
+    private AltairBasicDialect? Altair => _dialect as AltairBasicDialect;
+
     // Whether ! and # are suffixes, for single and double precision.
     private bool Typed => LevelTwo || Mbasic || Model100;
 
-    // Level II, MBASIC, Color BASIC and the PET's BASIC take true as -1, and AND, OR and NOT bit by bit on 16-bit
-    // integers.
-    private bool Bitwise => Typed || _dialect is ColorBasicDialect or PetBasicDialect;
+    // Level II, MBASIC, Altair BASIC, Color BASIC and the PET's BASIC take true as -1, and AND, OR and NOT bit by bit on
+    // 16-bit integers.
+    private bool Bitwise => Typed || _dialect is ColorBasicDialect or PetBasicDialect or AltairBasicDialect;
 
     private double True => Bitwise ? -1 : 1;
 
@@ -196,8 +199,10 @@ public sealed partial class BasicEvaluator
         }
 
         if (_dialect is BbcBasicDialect) { return BbcBasicExpression.Format(result.Value.Number); }
-        int digits = Model100 ? (result.Double ? 14 : 6) : LevelTwo || Mbasic ? (result.Double ? 16 : 6) : 9;
-        return BasicNumbers.Format(result.Value.Number, digits);
+        int digits = Model100 ? (result.Double ? 14 : 6) : LevelTwo || Mbasic ? (result.Double ? 16 : 6) : Altair is null ? 9 : 6;
+
+        // 4K BASIC writes a number under .1 with an exponent; the others go down to .01 without one.
+        return BasicNumbers.Format(result.Value.Number, digits, Altair is { EightK: false } ? -1 : -2);
     }
 
     // MBASIC's and the Model 100's logical operators below OR, at their precedences: IMP, then EQV, then XOR.
@@ -511,9 +516,11 @@ public sealed partial class BasicEvaluator
         return Encoding.ASCII.GetString(_bytes, start, _at - start);
     }
 
-    // A type suffix: $ and %, and on Level II, MBASIC and the Model 100 ! and # too.
-    private bool IsSuffix(byte value) =>
-        value is (byte)'$' or (byte)'%' || (Typed && value is (byte)'!' or (byte)'#');
+    // A type suffix: $ and %, and on Level II, MBASIC and the Model 100 ! and # too; Altair 8K BASIC has only $, and 4K
+    // BASIC none.
+    private bool IsSuffix(byte value) => Altair is { } altair
+        ? altair.EightK && value == '$'
+        : value is (byte)'$' or (byte)'%' || (Typed && value is (byte)'!' or (byte)'#');
 
     private BasicResult Variable(string name, List<int>? subscripts)
     {
@@ -691,11 +698,11 @@ public sealed partial class BasicEvaluator
             ? new(new(bits(LogicInteger(Number(left)), LogicInteger(Number(right)))))
             : new(new(logic(Number(left) != 0, Number(right) != 0) ? 1 : 0));
 
-    // AND, OR and NOT's operand as an integer. The PET's BASIC converts it as AYINT and QINT do, down to the integer
-    // below; MBASIC as CINT does, rounding a half away from zero; Level II and Color BASIC truncate toward zero.
+    // AND, OR and NOT's operand as an integer. The PET's BASIC, as AYINT and QINT do, and Altair BASIC go down to the
+    // integer below; MBASIC, as CINT does, rounds a half away from zero; Level II and Color BASIC truncate toward zero.
     private int LogicInteger(double value)
     {
-        if (_dialect is PetBasicDialect) { return ToInteger(Math.Floor(value)); }
+        if (_dialect is PetBasicDialect or AltairBasicDialect) { return ToInteger(Math.Floor(value)); }
         return ToInteger(Mbasic ? Math.Round(value, MidpointRounding.AwayFromZero) : value);
     }
 

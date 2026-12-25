@@ -134,7 +134,7 @@ const DOMAIN_MAP = {
         samples: ["adventure", "portable"]
     },
     "Retrocore.Machines.Apple2": {
-        prefixes: ["Apple2", "AppleSoft", "DiskII", "Disk35", "Dos33", "ProDos", "SoftCard", "SuperSerial", "Grappler", "IntegerBasic", "LanguageCard", "Mockingboard", "SuperDrive", "A2r"],
+        prefixes: ["Apple2", "AppleSoft", "DiskII", "Disk35", "Dos33", "ProDos", "SoftCard", "SuperSerial", "Grappler", "ScsiLaunch", "IntegerBasic", "LanguageCard", "Mockingboard", "SuperDrive", "A2r"],
         dap: [
             "tools/Test-IIeDap.mjs",
             "tools/Test-IIPlusDap.mjs",

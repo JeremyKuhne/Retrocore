@@ -305,6 +305,9 @@ public sealed class Apple2SuperDriveCard : IApple2SlotCard
     byte IApple2SlotCard.PeekExpansion(ushort address) => Peek(address);
 
     /// <inheritdoc/>
+    (byte[] Memory, int Offset)? IApple2SlotCard.ExpansionStorage(ushort address) => HostStorage(address);
+
+    /// <inheritdoc/>
     void IApple2SlotCard.WriteExpansion(ushort address, byte value) => Write(address, value);
 
     /// <inheritdoc/>

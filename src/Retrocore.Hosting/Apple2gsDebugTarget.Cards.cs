@@ -95,6 +95,9 @@ internal sealed partial class Apple2gsDebugTarget
             case "setSetting" when slot != 0 && Slots.CardIn(slot) is Apple2GrapplerCard grappler:
                 GrapplerCards.Set(grappler, args);
                 return;
+            case ScsiCards.Add when Slots.IsFree(slot):
+                Slots.InstallScsi(slot, ScsiCards.Rom(args), ScsiCards.Places(args));
+                break;
             case "removeCard" when slot != 0 && CardIn(slot) is not (EmptySlot or BlockControllerCard):
                 Slots.Remove(slot);
                 _diskSectors.Remove(slot);
@@ -130,6 +133,7 @@ internal sealed partial class Apple2gsDebugTarget
                 SuperSerialCards.Saved => SuperSerialCards.Add,
                 SuperSerialCards.SavedWithImageWriter => SuperSerialCards.AddWithImageWriter,
                 not null when GrapplerCards.Restored(card) is not null => GrapplerCards.Add,
+                ScsiCards.Saved => ScsiCards.Add,
                 DiskIICard + "16" or DiskIICard + "13" => "addDiskII",
                 EmptySlot or BlockControllerCard => "",
                 _ => null
@@ -144,13 +148,20 @@ internal sealed partial class Apple2gsDebugTarget
             // The Retrocore Block Controller is the launch's to give.
             string current = CardIn(slot);
             if (card == current || BlockControllerCard == current || BlockControllerCard == card) { continue; }
+            if (card == ScsiCards.Saved)
+            {
+                problems.Add(ScsiCards.NotRestored(slot));
+                continue;
+            }
+
             string id = $"slot{slot}";
             if (current != EmptySlot) { HardwareAction(id, "removeCard", []); }
             if (action.Length == 0) { continue; }
             JsonObject args = GrapplerCards.Restored(card)
                 ?? new JsonObject { ["sectors"] = card == DiskIICard + "13" ? 13 : 16 };
 
-            HardwareAction(id, action, args);
+            try { HardwareAction(id, action, args); }
+            catch (ArgumentException error) { problems.Add(error.Message); }
         }
 
         return problems;
@@ -165,6 +176,7 @@ internal sealed partial class Apple2gsDebugTarget
         Apple2SuperDriveCard => SuperDriveCard,
         Apple2SuperSerialCard card => SuperSerialCards.SavedName(card),
         Apple2GrapplerCard card => GrapplerCards.SavedName(card),
+        Apple2ScsiCard => ScsiCards.Saved,
         RetrocoreBlockController => BlockControllerCard,
         _ => $"{DiskIICard}{_diskSectors[slot]}"
     };
@@ -214,6 +226,7 @@ internal sealed partial class Apple2gsDebugTarget
                 ["removeCard"]),
             Apple2SuperSerialCard card => SuperSerialCards.Row(card, SettingNote),
             Apple2GrapplerCard card => GrapplerCards.Row(card, SettingNote),
+            Apple2ScsiCard card => ScsiCards.Row(card, SettingNote),
             _ => new(
                 id,
                 label,
@@ -237,7 +250,8 @@ internal sealed partial class Apple2gsDebugTarget
         _ => "AppleTalk"
     };
 
-    // The launch's cards: the Mockingboard, the ProFiles with their images, and the serial and printer cards.
+    // The launch's cards: the Mockingboard, the ProFiles with their images, the serial and printer cards, and the
+    // SCSI cards with their disks.
     private void InstallLaunchCards(JsonObject args)
     {
         if (args.Bool("mockingboard") ?? false) { HardwareAction("slot4", "addMockingboard", []); }
@@ -256,6 +270,12 @@ internal sealed partial class Apple2gsDebugTarget
         foreach ((int slot, JsonObject card) in GrapplerCards.LaunchCards(args))
         {
             HardwareAction($"slot{slot}", GrapplerCards.Add, card);
+        }
+
+        foreach ((int slot, JsonObject card) in ScsiCards.LaunchCards(args))
+        {
+            HardwareAction($"slot{slot}", ScsiCards.Add, card);
+            if (Slots.CardIn(slot) is Apple2ScsiCard scsi) { ScsiCards.InsertDisks(scsi, card); }
         }
     }
 

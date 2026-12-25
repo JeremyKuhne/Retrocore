@@ -92,12 +92,14 @@ public enum Apple2MemoryArea
     Slot7Rom,
 
     /// <summary>
-    ///  The 3.5 controller's own RAM at $C800-$CFFF, while the card that runs Apple's firmware has that space.
+    ///  A card's own RAM at $C800-$CFFF, while that card has the space: that of the 3.5 controller that runs Apple's
+    ///  firmware, or the SCSI card's at $C800-$CBFF.
     /// </summary>
     CardRam,
 
     /// <summary>
-    ///  A card's ROM at $C800-$CFFF, while that card has the space, such as a Super Serial Card's.
+    ///  A card's ROM at $C800-$CFFF, while that card has the space, such as a Super Serial Card's, or the SCSI card's at
+    ///  $CC00-$CFFF.
     /// </summary>
     CardRom
 }

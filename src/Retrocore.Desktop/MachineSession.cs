@@ -1580,6 +1580,7 @@ internal sealed class MachineSession : DisposableBase
         problems.AddRange(host.Recover());
         host.BootInserted();
         host.Volume = _settings.Volume / 100f;
+        host.FastPaste = MediaSpeedPolicy.LaunchPasteSpeed(host.Configuration) ?? _settings.FastPaste;
         host.ReadsControllers = () => _settings.Controllers;
         Problems = problems;
         MediaSpeed tape = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: true) ?? _settings.TapeSpeed;

@@ -67,6 +67,39 @@ public sealed class DesktopHistoryTests
     }
 
     /// <summary>
+    ///  Fast paste unthrottles the queue without changing what is on screen at the same guest cycle.
+    /// </summary>
+    [TestMethod]
+    public void AFastPasteKeepsTheGuestResult()
+    {
+        Paste(fast: true).Should().Be(Paste(fast: false));
+
+        static string Paste(bool fast)
+        {
+            JsonObject configuration = new() { ["machine"] = "apple2", ["roms"] = "sdk", ["controllers"] = false };
+            if (fast) { configuration["pasteSpeed"] = "fast"; }
+            using MachineHost host = new(configuration) { Speed = 0, SoundOn = false };
+            host.HoldAt(1_000_000);
+            host.Start();
+            WaitForCycle(1_000_000);
+            host.Speed = 1;
+            host.FastPaste.Should().Be(fast);
+            host.Type("10 PRINT 1\r20 PRINT 2\r").Should().Be((22, 0));
+            if (fast) { SpinWait.SpinUntil(() => host.Accelerated, TimeSpan.FromSeconds(5)).Should().BeTrue(); }
+            host.HoldAt(2_100_000);
+            WaitForCycle(2_100_000);
+            (host.Basic()?.Lines).Should().Be(2);
+            return host.ScreenText();
+
+            void WaitForCycle(ulong limit)
+            {
+                SpinWait.SpinUntil(() => host.CycleCount == limit, TimeSpan.FromSeconds(10)).Should().BeTrue();
+                host.WaitHeld();
+            }
+        }
+    }
+
+    /// <summary>
     ///  Dismissing the final warning does not change its retained failure state; only its explicit action allows close.
     /// </summary>
     [TestMethod]

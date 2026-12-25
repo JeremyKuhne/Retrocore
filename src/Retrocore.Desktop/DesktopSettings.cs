@@ -125,6 +125,11 @@ internal sealed class DesktopSettings
     internal MediaSpeed TapeSpeed { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether a paste unthrottles the machine.
+    /// </summary>
+    internal bool FastPaste { get; set; }
+
+    /// <summary>
     ///  Gets or sets the disk speed preference.
     /// </summary>
     internal MediaSpeed DiskSpeed { get; set; }
@@ -252,6 +257,7 @@ internal sealed class DesktopSettings
         Dictionary<string, PictureMask> masks = [];
         Dictionary<string, PicturePersistence> persistence = [];
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
+        bool fastPaste = false;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
         {
@@ -324,6 +330,7 @@ internal sealed class DesktopSettings
             }
 
             MediaSpeed? savedTape = MediaSpeedPolicy.Read(desktop["tapeSpeed"]);
+            fastPaste = MediaSpeedPolicy.Read(desktop["pasteSpeed"]) == MediaSpeed.Fast;
             MediaSpeed? savedDisk = MediaSpeedPolicy.Read(desktop["diskSpeed"]);
             tapeSpeed = savedTape ?? tapeSpeed;
             diskSpeed = savedDisk ?? diskSpeed;
@@ -343,6 +350,7 @@ internal sealed class DesktopSettings
             diskSpeed)
         {
             Volume = Math.Clamp(volume, 0, 100),
+            FastPaste = fastPaste,
             Controllers = controllers,
             TractorEdges = tractorEdges,
             Scaling = scaling,
@@ -399,6 +407,7 @@ internal sealed class DesktopSettings
                     _ => "sharp"
                 },
                 ["tapeSpeed"] = MediaSpeedPolicy.Name(TapeSpeed),
+                ["pasteSpeed"] = FastPaste ? "fast" : "normal",
                 ["diskSpeed"] = MediaSpeedPolicy.Name(DiskSpeed),
             };
 

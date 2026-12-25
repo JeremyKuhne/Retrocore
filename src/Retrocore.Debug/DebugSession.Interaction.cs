@@ -427,6 +427,8 @@ internal sealed partial class DebugSession
         if (ReferenceEquals(batch, paste) && batch.Pending == 0) { _typing.Dequeue(); }
     }
 
+    private bool _fastPaste;
+
     private void CaptureConsoleByte(byte code)
     {
         if (_consoleCapture?.Add(code, Target.CycleCount) == true) { _interaction?.Transcript?.Add(code); }

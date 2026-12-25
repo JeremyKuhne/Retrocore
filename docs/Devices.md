@@ -170,6 +170,10 @@ An explicit new setting wins. Project boot remains unpaced unless Normal is sele
 [debug adapter guide](DebugAdapter.md#media-speed) describes the effective-mode reports. The
 [backlog](backlog/MediaSpeed.md) tracks support for additional drives.
 
+Desktop's **Paste** speed offers **Normal** (the default) or **Fast**. Set `pasteSpeed` to `normal` or `fast` in a
+machine file or debug launch. Fast unthrottles the machine while its paste queue has keys; the guest still sees
+the same time between keystrokes.
+
 ## The debug protocol
 
 `retro/devices` returns `{ devices: [...] }`, one object per device:

@@ -159,6 +159,20 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     }
 
     /// <summary>
+    ///  Reads the explicit launch preference for paste pacing.
+    /// </summary>
+    /// <param name="configuration">The launch arguments.</param>
+    /// <returns>Whether to run fast, or null if unspecified.</returns>
+    internal static bool? LaunchPasteSpeed(JsonObject configuration) => configuration["pasteSpeed"] is not { } value
+        ? null
+        : Read(value) switch
+        {
+            MediaSpeed.Fast => true,
+            MediaSpeed.Normal => false,
+            _ => throw new ArgumentException("pasteSpeed must be normal or fast.")
+        };
+
+    /// <summary>
     ///  Writes both settings, with null for a kind not installed.
     /// </summary>
     /// <returns>The settings object.</returns>

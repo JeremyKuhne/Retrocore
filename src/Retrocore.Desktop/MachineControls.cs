@@ -239,6 +239,7 @@ internal sealed class MachineControls : StackPanel
         };
 
         panel.Children.Add(Row("Machine", speed, "Emulation speed. Audio plays only at 1×."));
+        panel.Children.Add(PasteSpeedRow(host));
         foreach (bool tape in new[] { true, false })
         {
             if (host.HasMedia(tape)) { panel.Children.Add(MediaSpeedRow(host, tape)); }
@@ -283,6 +284,33 @@ internal sealed class MachineControls : StackPanel
         };
 
         return Row(tape ? "Tapes" : "Disks", media, "Accelerate or skip supported drive operations.");
+    }
+
+    private Grid PasteSpeedRow(MachineHost host)
+    {
+        ComboBox paste = Options.Choice(["Normal", "Fast"], host.FastPaste ? 1 : 0);
+        paste.SelectionChanged += (_, _) =>
+        {
+            if (paste.SelectedIndex < 0) { return; }
+            bool fast = paste.SelectedIndex == 1;
+            _settings.FastPaste = fast;
+            _session.Host.FastPaste = fast;
+            if (_session.Configuration["pasteSpeed"] is not null)
+            {
+                try
+                {
+                    _session.KeepOption("pasteSpeed", fast ? "fast" : "normal");
+                }
+                catch (InvalidOperationException exception)
+                {
+                    _window.Notify($"Retrocore: {exception.Message}");
+                }
+            }
+
+            _settings.Save();
+        };
+
+        return Row("Paste", paste, "Unthrottle the machine while it types pasted text.");
     }
 
     private void BuildSound(MachineHost host)

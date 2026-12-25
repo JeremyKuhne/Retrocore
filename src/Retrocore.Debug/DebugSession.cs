@@ -1359,6 +1359,7 @@ internal sealed partial class DebugSession
 
         args = LaunchMedia.WithSaved(args, args["machineState"]);
         var mediaSpeed = MediaSpeedPolicy.LaunchModes(args);
+        bool fastPaste = MediaSpeedPolicy.LaunchPasteSpeed(args) ?? false;
         if (args["throttle"] is not null)
         {
             throw new ArgumentException("throttle is now speed: 1, 2, 4 or 8 times the machine's clock, or \"max\".");
@@ -1400,6 +1401,7 @@ internal sealed partial class DebugSession
         CloseJournal();
         ReleaseTarget();
         _speed = speed;
+        _fastPaste = fastPaste;
         _target = null;
         _mediaSpeed = null;
         ForgetBoundaries();
@@ -3495,7 +3497,8 @@ internal sealed partial class DebugSession
             paceCycles = Target.MachineTicks;
         }
 
-        if (MediaSpeedSettings.Accelerated)
+        bool mediaAccelerated = MediaSpeedSettings.Accelerated;
+        if (mediaAccelerated || (_fastPaste && _typing.Count != 0))
         {
             // Pacing starts over once the acceleration ends, rather than waiting for the clock to catch up.
             paceTime = Stopwatch.GetTimestamp();

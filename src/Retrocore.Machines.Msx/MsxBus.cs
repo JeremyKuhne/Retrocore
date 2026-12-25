@@ -15,14 +15,14 @@ namespace Retrocore.Machines.Msx;
 /// <remarks>
 ///  <para>
 ///   Designed from the schematics STM-728-001 to -009 in Spectravideo's <i>SVI-728 Service &amp; Technical Manual</i>
-///   (PDF pages 128 to 138), and the <i>MSX Technical Data Book</i> for the standard's names.
+///   (PDF pages 128 to 136), and the <i>MSX Technical Data Book</i> for the standard's names.
 ///  </para>
 ///  <para>
 ///   Slots: 0 is the 32K ROM, 1 the 64K of RAM, 2 the cartridge, and 3 the expansion bus, with nothing on it here. The
 ///   ROM is four 2764s that A13 and A14 choose between (STM-728-006), so it repeats at <c>$8000</c>-<c>$FFFF</c>; the
-///   sheet also allows two 27128s in place of two of them, chosen with A15 too, which would leave that empty. The 8255's
-///   port A selects the slots, two bits a page from page 0 in bits 0 and 1. From a reset until the 8255 is first
-///   written, every page shows slot 0, so the Z80 starts in the ROM. An address where nothing answers reads
+///   sheet also allows two 27128s in place of two of them, chosen with A15 too, which would leave that empty. The
+///   8255's port A selects the slots, two bits a page from page 0 in bits 0 and 1. From a reset until the 8255 is
+///   first written, every page shows slot 0, so the Z80 starts in the ROM. An address where nothing answers reads
 ///   <c>$FF</c>: the bus floats, and that is the model's choice for it.
 ///  </para>
 ///  <para>
@@ -31,8 +31,8 @@ namespace Retrocore.Machines.Msx;
 ///  <list type="bullet">
 ///   <item>
 ///    <description>
-///     <c>$90</c>-<c>$97</c>, the printer. Written even: bit 0 is <c>STROBE</c>. Written odd: the character. Read: bit 1
-///     is <c>BUSY</c>.
+///     <c>$90</c>-<c>$97</c>, the printer. Written even: bit 0 is <c>STROBE</c>. Written odd: the character. Read: bit
+///     1 is <c>BUSY</c>.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -42,15 +42,15 @@ namespace Retrocore.Machines.Msx;
 ///   </item>
 ///   <item>
 ///    <description>
-///     <c>$A0</c>-<c>$A7</c>, the sound chip: with A1 clear, a write gives the register's number (even) or its byte (odd);
-///     with A1 set, a read gives its byte.
+///     <c>$A0</c>-<c>$A7</c>, the sound chip: with A1 clear, a write gives the register's number (even) or its byte
+///     (odd); with A1 set, a read gives its byte.
 ///    </description>
 ///   </item>
 ///   <item>
 ///    <description>
-///     <c>$A8</c>-<c>$AF</c>, the 8255 (<see cref="Ppi8255"/>): port A selects the slots, B reads the keyboard's row and
-///     C has, from bit 0, the row's number in four bits, the cassette's motor (0 is on) and output, the CAPS LOCK light (0
-///     is on) and the software sound bit.
+///     <c>$A8</c>-<c>$AF</c>, the 8255 (<see cref="Ppi8255"/>): port A selects the slots, B reads the keyboard's row
+///     and C has, from bit 0, the row's number in four bits, the cassette's motor (0 is on) and output, the CAPS LOCK
+///     light (0 is on) and the software sound bit.
 ///    </description>
 ///   </item>
 ///  </list>

@@ -16,7 +16,7 @@ public class MsxOracleTests
 {
     /// <summary>
     ///  The BIOS runs as MAME runs it for its first 1.6 seconds: its search for RAM and for cartridges, its tables,
-    ///  the start of BASIC and the first 21 frame interrupts.
+    ///  the start of BASIC and the frame interrupts from then on.
     /// </summary>
     /// <remarks>
     ///  <para>

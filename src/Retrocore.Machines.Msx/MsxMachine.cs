@@ -16,10 +16,11 @@ namespace Retrocore.Machines.Msx;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each <see cref="StepCycle"/> is one T-state. The video display processor's interrupt, one a frame, is the Z80's INT.
-///   As the standard asks, one wait state is added to every opcode fetch. The board makes it with a pair of flip-flops
-///   (IC33, STM-728-002) that hold <c>WAIT</c> for one clock after <c>M1</c> falls: the acknowledge of an interrupt also
-///   lowers <c>M1</c>, but samples <c>WAIT</c> two clocks later, after its two built-in wait states, and gets none.
+///   Each <see cref="StepCycle"/> is one T-state. The video display processor's interrupt, one a frame, is the Z80's
+///   INT. As the standard asks, one wait state is added to every opcode fetch. The board makes it with a pair of
+///   flip-flops (IC33, STM-728-002) that hold <c>WAIT</c> for one clock after <c>M1</c> falls: the acknowledge of an
+///   interrupt also lowers <c>M1</c>, but samples <c>WAIT</c> two clocks later, after its two built-in wait states, and
+///   gets none.
 ///  </para>
 ///  <para>
 ///   The SVI-728 has a TMS9118 or, for PAL, a TMS9129, which are a TMS9918A and a TMS9929A with another memory
@@ -118,8 +119,8 @@ public sealed class MsxMachine
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
-    ///  Resets the Z80 and everything on the board, as the reset button does; the RAM and the video display processor's
-    ///  memory keep what they hold.
+    ///  Resets the Z80 and what the board's reset line reaches; the RAM and the video display processor's memory keep
+    ///  what they hold. The SVI-728 has no reset button: only power-on does this there.
     /// </summary>
     public void Reset()
     {

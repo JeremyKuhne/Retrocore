@@ -12,8 +12,8 @@ namespace Retrocore.Machines.Msx;
 /// <remarks>
 ///  <para>
 ///   The SVI-728's BIOS scans the matrix in every third frame's interrupt, so three frames down and three up are the
-///   fewest that it always sees. The characters are the international keyboard's, which the key tops show. While CAPS LOCK
-///   is on, letters are capitals with SHIFT or without, so a small one can't be typed.
+///   fewest that it always sees. The characters are the international keyboard's, which the key tops show. While CAPS
+///   LOCK is on, letters are capitals with SHIFT or without, so a small one can't be typed.
 ///  </para>
 /// </remarks>
 /// <param name="keyboard">The keyboard.</param>

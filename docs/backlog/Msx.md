@@ -11,7 +11,7 @@ of the memory, how the slots are wired, and extras. The MSX2 (1985), MSX2+ (1988
 ## Decisions
 
 1. **The original MSX first**, the MSX2 later.
-2. **The Spectravideo SVI-728 is the first model** (1985, 64 KB). Its [service manual](#documents) has the schematics
+2. **The Spectravideo SVI-728 is the first model** (1984, 64 KB). Its [service manual](#documents) has the schematics
    of the whole computer, so the machine is built from what its maker drew. Its slots are the simplest there are:
    ROM, RAM, cartridge and expansion bus, one to a slot, with none expanded. It is a plain MSX, so other makers'
    software runs on it.
@@ -32,7 +32,7 @@ From the service manual's schematics, STM-728-001 to 009.
 | Slot 2 | The cartridge slot | `MsxCartridgeSlot` |
 | Slot 3 | The expansion bus, empty | Reads `$FF` |
 | Video | A TMS9118 or TMS9129 (a TMS9918A or TMS9929A with other memory chips) at ports `$98` and `$99`, with its interrupt on INT | `Tms9918` |
-| Sound | An AY-3-8910 at half the CPU's clock, at ports `$A0` to `$A2`; also the 8255's sound bit and the cartridge's sound input | `Ay8910`, `MsxAudio` |
+| Sound | An AY-3-8910 at half the CPU's clock, at ports `$A0` to `$A2`; also the 8255's sound bit and the cartridge's sound input | `Ay38910`, `MsxAudio` |
 | Keyboard | Ten rows of eight keys, a row chosen by the 8255's port C and read at port B | `MsxKeyboard` |
 | Joysticks | Two, through the sound chip's ports | `MsxJoystick` |
 | Cassette | 1200 or 2400 baud tones that the ROM makes and times itself; the motor is the 8255's PC4 | `MsxCassette` |
@@ -65,7 +65,7 @@ clock, which drifts by about one video clock a second and later moves an interru
 In the plans repository, `RetroCore/assets/docs/msx`; its `README.txt` says where each came from. The first is the one
 the machine follows.
 
-- *Spectravideo SVI-728 Service and Technical Manual*, with the SVI-707 disk drive's
+- *Spectravideo SVI-728 Service and Technical Manual*, which also covers the SVI-707 disk drive
 - The *MSX Technical Data Book* and *MSX2 Technical Handbook*, for what every MSX has in common
 
 The ROM is in `RetroCore/assets/msx-roms`, and MAME's cartridge and cassette lists in `RetroCore/assets/msx-media`.

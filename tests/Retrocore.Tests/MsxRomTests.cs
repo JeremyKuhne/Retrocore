@@ -9,7 +9,7 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SVI-728 running its own ROM: MSX BASIC, the keyboard, tapes, joysticks and cartridges.
+///  The SVI-728 running its own ROM: MSX BASIC, the keyboard, tapes and joysticks.
 /// </summary>
 [TestClass]
 public class MsxRomTests
@@ -80,7 +80,7 @@ public class MsxRomTests
     }
 
     /// <summary>
-    ///  A machine language program from a sold tape's image loads and starts.
+    ///  A machine language program from a sold tape's image loads.
     /// </summary>
     [TestMethod]
     public void TapeImageLoads()
@@ -132,7 +132,8 @@ public class MsxRomTests
         for (int row = 0; row < lines.Length; row++)
         {
             // The first column is left of what BASIC uses.
-            lines[row] = Encoding.Latin1.GetString(machine.Bus.Video.Memory.Slice(names + (row * 40) + 1, 39)).TrimEnd();
+            ReadOnlySpan<byte> line = machine.Bus.Video.Memory.Slice(names + (row * 40) + 1, 39);
+            lines[row] = Encoding.Latin1.GetString(line).TrimEnd();
         }
 
         return string.Join('\n', lines);

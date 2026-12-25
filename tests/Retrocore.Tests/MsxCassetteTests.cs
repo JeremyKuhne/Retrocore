@@ -71,6 +71,26 @@ public class MsxCassetteTests
     }
 
     /// <summary>
+    ///  A tape starts with a header's cycle, low and then high for a half cycle of 2400 Hz each, and past its end the input rests low.
+    /// </summary>
+    [TestMethod]
+    public void TapeStartsLow()
+    {
+        MsxCassette recorder = new();
+        recorder.Play(new CassetteImage([.. MsxTapeSignal.Marker, 0x00]));
+        for (int time = 0; time < 745; time++)
+        {
+            recorder.Tick(output: false);
+            recorder.Input.Should().BeFalse();
+        }
+
+        for (int time = 0; time < 5; time++) { recorder.Tick(output: false); }
+        recorder.Input.Should().BeTrue();
+        while (!recorder.AtEnd) { recorder.Tick(output: false); }
+        recorder.Input.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  The tape moves only while the 8255 runs the motor, and a recording gives its samples' levels.
     /// </summary>
     [TestMethod]

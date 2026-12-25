@@ -7,7 +7,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  The MSX's ROM-only cartridge slot, including a distinct debugger overlay. The bus reads the shared slot's cartridge.
+///  The MSX's ROM-only cartridge slot, including a distinct debugger overlay. The bus reads the shared slot's
+///  cartridge.
 /// </summary>
 internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
 {

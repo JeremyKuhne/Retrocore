@@ -82,7 +82,8 @@ public class MsxMachineTests
         new MsxCartridge(image).Start.Should().Be(0);
         new MsxCartridge(new byte[0x4000]).Start.Should().Be(0x4000);
         ((Action)(() => _ = new MsxCartridge([]))).Should().Throw<ArgumentException>();
-        ((Action)(() => _ = new MsxCartridge(new byte[0x10001]))).Should().Throw<ArgumentException>().WithMessage("*64K*");
+        Action tooLong = () => _ = new MsxCartridge(new byte[0x10001]);
+        tooLong.Should().Throw<ArgumentException>().WithMessage("*64K*");
         ((Action)(() => _ = new MsxCartridge(new byte[0x8001], 0x8000))).Should().Throw<ArgumentException>();
         ((Action)(() => _ = new MsxRoms(new byte[0x4000]))).Should().Throw<ArgumentException>();
         ((Action)(() => _ = new MsxMachine(new(new byte[MsxRoms.BiosSize]), Tms9918Model.Tms9928A))).Should()

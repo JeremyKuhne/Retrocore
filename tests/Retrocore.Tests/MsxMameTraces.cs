@@ -17,8 +17,9 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   <c>RETROCORE_MSX_ROMS</c> names a folder with MAME's sets unzipped, each in its own folder (the plans repository's
 ///   <c>RetroCore/assets/msx-roms/extract</c>), which is also MAME's ROM path. <c>RETROCORE_MSX_MEDIA</c> names the
-///   folder of MAME's software lists unzipped by list (<c>RetroCore/assets/msx-media/extract</c>). MAME runs
-///   <c>tools/ColecoOracle.lua</c>, which traces any machine's Z80 (<see cref="ColecoMameTraces"/>).
+///   folder of MAME's software lists, a folder to a list and a zip to a set
+///   (<c>RetroCore/assets/msx-media/extract</c>). MAME runs <c>tools/ColecoOracle.lua</c>, which traces any machine's
+///   Z80 (<see cref="ColecoMameTraces"/>).
 ///  </para>
 /// </remarks>
 internal static class MsxMameTraces
@@ -51,7 +52,7 @@ internal static class MsxMameTraces
         string? path = media is null ? null : Path.Join(media, list, list, name + ".zip");
         if (path is null || !File.Exists(path))
         {
-            Assert.Inconclusive($"Set RETROCORE_MSX_MEDIA to a folder with MAME's {list} software list unzipped.");
+            Assert.Inconclusive($"Set RETROCORE_MSX_MEDIA to a folder with MAME's {list} software list.");
         }
 
         // A clone's image is in a folder of its own.
@@ -88,7 +89,11 @@ internal static class MsxMameTraces
     /// <param name="seconds">The emulated seconds to trace.</param>
     /// <returns>Each instruction's T-state count before it, then its registers and address.</returns>
     public static List<ColecoTraceRow> Trace(double seconds) =>
-        Run(seconds, snapshot: false, cartridge: null, work => ColecoMameTraces.Parse(File.ReadLines(Path.Join(work, "trace.log"))));
+        Run(
+            seconds,
+            snapshot: false,
+            cartridge: null,
+            work => ColecoMameTraces.Parse(File.ReadLines(Path.Join(work, "trace.log"))));
 
     /// <summary>
     ///  Runs MAME's SVI-728 from power-on and takes its screen.

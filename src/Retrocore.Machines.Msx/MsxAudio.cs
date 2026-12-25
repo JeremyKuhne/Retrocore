@@ -7,12 +7,12 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  The MSX's sound: the AY-3-8910 at half the Z80's clock, and the 8255's software sound bit, which the BIOS clicks for
-///  a key; mono, at 48 kHz.
+///  The MSX's sound: the AY-3-8910 at half the Z80's clock, and the 8255's software sound bit, which the BIOS clicks
+///  for a key; mono, at 48 kHz.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   On the SVI-728 the sound chip reaches the mixer through 4.7K and the sound bit through 56K (STM-728-006), so the
+///   On the SVI-728 the sound chip reaches the mixer through 4.7K and the sound bit through 56K (STM-728-004), so the
 ///   bit is taken as a twelfth of the chip's full output, as if both swung as far. A cartridge's own sound, which joins
 ///   through another 56K, is not here yet. Each sample is the output averaged over the sample's time.
 ///  </para>

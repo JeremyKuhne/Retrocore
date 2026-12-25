@@ -49,8 +49,8 @@ internal sealed class MsxTapeSignal
 
     private readonly CassetteImage _tape;
 
-    // The half cycles left of the header, and the byte's bits, the next in bit 0, how many are left, and the half cycles
-    // left of the first.
+    // The half cycles left of the header, and the byte's bits, the next in bit 0, how many are left, and the half
+    // cycles left of the first.
     private int _header;
     private int _frame;
     private int _bits;

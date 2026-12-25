@@ -13,13 +13,13 @@ namespace Retrocore.Machines.Chips;
 ///   Registers, by A1 and A0: 0 port A, 1 port B, 2 port C and 3 the control register, which is only written. A control
 ///   word with bit 7 set chooses each port's direction, 1 for input: bit 4 port A's, bit 3 port C's high half's, bit 1
 ///   port B's and bit 0 port C's low half's; it also clears every output latch. With bit 7 clear it sets (bit 0) or
-///   clears the bit of port C that bits 1 to 3 name. RESET makes every port an input. All this is from the data sheet in
-///   Spectravideo's <i>SVI-728 Service &amp; Technical Manual</i> and Intel's own.
+///   clears the bit of port C that bits 1 to 3 name. RESET makes every port an input. All this is from the data sheet
+///   in Spectravideo's <i>SVI-728 Service &amp; Technical Manual</i> and Intel's own.
 ///  </para>
 ///  <para>
 ///   Only mode 0, plain input and output, is modeled. The control word's mode bits, 2, 5 and 6, are kept in
-///   <see cref="Control"/> and otherwise ignored, so the handshakes and interrupts of modes 1 and 2 don't happen. A read
-///   of the control register, which the data sheet gives no meaning, is <c>$FF</c>.
+///   <see cref="Control"/> and otherwise ignored, so the handshakes and interrupts of modes 1 and 2 don't happen. A
+///   read of the control register, which the data sheet gives no meaning, is <c>$FF</c>.
 ///  </para>
 /// </remarks>
 public sealed class Ppi8255

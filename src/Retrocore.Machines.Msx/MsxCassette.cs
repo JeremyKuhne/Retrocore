@@ -14,15 +14,15 @@ namespace Retrocore.Machines.Msx;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Software does the whole of it: the BIOS turns the signal's level and times what it reads. On the SVI-728 the 8255's
-///   PC4 runs the motor (low is on), PC5 is what is written, and bit 7 of the sound chip's port A is what is read
-///   (STM-728-004 and -006). A tape plays at 1200 baud whichever rate it was recorded at, as a <c>.cas</c> file doesn't
+///   Software does the whole of it: the BIOS turns the signal's level and times what it reads. On the SVI-728 the
+///   8255's PC4 runs the motor (low is on), PC5 is what is written, and bit 7 of the sound chip's port A is what is
+///   read (STM-728-004). A tape plays at 1200 baud whichever rate it was recorded at, as a <c>.cas</c> file doesn't
 ///   say; the BIOS finds the rate itself.
 ///  </para>
 ///  <para>
 ///   A recording gives the levels that a coupling capacitor and a comparator make of its sound
-///   (<see cref="WaveTape.Levels"/>). The input rests low with no tape and past a recording's end, as MAME's does; the
-///   schematic's comparator doesn't settle it.
+///   (<see cref="WaveTape.Levels"/>). The input rests low with no tape and past its end, as MAME's does; the
+///   schematic's input transistor, biased on, agrees.
 ///  </para>
 /// </remarks>
 public sealed class MsxCassette
@@ -33,6 +33,9 @@ public sealed class MsxCassette
 
     // The clocks left of the half cycle being played, in the signal's units a second.
     private long _left;
+
+    // Whether the half cycle being played is a cycle's second, high one.
+    private bool _high = true;
 
     private WaveTape? _wave;
     private ulong[] _levels = [];
@@ -70,7 +73,7 @@ public sealed class MsxCassette
     ///  Puts a tape in to play from its start.
     /// </summary>
     /// <param name="tape">The tape.</param>
-    public void Play(CassetteImage tape)
+    internal void Play(CassetteImage tape)
     {
         ArgumentNullException.ThrowIfNull(tape);
         Stop();
@@ -83,7 +86,7 @@ public sealed class MsxCassette
     ///  Puts a recording in to play from its start.
     /// </summary>
     /// <param name="recording">The recording.</param>
-    public void Play(WaveTape recording)
+    internal void Play(WaveTape recording)
     {
         ArgumentNullException.ThrowIfNull(recording);
         Stop();
@@ -96,7 +99,7 @@ public sealed class MsxCassette
     ///  Puts a tape in to record onto the end of.
     /// </summary>
     /// <param name="tape">The tape.</param>
-    public void Record(CassetteImage tape)
+    internal void Record(CassetteImage tape)
     {
         ArgumentNullException.ThrowIfNull(tape);
         Stop();
@@ -108,12 +111,13 @@ public sealed class MsxCassette
     /// <summary>
     ///  Stops and takes the tape out.
     /// </summary>
-    public void Stop()
+    internal void Stop()
     {
         _tape = null;
         _signal = null;
         _listener = null;
         _left = 0;
+        _high = true;
         _wave = null;
         _levels = [];
         _frame = 0;
@@ -143,11 +147,13 @@ public sealed class MsxCassette
         if (half == 0)
         {
             AtEnd = true;
+            Input = false;
             return;
         }
 
         _left += (long)half * MsxTiming.ClockHertz;
-        Input = !Input;
+        _high = !_high;
+        Input = _high;
     }
 
     private void PlayWave(WaveTape wave)

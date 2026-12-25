@@ -11,8 +11,8 @@ namespace Retrocore.Machines.Msx;
 ///  <para>
 ///   An image (<c>.rom</c> or <c>.bin</c>) is the ROM's bytes and doesn't say where they go. A cartridge's header, 16
 ///   bytes that start with <c>AB</c>, is at <c>$4000</c> or <c>$8000</c>, and holds the addresses of its INIT and
-///   STATEMENT routines, its DEVICE routine and its BASIC program's TEXT (<i>MSX2 Technical Handbook</i>, 5.7.3.1). So
-///   the image is placed (<see cref="PlaceOf"/>):
+///   STATEMENT routines, its DEVICE routine and its BASIC program's TEXT (<i>MSX2 Technical Handbook</i>, chapter 5,
+///   7.3.1). So the image is placed (<see cref="PlaceOf"/>):
 ///  </para>
 ///  <list type="bullet">
 ///   <item>

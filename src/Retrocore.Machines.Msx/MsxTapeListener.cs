@@ -13,8 +13,8 @@ namespace Retrocore.Machines.Msx;
 ///  <para>
 ///   Each bit starts as the signal goes low (<see cref="MsxTapeSignal"/>), so the cycles are timed from one fall to the
 ///   next. A run of <see cref="HeaderCycles"/> alike is a header, whose cycle, the one of a 1, gives the baud rate, as
-///   the BIOS finds it; the first cycle half as long again is a start bit. The two stop bits are part of the run that
-///   the next start bit ends. Anything else, such as a program's own way of writing, isn't kept.
+///   the BIOS finds it; the first cycle more than half as long again is a start bit. The two stop bits are part of the
+///   run that the next start bit ends. Anything else, such as a program's own way of writing, isn't kept.
 ///  </para>
 /// </remarks>
 /// <param name="tape">The tape, which blocks are appended to.</param>
@@ -90,7 +90,8 @@ internal sealed class MsxTapeListener(CassetteImage tape)
     private void Bit(int time)
     {
         bool zero = IsZero(time);
-        if (_half ? zero : !zero && Math.Abs(time - _cycle) >= _cycle / 4)
+        bool one = Math.Abs(time - _cycle) < _cycle / 4;
+        if (!one && (_half || !zero))
         {
             // Not a bit: the signal broke off.
             _bits = 0;

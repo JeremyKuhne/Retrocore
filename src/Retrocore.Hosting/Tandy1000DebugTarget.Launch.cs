@@ -1,0 +1,229 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
+using Retrocore.Machines.Tandy1000;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+internal sealed partial class Tandy1000DebugTarget
+{
+    // The machine's variable, and its folder in the cache, where the plans repository's tandy1000-roms assets go.
+    private const string RomVariable = "RETROCORE_TANDY1000_ROMS";
+    private const string RomFolder = "tandy1000-roms/extract";
+
+    // The dumps by MAME's names. Its two names for the character generator are the same bytes.
+    private const string Set1000 = "t1000";
+    private const string SetSx = "t1000sx";
+    private const string Bios1000 = "v010100.f0";
+    private const string BiosSx = "8040328.u41";
+    private const string Characters1000 = "video-array.chr";
+    private const string CharactersSx = "bigblue.chr";
+
+    private const string Model1000 = "1000";
+    private const string ModelSx = "1000sx";
+
+    private const int DefaultKilobytes = 640;
+    private const int KilobyteStep = 128;
+
+    // The fewest cylinders that a 40-track drive, which reaches cylinder 41, can't read.
+    private const int PastFortyTracks = 43;
+
+    /// <summary>
+    ///  Builds a Tandy 1000 from a launch's arguments: the <c>model</c>, <c>1000</c> (the default) or <c>1000sx</c>, its
+    ///  ROMs, the memory in <c>ramKilobytes</c>, <c>128</c> to <c>640</c> (the default) in steps of 128, the
+    ///  <c>floppyDrives</c>, one or two of <c>360</c>, a 5¼-inch drive, and <c>720</c>, a 3½-inch one, with a comma
+    ///  between, or <c>auto</c> (the default), two that read the launch's disks, the disks in <c>disks</c>, for drives A
+    ///  and B, with <c>fastDisk</c> false to run them at their own speed, a <c>printer</c>, the <c>sound</c>,
+    ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The ROMs are the BIOS and the character generator of MAME's <c>t1000</c> or <c>t1000sx</c> set, in
+    ///   <c>romDirectory</c>, <c>RETROCORE_TANDY1000_ROMS</c> or the cache's <c>tandy1000-roms/extract</c> folder, or in
+    ///   the set's folder of it. The SDK has no source for them.
+    ///  </para>
+    /// </remarks>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The target, at power-on and not yet run.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
+    internal static Tandy1000DebugTarget Launch(JsonObject args)
+    {
+        Tandy1000Model model = ModelOf(args);
+        int kilobytes = args.Int("ramKilobytes") ?? DefaultKilobytes;
+        if (kilobytes is < KilobyteStep or > DefaultKilobytes || kilobytes % KilobyteStep != 0)
+        {
+            throw new ArgumentException($"ramKilobytes is 128, 256, 384, 512 or 640, not {kilobytes}.");
+        }
+
+        string?[] disks = args.ImagePaths("disks", "MS-DOS.img");
+        Upd765DriveKind[] drives = DrivesOf(args.String("floppyDrives"), disks);
+        if (disks.Length > drives.Length)
+        {
+            throw new ArgumentException($"There are {disks.Length} disks for {drives.Length} floppy drives.");
+        }
+
+        Tandy1000Machine machine = new(Roms(args, model), model, kilobytes * 1024, drives);
+        Tandy1000DebugTarget target = new(machine) { FastDisk = args.Bool("fastDisk") ?? true };
+        for (int index = 0; index < disks.Length; index++)
+        {
+            if (disks[index] is { } disk) { FloppyMedia.Insert(machine.Drives[index], disk, FloppyFamily.Pc); }
+        }
+
+        LaunchPrinter.Connect(args, machine.Bus.PrinterPort);
+        target.SetSound(args.String("sound") ?? "speaker");
+        if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
+        return target;
+    }
+
+    /// <summary>
+    ///  What a launch's ROMs lack, or <see langword="null"/> when they are there.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The message, without its full stop.</returns>
+    internal static string? MissingRoms(JsonObject args)
+    {
+        try
+        {
+            Roms(args, ModelOf(args));
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
+    private static Tandy1000Model ModelOf(JsonObject args) => args.String("model") switch
+    {
+        null or "" or Model1000 => Tandy1000Model.Tandy1000,
+        ModelSx => Tandy1000Model.Tandy1000Sx,
+        string other => throw new ArgumentException($"model must be {Model1000} or {ModelSx}, not {other}.")
+    };
+
+    private static Upd765DriveKind[] DrivesOf(string? given, string?[] disks)
+    {
+        Upd765DriveKind forty = new(LastCylinder: 41);
+        Upd765DriveKind eighty = new(LastCylinder: 81);
+        if (given is null or "" or "auto")
+        {
+            return [For(disks.ElementAtOrDefault(0)), For(disks.ElementAtOrDefault(1))];
+        }
+
+        string[] names = given.Split(',', StringSplitOptions.TrimEntries);
+        if (names.Length > 2)
+        {
+            throw new ArgumentException($"floppyDrives is one or two drives, not {names.Length}.");
+        }
+
+        return [.. names.Select(Named)];
+
+        Upd765DriveKind Named(string name) => name switch
+        {
+            "360" => forty,
+            "720" => eighty,
+            _ => throw new ArgumentException($"A floppy drive is 360 or 720, not \"{name}\".")
+        };
+
+        Upd765DriveKind For(string? disk) =>
+            disk is not null && FloppyMedia.Cylinders(disk, FloppyFamily.Pc) >= PastFortyTracks ? eighty : forty;
+    }
+
+    private static Tandy1000Roms Roms(JsonObject args, Tandy1000Model model)
+    {
+        bool isSx = model == Tandy1000Model.Tandy1000Sx;
+        string set = isSx ? SetSx : Set1000;
+        string bios = isSx ? BiosSx : Bios1000;
+        string characters = isSx ? CharactersSx : Characters1000;
+        (Tandy1000Roms roms, _) = LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            directory => LaunchRoms.Load(
+                () => new Tandy1000Roms(Chip(directory, bios), Chip(directory, characters)),
+                $"MAME's {set} set unzipped, in its folder or alone"),
+            () => throw new MissingRomsException(
+                $"The {ModelNameOf(model)} needs its ROMs, MAME's {set} set, as the SDK has no build of them: set "
+                    + $"romDirectory or {RomVariable} to a folder with {bios} and {characters}, or with a folder {set} "
+                    + "that has them."));
+
+        return roms;
+
+        byte[] Chip(string directory, string name) => File.ReadAllBytes(
+            Trs80Model3DebugTarget.Find(directory, [set], name) ?? Path.Join(directory, name));
+    }
+
+    /// <summary>
+    ///  Runs the machine in emulated time, before a program loads, so the BIOS sets up its vectors and the screen.
+    /// </summary>
+    /// <param name="seconds">The emulated seconds.</param>
+    internal void Boot(double seconds)
+    {
+        if (seconds <= 0) { return; }
+        _machine.RunTo(_machine.Bus.Dots + (ulong)(seconds * MachineHertz));
+        while (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted) { _machine.StepCycle(); }
+        Stepper.Forget();
+    }
+
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
+    {
+        switch (device, action)
+        {
+            case (FloppyDrive drive, "insert"):
+                string path = args.String("path") ?? throw new ArgumentException("path is required.");
+                FloppyMedia.Insert(drive, path, FloppyFamily.Pc);
+                break;
+            case (FloppyDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (FloppyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(
+                    args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+
+                break;
+            default:
+                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    // retro/media: inserts, ejects, saves, reverts and undoes the disk in drive 0, A, or 1, B.
+    private JsonObject Media(JsonObject args)
+    {
+        string action = args.String("action") ?? throw new ArgumentException("action is required.");
+        if (args.String("device") != "disk")
+        {
+            throw new ArgumentException(
+                "device must be disk; actions include insert, eject, writeProtect, save, revert and undo.");
+        }
+
+        int number = args.Int("drive") ?? 0;
+        if (number < 0 || number >= _machine.Drives.Count)
+        {
+            throw new ArgumentException($"There is no drive {number}.");
+        }
+
+        // The host keeps a changed disk for Undo only after the machine has acted.
+        IDevice device = _machine.Drives[number];
+        JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with));
+        if (answer is null) { DeviceAction(device, action, args); }
+        else if (answer.String("outcome") != "discarded") { return answer; }
+
+        return MediaActions.WithAnswer(MediaState(), answer);
+    }
+
+    private JsonObject MediaState() => new()
+    {
+        ["disks"] = _machine.Drives.Select(drive => new JsonObject
+        {
+            ["drive"] = drive.Drive,
+            ["path"] = drive.Media?.Label,
+            ["mounted"] = drive.Disk is not null,
+            ["cylinder"] = drive.Head.Track,
+            ["selected"] = drive.Head.Selected
+        }).ToJsonArray()
+    };
+}

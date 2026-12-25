@@ -576,6 +576,7 @@ internal sealed class ScreenView : Control
         "apple2gs" => (704, 480),
         "mac128k" or "mac512k" or "macplus" or "macse" => (512, 342),
         "colecovision" or "adam" or "ti99-4a" or "msx" => (560, 432),
+        "tandy1000" => (704, 480),
         "alto" => (606, 808),
         _ => (560, 384),
     };
@@ -604,7 +605,8 @@ internal sealed class ScreenView : Control
             or "adam"
             or "apple2gs"
             or "ti99-4a"
-            or "msx" => 4.0 / 3.0,
+            or "msx"
+            or "tandy1000" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "atarist" => height == 400 ? 640.0 / 400.0 : 832.0 / 552.0,
         "lisa" => 1440.0 / 1092.0,
@@ -977,8 +979,11 @@ internal sealed class ScreenView : Control
         }
 
         // Ctrl+F12 for keyboards without Break, which some laptops lack or hide behind Fn; with Shift, the BBC Micro's
-        // SHIFT-BREAK.
-        if (e.Key == Key.Cancel || (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.Pause or Key.F12))
+        // SHIFT-BREAK. The Tandy 1000's own keyboard has Ctrl+Break, which stops a program.
+        bool isBreak = _host.KeyMapName != "tandy1000"
+            && (e.Key == Key.Cancel || (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key == Key.Pause));
+
+        if (isBreak || (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key == Key.F12))
         {
             _host.Reset(shift: e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             e.Handled = true;

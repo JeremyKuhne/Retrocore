@@ -53,7 +53,8 @@ export const ALL_DAP_SCRIPTS = [
     "tools/Test-ColecoDap.mjs",
     "tools/Test-AppleIIgsDap.mjs",
     "tools/Test-AdamDap.mjs",
-    "tools/Test-MsxDap.mjs"
+    "tools/Test-MsxDap.mjs",
+    "tools/Test-Tandy1000Dap.mjs"
 ];
 
 export const ALL_SAMPLES = [
@@ -218,6 +219,11 @@ const DOMAIN_MAP = {
         dap: ["tools/Test-MsxDap.mjs"],
         samples: []
     },
+    "Retrocore.Machines.Tandy1000": {
+        prefixes: ["Tandy1000"],
+        dap: ["tools/Test-Tandy1000Dap.mjs"],
+        samples: []
+    },
     "Retrocore.Machines.Osi": {
         prefixes: ["Osi"],
         dap: ["tools/Test-Osi400Dap.mjs"],
@@ -231,11 +237,6 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.S100": {
         prefixes: ["S100", "Altair", "Imsai", "Solos"],
         dap: ["tools/Test-AltairDap.mjs", "tools/Test-ImsaiDap.mjs"],
-        samples: []
-    },
-    "Retrocore.Machines.Tandy1000": {
-        prefixes: ["Tandy1000"],
-        dap: [],
         samples: []
     },
     "Retrocore.Machines.Ti99": {

@@ -19,8 +19,8 @@ for the same files for the display adapter. The BIOS is in two chips:
 ## Launching
 
 `"machine": "ibmpc"` with `"model": "5170"` starts it, as Start Machine and the Desktop's machine list do.
-`displayAdapter`, `monitor`, `egaKilobytes`, `screen`, `printer` and `sound` are [the PC's](IbmPc.md#launching), and
-these are its own:
+`displayAdapter`, `monitor`, `egaKilobytes`, `screen`, `printer`, `sound` and `controllers` are
+[the PC's](IbmPc.md#launching), and these are its own:
 
 | Option | What it does |
 | --- | --- |
@@ -57,8 +57,9 @@ A new disk, which the drive's menu makes with 10, 20, 30, 44 or 117 MB, has noth
 
 ## The keyboard
 
-The keys are [the PC's](IbmPc.md#the-keyboard). The AT's keyboard has one more, System Request, which only the
-`ibmpc/key` request holds, with `code` 84.
+The keys are [the PC's](IbmPc.md#the-keyboard-and-joysticks). The AT's keyboard has one more, System Request,
+which only the `ibmpc/key` request holds, with `code` 84. The joysticks are the PC's too, and the AT's BIOS reads them
+for a program with `INT 15h` and AH `84h`.
 
 ## Debugging
 

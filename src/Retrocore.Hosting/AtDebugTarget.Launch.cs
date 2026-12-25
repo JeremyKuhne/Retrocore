@@ -32,11 +32,11 @@ internal sealed partial class AtDebugTarget
     ///  Builds a PC AT from a launch's arguments: the <c>processorMegahertz</c>, <c>6</c> (the default) or <c>8</c>,
     ///  each with its own BIOS, the memory in <c>ramKilobytes</c>, <c>256</c>, <c>512</c> or <c>640</c> (the default),
     ///  and above the first megabyte in <c>extendedKilobytes</c>, <c>0</c> (the default) to <c>14848</c> in steps of
-    ///  512, the <c>displayAdapter</c>, <c>egaKilobytes</c>, <c>monitor</c>, <c>printer</c> and <c>sound</c> as
-    ///  <see cref="PcDebugTarget.Launch"/> takes them, the <c>floppyDrives</c>, one or two of <c>1200</c> and
-    ///  <c>360</c> with a comma between, or <c>auto</c> (the default), one of each, the diskettes in <c>disks</c>, the
-    ///  fixed disks' images in <c>hardDisks</c>, up to two, and <c>fastDisk</c> false to run them all at their own
-    ///  speed.
+    ///  512, the <c>displayAdapter</c>, <c>egaKilobytes</c>, <c>monitor</c>, <c>printer</c>, <c>sound</c> and
+    ///  <c>controllers</c> as <see cref="PcDebugTarget.Launch"/> takes them, the <c>floppyDrives</c>, one or two of
+    ///  <c>1200</c> and <c>360</c> with a comma between, or <c>auto</c> (the default), one of each, the diskettes in
+    ///  <c>disks</c>, the fixed disks' images in <c>hardDisks</c>, up to two, and <c>fastDisk</c> false to run them all
+    ///  at their own speed.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -59,6 +59,7 @@ internal sealed partial class AtDebugTarget
             Drives = DrivesOf(args.String("floppyDrives")),
             Adapter = PcLaunch.AdapterOf(args),
             HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
+            HasGameAdapter = true,
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
             EgaMonitor = PcLaunch.MonitorOf(args)
         };
@@ -92,6 +93,7 @@ internal sealed partial class AtDebugTarget
         }
 
         target.SetSound(args.String("sound") ?? "speaker");
+        if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
         return target;
     }
 

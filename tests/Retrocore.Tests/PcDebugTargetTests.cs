@@ -83,7 +83,7 @@ public sealed class PcDebugTargetTests
             target.FramesPerSecond.Should().BeApproximately(59.92, 0.01);
             IReadOnlyList<HardwareRow> hardware = target.Hardware();
             hardware.Select(row => row.Id).Should().Equal(
-                "model", "rom", "memory", "drive0", "drive1", "printer", "video", "sound");
+                "model", "rom", "memory", "drive0", "drive1", "printer", "video", "sound", "joysticks");
 
             hardware[1].Value.Should().Be("BIOS 10/27/82");
             hardware[2].Value.Should().Be("640 KB of RAM");
@@ -117,7 +117,7 @@ public sealed class PcDebugTargetTests
             });
 
         IReadOnlyList<HardwareRow> rows = ega.Hardware();
-        rows.Select(row => row.Id).Should().Equal("model", "rom", "memory", "printer", "video", "sound");
+        rows.Select(row => row.Id).Should().Equal("model", "rom", "memory", "printer", "video", "sound", "joysticks");
         rows[1].Value.Should().Be("BIOS 10/27/82 and Cassette BASIC");
         rows[2].Value.Should().Be("64 KB of RAM");
         rows[4].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
@@ -427,6 +427,25 @@ public sealed class PcDebugTargetTests
         while (target.ProgramCounter != 0x1_000D || !target.IsInstructionBoundary) { target.StepCycle(); }
         target.RunCycles(target.ClockHertz / 10);
         printer.Held.ToArray().Should().Equal((byte)'A');
+    }
+
+    /// <summary>
+    ///  <c>retro/joystick</c> plugs in and moves a joystick, port 1 the first one, which a program reads at 201h.
+    /// </summary>
+    [TestMethod]
+    public void JoysticksMove()
+    {
+        using PcDebugTarget target = Launch(new() { ["controllers"] = false });
+        Joysticks().Should().EndWith("first not plugged in, second not plugged in");
+        target.Requests["retro/joystick"](new() { ["port"] = 1, ["up"] = true, ["fire"] = true });
+        Joysticks().Should().EndWith("first at 128,0, button 1, second not plugged in");
+        (target.Machine.Game?.ReadPort(0x201)).Should().Be(0xE0);
+        target.Requests["retro/joystick"](new() { ["port"] = 1 });
+        Joysticks().Should().EndWith("first centered, second not plugged in");
+        using PcDebugTarget read = Launch([]);
+        read.Hardware().Single(row => row.Id == "joysticks").Value.Should().NotContain("not plugged in");
+
+        string Joysticks() => target.Hardware().Single(row => row.Id == "joysticks").Value;
     }
 
     /// <summary>

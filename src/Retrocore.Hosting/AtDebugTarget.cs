@@ -35,6 +35,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
             machine,
             machine.Video,
             machine.Printer,
+            machine.Game,
             machine.Bus.Diskettes.Slots,
             machine.Bus.FixedDisks.Drives)
     {

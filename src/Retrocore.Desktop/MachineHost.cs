@@ -728,7 +728,7 @@ internal sealed class MachineHost : DisposableBase
         "vic20" => HasKoalaPad ? [] : [1],
         "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
         "c64" or "c128" => [2, 1],
-        "atari800" or "atarist" or "ti99-4a" or "msx" or "tandy1000" or "coco" or "dragon" => [1, 2],
+        "atari800" or "atarist" or "ti99-4a" or "msx" or "ibmpc" or "tandy1000" or "coco" or "dragon" => [1, 2],
         "spectrum" when _target is SpectrumDebugTarget { Joysticks: var count } => [.. Enumerable.Range(1, count)],
         "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => [1, 2],
         _ => []

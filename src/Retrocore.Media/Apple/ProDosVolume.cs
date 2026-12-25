@@ -227,7 +227,8 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
 
                 foreach (ProDosEntry entry in entries)
                 {
-                    if (entry.Storage == 4 || (entry.Storage == Extended && ForksRead(entry) is null)) { return false; }
+                    if (entry.Storage == Extended && ForksRead(entry) is null) { return false; }
+                    if (entry.Storage == PascalArea && AreaProblem(entry) is not null) { return false; }
                     HashSet<int> blocks = [.. entry.Storage == 13 ? Followed(entry.Key) : Pointed(entry)];
                     if (blocks.Count < entry.Blocks || (exactly && blocks.Count > entry.Blocks) || blocks.Any(block => block >= Blocks))
                     {
@@ -546,6 +547,7 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
     // an extended file's key block and forks.
     private List<int> Pointed(ProDosEntry entry)
     {
+        if (entry.Storage == PascalArea) { return AreaProblem(entry) is null ? [.. Area(entry)] : []; }
         if (ForksRead(entry) is { } forks) { return [entry.Key, .. Pointed(forks.Data), .. Pointed(forks.Resources)]; }
         List<int> blocks = entry.Key == 0 ? [] : [entry.Key];
         for (int level = entry.Storage, from = 0; level is 2 or 3; level--)
@@ -668,10 +670,13 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
         string clean = PathOf(path);
         (ProDosEntry entry, _) = Locate(clean);
         if (entry.Storage == 13) { throw new InvalidDataException($"'{path}' is a directory."); }
-        if (entry.Storage == 4)
+        if (entry.Storage == PascalArea)
         {
-            throw new NotSupportedException("A Pascal area on a ProDOS volume is not supported.");
+            return AreaProblem(entry) is { } problem
+                ? throw new InvalidDataException(problem)
+                : _image.AsSpan(entry.Key * BlockSize, entry.Blocks * BlockSize).ToArray();
         }
+
 
         if (entry.Storage == Extended) { return Data(Forks(entry).Data); }
 
@@ -705,7 +710,9 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
     ///  </para>
     ///  <para>
     ///   One given a Macintosh's attributes with a resource fork is an extended file with that fork, and has the ProDOS
-    ///   type that they say, if they say one. An extended file that is replaced without them keeps its own resource fork.
+    ///   type that they say, if they say one. What else the Finder knows of it is kept beside the forks, as GS/OS keeps
+    ///   it. An extended file that is replaced without them keeps its own resource fork and Finder's information, but for a
+    ///   Macintosh's type and creator when its ProDOS type changes.
     ///  </para>
     /// </remarks>
     public byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
@@ -718,10 +725,14 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
         }
         else
         {
+            RequireOther(existing, name);
             MediaFileRules.Exists(Info(existing, parent), overwrite);
         }
 
-        (int Type, int? Aux)? known = options.Macintosh is { } attributes ? ProDosFinderInfo.Read(attributes.FinderInfo.Span) : null;
+        (int Type, int? Aux)? known = options.Macintosh is not { } attributes
+            ? null
+            : attributes.ProDosType ?? ProDosFinderInfo.Read(attributes.FinderInfo.Span);
+
         int type = options.Type is null ? known?.Type ?? existing?.Type ?? 6 : Type(options.Type);
         if (type == 15) { throw new ArgumentException("A file cannot have a directory's type.", nameof(options)); }
         long aux = options.Address ?? known?.Aux ?? existing?.Aux ?? 0;
@@ -742,7 +753,7 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
         }
 
         ProDosVolume work = Copy();
-        (int storage, int key, int blocks, int length) = work.Store(existing, contents, resources);
+        (int storage, int key, int blocks, int length) = work.Store(existing, contents, options.Macintosh);
         ProDosEntry slot = existing ?? work.Slot(directory, parentKey);
         Span<byte> entry = work.WriteBlock(slot.Block).Slice(slot.Offset, EntrySize);
         if (existing is null)
@@ -763,6 +774,9 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
         Put(entry, 0x13, blocks);
         PutThree(entry, 0x15, length);
         Put(entry, 0x1F, (int)aux);
+
+        // What a Macintosh called a file of another type is no longer so.
+        if (storage == Extended && options.Macintosh is null && type != existing?.Type) { work.ClearFinderType(key); }
         if (existing is null) { Put(work.WriteBlock(directory), 0x25, Word(work.Block(directory), 0x25) + 1); }
         return _container(work._image);
     }
@@ -777,6 +791,7 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
     {
         string clean = PathOf(path);
         (ProDosEntry entry, string part) = Locate(clean);
+        RequireOther(entry, part);
         RequireUnlocked(entry, part, 0x80);
         ProDosVolume work = Copy();
         if (entry.Storage == 13)
@@ -810,6 +825,7 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
         ValidateName(name);
         string clean = PathOf(path);
         (ProDosEntry entry, string part) = Locate(clean);
+        RequireOther(entry, part);
         RequireUnlocked(entry, part, 0x40);
         if (Entries(Directory(ParentOf(clean).Parent).Key, strict: false).Any(
             other => MediaFileRules.Same(other.Name, name) && (other.Block, other.Offset) != (entry.Block, entry.Offset)))
@@ -830,7 +846,8 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
     /// <inheritdoc/>
     public byte[] SetLocked(string path, bool locked)
     {
-        (ProDosEntry entry, _) = Locate(PathOf(path));
+        (ProDosEntry entry, string part) = Locate(PathOf(path));
+        RequireOther(entry, part);
         ProDosVolume work = Copy();
         int access = locked ? entry.Access & ~Unlocked : entry.Access | Unlocked;
         if (access != entry.Access) { work.WriteBlock(entry.Block)[entry.Offset + 0x1E] = (byte)(access | Changed); }
@@ -1204,11 +1221,6 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
                     continue;
                 }
 
-                if (entry.Storage == 4)
-                {
-                    throw new NotSupportedException("A volume with a Pascal area is not changed, as its blocks are not followed.");
-                }
-
                 foreach (int block in Owned(entry))
                 {
                     if (!_claimed.Add(block))
@@ -1249,6 +1261,13 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
     {
         List<int> blocks = [];
         HashSet<int> seen = [];
+        if (entry.Storage == PascalArea)
+        {
+            if (AreaProblem(entry) is { } problem) { throw new InvalidDataException(problem); }
+            foreach (int block in Area(entry)) { Add(block); }
+            return blocks;
+        }
+
         if (entry.Storage != Extended)
         {
             Follow(entry);
@@ -1437,7 +1456,7 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
         entry.Name,
         parent.Length == 0 ? entry.Name : $"{parent}/{entry.Name}",
         entry.Storage == 13 ? "DIR" : TypeName(entry.Type),
-        entry.Storage is 13 or Extended ? forks?.Data.Length : entry.Length,
+        LengthOf(entry, forks),
         entry.Storage == 13,
         IsLocked(entry),
         entry.Aux,
@@ -1447,6 +1466,14 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
         Modified: entry.Modified,
         Problem: ProblemOf(entry),
         ResourceLength: forks?.Resources.Length);
+
+    private int? LengthOf(ProDosEntry entry, (ProDosEntry Data, ProDosEntry Resources)? forks) => entry.Storage switch
+    {
+        13 => null,
+        Extended => forks?.Data.Length,
+        PascalArea => AreaProblem(entry) is null ? entry.Blocks * BlockSize : null,
+        _ => entry.Length
+    };
 
     // What is wrong with a file's name, by the part of a path it was given.
     private static string? ProblemOf(string name, string part) => part == name
@@ -1460,7 +1487,7 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
     private string? ProblemOf(ProDosEntry entry)
     {
         if (entry.Storage == 13) { return Holds(entry) ? null : Shared; }
-        if (entry.Storage == 4) { return "It is a Pascal area, which is not supported."; }
+        if (entry.Storage == PascalArea) { return AreaProblem(entry); }
         if (entry.Storage is not (1 or 2 or 3 or Extended))
         {
             return $"It has the unknown storage type ${entry.Storage:X}.";

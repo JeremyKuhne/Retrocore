@@ -15,8 +15,17 @@ namespace Retrocore.Media;
 ///  When it was made, in seconds since the start of 1904, or 0 for now, or for the date of the file that it replaces.
 /// </param>
 /// <param name="Modified">When it was last changed, in seconds since the start of 1904, or 0 for now.</param>
+/// <param name="ExtendedFinderInfo">
+///  The Finder's second 16 bytes, which only a ProDOS volume's extended files keep here, or none.
+/// </param>
+/// <param name="ProDosType">
+///  The ProDOS type and auxiliary type of a file from a ProDOS volume, whose type and creator can be a Macintosh
+///  program's own, or null.
+/// </param>
 public sealed record MacFileAttributes(
     ReadOnlyMemory<byte> FinderInfo,
     ReadOnlyMemory<byte> Resources,
     uint Created = 0,
-    uint Modified = 0);
+    uint Modified = 0,
+    ReadOnlyMemory<byte> ExtendedFinderInfo = default,
+    (int Type, int Aux)? ProDosType = null);

@@ -2414,8 +2414,9 @@ Images can be changed, unless Retrocore only reads their format or file system:
 - **Rename...** (F2), **Delete** (Del), **Lock** and **Unlock**, and **New Directory...** where the system has them, are in
   the files' menus.
 - **Move Earlier on the Tape** and **Move Later on the Tape** put a tape's files in another order.
-- **New Disk Image...**, in the view's `...` menu, makes an empty disk or tape, formatted or not, of the size you say where the
-  system has several, with the partitions you say on a hard disk, and with the system of another disk to start from where that can be copied.
+- **New Disk Image...**, in the view's `...` menu, makes an empty disk or tape, formatted or not, of the size you say
+  where the system has several, with the partitions you say on a hard disk, and with the system of another disk to start
+  from where that can be copied.
 
 On macOS these keys are Command's, with Return to rename, Command+Backspace to delete and Shift+Command+Z to redo.
 

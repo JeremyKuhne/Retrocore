@@ -225,6 +225,84 @@ public sealed class ProDosForkTests
     }
 
     /// <summary>
+    ///  The Finder's information that GS/OS keeps for a file from a Macintosh goes with it to another ProDOS volume, where
+    ///  it stays the file of the type that it was, and back to a Macintosh's, whose program's file it is again.
+    /// </summary>
+    /// <param name="resources">The resource fork's length.</param>
+    [TestMethod]
+    [DataRow(700)]
+    [DataRow(0)]
+    public void TheFindersInformationGoesAlong(int resources)
+    {
+        byte[] first = [.. "TEXTttxt"u8, 0x40, 0x00, 0, 10, 0, 20, 0, 0];
+        byte[] second = [0, 128, 0, 0, 0, 0, 0, 0, 1, 2, 0, 5, 0, 0, 0, 99];
+
+        // The icon's place, and a directory in the last four bytes, are of its own volume.
+        byte[] placeless = [.. first[..10], 0, 0, 0, 0, 0, 0];
+        byte[] kept = [.. second[..12], 0, 0, 0, 0];
+        ProDosVolume source = ProDosVolume.Read(MediaExplorerFixtures.ProDos(1600));
+        byte[] image = source.Write("LETTER", Bytes(600, seed: 11), Forks(Bytes(Math.Max(1, resources), seed: 12)));
+        Span<byte> key = MediaExplorerFixtures.Block(image, KeyOf(image, "LETTER"));
+        key[8..44].ContainsAnyExcept((byte)0).Should().BeFalse("only GS/OS knows more of it");
+
+        // As GS/OS writes them, and in the Macintosh's ProDOS's way, with the second alone.
+        (key[8], key[9], key[26], key[27]) = (18, 1, 18, 2);
+        first.CopyTo(key[10..]);
+        second.CopyTo(key[28..]);
+        if (resources == 0) { key[261..264].Clear(); }
+        source = ProDosVolume.Read(image);
+        MacFileAttributes known = Attributes(source);
+        known.FinderInfo.ToArray().Should().Equal(placeless);
+        known.ExtendedFinderInfo.ToArray().Should().Equal(kept);
+        known.ProDosType.Should().Be((0xB3, 0x1234));
+
+        ProDosVolume copy = ProDosVolume.Read(MediaExplorerFixtures.ProDos(1600));
+        copy = ProDosVolume.Read(copy.Write("LETTER", source.Read("LETTER"), new(Macintosh: known)));
+        Attributes(copy).ProDosType.Should().Be(known.ProDosType);
+        MacBinaryFile.From(copy, "LETTER")?.IsFor(source).Should().BeTrue();
+        Attributes(copy).Resources.Length.Should().Be(resources);
+        Attributes(copy).FinderInfo.ToArray().Should().Equal(placeless);
+        Attributes(copy).ExtendedFinderInfo.ToArray().Should().Equal(known.ExtendedFinderInfo.ToArray());
+        MediaFile file = copy.List().Single(file => file.Name == "LETTER");
+        (file.TypeCode, file.Address, file.ResourceLength).Should().Be((0xB3, 0x1234L, resources));
+
+        // Its own again when the type was a Macintosh's, and ProDOS's in a local copy, which is to come back the same.
+        HostFile local = copy.Export("LETTER");
+        if (resources != 0)
+        {
+            MacBinaryFile whole = MacBinaryFile.Read(local.Contents) ?? throw new AssertFailedException("The copy is no MacBinary file.");
+            whole.Attributes?.FinderInfo.ToArray()[..8].Should().Equal(ProDosFinderInfo.Write(0xB3, 0x1234)[..8]);
+        }
+
+        copy = ProDosVolume.Read(copy.Write("LETTER", [1, 2, 3], overwrite: true));
+        Attributes(copy).FinderInfo.ToArray().Should().Equal(placeless);
+
+        // On a Macintosh's volume it is the program's own.
+        string disk = Path.Join(Path.GetTempPath(), $"retrocore-{Guid.NewGuid():N}.dsk");
+        byte[] blank = NewImage.Create(NewImage.Kinds.First(each => each.Id == "mac800"), ".dsk");
+        VolumeEditor macintosh = new(new ImageEdit(disk, blank), 1);
+        new VolumeImport(macintosh, _ => NameTaken.Refuse).Files(source, [source.List().Single(each => each.Name == "LETTER")], "");
+        Attributes(macintosh.Volume).FinderInfo.ToArray().Should().Equal(placeless);
+        macintosh.Volume.Read("LETTER").Should().Equal(source.Read("LETTER"));
+
+        // Contents of another type are no longer that program's.
+        copy = ProDosVolume.Read(copy.Write("LETTER", [4], new("BIN"), overwrite: true));
+        Attributes(copy).FinderInfo.ToArray().Should().Equal([.. ProDosFinderInfo.Write(0x06, 0x1234)[..8], .. placeless[8..]]);
+
+        // Types that ProDOS changed after the Finder saw the file are the directory's.
+        key = MediaExplorerFixtures.Block(image, KeyOf(image, "LETTER"));
+        ProDosFinderInfo.Write(0x04, 0)[..8].CopyTo(key[10..]);
+        Attributes(ProDosVolume.Read(image)).FinderInfo.ToArray()[..8].Should().Equal(ProDosFinderInfo.Write(0xB3, 0x1234)[..8]);
+        (key[9], key[26]) = (2, 0);
+        known = Attributes(ProDosVolume.Read(image));
+        known.ExtendedFinderInfo.ToArray()[..4].Should().Equal(ProDosFinderInfo.Write(0x04, 0)[..4]);
+        known.FinderInfo.ToArray().Should().Equal(ProDosFinderInfo.Write(0xB3, 0x1234));
+
+        static MacFileAttributes Attributes(IMediaVolume volume) =>
+            MacBinaryFile.From(volume, "LETTER")?.Attributes ?? throw new AssertFailedException("The file is not an extended one.");
+    }
+
+    /// <summary>
     ///  Any run of changes to standard and extended files leaves each as it was last written, and no block lost.
     /// </summary>
     [TestMethod]

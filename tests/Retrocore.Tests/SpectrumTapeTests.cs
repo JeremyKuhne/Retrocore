@@ -159,9 +159,9 @@ public class SpectrumTapeTests
     [TestMethod]
     public void SymbolWithoutPulse()
     {
-        // Two symbols, high with no pulse and one pulse as usual, played as the first, the second and the first.
-        byte[] block = [0x19, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 1, 2, 3, 0, 0, 0, 9, 0, 0b0100_0000];
-        Play(block, [0x12, 5, 0, 1, 0]).Should().Equal((true, 9), (true, 5), (false, Millisecond));
+        // Two symbols, high with no pulse and low with one, played as the first, the second and the first.
+        byte[] block = [0x19, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 1, 2, 3, 0, 0, 2, 9, 0, 0b0100_0000];
+        Play(block, [0x12, 5, 0, 1, 0]).Should().Equal((false, 9), (true, 5), (false, Millisecond));
     }
 
     /// <summary>

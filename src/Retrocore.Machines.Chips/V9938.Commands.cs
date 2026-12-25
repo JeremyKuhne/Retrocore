@@ -4,8 +4,8 @@
 
 namespace Retrocore.Machines.Chips;
 
-// The commands, registers 32-46: writing register 46 starts one, and the chip works through it a byte or a dot at a time
-// while it shows the picture. They see the video memory as one bitmap in the screen mode's coordinates.
+// The commands, registers 32-46: writing register 46 starts one, and the chip works through it a byte or a dot at a
+// time while it shows the picture. They see the video memory as one bitmap in the screen mode's coordinates.
 public sealed partial class V9938
 {
     // The command codes, register 46's bits 4-7. A lower code stops the command that is running.
@@ -129,8 +129,8 @@ public sealed partial class V9938
 
     // The tenths of a clock a byte or dot of the command takes with the screen off, with it on, and with it on but no
     // sprites, by command code. Neither book has them; these are the NTSC times of MAME's v9938.cpp, where 13,662 are a
-    // line. They are averages, so the lines above and below the picture count as the screen's too. PSET and POINT take a
-    // dot's time of LMMV.
+    // line. They are averages, so the lines above and below the picture count as the screen's too. PSET and POINT take
+    // a dot's time of LMMV.
     private static readonly int[][] s_stepClocks =
     [
         [873, 1135, 1056],
@@ -283,8 +283,8 @@ public sealed partial class V9938
         StartCommandLine();
     }
 
-    // Steps SY or DY, and gives whether it went above line 0, which ends a command that works
-    // through a rectangle. From the last line it goes on at 0.
+    // Steps SY or DY, and gives whether it went above line 0, which ends a command that works through a rectangle. From
+    // the last line it goes on at 0.
     private bool AdvanceLine(int register)
     {
         int line = GetNumber(register, 0x3FF) + StepY;
@@ -292,8 +292,8 @@ public sealed partial class V9938
         return line < 0;
     }
 
-    // Looks at one dot, for register 44's color, or with register 45's bit 1 for any other. The data book has the bit the
-    // other way round; the handbook's PAINT (lists 4.18 and 4.19) stops at a line of the color with the bit clear.
+    // Looks at one dot, for register 44's color, or with register 45's bit 1 for any other. The data book has the bit
+    // the other way round; the handbook's PAINT (lists 4.18 and 4.19) stops at a line of the color with the bit clear.
     private void StepSearch(int sourceY)
     {
         bool wanted = (_registers[45] & 0x02) == 0;
@@ -327,7 +327,8 @@ public sealed partial class V9938
             }
         }
 
-        // Above line 0 the line goes on at the last. DY ends a line past the last dot when the long side is down the screen, and on it when it is across.
+        // Above line 0 the line goes on at the last. DY ends a line past the last dot when the long side is down the
+        // screen, and on it when it is across.
         if (alongY ? stepShort : !ended) { _destinationX += StepX; }
         if (alongY || stepShort) { AdvanceLine(38); }
         if (ended || (uint)_destinationX >= (uint)BitmapWidth) { StopCommand(); }

@@ -478,6 +478,38 @@ public class V9938Tests
         vdp.ScannedColor(0, 24 * 2).Should().Be((0, 0, 0));
         vdp.ScannedColor(0, 25 * 2).Should().Be((1, 1, 7));
         vdp.ScannedColor(Border, (25 + TopBorder) * 2).Should().Be((7, 7, 7));
+
+        // Nothing stays of a 50 Hz frame's border around it.
+        WriteRegister(vdp, 9, 0x02);
+        vdp.Run(vdp.ClocksPerFrame);
+        vdp.ScannedColor(0, 0).Should().Be((1, 1, 7));
+        vdp.ScannedColor(0, 293 * 2).Should().Be((1, 1, 7));
+        WriteRegister(vdp, 9, 0x00);
+        vdp.Run(vdp.ClocksPerFrame);
+        vdp.ScannedColor(0, 0).Should().Be((0, 0, 0));
+        vdp.ScannedColor(0, 293 * 2).Should().Be((0, 0, 0));
+    }
+
+    /// <summary>
+    ///  The line interrupt comes once a frame, also with the picture as high up as it goes, 261 lines before the end.
+    /// </summary>
+    [TestMethod]
+    public void LineInterruptComesOnceAFrame()
+    {
+        V9938 vdp = Create(V9938Mode.Graphic4);
+        WriteRegister(vdp, 0, (byte)(vdp.Registers[0] | 0x10));
+        WriteRegister(vdp, 9, 0x82);
+        WriteRegister(vdp, 18, 0x70);
+        WriteRegister(vdp, 19, 2);
+        WriteRegister(vdp, 15, 1);
+        int interrupts = 0;
+        for (int line = 0; line < vdp.LinesPerFrame; line++)
+        {
+            vdp.Run(V9938.ClocksPerLine);
+            interrupts += vdp.ReadStatus() & 1;
+        }
+
+        interrupts.Should().Be(1);
     }
 
     /// <summary>
@@ -502,13 +534,21 @@ public class V9938Tests
         vdp.ScannedColor(Border + 160, (TopBorder + 50) * 2).Should().NotBe((7, 7, 7));
         vdp.ReadStatus().Should().Be(0x80 | 0x40 | 4);
 
-        // The early clock puts a sprite 32 dots to the left. The flag comes also when the last frame's is still set.
+        // The early clock puts a sprite 32 dots to the left.
         SetSprite(vdp, 0x800, 1, 49, 32, 0, 0x8F);
         vdp.Run(vdp.ClocksPerFrame);
         vdp.ReadStatus().Should().Be(0xE4);
 
         // A transparent one doesn't touch any.
         SetSprite(vdp, 0x800, 1, 49, 32, 0, 0x80);
+        vdp.Run(vdp.ClocksPerFrame);
+        vdp.ReadStatus().Should().Be(0xC4);
+
+        // A line with five is noted also while the last frame's flag is still set.
+        vdp.Memory[0x800 + 16] = 208;
+        vdp.Run(vdp.ClocksPerFrame);
+        vdp.PeekStatus(0).Should().Be(0x84);
+        SetSprite(vdp, 0x800, 4, 49, 80, 0, 0x0F);
         vdp.Run(vdp.ClocksPerFrame);
         vdp.ReadStatus().Should().Be(0xC4);
     }

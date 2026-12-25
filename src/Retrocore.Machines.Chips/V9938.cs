@@ -75,7 +75,8 @@ public sealed partial class V9938 : IVideoSource
     private const int TextStartClock = SyncClocks + LeftBlankClocks + 92;
     private const int TextEndClock = TextStartClock + 960;
 
-    // The lines of a frame before the first one a monitor shows, the sync's and the blanking's, and those after the last.
+    // The lines of a frame before the first one a monitor shows, the sync's and the blanking's, and those after the
+    // last.
     private const int TopBlankLines = 3 + 13;
     private const int BottomBlankLines = 3;
     private const int NtscLines = 262;
@@ -620,6 +621,7 @@ public sealed partial class V9938 : IVideoSource
         _clock = 0;
         if (++_line >= LinesPerFrame)
         {
+            ClearAroundFrame();
             _line = 0;
             _pictureLine = int.MinValue;
             _secondField = !_secondField;
@@ -647,12 +649,21 @@ public sealed partial class V9938 : IVideoSource
         }
     }
 
+    // The monitor's lines that a shorter frame has none for are black, whatever a longer one before it left there.
+    private void ClearAroundFrame()
+    {
+        int above = Math.Clamp(-FirstShownLine, 0, _frameLines);
+        int below = Math.Clamp(LinesPerFrame - FirstShownLine, 0, _frameLines);
+        _frame.AsSpan(0, above * 2 * FrameWidth).Clear();
+        _frame.AsSpan(below * 2 * FrameWidth).Clear();
+    }
+
     // The line flag comes as the beam finishes the line register 19 names, counted as register 23 scrolls the picture
     // (the handbook, chapter 4, "Generating interrupts by the scanning line location"). It lasts only to the end of the
-    // next line unless its interrupt is on.
+    // next line unless its interrupt is on. Lines count to 255, so that no line comes twice.
     private void EndPictureLine()
     {
-        if (_pictureLine >= 0 && ((_pictureLine + _registers[23]) & 0xFF) == _registers[19])
+        if (_pictureLine is >= 0 and <= 0xFF && ((_pictureLine + _registers[23]) & 0xFF) == _registers[19])
         {
             _lineFlag = true;
         }

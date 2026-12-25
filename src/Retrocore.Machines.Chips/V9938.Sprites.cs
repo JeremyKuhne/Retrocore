@@ -41,8 +41,8 @@ public sealed partial class V9938
         int limit = mode2 ? 8 : 4;
         int y = (line + _registers[23]) & 0xFF;
 
-        // The colors of the dots the sprites so far cover, those of the sprite being drawn and of the ones after it that
-        // share its priority, and whether a sprite that can collide has a dot there. A covered dot has bit 7 set.
+        // The colors of the dots the sprites so far cover, those of the sprite being drawn and of the ones after it
+        // that share its priority, and whether a sprite that can collide has a dot there. A covered dot has bit 7 set.
         Span<byte> covered = stackalloc byte[256];
         Span<byte> group = stackalloc byte[256];
         Span<bool> solid = stackalloc bool[256];

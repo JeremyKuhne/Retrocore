@@ -180,9 +180,9 @@ internal sealed record CatalogMachine(
         Of("ti99-4", "ti99-4a", "ti99", cpu: null, 0x8300, model: "99-4", ram: 1, screen: (32, 24)),
         Of("msx", "msx", "msx", ProjectCpu.Z80, 0xC000, ram: 64, screen: (40, 24)),
         Of("nms8250", "msx", "msx", ProjectCpu.Z80, 0xC000, model: "nms8250", ram: 128, screen: (40, 24)),
-        Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), header: true),
-        Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), header: true),
-        Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), header: true)
+        Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
+        Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
+        Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), environments: ["msdos"], header: true)
     ];
 
     /// <summary>

@@ -38,7 +38,8 @@ A program or source file, with `.cpu I8086` in it, goes in RAM at `$10000` unles
 
 A project's target can be either model, `tandy1000` or `tandy1000sx`, as [the PC's is](IbmPc.md#projects). With 128 KB its
 segment is `$0800`, below the 32 KB that the video's largest modes take from the end of the memory, and with more it is
-`$1000`. `<machine.inc>` adds the modes with 16 colors, the sound chip and the video array to the PC's names.
+`$1000`. `<machine.inc>` adds the modes with 16 colors, the sound chip and the video array to the PC's names. In the `msdos`
+environment the program runs under your own disk's MS-DOS 3.20.
 
 ## Disks
 

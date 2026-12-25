@@ -413,7 +413,10 @@ public sealed class MemoryMapTests
             ["diskbasic"] = 5,
 
             // The Kaypro II, the Model 4, the Altair and the IMSAI with 64K, and the Apple II with the SoftCard.
-            ["cpm"] = 5
+            ["cpm"] = 5,
+
+            // The IBM PC and the Tandy 1000.
+            ["msdos"] = 2
         };
 
         string environments = Path.Join(SdkModules.SdkDirectory, "1", "environments");

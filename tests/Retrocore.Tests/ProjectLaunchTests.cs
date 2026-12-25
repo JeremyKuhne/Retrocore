@@ -1880,6 +1880,112 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  An <c>msdos</c> target boots its DOS, which runs its program: the launch stops at its entry in the segment the DOS
+    ///  picked, with its lines and labels there, and the program calls the DOS, reads a file on its disk, and goes back to
+    ///  the DOS's prompt.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Without the machine's ROMs or its DOS's disk the test is inconclusive.
+    ///  </para>
+    /// </remarks>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="options">The target's options.</param>
+    /// <param name="roms">The variable that names its ROMs' folder.</param>
+    [TestMethod]
+    [DataRow("ibmpc", "", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("ibmpc", "\"displayAdapter\": \"ega\", \"ramKilobytes\": 128", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("tandy1000", "", "RETROCORE_TANDY1000_ROMS")]
+    [DataRow("tandy1000sx", "\"ramKilobytes\": 256", "RETROCORE_TANDY1000_ROMS")]
+    public void MsdosProgramsRunUnderTheirDos(string machine, string options, string roms)
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
+        {
+            Assert.Inconclusive($"{roms} isn't set.");
+        }
+
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "hello", "cpu": "8088", "sources": ["main.s"],
+              "targets": { "t": { "machine": "{{machine}}", "environment": "msdos", "options": { {{options}} },
+                                  "files": [{ "path": "data.txt", "name": "DATA.TXT" }] } } }
+            """);
+
+        Write("data.txt", "FROM A FILE");
+        string main = Write("main.s", """
+            .include <environment.inc>
+            Start:
+                mov  dx,Greeting
+                mov  ah,DOS_WRITE_STRING
+                int  INT_DOS
+                mov  dx,FileName
+                mov  ax,DOS_OPEN << 8
+                int  INT_DOS
+                jc   Exit
+                mov  bx,ax
+                mov  dx,Buffer
+                mov  cx,64
+                mov  ah,DOS_READ
+                int  INT_DOS
+                mov  cx,ax
+                mov  bx,STANDARD_OUTPUT
+                mov  ah,DOS_WRITE
+                int  INT_DOS
+            Exit:
+                ret
+            Greeting:
+                .byte "HELLO, DOS", RETURN, LINE_FEED, STRING_END
+            FileName:
+                .byte "DATA.TXT", 0
+            Buffer:
+                .res 64
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        if (client.TryRequest("launch", Launch("t"), out string? failure) is not { } launched)
+        {
+            failure.Should().Contain("was not found by its hash");
+            Assert.Inconclusive($"The DOS's disk was not found: {failure}");
+            return;
+        }
+
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 15 })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        Evaluate("IP").Should().Be("$100 (256)");
+        int segment = Convert.ToInt32((Evaluate("CS") ?? "").Split(' ')[0].TrimStart('$'), 16);
+        ((int?)launched["project"]?["entry"]).Should().Be((segment * 16) + 0x0100);
+        JsonNode? frame = client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["stackFrames"]?[0];
+        ((int?)frame?["line"]).Should().Be(3, "the program's lines are in the DOS's segment");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("breakpoint");
+        Evaluate("AX").Should().Be("$B (11)", "the DOS read the file");
+        Evaluate("[Buffer]").Should().Be("$46 (70)");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        string text = "";
+        for (DateTime end = DateTime.UtcNow.AddSeconds(30); !Done(text); Thread.Sleep(200))
+        {
+            DateTime.UtcNow.Should().BeBefore(end, text);
+            JsonArray rows = client.Request("retro/text", [])["rows"] as JsonArray ?? [];
+            text = string.Join("\n", rows.Select(row => ((string?)row)?.TrimEnd()));
+        }
+
+        string? Evaluate(string expression) =>
+            client.Request("evaluate", new JsonObject { ["expression"] = expression }).String("result");
+
+        // The DOS's prompt comes after the file's text, which ends without a new line.
+        static bool Done(string text) =>
+            text.IndexOf("HELLO, DOS", StringComparison.Ordinal) is >= 0 and int greeting
+                && text.IndexOf("FROM A FILE", greeting, StringComparison.Ordinal) is >= 0 and int file
+                && text.IndexOf("A>", file, StringComparison.Ordinal) >= 0;
+    }
+
+    /// <summary>
     ///  An Apple IIgs target's cards, a Disk II among them, are in before the firmware runs, with a saved machine's over
     ///  them, so the firmware gives each its slot.
     /// </summary>

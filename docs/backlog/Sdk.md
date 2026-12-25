@@ -249,6 +249,7 @@ make.
 | `cpm` | the Apple II and IIe with a SoftCard, the Model 4, the Altair, the IMSAI, the Kaypro II | the BDOS at `$0005` | a `.COM` file at `$0100` |
 | `level2` | the Model I and III | Level II's routines | a SYSTEM tape (CAS) |
 | `trsdos` | the Model I, III, 4 and 4P | TRSDOS, LDOS and LS-DOS SVCs | a `/CMD` load module |
+| `msdos` | the IBM PC, the Tandy 1000 and 1000 SX | DOS's functions, through interrupt `$21` | a `.COM` file, on a disk with the user's own DOS |
 | `colorbasic`, `diskbasic` | the Color Computer 1, 2 and 3 | Color BASIC's and Disk BASIC's routines | a DECB `.BIN` for `LOADM`, on a CAS tape or a JVC disk |
 
 The first five starting targets use `wozmon`, `dos33`, `sos`, `basic` and `dfs`. The rest follow.
@@ -261,7 +262,7 @@ the target lacks is an error naming the target, where today it silently replaces
 
 **Boot media.** An environment whose system is an SDK source boots with nothing external: DOS 3.3, SOS, DFS, and the ROM
 environments. The SDK lists the known images of every other environment (title, source, SHA-1) in
-`sdk/1/boot-media.json`: ProDOS 2.4.3's disk, CP/M's, LDOS's, TRSDOS's and LS-DOS's disks, and the dumps a device may
+`sdk/1/boot-media.json`: ProDOS 2.4.3's disk, CP/M's, LDOS's, TRSDOS's, LS-DOS's, PC DOS's and MS-DOS's disks, and the dumps a device may
 use, MAME's 4040 ROMs, which a PET target's disk uses when they are found and otherwise boots from the SDK's build of
 the drive's ROMs; only a launch looks for those, and fails without them only when the target names a `bootImage`. The
 build and F5 look for the disks by hash in the target's `bootImage`, the folder the set's variable names (such as
@@ -855,7 +856,7 @@ media writers can go alongside them, each in its own change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
    Model III, 4 and 4P, and `cpm` on the Model 4, the Altair, the IMSAI and the Apple II's SoftCard (as built under
-   [media writers](#media-writers)). `retrocore new`'s 6502 template offers `prodos` for the Apple II, its Z80
+   [media writers](#media-writers)), and `msdos` on the IBM PC and the Tandy 1000 and 1000 SX. `retrocore new`'s 6502 template offers `prodos` for the Apple II, its Z80
    template `level2`, `trsdos` and `cpm` (on the TRS-80, the Kaypro II and the SoftCard), and its 6809 template
    `colorbasic` and `diskbasic` ([setting up a repository](#setting-up-a-repository)).
    SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below

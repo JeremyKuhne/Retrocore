@@ -11,11 +11,16 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 
 namespace Retrocore.Debug;
 
 internal sealed partial class DebugSession
 {
+    // Where offset $0000 of the project target's program is: 0, but for an 8088's the address its segment starts at,
+    // from its map or as the DOS picked it.
+    private int _programBase;
+
     /// <summary>
     ///  Puts a project target's image in its drive and boots the machine from it, as a user would, until its
     ///  program's bytes are in memory and the CPU is at its entry; or, for a <c>dos33</c> or <c>prodos</c> target whose
@@ -136,6 +141,12 @@ internal sealed partial class DebugSession
                 RunToEntry(build, Math.Max(1, left), cpmPace with { Start = -ran });
                 RecordImageLoad(tape: false, cpmMode, kaypro.BootDrive.Id, skipped: false, (ulong)booted, cpmBegan);
                 return;
+            case PcDebugTarget pc:
+                device = BootDos(build, pc.BootDrive, pc.PassMemoryTest, bytes, label);
+                break;
+            case Tandy1000DebugTarget tandy:
+                device = BootDos(build, tandy.BootDrive, tandy.PassMemoryTest, bytes, label);
+                break;
             case CocoDebugTarget coco when target.Environment == "diskbasic":
                 // Drive 0, which LOADM reads by default; the launch fits the disk controller.
                 Machines.Chips.FloppyDrive drive = coco.BootDrive ?? throw new ProjectException(
@@ -160,6 +171,23 @@ internal sealed partial class DebugSession
 
         // With a BASIC entry nothing has booted yet, so there is no boot to report.
         if (target.BasicEntry is null) { RecordImageLoad(tape: false, mode, device, skipped: false, start, began); }
+    }
+
+    // Puts an msdos target's disk in drive A, which the BIOS boots, and passes the memory test, which with 640 KB takes
+    // about 15 seconds on the Tandy and most of a minute on the PC.
+    private static string BootDos(TargetBuild build, Machines.Chips.FloppyDrive? drive, Action passTest, byte[] bytes, string label)
+    {
+        if (drive is null)
+        {
+            throw new ProjectException(
+                $"{build.Target.Project.File}: target {build.Target.Name}: an msdos target boots its disk in drive A, but the machine has no floppy drive.");
+        }
+
+        (FloppyDisk disk, string format) = Trs80DiskImage.ReadPc(bytes, ".img");
+        MediaActions.KeepReplaced(drive, $"the build's {build.Media.ImageKind} took its place");
+        drive.Insert(disk, label, format);
+        passTest();
+        return drive.Id;
     }
 
     // Boots a PET, a 64 or a VIC-20 from a basic target's tape, in its Datasette with PLAY down, or its disk, in device
@@ -734,11 +762,18 @@ internal sealed partial class DebugSession
         long seconds = (long)Math.Ceiling(limit / Target.MachineHertz);
         long nextPoll = 0;
         IDebugProcessor processor = ProgramProcessor(build);
+        ISegmentedProgramLoader? segmented = Target as ISegmentedProgramLoader;
         for (long cycle = 0; ;)
         {
-            if (processor.IsInstructionBoundary && processor.ProgramCounter == build.Entry && Loaded(processor, start, bytes))
+            if (processor.IsInstructionBoundary)
             {
-                break;
+                // The DOS picks an 8088 program's segment.
+                int at = segmented is null ? 0 : segmented.CodeSegment << 4;
+                if (processor.ProgramCounter == at + build.Entry && Loaded(processor, at + start, bytes))
+                {
+                    _programBase = at;
+                    break;
+                }
             }
 
             if (cycle >= limit)
@@ -782,15 +817,16 @@ internal sealed partial class DebugSession
     {
         IDebugProcessor processor = ProgramProcessor(build);
         List<Enum> areas = [];
-        foreach ((int address, ReadOnlyMemory<byte> bytes) in build.Segments)
+        foreach ((int offset, ReadOnlyMemory<byte> bytes) in build.Segments)
         {
+            int address = _programBase + offset;
             for (int at = address; at < address + bytes.Length; at += 0x100)
             {
-                Enum area = processor.ReadArea((ushort)at);
+                Enum area = processor.ReadArea((uint)at);
                 if (!areas.Contains(area)) { areas.Add(area); }
             }
 
-            Enum last = processor.ReadArea((ushort)(address + bytes.Length - 1));
+            Enum last = processor.ReadArea((uint)(address + bytes.Length - 1));
             if (!areas.Contains(last)) { areas.Add(last); }
         }
 
@@ -805,7 +841,7 @@ internal sealed partial class DebugSession
     {
         for (int index = 0; index < bytes.Length; index++)
         {
-            if (processor.Peek((ushort)(start + index)) != bytes[index]) { return false; }
+            if (processor.Peek((uint)(start + index)) != bytes[index]) { return false; }
         }
 
         return true;

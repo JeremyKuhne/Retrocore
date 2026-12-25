@@ -265,13 +265,15 @@ public static class MediaRecognizer
         if (AtariDisk.IsAtx(image)) { return Or("ATX", Atari(image, "ATX")); }
         if (T64Format.IsT64(image)) { return Tape("T64", () => T64Files.Open(image)); }
         if (TapFormat.IsTap(image)) { return Tape("TAP", () => CommodoreTapFiles.Open(image)); }
-        if (UefFormat.IsUef(image)) { return Or("UEF", []); }
+        if (image.AsSpan().StartsWith("FUJI"u8)) { return Tape("CAS", () => AtariTapeFiles.Open(image)); }
+        if (UefFormat.IsUef(image)) { return Tape("UEF", () => AcornTapeFiles.Open(image)); }
         if (image.AsSpan().StartsWith("RIFF"u8))
         {
             TapeFiles? recording = Attempt(() => Model100TapeFiles.Open(image));
             recording ??= Attempt(() => CocoWaveFiles.OpenWave(image));
             recording ??= Attempt(() => Trs80WaveFiles.OpenWave(image));
             recording ??= Attempt(() => CommodoreWaveFiles.Open(image));
+            recording ??= Attempt(() => AtariTapeFiles.OpenWave(image));
             return Or("WAV", recording is not null ? [new("WAV", [recording], [])] : []);
         }
 

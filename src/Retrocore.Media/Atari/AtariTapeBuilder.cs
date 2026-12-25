@@ -75,14 +75,24 @@ public static class AtariTapeBuilder
         bytes[1] = 0x55;
         bytes[2] = control;
         data.CopyTo(bytes.AsSpan(3));
+        bytes[131] = Checksum(bytes.AsSpan(0, 131));
+        return new(gap, baud, bytes, Durations: null);
+    }
+
+    /// <summary>
+    ///  Computes a record's checksum: the sum of its bytes, with each carry added back.
+    /// </summary>
+    /// <param name="bytes">The bytes before the checksum.</param>
+    /// <returns>The checksum.</returns>
+    internal static byte Checksum(ReadOnlySpan<byte> bytes)
+    {
         int sum = 0;
-        for (int i = 0; i < 131; i++)
+        foreach (byte value in bytes)
         {
-            sum += bytes[i];
+            sum += value;
             if (sum > 0xFF) { sum = (sum & 0xFF) + 1; }
         }
 
-        bytes[131] = (byte)sum;
-        return new(gap, baud, bytes, Durations: null);
+        return (byte)sum;
     }
 }

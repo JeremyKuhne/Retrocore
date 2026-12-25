@@ -85,8 +85,9 @@ by an instruction.
       clock's memory and the built-in programs' RAM in one file; `docs/Msx.md`.
    5. Typing kana, Execute and Cancel. Done: its keys, with which the built-in word processor writes kanji; `docs/Msx.md`.
 9. **The MSX turbo R**, Panasonic's FS-A1ST (1990), from its technical guide, which has the whole schematic:
-   1. The R800 processor: the Z80's instructions in fewer cycles, the multiplications, and memory pages that make the next
-      access to the same 256 bytes quicker, from the magazine's instruction guide and the *MSX-Datapack*.
+   1. The R800 processor. Done: `Z80Processor` with `Z80Model.R800`, its times and multiplications from the handbook's
+      instruction table. The machine adds the waits of memory. The debugger's disassembly and the assembler don't know
+      `MULUB` and `MULUW` yet.
    2. The machine: both processors, one held while the other runs, the S1990 that switches them and times each access, 256K
       of RAM that can stand in for the ROM, the 4 MB ROM, the system timer, the PCM sound and the pause key.
    3. VS Code, the Desktop and the guide.

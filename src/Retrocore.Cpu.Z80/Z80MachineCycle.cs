@@ -55,7 +55,43 @@ internal enum Z80MachineCycle : byte
     OutputWrite,
 
     /// <summary>
-    ///  T-states with no bus access; the address bus holds its last value.
+    ///  The R800's opcode read, 1 clock, incrementing PC.
+    /// </summary>
+    R800Fetch,
+
+    /// <summary>
+    ///  The R800's clock while halted, with no access.
+    /// </summary>
+    R800Halt,
+
+    /// <summary>
+    ///  The R800's interrupt acknowledge, 1 clock.
+    /// </summary>
+    R800Acknowledge,
+
+    /// <summary>
+    ///  The R800's memory read, 1 clock.
+    /// </summary>
+    R800Read,
+
+    /// <summary>
+    ///  The R800's memory write, 1 clock.
+    /// </summary>
+    R800Write,
+
+    /// <summary>
+    ///  The R800's I/O read, 1 clock.
+    /// </summary>
+    R800InputRead,
+
+    /// <summary>
+    ///  The R800's I/O write, 1 clock.
+    /// </summary>
+    R800OutputWrite,
+
+    /// <summary>
+    ///  T-states with no bus access; the address bus holds its last value. It stays the last: the R800's lengths
+    ///  pass the 3 bits <c>Tick</c>'s dispatch leaves for the T-state.
     /// </summary>
     Internal
 }

@@ -312,14 +312,14 @@ internal sealed partial class BbcDebugTarget
         }
 
         string full = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(full);
+        byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
         bool doubleSided = AcornDiskImage.IsDoubleSided(Path.GetExtension(full));
         (FloppyDisk disk, string format) = FluxImage.Read(bytes, Path.GetExtension(full))
             ?? (AcornDiskImage.Read(bytes, doubleSided), doubleSided ? "DSD" : "SSD");
 
         BbcFloppyDrive target = _machine.Drives[drive];
         target.Eject();
-        MediaActions.Register(disk, full, FluxImage.IsFormat(format) ? null : new AcornDiskCodec(format), bytes);
+        MediaActions.Register(disk, full, FluxImage.IsFormat(format) ? null : new AcornDiskCodec(format), own);
         target.Insert(disk, full, format);
     }
 

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Desktop;
 
@@ -52,12 +53,20 @@ internal sealed class LocalLocation(string folder) : MediaLocation
         // The system's own hidden files are left out. A folder that cannot be read says so.
         EnumerationOptions options = new() { IgnoreInaccessible = false };
         List<MediaItem> items = [];
-        foreach (FileSystemInfo entry in new DirectoryInfo(Folder).EnumerateFileSystemInfos("*", options))
+        FileSystemInfo[] entries = [.. new DirectoryInfo(Folder).EnumerateFileSystemInfos("*", options)];
+
+        // A KryoFlux disk's tracks are a file each, and the first stands for the disk.
+        HashSet<string> disks =
+        [
+            .. KryoFluxImage.OnePerDisk(entries.Select(entry => entry.Name).Where(KryoFluxImage.IsTrack).Order(StringComparer.OrdinalIgnoreCase))
+        ];
+
+        foreach (FileSystemInfo entry in entries)
         {
             cancellation.ThrowIfCancellationRequested();
             string path = entry.FullName;
             bool isFolder = entry is DirectoryInfo;
-            bool isImage = !isFolder && MediaImage.IsImageName(entry.Name);
+            bool isImage = !isFolder && (MediaImage.IsImageName(entry.Name) || disks.Contains(entry.Name));
             DateTime changed = entry.LastWriteTime;
             items.Add(new(
                 isFolder ? MediaItemKind.Folder : isImage ? MediaItemKind.Image : MediaItemKind.File,

@@ -119,6 +119,11 @@ public sealed class AtFixedDiskAdapter
         }
     }
 
+    /// <summary>
+    ///  Gets whether a command is running or has data to move.
+    /// </summary>
+    public bool IsBusy => _work != AtFixedDiskWork.None || _length != 0;
+
     private AtFixedDisk Drive => _drives[(_driveHead >> 4) & 1];
 
     // Heads 8 to 15 take a bit of the fixed disk register too.

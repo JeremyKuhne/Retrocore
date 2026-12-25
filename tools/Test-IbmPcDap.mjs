@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// IBM PC DAP integration: an 8086 source goes in RAM at $10000 after the BIOS has run, and the session starts it there;
-// the hardware rows name the machine; a key held through ibmpc/key sends its scan code to port 60h; the
-// CGA's screens can be chosen; and the stopped frame is the PC's. IBM's ROMs are not needed: the launch takes synthetic
-// ones, whose BIOS only loops.
+// IBM PC and PC AT DAP integration: an 8086 source goes in RAM at $10000 after the BIOS has run, and the session
+// starts it there; the hardware rows name the machine; a key held through ibmpc/key sends its scan code to port 60h;
+// the CGA's screens can be chosen; and the stopped frame is the PC's. IBM's ROMs are not needed: the launch takes
+// synthetic ones, whose BIOS only loops. The AT runs 80286 source, with its own hardware rows and a fixed disk that
+// is connected and taken away.
 
 import { resolve, join } from "node:path";
 import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -14,9 +15,6 @@ import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const { request, event, fail, close, failure } = startDap(root);
-const timeout = setTimeout(() => fail(new Error("IBM PC DAP integration timed out.")),
-    Number(process.env.RETROCORE_DAP_TIMEOUT ?? 240000));
 
 const source = [
     ".cpu I8086",
@@ -43,21 +41,17 @@ const source = [
 
 const line = label => source.findIndex(text => text.startsWith(label)) + 1;
 
-async function stopped(reason) {
-    const stop = await event("stopped");
-    assert.equal(stop.reason, reason, JSON.stringify(stop));
-    return stop;
-}
+const atSource = [
+    ".cpu I80286",
+    "        PUSH $1234           ; the 80286's own",
+    "        POP BX",
+    "        MOV AX,$0102",
+    "        SHL AX,4",
+    "Ready:  NOP",
+    "Done:   JMPS Done"
+];
 
-// Waits for a stopped frame; running frames sent before the stop can still be queued ahead of it.
-async function stoppedFrame() {
-    for (;;) {
-        const frame = await event("retro/frame");
-        if (!frame.running) return frame;
-    }
-}
-
-const evaluate = async expression => (await request("evaluate", { expression })).result;
+const atLine = label => atSource.findIndex(text => text.startsWith(label)) + 1;
 
 const folder = mkdtempSync(join(tmpdir(), "retrocore-ibmpc-"));
 try {
@@ -67,6 +61,60 @@ try {
     bios.set([0xEA, 0x00, 0xE0, 0x00, 0xF0], 0x1FF0);
     writeFileSync(join(folder, "1501476.u33"), bios);
     writeFileSync(join(folder, "5788005.u33"), Buffer.alloc(8192));
+
+    // The AT's BIOS, whose even and odd bytes are in two ROMs.
+    const at = Buffer.alloc(65536, 0x90);
+    bios.copy(at, 0xE000);
+    writeFileSync(join(folder, "6480090.u27"), at.filter((_, index) => index % 2 === 0));
+    writeFileSync(join(folder, "6480091.u47"), at.filter((_, index) => index % 2 === 1));
+    await session("IBM PC", testPc);
+    await session("IBM PC AT", testAt);
+    await session("IBM PC AT with 8086 source", testAtWith8086Source);
+} finally {
+    rmSync(folder, { recursive: true, force: true });
+}
+
+// Runs a test with a debug host of its own.
+async function session(name, test) {
+    const client = startDap(root);
+    const timeout = setTimeout(() => client.fail(new Error(`${name} DAP integration timed out.`)),
+        Number(process.env.RETROCORE_DAP_TIMEOUT ?? 240000));
+    try {
+        await test(client);
+        await client.request("disconnect", {});
+        console.log(`${name} DAP integration passed.`);
+    } finally {
+        clearTimeout(timeout);
+        client.close();
+    }
+
+    if (client.failure()) throw client.failure();
+}
+
+async function stopped({ event }, reason) {
+    const stop = await event("stopped");
+    assert.equal(stop.reason, reason, JSON.stringify(stop));
+    return stop;
+}
+
+// Waits for a stopped frame; running frames sent before the stop can still be queued ahead of it.
+async function stoppedFrame({ event }) {
+    for (;;) {
+        const frame = await event("retro/frame");
+        if (!frame.running) return frame;
+    }
+}
+
+async function evaluate({ request }, expression) {
+    return (await request("evaluate", { expression })).result;
+}
+
+async function hardwareRows({ request }) {
+    return Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
+}
+
+async function testPc(client) {
+    const { request } = client;
     const program = join(folder, "game.asm");
     writeFileSync(program, [...source, ""].join("\n"));
 
@@ -82,11 +130,11 @@ try {
     });
     assert.ok(set.breakpoints.every(breakpoint => breakpoint.verified), JSON.stringify(set.breakpoints));
     await request("configurationDone");
-    await stopped("entry");
-    assert.equal(await evaluate("CS"), "$1000 (4096)", "the program is in RAM");
+    await stopped(client, "entry");
+    assert.equal(await evaluate(client, "CS"), "$1000 (4096)", "the program is in RAM");
     assert.equal((await request("threads")).threads[0].name, "IBM PC 8088");
 
-    const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
+    const hardware = await hardwareRows(client);
     assert.deepEqual(Object.keys(hardware),
         ["model", "rom", "memory", "drive0", "drive1", "drive2", "video", "sound"]);
     assert.equal(hardware.model.name, "IBM PC");
@@ -97,25 +145,77 @@ try {
 
     // The keyboard is ready once the program has cleared it.
     await request("continue", { threadId: 1 });
-    await stopped("breakpoint");
+    await stopped(client, "breakpoint");
 
     // The A key, held down.
     await request("ibmpc/key", { code: 0x1E, pressed: true });
     await request("continue", { threadId: 1 });
-    await stopped("breakpoint");
-    assert.equal(await evaluate("AL"), "$1E (30)");
+    await stopped(client, "breakpoint");
+    assert.equal(await evaluate(client, "AL"), "$1E (30)");
     await request("ibmpc/key", { releaseAll: true });
 
-    const frame = await stoppedFrame();
+    const frame = await stoppedFrame(client);
     assert.equal(frame.machine, "ibmpc");
     assert.equal(frame.model, "IBM PC");
-
-    await request("disconnect", {});
-    console.log("IBM PC DAP integration passed.");
-} finally {
-    clearTimeout(timeout);
-    close();
-    rmSync(folder, { recursive: true, force: true });
 }
 
-if (failure()) throw failure();
+async function testAt(client) {
+    const { request } = client;
+    const program = join(folder, "at.asm");
+    writeFileSync(program, [...atSource, ""].join("\n"));
+    await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
+    await request("launch", {
+        machine: "ibmpc", model: "5170", romDirectory: folder, source: program, stopOnEntry: true, speed: "max",
+        bootSeconds: 0.1, extendedKilobytes: 512, sound: "off"
+    });
+    await request("setExceptionBreakpoints", { filters: [] });
+    const set = await request("setBreakpoints", {
+        source: { path: program },
+        breakpoints: [{ line: atLine("Ready:") }]
+    });
+    assert.ok(set.breakpoints.every(breakpoint => breakpoint.verified), JSON.stringify(set.breakpoints));
+    await request("configurationDone");
+    await stopped(client, "entry");
+    assert.equal(await evaluate(client, "CS"), "$1000 (4096)", "the program is in RAM");
+    assert.equal((await request("threads")).threads[0].name, "IBM PC AT 80286");
+    await request("next", { threadId: 1 });
+    await stopped(client, "step");
+    await request("continue", { threadId: 1 });
+    await stopped(client, "breakpoint");
+    assert.equal(await evaluate(client, "BX"), "$1234 (4660)");
+    assert.equal(await evaluate(client, "AX"), "$1020 (4128)");
+
+    let hardware = await hardwareRows(client);
+    assert.deepEqual(Object.keys(hardware),
+        ["model", "rom", "memory", "drive0", "drive1", "hardDisk0", "hardDisk1", "video", "sound"]);
+    assert.equal(hardware.model.name, "IBM PC AT");
+
+    // A drive of the BIOS's type 1.
+    const disk = join(folder, "c.img");
+    writeFileSync(disk, Buffer.alloc(306 * 4 * 17 * 512));
+    await request("retro/media", { action: "insert", device: "hardDisk", drive: 0, path: disk });
+    hardware = await hardwareRows(client);
+    assert.equal(hardware.hardDisk0.value, "c.img");
+    await request("retro/media", { action: "eject", device: "hardDisk", drive: 0 });
+    assert.equal((await hardwareRows(client)).hardDisk0.value, "none");
+
+    const frame = await stoppedFrame(client);
+    assert.equal(frame.machine, "ibmpc");
+    assert.equal(frame.model, "IBM PC AT");
+}
+
+// Source for the 8086 runs on the AT too.
+async function testAtWith8086Source(client) {
+    const { request } = client;
+    const program = join(folder, "at86.asm");
+    writeFileSync(program, [".cpu I8086", "Start:  NOP", "        JMPS Start", ""].join("\n"));
+    await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
+    await request("launch", {
+        machine: "ibmpc", model: "5170", romDirectory: folder, source: program, stopOnEntry: true, bootSeconds: 0.1,
+        sound: "off"
+    });
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("configurationDone");
+    await stopped(client, "entry");
+    assert.equal(await evaluate(client, "CS"), "$1000 (4096)");
+}

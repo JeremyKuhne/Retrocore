@@ -211,7 +211,7 @@ internal sealed partial class DebugSession
             // The debugger doesn't read Sinclair BASIC's lines yet, and the Z80 has no break instruction.
             DebugMachines.Spectrum => [reset, .. checks],
 
-            // The debugger reads neither BASICA's or GW-BASIC's lines nor the 8088's INT 3 as a stop.
+            // The debugger reads neither BASICA's or GW-BASIC's lines nor INT 3 as a stop.
             DebugMachines.IbmPc or DebugMachines.Tandy1000 => [reset, .. checks],
 
             // The Lisa has no BASIC; its ROMs have no source to stop in.

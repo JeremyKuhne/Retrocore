@@ -1,0 +1,112 @@
+# The IBM PC AT
+
+The IBM Personal Computer AT, the 5170 of 1984: an 80286 at 6 or 8 MHz with memory above the first megabyte, a clock
+kept by a battery, 1.2 MB diskette drives, fixed disks, and [the PC](IbmPc.md)'s color/graphics or enhanced graphics
+adapter. [`AtMachine`](../src/Retrocore.Machines.Pc/AtMachine.cs) runs it. It starts PC DOS 3.3 from a diskette or from
+a fixed disk.
+
+## The ROMs
+
+The SDK has no source for IBM's ROMs. The launch looks for them where it looks for [the PC's](IbmPc.md#the-roms), and
+for the same files for the display adapter. The BIOS is in two chips:
+
+| BIOS | Clock | MAME's set | Files |
+| --- | --- | --- | --- |
+| June 10, 1985 | 6 MHz | `ibm5170` | `6480090.u27`, `6480091.u47` |
+| January 10, 1984, used when that one isn't there | 6 MHz | `ibm5170` | `6181028.u27`, `6181029.u47` |
+| November 15, 1985 | 8 MHz | `ibm5170a` | `62x0820.u27`, `62x0821.u47` |
+
+## Launching
+
+`"machine": "ibmpc"` with `"model": "5170"` starts it, as Start Machine and the Desktop's machine list do.
+`displayAdapter`, `monitor`, `egaKilobytes`, `screen` and `sound` are [the PC's](IbmPc.md#launching), and these are its
+own:
+
+| Option | What it does |
+| --- | --- |
+| `processorMegahertz` | 6 (the default) or 8, each with its BIOS |
+| `ramKilobytes` | 256, 512 or 640 (the default) |
+| `extendedKilobytes` | The memory above the first megabyte, 0 (the default) to 14848 in steps of 512 |
+| `floppyDrives` | One or two of `1200` and `360`, such as `1200,1200`. `auto`, the default, is `1200,360` |
+| `disks` | Images for drives A and B |
+| `hardDisks` | Images for fixed disks 0 and 1 |
+| `fastDisk` | Runs as fast as it can while a disk controller works; `false` runs the disks at their own speed |
+| `bootSeconds` | How long the BIOS runs before a program loads: 13 seconds, 15 with an EGA, and 0.8 more for each megabyte of extended memory, or 0 with no program |
+
+Each launch writes the battery's memory as IBM's Setup program would, for the drives, memory and display that the
+machine has, and sets its clock to the computer's time. What a program changes there is lost at the end.
+
+A program or source file, with `.cpu I80286` or `.cpu I8086` in it, goes in RAM at `$10000` unless it says otherwise,
+and starts there in real mode. A project can't target the AT yet.
+
+## Disks
+
+The 1.2 MB drive has 80 tracks and takes the PC's 40-track disks too, by stepping twice for each track. Images are of
+[the PC's formats](IbmPc.md#disks). The Desktop makes new disks for it, and so does `media new`, as `msdos-1200` and
+`msdos`.
+
+A fixed disk is an image of its sectors alone (`.img` or `.hda`), which Save writes back, or a
+[CHD](DiskImages.md#chd-images), which it saves as another. The BIOS knows a drive by its type, a number for its
+cylinders and heads, always with 17 sectors a track. An image is of the type whose size it has, or the largest of the
+BIOS's types 1 to 14 that it has the sectors for. One that is connected while the machine runs is there for the BIOS
+after the next start.
+
+A new disk, which the drive's menu makes with 10, 20, 30, 44 or 117 MB, has nothing on it. DOS's `FDISK` and `FORMAT C:
+/S` make it one that starts the machine. `FORMAT` reads all of it, which takes three minutes of the machine's time for
+20 MB.
+
+## The keyboard
+
+The keys are [the PC's](IbmPc.md#the-keyboard). The AT's keyboard has one more, System Request, which only the
+`ibmpc/key` request holds, with `code` 84.
+
+## Debugging
+
+The debugger steps, steps over and steps out of 80286 code, and shows the PC's registers and the machine status word.
+An address is the 24-bit one that the processor makes, with address line 20 let through. In protected mode it comes
+from the base of the segment, which the processor has read from a descriptor, so a selector that no segment register
+holds shows no memory. The program counter can move only in the code segment there. Calls are followed through
+interrupts and exceptions, with an exception's error code left out, but not onto the other stack that a call or an
+interrupt to a more privileged level goes to.
+
+The 80286 can start an instruction before the last one's write is on the bus. The debugger shows RAM as that write will
+leave it, but for one of a `REP MOVS` or `REP INS` that still waits for its data. Display memory changes only
+with the write, and a data breakpoint can stop one instruction after the one that wrote.
+
+## The hardware
+
+From IBM's *Technical Reference* for the board, and *Options and Adapters* for the disks.
+
+| Part | What it does | In Retrocore |
+| --- | --- | --- |
+| CPU | An 80286 at 6 or 8 MHz | `Retrocore.Cpu.I80286`, `AtMachine` |
+| Memory | RAM from 0 and from `100000h`, 64 KB of ROM at `F0000h` and again at `FF0000h` | `AtBus` |
+| 8237s | Two, at half the CPU's clock: channel 2 is the diskette's, and the others are free | `Dma8237`, `AtBus` |
+| 8254 | The tick on IRQ 0, the refresh and the speaker | `Pit8253`, `AtBus` |
+| 8259s | Two: IRQ 0 the timer, 1 the keyboard, 2 the second one's 8 to 15, 6 the diskette, 8 the clock, 14 the fixed disk | `Pic8259` |
+| MC146818 | The clock and 64 bytes of memory, at `70h` and `71h` | `Mc146818`, `AtConfiguration` |
+| 8042 | The keyboard's codes, turned into the PC's, the processor's RESET and the gate of address line 20, at `60h` and `64h` | `AtKeyboardController` |
+| Keyboard | 84 keys, with commands from the 8042 and a repeat that programs set | `AtKeyboard` |
+| Diskettes | A µPD765 at `3F4h` and `3F5h`, its drive register at `3F2h` and its data rate at `3F7h` | `AtDisketteAdapter` |
+| Fixed disks | Eight registers at `1F0h` to `1F7h`, through which the processor moves the data itself | `AtFixedDiskAdapter` |
+
+Memory and ROM have one wait state. On the 8-bit part of the board or its channel, and where nothing answers, a byte
+has four and a word's two bytes ten between them.
+
+A gate on address line 20 makes the addresses above a megabyte wrap to 0 as the 8088's do, and the BIOS leaves it so.
+To return from protected mode, a program has the 8042 reset the processor. The BIOS sees from a byte in the battery's
+memory that it was asked to, and goes on where the program says.
+
+The fixed disks have the times that IBM gives for its 20 MB drive, and an interleave of 3.
+
+What isn't there: the 80287, the serial and parallel ports, parity errors, and the 101-key keyboard of the last models.
+The machine hasn't been compared with a real AT or with another emulator of one.
+
+## Documents
+
+In the plans repository, `RetroCore/assets/docs`:
+
+- `ibmpc`: *IBM Personal Computer AT Technical Reference*, March 1984 (1502494) and March 1986 (6183355), *IBM Options
+  and Adapters Technical Reference*, volumes 1 and 2, and Intel's 80286 *Programmer's Reference* (210498-005) and
+  *Hardware Reference* (210760-002)
+- `pc-chips`: Motorola's MC146818 data sheet and Intel's 8237A

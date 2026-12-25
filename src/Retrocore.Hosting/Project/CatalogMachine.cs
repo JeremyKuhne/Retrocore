@@ -183,6 +183,8 @@ internal sealed record CatalogMachine(
         Of("spectrum", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, ram: 48, screen: (32, 24)),
         Of("spectrum16", "spectrum", "spectrum", ProjectCpu.Z80, 0x6000, model: "16k", ram: 16, screen: (32, 24)),
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
+        // No project names the 80286 yet, so none targets this one.
+        Of("ibmpcat", "ibmpc", "ibmpc", cpu: null, 0x1_0000, model: "5170", ram: 640, screen: (80, 25)),
         Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), environments: ["msdos"], header: true)
     ];

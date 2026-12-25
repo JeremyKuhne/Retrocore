@@ -1146,6 +1146,55 @@ const pcSound: MachineChoice = {
     default: "speaker"
 };
 
+// The PC AT's clock, with its BIOS, memory and diskette drives.
+const atClock: MachineChoice = {
+    option: "processorMegahertz",
+    label: "Processor",
+    values: [
+        { label: "6 MHz", detail: "The AT of 1984", value: 6 },
+        { label: "8 MHz", detail: "The AT of 1986, with the BIOS of November 15, 1985", value: 8 }
+    ],
+    default: 6
+};
+
+const atRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "640 KB", detail: "The most below the first megabyte", value: 640 },
+        { label: "512 KB", detail: "What the system board holds", value: 512 },
+        { label: "256 KB", detail: "As the first model shipped", value: 256 }
+    ],
+    default: 640
+};
+
+const atExtended: MachineChoice = {
+    option: "extendedKilobytes",
+    label: "Extended memory",
+    values: [
+        { label: "None", value: 0 },
+        { label: "512 KB", detail: "Above the first megabyte, for protected mode and VDISK", value: 512 },
+        { label: "1 MB", value: 1024 },
+        { label: "2 MB", value: 2048 },
+        { label: "4 MB", value: 4096 },
+        { label: "14.5 MB", detail: "The most that it takes", value: 14848 }
+    ],
+    default: 0
+};
+
+const atDrives: MachineChoice = {
+    option: "floppyDrives",
+    label: "Diskette drives",
+    values: [
+        { label: "1.2 MB and 360K", detail: "A High Capacity Diskette Drive, and a PC's", value: "auto" },
+        { label: "One 1.2 MB", value: "1200" },
+        { label: "Two 1.2 MB", value: "1200,1200" },
+        { label: "One 360K", value: "360" },
+        { label: "Two 360K", value: "360,360" }
+    ],
+    default: "auto"
+};
+
 // The Tandy 1000's memory, disk drives and sound.
 const tandyRam: MachineChoice = {
     option: "ramKilobytes",
@@ -2775,6 +2824,19 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [pcRam, pcAdapter, pcEgaMonitor, pcEgaMemory, pcDrives, pcSound]
+    },
+    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, which the SDK can't build.
+    {
+        id: "ibmpcat",
+        label: "IBM PC AT",
+        detail: "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA or an EGA, 1.2 MB diskettes, fixed disks and PC DOS",
+        configuration: { machine: "ibmpc", model: "5170" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [atClock, atRam, atExtended, pcAdapter, pcEgaMonitor, pcEgaMemory, atDrives, pcSound]
     },
     // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
     {

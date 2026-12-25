@@ -390,6 +390,36 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_pcSound = new("sound", "Sound",
         [new("On", "speaker", "The speaker, from the timer or a program"), new("Off", "off")], "speaker");
 
+    // The PC AT's clock, with its BIOS, memory and diskette drives.
+    private static readonly MachineChoice s_atClock = new("processorMegahertz", "Processor",
+        [new("6 MHz", 6, "The AT of 1984"), new("8 MHz", 8, "The AT of 1986, with the BIOS of November 15, 1985")], 6);
+
+    private static readonly MachineChoice s_atRam = new("ramKilobytes", "Memory",
+    [
+        new("640 KB", 640, "The most below the first megabyte"),
+        new("512 KB", 512, "What the system board holds"),
+        new("256 KB", 256, "As the first model shipped"),
+    ], 640);
+
+    private static readonly MachineChoice s_atExtended = new("extendedKilobytes", "Extended memory",
+    [
+        new("None", 0),
+        new("512 KB", 512, "Above the first megabyte, for protected mode and VDISK"),
+        new("1 MB", 1024),
+        new("2 MB", 2048),
+        new("4 MB", 4096),
+        new("14.5 MB", 14_848, "The most that it takes"),
+    ], 0);
+
+    private static readonly MachineChoice s_atDrives = new("floppyDrives", "Diskette drives",
+    [
+        new("1.2 MB and 360K", "auto", "A High Capacity Diskette Drive, and a PC's"),
+        new("One 1.2 MB", "1200"),
+        new("Two 1.2 MB", "1200,1200"),
+        new("One 360K", "360"),
+        new("Two 360K", "360,360"),
+    ], "auto");
+
     // The Tandy 1000's memory, disk drives and sound.
     private static readonly MachineChoice s_tandyRam = new("ramKilobytes", "Memory",
     [
@@ -1150,6 +1180,10 @@ internal static class MachineCatalog
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")), [s_pcRam, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, s_pcSound]),
+        new("ibmpcat", "IBM PC AT",
+            "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA or an EGA, 1.2 MB diskettes, fixed disks and PC DOS",
+            Options(("machine", "ibmpc"), ("model", "5170")),
+            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_atDrives, s_pcSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
             Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
@@ -1278,6 +1312,7 @@ internal static class MachineCatalog
         ["spectrum"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrum16"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["ibmpc"] = new(s_pcDisks, [], [], []),
+        ["ibmpcat"] = new(s_pcDisks, [], [], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),
         ["tandy1000sx"] = new(s_pcDisks, [], [], []),
     };
@@ -1442,11 +1477,11 @@ internal static class MachineCatalog
             choices.Add(new(StartKind.Disk, "A disk image", detail, formats));
         }
 
-        // Their hard disk ports (docs/Macintosh.md and docs/AtariST.md). An .img is a floppy's more often, and goes in
-        // the hard disk's row.
-        if (kind is "macplus" or "macse" or "atarist")
+        // Their hard disk ports, and the PC AT's adapter (docs/Macintosh.md, docs/AtariST.md and docs/IbmPcAt.md). An
+        // .img is a floppy's more often, and goes in the hard disk's row.
+        if (kind is "macplus" or "macse" or "atarist" || machine.Id == "ibmpcat")
         {
-            choices.Add(new(StartKind.HardDisk, "A hard disk image", "Boots it from its hard disk port", s_hardDisks));
+            choices.Add(new(StartKind.HardDisk, "A hard disk image", machine.Id == "ibmpcat" ? "Boots it as fixed disk 0, drive C" : "Boots it from its hard disk port", s_hardDisks));
         }
 
         if (media.Tapes.Count != 0)
@@ -1913,13 +1948,13 @@ internal static class MachineCatalog
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
-    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which
-    ///  for an Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a
-    ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
-    ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
-    ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
-    ///  caps lock on. A Macintosh's former <c>imageWriter</c> option is its printer. A TI-99/4A's program for TI Extended
-    ///  BASIC brings that cartridge too, but only the program's file says so, and it isn't read here.
+    ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which for an
+    ///  Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card its memory
+    ///  expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the upper
+    ///  one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes
+    ///  BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns caps lock
+    ///  on. A Macintosh's former <c>imageWriter</c> option is its printer. A TI-99/4A's program for TI Extended BASIC
+    ///  brings that cartridge too, but only the program's file says so, and it isn't read here.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {

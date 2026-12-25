@@ -800,7 +800,7 @@ A `.chd` image is a hard disk that MAME has compressed. Every version of the for
 compressions that `chdman` gives a hard disk: LZMA, deflate, Huffman codes, FLAC and Zstandard. It is only read: `convert`
 writes the disk's blocks as an HDA, IMG or HDV image, which can be changed.
 
-The hard disk of an Apple II, IIgs, III, Macintosh, Atari ST or TI-99/4A takes a CHD as it is. What the machine writes is
+The hard disk of an Apple II, IIgs, III, Macintosh, Atari ST, TI-99/4A or PC AT takes a CHD as it is. What the machine writes is
 saved to a new image of its blocks, never to the CHD.
 
 - A CHD that has a parent holds only what differs from that other CHD. It is refused, and `chdman copy` with the parent

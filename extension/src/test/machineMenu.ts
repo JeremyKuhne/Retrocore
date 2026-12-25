@@ -6,6 +6,7 @@ import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { machines } from "../machines";
 
 interface Frame { machine?: string; model?: string; rows?: string[] }
 
@@ -45,31 +46,12 @@ async function start(workspace: vscode.WorkspaceFolder, configuration: vscode.De
 /** Each machine is in the Run and Debug dropdown without a launch.json, and two of them boot from it. */
 export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promise<void> {
     const configurations = await vscode.commands.executeCommand<vscode.DebugConfiguration[]>("retrocore.machine.configurations");
-    assert.deepEqual(configurations.map(configuration => configuration.name), [
-        "Apple IIe (enhanced) (Retrocore)", "Apple IIe (Retrocore)", "Apple II Plus (Retrocore)", "Apple II (Retrocore)", "Apple III (Retrocore)",
-        "Apple III Plus (Retrocore)",
-        "TRS-80 Model I (Level II) (Retrocore)", "TRS-80 Model I (Level I) (Retrocore)", "TRS-80 Model III (Retrocore)",
-        "TRS-80 Model III (Level I) (Retrocore)",
-        "TRS-80 Model 4 (Retrocore)", "TRS-80 Model 4P (Retrocore)", "TRS-80 Model II (Retrocore)", "TRS-80 Model 12 (Retrocore)",
-        "TRS-80 Model 16 (Z80 side) (Retrocore)", "TRS-80 Model 100 (Retrocore)", "Tandy 102 (Retrocore)", "Apple-1 (Retrocore)",
-        "TRS-80 Color Computer (Retrocore)", "TRS-80 Color Computer 2 (Retrocore)", "TRS-80 Color Computer 3 (Retrocore)",
-        "CP 400 (Retrocore)", "MX-1600 (Retrocore)", "Color 64 (Retrocore)",
-        "CD-6809 (Retrocore)", "Micro-SEP 1600 (Retrocore)", "Micro-SEP Model 3 (Retrocore)",
-        "Dragon 32 (Retrocore)", "Dragon 64 (Retrocore)", "Tano Dragon 64 (Retrocore)", "Dragon 200 (Retrocore)", "Dragon 200-E (Retrocore)",
-        "Commodore PET 2001 (BASIC 2) (Retrocore)", "Commodore PET 2001 (Retrocore)",
-        "Commodore PET 4032 (Retrocore)", "Commodore PET 4032 (business keyboard) (Retrocore)", "Commodore VIC-20 (Retrocore)",
-        "Commodore 64 (Retrocore)",
-        "Commodore 128 (Retrocore)",
-        "BBC Micro Model B (Retrocore)", "BBC Micro Model A (Retrocore)", "Atari 800 (Retrocore)", "Atari 400 (Retrocore)",
-        "Atari 1200XL (Retrocore)", "Atari 600XL (Retrocore)", "Atari 800XL (Retrocore)", "Atari 65XE (Retrocore)", "Atari 130XE (Retrocore)",
-        "Atari ST (Retrocore)", "Atari Mega ST (Retrocore)", "Atari STacy (Retrocore)", "Atari STE (Retrocore)", "Atari Mega STE (Retrocore)",
-        "MITS Altair 8800 (Retrocore)", "IMSAI 8080 (Retrocore)", "OSI Model 400 (6502) (Retrocore)", "OSI Model 400 (6800) (Retrocore)",
-        "Kaypro II (Retrocore)", "Kaypro 4 (Retrocore)", "Apple IIgs (ROM 01) (Retrocore)", "Apple IIgs (ROM 03) (Retrocore)",
-        "Apple Lisa 2 (Retrocore)", "Macintosh 128K (Retrocore)", "Macintosh 512K (Retrocore)", "Macintosh 512K enhanced (Retrocore)", "Macintosh Plus (Retrocore)", "Macintosh SE (Retrocore)", "Macintosh SE FDHD (Retrocore)", "Macintosh Classic (Retrocore)",
-        "ColecoVision (Retrocore)", "Coleco Adam (Retrocore)",
-        "Xerox Alto II (Retrocore)", "Xerox Alto I (Retrocore)", "TI-99/4A (Retrocore)", "TI-99/4QI (Retrocore)", "TI-99/4 (Retrocore)",
-        "Spectravideo SVI-728 (MSX) (Retrocore)", "Philips NMS 8250 (MSX2) (Retrocore)", "ZX Spectrum 48K (Retrocore)", "ZX Spectrum 16K (Retrocore)", "IBM PC (Retrocore)", "Tandy 1000 (Retrocore)", "Tandy 1000 SX (Retrocore)"
-    ]);
+
+    // machines.test.ts, which runs without an editor, has the list of them all.
+    assert.deepEqual(
+        configurations.map(configuration => configuration.name),
+        machines.map(machine => `${machine.label} (Retrocore)`));
+
     assert.ok(configurations.every(configuration => configuration.debugHost === undefined), "the packaged host runs them");
 
     // The II Plus boots to AppleSoft from the SDK's ROMs.

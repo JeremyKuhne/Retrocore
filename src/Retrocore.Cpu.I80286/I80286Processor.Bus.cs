@@ -12,6 +12,76 @@ public sealed partial class I80286Processor<TBus>
     // The bytes that the fetch ending in this clock brings. The instruction unit sees them in the clock after.
     private int _fetched;
 
+    /// <summary>
+    ///  Gets a byte that an instruction has written to memory and the bus hasn't moved yet. The processor can end an
+    ///  instruction before its last write, and starts the next one meanwhile.
+    /// </summary>
+    /// <param name="address">The physical address.</param>
+    /// <param name="value">The byte.</param>
+    /// <returns>
+    ///  Whether there is such a write to the address whose data the processor has. One that waits for a read's data, as
+    ///  one of a <c>REP MOVS</c> or <c>REP INS</c> can, doesn't count.
+    /// </returns>
+    public bool TryGetPendingWrite(uint address, out byte value) =>
+        // The newest is the one that stays.
+        TryGetByte(_state.Request, address, out value)
+            || TryGetByte(_state.Next, address, out value)
+            || (_state.BusState == I80286BusState.SendStatus && TryGetByte(_state.Current, address, out value, isStarting: true));
+
+    /// <summary>
+    ///  Changes the data of the writes that <see cref="TryGetPendingWrite"/> finds, for a debugger that writes the
+    ///  memory they go to.
+    /// </summary>
+    /// <param name="address">The physical address.</param>
+    /// <param name="value">The byte.</param>
+    public void ReplacePendingWrite(uint address, byte value)
+    {
+        ReplaceByte(ref _state.Request, address, value);
+        ReplaceByte(ref _state.Next, address, value);
+        if (_state.BusState == I80286BusState.SendStatus)
+        {
+            ReplaceByte(ref _state.Current, address, value, isStarting: true);
+        }
+    }
+
+    private bool TryGetByte(
+        in I80286BusOperation operation,
+        uint address,
+        out byte value,
+        bool isStarting = false)
+    {
+        int shift = ShiftOf(operation, address, isStarting);
+        value = shift < 0 ? (byte)0 : (byte)((operation.WritesLatch ? _state.Latch : operation.Value) >> shift);
+        return shift >= 0;
+    }
+
+    private void ReplaceByte(ref I80286BusOperation operation, uint address, byte value, bool isStarting = false)
+    {
+        int shift = ShiftOf(operation, address, isStarting);
+        if (shift < 0) { return; }
+        int data = operation.WritesLatch ? _state.Latch : operation.Value;
+        operation.Value = (ushort)((data & ~(0xFF << shift)) | (value << shift));
+        operation.WritesLatch = false;
+    }
+
+    // Where in a write's data the byte for an address is, or -1. The bus unit's request has both halves of a word at an
+    // odd address, until it takes the first. The read for a write that is starting has ended.
+    private int ShiftOf(in I80286BusOperation operation, uint address, bool isStarting)
+    {
+        if (operation.Cycle != I80286BusCycle.MemoryWrite) { return -1; }
+        if (operation.WritesLatch && !isStarting && IsReading) { return -1; }
+        if (operation.Address == address) { return operation.IsHighHalf ? 8 : 0; }
+        return (operation.IsWord || operation.IsLowHalf) && (operation.Address + 1 & AddressMask) == address ? 8 : -1;
+    }
+
+    // Whether the read before a write that takes its data from it hasn't ended.
+    private bool IsReading =>
+        IsRead(_state.Next)
+            || (_state.BusState is I80286BusState.SendStatus or I80286BusState.PerformCommand && IsRead(_state.Current));
+
+    private static bool IsRead(in I80286BusOperation operation) =>
+        operation.Cycle is I80286BusCycle.MemoryRead or I80286BusCycle.IoRead;
+
     // Moves the bus to its next state.
     private void AdvanceBus()
     {

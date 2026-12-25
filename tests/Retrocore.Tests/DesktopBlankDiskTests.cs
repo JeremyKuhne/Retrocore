@@ -65,6 +65,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("msx", "diskController true", null, "msx msx-360")]
     [DataRow("nms8250", null, null, "msx msx-360")]
     [DataRow("ibmpc", null, null, "msdos msdos-160 msdos-180 msdos-320")]
+    [DataRow("ibmpcat", null, null, "msdos msdos-1200 msdos-160 msdos-180 msdos-320")]
     [DataRow("tandy1000", null, null, "msdos msdos-160 msdos-180 msdos-320")]
     [DataRow("tandy1000sx", "floppyDrives \"720\"", null, "msdos-720")]
     [DataRow("altair", "diskController true", null, "cpm-altair")]
@@ -175,13 +176,13 @@ public sealed class DesktopBlankDiskTests
             MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
 
         configuration["roms"] = "sdk";
-        if (id is "msx" or "nms8250" or "ibmpc" or "tandy1000" or "tandy1000sx")
+        if (id is "msx" or "nms8250" or "ibmpc" or "ibmpcat" or "tandy1000" or "tandy1000sx")
         {
             // The SDK can't build their ROMs, so stand-ins are their dumps.
             string folder = id switch
             {
                 "msx" or "nms8250" => MsxDebugTargetTests.RomFolder(),
-                "ibmpc" => PcDebugTargetTests.RomFolder(),
+                "ibmpc" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
                 _ => Tandy1000DebugTargetTests.RomFolder()
             };
 

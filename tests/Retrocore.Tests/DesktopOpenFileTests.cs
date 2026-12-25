@@ -382,8 +382,8 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
-    ///  A disk of up to 360K starts an IBM PC and one of 720K a Tandy 1000: MS-DOS's by its file system, and one that says
-    ///  nothing of itself by its length.
+    ///  A disk of up to 360K starts an IBM PC, one of 720K a Tandy 1000 and one of 1.2 MB a PC AT: MS-DOS's by its file
+    ///  system, and one that says nothing of itself by its length.
     /// </summary>
     [TestMethod]
     public void MsDosDisksStartTheMachineThatReadsThem()
@@ -393,6 +393,9 @@ public sealed class DesktopOpenFileTests
         byte[] small = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos"), ".img");
         StartFile.Best(Write("small.img", small))?.Machine.Id.Should().Be("ibmpc");
         StartFile.Best(Write("booter.img", new byte[360 * 1024]))?.Machine.Id.Should().Be("ibmpc");
+        byte[] at = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-1200"), ".img");
+        StartFile.Best(Write("at.img", at))?.Machine.Id.Should().Be("ibmpcat");
+        StartFile.Best(Write("atbooter.img", new byte[1200 * 1024]))?.Machine.Id.Should().Be("ibmpcat");
         byte[] high = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-1440"), ".img");
         StartFile.Best(Write("high.img", high))?.Machine.Id.Should().NotBe("tandy1000");
         StartFile.Best(Write("dos.td0", TelediskTests.PackedDisk(dos)))?.Machine.Id.Should().Be("tandy1000");
@@ -498,7 +501,8 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
-    ///  A KryoFlux capture, a file for each track, is one image of a .zip file's, and is copied out with all its tracks.
+    ///  A KryoFlux capture, a file for each track, is one image of a .zip file's, and is copied out with all its
+    ///  tracks.
     /// </summary>
     [TestMethod]
     public void AKryoFluxCaptureIsOneImage()

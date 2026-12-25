@@ -177,7 +177,7 @@ internal static class DebugMachines
     internal const string Spectrum = "spectrum";
 
     /// <summary>
-    ///  An IBM PC, the 5150.
+    ///  An IBM PC, the 5150, or with the launch's <c>model</c> <c>5170</c> a PC AT.
     /// </summary>
     internal const string IbmPc = "ibmpc";
 

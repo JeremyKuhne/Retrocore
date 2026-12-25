@@ -101,7 +101,11 @@ public sealed partial class DesktopStartMediaTests
             if (media.Cartridges.Count != 0) { expected.Add(StartKind.Cartridge); }
             if (media.Disks.Count != 0) { expected.Add(StartKind.Disk); }
             string kind = machine.Configuration["machine"];
-            if (kind is "macplus" or "macse" or "atarist") { expected.Add(StartKind.HardDisk); }
+            if (kind is "macplus" or "macse" or "atarist" || machine.Id == "ibmpcat")
+            {
+                expected.Add(StartKind.HardDisk);
+            }
+
             if (media.Tapes.Count != 0) { expected.Add(StartKind.Tape); }
             choices.Select(choice => choice.Kind).Should().Equal(expected, machine.Id);
             choices.Where(choice => choice.Kind != StartKind.Machine).Should().OnlyContain(choice => choice.Formats.Count != 0, machine.Id);

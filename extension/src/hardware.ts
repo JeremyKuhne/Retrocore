@@ -211,7 +211,7 @@ const addedHardwareOptions = [
     "rs232Card", "speech", "tiExtendedBasic", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",
     "dosRom", "pluggedCartridge", "diabloModel", "floppyFirmware", "controlStore", "ethernet",
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
-    "cassetteBitRate", "linePrinter", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
+    "cassetteBitRate", "linePrinter", "scsiCards", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
     "printer", "printerSpeed", "printerLayout", "printerDensity", "superSerialCards", "printerUnit",
     "printerLineFeeds"

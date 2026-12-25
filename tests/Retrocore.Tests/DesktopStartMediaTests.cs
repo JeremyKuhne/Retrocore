@@ -471,7 +471,6 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("TRS-80 Color Computer 2", MachineCatalog.Configuration(Machine("coco2"), StartKind.Tape, "/t.cas"), controller, value: false)
             .Should().BeNull();
 
-        // A Dragon's DOS brings its controller too, which false still takes out; a cartridge has the one port.
         JsonObject northStar = MachineCatalog.Configuration(Machine("altair"), StartKind.Disk, "/disks/dos.nsi");
         MachineChoice altairDisk = Machine("altair").Choices.Single(choice => choice.Option == "diskController");
         MachineCatalog.Value(altairDisk, northStar).Should().Be("northStar", "a North Star disk brings its controller");
@@ -481,6 +480,7 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Value(altairDisk, eightInch).Should().Be(expected: true);
         MachineCatalog.Refusal("Altair", eightInch, altairDisk, "northStar").Should().Contain("keeps the 88-DCDD");
 
+        // A Dragon's DOS brings its controller too, which false still takes out; a cartridge has the one port.
         JsonObject dragon = MachineCatalog.Configuration(Machine("dragon64"));
         MachineChoice dragonDisk = Machine("dragon64").Choices.Single(choice => choice.Option == "diskController");
         MachineCatalog.Refusal("Dragon 64", dragon, dragonDisk, value: true).Should().BeNull();

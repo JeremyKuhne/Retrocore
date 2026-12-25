@@ -465,6 +465,7 @@ internal static class OffMachine
     ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image, unless the launch names the Disk
     ///  II, or gives its ROM dumps with no controller named. An Apple IIgs's <c>diskImage</c> that may be a hard disk
     ///  leaves an empty Retrocore Block Controller, as the size that would say which drive it was in is gone with it.
+    ///  An Altair keeps the disk controller that its disks brought, the 88-DCDD or North Star's.
     /// </returns>
     /// <remarks>
     ///  <para>
@@ -524,6 +525,12 @@ internal static class OffMachine
                     if (!Gone(list[index], out string path)) { continue; }
                     copy[index] = null;
                     problems.Add(GoneProblem(path));
+
+                    // The controller that the disks brought stays, also when the one that said which is gone.
+                    if (machine == DebugMachines.Altair && name == "disks" && configuration["diskController"] is null)
+                    {
+                        without["diskController"] = AltairDebugTarget.ImpliedController(list);
+                    }
                 }
 
                 continue;

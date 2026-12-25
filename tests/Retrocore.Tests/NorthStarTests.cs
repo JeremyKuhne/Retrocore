@@ -371,7 +371,7 @@ public sealed class NorthStarTests
     }
 
     /// <summary>
-    ///  A launch fits the card when diskController names it or its first disk is one of its size, and refuses what does
+    ///  A launch fits the card when diskController names it or its first disk is an .nsi image, and refuses what does
     ///  not go together.
     /// </summary>
     [TestMethod]
@@ -428,6 +428,27 @@ public sealed class NorthStarTests
     }
 
     /// <summary>
+    ///  A launch whose image is gone keeps the controller that its disks brought, so the disk kept from the last run has
+    ///  its drive.
+    /// </summary>
+    [TestMethod]
+    public void AGoneImageKeepsItsController()
+    {
+        string gone = Path.Join(Path.GetTempPath(), $"retrocore-gone-{Guid.NewGuid():N}");
+        Without($"{gone}.nsi", "/disks/cpm.dsk").Should().Be("\"northStar\"");
+        Without($"{gone}.dsk", "/disks/dos.nsi").Should().Be("true");
+
+        static string? Without(string image, string other)
+        {
+            JsonObject launch = new() { ["machine"] = "altair", ["disks"] = new JsonArray(image, other) };
+            JsonObject without = OffMachine.WithoutGoneImages(launch, [image], []);
+            (without["disks"] as JsonArray)?[0].Should().BeNull();
+            launch["diskController"].Should().BeNull();
+            return without["diskController"]?.ToJsonString();
+        }
+    }
+
+    /// <summary>
     ///  North Star DOS 5.1 boots from the PROM, lists its disk and runs BASIC, which saves a program and loads it back.
     /// </summary>
     [TestMethod]
@@ -462,7 +483,7 @@ public sealed class NorthStarTests
     }
 
     /// <summary>
-    ///  CP/M 2.2 for the card boots, lists its disk, and copies a file to another name, which is on the disk.
+    ///  CP/M 2.2 for the card boots, lists its disk, and renames a file, which changes the disk.
     /// </summary>
     [TestMethod]
     public void CpmRuns()

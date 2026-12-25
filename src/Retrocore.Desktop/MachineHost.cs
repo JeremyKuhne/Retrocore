@@ -81,6 +81,7 @@ internal sealed class MachineHost : DisposableBase
     private int _frameWidth;
     private int _frameHeight;
     private long _frameNumber;
+    private volatile bool _frameColor;
 
     // The machine's recovery journal, when it keeps one: held from building the machine to disposing it, taken for a
     // session as the machine starts, and checkpointed while it runs. What it had to say, for the window to tell once.
@@ -454,6 +455,18 @@ internal sealed class MachineHost : DisposableBase
             _frameWanted = true;
         }
     }
+
+    /// <summary>
+    ///  Gets whether the newest frame is on a color monitor, as <see cref="TakeFrame"/> copies it: false before the first.
+    /// </summary>
+    internal bool ShowsColor => _frameColor;
+
+    /// <summary>
+    ///  Gets whether a monitor shows color, as all but the monochrome ones and the Model 100's panel do.
+    /// </summary>
+    /// <param name="screen">The monitor, one of <see cref="Screens"/>.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool IsColor(string screen) => screen is not ("white" or "green" or "amber" or "lcd");
 
     /// <summary>
     ///  Starts the machine running.
@@ -2118,6 +2131,7 @@ internal sealed class MachineHost : DisposableBase
             pixels[..(width * height * 4)].CopyTo(_frame);
             _frameWidth = width;
             _frameHeight = height;
+            _frameColor = IsColor(display.Monitor);
             _frameNumber++;
         }
     }

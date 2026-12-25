@@ -159,8 +159,7 @@ internal sealed partial class AltairDebugTarget
         switch (args["diskController"])
         {
             case null:
-                string? first = disks.FirstOrDefault(path => path is not null);
-                northStar = ".nsi".Equals(Path.GetExtension(first), StringComparison.OrdinalIgnoreCase);
+                northStar = BringNorthStar(disks);
                 controller = disks.Length > 0 && !northStar;
                 break;
             case JsonValue value when value.TryGetValue(out bool fitted):
@@ -187,6 +186,20 @@ internal sealed partial class AltairDebugTarget
             ? throw new ArgumentException($"The 88-DCDD has {DiskDrives} drives here.")
             : (controller, northStar);
     }
+
+    // Whether a launch's disks bring North Star's controller: the first of them says.
+    private static bool BringNorthStar(IEnumerable<string?> disks) =>
+        ".nsi".Equals(Path.GetExtension(disks.FirstOrDefault(path => path is not null)), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///  Gets the <c>diskController</c> that a launch's disks bring when it names none.
+    /// </summary>
+    /// <param name="disks">The launch's <c>disks</c>, of which there is at least one.</param>
+    /// <returns>The option's value: true for the 88-DCDD, or <see cref="NorthStar"/>.</returns>
+    internal static JsonNode ImpliedController(JsonArray disks) =>
+        BringNorthStar(disks.Select(disk => disk is JsonValue value && value.TryGetValue(out string? path) ? path : null))
+            ? JsonValue.Create(NorthStar)
+            : JsonValue.Create(value: true);
 
     /// <summary>
     ///  The <c>diskController</c> value that fits North Star's controller.

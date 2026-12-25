@@ -151,8 +151,8 @@ closing or dragging it never moves or resizes the machine's picture.
   wide as tall on an NTSC 64, 0.94 on a PAL one, and 0.86 for each of an Apple's 280. The other machines keep Fit's
   shape. The choice is kept in the settings, and `--scale` sets it.
   **Effect** in the same panel draws the picture's scan lines, at any scale (`PictureShaders`): the scale's own
-  picture darkened between lines, less so where it is bright, and nowhere spread, so text stays as crisp and the middle
-  of a line keeps its color. It is off unless chosen, for each kind of
+  picture darkened between lines, less so where it is bright, and nowhere spread, so text stays as crisp. Lines are brightened by
+  what the dark takes, as far as their color has room, so only bright colors look dimmer. It is off unless chosen, for each kind of
   machine, needs two pixels to a line, and is left out where Skia does not take the shader; `--scanlines` chooses it. The
   darkness is by eye, as no document gives them. The side pane overlays the picture,
   so opening or resizing it does not change any mode's sizing. The pane keeps its width, scrolling when its

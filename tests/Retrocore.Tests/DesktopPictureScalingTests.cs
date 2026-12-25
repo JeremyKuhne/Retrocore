@@ -177,8 +177,8 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
-    ///  Scan lines darken the picture between lines, alike on every line, and change nothing else: no pixel is brighter
-    ///  than without them, and the brightest of a line's has nearly its dot's own light.
+    ///  Scan lines darken the picture between lines, alike on every line, and spread nothing: each line's light, dark or
+    ///  lit, adds up to what it is without them, but for bright colors, which lose a little.
     /// </summary>
     /// <param name="pixelsPerLine">The pixels to a line.</param>
     /// <param name="width">The picture's width, of 64 dots.</param>
@@ -191,7 +191,7 @@ public sealed class DesktopPictureScalingTests
     [DataRow(5, 200, 1, true)]
     [DataRow(4, 50, 1, false)]
     [DataRow(4, 192, 2, false)]
-    public void ScanLinesOnlyDarkenBetweenLines(int pixelsPerLine, int width, int rowsPerLine, bool hard)
+    public void ScanLinesKeepEachLinesLight(int pixelsPerLine, int width, int rowsPerLine, bool hard)
     {
         const int dots = 64;
         const int lines = 48;
@@ -219,6 +219,8 @@ public sealed class DesktopPictureScalingTests
         {
             for (int line = 0; line < lines; line++)
             {
+                double sum = 0;
+                double brightest = 0;
                 double most = 0;
                 double least = 1;
                 for (int y = line * pixelsPerLine; y < (line + 1) * pixelsPerLine; y++)
@@ -226,18 +228,47 @@ public sealed class DesktopPictureScalingTests
                     double before = LightOf(without.GetPixelColor(x, y).Green);
                     double after = LightOf(with.GetPixelColor(x, y).Green);
                     double share = after / before;
+                    SKColor color = without.GetPixelColor(x, y);
+                    brightest = LightOf(Math.Max(color.Red, Math.Max(color.Green, color.Blue)));
+                    sum += share;
                     most = Math.Max(most, share);
                     least = Math.Min(least, share);
                     if (line >= 8)
                     {
-                        with.GetPixelColor(x, y).Should().Be(with.GetPixelColor(x, y - (8 * pixelsPerLine)), "every line has the same pattern");
+                        int same = with.GetPixelColor(x, y - (8 * pixelsPerLine)).Green;
+                        ((int)with.GetPixelColor(x, y).Green).Should().BeInRange(same - 1, same + 1, "every line has the same pattern");
                     }
                 }
 
-                most.Should().BeInRange(0.85, 1.03);
-                least.Should().BeLessThan(0.75);
+                double mean = sum / pixelsPerLine;
+                mean.Should().BeInRange(brightest < 0.3 ? 0.92 : 0.86, 1.08);
+                (least / most).Should().BeLessThan(0.85);
             }
         }
+    }
+
+    /// <summary>
+    ///  Making up for the dark between lines leaves every gray apart from the next, and white white.
+    /// </summary>
+    [TestMethod]
+    public void ScanLinesKeepGraysApart()
+    {
+        const int grays = 52;
+        const int lines = 4;
+        uint[] source = [.. Enumerable.Range(0, grays * lines).Select(at => Black | ((uint)(at % grays * 5) * 0x01_0101u))];
+        using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(grays, lines, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(source));
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(grays, lines * 5, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        PictureDrawing.Draw(surface.Canvas, image, new PixelSize(grays, lines * 5), opacity: 1, lines, hard: true).Should().BeTrue();
+        using SKPixmap pixels = surface.PeekPixels();
+        int before = -1;
+        for (int x = 0; x < grays; x++)
+        {
+            int green = Enumerable.Range(5, 5).Max(y => (int)pixels.GetPixelColor(x, y).Green);
+            green.Should().BeGreaterThan(before);
+            before = green;
+        }
+
+        before.Should().BeGreaterThan(250);
     }
 
     // sRGB's transfer function (IEC 61966-2-1).

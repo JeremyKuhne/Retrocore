@@ -13,9 +13,10 @@ namespace Retrocore.Desktop;
 ///   smaller, where it takes from several.
 ///  </para>
 ///  <para>
-///   Scan lines are the same picture, dot edges and all, darkened between its lines and nowhere brightened or spread, so
-///   text is as crisp as without them and the middle of a line has its dots' own color. It is less dark between bright
-///   lines, as a tube's spot grows with its current. No document gives the spot's size on these machines' monitors, so
+///   Scan lines are the same picture, dot edges and all, darkened between its lines and nowhere spread, so text is as
+///   crisp as without them. A line is brightened by what the dark takes, so the picture is as bright as without, but for
+///   bright colors, which have less room above them, and white, which has none. It is less dark between bright lines, as
+///   a tube's spot grows with its current. No document gives the spot's size on these machines' monitors, so
 ///   how dark it gets is chosen by eye.
 ///  </para>
 /// </remarks>
@@ -118,7 +119,7 @@ internal static class PictureShaders
         uniform float linesPerPixel;
 
         const float DarkDepth = 0.8;
-        const float BrightDepth = 0.55;
+        const float BrightDepth = 0.3;
 
         half4 main(float2 at) {
             float3 color = float3(picture(at));
@@ -131,7 +132,12 @@ internal static class PictureShaders
             float turn = 6.2831853 * (at.y + 0.5) * linesPerPixel;
             float reach = 3.1415927 * linesPerPixel;
             float dark = 0.375 + 0.5 * cos(turn) * sin(reach) / reach + 0.125 * cos(2 * turn) * sin(2 * reach) / (2 * reach);
-            return half4(value(half3(color * (1 - depth * dark))), 1);
+
+            // The dark's mean is 3/8. The gain that makes up for it goes to none at white, smoothly, so no color is cut off
+            // and bright ones stay apart.
+            float whole = 1 / (1 - 0.375 * depth);
+            float gain = mix(whole, 1, pow(brightest, 4));
+            return half4(value(half3(min(color * gain * (1 - depth * dark), 1))), 1);
         }
         """;
 }

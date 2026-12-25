@@ -63,12 +63,15 @@ public static partial class NewImage
         new("dos32", "DOS 3.2", [".d13"]),
         new("prodos", "ProDOS or SOS", [".po", ".dsk", ".do", ".2mg", ".woz", ".hdv"], LongestName: 15, Kilobytes: (FloppyKilobytes, 32767, FloppyKilobytes)),
         new("pascal", "Apple Pascal", s_apple, LongestName: 7),
+        new("pascal-35", "Apple Pascal (3.5-inch)", [".po", ".2mg", ".woz"], LongestName: 7),
         new("cpm-softcard", "CP/M (SoftCard)", s_apple),
         new("cpm-altair", "CP/M (Altair 8-inch)", [".dsk"]),
+        new("cpm-altair-minidisk", "CP/M (Altair Minidisk)", [".dsk"]),
         new("cpm-8inch", "CP/M (8-inch, IBM 3740)", [".dsk", ".dmk", ".imd", ".hfe"]),
         new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd", ".hfe"]),
         new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd", ".hfe"]),
         new("cpm-model4", "CP/M (TRS-80 Model 4)", s_trs80),
+        new("cpm-adam", "CP/M (Adam)", [".dsk", ".ddp"]),
         new("ldos", "LDOS 5.1", s_trs80, LongestName: 8, Boots: false),
         new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
@@ -94,6 +97,10 @@ public static partial class NewImage
         new("commodore-1581", "Commodore 1581 (3.5-inch)", [".d81", ".dmk", ".imd", ".hfe"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-8050", "Commodore 8050", [".d80"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-8250", "Commodore 8250 or SFD-1001", [".d82"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("cpm-c64", "CP/M (Commodore 64)", [".d64", ".g64"]),
+        new("cpm-c128", "CP/M Plus (C128, one side)", [".d64", ".g64"]),
+        new("cpm-c128-ds", "CP/M Plus (C128, two sides)", [".d71", ".g71"]),
+        new("cpm-c128-1581", "CP/M Plus (C128, 3.5-inch)", [".d81", ".dmk", ".imd", ".hfe"]),
         new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
@@ -111,6 +118,8 @@ public static partial class NewImage
         new("adam-320", "Adam EOS (two sides)", [".dsk"], LongestName: 11, Boots: false),
         new("ti99", "TI-99/4A", [".dsk", ".hfe"], LongestName: Ti99File.NameLength, Boots: false),
         new("ti99-double", "TI-99/4A (double-sided)", [".dsk", ".hfe"], LongestName: Ti99File.NameLength, Boots: false),
+        new("ti99-pascal", "UCSD p-System (TI-99/4A)", [".dsk", ".hfe"], LongestName: 7, Boots: false),
+        new("ti99-pascal-ds", "UCSD p-System (TI-99/4A, double-sided)", [".dsk", ".hfe"], LongestName: 7, Boots: false),
         new("ti99-hd", "TI-99/4A (hard)", [".img", ".hda"], LongestName: Ti99File.NameLength, Kilobytes: (Ti99CylinderKilobytes * 2, Ti99CylinderKilobytes * 1024, Ti99HardKilobytes), Boots: false),
         new("tpdd", "Portable Disk Drive", [".pdd1"], Boots: false),
         new("tpdd2", "Portable Disk Drive 2", [".pdd2"], Boots: false),
@@ -186,6 +195,7 @@ public static partial class NewImage
                     "adfs" or "adfs-320" or "adfs-160" => "The ADFS is in ROM, so its disks need no system.",
                     "adam" or "adam-320" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
                     "ti99" or "ti99-double" or "ti99-hd" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
+                    "ti99-pascal" or "ti99-pascal-ds" => "The p-System is in the P-Code card's ROM, so its disks need no system.",
                     "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
                     "alto-trident" => "The Alto starts from a Diablo pack, not from a Trident one, so it needs no system.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
@@ -208,12 +218,19 @@ public static partial class NewImage
             "dos32" => DosDisk.Create(new byte[DosDisk.DosTrackCount * 13 * DosDisk.SectorSize], [], 13),
             "prodos" => ProDos(label, kilobytes ?? FloppyKilobytes, extension),
             "pascal" => Apple(PascalVolume.Format(label, proDosOrder: true), proDosOrder: true, extension),
+            "pascal-35" => Pascal35(label, extension),
             "cpm-softcard" => Apple(Blank(CpmSectorOrder.SoftCardBytes), proDosOrder: false, extension),
-            "cpm-altair" => Altair(),
+            "cpm-altair" => Altair(AltairDiskLayout.EightInch),
+            "cpm-altair-minidisk" => Altair(AltairDiskLayout.Minidisk),
             "cpm-8inch" => EightInch(extension),
             "cpm-kaypro2" => Kaypro(KayproFormat.SingleSidedLength, extension),
             "cpm-kaypro4" => Kaypro(KayproFormat.DoubleSidedLength, extension),
             "cpm-model4" => Trs80(Model4(), extension),
+            "cpm-adam" => Blank(extension == ".ddp" ? EosVolumes.PackLength : AdamDiskFormat.SingleSidedLength),
+            "cpm-c64" => CommodoreCpm(CommodoreCpmLayout.C64, extension),
+            "cpm-c128" => CommodoreCpm(CommodoreCpmLayout.C128, extension),
+            "cpm-c128-ds" => CommodoreCpm(CommodoreCpmLayout.C128DoubleSided, extension),
+            "cpm-c128-1581" => CommodoreCpm(CommodoreCpmLayout.Drive1581, extension),
             "ldos" => Trs80(LdosFormatter.Format(0x51, label), extension),
             "trsdos6" => Trs80(LdosFormatter.Format(0x62, label), extension),
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
@@ -255,8 +272,10 @@ public static partial class NewImage
             "adfs-160" => Adfs(label, 40 * AdfsDiskFormat.SectorsPerTrack, extension),
             "adam" => EosVolumes.Create(label, extension == ".ddp" ? EosVolumes.PackLength : AdamDiskFormat.SingleSidedLength),
             "adam-320" => EosVolumes.Create(label, AdamDiskFormat.DoubleSidedLength),
-            "ti99" => Ti99(label, sides: 1, extension),
-            "ti99-double" => Ti99(label, sides: 2, extension),
+            "ti99" => Ti99(Ti99Volumes.Create(label, sides: 1), extension),
+            "ti99-double" => Ti99(Ti99Volumes.Create(label, sides: 2), extension),
+            "ti99-pascal" => Ti99(Ti99Volumes.CreatePascal(label, sides: 1), extension),
+            "ti99-pascal-ds" => Ti99(Ti99Volumes.CreatePascal(label, sides: 2), extension),
             "ti99-hd" => Ti99Hard(label, kilobytes ?? Ti99HardKilobytes),
             "tpdd" => TpddVolumes.Create(TpddModel.Tpdd1),
             "tpdd2" => TpddVolumes.Create(TpddModel.Tpdd2),
@@ -298,7 +317,7 @@ public static partial class NewImage
         ArgumentNullException.ThrowIfNull(name);
         if (kind.LongestName == 0) { return $"A new {kind.Title} has no name."; }
         if (IsMacintosh(kind)) { return MacFormatter.NameProblem(name); }
-        bool inner = kind.Id is "prodos" or "pascal";
+        bool inner = kind.Id is "prodos" or "pascal" or "pascal-35";
         bool fits = name.Length != 0 && name.Length <= kind.LongestName && char.IsAsciiLetter(name[0]);
         return fits && name.All(character => char.IsAsciiLetterOrDigit(character) || (inner && character == '.'))
             ? null
@@ -373,8 +392,15 @@ public static partial class NewImage
         image = Open(image, extension).CopyBoot(system);
         foreach (string name in (system as ISystemVolume)?.SystemFiles ?? [])
         {
-            MediaFile file = system.List().First(file => file.Name == name);
-            string? type = system is ProDosVolume ? $"${file.TypeCode:X2}" : file.Type;
+            // Another user of CP/M's can have a file of the name, which only the path tells apart.
+            MediaFile file = system.List().First(file => (system is CpmFiles ? file.Path : file.Name) == name);
+            string? type = system switch
+            {
+                ProDosVolume => $"${file.TypeCode:X2}",
+                CpmFiles => null,
+                _ => file.Type
+            };
+
             image = Open(image, extension).Write(name, system.Read(file.Path), new(type, file.Address, Locked: file.Locked));
         }
 
@@ -421,6 +447,18 @@ public static partial class NewImage
         };
     }
 
+    private static byte[] Pascal35(string name, string extension)
+    {
+        byte[] blocks = new byte[MediaRecognizer.Pascal35Length];
+        PascalVolume.Format(blocks, name, proDosOrder: true, mostFirst: false);
+        return extension switch
+        {
+            ".2mg" => TwoMg(blocks),
+            ".woz" => Recorded(blocks, isMoof: false),
+            _ => blocks
+        };
+    }
+
     // CP/M's directory has no header: a formatted disk is one.
     private static byte[] Blank(int length)
     {
@@ -429,9 +467,9 @@ public static partial class NewImage
         return blank;
     }
 
-    private static byte[] Altair()
+    private static byte[] Altair(AltairDiskLayout layout)
     {
-        byte[] image = new byte[AltairDisk.ImageBytes];
+        byte[] image = new byte[layout.ImageBytes];
         CpmSectorOrder.Altair(image, Blank(CpmSectorOrder.Altair(image).Length));
         return image;
     }
@@ -458,6 +496,18 @@ public static partial class NewImage
             ".g64" or ".g71" => G64Format.Write(disk.ToDisk()),
             ".dmk" or ".imd" or ".hfe" => Trs80(D81Format.Read(disk.ToD64()), extension),
             _ => disk.ToD64()
+        };
+    }
+
+    private static byte[] CommodoreCpm(CommodoreCpmLayout layout, string extension)
+    {
+        byte[] sectors = layout.Format();
+        return extension switch
+        {
+            ".g64" => G64Format.Write(D64Format.Read(sectors)),
+            ".g71" => G64Format.Write(D71Format.Read(sectors)),
+            ".dmk" or ".imd" or ".hfe" => Trs80(D81Format.Read(sectors), extension),
+            _ => sectors
         };
     }
 
@@ -530,11 +580,8 @@ public static partial class NewImage
         _ => Trs80(JvcFormat.Read(sectors), extension)
     };
 
-    private static byte[] Ti99(string name, int sides, string extension)
-    {
-        byte[] sectors = Ti99Volumes.Create(name, sides);
-        return extension == ".dsk" ? sectors : Trs80(Ti99DiskFormat.Read(sectors), extension);
-    }
+    private static byte[] Ti99(byte[] sectors, string extension) =>
+        extension == ".dsk" ? sectors : Trs80(Ti99DiskFormat.Read(sectors), extension);
 
     private static byte[] Trs80(FloppyDisk disk, string extension) => extension switch
     {

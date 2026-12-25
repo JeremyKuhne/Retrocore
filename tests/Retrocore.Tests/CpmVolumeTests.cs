@@ -33,6 +33,7 @@ public sealed partial class CpmVolumeTests
     [DataRow("SoftCard", ".dsk", "DOS order", 128, 2)]
     [DataRow("SoftCard", ".po", "ProDOS order", 128, 2)]
     [DataRow("Altair", ".dsk", "Altair 8-inch", 150, 2)]
+    [DataRow("Altair Minidisk", ".dsk", "Altair Minidisk", 62, 1)]
     [DataRow("8-inch", ".dsk", "8-inch sectors", 243, 2)]
     [DataRow("Kaypro II", ".img", "Kaypro sectors", 195, 4)]
     [DataRow("Kaypro 4", ".img", "Kaypro sectors", 197, 2)]
@@ -373,9 +374,10 @@ public sealed partial class CpmVolumeTests
                 return image;
             }
 
-            case "Altair":
+            case "Altair" or "Altair Minidisk":
             {
-                byte[] image = new byte[AltairDisk.ImageBytes];
+                AltairDiskLayout layout = machine == "Altair" ? AltairDiskLayout.EightInch : AltairDiskLayout.Minidisk;
+                byte[] image = new byte[layout.ImageBytes];
                 byte[] records = new byte[CpmSectorOrder.Altair(image).Length];
                 records.AsSpan().Fill(0xE5);
                 CpmSectorOrder.Altair(image, records);

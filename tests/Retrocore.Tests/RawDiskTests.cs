@@ -66,6 +66,8 @@ public sealed class RawDiskTests
     [DataRow("commodore", ".g64", "35/16", "track 35, sector 16")]
     [DataRow("commodore-1571", ".g71", "70/16", "track 70, sector 16")]
     [DataRow("rsdos", ".dsk", "34/18", "track 34, sector 18")]
+    [DataRow("cpm-altair", ".dsk", "76/31", "track 76, sector 31")]
+    [DataRow("cpm-altair-minidisk", ".dsk", "34/15", "track 34, sector 15")]
     [DataRow("cpm-kaypro4", ".img", "39/1/19", "track 39, side 1, sector 19")]
     [DataRow("acorn", ".dsd", "79/1/9", "track 79, side 1, sector 9")]
     [DataRow("atari-double", ".atr", "720", "sector 720")]

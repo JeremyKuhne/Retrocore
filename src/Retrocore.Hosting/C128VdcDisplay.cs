@@ -130,4 +130,12 @@ internal sealed class C128VdcDisplay(C128Vdc vdc) : IDisplay
 
     /// <inheritdoc/>
     public int BeamLines => 0;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The VDC's rate is whatever its registers make it, which is not worked out here.
+    ///  </para>
+    /// </remarks>
+    public double FramesPerSecond => 0;
 }

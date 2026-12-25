@@ -405,6 +405,14 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The video's frame is an even and an odd field, so this is their mean rate; they are two half lines apart in length.
+    ///  </para>
+    /// </remarks>
+    public override double FramesPerSecond => 2 * base.FramesPerSecond;
+
+    /// <inheritdoc/>
     public override (int Width, int Height) VideoSize => (AltoDisplay.Width, AltoDisplay.Height);
 
     /// <inheritdoc/>

@@ -45,9 +45,11 @@ public static class TextConversion
         ArgumentNullException.ThrowIfNull(file);
         HostFile copy = volume.Export(file.Path);
         if (copy.Problem is not null) { return copy; }
-        bool macintosh = FilePreview.IsMacintosh(volume.FileSystem);
-        byte[] contents = macintosh || FilePreview.IsTi99(volume.FileSystem) ? volume.Read(file.Path) : copy.Contents;
-        (string name, string? type, _) = macintosh ? (HostFile.SafeName(file.Name), null, null) : HostFile.ParseName(copy.Name);
+
+        // The copy of a file with a resource fork is a MacBinary file.
+        bool forked = FilePreview.IsMacintosh(volume.FileSystem) || file.ResourceLength is > 0;
+        byte[] contents = forked || FilePreview.IsTi99(volume.FileSystem) ? volume.Read(file.Path) : copy.Contents;
+        (string name, string? type, _) = forked ? (HostFile.SafeName(file.Name), null, null) : HostFile.ParseName(copy.Name);
         if (FilePreview.IsCommodore(volume.FileSystem) || FilePreview.IsAdam(volume.FileSystem) || FilePreview.IsTi99(volume.FileSystem))
         {
             // Its type, such as .prg or .A, or what a TI's copy ends in.
@@ -56,7 +58,10 @@ public static class TextConversion
 
         if (FilePreview.Program(volume.FileSystem, file, contents) is { } program)
         {
-            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", FilePreview.Listing(volume.FileSystem, program, pragma: true), AfterEnd(volume.FileSystem, file, program, contents));
+            return Copy(
+                EndsWith(name, ".bas") ? name : $"{name}.bas",
+                FilePreview.Listing(volume.FileSystem, program, pragma: true),
+                Joined(LeavesOut(file), AfterEnd(volume.FileSystem, file, program, contents)));
         }
 
         if (Plain(volume.FileSystem, file, contents) is not { } text) { return copy; }
@@ -84,7 +89,7 @@ public static class TextConversion
             problem = problem is null ? inverse : $"{inverse} {problem}";
         }
 
-        if (LeavesOut(file) is { } less) { problem = problem is null ? less : $"{less} {problem}"; }
+        problem = Joined(LeavesOut(file), problem);
         return Copy(EndsWith(name, ".txt") || EndsWith(name, ".bas") ? name : $"{name}.txt", shown.ToString(), problem);
 
         // An Apple II file's own name can be one that is refused here without its type.
@@ -228,7 +233,7 @@ public static class TextConversion
                     family,
                     name,
                     FilePreview.IsAcorn(from) ? Listing(program).Replace('`', FilePreview.Pound) : Listing(program),
-                    AfterEnd(from, file, program, contents));
+                    Joined(LeavesOut(file), AfterEnd(from, file, program, contents)));
         }
 
         // ProDOS keeps Pascal's text files as Pascal does. A Lisa's say what they are only by their names.
@@ -237,7 +242,9 @@ public static class TextConversion
             if (to == "Lisa" && EndsWith(name, ".txt")) { name = name[..^".txt".Length]; }
             return from == "Lisa" && family == TextFamily.ProDos
                 ? new(name, contents, "$03")
-                : to == "Lisa" && !EndsWith(name, ".TEXT") ? new($"{name}.TEXT", contents) : null;
+                : to == "Lisa" && (!EndsWith(name, ".TEXT") || LeavesOut(file) is not null)
+                    ? new(EndsWith(name, ".TEXT") ? name : $"{name}.TEXT", contents, Problem: LeavesOut(file))
+                    : null;
         }
 
         return Plain(from, file, contents) is { } text ? AsText(to, family, name, text, Inverse(from, contents) ?? LeavesOut(file)) : null;
@@ -270,7 +277,10 @@ public static class TextConversion
             result.Diagnostics.First(diagnostic => diagnostic.Severity == BasicSeverity.Error).Line;
     }
 
-    // What a Macintosh's text file has that is no text, or null.
+    private static string? Joined(string? first, string? second) =>
+        first is null ? second : second is null ? first : $"{first} {second}";
+
+    // What a file with two forks has besides its text or program, or null.
     private static string? LeavesOut(MediaFile file) => file.ResourceLength is > 0 ? "Its resource fork is left out." : null;
 
     // What an Atari's text loses anywhere else, or null.
@@ -331,7 +341,7 @@ public static class TextConversion
     {
         "DOS 3.2" or "DOS 3.3" => TextFamily.Dos,
         "ProDOS" or "SOS" => TextFamily.ProDos,
-        "Apple Pascal" or "Lisa" => TextFamily.Pascal,
+        "Apple Pascal" or "UCSD p-System" or "Lisa" => TextFamily.Pascal,
         "Alto" or "OS-9" => TextFamily.Alto,
         "FAT12" or "FAT16" => TextFamily.Gemdos,
         "MFS" or "HFS" => TextFamily.Macintosh,

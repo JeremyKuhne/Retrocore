@@ -60,9 +60,10 @@ public class PaperStartTests
         sheets.Should().HaveCount(2);
         sheets.Should().AllSatisfy(sheet =>
         {
-            sheet.Strikes.Should().NotBeEmpty();
             PaperFormat format = sheet.Format;
-            int top = sheet.Strikes.Min(strike => strike.Row);
+            sheet.Text.Should().NotBeEmpty();
+            int top = sheet.Text.Min(text => text.Row);
+            top.Should().Be(sheet.FirstRow);
             if (id == "centronics779")
             {
                 top.Should().Be(0, "its paper only moves by whole lines");

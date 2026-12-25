@@ -123,8 +123,9 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
 WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, or a WOZ whose tracks
-are not 16 sectors, as DOS 3.2's are not; [converted](#another-format) to D13 it is. A NIB is only read, so convert it
-first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks stay as they were read, and a D64's error codes are kept. On a TRS-80,
+are not 16 sectors, as DOS 3.2's are not; [converted](#another-format) to D13 it is. A NIB or NBZ is only read,
+so convert it first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks
+stay as they were read, and a D64's error codes are kept. On a TRS-80,
 RS-DOS, DragonDOS or Commodore disk a sector that did not read, had a bad checksum, or that a D64's error codes mark is
 not given to a new file.
 
@@ -384,7 +385,7 @@ a Lisa starts from, or by the size of Apple's 5 MB and 10 MB drives when the ext
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
 and one that a D64's, D71's or D81's error codes mark damaged is good again.
 
-ATX, Teledisk, STX, IPF, NIB and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read. So
+ATX, Teledisk, STX, IPF, NIB, NBZ and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read. So
 is a track that a WOZ or MOOF of a 3.5-inch disk keeps as the times of its transitions.
 
 ## A new image
@@ -530,7 +531,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk and [flux](#flux-captures) |
 | Acorn DFS | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from [flux](#flux-captures) |
 | Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, JV3, JVC; from [flux](#flux-captures) |
-| Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK and IMD for the 1581's |
+| Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK and IMD for the 1581's; from a 1541's [NIB and NBZ](#1541-nib-and-nbz-images) |
 | Atari 8-bit | ATR, XFD; from ATX |
 | Atari ST, floppy | ST, MSA, DMK, IMD, and STX from an IPF; from STX, IPF and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
@@ -575,6 +576,15 @@ changed disk saves as a WOZ, or one of 16 sectors a track as a sector image. The
 synchronize the drive, or where a track ends, so Retrocore infers both: a run of three or more outside the sectors'
 fields synchronizes, and a track ends where its bytes begin to repeat. A disk whose protection depends on either may not
 start.
+
+### 1541 NIB and NBZ images
+
+A Commodore 1541's `.nib` image is another format: 8,192 bytes of each track, as the drive's head read them over a little
+more than one turn of the disk, with the track's speed. It keeps copy-protected disks as a G64 does. An NBZ is a NIB that
+is compressed. Both are only read. A 1540, 1541 or 1571 takes one, and a changed disk saves as another format that the
+drive saves, such as G64. The format does not say how long a track is, so Retrocore takes the distance at which the
+track's bytes repeat. Where they never do, the track gets the usual length, and `retrocore media ls` says so unless the
+image marks the track as one with no sync.
 
 ### Flux captures
 
@@ -890,7 +900,7 @@ only first   NOTES  T, 600 bytes.
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, Teledisk, [flux](#flux-captures) |
-| Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
+| Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71; NIB and NBZ, which are only read |
 | Commodore DOS 1 (2040) | D67, G64 |
 | Commodore 1581, each partition with a directory a volume too | D81, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | Commodore 8050, and 8250 or SFD-1001 | D80; D82 |

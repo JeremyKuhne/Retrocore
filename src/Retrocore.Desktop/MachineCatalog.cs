@@ -1674,6 +1674,14 @@ internal static class MachineCatalog
             without.Remove("cartridgeRam");
         }
 
+        if (configuration["cartridge2"] is not null
+            && without["cartridge2"] is null
+            && without[LaunchMedia.SecondLaunchCartridge] is null)
+        {
+            without.Remove("cartridge2Board");
+            without.Remove("cartridge2Ram");
+        }
+
         // A disk still named, as an Atari's first beside its executable, is the build's to refuse.
         List<string> left = GoneMedia(without);
         problems.AddRange(gone.Except(left).Select(path => $"{path} is gone, so the machine is built without it."));

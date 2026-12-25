@@ -10,9 +10,15 @@ namespace Retrocore.Machines.Devices;
 public static class CartridgeSlotIds
 {
     /// <summary>
-    ///  The single slot on C64, VIC-20, ColecoVision, MSX and direct CoCo, and Atari's left slot.
+    ///  The single slot on C64, VIC-20, ColecoVision, Atari ST and direct CoCo, an MSX's only or first slot, and the 8-bit
+    ///  Atari's left slot.
     /// </summary>
     public const string Cartridge = "cartridge";
+
+    /// <summary>
+    ///  The second slot of an MSX that has two, as the NMS 8250 has.
+    /// </summary>
+    public const string SecondCartridge = "cartridge2";
 
     /// <summary>
     ///  Atari 800's right slot; the 400 has no such slot.

@@ -16,10 +16,10 @@ namespace Retrocore.Machines.Msx;
 ///   MSX engine, IC101.
 ///  </para>
 ///  <para>
-///   Slots: 0 is the 32K ROM at <c>$0000</c>, 1 and 2 the cartridges, of which only slot 1's is modelled, and 3 is four
-///   more. There, the byte written at <c>$FFFF</c> selects one of the four for each page, as port A of the 8255 does a
-///   slot, and reads back inverted: 3-0 has the extension ROM, 3-2 the RAM and 3-3 the disk interface. The extension
-///   ROM is on the first 14 address lines and its slot's select alone (page 12), so it repeats in all four pages.
+///   Slots: 0 is the 32K ROM at <c>$0000</c>, 1 and 2 the cartridges, and 3 is four more. There, the byte
+///   written at <c>$FFFF</c> selects one of the four for each page, as port A of the 8255 does a slot, and reads back
+///   inverted: 3-0 has the extension ROM, 3-2 the RAM and 3-3 the disk interface. The extension ROM is on the first 14
+///   address lines and its slot's select alone (page 12), so it repeats in all four pages.
 ///  </para>
 ///  <para>
 ///   The RAM is eight 16K segments. A 74LS670, IC149, has the segment each page shows, written at <c>$FC</c> to
@@ -42,6 +42,7 @@ public sealed partial class MsxBus
     public const int NmsRamSize = 0x2_0000;
 
     private const int NmsCartridgeSlot = 1;
+    private const int NmsSecondCartridgeSlot = 2;
 
     // The slot that four more are in, and theirs.
     private const int ExpandedSlot = 3;
@@ -98,12 +99,12 @@ public sealed partial class MsxBus
                 return address < MsxRoms.BiosSize ? MsxMemoryArea.Rom : MsxMemoryArea.Empty;
             case NmsCartridgeSlot:
                 return Cartridge?.Answers(address) == true ? MsxMemoryArea.Cartridge : MsxMemoryArea.Empty;
+            case NmsSecondCartridgeSlot:
+                return SecondCartridge?.Answers(address) == true ? MsxMemoryArea.Cartridge2 : MsxMemoryArea.Empty;
             case ExpandedSlot when address == SlotRegister:
                 return MsxMemoryArea.SlotRegister;
-            case ExpandedSlot:
-                return ExpandedAreaAt(address);
             default:
-                return MsxMemoryArea.Empty;
+                return ExpandedAreaAt(address);
         }
     }
 
@@ -121,6 +122,7 @@ public sealed partial class MsxBus
         MsxMemoryArea.SubRom => _subRom[address & (MsxRoms.SubRomSize - 1)],
         MsxMemoryArea.Ram => _ram[RamIndex(address)],
         MsxMemoryArea.Cartridge => Cartridge?.Read(address) ?? OpenBus,
+        MsxMemoryArea.Cartridge2 => SecondCartridge?.Read(address) ?? OpenBus,
         MsxMemoryArea.DiskInterface => DiskInterface?.Read(address) ?? OpenBus,
         MsxMemoryArea.SlotRegister => (byte)~_subslots,
         _ => OpenBus
@@ -132,6 +134,9 @@ public sealed partial class MsxBus
         {
             case NmsCartridgeSlot:
                 Cartridge?.Write(address, value);
+                break;
+            case NmsSecondCartridgeSlot:
+                SecondCartridge?.Write(address, value);
                 break;
             case ExpandedSlot when address == SlotRegister:
                 _subslots = value;

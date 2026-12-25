@@ -12,8 +12,8 @@ namespace Retrocore.Machines.Msx;
 /// <summary>
 ///  An MSX: a 3.58 MHz Z80A with 32K of BIOS and MSX BASIC, an AY-3-8910, a cartridge slot, two joystick ports, a cassette
 ///  and a printer port. The Spectravideo SVI-728 (1984) has 64K of RAM and a TMS9918A video display processor with 16K of
-///  its own memory. The Philips NMS 8250 (1986), an MSX2, has 16K more of ROM, 128K of RAM, a V9938 with 128K, a clock
-///  that a battery runs and a disk interface.
+///  its own memory. The Philips NMS 8250 (1986), an MSX2, has 16K more of ROM, 128K of RAM, a V9938 with 128K, a second
+///  cartridge slot, a clock that a battery runs and a disk interface.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -73,7 +73,7 @@ public sealed class MsxMachine
     }
 
     /// <summary>
-    ///  Creates an NMS 8250 with its ROMs, an empty slot and RAM cleared.
+    ///  Creates an NMS 8250 with its ROMs, empty slots and RAM cleared.
     /// </summary>
     /// <param name="roms">The BIOS and BASIC, with their extension.</param>
     /// <param name="diskInterface">Its disk interface, or null to leave it out.</param>
@@ -98,10 +98,16 @@ public sealed class MsxMachine
     public Z80Processor<MsxBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the cartridge slot, the cassette recorder, the disk interface's drives and the printer.
+    ///  Gets the cartridge slots, the cassette recorder, the disk interface's drives and the printer.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
-        [Bus.CartridgeSlot, Bus.CassetteDrive, .. Bus.DiskInterface?.Drives ?? [], Bus.PrinterPort.Device];
+    [
+        Bus.CartridgeSlot,
+        .. Bus.SecondCartridgeSlot is { } second ? [second] : Array.Empty<IDevice>(),
+        Bus.CassetteDrive,
+        .. Bus.DiskInterface?.Drives ?? [],
+        Bus.PrinterPort.Device
+    ];
 
     /// <summary>
     ///  Runs one T-state.

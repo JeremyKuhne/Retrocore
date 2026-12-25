@@ -492,6 +492,23 @@ test("after .cpu I8086, Intel mnemonics, other names and registers are highlight
     assert.ok(!scopeAt(lines[7], result[7], "AX").includes(scope.register));
 });
 
+test("after .cpu I80286, the 80286's own mnemonics are highlighted, and after .cpu I8086 they are not", () => {
+    const lines = [
+        ".cpu I80286",
+        "Entry:  LGDT [Table]",
+        "        SHL AX,4",
+        "        JNZ Entry",
+        ".cpu I8086",
+        "        LGDT [Table]"
+    ];
+    const result = lineTokens(lines);
+    assert.ok(scopeAt(lines[0], result[0], "I80286").includes("constant.language.processor.retrocore"));
+    assert.ok(scopeAt(lines[1], result[1], "LGDT").includes(scope.opcode));
+    assert.ok(scopeAt(lines[2], result[2], "AX").includes(scope.register));
+    assert.ok(scopeAt(lines[3], result[3], "JNZ").includes(scope.flow));
+    assert.ok(!scopeAt(lines[5], result[5], "LGDT").includes(scope.opcode));
+});
+
 test("after .cpu M6809, M6809 mnemonics, aliases and registers are highlighted until another .cpu", () => {
     const lines = [
         ".cpu M6809",

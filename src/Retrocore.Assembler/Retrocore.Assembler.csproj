@@ -15,6 +15,7 @@
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.M6502\Retrocore.Cpu.M6502.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.I8080\Retrocore.Cpu.I8080.csproj" />
+    <ProjectReference Include="..\Retrocore.Cpu.I80286\Retrocore.Cpu.I80286.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.I8086\Retrocore.Cpu.I8086.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.M6800\Retrocore.Cpu.M6800.csproj" />

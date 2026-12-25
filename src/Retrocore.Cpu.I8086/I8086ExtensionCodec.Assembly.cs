@@ -8,7 +8,7 @@ using static Retrocore.Cpu.I8086.I8086OperandClass;
 
 namespace Retrocore.Cpu.I8086;
 
-// Parses and encodes the 8086's operands in the syntax Format writes.
+// Parses and encodes the 8086's and 80286's operands in the syntax Format writes.
 public sealed partial class I8086ExtensionCodec
 {
     private const string BytePrefix = "BYTE";
@@ -70,6 +70,14 @@ public sealed partial class I8086ExtensionCodec
                 return error is null;
             case Segment:
                 return TryParseRegister(fieldClass, s_segments, "a segment register", text, out operand, out error);
+            case LoadedSegment:
+                if (!TryParseRegister(fieldClass, s_segments, "a segment register", text, out operand, out error))
+                {
+                    return false;
+                }
+
+                error = operand.Bits == CodeSegment ? "Only a jump, call or return can load CS." : null;
+                return error is null;
             case ByteOperand or WordOperand or SizedByteOperand or SizedWordOperand or Memory:
                 return TryParseOperand(kind, text, out operand, out error);
             case ByteAddress or WordAddress:
@@ -225,7 +233,7 @@ public sealed partial class I8086ExtensionCodec
 
                 PutWord(destination[2..], segment);
                 return TryPutWord(value, destination, out error);
-            case ByteRegister or WordRegister or OtherWordRegister or Segment:
+            case ByteRegister or WordRegister or OtherWordRegister or Segment or LoadedSegment:
                 return true;
         }
 
@@ -470,18 +478,20 @@ public sealed partial class I8086ExtensionCodec
         return false;
     }
 
-    private static bool TryGetDistance(
+    private bool TryGetDistance(
         long target,
         uint next,
         out long distance,
         [NotNullWhen(returnValue: false)] out string? error)
     {
         distance = target - next;
-        error = target is >= 0 and <= AddressMask ? null : $"The target {target} is outside the 20-bit address space.";
+        error = target >= 0 && target <= _addressMask
+            ? null
+            : $"The target {target} is outside the {_addressBits}-bit address space.";
 
-        // The addresses wrap from $FFFFF to 0.
-        if (distance > AddressMask / 2) { distance -= AddressMask + 1L; }
-        if (distance < -(AddressMask / 2)) { distance += AddressMask + 1L; }
+        // The addresses wrap from the last to 0.
+        if (distance > _addressMask / 2) { distance -= _addressMask + 1L; }
+        if (distance < -(_addressMask / 2)) { distance += _addressMask + 1L; }
         return error is null;
     }
 

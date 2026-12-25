@@ -9,12 +9,19 @@ namespace Retrocore.Isa;
 public sealed partial class InstructionSet
 {
     // For a set whose opcodes are bit patterns: each encoding's pattern and its ext fields' classes by field, while
-    // building and then for decoding, and the encoding of every opcode word, -1 for none.
+    // building and then for decoding, and the encoding of every opcode word, -1 for none. Where opcodes have up to three
+    // bytes, the table is of the first two, and has below -1 for a pair that three-byte opcodes begin with: -2 for the
+    // first of the 256-word tables that follow it, one for each value of the third byte, -3 for the second, and so on.
     private List<(OpcodePattern Pattern, byte[]? Classes)>? _patterns;
     private int[]? _wordDecode;
 
-    // Whether some of the patterns are one byte and others two, the opcode and the byte after it.
-    private bool _mixedPatterns;
+    // The two-byte words, and the third bytes of a pair.
+    private const int PairCount = 1 << 16;
+    private const int ThirdByteCount = 1 << 8;
+
+    // Whether opcode words have their first byte highest, whatever the set's byte order: some patterns are shorter than
+    // others, or have three bytes.
+    private bool _opcodesInByteOrder;
 
     /// <summary>
     ///  Gets the codec for the set's ext fields, or <see langword="null"/> when the set has none or its
@@ -23,20 +30,20 @@ public sealed partial class InstructionSet
     public ExtensionWordCodec? Extensions { get; private init; }
 
     /// <summary>
-    ///  Gets whether the set's opcodes are given as bit patterns of 8 or 16 bits, with operand fields in their bits.
+    ///  Gets whether the set's opcodes are given as bit patterns of 8, 16 or 24 bits, with operand fields in their bits.
     /// </summary>
     public bool HasOpcodePatterns => _patterns is not null;
 
     /// <summary>
-    ///  Gets the length in bytes of the opcode word of a set whose opcodes are bit patterns: 1 or 2, or 0 for a set
+    ///  Gets the length in bytes of the opcode word of a set whose opcodes are bit patterns: 1 to 3, or 0 for a set
     ///  without bit patterns.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   A set may give some opcodes as one byte and others as two, as the 8086's have a second byte where it selects
-    ///   the instruction or its operands. Its opcode words are 2 bytes, the first the high one whatever the set's byte
-    ///   order, and a one-byte opcode leaves the low one unused: <see cref="IsaEncoding.OpcodeLength"/> says how many
-    ///   bytes an encoding has.
+    ///   the instruction or its operands, or as three, as the 80286's after <c>0F</c>. Its opcode words are as long as
+    ///   its longest opcode, the first byte the high one whatever the set's byte order, and a shorter opcode leaves the
+    ///   low ones unused: <see cref="IsaEncoding.OpcodeLength"/> says how many bytes an encoding has.
     ///  </para>
     /// </remarks>
     public int OpcodeWordSize { get; private set; }
@@ -47,21 +54,24 @@ public sealed partial class InstructionSet
     /// <param name="bytes">The bytes, opcode word first.</param>
     /// <param name="word">Receives the word.</param>
     /// <returns>
-    ///  Whether the set has bit patterns and there are bytes enough; one is enough, the other read as zero, in a set
-    ///  that has one-byte opcodes.
+    ///  Whether the set has bit patterns and there are bytes enough; one is enough, the others read as zero, in a set
+    ///  whose opcodes differ in length or have three bytes.
     /// </returns>
     public bool TryReadOpcodeWord(ReadOnlySpan<byte> bytes, out uint word)
     {
         word = 0;
         int size = OpcodeWordSize;
-        if (size == 0 || bytes.Length < (_mixedPatterns ? 1 : size))
+        if (size == 0 || bytes.Length < (_opcodesInByteOrder ? 1 : size))
         {
             return false;
         }
 
-        if (_mixedPatterns)
+        if (_opcodesInByteOrder)
         {
-            word = (uint)(bytes[0] << 8 | (bytes.Length > 1 ? bytes[1] : 0));
+            for (int index = 0; index < size; index++)
+            {
+                word = word << 8 | (index < bytes.Length ? bytes[index] : 0u);
+            }
         }
         else if (size == 1)
         {
@@ -80,7 +90,7 @@ public sealed partial class InstructionSet
     }
 
     /// <summary>
-    ///  Writes an encoding's opcode word as its one or two bytes, in the order the set has them.
+    ///  Writes an encoding's opcode word as its one to three bytes, in the order the set has them.
     /// </summary>
     /// <param name="encoding">The encoding ID, of an opcode given as a bit pattern.</param>
     /// <param name="destination">Where the word goes.</param>
@@ -88,21 +98,12 @@ public sealed partial class InstructionSet
     /// <exception cref="InvalidOperationException">The set's opcodes are not bit patterns.</exception>
     public void WriteOpcodeWord(int encoding, Span<byte> destination, uint word)
     {
-        switch (OpcodeWordSize == 0 ? 0 : _encodingArray[encoding].OpcodeLength)
+        if (OpcodeWordSize == 0) { throw new InvalidOperationException("The set's opcodes are not bit patterns."); }
+        int length = _encodingArray[encoding].OpcodeLength;
+        bool highFirst = _opcodesInByteOrder || Endianness == Endianness.Big;
+        for (int index = 0; index < length; index++)
         {
-            case 1 when _mixedPatterns:
-                destination[0] = (byte)(word >> 8);
-                break;
-            case 1:
-                destination[0] = (byte)word;
-                break;
-            case 2:
-                bool big = _mixedPatterns || Endianness == Endianness.Big;
-                destination[big ? 0 : 1] = (byte)(word >> 8);
-                destination[big ? 1 : 0] = (byte)word;
-                break;
-            default:
-                throw new InvalidOperationException("The set's opcodes are not bit patterns.");
+            destination[index] = (byte)(word >> ((highFirst ? OpcodeWordSize - 1 - index : index) * 8));
         }
     }
 
@@ -175,9 +176,20 @@ public sealed partial class InstructionSet
     /// <returns>Whether the word decodes as an encoding of this set; never for a set without bit patterns.</returns>
     public bool TryDecodeOpcodeWord(uint word, out int encoding)
     {
-        encoding = _wordDecode is { } words && word < (uint)words.Length ? words[word] : -1;
+        encoding = _wordDecode is { } words && word < 1u << (OpcodeWordSize * 8) ? EncodingOf(words, word) : -1;
         return encoding >= 0;
     }
+
+    // The encoding of an opcode word that is no longer than the set's.
+    private int EncodingOf(int[] words, uint word)
+    {
+        if (OpcodeWordSize < 3) { return words[word]; }
+        int entry = words[word >> 8];
+        return entry >= -1 ? entry : words[ThirdByteTable(entry) + (int)(word & 0xFF)];
+    }
+
+    // Where the table is that a pair's entry below -1 stands for.
+    private static int ThirdByteTable(int entry) => PairCount + (-2 - entry) * ThirdByteCount;
 
     /// <summary>
     ///  Gets the class of an ext field, as the set's <see cref="Extensions"/> codec numbers it.
@@ -293,9 +305,7 @@ public sealed partial class InstructionSet
             }
         }
 
-        if (_mixedPatterns && pattern.Size == 1) { pattern = pattern.WithUnusedByte(); }
-        OpcodeWordSize = _mixedPatterns ? 2 : pattern.Size;
-        (_patterns ??= []).Add((pattern, classes));
+        (_patterns ??= []).Add((pattern.InWord(OpcodeWordSize), classes));
     }
 
     // Every opcode word decodes as the pattern that matches it and fixes the most bits. The patterns are placed
@@ -303,9 +313,22 @@ public sealed partial class InstructionSet
     // match a word that no more specific pattern takes are an error.
     private void BuildWordDecode(List<(OpcodePattern Pattern, byte[]? Classes)> patterns)
     {
-        int wordCount = 1 << (OpcodeWordSize * 8);
-        int[] words = new int[wordCount];
+        // Three-byte words are too many for a table of all. Only a few pairs of bytes have a third byte in the opcode.
+        bool hasThirdBytes = OpcodeWordSize == 3;
+        int tableCount = hasThirdBytes ? PairCount : 1 << (OpcodeWordSize * 8);
+        Dictionary<uint, int> pairs = [];
+        if (hasThirdBytes)
+        {
+            foreach ((OpcodePattern pattern, _) in patterns)
+            {
+                uint pair = pattern.Value >> 8;
+                if (pattern.Size == 3 && !pairs.ContainsKey(pair)) { pairs.Add(pair, -2 - pairs.Count); }
+            }
+        }
+
+        int[] words = new int[tableCount + pairs.Count * ThirdByteCount];
         for (int index = 0; index < words.Length; index++) { words[index] = -1; }
+
         int[] order = new int[patterns.Count];
         int[] fixedBits = new int[patterns.Count];
         for (int index = 0; index < order.Length; index++)
@@ -324,23 +347,27 @@ public sealed partial class InstructionSet
             (OpcodePattern pattern, byte[]? classes) = patterns[encoding];
             OperandForm form = Forms[_encodings[encoding].Form];
             if (HasExtendedField(form) && classes is null) { continue; }
-            uint free = ~(uint)pattern.Mask & (uint)(wordCount - 1);
+
+            // The table has a shorter pattern once for each pair, whatever the byte after it.
+            int unused = hasThirdBytes && pattern.Size < 3 ? 8 : 0;
+            uint free = (~pattern.Mask & ((1u << (OpcodeWordSize * 8)) - 1)) >> unused;
             for (uint bits = free; ; bits = (bits - 1) & free)
             {
-                uint word = pattern.Value | bits;
+                uint word = pattern.Value | bits << unused;
                 if (IsValid(pattern, classes, form, word))
                 {
-                    int other = words[word];
+                    int place = !hasThirdBytes
+                        ? (int)word
+                        : unused != 0 ? (int)(word >> 8) : ThirdByteTable(pairs[word >> 8]) + (int)(word & 0xFF);
+
+                    int other = words[place];
                     if (other < 0)
                     {
-                        words[word] = encoding;
+                        words[place] = encoding;
                     }
                     else if (fixedBits[other] == fixedBits[encoding])
                     {
-                        string first = $"{_mnemonics[_encodings[other].Mnemonic]} {Forms[_encodings[other].Form].Name}";
-                        string second = $"{_mnemonics[_encodings[encoding].Mnemonic]} {form.Name}";
-                        string hex = word.ToString(OpcodeWordSize == 1 ? "X2" : "X4", CultureInfo.InvariantCulture);
-                        throw new FormatException($"Instruction set '{Name}': {first} and {second} both decode ${hex}.");
+                        throw Ambiguous(other, encoding, word);
                     }
                 }
 
@@ -348,7 +375,37 @@ public sealed partial class InstructionSet
             }
         }
 
+        // A pair's own encoding, where it has one, takes the third bytes that no longer opcode does.
+        foreach (KeyValuePair<uint, int> pair in pairs)
+        {
+            int shorter = words[pair.Key];
+            int table = ThirdByteTable(pair.Value);
+            for (int index = 0; index < ThirdByteCount && shorter >= 0; index++)
+            {
+                int longer = words[table + index];
+                if (longer < 0)
+                {
+                    words[table + index] = shorter;
+                }
+                else if (fixedBits[longer] == fixedBits[shorter])
+                {
+                    throw Ambiguous(shorter, longer, pair.Key << 8 | (uint)index);
+                }
+            }
+
+            words[pair.Key] = pair.Value;
+        }
+
         _wordDecode = words;
+    }
+
+    private FormatException Ambiguous(int first, int second, uint word)
+    {
+        string hex = word.ToString($"X{OpcodeWordSize * 2}", CultureInfo.InvariantCulture);
+        return new($"Instruction set '{Name}': {Describe(first)} and {Describe(second)} both decode ${hex}.");
+
+        string Describe(int encoding) =>
+            $"{_mnemonics[_encodings[encoding].Mnemonic]} {Forms[_encodings[encoding].Form].Name}";
     }
 
     private static bool HasExtendedField(OperandForm form)
@@ -388,10 +445,10 @@ public sealed partial class InstructionSet
         size = 0;
         encoding = -1;
         if (!TryReadOpcodeWord(bytes, out uint word)) { return false; }
-        encoding = words[word];
+        encoding = EncodingOf(words, word);
         if (encoding < 0) { return false; }
 
-        // A missing second byte reads as zero, which says nothing of an opcode that has one.
+        // A missing byte reads as zero, which says nothing of an opcode that has one.
         if (bytes.Length < patterns[encoding].Pattern.Size)
         {
             encoding = -1;

@@ -155,8 +155,14 @@ public sealed record MacBinaryFile(string Name, byte[] Contents, bool IsLocked, 
     public static MacBinaryFile? From(IMediaVolume volume, string path)
     {
         ArgumentNullException.ThrowIfNull(volume);
-        byte[]? whole = volume is MacVolume macintosh ? macintosh.Whole(path) : (volume as ProDosVolume)?.Whole(path);
-        return whole is null ? null : Read(whole);
+        if (volume is ProDosVolume proDos)
+        {
+            return proDos.Whole(path) is { } extended && Read(extended) is { Attributes: { } attributes } file
+                ? file with { Attributes = proDos.FinderInfo(path, attributes) }
+                : null;
+        }
+
+        return volume is MacVolume macintosh ? Read(macintosh.Whole(path)) : null;
     }
 
     /// <summary>
@@ -171,7 +177,7 @@ public sealed record MacBinaryFile(string Name, byte[] Contents, bool IsLocked, 
         if (volume is MacVolume) { return true; }
         return volume is ProDosVolume { FileSystem: "ProDOS" }
             && Attributes is { } given
-            && ProDosFinderInfo.Read(given.FinderInfo.Span) is not null;
+            && (given.ProDosType is not null || ProDosFinderInfo.Read(given.FinderInfo.Span) is not null);
     }
 
     private static int Filled(int length) => (length + HeaderSize - 1) / HeaderSize * HeaderSize;

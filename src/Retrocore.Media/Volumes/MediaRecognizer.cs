@@ -982,7 +982,9 @@ public static class MediaRecognizer
     {
         try
         {
-            return new(format, [ProDosVolume.Read(blocks, container)], []);
+            ProDosVolume volume = ProDosVolume.Read(blocks, container);
+            List<string> notes = [];
+            return new(format, [volume, .. volume.PascalVolumes(notes)], notes);
         }
         catch (InvalidDataException exception)
         {

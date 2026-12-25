@@ -4,6 +4,7 @@
 
 using System.Collections.Concurrent;
 using Retrocore.Hosting;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Desktop;
 
@@ -51,6 +52,12 @@ internal static class ImageEdits
         if (image.Path is not { } path)
         {
             throw new NotSupportedException($"{image.Name} is no file.");
+        }
+
+        // Its bytes are those of all the disk's files, and no one file's.
+        if (KryoFluxImage.IsTrack(path) && KryoFluxImage.IsKryoFlux(image.Bytes))
+        {
+            throw new NotSupportedException($"{image.Name} is a track of a disk that a KryoFlux read, which is only read.");
         }
 
         if (Find(path) is { IsChanged: true } edit) { return Same(edit.Bytes, edit); }

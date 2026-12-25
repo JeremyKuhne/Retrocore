@@ -182,7 +182,7 @@ internal sealed class TrsdosEnvironment : TargetEnvironment
         }
 
         string where = $"{target.Project.File}: target {target.Name}";
-        FloppyDisk disk = Trs80DiskImage.Read(File.ReadAllBytes(system), Path.GetExtension(system)).Disk;
+        FloppyDisk disk = Trs80DiskImage.Read(KryoFluxImage.ReadFile(system), Path.GetExtension(system)).Disk;
         try
         {
             LdosDisk.Add(disk, name, "CMD", module);

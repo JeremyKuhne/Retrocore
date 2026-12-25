@@ -66,7 +66,7 @@ public sealed class Trs80Model2Machine
             : "8-inch floppy drive",
         FloppySize = FloppySize.Inch8,
         Controller = "FD1791 with the Z80 DMA, selected at port $EF",
-        Formats = ["imd", "dmk", "jv3", "dsk", "td0", "a2r", "scp"],
+        Formats = ["imd", "dmk", "jv3", "dsk", "td0", "a2r", "scp", "raw"],
         SaveFormats = ["imd", "dmk", "jv3"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = 77,

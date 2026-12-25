@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Hosting;
@@ -70,7 +71,7 @@ internal static class NewImageFile
     internal static IMediaVolume System(string path)
     {
         string file = Path.GetFileName(path);
-        MediaReading reading = MediaRecognizer.Read(File.ReadAllBytes(path), Path.GetExtension(path)).FirstOrDefault(reading => reading.Volumes.Count != 0)
+        MediaReading reading = MediaRecognizer.Read(KryoFluxImage.ReadFile(path), Path.GetExtension(path)).FirstOrDefault(reading => reading.Volumes.Count != 0)
             ?? throw new InvalidDataException($"{file} holds no file system that Retrocore reads.");
 
         return reading.Notes is [string damage, ..]

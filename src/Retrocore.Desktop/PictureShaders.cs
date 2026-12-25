@@ -1,0 +1,151 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  The shaders <see cref="PictureDrawing"/> draws with, in Skia's shading language.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Each comes in two: for a picture enlarged, where a pixel shares two dots each way at most, and for one made
+///   smaller, where it takes from several.
+///  </para>
+///  <para>
+///   Scan lines are the same picture, dot edges and all, darkened between its lines and nowhere spread, so text is as
+///   crisp as without them. A line is brightened by what the dark takes, so the picture is as bright as without, but for
+///   bright colors, which have less room above them, and white, which has none. It is less dark between bright lines, as
+///   a tube's spot grows with its current. No document gives the spot's size on these machines' monitors, so how dark it
+///   gets is chosen by eye.
+///  </para>
+/// </remarks>
+internal static class PictureShaders
+{
+    /// <summary>
+    ///  The most dots to a pixel, each way, that a picture made smaller can have.
+    /// </summary>
+    internal const int MostReduction = 4;
+
+    // The most dots a pixel takes from each way: those it holds, and one more where it starts inside one.
+    private const int MostDots = MostReduction + 1;
+
+    // sRGB's transfer function and its inverse (IEC 61966-2-1).
+    private const string Light = """
+        uniform shader frame;
+        uniform float2 dotsPerPixel;
+        uniform float edge;
+        uniform float tie;
+
+        half3 light(half3 v) { return mix(v / 12.92, pow((v + 0.055) / 1.055, half3(2.4)), step(0.04045, v)); }
+        half3 value(half3 l) { return mix(l * 12.92, 1.055 * pow(l, half3(1.0 / 2.4)) - 0.055, step(0.0031308, l)); }
+        half3 dotAt(float2 dot) { return light(frame.eval(dot + 0.5).rgb); }
+
+        """;
+
+    // The light of a row of the frame under a pixel, mixed across.
+    private static string AcrossEnlarged => """
+        // The middle of a pixel can be just where two dots meet, which a hard edge must not mix: the tie gives it to the
+        // next.
+        float2 nextDot(float2 from, float2 first) {
+            return 1 - clamp(((first + 1 - from) / dotsPerPixel - 0.5 - tie) * edge + 0.5, 0, 1);
+        }
+
+        half3 across(float x, float row) {
+            float from = (x - 0.5) * dotsPerPixel.x;
+            float first = floor(from + 0.0005);
+            half next = half(nextDot(float2(from), float2(first)).x);
+            return mix(dotAt(float2(first, row)), dotAt(float2(first + 1, row)), next);
+        }
+
+        """;
+
+    private static string AcrossReduced => $$"""
+        half3 across(float x, float row) {
+            float from = (x - 0.5) * dotsPerPixel.x;
+            float to = from + dotsPerPixel.x;
+            float first = floor(from + 0.0005);
+            float3 sum = float3(0);
+            float whole = 0;
+            for (int i = 0; i < {{MostDots}}; i++) {
+                float dot = first + float(i);
+                float share = max(min(to, dot + 1) - max(from, dot), 0);
+                sum += float3(dotAt(float2(dot, row))) * share;
+                whole += share;
+            }
+
+            return half3(sum / whole);
+        }
+
+        """;
+
+    // The light of the picture under a pixel.
+    private static string PictureEnlarged => Light + AcrossEnlarged + """
+        half3 picture(float2 at) {
+            float2 from = (at - 0.5) * dotsPerPixel;
+            float2 first = floor(from + 0.0005);
+            half next = half(nextDot(from, first).y);
+            return mix(across(at.x, first.y), across(at.x, first.y + 1), next);
+        }
+
+        """;
+
+    private static string PictureReduced => Light + AcrossReduced + $$"""
+        half3 picture(float2 at) {
+            float from = (at.y - 0.5) * dotsPerPixel.y;
+            float to = from + dotsPerPixel.y;
+            float first = floor(from + 0.0005);
+            float3 sum = float3(0);
+            float whole = 0;
+            for (int i = 0; i < {{MostDots}}; i++) {
+                float row = first + float(i);
+                float share = max(min(to, row + 1) - max(from, row), 0);
+                sum += float3(across(at.x, row)) * share;
+                whole += share;
+            }
+
+            return half3(sum / whole);
+        }
+
+        """;
+
+    /// <summary>
+    ///  Gets the shader for a picture.
+    /// </summary>
+    /// <param name="enlarged">Whether each dot is a pixel or more, both ways.</param>
+    /// <returns>The shader.</returns>
+    internal static string Plain(bool enlarged) => (enlarged ? PictureEnlarged : PictureReduced) + """
+        half4 main(float2 at) { return half4(value(picture(at)), 1); }
+        """;
+
+    /// <summary>
+    ///  Gets the shader for a picture with its scan lines.
+    /// </summary>
+    /// <param name="enlarged">Whether each dot is a pixel or more, both ways.</param>
+    /// <returns>The shader.</returns>
+    internal static string ScanLines(bool enlarged) => (enlarged ? PictureEnlarged : PictureReduced) + """
+        uniform float linesPerPixel;
+
+        const float DarkDepth = 0.8;
+        const float BrightDepth = 0.3;
+
+        half4 main(float2 at) {
+            float3 color = float3(picture(at));
+            float brightest = max(color.r, max(color.g, color.b));
+            float depth = mix(DarkDepth, BrightDepth, sqrt(brightest));
+
+            // The dark between lines is ((1 + cos(turn)) / 2) squared, or 3/8 + cos(turn) / 2 + cos(2 turn) / 8, taken over
+            // the pixel's height. It is darkest in the middle of a line's last pixel, so that one pixel in two or three
+            // is dark rather than two that are half so.
+            float turn = 6.2831853 * (at.y + 0.5) * linesPerPixel;
+            float reach = 3.1415927 * linesPerPixel;
+            float dark = 0.375 + 0.5 * cos(turn) * sin(reach) / reach + 0.125 * cos(2 * turn) * sin(2 * reach) / (2 * reach);
+
+            // The dark's mean is 3/8. The gain that makes up for it goes to none at white, smoothly, so no color is cut off
+            // and bright ones stay apart.
+            float whole = 1 / (1 - 0.375 * depth);
+            float gain = mix(whole, 1, pow(brightest, 4));
+            return half4(value(half3(min(color * gain * (1 - depth * dark), 1))), 1);
+        }
+        """;
+}

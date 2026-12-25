@@ -35,6 +35,10 @@ public static partial class NewImage
     // The size of Atari's first hard disk, the SH204.
     private const int HardDiskKilobytes = 20 * 1024;
 
+    // What a cylinder of a TI-99/4A's hard disk holds, and a drive of 20 MB with 615 of them, as Myarc's manual lists it.
+    private const int Ti99CylinderKilobytes = Ti99HardDisk.Heads * Ti99HardDisk.SectorsPerTrack * Ti99HardDisk.SectorSize / 1024;
+    private const int Ti99HardKilobytes = Ti99CylinderKilobytes * 615;
+
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
     private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk"];
@@ -76,6 +80,7 @@ public static partial class NewImage
         new("adam", "Adam EOS", [".dsk", ".ddp"], LongestName: 11, Boots: false),
         new("ti99", "TI-99/4A", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
         new("ti99-double", "TI-99/4A (double-sided)", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
+        new("ti99-hd", "TI-99/4A (hard)", [".img", ".hda"], LongestName: Ti99File.NameLength, Kilobytes: (Ti99CylinderKilobytes * 2, Ti99CylinderKilobytes * 1024, Ti99HardKilobytes), Boots: false),
         new("tpdd", "Portable Disk Drive", [".pdd1"], Boots: false),
         new("tpdd2", "Portable Disk Drive 2", [".pdd2"], Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
@@ -140,7 +145,7 @@ public static partial class NewImage
                     _ when kind.Id.StartsWith("commodore", StringComparison.Ordinal) => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
-                    "ti99" or "ti99-double" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
+                    "ti99" or "ti99-double" or "ti99-hd" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
                     "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
                     "mac400" or "mac800" or "mac1440" => "A startable Macintosh disk is made with Apple's own Installer.",
@@ -186,6 +191,7 @@ public static partial class NewImage
             "adam" => EosVolumes.Create(label, isPack: extension == ".ddp"),
             "ti99" => Ti99Volumes.Create(label, sides: 1),
             "ti99-double" => Ti99Volumes.Create(label, sides: 2),
+            "ti99-hd" => Ti99Hard(label, kilobytes ?? Ti99HardKilobytes),
             "tpdd" => TpddVolumes.Create(TpddModel.Tpdd1),
             "tpdd2" => TpddVolumes.Create(TpddModel.Tpdd2),
             "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
@@ -421,6 +427,13 @@ public static partial class NewImage
         ".imd" => ImdFormat.Encode(disk).Bytes,
         _ => DmkFormat.Write(disk)
     };
+
+    // Whole cylinders that hold as much.
+    private static byte[] Ti99Hard(string name, int kilobytes)
+    {
+        int cylinders = (kilobytes + Ti99CylinderKilobytes - 1) / Ti99CylinderKilobytes;
+        return Ti99HardDisk.CreateBlank(cylinders, name);
+    }
 
     // Two sides of 80 tracks, each as long as a double-density one, with no sectors.
     private static byte[] UnformattedDmk()

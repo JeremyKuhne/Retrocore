@@ -19,6 +19,29 @@ public sealed class CommodoreLargeDiskTests
     private const int SectorSize = 256;
 
     /// <summary>
+    ///  A sector that is written through the map changes nothing else on the disk.
+    /// </summary>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="extension">Its extension.</param>
+    [TestMethod]
+    [DataRow("commodore-1581", ".d81")]
+    [DataRow("commodore-8050", ".d80")]
+    [DataRow("commodore-8250", ".d82")]
+    public void AWrittenSectorChangesNothingElse(string kind, string extension)
+    {
+        byte[] image = Blank(kind, extension).Write("FILE", Bytes(5000));
+        ISectorVolume volume = (ISectorVolume)MediaRecognizer.Read(image, extension)[0].Volumes[0];
+        SectorMap map = volume.Map();
+        map.Sectors.Where(use => use.Problem is not null).Should().BeEmpty();
+        int place = Enumerable.Range(0, map.Sectors.Count).First(index => map.Sectors[index].Files.Contains("FILE"));
+        byte[] written = [.. volume.ReadSector(place).Select(value => (byte)~value)];
+        byte[] changed = volume.WriteSector(place, written);
+        changed.AsSpan(place * 256, 256).SequenceEqual(written).Should().BeTrue();
+        written.Length.Should().Be(256);
+        Enumerable.Range(0, image.Length).Count(at => image[at] != changed[at]).Should().Be(256);
+    }
+
+    /// <summary>
     ///  Files are written until the disk is full, read back, deleted and recovered, and nothing is ever wrong with the disk.
     /// </summary>
     /// <param name="id">The kind of disk.</param>

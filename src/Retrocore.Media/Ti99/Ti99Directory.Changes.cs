@@ -116,14 +116,7 @@ internal sealed partial class Ti99Directory
         List<int> sectors = needed <= own.Count ? [.. own.Take(needed)] : Choose(needed, taken);
         byte[] record = there?.Bytes.ToArray() ?? new byte[SectorSize];
         if (there is null) { EncodeName(name, record); }
-        byte flags = (byte)((record[Ti99File.FlagsAt] & ~Ti99FileType.Flags) | type.ToFlags());
-        if (locked) { flags |= Ti99FileType.ProtectedFlag; }
-        record[Ti99File.FlagsAt] = flags;
-        record[Ti99File.RecordsPerSectorAt] = (byte)type.RecordsPerSector;
-        BinaryPrimitives.WriteUInt16BigEndian(record.AsSpan(Ti99File.AllocatedAt), (ushort)needed);
-        record[Ti99File.EndAt] = (byte)(type.IsVariable ? Ti99Records.EndOf(contents) : type.IsProgram ? contents.Length % SectorSize : 0);
-        record[Ti99File.RecordLengthAt] = (byte)type.RecordLength;
-        BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(Ti99File.CountAt), (ushort)count);
+        Describe(record, type, locked, contents, needed, count);
         record.AsSpan(Ti99File.UpdatedAt).Clear();
         PutClusters(sectors, record);
         foreach (int sector in own) { SetFree(sector, free: true); }
@@ -131,14 +124,7 @@ internal sealed partial class Ti99Directory
         SetFree(place, free: false);
         for (int index = 0; index < sectors.Count; index++)
         {
-            Span<byte> sector = _disk.AsSpan(sectors[index] * SectorSize, SectorSize);
-            ReadOnlySpan<byte> part = contents[(index * SectorSize)..Math.Min((index + 1) * SectorSize, contents.Length)];
-            sector.Clear();
-            part.CopyTo(sector);
-            if (type.IsVariable && part.Length < SectorSize)
-            {
-                sector[part.Length] = Ti99Records.EndOfSector;
-            }
+            Fill(_disk.AsSpan(sectors[index] * SectorSize, SectorSize), type, contents, index);
         }
 
         record.CopyTo(_disk, place * SectorSize);
@@ -151,6 +137,42 @@ internal sealed partial class Ti99Directory
             _files[IndexOf(there)] = FileAt(place);
             SaveIndex();
         }
+    }
+
+    /// <summary>
+    ///  Puts what a file is in its descriptor record, but not where it is.
+    /// </summary>
+    /// <param name="record">The record, whose other flags stay.</param>
+    /// <param name="type">The file's type.</param>
+    /// <param name="locked">Whether to protect it. One that is protected already stays so.</param>
+    /// <param name="contents">Its contents.</param>
+    /// <param name="sectors">The sectors that it has, of which the record gets the low 16 bits.</param>
+    /// <param name="count">What <see cref="CountOf"/> gives, of which the record gets the low 16 bits.</param>
+    internal static void Describe(Span<byte> record, Ti99FileType type, bool locked, ReadOnlySpan<byte> contents, int sectors, int count)
+    {
+        byte flags = (byte)((record[Ti99File.FlagsAt] & ~Ti99FileType.Flags) | type.ToFlags());
+        if (locked) { flags |= Ti99FileType.ProtectedFlag; }
+        record[Ti99File.FlagsAt] = flags;
+        record[Ti99File.RecordsPerSectorAt] = (byte)type.RecordsPerSector;
+        BinaryPrimitives.WriteUInt16BigEndian(record[Ti99File.AllocatedAt..], (ushort)sectors);
+        record[Ti99File.EndAt] = (byte)(type.IsVariable ? Ti99Records.EndOf(contents) : type.IsProgram ? contents.Length % SectorSize : 0);
+        record[Ti99File.RecordLengthAt] = (byte)type.RecordLength;
+        BinaryPrimitives.WriteUInt16LittleEndian(record[Ti99File.CountAt..], (ushort)count);
+    }
+
+    /// <summary>
+    ///  Puts one sector's part of a file in it.
+    /// </summary>
+    /// <param name="sector">The sector.</param>
+    /// <param name="type">The file's type.</param>
+    /// <param name="contents">The file's contents.</param>
+    /// <param name="index">The sector's place in the file.</param>
+    internal static void Fill(Span<byte> sector, Ti99FileType type, ReadOnlySpan<byte> contents, int index)
+    {
+        ReadOnlySpan<byte> part = contents[(index * SectorSize)..Math.Min((index + 1) * SectorSize, contents.Length)];
+        sector.Clear();
+        part.CopyTo(sector);
+        if (type.IsVariable && part.Length < SectorSize) { sector[part.Length] = Ti99Records.EndOfSector; }
     }
 
     /// <summary>
@@ -269,7 +291,14 @@ internal sealed partial class Ti99Directory
             : [.. chosen.OrderBy(run => run.First).SelectMany(run => Enumerable.Range(run.First, run.Length))];
     }
 
-    private static List<(int First, int Length)> Runs(int from, int to, HashSet<int> taken)
+    /// <summary>
+    ///  Finds the runs of sectors, or of a hard disk's units, that are free.
+    /// </summary>
+    /// <param name="from">The first to look at.</param>
+    /// <param name="to">The one after the last.</param>
+    /// <param name="taken">Those that are not free.</param>
+    /// <returns>The runs, in order.</returns>
+    internal static List<(int First, int Length)> Runs(int from, int to, HashSet<int> taken)
     {
         List<(int First, int Length)> runs = [];
         for (int sector = from; sector < to; sector++)
@@ -288,7 +317,13 @@ internal sealed partial class Ti99Directory
         return runs;
     }
 
-    private static int CountOf(Ti99FileType type, int length)
+    /// <summary>
+    ///  Counts what a descriptor record does: a file's records, or for records of variable length its sectors.
+    /// </summary>
+    /// <param name="type">The file's type.</param>
+    /// <param name="length">Its length in bytes.</param>
+    /// <returns>The count, 0 for a program.</returns>
+    internal static int CountOf(Ti99FileType type, int length)
     {
         if (type.IsProgram) { return 0; }
         if (type.IsVariable) { return (length + SectorSize - 1) / SectorSize; }
@@ -333,7 +368,12 @@ internal sealed partial class Ti99Directory
         }
     }
 
-    private static void EncodeName(string name, Span<byte> bytes)
+    /// <summary>
+    ///  Puts a name in a record, with spaces after it.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="bytes">Where it goes.</param>
+    internal static void EncodeName(string name, Span<byte> bytes)
     {
         bytes[..Ti99File.NameLength].Fill((byte)' ');
         Encoding.ASCII.GetBytes(name, bytes);

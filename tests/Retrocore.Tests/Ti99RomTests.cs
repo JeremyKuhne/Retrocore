@@ -284,7 +284,6 @@ public partial class Ti99RomTests
     [TestMethod]
     public void ThePcodeCardStartsThePSystem()
     {
-        RequireDumps([.. s_console, "ti99_pcode/pcode_rom0.u1"]);
         Ti99Machine machine = Launch(new JsonObject { ["pcodeCard"] = true }).Machine;
         for (int i = 0; i < 60 && !Screen(machine, offset: 0).Contains("Command:", StringComparison.Ordinal); i++)
         {
@@ -301,7 +300,6 @@ public partial class Ti99RomTests
     [TestMethod]
     public void ThePSystemsProceduresAreRead()
     {
-        RequireDumps([.. s_console, "ti99_pcode/pcode_rom0.u1"]);
         using Ti99DebugTarget target = Launch(new JsonObject { ["pcodeCard"] = true });
         Ti99PSystemRuntime pSystem = target.PSystem ?? throw new AssertFailedException("The card has no p-System.");
         target.Runtimes[^1].Should().BeSameAs(pSystem);

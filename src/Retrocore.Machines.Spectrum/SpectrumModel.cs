@@ -35,7 +35,8 @@ public enum SpectrumModel
     Plus2A,
 
     /// <summary>
-    ///  Amstrad's ZX Spectrum +3 of 1987: 128K of RAM, four ROMs, a printer port and a 3-inch disk drive.
+    ///  Amstrad's ZX Spectrum +3 of 1987: 128K of RAM, four ROMs, a printer port and a 3-inch disk drive, with a
+    ///  connector for another.
     /// </summary>
     Plus3
 }

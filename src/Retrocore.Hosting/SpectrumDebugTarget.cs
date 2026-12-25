@@ -98,8 +98,9 @@ internal sealed partial class SpectrumDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The ULA holds the Z80's clock for up to six of every eight T-states as it draws, a gate array for seven, and a held T-state is a step
-    ///   too. A block instruction in the RAM they share takes up to 64 steps, and more with a prefix before it.
+    ///   The ULA holds the Z80's clock for up to six of every eight T-states as it draws, a gate array for seven, and a
+    ///   held T-state is a step too. A block instruction in the RAM they share takes up to 64 steps, and more with a
+    ///   prefix before it.
     ///  </para>
     /// </remarks>
     public override int InstructionSteps => 256;

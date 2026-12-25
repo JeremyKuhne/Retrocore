@@ -81,7 +81,8 @@ public class SpectrumOracleTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   MAME's +3 finds no drive B, so its menu's last line is another; <see cref="SpectrumPlus3Tests"/> has this one's.
+    ///   MAME's +3 finds no drive B, so its menu's last line is another and isn't compared; <see cref="SpectrumPlus3Tests"/>
+    ///   checks this one's line.
     ///  </para>
     /// </remarks>
     /// <param name="model">The model.</param>

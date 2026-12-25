@@ -3558,8 +3558,12 @@ public sealed class MediaHistoryTests
             client.Request("disconnect", []);
         }
 
+        // A slow run also leaves the checkpoint that is taken every few seconds.
         MediaHistory store = new();
-        store.Versions(history).Select(version => version.Why).Should().Equal("stopped", "built");
+        store.Versions(history).Select(version => version.Why)
+            .Where(why => why != "checkpoint")
+            .Should().Equal("stopped", "built");
+
         HistoryVersion changed = store.Versions(history)[0];
 
         // The next build waits at its own first address, so it writes nothing.

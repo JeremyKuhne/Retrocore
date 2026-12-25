@@ -162,6 +162,7 @@ public class IpfFormatTests
         keptSector.LongData.ToArray().Should().Equal(whole);
         keptSector.LongCrcError.Should().BeTrue();
         StxFormat.Encode(disk).Losses.Should().ContainSingle(loss => loss.Contains("longer than the track"));
+        StxFormat.Plain(disk).Losses.Should().ContainSingle(loss => loss.Contains("longer than the track"));
         snapshot = snapshot with { Image = snapshot.Image[..^1] };
         FluentActions.Invoking(() => FloppyDisk.FromSnapshot(snapshot)).Should().Throw<InvalidDataException>();
     }

@@ -116,7 +116,7 @@ changing picture, but for three more things in which this machine follows the do
 - `SpectrumTapeListener` turns what the ROM's SAVE writes back into blocks. Other ways of writing are not kept.
 - Of 27 programs tried from MAME's `spectrum_cass` list, 25 load on the 48K and reach their menu or first screen.
   *Castlevania* loads on the 128, which it needs, and *Shadow of the Unicorn* needs the Mikro-Plus, which isn't modelled. All 18 of its cartridges start.
-- `SpectrumSnapshot` reads `.sna` files of a 16K, 48K, 128 or +2, and versions 1 to 3 of `.z80` files, of all the models.
+- `SpectrumSnapshot` reads `.sna` files of a 48K, 128 or +2, and versions 1 to 3 of `.z80` files, of all the models.
 - A Kempston interface answers ports with A5 to A7 at 0. Sinclair and cursor interfaces press number keys.
 
 ## Phases

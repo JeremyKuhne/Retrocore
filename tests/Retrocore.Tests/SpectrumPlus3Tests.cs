@@ -237,7 +237,7 @@ public class SpectrumPlus3Tests
             machine.Bus.Read(0xC000).Should().Be(0xA7);
         }
 
-        // The register's printer bit starts nothing as a snapshot sets it.
+        // A snapshot that sets the register's printer bit prints nothing.
         SlowPrinter printer = new(ticksPerCharacter: 50_000);
         SpectrumMachine printing = Machine(SpectrumModel.Plus3);
         printing.Bus.PrinterPort?.Connect(printer);

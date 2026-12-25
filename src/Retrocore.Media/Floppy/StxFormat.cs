@@ -103,6 +103,8 @@ public static class StxFormat
     private const byte NormalMark = 0xFB;
     private const byte DeletedMark = 0xF8;
 
+    private const string LongSectorLoss = "What a µPD765 reads of sectors longer than the track";
+
     // What comes after a snapshot's tracks when it has long sectors, and the bytes of each before its data.
     private const int LongRecordHeaderSize = 9;
     private static ReadOnlySpan<byte> LongDataMark => "LONG"u8;
@@ -413,11 +415,7 @@ public static class StxFormat
                     losses.Add("The data of sectors whose IDs don't read", cylinder);
                 }
 
-                if (!sector.LongData.IsEmpty)
-                {
-                    losses.Add("What a µPD765 reads of sectors longer than the track", cylinder);
-                }
-
+                if (!sector.LongData.IsEmpty) { losses.Add(LongSectorLoss, cylinder); }
                 if (sector.Data.Length > 1024) { losses.Add("Sectors of more than 1024 bytes", cylinder); }
                 if (sector.DataAddressMark is not (NormalMark or DeletedMark))
                 {
@@ -562,6 +560,7 @@ public static class StxFormat
                     losses.Add("The time that sectors take to read", cylinder);
                 }
 
+                if (!sector.LongData.IsEmpty) { losses.Add(LongSectorLoss, cylinder); }
                 FloppySector copy = new(
                     sector.Track,
                     sector.Side,

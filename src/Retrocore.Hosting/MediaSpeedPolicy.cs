@@ -103,6 +103,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             case BbcDebugTarget bbc when tape: bbc.FastCassette = fast; break;
             case AtariDebugTarget atari when tape: atari.FastCassette = fast; break;
             case Trs80Model100DebugTarget trs when tape: trs.FastCassette = fast; break;
+            case MsxDebugTarget msx when tape: msx.FastCassette = fast; break;
         }
     }
 

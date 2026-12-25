@@ -9,7 +9,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The tapes of the drives that record to a file named first, the TRS-80's, the Color Computer's, the Apple-1's,
-///  the Altair's, the Model 100's and the TI-99/4A's: read from their images, and recordings started.
+///  the Altair's, the Model 100's, the TI-99/4A's and the MSX's: read from their images, and recordings started.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -86,7 +86,7 @@ internal static class TapeMedia
     }
 
     /// <summary>
-    ///  Reads a TRS-80 or Color Computer CAS image and registers the tape as coming from it.
+    ///  Reads a TRS-80, Color Computer or MSX CAS image and registers the tape as coming from it.
     /// </summary>
     /// <param name="path">The image.</param>
     /// <returns>The tape and the image's full path.</returns>

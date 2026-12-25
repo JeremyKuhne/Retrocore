@@ -333,6 +333,8 @@ public sealed partial class MachineFileTests
     [DataRow("vic20", """{ "kind": "cartridge", "path": "a.b0" }""", """{ "machine": "vic20", "stopOnEntry": false, "cartridge": "a.b0" }""")]
     [DataRow("c64", """{ "kind": "cartridge", "path": "a.crt" }""", """{ "machine": "c64", "stopOnEntry": false, "cartridge": "a.crt" }""")]
     [DataRow("colecovision", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "colecovision", "stopOnEntry": false, "cartridge": "a.col" }""")]
+    [DataRow("msx", """{ "kind": "cartridge", "path": "a.rom" }""", """{ "machine": "msx", "stopOnEntry": false, "cartridge": "a.rom" }""")]
+    [DataRow("msx", """{ "kind": "tape", "path": "a.cas" }""", """{ "machine": "msx", "stopOnEntry": false, "cassette": "a.cas" }""")]
     [DataRow("adam", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "adam", "stopOnEntry": false, "cartridge": "a.col" }""")]
     [DataRow("atari400", """{ "kind": "executable", "path": "a.xex" }""", """{ "machine": "atari800", "model": "atari400", "stopOnEntry": false, "executable": "a.xex" }""")]
     [DataRow("atari1200xl", """{ "kind": "cartridge", "path": "a.rom" }""", """{ "machine": "atari800", "model": "atari1200xl", "stopOnEntry": false, "cartridge": "a.rom", "basicCartridge": "none" }""")]

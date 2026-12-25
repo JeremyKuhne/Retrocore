@@ -717,7 +717,7 @@ internal sealed class MachineHost : DisposableBase
         "vic20" => HasKoalaPad ? [] : [1],
         "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
         "c64" or "c128" => [2, 1],
-        "atari800" or "atarist" or "ti99-4a" or "coco" or "dragon" => [1, 2],
+        "atari800" or "atarist" or "ti99-4a" or "msx" or "coco" or "dragon" => [1, 2],
         "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => [1, 2],
         _ => []
     };

@@ -575,7 +575,7 @@ internal sealed class ScreenView : Control
         "lisa" => (1440, 1092),
         "apple2gs" => (704, 480),
         "mac128k" or "mac512k" or "macplus" or "macse" => (512, 342),
-        "colecovision" or "adam" or "ti99-4a" => (560, 432),
+        "colecovision" or "adam" or "ti99-4a" or "msx" => (560, 432),
         "alto" => (606, 808),
         _ => (560, 384),
     };
@@ -603,7 +603,8 @@ internal sealed class ScreenView : Control
             or "colecovision"
             or "adam"
             or "apple2gs"
-            or "ti99-4a" => 4.0 / 3.0,
+            or "ti99-4a"
+            or "msx" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "atarist" => height == 400 ? 640.0 / 400.0 : 832.0 / 552.0,
         "lisa" => 1440.0 / 1092.0,

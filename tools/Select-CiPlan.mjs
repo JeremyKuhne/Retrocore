@@ -52,7 +52,8 @@ export const ALL_DAP_SCRIPTS = [
     "tools/Test-AtariDap.mjs",
     "tools/Test-ColecoDap.mjs",
     "tools/Test-AppleIIgsDap.mjs",
-    "tools/Test-AdamDap.mjs"
+    "tools/Test-AdamDap.mjs",
+    "tools/Test-MsxDap.mjs"
 ];
 
 export const ALL_SAMPLES = [
@@ -214,7 +215,7 @@ const DOMAIN_MAP = {
     },
     "Retrocore.Machines.Msx": {
         prefixes: ["Msx"],
-        dap: [],
+        dap: ["tools/Test-MsxDap.mjs"],
         samples: []
     },
     "Retrocore.Machines.Osi": {

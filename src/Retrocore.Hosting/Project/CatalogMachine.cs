@@ -176,12 +176,13 @@ internal sealed record CatalogMachine(
         Of("ti99-4a", "ti99-4a", "ti99", ProjectCpu.Tms9900, 0x8300, ram: 1, screen: (32, 24), header: true),
         Of("ti99-4qi", "ti99-4a", "ti99", ProjectCpu.Tms9900, 0x8300, model: "99-4qi", ram: 1, screen: (32, 24), header: true),
         // The TI-99/4's ROMs aren't those that the sources of a project's headers know.
-        Of("ti99-4", "ti99-4a", "ti99", cpu: null, 0x8300, model: "99-4", ram: 1, screen: (32, 24))
+        Of("ti99-4", "ti99-4a", "ti99", cpu: null, 0x8300, model: "99-4", ram: 1, screen: (32, 24)),
+        Of("msx", "msx", "msx", ProjectCpu.Z80, 0xC000, ram: 64, screen: (40, 24))
     ];
 
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs and the Atari ST do
-    ///  when the launch asks for them.
+    ///  when the launch asks for them, and the MSX always.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
@@ -189,7 +190,8 @@ internal sealed record CatalogMachine(
         or DebugMachines.MacSE
         or DebugMachines.Apple2gs
         or DebugMachines.Dragon
-        or DebugMachines.AtariSt;
+        or DebugMachines.AtariSt
+        or DebugMachines.Msx;
 
     /// <summary>
     ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.

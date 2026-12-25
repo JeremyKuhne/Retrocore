@@ -93,7 +93,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
-        "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4"
+        "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
+        "Spectravideo SVI-728 (MSX)"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -335,6 +336,10 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");
     assert.deepEqual(coleco?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ["superGameModule", false], ["sound", "speaker"]], "as the launch defaults them");
+    const msx = machineById("msx");
+    assert.deepEqual([msx?.diskFormats, msx?.tapeFormats, msx?.cartridgeFormats], [[], ["cas", "wav"], ["rom", "bin"]]);
+    assert.deepEqual(msx?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+    assert.equal(catalogMachine({ machine: "msx", model: "svi728" })?.id, "msx", "the SVI-728, named");
     const adam = machineById("adam");
     assert.deepEqual(adam?.choices.map(choice => [choice.option, choice.default]), [["memoryExpander", true], ["sound", "speaker"]], "as the launch defaults them");
 });

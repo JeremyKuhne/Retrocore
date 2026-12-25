@@ -182,7 +182,7 @@ public sealed class MsxMachine
         return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
-    int IKeyboard.MaximumCode => 0x7F;
+    int IKeyboard.MaximumCode => MsxTyping.StopKey;
 
     bool IKeyboard.Type(int code) => Bus.Typing.Type(code);
 

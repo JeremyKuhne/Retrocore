@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   All this is from NEC's <i>µPD765 Single/Double Density Floppy Disk Controller</i> (December 1978) and Intel's
 ///   8272A data sheet in the <i>Microprocessor and Peripheral Handbook</i> (1989). These readings are where they leave
-///   something open or differ, and the last but one is where the controller is more lenient than they are:
+///   something open or differ, and the last two are where the controller does less than they say:
 ///  </para>
 ///  <list type="bullet">
 ///   <item>
@@ -54,14 +54,20 @@ namespace Retrocore.Machines.Chips;
 ///   </item>
 ///   <item>
 ///    <description>
+///     The head load time is Intel's, 2 ms for each count; NEC's sheet has 2 ms more. A count of 0, which Intel leaves out,
+///     is the shortest.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
 ///     The sheets say a command that follows a seek's interrupt without a Sense Interrupt Status is taken as invalid. Here
 ///     it runs, and the seek's end stays to be read.
 ///    </description>
 ///   </item>
 ///   <item>
 ///    <description>
-///     The head load time is Intel's, 2 ms for each count; NEC's sheet has 2 ms more. A count of 0, which Intel leaves out,
-///     is the shortest.
+///     READY is looked at as a command starts and between commands, not while data moves, where the sheets end the command
+///     when it changes. IBM's boards tie it active.
 ///    </description>
 ///   </item>
 ///  </list>
@@ -352,6 +358,7 @@ public sealed partial class Upd765
         switch (_phase)
         {
             case Phase.Loading or Phase.AwaitingIndex or Phase.Searching:
+                if (IsScan) { _status2 |= ScanNotSatisfied; }
                 Finish();
                 break;
             case Phase.Reading or Phase.Writing or Phase.Scanning or Phase.Ending or Phase.Formatting:

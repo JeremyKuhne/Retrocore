@@ -506,6 +506,24 @@ public class Upd765Tests
     }
 
     /// <summary>
+    ///  A scan that the terminal count ends before anything was compared doesn't say it found a match.
+    /// </summary>
+    [TestMethod]
+    public void ScanEndedEarlyFindsNothing()
+    {
+        Upd765FloppyDrives drives = Drives();
+        Upd765 chip = drives.Controller;
+        foreach (bool found in new[] { false, true })
+        {
+            Send(drives, 0x51, 0x00, 0, 0, 1, 2, 9, 0x2A, 1);
+            while (found && !chip.DataRequest) { chip.Advance(Service); }
+            chip.TerminalCount();
+            chip.Advance(Clock / 100);
+            Results(drives)[..3].Should().Equal(0x00, 0x00, 0x04);
+        }
+    }
+
+    /// <summary>
     ///  Without DMA the program moves the bytes itself, as the Tandy 1000's BIOS does, when the main status register or the
     ///  interrupt asks.
     /// </summary>

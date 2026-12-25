@@ -400,6 +400,11 @@ public sealed partial class Upd765
                 _ => disk == _data
             };
         }
+        else if (_passed == 0)
+        {
+            // The terminal count came before any byte to compare.
+            _isEqual = _isSatisfied = false;
+        }
 
         _supplied = false;
         if (_terminated)

@@ -53,7 +53,7 @@ public sealed partial class Upd765
             return;
         }
 
-        bool more = _idCount > 0 || (_formatted.Count < _command[3] && !_terminated);
+        bool more = _idCount == _id.Length || (_formatted.Count < _command[3] && !_terminated);
         if (more && !_idWritten && Time >= _idStart)
         {
             if (_idCount < _id.Length)

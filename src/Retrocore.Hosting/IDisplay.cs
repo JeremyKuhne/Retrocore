@@ -80,4 +80,10 @@ internal interface IDisplay
     ///  Gets the lines of the beam's frame, which scanline breakpoints count from 0, or 0 without a beam.
     /// </summary>
     int BeamLines { get; }
+
+    /// <summary>
+    ///  Gets how many frames a second the display draws at the machine's own speed, each field of an interlaced
+    ///  picture counted as one, or 0 when it isn't known.
+    /// </summary>
+    double FramesPerSecond { get; }
 }

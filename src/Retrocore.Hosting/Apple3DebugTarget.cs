@@ -446,6 +446,16 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     public override int BeamLines => _machine.LinesPerFrame;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A frame is counted in the slot clock's ticks. An interlaced picture's second field is a line shorter
+    ///   than its first, so their mean, half a line shorter than the first, is taken.
+    ///  </para>
+    /// </remarks>
+    public override double FramesPerSecond =>
+        MachineHertz / (_machine.Video.CyclesPerFrame * (1 - (_machine.Interlaced ? 0.5 / _machine.LinesPerFrame : 0)));
+
+    /// <inheritdoc/>
     public override void SetBeamBreaks(IReadOnlyCollection<int> positions)
     {
         _beamBreaks = [.. positions.Distinct()];

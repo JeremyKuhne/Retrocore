@@ -43,7 +43,7 @@ internals. Its types are internal, visible to the two hosts, the tests and the p
 - **The screen** is a control that draws the machine's latest frame with Skia on the GPU: the frame's pixels are
   copied into a bitmap the control owns, and drawn scaled, sharp (whole pixels), fitted, or in the shape a
   period monitor gave it, with or without scan lines and a color tube's mask, which Skia runtime effects draw. Composite
-  color, persistence and a tube's curve can come later the same way. If pacing or latency falls short, the fallback is Avalonia's
+  color and a tube's curve can come later the same way. If pacing or latency falls short, the fallback is Avalonia's
   `OpenGlControlBase`, which uses ANGLE over Direct3D on Windows.
 - **SDL3** for audio and game controllers, as the debug host already uses it; Avalonia owns the window.
 - **Native AOT** on win-x64, linux-x64 and osx-arm64. Windows is built and tested first; the others follow once the
@@ -166,7 +166,19 @@ closing or dragging it never moves or resizes the machine's picture.
   picture, and fits a whole number of times in a dot that is whole pixels where one is near that size (`PictureMaskShape`), so
   the mask makes no moiré with the display's pixels. Where dots are not whole pixels, as in Fit, narrow ones differ in
   tint, in a faint repeating pattern. It is left out where a dot is under two pixels wide and on a monochrome screen, is
-  off unless chosen, and is kept for each kind of machine; `--mask grille` or `--mask shadow` chooses it. The side pane overlays the picture,
+  off unless chosen, and is kept for each kind of machine; `--mask grille` or `--mask shadow` chooses it.
+  **Persistence** there is made on the CPU, in the machine's own frame before it is scaled (`PictureAfterglow`), so it works
+  with every scale and with the scan lines, and Copy Picture has it. **Steady** shows a dot that has gone back and forth
+  between two colors for six frames as the mix of their light, as the eye sees sprites that take turns; one that flickers
+  every third frame, or moves as it flickers, stays as it is. **Short** and **Long** do the same, and let what goes dark
+  fade: a P1 phosphor's 24 ms to a tenth of its light, or a P39's 150 ms, by the decay table and curve in Hewlett-Packard's
+  Application Note 115. Only a dot that flickers is ever dimmer than without it, and a brighter color fades over a
+  dimmer one as over black, so still text is as it was. No document found says which phosphor each
+  machine's monitor had, or gives an amber's, so the choice is the user's, for each kind of machine, and off at first;
+  `--persistence none|steady|short|long` sets it. An interlaced picture has both its fields in every frame, so its rows
+  don't fade between them. While it is on, the picture is taken once in each of the machine's frames
+  (`IDisplay.FramesPerSecond`), up to normal speed; sped up, only those shown are, and nothing is mixed. The 128's
+  80 columns don't say their rate, and are taken 60 times a second. The side pane overlays the picture,
   so opening or resizing it does not change any mode's sizing. The pane keeps its width, scrolling when its
   zoomed contents need more.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as

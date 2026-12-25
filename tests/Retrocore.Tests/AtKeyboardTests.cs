@@ -150,6 +150,11 @@ public class AtKeyboardTests
         controller.Keyboard.SetKey(PcKey.B, down: true);
         Await(controller, 5).Should().Be((byte)PcKey.B);
 
+        Send(controller, 0xED);
+        Send(controller, 0x00);
+        controller.Keyboard.SetKey(PcKey.B, down: false);
+        Await(controller, 5).Should().Be((byte)PcKey.B | 0x80);
+
         Send(controller, 0xF3);
         Ask(controller, 0xEE).Should().Be(0xEE);
         controller.Keyboard.SetKey(PcKey.C, down: true);
@@ -157,6 +162,29 @@ public class AtKeyboardTests
         Send(controller, 0xF4);
         controller.Keyboard.SetKey(PcKey.D, down: true);
         Await(controller, 5).Should().Be((byte)PcKey.D);
+    }
+
+    /// <summary>
+    ///  Keys do nothing from the keyboard's Reset command to the end of its test, and a second byte for the keyboard
+    ///  waits in the input buffer until the first has gone, and takes the place of its answer.
+    /// </summary>
+    [TestMethod]
+    public void BytesForTheKeyboardWait()
+    {
+        AtKeyboardController controller = Create(translate: true);
+        controller.Write(isCommand: false, 0xED);
+        Run(controller, 1);
+        controller.Write(isCommand: false, 0x07);
+        Until(controller, 5);
+        controller.Read(isStatus: false).Should().Be(0xFA);
+        controller.Keyboard.Indicators.Should().Be(7);
+
+        controller.Write(isCommand: false, 0xFF);
+        while (controller.Keyboard.Pending == 0) { controller.Clock(); }
+        controller.Keyboard.SetKey(PcKey.A, down: true);
+        Await(controller, 5).Should().Be(0xFA);
+        Await(controller, 760).Should().Be(0xAA);
+        Count(controller, 20).Should().Be(0);
     }
 
     /// <summary>

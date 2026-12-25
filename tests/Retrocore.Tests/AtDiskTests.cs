@@ -178,10 +178,14 @@ public class AtDiskTests
     public void OtherCommands()
     {
         AtFixedDiskAdapter adapter = Create(out MemoryBlockDevice disk);
-        SetTaskFile(adapter, count: 0, sector: 0, cylinder: 200, head: 0);
-        adapter.WritePort(7, 0x70);
-        Await(adapter).Should().BeInRange(37, 39);
-        adapter.Drives[0].Cylinder.Should().Be(200);
+        foreach ((int cylinder, int milliseconds) in new[] { (614, 97), (409, 52), (410, 14) })
+        {
+            SetTaskFile(adapter, count: 0, sector: 0, cylinder, head: 0);
+            adapter.WritePort(7, 0x70);
+            Await(adapter).Should().BeInRange(milliseconds - 1, milliseconds);
+            adapter.Drives[0].Cylinder.Should().Be(cylinder);
+        }
+
         adapter.WritePort(7, 0x10);
         Await(adapter);
         adapter.Drives[0].Cylinder.Should().Be(0);
@@ -323,6 +327,39 @@ public class AtDiskTests
         drive.Step(inward: true);
         drive.Sectors(0, 500_000)[0].Track.Should().Be(3);
         drive.Sectors(0, 300_000).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A command whose disk is changed ends as aborted, and the new disk keeps what it has. The other drive's disk
+    ///  doesn't matter to it.
+    /// </summary>
+    [TestMethod]
+    public void ChangedDiskEndsCommand()
+    {
+        foreach (byte command in new byte[] { 0x20, 0x30, 0x50 })
+        {
+            AtFixedDiskAdapter adapter = Create(out _);
+            SetTaskFile(adapter, count: 2, sector: 1, cylinder: 0, head: 0);
+            adapter.WritePort(7, command);
+            for (int word = 0; word < 256; word++) { adapter.WriteData(0x5555, isWord: true); }
+            adapter.Drives[1].Insert(Blocks(50));
+            adapter.Status.Should().Be(0x80);
+
+            MemoryBlockDevice other = Blocks(615 * 4 * 17);
+            byte[] data = [.. Enumerable.Repeat((byte)0xAA, 512)];
+            other.WriteBlock(1, data);
+            other.WriteBlock(0, data);
+            adapter.Drives[0].Insert(other);
+            Await(adapter);
+            adapter.Status.Should().Be(Ready | 0x01);
+            adapter.ReadPort(1).Should().Be(0x04);
+            Run(adapter, 100);
+            for (uint block = 0; block < 2; block++)
+            {
+                other.ReadBlock(block, data);
+                data.Should().OnlyContain(value => value == 0xAA);
+            }
+        }
     }
 
     /// <summary>

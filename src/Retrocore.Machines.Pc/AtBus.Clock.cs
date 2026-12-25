@@ -95,7 +95,8 @@ public sealed partial class AtBus
 
     /// <summary>
     ///  Takes the power supply's RESET. The memory, the page registers, the interrupt controllers and the timer keep
-    ///  what they hold, as those chips have no reset, and the battery's clock only loses its interrupts.
+    ///  what they hold, as those chips have no reset, and the battery's clock only loses its interrupts and square
+    ///  wave.
     /// </summary>
     internal void Reset()
     {

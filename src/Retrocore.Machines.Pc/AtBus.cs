@@ -19,8 +19,8 @@ namespace Retrocore.Machines.Pc;
 ///   the processor's address line 20 low, which gives programs the 8088's wraparound at a megabyte.
 ///  </para>
 ///  <para>
-///   A bus cycle of RAM or ROM has one wait state, one of a byte on the 8-bit part of the board or its channel, or
-///   where nothing answers, four, and the two that a word takes there ten between them. A DMA cycle is five clocks of
+///   A bus cycle of RAM or ROM has one wait state. On the 8-bit part of the board or its channel, and where nothing
+///   answers, a byte has four and a word's two bytes ten between them. A DMA cycle is five clocks of
 ///   the 8237s, which run at half the processor's rate, and a refresh five of the processor's.
 ///  </para>
 ///  <para>
@@ -29,7 +29,8 @@ namespace Retrocore.Machines.Pc;
 ///  </para>
 ///  <para>
 ///   Known limits: memory has no parity errors and no card reports one, so the NMI never comes; there is no 80287, and
-///   DMA channels other than the diskette's have no device.
+///   DMA channels other than the diskette's have no device, so the second 8237's move nothing, and nor does a transfer
+///   from memory to memory.
 ///  </para>
 /// </remarks>
 public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>

@@ -164,7 +164,9 @@ public sealed class AtKeyboardController
     {
         Keyboard.Clock(IsKeyboardHeld);
         if (_pulse != 0 && --_pulse == 0) { _pulsed = 0; }
-        if (_reading != 0 && --_reading == 0) { TakeInput(); }
+
+        // While it sends to the keyboard it reads nothing. The input buffer's bit says so, which programs wait for.
+        if (_sending == 0 && _reading != 0 && --_reading == 0) { TakeInput(); }
         if (_sending != 0)
         {
             if (--_sending == 0) { EndSending(); }

@@ -44,7 +44,7 @@ public sealed class AtFixedDisk : HardDiskSlot
     // The blanks' megabytes, about a million bytes each, and their types.
     private static readonly (int Megabytes, int Type)[] s_blanks = [(10, 1), (20, 2), (30, 8), (44, 14), (117, 9)];
 
-    private readonly Action _connected;
+    private readonly Action<AtFixedDisk> _connected;
     private IBlockDevice? _blocks;
 
     /// <summary>
@@ -53,7 +53,7 @@ public sealed class AtFixedDisk : HardDiskSlot
     /// <param name="number">The drive, 0 or 1.</param>
     /// <param name="now">Gets the clock of <see cref="PcTiming"/>.</param>
     /// <param name="connected">What to do when the drive is another.</param>
-    internal AtFixedDisk(int number, Func<ulong> now, Action connected)
+    internal AtFixedDisk(int number, Func<ulong> now, Action<AtFixedDisk> connected)
         : base(
             $"hd{number}",
             $"Fixed disk {number}",
@@ -92,7 +92,7 @@ public sealed class AtFixedDisk : HardDiskSlot
             _blocks = value;
             Type = value is null ? 0 : TypeOf(value.BlockCount);
             Cylinder = 0;
-            _connected();
+            _connected(this);
         }
     }
 

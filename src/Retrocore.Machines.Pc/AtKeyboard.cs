@@ -129,7 +129,7 @@ public sealed class AtKeyboard
             _repeat = null;
         }
 
-        if (!IsScanning || _testing != 0) { return; }
+        if (!TakesKeys) { return; }
         if (!down) { Add(BreakPrefix); }
         Add(code);
     }

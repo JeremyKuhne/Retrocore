@@ -17,8 +17,9 @@ namespace Retrocore.Machines.Pc;
 ///   time, through a buffer. It runs on the 4.77 MHz clock of <see cref="PcTiming"/>.
 ///  </para>
 ///  <para>
-///   IBM gives no times for its drives here, so these are choices: the disk turns at 3,600 rpm with an interleave of 3,
-///   and a seek takes 6 ms and 0.16 ms for each cylinder, about 40 ms on average for the 20 MB drive.
+///   Every drive has the times that IBM gives for the 20 MB one in volume 1: 3,573 rpm, and seeks of 2 ms to the next
+///   cylinder, 40 ms on average, taken to be a third of the cylinders, 85 ms for all of them, and 12 ms to settle. The
+///   times between those are on straight lines. IBM doesn't give the interleave, which is 3 here.
 ///  </para>
 ///  <para>
 ///   Known limits: an image holds the sectors' data alone. So no sector is bad, a format only clears a track, and a
@@ -48,16 +49,19 @@ public sealed class AtFixedDiskAdapter
     private const int CodeSize = 4;
     private const int Interleave = 3;
 
-    private const int TurnClocks = PcTiming.ClockHertz / 60;
+    private const int TurnClocks = (int)(PcTiming.ClockHertz * 60L / 3573);
     private const int SectorClocks = TurnClocks / AtFixedDisk.SectorsPerTrack;
-    private const int SettleClocks = PcTiming.ClockHertz / 1000 * 6;
-    private const int CylinderClocks = PcTiming.ClockHertz / 1000 * 16 / 100;
+    private const int MillisecondClocks = PcTiming.ClockHertz / 1000;
+    private const int SettleClocks = MillisecondClocks * 12;
+    private const int AverageDistance = 205;
+    private const int LongestDistance = 614;
 
     // The controller's own work on a command that moves nothing, and its self-test.
     private const int CommandClocks = PcTiming.ClockHertz / 10_000;
     private const int DiagnoseClocks = PcTiming.ClockHertz / 1000 * 5;
 
     private readonly AtFixedDisk[] _drives;
+    private readonly Action _connected;
     private readonly byte[] _buffer = new byte[SectorSize + CodeSize];
     private readonly (int Heads, int Sectors)[] _parameters = [(1, 17), (1, 17)];
     private ulong _time;
@@ -81,8 +85,11 @@ public sealed class AtFixedDiskAdapter
     ///  Creates the adapter, with no drives.
     /// </summary>
     /// <param name="connected">What to do when a drive is connected or taken away.</param>
-    internal AtFixedDiskAdapter(Action connected) =>
-        _drives = [new(0, () => _time, connected), new(1, () => _time, connected)];
+    internal AtFixedDiskAdapter(Action connected)
+    {
+        _connected = connected;
+        _drives = [new(0, () => _time, Connect), new(1, () => _time, Connect)];
+    }
 
     /// <summary>
     ///  Gets the places for its two drives.
@@ -137,7 +144,8 @@ public sealed class AtFixedDiskAdapter
     internal byte ReadPort(int port)
     {
         // Reading the status takes the interrupt away, also when the controller is busy with the next sector: the BIOS
-        // reads it right after a sector's last word. While the controller is busy, every register reads as the status.
+        // reads it right after a sector's last word. While the controller is busy, every register reads as the status,
+        // but for a word of the data register, which has none then.
         if ((port & 7) == 7) { _interrupt = false; }
         if ((Status & Busy) != 0) { return Busy; }
         switch (port & 7)
@@ -276,6 +284,19 @@ public sealed class AtFixedDiskAdapter
         Start(AtFixedDiskWork.SelfTest, DiagnoseClocks);
     }
 
+    // A command doesn't go on with another disk than the one it began with.
+    private void Connect(AtFixedDisk drive)
+    {
+        bool isRunning = _length != 0 || _work is not (AtFixedDiskWork.None or AtFixedDiskWork.SelfTest);
+        if (isRunning && drive == Drive)
+        {
+            Stop();
+            Fail(Aborted);
+        }
+
+        _connected();
+    }
+
     private void Stop()
     {
         _work = _command = AtFixedDiskWork.None;
@@ -352,7 +373,23 @@ public sealed class AtFixedDiskAdapter
     {
         int distance = Math.Abs(cylinder - Drive.Cylinder);
         Drive.Cylinder = Math.Min(cylinder, Math.Max(Drive.Cylinders - 1, 0));
-        return distance == 0 ? CommandClocks : SettleClocks + (distance * CylinderClocks);
+        return distance switch
+        {
+            0 => CommandClocks,
+            <= AverageDistance => SettleClocks + Between(distance, (1, 2), (AverageDistance, 40)),
+            _ => SettleClocks + Between(distance, (AverageDistance, 40), (LongestDistance, 85))
+        };
+    }
+
+    // A time on the line through two others.
+    private static int Between(
+        int distance,
+        (int Distance, int Milliseconds) first,
+        (int Distance, int Milliseconds) second)
+    {
+        int length = (second.Milliseconds - first.Milliseconds) * MillisecondClocks;
+        return (first.Milliseconds * MillisecondClocks)
+            + (int)((long)length * (distance - first.Distance) / (second.Distance - first.Distance));
     }
 
     // Waits until the sector has gone by under the heads, after a seek if it is on another cylinder. A format begins at

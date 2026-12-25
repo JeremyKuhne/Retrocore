@@ -157,7 +157,7 @@ public class MsxRomTests
         for (int row = 0; row < lines.Length; row++)
         {
             // The first column is left of what BASIC uses.
-            ReadOnlySpan<byte> line = machine.Bus.Video.Memory.Slice(names + (row * 40) + 1, 39);
+            ReadOnlySpan<byte> line = MsxMameTraces.VideoMemory(machine.Bus).Slice(names + (row * 40) + 1, 39);
             lines[row] = Encoding.Latin1.GetString(line).TrimEnd();
         }
 

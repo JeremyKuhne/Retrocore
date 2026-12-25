@@ -146,7 +146,7 @@ try {
         return ((await request("retro/display")).cycles - start) / ((performance.now() - time) / 1000) / clock;
     };
     // Other scripts run beside this one on CI, and a busy computer can hold the machine back for a while. So a speed
-    // that is off is measured again; a wrong clock is off every time.
+    // that is off is measured again; a wrong clock, or a computer that stays too busy, is off every time.
     let single;
     let double;
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -161,6 +161,7 @@ try {
     drop("retro/frame");
     let measured;
     while (typeof (measured = (await event("retro/frame")).speed).actual !== "number") { /* the first half second */ }
+    // Each frame reports the speed, so these are some seconds of them.
     for (let frame = 0; frame < 300 && !(measured.actual > 1.7 && measured.actual < 2.3); frame++) {
         const { speed } = await event("retro/frame");
         if (typeof speed?.actual === "number") measured = speed;

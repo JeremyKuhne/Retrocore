@@ -147,10 +147,11 @@ for Dragon Data's controller run with `dosRom`, on the Tano with `"dragonDos": "
 only the ROM.
 
 **SuperDOS E7T** is DragonDOS 1.0 changed for Tandy's controller, with many of its mistakes corrected. `CHAIN` keeps the
-strings that the first program's variables have, a file's sectors go back to the right part of the map, a directory can have
-more than 128 entries in use, `SAVE` with addresses saves the end address's byte too, an `INPUT` in a program leaves the
-disk files open, and `DRIVE` no longer skips a character. It takes drive 0 for drive 1, and `DIR` waits for a key when the
-screen is full. A drive number that is not one in a file's name gives `?LS ERROR`, a mistake of its own.
+strings that the first program's variables have, a file's sectors go back to the right part of the map, a directory can
+have more than 128 entries in use, `SAVE` with addresses saves the end address's byte too, an `INPUT` in a program
+leaves the disk files open, and `DRIVE` no longer skips a character. It takes drive 0 for drive 1, but not in `BACKUP`
+or a file's name, and `DIR` waits for a key when the screen is full. A drive number that is not one in a file's name
+gives `?LS ERROR`, a mistake of its own.
 
 **Dragon Data's controller.** Its WD2797's command and status, track, sector and data registers are `$FF40-$FF43`, and
 a write to `$FF48` sets a latch: bits 0-1 the drive, bit 2 the motors, without which no drive is selected, bit 3 single

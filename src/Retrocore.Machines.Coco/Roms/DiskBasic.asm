@@ -249,8 +249,8 @@ DSIGNON:
     .byte "     codimex (C) 1986  VR-1.0   DISK EXTENDED COLOR BASIC"
     .byte $BF, $FF, $9F, $EF, $AF, $80, Ascii::CR, Ascii::CR, 0
 
-    ; Unused: a program that fills the RAM from $0600 to $7FFF with $FF and starts BASIC cold. The sign-on message
-    ; took the first two bytes of its first instruction, LDS #$03FF.
+    ; Unused: a program that fills the RAM from $0600 to $7FFF with $FF and starts BASIC cold. It must have begun
+    ; with LDS #$03FF, but the end of the sign-on message is where that instruction's first two bytes would be.
     .byte $03, $FF
     LDU #DBUF0
     LDD #$FFFF
@@ -515,7 +515,7 @@ DGETPUT_SECTOR:
 .else
     CMPX #(TRKMAX-1)*SECMAX
 .endif
-    BLO DGETPUT_CHECK               ; a file has at most 612 sectors
+    BLO DGETPUT_CHECK               ; within a file's first 612 sectors
 ;; Raises ?BR ERROR: a bad record number.
 BRERR:
     LDB #ERR_BR
@@ -2218,7 +2218,7 @@ OUTSP:
 ;;
 ;; In:   B = its first granule; DCDRV = the drive
 ;; Out:  A = the granules; B = the last one's byte, $C0 and the sectors it uses
-;; Errors: ?FS ERROR when the chain runs past 68 granules
+;; Errors: ?FS ERROR when the chain runs past <GRANMX> granules
 GRANCNT:
     JSR DRVFAT
     LEAU FATCON,X
@@ -3478,7 +3478,7 @@ DSK_CKSTR:
 
 ;; Reads DSKI$ and DSKO$'s drive, track and sector into DSKCON's arguments.
 ;;
-;; Errors: ?FC ERROR for a drive past 3, a track past 34, or a sector not from 1 to 18
+;; Errors: ?FC ERROR for a drive past 3, a track past the last of <TRKMAX>, or a sector not from 1 to 18
 DSKARGS:
     JSR GETBYT
     CMPB #3
@@ -3552,8 +3552,8 @@ DSKSEC:
     STB DCOPC
     JMP DSKIO
 
-;; Runs DSKINI drive[,skip]: formats a disk, 35 tracks of 18 sectors of 256 bytes, its sectors laid out skip apart
-;; (4 if not given, up to 16) for speed, then reads every sector back. Each track is built in memory and written
+;; Runs DSKINI drive[,skip]: formats a disk, <TRKMAX> tracks of 18 sectors of 256 bytes, its sectors laid out skip
+;; apart (4 if not given, up to 16) for speed, then reads every sector back. Each track is built in memory and written
 ;; whole, the CPU halted between bytes until the controller's NMI ends it.
 ;;
 ;; The program is erased once it is done, since its memory held the track.

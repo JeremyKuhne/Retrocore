@@ -174,7 +174,7 @@ DCOPC = $EA
 ;; See: <DSKCON>, <DCOPC>
 DCDRV = $EB
 
-;; DSKCON's track, 0 to 34.
+;; DSKCON's track, 0 to 34, or to 39 in the CD-6809's.
 ;;
 ;; See: <DSKCON>, <DCOPC>
 DCTRK = $EC
@@ -209,7 +209,8 @@ DBUF0 = $0600
 ;; A second sector buffer, for copying and checking.
 DBUF1 = $0700
 
-;; Drive 0's file allocation table, as in RAM: <FATLEN> bytes, as laid out from <FAT0>.
+;; Drive 0's file allocation table, as in RAM: <FATLEN> bytes, as laid out from <FAT0>. In the CD-6809's the next
+;; drive's starts one byte on (<DRVFAT>).
 FATBL0 = $0800
 
 ;; Drive 1's file allocation table.

@@ -470,8 +470,8 @@ FDCREG = $FF48
 ;; The drive control latch of Tandy's controller, which can only be written.
 ;;
 ;; Bits 0, 1 and 2 select drives 1, 2 and 3, bit 3 turns the motors on, bit 4 sets write precompensation, bit 5 selects
-;; double density and lets INTRQ raise NMI, bit 6 selects the drive's second side, and bit 7 halts the processor until
-;; the controller asks for a byte or ends the operation.
+;; double density and lets INTRQ raise NMI, bit 6 selects the drive's second side, where Tandy's Disk BASIC selects its
+;; last drive, and bit 7 halts the processor until the controller asks for a byte or ends the operation.
 ;; See: <DRGRAM>, <DRVBIT>
 DSKREG = $FF40
 .else

@@ -4,7 +4,7 @@
 ;; and starts. It adds disk files to BASIC with commands of its own: DSKINIT, DIR, DRIVE, SAVE, LOAD, RUN, CHAIN,
 ;; MERGE, COPY, BACKUP, KILL, RENAME, PROTECT, VERIFY, CREATE, FREAD, FLREAD, FWRITE, SREAD, SWRITE and BOOT, and
 ;; the functions LOF, LOC, FREE and, for a file's name, EOF. It also adds AUTO, BEEP, ERROR GOTO, SWAP and WAIT,
-;; and the functions ERL, ERR, HIMEM and FRE$. <DSKCON> drives the WD2797 controller, and programs can call it
+;; and the functions ERL, ERR, HIMEM and FRE$. <DSKCON> drives the disk controller, and programs can call it
 ;; through <DCNVEC> and the file routines through <DOSVEC>.
 ;;
 ;; <DKINIT> copies its command tables into <COMVEC>, after BASIC's, and points the RAM hooks <RVEC0> to <RVEC18> at its
@@ -22,8 +22,8 @@
 ;;
 ;; <SUPERDOS> 1 builds SuperDOS E7T instead, which is DragonDOS 1.0 for Tandy's disk controller, as on the Dragon 64
 ;; that Tano made. Its commands, files and disks are the same. It halts the processor for each byte of a sector as Disk
-;; Extended Color BASIC does, corrects many of DragonDOS's mistakes, takes drive 0 for drive 1, and pauses DIR when the
-;; screen is full.
+;; Extended Color BASIC does, corrects many of DragonDOS's mistakes, takes drive 0 for drive 1, but not in a file's
+;; name or BACKUP, and pauses DIR when the screen is full.
 ;;
 ;; Maintained by hand. DragonRomSourceTests check that it assembles byte-identically to the ROMs.
 
@@ -112,7 +112,7 @@ DOSVEC:
     .dbyt WRTLSN
 
 ;; Starts DragonDOS: clears its RAM, moves the graphics pages past it, adds its commands and hooks to BASIC, and
-;; signs on. A ROM at <ROMEXT> that starts with "EI" starts instead of the sign-on.
+;; signs on. In DragonDOS, a ROM at <ROMEXT> that starts with "EI" starts instead of the sign-on.
 DKINIT:
     LDX #DSKRST
     TFR X,Y                         ; as many bytes
@@ -367,7 +367,8 @@ DSKOP:
     STB DCOPC
 
 ;; Does the disk operation in <DCOPC>, with interrupts off, trying it three times: programs call it through
-;; <DCNVEC>. Sectors move a byte at a time, each waited for with SYNC, which the controller's DRQ ends as FIRQ.
+;; <DCNVEC>. Sectors move a byte at a time. DragonDOS waits for each with SYNC, which the controller's DRQ ends as
+;; FIRQ; SuperDOS has <DSKREG> halt the processor until DRQ.
 ;;
 ;; When the controller ends the operation its NMI comes to <DOSNMI>, which returns here with the status. A write
 ;; with <WRTCHK_OP>'s status mask reads the sector back if VERIFY is on, or always on the directory's tracks.
@@ -596,7 +597,7 @@ DSKCON_RETURN:
 
 ;; Selects <DCDRV>, turns the motors on, and tells the controller which track the drive's head is on.
 ;;
-;; Out:  carry = set for a drive but 1 to 4
+;; Out:  carry = set for a drive but 1 to 4, except 0 in SuperDOS, which makes it 1
 SELDRV:
     LDA #FDC_STOP
     STA FDCREG
@@ -918,7 +919,8 @@ WRTTRK_OP_BYTE:
     BRA WRTTRK_OP_GROUP
 .endif
 
-;; Sets write precompensation past track 16.
+;; Sets write precompensation past track 16. In SuperDOS it lasts only until the first byte is written, as `HALTED`'s
+;; value for the latch doesn't have it.
 PRECMP:
     LDA FDCREG+1&$FF
     CMPA #$10
@@ -940,10 +942,11 @@ PRECMP_SET:
 ;; Runs DSKINIT [drive[,sides[,tracks]]]: formats a disk, 1 side and 40 tracks unless told, reads each sector back,
 ;; and writes an empty directory on tracks 20 and 16.
 ;;
-;; A disk with one side and 80 tracks gets a map with only its first 40 tracks free, as <MAKMAP> goes by the sides.
+;; In DragonDOS a disk with one side and 80 tracks gets a map with only its first 40 tracks free, as <MAKMAP> goes by
+;; the sides.
 ;;
 ;; Errors: ?FC ERROR for zero sides or tracks, ?PR ERROR for others but 1 or 2 sides or 40 or 80 tracks, ?DN ERROR for a
-;;       drive but 1 to 4
+;;       drive <GETDRV> doesn't take
 DSKINI:
     BEQ DSKINI_DEFAULT
     JSR GETDRV
@@ -1307,8 +1310,8 @@ BAKFLS_SECTOR:
 BAKFLS_DONE:
     RTS
 
-;; Reads or writes BACKUP's next sector, and moves on to the one after it. When a read fails, the sectors before it
-;; are written first.
+;; Reads or writes BACKUP's next sector, and moves on to the one after it. When a read fails, DragonDOS writes the
+;; sectors before it first.
 ;;
 ;; In:   B = <DSKTRY>'s operation, X = the disk's part of BACKUP's 16 bytes, U = those bytes
 BAKXFR:
@@ -1429,7 +1432,7 @@ GETDRV_DONE:
 ;; Reads a drive's number.
 ;;
 ;; Out:  B = the drive, 1 to 4
-;; Errors: ?DN ERROR for any other
+;; Errors: ?DN ERROR for any other, but SuperDOS makes 0 drive 1
 GETDRV:
     JSR GETBYT
     TSTB
@@ -1572,8 +1575,8 @@ CHKROM_OM:
 ;; Writes the buffers to their disks, then copies the directory sectors that changed from track 20 to track 16, up to
 ;; four at a time in the buffers.
 ;;
-;; A sector changed on two drives is copied on the first only, as that clears every drive's bit. An error returns
-;; without dropping the eight bytes on the stack, so the return goes astray. The eight are the drive's bit, the
+;; A sector changed on two drives is copied on the first only, as that clears every drive's bit. In DragonDOS an error
+;; returns without dropping the eight bytes on the stack, so the return goes astray. The eight are the drive's bit, the
 ;; caller's drive, the count of sectors read, the sector looked at, and the numbers of the sectors read.
 ;;
 ;; Out:  B = 0 and zero set, or an error's code
@@ -2853,8 +2856,8 @@ CLSFIL_EXIT:
 ;; Makes a file for a file control block. When there is one of the name already it becomes the name's BAK, and the BAK
 ;; before it is deleted.
 ;;
-;; The check for a file that is not on the disk looks <FCBPOS> bytes too far, at an extent: with no file of the name
-;; its BAK is deleted all the same, and a file whose second extent's sector has bit 7 set gives ?FE ERROR.
+;; DragonDOS's check for a file that is not on the disk looks <FCBPOS> bytes too far, at an extent: with no file of the
+;; name its BAK is deleted all the same, and a file whose second extent's sector has bit 7 set gives ?FE ERROR.
 ;;
 ;; In:   A = the file control block's number
 ;; Out:  CURFCB = the new file's file control block's number, B = 0 and zero set, or an error's code
@@ -4046,7 +4049,7 @@ LODBIN_READ:
 ;; Runs SAVE name, for the BASIC program, or SAVE name,start,end,run, for the machine language from start up to end,
 ;; which DragonDOS leaves out and SuperDOS saves too.
 ;;
-;; Errors: ?PR ERROR when end is before start, ?FC ERROR for 32K or more
+;; Errors: ?PR ERROR when end is before start, ?FC ERROR when end is 32K or more past start
 SAVE:
     JSR FRMEVL
     JSR CKSTR
@@ -5315,7 +5318,7 @@ BOOT_ERROR:
     NOP
     LBRA DOSERR
 
-;; Has RESET come to <DOSWRM>, once the sign-on shows: until then BASIC starts from cold.
+;; Makes RESET come to <DOSWRM>, once the sign-on shows: until then BASIC starts from cold.
 RSTSET:
     LDA #$55
     STA RSTFLG
@@ -5856,8 +5859,8 @@ MSGMORE:
     .byte "   MORE:", 0
     .byte 0, "    "                 ; not used
 
-;; The bit in <DSKREG> that selects each drive. Drive 4 has drive 3's, as Tandy's controller has the last one's bit for
-;; the second side.
+;; The bit in <DSKREG> that selects each drive. Drive 4 has drive 3's, as the fourth bit that Tandy's controller has
+;; for drives selects the second side here.
 DRVBIT:
     .byte %00000001, %00000010, %00000100, %00000100
 

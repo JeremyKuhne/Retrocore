@@ -64,7 +64,7 @@ HEX_TEXT = $8BE0                    ;; HEX$: turns a number into text at <STRBUF
 IS_DIGIT = $90AA                    ;; the carry set when A isn't a digit
 SHOW_PAGE = $960F                   ;; points the display at the 512 bytes that are page A
 END_STATEMENT = $A5C7               ;; ?SN ERROR unless the statement has ended
-PRINT_COUNT = $B9A6                 ;; prints the text at X, one character less than B
+PRINT_COUNT = $B9A6                 ;; prints the B characters at X, which are at least one
 
 ;; What <ADOS_KEY> types for a letter: its place in <ADOS_WORDS>.
 .macro ABBREVIATION key, word
@@ -115,7 +115,7 @@ ADOS_WARM:
 ;; the head to track 0. Disk BASIC 1.0 takes it to be on track 0, and runs the head into its stop.
 ;;
 ;; In:   B = the track, or $FF
-;; Out:  B = the track, zero = set
+;; Out:  B = the track
 ;; Keeps: X
 ADOS_HEAD:
     CMPB #$FF
@@ -234,7 +234,7 @@ REPLACE_NOT_N:
     BNE REPLACE_KEY
     JSR PUTCHR
     JMP KILL_NAMED
-;; What <ADOS_REPLACE> asks. The last space isn't printed.
+;; What <ADOS_REPLACE> asks.
 REPLACE_TEXT:
     .byte Ascii::CR, "FILE EXISTS - REPLACE? (Y/N) "
 REPLACE_END:
@@ -316,7 +316,7 @@ END_PRINTING:
     JSR PRNTCR
     CLR PRTFLG
     RTS
-;; What <DIR_FREE> prints before the granules. The last space isn't printed.
+;; What <DIR_FREE> prints before the granules.
 FREE_TEXT:
     .byte " FREE = "
 FREE_END:
@@ -498,7 +498,7 @@ CRUNCH_NOT_QUOTE:
     BNE CRUNCH_CHARACTER
     CMPA #$27                       ; '
     BNE CRUNCH_LETTER
-    STA ,S                          ; a comment, to the line's end or a quote
+    STA ,S                          ; a comment, to the line's end: a quote's COM leaves it nonzero
     BRA CRUNCH_CHARACTER
 CRUNCH_LETTER:
     BSR CAPITAL_STORE
@@ -809,8 +809,8 @@ DISABLE:
     STX RSTVEC
     RTS
 
-;; Runs AUTO [line][,increment]: gives the numbers of a program's lines as they are typed. Both are 10 when they are
-;; left out.
+;; Runs AUTO [line][,increment]: gives the numbers of a program's lines as they are typed. Both start as
+;; 10. With a comma, a number left out on either side of it is 0.
 AUTO:
     LDX #10
     STX HOREND                      ; the line
@@ -1319,8 +1319,8 @@ PRT_ON:
 PRT_DONE:
     JMP GETNCH
 
-;; Runs DOS: reads track 34 of the drive that was used last into memory from <DOSBUF>, and runs it at <DOSBUF>+2 when it
-;; starts with OS, as an OS-9 boot track does. Otherwise it starts BASIC cold.
+;; Runs DOS: reads track 34 of drive 0 into memory from <DOSBUF>, and runs it at <DOSBUF>+2 when it starts with OS, as
+;; an OS-9 boot track does. Otherwise it starts BASIC cold.
 ;;
 ;; Errors: ?IO ERROR when a sector cannot be read
 DOS:
@@ -1363,7 +1363,7 @@ ADOS_INIT:
     STA LPTBTD+1
     LDX #ADOS_CRUNCH
     STX CRUNCH_HOOK
-    NOP                             ; ADOS starts with small letters here: CLR CASFLG
+    NOP                             ; other copies of ADOS have CLR CASFLG here, to start with small letters
     NOP
     NOP
     JMP COLDST_RSTFLG

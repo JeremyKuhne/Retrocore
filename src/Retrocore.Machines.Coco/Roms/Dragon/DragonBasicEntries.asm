@@ -150,7 +150,8 @@ NORMAL = $9165
 ;; Inherit: <DragonBasic:LINPRT>
 LINPRT = $957A
 
-LINPRT_FOUT = $9582                ;; prints the number in <FP0EXP> and the bytes after it, as PRINT shows it
+;; Prints the number in <FP0EXP> and the bytes after it, without the space before it that PRINT shows.
+LINPRT_FOUT = $9582
 
 ;; Inherit: <DragonBasic:FOUT>
 FOUT = $9587

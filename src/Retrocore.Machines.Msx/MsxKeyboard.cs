@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  The MSX's keyboard matrix: ten rows of eight keys on the SVI-728 and eleven on the NMS 8250, a row at a time selected
-///  by the 8255's port C and read on its port B, where a key that is down is 0.
+///  The MSX's keyboard matrix: ten rows of eight keys on the SVI-728, eleven on the NMS 8250 and twelve on the FS-A1WX. The
+///  8255's port C selects a row at a time and its port B reads it, where a key that is down is 0.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -14,8 +14,14 @@ namespace Retrocore.Machines.Msx;
 ///   doesn't let go of a key the user holds. The model has no ghost keys.
 ///  </para>
 ///  <para>
-///   The two differ in the keypad: the SVI-728's digits, comma and point are the main keyboard's keys, wired in parallel,
-///   and the NMS 8250's keypad has rows 9 and 10 to itself (keyboard layout /00 of its service manual, PDF page 26).
+///   The FS-A1WX's Japanese keyboard has a twelfth row with two keys for its built-in programs, <see cref="MsxKey.Execute"/>
+///   and <see cref="MsxKey.Cancel"/>. Its characters differ (<see cref="MsxTyping"/>), but <see cref="MsxKey"/>'s places
+///   don't.
+///  </para>
+///  <para>
+///   The models differ in the keypad: the SVI-728's digits, comma and point are the main keyboard's keys, wired in parallel,
+///   and the others' has rows 9 and 10 to itself (keyboard layout /00 of the NMS 8250's service manual, PDF page 26, and the
+///   FS-A1WX's schematic).
 ///  </para>
 /// </remarks>
 /// <param name="model">The MSX.</param>
@@ -26,9 +32,22 @@ public sealed class MsxKeyboard(MsxModel model)
     private readonly byte[] _typed = new byte[16];
 
     /// <summary>
-    ///  Presses or lets go of a key.
+    ///  Gets whether the keys' characters are a Japanese keyboard's.
+    /// </summary>
+    public bool IsJapanese => model == MsxModel.FsA1wx;
+
+    /// <summary>
+    ///  Gets whether the model has a key.
     /// </summary>
     /// <param name="key">The key.</param>
+    /// <returns>Whether it does.</returns>
+    public bool Has(MsxKey key) =>
+        Enum.IsDefined(key) && (model == MsxModel.FsA1wx || key is not (MsxKey.Execute or MsxKey.Cancel));
+
+    /// <summary>
+    ///  Presses or lets go of a key.
+    /// </summary>
+    /// <param name="key">The key, one the model has.</param>
     /// <param name="down">Whether it is down.</param>
     public void SetKey(MsxKey key, bool down) => Set(_held, key, down);
 
@@ -81,14 +100,16 @@ public sealed class MsxKeyboard(MsxModel model)
             {
                 MsxKey.KeypadComma => (int)MsxKey.Comma,
                 MsxKey.KeypadPeriod => (int)MsxKey.Period,
-                >= MsxKey.Keypad0 => ((digit >> 3) << 4) | (digit & 7),
+                >= MsxKey.Keypad0 and <= MsxKey.Keypad9 => ((digit >> 3) << 4) | (digit & 7),
                 _ => (int)key
             };
         }
 
-        // Rows 9, "* + / 0 1 2 3 4", and 10, "5 6 7 8 9 - , .".
+        // Row 11's two keys, and rows 9, "* + / 0 1 2 3 4", and 10, "5 6 7 8 9 - , .".
         return key switch
         {
+            MsxKey.Execute => 0xB1,
+            MsxKey.Cancel => 0xB3,
             MsxKey.KeypadMultiply => 0x90,
             MsxKey.KeypadPlus => 0x91,
             MsxKey.KeypadDivide => 0x92,

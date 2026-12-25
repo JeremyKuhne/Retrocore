@@ -20,6 +20,12 @@ namespace Retrocore.Machines.Msx;
 ///   A cartridge's sound joins through 56K. How far a cartridge swings isn't in the manual, so a channel of the SCC
 ///   at its loudest is taken to be as loud as one of the AY-3-8910's.
 ///  </para>
+///  <para>
+///   The FS-A1WX's YM2413 swings about an eighteenth of 2 volts a channel (its application manual's DC characteristics, a channel
+///   driving the output for one of a sample's 18 slots), which the schematic's op amps, IC6, amplify 330K / 51.7K times and
+///   then mix through 47K where the sound chip has 56K: 0.7 volts. The sound chip's own swing there isn't in the
+///   documents, so a channel of each at its loudest is taken to be as loud, and the rest is the SVI-728's.
+///  </para>
 /// </remarks>
 public sealed class MsxAudio
 {
@@ -29,6 +35,9 @@ public sealed class MsxAudio
     // A channel of the SCC swings two fifths of the chip's output, which this makes the third that one of the
     // AY-3-8910's three does.
     private const float CartridgeLevel = 5f / 6;
+
+    // A channel of the YM2413 swings two ninths of the chip's output, which this makes that third too.
+    private const float MusicLevel = 3f / 2;
 
     private readonly PcmIntegrator _pcm;
     private bool _half;
@@ -45,6 +54,11 @@ public sealed class MsxAudio
     ///  Gets the sound chip.
     /// </summary>
     public Ay38910 Chip { get; } = new();
+
+    /// <summary>
+    ///  Gets the FS-A1WX's YM2413, or null for another model.
+    /// </summary>
+    public Ym2413? Music { get; internal set; }
 
     /// <summary>
     ///  Gets the sample rate in hertz.
@@ -77,8 +91,12 @@ public sealed class MsxAudio
         if (_half) { Chip.Tick(); }
         cartridge?.Tick();
         second?.Tick();
+        Music?.Tick();
         _pcm.Tick(_pcm.Listening
-            ? Chip.Output + (soundBit ? ClickLevel : 0) + (((cartridge?.Output ?? 0) + (second?.Output ?? 0)) * CartridgeLevel)
+            ? Chip.Output
+                + (soundBit ? ClickLevel : 0)
+                + (((cartridge?.Output ?? 0) + (second?.Output ?? 0)) * CartridgeLevel)
+                + ((Music?.Output ?? 0) * MusicLevel)
             : 0);
     }
 }

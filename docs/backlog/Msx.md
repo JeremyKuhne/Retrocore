@@ -78,8 +78,10 @@ by an instruction.
 8. **The MSX2+**, Panasonic's FS-A1WX:
    1. The V9958 video chip. Done: `V9958`, from the *MSX turbo R Technical Handbook*. Its processor wait isn't modeled.
    2. The YM2413 (OPLL) music chip. Done: `Ym2413`, from Yamaha's application manual. Its test register isn't modeled.
-   3. The machine: its slots, the banked firmware, the Kanji ROM and the TC8566AF disk controller.
-   4. VS Code, the Desktop and the guide.
+   3. The machine. Done: `MsxMachine.CreateFsA1wx`, with both expanded slots, the built-in programs and their battery RAM,
+      the Kanji ROM, the TC8566AF disk controller and a Japanese keyboard. The menu, BASIC 3.0's screens and Kanji are
+      MAME's, and unlike MAME's it starts without a disk. Its 5.37 MHz mode and rapid-fire slider aren't modeled.
+   4. VS Code, the Desktop and the guide, with the program switch and files for the built-in programs' RAM and the clock.
 9. **More models**: other makers' memory layouts and the turbo R.
 
 ## Documents

@@ -2,12 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Text;
-using Retrocore.Machines;
 using Retrocore.Machines.Msx;
-using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
-using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -106,7 +102,7 @@ public class Msx2OracleTests
                 + lineColors
         };
 
-        ShouldMatch(Disk(program + "990 GOTO 990\n"), seconds: 40, isText: mode == 0);
+        ShouldMatch(MsxMameTraces.ProgramDisk(program + "990 GOTO 990\n"), seconds: 40, isText: mode == 0);
     }
 
     /// <summary>
@@ -130,20 +126,12 @@ public class Msx2OracleTests
         if (firstImage is not null) { machine.Bus.Cartridge = new(firstImage); }
         machine.Bus.SecondCartridge = new(secondImage);
         machine.Run((ulong)seconds * MsxTiming.ClockHertz);
-        Differences(machine.Bus.Video, expected, isText: false).Should().Be(0);
+        MsxMameTraces.Differences(machine.Bus.Video, expected, isText: false).Should().Be(0);
         if (firstImage is null) { return; }
         machine.Bus.Typing.Type(' ').Should().BeTrue();
         machine.Run(10UL * MsxTiming.ClockHertz);
         PngImage title = MsxMameTraces.Screen(14, cartridge: null, disk: null, System, second);
-        Differences(machine.Bus.Video, title, isText: false).Should().BeLessThan(400, "only the pointer at the choice blinks");
-    }
-
-    // A disk whose program Disk BASIC runs as it starts.
-    private static byte[] Disk(string program)
-    {
-        byte[] blank = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx"), ".dsk");
-        FatVolume volume = FatVolume.Read(blank, FatMedium.Floppy) ?? throw new AssertFailedException();
-        return volume.Write("AUTOEXEC.BAS", Encoding.ASCII.GetBytes(program.Replace("\n", "\r\n") + "\x1A"));
+        MsxMameTraces.Differences(machine.Bus.Video, title, isText: false).Should().BeLessThan(400, "only the pointer at the choice blinks");
     }
 
     private static void ShouldMatch(byte[]? disk, int seconds, bool isText)
@@ -154,33 +142,7 @@ public class Msx2OracleTests
         if (disk is not null) { disks.Chip.Insert(0, StDiskFormat.Read(disk)); }
         MsxMachine machine = MsxMameTraces.MameStartNms(roms, disks);
         machine.Run((ulong)seconds * MsxTiming.ClockHertz);
-        Differences(machine.Bus.Video, expected, isText).Should().Be(0);
-    }
-
-    // The dots that differ from MAME's picture, which has its lights at the left and less of the border. The data book
-    // has the text modes' picture start 36 clocks, 18 of these dots, after the others', and MAME 16.
-    private static int Differences(IVideoSource video, PngImage expected, bool isText)
-    {
-        const int Lights = 40;
-        const int Top = 10;
-        int left = isText ? 14 : 12;
-        byte[] pixels = new byte[video.Width * video.Height * 4];
-        video.Render(pixels, scanned: true);
-        HashSet<int> colors = [];
-        int differences = 0;
-        for (int y = 0; y < expected.Height; y++)
-        {
-            for (int x = Lights; x < expected.Width; x++)
-            {
-                int offset = (((y + Top) * video.Width) + x - Lights + left) * 4;
-                int color = (pixels[offset] << 16) | (pixels[offset + 1] << 8) | pixels[offset + 2];
-                colors.Add(color);
-                if (color != expected[x, y]) { differences++; }
-            }
-        }
-
-        colors.Count.Should().BeGreaterThan(1, "something shows");
-        return differences;
+        MsxMameTraces.Differences(machine.Bus.Video, expected, isText).Should().Be(0);
     }
 
     // Leaves out what the two read differently and the BIOS drops. At $1CD8 it has just read the clock chip, whose high

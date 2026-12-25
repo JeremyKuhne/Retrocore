@@ -78,7 +78,7 @@ namespace Retrocore.Machines.Msx;
 ///   connector for each of two drives, which are both fitted here.
 ///  </para>
 /// </remarks>
-public sealed class MsxDiskInterface
+public sealed class MsxDiskInterface : IMsxDiskInterface
 {
     /// <summary>
     ///  The ROM's size.
@@ -193,10 +193,11 @@ public sealed class MsxDiskInterface
         else if (_nms && (address & 3) < 2) { NmsLatch(address & 1, value); }
     }
 
-    /// <summary>
-    ///  Clears the latch and resets the chip.
-    /// </summary>
-    internal void Reset()
+    /// <inheritdoc/>
+    public void Tick() => Chip.Tick();
+
+    /// <inheritdoc/>
+    public void Reset()
     {
         _side = 0;
         if (_nms) { NmsLatch(1, 0); }

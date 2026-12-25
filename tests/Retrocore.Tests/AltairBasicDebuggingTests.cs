@@ -99,6 +99,12 @@ public sealed class AltairBasicDebuggingTests
             Convert.ToHexString(typed.Lines[index].Tokens.Span).Should().Be(Convert.ToHexString(stored), lines[index]);
         }
 
+        // The longest line BASIC takes is the dialect's limit: it stores nothing typed past it.
+        string longest = "200 REM".PadRight(dialect.InputLimit, 'X');
+        session.Type(longest + "YZ", 1);
+        BasicProgram.Read(dialect, Memory(session)).ToText().Should().Contain(longest + "\n");
+        session.Type("200");
+
         // LIST prints what the dialect lists.
         session.Clear();
         session.Type("LIST", 12);

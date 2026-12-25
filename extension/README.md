@@ -236,7 +236,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a binary program, loaded at the machine's usual address (on the PET and the
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
    - a BASIC file, for the machine's own BASIC (on the Apple III and the Kaypros, with the disk that BASIC boots
-     from; on the Adam, with SmartBASIC's Data Pack);
+     from; on the Adam, with SmartBASIC's Data Pack; on the Altair, with BASIC's memory image);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of

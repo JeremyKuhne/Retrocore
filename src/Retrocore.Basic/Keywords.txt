@@ -1154,7 +1154,7 @@ EXP|d|EXP(x)|e raised to the power x.
 FIX|d|FIX(x)|x with its fraction dropped, toward zero.
 END|4|END|Stops the program and returns to the prompt.
 NEXT|4|NEXT v|Ends the FOR loop of v: adds the step and loops back while the variable has not passed the end.
-DATA|4|DATA x [, x ...]|Holds numbers, or expressions, for READ. It must be the first statement on its line.
+DATA|4|DATA x [, x ...]|Holds numbers, or expressions, for READ. It must be alone on its line.
 INPUT|4|INPUT v [, v ...]|Reads values typed at the terminal into variables, showing ?; an expression such as 2*SIN(.16) may be typed.
 DIM|4|DIM a(size) [, ...]|Makes arrays of one dimension, from 0 to the size. An array used without DIM has 11 elements (0-10).
 RUN|4|RUN|Clears the variables and runs the program from its first line.
@@ -1171,9 +1171,9 @@ RND|48|RND(x)|A random number between 0 and 1: the next one when x is positive; 
 OUT|8|OUT port, value|Writes a byte to an 8080 port.
 INP|8|INP(port)|Reads a byte from an 8080 port.
 WAIT|8|WAIT port, mask [, flip]|Waits until the byte read from a port, exclusive-ored with flip and then anded with mask, is not zero.
-NULL|8|NULL n|Sets how many null characters, 0-71, follow each printed line, for slow terminals.
-CLOAD|8|CLOAD c|Loads the program with that one-character name from the 88-ACR's cassette, clearing the one in memory first.
-CSAVE|8|CSAVE c|Saves the program to the 88-ACR's cassette under a one-character name.
+NULL|8|NULL n|Sets how many null characters, 0-70, follow each printed line, for slow terminals.
+CLOAD|8|CLOAD s$ / CLOAD c|Loads the program with that one-character name from the 88-ACR's cassette, clearing the one in memory first. 4.0 takes the name as a string, CLOAD "P", and 3.2 as the bare character.
+CSAVE|8|CSAVE s$ / CSAVE c|Saves the program to the 88-ACR's cassette under a one-character name: a string in 4.0, CSAVE "P", and the bare character in 3.2.
 NOT|8|NOT x|The bitwise complement of a 16-bit integer; true is -1, so NOT reverses a condition.
 AND|8|a AND b|Bitwise and of 16-bit integers; true is -1, so it also joins conditions.
 OR|8|a OR b|Bitwise or of 16-bit integers; true is -1, so it also joins conditions.

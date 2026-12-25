@@ -264,6 +264,7 @@ test("the Altair's BASIC setup round trips with BASIC's memory image", () => {
     assert.deepEqual(setupFromConfiguration(configuration), setup);
     const program: Setup = { machineId: "altair", kind: "program", path: "8kbas.bin", options: {} };
     assert.deepEqual(setupFromConfiguration(setupConfiguration(program)), program, "the image alone is a program");
+    assert.equal(setupFromConfiguration({ machine: "apple2", basic: "a.bas", program: "a.bin" })?.kind, "program", "elsewhere a program is itself");
 });
 
 test("a program for TI Extended BASIC needs no cartridge, and its setup round trips with one", () => {

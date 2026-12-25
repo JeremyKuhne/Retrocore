@@ -496,9 +496,10 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         if (text("dos") === undefined) return { machineId: machine.id, kind: "source", path: source, options };
         return { machineId: machine.id, kind: "dosSource", path: source, options, ...text("dos") === "3.2" ? { dos: "3.2" as const } : {} };
     }
-    // A program with a BASIC file is the BASIC the file runs in, as on the Altair.
+    // On the Altair, a program with a BASIC file is the BASIC the file runs in.
     const program = text("program");
-    if (program !== undefined && text("basic") === undefined) return { machineId: machine.id, kind: "program", path: program, options };
+    const image = machine.basicImage !== undefined && text("basic") !== undefined;
+    if (program !== undefined && !image) return { machineId: machine.id, kind: "program", path: program, options };
     const basic = text("basic");
     if (basic !== undefined) {
         // SmartBASIC's Data Pack, which the Adam loads BASIC from, goes with the file it runs.
@@ -509,7 +510,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
             machineId: machine.id, kind: "basic", path: basic, options,
             ...tape !== undefined ? { basicTape: tape } : {},
             ...module !== undefined ? { basicModule: module } : {},
-            ...program !== undefined ? { basicImage: program } : {}
+            ...image && program !== undefined ? { basicImage: program } : {}
         };
     }
     const executable = text("executable");

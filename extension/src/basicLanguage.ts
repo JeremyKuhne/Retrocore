@@ -76,7 +76,7 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "bbc") return "bbcbasic";
     if (session.configuration.machine === "atari800") return "atari";
     if (session.configuration.machine === "adam") return "smartbasic";
-    // The host knows which of its BASICs is in memory; 8K BASIC has all of 4K BASIC's words.
+    // Which of its BASICs is in memory only the host knows; 8K BASIC has all of 4K BASIC's words.
     if (session.configuration.machine === "altair") return "altair8k";
     if (session.configuration.machine === "ti99-4a") {
         // With Extended BASIC's cartridge in, a launch's program runs in that, unless it is TI BASIC's. The cartridge is in

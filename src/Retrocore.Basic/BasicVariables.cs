@@ -604,7 +604,7 @@ public sealed partial class BasicVariables
         return new(variable, increment, BasicNumbers.ReadFloat(limit, exponentFirst: false), line);
     }
 
-    // Altair BASIC's FOR entry: the token, the variable's value, the step's sign, the step, the limit, the line and the
+    // Altair BASIC's FOR entry: the token, the address of the variable's value, the step's sign, the step, the limit, the line and the
     // text pointer.
     private BasicLoop AltairLoop(int at)
     {

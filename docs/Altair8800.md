@@ -174,7 +174,7 @@ arrays and FOR loops, and the program as text in the editor. A `basic` launch pu
 ```
 
 The launch turns caps lock on and answers BASIC's questions itself, taking all of RAM and keeping every function. A 3.2
-BASIC needs `"switches": 2048` for the 88-2SIO, and 4K BASIC 3.2 also `"ramKilobytes"` under 64 (below). A file is
+BASIC needs `"switches": 2048` for the 88-2SIO, and `"ramKilobytes"` under 64 (below). A file is
 `.altair4k.bas` or `.altair8k.bas`, or a `.bas` whose first line is `REM retrocore altair4k` or `REM retrocore
 altair8k`; both releases of each have the same words. Start Machine asks for the image after the program.
 
@@ -254,7 +254,7 @@ Things to know:
 
 - **Type a line at a time.** BASIC reads the keyboard while it prints, to check for ^C, and drops what it reads
   there, as on a real Altair: keys typed while it is busy are lost.
-- **4K BASIC 3.2 with 64 KB.** Its memory test runs past `$FFFF` and overwrites BASIC, so answer the memory size,
+- **4K and 8K BASIC 3.2 with 64 KB.** Their memory test runs past `$FFFF` and overwrites BASIC, so answer the memory size,
   or give it less RAM. SIMH avoids this only because its boot ROM sits at `$FF00`, and hangs the same way without
   it.
 - **Tapes.** 8K BASIC's `CSAVE "P"` saves the program to the 88-ACR's tape, and `CLOAD "P"` reads it back. Record

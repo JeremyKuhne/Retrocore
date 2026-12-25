@@ -139,7 +139,7 @@ internal sealed class AltairBasicDialect : BasicDialect
     public override BasicPointers Pointers { get; }
 
     /// <inheritdoc/>
-    public override int InputLimit => 72;
+    public override int InputLimit => 71;
 
     /// <inheritdoc/>
     internal override byte RemToken => Rem;
@@ -171,7 +171,7 @@ internal sealed class AltairBasicDialect : BasicDialect
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   <c>$FFFE</c> too, while BASIC asks its first questions.
+    ///   <c>$FFFE</c> too, as the 4.0 images have it before BASIC starts.
     ///  </para>
     /// </remarks>
     public override bool InDirectMode(IBasicMemory memory) => BasicProgram.Word(memory, Pointers.CurrentLine) >= 0xFFFE;

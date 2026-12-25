@@ -17,7 +17,8 @@ internal sealed partial class AltairDebugTarget
     private const int StackSearch = 512;
 
     // The errors, by the code ERROR takes, twice the message's place in BASIC's table of two-letter names; the 1975
-    // Reference Manual's Appendix C says what each means. 4K BASIC has those up to ID.
+    // Reference Manual's Appendix C says what each means, and the 1977 one's MO, which only 4.0 has. 4K BASIC has those
+    // up to ID.
     private static readonly string[] s_errors =
     [
         "NF: NEXT without FOR", "SN: Syntax error", "RG: RETURN without GOSUB", "OD: Out of data",
@@ -131,8 +132,8 @@ internal sealed partial class AltairDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   As BASIC's stack reset does: the stack starts at STKTOP with a zero word at its base, which ends the search for
-    ///   a FOR entry, and 8K BASIC frees its string temporaries, allows subscripts and forgets where CONT would go on.
+    ///   As BASIC's stack reset does: the stack starts at STKTOP with a word at its base whose low byte, zero, ends the
+    ///   search for a FOR entry, and 8K BASIC frees its string temporaries, allows subscripts and forgets where CONT would go on.
     ///   Direct mode is marked.
     ///  </para>
     /// </remarks>
@@ -153,7 +154,7 @@ internal sealed partial class AltairDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   BASIC itself, from <c>$0000</c> up to the program, and a boot PROM: what a BASIC step into machine code steps
+    ///   BASIC itself, from <c>$0000</c> up to the program, and the boot PROMs: what a BASIC step into machine code steps
     ///   over.
     ///  </para>
     /// </remarks>

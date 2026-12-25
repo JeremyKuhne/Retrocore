@@ -40,11 +40,11 @@ public static partial class NewImage
     private const int Ti99HardKilobytes = Ti99CylinderKilobytes * 615;
 
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
-    private static readonly string[] s_adfs = [".adf", ".dmk", ".imd"];
-    private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
-    private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk"];
+    private static readonly string[] s_adfs = [".adf", ".dmk", ".imd", ".hfe"];
+    private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd", ".hfe"];
+    private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk", ".hfe"];
     private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42"];
-    private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd"];
+    private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd", ".hfe"];
 
     /// <summary>
     ///  Gets the kinds of formatted disk that it makes.
@@ -57,14 +57,14 @@ public static partial class NewImage
         new("pascal", "Apple Pascal", s_apple, LongestName: 7),
         new("cpm-softcard", "CP/M (SoftCard)", s_apple),
         new("cpm-altair", "CP/M (Altair 8-inch)", [".dsk"]),
-        new("cpm-8inch", "CP/M (8-inch, IBM 3740)", [".dsk", ".dmk", ".imd"]),
-        new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd"]),
-        new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd"]),
+        new("cpm-8inch", "CP/M (8-inch, IBM 3740)", [".dsk", ".dmk", ".imd", ".hfe"]),
+        new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd", ".hfe"]),
+        new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd", ".hfe"]),
         new("cpm-model4", "CP/M (TRS-80 Model 4)", s_trs80),
         new("ldos", "LDOS 5.1", s_trs80, LongestName: 8, Boots: false),
         new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
-        new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false),
+        new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd", ".hfe"], Boots: false),
         new("dragondos", "DragonDOS (180K)", s_dragon, Boots: false),
         new("dragondos-360", "DragonDOS (360K)", s_dragon, Boots: false),
         new("dragondos-720", "DragonDOS (720K)", s_dragon, Boots: false),
@@ -74,13 +74,13 @@ public static partial class NewImage
         new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
-        new("acorn", "Acorn DFS", [".ssd", ".dsd"], LongestName: AcornDfsDisk.MaximumTitleLength, Boots: false),
-        new("adfs", "Acorn ADFS (640K)", [".adl", ".dmk", ".imd"], LongestName: AdfsVolume.TitleLength, Boots: false),
+        new("acorn", "Acorn DFS", [".ssd", ".dsd", ".hfe"], LongestName: AcornDfsDisk.MaximumTitleLength, Boots: false),
+        new("adfs", "Acorn ADFS (640K)", [".adl", ".dmk", ".imd", ".hfe"], LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adfs-320", "Acorn ADFS (320K)", s_adfs, LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adfs-160", "Acorn ADFS (160K)", s_adfs, LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adam", "Adam EOS", [".dsk", ".ddp"], LongestName: 11, Boots: false),
-        new("ti99", "TI-99/4A", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
-        new("ti99-double", "TI-99/4A (double-sided)", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
+        new("ti99", "TI-99/4A", [".dsk", ".hfe"], LongestName: Ti99File.NameLength, Boots: false),
+        new("ti99-double", "TI-99/4A (double-sided)", [".dsk", ".hfe"], LongestName: Ti99File.NameLength, Boots: false),
         new("ti99-hd", "TI-99/4A (hard)", [".img", ".hda"], LongestName: Ti99File.NameLength, Kilobytes: (Ti99CylinderKilobytes * 2, Ti99CylinderKilobytes * 1024, Ti99HardKilobytes), Boots: false),
         new("tpdd", "Portable Disk Drive", [".pdd1"], Boots: false),
         new("tpdd2", "Portable Disk Drive 2", [".pdd2"], Boots: false),
@@ -101,7 +101,7 @@ public static partial class NewImage
     [
         new("blank-apple2", "Unformatted 5.25-inch (Apple II)", [".woz"], Boots: false),
         new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64", ".g71"], Boots: false),
-        new("blank-floppy", "Unformatted floppy (DMK)", [".dmk"], Boots: false),
+        new("blank-floppy", "Unformatted floppy (FM or MFM)", [".dmk", ".hfe"], Boots: false),
         new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false)
     ];
 
@@ -186,13 +186,14 @@ public static partial class NewImage
             "atari" => Atari(720, 128, extension),
             "atari-enhanced" => Atari(1040, 128, extension),
             "atari-double" => Atari(720, 256, extension),
+            "acorn" when extension == ".hfe" => Trs80(AcornDiskImage.Read(Acorn(label, ".ssd"), doubleSided: false), extension),
             "acorn" => Acorn(label, extension),
             "adfs" => Adfs(label, AdfsDiskFormat.LargestSectors, extension),
             "adfs-320" => Adfs(label, 80 * AdfsDiskFormat.SectorsPerTrack, extension),
             "adfs-160" => Adfs(label, 40 * AdfsDiskFormat.SectorsPerTrack, extension),
             "adam" => EosVolumes.Create(label, isPack: extension == ".ddp"),
-            "ti99" => Ti99Volumes.Create(label, sides: 1),
-            "ti99-double" => Ti99Volumes.Create(label, sides: 2),
+            "ti99" => Ti99(label, sides: 1, extension),
+            "ti99-double" => Ti99(label, sides: 2, extension),
             "ti99-hd" => Ti99Hard(label, kilobytes ?? Ti99HardKilobytes),
             "tpdd" => TpddVolumes.Create(TpddModel.Tpdd1),
             "tpdd2" => TpddVolumes.Create(TpddModel.Tpdd2),
@@ -206,7 +207,7 @@ public static partial class NewImage
             "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
             "blank-apple2" => WozDisk.CreateBlank().Export(),
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
-            "blank-floppy" => UnformattedDmk(),
+            "blank-floppy" => extension == ".hfe" ? HfeFormat.CreateBlank(cylinders: 80, sides: 2) : UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
             _ when kind.IsTape => Tape(kind, extension),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
@@ -425,14 +426,21 @@ public static partial class NewImage
         {
             ".dsk" => sectors,
             ".vdk" => VdkFormat.Encode(JvcFormat.Read(sectors)).Bytes,
-            _ => DmkFormat.Write(JvcFormat.Read(sectors))
+            _ => Trs80(JvcFormat.Read(sectors), extension)
         };
+    }
+
+    private static byte[] Ti99(string name, int sides, string extension)
+    {
+        byte[] sectors = Ti99Volumes.Create(name, sides);
+        return extension == ".dsk" ? sectors : Trs80(Ti99DiskFormat.Read(sectors), extension);
     }
 
     private static byte[] Trs80(FloppyDisk disk, string extension) => extension switch
     {
         ".jv3" => Jv3Format.Write(disk),
         ".imd" => ImdFormat.Encode(disk).Bytes,
+        ".hfe" => HfeFormat.Encode(disk).Bytes,
         _ => DmkFormat.Write(disk)
     };
 

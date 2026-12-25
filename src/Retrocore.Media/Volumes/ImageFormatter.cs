@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media.Atari;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Media.Volumes;
 
@@ -121,7 +122,7 @@ public static class ImageFormatter
             "2MG" => TwoImgContainer.IsLocked(image),
             "WOZ" => WozDisk.Load(image, writable: true).IsWriteProtected,
             "ATR" => AtariDisk.Load(image).IsWriteProtected,
-            "DMK" or "JV3" or "IMD" => FloppyChanges.Read(image, target.Container).IsWriteProtected,
+            "DMK" or "JV3" or "IMD" or HfeFormat.Name => FloppyChanges.Read(image, target.Container).IsWriteProtected,
             _ => false
         };
 

@@ -49,6 +49,13 @@ internal static class FluxDisk
     // The fewest tracks that show that a drive stepped twice for each of the disk's.
     private const int FewestDoubleSteps = 3;
 
+    // With cells of 2 microseconds in FM and 1 in MFM, most intervals are shorter than this, and with cells twice as long
+    // none are. The passes for the short cells need more of them than noise makes, and those for the long ones fewer than
+    // short cells make.
+    private const double ShortInterval = 3000;
+    private const double MostNoise = 0.02;
+    private const double LeastOfShortCells = 0.3;
+
     private static readonly (double Cell, bool DoubleDensity)[] s_passes = [(4000, false), (2000, false), (2000, true), (1000, true)];
 
     // Also for a 300 rpm disk in a 360 rpm drive.
@@ -61,8 +68,10 @@ internal static class FluxDisk
     /// <param name="nominalRevolution">
     ///  The time of a revolution in nanoseconds, for a capture that nothing else gives it for.
     /// </param>
-    /// <returns>The disk, and what each track held.</returns>
-    internal static (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks) Decode(IEnumerable<FluxCapture> captures, double nominalRevolution)
+    /// <returns>
+    ///  The disk, what each track held, and whether the disk's tracks are every other one of the captures'.
+    /// </returns>
+    internal static (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks, bool IsDoubleStepped) Decode(IEnumerable<FluxCapture> captures, double nominalRevolution)
     {
         FloppyDisk disk = new();
         List<FluxTrack> tracks = [];
@@ -128,7 +137,7 @@ internal static class FluxDisk
             tracks.Add(new(cylinder, side, added, crcErrors, idErrors, missing));
         }
 
-        return (disk, tracks);
+        return (disk, tracks, doubleStepped);
     }
 
     // Whether the disk's tracks are at every other one of the drive's: most ID fields that read there say half the
@@ -205,7 +214,8 @@ internal static class FluxDisk
     private static int[] Loop(int[] intervals, double? revolution)
     {
         int[] twice = [.. intervals, .. intervals];
-        double rest = (revolution ?? 0) - intervals.Sum(interval => (double)interval);
+        double rest = revolution ?? 0;
+        foreach (int interval in intervals) { rest -= interval; }
         if (intervals.Length != 0 && rest > 0)
         {
             twice[intervals.Length] = (int)Math.Min(twice[intervals.Length] + rest, int.MaxValue);
@@ -215,13 +225,26 @@ internal static class FluxDisk
     }
 
     // The sectors of the pass that reads each density best: another pass, at cells near those, can misread the same marks.
-    private static List<FluxSector> Read(int[] intervals, double tick, (double Cell, bool DoubleDensity)[] passes) =>
-    [
-        .. from pass in passes
-           group FluxDecoder.Decode(intervals, tick, pass.Cell, pass.DoubleDensity) by pass.DoubleDensity into density
-           from sector in density.MaxBy(sectors => (sectors.Count(sector => !sector.IdCrcError), sectors.Count)) ?? []
-           select sector
-    ];
+    private static List<FluxSector> Read(int[] intervals, double tick, (double Cell, bool DoubleDensity)[] passes)
+    {
+        double limit = ShortInterval / tick;
+        int shorts = 0;
+        foreach (int interval in intervals)
+        {
+            if (interval < limit) { shorts++; }
+        }
+
+        double part = (double)shorts / Math.Max(1, intervals.Length);
+        return
+        [
+            .. from pass in passes
+               let isFast = pass.Cell < (pass.DoubleDensity ? 1500 : 3000)
+               where isFast ? part > MostNoise : part < LeastOfShortCells
+               group FluxDecoder.Decode(intervals, tick, pass.Cell, pass.DoubleDensity) by pass.DoubleDensity into density
+               from sector in density.MaxBy(sectors => (sectors.Count(sector => !sector.IdCrcError), sectors.Count)) ?? []
+               select sector
+        ];
+    }
 
     // How far a capture's start is from the index, in revolutions: the median difference between where this capture
     // read each sector whose ID is at one place on the track so far and that place, each revolution's read counting,

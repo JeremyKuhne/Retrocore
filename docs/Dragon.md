@@ -30,7 +30,7 @@ chooses, as on the Color Computer.
 | `cpu` | `6809`, the default, or `6309`. |
 | `cassette`, `fastCassette` | A `.cas` tape or a `.wav` recording, as on the Color Computer. `CLOAD` loads a BASIC program and `CLOADM` machine code; `EXEC` starts one that does not start itself. |
 | `cartridge`, `autostart` | A ROM image of up to 16 KB, or a `.dgn` file. |
-| `disks` | Up to four `.vdk`, JVC (`.dsk`, `.jvc`) or DMK images, or [flux captures](DiskImages.md#flux-captures), for DragonDOS's drives 1 to 4. They fit the disk controller. |
+| `disks` | Up to four `.vdk`, JVC (`.dsk`, `.jvc`), DMK or [HFE](DiskImages.md#hfe-images) images, or [flux captures](DiskImages.md#flux-captures), for DragonDOS's drives 1 to 4. They fit the disk controller. |
 | `diskController` | `true` fits it with no disks. It takes the cartridge port, so `cartridge` is refused with it. |
 | `dragonDos` | `dragondos`, or `superdos`, the Tano's default: [the controller and its DOS](#disks). |
 | `dosRom` | An 8 KB ROM image or `.dgn` file for the controller instead, such as another version of DragonDOS. |

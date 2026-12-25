@@ -84,7 +84,13 @@ by an instruction.
    4. VS Code, the Desktop and the guide. Done: `"model": "fsa1wx"`, with BASIC's debugging, the program switch, and the
       clock's memory and the built-in programs' RAM in one file; `docs/Msx.md`.
    5. Typing kana, Execute and Cancel. Done: its keys, with which the built-in word processor writes kanji; `docs/Msx.md`.
-9. **More models**: other makers' memory layouts and the turbo R.
+9. **The MSX turbo R**, Panasonic's FS-A1ST (1990), from its technical guide, which has the whole schematic:
+   1. The R800 processor: the Z80's instructions in fewer cycles, the multiplications, and memory pages that make the next
+      access to the same 256 bytes quicker, from the magazine's instruction guide and the *MSX-Datapack*.
+   2. The machine: both processors, one held while the other runs, the S1990 that switches them and times each access, 256K
+      of RAM that can stand in for the ROM, the 4 MB ROM, the system timer, the PCM sound and the pause key.
+   3. VS Code, the Desktop and the guide.
+10. **More models**: other makers' memory layouts.
 
 ## Documents
 

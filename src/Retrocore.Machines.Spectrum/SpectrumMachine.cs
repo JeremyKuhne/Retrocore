@@ -70,9 +70,9 @@ public sealed class SpectrumMachine
     public bool IsHeld { get; private set; }
 
     /// <summary>
-    ///  Gets the devices.
+    ///  Gets the cassette recorder and the cartridge slot.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices => [];
+    public IReadOnlyList<IDevice> Devices => [Bus.CassetteDrive, Bus.CartridgeSlot];
 
     /// <summary>
     ///  Runs one T-state.
@@ -85,6 +85,11 @@ public sealed class SpectrumMachine
         {
             UpdateSignals();
             Processor.StepCycle();
+            if (Bus.UlaWasRead)
+            {
+                Bus.UlaWasRead = false;
+                Bus.Cassette.Read(Processor.Registers.Iff1);
+            }
         }
 
         Bus.Tick();
@@ -114,8 +119,33 @@ public sealed class SpectrumMachine
     /// </summary>
     public void Reset()
     {
+        Bus.MapCartridge();
         Processor.Reset();
         IsHeld = false;
+    }
+
+    /// <summary>
+    ///  Puts the machine in the state a snapshot has, with its own ROM in place until the next reset if a cartridge is
+    ///  in.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    /// <exception cref="ArgumentException">It is of a machine with more RAM.</exception>
+    public void Load(SpectrumSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (Model == SpectrumModel.Spectrum16K && !snapshot.Is16K)
+        {
+            throw new ArgumentException("The snapshot is of a 48K Spectrum.", nameof(snapshot));
+        }
+
+        Processor.Reset();
+        IsHeld = false;
+        Bus.MapRom();
+        ReadOnlySpan<byte> ram = snapshot.Ram.Span;
+        for (int i = 0; i < ram.Length; i++) { Bus.Write((ushort)(SpectrumBus.PageSize + i), ram[i]); }
+        Bus.Out(0xFE, snapshot.Border);
+        if (snapshot.FrameCycle is { } cycle) { Bus.Ula.MoveTo(cycle); }
+        Processor.Registers = snapshot.Registers;
     }
 
     /// <summary>

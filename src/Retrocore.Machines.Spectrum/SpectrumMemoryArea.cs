@@ -22,5 +22,10 @@ public enum SpectrumMemoryArea
     /// <summary>
     ///  Nothing: from <c>$8000</c> on a 16K machine.
     /// </summary>
-    Empty
+    Empty,
+
+    /// <summary>
+    ///  A cartridge in the ZX Interface 2, in place of the ROM.
+    /// </summary>
+    Cartridge
 }

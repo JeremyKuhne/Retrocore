@@ -272,6 +272,61 @@ public class SpectrumMachineTests
     }
 
     /// <summary>
+    ///  A Kempston interface answers its port with the switches; the others press number keys, which the keyboard's
+    ///  own holds outlast.
+    /// </summary>
+    [TestMethod]
+    public void Joysticks()
+    {
+        SpectrumBus bus = Machine().Bus;
+        SpectrumJoystick all = SpectrumJoystick.Left | SpectrumJoystick.Up;
+        bus.SetJoystick(0, all);
+        bus.In(0x001F).Should().Be(0xFF, "there is no interface");
+        bus.JoystickInterface = SpectrumJoystickInterface.Kempston;
+        bus.In(0x001F).Should().Be(0x0A);
+        bus.In(0x001E).Should().Be(0x0A, "it wins over the ULA");
+        (bus.In(0xEFFE) & 0x1F).Should().Be(0x1F);
+
+        // Bits of a half-row: 0 to 6 from A12, and 1 to 5 from A11.
+        bus.JoystickInterface = SpectrumJoystickInterface.Sinclair;
+        (bus.In(0xEFFE) & 0x1F).Should().Be(0x1F & ~0b1_0010);
+        bus.SetJoystick(1, SpectrumJoystick.Left | SpectrumJoystick.Fire);
+        (bus.In(0xF7FE) & 0x1F).Should().Be(0x1F & ~0b1_0001);
+        bus.JoystickInterface = SpectrumJoystickInterface.Cursor;
+        (bus.In(0xEFFE) & 0x1F).Should().Be(0x1F & ~0b0_1000, "up is 7");
+        (bus.In(0xF7FE) & 0x1F).Should().Be(0x1F & ~0b1_0000, "left is 5");
+
+        bus.Keyboard.SetKey(SpectrumKey.D7, down: true);
+        bus.SetJoystick(0, SpectrumJoystick.None);
+        (bus.In(0xEFFE) & 0x1F).Should().Be(0x1F & ~0b0_1000);
+        (bus.In(0xF7FE) & 0x1F).Should().Be(0x1F);
+    }
+
+    /// <summary>
+    ///  A cartridge takes the ROM's place at the next reset, an 8K one twice, and leaves it at the one after it is out.
+    /// </summary>
+    [TestMethod]
+    public void Cartridge()
+    {
+        SpectrumMachine machine = Machine();
+        SpectrumBus bus = machine.Bus;
+        byte[] rom = new byte[0x2000];
+        rom[1] = 0x55;
+        bus.CartridgeSlot.Insert(new(rom), "a.rom", "ROM");
+        bus.Read(0x0001).Should().Be(0);
+        bus.CartridgeSlot.ResetRequired.Should().BeTrue();
+        machine.Reset();
+        bus.CartridgeSlot.ResetRequired.Should().BeFalse();
+        bus.Read(0x0001).Should().Be(0x55);
+        bus.Read(0x2001).Should().Be(0x55);
+        bus.AreaAt(0).Should().Be(SpectrumMemoryArea.Cartridge);
+        bus.CartridgeSlot.Eject().Should().BeTrue();
+        machine.Reset();
+        bus.AreaAt(0).Should().Be(SpectrumMemoryArea.Rom);
+        ((Action)(() => _ = new SpectrumCartridge(new byte[0x1000]))).Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
     ///  The ROM takes what is typed: P is PRINT where a statement starts.
     /// </summary>
     [TestMethod]
@@ -285,14 +340,19 @@ public class SpectrumMachineTests
         ScreenText(machine, 23).Should().Be("0 OK, 0:1");
     }
 
-    // The characters on a row of the screen, told by their shapes in the ROM's set at $3D00.
-    private static string ScreenText(SpectrumMachine machine, int row)
+    /// <summary>
+    ///  Reads the characters on a row of the screen, told by their shapes in the ROM's set at $3D00.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="row">The row.</param>
+    /// <returns>The characters, <c>?</c> for any other shape, without the spaces after them.</returns>
+    internal static string ScreenText(SpectrumMachine machine, int row)
     {
         SpectrumBus bus = machine.Bus;
-        return string.Concat(Enumerable.Range(0, 32).Select(column => (char)Enumerable.Range(' ', 96).First(code =>
+        return string.Concat(Enumerable.Range(0, 32).Select(column => (char)Enumerable.Range(' ', 96).FirstOrDefault(code =>
             Enumerable.Range(0, 8).All(line =>
                 bus.Read((ushort)(0x4000 + SpectrumUla.BitmapAddress((row * 8) + line, column)))
-                    == bus.Read((ushort)(0x3C00 + (code * 8) + line)))))).TrimEnd();
+                    == bus.Read((ushort)(0x3C00 + (code * 8) + line))), '?'))).TrimEnd();
     }
 
     private static int Dot(SpectrumUla ula, int x, int y)

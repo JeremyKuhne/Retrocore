@@ -26,15 +26,17 @@ public sealed partial class AltairDiskDrive : IDiskDrive, IMediumSlot
     {
         Name = $"Drive {Number}",
         ShortName = $"{Number}",
-        Description = "Pertec FD-400 8-inch drive",
-        FloppySize = FloppySize.Inch8,
-        Controller = "the 88-DCDD, ports $08-$0A",
+        Description = IsMinidisk ? "Minidisk 5.25-inch drive" : "Pertec FD-400 8-inch drive",
+        FloppySize = IsMinidisk ? FloppySize.Inch525 : FloppySize.Inch8,
+        Controller = $"the {_controller.Name}, ports $08-$0A",
         Formats = ["dsk"],
         SaveFormats = ["dsk"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
-        Tracks = AltairDisk.Tracks,
+        Tracks = _controller.Layout.Tracks,
         Sides = 1
     };
+
+    private bool IsMinidisk => _controller.Layout == AltairDiskLayout.Minidisk;
 
     /// <summary>
     ///  Gets the disk in the drive, or null.
@@ -56,14 +58,17 @@ public sealed partial class AltairDiskDrive : IDiskDrive, IMediumSlot
         : _controller.Writing ? DeviceActivity.Writing : HeadLoaded ? DeviceActivity.Reading : DeviceActivity.Idle;
 
     /// <inheritdoc/>
-    /// <remarks>The FD-400's motor turns whenever the drive has power, so a disk in it is always turning.</remarks>
+    /// <remarks>
+    ///  The FD-400's motor turns whenever the drive has power, so a disk in it is always turning. A Minidisk drive's turns
+    ///  only while the controller has it selected.
+    /// </remarks>
     public DiskHead Head
     {
         get
         {
             bool selected = _controller.Selected == this;
             int? sector = selected && HeadLoaded ? _controller.Sector : null;
-            return new(_disk is not null, selected, Track, 0, sector);
+            return new(_disk is not null && (selected || !IsMinidisk), selected, Track, 0, sector);
         }
     }
 
@@ -74,9 +79,11 @@ public sealed partial class AltairDiskDrive : IDiskDrive, IMediumSlot
     /// <param name="label">What the host calls it, such as its file's path.</param>
     /// <param name="format">Its image format.</param>
     /// <param name="changed">Whether it has changes its image lacks.</param>
+    /// <exception cref="ArgumentException">It is the other controller's kind of disk.</exception>
     public void Insert(AltairDisk disk, string label, string format, bool changed = false)
     {
         ArgumentNullException.ThrowIfNull(disk);
+        Check(disk);
         if (changed) { disk.MarkChanged(); } else { disk.MarkSaved(); }
         Load(disk, label, format);
     }
@@ -122,8 +129,23 @@ public sealed partial class AltairDiskDrive : IDiskDrive, IMediumSlot
         if (whole) { _disk.MarkSaved(); } else { _disk.MarkChanged(); }
     }
 
+    /// <summary>
+    ///  Checks that a disk is the size the drive takes.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <exception cref="ArgumentException">It is the other controller's kind of disk.</exception>
+    public void Check(AltairDisk disk)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (disk.Layout == _controller.Layout) { return; }
+        throw new ArgumentException(
+            $"{Info.Name} is on the {_controller.Name} and takes {_controller.Layout.Name} disks, not {disk.Layout.Name} ones.",
+            nameof(disk));
+    }
+
     private void Load(AltairDisk disk, string label, string format)
     {
+        Check(disk);
         Eject();
         _disk = disk;
         _label = label;

@@ -30,6 +30,21 @@ public enum AltairMemoryArea
     Mbl,
 
     /// <summary>
+    ///  The Minidisk boot loader PROM, MDBL, at $FF00.
+    /// </summary>
+    Mdbl,
+
+    /// <summary>
+    ///  The early disk boot loader PROM, DBL 3.3, at $FF00.
+    /// </summary>
+    Dbl33,
+
+    /// <summary>
+    ///  The hard disk boot loader's two PROMs, HDBL, at $FC00.
+    /// </summary>
+    Hdbl,
+
+    /// <summary>
     ///  ROM on the card in the machine's slot, such as the North Star disk controller's boot PROM at $E900.
     /// </summary>
     CardRom,

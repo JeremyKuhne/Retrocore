@@ -23,9 +23,11 @@ internal sealed partial class MsxDebugTarget
 
     /// <summary>
     ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default, and the only one), its ROM,
-    ///  <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, a <c>cartridge</c> image, a <c>cassette</c>, <c>.cas</c>
-    ///  or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>, <c>sound</c>
-    ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
+    ///  <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, a <c>cartridge</c> image, on the <c>cartridgeBoard</c>
+    ///  named or else the one its program tells, with its RAM kept in the file <c>cartridgeRam</c>, a <c>cassette</c>,
+    ///  <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
+    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
+    ///  out.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -53,13 +55,7 @@ internal sealed partial class MsxDebugTarget
         MsxRoms roms = Roms(args);
         MsxMachine machine = new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A);
         MsxDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
-        if (args.String("cartridge") is { } cartridge)
-        {
-            (string full, byte[] bytes, string format, string hash) =
-                MediaActions.CartridgeImage(cartridge, expectedHash: null);
-
-            machine.Bus.MountCartridgeAtLaunch(new(new(bytes), full, format, board: null, full, hash));
-        }
+        target.InsertLaunchCartridge(args);
 
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort);
@@ -122,10 +118,14 @@ internal sealed partial class MsxDebugTarget
                     path ?? throw new ArgumentException("path is required."),
                     args.String("sha256") ?? args.String("sourceHash"));
 
-                slot.Insert(new(bytes), full, format, board: null, full, hash);
+                // The file is read before the slot changes, so one that can't be is not written over later.
+                SaveRecordings();
+                MsxCartridge cartridge = CartridgeOf(bytes, hash);
+                slot.Insert(cartridge, full, format, MsxCartridgeBoards.NameOf(cartridge.Board), full, hash);
                 break;
             case (ICartridgeSlot<MsxCartridge> slot, "eject"):
                 MediaActions.CartridgeGeneration(slot, args);
+                SaveRecordings();
                 slot.Eject();
                 break;
             case (MsxCassetteDrive, "insert"):

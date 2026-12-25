@@ -254,7 +254,15 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
-        if (SlotAt(address) == RamSlot) { _ram[address] = value; }
+        switch (SlotAt(address))
+        {
+            case RamSlot:
+                _ram[address] = value;
+                break;
+            case CartridgeSlotNumber:
+                Cartridge?.Write(address, value);
+                break;
+        }
     }
 
     /// <inheritdoc/>
@@ -318,15 +326,15 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         Video.Run(MsxTiming.VideoClocksPerCycle);
         int portC = Ppi.PortC;
-        Audio.Tick((portC & 0x80) != 0);
+        Audio.Tick((portC & 0x80) != 0, Cartridge?.Scc);
         PrinterPort.Advance(1);
         if (Typing.IsActive) { Typing.Tick(); }
         if ((portC & 0x10) == 0) { Cassette.Tick((portC & 0x20) != 0); }
     }
 
     /// <summary>
-    ///  Resets what the board's reset line reaches; the RAM and the video display processor's memory keep what they
-    ///  hold.
+    ///  Resets what the board's reset line reaches, the cartridge's banks among it; the RAM and the video display
+    ///  processor's memory keep what they hold.
     /// </summary>
     internal void Reset()
     {
@@ -335,6 +343,7 @@ public sealed class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Audio.Chip.Reset();
         _slotsEnabled = false;
         _strobe = true;
+        Cartridge?.Reset();
         _cartridgeSlot.AcknowledgeReset();
     }
 

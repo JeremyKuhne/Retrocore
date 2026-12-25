@@ -358,9 +358,6 @@ internal static class MachineCatalog
     // The TI-99/4A's disk controller that takes hard disks.
     private const string HardDiskController = "myarc-hfdc";
 
-    // The Altair's disk controller that takes North Star's disks.
-    private const string NorthStar = "northStar";
-
     private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",
     [
         new("None", Value: false, "Tapes and cartridges"),
@@ -902,7 +899,7 @@ internal static class MachineCatalog
             Options(("machine", "atarist"), ("model", "ste")), [s_steTos, s_steRam, s_stMonitor, .. s_printing, s_steSound]),
         new("megaste", "Atari Mega STE", "The STE of 1991 at 8 or 16 MHz with a cache, a clock, more serial ports and high-density drives",
             Options(("machine", "atarist"), ("model", "megaste")), [s_megaSteTos, s_megaSteRam, s_stMonitor, .. s_printing, s_steSound]),
-        new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch or North Star 5.25-inch disks and 64 KB",
+        new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch or 88-MDS or North Star 5.25-inch disks and 64 KB",
             Options(("machine", "altair")),
             [
                 new("ramKilobytes", "Memory",
@@ -923,13 +920,17 @@ internal static class MachineCatalog
                 [
                     new("None", Value: false),
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
-                    new("North Star MDS-A", NorthStar, "Three 5.25-inch drives, with its own PROM at $E900 to boot the first; needs that PROM's dump"),
+                    new("88-MDS Minidisk", AltairDebugTarget.Minidisk, "Four 5.25-inch drives, with MDBL at $FF00 to boot drive 0"),
+                    new("North Star MDS-A", AltairDebugTarget.NorthStar, "Three 5.25-inch drives, with its own PROM at $E900 to boot the first; needs that PROM's dump"),
                 ], Default: false),
                 new("startProm", "Starts at",
                 [
                     new("Automatic", "auto", "The disk controller's PROM, MBL with a tape alone, or empty RAM"),
-                    new("DBL", "dbl", "MITS's disk boot loader, at $FF00"),
+                    new("DBL", "dbl", "MITS's 8-inch disk boot loader, at $FF00"),
+                    new("DBL 3.3", "dbl33", "DBL's early version, at $FF00, which does not wait for a disk in drive 0"),
+                    new("MDBL", "mdbl", "MITS's Minidisk boot loader, at $FF00"),
                     new("MBL", "mbl", "MITS's tape loader, at $FE00, with the switches set for the 88-ACR"),
+                    new("HDBL's monitor", "hdbl", "The Turnkey Module's monitor in hexadecimal, at $FD00: M shows memory and J runs it"),
                 ], "auto"),
                 .. s_c700Printing,
             ]),
@@ -1289,7 +1290,7 @@ internal static class MachineCatalog
                 "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
                 "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
-                "msx" => "Plugs it into the cartridge slot, where the BIOS starts it; up to 64 KB, without bank switching",
+                "msx" => "Plugs it into the cartridge slot, where the BIOS starts it; one over 64 KB is banked as its program expects",
                 "ti99-4a" => "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB",
                 _ => "Plugs it into the cartridge slot",
             };
@@ -1444,19 +1445,34 @@ internal static class MachineCatalog
             return $"{name} starts with hard disks, so it keeps Myarc's hard disk controller.";
         }
 
+        if (choice.Option == "diskController"
+            && Text(configuration["machine"]) == "altair"
+            && configuration["disks"] is JsonArray altairDisks
+            && AltairDebugTarget.ImpliedController(altairDisks) is not null
+            && Implied(choice, configuration) is var altairController
+            && !Equals(value, altairController))
+        {
+            return altairController switch
+            {
+                AltairDebugTarget.Minidisk => $"{name} starts with a Minidisk, so it keeps the 88-MDS.",
+                AltairDebugTarget.NorthStar => $"{name} starts with a North Star disk, so it keeps the North Star MDS-A.",
+                _ => $"{name} starts with an 8-inch disk, so it keeps the 88-DCDD."
+            };
+        }
+
         if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && StartsWithDisks(configuration))
         {
             return $"{name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.";
         }
 
+        // A disk that isn't there doesn't say which of MITS's controllers it is for, but it isn't North Star's.
         if (choice.Option == "diskController"
-            && Text(configuration["machine"]) == "altair"
-            && StartsWithDisks(configuration)
-            && !Equals(value, Implied(choice, configuration)))
+            && Equals(value, AltairDebugTarget.NorthStar)
+            && configuration["disks"] is JsonArray named
+            && named.Any(disk => Text(disk) is not null)
+            && !StartsWithNorthStarDisk(configuration))
         {
-            return StartsWithNorthStarDisk(configuration)
-                ? $"{name} starts with a North Star disk, so it keeps the North Star MDS-A."
-                : $"{name} starts with an 88-DCDD's disk, so it keeps the 88-DCDD.";
+            return $"{name} starts with a disk of MITS's, which the North Star MDS-A doesn't take.";
         }
 
         if (choice.Option == "diskDrives" && value is int drives && Implied(choice, configuration) is int needed && drives < needed)
@@ -1527,7 +1543,8 @@ internal static class MachineCatalog
     ///  Gets a launch configuration without the start files it names that are gone: its disk image, disks, tapes,
     ///  cartridge and executable, as Start Machine or a launch puts them there, given as full paths. A gone disk
     ///  leaves its drive empty and an Apple II's <c>diskImage</c> its card, as <see cref="OffMachine"/> leaves out a
-    ///  journal's gone images; any other gone file, an executable with the drive it would have made, is left out.
+    ///  journal's gone images; any other gone file, an executable with the drive it would have made, is left out,
+    ///  and with a gone cartridge the options for its board and RAM.
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="problems">Where to say which files are gone.</param>
@@ -1552,6 +1569,15 @@ internal static class MachineCatalog
         {
             if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
             without.Remove(option);
+        }
+
+        // A TI-99/4A's or MSX's options for the launch's own cartridge are for nothing without it.
+        if (configuration["cartridge"] is not null
+            && without["cartridge"] is null
+            && without[LaunchMedia.LaunchCartridge] is null)
+        {
+            without.Remove("cartridgeBoard");
+            without.Remove("cartridgeRam");
         }
 
         // A disk still named, as an Atari's first beside its executable, is the build's to refuse.
@@ -1759,7 +1785,7 @@ internal static class MachineCatalog
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which
-    ///  for an Altair's North Star disk is North Star's, a
+    ///  for an Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a
     ///  TI-99/4A's P-Code card its memory expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the
     ///  upper one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge
     ///  takes BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns
@@ -1769,7 +1795,16 @@ internal static class MachineCatalog
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
         if (BringsHardDiskController(choice, configuration)) { return HardDiskController; }
-        if (choice.Option == "diskController" && StartsWithNorthStarDisk(configuration)) { return NorthStar; }
+        if (choice.Option == "diskController" && StartsWithMinidisk(configuration))
+        {
+            return AltairDebugTarget.Minidisk;
+        }
+
+        if (choice.Option == "diskController" && StartsWithNorthStarDisk(configuration))
+        {
+            return AltairDebugTarget.NorthStar;
+        }
+
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
@@ -1803,6 +1838,11 @@ internal static class MachineCatalog
         choice.Option == "diskController"
             && choice.Values.Any(value => Equals(value.Value, HardDiskController))
             && configuration["hardDisks"] is JsonArray { Count: > 0 };
+
+    // Whether an Altair's first disk is one for the 88-MDS, which the debug host then fits.
+    private static bool StartsWithMinidisk(JsonObject configuration) => Text(configuration["machine"]) == "altair"
+        && configuration["disks"] is JsonArray disks
+        && Text(AltairDebugTarget.ImpliedController(disks)) == AltairDebugTarget.Minidisk;
 
     // Whether a TI-99/4A has the P-Code card, which works only with the memory expansion and brings it.
     private static bool HasPcodeCard(JsonObject configuration) =>

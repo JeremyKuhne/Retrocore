@@ -3,7 +3,8 @@
 The shared contract is in [`Retrocore.Core`](../src/Retrocore.Core/Machines/Devices). It is separate from mutable
 media: a cartridge is ROM-only, always write-protected and never changed as media. It has no save or record formats,
 save-back, journal or Undo; it does not implement or require `IMedium`. A machine can still own volatile board state,
-but that state is not persisted by this contract.
+but that state is not persisted by this contract: the MSX host keeps a cartridge's battery-backed RAM in the launch's
+`cartridgeRam` file.
 
 `IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, MSX, Atari ST, direct CoCo and
 the 8-bit Atari's left slot; `rightCartridge` for its right slot; `multiPakSlot1` through `multiPakSlot4` for CoCo's

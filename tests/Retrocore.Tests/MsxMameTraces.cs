@@ -41,7 +41,8 @@ internal static class MsxMameTraces
     }
 
     /// <summary>
-    ///  Loads the first image of a program from one of MAME's software lists, or ends the test inconclusive without it.
+    ///  Loads a program's image, its chips' one after another, from one of MAME's software lists, or ends the test
+    ///  inconclusive without it.
     /// </summary>
     /// <param name="list">The list, <c>msx1_cart</c> or <c>msx1_cass</c>.</param>
     /// <param name="name">The program's name, which is its zip's.</param>
@@ -55,11 +56,17 @@ internal static class MsxMameTraces
             Assert.Inconclusive($"Set RETROCORE_MSX_MEDIA to a folder with MAME's {list} software list.");
         }
 
-        // A clone's image is in a folder of its own.
+        // A clone's image is in a folder of its own. R-Type's is on two chips, the larger first.
         using ZipArchive zip = ZipFile.OpenRead(path);
-        using Stream stream = zip.Entries.First(entry => !entry.FullName.Contains('/')).Open();
         using MemoryStream image = new();
-        stream.CopyTo(image);
+        foreach (ZipArchiveEntry chip in zip.Entries
+            .Where(entry => !entry.FullName.Contains('/'))
+            .OrderByDescending(entry => entry.Length))
+        {
+            using Stream stream = chip.Open();
+            stream.CopyTo(image);
+        }
+
         return image.ToArray();
     }
 
@@ -99,9 +106,9 @@ internal static class MsxMameTraces
     ///  Runs MAME's SVI-728 from power-on and takes its screen.
     /// </summary>
     /// <param name="seconds">The emulated seconds to run.</param>
-    /// <param name="cartridge">The cartridge's image, or null for none.</param>
+    /// <param name="cartridge">The cartridge's name in MAME's <c>msx1_cart</c> list, or null for none.</param>
     /// <returns>The screen.</returns>
-    public static PngImage Screen(double seconds, byte[]? cartridge = null) =>
+    public static PngImage Screen(double seconds, string? cartridge = null) =>
         Run(
             seconds,
             snapshot: true,
@@ -140,11 +147,31 @@ internal static class MsxMameTraces
         return rows;
     }
 
+    // The folder with MAME's software lists: beside its program, or where Linux packages keep it.
+    private static string HashFolder()
+    {
+        string? beside = Path.GetDirectoryName(ColecoMameTraces.Mame);
+        string[] folders = [Path.Join(beside, "hash"), "/usr/share/games/mame/hash"];
+        if (folders.FirstOrDefault(folder => File.Exists(Path.Join(folder, "msx1_cart.xml"))) is { } found)
+        {
+            return found;
+        }
+
+        Assert.Inconclusive("MAME's hash/msx1_cart.xml is missing.");
+        return "";
+    }
+
     // Runs MAME in a folder of its own and reads what it left there.
-    private static T Run<T>(double seconds, bool snapshot, byte[]? cartridge, Func<string, T> read)
+    private static T Run<T>(double seconds, bool snapshot, string? cartridge, Func<string, T> read)
     {
         string roms = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS")
             ?? throw new InvalidOperationException("RETROCORE_MSX_ROMS is not set.");
+
+        // A list's name for a cartridge says which board it is on; MAME finds its image on the same path.
+        if (cartridge is not null)
+        {
+            roms += ";" + Path.Join(Environment.GetEnvironmentVariable("RETROCORE_MSX_MEDIA"), "msx1_cart");
+        }
 
         string work = System.IO.Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
@@ -168,10 +195,10 @@ internal static class MsxMameTraces
             foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
             if (cartridge is not null)
             {
-                string image = Path.Join(work, "cartridge.rom");
-                File.WriteAllBytes(image, cartridge);
                 start.ArgumentList.Add("-cart");
-                start.ArgumentList.Add(image);
+                start.ArgumentList.Add(cartridge);
+                start.ArgumentList.Add("-hashpath");
+                start.ArgumentList.Add(HashFolder());
             }
 
             start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);

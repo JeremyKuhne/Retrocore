@@ -94,12 +94,12 @@ public sealed class AltairDiskTests
 
         Action text = () => Roms("""{ "proms": "dbl" }""");
         text.Should().Throw<ArgumentException>("proms is a list");
-        Action other = () => Roms("""{ "proms": ["hdbl"] }""");
-        other.Should().Throw<ArgumentException>();
+        Action other = () => Roms("""{ "proms": ["turmon"] }""");
+        other.Should().Throw<ArgumentException>().WithMessage("proms lists dbl, mdbl, dbl33, mbl and hdbl.");
         Action number = () => Roms("""{ "proms": [1] }""");
         number.Should().Throw<ArgumentException>();
-        Action boot = () => Roms("""{ "startProm": "hdbl" }""");
-        boot.Should().Throw<ArgumentException>().WithMessage("startProm must be auto, dbl or mbl.");
+        Action boot = () => Roms("""{ "startProm": "turmon" }""");
+        boot.Should().Throw<ArgumentException>().WithMessage("startProm must be auto, dbl, mdbl, dbl33, mbl or hdbl.");
     }
 
     /// <summary>
@@ -464,7 +464,7 @@ public sealed class AltairDiskTests
     public void DiskActivityExpiresWithTheHeadStillLoaded()
     {
         AltairMachine machine = Machine();
-        AltairDiskController disk = machine.Bus.Disk ?? throw new AssertFailedException("No disk controller.");
+        AltairFloppyController disk = machine.Bus.Disk ?? throw new AssertFailedException("No disk controller.");
         MediaSpeedPolicy speed = new(new AltairDebugTarget(machine));
         speed.Accelerated.Should().BeFalse();
         machine.Bus.Out(Status, 0);
@@ -576,7 +576,7 @@ public sealed class AltairDiskTests
     public void SectorsInterruptWhenEnabled()
     {
         AltairMachine machine = Machine();
-        AltairDiskController disk = machine.Bus.Disk ?? throw new AssertFailedException("No disk controller.");
+        AltairFloppyController disk = machine.Bus.Disk ?? throw new AssertFailedException("No disk controller.");
 
         // LXI SP,$2000, then EI / HLT / JMP $0003.
         byte[] program = [0x31, 0x00, 0x20, 0xFB, 0x76, 0xC3, 0x03, 0x00];
@@ -1168,8 +1168,8 @@ public sealed class AltairDiskTests
         EncodedImage encoded = codec.Encode(disk.Snapshot());
         encoded.IsLossless.Should().BeTrue();
         encoded.Bytes.Should().Equal(image);
-        Action wrong = () => AltairDisk.Load(new byte[76_720]);
-        wrong.Should().Throw<InvalidDataException>("a Minidisk image is not an 8-inch disk");
+        Action wrong = () => AltairDisk.Load(new byte[76_721]);
+        wrong.Should().Throw<InvalidDataException>().WithMessage("An Altair disk image is 337,568 bytes for * trailer, not 76,721.");
         Action foreign = () => codec.Encode(new MediumSnapshot("woz2", 0, WriteProtected: false, Array.Empty<byte>()));
         foreign.Should().Throw<ArgumentException>();
     }
@@ -1344,7 +1344,13 @@ public sealed class AltairDiskTests
     internal static string Screen(AltairMachine machine) =>
         string.Join("\n", Enumerable.Range(0, AltairTerminal.Rows).Select(row => machine.Terminal.Line(row).TrimEnd()));
 
-    private static byte[] Fixture(string name, string? folder)
+    /// <summary>
+    ///  Gets an Altair file from a folder, or makes the test inconclusive without it.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <param name="folder">The folder, or null for the disk files'.</param>
+    /// <returns>Its bytes.</returns>
+    internal static byte[] Fixture(string name, string? folder)
     {
         // The folder given when it holds the file, else the disk files' folder.
         string path = Path.Join(folder ?? "", name);

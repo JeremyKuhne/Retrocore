@@ -7,13 +7,11 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  The MSX's ROM-only cartridge slot, including a distinct debugger overlay. The bus reads the shared slot's
+///  The MSX's cartridge slot, including a distinct debugger overlay. The bus reads the shared slot's
 ///  cartridge.
 /// </summary>
 internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
 {
-    private const string StandardBoard = "standard";
-
     private readonly Lock _lock = new();
     private CartridgeSlot<MsxCartridge> _state = State(initial: null);
     private volatile MsxCartridge? _current;
@@ -132,7 +130,8 @@ internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
         {
             if (mount.Board is null)
             {
-                mount = new(mount.Cartridge, mount.Label, mount.Format, StandardBoard, mount.Source, mount.SourceHash);
+                string board = BoardOf(mount.Cartridge);
+                mount = new(mount.Cartridge, mount.Label, mount.Format, board, mount.Source, mount.SourceHash);
             }
 
             _state = State(mount);
@@ -148,7 +147,7 @@ internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
     {
         lock (_lock)
         {
-            _state.Insert(cartridge, "loaded program", "ROM", StandardBoard, "overlay");
+            _state.Insert(cartridge, "loaded program", "ROM", BoardOf(cartridge), "overlay");
             _current = cartridge;
         }
     }
@@ -163,7 +162,7 @@ internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
         {
             if (ReferenceEquals(_state.Cartridge, cartridge)) { return; }
             if (cartridge is null) { _state.Eject(); }
-            else { _state.Insert(cartridge, "Cartridge", "ROM", StandardBoard); }
+            else { _state.Insert(cartridge, "Cartridge", "ROM", BoardOf(cartridge)); }
             _current = cartridge;
         }
     }
@@ -179,7 +178,7 @@ internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
     {
         lock (_lock)
         {
-            _state.Insert(cartridge, label, format, board ?? StandardBoard, source, sourceHash);
+            _state.Insert(cartridge, label, format, board ?? BoardOf(cartridge), source, sourceHash);
             _current = cartridge;
         }
     }
@@ -206,6 +205,8 @@ internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
     {
         lock (_lock) { _state.AcknowledgeReset(mountGeneration); }
     }
+
+    private static string BoardOf(MsxCartridge cartridge) => MsxCartridgeBoards.NameOf(cartridge.Board);
 
     private static CartridgeSlot<MsxCartridge> State(CartridgeMount<MsxCartridge>? initial) => new(
         CartridgeSlotIds.Cartridge,

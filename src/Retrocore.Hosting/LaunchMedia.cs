@@ -26,6 +26,12 @@ internal static class LaunchMedia
     private const string BlockController = "blockController";
 
     /// <summary>
+    ///  The option that names the launch's own cartridge, which <c>cartridgeBoard</c> and <c>cartridgeRam</c> are for,
+    ///  in a restored session whose slot has another or none.
+    /// </summary>
+    internal const string LaunchCartridge = "launchCartridge";
+
+    /// <summary>
     ///  Gets how paths compare as files do on this system: without case on Windows and macOS, by case elsewhere.
     /// </summary>
     internal static StringComparison PathComparison { get; } = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
@@ -296,6 +302,17 @@ internal static class LaunchMedia
                     || (!DiskController(configuration) && configuration.Bool("rs232Pak") != true))
                 && Cartridge(media[CartridgeSlotIds.Cartridge], out JsonNode? value))
             {
+                // The MSX's board and RAM file are the launch's cartridge's, which may come back.
+                // A launch without one has no use for a board.
+                if (machine == "msx" && configuration[LaunchCartridge] is null)
+                {
+                    if (configuration.FullPath("cartridge") is not { } launched) { moved.Remove("cartridgeBoard"); }
+                    else if (!string.Equals((value as JsonObject)?.String("path"), launched, PathComparison))
+                    {
+                        moved[LaunchCartridge] = launched;
+                    }
+                }
+
                 if (value is null) { moved.Remove("cartridge"); }
                 else if (value is JsonObject pack)
                 {

@@ -726,6 +726,12 @@ internal static partial class MediaActions
             Trs80Model100Tape => new Trs80Model100TapeCodec(),
             WaveTape when extension.TrimStart('.').Equals(WaveTapeCodec.Name, StringComparison.OrdinalIgnoreCase) => new WaveTapeCodec(),
             WaveTape => null,
+            RecordedDisk35 recorded when RecordedDisk35Codec.For(extension, recorded.Format) is { } codec => codec,
+            RecordedDisk35 => device is MacFloppyDrive ? DiskCopyCodec.For(extension) : BlockImageCodec.For(extension),
+            DiskCopyImage sectors when RecordedDisk35Codec.For(
+                extension,
+                sectors.Sides == 1 ? Disk35Format.Gcr400 : Disk35Format.Gcr800) is { } codec => codec,
+            Disk35Disk blocks when RecordedDisk35Codec.For(extension, blocks.Format) is { } codec => codec,
             // The Lisa's software needs the tags, which only a DiskCopy image keeps.
             DiskCopyImage => DiskCopyCodec.For(extension) is { } codec && (!codec.IsRaw || device is MacFloppyDrive)
                 ? codec

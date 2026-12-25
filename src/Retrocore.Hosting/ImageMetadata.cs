@@ -11,7 +11,7 @@ using Retrocore.Media;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What an image says of itself, for a library: a WOZ's <c>META</c> and <c>INFO</c> chunks, a 2MG's comment and
+///  What an image says of itself, for a library: a WOZ's <c>META</c> and <c>INFO</c> chunks, a MOOF's <c>META</c>, a 2MG's comment and
 ///  creator, and the file system and volume a disk's catalog gives. It reads the image's bytes and never writes them.
 /// </summary>
 /// <remarks>
@@ -71,6 +71,10 @@ internal static partial class ImageMetadata
             {
                 ReadWoz(image, metadata);
             }
+            else if (RecordedDisk35.IsImage(image))
+            {
+                ReadMoof(image, metadata);
+            }
             else if (TwoImgContainer.IsTwoImg(image))
             {
                 ReadTwoImg(image, metadata);
@@ -114,7 +118,7 @@ internal static partial class ImageMetadata
         return null;
     }
 
-    // A WOZ's INFO and META chunks, and the catalog of a 5.25-inch disk's sectors.
+    // A WOZ's INFO and META chunks, and the catalog of its disk's sectors.
     private static void ReadWoz(byte[] image, JsonObject metadata)
     {
         ReadOnlySpan<byte> info = default;
@@ -147,18 +151,41 @@ internal static partial class ImageMetadata
                 Hardware(metadata, machines, memory == 0 ? null : memory, overwrite: false);
             }
 
-            // A 5.25-inch disk's sectors, read as a drive would, for its catalog.
-            if (info[1] == 1)
+            // The disk's sectors, read as a drive would, for its catalog.
+            if (info[1] is 1 or 2)
             {
                 try
                 {
-                    ReadCatalog(WozDisk.Load(image), metadata);
+                    if (info[1] == 1)
+                    {
+                        ReadCatalog(WozDisk.Load(image), metadata);
+                    }
+                    else
+                    {
+                        ReadCatalog(RecordedSectors35.Read(RecordedDisk35.Load(image)).Data, proDosOrder: true, metadata);
+                    }
                 }
                 catch (Exception exception) when (exception is InvalidDataException or NotSupportedException)
                 {
                     // A disk whose tracks do not read as sectors, as a protected one, has no catalog to read.
                 }
             }
+        }
+    }
+
+    // A MOOF's META chunk.
+    private static void ReadMoof(byte[] image, JsonObject metadata)
+    {
+        for (int offset = 12; image.Length - offset >= 8;)
+        {
+            uint length = BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(offset + 4));
+            if (length > image.Length - offset - 8) { break; }
+            if (image.AsSpan(offset, 4).SequenceEqual("META"u8))
+            {
+                ReadMeta(image.AsSpan(offset + 8, (int)length), metadata);
+            }
+
+            offset += 8 + (int)length;
         }
     }
 
@@ -178,7 +205,7 @@ internal static partial class ImageMetadata
                 case "title" or "subtitle" or "publisher" or "version" or "language" or "notes" or "side":
                     metadata[key] = value;
                     break;
-                case "side_name":
+                case "side_name" or "disk_name":
                     metadata["sideName"] = value;
                     break;
                 case "developer":
@@ -187,6 +214,9 @@ internal static partial class ImageMetadata
                 case "copyright":
                     metadata[key] = value;
                     if (YearOf(value) is { } year) { metadata["year"] = year; }
+                    break;
+                case "disk_number":
+                    metadata["side"] = value;
                     break;
                 case "requires_machine":
                     List<string> machines = [.. value.Split('|').Select(machine => MachineOf(machine.Trim())).OfType<string>()];

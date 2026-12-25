@@ -1095,7 +1095,7 @@ const ti99Pcode: MachineChoice = {
         { label: "None", detail: "The console's own title screen and TI BASIC", value: false },
         {
             label: "P-Code card",
-            detail: "The UCSD p-System, with the 32K memory expansion, from MAME's ti99_pcode set",
+            detail: "The UCSD p-System, with the 32K memory expansion",
             value: true
         }
     ],

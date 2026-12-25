@@ -147,8 +147,9 @@ internal sealed class MachineControls : StackPanel
         MachineHost host = _session.Host;
         _power.Show(host.Running, host.Paused);
 
-        // Built again for another machine, or when a card changes what this one offers, as adding a Mockingboard does.
-        string builtFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}";
+        // Built again for another machine, or when what this one offers changes, as adding a
+        // Mockingboard does, or as the machine's first frame shows whether a beam draws its picture.
+        string builtFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}|{_window.Screen.HasBeam}";
         if (_builtFor != builtFor)
         {
             _builtFor = builtFor;
@@ -357,14 +358,31 @@ internal sealed class MachineControls : StackPanel
     private void BuildDisplay(MachineHost host)
     {
         StackPanel panel = Panel("Display");
-        ComboBox scale = Options.Choice(["Sharp", "Fit"], _window.Screen.Sharp ? 0 : 1);
+        ComboBox scale = Options.Choice(["Sharp", "Fit", "Authentic"], (int)_window.Screen.Scaling);
         scale.SelectionChanged += (_, _) =>
         {
-            _window.Screen.Sharp = scale.SelectedIndex == 0;
+            _settings.Scaling = _window.Screen.Scaling = (PictureScaling)Math.Max(0, scale.SelectedIndex);
+            _settings.Save();
             _window.Screen.InvalidateVisual();
         };
 
-        panel.Children.Add(Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window."));
+        panel.Children.Add(Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window. Authentic is the picture's original shape on a period screen, as large as fits with even scan lines."));
+        if (_window.Screen.HasBeam)
+        {
+            string machine = host.KeyMapName;
+            ComboBox effect = Options.Choice(["None", "Scanlines"], _settings.ScanLines.Contains(machine) ? 1 : 0);
+            effect.SelectionChanged += (_, _) =>
+            {
+                if (effect.SelectedIndex == 1) { _settings.ScanLines.Add(machine); }
+                else { _settings.ScanLines.Remove(machine); }
+
+                _settings.Save();
+                _window.Screen.InvalidateVisual();
+            };
+
+            panel.Children.Add(Row("Effect", effect, "Scanlines darkens the gaps between lines, as a period screen shows them. Kept for each kind of machine."));
+        }
+
         IReadOnlyList<string> screens = host.Screens;
         if (screens.Count > 1)
         {

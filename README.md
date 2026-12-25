@@ -113,6 +113,8 @@ its built-in parts, and with its speed, sound and display in the status bar. Its
 the window; with a machine running, it asks whether to insert the file in one of that machine's drives instead.
 The machine's floppy drives, or its tape drives if it has none, are icons in the activity bar: click one to insert an
 image, or drop an image on it.
+The display button in the status bar scales the picture: **Sharp** by whole pixels, **Fit** to the window, or
+**Authentic**, the shape it had on a period monitor. **Effect** there adds **Scanlines**, kept for each kind of machine.
 **Start Machine** starts a machine as it is or with a file of the machine's formats. To run it:
 
 ```powershell

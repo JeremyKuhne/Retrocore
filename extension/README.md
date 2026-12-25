@@ -183,9 +183,9 @@ Myarc's Hard and Floppy Disk Controller, with MAME's `ti99_hfdc` set or the SDK'
 serial ports RS232/1 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech`
 plugs in the Speech Synthesizer, with MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in
 `romDirectory` or its `ti99_speech` or `ti99_4a` folder, or else the SDK's build of them. A launch's `pcodeCard` puts TI's P-Code card in the box, with
-the 32K of memory it needs, given MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder: the
-console then starts the UCSD p-System at power-up in place of its title screen. The debugger's Pascal thread steps its
-p-code ([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)). A launch's `cartridge` and `cartridgeGroms` plug in a
+the 32K of memory it needs, with MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder, or else
+the SDK's build of it: the console then starts the UCSD p-System at power-up in place of its title screen. The
+debugger's Pascal thread steps its p-code ([Pascal.md](../docs/Pascal.md#the-ti-994as-p-system)). A launch's `cartridge` and `cartridgeGroms` plug in a
 cartridge from images of its ROM (from `>6000`) and GROMs (from `G>6000`, 8 KB of space per GROM), or `cartridge` alone
 from a `.rpk` package, whose layout names its board: the standard one; the paged one, whose two banks of up to 8 KB a
 write to `>6000` or `>6002` selects, as Extended BASIC's; Mini Memory's; DataBioTics' SUPER SPACE II (`super`), 32 KB of

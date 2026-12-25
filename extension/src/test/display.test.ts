@@ -1591,7 +1591,7 @@ test("a held keypad direction stays down as a machine's frames arrive with its j
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
     } });
     frame();
-    (byId.get("c64-joystick") as Element).dispatch("click");
+    (byId.get("joystick") as Element).dispatch("click");
     screen.dispatch("keydown", { key: "8", code: "Numpad8" });
     frame();
     posted.splice(0);

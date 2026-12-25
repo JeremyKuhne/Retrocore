@@ -257,20 +257,29 @@ public class I8086CoreTests
     }
 
     /// <summary>
-    ///  A halted processor gives up the bus, also after a <c>LOCK</c> prefix.
+    ///  A halted processor gives up the bus, but not after a <c>LOCK</c> prefix (iAPX 86/88 User's Manual, 1985, on
+    ///  LOCK).
     /// </summary>
     [TestMethod]
-    public void HoldTakesTheBusFromLockedHalt()
+    public void HoldTakesTheBusFromHalt()
     {
-        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0xF0, 0xF4);
+        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0xF4);
         cpu.Run(50);
         cpu.IsHalted.Should().BeTrue();
         cpu.Signals = I8086Signals.Hold;
         Clocks(cpu, 3).Should().Be("Idle Idle Idle+");
+
+        cpu = Create(I8086Model.I8088, 0xF0, 0xF4);
+        cpu.Run(50);
+        cpu.IsHalted.Should().BeTrue();
+        cpu.Signals = I8086Signals.Hold;
+        cpu.Run(50);
+        cpu.IsHoldAcknowledged.Should().BeFalse();
     }
 
     /// <summary>
-    ///  RESET ends HLDA, and a HOLD that lasts longer has the bus again before the first fetch.
+    ///  RESET ends HLDA, and a HOLD that lasts longer has the bus again before the first fetch, but not one that ends
+    ///  with it.
     /// </summary>
     [TestMethod]
     public void HoldComesBeforeTheFetchAfterReset()
@@ -282,10 +291,43 @@ public class I8086CoreTests
         Clocks(cpu, 4).Should().Be("Idle Idle Idle Idle");
         cpu.Bus.ClearCycles();
         cpu.Signals = I8086Signals.Hold;
-        Clocks(cpu, 4).Should().Be("Idle Idle+ Idle+ Idle+");
+        Clocks(cpu, 4).Should().Be("Idle Idle Idle+ Idle+");
         cpu.Signals = I8086Signals.None;
         Clocks(cpu, 7).Should().Be("Idle+ Idle+ Idle Idle T1 T2 T3");
         cpu.Bus.Cycles.Should().ContainSingle().Which.Address.Should().Be(0xF_FFF0);
+
+        cpu.Signals = I8086Signals.Hold | I8086Signals.Reset;
+        cpu.Run(4);
+        cpu.Signals = I8086Signals.None;
+        Clocks(cpu, 4).Should().Be("T1 T2 T3 T4");
+    }
+
+    /// <summary>
+    ///  A new address set just after HOLD goes low fetches no sooner than the bus comes back.
+    /// </summary>
+    /// <param name="clocks">The clocks between HOLD going low and the new address.</param>
+    /// <param name="states">The bus after it.</param>
+    [TestMethod]
+    [DataRow(1, "Idle+ Idle Idle T1")]
+    [DataRow(2, "Idle Idle T1 T2")]
+    public void NewAddressWaitsForTheBus(int clocks, string states)
+    {
+        for (int delay = 0; delay < 20; delay++)
+        {
+            // MUL BL and NOPs, each a boundary; one of the delays puts one where it is needed.
+            I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0xF6, 0xE3, 0x90, 0x90, 0x90, 0x90);
+            while (cpu.Bus.Cycles.Count < 4) { cpu.StepCycle(); }
+            cpu.Signals = I8086Signals.Hold;
+            cpu.Run(60 + (ulong)delay);
+            cpu.Signals = I8086Signals.None;
+            cpu.Run((ulong)clocks);
+            if (!cpu.IsInstructionBoundary) { continue; }
+            cpu.Registers = cpu.Registers with { IP = 0x0200 };
+            Clocks(cpu, 4).Should().Be(states);
+            return;
+        }
+
+        Assert.Fail("No instruction ended in time.");
     }
 
     // Each clock's bus state, with a + when HLDA is high.

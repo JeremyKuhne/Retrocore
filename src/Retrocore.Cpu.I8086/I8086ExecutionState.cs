@@ -143,6 +143,11 @@ internal struct I8086ExecutionState
     internal byte HoldDelay;
 
     /// <summary>
+    ///  Whether the next clock is the first after RESET, in which HOLD comes before the first fetch.
+    /// </summary>
+    internal bool LeavingReset;
+
+    /// <summary>
     ///  Whether prefetching is suspended.
     /// </summary>
     internal bool Suspended;

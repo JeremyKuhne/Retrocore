@@ -283,11 +283,12 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         SampleSignals();
         if ((_state.SampledSignals & I8086Signals.Reset) != 0)
         {
-            ResetHold();
+            _state.LeavingReset = true;
             return;
         }
 
         if (_state.HoldDelay != 0 && --_state.HoldDelay == 0) { _state.HoldAcknowledged = _state.Held; }
+        if (_state.LeavingReset) { LeaveReset(); }
         AdvanceBus();
         RunExecution();
         ScheduleBus();
@@ -392,16 +393,20 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.Segments[SS] = 0;
         _state.Segments[DS] = 0;
         _state.Flags = I8086Flags.None;
+        _state.Held = false;
+        _state.HoldAcknowledged = false;
+        _state.HoldDelay = 0;
+        _state.LeavingReset = true;
         BeginAt(0);
-        ResetHold();
     }
 
-    // RESET ends HLDA, and a HOLD that is there when it goes away has the bus before the first fetch.
-    private void ResetHold()
+    // A HOLD that is there as soon as RESET ends has the bus before the first fetch.
+    private void LeaveReset()
     {
-        _state.HoldAcknowledged = false;
-        _state.Held = (_state.Signals & I8086Signals.Hold) != 0;
-        _state.HoldDelay = (byte)(_state.Held ? 2 : 0);
+        _state.LeavingReset = false;
+        if ((_state.SampledSignals & I8086Signals.Hold) == 0) { return; }
+        _state.Held = true;
+        _state.HoldDelay = 2;
     }
 
     // Whether only a change of the inputs, or an interrupt already asked for, gets the processor going.
@@ -435,7 +440,9 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.IdleClocks = 2;
         _state.WaitClocks = 0;
         _state.NextCycle = I8086BusCycle.Fetch;
-        _state.NextDelay = 1;
+
+        // The bus comes back two clocks after HLDA goes low.
+        _state.NextDelay = (byte)(_state.Held || _state.HoldDelay == 0 ? 1 : _state.HoldDelay + 2);
         _state.FetchSegment = _state.Segments[CS];
         _state.Suspended = false;
         _state.Request = I8086BusCycle.None;

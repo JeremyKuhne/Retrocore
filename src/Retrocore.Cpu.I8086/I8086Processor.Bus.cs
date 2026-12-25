@@ -37,7 +37,7 @@ public sealed partial class I8086Processor<TBus>
                 EndRead();
                 return;
             default:
-                // Only a new address makes a fetch due while HOLD has the bus; it waits.
+                // What a new address or RESET makes due while HOLD has the bus waits.
                 if (_state.NextCycle != I8086BusCycle.None && !_state.Held && --_state.NextDelay == 0)
                 {
                     BeginCycle();
@@ -137,12 +137,13 @@ public sealed partial class I8086Processor<TBus>
         }
     }
 
-    // Whether HOLD keeps another bus cycle from being scheduled: not in a locked instruction, an interrupt acknowledge or
+    // Whether HOLD keeps another bus cycle from being scheduled: not in a locked instruction, which HLT is until an
+    // interrupt, an interrupt acknowledge or
     // the middle of a word.
     private bool IsHoldDue =>
         (_state.SampledSignals & I8086Signals.Hold) != 0
             && _state.NextCycle == I8086BusCycle.None
-            && (!_state.Locked || IsHalted)
+            && !_state.Locked
             && !_state.RequestSecondByte;
 
     // Gives the bus to HOLD, or takes it back, and reports whether HOLD has it. HLDA follows either by two clocks.

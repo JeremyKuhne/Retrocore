@@ -62,7 +62,10 @@ public sealed class DeletedFileTests
             back.Read(gone).Should().Equal(before.Read(gone), kind.Id);
             VolumeCheck.Check(back).Should().BeEmpty(kind.Id);
             back.Deleted().Should().BeEmpty();
-            SameSectors(back, before);
+
+            // The Lisa counts how often a file's number was used, which stays.
+            if (!kind.Id.StartsWith("lisa", StringComparison.Ordinal)) { SameSectors(back, before); }
+
             back.Invoking(volume => volume.Recover(file)).Should().Throw<IOException>("it is there again");
 
             // Another file takes its room, but on an Adam's disks only once there is no other.

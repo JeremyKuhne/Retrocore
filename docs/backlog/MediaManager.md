@@ -197,8 +197,8 @@ Each phase is one or more pull requests, with its command-line form.
 | 8. Everything else | Commodore, Acorn, Atari, Adam, TI-99 and Portable Disk Drive writing and tapes (Commodore's 1541, 1571, 1581, 4040, 2040, 8050 and 8250 disks, Acorn's DFS and ADFS disks, Atari's DOS 2.0, DOS 2.5 and MyDOS disks, the Adam's EOS disks and Data Packs, and the TI-99/4A's floppy and hard disks and the Portable Disk Drive's disks are built); the VS Code view (built) | As phases 1 to 6, for each system |
 
 The Macintosh's MFS and HFS volumes have all of it.
-The Alto's volumes, on Diablo and Trident packs, are built too. A Lisa's ProFile images are read, converted, made and
-changed by their sectors. Lisa and Lilith volumes arrive with those machines' own plans, through the same interface.
+The Alto's volumes, on Diablo and Trident packs, are built too, and the Lisa's, on floppies and ProFiles. Lilith volumes
+arrive with that machine's own plan, through the same interface.
 
 Test disks are built in code, and real ones stay outside the repository, as the ROM dumps do. The main check is the
 emulator: the original DOS must list, load, save to and delete from the images we write. Random sequences of edits must

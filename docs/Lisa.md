@@ -89,7 +89,8 @@ crash as other machines' disks are. When a program ejects the floppy disk with t
 disk is kept, as `ejected`, until a `save`, `insertAgain` or `discard` names it (see [Devices](Devices.md)).
 
 Outside the machine, [`retrocore media`](DiskImages.md) makes an empty ProFile (`blank-profile`), converts one between the
-two kinds of image, and reads and writes its blocks with their tags.
+two kinds of image, and reads and writes its blocks with their tags. It also lists, copies, changes, checks and recovers
+the files of the Office System's and Workshop's floppies and ProFiles, and makes new ones (`lisa`, `lisa-hd`).
 
 **New Blank Image...** on the Lisa's ProFile or floppy row in **Drives** creates and inserts a blank image, whether the
 machine is on or off. If it is off, the image is in the drive on the next start. For the ProFile, pick 5 MB, 10 MB,
@@ -205,5 +206,8 @@ No software seen needs these:
   both sides of MacWorks Plus's 800K installer disk.
 - **The ProFile.** `LisaProFileTests` follow the boot ROM driver's handshakes and boot from the drive. A whole install
   of the Office System from its five floppies, and its start to the desktop, were run by hand.
+- **Disk files.** `LisaWorkshopTests` starts the Workshop 3.0 from a ProFile that Retrocore added a file to. Its File
+  Manager repairs a floppy that Retrocore made, copies files on it and to the ProFile, and deletes some, and the floppy
+  is whole after it.
 - **MacWorks.** MacWorks XL 3.0 and the 1984 MacWorks start the Finder (`MacWorksStartsTheFinder`), and MacWorks Plus
   1.1h starts System 6's from the 800K drive (`MacWorksPlusStartsTheFinderFromAn800KDisk`).

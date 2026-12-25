@@ -254,7 +254,7 @@ public class I8086CoreTests
     }
 
     /// <summary>
-    ///  NMI takes vector 2 though IF is clear, and once however long it stays high.
+    ///  NMI takes vector 2 though IF is clear, and not again while it stays high.
     /// </summary>
     [TestMethod]
     public void NmiIsTakenOncePerEdge()

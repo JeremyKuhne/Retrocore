@@ -124,7 +124,7 @@ public class I8086ConformanceTests
             bus.Memory[(address + 1) & 0xF_FFFF] = 0;
         }
 
-        bus.Cycles.Clear();
+        bus.ClearCycles();
     }
 
     private static void RunSuite(I8086Model model, string pin, string folder)

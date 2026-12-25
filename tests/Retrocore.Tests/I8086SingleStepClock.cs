@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 /// <param name="BusCycle">The kind of bus cycle, from S2 to S0.</param>
 /// <param name="BusState">The clock's place in the bus cycle.</param>
 /// <param name="QueueOperation">What QS1 and QS0 say the clock before did with the queue.</param>
-/// <param name="QueueByte">The byte it took, if it took one.</param>
+/// <param name="QueueByte">The byte that clock took, if it took one.</param>
 internal readonly record struct I8086SingleStepClock(
     I8086Signals Signals,
     bool IsLocked,

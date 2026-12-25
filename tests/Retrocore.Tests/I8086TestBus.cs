@@ -35,6 +35,15 @@ internal sealed class I8086TestBus : ISignaledBus<uint, ushort, I8086BusAccess>
     /// </summary>
     public int WaitClocks { get; set; }
 
+    /// <summary>
+    ///  Forgets the cycles recorded and any acknowledge half done.
+    /// </summary>
+    public void ClearCycles()
+    {
+        Cycles.Clear();
+        _acknowledging = false;
+    }
+
     /// <inheritdoc/>
     public BusResponse Read(uint address, I8086BusAccess access, out ushort value)
     {

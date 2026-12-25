@@ -87,7 +87,8 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     /// <summary>
     ///  Gets whether an instruction, or a hardware interrupt, has been chosen and none of it has run. The chip takes
     ///  the next opcode from the queue in the last clock of the instruction before it, so its first byte has left the
-    ///  queue. After RESET, or once new registers move the program, it is also so until the next clock.
+    ///  queue. After RESET, or once new registers move the program, it is also so until the next clock
+    ///  that RESET doesn't hold.
     /// </summary>
     public bool IsInstructionBoundary => _state.AtBoundary;
 

@@ -354,9 +354,9 @@ internal sealed partial class AltairDebugTarget
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
-    ///  DBL's loader runs in RAM at $2C00 once it has copied itself there, which has no source map; the PROM's copy
-    ///  loop and all of MBL map to their sources. A PROM maps to its source only when the source assembles to its
-    ///  bytes, as MITS's dumps do, so other dumps get no map.
+    ///  A PROM maps to its source only when the source assembles to its bytes, as MITS's dumps do, so other dumps get no
+    ///  map. DBL's loader runs in RAM at $2C00 once it has copied itself there, so its source maps to RAM as well, for as
+    ///  long as the RAM holds it.
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
@@ -367,7 +367,14 @@ internal sealed partial class AltairDebugTarget
             if (bytes.IsEmpty || !File.Exists(source)) { continue; }
             AssemblyResult assembly = prom.Assemble(source);
             if (!assembly.Sections[0].Bytes.Span.SequenceEqual(bytes.Span)) { continue; }
-            debug.Add(new SourceMapModule(assembly, prom.Area));
+            int end = prom.Address + AltairRoms.PromSize - 1;
+            debug.Add(new SourceMapModule(assembly, prom.Area, range: (prom.Address, end)));
+
+            // Code assembled for below the PROM runs from RAM.
+            if (assembly.SourceMap.Any(entry => entry.Size > 0 && entry.RunRanges.First.Address < prom.Address))
+            {
+                debug.Add(new SourceMapModule(assembly, AltairMemoryArea.Ram, range: (0, prom.Address - 1)));
+            }
         }
     }
 

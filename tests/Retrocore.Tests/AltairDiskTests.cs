@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -279,7 +280,7 @@ public sealed class AltairDiskTests
             built.SdkProms.Should().BeTrue();
             Hash(built.Machine.Roms.Dbl.Span).Should().Be(DblHash);
             Proms(built).Should().Be("DBL at $FF00, from the SDK's sources");
-            Modules(built).Should().Be(1, "the SDK's build maps to its source");
+            Modules(built).Should().Be(2, "the SDK's build maps to its source, in the PROM and in RAM");
 
             // A dump of MITS's DBL, the bytes DblHash names, which the SDK's build is, maps to its source.
             File.WriteAllBytes(Path.Join(named, "dbl.bin"), built.Machine.Roms.Dbl.ToArray());
@@ -287,7 +288,7 @@ public sealed class AltairDiskTests
             mits.SdkProms.Should().BeFalse();
             Hash(mits.Machine.Roms.Dbl.Span).Should().Be(DblHash);
             Proms(mits).Should().Be("DBL at $FF00");
-            Modules(mits).Should().Be(1, "the source assembles to MITS's dump");
+            Modules(mits).Should().Be(2, "the source assembles to MITS's dump");
 
             // A dump of the right size is the PROM, mapped to the source only if the source assembles to it.
             byte[] halts = [.. Enumerable.Repeat((byte)0x76, AltairRoms.PromSize)];
@@ -352,6 +353,85 @@ public sealed class AltairDiskTests
             target.AddSdkModules(debug, Inputs);
             return debug.Modules.Count;
         }
+    }
+
+    // The names of DBL's disassembly (DBL41) with its values, but for the 21 that Dbl.asm's comment says it leaves out.
+    private const string DblListing = """
+        DMAADR=0000 RUNLOC=2C00 RETRIES=0010 SENSE=00FF SIO2C0=0010 SIO2T0=0011 SIO2RST=0003 SIOTXD=0001 PIOTXD=0005
+        PIO4CB0=0022 PIO4DB0=0023 DSTAT=0008 MOVEOK=0002 ENABLD=0008 TRACK0=0040 DSECTR=0009 DDATA=000A DSLCT=0008
+        DISABL=0080 DCTRL=0009 STEPIN=0001 STEPOT=0002 HDLOAD=0004 MLUP=FF08 RCODE=FF13 WAITEN=FF2F SEEK00=FF40
+        CHK00=FF4B NXTRAC=FF55 NXTSEC=FF57 RDSECT=FF59 WSECT=FF63 DWAIT=FF6F SECDON=FF85 MOVLUP=FF8C RDDONE=FFA3
+        WAITHD=FFC0 DONE=FFCE BADSEC=FFD5 SECERR=FFDB MEMERR=FFDE ERHANG=FFED CMP16=FFF8 BUFFER=FFFE STSP=0084
+        STACK=008C
+        """;
+
+    // The labels of MBL's disassembly (MBLGH).
+    private const string MblListing = """
+        SCANRAM=FE2C LEADINSKIP=FE80 STAGE2SKIP=FE88 FINDTOKEN=FE8F EOF=FE9C LINK=FEA5 LOADRECORD=FEA6 LOADREC2=FEB4
+        MERROR=FEC1 IERROR=FED7 ERREXIT=FED9 FOREVER=FEE0 TABLE1=FEEB
+        """;
+
+    /// <summary>
+    ///  Each name in the PROMs' disassemblies reaches its value in the sources. DBL's gives its loader's labels where
+    ///  the PROM holds them, $D313 above where they run, which is what the source gives.
+    /// </summary>
+    [TestMethod]
+    public void ListingNamesKeepTheirValues()
+    {
+        Check(AltairProm.Dbl, AltairSdkModules.DblSource, DblListing, 46);
+        Check(AltairProm.Mbl, AltairSdkModules.MblSource, MblListing, 13);
+
+        static void Check(AltairProm prom, string source, string listing, int count)
+        {
+            IReadOnlyDictionary<string, long> names = prom.Assemble(Path.Join(Inputs, source)).SymbolsWithHistoricalNames;
+            string[] entries = listing.Split((char[])[' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            entries.Length.Should().Be(count);
+            foreach (string entry in entries)
+            {
+                string[] parts = entry.Split('=');
+                long value = long.Parse(parts[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                bool relocated = prom == AltairProm.Dbl && (value > 0xFF13 || parts[0] is "STSP" or "STACK");
+                names.Should().ContainKey(parts[0]);
+                names[parts[0]].Should().Be(relocated ? (value - 0xD313) & 0xFFFF : value, parts[0]);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  DBL's loader maps to its source in RAM once the PROM has copied it there, and not before, and its copy loop does
+    ///  in the PROM.
+    /// </summary>
+    [TestMethod]
+    public void DblsLoaderMapsToItsSourceInRam()
+    {
+        using AltairDebugTarget target = AltairDebugTarget.Launch(new JsonObject
+        {
+            ["diskController"] = true,
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        string[] lines = File.ReadAllLines(Path.Join(Inputs, AltairSdkModules.DblSource));
+        Line(AltairBus.DblAddress).Should().Be("lxi h,LoaderImage");
+        Line(0x2C00).Should().BeNull("nothing is copied yet");
+
+        // The copy takes under 12,000 cycles, and with no disk the loader waits for the drive.
+        target.Machine.Run(20_000);
+        target.ProgramCounter.Should().BeInRange(0x2C1C, 0x2C25);
+        Line(0x2C00).Should().StartWith("di ");
+        Line((uint)debug.Resolve("WaitForDrive", target)).Should().Be("xra a");
+        Line(target.ProgramCounter).Should().NotBeNull();
+        debug.Label(target, 0x2CE5).Should().Be("Compare");
+
+        // A program that is loaded over it is not the loader.
+        target.Machine.Bus.Write(0x2C00, 0x76);
+        Line(0x2C00).Should().BeNull();
+
+        string? Line(uint address) => debug.Position(target, address) is { } position
+            ? lines[position.Chain[0].Line - 1].Trim()
+            : null;
     }
 
     /// <summary>

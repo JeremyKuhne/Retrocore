@@ -166,13 +166,15 @@ An explicit new setting wins. Project boot remains unpaced unless Normal is sele
   "description": "5¼-inch floppy drive",
   "controller": "FD1771 with a Percom doubler's WD1791, in the Expansion Interface",
   "formats": ["dsk", "jv1", "jv3"], "operations": ["insert", "eject", "writeProtect"],
-  "tracks": 40, "sides": 2,
+  "floppySize": "inch525", "tracks": 40, "sides": 2,
   "mountGeneration": 3,
   "media": { "label": "C:\\disks\\newdos.dsk", "format": "JV1", "writeProtected": false, "changed": false },
   "activity": "reading",
   "head": { "motor": true, "selected": true, "track": 17, "side": 0, "sector": 4 }
 }
 ```
+
+`floppySize` is `inch35`, `inch525` or `inch8`, and null for a device that takes no floppy disk.
 
 A tape drive has `transport` (`motor`, `mode`, `position`, `length`) instead of `head`, and block storage has
 `blocks` (`count`, `last`). A printer (`kind` `printer`) or serial port (`serialPort`) has `output` (`held`, the bytes
@@ -778,8 +780,8 @@ launch option installs it.
 The **Drives** view lists each card or option that has drives, with its drives under it: Slot 6's Disk II drives
 under Slot 6, the Model I's drives under its disk controller. Each drive shows its media, its head or tape
 position and what it is doing, such as `newdos.dsk · track 17 sector 4 · reading`, and its image's state: `read-only
-image`, `image changed on disk` or `image deleted`. Its icon is its own kind of drive (a 5.25-inch or 3.5-inch floppy,
-a hard disk or a tape) with a padlock badge, closed or open, in green while it reads, red while it writes and yellow
+image`, `image changed on disk` or `image deleted`. Its icon is its own kind of drive (a 5.25-inch, 3.5-inch or 8-inch
+floppy, a hard disk or a tape) with a padlock badge, closed or open, in green while it reads, red while it writes and yellow
 while it seeks; a tape's whole icon takes the colour, and an empty drive is dimmed. At the row's end, as Git marks a
 file, `●` is a disk changed and not saved, and `⚠` an image changed on disk since the disk matched it, or a changed
 disk the recovery journal does not keep (`not kept for recovery`, such as a disk the launch built, or every changed disk

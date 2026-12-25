@@ -88,13 +88,13 @@ Tracks 0-5 have the 128 data bytes at offset 3 of each sector, and tracks 6-76 a
 is in the sector numbered h, where k = r mod 16 and h = 8(k mod 4) + 2(k div 4), plus 1 for r of 16 or more. On tracks
 0-5 that is image sector h; from track 6 it is image sector 17h mod 32, as the sector headers' numbers show.
 
-**Boot PROMs.** [`Dbl.asm`](../src/Retrocore.Machines.Altair/Roms/Dbl.asm) is MITS's disk boot loader 4.1: it
-copies itself to `$2C00`, waits for drive 0, steps out to track 0, reads the disk from there into memory
-from `$0000`, as many bytes as its sectors say, and runs it. It follows Martin Eberhard's disassembly, and MBL Geoff
-Harrison's.
-[`Mbl.asm`](../src/Retrocore.Machines.Altair/Roms/Mbl.asm) is the multi-boot loader, which loads a MITS tape from
-the device that sense switches A11-A8 name, skipping its leader and checksum loader. Both are documented sources
-that assemble byte-identically to the PROMs.
+**Boot PROMs.** [`Dbl.asm`](../src/Retrocore.Machines.Altair/Roms/Dbl.asm) is MITS's disk boot loader 4.1: it copies
+itself to `$2C00`, waits for drive 0, steps out to track 0, reads the disk from there into memory from `$0000`, as many
+bytes as its sectors say, and runs it. The names of Martin Eberhard's disassembly of it, and of Geoff Harrison's of
+MBL, are its and MBL's historical names ([conversion log](conversions/AltairProms.md)).
+[`Mbl.asm`](../src/Retrocore.Machines.Altair/Roms/Mbl.asm) is the multi-boot loader, which loads a MITS tape from the
+device that sense switches A11-A8 name, skipping its leader and checksum loader. Both are documented sources that
+assemble byte-identically to the PROMs.
 
 **Interrupts.** The serial boards' interrupt requests drive the 8080's INT line: on the 88-2SIO, a full receiver
 with control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO and 88-ACR, as their control
@@ -313,11 +313,11 @@ on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskControl
 `command` (typed at CP/M's first prompt, such as a program's name), `proms` (`dbl` and `mbl`), `startProm` (the one to
 start at), and `roms` and `romDirectory` (where the PROMs come from).
 
-A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at a
-[boot PROM](#disks-and-cpm) when one is fitted, and otherwise at `$0000` in empty RAM, which executes `NOP`s. MBL's source, and DBL's
-copy loop, map to source lines, whether built from the sources or MITS's dumps, which the sources assemble to;
-a PROM the sources do not assemble to has no source map. DBL's loader runs in RAM at `$2C00` once copied, which has no source map, so
-stepping it shows disassembly.
+A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at a [boot
+PROM](#disks-and-cpm) when one is fitted, and otherwise at `$0000` in empty RAM, which executes `NOP`s. MBL and DBL map
+to source lines, whether built from the sources or MITS's dumps, which the sources assemble to; a PROM the sources do
+not assemble to has no source map. DBL's loader maps to them too once it runs from RAM at `$2C00`, for as long as the
+RAM holds it.
 
 ```asm
 .cpu I8080
@@ -360,17 +360,16 @@ Screen**.
     BASIC 4.1 load through the front panel's bootstrap and the 88-ACR. The three SIMH has images of come up with
     the images' bytes free; SIMH has no 8K BASIC 3.2 or Extended BASIC 4.1 to compare with. 4K and 8K BASIC 3.2 and 4.0
     and Extended BASIC 4.1 also load through MBL, by a launch with only the tape.
-- [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting
-  drives, the status bits, the head's load and settle, stepping's timing and track 0, each byte's arrival and how
-  long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit, writing at ENWD's
-  handshakes and a late write enable, and write protection. They check the images' sizes and trailer, the drives'
-  mounts, that DBL's and MBL's sources assemble to the PROMs' digests, which PROM each kind of launch starts at, and a
-  short tape loading through MBL. With the PROM dumps and disk images in the
-  external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS`
-  when it is set), the sources match the dumps byte for byte,
-  and CP/M 2.2b, Burcon CP/M, Disk BASIC 5.0 and Altair DOS boot through DBL; CP/M lists its disk, saves a file,
-  which changes the disk, lists it with STAT and erases it. The same disks also boot on SIMH's `altairz80`, with
-  its own boot ROM, which was checked by hand rather than by a test.
+- [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting drives,
+  the status bits, the head's load and settle, stepping's timing and track 0, each byte's arrival and how long it holds
+  the data port, the two-bytes-a-pass read, a sector read from its first one bit, writing at ENWD's handshakes and a
+  late write enable, and write protection. They check the images' sizes and trailer, the drives' mounts, that DBL's and
+  MBL's sources assemble to the PROMs' digests, that DBL's loader maps to its source in RAM, which PROM each kind of
+  launch starts at, and a short tape loading through MBL. With the PROM dumps and disk images in the external test
+  data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS` when it is set),
+  the sources match the dumps byte for byte, and CP/M 2.2b, Burcon CP/M, Disk BASIC 5.0 and Altair DOS boot through
+  DBL; CP/M lists its disk, saves a file, which changes the disk, lists it with STAT and erases it. The same disks also
+  boot on SIMH's `altairz80`, with its own boot ROM, which was checked by hand rather than by a test.
 - [`RecoveryJournalTests`](../tests/Retrocore.Tests/RecoveryJournalTests.cs) keep a changed Altair disk, bring it
   back into a new machine's drive with its codec, and save it with the change and its trailer.
 - The same programs, a greeting, an echo and a table of squares in decimal, print identically on SIMH's

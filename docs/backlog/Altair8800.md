@@ -9,9 +9,6 @@ Status: **built.** The machine, its front panel, its debugger, BASIC, tapes and 
   CP/M 2.2b and Burcon's CP/M (`BIOS.ASM`, `BOOT.ASM`) were downloaded with the images. Burcon's are Mike Douglas's
   disassemblies of a memory dump, not Burcon's own source.
 - **The 88-MDS Minidisk** (5.25-inch, 16 sectors of 137 bytes on 35 tracks), and the HDBL, MDBL and DBL 3.3 PROMs.
-- **DBL and MBL in the maintained style.** Both sources predate [ConvertingSources.md](../ConvertingSources.md) and
-  don't opt in to the strict style check.
-- **A drive picture.** The **Drives** view has no 8-inch drive image.
 
 ## Known gaps
 
@@ -23,8 +20,6 @@ Status: **built.** The machine, its front panel, its debugger, BASIC, tapes and 
   be read rather than searched.
 - **Trim erase and the head.** The FDC+ holds off a head unload until a write's trim erase ends; here the head unloads
   at once.
-- **DBL's loader** runs from RAM at `$2C00`, which the PROM's source map does not cover, so stepping it shows
-  disassembly.
 - **The 88-SIO's status bits** other than 0, 4 and 7 read 0; the board's manual would settle them. Its output interrupt
   is not tested.
 - **Not booted:** Disk BASIC 4.0, 4.1, 300-5-C and 300-5-F, Altair DOS 1.0 with Fortran, the 24K CP/M 2.2b and Burcon's

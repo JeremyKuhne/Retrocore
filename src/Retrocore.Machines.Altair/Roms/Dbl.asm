@@ -1,281 +1,453 @@
-;; ALTAIR DISK BOOT LOADER 4.1 (DBL) PROM ($FF00-$FFFF)
+; retrocore: style=strict
+;; Altair Disk Boot Loader 4.1 (DBL), the PROM at $FF00-$FFFF.
 ;;
-;; MITS's 88-DBL boots the 88-DCDD's drive 0: the operator sets the front panel's address switches to $FF00 and runs.
-;; The PROM's first instructions copy the loader into RAM at $2C00, as the PROM is too slow to run from, and jump to
-;; it. The loader sets up the terminal boards, waits for drive 0 to be ready, loads its head and steps it out to
-;; track 0, then reads the disk from track 0, sector 0 into memory from $0000, until it has read the byte count the
-;; sectors' headers give, and jumps to $0000.
+;; MITS's 88-DBL boots drive 0 of the 88-DCDD, the 8-inch disk system: the operator sets the front panel's address
+;; switches to $FF00 and runs. The PROM is too slow to read a disk from, so <CopyLoader> first copies the rest of it
+;; into RAM at <RunAddress> and jumps there. <LoadDisk> sets up the terminal boards, waits for drive 0 to be ready,
+;; loads its head and steps it out to track 0, then reads the disk from track 0, sector 0 into memory from
+;; <LoadAddress>, until it has read as many bytes as the sectors' headers say, and jumps to the first.
 ;;
-;; Each sector is 137 bytes: a track byte with bit 7 set, the 16-bit count of bytes to load, 128 bytes of data, a stop
-;; byte of $FF and a checksum of the data. The loader reads the first 134 of them into a buffer after itself, then
-;; moves the 128 data bytes to their place, checking each write to memory, adding up the checksum and checking the
-;; stop byte and the checksum after. A bad sector is read up to 16 times in all. The disk's sectors are interleaved
-;; 2:1, so a track's even sectors are read first and then its odd ones.
+;; <Sector> is what a sector holds. The loader reads one into a buffer after itself, then moves the data to its place,
+;; checking that memory kept each byte and adding up the checksum, and looks at the stop byte and the checksum after. A
+;; bad sector is read up to 16 times in all. The sectors are interleaved 2:1, so that there is time to do all this
+;; between two of them: a track's even sectors are read first and then its odd ones.
 ;;
-;; On an error the loader stores a code at $0000, 'C' for a sector that could not be read or 'M' for memory that did
-;; not keep what was written, and the address involved at $0001, lights the front panel's INTE with EI, and sends the
-;; code to every terminal board forever.
+;; On an error <SectorError> and <MemoryError> store a code at <LoadAddress>, 'C' for a sector that could not be read or
+;; 'M' for memory that did not keep what was written, and the address involved after it, light the front panel's INTE
+;; lamp by enabling interrupts, and send the code to every terminal board forever.
 ;;
-;; The sector loop reads two bytes a pass, the second without waiting for NRDA: the controller holds each byte for one
-;; byte time, 32 us, and the second IN comes 66-90 cycles after the first byte's NRDA. Burcon's CP/M has a NOP
-;; before that IN, which this PROM lacks, leaving little margin for a drive turning slowly.
+;; The old names are those of Martin Eberhard's 2012 disassembly (DBL41), of an EPROM labeled "DBL 4.1" from a MITS
+;; turnkey board. Its names for ports and bits that the loader doesn't use are left out: SIO2S0, SIO2R0, SIO2C1, SIO2S1,
+;; SIO2T1, SIO2R1, SIOCTRL, SIOSTAT, SIORXD, PIOCTRL, PIOSTAT, PIORXD, PIO4CA0, PIO4DA0, SECTRU, HDUNLD, INTEN, INTDE,
+;; HCS and WRITEN. So is OFFSET, which it takes from each address in the loader to give the one in RAM:
+;; `.logicalorg` does that here.
 ;;
-;; The labels follow Martin Eberhard's 2012 disassembly of an EPROM labeled "DBL 4.1" from a MITS turnkey board.
-;;
-;; Maintained by hand. AltairDiskTests check that it assembles byte-identically to the PROM.
+;; Maintained by hand. It assembles byte-identically to the PROM, which AltairDiskTests checks.
 
 .cpu I8080
 
-LOAD_ADDRESS = $0000                ;; where the loaded program goes, and where it starts
-RUN_ADDRESS = $2C00                 ;; where the loader runs, copied from the PROM
-RETRIES = $10                       ;; how many times a bad sector is read before the loader gives up
+; Addresses.
 
-SENSE_SWITCHES = $FF                ;; the front panel's sense switches: A12 up for one stop bit on the 88-2SIO
+;; Where the program on the disk goes, and where it starts. An error leaves its code and address here.
+;; Also: DMAADR (DBL41)
+LoadAddress = $0000
+
+;; Where the loader runs, copied from the PROM.
+;; Also: RUNLOC (DBL41)
+RunAddress = $2C00
+
+; The front panel.
+
+;; The sense switches, A15 to A8.
+;; Also: SENSE (DBL41)
+SenseSwitches = $FF
+
+;; The switch, A12, that is up when the terminal on the 88-2SIO takes one stop bit, and down for two.
+SENSE_ONE_STOP_BIT = $10
 
 ; The terminal boards the loader sets up, and sends an error code to.
-SIO_DATA = $01                      ;; the 88-SIO's data port
-PIO_DATA = $05                      ;; the 88-PIO's data port
-SIO2_CONTROL = $10                  ;; the 88-2SIO's first port's control register
-SIO2_DATA = $11                     ;; the 88-2SIO's first port's data register
-PIO4_DATA_B0 = $23                  ;; the 88-4PIO's first port's section B data register
-PIO4_CONTROL_B0 = $22               ;; the 88-4PIO's first port's section B control register
-SIO2_MASTER_RESET = %00000011       ;; resets an ACIA
+
+;; The 88-SIO's data.
+;; Also: SIOTXD (DBL41)
+SioData = $01
+
+;; The 88-PIO's data.
+;; Also: PIOTXD (DBL41)
+PioData = $05
+
+;; The 88-2SIO's first port's control register, an MC6850 ACIA's.
+;; Also: SIO2C0 (DBL41)
+Sio2Control = $10
+
+;; The 88-2SIO's first port's data.
+;; Also: SIO2T0 (DBL41)
+Sio2Data = $11
+
+;; The 88-4PIO's first port's control register for its section B, an MC6820 PIA's.
+;; Also: PIO4CB0 (DBL41)
+Pio4ControlB = $22
+
+;; The 88-4PIO's first port's section B: its data, or which of its bits are outputs while bit 2 of <Pio4ControlB> is 0.
+;; Also: PIO4DB0 (DBL41)
+Pio4DataB = $23
+
+;; Resets an MC6850.
+;; Also: SIO2RST (DBL41)
+ACIA_RESET = %00000011
+
+;; Sets up an MC6850 for 8 bits, no parity and two stop bits. <ACIA_ONE_STOP_BIT> added to it makes that one.
+ACIA_8_BITS = %00010000
+
+;; The bit of an MC6850's control register that, with <ACIA_8_BITS>, chooses one stop bit.
+ACIA_ONE_STOP_BIT = %00000100
+
+;; Sets up a section of an MC6820 to pulse its strobe line, CB2, on each write to its data.
+PIA_STROBE = %00101100
 
 ; The 88-DCDD's registers.
-DISK_STATUS = $08                   ;; drive status when read, its bits low when true
-DISK_SELECT = $08                   ;; drive select when written
-DISK_SECTOR = $09                   ;; the sector position when read
-DISK_CONTROL = $09                  ;; drive commands when written
-DISK_DATA = $0A                     ;; the disk's bytes when read
 
-; Drive status bits, each 0 when true.
-MOVE_OK = $02                       ;; the head may be stepped
-ENABLED = $08                       ;; a drive is selected and ready
-TRACK_ZERO = $40                    ;; the head is on track 0
+;; The selected drive's status, when read. Each bit is 0 when what it says is true.
+;; Also: DSTAT (DBL41)
+DiskStatus = $08
 
-; Drive select and command values.
-DISABLE = $80                       ;; DISK_SELECT: deselects every drive
-STEP_IN = $01                       ;; DISK_CONTROL: steps the head in a track
-STEP_OUT = $02                      ;; DISK_CONTROL: steps the head out a track
-HEAD_LOAD = $04                     ;; DISK_CONTROL: loads the head against the disk
+;; Selects a drive, when written.
+;; Also: DSLCT (DBL41)
+DiskSelect = $08
 
-SECTOR_BYTES = $86                  ;; the bytes of a sector the loader reads: all but the last three
+;; The sector under the head, when read: bit 0 is 0 as a sector starts, and bits 1 to 5 are its number.
+;; Also: DSECTR (DBL41)
+DiskSector = $09
 
-        .org $FF00
+;; Commands to the selected drive, when written.
+;; Also: DCTRL (DBL41)
+DiskControl = $09
 
-;; Copies the loader into RAM at RUN_ADDRESS and runs it there.
-COPY:   lxi h,LOADER_IMAGE
-        lxi d,RUN_ADDRESS
-        mvi c,BUFFER-LOADER
-COPY_1: mov a,m
-        stax d
-        inx h
-        inx d
-        dcr c
-        jnz COPY_1
-        jmp RUN_ADDRESS
+;; The bytes read from the disk.
+;; Also: DDATA (DBL41)
+DiskData = $0A
 
-LOADER_IMAGE:
-        .logicalorg RUN_ADDRESS
+; DiskStatus's bits. The top one is 0 when a byte has come, which the code tests as the sign.
 
-;; Sets up the terminal boards and drive 0, seeks track 0 and reads the disk into memory from LOAD_ADDRESS, then runs
-;; it.
-LOADER: di                          ; INTE off: no error yet
+;; The head may be stepped.
+;; Also: MOVEOK (DBL41)
+STATUS_MOVE_OK = $02
 
-        ; The 88-4PIO's port B as outputs, for the error code, strobing CB2 on each write. The listing says input, but
-        ; the MC6820's direction bits are 1 for an output.
-        xra a
-        out PIO4_CONTROL_B0
-        cma
-        out PIO4_DATA_B0
-        mvi a,$2C
-        out PIO4_CONTROL_B0
+;; A drive is selected, with a disk in it and its door shut.
+;; Also: ENABLD (DBL41)
+STATUS_ENABLED = $08
 
-        ; The 88-2SIO's first port: 8 bits, no parity, and one stop bit with A12 up, else two.
-        mvi a,SIO2_MASTER_RESET
-        out SIO2_CONTROL
-        in SENSE_SWITCHES
-        ani $10
-        rrc
-        rrc
-        adi $10
-        out SIO2_CONTROL
+;; The head is on track 0.
+;; Also: TRACK0 (DBL41)
+STATUS_TRACK_ZERO = $40
 
-        lxi sp,STACK
+; What is written to DiskSelect and DiskControl.
 
-        ; Drive 0, once it is ready, with its head loaded.
-WAIT_ENABLED:
-        xra a
-        out DISK_SELECT
-        in DISK_STATUS
-        ani ENABLED
-        jnz WAIT_ENABLED
-        mvi a,HEAD_LOAD
-        out DISK_CONTROL
-        jmp CHECK_TRACK_ZERO
+;; Written to <DiskSelect>, deselects every drive.
+;; Also: DISABL (DBL41)
+SELECT_NONE = $80
 
-        ; Steps out until the head is on track 0.
-SEEK_TRACK_ZERO:
-        in DISK_STATUS
-        ani MOVE_OK
-        jnz SEEK_TRACK_ZERO
-        mvi a,STEP_OUT
-        out DISK_CONTROL
-CHECK_TRACK_ZERO:
-        in DISK_STATUS
-        ani TRACK_ZERO
-        jnz SEEK_TRACK_ZERO
+;; Written to <DiskControl>, steps the head in a track.
+;; Also: STEPIN (DBL41)
+CONTROL_STEP_IN = $01
 
-        lxi d,LOAD_ADDRESS
+;; Written to <DiskControl>, steps the head out a track.
+;; Also: STEPOT (DBL41)
+CONTROL_STEP_OUT = $02
 
-        ; Each track: the even sectors, then the odd ones.
-NEXT_TRACK:
-        mvi b,0
-NEXT_SECTOR:
-        mvi a,RETRIES
+;; Written to <DiskControl>, loads the head against the disk.
+;; Also: HDLOAD (DBL41)
+CONTROL_HEAD_LOAD = $04
 
-        ; Reads sector B into BUFFER, A tries left and DE where its data goes.
-READ_SECTOR:
-        push psw
-        push d
-        push b
-        push d
-        lxi d,$8000 | SECTOR_BYTES
-        lxi h,BUFFER
-WAIT_SECTOR:
-        in DISK_SECTOR
-        rar
-        jc WAIT_SECTOR
-        ani $1F
-        cmp b
-        jnz WAIT_SECTOR
+; The disk.
 
-        ; Two bytes a pass, the first once NRDA says it has come, the second a byte time later.
-WAIT_DATA:
-        in DISK_STATUS
-        ora a
-        jm WAIT_DATA
-        in DISK_DATA
-        mov m,a
-        inx h
-        dcr e
-        jz SECTOR_READ
-        dcr e
-        in DISK_DATA
-        mov m,a
-        inx h
-        jnz WAIT_DATA
-SECTOR_READ:
+;; How many times a bad sector is read before the loader gives up.
+;; Also: RETRIES (DBL41)
+READ_TRIES = $10
 
-        ; Moves the data to DE, checking each write and adding up the checksum.
-        pop h
-        lxi d,BUFFER+3
-        lxi b,$0080
-MOVE:   ldax d
-        mov m,a
-        cmp m
-        jnz MEMORY_ERROR
-        add b
-        mov b,a
-        inx d
-        inx h
-        dcr c
-        jnz MOVE
+;; The sectors on a track.
+SECTORS = 32
 
-        ; The stop byte is $FF, and the checksum follows it.
-        ldax d
-        cpi $FF
-        jnz READ_CHECKED
-        inx d
-        ldax d
-        cmp b
-READ_CHECKED:
-        pop b
-        xchg
-        jnz BAD_SECTOR
+;; The bytes of the program in a sector.
+SECTOR_DATA_BYTES = 128
 
-        ; Done once DE has reached the count in the sector's header.
-        pop psw
-        pop psw
-        lhld BUFFER+1
-        call COMPARE
-        jnc DONE
+;; What follows a sector's data.
+STOP_BYTE = $FF
 
-        ; The next even sector, the first odd one after sector 30, or the next track after sector 31.
-        inr b
-        inr b
-        mov a,b
-        cpi $20
-        jc NEXT_SECTOR
-        mvi b,1
-        jz NEXT_SECTOR
-WAIT_STEP:
-        in DISK_STATUS
-        ani MOVE_OK
-        jnz WAIT_STEP
-        mvi a,STEP_IN
-        out DISK_CONTROL
-        jmp NEXT_TRACK
+;; The first 134 of a sector's 137 bytes, which are all that the loader reads.
+.struct Sector
+    ;; The track's number, with bit 7 set, which the loader doesn't check.
+    TRACK .byte
+    ;; How many bytes there are to load from the whole disk.
+    COUNT .word
+    ;; The program's next bytes.
+    DATA .res SECTOR_DATA_BYTES
+    ;; Always <STOP_BYTE>.
+    STOP .byte
+    ;; The low byte of the sum of the data.
+    CHECKSUM .byte
+    ;; Read, so as to read two at a time, and not used.
+    UNUSED .byte
+.endstruct
 
-DONE:   mvi a,DISABLE
-        out DISK_SELECT
-        jmp LOAD_ADDRESS
+;; The room for the stack, after the buffer.
+STACK_BYTES = 8
 
-        ; A bad sector is read again, until its tries run out.
-BAD_SECTOR:
-        pop d
-        pop psw
-        dcr a
-        jnz READ_SECTOR
+.org $FF00
 
-;; Gives up on a sector: stores 'C' at LOAD_ADDRESS and the buffer address at LOAD_ADDRESS+1, BUFFER+$83 for a bad stop
-;; byte or BUFFER+$84 for a bad checksum, then hangs as ERROR_HANG does.
-;; In: HL = the buffer address
-SECTOR_ERROR:
-        mvi a,'C'
-        .byte $01                   ; LXI B over the next instruction
+;; Copies the loader into RAM at <RunAddress> and runs it there.
+.proc CopyLoader
+    lxi h,LoaderImage
+    lxi d,RunAddress
+    mvi c,Buffer - LoadDisk
 
-;; Gives up on memory that did not keep a byte: stores 'M' at LOAD_ADDRESS and the address at LOAD_ADDRESS+1, then
-;; hangs as ERROR_HANG does.
+    ;; Copies the next byte.
+    ;; Also: MLUP (DBL41)
+    NextByte:
+    mov a,m
+    stax d
+    inx h
+    inx d
+    dcr c
+    jnz NextByte
+    jmp RunAddress
+.endproc
+
+;; The loader as the PROM holds it: <LoadDisk> and all that follows, assembled for <RunAddress>.
+;; Also: RCODE (DBL41)
+LoaderImage:
+.logicalorg RunAddress
+
+;; Sets up the terminal boards and drive 0, seeks track 0, reads the program into memory from <LoadAddress> and runs it.
+;;
+;; Two bytes are read each time around <LoadDisk::WaitForData>, the second without looking whether it has come: the
+;; controller holds each byte for 32 us, until the next, and the second IN comes 66 to 90 cycles of 0.5 us after the
+;; first byte did. Burcon's CP/M has a NOP before that IN, which this PROM lacks, so it leaves little margin for a drive
+;; that turns slowly.
+.proc LoadDisk
+    di                              ; the INTE lamp off: no error yet
+
+    ; The 88-4PIO's section B as outputs, for an error code. The disassembly says as inputs, but the MC6820's direction
+    ; bits are 1 for an output.
+    xra a
+    out Pio4ControlB
+    cma
+    out Pio4DataB
+    mvi a,PIA_STROBE
+    out Pio4ControlB
+
+    ; The 88-2SIO's first port, with the stop bits that A12 says.
+    mvi a,ACIA_RESET
+    out Sio2Control
+    in SenseSwitches
+    ani SENSE_ONE_STOP_BIT
+    rrc
+    rrc
+    .assert SENSE_ONE_STOP_BIT >> 2 = ACIA_ONE_STOP_BIT, "Two shifts make the switch the ACIA's bit."
+    adi ACIA_8_BITS
+    out Sio2Control
+
+    lxi sp,StackTop
+
+    ;; Selects drive 0 until it is ready.
+    ;; Also: WAITEN (DBL41)
+    WaitForDrive:
+    xra a
+    out DiskSelect
+    in DiskStatus
+    ani STATUS_ENABLED
+    jnz WaitForDrive
+
+    mvi a,CONTROL_HEAD_LOAD
+    out DiskControl
+    jmp CheckTrackZero
+
+    ;; Steps out a track, once the head may move.
+    ;; Also: SEEK00 (DBL41)
+    SeekTrackZero:
+    in DiskStatus
+    ani STATUS_MOVE_OK
+    jnz SeekTrackZero
+    mvi a,CONTROL_STEP_OUT
+    out DiskControl
+
+    ;; Goes on stepping out until the head is on track 0.
+    ;; Also: CHK00 (DBL41)
+    CheckTrackZero:
+    in DiskStatus
+    ani STATUS_TRACK_ZERO
+    jnz SeekTrackZero
+
+    lxi d,LoadAddress
+
+    ;; Reads a track, from sector 0. DE is where its data goes.
+    ;; Also: NXTRAC (DBL41)
+    NextTrack:
+    mvi b,0
+
+    ;; Reads sector B, with all its tries left.
+    ;; Also: NXTSEC (DBL41)
+    NextSector:
+    mvi a,READ_TRIES
+
+    ;; Reads sector B into <Buffer>, with A tries left, for DE.
+    ;; Also: RDSECT (DBL41)
+    ReadSector:
+    push psw
+    push d
+    push b
+    push d
+    lxi d,$8000 | .sizeof(Sector)   ; the count in E; D isn't used
+    lxi h,Buffer
+
+    ;; Waits for sector B to start.
+    ;; Also: WSECT (DBL41)
+    WaitForSector:
+    in DiskSector
+    rar                             ; bit 0 to carry, and the number to bits 0 to 4
+    jc WaitForSector
+    ani SECTORS - 1
+    cmp b
+    jnz WaitForSector
+
+    ;; Reads two bytes, once the first has come.
+    ;; Also: DWAIT (DBL41)
+    WaitForData:
+    in DiskStatus
+    ora a
+    jm WaitForData
+    in DiskData
+    mov m,a
+    inx h
+    dcr e
+    jz SectorRead                   ; never, as the count is even
+    dcr e
+    in DiskData
+    mov m,a
+    inx h
+    jnz WaitForData
+
+    ;; Goes on with the sector in <Buffer>.
+    ;; Also: SECDON (DBL41)
+    SectorRead:
+
+    ; The data's place in HL, the data in DE, and the checksum so far and the count in B and C.
+    pop h
+    lxi d,Buffer + Sector::DATA
+    lxi b,SECTOR_DATA_BYTES
+
+    ;; Moves the next byte to its place, checks that memory kept it, and adds it to the checksum.
+    ;; Also: MOVLUP (DBL41)
+    MoveByte:
+    ldax d
+    mov m,a
+    cmp m
+    jnz MemoryError
+    add b
+    mov b,a
+    inx d
+    inx h
+    dcr c
+    jnz MoveByte
+
+    ; The stop byte, then the checksum.
+    ldax d
+    cpi STOP_BYTE
+    jnz Checked
+    inx d
+    ldax d
+    cmp b
+
+    ;; Goes to <BadSector> if either was wrong, with where in <Buffer> in HL.
+    ;; Also: RDDONE (DBL41)
+    Checked:
+    pop b
+    xchg
+    jnz BadSector
+
+    ; The sector is good: drops the tries and the place kept for another. The program has been read once DE, where the
+    ; next sector's data would go, has reached the count in the header.
+    pop psw
+    pop psw
+    lhld Buffer + Sector::COUNT
+    call Compare
+    jnc Done
+
+    ; Two sectors on: the next even one, or after them the first odd one, or after those the next track.
+    inr b
+    inr b
+    mov a,b
+    cpi SECTORS
+    jc NextSector
+    mvi b,1
+    jz NextSector
+
+    ;; Steps in a track, once the head may move.
+    ;; Also: WAITHD (DBL41)
+    WaitToStep:
+    in DiskStatus
+    ani STATUS_MOVE_OK
+    jnz WaitToStep
+    mvi a,CONTROL_STEP_IN
+    out DiskControl
+    jmp NextTrack
+
+    ;; Deselects the drive and runs the program.
+    ;; Also: DONE (DBL41)
+    Done:
+    mvi a,SELECT_NONE
+    out DiskSelect
+    jmp LoadAddress
+
+    ;; Reads the sector again, until its tries run out.
+    ;; Also: BADSEC (DBL41)
+    BadSector:
+    pop d
+    pop psw
+    dcr a
+    jnz ReadSector
+    ; Falls into SectorError.
+.endproc
+
+;; Gives up on a sector: goes on as <MemoryError> does, with 'C' for the code.
+;; In: HL = where in <Buffer> the sector was wrong, its stop byte or its checksum
+;; Also: SECERR (DBL41)
+.proc SectorError
+    mvi a,'C'
+    .assert * + 1 = MemoryError, "The LXI B must skip MemoryError's first instruction."
+    .byte $01                       ; LXI B, over the next instruction
+    ; Falls into MemoryError, after its first instruction.
+.endproc
+
+;; Gives up on memory that did not keep a byte: stores 'M' at <LoadAddress> and the address after it, lights the INTE
+;; lamp, deselects the drive and sends the code to every terminal board, forever.
 ;; In: HL = the address
-MEMORY_ERROR:
-        mvi a,'M'
-        ei                          ; INTE on, for the front panel's light
-        sta LOAD_ADDRESS
-        shld LOAD_ADDRESS+1
-        mov b,a
-        mvi a,DISABLE
-        out DISK_SELECT
-        mov a,b
+;; Also: MEMERR (DBL41)
+.proc MemoryError
+    mvi a,'M'
+    ei                              ; the INTE lamp on
+    sta LoadAddress
+    shld LoadAddress + 1
+    mov b,a
+    mvi a,SELECT_NONE
+    out DiskSelect
+    mov a,b
 
-;; Sends the error code to every terminal board, forever.
-;; In: A = the code
-ERROR_HANG:
-        out SIO_DATA
-        out SIO2_DATA
-        out PIO_DATA
-        out PIO4_DATA_B0
-        jmp ERROR_HANG
+    ;; Sends the code in A.
+    ;; Also: ERHANG (DBL41)
+    SendForever:
+    out SioData
+    out Sio2Data
+    out PioData
+    out Pio4DataB
+    jmp SendForever
+.endproc
 
 ;; Compares DE with HL.
 ;; In: DE, HL = the values
-;; Out: carry = set if HL is greater
-;; Uses: A
+;; Out: carry = set if HL is greater, zero = set if they are equal
 ;; Keeps: B, C, D, E, H, L
-COMPARE:
-        mov a,d
-        cmp h
-        rnz
-        mov a,e
-        cmp l
-        ret
+;; Also: CMP16 (DBL41)
+.proc Compare
+    mov a,d
+    cmp h
+    rnz
+    mov a,e
+    cmp l
+    ret
+.endproc
 
-; The sector buffer follows the loader in RAM; the PROM holds only its first two bytes, which fill the PROM.
-BUFFER: .word $0000
-        .logicalorg
+;; The <Sector> being read, in RAM after the loader. The PROM holds only its first two bytes, which fill the PROM.
+;; Also: BUFFER (DBL41)
+Buffer:
+    .word 0
+.logicalorg
 
-        .assert * = $10000, "The PROM is 256 bytes."
+.assert * = $10000, "The PROM is 256 bytes."
 
-BUFFER_BYTES = $86                  ;; the buffer: the sector bytes the loader reads
-STACK_BYTES = 8                     ;; the stack's room, after the buffer
-STACK = BUFFER + BUFFER_BYTES + STACK_BYTES ;; the stack's top
+;; The stack's room, after the buffer.
+;; Also: STSP (DBL41)
+StackSpace = Buffer + .sizeof(Sector)
+
+;; The stack's top.
+;; Also: STACK (DBL41)
+StackTop = StackSpace + STACK_BYTES

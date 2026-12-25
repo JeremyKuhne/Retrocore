@@ -335,8 +335,16 @@ public class ScpImageTests
             revolutions,
             [.. tracks.Select(track => (track.Entry, Enumerable.Repeat(Intervals(track.Track.Cells, track.Track.Ticks, 1), revolutions).ToArray()))]);
 
-    // An image as the specification lays it out: the header, the table of offsets, each track and its revolutions' times.
-    private static byte[] Image(
+    /// <summary>
+    ///  Makes an image as the specification lays it out: the header, the table of offsets, each track and its revolutions' times.
+    /// </summary>
+    /// <param name="flags">The header's flags.</param>
+    /// <param name="heads">0 for both sides, or 1 for side 0 alone.</param>
+    /// <param name="diskType">The disk's type.</param>
+    /// <param name="revolutions">The revolutions of each track.</param>
+    /// <param name="tracks">Each track's place in the table, and its revolutions' intervals.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Image(
         byte flags,
         byte heads,
         byte diskType,

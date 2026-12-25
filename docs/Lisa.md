@@ -52,7 +52,7 @@ the debug host is used, or the folder `sdkRoms` names, such as the repository's 
 
 | Option | What it does |
 | --- | --- |
-| `disks` | The floppy disk: a DiskCopy 4.2 image of a 400K disk (TOSEC's `.image` files), or of an 800K disk in the 800K drive. |
+| `disks` | The floppy disk: a DiskCopy 4.2 image of a 400K disk (TOSEC's `.image` files), or of an 800K disk in the 800K drive; or a [flux capture](DiskImages.md#flux-captures), which is only read, and has to read whole. |
 | `floppyDrive` | `400K` (the default) or `800K`: the Lisa 2's single-sided drive, or the double-sided drive of Sun Remarketing's 800K upgrade with its floppy disk controller ROM, 341-8003-B, which MAME has no set for (the plans repository keeps a dump in `lisa-roms/extract/sun800k`). MacWorks Plus reads 800K Macintosh disks, such as System 6's, in it; the boot ROM still boots only from 400K disks, so MacWorks Plus boots from its 400K disk first. |
 | `profile` | The ProFile's disk: raw 532-byte blocks (each block's 20 tag bytes, then its 512 data bytes, in block order) or a DiskCopy 4.2 image with 20-byte tags. |
 | `profileSize` | A blank ProFile: `none` (the default), `5MB` or `10MB` (Apple's drives, 9,728 and 19,456 blocks), or another whole number of megabytes up to `64MB`, at 2,048 blocks a megabyte. The blank limit keeps creation within the image codecs' in-memory budget; existing ProFile images can be larger. Without `profile` the blank drive is in memory, to keep with Save As; with a `profile` file that isn't there yet, it is written there first, raw for a `.image` and DiskCopy for a `.dc42`. An existing `profile` image keeps its own size. |

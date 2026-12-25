@@ -17,8 +17,8 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A disk is an Apple II Pascal volume or an Apple III SOS volume, as a <c>.dsk</c>, <c>.po</c>, <c>.woz</c> or
-///   <c>.nib</c> image, or a p-System IV.0 volume of a TI-99/4A disk, as a <c>.dsk</c> image. The p-System's files can
+///   A disk is an Apple II Pascal volume or an Apple III SOS volume, as a <c>.dsk</c>, <c>.po</c>, <c>.woz</c>,
+///   <c>.nib</c>, <c>.a2r</c> or <c>.scp</c> image, or a p-System IV.0 volume of a TI-99/4A disk, as a <c>.dsk</c> image. The p-System's files can
 ///   be listed, extracted and disassembled, and no more.
 ///  </para>
 ///  <para>
@@ -172,7 +172,7 @@ internal static partial class PascalCommand
     }
 
     private static bool IsDisk(string path) =>
-        Path.GetExtension(path).ToUpperInvariant() is ".DSK" or ".DO" or ".PO" or ".WOZ" or ".NIB";
+        Path.GetExtension(path).ToUpperInvariant() is ".DSK" or ".DO" or ".PO" or ".WOZ" or ".NIB" or ".A2R" or ".SCP";
 
     // A code file from a path, or from a disk and a name; the argument after it names a segment and procedure.
     private static PascalCodeFile? CodeFile(string[] args, out string? which) =>

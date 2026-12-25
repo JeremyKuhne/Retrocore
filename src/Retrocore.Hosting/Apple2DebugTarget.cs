@@ -1876,8 +1876,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             string launch = "";
             if (slot == 6)
             {
-                launch = " The launch installs it with diskController diskII, the default for a .dsk, .do, .nib or .woz "
-                    + "diskImage.";
+                launch = " The launch installs it with diskController diskII, the default for a .dsk, .do, .nib, .woz "
+                    + "or flux diskImage.";
             }
 
             return new(

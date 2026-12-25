@@ -34,7 +34,7 @@ Three layers, each usable without the ones above it:
    checked; a disk read from one saves as another format, such as IMD. Applesauce A2R flux images (`.a2r`, versions 2
    and 3) are read, not written, too (`A2rImage`, `A2rFormat`), as SuperCard Pro's (`.scp`, `ScpImage`) and KryoFlux's
    (`track00.0.raw`, `KryoFluxImage`) are: decoded as a Western Digital controller reads FM and MFM, the best of each
-   track's revolutions. Still open: Teledisk 1.x's compression, another scheme, which no image here uses; and the TRS-80
+   track's revolutions, or for an Apple II's, a Lisa's or a Macintosh's own disks as the bits of each track (`AppleFlux`). Still open: Teledisk 1.x's compression, another scheme, which no image here uses; and the TRS-80
    drives alone take Teledisk, not the Kaypro's.
 2. **Physical media.** What a drive sees:
    - flux or bit tracks (`DiskTrack`);

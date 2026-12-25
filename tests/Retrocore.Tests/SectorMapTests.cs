@@ -23,7 +23,7 @@ public sealed class SectorMapTests
         // A Commodore's, an Atari's and an Alto's sectors have more in them than a file's bytes, so their own tests map them.
         byte[] contents = new byte[9000];
         new Random(7).NextBytes(contents);
-        foreach (NewImageKind kind in NewImage.Kinds.Where(kind => !(kind.Id is "alto" or "commodore" or "commodore-1571" or "commodore-2040" || kind.Id.StartsWith("atari", StringComparison.Ordinal) || kind.Id.StartsWith("mydos", StringComparison.Ordinal))))
+        foreach (NewImageKind kind in NewImage.Kinds.Where(kind => !(kind.Id == "alto" || kind.Id.StartsWith("commodore", StringComparison.Ordinal) || kind.Id.StartsWith("atari", StringComparison.Ordinal) || kind.Id.StartsWith("mydos", StringComparison.Ordinal))))
         {
             string extension = kind.Extensions[0];
             IEditableVolume volume = Open(NewImage.Create(kind, extension, kind.LongestName == 0 ? null : "WORK"), extension);

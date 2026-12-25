@@ -40,6 +40,8 @@ internal static class RawDisks
                 return Apple(format, image, format == "ProDOS order", changed => changed);
             case "D13":
                 return Flat(format, image, Tracks(image.Length / (13 * DosDisk.SectorSize), 13, DosDisk.SectorSize), changed => changed);
+            case "WOZ" or "MOOF" when RecordedDisk35.IsImage(image):
+                return Recorded(format, image);
             case "WOZ":
                 return Woz(format, WozDisk.Load(image), (before, changed, _) => WozSectors.Replace(image, before, changed));
             case NibImage.Name:
@@ -51,11 +53,17 @@ internal static class RawDisks
             case "DiskCopy 4.2":
                 return Blocks(format, image[DiskCopyImage.HeaderSize..(DiskCopyImage.HeaderSize + DataLength(image))], changed => DiskCopyImage.Replace(image, changed));
             case "D64":
-                return D64Format.IsD64(image) ? Commodore(format, image, new(CommodoreDos.Dos2)) : throw Size(format);
+                return D64Format.IsD64(image) ? Commodore(format, image, GcrDiskLayout.Dos2) : throw Size(format);
             case "D71":
-                return D71Format.IsD71(image) ? Commodore(format, image, new(CommodoreDos.Dos2, Sides: 2)) : throw Size(format);
+                return D71Format.IsD71(image) ? Commodore(format, image, GcrDiskLayout.Drive1571) : throw Size(format);
             case "D67":
-                return D67Format.IsD67(image) ? Commodore(format, image, new(CommodoreDos.Dos1)) : throw Size(format);
+                return D67Format.IsD67(image) ? Commodore(format, image, GcrDiskLayout.Dos1) : throw Size(format);
+            case D81Format.Name:
+                return D81Format.IsD81(image) ? Commodore(format, image, Drive1581Layout.Disk) : throw Size(format);
+            case "D80":
+                return image.Length == Drive8050Layout.Drive8050.Size ? Commodore(format, image, Drive8050Layout.Drive8050) : throw Size(format);
+            case "D82":
+                return image.Length == Drive8050Layout.Drive8250.Size ? Commodore(format, image, Drive8050Layout.Drive8250) : throw Size(format);
             case "G64" or "G71":
                 return Gcr(format, image);
             case "ATR" or "ATX" or "XFD":
@@ -123,6 +131,8 @@ internal static class RawDisks
             case "JV1" when length % (Jv1Format.SectorsPerTrack * Jv1Format.SectorSize) == 0:
             case "JVC" or "XFD" or "D13" or "SSD" or "DSD" when length != 0 && length % 128 == 0:
                 return kind;
+            case D81Format.Name when D81Format.IsD81(image):
+                return kind;
             case "ST" when StGeometry.Find(image) is not null:
                 return StDiskFormat.Name;
             case AdfsDiskFormat.InterleavedName when length == AdfsDiskFormat.LargestSectors * AdfsDiskFormat.SectorSize:
@@ -137,6 +147,8 @@ internal static class RawDisks
         if (D71Format.IsD71(image)) { return "D71"; }
         if (D67Format.IsD67(image)) { return "D67"; }
         if (D64Format.IsD64(image)) { return "D64"; }
+        if (length == Drive8050Layout.Drive8050.Size) { return "D80"; }
+        if (length == Drive8050Layout.Drive8250.Size) { return "D82"; }
         if (TpddVolumes.IsImage(length)) { return TpddDisk.Load(image).Model == TpddModel.Tpdd1 ? "PDD1" : "PDD2"; }
         if (AltairDisk.IsImage(length)) { return "Altair 8-inch"; }
         if (AltoPages.IsPack(length))
@@ -270,6 +282,26 @@ internal static class RawDisks
                 .Select(place => (Marked(place.Sector, (read.Found[place.Sector.Track ?? 0] & (1 << place.Sector.Number)) != 0), place.Offset)),
             isThirteen ? null : save,
             full: tracks * AppleSectors * DosDisk.SectorSize);
+    }
+
+    // A 3.5-inch disk's sectors, read from its tracks. A track with none is not formatted, or a protected disk's own.
+    private static RawDisk Recorded(string format, byte[] image)
+    {
+        RecordedDisk35 disk = RecordedDisk35.Load(image, writable: true);
+        RecordedSectors35 read = RecordedSectors35.Read(disk);
+        return Flat(
+            format,
+            read.Data,
+            from block in Enumerable.Range(0, read.Found.Length)
+            let place = read.Locate(block)
+            group (Block: block, place.Sector) by (place.Track, place.Side) into track
+            where track.Any(place => read.Found[place.Block])
+            from place in track
+            let number = place.Sector + (disk.IsMfm ? 1 : 0)
+            let sector = new RawSector(track.Key.Track, disk.Sides == 1 ? null : track.Key.Side, number, BlockSize)
+            select (Marked(sector, read.Found[place.Block]), place.Block * BlockSize),
+            (before, changed, _) => RecordedSectors35.Replace(image, before, changed),
+            full: read.Data.Length);
     }
 
     // Notes a sector that did not read.

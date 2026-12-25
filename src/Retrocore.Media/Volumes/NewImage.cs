@@ -43,7 +43,7 @@ public static partial class NewImage
     private static readonly string[] s_adfs = [".adf", ".dmk", ".imd"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
     private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk"];
-    private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42"];
+    private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42", ".moof"];
     private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd"];
 
     /// <summary>
@@ -77,6 +77,9 @@ public static partial class NewImage
         new("commodore", "Commodore 1541 or 4040", [".d64", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-1571", "Commodore 1571 (two sides)", [".d71", ".g71"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-2040", "Commodore 2040 (DOS 1)", [".d67", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-1581", "Commodore 1581 (3.5-inch)", [".d81", ".dmk", ".imd"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-8050", "Commodore 8050", [".d80"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-8250", "Commodore 8250 or SFD-1001", [".d82"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
@@ -113,6 +116,9 @@ public static partial class NewImage
     public static IReadOnlyList<NewImageKind> Unformatted { get; } =
     [
         new("blank-apple2", "Unformatted 5.25-inch (Apple II)", [".woz"], Boots: false),
+        new("blank-35", "Unformatted 3.5-inch (800K)", [".woz", ".moof"], Boots: false),
+        new("blank-35-400", "Unformatted 3.5-inch (400K)", [".woz", ".moof"], Boots: false),
+        new("blank-35-1440", "Unformatted 3.5-inch (1.4 MB)", [".moof"], Boots: false),
         new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64", ".g71"], Boots: false),
         new("blank-floppy", "Unformatted floppy (DMK)", [".dmk"], Boots: false),
         new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false)
@@ -156,7 +162,7 @@ public static partial class NewImage
                 {
                     "rsdos" => "The Color Computer has Disk BASIC in ROM, so its disks need no system.",
                     "dragondos" or "dragondos-360" or "dragondos-720" => "DragonDOS is in the Dragon's controller's ROM, so its disks need no system.",
-                    "commodore" or "commodore-1571" or "commodore-2040" => "A Commodore drive has its DOS in ROM, so its disks need no system.",
+                    _ when kind.Id.StartsWith("commodore", StringComparison.Ordinal) => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "adfs" or "adfs-320" or "adfs-160" => "The ADFS is in ROM, so its disks need no system.",
                     "adam" or "adam-320" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
@@ -199,9 +205,12 @@ public static partial class NewImage
             "dragondos" => Dragon(tracks: 40, sides: 1, extension),
             "dragondos-360" => Dragon(tracks: 40, sides: 2, extension),
             "dragondos-720" => Dragon(tracks: 80, sides: 2, extension),
-            "commodore" => Commodore(label, extension, new(CommodoreDos.Dos2)),
-            "commodore-1571" => Commodore(label, extension, new(CommodoreDos.Dos2, Sides: 2)),
-            "commodore-2040" => Commodore(label, extension, new(CommodoreDos.Dos1)),
+            "commodore" => Commodore(label, extension, GcrDiskLayout.Dos2),
+            "commodore-1571" => Commodore(label, extension, GcrDiskLayout.Drive1571),
+            "commodore-2040" => Commodore(label, extension, GcrDiskLayout.Dos1),
+            "commodore-1581" => Commodore(label, extension, Drive1581Layout.Disk),
+            "commodore-8050" => Commodore(label, extension, Drive8050Layout.Drive8050),
+            "commodore-8250" => Commodore(label, extension, Drive8050Layout.Drive8250),
             "atari" => Atari(720, 128, extension),
             "atari-enhanced" => Atari(1040, 128, extension),
             "atari-double" => Atari(720, 256, extension),
@@ -231,6 +240,9 @@ public static partial class NewImage
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
             "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
             "blank-apple2" => WozDisk.CreateBlank().Export(),
+            "blank-35" => RecordedDisk35.Blank(Disk35Format.Gcr800, isMoof: extension == ".moof").ToImage(),
+            "blank-35-400" => RecordedDisk35.Blank(Disk35Format.Gcr400, isMoof: extension == ".moof").ToImage(),
+            "blank-35-1440" => RecordedDisk35.Blank(Disk35Format.Mfm1440, isMoof: true).ToImage(),
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
             "blank-floppy" => UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
@@ -305,11 +317,15 @@ public static partial class NewImage
     private static byte[] Macintosh(string name, int kilobytes, string extension)
     {
         byte[] blocks = MacFormatter.Floppy(name, kilobytes);
+        if (extension == ".moof") { return Recorded(blocks, isMoof: true); }
         if (extension != ".dc42") { return blocks; }
         return DiskCopyMfmImage.IsSize(blocks.Length)
             ? DiskCopyMfmImage.Write(blocks, name)
             : DiskCopyImage.Create(name, blocks, [], DiskCopyImage.MacintoshFormat(sides: kilobytes / 400)).ToImage();
     }
+
+    // A 3.5-inch disk's blocks on tracks.
+    private static byte[] Recorded(byte[] blocks, bool isMoof) => RecordedSectors35.Record(Disk35Disk.Load(blocks), isMoof).ToImage();
 
     private static byte[] WithSystem(byte[] image, string extension, IMediaVolume system)
     {
@@ -344,6 +360,13 @@ public static partial class NewImage
     private static byte[] TwoMg(byte[] blocks) =>
         TwoImgContainer.Create((uint)(blocks.Length / DiskBlocks.BlockSize)).Wrap(blocks, locked: false);
 
+    /// <summary>
+    ///  Gets whether a WOZ image is of a disk of some size: a 5.25-inch one, or a 3.5-inch one of one or two sides.
+    /// </summary>
+    /// <param name="kilobytes">What the disk holds, in K.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsWozSize(int kilobytes) => kilobytes is FloppyKilobytes or 400 or 800;
+
     private static byte[] ProDos(string name, int kilobytes, string extension)
     {
         byte[] blocks = new SosVolumeBuilder(name, kilobytes * 1024 / DiskBlocks.BlockSize).Build(proDosOrder: true);
@@ -352,7 +375,9 @@ public static partial class NewImage
         {
             ".2mg" => TwoMg(blocks),
             ".po" or ".hdv" => blocks,
-            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv; {extension} holds {FloppyKilobytes}K.", nameof(extension))
+            ".woz" when IsWozSize(kilobytes) => Recorded(blocks, isMoof: false),
+            ".woz" => throw new ArgumentException($"A .woz disk is of {FloppyKilobytes}K, 400K or 800K, not {kilobytes}K.", nameof(extension)),
+            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv, or of 400K or 800K .woz; {extension} holds {FloppyKilobytes}K.", nameof(extension))
         };
     }
 
@@ -388,7 +413,12 @@ public static partial class NewImage
     {
         const string Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         CbmDosDisk disk = CbmDosDisk.Format(name, new(Random.Shared.GetItems<char>(Characters, 2)), layout);
-        return extension is ".g64" or ".g71" ? G64Format.Write(disk.ToDisk()) : disk.ToD64();
+        return extension switch
+        {
+            ".g64" or ".g71" => G64Format.Write(disk.ToDisk()),
+            ".dmk" or ".imd" => Trs80(D81Format.Read(disk.ToD64()), extension),
+            _ => disk.ToD64()
+        };
     }
 
     private static byte[] Atari(int sectors, int size, string extension, bool myDos = false)

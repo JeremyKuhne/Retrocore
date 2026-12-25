@@ -421,6 +421,20 @@ internal sealed partial class Apple2gsDebugTarget
     private static void Insert(Apple2gsDisk35Drive drive, string path)
     {
         byte[] bytes = File.ReadAllBytes(path);
+        if (RecordedDisk35.IsImage(bytes))
+        {
+            RecordedDisk35 recorded = RecordedDisk35.Load(bytes, writable: true);
+            if (recorded.IsMfm)
+            {
+                throw new ArgumentException($"{drive.Info.Name} reads Apple's 400K and 800K disks; {path} is an MFM one.");
+            }
+
+            RecordedDisk35Codec tracks = new(recorded.IsMoof);
+            MediaActions.Register(recorded, path, tracks, bytes);
+            drive.Insert(recorded, path, tracks.Format);
+            return;
+        }
+
         Disk35Disk disk = Disk35Disk.Load(bytes);
         if (disk.IsMfm)
         {

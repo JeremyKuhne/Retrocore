@@ -6,7 +6,7 @@
 // thread at a pascal function breakpoint in the procedure that reads the command line's key, reads its frames, scopes
 // and the p-machine's registers, steps over a p-code and out to its caller, and checks what the debugger refuses.
 // The ROMs are TI's, MAME's ti99_4a and ti99_pcode sets, each unzipped in its folder in RETROCORE_TI99_ROMS (by
-// default <cache>\ti99-roms\extract); without them the test is skipped, as the SDK has no source for the card's.
+// default <cache>\ti99-roms\extract), or without them the SDK's build.
 
 import { resolve, join } from "node:path";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -18,11 +18,8 @@ import { buildDisk, code, listing, source, textFile } from "./PSystemSample.mjs"
 const root = resolve(import.meta.dirname, "..");
 const cache = process.env.RETROCORE_CACHE ?? join(process.env.USERPROFILE ?? "", "Retrocore");
 const roms = process.env.RETROCORE_TI99_ROMS ?? join(cache, "ti99-roms", "extract");
-const needed = ["ti99_4a", "ti99_pcode"].map(folder => join(roms, folder));
-if (!needed.every(folder => existsSync(folder))) {
-    console.log(`Skipped the p-System: ${needed.join(" or ")} is missing.`);
-    process.exit(0);
-}
+const dumps = ["ti99_4a", "ti99_pcode"].every(folder => existsSync(join(roms, folder)));
+const romOptions = dumps ? { roms: "dumps", romDirectory: roms } : { roms: "sdk" };
 
 const { request, event, fail, close } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("p-System DAP integration timed out.")), Number(process.env.RETROCORE_DAP_TIMEOUT ?? 120000));
@@ -49,7 +46,7 @@ async function sourceBreakpoints(reader) {
     ]));
 
     await request("launch", {
-        machine: "ti99-4a", roms: "dumps", pcodeCard: true, disks: [disk], stopOnEntry: false, speed: "max"
+        machine: "ti99-4a", ...romOptions, pcodeCard: true, disks: [disk], stopOnEntry: false, speed: "max"
     });
     await request("setExceptionBreakpoints", { filters: [] });
     await request("setFunctionBreakpoints", { breakpoints: [{ name: `pascal ${reader}` }] });
@@ -110,7 +107,7 @@ async function sourceBreakpoints(reader) {
 
 try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
-    await request("launch", { machine: "ti99-4a", roms: "dumps", pcodeCard: true, stopOnEntry: false, speed: "max" });
+    await request("launch", { machine: "ti99-4a", ...romOptions, pcodeCard: true, stopOnEntry: false, speed: "max" });
     await request("setExceptionBreakpoints", { filters: [] });
 
     // The procedure is named as the frames name it; a segment has no number of its own.

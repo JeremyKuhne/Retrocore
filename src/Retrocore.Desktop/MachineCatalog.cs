@@ -341,7 +341,7 @@ internal static class MachineCatalog
         new(
             "P-Code card",
             Value: true,
-            "The UCSD p-System, with the 32K memory expansion, from MAME's ti99_pcode set"),
+            "The UCSD p-System, with the 32K memory expansion"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Speech = new("speech", "Speech Synthesizer",

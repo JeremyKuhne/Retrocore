@@ -114,7 +114,7 @@ internal static class MediaCommand
         bool contents = false;
         int? number = null;
         string? type = null;
-        int? address = null;
+        long? address = null;
         int? size = null;
         string? system = null;
         string? format = null;
@@ -443,17 +443,17 @@ internal static class MediaCommand
     }
 
     // An address in decimal, or in hex after a $ or 0x.
-    private static int? Address(string text)
+    private static long? Address(string text)
     {
         bool hex = text.StartsWith('$') || text.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
         string digits = !hex ? text : text[(text[0] == '$' ? 1 : 2)..];
         NumberStyles style = hex ? NumberStyles.AllowHexSpecifier : NumberStyles.None;
-        return int.TryParse(digits, style, CultureInfo.InvariantCulture, out int value) && value >= 0 ? value : null;
+        return uint.TryParse(digits, style, CultureInfo.InvariantCulture, out uint value) ? value : null;
     }
 
-    // A TI's name for a local file, with a slash for its period. One that is too long is refused as it is, as shortened it
+    // A TI's name or an ADFS's for a local file, with a slash or a colon for its period. One that is too long is refused as it is, as shortened it
     // could be another file's.
-    private static string Ti99Name(IEditableVolume volume, string name) => name.Length <= 10 ? volume.FitName(name) : name;
+    private static string ShortName(IEditableVolume volume, string name) => name.Length <= 10 ? volume.FitName(name) : name;
 
     // Copies a file onto a volume, by the name, type and address given, or else by those in the file's name.
     private static int Put(
@@ -491,7 +491,8 @@ internal static class MediaCommand
             if (!text && FilePreview.IsTi99(volume.FileSystem))
             {
                 TiFilesFile kept = TiFilesFile.FromLocal(Path.GetFileName(file), contents);
-                if (!given) { name = Ti99Name(volume, kept.Name); }
+                own = ShortName(volume, kept.Name);
+                if (!given) { name = own; }
                 contents = kept.Contents;
                 options = new(options.Type ?? kept.Type, options.Address, Locked: options.Locked || kept.IsLocked);
             }
@@ -525,13 +526,18 @@ internal static class MediaCommand
 
                 own = volume.KeepsCase ? converted.Name : converted.Name.ToUpperInvariant();
                 (contents, problem) = (converted.Contents, converted.Problem);
-                if (!given)
-                {
-                    name = FilePreview.IsTi99(volume.FileSystem) ? Ti99Name(volume, own) : own;
-                }
+                if (FilePreview.IsTi99(volume.FileSystem)) { own = ShortName(volume, own); }
+                if (!given) { name = own; }
 
                 (type, address) = (null, null);
                 options = new(options.Type ?? converted.Type, options.Address ?? converted.Address);
+            }
+
+            // A DFS file's name or a local one as the ADFS takes it, where a period would divide directories.
+            if (volume.FileSystem == "Acorn ADFS")
+            {
+                own = ShortName(volume, own.StartsWith("$.", StringComparison.Ordinal) ? own[2..] : own).Replace('.', ':');
+                if (!given) { name = own; }
             }
 
             // Into a directory that was named, under the file's own name. A file replaced keeps its name, whatever the case given.

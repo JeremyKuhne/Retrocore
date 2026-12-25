@@ -55,7 +55,7 @@ public static class MediaRecognizer
     {
         ArgumentNullException.ThrowIfNull(image);
         string kind = (extension ?? "").TrimStart('.').ToUpperInvariant();
-        if (Signed(image) is { } signed) { return signed; }
+        if (Signed(image, kind) is { } signed) { return signed; }
         if (kind == "CAS" && Tape(image) is { } tape) { return [tape]; }
 
         List<MediaReading> readings = [];
@@ -159,7 +159,7 @@ public static class MediaRecognizer
     }
 
     // An image whose format its first bytes give, or null.
-    private static List<MediaReading>? Signed(byte[] image)
+    private static List<MediaReading>? Signed(byte[] image, string kind)
     {
         if (image.AsSpan().StartsWith("WOZ1"u8) || image.AsSpan().StartsWith("WOZ2"u8))
         {
@@ -261,6 +261,7 @@ public static class MediaRecognizer
                 notes);
         }
 
+        if (Attempt(() => AdfsVolumes.Read(image, kind)) is { } adfs) { return [adfs]; }
         if (AtariDisk.IsAtr(image)) { return Or("ATR", Atari(image, "ATR")); }
         if (AtariDisk.IsAtx(image)) { return Or("ATX", Atari(image, "ATX")); }
         if (T64Format.IsT64(image)) { return Tape("T64", () => T64Files.Open(image)); }
@@ -282,6 +283,8 @@ public static class MediaRecognizer
         {
             return [new(Ti99DiskFormat.Name, [ti], [])];
         }
+
+        if (Ti99HardVolume.Read(image) is { } hard) { return [new(Ti99HardVolume.FileSystemName, [hard], [])]; }
 
         // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
         return MacDisk(image, "Macintosh blocks", changed => changed) is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
@@ -420,6 +423,9 @@ public static class MediaRecognizer
         Func<Action<FloppyDisk>, byte[]>? make = FloppyChanges.Takes(format)
             ? change => FloppyChanges.Make(image, format, change)
             : null;
+
+        // An ADFS disk says what it is in several places.
+        if (AdfsVolumes.Read(disk, make) is { } adfs) { return [adfs]; }
 
         // DragonDOS's disk says what it is, and what is on it can look like another's.
         IMediaVolume?[] volumes = DragonDosFiles.Read(disk, make) is { } dragon

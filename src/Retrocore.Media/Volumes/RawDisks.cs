@@ -65,6 +65,15 @@ internal static class RawDisks
                 return Portable(format, image);
             case "SSD" or "DSD":
                 return Acorn(format, image);
+            case AdfsDiskFormat.Name or AdfsDiskFormat.InterleavedName:
+                return Floppy(
+                    format,
+                    image,
+                    () => AdfsDiskFormat.Read(image, format),
+                    disk => Cut(AdfsDiskFormat.Encode(disk, format).Bytes, image, kind));
+
+            case AdfsVolumes.HardDisk:
+                return Blocks(format, image, changed => changed, AdfsDiskFormat.SectorSize);
             case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name:
                 FloppyDisk disk = FloppyChanges.Read(image, format);
                 return Floppy(format, disk, change => FloppyChanges.Make(image, format, change, mends: true));
@@ -79,6 +88,8 @@ internal static class RawDisks
                 return Floppy(format, image, () => geometry.Read(image), disk => geometry.Write(disk, new()));
             case Ti99DiskFormat.Name:
                 return Floppy(format, image, () => Ti99DiskFormat.Read(image), disk => Ti99DiskFormat.Encode(disk).Bytes);
+            case Ti99HardVolume.FileSystemName:
+                return Blocks(format, image, changed => changed, Ti99HardDisk.SectorSize, "sector");
             case "Altair 8-inch":
                 return Flat(format, image, Tracks(AltairDisk.Tracks, AltairDisk.SectorsPerTrack, AltairDisk.SectorBytes), changed => changed);
             case MediaRecognizer.Ibm3740Sectors:
@@ -111,6 +122,8 @@ internal static class RawDisks
                 return kind;
             case "ST" when StGeometry.Find(image) is not null:
                 return StDiskFormat.Name;
+            case AdfsDiskFormat.InterleavedName when length == AdfsDiskFormat.LargestSectors * AdfsDiskFormat.SectorSize:
+                return kind;
             case "PO" or "HDV" when IsApple(length):
                 return "ProDOS order";
             case "DO" when IsApple(length):
@@ -202,12 +215,12 @@ internal static class RawDisks
         }
     }
 
-    private static RawDisk Blocks(string format, byte[] data, Func<byte[], byte[]> save, int size = BlockSize) => Flat(
+    private static RawDisk Blocks(string format, byte[] data, Func<byte[], byte[]> save, int size = BlockSize, string unit = "block") => Flat(
         format,
         data,
         Enumerable.Range(0, data.Length / size).Select(block => (new RawSector(Track: null, Side: null, block, size), block * size)),
         save,
-        "block");
+        unit);
 
     // Sixteen sectors a track, by DOS's numbers in either order.
     private static RawDisk Apple(string format, byte[] data, bool proDosOrder, Func<byte[], byte[]> save) => Flat(
@@ -372,6 +385,17 @@ internal static class RawDisks
             changed.Write(page, contents);
             return changed.Image;
         }
+    }
+
+    // An ADFS image that ends before its disk does still ends there, unless something was written past it. A file that it
+    // cuts short would then seem whole.
+    private static byte[] Cut(byte[] disk, byte[] image, string kind)
+    {
+        if (disk.Length <= image.Length) { return disk; }
+        if (!disk.AsSpan(image.Length).ContainsAnyExcept((byte)0)) { return disk[..image.Length]; }
+        return AdfsVolumes.Read(image, kind) is { } reading && AdfsVolumes.Losses(reading) is [string cut, ..]
+            ? throw new InvalidDataException($"The sector is past the image's end. {cut}")
+            : disk;
     }
 
     // A floppy disk whose image has nothing but sectors, so it is made again with one of them changed.

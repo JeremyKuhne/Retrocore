@@ -297,7 +297,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsTi99(string fileSystem) => fileSystem == "TI-99/4A disk";
+    internal static bool IsTi99(string fileSystem) => fileSystem is "TI-99/4A disk" or "TI-99/4A hard disk";
 
     /// <summary>
     ///  Tells whether a file system is a Macintosh's.
@@ -375,11 +375,11 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     }
 
     /// <summary>
-    ///  Tells whether a file system is Acorn's DFS or tape.
+    ///  Tells whether a file system is Acorn's DFS or ADFS, or its tape.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsAcorn(string fileSystem) => fileSystem is "Acorn DFS" or "Acorn tape";
+    internal static bool IsAcorn(string fileSystem) => fileSystem is "Acorn DFS" or "Acorn ADFS" or "Acorn tape";
 
     /// <summary>
     ///  Tells whether a file system is one of the Atari 8-bit computers'.

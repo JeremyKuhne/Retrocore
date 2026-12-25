@@ -4,14 +4,15 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.Tms9900;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controllers, RS232 card and Speech
-///  Synthesizer, and for the console's three GROMs, byte-identical to the chips. The console's assemble to the
-///  TI-99/4's too.
+///  Synthesizer, for the console's three GROMs, and for the ROM and GROMs of the TI Extended BASIC cartridge,
+///  byte-identical to the chips. The console's assemble to the TI-99/4's too.
 /// </summary>
 internal static class Ti99SdkModules
 {
@@ -69,6 +70,21 @@ internal static class Ti99SdkModules
     ///  Gets the source file name of the Speech Synthesizer's speech ROMs.
     /// </summary>
     internal const string SpeechSource = "Ti99Speech.asm";
+
+    /// <summary>
+    ///  Gets the source file name of the TI Extended BASIC cartridge's four GROMs.
+    /// </summary>
+    internal const string ExtendedBasicSource = "Ti99ExtendedBasic.asm";
+
+    /// <summary>
+    ///  Gets the source file name of the TI Extended BASIC cartridge's ROM.
+    /// </summary>
+    internal const string ExtendedBasicRomSource = "Ti99ExtendedBasicRom.asm";
+
+    // The cartridge's ROM is 12K: the 4K at >6000 that both of its 8K banks have, then each bank's own 4K at >7000.
+    private const int ExtendedBasicPart = 0x1000;
+    private const int ExtendedBasicGroms = 4;
+    private const ushort CartridgeStart = 0x6000;
 
     /// <summary>
     ///  Gets the year of the newest of the versions of CorComp's ROM that its source has, a launch's.
@@ -251,6 +267,57 @@ internal static class Ti99SdkModules
         AssembleSpeech(Path.Join(SourceDirectory(directory), SpeechSource)).Sections[0].Bytes.ToArray();
 
     /// <summary>
+    ///  Assembles the TI Extended BASIC cartridge's ROM.
+    /// </summary>
+    /// <param name="path">The <c>Ti99ExtendedBasicRom.asm</c> source.</param>
+    /// <returns>
+    ///  The 12K assembly, from <c>&gt;6000</c>: the 4K both banks have, then the first bank's and the second's 4K, both
+    ///  for <c>&gt;7000</c>.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleExtendedBasicRom(string path) =>
+        Assemble(path, CartridgeStart, 3 * ExtendedBasicPart);
+
+    /// <summary>
+    ///  Assembles the TI Extended BASIC cartridge's four GROMs.
+    /// </summary>
+    /// <param name="path">The <c>Ti99ExtendedBasic.asm</c> source.</param>
+    /// <returns>
+    ///  The assembly, in GPL, from G<c>&gt;6000</c>: each GROM's 6K, byte-identical to it, and between them the 2K of
+    ///  zeros up to the next.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleExtendedBasic(string path) => Assemble(
+        path,
+        CartridgeStart,
+        ((ExtendedBasicGroms - 1) * Tmc0430.Space) + GromSize,
+        GplIsa.Name);
+
+    /// <summary>
+    ///  Builds the TI Extended BASIC cartridge, version 110.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The cartridge, on the paged board.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static Ti99Cartridge BuildExtendedBasic(string? directory = null)
+    {
+        string folder = SourceDirectory(directory);
+        AssemblyResult rom = AssembleExtendedBasicRom(Path.Join(folder, ExtendedBasicRomSource));
+        AssemblyResult groms = AssembleExtendedBasic(Path.Join(folder, ExtendedBasicSource));
+        (byte[] first, byte[] second) = ExtendedBasicBanks(rom);
+        return new Ti99Cartridge(first, second, groms.Sections[0].Bytes.Span);
+    }
+
+    // The two 8K banks of the ROM's 12K.
+    private static (byte[] First, byte[] Second) ExtendedBasicBanks(AssemblyResult rom)
+    {
+        ReadOnlySpan<byte> image = rom.Sections[0].Bytes.Span;
+        return (
+            image[..(2 * ExtendedBasicPart)].ToArray(),
+            [.. image[..ExtendedBasicPart], .. image[(2 * ExtendedBasicPart)..]]);
+    }
+
+    /// <summary>
     ///  Assembles the RS232 card's DSR ROM.
     /// </summary>
     /// <param name="path">The <c>Ti99Rs232.asm</c> source.</param>
@@ -367,6 +434,65 @@ internal static class Ti99SdkModules
     /// <param name="rom">The card's DSR ROM.</param>
     internal static void AddRs232(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
         Add(debug, Path.Join(SourceDirectory(directory), Rs232Source), AssembleRs232, Ti99MemoryArea.Rs232Dsr, rom);
+
+    /// <summary>
+    ///  Adds the source of the TI Extended BASIC cartridge's ROM when the SDK's build of it is the ROM the cartridge has.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <param name="cartridge">The cartridge.</param>
+    /// <returns>The ROM's assembly, or null when its source isn't there or isn't that ROM's.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   Both banks are at <c>&gt;6000</c>, and the source shown at an address is that of the bank with the bytes the
+    ///   console reads there.
+    ///  </para>
+    /// </remarks>
+    internal static AssemblyResult? AddExtendedBasicRom(DebugInfo debug, string? directory, Ti99Cartridge cartridge)
+    {
+        string source = Path.Join(SourceDirectory(directory), ExtendedBasicRomSource);
+        if (!MayBeExtendedBasic(cartridge) || !File.Exists(source)) { return null; }
+        AssemblyResult result = AssembleExtendedBasicRom(source);
+        (byte[] first, byte[] second) = ExtendedBasicBanks(result);
+        if (!cartridge.Rom.Span.SequenceEqual(first) || !cartridge.Rom2.Span.SequenceEqual(second)) { return null; }
+        debug.Add(new SourceMapModule(result, Ti99MemoryArea.Cartridge));
+        return result;
+    }
+
+    /// <summary>
+    ///  Adds the source of the TI Extended BASIC cartridge's GROMs when the SDK's build of them are those the cartridge
+    ///  has.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <param name="cartridge">The cartridge.</param>
+    /// <returns>The GROMs' assembly, or null when their source isn't there or isn't those GROMs'.</returns>
+    internal static AssemblyResult? AddExtendedBasic(DebugInfo debug, string? directory, Ti99Cartridge cartridge)
+    {
+        string source = Path.Join(SourceDirectory(directory), ExtendedBasicSource);
+        if (!MayBeExtendedBasic(cartridge) || !File.Exists(source)) { return null; }
+        AssemblyResult result = AssembleExtendedBasic(source);
+        ReadOnlySpan<byte> image = result.Sections[0].Bytes.Span;
+        for (int grom = 0; grom < ExtendedBasicGroms; grom++)
+        {
+            // An emulated GROM holds its whole space, whose last 2K the source says nothing about.
+            ReadOnlySpan<byte> held = cartridge.Groms[grom].Contents;
+            if (held.Length < GromSize
+                || !held[..GromSize].SequenceEqual(image.Slice(grom * Tmc0430.Space, GromSize)))
+            {
+                return null;
+            }
+        }
+
+        debug.Add(new SourceMapModule(result, Ti99GromArea.Grom));
+        return result;
+    }
+
+    // Whether a cartridge has Extended BASIC's chips, so that others aren't compared with its sources.
+    private static bool MayBeExtendedBasic(Ti99Cartridge cartridge) =>
+        cartridge.Rom.Length == Ti99Cartridge.RomSpace
+            && cartridge.Rom2.Length == Ti99Cartridge.RomSpace
+            && cartridge.Groms.Count == ExtendedBasicGroms;
 
     private static AssemblyResult? Add(
         DebugInfo debug,

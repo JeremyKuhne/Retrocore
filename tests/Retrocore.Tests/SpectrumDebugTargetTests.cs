@@ -194,7 +194,7 @@ public sealed class SpectrumDebugTargetTests
         target.LeaveMenu();
         target.Machine.Clock.Should().Be(0, "the ROM hasn't run");
 
-        // Wherever the ROM is as it starts, a program can be put in its place.
+        // A program can be put in the ROM's place as it starts, too.
         for (int tenth = 0; tenth < 12; tenth++)
         {
             target.Boot(0.1);

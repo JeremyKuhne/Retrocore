@@ -116,7 +116,7 @@ internal sealed partial class SpectrumDebugTarget
     {
         SpectrumBus bus = _machine.Bus;
 
-        // Before the ROM has set the menu up there is nothing to leave.
+        // While the RAM is as power-on leaves it there is no menu to leave.
         if (!bus.Is128 || bus.AreaAt(0) == SpectrumMemoryArea.Cartridge || bus.Read(SavedStack + 1) == 0) { return; }
 
         // The menu's interrupts and calls go through the other ROM, with BASIC's stack or with interrupts off, so it

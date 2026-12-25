@@ -270,7 +270,7 @@ public sealed class AltairDiskController
 
     /// <summary>
     ///  Takes a disk out of a drive the controller is using: the drive is no longer ready, so the controller lets go
-    ///  of it. A write in progress keeps the bytes it has written over the start of its sector.
+    ///  of it. A write in progress keeps the bytes it has written.
     /// </summary>
     /// <param name="drive">The drive.</param>
     internal void Removed(AltairDiskDrive drive)

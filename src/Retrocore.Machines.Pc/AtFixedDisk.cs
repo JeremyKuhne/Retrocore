@@ -52,7 +52,7 @@ public sealed class AtFixedDisk : HardDiskSlot
     /// </summary>
     /// <param name="number">The drive, 0 or 1.</param>
     /// <param name="now">Gets the clock of <see cref="PcTiming"/>.</param>
-    /// <param name="connected">What to do when the drive is another.</param>
+    /// <param name="connected">What to do with the drive when its image is another.</param>
     internal AtFixedDisk(int number, Func<ulong> now, Action<AtFixedDisk> connected)
         : base(
             $"hd{number}",

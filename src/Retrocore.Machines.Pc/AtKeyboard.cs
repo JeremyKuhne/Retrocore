@@ -119,17 +119,14 @@ public sealed class AtKeyboard
         byte code = s_codes[index];
         if (code == 0 || _down[index] == down) { return; }
         _down[index] = down;
+        if (_repeat == key) { _repeat = null; }
+        if (!TakesKeys) { return; }
         if (down)
         {
             _repeat = key;
             _repeating = _delay;
         }
-        else if (_repeat == key)
-        {
-            _repeat = null;
-        }
 
-        if (!TakesKeys) { return; }
         if (!down) { Add(BreakPrefix); }
         Add(code);
     }
@@ -204,7 +201,8 @@ public sealed class AtKeyboard
         _parameterOf = 0;
         _testsNext = false;
 
-        // A command in a parameter's place ends the first one. After the rate's, only Enable starts the scanning again.
+        // A command in a parameter's place ends the first one. After the rate's, only Enable or Reset starts the
+        // scanning again.
         if (command != 0 && value < SetIndicators)
         {
             if (command == SetIndicators)

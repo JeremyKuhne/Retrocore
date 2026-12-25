@@ -18,8 +18,10 @@ namespace Retrocore.Machines.Pc;
 ///  </para>
 ///  <para>
 ///   Every drive has the times that IBM gives for the 20 MB one in volume 1: 3,573 rpm, and seeks of 2 ms to the next
-///   cylinder, 40 ms on average, taken to be a third of the cylinders, 85 ms for all of them, and 12 ms to settle. The
-///   times between those are on straight lines. IBM doesn't give the interleave, which is 3 here.
+///   cylinder, 40 ms on average, taken to be a third of the cylinders, and 85 ms for its 614. Settling is given as 12
+///   ms, more than the shortest seek, so it is taken to come on top. The times between those are on straight lines, the
+///   last of which goes on for drives with more cylinders. The disk's interleave is 3, a choice: the manual's example
+///   of a format table is of 2, and gives no other.
 ///  </para>
 ///  <para>
 ///   Known limits: an image holds the sectors' data alone. So no sector is bad, a format only clears a track, and a
@@ -284,7 +286,7 @@ public sealed class AtFixedDiskAdapter
         Start(AtFixedDiskWork.SelfTest, DiagnoseClocks);
     }
 
-    // A command doesn't go on with another disk than the one it began with.
+    // A command ends when the disk of the selected drive is changed.
     private void Connect(AtFixedDisk drive)
     {
         bool isRunning = _length != 0 || _work is not (AtFixedDiskWork.None or AtFixedDiskWork.SelfTest);

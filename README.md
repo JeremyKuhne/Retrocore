@@ -119,6 +119,8 @@ The display button in the status bar scales the picture: **Sharp** by whole pixe
 does, or only steadies what flickers, each kept for each kind of machine.
 For the TRS-80 Model 100, the Tandy 102 and the Atari STacy, **Effect** has **LCD** instead, the look of their liquid
 crystal panels, with a **Contrast** slider.
+**Screen** picks the monitor: **Color**, a monochrome one, or on some NTSC machines **Color composite** (patterns of fine
+dots as solid colors, text sharp) and **Color TV** (a television of the time, softer, with color that runs).
 **Start Machine** starts a machine as it is or with a file of the machine's formats. To run it:
 
 ```powershell

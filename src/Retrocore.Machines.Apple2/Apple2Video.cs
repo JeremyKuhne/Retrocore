@@ -7,11 +7,11 @@ using ScanPosition = (ushort HiresOffset, short Cell, bool MixedText);
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  IIe NTSC memory scanning and lookup-colour video. Output is 560 by 192 RGBA pixels.
+///  IIe NTSC memory scanning and video. Output is 560 by 192 RGBA pixels.
 ///  Scanner rules are cross-checked against Clock Signal's AppleII/Video.hpp, which documents
 ///  Sather's Understanding the Apple II/IIe blanking fetches. The DHGR palette and four-bit
 ///  grouping match Apple2TS ca16c7f487d5980003a2fa87ffc60bbbf3fc8ee3, ui/graphics.ts.
-///  This is not a composite NTSC signal decoder.
+///  Colours are looked up, except on <see cref="Apple2Monitor.Television"/>, which decodes the composite signal.
 /// </summary>
 /// <remarks>
 ///  <para>

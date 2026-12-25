@@ -20,6 +20,7 @@ using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.NorthStar;
+using Retrocore.Media.Sinclair;
 using Retrocore.Media.Tpdd;
 using Retrocore.Media.Trs80;
 using System.Runtime.CompilerServices;
@@ -295,7 +296,7 @@ internal static partial class MediaActions
 
             // RECORD to a file puts a new tape in, so the one there leaves: the BBC's and the Atari's, and every
             // recorder without keys, the TRS-80's, the Color Computer's, the Apple-1's, the Altair's, the Model 100's,
-            // the TI-99/4A's and the MSX's. The PET's, and the BBC's and Atari's with no file, record onto the tape in
+            // the TI-99/4A's, the MSX's and the Spectrum's. The PET's, and the BBC's and Atari's with no file, record onto the tape in
             // place, when it is not write-protected.
             case "record" when device.Media is not null && args.String("path") is not null && RecordsANewTape(device):
                 JsonObject? held = Detach([device], args);
@@ -721,6 +722,10 @@ internal static partial class MediaActions
             CassetteImage or WaveTape when device is CocoCassetteDrive => new CocoTapeCodec(extension),
             CassetteImage => new CassetteCodec(),
             AltairTape => new AltairTapeCodec(),
+            SpectrumTape => new SpectrumTapeCodec(
+                extension.TrimStart('.').Equals(SpectrumTapeCodec.Tap, StringComparison.OrdinalIgnoreCase)
+                    ? SpectrumTapeCodec.Tap
+                    : SpectrumTapeCodec.Tzx),
             Apple1Tape => new Apple1TapeCodec(),
             Ti99Tape => new Ti99TapeCodec(),
             AdamDataPack => new AdamDataPackCodec(),

@@ -423,6 +423,24 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  A Spectrum's tape is told from a Commodore's of the same extension by its first block, and its snapshots go on
+    ///  where they were saved.
+    /// </summary>
+    [TestMethod]
+    public void ASpectrumFileGoesByItsStart()
+    {
+        string tap = Write("game.tap", SpectrumDebugTargetTests.BasicTape());
+        StartFile.Best(tap)?.Machine.Id.Should().Be("spectrum");
+        Script("spectrum", StartKind.Tape, tap).Command.Should().Be("LOAD \"\"");
+        StartFile.Best(Write("other.tap", [.. "C64-TAPE-RAW"u8, .. new byte[8]]))?.Machine.Id.Should().Be("c64");
+        StartFile.Best(Write("game.tzx", [.. "ZXTape!"u8, 0x1A, 1, 20]))?.Machine.Id.Should().Be("spectrum");
+        string snapshot = Write("game.z80", new byte[40]);
+        StartFileChoice choice = StartFile.Best(snapshot) ?? throw new AssertFailedException("No machine.");
+        choice.Kind.Should().Be(StartKind.Executable);
+        ((string?)StartFile.Configuration(choice, snapshot)["executable"]).Should().Be(snapshot);
+    }
+
+    /// <summary>
     ///  A disk with one BASIC program is run by its name, and one with several leaves the choice to the person.
     /// </summary>
     [TestMethod]

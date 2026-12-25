@@ -344,7 +344,12 @@ internal sealed partial class DebugSession
         List<int> codes = TypedText.Codes(
             text,
             out skipped,
-            Target is BbcDebugTarget ? BbcDebugTarget.Pound : null,
+            Target switch
+            {
+                BbcDebugTarget => BbcDebugTarget.Pound,
+                SpectrumDebugTarget => SpectrumDebugTarget.Pound,
+                _ => null
+            },
             (Target as CocoDebugTarget)?.SpanishLetters,
             tabs: Target is not Ti99DebugTarget);
 

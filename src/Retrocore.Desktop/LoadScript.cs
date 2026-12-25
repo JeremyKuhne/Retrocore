@@ -52,6 +52,10 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
             ("trs80-model1" or "trs80-model3", StartKind.Tape) => Trs80Tape(machine, path),
             ("trs80-model100", StartKind.Tape) => Model100Tape(path),
             ("msx", StartKind.Tape) => MsxTape(path),
+
+            // J is LOAD at the K cursor, which the first key brings in place of the copyright line; the program starts
+            // itself, or stays for RUN.
+            ("spectrum", StartKind.Tape) => new("LOAD \"\"", [new("\u00A9 1982 Sinclair Research Ltd", "j\"\"\n")]),
             ("bbc", StartKind.Tape) => new("CHAIN\"\"", [new(">", "CHAIN\"\"\n")]),
             ("atari800", StartKind.Tape) when AtariTapeKind(path) == false =>
                 // The OS beeps for the recorder's PLAY to be pressed, and waits for RETURN.

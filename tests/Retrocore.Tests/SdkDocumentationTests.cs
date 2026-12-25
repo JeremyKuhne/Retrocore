@@ -967,6 +967,13 @@ public class SdkDocumentationTests
         (AssemblyResult bank1, AssemblyResult bank2) = SdkModules.AssembleGrappler(s_inputs);
         sets.Add(Set(bank1, "Grappler"));
         sets.Add(Set(bank2, "Grappler"));
+
+        // Bank 8 is bank 0's second copy.
+        foreach (AssemblyResult bank in SdkModules.AssembleScsi(s_inputs).Where((_, index) => index != 8))
+        {
+            sets.Add(Set(bank, "Scsi"));
+        }
+
         return sets;
     }
 

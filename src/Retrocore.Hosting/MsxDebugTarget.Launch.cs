@@ -28,19 +28,27 @@ internal sealed partial class MsxDebugTarget
     private const string NmsSubRomName = "d23128ec.ic118";
     private const string NmsDiskRomName = "v1.08.ic117";
 
+    // The FS-A1WX's set, and its ROMs: the BIOS and BASIC, their extension, the Kanji driver, the FM music's BASIC and
+    // tones, the built-in programs, the Kanji font and the disk interface's.
+    private const string WxSetName = "fsa1wx";
+    private const string WxDiskRomName = "a1wxdisk.rom";
+    private static readonly string[] s_wxRomNames =
+        ["a1wxbios.rom", "a1wxext.rom", "a1wxkdr.rom", "a1wxmusp.rom", "a1wxfirm.rom", "a1wxkfn.rom"];
+
     // The year that the MSX2's clock counts from.
     private const int ClockBaseYear = 1980;
 
-    // The file that the launch keeps the clock's memory in, or null.
-    private BatteryRamFile? _clockMemory;
+    // The file that the launch keeps the battery's memory in, or null: the clock's, then the FS-A1WX's programs' RAM.
+    private BatteryRamFile? _batteryMemory;
 
     /// <summary>
-    ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default) or <c>nms8250</c>, its ROMs,
-    ///  <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, which is all the NMS 8250 can be, a <c>cartridge</c> image,
-    ///  on the <c>cartridgeBoard</c> named or else the one its program tells, with its RAM kept in the file
-    ///  <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the NMS 8250's second slot, <c>disks</c> for the
-    ///  two drives of a disk interface, which <c>diskController</c> true fits without them, and which the NMS 8250 has
-    ///  unless that is false, its clock's <c>time</c> and the file <c>batteryRam</c> for its memory, a <c>cassette</c>,
+    ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default), <c>nms8250</c> or
+    ///  <c>fsa1wx</c>, its ROMs, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, a choice the SVI-728 alone has, a
+    ///  <c>cartridge</c> image, on the <c>cartridgeBoard</c> named or else the one its program tells, with its RAM kept in
+    ///  the file <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the others' second slot,
+    ///  <c>disks</c> for the drives of a disk interface, which <c>diskController</c> true fits without them, and which the
+    ///  others have unless that is false, their clock's <c>time</c> and the file <c>batteryRam</c> for what their battery
+    ///  keeps, the FS-A1WX's <c>programSwitch</c>, which true starts its built-in programs, a <c>cassette</c>,
     ///  <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
     ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
     ///  out.
@@ -53,7 +61,8 @@ internal sealed partial class MsxDebugTarget
     ///   from <c>Msx.asm</c> in <c>sdkRoms</c>, else beside the host. The disk interface's ROM is <c>fs_cf351.rom</c>,
     ///   where the dumps are looked for, or in the <c>fscf351</c> folder there; the SDK has no source for it. Nor has it
     ///   for the NMS 8250's, <c>d23c256eac.ic119</c>, <c>d23128ec.ic118</c> and <c>v1.08.ic117</c>, there or in the
-    ///   <c>nms8250</c> folder.
+    ///   <c>nms8250</c> folder, nor for the FS-A1WX's seven, whose names start with <c>a1wx</c>, there or in the
+    ///   <c>fsa1wx</c> folder.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -63,29 +72,39 @@ internal sealed partial class MsxDebugTarget
     internal static MsxDebugTarget Launch(JsonObject args)
     {
         MsxModel model = ModelOf(args);
-        bool nms = model == MsxModel.Nms8250;
         bool pal = args.String("video") switch
         {
-            null => nms,
-            "ntsc" when nms => throw new ArgumentException("The NMS 8250 is a PAL machine: leave video out."),
+            null => model == MsxModel.Nms8250,
+            "ntsc" when model == MsxModel.Nms8250 =>
+                throw new ArgumentException("The NMS 8250 is a PAL machine: leave video out."),
+            "pal" when model == MsxModel.FsA1wx =>
+                throw new ArgumentException("The FS-A1WX is an NTSC machine: leave video out."),
             "ntsc" => false,
             "pal" => true,
             string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
         };
 
         RequireOwnFiles(args);
-        string? clockMemory = args.FullPath("batteryRam");
-        if (clockMemory is not null && !nms)
+        string? batteryMemory = args.FullPath("batteryRam");
+        if (batteryMemory is not null && model == MsxModel.Svi728)
         {
-            throw new ArgumentException("batteryRam keeps the memory of the NMS 8250's clock, which the SVI-728 doesn't have.");
+            throw new ArgumentException("batteryRam keeps what an MSX2's battery does, and the SVI-728 has none.");
+        }
+
+        if (args.Bool("programSwitch") is not null && model != MsxModel.FsA1wx)
+        {
+            throw new ArgumentException($"programSwitch is the switch on the front of model {WxSetName}.");
         }
 
         (MsxRoms roms, string? directory) = Roms(args, model);
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
-        MsxDiskInterface? diskInterface = DiskInterface(args, model, disks);
-        MsxMachine machine = nms
-            ? MsxMachine.CreateNms8250(roms, diskInterface)
-            : new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A, diskInterface);
+        IMsxDiskInterface? diskInterface = DiskInterface(args, model, disks);
+        MsxMachine machine = model switch
+        {
+            MsxModel.Nms8250 => MsxMachine.CreateNms8250(roms, (MsxDiskInterface?)diskInterface),
+            MsxModel.FsA1wx => MsxMachine.CreateFsA1wx(roms, (MsxTc8566DiskInterface?)diskInterface),
+            _ => new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A, (MsxDiskInterface?)diskInterface)
+        };
 
         MsxDebugTarget target = new(machine)
         {
@@ -96,8 +115,10 @@ internal sealed partial class MsxDebugTarget
         if (machine.Bus.Clock is { } clock)
         {
             clock.SetTime(args.String("time") is { } text ? ParseTime(text) : DateTime.Now, ClockBaseYear);
-            if (clockMemory is not null) { target.KeepClockMemory(clock, clockMemory); }
+            if (batteryMemory is not null) { target.KeepBatteryMemory(clock, batteryMemory); }
         }
+
+        if (machine.Bus.PanasonicPorts is { } ports) { ports.ProgramSwitch = args.Bool("programSwitch") ?? false; }
 
         target.InsertLaunchCartridges(args);
         target.InsertLaunchDisks(disks);
@@ -133,7 +154,8 @@ internal sealed partial class MsxDebugTarget
     {
         null or "" or SetName => MsxModel.Svi728,
         NmsSetName => MsxModel.Nms8250,
-        string other => throw new ArgumentException($"model must be {SetName} or {NmsSetName}, not {other}.")
+        WxSetName => MsxModel.FsA1wx,
+        string other => throw new ArgumentException($"model must be {SetName}, {NmsSetName} or {WxSetName}, not {other}.")
     };
 
     private static DateTime ParseTime(string time) =>
@@ -141,18 +163,26 @@ internal sealed partial class MsxDebugTarget
             ? parsed
             : throw new ArgumentException("time must be a date and time, such as 1986-09-15T09:30:00.");
 
-    // Loads the clock's memory from the file when it exists, and keeps the file to save it to.
-    private void KeepClockMemory(Rp5c01 clock, string path)
+    // Loads the battery's memory from the file when it exists, and keeps the file to save it to.
+    private void KeepBatteryMemory(Rp5c01 clock, string path)
     {
-        _clockMemory = new(path);
-        byte[] memory = new byte[Rp5c01.MemorySize];
-        if (!_clockMemory.Load(memory, "batteryRam file", "the clock's memory")) { return; }
-        clock.LoadMemory(memory);
-        _clockMemory.MarkSaved(clock.Memory);
+        _batteryMemory = new(path);
+        Span<byte> ram = _machine.Bus.Firmware is { } firmware ? firmware.Ram : [];
+        byte[] memory = new byte[Rp5c01.MemorySize + ram.Length];
+        string what = ram.IsEmpty ? "the clock's memory" : "the clock's memory and the built-in programs' RAM";
+        if (!_batteryMemory.Load(memory, "batteryRam file", what)) { return; }
+        clock.LoadMemory(memory.AsSpan(0, Rp5c01.MemorySize));
+        memory.AsSpan(Rp5c01.MemorySize).CopyTo(ram);
+        _batteryMemory.MarkSaved(BatteryMemory(clock));
     }
 
-    private static (MsxRoms Roms, string? Directory) Roms(JsonObject args, MsxModel model) => model == MsxModel.Nms8250
-        ? LaunchRoms.Choose(
+    // What the battery keeps: the clock's memory, and after it the RAM of the FS-A1WX's built-in programs.
+    private byte[] BatteryMemory(Rp5c01 clock) =>
+        _machine.Bus.Firmware is { } firmware ? [.. clock.Memory, .. firmware.Ram] : [.. clock.Memory];
+
+    private static (MsxRoms Roms, string? Directory) Roms(JsonObject args, MsxModel model) => model switch
+    {
+        MsxModel.Nms8250 => LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
@@ -160,13 +190,23 @@ internal sealed partial class MsxDebugTarget
             () => throw new MissingRomsException(
                 $"The NMS 8250 needs its ROMs, MAME's {NmsSetName} set, as the SDK has no build of them: set romDirectory "
                     + $"or {RomVariable} to a folder with {NmsBiosName}, {NmsSubRomName} and {NmsDiskRomName}, or with a "
-                    + $"folder {NmsSetName} that has them."))
-        : LaunchRoms.Choose(
+                    + $"folder {NmsSetName} that has them.")),
+        MsxModel.FsA1wx => LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            LoadWxRoms,
+            () => throw new MissingRomsException(
+                $"The FS-A1WX needs its ROMs, MAME's {WxSetName} set, as the SDK has no build of them: set romDirectory or "
+                    + $"{RomVariable} to a folder with {string.Join(", ", s_wxRomNames)} and {WxDiskRomName}, or with a "
+                    + $"folder {WxSetName} that has them.")),
+        _ => LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
             LoadBios,
-            () => MsxSdkModules.Build(args.FullPath("sdkRoms")));
+            () => MsxSdkModules.Build(args.FullPath("sdkRoms")))
+    };
 
     /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the BIOS and BASIC set up their work area.
@@ -265,6 +305,20 @@ internal sealed partial class MsxDebugTarget
             File.ReadAllBytes(Chip(directory, NmsSetName, NmsBiosName)),
             File.ReadAllBytes(Chip(directory, NmsSetName, NmsSubRomName))),
         $"MAME's {NmsSetName} set unzipped, in its folder or alone");
+
+    private static MsxRoms LoadWxRoms(string directory) => LaunchRoms.Load(
+        () =>
+        {
+            byte[][] roms = [.. s_wxRomNames.Select(name => File.ReadAllBytes(Chip(directory, WxSetName, name)))];
+            return new MsxRoms(
+                bios: roms[0],
+                subRom: roms[1],
+                kanjiDriver: roms[2],
+                music: roms[3],
+                firmware: roms[4],
+                kanjiFont: roms[5]);
+        },
+        $"MAME's {WxSetName} set unzipped, in its folder or alone");
 
     // A chip's dump in a folder, or in its set's folder there.
     private static string Chip(string directory, string set, string name)

@@ -12,8 +12,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an MSX, the Spectravideo SVI-728 or the Philips NMS 8250: its Z80, the memory its slots show, its screen,
-///  cartridge, disks, cassette, joysticks and printer.
+///  Debugs an MSX, the Spectravideo SVI-728, the Philips NMS 8250 or the Panasonic FS-A1WX: its Z80, the memory its slots
+///  show, its screen, cartridge, disks, cassette, joysticks and printer.
 /// </summary>
 internal sealed partial class MsxDebugTarget
     : MachineDebugTarget<Z80Stepper<MsxDebugTarget.Core>>, IRecordingTarget, IControllerTarget
@@ -194,7 +194,7 @@ internal sealed partial class MsxDebugTarget
                     + "Launch a cartridge's image with the cartridge option.");
         }
 
-        // The NMS 8250's mapper can have each 16K page's RAM anywhere.
+        // An MSX2's mapper can have each 16K page's RAM anywhere.
         MsxBus bus = _machine.Bus;
         for (int index = 0; index < bytes.Length; index++)
         {
@@ -210,7 +210,7 @@ internal sealed partial class MsxDebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        if (!IsNms) { MsxSdkModules.Add(debug, directory, _machine.Bus.Bios); }
+        if (!IsMsx2) { MsxSdkModules.Add(debug, directory, _machine.Bus.Bios); }
     }
 
     /// <inheritdoc/>
@@ -338,12 +338,17 @@ internal sealed partial class MsxDebugTarget
         base.Dispose(disposing);
     }
 
-    private bool IsNms => _machine.Bus.Model == MsxModel.Nms8250;
+    private bool IsMsx2 => _machine.Bus.Model != MsxModel.Svi728;
 
-    // The NMS 8250 is always PAL.
+    // Whether an SVI-728 is a PAL one.
     private bool IsPal => _machine.Bus.Tms9918?.Model != Tms9918Model.Tms9918A;
 
-    private string ModelName => IsNms ? "NMS 8250" : IsPal ? "SVI-728 (PAL)" : "SVI-728";
+    private string ModelName => _machine.Bus.Model switch
+    {
+        MsxModel.Nms8250 => "NMS 8250",
+        MsxModel.FsA1wx => "FS-A1WX",
+        _ => IsPal ? "SVI-728 (PAL)" : "SVI-728"
+    };
 
     private void SetJoystick(int port, JoystickPosition stick) => _machine.Bus.SetJoystick(port - 1, Switches(stick));
 

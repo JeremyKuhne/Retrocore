@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Msx;
 ///  The MSX's cartridge slot, including a distinct debugger overlay. The bus reads the shared slot's
 ///  cartridge.
 /// </summary>
-/// <param name="number">The slot's number: 2 on the SVI-728, 1 or 2 on the NMS 8250.</param>
+/// <param name="number">The slot's number: 2 on the SVI-728, 1 or 2 on the others.</param>
 /// <param name="id">The device's identifier.</param>
 /// <param name="name">The device's name.</param>
 internal sealed class MsxCartridgeSlot(int number, string id, string name) : ICartridgeSlot<MsxCartridge>

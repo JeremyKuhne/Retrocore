@@ -94,7 +94,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)", "Philips NMS 8250 (MSX2)", "ZX Spectrum 48K", "ZX Spectrum 16K", "IBM PC", "IBM PC AT", "Tandy 1000", "Tandy 1000 SX"
+        "Spectravideo SVI-728 (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "ZX Spectrum 48K", "ZX Spectrum 16K", "IBM PC", "IBM PC AT", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -163,7 +163,7 @@ test("the ROM descriptions list the Lisa and Coleco SDK builds", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
     assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST, the MSX \(but the NMS 8250, which has no SDK build\) and the TRS-80/);
+    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST, the MSX \(but the NMS 8250 and the FS-A1WX, which have no SDK build\) and the TRS-80/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 
@@ -347,6 +347,12 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual([nms?.diskFormats, nms?.tapeFormats, nms?.cartridgeFormats, nms?.basicDialects],
         [msx?.diskFormats, msx?.tapeFormats, msx?.cartridgeFormats, msx?.basicDialects]);
     assert.equal(catalogMachine({ machine: "msx", model: "nms8250" })?.id, "nms8250");
+    const wx = machineById("fsa1wx");
+    assert.deepEqual(wx?.configuration, { machine: "msx", model: "fsa1wx" });
+    assert.deepEqual(wx?.choices.map(choice => [choice.option, choice.default]), [["programSwitch", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual([wx?.diskFormats, wx?.tapeFormats, wx?.cartridgeFormats, wx?.basicDialects],
+        [msx?.diskFormats, msx?.tapeFormats, msx?.cartridgeFormats, msx?.basicDialects]);
+    assert.equal(catalogMachine({ machine: "msx", model: "fsa1wx" })?.id, "fsa1wx");
     const spectrum = machineById("spectrum");
     assert.deepEqual([spectrum?.diskFormats, spectrum?.tapeFormats, spectrum?.cartridgeFormats, spectrum?.executableFormats],
         [[], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]]);

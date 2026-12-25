@@ -141,6 +141,39 @@ public sealed class MsxBasicDebuggingTests
     }
 
     /// <summary>
+    ///  BASIC 3.0 in the FS-A1WX's ROM has them at the same addresses too, on its Japanese keyboard, with
+    ///  <c>SET SCROLL</c> and the YJK screens.
+    /// </summary>
+    /// <param name="drive">Whether the machine has its disk interface, without which there is no Disk BASIC.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void TheFsA1wxsBasicDebugs(bool drive)
+    {
+        MsxMameTraces.LoadWxOrSkip();
+        using DapTestClient client = Launch(
+            """
+            10 SCREEN 12:SET SCROLL 8,4,1,0:LINE (0,0)-(255,211),64,BF
+            20 A$="MSX"+STR$(2)+"+":X=1/0
+
+            """,
+            options: new() { ["model"] = "fsa1wx", ["diskController"] = drive });
+
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        Frames(client).Should().Equal("10: SCREEN 12");
+        Step(client, "next");
+        Frames(client).Should().Equal("10: SET SCROLL 8,4,1,0");
+        Continue(client);
+        Stop(client, "exception").String("description").Should().Contain("Division by zero");
+        Evaluate(client, "A$").Should().Be("\"MSX 2+\"");
+        JsonArray hardware = client.Request("retro/devices", [])["hardware"] as JsonArray ?? [];
+        hardware[0].String("name").Should().Be("FS-A1WX");
+        hardware.Single(row => row.String("id") == "disks").String("value").Should().Be(drive ? "A: empty" : "none");
+    }
+
+    /// <summary>
     ///  An error with nothing to take it stops at its statement with its message.
     /// </summary>
     /// <param name="statement">A statement that fails.</param>

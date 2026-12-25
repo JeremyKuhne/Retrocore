@@ -1055,6 +1055,27 @@ const msxSound: MachineChoice = {
     default: "speaker"
 };
 
+// The FS-A1WX's front switch and sound.
+const msxProgramSwitch: MachineChoice = {
+    option: "programSwitch",
+    label: "Program switch",
+    values: [
+        { label: "Off", detail: "Starts MSX BASIC, or the disk or cartridge in it", value: false },
+        { label: "On", detail: "Starts Panasonic's own programs, a menu with a word processor, in Japanese", value: true }
+    ],
+    default: false
+};
+
+const msxPlusSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The AY-3-8910's three tones and noise, the YM2413's FM music and the key click", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The Spectrum's joystick interface and sound.
 const spectrumJoystick: MachineChoice = {
     option: "joystickInterface",
@@ -2784,6 +2805,19 @@ export const machines: readonly Machine[] = [
         basicDialects: ["msx"],
         dos: false,
         choices: [...printing, msxSound]
+    },
+    // The first MSX2+: MAME's fsa1wx set, which the SDK can't build.
+    {
+        id: "fsa1wx",
+        label: "Panasonic FS-A1WX (MSX2+)",
+        detail: "Z80 at 3.58 MHz, MSX BASIC 3.0, 64 KB, the V9958's 19,268 colors, FM music and a disk drive",
+        configuration: { machine: "msx", model: "fsa1wx" },
+        diskFormats: ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["cas", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        basicDialects: ["msx"],
+        dos: false,
+        choices: [msxProgramSwitch, ...printing, msxPlusSound]
     },
     // The Spectrum: MAME's spectrum set, which the SDK can't build. Its tapes load at BASIC's prompt.
     {

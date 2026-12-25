@@ -80,11 +80,12 @@ internal static class PictureShape
     {
         // The BBC Micro's 288 lines are two rows each, for its interlaced fields; the Atari ST's color frame draws its
         // 276 twice, and its monochrome one each of its 400; the Tandy 1000's draws its 240 twice; the Apple III Plus's interlaced picture has two rows to
-        // each of the III's 192; the MSX2's draws its 294 twice, where the MSX's has 216 rows.
+        // each of the III's 192; an MSX2's draws its 294, or 243 on NTSC, twice, where the MSX's
+        // has 216 rows.
         "bbc" or "tandy1000" => height / 2,
         "atarist" when height != 400 => height / 2,
         "apple3" when height == 384 => height / 2,
-        "msx" when height == 588 => height / 2,
+        "msx" when height != 216 => height / 2,
         _ => height
     };
 

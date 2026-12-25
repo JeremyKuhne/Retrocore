@@ -22,7 +22,7 @@ internal sealed partial class MsxDebugTarget
     internal string? CartridgeRamPath => _launchCartridge.RamPath;
 
     /// <inheritdoc/>
-    public string RecordingName => IsNms ? "A cartridge's or the clock's memory file" : "The cartridge RAM file";
+    public string RecordingName => IsMsx2 ? "A cartridge's or the battery's memory file" : "The cartridge RAM file";
 
     /// <inheritdoc/>
     public void SaveRecordings() => SaveFiles(onlyChanged: false);
@@ -45,14 +45,17 @@ internal sealed partial class MsxDebugTarget
             }
             finally
             {
-                SaveClockMemory(onlyChanged);
+                SaveBatteryMemory(onlyChanged);
             }
         }
     }
 
-    private void SaveClockMemory(bool onlyChanged)
+    private void SaveBatteryMemory(bool onlyChanged)
     {
-        if (_clockMemory is { } file && _machine.Bus.Clock is { } clock) { file.Save(clock.Memory, onlyChanged); }
+        if (_batteryMemory is { } file && _machine.Bus.Clock is { } clock)
+        {
+            file.Save(BatteryMemory(clock), onlyChanged);
+        }
     }
 
     private void InsertLaunchCartridges(JsonObject args)
@@ -67,7 +70,8 @@ internal sealed partial class MsxDebugTarget
             || args.String("cartridge2Board") is not null
             || args.String("cartridge2Ram") is not null)
         {
-            throw new ArgumentException($"The {ModelName} has one cartridge slot: cartridge2 is for model {NmsSetName}.");
+            throw new ArgumentException(
+                $"The {ModelName} has one cartridge slot: cartridge2 is for models {NmsSetName} and {WxSetName}.");
         }
     }
 

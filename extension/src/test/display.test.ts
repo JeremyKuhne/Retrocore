@@ -1186,6 +1186,13 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
         video: { width: 568, height: 588, pixelFormat: "rgba", pixels: Buffer.alloc(568 * 588 * 4).toString("base64") }
     } });
     assert.deepEqual(size("msx", 1300, 1000, 1), { width: 852, height: 588, scale: 1 }, "dots three wide by two tall");
+    // An NTSC MSX2+'s has 243 lines, twice, of square dots.
+    window.dispatch("message", { data: {
+        machine: "msx", model: "FS-A1WX", rows: [""], cycles: 1, running: false,
+        video: { width: 568, height: 486, pixelFormat: "rgba", pixels: Buffer.alloc(568 * 486 * 4).toString("base64") }
+    } });
+    assert.deepEqual(size("msx", 1300, 1000, 1), { width: 1136, height: 972, scale: 2 }, "square dots");
+    assert.match((byId.get("sound") as Element & { title: string }).title, /AY-3-8910 and YM2413 sound/);
     // A PAL VIC-20's frame says so, and its 224x296 frame sizes larger.
     window.dispatch("message", { data: {
         machine: "vic20", standard: "pal", rows: [""], cycles: 1, running: false,

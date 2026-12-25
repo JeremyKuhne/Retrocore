@@ -94,13 +94,16 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Disk BASIC takes longer, and asks for the date unless a clock has it.
+    ///   Disk BASIC takes longer, and asks for the date unless a clock has it. The FS-A1WX starts more slowly
+    ///   without its drive too.
     ///  </para>
     /// </remarks>
-    public override double BasicBootSeconds => _machine.Bus.DiskInterface is null ? 15 : 40;
+    public override double BasicBootSeconds => _machine.Bus.DiskInterface is null && _machine.Bus.Model != MsxModel.FsA1wx
+        ? 15
+        : 40;
 
     /// <inheritdoc/>
-    public override bool PressesReturnForPrompt => _machine.Bus.DiskInterface is not null && !IsNms;
+    public override bool PressesReturnForPrompt => _machine.Bus.DiskInterface is not null && !IsMsx2;
 
     /// <inheritdoc/>
     public override int BasicTextPointer => _machine.Processor.Registers.HL;

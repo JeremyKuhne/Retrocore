@@ -1402,7 +1402,7 @@ internal sealed partial class DebugSession
             DebugMachines.Vic20 => LaunchVic20(args, loads),
             DebugMachines.C64 => LaunchC64(args, loads),
             DebugMachines.C128 => LaunchC128(args, loads),
-            DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Altair => AltairDebugTarget.Launch(args, loads),
             DebugMachines.Imsai => ImsaiDebugTarget.Launch(args),
             DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),

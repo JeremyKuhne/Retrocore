@@ -12,7 +12,7 @@ using Retrocore.Pascal;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The p-System's version IV.0 volumes (<see cref="PSystemVolume"/>) and code files (<see cref="PSystemCodeFile"/>),
+///  The p-System's version IV.0 volumes (<see cref="PascalVolume"/>) and code files (<see cref="PSystemCodeFile"/>),
 ///  made here as its Internal Architecture guide says, in either order of a word's bytes.
 /// </summary>
 [TestClass]
@@ -45,8 +45,8 @@ public class PSystemFileTests
         image[(10 * Block) + 7] = 0x42;
         image[(11 * Block) + 2] = 0x43;
 
-        PSystemVolume.IsVolume(image).Should().BeTrue();
-        PSystemVolume volume = PSystemVolume.Read(image);
+        PascalVolume.IsVolume(image).Should().BeTrue();
+        PascalVolume volume = PascalVolume.Read(image);
         volume.Name.Should().Be("WORK");
         volume.Files.Should().Equal(
             new PascalFileEntry("HELLO.CODE", 10, 12, PascalFileKind.Code, 3, new DateOnly(1982, 1, 15)));
@@ -66,9 +66,9 @@ public class PSystemFileTests
     [TestMethod]
     public void AnImageWithNoDirectoryIsRefused()
     {
-        PSystemVolume.IsVolume(new byte[180 * Block]).Should().BeFalse();
-        PSystemVolume.IsVolume(new byte[100]).Should().BeFalse();
-        Action read = () => PSystemVolume.Read(new byte[180 * Block]);
+        PascalVolume.IsVolume(new byte[180 * Block]).Should().BeFalse();
+        PascalVolume.IsVolume(new byte[100]).Should().BeFalse();
+        Action read = () => PascalVolume.Read(new byte[180 * Block]);
         read.Should().Throw<InvalidDataException>();
     }
 

@@ -269,9 +269,11 @@ public partial class LaunchPrinterTests
     {
         Refuses(BbcDebugTarget.Launch, new() { ["model"] = "bbca" }, "A printer needs a Model B*");
         Refuses(ImsaiDebugTarget.Launch, new() { ["linePrinter"] = false }, "A printer needs linePrinter*");
-        Refuses(AltairDebugTarget.Launch, new() { ["linePrinter"] = false }, "A printer needs linePrinter*");
-        Refuses(AltairDebugTarget.Launch, new() { ["printerLineFeeds"] = "both" }, "printerLineFeeds must be*");
+        Refuses(Altair, new() { ["linePrinter"] = false }, "A printer needs linePrinter*");
+        Refuses(Altair, new() { ["printerLineFeeds"] = "both" }, "printerLineFeeds must be*");
         Refuses(Ti99DebugTarget.Launch, new() { ["rs232Card"] = false }, "A printer needs rs232Card*");
+
+        static DebugTargetBase Altair(JsonObject args) => AltairDebugTarget.Launch(args);
 
         static void Refuses(Func<JsonObject, DebugTargetBase> launch, JsonObject args, string message)
         {

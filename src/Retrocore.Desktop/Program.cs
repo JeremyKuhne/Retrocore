@@ -46,6 +46,7 @@ internal static class Program
         PictureScaling? scaling = null;
         bool scanLines = false;
         PictureMask? mask = null;
+        PicturePersistence? persistence = null;
         double? benchmarkSeconds = null;
         double? speed = null;
         bool? fastDrives = null;
@@ -117,11 +118,15 @@ internal static class Program
                     mask = phosphors;
                     index++;
                     break;
+                case "--persistence" when DesktopSettings.ReadPersistence(value) is { } lingers:
+                    persistence = lingers;
+                    index++;
+                    break;
                 case { } file when open is null && !file.StartsWith("--", StringComparison.Ordinal):
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
                     return 1;
             }
         }
@@ -167,6 +172,8 @@ internal static class Program
         // For the machine shown first; a game's file on the command line can start another once the window opens.
         if (scanLines) { settings.ScanLines.Add(session.Host.KeyMapName); }
         if (mask is { } tube) { settings.Masks[session.Host.KeyMapName] = tube; }
+        if (persistence is PicturePersistence.None) { settings.Persistence.Remove(session.Host.KeyMapName); }
+        else if (persistence is { } kept) { settings.Persistence[session.Host.KeyMapName] = kept; }
 
         // A smoke run and a tour run the machine they are given; otherwise it waits, off, unless --start asks.
         PaneView first = open is null && !named ? PaneView.Library : PaneView.Machine;

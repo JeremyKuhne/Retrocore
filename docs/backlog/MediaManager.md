@@ -7,7 +7,7 @@ Color Computer, Commodore 4040, Acorn DFS, Atari DOS 2.0S, SmartBASIC, TI BASIC,
 and Kaypro II's CP/M; TRSDOS 2.3's is still to check, as there was no disk to try. Of phase 3, files change from the
 command line and, with undo and Save, in the window on DOS 3.3, DOS 3.2, Apple Pascal, RS-DOS, DragonDOS, OS-9, CP/M,
 Commodore, Acorn, Atari, Adam, TI-99/4A (floppy and hard) and Portable Disk Drive disks, on the TRS-80 systems' and on
-ProDOS and SOS volumes; GS/OS's extended files still keep a volume from more than a rename or a lock. New images of most
+SOS and ProDOS volumes, with GS/OS's extended files. New images of most
 of these are made, and the systems start from them or use them, images are converted between formats, and text and BASIC
 between systems as they are copied. Changes that are not saved outlive a window that stops. The disk or tape in a
 running machine's drive is changed beside it, and swapped for the changed one on Save. Sectors are read and written

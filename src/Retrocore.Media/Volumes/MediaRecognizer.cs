@@ -42,6 +42,11 @@ public static class MediaRecognizer
     /// </summary>
     internal const string ProFileDiskCopy = "ProFile in DiskCopy 4.2";
 
+    /// <summary>
+    ///  The size of a 3.5-inch disk that the Apple II's Pascal uses: 1,600 blocks.
+    /// </summary>
+    internal const int Pascal35Length = 1600 * DiskBlocks.BlockSize;
+
     private const int AppleTrack = 16 * DosDisk.SectorSize;
     private const int ThirteenSectorTrack = 13 * DosDisk.SectorSize;
     private const int ThirteenSectorDisk = DosDisk.TrackCount * ThirteenSectorTrack;
@@ -99,9 +104,9 @@ public static class MediaRecognizer
             byte[] rest = image[ThirteenSectorDisk..];
             readings.Add(new("D13", [AppleVolumes.Dos(image[..ThirteenSectorDisk], 13, changed => [.. changed, .. rest])], []));
         }
-        else if (ProDosVolume.IsVolume(image))
+        else if (AppleBlocks(image, "ProDOS blocks", changed => changed) is { } blocks)
         {
-            readings.Add(BlockReading(image, "ProDOS blocks", changed => changed));
+            readings.Add(blocks);
         }
 
         if (FatVolumes.Sectors(image) is { } fat) { readings.Add(fat); }
@@ -235,7 +240,7 @@ public static class MediaRecognizer
                 : TwoImgContainer.Replace(image, changed);
 
             if (MacDisk(data, "2MG", Replace) is { } blocks) { return [blocks]; }
-            return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG", Replace)] : []);
+            return Or("2MG", AppleBlocks(data, "2MG", Replace) is { } own ? [own] : []);
         }
 
         if (ProFileImage.IsDiskCopy(image)) { return [ProFileDisk(image, ProFileDiskCopy)]; }
@@ -246,7 +251,7 @@ public static class MediaRecognizer
             byte[] tags = copy.Tags.ToArray();
             if (MacDisk(data, "DiskCopy 4.2", ReplaceTagged, tags) is { } macintosh) { return [macintosh]; }
             if (Lisa(data, tags, "DiskCopy 4.2", ReplaceBoth) is { } lisa) { return [lisa]; }
-            return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", Replace)] : []);
+            return Or("DiskCopy 4.2", AppleBlocks(data, "DiskCopy 4.2", Replace) is { } blocks ? [blocks] : []);
 
             byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
             byte[] ReplaceTagged(byte[] changed) => MacTags.Replace(image, changed);
@@ -257,7 +262,7 @@ public static class MediaRecognizer
         {
             byte[] data = image.AsSpan(DiskCopyImage.HeaderSize).ToArray();
             if (MacDisk(data, "DiskCopy 4.2", Replace) is { } macintosh) { return [macintosh]; }
-            return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", Replace)] : []);
+            return Or("DiskCopy 4.2", AppleBlocks(data, "DiskCopy 4.2", Replace) is { } blocks ? [blocks] : []);
 
             byte[] Replace(byte[] changed) => DiskCopyImage.Replace(image, changed);
         }
@@ -364,9 +369,9 @@ public static class MediaRecognizer
         }
 
         // A TI's disk has its name first, and then its size and its mark.
-        if (Ti99Volumes.Read(image, changed => changed) is { } ti)
+        if (Ti99Volumes.ReadAll(image, changed => changed) is { Count: > 0 } ti)
         {
-            return [new(Ti99DiskFormat.Name, [ti], [])];
+            return [new(Ti99DiskFormat.Name, ti, [])];
         }
 
         if (Ti99HardVolume.Read(image) is { } hard) { return [new(Ti99HardVolume.FileSystemName, [hard], [])]; }
@@ -395,11 +400,7 @@ public static class MediaRecognizer
         IReadOnlyList<string> unread = sectors.Unread();
         MediaReading? reading = MacDisk(sectors.Data, format, disk.IsMfm ? Replace : ReplaceTagged, sectors.Tags);
         if (!disk.IsMfm) { reading ??= Lisa(sectors.Data, sectors.Tags, format, ReplaceBoth); }
-        if (reading is null && ProDosVolume.IsVolume(sectors.Data))
-        {
-            reading = BlockReading(sectors.Data, format, Replace);
-        }
-
+        reading ??= AppleBlocks(sectors.Data, format, Replace);
         return [reading is null ? new(format, [], unread) : reading with { Notes = [.. unread, .. reading.Notes] }];
 
         byte[] Replace(byte[] changed)
@@ -443,7 +444,7 @@ public static class MediaRecognizer
         }
 
         if (MacDisk(disk, ChdImage.Name, Refuse) is { } macintosh) { return macintosh; }
-        if (ProDosVolume.IsVolume(disk)) { return BlockReading(disk, ChdImage.Name, Refuse); }
+        if (AppleBlocks(disk, ChdImage.Name, Refuse) is { } apple) { return apple; }
         if (Attempt(() => AdfsVolumes.Contained(disk, ChdImage.Name, Refuse)) is { } adfs) { return adfs; }
         if (Ti99HardVolume.Read(disk, container: Refuse) is { } ti) { return new(ChdImage.Name, [ti], []); }
         return FatVolumes.Contained(disk, ChdImage.Name, Refuse) ?? new(ChdImage.Name, [], []);
@@ -548,7 +549,8 @@ public static class MediaRecognizer
         readings.AddRange(FloppyReadings(image, disk, format, notes));
     }
 
-    // Each volume is another way to read the disk, but for the two that an Acorn disk has on its sides and a 1581's partitions.
+    // Each volume is another way to read the disk, but for the two that an Acorn disk has on its sides, a 1581's partitions,
+    // and the p-System's and TI's own on a TI-99/4A's disk.
     private static List<MediaReading> FloppyReadings(byte[] image, FloppyDisk disk, string format, List<string> notes)
     {
         if (D81Format.IsDisk(disk) && Commodore1581(image, disk, format) is { Count: not 0 } partitions)
@@ -557,7 +559,8 @@ public static class MediaRecognizer
         }
 
         List<IMediaVolume> volumes = FloppyVolumes(image, disk, format);
-        return volumes.Count > 1 && volumes.TrueForAll(volume => volume.FileSystem == "Acorn DFS")
+        bool isTi = volumes.Exists(volume => volume.FileSystem == PascalFiles.PSystem);
+        return isTi || (volumes.Count > 1 && volumes.TrueForAll(volume => volume.FileSystem == "Acorn DFS"))
             ? [new(format, volumes, [.. notes, .. volumes.SelectMany(volume => AcornGaps(volume, disk)).Distinct()])]
             : volumes.ConvertAll(volume => new MediaReading(format, [volume], [.. notes, .. AcornGaps(volume, disk)]));
     }
@@ -631,9 +634,9 @@ public static class MediaRecognizer
         if (found.Count == 0 && FatVolumes.Floppy(disk, make) is { } fat) { found.Add(fat); }
 
         // The formats that are bare sectors are read as the TI's own already, and below as Acorn's.
-        if (found.Count == 0 && format is not ("JV1" or "JVC" or VdkFormat.Name) && Ti99Volumes.Read(disk, make) is { } ti)
+        if (found.Count == 0 && format is not ("JV1" or "JVC" or VdkFormat.Name))
         {
-            found.Add(ti);
+            found.AddRange(Ti99Volumes.ReadAll(disk, make));
         }
 
         if (found.Count == 0 && format is not ("JV1" or "JVC" or VdkFormat.Name) && disk.Track(0, 0).Any(sector => !sector.DoubleDensity))
@@ -694,10 +697,11 @@ public static class MediaRecognizer
     {
         IMediaVolume? volume = null;
         string format = "";
-        if (AltairDisk.IsImage(image.Length))
+        if (AltairDiskLayout.Find(image.Length) is { } altair)
         {
-            format = "Altair 8-inch";
-            volume = CpmVolumes.Read("Altair", CpmSectorOrder.Altair(image), CpmGeometry.Altair, records =>
+            format = $"Altair {altair.Name}";
+            (string machine, CpmGeometry geometry) = CpmVolumes.Altair(altair);
+            volume = CpmVolumes.Read(machine, CpmSectorOrder.Altair(image), geometry, records =>
             {
                 byte[] changed = [.. image];
                 CpmSectorOrder.Altair(changed, records);
@@ -713,6 +717,16 @@ public static class MediaRecognizer
                 CpmSectorOrder.Ibm3740(changed, records);
                 return changed;
             });
+        }
+        else if (image.Length is AdamDiskFormat.SingleSidedLength or EosVolumes.PackLength)
+        {
+            bool isDisk = image.Length != EosVolumes.PackLength;
+            format = isDisk ? "ADAM" : "DDP";
+            volume = CpmVolumes.Read(
+                "Adam",
+                isDisk ? EosVolumes.Blocks(image, toImage: false) : image,
+                isDisk ? CpmGeometry.Adam : CpmGeometry.AdamDataPack,
+                records => isDisk ? EosVolumes.Blocks(records, toImage: true) : records);
         }
         else if (KayproFormat.IsImage(image.Length))
         {
@@ -900,6 +914,14 @@ public static class MediaRecognizer
 
         return image;
     }
+
+    // An Apple's disk of blocks in order, of ProDOS or, on an 800K one, Pascal 1.3, or null when it is neither's.
+    private static MediaReading? AppleBlocks(byte[] blocks, string format, Func<byte[], byte[]> container) =>
+        ProDosVolume.IsVolume(blocks)
+            ? BlockReading(blocks, format, container)
+            : blocks.Length == Pascal35Length && AppleVolumes.PascalBlocks(blocks, PascalFiles.Apple, container) is { } pascal
+                ? new(format, [pascal], [])
+                : null;
 
     // Blocks with a ProDOS volume directory: its volume, or a note of why that does not open.
     private static MediaReading BlockReading(byte[] blocks, string format, Func<byte[], byte[]> container)

@@ -2085,7 +2085,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["bin", "img", "rom"],
         choices: [megaSteTos, megaSteRam, stMonitor, ...printing, steSound]
     },
-    // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
+    // The Altair has no ROM: it starts in empty RAM or a boot PROM, and a launched source or program runs on its terminal.
     {
         id: "altair",
         label: "MITS Altair 8800",
@@ -2093,9 +2093,8 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "altair" },
         // A disk boots through DBL, which a launch with disks fits.
         diskFormats: ["dsk"],
-        // A tape alone cannot start an Altair, which needs a bootstrap keyed in to read it, so tapes go in through
-        // Retro Devices or a launch's cassette option instead.
-        tapeFormats: [],
+        // A tape alone loads through MBL, which a launch with one fits.
+        tapeFormats: ["tap"],
         basicDialects: ["altair4k", "altair8k", "altairextended", "altairdisk"],
         basicImage: "Altair BASIC's memory image, or a Disk BASIC disk",
         basicImageFormats: ["bin", "dsk"],
@@ -2139,6 +2138,16 @@ export const machines: readonly Machine[] = [
                     { label: "88-DCDD", detail: "Four 8-inch drives, with DBL at $FF00 to boot drive 0", value: true }
                 ],
                 default: false
+            },
+            {
+                option: "startProm",
+                label: "Starts at",
+                values: [
+                    { label: "Automatic", detail: "DBL with the disk controller, MBL with a tape alone, or empty RAM", value: "auto" },
+                    { label: "DBL", detail: "MITS's disk boot loader, at $FF00", value: "dbl" },
+                    { label: "MBL", detail: "MITS's tape loader, at $FE00, with the switches set for the 88-ACR", value: "mbl" }
+                ],
+                default: "auto"
             },
             ...c700Printing
         ]

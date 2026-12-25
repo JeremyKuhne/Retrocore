@@ -1360,7 +1360,10 @@ conditional calls, `RST` and interrupts. The machine is configured by:
   `linePrinter` fits the interface alone;
 - `command`: a command typed at CP/M's first prompt, such as a program's name;
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
-  controller) and `mbl` (the multi-boot loader at `$FE00`);
+  controller) and `mbl` (the multi-boot loader at `$FE00`, which loads tapes, fitted for a
+  `cassette` with no program and no controller);
+- `startProm`: the PROM to start at, `dbl` or `mbl`, fitted too; by default (`auto`) MBL, when
+  fitted, for a `cassette` with no program and no controller, otherwise the first fitted;
 - `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin` and
   `mbl.bin`, from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, those
   in the cache's `altair-disk` folder when they load; otherwise the SDK's build of the
@@ -1382,6 +1385,10 @@ switches for the terminal's board. A `basic` launch debugs a program in 4K, 8K o
 (`.altair4k.bas`, `.altair8k.bas` or `.altairextended.bas`), with `program` naming the image, or in Disk BASIC
 (`.altairdisk.bas`), with its disk first in `disks`. [The Altair guide](../docs/Altair8800.md) has the settings for each
 version, and covers the hardware.
+
+A launch with only a `cassette` starts at MBL's `$FE00`, which loads one of MITS's tapes, such
+as BASIC's, with the switches set for the 88-ACR and the terminal's board. A tape of BASIC 3.2
+needs `"console": "sio"`, and MITS's software takes only capitals (`"upperCase": true`).
 
 A launch with `disks` starts at DBL's `$FF00`, which boots the disk in drive 0, such as
 CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in

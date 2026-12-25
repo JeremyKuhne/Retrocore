@@ -94,6 +94,30 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  A <c>.tap</c> tape in MITS's loaders' format goes to the Altair, with the terminal on the board its software
+    ///  uses; one that BASIC saved starts nothing, so it is asked about, and any other is a Commodore's.
+    /// </summary>
+    [TestMethod]
+    public void AnAltairTapeGoesToTheAltair()
+    {
+        foreach ((byte leader, string? console) in new (byte, string?)[] { (0xC2, null), (0xAE, "sio") })
+        {
+            byte[] tape = [.. Enumerable.Repeat(leader, 40), 0x3C, 0x01, 0x00, 0x01, 0x76, 0x77, 0x78, 0x00, 0x01];
+            string path = Write("mits.tap", tape);
+            StartFileChoice best = StartFile.Best(path) ?? throw new AssertFailedException("No machine.");
+            best.Should().Be(new StartFileChoice(Machine("altair"), StartKind.Tape));
+            JsonObject configuration = StartFile.Configuration(best, path);
+            ((string?)configuration["cassette"]).Should().Be(path);
+            ((bool?)configuration["upperCase"]).Should().BeTrue();
+            ((string?)configuration["console"] ?? "2sio").Should().Be(console ?? "2sio");
+        }
+
+        byte[] saved = [0xD3, 0xD3, 0xD3, (byte)'P', 0x07, 0x19, 0x0A, 0x00, 0x80, 0x00, 0x00, 0x00];
+        StartFile.Best(Write("basic.tap", saved)).Should().BeNull();
+        StartFile.Best(Write("game.tap", [.. "C64-TAPE-RAW"u8, .. new byte[100]]))?.Machine.Id.Should().Be("c64");
+    }
+
+    /// <summary>
     ///  A <c>.prg</c> goes by its first word: a GEMDOS program's to the Atari ST, and any other, the address it loads
     ///  at, to a Commodore.
     /// </summary>
@@ -152,6 +176,16 @@ public sealed class DesktopOpenFileTests
     {
         string path = Write($"{kind}.dsk", NewImage.Create(NewImage.Kinds.First(each => each.Id == kind), ".dsk"));
         (StartFile.Best(path)?.Machine.Id).Should().Be(machine);
+    }
+
+    /// <summary>
+    ///  An Altair's Minidisk goes to no machine by itself, as the Altair's drives take only 8-inch disks.
+    /// </summary>
+    [TestMethod]
+    public void AnAltairMinidiskGoesToNoMachine()
+    {
+        string path = Write("mini.dsk", NewImage.Create(NewImage.Kinds.First(each => each.Id == "cpm-altair-minidisk"), ".dsk"));
+        StartFile.Best(path).Should().BeNull();
     }
 
     /// <summary>

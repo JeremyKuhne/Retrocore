@@ -51,12 +51,12 @@ internal sealed class PSystemLibrary(Func<IEnumerable<FloppyDisk>> disks)
         foreach ((FloppyDisk disk, _) in now)
         {
             byte[] image = Ti99DiskFormat.Encode(disk).Bytes;
-            if (!PSystemVolume.IsVolume(image)) { continue; }
+            if (!PascalVolume.IsVolume(image)) { continue; }
 
-            PSystemVolume volume;
+            PascalVolume volume;
             try
             {
-                volume = PSystemVolume.Read(image);
+                volume = PascalVolume.Read(image);
             }
             catch (InvalidDataException)
             {
@@ -115,7 +115,7 @@ internal sealed class PSystemLibrary(Func<IEnumerable<FloppyDisk>> disks)
         return statement.Offset;
     }
 
-    private void Read(PSystemVolume volume, PascalFileEntry file)
+    private void Read(PascalVolume volume, PascalFileEntry file)
     {
         if (file.Kind == PascalFileKind.Text)
         {

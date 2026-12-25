@@ -212,6 +212,11 @@ const DOMAIN_MAP = {
         dap: [],
         samples: []
     },
+    "Retrocore.Machines.Msx": {
+        prefixes: ["Msx"],
+        dap: [],
+        samples: []
+    },
     "Retrocore.Machines.Osi": {
         prefixes: ["Osi"],
         dap: ["tools/Test-Osi400Dap.mjs"],
@@ -756,6 +761,16 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
                 const allKnown = collectTestClasses(repoRoot);
                 for (const smoke of MACHINE_SMOKE_TESTS) {
                     if (allKnown.has(smoke)) selected.add(smoke);
+                }
+            }
+
+            // One source's new name can be a word in any other source's comments, so the lints of sources against
+            // the SDK's modules run: the DocumentationIsClean tests, and those that take the SDK's modules from
+            // SdkDocumentationTests.
+            if (hasAsmDocChange) {
+                for (const tf of testFiles) {
+                    if (!/\bpublic [^(\n]*DocumentationIsClean\w*\(|\bSdkDocumentationTests\.Sets\b/.test(tf.text)) continue;
+                    for (const c of tf.classes) selected.add(c.fullName);
                 }
             }
 

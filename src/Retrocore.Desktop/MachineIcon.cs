@@ -43,6 +43,7 @@ internal static class MachineIcon
         ["adam"] = ("#3FB23F", "#0B2A0B", false),
         ["ti99-4a"] = ("#3FB23F", "#0B2A0B", false),
         ["msx"] = ("#3FB23F", "#0B2A0B", false),
+        ["ibmpc"] = ("#3FB23F", "#0B2A0B", false),
         ["tandy1000"] = ("#3FB23F", "#0B2A0B", false),
         ["atarist"] = ("#3FB23F", "#0B2A0B", false),
         ["trs80-model1"] = ("#2C2C2A", "#E6F1FB", false),

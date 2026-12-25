@@ -1045,6 +1045,74 @@ const msxSound: MachineChoice = {
     default: "speaker"
 };
 
+// The IBM PC's memory, display adapter, diskette drives and sound.
+const pcRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "640 KB", detail: "The most it takes", value: 640 },
+        { label: "256 KB", detail: "The most that later system boards hold", value: 256 },
+        { label: "64 KB", detail: "Enough for Cassette BASIC and the first PC DOS", value: 64 },
+        { label: "128 KB", value: 128 },
+        { label: "512 KB", value: 512 }
+    ],
+    default: 640
+};
+
+const pcAdapter: MachineChoice = {
+    option: "displayAdapter",
+    label: "Display adapter",
+    values: [
+        { label: "CGA", detail: "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output", value: "cga" },
+        { label: "EGA", detail: "Enhanced Graphics Adapter: 16 colors at 640x350", value: "ega" }
+    ],
+    default: "cga"
+};
+
+const pcEgaMonitor: MachineChoice = {
+    option: "monitor",
+    label: "EGA's monitor",
+    values: [
+        { label: "Enhanced color", detail: "IBM's 5154, with 350 lines and 64 colors", value: "enhanced" },
+        { label: "Color", detail: "IBM's 5153, with 200 lines and 16 colors", value: "color" },
+        { label: "Monochrome", detail: "IBM's 5151, green", value: "monochrome" }
+    ],
+    default: "enhanced"
+};
+
+const pcEgaMemory: MachineChoice = {
+    option: "egaKilobytes",
+    label: "EGA's memory",
+    values: [
+        { label: "256 KB", value: 256 },
+        { label: "128 KB", value: 128 },
+        { label: "64 KB", detail: "As it shipped: 4 colors at 640x350", value: 64 }
+    ],
+    default: 256
+};
+
+const pcDrives: MachineChoice = {
+    option: "floppyDrives",
+    label: "Diskette drives",
+    values: [
+        { label: "Two", detail: "360K each", value: "auto" },
+        { label: "One", detail: "360K", value: "360" },
+        { label: "None", detail: "It starts Cassette BASIC", value: "none" },
+        { label: "Four", detail: "360K each, two of them outside the machine", value: "360,360,360,360" }
+    ],
+    default: "auto"
+};
+
+const pcSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The speaker, from the timer or a program", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The Tandy 1000's memory, disk drives and sound.
 const tandyRam: MachineChoice = {
     option: "ramKilobytes",
@@ -2622,6 +2690,19 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [ti99Video, msxDisk, ...printing, msxSound]
     },
+    // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk.
+    {
+        id: "ibmpc",
+        label: "IBM PC",
+        detail: "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
+        configuration: { machine: "ibmpc" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [pcRam, pcAdapter, pcEgaMonitor, pcEgaMemory, pcDrives, pcSound]
+    },
     // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
     {
         id: "tandy1000",
@@ -2676,6 +2757,7 @@ const models: Record<string, Record<string, string>> = {
     mac512k: { "512k": "" },
     "ti99-4a": { "99-4a": "" },
     msx: { svi728: "" },
+    ibmpc: { "5150": "" },
     tandy1000: { "1000": "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },

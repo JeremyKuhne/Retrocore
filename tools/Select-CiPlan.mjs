@@ -54,6 +54,7 @@ export const ALL_DAP_SCRIPTS = [
     "tools/Test-AppleIIgsDap.mjs",
     "tools/Test-AdamDap.mjs",
     "tools/Test-MsxDap.mjs",
+    "tools/Test-IbmPcDap.mjs",
     "tools/Test-Tandy1000Dap.mjs"
 ];
 
@@ -230,8 +231,8 @@ const DOMAIN_MAP = {
         samples: []
     },
     "Retrocore.Machines.Pc": {
-        prefixes: ["Pc", "Cga"],
-        dap: [],
+        prefixes: ["Pc", "Cga", "Ega"],
+        dap: ["tools/Test-IbmPcDap.mjs"],
         samples: []
     },
     "Retrocore.Machines.S100": {

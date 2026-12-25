@@ -108,11 +108,11 @@ represented row and row count, decoding, and cursor when known. Text does not re
   control effects or mosaics); bitmap text is a lossy guess from the MOS font where a character is eight scanlines
   high. The TI-99/4A's characters are known by their patterns, the console GROM's, or else by their codes as ASCII;
   its bitmap and multicolor modes have no text. The MSX's characters are their codes as ASCII, with spaces for the
-  others, and its bitmap and multicolor modes have no text either. The Tandy 1000's are its text modes' codes in the
-  same way, and its graphics modes have none. Other machines whose display shows
+  others, and its bitmap and multicolor modes have no text either. The IBM PC's and the Tandy 1000's are their text modes' codes in the
+  same way, and their graphics modes have none. Other machines whose display shows
   text rows (the TRS-80s and Model 100, the CoCo, the Kaypro, the Atari, the C64 and VIC-20, the Altair's, IMSAI's and
   OSI's terminals) give those rows as `visibleText`, decoded as `displayRows`, as the display panel shows them.
-- `textMemory` is the current mapped text page on Apple II, Apple III, PET, the TI-99/4A, the MSX and the Tandy 1000, even if hidden. On
+- `textMemory` is the current mapped text page on Apple II, Apple III, PET, the TI-99/4A, the MSX, the IBM PC and the Tandy 1000, even if hidden. On
   Apple III in graphics mode it is a 40-column page.
 - `editor` explicitly reports unsupported; no Pascal logical 80-column workspace is inferred from video.
 - `screen` returns RGBA pixels and the selected monitor. `scanned` represents the frame drawn by the beam,

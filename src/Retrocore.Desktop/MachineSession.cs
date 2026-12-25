@@ -1646,8 +1646,8 @@ internal sealed class MachineSession : DisposableBase
     }
 
     // Builds the machine again. It keeps the old one's display, as the panel keeps it across sessions: its monitor
-    // where it offers it, and which of its displays it shows, unless the setting just changed is that one. When
-    // another says it is another machine, it starts on its own monitor.
+    // where it offers it, and which of its displays it shows, unless the setting just changed is that one, or
+    // the adapter that the monitor is for. When another says it is another machine, it starts on its own monitor.
     //
     // The old machine lets go of the recovery journal first, keeping its changed disks and tapes in it, for the new one
     // to open: emptied, when forget says the old machine's changes are to go, or as between leaves it, which decides for
@@ -1743,7 +1743,10 @@ internal sealed class MachineSession : DisposableBase
         after.Speed = before.Speed;
         after.Volume = before.Volume;
         if (!after.HasSoundOption) { after.SoundOn = _soundOn; }
-        if (!another && changed != "monitor" && after.Screens.Contains(before.Screen)) { after.Screen = before.Screen; }
+        if (!another && changed is not ("monitor" or "displayAdapter") && after.Screens.Contains(before.Screen))
+        {
+            after.Screen = before.Screen;
+        }
 
         // The display shown stays, unless the change was the one the machine starts on.
         if (!another && changed != "display" && after.Displays.SequenceEqual(before.Displays))

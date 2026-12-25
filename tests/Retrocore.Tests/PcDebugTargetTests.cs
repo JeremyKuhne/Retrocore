@@ -1,0 +1,491 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Desktop;
+using Retrocore.Hosting;
+using Retrocore.Isa;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Pc;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The IBM PC under the debugger: its launch from a folder holding its ROMs, its disks, keys and screens, and a program
+///  stepped through calls. ROMs made here stand in for IBM's, which CI does not have.
+/// </summary>
+[TestClass]
+public sealed class PcDebugTargetTests
+{
+    private readonly string _folder = RomFolder();
+
+    /// <summary>
+    ///  Makes a folder with the sets of ROMs, each in its own: a BIOS that jumps to its start and stays there, blank
+    ///  characters, and an EGA's BIOS with nothing but its mark.
+    /// </summary>
+    /// <returns>The folder.</returns>
+    internal static string RomFolder()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-ibmpc-").FullName;
+        byte[] bios = new byte[PcRoms.BiosSize];
+        bios[0] = 0xEB;
+        bios[1] = 0xFE;
+        ReadOnlySpan<byte> jump = [0xEA, 0x00, 0xE0, 0x00, 0xF0];
+        jump.CopyTo(bios.AsSpan(0x1FF0));
+        Make("ibm5150", "1501476.u33", bios);
+        Make("cga", "5788005.u33", new byte[PcRoms.CharacterSize]);
+        byte[] ega = new byte[PcRoms.EgaBiosSize];
+        ega[0] = 0x55;
+        ega[1] = 0xAA;
+        Make("ega", "6277356.u44", ega);
+        return folder;
+
+        void Make(string set, string name, byte[] bytes)
+        {
+            string path = Path.Join(folder, set);
+            Directory.CreateDirectory(path);
+            File.WriteAllBytes(Path.Join(path, name), bytes);
+        }
+    }
+
+    /// <summary>
+    ///  Deletes the folder.
+    /// </summary>
+    [TestCleanup]
+    public void DeleteRoms() => Directory.Delete(_folder, recursive: true);
+
+
+    /// <summary>
+    ///  The launch loads the ROMs from their sets' folders, puts the disks in the drives asked for and lists its hardware.
+    /// </summary>
+    [TestMethod]
+    public void LaunchBuildsTheMachineAsked()
+    {
+        string disk = Path.Join(_folder, "dos.img");
+        File.WriteAllBytes(disk, new byte[360 * 1024]);
+        using (PcDebugTarget target = Launch(new() { ["disks"] = new JsonArray(null, disk) }))
+        {
+            target.ProgramCounter.Should().Be(0xF_FFF0);
+            target.FramesPerSecond.Should().BeApproximately(59.92, 0.01);
+            IReadOnlyList<HardwareRow> hardware = target.Hardware();
+            hardware.Select(row => row.Id).Should().Equal(
+                "model", "rom", "memory", "drive0", "drive1", "video", "sound");
+
+            hardware[1].Value.Should().Be("BIOS 10/27/82");
+            hardware[2].Value.Should().Be("640 KB of RAM");
+            hardware[3].Value.Should().Be("empty");
+            hardware[4].Value.Should().Be("dos.img");
+            hardware[5].Value.Should().Be("Color/Graphics Monitor Adapter");
+            target.Accelerated.Should().BeFalse("no disk turns");
+            JsonObject state = target.DisplayState(running: false);
+            ((string?)state["machine"]).Should().Be("ibmpc");
+            ((string?)state["model"]).Should().Be("IBM PC");
+            ((string?)state["sound"]).Should().Be("speaker");
+        }
+
+        for (int chip = 0; chip < 4; chip++)
+        {
+            string name = new[] { "5000019.u29", "5000021.u30", "5000022.u31", "5000023.u32" }[chip];
+            File.WriteAllBytes(Path.Join(_folder, "ibm5150", name), new byte[PcRoms.BasicSize / 4]);
+        }
+
+        using PcDebugTarget ega = Launch(
+            new()
+            {
+                ["model"] = "5150",
+                ["ramKilobytes"] = 64,
+                ["displayAdapter"] = "ega",
+                ["egaKilobytes"] = 64,
+                ["monitor"] = "monochrome",
+                ["floppyDrives"] = "none",
+                ["sound"] = "off"
+            });
+
+        IReadOnlyList<HardwareRow> rows = ega.Hardware();
+        rows.Select(row => row.Id).Should().Equal("model", "rom", "memory", "video", "sound");
+        rows[1].Value.Should().Be("BIOS 10/27/82 and Cassette BASIC");
+        rows[2].Value.Should().Be("64 KB of RAM");
+        rows[3].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
+        ega.ContractModel.Should().Be("IBM PC with EGA");
+    }
+
+    /// <summary>
+    ///  Without a choice of drives there are two, or as many as the disks.
+    /// </summary>
+    /// <param name="disks">The disks.</param>
+    /// <param name="drives">The drives.</param>
+    [TestMethod]
+    [DataRow(0, 2)]
+    [DataRow(1, 2)]
+    [DataRow(3, 3)]
+    public void TheDrivesFitTheDisks(int disks, int drives)
+    {
+        string disk = Path.Join(_folder, "dos.img");
+        File.WriteAllBytes(disk, new byte[160 * 1024]);
+        using PcDebugTarget target = Launch(
+            new() { ["disks"] = new JsonArray([.. Enumerable.Repeat(disk, disks).Select(path => (JsonNode)path)]) });
+
+        target.Machine.Bus.Diskettes.Slots.Should().HaveCount(drives);
+        target.Machine.Bus.Diskettes.Slots.Count(drive => drive.Disk is not null).Should().Be(disks);
+    }
+
+    /// <summary>
+    ///  Wrong options are refused, and a folder without the ROMs says which it lacks.
+    /// </summary>
+    [TestMethod]
+    public void LaunchRefusesWhatThereIsNot()
+    {
+        Refused(new() { ["model"] = "5160" }, "model must be 5150, not 5160.");
+        Refused(new() { ["ramKilobytes"] = 80 }, "ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not 80.");
+        Refused(new() { ["displayAdapter"] = "vga" }, "displayAdapter must be cga or ega, not vga.");
+        Refused(new() { ["egaKilobytes"] = 512 }, "egaKilobytes is 64, 128 or 256, not 512.");
+        Refused(new() { ["monitor"] = "rgb" }, "monitor must be enhanced, color or monochrome, not rgb.");
+        Refused(new() { ["floppyDrives"] = "720" }, "An IBM PC's floppy drive is 360, not \"720\".");
+        Refused(new() { ["floppyDrives"] = "360,360,360,360,360" }, "floppyDrives is up to four drives, not 5.");
+        Refused(
+            new() { ["floppyDrives"] = "360", ["disks"] = new JsonArray(null, "b.img") },
+            "There are 2 disks for 1 floppy drives.");
+
+        Refused(new() { ["roms"] = "sdk" }, "The IBM PC needs its ROMs, MAME's ibm5150 and cga sets*");
+
+        Directory.Delete(Path.Join(_folder, "ega"), recursive: true);
+        JsonObject args = new() { ["romDirectory"] = _folder, ["roms"] = "dumps", ["displayAdapter"] = "ega" };
+        PcDebugTarget.MissingRoms(args).Should().Contain("6277356.u44");
+        args["displayAdapter"] = "cga";
+        PcDebugTarget.MissingRoms(args).Should().BeNull();
+
+        void Refused(JsonObject options, string message)
+        {
+            Action launch = () => Launch(options);
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
+    }
+
+    /// <summary>
+    ///  A program loads in RAM, the program counter moves to it, and stepping it follows a near call, a far call and a
+    ///  software interrupt.
+    /// </summary>
+    [TestMethod]
+    public void AProgramStepsThroughItsCalls()
+    {
+        using PcDebugTarget target = Launch([]);
+        target.Boot(0.01);
+
+        // MOV AX,0; MOV SS,AX; MOV SP,1000; CALL 0015; INT 60; CALL 1000:0016; NOP; NOP; NOP; RET; RETF; IRET.
+        byte[] program =
+        [
+            0xB8, 0x00, 0x00, 0x8E, 0xD0, 0xBC, 0x00, 0x10, 0xE8, 0x0A, 0x00, 0xCD, 0x60, 0x9A, 0x16, 0x00, 0x00, 0x10,
+            0x90, 0x90, 0x90, 0xC3, 0xCB, 0xCF
+        ];
+
+        target.Load(0x1_0000, program);
+        target.Load(0x60 * 4, [0x17, 0x00, 0x00, 0x10]);
+        target.ProgramCounter = 0x1_0000;
+        target.Frame[Index("CS")].Should().Be(0x1000);
+        for (int count = 0; count < 3; count++) { Step(); }
+        target.StackPointer.Should().Be(0x1000);
+        target.ProgramCounter.Should().Be(0x1_0008);
+
+        target.CallAt(target.ProgramCounter).Should().Be((0x1_0015u, 3));
+        Call(0x1_0015, back: 0x1_000B);
+        target.CallAt(target.ProgramCounter).Should().Be((0x1_0017u, 2));
+        Call(0x1_0017, back: 0x1_000D);
+        target.CallAt(target.ProgramCounter).Should().Be((0x1_0016u, 5));
+        Call(0x1_0016, back: 0x1_0012);
+
+        void Call(uint routine, uint back)
+        {
+            Step();
+            target.ProgramCounter.Should().Be(routine);
+            target.CallStack.ReturnTarget().Should().Be((back, 0x1000));
+            Step();
+            target.ProgramCounter.Should().Be(back);
+            target.CallStack.ReturnTarget().Should().BeNull();
+        }
+
+        void Step()
+        {
+            do { target.StepCycle(); }
+            while (!target.IsInstructionBoundary);
+        }
+
+        int Index(string name) => target.Registers.IndexOf(name);
+    }
+
+    /// <summary>
+    ///  A register points where the CPU uses it: an offset in its segment, and a segment at its start.
+    /// </summary>
+    [TestMethod]
+    public void RegistersPointThroughTheirSegments()
+    {
+        using PcDebugTarget target = Launch([]);
+        target.Machine.Processor.Registers = new() { CS = 0x1000, DS = 0x2000, SS = 0x3000, ES = 0x4000 };
+        Pointed("IP").Should().Be(0x1_0010);
+        Pointed("SP").Should().Be(0x3_0010);
+        Pointed("BP").Should().Be(0x3_0010);
+        Pointed("SI").Should().Be(0x2_0010);
+        Pointed("ES").Should().Be(0x0_0100);
+        Pointed("AX").Should().BeNull();
+
+        int? Pointed(string name)
+        {
+            IsaRegister register = target.Registers.Listed.Single(register => register.Name == name);
+            return target.PointsTo(register, 0x10);
+        }
+    }
+
+    /// <summary>
+    ///  A program loads only where there is RAM.
+    /// </summary>
+    [TestMethod]
+    public void AProgramNeedsRam()
+    {
+        using PcDebugTarget target = Launch(new() { ["ramKilobytes"] = 256 });
+        Action past = () => target.Load(0x3_FFFF, [1, 2]);
+        past.Should().Throw<ArgumentException>()
+            .WithMessage("A program must fit in the 256 KB of RAM; it is at $3FFFF-$40000.");
+
+        target.Load(0x1_0000, [0x90]);
+        target.ProgramArea.Should().Be(target.ReadArea(0x1_0000));
+    }
+
+
+
+    /// <summary>
+    ///  Disks go in, are write-protected and come out while the machine runs, and the hardware list and
+    ///  <c>retro/media</c> follow.
+    /// </summary>
+    [TestMethod]
+    public void DisksChange()
+    {
+        using PcDebugTarget target = Launch([]);
+        string disk = Path.Join(_folder, "dos.img");
+        File.WriteAllBytes(disk, new byte[360 * 1024]);
+        FloppyDrive drive = target.Machine.Bus.Diskettes.Slots[0];
+        target.DeviceAction(drive, "insert", new() { ["path"] = disk });
+        (drive.Media?.Label).Should().Be(disk);
+        target.DeviceAction(drive, "writeProtect", new() { ["writeProtected"] = true });
+        (drive.Disk?.IsWriteProtected).Should().BeTrue();
+        Func<JsonObject, JsonObject> media = target.Requests["retro/media"];
+        JsonObject state = media(new() { ["action"] = "eject", ["device"] = "disk", ["drive"] = 0 });
+        drive.Disk.Should().BeNull();
+        ((bool?)state["disks"]?[0]?["mounted"]).Should().BeFalse();
+        Action none = () => media(new() { ["action"] = "eject", ["device"] = "disk", ["drive"] = 2 });
+        none.Should().Throw<ArgumentException>().WithMessage("There is no drive 2.");
+        Action other = () => target.DeviceAction(drive, "play", []);
+        other.Should().Throw<ArgumentException>().WithMessage("Drive A does not support play.");
+    }
+
+    /// <summary>
+    ///  The text surface is the page the CGA shows, in 80 columns, and a graphics mode has none.
+    /// </summary>
+    [TestMethod]
+    public void TheTextIsTheShownPage()
+    {
+        using PcDebugTarget target = Launch([]);
+        target.Boot(0.01);
+
+        // MOV DX,3D8; MOV AL,the mode; OUT DX,AL; NOP, as the write lands with the next instruction's first clock; JMP $.
+        target.Load(0x1_0000, [0xBA, 0xD8, 0x03, 0xB0, 0x29, 0xEE, 0x90, 0xB0, 0x0A, 0xEE, 0x90, 0xEB, 0xFE]);
+        target.ProgramCounter = 0x1_0000;
+        target.Poke(0xB_80A0, (byte)'O');
+        target.Poke(0xB_80A2, (byte)'k');
+        Cga cga = target.Machine.Cga ?? throw new AssertFailedException("There is no CGA.");
+        cga.WritePort(0x3D4, 0x0D);
+        cga.WritePort(0x3D5, 80);
+        (target.ReadTextSurface("visibleText")?.Rows).Should().BeEmpty("the picture is off");
+        RunTo(0x1_0007);
+        DebugTextSurface? text = target.ReadTextSurface("visibleText");
+        (text?.Columns).Should().Be(80);
+        (text?.Rows).Should().HaveCount(25).And.HaveElementAt(0, "Ok".PadRight(80));
+        RunTo(0x1_000B);
+        target.ReadTextSurface("visibleText").Should().BeNull();
+
+        void RunTo(uint address)
+        {
+            while (target.ProgramCounter != address || !target.IsInstructionBoundary) { target.StepCycle(); }
+        }
+    }
+
+    /// <summary>
+    ///  With an EGA the text is in the window that its registers give, with their columns and rows.
+    /// </summary>
+    [TestMethod]
+    public void TheEgasTextIsTheShownPage()
+    {
+        using PcDebugTarget target = Launch(new() { ["displayAdapter"] = "ega", ["monitor"] = "monochrome" });
+        target.ReadTextSurface("visibleText").Should().BeNull("nothing has set a mode");
+        Ega ega = target.Machine.Ega ?? throw new AssertFailedException("There is no EGA.");
+        ega.WritePort(0x3C2, 0x22);
+        Indexed(0x3C4, 2, 3);
+        Indexed(0x3C4, 4, 3);
+        Indexed(0x3CE, 5, 0x10);
+        Indexed(0x3CE, 6, 0x0A);
+        Indexed(0x3CE, 8, 0xFF);
+        Indexed(0x3B4, 0x01, 79);
+        Indexed(0x3B4, 0x07, 0x02);
+        Indexed(0x3B4, 0x09, 13);
+        Indexed(0x3B4, 0x0D, 80);
+        Indexed(0x3B4, 0x12, 0x5D);
+        Indexed(0x3B4, 0x13, 40);
+        target.Poke(0xB_00A0, (byte)'O');
+        target.Poke(0xB_00A2, (byte)'k');
+        target.Poke(0xB_0140, (byte)'2');
+        (target.ReadTextSurface("visibleText")?.Rows).Should().BeEmpty("the picture is off");
+        ega.WritePort(0x3C0, 0x20);
+        DebugTextSurface? text = target.ReadTextSurface("visibleText");
+        (text?.Rows).Should().HaveCount(25).And.HaveElementAt(0, "Ok".PadRight(80)).And.HaveElementAt(1, "2".PadRight(80));
+
+        void Indexed(int port, int index, byte value)
+        {
+            ega.WritePort(port, (byte)index);
+            ega.WritePort(port + 1, value);
+        }
+    }
+
+    /// <summary>
+    ///  A CGA's color monitor is an RGB one, and it has composite output too; an EGA's monitors have what they show.
+    /// </summary>
+    [TestMethod]
+    public void EachAdapterHasItsScreens()
+    {
+        using PcDebugTarget cga = Launch([]);
+        cga.Screens.Should().Equal("color", "composite", "tv", "white", "green", "amber");
+        cga.Screen = "tv";
+        (cga.Machine.Cga?.Monitor).Should().Be(CgaMonitor.Television);
+        cga.Screen = "composite";
+        (cga.Machine.Cga?.Monitor).Should().Be(CgaMonitor.Composite);
+        cga.Screen = "amber";
+        (cga.Machine.Cga?.Monitor).Should().Be(CgaMonitor.Rgb);
+
+        using PcDebugTarget enhanced = Launch(new() { ["displayAdapter"] = "ega" });
+        enhanced.Screens.Should().Equal("color", "white", "green", "amber");
+        using PcDebugTarget mono = Launch(new() { ["displayAdapter"] = "ega", ["monitor"] = "monochrome" });
+        mono.Screens.Should().Equal("green", "white", "amber");
+        mono.Screen.Should().Be("green");
+        cga.ScanLines.Should().Be(240);
+        enhanced.ScanLines.Should().Be(240, "nothing has set a mode");
+        EgaTests.SetMode(enhanced.Machine.Ega ?? throw new AssertFailedException("There is no EGA."), "10");
+        enhanced.RunCycles(enhanced.Machine.Video.CyclesPerFrame * 2);
+        enhanced.ScanLines.Should().Be(480, "the frame has 350 lines, each a row");
+        mono.ScanLines.Should().Be(382);
+    }
+
+    /// <summary>
+    ///  The EGA's monochrome display, which is green, is as bright on a white phosphor.
+    /// </summary>
+    [TestMethod]
+    public void AWhitePhosphorShowsTheMonochromePicture()
+    {
+        using PcDebugTarget target = Launch(new() { ["displayAdapter"] = "ega", ["monitor"] = "monochrome" });
+        Ega ega = target.Machine.Ega ?? throw new AssertFailedException("There is no EGA.");
+        EgaTests.SetMode(ega, "07");
+
+        // The border, in the 5151's normal brightness.
+        EgaTests.WriteAttribute(ega, 0x11, 0x08);
+        target.RunCycles(ega.CyclesPerFrame * 2);
+        target.Screen = "white";
+        for (int channel = 0; channel < 3; channel++)
+        {
+            Brightest(channel).Should().Be(0xAA);
+        }
+
+        int Brightest(int channel)
+        {
+            int most = 0;
+            ReadOnlySpan<byte> pixels = target.RenderVideo();
+            for (int index = channel; index < pixels.Length; index += 4)
+            {
+                most = Math.Max(most, pixels[index]);
+            }
+
+            return most;
+        }
+    }
+
+    /// <summary>
+    ///  Changing the EGA for a CGA in the Desktop starts it on a CGA's monitor, and not on the one that the EGA had.
+    /// </summary>
+    [TestMethod]
+    public void AnotherAdapterHasItsOwnMonitor()
+    {
+        JsonObject configuration = new()
+        {
+            ["machine"] = "ibmpc",
+            ["romDirectory"] = _folder,
+            ["displayAdapter"] = "ega",
+            ["monitor"] = "monochrome"
+        };
+
+        using MachineSession session = new(configuration, DesktopSettings.Load(path: null));
+        session.Host.Screen.Should().Be("green");
+        session.SetSetting(MachineCatalog.s_pcAdapter, "cga");
+        session.Host.Screen.Should().Be("color");
+    }
+
+    /// <summary>
+    ///  The screen's keys are held by their scan codes until they are let go, one or all, and a code that no key has
+    ///  does nothing.
+    /// </summary>
+    [TestMethod]
+    public void KeysAreHeld()
+    {
+        using PcDebugTarget target = Launch([]);
+        PcKeyboard keyboard = target.Machine.Bus.Keyboard;
+        Request(new() { ["code"] = (int)PcKey.F1, ["pressed"] = true });
+        Request(new() { ["code"] = (int)PcKey.Alt, ["pressed"] = true });
+        int pending = keyboard.Pending;
+        Request(new() { ["code"] = 0x7F, ["pressed"] = true });
+        keyboard.Pending.Should().Be(pending);
+        keyboard.IsDown(PcKey.F1).Should().BeTrue();
+        Request(new() { ["code"] = (int)PcKey.F1, ["pressed"] = false });
+        keyboard.IsDown(PcKey.F1).Should().BeFalse();
+        keyboard.IsDown(PcKey.Alt).Should().BeTrue();
+        Request(new() { ["releaseAll"] = true });
+        keyboard.IsDown(PcKey.Alt).Should().BeFalse();
+
+        void Request(JsonObject args) => target.Devices.Requests["ibmpc/key"](args);
+    }
+
+    /// <summary>
+    ///  Before a program loads, IBM's BIOS gets past its tests, but for the memory's, to a screen and interrupts that work.
+    /// </summary>
+    /// <param name="adapter">The display adapter.</param>
+    /// <param name="monitor">The EGA's monitor.</param>
+    /// <param name="mode">The BIOS's video mode.</param>
+    [TestMethod]
+    [DataRow("cga", null, 3)]
+    [DataRow("ega", "enhanced", 3)]
+    [DataRow("ega", "monochrome", 7)]
+    public void TheBiosIsReadyForAProgram(string adapter, string? monitor, int mode)
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
+        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        using PcDebugTarget target = PcDebugTarget.Launch(
+            new()
+            {
+                ["romDirectory"] = folder,
+                ["displayAdapter"] = adapter,
+                ["monitor"] = monitor
+            });
+
+        target.Boot(target.ReadySeconds);
+        target.Peek(0x449).Should().Be((byte)mode);
+        (target.Peek(0x413) | (target.Peek(0x414) << 8)).Should().Be(640);
+
+        // IN AL,21h, and a wait for the timer's interrupt to count.
+        target.Load(0x1_0000, [0xE4, 0x21, 0xFB, 0xEB, 0xFE]);
+        target.ProgramCounter = 0x1_0000;
+        byte count = target.Peek(0x46C);
+        target.RunCycles(target.ClockHertz / 5);
+        target.Peek(0x46C).Should().NotBe(count);
+        (target.Frame[target.Registers.IndexOf("AX")] & 0x43).Should().Be(0, "the timer, the keyboard and the diskettes interrupt");
+    }
+
+    private PcDebugTarget Launch(JsonObject options)
+    {
+        options["romDirectory"] = _folder;
+        return PcDebugTarget.Launch(options);
+    }
+}

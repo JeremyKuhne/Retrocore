@@ -289,8 +289,8 @@ public sealed class Tandy1000DebugTargetTests
         target.Poke(0xB_8002, (byte)'k');
         RunTo(0x1_0006);
         DebugTextSurface? text = target.ReadTextSurface("visibleText");
-        text?.Columns.Should().Be(80);
-        text?.Rows.Should().HaveCount(25).And.HaveElementAt(0, "Ok".PadRight(80));
+        (text?.Columns).Should().Be(80);
+        (text?.Rows).Should().HaveCount(25).And.HaveElementAt(0, "Ok".PadRight(80));
         RunTo(0x1_0009);
         target.ReadTextSurface("visibleText").Should().BeNull();
 

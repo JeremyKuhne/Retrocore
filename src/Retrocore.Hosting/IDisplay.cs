@@ -34,6 +34,12 @@ internal interface IDisplay
     (int Width, int Height) Size { get; }
 
     /// <summary>
+    ///  Gets the scan lines in that frame, whose rows can be two to a line, or 0 when that follows from the machine and
+    ///  the frame's height alone.
+    /// </summary>
+    int ScanLines { get; }
+
+    /// <summary>
     ///  Gets the display's part of the frame the panel draws, without its pixels: its text <c>columns</c> and
     ///  <c>rows</c>, any <c>cursor</c> or beam position, its <c>video</c> object, and its <c>screen</c> (the monitor)
     ///  and <c>screens</c>.

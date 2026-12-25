@@ -48,7 +48,10 @@ internal sealed class EgaFrame
     /// </summary>
     public byte[] Pixels { get; }
 
-    private bool IsDoubled => !_isMonochrome && !_isTall;
+    /// <summary>
+    ///  Gets whether a line is two rows.
+    /// </summary>
+    public bool IsDoubled => !_isMonochrome && !_isTall;
 
     /// <summary>
     ///  Starts a frame. The part of the glass that the one before it didn't come to goes dark.

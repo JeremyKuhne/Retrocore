@@ -156,7 +156,7 @@ Hardware details, system sources, media formats, and launch options are covered 
   [Commodore 128](docs/C128.md) ·
   [BBC Micro Model B and Model A](docs/BbcMicro.md) ·
   [Atari 400, 800, XL and XE](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
-- **Intel 8088:** [Tandy 1000 and 1000 SX](docs/Tandy1000.md)
+- **Intel 8088:** [IBM PC](docs/IbmPc.md) · [Tandy 1000 and 1000 SX](docs/Tandy1000.md)
 - **WDC 65C816:** [Apple IIgs](docs/AppleIIgs.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
@@ -178,8 +178,8 @@ and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The 
 STE are in both too, on dumps or the SDK's build of TOS, from 1.00 to 2.06.
 So are the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the Apple IIgs and the TI-99/4A, 99/4QI
 and 99/4, which run on dumps or the SDK's build. The Xerox Alto II and I are in both, and always run the SDK's microcode.
-The MSX is in both too, and needs its disk interface's ROM for drives. The Tandy 1000 and 1000 SX are in both, and need
-their ROMs' dumps.
+The MSX is in both too, and needs its disk interface's ROM for drives. The IBM PC and the Tandy 1000 and 1000 SX are in
+both, and need their ROMs' dumps.
 
 ## Documentation
 

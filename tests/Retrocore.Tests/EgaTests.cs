@@ -375,9 +375,13 @@ public partial class EgaTests
         return video;
     }
 
-    // The sequencer's registers from 1, the miscellaneous output register, the CRT controller's, the attribute
-    // controller's and the graphics controllers' ones.
-    private static void SetMode(Ega video, string name)
+    /// <summary>
+    ///  Sets a mode of the BIOS: the sequencer's registers from 1, the miscellaneous output register, the CRT
+    ///  controller's, the attribute controller's and the graphics controllers' ones.
+    /// </summary>
+    /// <param name="video">The adapter.</param>
+    /// <param name="name">The mode's name in the table.</param>
+    internal static void SetMode(Ega video, string name)
     {
         string[] values = s_modes[name].Split('|');
         byte[] sequencer = Convert.FromHexString(values[0]);
@@ -436,8 +440,13 @@ public partial class EgaTests
         video.WritePort(port + 1, value);
     }
 
-    // Leaves the palette to the picture.
-    private static void WriteAttribute(Ega video, int index, byte value)
+    /// <summary>
+    ///  Writes a register of the attribute controller, and leaves the picture on.
+    /// </summary>
+    /// <param name="video">The adapter.</param>
+    /// <param name="index">The register.</param>
+    /// <param name="value">The value.</param>
+    internal static void WriteAttribute(Ega video, int index, byte value)
     {
         video.ReadPort(video.HasPort(0x3DA) ? 0x3DA : 0x3BA);
         video.WritePort(0x3C0, (byte)index);

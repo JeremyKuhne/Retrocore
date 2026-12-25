@@ -5,13 +5,14 @@
 using Avalonia.Input;
 using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The Apple IIgs's, the Macintosh's, the Atari ST's or the Tandy 1000's keys, or the Alto's keyset's, the screen holds
-///  down: by a key of the host's while it is down, or, for Caps Lock, from one press to the next.
+///  The Apple IIgs's, the Macintosh's, the Atari ST's, the IBM PC's or the Tandy 1000's keys, or the Alto's keyset's,
+///  the screen holds down: by a key of the host's while it is down, or, for Caps Lock, from one press to the next.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -33,6 +34,11 @@ namespace Retrocore.Desktop;
 ///   The Tandy 1000's keys, as the display panel's <c>tandyKeys</c> have them, are the host's by their names. Its
 ///   keyboard has the backslash and the accent on the keypad's 7 and 2, where NUM LOCK makes them digits; End and the
 ///   Page keys are the keypad's 1, 9 and 3, Pause is BREAK and Scroll Lock HOLD.
+///  </para>
+///  <para>
+///   The IBM PC's, as the panel's <c>pcKeys</c> have them, are the host's too. Its keyboard has the cursor keys, Home,
+///   End, the Page keys, Ins and Del only on the keypad, where Num Lock makes them digits. Pause is its Scroll Lock,
+///   which is Break with Ctrl.
 ///  </para>
 ///  <para>
 ///   The Alto's keyboard is typed, and its keyset's five keys are host keys that type nothing on it, as the display
@@ -338,6 +344,108 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.NumPadEnter] = Tandy1000Key.KeypadEnter
     };
 
+    private static readonly Dictionary<PhysicalKey, PcKey> s_ibmPc = new()
+    {
+        [PhysicalKey.Escape] = PcKey.Escape,
+        [PhysicalKey.Digit0] = PcKey.D0,
+        [PhysicalKey.Digit1] = PcKey.D1,
+        [PhysicalKey.Digit2] = PcKey.D2,
+        [PhysicalKey.Digit3] = PcKey.D3,
+        [PhysicalKey.Digit4] = PcKey.D4,
+        [PhysicalKey.Digit5] = PcKey.D5,
+        [PhysicalKey.Digit6] = PcKey.D6,
+        [PhysicalKey.Digit7] = PcKey.D7,
+        [PhysicalKey.Digit8] = PcKey.D8,
+        [PhysicalKey.Digit9] = PcKey.D9,
+        [PhysicalKey.Minus] = PcKey.Minus,
+        [PhysicalKey.Equal] = PcKey.Equals,
+        [PhysicalKey.Backspace] = PcKey.Backspace,
+        [PhysicalKey.Tab] = PcKey.Tab,
+        [PhysicalKey.A] = PcKey.A,
+        [PhysicalKey.B] = PcKey.B,
+        [PhysicalKey.C] = PcKey.C,
+        [PhysicalKey.D] = PcKey.D,
+        [PhysicalKey.E] = PcKey.E,
+        [PhysicalKey.F] = PcKey.F,
+        [PhysicalKey.G] = PcKey.G,
+        [PhysicalKey.H] = PcKey.H,
+        [PhysicalKey.I] = PcKey.I,
+        [PhysicalKey.J] = PcKey.J,
+        [PhysicalKey.K] = PcKey.K,
+        [PhysicalKey.L] = PcKey.L,
+        [PhysicalKey.M] = PcKey.M,
+        [PhysicalKey.N] = PcKey.N,
+        [PhysicalKey.O] = PcKey.O,
+        [PhysicalKey.P] = PcKey.P,
+        [PhysicalKey.Q] = PcKey.Q,
+        [PhysicalKey.R] = PcKey.R,
+        [PhysicalKey.S] = PcKey.S,
+        [PhysicalKey.T] = PcKey.T,
+        [PhysicalKey.U] = PcKey.U,
+        [PhysicalKey.V] = PcKey.V,
+        [PhysicalKey.W] = PcKey.W,
+        [PhysicalKey.X] = PcKey.X,
+        [PhysicalKey.Y] = PcKey.Y,
+        [PhysicalKey.Z] = PcKey.Z,
+        [PhysicalKey.BracketLeft] = PcKey.LeftBracket,
+        [PhysicalKey.BracketRight] = PcKey.RightBracket,
+        [PhysicalKey.Enter] = PcKey.Enter,
+        [PhysicalKey.ControlLeft] = PcKey.Control,
+        [PhysicalKey.ControlRight] = PcKey.Control,
+        [PhysicalKey.Semicolon] = PcKey.Semicolon,
+        [PhysicalKey.Quote] = PcKey.Quote,
+        [PhysicalKey.Comma] = PcKey.Comma,
+        [PhysicalKey.Period] = PcKey.Period,
+        [PhysicalKey.Slash] = PcKey.Slash,
+        [PhysicalKey.ShiftLeft] = PcKey.LeftShift,
+        [PhysicalKey.ShiftRight] = PcKey.RightShift,
+        [PhysicalKey.AltLeft] = PcKey.Alt,
+        [PhysicalKey.AltRight] = PcKey.Alt,
+        [PhysicalKey.Space] = PcKey.Space,
+        [PhysicalKey.CapsLock] = PcKey.CapsLock,
+        [PhysicalKey.F1] = PcKey.F1,
+        [PhysicalKey.F2] = PcKey.F2,
+        [PhysicalKey.F3] = PcKey.F3,
+        [PhysicalKey.F4] = PcKey.F4,
+        [PhysicalKey.F5] = PcKey.F5,
+        [PhysicalKey.F6] = PcKey.F6,
+        [PhysicalKey.F7] = PcKey.F7,
+        [PhysicalKey.F8] = PcKey.F8,
+        [PhysicalKey.F9] = PcKey.F9,
+        [PhysicalKey.F10] = PcKey.F10,
+        [PhysicalKey.NumLock] = PcKey.NumLock,
+        [PhysicalKey.ScrollLock] = PcKey.ScrollLock,
+        [PhysicalKey.Pause] = PcKey.ScrollLock,
+        [PhysicalKey.PrintScreen] = PcKey.PrintScreen,
+        [PhysicalKey.Insert] = PcKey.Keypad0,
+        [PhysicalKey.Delete] = PcKey.KeypadPeriod,
+        [PhysicalKey.Home] = PcKey.Keypad7,
+        [PhysicalKey.End] = PcKey.Keypad1,
+        [PhysicalKey.PageUp] = PcKey.Keypad9,
+        [PhysicalKey.PageDown] = PcKey.Keypad3,
+        [PhysicalKey.ArrowUp] = PcKey.Keypad8,
+        [PhysicalKey.ArrowDown] = PcKey.Keypad2,
+        [PhysicalKey.ArrowLeft] = PcKey.Keypad4,
+        [PhysicalKey.ArrowRight] = PcKey.Keypad6,
+        [PhysicalKey.Backslash] = PcKey.Backslash,
+        [PhysicalKey.Backquote] = PcKey.Backquote,
+        [PhysicalKey.NumPad0] = PcKey.Keypad0,
+        [PhysicalKey.NumPad1] = PcKey.Keypad1,
+        [PhysicalKey.NumPad2] = PcKey.Keypad2,
+        [PhysicalKey.NumPad3] = PcKey.Keypad3,
+        [PhysicalKey.NumPad4] = PcKey.Keypad4,
+        [PhysicalKey.NumPad5] = PcKey.Keypad5,
+        [PhysicalKey.NumPad6] = PcKey.Keypad6,
+        [PhysicalKey.NumPad7] = PcKey.Keypad7,
+        [PhysicalKey.NumPad8] = PcKey.Keypad8,
+        [PhysicalKey.NumPad9] = PcKey.Keypad9,
+        [PhysicalKey.NumPadSubtract] = PcKey.KeypadMinus,
+        [PhysicalKey.NumPadAdd] = PcKey.KeypadPlus,
+        [PhysicalKey.NumPadMultiply] = PcKey.PrintScreen,
+        [PhysicalKey.NumPadDecimal] = PcKey.KeypadPeriod,
+        [PhysicalKey.NumPadEnter] = PcKey.Enter
+    };
+
     private static readonly Dictionary<PhysicalKey, byte> s_altoKeyset = new()
     {
         [PhysicalKey.Home] = 0,
@@ -356,12 +464,12 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// </summary>
     /// <param name="key">The host's key.</param>
     /// <param name="machine">
-    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>tandy1000</c>, <c>alto</c> or a Macintosh's such as <c>mac128k</c>.
+    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>ibmpc</c>, <c>tandy1000</c>, <c>alto</c> or a Macintosh's such as <c>mac128k</c>.
     /// </param>
     /// <returns>Whether the machine has the key.</returns>
     internal bool Press(PhysicalKey key, string machine)
     {
-        if (key == PhysicalKey.CapsLock && machine is not ("atarist" or "tandy1000" or "alto"))
+        if (key == PhysicalKey.CapsLock && machine is not ("atarist" or "ibmpc" or "tandy1000" or "alto"))
         {
             if (_capsLockDown) { return true; }
             _capsLockDown = true;
@@ -381,6 +489,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     {
         if (machine == "alto") { return s_altoKeyset.TryGetValue(key, out byte keyset) ? keyset : null; }
         if (machine == "atarist") { return s_atariSt.TryGetValue(key, out StKey st) ? (byte)st : null; }
+        if (machine == "ibmpc") { return s_ibmPc.TryGetValue(key, out PcKey pc) ? (byte)pc : null; }
         if (machine == "tandy1000")
         {
             return s_tandy1000.TryGetValue(key, out Tandy1000Key tandy) ? (byte)tandy : null;

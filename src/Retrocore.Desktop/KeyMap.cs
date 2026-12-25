@@ -352,6 +352,16 @@ internal static class KeyMap
             [Key.Delete] = 127
         },
 
+        // The IBM PC types through its keys too (PcTyping).
+        ["ibmpc"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Delete] = 127
+        },
+
         // The Tandy 1000 types through its keys too (Tandy1000Typing).
         ["tandy1000"] = new()
         {

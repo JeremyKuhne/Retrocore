@@ -46,12 +46,22 @@ public sealed partial class Ega
     public int Height => _scanned.Height;
 
     /// <summary>
+    ///  Gets the lines in the scanned frame: half its rows for a color monitor's modes of 200 lines, and otherwise all.
+    /// </summary>
+    public int ScanLines => _scanned.IsDoubled ? Height / 2 : Height;
+
+    /// <summary>
     ///  Gets the processor's clocks in a frame: 262 lines of 912 dots, or for the 5151 the 370 of 882 dots of the
     ///  faster clock that its text has. Modes with other lines take up to 1.4% longer.
     /// </summary>
     public int CyclesPerFrame => Monitor == EgaMonitor.Monochrome
         ? (int)(882L * 370 * FastClocks / FastDots)
         : 912 * 262 / PcTiming.DotsPerClock;
+
+    /// <summary>
+    ///  Gets whether the attribute controller shows the memory's picture, and not the border's color alone.
+    /// </summary>
+    public bool IsPictureOn => (_attributeIndex & 0x20) != 0;
 
     /// <summary>
     ///  Gets the 16 palette registers.
@@ -96,7 +106,7 @@ public sealed partial class Ega
         {
             case < 0x10:
                 // With the address's bit 5 on, the picture has the palette's address, and not the processor.
-                if (!IsPaletteShown) { _palette[index] = (byte)(value & 0x3F); }
+                if (!IsPictureOn) { _palette[index] = (byte)(value & 0x3F); }
                 break;
             case 0x10:
                 _attributeMode = value;
@@ -112,8 +122,6 @@ public sealed partial class Ega
                 break;
         }
     }
-
-    private bool IsPaletteShown => (_attributeIndex & 0x20) != 0;
 
     // Draws from a copy of the CRT controller until a whole frame has gone by; a stopped or odd one gives up.
     private void DrawWhole()
@@ -147,7 +155,7 @@ public sealed partial class Ega
         {
             pixels.Fill(kind);
         }
-        else if (!crtc.DisplayEnable || !IsPaletteShown)
+        else if (!crtc.DisplayEnable || !IsPictureOn)
         {
             pixels.Fill((byte)(_overscan | kind));
         }

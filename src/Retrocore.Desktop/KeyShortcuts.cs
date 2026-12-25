@@ -107,6 +107,15 @@ internal static class KeyShortcuts
             .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
+        "ibmpc" =>
+        [
+            new("F1 to F10", "F1 to F10"),
+            new("Ctrl+Pause", "Break, which stops a program"),
+            new("Ctrl+Num Lock", "Pause"),
+            new("Shift+Print Screen", "PrtSc"),
+            new("Arrows, Home, End", "The keypad's, which are digits with Num Lock on"),
+            new("Ctrl+F12", "Reset")
+        ],
         "tandy1000" =>
         [
             new("F1 to F12", "F1 to F12"),

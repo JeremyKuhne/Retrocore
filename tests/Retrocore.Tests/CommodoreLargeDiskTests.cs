@@ -338,7 +338,8 @@ public sealed class CommodoreLargeDiskTests
             Open(ImageFormatter.Format(partitioned, extension), extension).Name.Should().Be("BLANK");
         }
 
-        ImageFormatter.Kinds(new byte[image.Length], extension).Should().ContainSingle().Which.Id.Should().Be(id);
+        string[] kinds = id == "commodore-1581" ? [id, "cpm-c128-1581"] : [id];
+        ImageFormatter.Kinds(new byte[image.Length], extension).Select(kind => kind.Id).Should().Equal(kinds);
     }
 
     /// <summary>

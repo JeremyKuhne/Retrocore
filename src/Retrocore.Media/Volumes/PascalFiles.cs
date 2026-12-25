@@ -5,13 +5,14 @@
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  An Apple Pascal disk, whose files can be changed.
+///  A disk of Apple Pascal or another UCSD p-System, whose files can be changed.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   A file goes in the first run of free blocks that holds it, as the Filer puts one, so a disk can have more free
 ///   blocks than any file it takes. Names are as the <i>Apple Pascal Operating System Reference Manual</i> has them, less
-///   the characters that it says the Filer does not take in one.
+///   the characters that it says the Filer does not take in one. TI's <i>UCSD p-System Filer</i> manual (1981,
+///   section 2.1; TIFILER81) allows fewer: letters, digits, and the marks - / \ _ and the period.
 ///  </para>
 /// </remarks>
 /// <param name="files">The files.</param>
@@ -20,10 +21,20 @@ namespace Retrocore.Media.Volumes;
 /// <param name="image">Makes the image of a changed disk, in the same order.</param>
 internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume
 {
-    // The boot is before the directory, which ends where the first file can start.
-    private const int DirectoryBlock = 2;
-    private const int FirstFileBlock = 6;
+    /// <summary>
+    ///  The name of Apple Pascal's file system.
+    /// </summary>
+    internal const string Apple = "Apple Pascal";
 
+    /// <summary>
+    ///  The name of the file system of any other p-System.
+    /// </summary>
+    internal const string PSystem = "UCSD p-System";
+
+    // The boot is before the directory.
+    private const int DirectoryBlock = 2;
+
+    private static readonly NameRule s_appleNames = NameRule.Whole(15, IsAppleCharacter, fromLetter: false);
     private static readonly NameRule s_names = NameRule.Whole(15, IsNameCharacter, fromLetter: false);
 
     /// <inheritdoc/>
@@ -53,7 +64,9 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
     }
 
     /// <inheritdoc/>
-    protected override NameRule Names => s_names;
+    protected override NameRule Names => IsApple ? s_appleNames : s_names;
+
+    private bool IsApple => FileSystem == Apple;
 
     /// <inheritdoc/>
     protected override void CheckName(string name) => ValidateName(name);
@@ -84,16 +97,28 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
         throw NoLocks();
     }
 
-    private static NotSupportedException NoLocks() => new("Apple Pascal has no locked files.");
+    private static NotSupportedException NoLocks() => new("Pascal has no locked files.");
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> SystemFiles => [.. List().Select(file => file.Name).Where(name => name.StartsWith("SYSTEM.", StringComparison.Ordinal))];
+    /// <remarks>
+    ///  <para>
+    ///   Only an Apple starts from a disk. A TI-99/4A's p-System is in the P-Code card.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<string> SystemFiles => IsApple
+        ? [.. List().Select(file => file.Name).Where(name => name.StartsWith("SYSTEM.", StringComparison.Ordinal))]
+        : [];
 
     /// <inheritdoc/>
     public byte[] CopyBoot(IMediaVolume system)
     {
         // The boot is blocks 0 and 1, which reads SYSTEM.APPLE.
-        if (system is not PascalFiles other) { throw NewImage.OtherSystem(system, FileSystem); }
+        // A disk of another size starts from another drive.
+        if (!IsApple || system is not PascalFiles other || !other.IsApple || other.Shape != Shape)
+        {
+            throw NewImage.OtherSystem(system, FileSystem);
+        }
+
         if (!other.SystemFiles.Contains("SYSTEM.APPLE")) { throw NewImage.NoSystem(system); }
         NewImage.CheckBoot(system, other.Block(0));
         byte[] changed = [.. disk];
@@ -119,7 +144,7 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
     public override SectorMap Map()
     {
         SectorMapBuilder map = new(Shape.Count);
-        PascalVolume volume = PascalVolume.Read(disk, proDosOrder);
+        PascalVolume volume = Volume(disk);
         IReadOnlyList<IReadOnlyList<string>> paths = Paths();
         for (int file = 0; file < volume.Files.Count; file++)
         {
@@ -130,7 +155,7 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
             }
         }
 
-        for (int block = 0; block < FirstFileBlock; block++)
+        for (int block = 0; block < volume.FirstFileBlock; block++)
         {
             map.Mark(block, block < DirectoryBlock ? SectorKind.System : SectorKind.Directory);
         }
@@ -149,22 +174,31 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
     {
         CheckWhole();
         byte[] changed = [.. disk];
-        change(PascalVolume.Read(changed, proDosOrder));
+        change(Volume(changed));
         return image(changed);
+    }
+
+    private PascalVolume Volume(byte[] sectors) => proDosOrder ? PascalVolume.Read(sectors) : PascalVolume.Read(sectors, proDosOrder: false);
+
+    private void ValidateName(string name)
+    {
+        if (name.Length is 0 or > 15 || !name.All(IsApple ? IsAppleCharacter : IsNameCharacter))
+        {
+            string allowed = IsApple
+                ? "1-15 ASCII characters, with no spaces or control characters and none of $ = ? , : ["
+                : "1-15 letters, digits and the marks - / \\ _ and .";
+
+            throw new ArgumentException($"'{name}' is not a Pascal name: {allowed}", nameof(name));
+        }
     }
 
     // The Filer reads $, = and ? as standing for names, a comma as between two names, a colon as after a volume's name
     // and [ as before a size, and drops spaces and control characters.
-    private static void ValidateName(string name)
-    {
-        if (name.Length is 0 or > 15 || !name.All(IsNameCharacter))
-        {
-            throw new ArgumentException($"'{name}' is not a Pascal name: 1-15 ASCII characters, with no spaces or control characters and none of $ = ? , : [", nameof(name));
-        }
-    }
+    private static bool IsAppleCharacter(char character) =>
+        character is > ' ' and <= '~' and not ('$' or '=' or '?' or ',' or ':' or '[');
 
     private static bool IsNameCharacter(char character) =>
-        character is > ' ' and <= '~' and not ('$' or '=' or '?' or ',' or ':' or '[');
+        char.IsAsciiLetterOrDigit(character) || character is '-' or '/' or '\\' or '_' or '.';
 
     // The kind the system gives a file it makes, by the end of its name.
     private static PascalFileKind KindOf(string name) => name.EndsWith(".TEXT", StringComparison.OrdinalIgnoreCase)

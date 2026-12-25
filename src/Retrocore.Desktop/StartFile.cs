@@ -164,6 +164,8 @@ internal static class StartFile
         {
             case "prg" when StProgram.IsProgram(image):
                 return "atarist";
+            case "d64" or "g64" when Volumes(extension, image).FirstOrDefault()?.FileSystem == "CP/M (C128)":
+                return "c128";
             case "d64" or "g64" or "prg":
                 return Commodore(extension, image);
             case "t64" or "tap":
@@ -237,6 +239,8 @@ internal static class StartFile
             "DragonDOS" => "dragon64",
             _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",
+            "CP/M (Adam)" => "adam",
+            "CP/M (C128)" => "c128",
             "CP/M (Kaypro II)" => "kaypro2",
             "CP/M (Kaypro 4)" => "kaypro4",
             _ when system.StartsWith("CP/M (TRS-80 Model 4", StringComparison.Ordinal) => "trs80-model4",

@@ -39,7 +39,10 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
 
         bool apple = machine is "apple2" or "apple2gs" or "apple3";
         if (apple && drive.Kind == DeviceKind.BlockStorage) { return Make(info, ["prodos"], asksSize: true); }
-        if (apple && info.FloppySize == FloppySize.Inch35) { return Make(info, ["prodos"], Inch35Kilobytes); }
+        if (apple && info.FloppySize == FloppySize.Inch35)
+        {
+            return Make(info, ["prodos", "pascal-35"], Inch35Kilobytes);
+        }
 
         // No image a 13-sector controller's disk is saved as can be made.
         if (card?.Contains("13-sector", StringComparison.Ordinal) == true) { return []; }
@@ -59,13 +62,13 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             // A 2040's DOS 1 writes only its own disks.
             "pet" => info.Description.Contains("2040", StringComparison.Ordinal) ? ["commodore-2040"] : ["commodore"],
             "vic20" or "c64" => ["commodore"],
-            "c128" => ["commodore-1571", "commodore"],
-            "adam" => ["adam"],
+            "c128" => ["commodore-1571", "commodore", "cpm-c128-ds", "cpm-c128", "cpm-c128-1581"],
+            "adam" => ["adam", "cpm-adam"],
             "altair" => ["cpm-altair"],
             "imsai" => ["cpm-8inch"],
             "trs80-model2" => ["trsdos-model2", "trsdos-model2-12", "cpm-8inch"],
             "kaypro2" => [info.Sides == 2 ? "cpm-kaypro4" : "cpm-kaypro2"],
-            "ti99-4a" => ["ti99", "ti99-double"],
+            "ti99-4a" => ["ti99", "ti99-double", "ti99-pascal", "ti99-pascal-ds"],
             "trs80-model100" => ["tpdd", "tpdd2"],
 
             // LDOS's disks are double density, which a Model I reads only with a doubler.
@@ -114,7 +117,9 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
                     .Where(format => (kilobytes is null && !asksSize) || format is "po" or "2mg" or "hdv" || (format == "woz" && isWozSize)),
             ];
 
-            if (formats.Length != 0) { disks.Add(new(kind, formats, kilobytes, asksSize)); }
+            // A kind of one size says it by itself.
+            int? asked = kind.Kilobytes is null ? null : kilobytes;
+            if (formats.Length != 0) { disks.Add(new(kind, formats, asked, asksSize)); }
         }
 
         return disks;

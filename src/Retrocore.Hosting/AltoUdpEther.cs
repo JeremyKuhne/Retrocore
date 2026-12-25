@@ -76,7 +76,7 @@ internal sealed class AltoUdpEther : UdpCable<ushort[]>, IAltoEther
     /// <exception cref="SocketException">The port can't be opened.</exception>
     /// <exception cref="NetworkInformationException">The computer's networks can't be listed.</exception>
     internal AltoUdpEther(bool network)
-        : base(network ? NetworkPort : ComputerPort)
+        : base(network ? NetworkPort : ComputerPort, network)
     {
         try
         {

@@ -99,7 +99,7 @@ public sealed class KoalaPadTests
 
     /// <summary>
     ///  The guide's facts for the Atari, through the OS: up to 228 on each axis, under 4 but not 0 with the pad not
-    ///  touched, and <c>STICK(0)</c> 11, 7 and 3 for a button or both, the left <c>PTRIG(0)</c>'s.
+    ///  touched, and <c>STICK(0)</c> 11 for the button that is <c>PTRIG(0)</c>, the left, 7 for the other and 3 for both.
     /// </summary>
     [TestMethod]
     public void AtariReadsThePadAsPaddles()

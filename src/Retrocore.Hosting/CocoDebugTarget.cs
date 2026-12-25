@@ -72,8 +72,9 @@ internal sealed partial class CocoDebugTarget
     /// </summary>
     internal KoalaPad? Pad { get; private set; }
 
-    // Radio Shack's manual has the pad stand for the joystick in either port, and doesn't say how its two buttons reach
-    // the machine. A joystick of its time, 1984, had one button line, so both are taken to press that button.
+    // Radio Shack's manual puts the pad in "the appropriate joystick port", taken here to be the right one, JOYSTK(0)'s,
+    // and doesn't say how its two buttons reach the machine. A joystick of its time, 1984, had one button line, so both
+    // are taken to press that button.
     private void ConnectPad()
     {
         _joysticks.TakenPort = 1;

@@ -202,7 +202,7 @@ function pickFromLibraries(title: string, coming: Promise<LibraryPick[]>): Promi
 /** The icons of the Machine view's rows, by hardware id, when the row is not a slot. */
 const hardwareIcons: Record<string, string> = {
     cpu: "chip", rom: "file-binary", memory: "server", video: "device-desktop", builtIn: "plug", gamePort: "game",
-    joysticks: "game", cassette: "record-keys", auxiliary: "extensions"
+    joysticks: "game", koalaPad: "game", cassette: "record-keys", auxiliary: "extensions"
 };
 
 /** Escapes Markdown in a value shown in a tooltip. */

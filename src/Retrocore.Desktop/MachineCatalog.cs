@@ -23,7 +23,7 @@ internal static class MachineCatalog
 
     // The KoalaPad, for the machines Koala and Radio Shack sold one for. These come before the choices that use them.
     private static readonly ChoiceValue s_koalaPad = new("KoalaPad", "koalaPad",
-        "The pointer over the picture is the pad's stylus, and the left and right mouse buttons its own; in port 1, where there are two or more");
+        "The pointer over the picture is the pad's stylus, and the left and right mouse buttons its own; it goes in the first port");
 
     private static readonly MachineChoice s_gamePort = new("controllerType", "Game port",
     [

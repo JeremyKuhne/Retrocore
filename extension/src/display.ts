@@ -277,7 +277,7 @@ ${frontPanelStyle}</style></head>
 <button data-code="244" title="System Reset (warm reset; Ctrl+F12 for cold power cycle)">System Reset</button>
 <button id="atari-help" data-code="245" title="Help" hidden>Help</button>
 <span id="atari-functions" hidden><button data-code="246" title="F1 (cursor up)">F1</button><button data-code="247" title="F2 (cursor down)">F2</button><button data-code="248" title="F3 (cursor left)">F3</button><button data-code="249" title="F4 (cursor right)">F4</button></span>
-<button id="atari-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
+<button id="atari-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2; with a KoalaPad, only Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 </span>
 <span class="keys" data-machine="coco dragon">
 <button data-code="1" title="Break (Esc)">Break</button>
@@ -313,7 +313,7 @@ ${frontPanelStyle}</style></head>
 <button data-code="134" title="f3">f3</button><button data-code="138" title="f4 (Shift+f3)">f4</button>
 <button data-code="135" title="f5">f5</button><button data-code="139" title="f6 (Shift+f5)">f6</button>
 <button data-code="136" title="f7">f7</button><button data-code="140" title="f8 (Shift+f7)">f8</button>
-<button id="joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 2, Port 1. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
+<button id="joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 2, Port 1; with a KoalaPad, only Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 <button data-code="259" title="Press freezer cartridge button (if installed)">Freeze</button>
 <button id="c64-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>

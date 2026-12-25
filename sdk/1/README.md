@@ -170,9 +170,9 @@ an error.
 - **`zeroPage`** gives the bytes a program may use, at least one; the rest of the zero page is the machine's. Runs
   that touch count as one. A map for a CPU with no zero page, the Z80's, the TMS 9900's, the 8088's and the 6809's (whose direct
   page is wherever DP puts it), leaves it out, and its `free` and `reserved` account for every address from `$0000`, so a section in the first page is checked as any other is.
-- **`segment`**, on the 8088 alone, is the segment the program runs in: the other addresses are offsets in it, and its
-  64K holds the code, the data and the stack. All of it must be RAM that the target has, below the 16K that the Tandy
-  1000's screen starts with. Its two modes of 32K need the 16K below that too, which nothing checks.
+- **`segment`**, on the 8088 alone and in `bare`, is the segment the program runs in: the other addresses are offsets in
+  it, and its 64K holds the code, the data and the stack. All of it must be RAM that the target has, below the 16K that
+  the Tandy 1000's screen starts with. Its two modes of 32K need the 16K below that too, which nothing checks.
 
 **The build.** With no `linkerConfiguration`, a target links by one made from its map, which `retrocore build` and a
 `project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the map's
@@ -395,23 +395,23 @@ image takes `bootSeconds`: the machine boots the image from power-on.
 A target's fields for its media, which an environment that has no use for one refuses, naming it:
 
 - **`files`**: data files put beside the program on its disk, each a path (relative to the project's folder, with
-  `${obj}` for its `obj/`, so a step's output can go on the disk) or `{ "path", "name", "address" }`, giving its name
-  on the disk and the load address the disk records. Neither `bare` nor `wozmon` has a disk. On a `dos33` disk each
-  is a B file, named by `name` or its file name in capitals, at `address` or `$0000`, which a program loads where it
-  wants with `BLOAD` and `,A`. On a `dfs` disk each is `D.NAME`, in directory `D`, or `NAME` in `$`, by `name` as given,
-  or its file name without its extension in capitals, at `address` or `&0000`, which a program loads where it wants
-  with OSFILE. On its tape the name is `D.NAME` too, and the bare `NAME` for `$`, so OSFILE finds it under `*TAPE` by
-  that name. On a `sos` disk each is a BIN file (type `$06`), by `name` or its file name in capitals, its aux type its
+  `${obj}` for its `obj/`, so a step's output can go on the disk) or `{ "path", "name", "address" }`, giving its name on
+  the disk and the load address the disk records. Neither `bare` nor `wozmon` has a disk. On a `dos33` disk each is a B
+  file, named by `name` or its file name in capitals, at `address` or `$0000`, which a program loads where it wants with
+  `BLOAD` and `,A`. On a `dfs` disk each is `D.NAME`, in directory `D`, or `NAME` in `$`, by `name` as given, or its
+  file name without its extension in capitals, at `address` or `&0000`, which a program loads where it wants with
+  OSFILE. On its tape the name is `D.NAME` too, and the bare `NAME` for `$`, so OSFILE finds it under `*TAPE` by that
+  name. On a `sos` disk each is a BIN file (type `$06`), by `name` or its file name in capitals, its aux type its
   `address` or 0, which a program reads with OPEN and READ. On a `prodos` disk each is a BIN file (type `$06`) in the
-  same way, which a program reads with the MLI's OPEN and READ. On a `diskbasic` disk each is a binary data file
-  (type 1), by `name` or its file name in capitals, as `NAME.EXT`: a name of 1 to 8 capitals and digits from a letter and an extension of up to 3 from a letter, a
-  narrower rule than Disk BASIC's, so a program can type each. It keeps no load address,
-  so it takes no `address`, and holds at least a byte. On a `cpm` disk each is a user 0 file by `name` or its file
-  name in capitals, as `NAME.TYP`, in the same narrower rule, keeping no load address either. On a `trsdos` disk each
-  is a file by `name` or its file name in capitals, as `NAME/EXT` or `NAME.EXT`, in the same rule, keeping no load
-  address either. On an `msdos` disk each is a file by `name` or its file name in capitals, as `NAME.EXT`, whose name may
-  also have `_` and `-` and start with a digit, but is not a device's whatever the extension (`CON`, `PRN.TXT`), keeping
-  no load address either.
+  same way, which a program reads with the MLI's OPEN and READ. On a `diskbasic` disk each is a binary data file (type
+  1), by `name` or its file name in capitals, as `NAME.EXT`: a name of 1 to 8 capitals and digits from a letter and an
+  extension of up to 3 from a letter, a narrower rule than Disk BASIC's, so a program can type each. It keeps no load
+  address, so it takes no `address`, and holds at least a byte. On a `cpm` disk each is a user 0 file by `name` or its
+  file name in capitals, as `NAME.TYP`, in the same narrower rule, keeping no load address either. On a `trsdos` disk
+  each is a file by `name` or its file name in capitals, as `NAME/EXT` or `NAME.EXT`, in the same rule, keeping no load
+  address either. On an `msdos` disk each is a file by `name` or its file name in capitals, as `NAME` or `NAME.EXT`,
+  whose name may also have `_` and `-` and start with a digit, but is not a device's whatever the extension (`CON`,
+  `PRN.TXT`), keeping no load address either.
 - **`image`**: `false` leaves the image out (the `wozmon` tape), and `{ "template": "<disk>" }` starts it from a
   disk where the environment can.
 - **`image.boot`**: which image a launch boots, where an environment builds more than one: `basic`'s `tape` (the

@@ -764,6 +764,16 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
                 }
             }
 
+            // One source's new name can be a word in any other source's comments, so the lints of sources against
+            // the SDK's modules run: the DocumentationIsClean tests, and those that take the SDK's modules from
+            // SdkDocumentationTests.
+            if (hasAsmDocChange) {
+                for (const tf of testFiles) {
+                    if (!/\bpublic [^(\n]*DocumentationIsClean\w*\(|\bSdkDocumentationTests\.Sets\b/.test(tf.text)) continue;
+                    for (const c of tf.classes) selected.add(c.fullName);
+                }
+            }
+
             if (hasAsmDocChange || hasSampleDotnetChange) {
                 const allKnown = collectTestClasses(repoRoot);
                 const extra = hasSampleDotnetChange

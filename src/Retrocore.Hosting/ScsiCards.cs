@@ -57,16 +57,11 @@ internal static class ScsiCards
     ///  Reads the ROM dump that a card's arguments name.
     /// </summary>
     /// <param name="args">The arguments of <see cref="Add"/>.</param>
-    /// <returns>Its bytes.</returns>
-    /// <exception cref="ArgumentException">There is none, the file is missing, or it is not 16 KB.</exception>
-    internal static byte[] Rom(JsonObject args)
+    /// <returns>Its bytes, or null for the SDK's source of ROM 341-0437-A.</returns>
+    /// <exception cref="ArgumentException">The file is missing, or is not 16 KB.</exception>
+    internal static byte[]? Dump(JsonObject args)
     {
-        if (args.String("rom") is not { Length: > 0 } path)
-        {
-            throw new ArgumentException(
-                "An Apple II SCSI Card needs a dump of its ROM, 341-0437-A: give it as rom in the launch's scsiCards.");
-        }
-
+        if (args.String("rom") is not { Length: > 0 } path) { return null; }
         if (!File.Exists(path)) { throw new ArgumentException($"The Apple II SCSI Card's ROM {path} was not found."); }
         long length = new FileInfo(path).Length;
         return length == Apple2ScsiCard.RomSize
@@ -112,14 +107,6 @@ internal static class ScsiCards
     }
 
     /// <summary>
-    ///  Says why a saved card stays out: only the launch names the dump of its ROM.
-    /// </summary>
-    /// <param name="slot">The saved card's slot.</param>
-    /// <returns>The message.</returns>
-    internal static string NotRestored(int slot) =>
-        $"Slot {slot}'s saved SCSI card stays out: it needs the launch's scsiCards, whose rom names a dump of ROM 341-0437-A.";
-
-    /// <summary>
     ///  Gets a card's row.
     /// </summary>
     /// <param name="card">The card.</param>
@@ -131,7 +118,7 @@ internal static class ScsiCards
         "Apple II SCSI Card",
         $"Apple's SCSI card, with Apple's firmware, and the hard disks on it. The first, from ID 6 down, is the one to start from: PR#{card.Slot} "
             + "starts it on every model, and the startup scan on an enhanced IIe or a IIgs. The firmware looks for disks as "
-            + "the power comes on, so one inserted later may not show until the next launch. The "
+            + "the power comes on, so one inserted later may not show until the next launch. Add Card or the "
             + $"launch's scsiCards installs it; Remove Card takes it out.{(note.Length == 0 ? "" : " ")}{note}",
         [.. card.Disks.Select(disk => disk.Id)],
         ["removeCard"]);

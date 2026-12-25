@@ -29,6 +29,7 @@ public sealed class Apple2ScsiTests
     private const int VolumeBlocks = 280;
 
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
+    private static readonly Lazy<byte[]> s_firmware = new(() => SdkModules.ScsiRom(SdkModules.AssembleScsi(s_inputs)));
     private static readonly Lazy<Apple2Roms> s_roms = new(() => SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
 
     /// <summary>
@@ -215,11 +216,10 @@ public sealed class Apple2ScsiTests
     [DataRow(Apple2Model.IIPlus, false)]
     public void StartsProDos(Apple2Model model, bool mapped)
     {
-        byte[] rom = LoadRomOrSkip();
         byte[] volume = Apple2gsSystemDiskTests.BuildProDos8OrSkip(VolumeBlocks);
         Apple2Machine machine = Machine(model);
         if (model == Apple2Model.IIPlus) { machine.Bus.InstallLanguageCard(); }
-        Apple2ScsiCard card = machine.Bus.InstallScsi(7, rom);
+        Apple2ScsiCard card = machine.Bus.InstallScsi(7, s_firmware.Value);
         byte[] image = mapped ? Mapped(volume) : volume;
         card.Disks[0].Insert(new MemoryBlockDevice([.. image], isReadOnly: false));
         machine.Reset();
@@ -264,7 +264,7 @@ public sealed class Apple2ScsiTests
     public void ABlankDiskGoesOnWithTheScan()
     {
         Apple2Machine machine = Machine();
-        machine.Bus.InstallScsi(7, LoadRomOrSkip()).Disks[0].Insert(new MemoryBlockDevice(new byte[280 * 512]));
+        machine.Bus.InstallScsi(7, s_firmware.Value).Disks[0].Insert(new MemoryBlockDevice(new byte[280 * 512]));
         machine.Bus.InstallDiskII(6, SdkModules.BuildDiskII(sectors: 16, s_inputs));
         byte[] image = new byte[35 * 16 * 256];
         byte[] boot =
@@ -288,32 +288,25 @@ public sealed class Apple2ScsiTests
     [TestMethod]
     public void StartsTheAppleIIgs()
     {
-        byte[] rom = LoadRomOrSkip();
         byte[] volume = Apple2gsSystemDiskTests.BuildProDos8OrSkip(VolumeBlocks);
         Apple2gsMachine machine = Apple2gsRoms.LoadMachineOrSkip(Apple2gsRomVersion.Rom01);
-        machine.Bus.MegaII.Slots.InstallScsi(7, rom).Disks[0].Insert(new MemoryBlockDevice(volume, isReadOnly: false));
+        machine.Bus.MegaII.Slots.InstallScsi(7, s_firmware.Value).Disks[0].Insert(new MemoryBlockDevice(volume, isReadOnly: false));
         machine.RunUntil("PRODOS BASIC", seconds: 40);
     }
 
     /// <summary>
-    ///  Loads Apple's ROM for the card, revision C, or ends the test inconclusive without it.
+    ///  Loads a dump of Apple's ROM for the card, revision C, 341-0437-A, from <c>RETROCORE_APPLE2_CARD_ROMS</c> or the test
+    ///  cache's <c>apple2-card-roms</c>, or ends the test inconclusive without it.
     /// </summary>
     /// <returns>The ROM.</returns>
-    public static byte[] LoadRomOrSkip() => File.ReadAllBytes(FindRomOrSkip());
-
-    /// <summary>
-    ///  Finds Apple's ROM for the card: 341-0437-A, in <c>RETROCORE_APPLE2_CARD_ROMS</c> or the test cache's
-    ///  <c>apple2-card-roms</c>.
-    /// </summary>
-    /// <returns>The dump's path.</returns>
-    public static string FindRomOrSkip()
+    public static byte[] LoadDumpOrSkip()
     {
         string folder = Environment.GetEnvironmentVariable("RETROCORE_APPLE2_CARD_ROMS")
             ?? Path.Join(ExternalTestData.Root, "apple2-card-roms");
 
         string path = Path.Join(folder, "341-0437-A.bin");
         if (!File.Exists(path)) { Assert.Inconclusive($"The Apple II SCSI Card's ROM dump ({path}) is missing."); }
-        return path;
+        return File.ReadAllBytes(path);
     }
 
     /// <summary>

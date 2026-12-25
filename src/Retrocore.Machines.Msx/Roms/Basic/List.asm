@@ -63,7 +63,7 @@
     JP P,ExpandLine::NextCharacter      ; not a token
     LD A,[KeepText]
     RRA
-    JR C,CopyAsText::CopyByte       ; inside quotes
+    JR C,KeepToken::KeepByte       ; inside quotes
     RRA
     RRA
     JR NC,CheckListFlags                ; not inside a remark
@@ -71,9 +71,9 @@
     CP TOKEN_APOSTROPHE
     PUSH HL
     PUSH BC
-    LD HL,CopyAsText                ; a token inside a remark is copied as it is
+    LD HL,KeepToken                ; a token inside a remark stays as it is
     PUSH HL
-    RET NZ                              ; to CopyAsText
+    RET NZ                              ; to KeepToken
     DEC BC                              ; an apostrophe: look back for :REM
     LD A,[BC]
     CP 'M'
@@ -90,7 +90,7 @@
     LD A,[BC]
     CP ':'
     RET NZ
-    POP AF                              ; :REM is there: drop CopyAsText and BC's copy
+    POP AF                              ; :REM is there: drop KeepToken and BC's copy
     POP AF
     POP HL                              ; HL = the token
     INC D                               ; the four characters are room again
@@ -100,12 +100,13 @@
     JR CheckListFlags::HaveByte
 .endproc
 
-;; Copies a token inside a remark as it is; <CopyAsText::CopyByte> copies the byte in A, for quotes and DATA.
-.proc CopyAsText
+;; Goes on after a token inside a remark, already stored as it is; <KeepToken::KeepByte> does after a byte in quotes or
+;; DATA.
+.proc KeepToken
     POP BC
     POP HL
     LD A,[HL]                           ; the byte again
-    CopyByte:
+    KeepByte:
     JP ExpandLine::NextCharacter
 .endproc
 
@@ -139,7 +140,7 @@
 ;; Copies a token inside DATA as it is; otherwise notes DATA and REM and expands it.
 .proc CheckListFlags
     RLA
-    JR C,CopyAsText::CopyByte       ; inside DATA: copied as it is
+    JR C,KeepToken::KeepByte       ; inside DATA: copied as it is
     LD A,[HL]
     CP TOKEN_DATA
     CALL Z,SetDataFlag

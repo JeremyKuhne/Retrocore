@@ -14,11 +14,18 @@ public sealed partial class I8086Processor<TBus>
         {
             case I8086BusState.T1 when _state.Cycle != I8086BusCycle.Halt:
                 _state.BusState = I8086BusState.T2;
+                if (_state.Cycle is I8086BusCycle.MemoryWrite or I8086BusCycle.IoWrite)
+                {
+                    _state.BusData = _state.Access.IsWord
+                        ? _state.Operand
+                        : (byte)(_state.CycleSecondByte ? _state.Operand >> 8 : _state.Operand);
+                }
+
                 return;
             case I8086BusState.T2:
                 _state.BusState = I8086BusState.T3;
                 _state.FetchSegment = _state.Segments[CS];
-                Transfer();
+                _state.HasTransferred = false;
                 EndDataClock();
                 return;
             case I8086BusState.T3:
@@ -238,17 +245,13 @@ public sealed partial class I8086Processor<TBus>
         _state.CycleEndsRequest = true;
     }
 
-    // T3: asks the bus.
+    // The first T3 or Tw with READY high: asks the bus.
     private void Transfer()
     {
         _state.Access = _state.Access with { IsLocked = _state.LockLine };
         BusResponse response;
         if (_state.Cycle is I8086BusCycle.MemoryWrite or I8086BusCycle.IoWrite)
         {
-            _state.BusData = _state.Access.IsWord
-                ? _state.Operand
-                : (byte)(_state.CycleSecondByte ? _state.Operand >> 8 : _state.Operand);
-
             response = _bus.Write(_state.Address, _state.Access, _state.BusData);
         }
         else
@@ -258,13 +261,17 @@ public sealed partial class I8086Processor<TBus>
         }
 
         _state.WaitClocks = response.WaitClocks;
+        _state.HasTransferred = true;
     }
 
     // T3 or Tw: T4 follows when the bus wants no more wait states and READY is high. That ends a write for the execution
     // unit.
     private void EndDataClock()
     {
-        _state.IsLastDataClock = _state.WaitClocks == 0 && (_state.SampledSignals & I8086Signals.NotReady) == 0;
+        _state.IsLastDataClock = false;
+        if ((_state.SampledSignals & I8086Signals.NotReady) != 0) { return; }
+        if (!_state.HasTransferred) { Transfer(); }
+        _state.IsLastDataClock = _state.WaitClocks == 0;
         if (_state.IsLastDataClock
             && _state.Cycle is (I8086BusCycle.MemoryWrite or I8086BusCycle.IoWrite)
             && _state.CycleEndsRequest)

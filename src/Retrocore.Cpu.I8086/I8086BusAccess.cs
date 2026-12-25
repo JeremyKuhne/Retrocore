@@ -22,8 +22,9 @@ namespace Retrocore.Cpu.I8086;
 ///  <para>
 ///   The processor uses it in an <see cref="ISignaledBus{TAddress, TData, TAccess}"/> of
 ///   <c>&lt;uint, ushort, I8086BusAccess&gt;</c>. Memory and port reads, fetches and interrupt acknowledges are bus
-///   reads, and the rest are writes; the bus tells memory from ports by <see cref="Cycle"/>. The call comes in T3, and
-///   the <see cref="BusResponse.WaitClocks"/> it returns are the wait states (Tw) that follow.
+///   reads, and the rest are writes; the bus tells memory from ports by <see cref="Cycle"/>. The call comes in
+///   the first T3 or Tw that finds READY high, and the <see cref="BusResponse.WaitClocks"/> it returns are the wait
+///   states (Tw) that follow.
 ///  </para>
 /// </remarks>
 public readonly record struct I8086BusAccess(

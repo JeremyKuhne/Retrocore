@@ -188,6 +188,30 @@ public sealed class AltairBasicTests
         Squares(basic);
     }
 
+    /// <summary>
+    ///  A launch with only one of MITS's tapes loads it through MBL and starts BASIC, with the switches the launch sets
+    ///  for the terminal's board: the 88-SIO for BASIC 3.2, and either for 4.0 on.
+    /// </summary>
+    /// <param name="tape">The tape in the external test data's <c>altair-basic/tapes</c> folder.</param>
+    /// <param name="console">The launch's <c>console</c>.</param>
+    /// <param name="answers">The answers to BASIC's questions, separated by bars.</param>
+    /// <param name="banner">What BASIC prints when it is ready.</param>
+    [TestMethod]
+    [DataRow("4KBAS32.TAP", "sio", "||Y", "29399 BYTES FREE")]
+    [DataRow("8KBAS32.TAP", "sio", "||Y", "26696 BYTES FREE")]
+    [DataRow("4KBAS40.TAP", "sio", "||Y", "29388 BYTES FREE")]
+    [DataRow("8KBAS40.TAP", "2sio", "||Y", "26244 BYTES FREE")]
+    [DataRow("EXTBAS41.TAP", "2sio", "|C|Y", "ALTAIR BASIC REV. 4.1")]
+    public void BasicLoadsFromMitsTapeThroughMbl(string tape, string console, string answers, string banner)
+    {
+        Image($"tapes/{tape}");
+        AltairBasicSession basic = AltairBasicSession.FromTapeLaunch(ImagePath($"tapes/{tape}"), console);
+        basic.Output.Should().Contain("MEMORY SIZE?");
+        basic.Start(answers.Split('|'));
+        basic.Output.Should().Contain(banner);
+        Squares(basic);
+    }
+
     // Types a program that prints squares, and runs it.
     private static void Squares(AltairBasicSession basic)
     {
@@ -199,6 +223,13 @@ public sealed class AltairBasicTests
         basic.Output.Replace("\n\n", "\n").Should().Be("RUN\n 1 \n 4 \n 9 \nOK\n");
     }
 
+    // Where an image is in the external test data.
+    private static string ImagePath(string name) => Path.Join(
+        Environment.GetEnvironmentVariable("RETROCORE_ALTAIR_BASIC") is { Length: > 0 } configured
+            ? configured
+            : Path.Join(ExternalTestData.Root, "altair-basic"),
+        name);
+
     /// <summary>
     ///  Reads a BASIC image from the external test data, checking its digest.
     /// </summary>
@@ -206,11 +237,7 @@ public sealed class AltairBasicTests
     /// <returns>The image.</returns>
     internal static byte[] Image(string name)
     {
-        string directory = Environment.GetEnvironmentVariable("RETROCORE_ALTAIR_BASIC") is { Length: > 0 } configured
-            ? configured
-            : Path.Join(ExternalTestData.Root, "altair-basic");
-
-        string path = Path.Join(directory, name);
+        string path = ImagePath(name);
         if (!File.Exists(path)) { Assert.Inconclusive($"Altair BASIC's image ({path}) is missing."); }
         byte[] image = File.ReadAllBytes(path);
         Convert.ToHexString(SHA256.HashData(image)).Should().Be(s_digests[name], "{0} should be the image SIMH runs", name);

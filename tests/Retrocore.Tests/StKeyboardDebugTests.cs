@@ -183,6 +183,46 @@ public sealed class StKeyboardDebugTests
     }
 
     /// <summary>
+    ///  Untracked execution clears the keyboard's old callers, but subsequent stepping follows new calls.
+    /// </summary>
+    [TestMethod]
+    public void FreeRunClearsCallersAndSteppingFollowsNewOnes()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = Dividing(folder);
+            M6801DebugProcessor keyboard = target.Keyboard;
+            StepToCall();
+            target.RunCycles(0);
+            keyboard.CallStack.Depth().Should().Be(1, "the keyboard did not run");
+
+            ulong boundaries = keyboard.Boundaries;
+            target.RunCycles(4096);
+            keyboard.CallStack.Depth().Should().Be(0);
+            (keyboard.Boundaries - boundaries).Should().BeLessThanOrEqualTo(1);
+
+            StepToCall();
+            keyboard.CallStack.ReturnTarget().Should().Be(((uint)(Loop + 3), 0xFF));
+
+            void StepToCall()
+            {
+                for (int cycle = 0; cycle < 256 && keyboard.CallStack.Depth() == 0; cycle++)
+                {
+                    keyboard.StepCycle();
+                }
+
+                keyboard.CallStack.Depth().Should().Be(1);
+                keyboard.ProgramCounter.Should().Be(Routine);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Stepping the keyboard's processor runs one of its cycles, and the debugger writes its RAM and nothing else.
     /// </summary>
     [TestMethod]

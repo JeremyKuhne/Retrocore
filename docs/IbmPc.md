@@ -66,6 +66,21 @@ Done:   jmps Done
 Text:   .byte "HELLO", 0
 ```
 
+With `"environment": "msdos"` the program is a `.COM` file under PC DOS. The build makes a disk with your own PC DOS 2.10
+or 3.30 disk's DOS, the program, the target's `files` and an `AUTOEXEC.BAT` that runs it
+([the SDK's environments](../sdk/1/README.md#environments)). The launch boots the disk and stops where the DOS starts the
+program, after 10 to 20 seconds of the PC's time, which take a few of yours. `<environment.inc>` names the DOS's
+functions. The program ends with `RET` or `DOS_EXIT`, and the DOS's prompt comes back.
+
+```asm
+.include <environment.inc>
+Start:  mov dx,Text
+        mov ah,DOS_WRITE_STRING
+        int INT_DOS
+        ret
+Text:   .byte "HELLO", RETURN, LINE_FEED, STRING_END
+```
+
 ## Disks
 
 The drives are 5¼-inch ones of 40 tracks, for the 160K, 180K, 320K and 360K disks. `.img` and `.ima` files hold the
@@ -173,6 +188,7 @@ In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where ea
 - *IBM Personal Computer AT Technical Reference*, March 1984 (1502494)
 - *IBM Options and Adapters Technical Reference*: the CGA, the diskette adapters and drives, and in volume 2 the EGA
   with its schematics and its BIOS's listing
+- *IBM DOS Technical Reference*, February 1985 (6138536): DOS 2.10 to 3.10's functions, for `msdos` projects
 - Intel's *8086 Family User's Manual* (9800722-03) and *iAPX 86/88, 186/188 User's Manual* (210912-001), and the data
   sheets in `docs/pc-chips`
 - Texas Instruments' [*The TTL Data Book*, volume 2, 1985](https://archive.org/details/bitsavers_tidataBook1985_45945352),

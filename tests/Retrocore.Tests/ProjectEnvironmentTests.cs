@@ -10,6 +10,7 @@ using Retrocore.Machines.Apple1;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
@@ -1814,6 +1815,77 @@ public sealed class ProjectEnvironmentTests
         Action library = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
         library.Should().Throw<ProjectException>().WithMessage(
             "*its program would be DIR/CMD, which the DOS's own DIR command stands in for when its name is typed; give the project another 'name'.");
+    }
+
+    /// <summary>
+    ///  An <c>msdos</c> target writes its <c>.COM</c> program, its bytes from <c>$0100</c>, which starts at its entry or
+    ///  with a <c>JMP</c> to it; with the DOS's disk found by its hash, it writes a disk with the DOS, the program, its
+    ///  files and an <c>AUTOEXEC.BAT</c> that runs it, and without it, the program alone with a note naming the disk.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="title">What the note calls the DOS's disk.</param>
+    [TestMethod]
+    [DataRow("ibmpc", "PC DOS 2.10's first disk, for an IBM PC msdos target's disk,")]
+    [DataRow("tandy1000", "MS-DOS 3.20's first disk for the Tandy 1000, version 03.20.00, for a Tandy 1000")]
+    public void MsdosWritesItsProgramAndDisk(string machine, string title)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "space-adventure", "cpu": "8088", "sources": ["main.s"], "entry": "Start",
+              "targets": { "dos": { "machine": "{{machine}}", "environment": "msdos", "files": [{ "path": "data.bin", "name": "TIME.DAT" }] },
+                           "again": { "machine": "{{machine}}", "environment": "msdos", "files": [{ "path": "data.bin", "name": "TIME.DAT" }] } } }
+            """);
+
+        Write("data.bin", "XYZ");
+        Write("main.s", ".section STARTUP\n    jmps Start\n.section CODE\n    .byte 1\nStart:\n    ret\n");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
+        byte[] program = File.ReadAllBytes(Path.Join(_folder, "artifacts", "dos", "space-adventure.com"));
+        program.Should().Equal(0xEB, 0x01, 0x01, 0xC3);
+        (build.Map?.Segment).Should().BeNull("the DOS picks the segment");
+        if (build.Media.Image is { } image)
+        {
+            byte[] bytes = File.ReadAllBytes(image);
+            FatVolume disk = FatVolume.Read(bytes, FatMedium.Floppy) ?? throw new AssertFailedException();
+            disk.List().Select(file => file.Name).Should()
+                .BeEquivalentTo("IBMBIO.COM", "IBMDOS.COM", "COMMAND.COM", "SPACEADV.COM", "TIME.DAT", "AUTOEXEC.BAT");
+
+            disk.Read("SPACEADV.COM").Should().Equal(program);
+            disk.Read("TIME.DAT").Should().Equal("XYZ"u8.ToArray());
+            disk.Read("AUTOEXEC.BAT").Should().Equal("SPACEADV\r\n"u8.ToArray());
+            string again = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("again")).Media.Image ?? "";
+            File.ReadAllBytes(again).Should().Equal(bytes, "the same sources make the same disk");
+        }
+        else
+        {
+            (build.Media.Missing ?? "").Should().StartWith(title);
+        }
+    }
+
+    /// <summary>
+    ///  An <c>msdos</c> target that the DOS could not start, or whose disk it could not make, fails the build.
+    /// </summary>
+    /// <param name="target">What the target gives beside its machine and environment.</param>
+    /// <param name="source">The program.</param>
+    /// <param name="name">The project's name.</param>
+    /// <param name="problem">The end of the error.</param>
+    [TestMethod]
+    [DataRow("", "    .byte 1\nStart:\n    ret\n", "game", "the DOS starts a .COM program at its first byte, $0100, but its entry is $0101; put the entry first, or a JMP to it in STARTUP.")]
+    [DataRow(", \"memoryMap\": { \"load\": \"$0200\" }", "Start:\n    ret\n", "game", "the DOS loads a .COM program at $0100, but the program starts at $0200; place it at $0100.")]
+    [DataRow(", \"memoryMap\": { \"segment\": \"$1000\" }", "Start:\n    ret\n", "game", "the DOS picks its program's segment, so its 'memoryMap' cannot give 'segment'.")]
+    [DataRow("", "Start:\n    ret\n", "type", "its program would be TYPE.COM, but TYPE is a name of the DOS's own; give the project another 'name'.")]
+    [DataRow(", \"files\": [{ \"path\": \"main.s\", \"address\": \"$0200\" }]", "Start:\n    ret\n", "game", "MAIN.S goes on the DOS's disk as a file, which keeps no load address, so it cannot give 'address'.")]
+    [DataRow(", \"files\": [{ \"path\": \"main.s\", \"name\": \"PRN.TXT\" }]", "Start:\n    ret\n", "game", "'PRN.TXT' is the name of a device of the DOS's, whatever its extension; give its file a 'name'.")]
+    [DataRow(", \"files\": [{ \"path\": \"main.s\", \"name\": \"GAME.DATA\" }]", "Start:\n    ret\n", "game", "'GAME.DATA' is not a name the SDK puts on a DOS disk, 1 to 8 capital letters, digits, '_' and '-', then an extension of up to 3; give its file a 'name'.")]
+    [DataRow(", \"files\": [{ \"path\": \"main.s\", \"name\": \"GAME.COM\" }]", "Start:\n    ret\n", "game", "GAME.COM is on its DOS disk already; give its file another 'name'.")]
+    public void MsdosRefusesWhatTheDosWould(string target, string source, string name, string problem)
+    {
+        Write("main.s", source);
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "{{name}}", "cpu": "8088", "sources": ["main.s"], "entry": "Start",
+              "targets": { "dos": { "machine": "ibmpc", "environment": "msdos"{{target}} } } }
+            """);
+
+        Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
+        build.Should().Throw<ProjectException>().Which.Message.Should().EndWith(problem);
     }
 
     // A small ProDOS disk in ProDOS's order, as the build reads ProDOS 2.4.3's: its boot blocks, each filled with a

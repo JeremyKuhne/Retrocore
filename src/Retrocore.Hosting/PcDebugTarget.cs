@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.I8086;
 using Retrocore.Isa;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
 using System.Text.Json.Nodes;
@@ -203,6 +204,14 @@ internal sealed partial class PcDebugTarget : MachineDebugTarget<I8086Stepper<Pc
 
         for (int index = 0; index < bytes.Length; index++) { Poke((uint)(address + index), bytes[index]); }
     }
+
+    /// <summary>
+    ///  Gets drive A, which the BIOS boots, or <see langword="null"/> in a machine without drives.
+    /// </summary>
+    internal FloppyDrive? BootDrive => _machine.Bus.Diskettes.Slots is [var first, ..] ? first : null;
+
+    /// <inheritdoc/>
+    public ushort CodeSegment => _machine.Processor.Registers.CS;
 
     /// <inheritdoc/>
     public void Settle()

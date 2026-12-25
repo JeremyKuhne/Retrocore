@@ -177,26 +177,33 @@ internal sealed partial class Tandy1000DebugTarget
     {
         if (seconds <= 0) { return; }
         ulong end = _machine.Bus.Dots + (ulong)(seconds * MachineHertz);
-        (uint test, uint after) = IsSx ? (0xF_CA02u, 0xF_CABCu) : (0xF_CAAAu, 0xF_CB19u);
-
-        // MOV CX,5A5Ah, the test's pattern.
-        if (Peek(test) == 0xB9 && Peek(test + 1) == 0x5A && Peek(test + 2) == 0x5A)
-        {
-            while (_machine.Bus.Dots < end)
-            {
-                if (IsInstructionBoundary && ProgramCounter == test)
-                {
-                    ProgramCounter = after;
-                    break;
-                }
-
-                _machine.StepCycle();
-            }
-        }
-
+        PassMemoryTest(end);
         _machine.RunTo(end);
         while (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted) { _machine.StepCycle(); }
         Stepper.Forget();
+    }
+
+    /// <summary>
+    ///  Runs the machine from power-on past its BIOS's memory test, which it leaves out as <see cref="Boot"/> does.
+    /// </summary>
+    internal void PassMemoryTest() => PassMemoryTest(_machine.Bus.Dots + (ulong)(ReadySeconds * MachineHertz));
+
+    private void PassMemoryTest(ulong end)
+    {
+        (uint test, uint after) = IsSx ? (0xF_CA02u, 0xF_CABCu) : (0xF_CAAAu, 0xF_CB19u);
+
+        // MOV CX,5A5Ah, the test's pattern.
+        if (Peek(test) != 0xB9 || Peek(test + 1) != 0x5A || Peek(test + 2) != 0x5A) { return; }
+        while (_machine.Bus.Dots < end)
+        {
+            if (IsInstructionBoundary && ProgramCounter == test)
+            {
+                ProgramCounter = after;
+                return;
+            }
+
+            _machine.StepCycle();
+        }
     }
 
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>

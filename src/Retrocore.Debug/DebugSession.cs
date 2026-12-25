@@ -1556,7 +1556,7 @@ internal sealed partial class DebugSession
             // A coprocessor is picked only with a loader; the machine's CPU always has one, its target's Program.
             IDebugProcessor runner = taker ?? Target.Processor;
             IProgramLoader loader = runner.Loader ?? Target.Program;
-            int programBase = built?.Map?.Base ?? 0;
+            _programBase = built?.Map?.Base ?? 0;
             AssemblyResult result = built?.Result ?? SourceBuild.Assemble(
                 sourceFile ?? "",
                 dialect,
@@ -1584,7 +1584,7 @@ internal sealed partial class DebugSession
                 int? first = null;
                 foreach ((int address, ReadOnlyMemory<byte> bytes) in SourceBuild.Emitted(result))
                 {
-                    loader.Load(programBase + address, bytes.Span);
+                    loader.Load(_programBase + address, bytes.Span);
                     first ??= address;
                 }
 
@@ -1605,7 +1605,7 @@ internal sealed partial class DebugSession
             // booted image's program is mapped once the machine is at its entry (BootImage), in the memory it runs in.
             if (!booted)
             {
-                _debug.Add(new SourceMapModule(result, loader.ProgramArea, loader.CollapsesMacros(dialect), relocation: programBase));
+                _debug.Add(new SourceMapModule(result, loader.ProgramArea, loader.CollapsesMacros(dialect), relocation: _programBase));
             }
         }
         else if (program is not null)
@@ -1706,7 +1706,7 @@ internal sealed partial class DebugSession
             // module for each area the program spans.
             foreach (Enum area in ProgramAreas(built))
             {
-                _debug.Add(new SourceMapModule(built.Result, area, Target.Program.CollapsesMacros(dialect: null)));
+                _debug.Add(new SourceMapModule(built.Result, area, Target.Program.CollapsesMacros(dialect: null), relocation: _programBase));
             }
         }
 
@@ -1847,7 +1847,7 @@ internal sealed partial class DebugSession
                 ["model"] = built.Target.Machine.Model,
                 ["rom"] = built.Target.Machine.Rom,
                 ["binary"] = built.Binary,
-                ["entry"] = (built.Map?.Base ?? 0) + built.Entry
+                ["entry"] = _programBase + built.Entry
             };
 
             // A BASIC entry is what the environment starts; the program starts when BASIC calls it.

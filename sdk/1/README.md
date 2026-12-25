@@ -50,6 +50,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `environments/colorbasic/environment.inc` | `colorbasic` | nothing yet: the program calls Color BASIC, as the Color Computer's `<machine.inc>` names it, and goes back to it with `rts` |
 | `environments/trsdos/environment.inc` | `trsdos` | On the Model III, LDOS 5's `DosExit` (`@EXIT`, `$402D`), `DosAbort` and `DisplayLine` (`@DSPLY`), beside the ROM's calls; on the Model 4 and 4P, the `Svc` macro (the SVC's number in A, then `RST $28`) and the SVCs a console program uses (`@KEY`, `@DSP`, `@KEYIN`, `@DSPLY`, `@ABORT`, `@EXIT`, `@HIGH$`); `ETX`, which ends a text without a new line; and `TRSDOS6`, 1 under TRSDOS 6 or LS-DOS 6.3 (the Model 4 and 4P) and 0 under LDOS 5 (the Model III) |
 | `environments/cpm/environment.inc` | `cpm` | `BdosEntry` at `$0005` and `WarmBoot` at `$0000`, the default FCB and record buffer, the BDOS functions a console program and a file reader use (0, 1, 2, 6, 9, 10, 15, 16, 20, 26), and the characters that end a string and a line |
+| `environments/msdos/environment.inc` | `msdos` | `INT_DOS` and the other interrupts a program uses, the program segment prefix by offset, DOS 2.0's functions for the console, files, vectors and the version, the handles that are open at the start, and the characters that end a string and a line |
 | `environments/diskbasic/environment.inc` | `diskbasic` | nothing yet: as under `colorbasic`, the program calls Color BASIC and goes back with `rts` |
 | `environments/level2/environment.inc` | `level2` | `BasicReady`, Level II's READY prompt, which a program goes back to |
 | `environments/dos33/environment.inc` | `dos33` | DOS 3.3's page-3 vector from `$03D0`, from DosInit.asm, and `DOS_COMMAND`, the Ctrl-D that starts a command a program writes |
@@ -161,7 +162,7 @@ an error.
 ```
 
 - **`load`** is where the program loads, in free RAM: the launch's own load address at a machine's default RAM, so a
-  bare build loads where a `source` launch would. On the 8088 it is an offset in the map's `segment`.
+  bare build loads where a `source` launch would. On the 8088 it is an offset in the program's segment.
 - **`free`** and **`reserved`** account for every address from `$0100` once. Each reserved area says why, as a phrase
   that follows "overlaps". One a program may write, as it writes the stack, the screen, colour RAM and the I/O chips,
   is marked `"writable": true`; the build still keeps the program's sections out of it. An area that mixes them with the
@@ -169,17 +170,17 @@ an error.
 - **`zeroPage`** gives the bytes a program may use, at least one; the rest of the zero page is the machine's. Runs
   that touch count as one. A map for a CPU with no zero page, the Z80's, the TMS 9900's, the 8088's and the 6809's (whose direct
   page is wherever DP puts it), leaves it out, and its `free` and `reserved` account for every address from `$0000`, so a section in the first page is checked as any other is.
-- **`segment`**, on the 8088 alone, is the segment the program runs in: the other addresses are offsets in it, and its
-  64K holds the code, the data and the stack. All of it must be RAM that the target has, below the 16K that the Tandy
-  1000's screen starts with. Its two modes of 32K need the 16K below that too, which nothing checks.
+- **`segment`**, on the 8088 alone and in `bare`, is the segment the program runs in: the other addresses are offsets in
+  it, and its 64K holds the code, the data and the stack. All of it must be RAM that the target has, below the 16K that
+  the Tandy 1000's screen starts with. Its two modes of 32K need the 16K below that too, which nothing checks.
 
 **The build.** With no `linkerConfiguration`, a target links by one made from its map, which `retrocore build` and a
 `project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the map's
 check fails. It places `STARTUP`, `CODE`, `RODATA`, `DATA` and `BSS` in that order from `load` (`BSS` defines
 `__BSS_RUN__` and `__BSS_SIZE__`), and `ZEROPAGE` in the largest run of free zero-page bytes. Code in no section goes in
 `CODE`. On the TMS 9900 each starts at an even address, where its words are, with a 0 before it when it needs one.
-`STARTUP` is for an environment that starts a program at its first byte, `prodos` and `sos`: a platform folder can put a
-`jmp` on to the entry there, ahead of whatever its family's folder puts first in `CODE`.
+`STARTUP` is for an environment that starts a program at its first byte, `prodos`, `sos`, `cpm` and `msdos`: a
+platform folder can put a `jmp` on to the entry there, ahead of whatever its family's folder puts first in `CODE`.
 With a configuration or without, every section is checked against the map. One in zero page the map doesn't give, or
 overlapping a reserved area, fails the build:
 
@@ -306,6 +307,11 @@ The `apple2` map is the SoftCard's under Microsoft's CP/M 2.20B (44K), in the Z8
 language card, I/O page and low memory above it, the same on the II Plus and both IIe models. Each was read from the
 BDOS's jump at `$0005` and the warm boot's at `$0000` once the machine had booted its disk.
 
+The `msdos` maps, `ibmpc` and `tandy1000`, are of the program's own segment, whatever the RAM, as the DOS picks it: free
+from `$0100` to `$FDFF`, with the program segment prefix below and the stack above, as the `bare` maps of the same
+machines have them, so a program can build for both. They give no `segment`, and a target's `memoryMap` cannot. With
+less than 64K free, the DOS starts the stack where the memory ends.
+
 The `trsdos` maps are `trs80-model3-48k`, the Model III's under LDOS 5.1.3, `trs80-model4`, the Model 4's under TRSDOS 6
 and LS-DOS 6.3, and `trs80-model4p`, the 4P's, which is the Model 4's, as it runs TRSDOS 6.2 and LS-DOS 6.3 as the Model
 4 does, and a program starts at `$3000` on it as on the Model 4 (`TrsdosLaunchBootsItsDisk`). None has a zero page. On
@@ -338,7 +344,7 @@ A target's environment decides how its program is loaded and started, and the fi
 build assembles every environment's program the same way, at its map's `load`, into one block, and writes
 `artifacts/<target>/<name>.bin` with its debug information and map; the environment writes its own file and its
 image beside them. `retrocore build` prints a line for each, and `obj/<target>/build.json` gives them as `file` and
-`image`. An image that needs boot media the SDK does not build (ProDOS, CP/M, a TRS-80 DOS), which is not found, fails
+`image`. An image that needs boot media the SDK does not build (ProDOS, CP/M, a TRS-80 DOS, PC DOS or MS-DOS), which is not found, fails
 the build, naming what is missing and where it was looked for; `--allow-missing-media` builds the program alone.
 
 | Environment | Its file | Its image | A launch |
@@ -354,6 +360,7 @@ the build, naming what is missing and where it was looked for; `--allow-missing-
 | `diskbasic` | the binary | `<name>.dsk`, a JVC image of a 35-track RS-DOS disk with the program as `<NAME>.BIN`, its name cut to 8, in Disk BASIC's binary format (its bytes from `load` as one block, then the entry as EXEC's address), the project's and target's `basic` sources as `<NAME>.BAS`, crunched as `SAVE` writes them (type 0), each named as under `colorbasic` (`basic` sources need a BASIC `entry`, names that differ, the disk, and a program loading at least 256 bytes above the end of the BASIC programs, from `$2601`), and the target's `files` | fits the disk controller with Disk BASIC, from the SDK's sources or the launch's ROM folder's dumps, and puts the disk in drive 0; at `OK` it types `LOADM"<NAME>"`, and once the program is in, `EXEC`, which starts it at its entry; when the project's `entry` is a `basic` source, types `RUN"<NAME>"` instead, which loads and runs it, and stops; the BASIC program loads the routines with `LOADM` and calls them with `EXEC`, which starts at the file's entry, the program's first byte |
 | `trsdos` | `<name>.cmd`, the program as a `/CMD` load module: its bytes at their addresses from the map's load address, and its entry, where the DOS starts it | `<name>.dmk`, the machine's DOS disk, found by its hash (below), with the program added as `<NAME>/CMD`, its name cut to 8 and not a DOS library command's (`DIR`, `COPY`, `LIST` and the rest), and the target's `files`; without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.cmd` alone. The Model III, 4 and 4P build; the Model I is refused until the SDK lists a DOS disk for it | fits the disk controller, puts the disk in drive 0, gives the DOS the date and time, and at its prompt types the program's name |
 | `cpm` | `<name>.com`, the program's bytes from `$0100`, where the CCP loads and starts a command at its first byte, which is its entry or a `JP` to it | the machine's CP/M system disk, found by its hash (below), with the program added as `<NAME>.COM`, its name cut to 8 and not a CCP command's (`DIR`, `ERA`, `REN`, `SAVE`, `TYPE`, `USER`), and the target's `files`: the Kaypro II's as `<name>.img`, in its 4K free; the Model 4's as `<name>.dmk`, in its 10K free; the Altair's and the IMSAI's as `<name>.dsk`; the SoftCard's, on the Apple II Plus and IIe, as `<name>.dsk` in DOS order. Without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.COM` alone. The Model 4P and the Apple II without its Plus do not build yet | puts the disk in drive A, and once CP/M shows `A>`, types the program's name |
+| `msdos` | `<name>.com`, the program's bytes from `$0100`, where DOS loads and starts a `.COM` program at its first byte, which is its entry or a `JMP` to it | `<name>.img`, the sectors of a disk made from the machine's DOS disk, found by its hash (below): its boot sector, `IBMBIO.COM`, `IBMDOS.COM` and `COMMAND.COM`, then the program as `<NAME>.COM`, its name cut to 8 and not one of the DOS's own (`DIR`, `TYPE`, `CON` and the rest), the target's `files`, and an `AUTOEXEC.BAT` that runs the program; the DOS's utilities are left out, to make room. Without the DOS's disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.com` alone | puts the disk in drive A and boots it, without the BIOS's memory test, until the DOS starts the program; its lines and labels are in the segment that the DOS picked |
 | `dfs` | `<name>.uef`, a UEF tape of the same files, for `*TAPE` and `*RUN` | `<name>.ssd`, a DFS disk (80 tracks, one side) titled for the project, with the program as `$.<NAME>` (the project's name in capitals, the characters a DFS name takes but `.` and `|`, cut to 7), the target's `files`, and `$.!BOOT`, `*RUN <NAME>`, with the boot option set to `*EXEC` it; the project's and target's `basic` sources as `$.<NAME>`, each tokenized as `SAVE` writes BBC BASIC, loading at PAGE, `&1900`, and running at `&8023`, named for its file up to the first dot in capitals, the characters a DFS name takes but `|`, cut to 7, and then `!BOOT` is `CHAIN "<NAME>"` for the `entry` (`basic` sources need a BASIC `entry`, names no other file there has, the image, and a program loading at least 256 bytes, for BASIC's variables, above the end of the BASIC programs) | boots the disk from drive 0, holding SHIFT from power-on as SHIFT-BREAK does, and `!BOOT` runs the program, or with a BASIC `entry` CHAINs it, and the launch stops at power-on, as under `dos33` |
 
 A launch that boots an image builds it as `retrocore build` does, puts it in its drive after a saved machine's media
@@ -382,27 +389,29 @@ launch fits the card in slot 4 and the Disk II in slot 6, nor the Mockingboard, 
 ProFile in slot 4, nor on the II Plus a `slot0` other than `languageCard`. On
 the Apple II the launch stops at the entry on the SoftCard's Z80 thread. A `trsdos` target
 cannot give `disks`, `diskController` or `command`, as its launch fits the controller, puts its own disk in drive 0 and
-types the program's name. No launch that boots an
+types the program's name. An `msdos` target cannot give `disks`. No launch that boots an
 image takes `bootSeconds`: the machine boots the image from power-on.
 
 A target's fields for its media, which an environment that has no use for one refuses, naming it:
 
 - **`files`**: data files put beside the program on its disk, each a path (relative to the project's folder, with
-  `${obj}` for its `obj/`, so a step's output can go on the disk) or `{ "path", "name", "address" }`, giving its name
-  on the disk and the load address the disk records. Neither `bare` nor `wozmon` has a disk. On a `dos33` disk each
-  is a B file, named by `name` or its file name in capitals, at `address` or `$0000`, which a program loads where it
-  wants with `BLOAD` and `,A`. On a `dfs` disk each is `D.NAME`, in directory `D`, or `NAME` in `$`, by `name` as given,
-  or its file name without its extension in capitals, at `address` or `&0000`, which a program loads where it wants
-  with OSFILE. On its tape the name is `D.NAME` too, and the bare `NAME` for `$`, so OSFILE finds it under `*TAPE` by
-  that name. On a `sos` disk each is a BIN file (type `$06`), by `name` or its file name in capitals, its aux type its
+  `${obj}` for its `obj/`, so a step's output can go on the disk) or `{ "path", "name", "address" }`, giving its name on
+  the disk and the load address the disk records. Neither `bare` nor `wozmon` has a disk. On a `dos33` disk each is a B
+  file, named by `name` or its file name in capitals, at `address` or `$0000`, which a program loads where it wants with
+  `BLOAD` and `,A`. On a `dfs` disk each is `D.NAME`, in directory `D`, or `NAME` in `$`, by `name` as given, or its
+  file name without its extension in capitals, at `address` or `&0000`, which a program loads where it wants with
+  OSFILE. On its tape the name is `D.NAME` too, and the bare `NAME` for `$`, so OSFILE finds it under `*TAPE` by that
+  name. On a `sos` disk each is a BIN file (type `$06`), by `name` or its file name in capitals, its aux type its
   `address` or 0, which a program reads with OPEN and READ. On a `prodos` disk each is a BIN file (type `$06`) in the
-  same way, which a program reads with the MLI's OPEN and READ. On a `diskbasic` disk each is a binary data file
-  (type 1), by `name` or its file name in capitals, as `NAME.EXT`: a name of 1 to 8 capitals and digits from a letter and an extension of up to 3 from a letter, a
-  narrower rule than Disk BASIC's, so a program can type each. It keeps no load address,
-  so it takes no `address`, and holds at least a byte. On a `cpm` disk each is a user 0 file by `name` or its file
-  name in capitals, as `NAME.TYP`, in the same narrower rule, keeping no load address either. On a `trsdos` disk each
-  is a file by `name` or its file name in capitals, as `NAME/EXT` or `NAME.EXT`, in the same rule, keeping no load
-  address either.
+  same way, which a program reads with the MLI's OPEN and READ. On a `diskbasic` disk each is a binary data file (type
+  1), by `name` or its file name in capitals, as `NAME.EXT`: a name of 1 to 8 capitals and digits from a letter and an
+  extension of up to 3 from a letter, a narrower rule than Disk BASIC's, so a program can type each. It keeps no load
+  address, so it takes no `address`, and holds at least a byte. On a `cpm` disk each is a user 0 file by `name` or its
+  file name in capitals, as `NAME.TYP`, in the same narrower rule, keeping no load address either. On a `trsdos` disk
+  each is a file by `name` or its file name in capitals, as `NAME/EXT` or `NAME.EXT`, in the same rule, keeping no load
+  address either. On an `msdos` disk each is a file by `name` or its file name in capitals, as `NAME` or `NAME.EXT`,
+  whose name may also have `_` and `-` and start with a digit, but is not a device's whatever the extension (`CON`,
+  `PRN.TXT`), keeping no load address either.
 - **`image`**: `false` leaves the image out (the `wozmon` tape), and `{ "template": "<disk>" }` starts it from a
   disk where the environment can.
 - **`image.boot`**: which image a launch boots, where an environment builds more than one: `basic`'s `tape` (the
@@ -411,10 +420,10 @@ A target's fields for its media, which an environment that has no use for one re
 - **`bootImage`**: the folder of boot media or device dumps that are not SDK sources, for an environment that needs
   some: a `basic` target's 4040 ROMs, or on the 64 and VIC-20 a folder of the 1541's (optional when it names no
   `bootImage`: its disk then boots on the SDK's), a `prodos` target's ProDOS 2.4.3 disk, a `cpm` target's CP/M system
-  disk, and a `trsdos` target's DOS disk.
+  disk, and a `trsdos` or `msdos` target's DOS disk.
 
 **Boot media.** [`boot-media.json`](boot-media.json) lists the dumps and disks the SDK cannot build, each file with
-its SHA-1: the one its usual source publishes where it publishes one, as MAME's sets do. There are eleven sets.
+its SHA-1: the one its usual source publishes where it publishes one, as MAME's sets do. There are fifteen sets.
 
 The 4040's ROMs, MAME's `c4040` set (DOS 2.0 revision 2, the controller's 901466-04 and the GCR PROM 901467), are
 used, where found, only by booting a `basic` target's disk; without them the drive runs the SDK's build of its ROMs,
@@ -453,6 +462,14 @@ its date prompt within 20 seconds of the machine's time, as the other DOSes' do 
 build looks for it by size and hash in the target's `bootImage` and `RETROCORE_CACHE`, adds the program to a copy of it,
 and writes the copy as DMK. Without it the build and the launch fail naming the disk, its hash and where they looked;
 `--allow-missing-media` writes the `.cmd` alone.
+
+An `msdos` target's DOS disk is the user's own as well. The IBM PC's is the first found of PC DOS 2.10's first disk,
+`pcdos210-disk1.img`, and PC DOS 3.30's, `pcdos330-disk1.img`, from MAME's `ibm5150` software list, which the IBM PC's
+tests read from `RETROCORE_IBMPC_MEDIA`; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
+`msdos320-disk1.img`, from the Internet Archive's item `ms-dos-for-tandy-1000`, which the Tandy's tests read from
+`RETROCORE_TANDY1000_MEDIA`. The build looks for it by size and hash in the target's `bootImage`, that variable's folder
+and `RETROCORE_CACHE`. Without it the build and the launch fail naming the disk, its hash and where they looked;
+`--allow-missing-media` writes the `.com` alone.
 
 Each target also assembles its environment's platform folder, `src/platform/<environment>/`, after its family's and
 its model's: a file there takes the place of theirs of the same name, so an environment can give its own console or

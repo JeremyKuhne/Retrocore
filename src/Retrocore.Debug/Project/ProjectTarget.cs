@@ -16,7 +16,7 @@ internal sealed class ProjectTarget
     ///  The environments a target can name; <see cref="TargetEnvironment.Built"/> are those that build.
     /// </summary>
     internal static readonly string[] Environments =
-        ["bare", "wozmon", "dos33", "prodos", "sos", "basic", "dfs", "cpm", "level2", "trsdos", "colorbasic", "diskbasic"];
+        ["bare", "wozmon", "dos33", "prodos", "sos", "basic", "dfs", "cpm", "level2", "trsdos", "colorbasic", "diskbasic", "msdos"];
 
     /// <summary>
     ///  The environment a program loaded straight into RAM runs in, with the ROM's routines only.
@@ -132,7 +132,7 @@ internal sealed class ProjectTarget
         if (map is { Segment: null } && MemoryMapOverride?["segment"] is not null)
         {
             throw new ProjectException(
-                $"{Project.File}: target {Name}: its CPU has no segments, so its 'memoryMap' cannot give 'segment'.");
+                $"{Project.File}: target {Name}: {(Cpu == ProjectCpu.I8088 ? "the DOS picks its program's segment" : "its CPU has no segments")}, so its 'memoryMap' cannot give 'segment'.");
         }
 
         map = map?.With(this);

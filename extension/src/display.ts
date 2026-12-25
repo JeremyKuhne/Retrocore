@@ -79,6 +79,27 @@ export function panelPen(input: unknown): PanelPen | undefined {
     return Object.keys(result).length === 0 ? undefined : result;
 }
 
+/** The KoalaPad as the display panel's pointer holds it, for retro/koalaPad. */
+export interface PanelKoalaPad { x?: number; y?: number; lifted?: true; left?: boolean; right?: boolean }
+
+/**
+ * The KoalaPad in a message from the display panel, or undefined for another message: where its stylus touches it, each
+ * of x and y from 0 to 1, or that it is lifted, and each of its buttons when that changed.
+ */
+export function panelKoalaPad(input: unknown): PanelKoalaPad | undefined {
+    if (typeof input !== "object" || input === null || !("koalaPad" in input)) return undefined;
+    const pad = input.koalaPad;
+    if (typeof pad !== "object" || pad === null) return undefined;
+    const { x, y, lifted, left, right } = pad as Record<string, unknown>;
+    const fraction = (value: unknown): value is number => typeof value === "number" && value >= 0 && value <= 1;
+    const result: PanelKoalaPad = {};
+    if (lifted === true) result.lifted = true;
+    else if (fraction(x) && fraction(y)) Object.assign(result, { x, y });
+    if (typeof left === "boolean") result.left = left;
+    if (typeof right === "boolean") result.right = right;
+    return Object.keys(result).length === 0 ? undefined : result;
+}
+
 /**
  * The display panel's page, with its script allowed by the nonce. With focusOnLoad, the page gives its screen the
  * keyboard as it loads, which in a webview also takes VS Code's focus; without it, the panel opens behind whatever has
@@ -256,7 +277,7 @@ ${frontPanelStyle}</style></head>
 <button data-code="244" title="System Reset (warm reset; Ctrl+F12 for cold power cycle)">System Reset</button>
 <button id="atari-help" data-code="245" title="Help" hidden>Help</button>
 <span id="atari-functions" hidden><button data-code="246" title="F1 (cursor up)">F1</button><button data-code="247" title="F2 (cursor down)">F2</button><button data-code="248" title="F3 (cursor left)">F3</button><button data-code="249" title="F4 (cursor right)">F4</button></span>
-<button id="atari-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
+<button id="atari-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2; with a KoalaPad, only Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 </span>
 <span class="keys" data-machine="coco dragon">
 <button data-code="1" title="Break (Esc)">Break</button>
@@ -292,7 +313,7 @@ ${frontPanelStyle}</style></head>
 <button data-code="134" title="f3">f3</button><button data-code="138" title="f4 (Shift+f3)">f4</button>
 <button data-code="135" title="f5">f5</button><button data-code="139" title="f6 (Shift+f5)">f6</button>
 <button data-code="136" title="f7">f7</button><button data-code="140" title="f8 (Shift+f7)">f8</button>
-<button id="joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 2, Port 1. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
+<button id="joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 2, Port 1; with a KoalaPad, only Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 <button data-code="259" title="Press freezer cartridge button (if installed)">Freeze</button>
 <button id="c64-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
@@ -1126,7 +1147,8 @@ for(const {button,first} of joystickButtons)button.addEventListener('click',()=>
     const old=joystickPort;
     stickHeld.clear();
     if(old!==0)api.postMessage({joystick:{port:old}});
-    joystickPort=old===0?first:old===first?3-first:0;
+    // A KoalaPad has port 1 to itself.
+    joystickPort=koalaPad()?old===2?0:2:old===0?first:old===first?3-first:0;
     for(const {id,button:each} of joystickButtons){
         each.textContent='Joystick: '+(joystickPort===0?'off':'port '+(joystickPort===2&&id==='atarist-joystick'?0:joystickPort));
         each.setAttribute('aria-pressed',String(joystickPort!==0));
@@ -1178,7 +1200,9 @@ const altoMouse=()=>off.hidden&&lastFrame?.machine==='alto';
 const stMouse=()=>off.hidden&&lastFrame?.machine==='atarist';
 const iigsMouse=()=>off.hidden&&lastFrame?.machine==='apple2gs';
 const macMouse=()=>off.hidden&&isMac(lastFrame?.machine);
-const mouseCard=()=>lisaMouse()||macMouse()||altoMouse()||iigsMouse()||stMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
+// A KoalaPad was asked for, so it has the pointer rather than a mouse card or the Apple IIgs's mouse.
+const koalaPad=()=>off.hidden&&lastFrame?.koalaPad===true;
+const mouseCard=()=>!koalaPad()&&(lisaMouse()||macMouse()||altoMouse()||iigsMouse()||stMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0);
 const mouseLocked=()=>document.pointerLockElement===screen;
 function sendMouse(){
     mouseQueued=false;
@@ -1200,7 +1224,7 @@ screen.addEventListener('mouseup',event=>{
     if(!mouseLocked()||mouseButton(event)<0)return;
     api.postMessage({mouse:hasButtons()?{pressed:false,button:mouseButton(event)}:{pressed:false}});
 });
-screen.addEventListener('contextmenu',event=>{if(mouseLocked()&&hasButtons())event.preventDefault();});
+screen.addEventListener('contextmenu',event=>{if(koalaPad()||mouseLocked()&&hasButtons())event.preventDefault();});
 screen.addEventListener('mousemove',event=>{
     if(!mouseLocked()||!mouseCard()||!screen.clientWidth||!screen.clientHeight)return;
     const [across,down]=altoMouse()?[606,808]:lisaMouse()?[480,364]:macMouse()?[512,342]:iigsMouse()?[704,240]
@@ -1215,12 +1239,17 @@ document.addEventListener('pointerlockchange',()=>{
     showMouse();
 });
 // The Atari's light pen, when the launch puts one in port 1: the pointer is where it touches the picture and its left
-// button is the pen's, at most once a frame, and off the picture the pen is lifted.
+// button is the pen's, at most once a frame, and off the picture the pen is lifted. The KoalaPad is the same but that
+// the picture stands for the pad, whose two buttons are the pointer's left and right.
 const lightPen=()=>off.hidden&&lastFrame?.machine==='atari800'&&lastFrame?.lightPen===true;
 let penAt,penQueued=false,penPressed=false;
+const padHeld={left:false,right:false};
+const padButton=event=>event.button===0?'left':event.button===2?'right':undefined;
 function sendPen(){
     penQueued=false;
-    if(penAt!==undefined&&lightPen())api.postMessage({pen:penAt});
+    if(penAt===undefined)return;
+    if(koalaPad())api.postMessage({koalaPad:penAt});
+    else if(lightPen())api.postMessage({pen:penAt});
 }
 function penPlace(event){
     const box=screen.getBoundingClientRect();
@@ -1229,24 +1258,36 @@ function penPlace(event){
     return x>=0&&x<=1&&y>=0&&y<=1?{x,y}:undefined;
 }
 screen.addEventListener('mousedown',event=>{
+    const button=koalaPad()?padButton(event):undefined;
+    if(button!==undefined){
+        padHeld[button]=true;
+        api.postMessage({koalaPad:{...penPlace(event),[button]:true}});
+        return;
+    }
     if(!lightPen()||event.button!==0)return;
     penPressed=true;
     api.postMessage({pen:{...penPlace(event),pressed:true}});
 });
 // Anywhere, as the pointer can leave the screen with the button down.
 window.addEventListener('mouseup',event=>{
+    const button=padButton(event);
+    if(button!==undefined&&padHeld[button]){
+        padHeld[button]=false;
+        api.postMessage({koalaPad:{[button]:false}});
+    }
     if(!penPressed||event.button!==0)return;
     penPressed=false;
     api.postMessage({pen:{pressed:false}});
 });
 screen.addEventListener('mousemove',event=>{
-    if(!lightPen())return;
+    if(!lightPen()&&!koalaPad())return;
     penAt=penPlace(event);
     if(!penQueued){penQueued=true;requestAnimationFrame(sendPen);}
 });
 screen.addEventListener('mouseleave',()=>{
     penAt=undefined;
-    if(lightPen())api.postMessage({pen:{lifted:true}});
+    if(koalaPad())api.postMessage({koalaPad:{lifted:true}});
+    else if(lightPen())api.postMessage({pen:{lifted:true}});
 });
 // Whether the mouse card has the pointer, and how to give it or take it back: a strip under the screen, and the
 // screen's border, which lights while the pointer is captured.

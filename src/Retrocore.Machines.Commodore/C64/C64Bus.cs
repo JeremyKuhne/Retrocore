@@ -552,26 +552,7 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
     /// <summary>
     ///  Gives the SID the paddles of the port CIA 1's PA6 and PA7 choose.
     /// </summary>
-    internal void UpdatePaddles()
-    {
-        byte select = Cia1.PortA;
-        byte x = 0xFF;
-        byte y = 0xFF;
-        if ((select & 0x40) != 0)
-        {
-            x = Math.Min(x, Paddles[0]);
-            y = Math.Min(y, Paddles[1]);
-        }
-
-        if ((select & 0x80) != 0)
-        {
-            x = Math.Min(x, Paddles[2]);
-            y = Math.Min(y, Paddles[3]);
-        }
-
-        Sid.PaddleX = x;
-        Sid.PaddleY = y;
-    }
+    internal void UpdatePaddles() => ControlPortPaddles.Route(Sid, Cia1.PortA, Paddles);
 
     // Takes the CIAs' interrupts again if the clock has reached an event of theirs, or something has read or changed
     // them, since the last look; both are looked at, so each catches up to its next event.

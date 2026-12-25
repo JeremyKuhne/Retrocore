@@ -62,7 +62,11 @@ public sealed class SpectrumKeyboard
     {
         ReadOnlySpan<SpectrumJoystick> order =
         [
-            SpectrumJoystick.Left, SpectrumJoystick.Right, SpectrumJoystick.Down, SpectrumJoystick.Up, SpectrumJoystick.Fire
+            SpectrumJoystick.Left,
+            SpectrumJoystick.Right,
+            SpectrumJoystick.Down,
+            SpectrumJoystick.Up,
+            SpectrumJoystick.Fire
         ];
 
         for (int i = 0; i < keys.Length; i++)

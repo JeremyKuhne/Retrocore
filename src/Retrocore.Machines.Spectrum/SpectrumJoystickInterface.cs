@@ -20,14 +20,14 @@ public enum SpectrumJoystickInterface
     Kempston,
 
     /// <summary>
-    ///  The ZX Interface 2, or the +2's own sockets: two joysticks that press the number keys, the first 6 to 0 for left,
-    ///  right, down, up and fire, and the second 1 to 5 (<i>ZX Spectrum +2</i> manual, chapter 8, part 23).
+    ///  The ZX Interface 2, or the +2's own sockets: two joysticks that press the number keys, the first 6 to 0 for
+    ///  left, right, down, up and fire, and the second 1 to 5 (<i>ZX Spectrum +2</i> manual, chapter 8, part 23).
     /// </summary>
     Sinclair,
 
     /// <summary>
-    ///  A cursor interface, such as Protek's or AGF's: one joystick that presses the keys with arrows, 5 to 8, and 0 for
-    ///  fire.
+    ///  A cursor interface, such as Protek's or AGF's: one joystick that presses the keys with arrows, 5 to 8, and 0
+    ///  for fire.
     /// </summary>
     Cursor
 }

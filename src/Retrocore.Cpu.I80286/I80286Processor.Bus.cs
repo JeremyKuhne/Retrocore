@@ -92,7 +92,9 @@ public sealed partial class I80286Processor<TBus>
             return;
         }
 
-        if (_state.FetchStopped || _state.QueueReserved + 2 > QueueCapacity) { return; }
+        // The queue waits for the end of a group of locked cycles, as the bus is one's until then. That is a guess: in the
+        // captures it is full by then. They do show a far CALL's first fetch come between its two locked pushes.
+        if (_state.IsBusLocked || _state.FetchStopped || _state.QueueReserved + 2 > QueueCapacity) { return; }
         I80286SegmentRegister code = _state.Registers.Segments[CS];
         if (_state.FetchOffset > code.Limit) { return; }
 
@@ -172,11 +174,21 @@ public sealed partial class I80286Processor<TBus>
         _state.QueueCount += (byte)_fetched;
     }
 
+    // Ends a group of locked cycles whose last has run.
+    private void ReleaseBus()
+    {
+        if (_state.Request.Cycle == I80286BusCycle.None && _state.Next.Cycle is I80286BusCycle.None or I80286BusCycle.Fetch)
+        {
+            _state.IsBusLocked = false;
+        }
+    }
+
     // Empties the queues and starts prefetching at an offset in the code segment. Fetches already chosen still run, for
-    // nothing.
+    // nothing. The first fetch comes even among locked cycles.
     private void FlushQueue(ushort offset)
     {
         _fetched = 0;
+        _state.IsBusLocked = false;
         if (_state.Current.Cycle == I80286BusCycle.Fetch) { _state.Current.IsStale = true; }
         if (_state.Next.Cycle == I80286BusCycle.Fetch) { _state.Next.IsStale = true; }
         _state.Queue = 0;

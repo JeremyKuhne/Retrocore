@@ -96,9 +96,19 @@ public sealed partial class I80286Processor<TBus>
     private bool WriteAccess(uint address, int access) =>
         Post(I80286BusCycle.MemoryWrite, address + 5 & AddressMask, word: false, (ushort)access);
 
-    // Sets the descriptor's accessed bit, unless it is set.
-    private bool MarkAccessed(in I80286Descriptor descriptor) =>
-        (descriptor.Access & 1) != 0 || WriteAccess(descriptor.Address, descriptor.Access | 1);
+    // Sets the descriptor's accessed bit, or ends the bus's lock when it is set.
+    private bool MarkAccessed(in I80286Descriptor descriptor)
+    {
+        if ((descriptor.Access & 1) == 0) { return WriteAccess(descriptor.Address, descriptor.Access | 1); }
+        if (_step == _state.StepCount)
+        {
+            _state.Log[_state.StepCount++] = 0;
+            ReleaseBus();
+        }
+
+        _step++;
+        return true;
+    }
 
     private bool LoadSegment(int segment, ushort selector)
     {

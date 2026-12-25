@@ -137,6 +137,7 @@ public sealed partial class I80286Processor<TBus>
     private void EndOperation()
     {
         _ended = true;
+        ReleaseBus();
         if (_state.Operation == I80286Operation.Interrupt) { _state.Source = I80286InterruptSource.None; }
         _state.Operation = _halts ? I80286Operation.Halted : I80286Operation.None;
         _state.ResumeClock = _state.ClockCount + (ulong)_finishClocks;
@@ -151,6 +152,7 @@ public sealed partial class I80286Processor<TBus>
     // Manual, section 9.6.2).
     private void BeginFault()
     {
+        ReleaseBus();
         _state.Registers = _state.Checkpoint;
         _state.StepCount = 0;
         _state.DecodeStopped = true;

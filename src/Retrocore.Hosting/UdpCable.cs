@@ -30,14 +30,17 @@ internal abstract class UdpCable<TPacket> : DisposableBase
     ///  Opens the port, which other cables on this computer can have open too.
     /// </summary>
     /// <param name="port">The port.</param>
+    /// <param name="network">
+    ///  <see langword="true"/> to hear the local network, <see langword="false"/> for this computer alone.
+    /// </param>
     /// <exception cref="SocketException">The port can't be opened.</exception>
-    protected UdpCable(int port)
+    protected UdpCable(int port, bool network)
     {
         Socket = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         try
         {
             Socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, optionValue: true);
-            Socket.Bind(new IPEndPoint(IPAddress.Any, port));
+            Socket.Bind(new IPEndPoint(network ? IPAddress.Any : ComputerAddress, port));
         }
         catch
         {
@@ -45,6 +48,20 @@ internal abstract class UdpCable<TPacket> : DisposableBase
             throw;
         }
     }
+
+    /// <summary>
+    ///  Gets the address that a cable on this computer alone listens at.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Windows Firewall asks about a program that listens at every address, whatever it hears there, but not
+    ///   about one that listens at the loopback address. Only Windows gives a socket at that address a multicast
+    ///   group's datagrams, so elsewhere it is every address, and joining the group on the loopback interface keeps
+    ///   the network out.
+    ///  </para>
+    /// </remarks>
+    internal static IPAddress ComputerAddress { get; } =
+        OperatingSystem.IsWindows() ? IPAddress.Loopback : IPAddress.Any;
 
     /// <summary>
     ///  Gets the cable's socket.

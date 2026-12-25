@@ -39,7 +39,7 @@ public class LocalTalkUdpCableTests
     {
         using UdpClient listener = new(AddressFamily.InterNetwork);
         listener.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, optionValue: true);
-        listener.Client.Bind(new IPEndPoint(IPAddress.Any, LocalTalkUdpCable.ComputerPort));
+        listener.Client.Bind(new IPEndPoint(LocalTalkUdpCable.ComputerAddress, LocalTalkUdpCable.ComputerPort));
         listener.JoinMulticastGroup(IPAddress.Parse("239.192.76.84"), IPAddress.Loopback);
         listener.Client.ReceiveTimeout = 10_000;
         using LocalTalkUdpCable cable = new(network: false);

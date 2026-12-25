@@ -130,6 +130,7 @@ public sealed class MacScsiDriverSourceTests
     {
         const int DriverSum = 63012;
         const int MapEntry = 2 * BlockSize;
+        const int Megabyte = 2048;
         byte[] system = MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img").Data.ToArray();
         string path = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.hda");
         byte[] image;
@@ -155,6 +156,11 @@ public sealed class MacScsiDriverSourceTests
         byte[] other = disk.SetDriver(new byte[100]);
         Partitions(other).SetDriver(AssembleDriver()).Should().Equal(image);
         disk.Invoking(disk => disk.SetDriver(new byte[60_000])).Should().Throw<IOException>().WithMessage("*Move or resize*");
+
+        // In a 2MG too.
+        byte[] wrapped = TwoImgContainer.Create(4 * Megabyte).Wrap(new byte[4 * Megabyte * BlockSize], locked: false);
+        wrapped = MacScsiDriver.Complete(PartitionedDisk.CreateOn(wrapped, ".2mg", PartitionScheme.Apple), ".2mg");
+        MediaRecognizer.Read(wrapped, ".2mg").Single(reading => reading.Partitions is not null).Partitions?.Partitions[^1].Type.Should().Be("Apple_Driver43");
 
         image = disk.Put(3, system);
         MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model("macse"));

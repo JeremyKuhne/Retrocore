@@ -48,8 +48,8 @@ internal static class MacScsiDriver
     /// <exception cref="IOException">The driver's source is not there.</exception>
     internal static byte[] Complete(byte[] image, string? extension)
     {
-        // Block 0 of a disk with Apple's map starts with these, and no other new disk's does.
-        if (!image.AsSpan().StartsWith("ER"u8)) { return image; }
+        // Block 0 of a disk with Apple's map starts with ER, and no other new disk's does. A 2MG has a header before it.
+        if (!image.AsSpan().StartsWith("ER"u8) && !image.AsSpan().StartsWith("2IMG"u8)) { return image; }
         PartitionedDisk? disk = MediaRecognizer.Read(image, extension)
             .Select(reading => reading.Partitions)
             .FirstOrDefault(disk => disk is not null);

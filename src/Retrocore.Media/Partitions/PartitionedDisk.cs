@@ -230,11 +230,12 @@ public sealed class PartitionedDisk
     /// <param name="name">The volume's name, and on an Apple disk the partition's, or null for the usual.</param>
     /// <param name="start">Its first block, or null for the first place with room.</param>
     /// <param name="formatted">Whether it gets an empty volume.</param>
+    /// <param name="within">One of <see cref="Free"/> that it is to be in, or null for any.</param>
     /// <returns>The new image.</returns>
     /// <exception cref="ArgumentException">There is no such kind, or it takes no such name or size.</exception>
     /// <exception cref="InvalidDataException">The table is not edited.</exception>
     /// <exception cref="IOException">There is no room on the disk or in the table, or the image is locked.</exception>
-    public byte[] Add(int? length, string? kind = null, string? name = null, int? start = null, bool formatted = true)
+    public byte[] Add(int? length, string? kind = null, string? name = null, int? start = null, bool formatted = true, BlockRun? within = null)
     {
         if (length is <= 0)
         {
@@ -248,12 +249,55 @@ public sealed class PartitionedDisk
             throw new ArgumentException("Retrocore gives an Atari ST's partition no name.", nameof(name));
         }
 
-        PartitionEntry entry = table.Add(length, start, kind);
+        PartitionEntry entry = table.Add(length, start, kind, within);
         if (name is not null) { entry.Name = NameOf(name); }
         Span<byte> blocks = Slice(disk, entry.Start, entry.Length);
         if (formatted) { table.Format(kind, name, (int)entry.Length, VolumeNames(except: null)).CopyTo(blocks); }
         else { blocks[..Math.Min(blocks.Length, ClearedBlocks * BlockSize)].Clear(); }
         return Finish(disk, table);
+    }
+
+    /// <summary>
+    ///  Gets the most blocks that a new partition with a kind of volume can have.
+    /// </summary>
+    /// <param name="kind">One of <see cref="Kinds"/>.</param>
+    /// <returns>The blocks, of which a disk can have fewer.</returns>
+    /// <exception cref="ArgumentException">There is no such kind.</exception>
+    public int MostOf(string kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return _table.MostOf(Kind(kind));
+    }
+
+    /// <summary>
+    ///  Gets the runs of blocks with room for a partition, its own among them, where <see cref="Move"/> can put it.
+    /// </summary>
+    /// <param name="number">Its number.</param>
+    /// <returns>The runs, in the order of their places.</returns>
+    /// <exception cref="ArgumentException">The disk has no such partition.</exception>
+    public IReadOnlyList<BlockRun> Room(int number)
+    {
+        _ = Find(number);
+        PartitionEntry entry = _table.Entries.Single(entry => entry.Number == number);
+        if (entry.IsMisplaced) { return []; }
+
+        // An Atari's can have its root sector before it, which moves with it.
+        BlockRun own = new((int)entry.First, (int)(entry.End - entry.First));
+        int before = (int)(entry.Start - entry.First);
+        List<BlockRun> joined = [];
+        foreach (BlockRun run in Free.Append(own).OrderBy(run => run.Start))
+        {
+            if (joined.Count != 0 && joined[^1].End == run.Start)
+            {
+                joined[^1] = new(joined[^1].Start, run.End - joined[^1].Start);
+            }
+            else
+            {
+                joined.Add(run);
+            }
+        }
+
+        return [.. joined.Where(run => run.Length >= own.Length).Select(run => new BlockRun(run.Start + before, run.Length - before))];
     }
 
     /// <summary>

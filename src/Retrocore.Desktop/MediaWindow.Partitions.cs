@@ -61,10 +61,15 @@ internal sealed partial class MediaWindow
     private static bool TakesPartitions(MediaImage image)
     {
         const int LeastBytes = 1024 * 1024;
+
+        // A blank disk's first blocks have one byte throughout. A 2MG's header is before them.
+        const int Header = 64;
+        const int Looked = 64 * PartitionedDisk.BlockSize;
         return image.Readings.Any(reading => reading.Partitions is not null)
             || (image.Volumes.Count == 0
                 && image.Bytes.Length >= LeastBytes
-                && image.Extension.ToLowerInvariant() is ".img" or ".hda" or ".hdv" or ".po" or ".2mg");
+                && image.Extension.ToLowerInvariant() is ".img" or ".hda" or ".hdv" or ".po" or ".2mg"
+                && !image.Bytes.AsSpan(Header, Looked).ContainsAnyExcept(image.Bytes[Header]));
     }
 
     private static (MediaImage Image, PartitionedDisk? Disk) ReadPartitions(MediaImage image)
@@ -80,22 +85,23 @@ internal sealed partial class MediaWindow
     private async Task ShowPartitions(PartitionedDisk disk)
     {
         TaskCompletionSource closed = new();
+        bool isBusy = false;
         PartitionsView view = new(_overlay);
-        view.Resized += (_, length) => _ = Change("Resize Partition", now => now.Resize(Number(), length));
-        view.Asked += (_, action) => _ = action switch
+        view.Resized += (_, length) => _ = Do(() => Change("Resize Partition", (now, number) => now.Resize(number, length)));
+        view.Asked += (_, action) => _ = Do(() => action switch
         {
             PartitionAction.Add => AddPartition(view, disk),
             PartitionAction.Resize => ResizePartition(),
             PartitionAction.Move => MovePartition(),
             PartitionAction.Format => FormatPartition(),
-            PartitionAction.Delete => Change("Delete Partition", now => now.Delete(Number())),
+            PartitionAction.Delete => Change("Delete Partition", (now, number) => now.Delete(number)),
             PartitionAction.Rename => RenamePartition(),
             PartitionAction.More => More(),
             PartitionAction.Undo => Step(redo: false),
             PartitionAction.Redo => Step(redo: true),
             PartitionAction.Save => SaveNow(),
             _ => Finish()
-        };
+        });
 
         _overlay.Children.Add(view);
         Partitions = view;
@@ -111,14 +117,26 @@ internal sealed partial class MediaWindow
             Partitions = null;
         }
 
-        Task Finish()
+        // Does one thing to its end, and nothing else that is asked for meanwhile, such as closing the list.
+        async Task Do(Func<Task> act)
         {
-            // What is being done is shown to its end.
-            if (!IsWorking()) { closed.TrySetResult(); }
-            return Task.CompletedTask;
+            if (isBusy || IsWorking()) { return; }
+            isBusy = true;
+            try
+            {
+                await act();
+            }
+            finally
+            {
+                isBusy = false;
+            }
         }
 
-        int Number() => view.Selected.Partition?.Number ?? 0;
+        Task Finish()
+        {
+            closed.TrySetResult();
+            return Task.CompletedTask;
+        }
 
         void Show(int block)
         {
@@ -141,8 +159,9 @@ internal sealed partial class MediaWindow
         // Reads the disk again, and closes the list when it has no table any more, as once its making is undone.
         async Task ReadNow(int block)
         {
+            if (_partitioned is not { } image) { return; }
             PartitionedDisk? now = null;
-            await Work(async () => (_partitioned, now) = await Task.Run(() => ReadPartitions(_partitioned ?? throw new InvalidOperationException("No disk is shown."))));
+            await Work(async () => (_partitioned, now) = await Task.Run(() => ReadPartitions(image)));
             if (now is null)
             {
                 closed.TrySetResult();
@@ -154,11 +173,14 @@ internal sealed partial class MediaWindow
         }
 
         // Makes a change, and selects what has the block given, or else what was not there before it.
-        async Task Change(string name, Func<PartitionedDisk, byte[]> change, int? block = null)
+        async Task Change(string name, Func<PartitionedDisk, int, byte[]> change, int? block = null)
         {
             HashSet<int> before = [.. disk.Partitions.Select(partition => partition.Blocks.Start)];
             int selected = view.Selected.Blocks.Start;
-            if (!await ChangePartitions(name, change)) { return; }
+
+            // What is selected as it is asked for, which it can be no more by the time the disk is read.
+            int number = view.Selected.Partition?.Number ?? 0;
+            if (!await ChangePartitions(name, now => change(now, number))) { return; }
             await ReadNow(block ?? selected);
             if (block is null && disk.Partitions.FirstOrDefault(partition => !before.Contains(partition.Blocks.Start)) is { } added)
             {
@@ -170,15 +192,20 @@ internal sealed partial class MediaWindow
         {
             const string Title = "Add a Partition";
             BlockRun run = view.Selected.Partition is null ? view.Selected.Blocks : disk.Free.MaxBy(run => run.Length);
+            if (await PickKind(Title, disk) is not { } kind) { return; }
+            int most = Math.Min(run.Length, disk.MostOf(kind));
             string? size = await InputBox.Show(
                 _overlay,
                 Title,
-                $"Its size in K, or in MB with an M after it, such as 5M; {PartitionSize.Rest} takes all {PartitionSize.Text(run.Length)} here.",
+                $"Its size in K, or in MB with an M after it, such as 5M; {PartitionSize.Rest} takes the most, {PartitionSize.Text(most)}.",
                 PartitionSize.Rest,
-                text => SizeProblem(text, 1, run.Length));
+                text => SizeProblem(text, 1, most));
 
-            if (size is null || await PickVolume(Title, disk) is not { } volume) { return; }
-            await Change("Add Partition", now => now.Add(PartitionSize.Read(size), volume.Kind, volume.Name, run.Start));
+            if (size is null) { return; }
+            (bool isNamed, string? name) = await PickName(Title, kind);
+            if (!isNamed) { return; }
+            int? length = PartitionSize.Read(size);
+            await Change("Add Partition", (now, _) => now.Add(length, kind, name, within: run));
         }
 
         async Task ResizePartition()
@@ -192,15 +219,13 @@ internal sealed partial class MediaWindow
                 text => SizeProblem(text, least, most));
 
             if (size is null) { return; }
-            await Change("Resize Partition", now => now.Resize(Number(), PartitionSize.Read(size) ?? most));
+            await Change("Resize Partition", (now, number) => now.Resize(number, PartitionSize.Read(size) ?? most));
         }
 
         async Task MovePartition()
         {
             BlockRun own = view.Selected.Blocks;
-
-            // The free runs with room for it, its own blocks among them.
-            BlockRun[] places = [.. Joined(disk.Free.Append(own)).Where(run => run.Length >= own.Length && run != own)];
+            BlockRun[] places = [.. disk.Room(view.Selected.Partition?.Number ?? 0).Where(run => run != own)];
             if (places.Length == 0)
             {
                 Notify($"No free space has the {PartitionSize.Text(own.Length)} that the partition needs.", "info");
@@ -217,13 +242,15 @@ internal sealed partial class MediaWindow
                 text => Block(text) is { } start && places.Any(run => run.Contains(new(start, own.Length))) ? null : $"Enter a block from {where}.");
 
             if (block is null || Block(block) is not { } start) { return; }
-            await Change("Move Partition", now => now.Move(Number(), start), start);
+            await Change("Move Partition", (now, number) => now.Move(number, start), start);
         }
 
         async Task FormatPartition()
         {
-            if (await PickVolume("Format the Partition", disk) is not { } volume) { return; }
-            await Change("Format Partition", now => now.Format(Number(), volume.Kind, volume.Name));
+            const string Title = "Format the Partition";
+            if (await PickKind(Title, disk) is not { } kind) { return; }
+            (bool isNamed, string? name) = await PickName(Title, kind);
+            if (isNamed) { await Change("Format Partition", (now, number) => now.Format(number, kind, name)); }
         }
 
         async Task RenamePartition()
@@ -242,39 +269,50 @@ internal sealed partial class MediaWindow
                 _ => null);
 
             if (name is null) { return; }
-            await Change("Rename Partition", now => now.Rename(Number(), name));
+            await Change("Rename Partition", (now, number) => now.Rename(number, name));
         }
 
         async Task More()
         {
             List<QuickPickItem<Func<Task>>> items = [];
-            if (view.Selected.Partition is { Role: PartitionRole.Volume } partition)
+            bool canEdit = disk.EditProblem is null;
+            if (view.Selected.Partition is not null)
             {
-                Add("Start From It", "The machine starts from this partition.", () => Change("Start From Partition", now => now.StartFrom(Number())));
+                Add("Copy Out…", "Writes its blocks to an image of its own.", CopyOut);
+            }
+
+            if (canEdit && view.Selected.Partition is { Role: PartitionRole.Volume } partition)
+            {
+                Add("Start From It", "The machine starts from this partition.", () => Change("Start From Partition", (now, number) => now.StartFrom(number)));
                 if (disk.Scheme != PartitionScheme.Atari)
                 {
                     Add("Rename…", "Its name in the partition map.", RenamePartition);
                 }
 
                 Add("Change the Type…", $"It is {partition.Type} now.", ChangeType);
-                Add("Copy Out…", "Writes its volume to an image of its own.", CopyOut);
                 Add("Copy In…", "Puts the volume of an image in it, in place of what it has.", CopyIn);
             }
 
-            if (disk.Scheme == PartitionScheme.Apple)
+            if (canEdit && disk.Scheme == PartitionScheme.Apple)
             {
                 Add("Put the Macintosh's Driver on the Disk", "Apple's version 7.3.5, in place of the one it has. An Apple II needs none.", PutDriver);
             }
 
             // A machine's disk has the size that the machine started with.
-            if (disk.CanSetSize && _partitioned?.Drive is null)
+            if (canEdit && disk.CanSetSize && _partitioned?.Drive is null)
             {
                 Add("Change the Disk's Size…", $"It is {PartitionSize.Text(disk.Blocks)} now.", SetSize);
             }
 
-            if (disk.Faults.Count != 0)
+            if (canEdit && disk.Faults.Count != 0)
             {
-                Add("Repair the Table", string.Join(" ", disk.Faults), () => Change("Repair Partition Table", now => now.Repair()));
+                Add("Repair the Table", string.Join(" ", disk.Faults), () => Change("Repair Partition Table", (now, _) => now.Repair()));
+            }
+
+            if (items.Count == 0)
+            {
+                Notify(disk.EditProblem ?? "There is nothing more to do here.", "info");
+                return;
             }
 
             QuickPickItem<Func<Task>>? picked = await QuickPick.Show(_overlay, items, "Partitions", "Select what to do");
@@ -286,7 +324,7 @@ internal sealed partial class MediaWindow
             });
         }
 
-        async Task PutDriver() => await Change("Put Driver on Disk", now => now.SetDriver(MacScsiDriver.Assemble()), view.Selected.Blocks.Start);
+        async Task PutDriver() => await Change("Put Driver on Disk", (now, _) => now.SetDriver(MacScsiDriver.Assemble()), view.Selected.Blocks.Start);
 
         async Task ChangeType()
         {
@@ -298,7 +336,7 @@ internal sealed partial class MediaWindow
                 _ => null);
 
             if (type is null) { return; }
-            await Change("Change Partition's Type", now => now.SetType(Number(), type));
+            await Change("Change Partition's Type", (now, number) => now.SetType(number, type));
         }
 
         async Task SetSize()
@@ -308,10 +346,10 @@ internal sealed partial class MediaWindow
                 "Change the Disk's Size",
                 "Its size in K, or in MB with an M after it. What is added is free space at its end, and only free space there goes.",
                 PartitionSize.Typed(disk.Blocks),
-                text => SizeProblem(text, least: 2048, most: int.MaxValue / PartitionedDisk.BlockSize, LeastDisk));
+                text => SizeProblem(text, least: 2048, most: (int)(MediaImage.Longest / PartitionedDisk.BlockSize), LeastDisk));
 
             if (size is null) { return; }
-            await Change("Change Disk's Size", now => now.SetSize(PartitionSize.Read(size) ?? now.Blocks), view.Selected.Blocks.Start);
+            await Change("Change Disk's Size", (now, _) => now.SetSize(PartitionSize.Read(size) ?? now.Blocks), view.Selected.Blocks.Start);
         }
 
         async Task CopyOut()
@@ -328,9 +366,22 @@ internal sealed partial class MediaWindow
             });
 
             if (file?.TryGetLocalPath() is not { } path) { return; }
+            string? own = _partitioned?.Path;
             await Work(async () =>
             {
-                await Task.Run(() => NewImageFile.Save(path, () => disk.Get(partition.Number), overwrite: true));
+                if (own is not null && ImageEdits.IsSame(own, path))
+                {
+                    throw new IOException("The disk is not replaced with one of its own partitions.");
+                }
+
+                if (ImageEdits.Find(path) is { IsChanged: true } edit)
+                {
+                    throw new IOException($"{edit.Name} has changes that are not saved. Save or undo them first.");
+                }
+
+                byte[] image = await Task.Run(() => NewImageFile.Save(path, () => disk.Get(partition.Number), overwrite: true));
+                ImageEdits.Replace(path, image);
+                await Changed(path);
                 Notify($"Copied the partition to {Path.GetFileName(path)}.", "info");
             });
         }
@@ -343,7 +394,7 @@ internal sealed partial class MediaWindow
             });
 
             if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) { return; }
-            await Change("Copy Into Partition", now => now.Put(Number(), File.ReadAllBytes(path)));
+            await Change("Copy Into Partition", (now, number) => now.Put(number, MediaImage.Open(path).Bytes));
         }
     }
 
@@ -412,40 +463,38 @@ internal sealed partial class MediaWindow
         return done;
     }
 
-    // Asks for the kind of a new volume, when there are several, and for its name, when it has one.
-    private async Task<(string Kind, string? Name)?> PickVolume(string title, PartitionedDisk disk)
+    // Asks for the kind of a new volume, when there are several. Null is for none picked.
+    private async Task<string?> PickKind(string title, PartitionedDisk disk)
     {
-        string kind = disk.Kinds[0];
-        if (disk.Kinds.Count > 1)
+        if (disk.Kinds is [string only]) { return only; }
+        IEnumerable<QuickPickItem<string>> kinds = disk.Kinds.Select(each => new QuickPickItem<string>
         {
-            IEnumerable<QuickPickItem<string>> kinds = disk.Kinds.Select(each => new QuickPickItem<string>
-            {
-                Label = Described(each).System, Value = each
-            });
+            Label = KindOf(each).System, Value = each
+        });
 
-            QuickPickItem<string>? picked = await QuickPick.Show(_overlay, [.. kinds], title, "Select the kind of volume");
+        return (await QuickPick.Show(_overlay, [.. kinds], title, "Select the kind of volume"))?.Value;
+    }
 
-            if (picked?.Value is not { } chosen) { return null; }
-            kind = chosen;
-        }
+    // Asks for a new volume's name, when it has one, which an Atari's does not here.
+    private async Task<(bool IsNamed, string? Name)> PickName(string title, string kind)
+    {
+        NewImageKind made = KindOf(kind);
+        if (made.LongestName == 0) { return (true, null); }
+        string? name = await InputBox.Show(_overlay, title, "The volume's name.", NewImage.UsualName, text => NewImage.NameProblem(made, text));
+        return (name is not null, name);
+    }
 
-        // An Atari's volume has none here.
-        NewImageKind made = Described(kind);
-        if (made.LongestName == 0) { return (kind, null); }
-        string? name = await InputBox.Show(_overlay, title, "The volume's name.", "BLANK", text => NewImage.NameProblem(made, text));
-        return name is null ? null : (kind, name);
-
-        static NewImageKind Described(string kind)
+    // The kind of disk whose volume is of a partition's kind.
+    private static NewImageKind KindOf(string kind)
+    {
+        string id = kind switch
         {
-            string id = kind switch
-            {
-                "hfs" => "mac-hd",
-                "prodos" => "prodos",
-                _ => "atarist-hd"
-            };
+            "hfs" => "mac-hd",
+            "prodos" => "prodos",
+            _ => "atarist-hd"
+        };
 
-            return NewImage.Kinds.First(each => each.Id == id);
-        }
+        return NewImage.Kinds.First(each => each.Id == id);
     }
 
     // Says why a size will not do, or null when it will.
@@ -464,25 +513,6 @@ internal sealed partial class MediaWindow
         {
             return "Enter a number of K, or of MB with an M after it, such as 5M.";
         }
-    }
-
-    // Runs of blocks, those that touch as one.
-    private static List<BlockRun> Joined(IEnumerable<BlockRun> runs)
-    {
-        List<BlockRun> joined = [];
-        foreach (BlockRun run in runs.OrderBy(run => run.Start))
-        {
-            if (joined.Count != 0 && joined[^1].End == run.Start)
-            {
-                joined[^1] = new(joined[^1].Start, run.End - joined[^1].Start);
-            }
-            else
-            {
-                joined.Add(run);
-            }
-        }
-
-        return joined;
     }
 
     private static int? Block(string text) =>

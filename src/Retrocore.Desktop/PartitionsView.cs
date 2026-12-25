@@ -281,7 +281,6 @@ internal sealed class PartitionsView : Grid
         Block(PartitionAction.Move, own ?? (disk.Free.Count == 0 ? "The disk has no free space" : null));
         Block(PartitionAction.Format, own);
         Block(PartitionAction.Delete, own);
-        Block(PartitionAction.More, why: null);
         Bar.Show(_parts, _selected, Lengths);
         AutomationProperties.SetName(_list, $"Partitions, {AutomationProperties.GetName(((Border)_rows.Children[_selected]).Child ?? _list)}");
         _rows.Children[_selected].BringIntoView();

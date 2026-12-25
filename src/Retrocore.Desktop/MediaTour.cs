@@ -842,8 +842,12 @@ internal static class MediaTour
         view.Ask(PartitionAction.Delete);
         await Settle(window);
         Expect(view.Selected.Partition is null, "a deleted partition's space is free");
+
+        // The second comes while the first is being done.
+        Press(window, Key.Z, KeyModifiers.Control);
         Press(window, Key.Z, KeyModifiers.Control);
         await Settle(window);
+        Expect(window.Partitions == view && view.Parts.Count == 5, "Undo pressed twice leaves the partitions open");
         view.Select(3);
         view.Ask(PartitionAction.Resize);
         await Settle(window);

@@ -613,7 +613,7 @@ edit that is refused changes nothing.
 | `start <image> <number>` | Picks the one that the machine starts from. |
 | `get <image> <number> <file>` | Copies one to a file, as a volume alone. |
 | `put <image> <number> <file>` | Copies such a file, of its size or smaller, into one. |
-| `driver <image>` | Puts Apple's driver 7.3.5 on a Macintosh's disk, in place of the one that it has. It takes 16K of free space. |
+| `driver <image>` | Puts Apple's driver 7.3.5 on a Macintosh's disk, in place of the one that it has. It takes 16K of free space in one piece, or down to 9.5K where there is no more, when the old one has no room for it. |
 | `disk-size <image> <size>` | Adds free space at the disk's end, or takes it away. |
 
 - **A size** is in K, or in MB as `10M`, or in blocks of 512 bytes as `800B`. `rest` is all of the longest free space, as far

@@ -125,7 +125,7 @@ Apple HD SC Setup, on the System 6 Utilities disks, initializes it: the drive an
 the drives that the program knows. Connect the disk before the Macintosh starts, as with a real one: the ROM looks for
 disks only then.
 
-`retrocore media new disk.hda mac-hd Work` makes one that is ready, with Apple's driver and an empty volume: start with a
+`retrocore media new disk.hda mac-hd Work` makes one with Apple's driver and an empty volume: start with a
 system disk in the floppy drive, and put a system on it with Apple's Installer. `--partitions 10M,rest` gives it more
 than one volume. `retrocore media partition` adds, deletes, moves and resizes the volumes of such a disk, without the Macintosh
 ([A hard disk's partitions](DiskImages.md#a-hard-disks-partitions)).

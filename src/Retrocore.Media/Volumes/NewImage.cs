@@ -31,6 +31,11 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 public static partial class NewImage
 {
+    /// <summary>
+    ///  The name of a new volume that is given none.
+    /// </summary>
+    public const string UsualName = "BLANK";
+
     private const int FloppyKilobytes = DiskBlocks.DiskSize / 1024;
     private const byte CpmBlank = 0xE5;
 
@@ -363,7 +368,7 @@ public static partial class NewImage
     // The volume's name as its system takes it, or a plain one.
     private static string Name(NewImageKind kind, string? name)
     {
-        if (name is null) { return kind.LongestName == 0 ? "" : "BLANK"; }
+        if (name is null) { return kind.LongestName == 0 ? "" : UsualName; }
         return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : IsMacintosh(kind) || kind.Id is "lisa" or "lisa-hd" || kind.Id.StartsWith("adfs", StringComparison.Ordinal) ? name : name.ToUpperInvariant();
     }
 

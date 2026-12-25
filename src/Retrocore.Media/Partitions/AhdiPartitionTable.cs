@@ -307,7 +307,7 @@ internal sealed class AhdiPartitionTable : PartitionTable
     }
 
     /// <inheritdoc/>
-    internal override PartitionEntry Add(int? length, int? start, string kind)
+    internal override PartitionEntry Add(int? length, int? start, string kind, BlockRun? within)
     {
         List<BlockRun> free = Free();
         int primaries = Entries.Count(entry => entry.Root is null);
@@ -316,7 +316,7 @@ internal sealed class AhdiPartitionTable : PartitionTable
         // The extended partition takes one of the four places.
         bool hasPlace = primaries + (isExtended ? 1 : 0) < Descriptions;
         IEnumerable<BlockRun> runs = length is null && start is null ? free.OrderByDescending(run => run.Length) : free;
-        foreach (BlockRun run in runs)
+        foreach (BlockRun run in runs.Where(run => within is not { } wanted || run == wanted))
         {
             BlockRun? alone = Fit(run, length, start, before: 0);
             BlockRun? chained = Fit(run, length, start, before: 1);
@@ -333,6 +333,9 @@ internal sealed class AhdiPartitionTable : PartitionTable
             ? new IOException("The root sector's four places are taken, and an extended partition here would have an ordinary one inside it.")
             : NoRoom(length, start);
     }
+
+    /// <inheritdoc/>
+    internal override int MostOf(string kind) => FatFormatter.MostPartition;
 
     // Where a partition fits in a free run, when a sector before it is needed or not.
     private static BlockRun? Fit(BlockRun run, int? length, int? start, int before)

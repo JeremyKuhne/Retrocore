@@ -158,6 +158,23 @@ public sealed class PartitionedDiskTests
         disk.Partitions[2].Type.Should().Be("BGM");
         Volume(disk, 6).Read("LAST.TXT").Should().Equal("Last"u8.ToArray());
 
+        // Each place that there is room says is one where the partition goes, with its root sector before it.
+        foreach (Partition partition in disk.Partitions)
+        {
+            IReadOnlyList<BlockRun> room = disk.Room(partition.Number);
+            room.Should().Contain(run => run.Contains(partition.Blocks));
+            foreach (int start in room.SelectMany(run => (int[])[run.Start, run.End - partition.Blocks.Length]))
+            {
+                Open(disk.Move(partition.Number, start)).Partitions.Should().Contain(moved => moved.Blocks == new BlockRun(start, partition.Blocks.Length));
+            }
+        }
+
+        // One in a free run follows a root sector when the extended partition is where it goes.
+        BlockRun last = disk.Free[^1];
+        Open(disk.Add(length: null, within: last)).Partitions[^1].Blocks.Start.Should().Be(last.Start + 1);
+        disk.Invoking(disk => disk.Add(length: null, start: last.Start)).Should().Throw<IOException>();
+        Throws<IOException>(() => disk.Add(1, within: new(1, 5)), "*");
+
         // An extended partition is never the disk's only one, and cannot start it.
         Throws<InvalidDataException>(() => disk.StartFrom(6), "*extended*");
         Throws<InvalidDataException>(() => disk.StartFrom(1), "*HINSTALL.PRG*");

@@ -67,7 +67,7 @@ internal static class NewImageFile
         if (scheme == PartitionScheme.Apple) { image = Open().SetDriver(MacScsiDriver.Assemble()); }
         for (int index = 0; index < partitions.Count; index++)
         {
-            image = Open().Add(partitions[index], name: index == 0 && kind.LongestName != 0 ? name : null);
+            image = Open().Add(partitions[index], name: index == 0 && kind.LongestName != 0 ? name ?? NewImage.UsualName : null);
         }
 
         return image;

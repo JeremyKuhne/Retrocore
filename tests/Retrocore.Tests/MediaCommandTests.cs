@@ -646,7 +646,7 @@ public class MediaCommandTests
         Run(0, "partitions", disk).Should().Contain("Apple_Driver43").And.Contain("HFS \"My Work\"");
         Run(0, "partition", "driver", disk).Should().Contain("Apple_Driver43");
         Run(0, "new", disk, "mac-hd", "--size", "10240", "--partitions", "2M,rest", "--overwrite");
-        Run(0, "partitions", disk).Should().Contain("4  Apple_HFS").And.NotContain("  free ");
+        Run(0, "partitions", disk).Should().Contain("4  Apple_HFS").And.Contain("HFS \"BLANK\"").And.NotContain("  free ");
         File.ReadAllBytes(disk).Should().HaveCount(made.Length);
 
         string atari = Path.Join(_folder, "atari.img");

@@ -362,23 +362,23 @@ internal sealed class ApplePartitionTable : PartitionTable
     }
 
     /// <inheritdoc/>
-    internal override PartitionEntry Add(int? length, int? start, string kind)
+    internal override int MostOf(string kind) => kind == ProDosKind ? ushort.MaxValue : int.MaxValue;
+
+    /// <inheritdoc/>
+    internal override PartitionEntry Add(int? length, int? start, string kind, BlockRun? within)
     {
-        List<BlockRun> free = Free();
+        List<BlockRun> free = Free().FindAll(run => within is not { } wanted || run == wanted);
         BlockRun place;
         if (length is null && start is null)
         {
             place = free.Count == 0 ? throw NoRoom(length, start) : free.MaxBy(run => run.Length);
-            if (kind == ProDosKind)
-            {
-                place = place with { Length = Math.Min(place.Length, ushort.MaxValue) };
-            }
+            place = place with { Length = Math.Min(place.Length, MostOf(kind)) };
         }
         else if (start is { } first)
         {
             BlockRun run = free.Find(run => run.Start <= first && first < run.End);
             int rest = run.Length == 0 ? 0 : run.End - first;
-            place = new(first, length ?? (kind == ProDosKind ? Math.Min(rest, ushort.MaxValue) : rest));
+            place = new(first, length ?? Math.Min(rest, MostOf(kind)));
             if (rest <= 0 || rest < place.Length) { throw NoRoom(length, start); }
         }
         else

@@ -162,9 +162,17 @@ internal abstract class PartitionTable
     /// <param name="length">Its blocks, or null for all of the longest free run.</param>
     /// <param name="start">Its first block, or null for the first place with room.</param>
     /// <param name="kind">The kind of volume it is for.</param>
+    /// <param name="within">The free run that it is to be in, or null for any.</param>
     /// <returns>The partition.</returns>
     /// <exception cref="IOException">There is no room for it on the disk or in the table.</exception>
-    internal abstract PartitionEntry Add(int? length, int? start, string kind);
+    internal abstract PartitionEntry Add(int? length, int? start, string kind, BlockRun? within);
+
+    /// <summary>
+    ///  Gets the most blocks that a new partition with a kind of volume can have.
+    /// </summary>
+    /// <param name="kind">One of <see cref="Kinds"/>.</param>
+    /// <returns>The blocks.</returns>
+    internal abstract int MostOf(string kind);
 
     /// <summary>
     ///  Puts a partition that was moved in its place in the table's order.

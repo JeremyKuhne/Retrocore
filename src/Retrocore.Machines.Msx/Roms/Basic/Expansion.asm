@@ -44,7 +44,7 @@
     CP ' '
     JR Z,TrimSpace
 
-    ; Look through the four pages of each of the 16 slots, the last first.
+    ; Look through the four pages of each of the 16 slots, the first slot first.
     LD B,64
     LD DE,SlotAttributes
     NextPage:
@@ -85,7 +85,7 @@
 ;;
 ;; In: DE = <StatementName>, B = the characters in the name, on the stack, from the top = the name and HL and DE to
 ;;   restore
-;; Out: A = the device's code: 4 times its page, 0 for the last, plus its number
+;; Out: A = the device's code: 4 times its page's place in <SlotAttributes>, plus its number
 ;; Errors: Bad file name
 .proc FindExpansionDevice
     POP HL
@@ -150,8 +150,8 @@
 
 ;; Calls a cartridge's DEVICE routine to do something with one of its devices.
 ;;
-;; The stack has the return address, and under it AF, DE and HL for the cartridge's routine, which gets BC as it is
-;; here. What that gives comes back unchanged.
+;; The stack has AF, DE and HL for the cartridge's routine, and under them the return address; the routine gets BC as
+;; it is here. What that gives comes back unchanged.
 ;;
 ;; In: A = the device's code, from <FindExpansionDevice>
 .proc CallExpansionDevice

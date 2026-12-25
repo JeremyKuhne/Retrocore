@@ -104,7 +104,7 @@
 ;; Pushes the <Accumulator> as an operator's left operand, then evaluates the right one and applies them at
 ;; <ApplyOperator>.
 ;;
-;; The value is pushed in the <Accumulator>'s order, then the type and operator as one word.
+;; The value is pushed a word at a time, a double's second half last, then the type and operator as one word.
 ;;
 ;; In: D = the operator's precedence, E = the operator
 ;; Errors: Type mismatch for a string

@@ -215,7 +215,7 @@
 ;; Sets the video chip's registers 2 to 6 for a mode's five tables. Each holds an address's high bits.
 ;; In: HL = the tables' addresses; D = the color table's low bits; E = the pattern table's
 .proc SetTableRegisters
-    LD BC,SetScreen2                    ; 6 bits to shift, register 2
+    LD BC,$0602                         ; 6 bits to shift, register 2
     CALL WithoutLowBits
     LD B,$0A
     LD A,D

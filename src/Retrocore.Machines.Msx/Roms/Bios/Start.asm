@@ -7,7 +7,8 @@
 ;; There is no RAM to use yet, so the best slots so far are kept in the stack pointer and the start of their RAM in DE.
 ;; RAM is looked for in page 2 first, then in page 3, in every primary slot and in each secondary slot of an expanded
 ;; one, from the page's top down.
-;; Out: SP = the work area's; goes to BASIC's start
+;;
+;; It goes on to BASIC's start, which sets the stack up.
 .proc Start
     LD A,PPI_SETUP                      ; the 8255's ports A and C out, B in
     OUT [PpiControl],A

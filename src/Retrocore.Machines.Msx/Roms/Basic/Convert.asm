@@ -2,10 +2,7 @@
 
 ; Converting numbers from one type to another, and arithmetic on integers.
 
-;; Converts the accumulator to an integer in HL, rounding to the nearest (the CINT function).
-;;
-;; One half is added, and the sum's magnitude truncated; a negative sum gives the complement of that, so halves
-;; round away from zero.
+;; Converts the accumulator to an integer in HL, dropping its fraction (the CINT function).
 ;;
 ;; Out: HL = the integer, Accumulator = the integer, ValueType = 2
 ;; Errors: Type mismatch for a string, Overflow outside -32768 to 32767

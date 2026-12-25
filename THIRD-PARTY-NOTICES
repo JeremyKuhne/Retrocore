@@ -45,8 +45,9 @@ in this repository.
 
 2. Microsoft GW-BASIC (https://github.com/microsoft/GW-BASIC)
 
-   Routine and variable names in src/Retrocore.Machines.Kaypro/Roms/Mbasic/ (MBASIC 5.21 for CP/M) follow
-   Microsoft's GW-BASIC source where GW-BASIC or Level2.asm gives them.
+   Routine and variable names in src/Retrocore.Machines.Kaypro/Roms/Mbasic/ (MBASIC 5.21 for CP/M) and
+   src/Retrocore.Machines.Msx/Roms/Basic/ (MSX BASIC 1.0) follow Microsoft's GW-BASIC source where GW-BASIC or
+   Level2.asm gives them.
 
    MIT License
 

@@ -179,13 +179,13 @@
     RST $28                             ; TestValueType
     INC C                               ; C goes $FF to 0 on the first decimal point
     JR NZ,FinishNumber
-    JR NC,ParseIntegerSuffix::NextCharacter
+    JR NC,ConvertAtPoint::NextCharacter
 .endproc
 
 ;; Makes an integer that has a point single precision, and goes on with the digits after it.
 ;;
 ;; In: zero = set, HL = the text, at the point
-.proc ParseIntegerSuffix
+.proc ConvertAtPoint
     CALL ConvertToFloat
     LD A,[Accumulator]
     OR A
@@ -399,7 +399,7 @@
 
 ;; Converts the floating accumulator to text in free format, returning its address in HL.
 ;;
-;; A positive number starts with a space, a negative one with -. Single and double precision use E or D notation
+;; A positive number starts with a space, a negative one with -. Single and double precision use E notation
 ;; when the number is too large or too small for its digits: see <FormatFree>.
 ;;
 ;; In: Accumulator = the number, ValueType = its type
@@ -517,7 +517,7 @@
 ;; Formats the double-precision <Accumulator> in free format: fixed notation from 0.01 to below 10^14, else E notation
 ;; with one digit before the point.
 ;;
-;; Out: HL = <NumberBuffer>, DE = the end of the text
+;; Out: HL = <NumberBuffer>+1, DE = the end of the text
 .proc FormatFree
     PUSH HL
     CALL GetMantissaLength              ; B = 14 digits
@@ -559,7 +559,7 @@
 ;; Writes an E exponent with its sign and two digits at HL, then ends the text.
 ;;
 ;; In: A = the power of ten, the flags set by it, HL = where it goes
-;; Out: HL = <NumberBuffer>, DE = the end of the text
+;; Out: HL = <NumberBuffer>+1, DE = the end of the text
 .proc FormatFreeExponent
     LD [HL],'E'
     INC HL
@@ -765,7 +765,7 @@
     PUSH BC
     PUSH AF
     DropDigit:
-    CALL M,CountTrailingDigits          ; divide by ten once per digit to drop
+    CALL M,DropDigits          ; divide by ten once per digit to drop
     POP BC
     LD A,E
     SUB B                               ; E = the scale left after the digits dropped
@@ -845,7 +845,7 @@
     SUB E                               ; A = the digits beyond the precision, negative to drop
     PUSH AF
     JP P,FormatExponentialDigits
-    CALL CountTrailingDigits            ; drop the digits that don't fit
+    CALL DropDigits            ; drop the digits that don't fit
     JR NZ,FormatExponentialDigits
     PUSH HL
     CALL ShiftRightOneDigit             ; rounding made another digit
@@ -891,7 +891,7 @@
     SUB D
     FinishExponent:
     PUSH BC
-    CALL FormatFreeExponent             ; write the E or D exponent
+    CALL FormatFreeExponent             ; write the exponent
     EX DE,HL                            ; HL = the end of the text
     POP DE                              ; D = the digits before the point, for FinishField
     JP FinishField
@@ -1021,9 +1021,9 @@
     RET
 .endproc
 
-;; Writes the integer value of a single or double accumulator at HL as decimal digits, rounding it first.
+;; Writes the digits of the single- or double-precision <Accumulator> at HL, all that its type has.
 ;;
-;; In: Accumulator = a value scaled by <ScaleToDigits>, BC = the counters of <PunctuateDigit>, HL = where to write
+;; In: Accumulator = the number, BC = the counters of <PunctuateDigit>, HL = where to write
 ;; Out: HL = after the digits, which end in a zero byte, A = 0
 ;; Keeps: DE
 .proc WriteFloatDigits
@@ -1217,7 +1217,7 @@ PowersOfTen:
 ;; number's sign, at <NumberBuffer>+1.
 ;;
 ;; In: A = the format flags
-;; Out: HL = <NumberBuffer>, Scratch3 = the flags
+;; Out: HL = <NumberBuffer>+1, Scratch3 = the flags
 ;; Errors: Type mismatch for a string
 ;; Keeps: A, BC, DE
 .proc StartNumberText
@@ -1244,9 +1244,9 @@ PowersOfTen:
 ;; The exponent stays, so the value is divided by that power of ten.
 ;;
 ;; In: A = minus the digits to drop, zero for none
-;; Out: A = the digits left to the last nonzero one (<ScaleToDigits>), plus the A given; 1 for none dropped
+;; Out: A = the digits left to the last nonzero one (<CountDigits>), plus the A given; 1 for none dropped
 ;; Keeps: BC, DE, HL
-.proc CountTrailingDigits
+.proc DropDigits
     PUSH HL
     PUSH DE
     PUSH BC
@@ -1268,7 +1268,7 @@ PowersOfTen:
     RRCA
     LD B,A
     CALL RoundNumber::PropagateCarry    ; round on the byte after the last digit
-    CALL ScaleToDigits                  ; A = the digits left
+    CALL CountDigits                  ; A = the digits left
     Finish:
     POP BC
     ADD A,B
@@ -1301,7 +1301,7 @@ PowersOfTen:
 ;;
 ;; Out: A = the count, 0 for none
 ;; Keeps: BC, DE
-.proc ScaleToDigits
+.proc CountDigits
     PUSH BC
     CALL GetMantissaLength
     Loop:

@@ -208,7 +208,7 @@ TRAP_HAPPENED = %100
     ;; The quarter notes in a minute.
     ;; Also: TEMPOX (MSXTDB)
     TEMPO .byte
-    ;; The volume, or the envelope's shape with bit 4 set. Bit 7 is set until it is used.
+    ;; The volume, or the envelope's shape with bit 4 set. Bit 6 is set when <ENVELOPE_PERIOD> goes with the next note.
     ;; Also: VOLUMX (MSXTDB)
     VOLUME .byte
     ;; The envelope's period.

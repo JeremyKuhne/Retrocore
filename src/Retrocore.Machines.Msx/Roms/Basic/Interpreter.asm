@@ -1368,7 +1368,7 @@
     JR FinishFor
 .endproc
 
-;; Stacks a double-precision loop's limit and step, which are 1.0 with no STEP.
+;; Stacks a double-precision loop's limit and step, 1.0 with no STEP.
 .proc PushDoubleLimit
     CALL CdblFunction
     POP DE

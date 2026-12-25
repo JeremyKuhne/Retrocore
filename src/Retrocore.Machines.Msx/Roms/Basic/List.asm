@@ -51,13 +51,13 @@
     LD [KeepText],A
 .endproc
 
-;; Goes on with a colon inside quotes.
+;; Goes on with a colon.
 .proc UnquoteColon
     LD A,':'
 
     ;; Copies a token as it is inside quotes, DATA or a remark, or expands it; drops the :REM before an apostrophe.
     ;;
-    ;; In: A = the byte, HL = past it, BC = where it was stored, D = the room left
+    ;; In: A = the byte, HL = at it, BC = where it was stored, D = the room left
     NotConstant:
     OR A
     JP P,ExpandLine::NextCharacter      ; not a token
@@ -162,7 +162,7 @@
     INC HL                              ; past the token
     CP TOKEN_ELSE
     JR NZ,FindWord
-    DEC BC                              ; take back the :REM already stored
+    DEC BC                              ; take back the colon stored before ELSE
     INC D
 
     ;; Also: BFNTWH (GWBAS)
@@ -465,7 +465,7 @@
     RET M                               ; an integer already
     CALL HookToInteger
     CALL GetFloatSign
-    RET M                               ; negative: CintFunction gives the error, or -32768
+    RET M                               ; negative: for CintFunction as it is
     CALL CsngFunction
     LD BC,$3245                         ; 32768
     LD DE,$8076

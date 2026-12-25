@@ -271,7 +271,7 @@
 ;; Shifts the B bytes ending at the <Accumulator>'s guard byte left one digit, a zero coming in at the end.
 ;;
 ;; In: B = the bytes
-;; Out: HL = <Accumulator>+8
+;; Out: HL = the byte before those shifted
 ;; Keeps: BC, E
 .proc ShiftDigitsLeft
     LD HL,Accumulator+8
@@ -335,7 +335,7 @@
     PUSH HL
     PUSH BC
     LD B,A
-    XOR A                               ; a bit at a time, four times
+    XOR A                               ; the digit that comes in at the top
     NextDigit:
     RRD
     INC HL
@@ -367,8 +367,8 @@
 ;; 10, 8, 4 and 2 (<MakeMultiples>'s doublings, and <AddDigits> for 10). Each byte of <Argument>, from its last back
 ;; and skipping the zero bytes at the end, adds the multiples its bits select into the product in the <Accumulator>,
 ;; which then moves down a byte (two digits); so the 28-digit product ends from <Accumulator>+1 to <Accumulator>+14,
-;; and is normalized and rounded on its guard byte, the digits past it dropped. The result's sign and exponent wait at
-;; <Scratch3>, below the <Accumulator>.
+;; and is normalized and rounded on its guard byte, the digits past it dropped. The result's sign and exponent wait in
+;; the byte below the <Accumulator>.
 ;;
 ;; In: Accumulator, Argument = double-precision numbers
 ;; Out: Accumulator = <Accumulator> * <Argument>; zero if either is zero or the exponent falls below the range
@@ -403,7 +403,7 @@
     RET Z                               ; too small: zero
     OR C
     DEC HL
-    LD [HL],A                           ; Scratch3 = the result's sign and exponent
+    LD [HL],A                           ; keep the result's sign and exponent there
     LD DE,Hold+7
     LD BC,8
     LD HL,Accumulator+7
@@ -477,7 +477,7 @@
     RET
 .endproc
 
-;; Puts the sign and exponent kept in <Scratch3>'s last byte back in the <Accumulator>, and normalizes and rounds it.
+;; Puts the sign and exponent kept below the <Accumulator> back in the <Accumulator>, and normalizes and rounds it.
 ;; In: HL = Accumulator
 .proc FinishProduct
     DEC HL
@@ -560,7 +560,7 @@
     OR C
     LD [HL],0
     DEC HL
-    LD [HL],A                           ; Scratch3 = the result's sign and exponent
+    LD [HL],A                           ; keep the result's sign and exponent there
     LD DE,Accumulator+7
     LD HL,Argument+7
     LD B,7

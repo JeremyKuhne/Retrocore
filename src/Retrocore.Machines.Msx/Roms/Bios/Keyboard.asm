@@ -29,7 +29,6 @@
     LD IX,WarmStart
     JP CallBasic
 
-    ; A change starts the count to the repeat again.
     Compare:
     LD DE,NewKeys
     LD B,KEY_ROWS
@@ -41,6 +40,8 @@
     JR NZ,Changed
     DJNZ NextCompare
     JR AddNewKeys
+
+    ; A change starts the count to the repeat again.
     Changed:
     LD A,$0D
     LD [KeyRepeatCount],A

@@ -10,12 +10,14 @@ backlog](backlog/Msx.md) has what comes next: more models.
 
 The SVI-728's 32 KB ROM is the BIOS and MSX BASIC 1.0. The SDK has its source,
 [`Msx.asm`](../src/Retrocore.Machines.Msx/Roms/Msx.asm) and what it includes, which assembles to the same bytes and is
-what the machine runs when there is no dump. The debugger shows that source, so you can step into a BIOS call or
-break in a BASIC statement's routine; [its log](conversions/Msx.md) says where the names come from.
+what the machine runs when no folder has been set for dumps and the cache has none. The debugger shows that source, so
+you can step into a BIOS call or break in a BASIC statement's routine; [its log](conversions/Msx.md) says where the
+names come from.
 
 With the `roms` option `auto` (the default), a dump is used if there is one: MAME's `svi728` set, whose file is
 `728bios.rom`, in `romDirectory`, else `RETROCORE_MSX_ROMS`, else the cache's `msx-roms/extract`, there or in its
-`svi728` folder. `sdk` takes the source's build whatever dumps there are, and `dumps` refuses the launch without one.
+`svi728` folder. A folder you set must have the file; the source's build doesn't stand in for it. `sdk` takes the
+source's build whatever dumps there are, and `dumps` refuses the launch without one.
 
 The disk drives need a second ROM, which has no source: MAME's `fscf351` set, whose file is `fs_cf351.rom`, in the same
 places or an `fscf351` folder there.

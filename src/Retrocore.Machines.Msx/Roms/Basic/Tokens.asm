@@ -440,7 +440,7 @@ LINE_POINTER = $0D
 LINE_NUMBER = $0E
 ;; An integer from 10 to 255: one byte follows.
 SHORT_INTEGER = $0F
-;; Not in a line: <GetNextCharacter> gives it for a constant it has read.
+;; Not in a line: it is where the text pointer stays for a constant that <GetNextCharacter> has read.
 CONSTANT_SCANNED = $10
 ;; 0; 1 to 9 are the bytes after it.
 SMALL_INTEGER = $11

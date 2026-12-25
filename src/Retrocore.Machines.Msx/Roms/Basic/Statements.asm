@@ -432,7 +432,7 @@ ConstantStandIn:
     LD DE,[ConstantValue]
     JP Z,GetNextCharacter               ; a constant: fetch the character after it
     XOR A
-    LD [ConstantToken],A                ; ConstantToken = 0: no constant, so GotoLine leaves the text alone
+    LD [ConstantToken],A                ; ConstantToken = 0: no constant, which GotoLine refuses
     ReadDigits:
     LD DE,0                             ; the number so far
     DEC HL
@@ -709,7 +709,7 @@ ConstantStandIn:
 ;; Runs LET: evaluates the expression after the equals sign and assigns it to the variable.
 ;;
 ;; In: HL = the text, at the variable's name
-;; Out: DE = the variable's address, HL = the text after the expression
+;; Out: DE = the variable's address, for a number, HL = the text after the expression
 ;; Errors: Syntax error, Type mismatch, and the expression's errors
 ;; Also: LET (GWBAS)
 .proc LetStatement
@@ -730,7 +730,7 @@ ConstantStandIn:
 ;; in the program or a temporary's string is used where it is.
 ;;
 ;; In: A = the variable's type, HL = the text
-;; Out: DE = the variable's address, HL = the text
+;; Out: DE = the variable's address, for a number, HL = the text
 ;; Entry: CompareTypes = with the variable's address in HL and the text on the stack, WithoutConversion = with no
 ;;   conversion
 ;; Also: LETCN2 (GWBAS)
@@ -801,7 +801,7 @@ ConstantStandIn:
 ;; Also: COPNUM (GWBAS)
 .proc CopyBytes
     CALL CopyNumber                     ; ValueType bytes from DE to HL
-    POP DE                              ; DE = the variable's address, for FOR
+    POP DE                              ; DE = a number's variable, for FOR
     POP HL                              ; HL = the text
     RET
 .endproc
@@ -1188,6 +1188,8 @@ ConstantStandIn:
 .endproc
 
 ;; Starts a new line if the string would not fit on this one, then prints it.
+;;
+;; One character too long only sets the column to 0 (<ResetColumn>).
 ;;
 ;; In: carry, zero = as <PrintingToScreen> leaves them, HL = the string's descriptor, the text pointer on the stack
 ;; Entry: PrintTheString = prints it on this line
@@ -1616,7 +1618,7 @@ RedoMessage:
     RST $10                             ; past the byte before it and any blanks
     LD BC,AssignScannedValue            ; then assign it
     PUSH BC
-    JP ParseNumber                      ; double precision
+    JP ParseNumber
 .endproc
 
 ;; Checks that a value read ended at a comma or at the end of the data, then goes on to the next variable.

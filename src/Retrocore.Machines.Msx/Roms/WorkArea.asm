@@ -42,7 +42,7 @@ LineLength = $F3B0
 ;; Also: CRTCNT (MSXTDB)
 ScreenLines = $F3B1
 
-;; The last column in which a comma in `PRINT` stays on the line.
+;; The column from which a comma in `PRINT` starts a new line.
 ;; Also: CLMLST (MSXTDB)
 LastCommaColumn = $F3B2
 

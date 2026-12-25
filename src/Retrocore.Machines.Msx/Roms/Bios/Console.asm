@@ -129,7 +129,7 @@
 .endproc
 
 ;; Does what a control code asks.
-;; In: C = the code
+;; In: A = the code
 .proc RunControlCode
     LD HL,ControlCodes-2
     LD C,(EscapeCodes-ControlCodes)/3

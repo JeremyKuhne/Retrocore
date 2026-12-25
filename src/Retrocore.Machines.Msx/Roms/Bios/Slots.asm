@@ -50,8 +50,8 @@
     PUSH BC
     CALL WriteSlot
 
-    ;; Puts the secondary slots back: B is the primary slots with the slot in page 3, C its page 3 before, and L, now on
-    ;; the stack, the secondary slots before.
+    ;; Puts the secondary slots back: B is <SlotSelect> as it was, C the slot's bits for page 3, and L, now
+    ;; on the stack, the secondary slots before.
     Restore:
     POP BC
     EX [SP],HL

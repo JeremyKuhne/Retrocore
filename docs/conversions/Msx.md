@@ -55,5 +55,5 @@ The IDs are MSX.
   returns.
 - `RND`'s constants are `.14389820420821`, `.21132486540519` and, for the first number, `.40649651372358`.
 - The last 66 bytes, from `$7FBE`, are zeros that nothing uses.
-- The handbook's work area gives three addresses wrong, by one digit: `TEMPPT` is at `$F678`, `MUSICF` at `$FB3F` and
+- The handbook's work area gives three addresses wrong, by a digit or two: `TEMPPT` is at `$F678`, `MUSICF` at `$FB3F` and
   `H.FILE` at `$FE7B`, as the data book has them.

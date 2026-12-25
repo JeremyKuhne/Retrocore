@@ -192,7 +192,7 @@
     CALL ReadSlotWord
     ADD A,$FF
     RR B
-    LD DE,-8 & $FFFF                    ; back to its beginning
+    LD DE,-8 & $FFFF                    ; back to just past its first two bytes
     ADD HL,DE
     StoreAttributes:
     EX [SP],HL

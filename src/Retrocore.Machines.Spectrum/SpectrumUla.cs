@@ -148,6 +148,20 @@ public sealed class SpectrumUla : IVideoSource
     }
 
     /// <summary>
+    ///  Gets whether a +2A's or +3's gate array makes a memory cycle in its RAM wait if the cycle's T1 runs next: in
+    ///  seven of every eight T-states of a line of the picture, from the one after its first two dots.
+    /// </summary>
+    /// <param name="waits">Whether the cycle waits already, which it then does until the eighth.</param>
+    /// <returns>Whether it waits.</returns>
+    internal bool HoldsMemory(bool waits)
+    {
+        int column = _column - (SideBorder / 2) - 1;
+        return (uint)(_line - TopBorder) < PictureHeight
+            && (waits || (uint)column < Timing.WaitLength)
+            && (column & 7) != 1;
+    }
+
+    /// <summary>
     ///  Gets what the ULA's reads leave on the data bus for a Z80 that reads a port in the T-state that runs next.
     /// </summary>
     /// <param name="shared">Whether the port's address is in the RAM shared with the picture.</param>

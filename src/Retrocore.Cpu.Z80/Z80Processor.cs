@@ -235,6 +235,13 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         };
 
     /// <summary>
+    ///  Gets whether the next T-state is a memory cycle's T1, in which MREQ goes low, for a machine that makes such a
+    ///  cycle wait. An interrupt's acknowledge counts, too.
+    /// </summary>
+    public bool StartsMemoryCycle => _state.T == 0
+        && _state.Cycle is not (Z80MachineCycle.Internal or Z80MachineCycle.InputRead or Z80MachineCycle.OutputWrite);
+
+    /// <summary>
     ///  Gets the address on the bus in the next T-state: a new machine cycle's own from its T1, the last one's in an
     ///  internal operation, which after an opcode's fetch is the refresh's, I and R.
     /// </summary>

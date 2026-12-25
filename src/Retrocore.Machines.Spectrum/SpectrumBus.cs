@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Spectrum;
@@ -26,6 +27,16 @@ namespace Retrocore.Machines.Spectrum;
 ///  <para>
 ///   The manual has pages 4 to 7 as those the ULA shares (4.2). On the machine they are the odd ones
 ///   (<i>128K ZX Spectrum Technical Information</i>, comp.sys.sinclair FAQ).
+///  </para>
+///  <para>
+///   A +2A and +3 have a second bank register, at ports with A1 and A13 to A15 clear and A12 set, such as <c>$1FFD</c>.
+///   Its bit 0 puts RAM in all of the Z80's space, in one of four arrangements by bits 1 and 2; with it clear, bit 2 is
+///   the high bit of the ROM's number. Bit 3 runs the drives' motors and bit 4 is the printer's strobe. The first
+///   register needs A14 set here, and neither is clocked by reads. The pages that the gate array shares are 4 to 7. With
+///   A12 to A15 at 0 a port is the printer's: written, the character, and read, <c>BUSY</c> in bit 0. At 2 and 3 are the
+///   +3's µPD765's status and data (the FAQ; <i>Spectrum +3</i>'s manual, chapter 8, parts 23, 24 and 30).
+///   The circuit diagram in the <i>Spectrum +3 Service Manual</i> has the controller's TC input grounded and its INT
+///   output not joined to the Z80.
 ///  </para>
 ///  <para>
 ///   The ULA answers every port whose address has A0 clear (5.4.2). Written: bits 0 to 2 are the border's colour, bit 3
@@ -55,6 +66,27 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const byte SecondRom = 0x10;
     private const byte Locked = 0x20;
 
+    // The second bank register's bits. In all RAM, bits 1 and 2 choose the pages.
+    private const byte AllRam = 0x01;
+    private const byte HighRoms = 0x04;
+    private const byte MemoryBits = 0x07;
+    private const byte Motor = 0x08;
+    private const byte Strobe = 0x10;
+
+    // The +2A's and +3's ports, by A12 to A15 and A1.
+    private const int PrinterDataPort = 0x0000;
+    private const int SecondBankPort = 0x1000;
+    private const int DiskStatusPort = 0x2000;
+    private const int DiskDataPort = 0x3000;
+
+    // The printer's BUSY where the port reads it.
+    private const byte PrinterBusy = 0x01;
+
+    private const int NoPage = -1;
+
+    // Hitachi's 3-inch drive: one side of 40 tracks, and two more that its head reaches.
+    private static readonly Upd765DriveKind s_driveKind = new(LastCylinder: 41, Sides: 1);
+
     // The keys that joysticks press, for left, right, down, up and fire.
     private static readonly SpectrumKey[] s_firstSinclair =
         [SpectrumKey.D6, SpectrumKey.D7, SpectrumKey.D8, SpectrumKey.D9, SpectrumKey.D0];
@@ -65,23 +97,32 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private static readonly SpectrumKey[] s_cursor =
         [SpectrumKey.D5, SpectrumKey.D8, SpectrumKey.D6, SpectrumKey.D7, SpectrumKey.D0];
 
-    // The ROM, and the RAM that the Z80 sees in each 16K of its space; null where there is none.
-    private readonly byte[] _rom;
-    private readonly byte[]? _rom1;
+    // The pages at $0000, $4000, $8000 and $C000 in the +2A's and +3's four special arrangements.
+    private static readonly int[][] s_special = [[0, 1, 2, 3], [4, 5, 6, 7], [4, 5, 6, 3], [4, 7, 6, 3]];
+
+    private readonly byte[][] _roms;
     private readonly byte[]?[] _pages = new byte[]?[8];
+
+    // What the Z80 sees in each 16K of its space, null where there is nothing, and the RAM's page there, or NoPage.
     private readonly byte[]?[] _map = new byte[]?[4];
+    private readonly int[] _slots = [NoPage, 5, 2, 0];
+
+    // Whether the ULA shares each of the four.
+    private readonly bool[] _shared = [false, true, false, false];
 
     // Pages 5 and 7, those the ULA shows.
     private readonly byte[] _screen;
     private readonly byte[] _secondScreen;
+
+    private readonly bool _hasGateArray;
 
     // The cartridge's ROM since the last reset, or null.
     private byte[]? _cartridge;
 
     private readonly SpectrumJoystick[] _joysticks = new SpectrumJoystick[2];
 
-    // Whether the ULA shares each of the four.
-    private readonly bool[] _shared = [false, true, false, false];
+    // The printer port's latch.
+    private byte _printerData;
 
     /// <summary>
     ///  Creates the bus.
@@ -92,13 +133,14 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     internal SpectrumBus(SpectrumModel model, SpectrumRoms roms, SpectrumTiming timing)
     {
         Is128 = model >= SpectrumModel.Spectrum128;
-        if (Is128 == roms.Rom1.IsEmpty)
+        _hasGateArray = timing.HasGateArray;
+        int count = _hasGateArray ? 4 : Is128 ? 2 : 1;
+        if (roms.Roms.Count != count)
         {
-            throw new ArgumentException(Is128 ? "A Spectrum 128 has two ROMs." : "A 48K Spectrum has one ROM.", nameof(roms));
+            throw new ArgumentException($"This Spectrum has {count} of 16K, not {roms.Roms.Count}.", nameof(roms));
         }
 
-        _rom = roms.Rom.ToArray();
-        _rom1 = Is128 ? roms.Rom1.ToArray() : null;
+        _roms = [.. roms.Roms.Select(rom => rom.ToArray())];
         ReadOnlySpan<int> pages = model switch
         {
             SpectrumModel.Spectrum16K => [5],
@@ -110,21 +152,49 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         _screen = _pages[5] = new byte[PageSize];
         _secondScreen = _pages[7] ?? _screen;
 
-        _map[0] = _rom;
-        _map[1] = _screen;
-        _map[2] = _pages[2];
-        _map[3] = _pages[0];
         Ula = new(timing, _screen);
         Audio = new(timing, Is128);
         Typing = new(Keyboard, timing.CyclesPerFrame);
         Cassette = new(timing, () => !Is128 || (BankRegister & Locked) != 0);
         CassetteDrive = new(this);
+        if (_hasGateArray) { PrinterPort = new(timing.ClockHertz, "port $0FFD"); }
+        if (model == SpectrumModel.Plus3) { Disks = CreateDrives(timing.ClockHertz); }
+        Map();
     }
 
+    // The controller's US0 output selects one of two drives and US1 goes nowhere, READY is the drive's, and WP/TS has only
+    // its write protection.
+    private static Upd765FloppyDrives CreateDrives(int clockHertz) => new(clockHertz, s_driveKind, s_driveKind)
+    {
+        UnitSelectMask = 1,
+        IsReadyWired = true,
+        IsTwoSideProtection = true
+    };
+
     /// <summary>
-    ///  Gets whether the machine has a 128's pages of RAM, second ROM and sound chip.
+    ///  Gets whether the machine has a 128's pages of RAM, more ROMs than one and sound chip.
     /// </summary>
     public bool Is128 { get; }
+
+    /// <summary>
+    ///  Gets a +2A's or +3's second bank register, at port <c>$1FFD</c>.
+    /// </summary>
+    public byte SecondBankRegister { get; private set; }
+
+    /// <summary>
+    ///  Gets the disk controller and drives, or null but on a +3.
+    /// </summary>
+    public Upd765FloppyDrives? Disks { get; }
+
+    /// <summary>
+    ///  Gets the printer port, or null but on a +2A or +3.
+    /// </summary>
+    public ParallelPort? PrinterPort { get; }
+
+    /// <summary>
+    ///  Gets whether a ZX Interface 2 works: a +2A's and +3's expansion port hasn't the line its cartridges need.
+    /// </summary>
+    public bool TakesCartridges => !_hasGateArray;
 
     /// <summary>
     ///  Gets a 128's bank register: the page at <c>$C000</c>, the one shown, the ROM and whether it is locked.
@@ -201,12 +271,12 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets the ROM, or a 128's ROM 0.
     /// </summary>
-    public ReadOnlySpan<byte> Rom => _rom;
+    public ReadOnlySpan<byte> Rom => _roms[0];
 
     /// <summary>
-    ///  Gets the ROM with 48K BASIC: a 128's ROM 1, or the only one.
+    ///  Gets the ROM with 48K BASIC, the last one.
     /// </summary>
-    public ReadOnlySpan<byte> BasicRom => _rom1 ?? _rom;
+    public ReadOnlySpan<byte> BasicRom => _roms[^1];
 
     /// <summary>
     ///  Gets a page of RAM.
@@ -258,16 +328,41 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <returns>The area.</returns>
     public SpectrumMemoryArea AreaAt(ushort address)
     {
-        if (_map[address >> 14] is not { } page) { return SpectrumMemoryArea.Empty; }
-        if (address >= PageSize)
+        int slot = address >> 14;
+        if (_map[slot] is null) { return SpectrumMemoryArea.Empty; }
+        int page = _slots[slot];
+        if (page != NoPage)
         {
-            int number = address >= 0xC000 ? BankRegister & PageBits : 0;
-            return number == 0 ? SpectrumMemoryArea.Ram : SpectrumMemoryArea.Page1 + (number - 1);
+            bool isUsual = (slot, page) is (1, 5) or (2, 2) or (3, 0);
+            if (isUsual) { return SpectrumMemoryArea.Ram; }
+            return page == 0 ? SpectrumMemoryArea.Page0 : SpectrumMemoryArea.Page1 + (page - 1);
         }
 
-        if (page == _rom) { return SpectrumMemoryArea.Rom; }
-        return page == _rom1 ? SpectrumMemoryArea.Rom1 : SpectrumMemoryArea.Cartridge;
+        return _cartridge is not null ? SpectrumMemoryArea.Cartridge : RomNumber switch
+        {
+            0 => SpectrumMemoryArea.Rom,
+            1 => SpectrumMemoryArea.Rom1,
+            2 => SpectrumMemoryArea.Rom2,
+            _ => SpectrumMemoryArea.Rom3
+        };
     }
+
+    /// <summary>
+    ///  Gets the ROM the bank registers choose, from 0.
+    /// </summary>
+    public int RomNumber => ((BankRegister & SecondRom) != 0 ? 1 : 0) | ((SecondBankRegister & HighRoms) != 0 ? 2 : 0);
+
+    /// <summary>
+    ///  Gets whether a +2A or +3 has RAM in all of the Z80's space.
+    /// </summary>
+    public bool IsAllRam => (SecondBankRegister & AllRam) != 0;
+
+    /// <summary>
+    ///  Gets the page of RAM at an address, or -1 for none.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The page.</returns>
+    public int PageAt(ushort address) => _slots[address >> 14];
 
     /// <summary>
     ///  Gets whether an address is in the RAM that the ULA shares.
@@ -282,14 +377,15 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
-        if (address >= PageSize && _map[address >> 14] is { } page) { page[address & (PageSize - 1)] = value; }
+        int slot = address >> 14;
+        if (_slots[slot] != NoPage && _map[slot] is { } page) { page[address & (PageSize - 1)] = value; }
     }
 
     /// <inheritdoc/>
     public byte In(ushort port)
     {
         byte value = Answer(port);
-        if (IsBankPort(port)) { SetBank(value); }
+        if (IsBankPort(port) && !_hasGateArray) { SetBank(value); }
         return value;
     }
 
@@ -309,15 +405,26 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             return (byte)(0xA0 | Keyboard.Read((byte)(port >> 8)) | (TapeInput ? 0x40 : 0));
         }
 
-        return Audio.Chip is { } chip && (port & 0xC002) == 0xC000 ? chip.Read() : Ula.ReadFloatingBus(IsShared(port));
+        if (Audio.Chip is { } chip && (port & 0xC002) == 0xC000) { return chip.Read(); }
+        if (!_hasGateArray) { return Ula.ReadFloatingBus(IsShared(port)); }
+        return (port & 0xF002) switch
+        {
+            PrinterDataPort when PrinterPort is { } printer =>
+                printer.Lines.HasFlag(PrinterLines.Busy) ? OpenBus : (byte)(OpenBus & ~PrinterBusy),
+            DiskStatusPort when Disks is { } disks => disks.Controller.ReadStatus(),
+            DiskDataPort when Disks is { } disks => disks.Controller.ReadData(),
+            _ => OpenBus
+        };
     }
 
-    private bool IsBankPort(ushort port) => Is128 && (port & 0x8002) == 0;
+    private bool IsBankPort(ushort port) =>
+        Is128 && (_hasGateArray ? (port & 0xC002) == 0x4000 : (port & 0x8002) == 0);
 
     /// <inheritdoc/>
     public void Out(ushort port, byte value)
     {
         if (IsBankPort(port)) { SetBank(value); }
+        if (_hasGateArray) { WriteGateArray(port, value); }
         if (Audio.Chip is { } chip && (port & 0x8002) == 0x8000)
         {
             if ((port & 0x4000) != 0) { chip.LatchAddress(value); }
@@ -329,17 +436,34 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Ula.Border = (byte)(value & 7);
     }
 
-    // The ULA's one pin for the tape and the loudspeaker, which with no tape reads as it is driven.
+    private void WriteGateArray(ushort port, byte value)
+    {
+        switch (port & 0xF002)
+        {
+            case PrinterDataPort:
+                _printerData = value;
+                break;
+            case SecondBankPort:
+                SetSecondBank(value);
+                break;
+            case DiskDataPort:
+                Disks?.Controller.WriteData(value);
+                break;
+        }
+    }
+
+    // The ULA's one pin for the tape and the loudspeaker, which with no tape reads as it is driven. The gate array has
+    // two, and reads 0 with no tape.
     private bool TapeInput => Cassette.IsMoving && Cassette.Mode == TapeMode.Playing
         ? Cassette.Input
-        : (UlaOutput & 0x10) != 0;
+        : !_hasGateArray && (UlaOutput & 0x10) != 0;
 
     /// <summary>
     ///  Puts the cartridge, or without one the ROM, in the Z80's space.
     /// </summary>
     internal void MapCartridge()
     {
-        _cartridge = CartridgeSlot.Cartridge?.Rom;
+        _cartridge = TakesCartridges ? CartridgeSlot.Cartridge?.Rom : null;
         CartridgeSlot.AcknowledgeReset();
         Map();
     }
@@ -354,12 +478,22 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Resets what a 128's reset line reaches: the bank register and the sound chip.
+    ///  Resets what a 128's reset line reaches: the bank registers, the sound chip, the printer port's latch and the
+    ///  disk controller.
     /// </summary>
     internal void Reset()
     {
         BankRegister = 0;
+        SecondBankRegister = 0;
+        _printerData = 0;
         Audio.Chip?.Reset();
+        if (Disks is { } disks)
+        {
+            RunMotors(on: false);
+            disks.Controller.ResetLine = true;
+            disks.Controller.ResetLine = false;
+        }
+
         Map();
     }
 
@@ -374,13 +508,52 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Map();
     }
 
+    /// <summary>
+    ///  Writes a +2A's or +3's second bank register. The lock keeps the memory as it is, and leaves the drives' motors
+    ///  and the printer's strobe.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    internal void SetSecondBank(byte value)
+    {
+        // The printer takes the character as its strobe goes low.
+        bool strobes = (SecondBankRegister & ~value & Strobe) != 0;
+        int memory = (BankRegister & Locked) != 0 ? SecondBankRegister : value;
+        SecondBankRegister = (byte)((memory & MemoryBits) | (value & (Motor | Strobe)));
+        if (strobes) { PrinterPort?.Strobe(_printerData); }
+        RunMotors((value & Motor) != 0);
+        Map();
+    }
+
+    private void RunMotors(bool on)
+    {
+        for (int drive = 0; drive < Disks?.DriveCount; drive++) { Disks.SetMotor(drive, on); }
+    }
+
     private void Map()
     {
-        int page = BankRegister & PageBits;
-        _map[0] = _cartridge ?? ((BankRegister & SecondRom) != 0 ? _rom1 : _rom);
-        _map[3] = _pages[page];
-        _shared[3] = (page & 1) != 0;
+        if (IsAllRam)
+        {
+            int[] pages = s_special[(SecondBankRegister >> 1) & 3];
+            for (int slot = 0; slot < pages.Length; slot++) { MapPage(slot, pages[slot]); }
+        }
+        else
+        {
+            _slots[0] = NoPage;
+            _shared[0] = false;
+            _map[0] = _cartridge ?? _roms[RomNumber];
+            MapPage(1, 5);
+            MapPage(2, 2);
+            MapPage(3, BankRegister & PageBits);
+        }
+
         Ula.Show((BankRegister & SecondScreen) != 0 ? _secondScreen : _screen);
+    }
+
+    private void MapPage(int slot, int page)
+    {
+        _slots[slot] = _pages[page] is null ? NoPage : page;
+        _map[slot] = _pages[page];
+        _shared[slot] = _hasGateArray ? page >= 4 : (page & 1) != 0;
     }
 
     /// <summary>
@@ -392,5 +565,8 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Audio.Tick(UlaOutput);
         if (Cassette.Mode != TapeMode.Stopped) { Cassette.Tick((UlaOutput & 0x08) != 0); }
         if (Typing.IsActive) { Typing.Tick(); }
+        if (!_hasGateArray) { return; }
+        PrinterPort?.Advance(1);
+        Disks?.Controller.Advance(1);
     }
 }

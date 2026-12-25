@@ -39,9 +39,16 @@ public sealed class SpectrumMachine
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="model"/> isn't a model.</exception>
     public SpectrumMachine(SpectrumModel model, SpectrumRoms roms)
-        : this(model, roms, model >= SpectrumModel.Spectrum128 ? SpectrumTiming.Spectrum128 : SpectrumTiming.Spectrum48K)
+        : this(model, roms, TimingOf(model))
     {
     }
+
+    private static SpectrumTiming TimingOf(SpectrumModel model) => model switch
+    {
+        SpectrumModel.Plus2A or SpectrumModel.Plus3 => SpectrumTiming.Plus3,
+        SpectrumModel.Spectrum128 or SpectrumModel.Plus2 => SpectrumTiming.Spectrum128,
+        _ => SpectrumTiming.Spectrum48K
+    };
 
     /// <summary>
     ///  Creates the machine with another timing than its model's.
@@ -93,7 +100,10 @@ public sealed class SpectrumMachine
     public void StepCycle()
     {
         ushort address = Processor.NextAddress;
-        IsHeld = Bus.Ula.HoldsClock(Processor.NextPhase, Bus.IsShared(address), (address & 1) == 0);
+        IsHeld = Bus.Ula.Timing.HasGateArray
+            ? Processor.StartsMemoryCycle && Bus.IsShared(address) && Bus.Ula.HoldsMemory(IsHeld)
+            : Bus.Ula.HoldsClock(Processor.NextPhase, Bus.IsShared(address), (address & 1) == 0);
+
         if (!IsHeld)
         {
             UpdateSignals();
@@ -341,7 +351,7 @@ public sealed class SpectrumMachine
 
     private static MemoryKind Kind(SpectrumMemoryArea area) => area switch
     {
-        SpectrumMemoryArea.Ram or (>= SpectrumMemoryArea.Page1 and <= SpectrumMemoryArea.Page7) => MemoryKind.Ram,
+        SpectrumMemoryArea.Ram or (>= SpectrumMemoryArea.Page1 and <= SpectrumMemoryArea.Page0) => MemoryKind.Ram,
         SpectrumMemoryArea.Empty => MemoryKind.None,
         _ => MemoryKind.Rom
     };

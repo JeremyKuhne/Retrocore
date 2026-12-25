@@ -22,6 +22,8 @@ public class SpectrumOracleTests
     [DataRow(SpectrumModel.Spectrum48K)]
     [DataRow(SpectrumModel.Spectrum128)]
     [DataRow(SpectrumModel.Plus2)]
+    [DataRow(SpectrumModel.Plus2A)]
+    [DataRow(SpectrumModel.Plus3)]
     public void RomMatchesMame(SpectrumModel model)
     {
         SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);
@@ -72,6 +74,8 @@ public class SpectrumOracleTests
     [DataRow(SpectrumModel.Spectrum48K)]
     [DataRow(SpectrumModel.Spectrum128)]
     [DataRow(SpectrumModel.Plus2)]
+    [DataRow(SpectrumModel.Plus2A)]
+    [DataRow(SpectrumModel.Plus3)]
     public void FirstScreenMatchesMame(SpectrumModel model)
     {
         SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);

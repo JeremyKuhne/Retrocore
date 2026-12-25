@@ -15,7 +15,7 @@ public enum SpectrumMemoryArea
     Rom,
 
     /// <summary>
-    ///  The RAM: a 128's pages 5, 2 and 0, which a 48K program has.
+    ///  The RAM: a 128's pages 5, 2 and 0 where a 48K program has them.
     /// </summary>
     Ram,
 
@@ -30,7 +30,7 @@ public enum SpectrumMemoryArea
     Cartridge,
 
     /// <summary>
-    ///  A 128's second ROM, with 48K BASIC, at <c>$0000</c>-<c>$3FFF</c>.
+    ///  A 128's second ROM, with 48K BASIC, or a +2A's or +3's, with the rest of +3 BASIC, at <c>$0000</c>-<c>$3FFF</c>.
     /// </summary>
     Rom1,
 
@@ -67,5 +67,20 @@ public enum SpectrumMemoryArea
     /// <summary>
     ///  A 128's page 7 at <c>$C000</c>, which holds the second screen.
     /// </summary>
-    Page7
+    Page7,
+
+    /// <summary>
+    ///  A +2A's or +3's page 0 at <c>$0000</c>.
+    /// </summary>
+    Page0,
+
+    /// <summary>
+    ///  A +2A's or +3's third ROM, with +3DOS, at <c>$0000</c>-<c>$3FFF</c>.
+    /// </summary>
+    Rom2,
+
+    /// <summary>
+    ///  A +2A's or +3's fourth ROM, with 48K BASIC, at <c>$0000</c>-<c>$3FFF</c>.
+    /// </summary>
+    Rom3
 }

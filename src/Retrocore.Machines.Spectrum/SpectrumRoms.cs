@@ -6,7 +6,8 @@ namespace Retrocore.Machines.Spectrum;
 
 /// <summary>
 ///  A Spectrum's ROM: 16K, with the operating system and Sinclair BASIC, or a 128's two of 16K, its menu and editor
-///  and then 48K BASIC.
+///  and then 48K BASIC, or a +2A's or +3's four, which are MAME's <c>specpl2a</c> and <c>specpls3</c> sets' two files
+///  of 32K.
 /// </summary>
 public sealed class SpectrumRoms
 {
@@ -15,6 +16,8 @@ public sealed class SpectrumRoms
     /// </summary>
     public const int RomSize = 0x4000;
 
+    private readonly ReadOnlyMemory<byte>[] _roms;
+
     /// <summary>
     ///  Creates a 16K or 48K machine's ROM set.
     /// </summary>
@@ -22,12 +25,7 @@ public sealed class SpectrumRoms
     /// <exception cref="ArgumentException">The ROM is not 16K.</exception>
     public SpectrumRoms(ReadOnlySpan<byte> rom)
     {
-        if (rom.Length != RomSize)
-        {
-            throw new ArgumentException($"A Spectrum's ROM is 16K, not {rom.Length} bytes.", nameof(rom));
-        }
-
-        Rom = rom.ToArray();
+        _roms = [Copy(rom, nameof(rom))];
     }
 
     /// <summary>
@@ -40,23 +38,39 @@ public sealed class SpectrumRoms
     /// <param name="basic">ROM 1, 16K with 48K BASIC, copied: <c>zx128_1.rom</c> or <c>zxp2_1.rom</c>.</param>
     /// <exception cref="ArgumentException">A ROM is not 16K.</exception>
     public SpectrumRoms(ReadOnlySpan<byte> editor, ReadOnlySpan<byte> basic)
-        : this(editor)
     {
-        if (basic.Length != RomSize)
-        {
-            throw new ArgumentException($"A Spectrum's ROM is 16K, not {basic.Length} bytes.", nameof(basic));
-        }
-
-        Rom1 = basic.ToArray();
+        _roms = [Copy(editor, nameof(editor)), Copy(basic, nameof(basic))];
     }
 
     /// <summary>
-    ///  Gets the ROM, or a 128's ROM 0.
+    ///  Creates a +2A's or +3's ROM set.
     /// </summary>
-    public ReadOnlyMemory<byte> Rom { get; }
+    /// <param name="editor">ROM 0, 16K with the menu and editor, copied.</param>
+    /// <param name="syntax">ROM 1, 16K with the rest of +3 BASIC, copied.</param>
+    /// <param name="dos">ROM 2, 16K with +3DOS, copied.</param>
+    /// <param name="basic">ROM 3, 16K with 48K BASIC, copied.</param>
+    /// <exception cref="ArgumentException">A ROM is not 16K.</exception>
+    public SpectrumRoms(
+        ReadOnlySpan<byte> editor,
+        ReadOnlySpan<byte> syntax,
+        ReadOnlySpan<byte> dos,
+        ReadOnlySpan<byte> basic)
+    {
+        _roms =
+        [
+            Copy(editor, nameof(editor)),
+            Copy(syntax, nameof(syntax)),
+            Copy(dos, nameof(dos)),
+            Copy(basic, nameof(basic))
+        ];
+    }
 
     /// <summary>
-    ///  Gets a 128's ROM 1, or nothing.
+    ///  Gets the ROMs, one, two or four, in the order the machine numbers them.
     /// </summary>
-    public ReadOnlyMemory<byte> Rom1 { get; }
+    public IReadOnlyList<ReadOnlyMemory<byte>> Roms => _roms;
+
+    private static ReadOnlyMemory<byte> Copy(ReadOnlySpan<byte> rom, string name) => rom.Length == RomSize
+        ? rom.ToArray()
+        : throw new ArgumentException($"A Spectrum's ROM is 16K, not {rom.Length} bytes.", name);
 }

@@ -37,8 +37,8 @@ public static class AltairDiskTiming
     public const int SectorTrueCycles = 60;
 
     /// <summary>
-    ///  How far into a sector a write's first handshake may come: 389 µs, the write clear time. It comes at the first
-    ///  byte time to end after this, counted from the write enable.
+    ///  How far into a sector a write's first handshake may come: 389 µs, the write clear time. The write circuit is
+    ///  ready for a byte every <see cref="ByteCycles"/> from the write enable, and asks for none before this.
     /// </summary>
     public const int WriteClearCycles = 778;
 

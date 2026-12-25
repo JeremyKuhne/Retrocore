@@ -293,8 +293,8 @@ public sealed class AltairDiskTests
 
     /// <summary>
     ///  With the index verified, the position follows the head's status alone: it goes while a step or a load settles
-    ///  and comes back mid-sector. Selecting the same drive again changes nothing, and selecting another, or
-    ///  deselecting, waits for the index again.
+    ///  and comes back mid-sector. Selecting the same drive again changes nothing. Selecting another in its place
+    ///  only disables the controller, and one selected after that waits for the index again.
     /// </summary>
     [TestMethod]
     public void TheSectorPositionFollowsTheHeadOnceTheIndexIsVerified()
@@ -321,6 +321,9 @@ public sealed class AltairDiskTests
 
         machine.Bus.Out(Status, 1);
         Drives(machine)[0].HeadLoaded.Should().BeFalse("selecting another drive unloads the head");
+        machine.Bus.In(Status).Should().Be(0xFF, "the first drive's letting go disables the controller");
+        machine.Bus.Out(Status, 1);
+        machine.Bus.In(Status).Should().NotBe(0xFF, "with none selected, the drive is");
         machine.Bus.Out(Control, 0x04);
         ulong settled = machine.Processor.CycleCount + AltairDiskTiming.HeadLoadCycles;
         RunTo(machine, NextRevolution(settled) - 1);
@@ -734,9 +737,9 @@ public sealed class AltairDiskTests
     }
 
     /// <summary>
-    ///  A write runs to the next sector's start: ENWD asks for each byte a byte time apart, from the first byte time to
-    ///  end after 389 µs, counted from the write enable; the 137 bytes taken become the sector, and the disk is changed.
-    ///  Head movement waits for the trim erase, 475 µs into the next sector.
+    ///  A write runs to the next sector's start: ENWD asks for each byte a byte time apart, at times that run from
+    ///  the write enable, but not in the sector's first 389 µs; the 137 bytes taken become the sector, and the disk is
+    ///  changed. Head movement waits for the trim erase, 475 µs into the next sector.
     /// </summary>
     [TestMethod]
     public void WritingTakesAByteEachHandshake()
@@ -827,7 +830,7 @@ public sealed class AltairDiskTests
         ulong start = NextSector(machine.Processor.CycleCount);
         int sector = (int)(start / AltairDiskTiming.SectorCycles % AltairDisk.SectorsPerTrack);
 
-        // Enabled as byte 40 begins, the write takes its first byte 127 cycles later, where byte 42 begins.
+        // Enabled as byte 40 begins, the write takes its first byte 127 cycles later, just before byte 42 begins.
         RunTo(machine, start + AltairDiskTiming.DataCycles + (40 * AltairDiskTiming.ByteCycles));
         machine.Bus.Out(Control, 0x80);
         machine.Bus.Out(Data, 0x55);

@@ -17,8 +17,8 @@ namespace Retrocore.Machines.Altair;
 ///   NRDA (new read data available); bits 3 and 4 read 0 while a drive is selected. Port $09 commands the drive when
 ///   written (bit 0 step in, 1 step out, 2 load the head, 3 unload it, 4 and 5 enable and disable interrupts, 6 lower
 ///   the head current, 7 start a write) and reads the sector position: bits 1-5 the sector under the head, bit 0 low
-///   for Sector True, bits 6 and 7 set, or $FF until the head is loaded and settled. Port $0A reads a sector's bytes
-///   and takes those to write. With no drive selected the status and position read $FF.
+///   for Sector True, bits 6 and 7 set, or $FF until the head is settled and the index verified. Port $0A reads a
+///   sector's bytes and takes those to write. With no drive selected the status and position read $FF.
 ///  </para>
 ///  <para>
 ///   The disk turns all the time, a sector every <see cref="AltairDiskTiming.SectorCycles"/>, so the controller works
@@ -41,6 +41,11 @@ namespace Retrocore.Machines.Altair;
 ///   start, which the 8080's next interrupt acknowledge clears. Its request is taken as jumpered to the bus's INT line;
 ///   the board's other choice is the vectored interrupt line VI7. The bus's power-on clear alone resets the
 ///   controller, so RESET and CLR leave it as it is.
+///  </para>
+///  <para>
+///   Selecting another drive without deselecting first only disables the controller. The new address makes the old
+///   drive let go of the bus's drive power line, and that clears the board's enable flip-flop, which the select has
+///   no time left to set again. MITS's software deselects first.
 ///  </para>
 ///  <para>
 ///   All this is from the schematics of the controller's boards 1 and 2 in MITS's <i>Altair Floppy Disk
@@ -152,7 +157,8 @@ public sealed class AltairDiskController
     public AltairDiskDrive? Selected => _selected;
 
     /// <summary>
-    ///  Gets whether the controller's sector interrupts are enabled. Selecting or deselecting a drive disables them.
+    ///  Gets whether the controller's sector interrupts are enabled. Letting go of the selected drive, by any
+    ///  select but its own, disables them.
     /// </summary>
     public bool InterruptEnabled { get; private set; }
 
@@ -432,8 +438,11 @@ public sealed class AltairDiskController
         int number = value & 0x0F;
         AltairDiskDrive? drive = number < _drives.Length ? _drives[number] : null;
         if (drive == _selected && drive is not null) { return; }
+        bool selected = _selected is not null;
         Deselect();
-        if (drive?.Disk is null) { return; }
+
+        // A drive selected in another's place finds the controller disabled by the other's letting go.
+        if (selected || drive?.Disk is null) { return; }
         _selected = drive;
     }
 

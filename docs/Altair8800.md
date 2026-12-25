@@ -67,19 +67,20 @@ Timing paper agrees on the byte timing that MITS's read loops rely on:
   reads shifted, its bytes that many 4 µs bit times later, and a blank sector gives no bytes at all.
 - **Writing.** A write lasts from its write enable to the next sector's start, wherever in the sector it is enabled. It
   writes zeros until the 8080 sends a byte, and from then the data port's value each byte time, new or not. ENWD asks
-  for each byte from the first byte time to end after 389 µs, counted from the write enable, and the byte is taken 28 µs
-  later. The first 137 become the sector; a write enabled past the start of the data leaves the bytes before it. The
-  drive's trim erase goes on for 475 µs into the next sector, holding off head movement, and an unloaded head stays down
-  until it ends, though the status shows it unloaded at once. A write-protected disk keeps its sectors, as the
-  drive would refuse to write, and a disk taken out during a write keeps the bytes written so far.
+  for a byte every 32 µs, at times that run from the write enable, but not in a sector's first 389 µs, and the byte is
+  taken 28 µs later. The first 137 become the sector; a write enabled past the start of the data leaves the bytes
+  before it. The drive's trim erase goes on for 475 µs into the next sector, holding off head movement, and an unloaded
+  head stays down until it ends, though the status shows it unloaded at once. A write-protected disk keeps its sectors,
+  as the drive would refuse to write, and a disk taken out during a write keeps the bytes written so far.
 - **The head.** A step holds off further steps for 10.5 ms, when track 0 follows it, allows one for 1 ms, then holds
   them off while the head settles, until 43.5 ms. A head loaded, or stepped, is settled 50 ms later.
 - **The sector position** shows while the head is loaded and settled, but after a drive is selected only from the first
   sector 0 to begin so, up to a revolution (167 ms) later: the board waits for the index hole to set its sector counter.
 - **Selecting** a drive with no disk leaves the controller disabled, its status and position reading `$FF`.
-  Selecting another drive unloads the head and disables the controller's interrupts; selecting the same one again
-  changes nothing. Status bit 5 shows the 8080's INTE, as the controller reads it from the bus. RESET and CLR leave the
-  controller as it is, since only the bus's power-on clear resets it.
+  Selecting another drive without deselecting first also leaves it disabled, by the schematics: the first drive's
+  letting go clears the enable. MITS's BASIC and DOS and the CP/M BIOSes all deselect first. Selecting the same drive
+  again changes nothing. Status bit 5 shows the 8080's INTE, as the controller reads it from the bus. RESET and CLR
+  leave the controller as it is, since only the bus's power-on clear resets it.
 - **Interrupts.** With its interrupts enabled (control bit 4; bit 5 disables them) the controller requests one at each
   sector's start, whether or not the head is loaded, until the 8080 acknowledges an interrupt. A jumper takes the
   request to the bus's INT line or to the vectored line VI7; here it is on INT.
@@ -123,7 +124,7 @@ the 16 switches on the bus, so it moves the program counter, and EXAMINE NEXT a 
 at the address shown. All but RUN and STOP need a stopped CPU, and a halted one answers only an interrupt or RESET. The
 debugger's run, stop, step and RESET stand apart from the panel's. PROTECT is not modeled, so its switch and light do
 nothing, and the CPU runs at power-on, though a real panel's flip-flop comes up either way. RESET leaves a stopped CPU
-stopped, and CLR resets the interface boards alone.
+stopped, and CLR resets the interface boards alone, but for the 88-DCDD.
 
 The panel is shown as [the IMSAI's](Imsai8080.md#the-front-panel) is, in VS Code and in Retrocore Desktop, with the layout
 that the drawing on the *Altair 8800 Assembly Manual*'s cover and its Display/Control Board give. Its WO light is the

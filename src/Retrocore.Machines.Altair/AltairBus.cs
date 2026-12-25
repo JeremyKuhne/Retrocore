@@ -270,7 +270,7 @@ public sealed class AltairBus : IS100Bus
     }
 
     /// <summary>
-    ///  RESET: resets the boards and the front panel.
+    ///  RESET: resets the boards other than the 88-DCDD, and the front panel.
     /// </summary>
     internal void Reset()
     {

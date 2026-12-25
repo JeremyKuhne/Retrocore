@@ -19,6 +19,12 @@ namespace Retrocore.Desktop;
 ///   a tube's spot grows with its current. No document gives the spot's size on these machines' monitors, so how dark it
 ///   gets is chosen by eye.
 ///  </para>
+///  <para>
+///   A tube's mask is drawn last, over the scan lines, as it is what the beam lands on. Each pixel shows more of one or two of
+///   red, green and blue and less of the rest, in turn across a triad (<see cref="PictureMaskShape"/>), so that a
+///   triad's light is the picture's, in color and brightness. A bright color has no room for more, so there the mask is
+///   fainter, and white is a little dimmer. How strong it is is by eye too.
+///  </para>
 /// </remarks>
 internal static class PictureShaders
 {
@@ -113,24 +119,27 @@ internal static class PictureShaders
     ///  Gets the shader for a picture.
     /// </summary>
     /// <param name="enlarged">Whether each dot is a pixel or more, both ways.</param>
+    /// <param name="lines">Whether it shows its scan lines.</param>
+    /// <param name="mask">Whether it shows a tube's mask.</param>
     /// <returns>The shader.</returns>
-    internal static string Plain(bool enlarged) => (enlarged ? PictureEnlarged : PictureReduced) + """
-        half4 main(float2 at) { return half4(value(picture(at)), 1); }
+    internal static string Of(bool enlarged, bool lines, bool mask) =>
+        (enlarged ? PictureEnlarged : PictureReduced) + (lines ? ScanLines : "") + (mask ? Mask : "") + $$"""
+        half4 main(float2 at) {
+            float3 color = float3(picture(at));
+            {{(lines ? "color = scanned(color, at);" : "")}}
+            {{(mask ? "color = masked(color, at);" : "")}}
+            return half4(value(half3(color)), 1);
+        }
         """;
 
-    /// <summary>
-    ///  Gets the shader for a picture with its scan lines.
-    /// </summary>
-    /// <param name="enlarged">Whether each dot is a pixel or more, both ways.</param>
-    /// <returns>The shader.</returns>
-    internal static string ScanLines(bool enlarged) => (enlarged ? PictureEnlarged : PictureReduced) + """
+    // The light of a picture with its scan lines.
+    private const string ScanLines = """
         uniform float linesPerPixel;
 
         const float DarkDepth = 0.8;
         const float BrightDepth = 0.3;
 
-        half4 main(float2 at) {
-            float3 color = float3(picture(at));
+        float3 scanned(float3 color, float2 at) {
             float brightest = max(color.r, max(color.g, color.b));
             float depth = mix(DarkDepth, BrightDepth, sqrt(brightest));
 
@@ -145,7 +154,36 @@ internal static class PictureShaders
             // and bright ones stay apart.
             float whole = 1 / (1 - 0.375 * depth);
             float gain = mix(whole, 1, pow(brightest, 4));
-            return half4(value(half3(min(color * gain * (1 - depth * dark), 1))), 1);
+            return min(color * gain * (1 - depth * dark), 1);
         }
+
+        """;
+
+    // The light of a picture through a tube's mask.
+    private const string Mask = """
+        // The pixels to a triad, the pixels to a row of phosphors, and how far along every other row is.
+        uniform float3 mask;
+
+        // How far the wave below goes under and over its mean on whole pixels.
+        uniform float2 reach;
+
+        const float DarkMask = 0.7;
+        const float BrightMask = 0.15;
+
+        float3 masked(float3 color, float2 at) {
+            float2 pixel = floor(at);
+            float along = pixel.x + mod(floor(pixel.y / mask.y), 2) * mask.z;
+
+            // Over a triad's pixels each phosphor's wave adds up to nothing, so what it takes from one it gives another.
+            float3 wave = cos(6.2831853 * (along / mask.x - float3(-1, 0, 1) / 3));
+            float brightest = max(color.r, max(color.g, color.b));
+            float over = reach.y / reach.x;
+            float depth = mix(DarkMask, BrightMask / over, brightest);
+
+            // Dimmed only as far as the phosphor that is given most would go over full, so the brighter of two of one hue is never dimmer.
+            float room = min(1, 1 / max(brightest * (1 + depth * over), 0.0001));
+            return clamp(color * room * (1 + wave * depth / reach.x), 0, 1);
+        }
+
         """;
 }

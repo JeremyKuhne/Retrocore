@@ -269,6 +269,15 @@ public sealed class MemoryMapTests
             .Contain("section BSS ends at $1000F, past the 64K segment");
 
         Write("retrocore.json", """
+            { "sdk": "1", "name": "maps", "cpu": "8088", "sources": ["main.s"], "entry": "Far",
+              "targets": { "t": { "machine": "ibmpc", "environment": "bare" } } }
+            """);
+
+        Write("main.s", "Far = $10100\n    ret\n");
+        Error(() => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"))).Should()
+            .Contain("the entry 'Far' is not an address the sources define");
+
+        Write("retrocore.json", """
             { "sdk": "1", "name": "maps", "cpu": "6502", "sources": ["main.s"],
               "targets": { "t": { "machine": "pet4032", "environment": "bare", "memoryMap": { "segment": "$1000" } } } }
             """);
@@ -368,7 +377,8 @@ public sealed class MemoryMapTests
         Dictionary<string, int> counts = new()
         {
             // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2,
-            // the TI-99/4A without the memory expansion and with it, and the Apple IIgs.
+            // the TI-99/4A without the memory expansion and with it, the Apple IIgs, the IBM PC,
+            // and the Tandy 1000 at 2 sizes.
             ["bare"] = 20,
 
             // The Apple-1 at 4 sizes.

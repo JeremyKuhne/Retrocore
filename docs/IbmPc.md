@@ -44,13 +44,12 @@ A program or source file, with `.cpu I8086` in it, goes in RAM at `$10000` unles
 
 A project's target can be the PC: `"cpu": "8088"`, `"machine": "ibmpc"` and `"environment": "bare"`. The program has one
 64K segment for its code, data and stack, as a `.COM` program has under MS-DOS, so it is assembled at offsets from `$0100`
-and its labels are what the instructions use. The memory map puts the segment at `$1000`, above what Cassette BASIC
-uses, so the PC needs 128K. With less, the target's `memoryMap` can give a lower `segment`, such as `$0800` for a PC of
-96K.
+and its labels are what the instructions use. The memory map puts the segment at `$1000`, on the second 64K, so the PC
+needs 128K. With less, the target's `memoryMap` can give a lower `segment`, such as `$0800` for a PC of 96K.
 
-The launch lets the BIOS finish what it is doing, loads the program, and starts it at its entry with CS, DS, ES and SS
-all its segment, SP `$FFFE` and interrupts on. `<machine.inc>` names the BIOS's services and data, the CGA and the chips
-a program uses most ([the SDK's headers](../sdk/1/README.md#the-headers)). A program ends by looping, or with `INT
+The launch lets the BIOS finish any hardware interrupt it is handling, loads the program, and starts it at its
+entry with CS, DS, ES and SS all its segment, SP `$FFFE` and interrupts on. `<machine.inc>` names the BIOS's services
+and data, the CGA and the chips a program uses most ([the SDK's headers](../sdk/1/README.md#the-headers)). A program ends by looping, or with `INT
 INT_BOOTSTRAP`.
 
 ```asm

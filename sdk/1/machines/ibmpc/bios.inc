@@ -2,11 +2,11 @@
 ;; The IBM PC's BIOS services, its data, and the color/graphics adapter, which its compatibles have too
 ;;
 ;; The machine headers of the IBM PC and the Tandy 1000 include it. A service is called by its interrupt, as
-;; `INT INT_VIDEO`, with its function in AH, and keeps the registers it does not return something in, but for what each
-;; says. Names of locations in the BIOS's data are addresses from 0: a program reaches them with 0 in a segment
-;; register, as `MOV AL,[VideoMode]` after an `ES` prefix with ES 0.
+;; `INT INT_VIDEO`, with its function in AH. It keeps every register but those it returns something in and those its
+;; own comment names. Names of locations in the BIOS's data are addresses from 0: a program reaches them with 0 in a
+;; segment register, as `MOV AL,[VideoMode]` after an `ES` prefix with ES 0.
 
-; The interrupts the hardware makes, whose vectors a program can point at routines of its own.
+; The interrupts of the keyboard and the timer, whose vectors a program can point at routines of its own.
 
 ;; The interrupt the BIOS makes itself when the Print Screen key is pressed, which prints the screen.
 INT_PRINT_SCREEN = $05
@@ -103,8 +103,8 @@ VIDEO_WRITE_DOT = $0C
 VIDEO_READ_DOT = $0D
 
 ;; Writes the character in AL at the cursor and moves it on, scrolling at the bottom, in the color in BL in a graphics
-;; mode. It takes the bell, a backspace, a line feed and a carriage return as what they do. BH is 0 for the first page,
-;; which the PC's first BIOS needs.
+;; mode. It takes the bell, a backspace, a line feed and a carriage return as what they do. BH is the page, 0 for
+;; the first.
 VIDEO_TELETYPE = $0E
 
 ;; Returns the video mode in AL, the columns in AH and the page shown in BH.
@@ -156,6 +156,7 @@ CLOCK_SET = $01
 
 ;; A word of what the machine has: bit 0 for diskette drives, one more than bits 6 and 7 of them, and the video mode it
 ;; started in at bits 4 and 5.
+;; Also: EQUIP_FLAG (PCTR83)
 EquipmentFlags = $0410
 
 ;; A word, the RAM in kilobytes that programs can have.
@@ -188,6 +189,7 @@ VideoMode = $0449
 VideoColumns = $044A
 
 ;; Eight words, the cursor's place on each page, the column and then the row.
+;; Also: CURSOR_POSN (PCTR83)
 CursorPositions = $0450
 
 ;; The page shown.

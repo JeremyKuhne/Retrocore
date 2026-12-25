@@ -1665,6 +1665,8 @@ public sealed class ProjectLaunchTests
                 call Store
             Loop:
                 jmps Loop
+            ;; Stores a value.
+            ;; Out: Value = the value
             Store:
                 mov  BYTE [Value],INT_VIDEO
                 ret
@@ -1690,7 +1692,7 @@ public sealed class ProjectLaunchTests
             client.Request("setBreakpoints", new JsonObject
             {
                 ["source"] = new JsonObject { ["path"] = main },
-                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 11 })
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 13 })
             });
 
             client.Request("configurationDone", []);
@@ -1703,8 +1705,49 @@ public sealed class ProjectLaunchTests
             JsonNode? frame = client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["stackFrames"]?[1];
             ((int?)frame?["line"]).Should().Be(6, "the caller's frame is at its line");
 
+            JsonNode? frames = client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["stackFrames"];
+            int? id = (int?)frames?[0]?["id"];
+            JsonNode? scopes = client.Request("scopes", new JsonObject { ["frameId"] = id })["scopes"];
+            JsonNode? scope = (scopes as JsonArray)?.FirstOrDefault(scope => (string?)scope?["name"] == "Store: Stores a value.");
+            int? reference = (int?)scope?["variablesReference"];
+            JsonObject values = client.Request("variables", new JsonObject { ["variablesReference"] = reference });
+            values.ToJsonString().Should().Contain("$10 ", "a label in the segment shows its byte there");
+
             string? Evaluate(string expression) =>
                 client.Request("evaluate", new JsonObject { ["expression"] = expression }).String("result");
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch that gives the machine less RAM than the target its build was checked for doesn't start a program whose
+    ///  stack would have none.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="kilobytes">The launch's RAM.</param>
+    [TestMethod]
+    [DataRow("ibmpc", 96)]
+    [DataRow("tandy1000", 128)]
+    public void An8088sLaunchHasRamForItsSegment(string machine, int kilobytes)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "pc", "cpu": "8088", "sources": ["main.s"],
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare" } } }
+            """);
+
+        Write("main.s", "    ret\n");
+        string roms = machine == "ibmpc" ? PcDebugTargetTests.RomFolder() : Tandy1000DebugTargetTests.RomFolder();
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = Launch("t");
+            launch["romDirectory"] = roms;
+            launch["ramKilobytes"] = kilobytes;
+            client.Fails("launch", launch).Should().Contain("The program has the 64K of segment $1000, which ends past");
         }
         finally
         {

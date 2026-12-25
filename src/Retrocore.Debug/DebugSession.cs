@@ -2430,9 +2430,11 @@ internal sealed partial class DebugSession
         // The modules that spell the name as it is given come first, as in DebugInfo.Resolve.
         foreach (IDebugModule module in _debug.Modules.OrderByDescending(module => module.Spells(name)))
         {
-            if (module.TryResolve(name, out long address) && address is >= 0 and <= 0xFFFF)
+            if (module.TryResolve(name, out long address)
+                && address >= 0
+                && address <= processor.InstructionSet.AddressMask)
             {
-                return $"${processor.Peek((ushort)address):X2}";
+                return $"${processor.Peek((uint)address):X2}";
             }
         }
 

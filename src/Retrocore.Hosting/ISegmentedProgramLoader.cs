@@ -22,5 +22,6 @@ internal interface ISegmentedProgramLoader
     /// </summary>
     /// <param name="segment">The segment.</param>
     /// <param name="entry">The entry's offset in the segment.</param>
+    /// <exception cref="ArgumentException">The segment's 64K ends past the machine's RAM for programs.</exception>
     void Enter(ushort segment, ushort entry);
 }

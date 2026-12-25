@@ -1,5 +1,5 @@
 {
-  "description": "An IBM PC with 128K or more, its program's 64K segment above what Cassette BASIC uses.",
+  "description": "An IBM PC with 128K or more, its program's 64K segment on the second 64K.",
   "segment": "$1000",
   "load": "$0100",
   "free": [

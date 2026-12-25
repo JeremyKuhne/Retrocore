@@ -46,17 +46,29 @@ internal static class I8086ProgramStart
     /// <summary>
     ///  Gets the registers a program starts with (<see cref="ISegmentedProgramLoader.Enter"/>).
     /// </summary>
+    /// <param name="kilobytes">The RAM that the machine has for programs.</param>
     /// <param name="segment">The segment.</param>
     /// <param name="entry">The entry's offset in the segment.</param>
     /// <returns>The registers, those but the segments, <c>SP</c> and <c>IP</c> 0.</returns>
-    internal static I8086Registers Registers(ushort segment, ushort entry) => new()
+    /// <exception cref="ArgumentException">The segment's 64K ends past the RAM.</exception>
+    internal static I8086Registers Registers(int kilobytes, ushort segment, ushort entry)
     {
-        CS = segment,
-        DS = segment,
-        ES = segment,
-        SS = segment,
-        SP = StackPointer,
-        IP = entry,
-        Flags = I8086Flags.InterruptEnable
-    };
+        // A launch can give the machine less RAM than the target its build was checked for.
+        if ((segment * 16) + 0x1_0000 > kilobytes * 1024)
+        {
+            throw new ArgumentException(
+                $"The program has the 64K of segment ${segment:X4}, which ends past the {kilobytes}K of RAM that the machine has for programs.");
+        }
+
+        return new()
+        {
+            CS = segment,
+            DS = segment,
+            ES = segment,
+            SS = segment,
+            SP = StackPointer,
+            IP = entry,
+            Flags = I8086Flags.InterruptEnable
+        };
+    }
 }

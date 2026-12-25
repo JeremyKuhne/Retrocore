@@ -214,7 +214,7 @@ internal sealed partial class PcDebugTarget : MachineDebugTarget<I8086Stepper<Pc
     /// <inheritdoc/>
     public void Enter(ushort segment, ushort entry)
     {
-        _machine.Processor.Registers = I8086ProgramStart.Registers(segment, entry);
+        _machine.Processor.Registers = I8086ProgramStart.Registers(_machine.Bus.Ram.Length / 1024, segment, entry);
         Stepper.Forget();
     }
 

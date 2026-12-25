@@ -161,7 +161,7 @@ an error.
 ```
 
 - **`load`** is where the program loads, in free RAM: the launch's own load address at a machine's default RAM, so a
-  bare build loads where a `source` launch would.
+  bare build loads where a `source` launch would. On the 8088 it is an offset in the map's `segment`.
 - **`free`** and **`reserved`** account for every address from `$0100` once. Each reserved area says why, as a phrase
   that follows "overlaps". One a program may write, as it writes the stack, the screen, colour RAM and the I/O chips,
   is marked `"writable": true`; the build still keeps the program's sections out of it. An area that mixes them with the
@@ -170,8 +170,8 @@ an error.
   that touch count as one. A map for a CPU with no zero page, the Z80's, the TMS 9900's, the 8088's and the 6809's (whose direct
   page is wherever DP puts it), leaves it out, and its `free` and `reserved` account for every address from `$0000`, so a section in the first page is checked as any other is.
 - **`segment`**, on the 8088 alone, is the segment the program runs in: the other addresses are offsets in it, and its
-  64K holds the code, the data and the stack. All of it must be RAM that the target has, below what the Tandy 1000's
-  screen takes.
+  64K holds the code, the data and the stack. All of it must be RAM that the target has, below the 16K that the Tandy
+  1000's screen starts with. Its two modes of 32K need the 16K below that too, which nothing checks.
 
 **The build.** With no `linkerConfiguration`, a target links by one made from its map, which `retrocore build` and a
 `project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the map's

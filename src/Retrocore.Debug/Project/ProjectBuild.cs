@@ -137,7 +137,7 @@ internal static partial class ProjectBuild
         if (target.Project.Entry is { } label && target.BasicEntry is null)
         {
             // An entry that names a file is a BASIC source this target does not have, rather than a label.
-            entry = result.Symbols.TryGetValue(label, out long value) && value >= 0 && value < Top(target)
+            entry = result.Symbols.TryGetValue(label, out long value) && value >= 0 && value < (map?.Segment is null ? Top(target) : 0x1_0000)
                 ? (int)value
                 : File.Exists(Path.GetFullPath(label, target.Project.Directory))
                     ? throw new ProjectException(

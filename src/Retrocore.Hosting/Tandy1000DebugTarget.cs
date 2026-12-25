@@ -223,7 +223,9 @@ internal sealed partial class Tandy1000DebugTarget
     /// <inheritdoc/>
     public void Enter(ushort segment, ushort entry)
     {
-        _machine.Processor.Registers = I8086ProgramStart.Registers(segment, entry);
+        // The BIOS keeps the last 16K for the screen.
+        int kilobytes = ((_machine.Bus.Ram.Length + Tandy1000Bus.SharedSize) / 1024) - 16;
+        _machine.Processor.Registers = I8086ProgramStart.Registers(kilobytes, segment, entry);
         Stepper.Forget();
     }
 

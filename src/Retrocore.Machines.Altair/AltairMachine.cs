@@ -39,10 +39,6 @@ public sealed class AltairMachine
         Bus = new(configuration, Roms);
         Processor = new(Bus, I8080Variant.I8080);
         Bus.InterruptEnable = () => Processor.InterruptEnable;
-        List<IDevice> devices = [];
-        if (Bus.Disk is { } disk) { devices.AddRange(disk.Drives); }
-        if (Bus.Cassette is { } cassette) { devices.Add(cassette); }
-        Devices = devices;
     }
 
     /// <summary>
@@ -81,7 +77,12 @@ public sealed class AltairMachine
     public S100PanelLights Lights => FrontPanel.Lights(Processor);
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices =>
+    [
+        .. Bus.Disk?.Drives ?? [],
+        .. Bus.Cassette is { } cassette ? (IDevice[])[cassette] : [],
+        .. Bus.Printer is { } printer ? (IDevice[])[printer.Device] : []
+    ];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;
@@ -97,7 +98,7 @@ public sealed class AltairMachine
     }
 
     /// <summary>
-    ///  CLR, as the front panel's switch: the interface boards reset, and the CPU does not.
+    ///  CLR, as the front panel's switch: the interface boards that take it reset, and the CPU does not.
     /// </summary>
     public void ExternalClear() => Bus.ExternalClear();
 

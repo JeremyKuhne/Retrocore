@@ -1348,6 +1348,9 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `fastCassette`: run as fast as possible while a tape plays or records (on by default);
 - `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
 - `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
+- `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings, and
+  `printerLineFeeds`, `computer` for CP/M ([Printing](../docs/Altair8800.md#printing));
+  `linePrinter` fits the interface alone;
 - `command`: a command typed at CP/M's first prompt, such as a program's name;
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
   controller) and `mbl` (the multi-boot loader at `$FE00`);

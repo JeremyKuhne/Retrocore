@@ -132,6 +132,13 @@ internal static class MachineCatalog
         new("16.5 to the inch", 16.5, "132 characters on a line, all that the printer holds"),
     ], 10) { NeedsPrinter = true, OnlyPrinter = "centronics779" };
 
+    // Only an Altair has this one, whose software doesn't agree on it.
+    private static readonly MachineChoice s_printerLineFeeds = new("printerLineFeeds", "Line feeds",
+    [
+        new("From the printer", "printer", "The printer feeds the paper after each return, as Altair BASIC needs"),
+        new("From the computer", "computer", "As CP/M needs, which sends a line feed after each return"),
+    ], "printer") { NeedsPrinter = true };
+
     private static readonly MachineChoice[] s_printerSettings = [s_printerSpeed, s_printerLayout, s_printerDensity];
 
     // What a machine's port can have at the end of its cable, and how that prints.
@@ -165,6 +172,12 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice[] s_lifPrinting = Printing("No printer on the LIF", "On the LIF's cable");
 
+    private static readonly MachineChoice[] s_c700Printing =
+    [
+        .. Printing("No 88-C700 printer interface", "On the 88-C700's cable, with the board; Altair BASIC's printer C"),
+        s_printerLineFeeds,
+    ];
+
     private static readonly MachineChoice[] s_serialBusPrinting =
     [
         new("printer", "Printer",
@@ -178,7 +191,8 @@ internal static class MachineCatalog
         s_printerLayout,
     ];
 
-    // The settings that take out a board which a printer's port is on: a TI-99/4A's RS232 card and an IMSAI's LIF.
+    // The settings that take out a board which a printer's port is on: a TI-99/4A's RS232 card, an IMSAI's LIF and
+    // an Altair's 88-C700.
     private static readonly string[] s_printerBoards = ["rs232Card", "linePrinter"];
 
     private static MachineChoice[] Printing(string none, string port) =>
@@ -872,6 +886,7 @@ internal static class MachineCatalog
                     new("None", Value: false),
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
+                .. s_c700Printing,
             ]),
         new("imsai", "IMSAI 8080", "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
             Options(("machine", "imsai")),
@@ -1592,7 +1607,7 @@ internal static class MachineCatalog
         {
             changed.Remove(FormerImageWriter);
             changed["printer"] = Node(value);
-            foreach (MachineChoice setting in s_printerSettings)
+            foreach (MachineChoice setting in s_printerSettings.Append(s_printerLineFeeds))
             {
                 // A Grappler+'s own printer keeps them.
                 if (!IsForPrinter(setting, changed)) { changed.Remove(setting.Option); }

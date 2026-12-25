@@ -381,6 +381,18 @@ const printerSettings: MachineChoice[] = [
     }
 ];
 
+// Only an Altair has this one, whose software doesn't agree on it.
+const printerLineFeeds: MachineChoice = {
+    option: "printerLineFeeds",
+    label: "Line feeds",
+    values: [
+        { label: "From the printer", detail: "The printer feeds the paper after each return, as Altair BASIC needs", value: "printer" },
+        { label: "From the computer", detail: "As CP/M needs, which sends a line feed after each return", value: "computer" }
+    ],
+    default: "printer",
+    needs: "printer"
+};
+
 const printing = [printerOn("What is printed goes to a file as it is", "On the parallel port"), ...printerSettings];
 const serialPrinting = [printerOn("Nothing on the serial port but its file or terminal", "On the serial port, through a serial interface"), ...printerSettings];
 
@@ -407,6 +419,11 @@ const macPrinting: MachineChoice[] = [
 
 const cardPrinting = [printerOn("Nothing on the card's serial ports but their files", "On the RS232 card's first port, through a serial interface, with the card"), ...printerSettings];
 const lifPrinting = [printerOn("No printer on the LIF", "On the LIF's cable"), ...printerSettings];
+const c700Printing = [
+    printerOn("No 88-C700 printer interface", "On the 88-C700's cable, with the board; Altair BASIC's printer C"),
+    ...printerSettings,
+    printerLineFeeds
+];
 const serialBusPrinting: MachineChoice[] = [
     {
         option: "printer",
@@ -2094,7 +2111,8 @@ export const machines: readonly Machine[] = [
                     { label: "88-DCDD", detail: "Four 8-inch drives, with DBL at $FF00 to boot drive 0", value: true }
                 ],
                 default: false
-            }
+            },
+            ...c700Printing
         ]
     },
     // The IMSAI has no ROM either: it runs empty RAM, IMSAI's software, a launched source or program, or a disk.
@@ -2784,7 +2802,7 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         dropImplied(changed, model1Expansion(true));
         dropImplied(changed, model1Ram(48));
     }
-    for (const setting of printerSettings) {
+    for (const setting of [...printerSettings, printerLineFeeds]) {
         if (!isForPrinter(setting, changed)) delete changed[setting.option];
     }
     if (!rom) dropImplied(changed, choice);

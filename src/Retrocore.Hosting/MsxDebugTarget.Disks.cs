@@ -15,19 +15,24 @@ internal sealed partial class MsxDebugTarget
 
     /// <summary>
     ///  Gets the emulated seconds the ROMs take to be ready for a program: to BASIC's prompt, or with the disk interface
-    ///  to its question for the date. The NMS 8250's clock has the date, so BASIC doesn't ask.
+    ///  to its question for the date. An MSX2's clock has the date, so BASIC doesn't ask.
     /// </summary>
-    internal double StartupSeconds => IsNms ? 12 : _machine.Bus.DiskInterface is null ? 6 : 10;
+    internal double StartupSeconds => _machine.Bus.Model switch
+    {
+        MsxModel.Nms8250 => 12,
+        MsxModel.FsA1wx => 20,
+        _ => _machine.Bus.DiskInterface is null ? 6 : 10
+    };
 
     // The disk interface that the launch's diskController or disks ask for, or null.
-    private static MsxDiskInterface? DiskInterface(JsonObject args, MsxModel model, string?[] disks)
+    private static IMsxDiskInterface? DiskInterface(JsonObject args, MsxModel model, string?[] disks)
     {
         bool given = disks.Any(disk => disk is not null);
         bool fitted;
         try
         {
             // A place with no disk in it, as a disk that is gone leaves, still has its drive.
-            fitted = args.Bool("diskController") ?? (model == MsxModel.Nms8250 || disks.Length != 0);
+            fitted = args.Bool("diskController") ?? (model != MsxModel.Svi728 || disks.Length != 0);
         }
         catch (ArgumentException)
         {
@@ -50,11 +55,15 @@ internal sealed partial class MsxDebugTarget
             }
         }
 
-        if (model == MsxModel.Nms8250)
+        if (model != MsxModel.Svi728)
         {
+            (string name, string rom, string set) = model == MsxModel.Nms8250
+                ? ("NMS 8250's disk drives need", NmsDiskRomName, NmsSetName)
+                : ("FS-A1WX's disk drive needs", WxDiskRomName, WxSetName);
+
             throw new MissingRomsException(
-                $"The NMS 8250's disk drives need their ROM, {NmsDiskRomName} of MAME's {NmsSetName} set, with its other "
-                    + "ROMs; diskController false leaves the drives out.");
+                $"The {name} the interface's ROM, {rom} of MAME's {set} set, with its other ROMs; diskController false "
+                    + "leaves the interface out.");
         }
 
         throw new MissingRomsException(
@@ -62,16 +71,20 @@ internal sealed partial class MsxDebugTarget
                 + $"put {DiskRomName}, or a folder {DiskSetName} that has it, in romDirectory's folder or {RomVariable}'s.");
     }
 
-    private static MsxDiskInterface? LoadDiskInterface(string folder, MsxModel model)
+    private static IMsxDiskInterface? LoadDiskInterface(string folder, MsxModel model)
     {
-        string path = model == MsxModel.Nms8250
-            ? Chip(folder, NmsSetName, NmsDiskRomName)
-            : Chip(folder, DiskSetName, DiskRomName);
+        string path = model switch
+        {
+            MsxModel.Nms8250 => Chip(folder, NmsSetName, NmsDiskRomName),
+            MsxModel.FsA1wx => Chip(folder, WxSetName, WxDiskRomName),
+            _ => Chip(folder, DiskSetName, DiskRomName)
+        };
 
         if (!File.Exists(path)) { return null; }
         try
         {
-            return new(File.ReadAllBytes(path), model);
+            byte[] rom = File.ReadAllBytes(path);
+            return model == MsxModel.FsA1wx ? new MsxTc8566DiskInterface(rom) : new MsxDiskInterface(rom, model);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -84,7 +97,8 @@ internal sealed partial class MsxDebugTarget
         if (_machine.Bus.DiskInterface is not { } controller) { return; }
         if (disks.Length > controller.Drives.Count)
         {
-            throw new ArgumentException($"The disk interface has {controller.Drives.Count} drives.");
+            throw new ArgumentException(
+                $"The disk interface has {controller.Drives.Count} drive{(controller.Drives.Count == 1 ? "" : "s")}.");
         }
 
         for (int drive = 0; drive < disks.Length; drive++)

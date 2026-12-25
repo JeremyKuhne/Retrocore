@@ -81,7 +81,9 @@ by an instruction.
    3. The machine. Done: `MsxMachine.CreateFsA1wx`, with both expanded slots, the built-in programs and their battery RAM,
       the Kanji ROM, the TC8566AF disk controller and a Japanese keyboard. The menu, BASIC 3.0's screens and Kanji are
       MAME's, and unlike MAME's it starts without a disk. Its 5.37 MHz mode and rapid-fire slider aren't modeled.
-   4. VS Code, the Desktop and the guide, with the program switch and files for the built-in programs' RAM and the clock.
+   4. VS Code, the Desktop and the guide. Done: `"model": "fsa1wx"`, with BASIC's debugging, the program switch, and the
+      clock's memory and the built-in programs' RAM in one file; `docs/Msx.md`.
+   5. Typing kana, Execute and Cancel. Done: its keys, with which the built-in word processor writes kanji; `docs/Msx.md`.
 9. **More models**: other makers' memory layouts and the turbo R.
 
 ## Documents

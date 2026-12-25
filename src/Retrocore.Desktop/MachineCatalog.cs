@@ -338,6 +338,19 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_msxSound = new("sound", "Sound",
         [new("On", "speaker", "The AY-3-8910's three tones and noise, and the key click"), new("Off", "off")], "speaker");
 
+    // The FS-A1WX's front switch and sound.
+    private static readonly MachineChoice s_msxProgramSwitch = new("programSwitch", "Program switch",
+    [
+        new("Off", Value: false, "Starts MSX BASIC, or the disk or cartridge in it"),
+        new("On", Value: true, "Starts Panasonic's own programs, a menu with a word processor, in Japanese"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_msxPlusSound = new("sound", "Sound",
+    [
+        new("On", "speaker", "The AY-3-8910's three tones and noise, the YM2413's FM music and the key click"),
+        new("Off", "off")
+    ], "speaker");
+
     // The Spectrum's joystick interface and sound.
     private static readonly MachineChoice s_spectrumJoystick = new("joystickInterface", "Joystick",
     [
@@ -1184,6 +1197,9 @@ internal static class MachineCatalog
         new("nms8250", "Philips NMS 8250 (MSX2)",
             "Z80 at 3.58 MHz, MSX BASIC 2.1, 128 KB, the V9938's 512x212 and 256-color screens and two disk drives",
             Options(("machine", "msx"), ("model", "nms8250")), [.. s_printing, s_msxSound]),
+        new("fsa1wx", "Panasonic FS-A1WX (MSX2+)",
+            "Z80 at 3.58 MHz, MSX BASIC 3.0, 64 KB, the V9958's 19,268 colors, FM music and a disk drive",
+            Options(("machine", "msx"), ("model", "fsa1wx")), [s_msxProgramSwitch, .. s_printing, s_msxPlusSound]),
         new("spectrum", "ZX Spectrum 48K",
             "Z80 at 3.5 MHz, Sinclair BASIC, 48 KB and a 256x192 screen in 8 colors, bright or not",
             Options(("machine", "spectrum")), [s_spectrumJoystick, s_spectrumSound]),
@@ -1328,6 +1344,7 @@ internal static class MachineCatalog
         ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["msx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["nms8250"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
+        ["fsa1wx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["spectrum"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrum16"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrum128"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),

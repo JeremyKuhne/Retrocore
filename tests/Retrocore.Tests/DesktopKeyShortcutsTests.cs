@@ -4,6 +4,7 @@
 
 using Avalonia.Input;
 using Retrocore.Desktop;
+using Retrocore.Machines.Msx;
 
 namespace Retrocore.Tests;
 
@@ -50,6 +51,21 @@ public sealed class DesktopKeyShortcutsTests
     }
 
     /// <summary>
+    ///  The MSX's keys that a PC has no name for, whose codes are its keyboard's.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="shift">Whether Shift is held too.</param>
+    /// <param name="code">The code it types.</param>
+    [TestMethod]
+    [DataRow(Key.F11, false, MsxTyping.CapsKey)]
+    [DataRow(Key.F12, false, MsxTyping.KanaKey)]
+    [DataRow(Key.F12, true, MsxTyping.RomanKanaKey)]
+    [DataRow(Key.PageDown, false, MsxTyping.ExecuteKey)]
+    [DataRow(Key.PageUp, false, MsxTyping.CancelKey)]
+    public void MsxKeysTypeTheirCodes(Key key, bool shift, int code) =>
+        KeyMap.Code("msx", key, shift ? KeyModifiers.Shift : KeyModifiers.None).Should().Be(code);
+
+    /// <summary>
     ///  A machine is called by its name, in the window's title and the keys panel's, when its hardware's row is only
     ///  Model.
     /// </summary>
@@ -85,6 +101,8 @@ public sealed class DesktopKeyShortcutsTests
     [DataRow("ti99-4a", "TI-99/4A", "Ctrl+Letter", "CTRL")]
     [DataRow("ti99-4a", "TI-99/4", "Ctrl+Letter", null)]
     [DataRow("ti99-4a", "TI-99/4", "F9", "BACK")]
+    [DataRow("msx", "NMS 8250", "F12", null)]
+    [DataRow("msx", "FS-A1WX", "F12", "Kana, by the keys they are on")]
     public void ModelsListTheirOwnKeys(string machine, string? model, string keys, string? does) =>
         KeyShortcuts.For(machine, model).Where(key => key.Keys == keys).Select(key => key.Does).SingleOrDefault().Should().Be(does);
 }

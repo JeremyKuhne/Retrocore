@@ -336,6 +336,7 @@ public sealed partial class MachineFileTests
     [DataRow("msx", """{ "kind": "cartridge", "path": "a.rom" }""", """{ "machine": "msx", "stopOnEntry": false, "cartridge": "a.rom" }""")]
     [DataRow("msx", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
     [DataRow("nms8250", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "model": "nms8250", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
+    [DataRow("fsa1wx", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "model": "fsa1wx", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
     [DataRow("ibmpc", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "ibmpc", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("ibmpcat", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "ibmpc", "model": "5170", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("tandy1000sx", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "tandy1000", "model": "1000sx", "stopOnEntry": false, "disks": ["a.img"] }""")]

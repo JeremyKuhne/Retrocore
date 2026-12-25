@@ -72,7 +72,7 @@ public sealed class MsxDebugTargetTests
             Action video = () => Launch(folder, ("video", "secam"));
             video.Should().Throw<ArgumentException>().WithMessage("video is ntsc or pal, not secam.");
             Action model = () => Launch(folder, ("model", "hb10"));
-            model.Should().Throw<ArgumentException>().WithMessage("model must be svi728 or nms8250, not hb10.");
+            model.Should().Throw<ArgumentException>().WithMessage("model must be svi728, nms8250 or fsa1wx, not hb10.");
             using (MsxDebugTarget sdk = Launch(folder, ("roms", "sdk")))
             {
                 sdk.Hardware()[1].Value.Should().Contain("SDK");
@@ -181,7 +181,7 @@ public sealed class MsxDebugTargetTests
             Refused("*has 1 bytes; the clock's memory has 26.", options);
             Refused("time must be a date and time*", model, ("time", "noon"));
             Refused("The NMS 8250 is a PAL machine*", model, ("video", "ntsc"));
-            Refused("batteryRam keeps the memory of the NMS 8250's clock*", ("batteryRam", memory));
+            Refused("batteryRam keeps what an MSX2's battery does*", ("batteryRam", memory));
             File.Delete(Path.Join(folder, "nms8250", "v1.08.ic117"));
             Refused("*v1.08.ic117 of MAME's nms8250 set*", model);
             using MsxDebugTarget driveless = Launch(folder, model, ("diskController", false));
@@ -197,6 +197,107 @@ public sealed class MsxDebugTargetTests
             Action launch = () => Launch(folder, options);
             launch.Should().Throw<ArgumentException>().WithMessage(message);
         }
+    }
+
+    /// <summary>
+    ///  <c>model</c> <c>fsa1wx</c> launches the MSX2+ from its set's ROMs, with its drive fitted, its front switch as
+    ///  <c>programSwitch</c> has it, and in <c>batteryRam</c>'s file the clock's memory and the built-in programs' RAM.
+    /// </summary>
+    [TestMethod]
+    public void TheFsA1wxLaunchesFromItsSet()
+    {
+        string folder = RomFolder();
+        try
+        {
+            (string, JsonNode) model = ("model", "fsa1wx");
+            Action missing = () => Launch(folder, model);
+            missing.Should().Throw<MissingRomsException>().WithMessage("*romDirectory needs MAME's fsa1wx set*");
+            Action sdk = () => Launch(folder, model, ("roms", "sdk"));
+            sdk.Should().Throw<MissingRomsException>().WithMessage("The FS-A1WX needs its ROMs*a1wxkfn.rom and a1wxdisk.rom*");
+            WriteWxRoms(folder);
+            string memory = Path.Join(folder, "battery.ram");
+            (string, JsonNode)[] options = [model, ("batteryRam", memory), ("time", "1988-10-21T00:00:09")];
+            using (MsxDebugTarget target = Launch(folder, options))
+            {
+                MsxBus bus = target.Machine.Bus;
+                target.Hardware().Select(row => row.Id).Should().Equal(
+                    "model",
+                    "rom",
+                    "memory",
+                    "cartridge",
+                    "cartridgeRam",
+                    "cartridge2",
+                    "cartridge2Ram",
+                    "disks",
+                    "cassette",
+                    "printer",
+                    "video",
+                    "sound",
+                    "batteryRam",
+                    "programSwitch",
+                    "joysticks");
+
+                target.Hardware()[0].Name.Should().Be("FS-A1WX");
+                Hardware(target, "video").Should().Be("V9958");
+                Hardware(target, "disks").Should().Be("A: empty");
+                Hardware(target, "sound").Should().Be("AY-3-8910 and YM2413");
+                Hardware(target, "programSwitch").Should().Be("off");
+                target.VideoSize.Should().Be((568, 486));
+                target.PressesReturnForPrompt.Should().BeFalse("the clock has the date");
+                Rp5c01 clock = bus.Clock ?? throw new AssertFailedException("There is no clock.");
+                clock.Read(0).Should().Be(9, "the seconds' units");
+                clock.LoadMemory([.. Enumerable.Repeat((byte)5, Rp5c01.MemorySize)]);
+                bus.Firmware?.Ram.Fill(0x77);
+                target.CheckpointRecordings();
+                File.ReadAllBytes(memory).Should().HaveCount(Rp5c01.MemorySize + MsxFirmware.RamSize);
+                bus.Firmware?.Ram[^1] = 0x78;
+                target.CheckpointRecordings();
+            }
+
+            using (MsxDebugTarget again = Launch(folder, [.. options, ("programSwitch", true)]))
+            {
+                MsxBus bus = again.Machine.Bus;
+                bus.Clock?.Memory.ToArray().Should().OnlyContain(digit => digit == 5);
+                bus.Firmware?.Ram[0].Should().Be(0x77);
+                bus.Firmware?.Ram[^1].Should().Be(0x78);
+                bus.PanasonicPorts?.ProgramSwitch.Should().BeTrue();
+                Hardware(again, "programSwitch").Should().Be("on");
+            }
+
+            File.WriteAllBytes(memory, new byte[Rp5c01.MemorySize]);
+            Refused("*has 26 bytes; the clock's memory and the built-in programs' RAM has 16410.", options);
+            Refused("The FS-A1WX is an NTSC machine*", model, ("video", "pal"));
+            Refused("programSwitch is the switch on the front of model fsa1wx.", ("programSwitch", false));
+            Refused("The disk interface has 1 drive.", model, ("disks", new JsonArray("a.dsk", "b.dsk")));
+            File.Delete(Path.Join(folder, "fsa1wx", "a1wxdisk.rom"));
+            Refused("*a1wxdisk.rom of MAME's fsa1wx set*", model);
+            using MsxDebugTarget driveless = Launch(folder, model, ("diskController", false), ("video", "ntsc"));
+            driveless.Machine.Bus.DiskInterface.Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        void Refused(string message, params (string, JsonNode)[] options)
+        {
+            Action launch = () => Launch(folder, options);
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
+    }
+
+    /// <summary>
+    ///  The FS-A1WX's own ROMs are at BASIC's prompt when a program would load, and the Desktop types what loads a tape
+    ///  there, as BASIC lists it.
+    /// </summary>
+    [TestMethod]
+    public void TheFsA1wxLoadsATape()
+    {
+        MsxMameTraces.LoadWxOrSkip();
+        using MsxDebugTarget target = MsxDebugTarget.Launch(new() { ["model"] = "fsa1wx", ["controllers"] = false });
+        target.Boot(target.StartupSeconds);
+        target.ReadTextSurface("visibleText")?.Rows.Should().Contain(row => row.Trim() == "Ok");
+        LoadTapeByTyping(target, text: false);
     }
 
     /// <summary>
@@ -423,36 +524,8 @@ public sealed class MsxDebugTargetTests
     [DataRow(data: true)]
     public void TheDesktopTypesATapesCommand(bool text)
     {
-        MsxRoms roms = MsxMameTraces.LoadRoms();
-        string tape = Path.Join(Path.GetTempPath(), $"{Path.GetRandomFileName()}.cas");
-        File.WriteAllBytes(tape, text ? TextTape() : BasicTape());
-        try
-        {
-            using MsxDebugTarget target = new(new(roms, Tms9918Model.Tms9918A));
-            target.DeviceAction(target.Machine.Bus.CassetteDrive, "insert", new() { ["path"] = tape });
-            StartFileChoice choice = StartFile.Best(tape) ?? throw new AssertFailedException("No machine.");
-            choice.Machine.Id.Should().Be("msx");
-            LoadScript script = LoadScript.For(choice.Machine, choice.Kind, tape) ?? throw new AssertFailedException("No script.");
-            script.Command.Should().Be(text ? "RUN\"CAS:\"" : "CLOAD");
-            LoadTyping typing = new(script);
-            string screen = "";
-            for (int tenth = 0; tenth < 400 && !(typing.Done && screen.Contains("\n HELLO", StringComparison.Ordinal)); tenth++)
-            {
-                target.Boot(0.1);
-                screen = string.Join('\n', target.ReadTextSurface("visibleText")?.Rows.Select(line => line.TrimEnd()) ?? []);
-                if (typing.Next(screen) is { } typed)
-                {
-                    foreach (char character in typed) { target.Key(character).Should().BeTrue(); }
-                }
-            }
-
-            typing.Done.Should().BeTrue(screen);
-            screen.Should().Contain("\n HELLO");
-        }
-        finally
-        {
-            File.Delete(tape);
-        }
+        using MsxDebugTarget target = new(new(MsxMameTraces.LoadRoms(), Tms9918Model.Tms9918A));
+        LoadTapeByTyping(target, text);
     }
 
     /// <summary>
@@ -688,13 +761,48 @@ public sealed class MsxDebugTargetTests
             foreach ((string, JsonNode) option in (ReadOnlySpan<(string, JsonNode)>)[("cartridge2", first), ("cartridge2Board", "ascii8"), ("cartridge2Ram", firstRam)])
             {
                 Action single = () => Launch(folder, option);
-                single.Should().Throw<ArgumentException>().WithMessage("The SVI-728 has one cartridge slot*nms8250.");
+                single.Should().Throw<ArgumentException>().WithMessage("The SVI-728 has one cartridge slot*nms8250 and fsa1wx.");
             }
         }
         finally
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    // Types what the Desktop does for a tape, as it reads the screen, until BASIC has loaded and run it.
+    private static void LoadTapeByTyping(MsxDebugTarget target, bool text)
+    {
+        string tape = Path.Join(Path.GetTempPath(), $"{Path.GetRandomFileName()}.cas");
+        File.WriteAllBytes(tape, text ? TextTape() : BasicTape());
+        try
+        {
+            target.DeviceAction(target.Machine.Bus.CassetteDrive, "insert", new() { ["path"] = tape });
+            StartFileChoice choice = StartFile.Best(tape) ?? throw new AssertFailedException("No machine.");
+            choice.Machine.Id.Should().Be("msx");
+            LoadScript script = LoadScript.For(choice.Machine, choice.Kind, tape) ?? throw new AssertFailedException("No script.");
+            script.Command.Should().Be(text ? "RUN\"CAS:\"" : "CLOAD");
+            LoadTyping typing = new(script);
+            string screen = "";
+            for (int tenth = 0; tenth < 400 && !(typing.Done && IsRun(screen)); tenth++)
+            {
+                target.Boot(0.1);
+                screen = string.Join('\n', target.ReadTextSurface("visibleText")?.Rows.Select(line => line.TrimEnd()) ?? []);
+                if (typing.Next(screen) is { } typed)
+                {
+                    foreach (char character in typed) { target.Key(character).Should().BeTrue(); }
+                }
+            }
+
+            typing.Done.Should().BeTrue(screen);
+            IsRun(screen).Should().BeTrue(screen);
+        }
+        finally
+        {
+            File.Delete(tape);
+        }
+
+        static bool IsRun(string screen) => screen.Split('\n').Any(line => line.Trim() == "HELLO");
     }
 
     private static string Hardware(MsxDebugTarget target, string id) =>
@@ -746,6 +854,28 @@ public sealed class MsxDebugTargetTests
         File.WriteAllBytes(Path.Join(set, "d23c256eac.ic119"), bios);
         File.WriteAllBytes(Path.Join(set, "d23128ec.ic118"), new byte[MsxRoms.SubRomSize]);
         File.WriteAllBytes(Path.Join(set, "v1.08.ic117"), new byte[MsxDiskInterface.RomSize]);
+    }
+
+    /// <summary>
+    ///  Puts blank stand-ins for the FS-A1WX's ROMs where MAME's are looked for.
+    /// </summary>
+    /// <param name="folder">The folder, which can have the others' too.</param>
+    internal static void WriteWxRoms(string folder)
+    {
+        string set = Directory.CreateDirectory(Path.Join(folder, "fsa1wx")).FullName;
+        foreach ((string name, int size) in ((string, int)[])
+            [
+                ("bios", MsxRoms.BiosSize),
+                ("ext", MsxRoms.SubRomSize),
+                ("kdr", MsxRoms.KanjiDriverSize),
+                ("musp", MsxRoms.MusicSize),
+                ("firm", MsxFirmware.RomSize),
+                ("kfn", MsxKanjiRom.Size),
+                ("disk", MsxDiskInterface.RomSize)
+            ])
+        {
+            File.WriteAllBytes(Path.Join(set, $"a1wx{name}.rom"), new byte[size]);
+        }
     }
 
     private static MsxDebugTarget Launch() => LaunchWith(new() { ["controllers"] = false });

@@ -12,27 +12,24 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
-        IsNms
-            ? new("model", ModelName, "Z80A at 3.58 MHz", "Philips's NMS 8250 (1986), a PAL MSX2.")
-            : new("model", ModelName, "Z80A at 3.58 MHz", "Spectravideo's SVI-728 (1984), an MSX."),
+        new("model", ModelName, "Z80A at 3.58 MHz", _machine.Bus.Model switch
+        {
+            MsxModel.Nms8250 => "Philips's NMS 8250 (1986), a PAL MSX2.",
+            MsxModel.FsA1wx => "Panasonic's FS-A1WX (1988), an NTSC MSX2+ for Japan.",
+            _ => "Spectravideo's SVI-728 (1984), an MSX."
+        }),
         RomRow(),
-        IsNms
-            ? new(
-                "memory",
-                "Memory",
-                "128 KB of RAM, 128 KB of video RAM",
-                "Slot 3-2, eight 16K segments; BASIC uses the two at $8000 and $C000. Each page shows segment "
-                    + $"{SegmentsText()}.")
-            : new("memory", "Memory", "64 KB of RAM, 16 KB of video RAM", "Slot 1; BASIC uses the half from $8000."),
-        .. CartridgeRows(_launchCartridge, "cartridge", IsNms ? " 1" : "", IsNms ? 1 : 2),
+        MemoryRow(),
+        .. CartridgeRows(_launchCartridge, "cartridge", IsMsx2 ? " 1" : "", IsMsx2 ? 1 : 2),
         .. _secondLaunchCartridge is { } second ? CartridgeRows(second, "cartridge2", " 2", 2) : [],
         new(
             "disks",
             "Disks",
             DisksText(),
-            IsNms
-                ? "The disk interface in slot 3-3, from the launch's disks (.dsk, IMD, DMK, HFE or flux captures). The machine "
-                    + "starts the MSX-DOS disk in drive A, or else Disk BASIC."
+            IsMsx2
+                ? $"The disk interface in slot {(_machine.Bus.Firmware is null ? "3-3" : "3-2")}, from the launch's disks "
+                    + "(.dsk, IMD, DMK, HFE or flux captures). The machine starts the MSX-DOS disk in drive A, or else Disk "
+                    + "BASIC."
                 : "The disk interface at $4000 of slot 3, from the launch's diskController option or its disks (.dsk, IMD, "
                     + "DMK, HFE or flux captures), with MAME's fscf351 ROM in romDirectory or its fscf351 folder. The "
                     + "machine starts the MSX-DOS disk in drive A, or else Disk BASIC.",
@@ -44,13 +41,20 @@ internal sealed partial class MsxDebugTarget
             "A .cas tape or a .wav recording. BASIC loads a program with CLOAD, RUN\"CAS:\" or BLOAD\"CAS:\",R.",
             [_machine.Bus.CassetteDrive.Id]),
         LaunchPrinter.Row(_machine.Bus.PrinterPort, "the printer port"),
-        new("video", "Video", IsNms ? "V9938" : IsPal ? "TMS9929A" : "TMS9918A", "Its interrupt is the Z80's INT."),
+        new("video", "Video", _machine.Bus.Model switch
+        {
+            MsxModel.Nms8250 => "V9938",
+            MsxModel.FsA1wx => "V9958",
+            _ => IsPal ? "TMS9929A" : "TMS9918A"
+        }, "Its interrupt is the Z80's INT."),
         new(
             "sound",
             "Sound",
-            SoundMode == "off" ? "off" : "AY-3-8910",
-            "Three tones and noise, the key click and a cartridge's SCC; the launch's sound option: speaker or off."),
-        .. ClockRows(),
+            SoundMode == "off" ? "off" : HasMusic ? "AY-3-8910 and YM2413" : "AY-3-8910",
+            (HasMusic ? "Three tones and noise, nine FM channels, " : "Three tones and noise, ")
+                + "the key click and a cartridge's SCC; the launch's sound option: speaker or off."),
+        .. BatteryRows(),
+        .. ProgramSwitchRows(),
         new(
             "joysticks",
             "Joysticks",
@@ -59,31 +63,71 @@ internal sealed partial class MsxDebugTarget
                 + "option is false. The display's keys can move them too.")
     ];
 
-    private HardwareRow RomRow() => IsNms
-        ? new(
+    private bool HasMusic => _machine.Bus.Audio.Music is not null;
+
+    private HardwareRow MemoryRow() => _machine.Bus.Model switch
+    {
+        MsxModel.Nms8250 => new(
+            "memory",
+            "Memory",
+            "128 KB of RAM, 128 KB of video RAM",
+            "Slot 3-2, eight 16K segments; BASIC uses the two at $8000 and $C000. Each page shows segment "
+                + $"{SegmentsText()}."),
+        MsxModel.FsA1wx => new(
+            "memory",
+            "Memory",
+            "64 KB of RAM, 128 KB of video RAM",
+            "Slot 3-0, four 16K segments; BASIC uses the two at $8000 and $C000. Each page shows segment "
+                + $"{SegmentsText()}."),
+        _ => new("memory", "Memory", "64 KB of RAM, 16 KB of video RAM", "Slot 1; BASIC uses the half from $8000.")
+    };
+
+    private HardwareRow RomRow() => _machine.Bus.Model switch
+    {
+        MsxModel.Nms8250 => new(
             "rom",
             "ROM",
             "BIOS and MSX BASIC 2.1 (48K)",
             "MAME's nms8250 set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. 32K in "
-                + "slot 0 and 16K in slot 3-0.")
-        : new(
+                + "slot 0 and 16K in slot 3-0."),
+        MsxModel.FsA1wx => new(
+            "rom",
+            "ROM",
+            "BIOS and MSX BASIC 3.0 (48K), Kanji, FM music and 2 MB of programs",
+            "MAME's fsa1wx set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. BASIC is in "
+                + "slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1 and the programs in 3-3."),
+        _ => new(
             "rom",
             "ROM",
             "BIOS and MSX BASIC 1.0 (32K)" + (SdkRoms ? ", from the SDK's source" : ""),
             SdkRoms
                 ? "Built from the SDK's Msx.asm. Slot 0."
-                : "MAME's dump from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. Slot 0.");
+                : "MAME's dump from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. Slot 0.")
+    };
 
-    private IEnumerable<HardwareRow> ClockRows() => _machine.Bus.Clock is null
+    private IEnumerable<HardwareRow> BatteryRows() => _machine.Bus.Clock is null
         ? []
         :
         [
             new(
                 "batteryRam",
-                "Clock's memory file",
-                _clockMemory?.Path ?? "none",
+                _machine.Bus.Firmware is null ? "Clock's memory file" : "Battery's memory file",
+                _batteryMemory?.Path ?? "none",
                 "The launch's batteryRam option: the file that keeps the RP5C01 clock's memory between sessions, as its "
-                    + "battery does: what BASIC's SET SCREEN, SET TITLE and the like store.")
+                    + "battery does: what BASIC's SET SCREEN, SET TITLE and the like store"
+                    + (_machine.Bus.Firmware is null ? "." : ", and with it the 16K of RAM that the built-in programs use."))
+        ];
+
+    private IEnumerable<HardwareRow> ProgramSwitchRows() => _machine.Bus.PanasonicPorts is not { } ports
+        ? []
+        :
+        [
+            new(
+                "programSwitch",
+                "Program switch",
+                ports.ProgramSwitch ? "on" : "off",
+                "The launch's programSwitch option: the switch on the front. The machine starts Panasonic's built-in "
+                    + "programs with it on, and MSX BASIC or a disk with it off.")
         ];
 
     // The RAM's segment at $0000, $4000, $8000 and $C000.

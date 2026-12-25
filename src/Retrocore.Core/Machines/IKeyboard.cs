@@ -12,8 +12,8 @@ public interface IKeyboard
     /// <summary>
     ///  Gets the largest code <see cref="Type"/> takes: 127, ASCII, on most machines; 255 where keys send codes with
     ///  bit 7 set, as the PET's graphics keys, the Kaypro's cursor keys and the Model II's keys with CAPS or CTRL do;
-    ///  143 on the Model 100, whose codes from 128 are its function and command keys, 139 on the MSX, whose are F1 to
-    ///  F10 and STOP, and 198 on the TI-99/4A, whose are FCTN and CTRL keys.
+    ///  143 on the Model 100, whose codes from 128 are its function and command keys, 144 on the MSX, whose are F1 to
+    ///  F10, STOP and more, and 198 on the TI-99/4A, whose are FCTN and CTRL keys.
     /// </summary>
     int MaximumCode { get; }
 

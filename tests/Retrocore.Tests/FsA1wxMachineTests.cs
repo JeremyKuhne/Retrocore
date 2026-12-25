@@ -132,11 +132,11 @@ public class FsA1wxMachineTests
         bus.Write(0xA001, 0x5B);
         bus.Read(0x4001).Should().Be(0x5B);
         bus.Write(0x4002, 0x5C);
-        bus.Read(0x0002).Should().Be(0, "page 1's writes go nowhere");
+        bus.Read(0x0002).Should().Be(0xFF, "page 1's writes go nowhere");
         bus.Write(0x6000, 0x83);
         bus.Read(0x0000).Should().Be(0x5A, "the RAM is there twice");
         bus.Write(0x6000, 0x82);
-        bus.Read(0x0000).Should().Be(0);
+        bus.Read(0x0000).Should().Be(0xFF);
         bus.Write(0x6000, 0x84);
         bus.Read(0x0000).Should().Be(0x84);
 
@@ -298,6 +298,43 @@ public class FsA1wxMachineTests
         machine.Bus.Typing.Type('@').Should().BeTrue();
         machine.Run(1000);
         keyboard.Read(1).Should().Be(0xDF);
+    }
+
+    /// <summary>
+    ///  CAPS LOCK is typed on every MSX, and the kana key, alone and with SHIFT, 実行 and 取消 on a Japanese keyboard,
+    ///  which the sound chip's port A says is a JIS one.
+    /// </summary>
+    [TestMethod]
+    public void JapaneseKeysAreTyped()
+    {
+        MsxMachine machine = Machine();
+        MsxMachine older = new(new MsxRoms(new byte[MsxRoms.BiosSize]));
+        (int Code, MsxKey Key, MsxKey? With)[] keys =
+        [
+            (MsxTyping.CapsKey, MsxKey.Caps, null),
+            (MsxTyping.KanaKey, MsxKey.Code, null),
+            (MsxTyping.RomanKanaKey, MsxKey.Code, MsxKey.Shift),
+            (MsxTyping.ExecuteKey, MsxKey.Execute, null),
+            (MsxTyping.CancelKey, MsxKey.Cancel, null)
+        ];
+
+        foreach ((int code, MsxKey key, MsxKey? with) in keys)
+        {
+            MsxTyping.Key(code, japanese: true).Should().Be((key, with));
+            machine.Bus.Typing.Type(code).Should().BeTrue();
+            older.Bus.Typing.Type(code).Should().Be(code == MsxTyping.CapsKey);
+        }
+
+        machine.Bus.Typing.Type(MsxTyping.CancelKey + 1).Should().BeFalse();
+        ((IKeyboard)machine).MaximumCode.Should().Be(MsxTyping.CancelKey, "the debug host refuses codes above it");
+        (JoystickPort(machine.Bus) & 0x40).Should().Be(0x40);
+        (JoystickPort(older.Bus) & 0x40).Should().Be(0);
+
+        static byte JoystickPort(MsxBus bus)
+        {
+            bus.Out(0xA0, 14);
+            return bus.In(0xA2);
+        }
     }
 
     /// <summary>

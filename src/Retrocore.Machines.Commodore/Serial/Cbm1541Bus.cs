@@ -47,16 +47,22 @@ public sealed class Cbm1541Bus : IBus<ushort, byte>
         int a = address & 0x1FFF;
         if (a < 0x0800)
         {
-            if (write) { _drive.Ram[a] = value; }
-            return _drive.Ram[a];
+            if (write) { _drive.BusRam[a] = value; }
+            return _drive.BusRam[a];
         }
 
         if (a < 0x1800) { return 0; }
 
-        Via6522 via = a < 0x1C00 ? _drive.Via1 : _drive.Via2;
+        bool diskVia = a >= 0x1C00;
+        Via6522 via = diskVia ? _drive.BusVia2 : _drive.BusVia1;
         byte register = (byte)(a & 0x0F);
         // Bringing the inputs up to date can set VIA 1's ATN flag and pull the bus, so a peek leaves them.
-        if (!peek) { _drive.UpdateInputs(); }
+        if (!peek)
+        {
+            _drive.UpdateInputs();
+            _drive.WatchViaAccess(diskVia, register, write, value);
+        }
+
         if (write)
         {
             via.Write(register, value);

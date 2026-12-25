@@ -10,7 +10,7 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Puts TRS-80, Color Computer, Kaypro, Coleco Adam, TI-99/4A, Atari ST, MSX, IBM PC and IMSAI disk images in their
+///  Puts TRS-80, Color Computer, Kaypro, Coleco Adam, TI-99/4A, Atari ST, MSX, IBM PC, Spectrum +3 and IMSAI disk images in their
 ///  drives, recording where each came from so it saves back.
 /// </summary>
 internal static class FloppyMedia
@@ -25,7 +25,7 @@ internal static class FloppyMedia
     ///  Whose drive it is. Each reads HFE and the flux formats (<see cref="FluxImage"/>); a TRS-80's also reads JV1, JV3,
     ///  DMK, IMD and Teledisk, a Color Computer's or a Dragon's JVC, VDK and DMK, a Kaypro's and an Adam's raw images, IMD
     ///  and DMK, a TI-99/4A's sector dumps and DMK, an Atari ST's ST, MSA, STX, IPF, IMD and DMK, an MSX's sectors, IMD
-    ///  and DMK, and an IBM PC's raw images, DMK, IMD and Teledisk.
+    ///  and DMK, an IBM PC's raw images, DMK, IMD and Teledisk, and a Spectrum +3's IPF, IMD and DMK.
     /// </param>
     internal static void Insert(FloppyDrive drive, string path, FloppyFamily family)
     {
@@ -60,6 +60,7 @@ internal static class FloppyMedia
             FloppyFamily.AtariSt => Trs80DiskImage.ReadAtariSt(bytes, extension),
             FloppyFamily.Msx => Trs80DiskImage.ReadMsx(bytes, extension),
             FloppyFamily.Pc => Trs80DiskImage.ReadPc(bytes, extension),
+            FloppyFamily.Spectrum => Trs80DiskImage.ReadSpectrum(bytes, extension),
             _ => Trs80DiskImage.Read(bytes, extension)
         };
 

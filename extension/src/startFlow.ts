@@ -132,6 +132,7 @@ export function runChoices(machine: Machine): RunChoice[] {
             : machine.configuration.machine === "c128" ? "Puts it in the drive on the serial bus as device 8"
             : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does"
             : machine.configuration.machine === "ti99-4a" ? "Puts it in DSK1 of the disk controller in the expansion box"
+            : machine.configuration.machine === "spectrum" ? "Puts it in drive A, where the menu's Loader starts it"
             : machine.configuration.machine === "apple2gs"
                 ? "Boots it from the first drive of its size, or a hard disk from a controller in slot 7"
             : machine.diskOption === "tpdd" ? "Puts it in the Portable Disk Drive on the RS-232 port" : "Boots it from the first drive";

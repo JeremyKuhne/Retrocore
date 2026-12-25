@@ -118,8 +118,8 @@ public class SpectrumPlus3Tests
     }
 
     /// <summary>
-    ///  The printer takes the character at <c>$0FFD</c> as its strobe, bit 4 of the second register, goes low, and shows
-    ///  that it is busy in bit 0.
+    ///  The printer takes the character at <c>$0FFD</c> as its strobe, bit 4 of the second register, goes high,
+    ///  whatever was there while it was low, and shows that it is busy in bit 0.
     /// </summary>
     [TestMethod]
     public void Printer()
@@ -131,10 +131,11 @@ public class SpectrumPlus3Tests
         foreach (byte character in "OK"u8)
         {
             (bus.In(PrinterPort) & 1).Should().Be(0);
-            bus.Out(PrinterPort, character);
-            bus.Out(SecondBankPort, 0x10);
-            printer.Characters.Count.Should().Be(character == 'O' ? 0 : 1);
+            bus.Out(PrinterPort, 0xFF);
             bus.Out(SecondBankPort, 0x00);
+            bus.Out(PrinterPort, character);
+            printer.Characters.Count.Should().Be(character == 'O' ? 0 : 1);
+            bus.Out(SecondBankPort, 0x10);
             (bus.In(PrinterPort) & 1).Should().Be(1);
             machine.Run(100_000);
         }
@@ -222,14 +223,7 @@ public class SpectrumPlus3Tests
     [DataRow((byte)13, 54)]
     public void Snapshot(byte hardware, int extra)
     {
-        byte[] header = new byte[32 + extra];
-        header[30] = (byte)extra;
-        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(32), 0x1234);
-        header[34] = hardware;
-        header[35] = 0x27;
-        if (extra == 55) { header[86] = 0x03; }
-        byte[] file = [.. header, .. Pages()];
-
+        byte[] file = SnapshotFile(hardware, extra, second: 0x03);
         SpectrumSnapshot.ModelOf(file).Should().Be(SpectrumModel.Plus3);
         SpectrumSnapshot snapshot = SpectrumSnapshot.Read(file);
         foreach (SpectrumModel model in (ReadOnlySpan<SpectrumModel>)[SpectrumModel.Plus2A, SpectrumModel.Plus3])
@@ -304,6 +298,23 @@ public class SpectrumPlus3Tests
     }
 
     /// <summary>
+    ///  +3 BASIC's LPRINT sends a carriage return and a line feed after each line, so the printer adds none.
+    /// </summary>
+    [TestMethod]
+    public void BasicPrints()
+    {
+        SpectrumMachine machine = new(SpectrumModel.Plus2A, SpectrumMameTraces.LoadRomsOrSkip(SpectrumModel.Plus2A));
+        SlowPrinter printer = new(ticksPerCharacter: 50_000);
+        machine.Bus.PrinterPort?.Connect(printer);
+        Frames(machine, 150);
+        Type(machine, "\u001F\r");
+        Frames(machine, 50);
+        Type(machine, "lprint \"HELLO\"\r");
+        Frames(machine, 100);
+        printer.Characters.Should().Equal("HELLO\r\n"u8.ToArray());
+    }
+
+    /// <summary>
     ///  The menu's Loader starts a game whose tracks are each one sector of 8K, longer than the track, as many
     ///  copy-protected disks have, and it goes by what follows the data.
     /// </summary>
@@ -330,6 +341,24 @@ public class SpectrumPlus3Tests
 
         // The screen asks "Is your telly black and white?" in the game's own letters.
         Convert.ToHexString(SHA256.HashData(machine.Bus.Page(machine.Bus.ShownPage)[..0x1800]))[..8].Should().Be("35FCD822");
+    }
+
+    /// <summary>
+    ///  Makes a .z80 file of a +2A or +3, with the first bank register locked at page 7 and ROM 0 or 2.
+    /// </summary>
+    /// <param name="hardware">The machine's number.</param>
+    /// <param name="extra">The bytes added to the header; 55 has the second register.</param>
+    /// <param name="second">The second register.</param>
+    /// <returns>The file.</returns>
+    internal static byte[] SnapshotFile(byte hardware, int extra, byte second)
+    {
+        byte[] header = new byte[32 + extra];
+        header[30] = (byte)extra;
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(32), 0x1234);
+        header[34] = hardware;
+        header[35] = 0x27;
+        if (extra == 55) { header[86] = second; }
+        return [.. header, .. Pages()];
     }
 
     private static byte SenseDrive(SpectrumMachine machine, byte unit)

@@ -12,7 +12,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a ZX Spectrum, 16K, 48K, 128 or +2: its Z80, memory, screen, cassette, cartridge and joysticks.
+///  Debugs a ZX Spectrum, 16K, 48K, 128, +2, +2A or +3: its Z80, memory, screen, cassette, cartridge, disks, printer and
+///  joysticks.
 /// </summary>
 internal sealed partial class SpectrumDebugTarget
     : MachineDebugTarget<Z80Stepper<SpectrumDebugTarget.Core>>, IControllerTarget
@@ -336,6 +337,8 @@ internal sealed partial class SpectrumDebugTarget
         SpectrumModel.Spectrum16K => "ZX Spectrum 16K",
         SpectrumModel.Spectrum128 => "ZX Spectrum 128",
         SpectrumModel.Plus2 => "ZX Spectrum +2",
+        SpectrumModel.Plus2A => "ZX Spectrum +2A",
+        SpectrumModel.Plus3 => "ZX Spectrum +3",
         _ => "ZX Spectrum 48K"
     };
 

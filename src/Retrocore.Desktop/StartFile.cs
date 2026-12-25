@@ -242,6 +242,8 @@ internal static class StartFile
                 return "coco2";
             case "dgn" or "vdk":
                 return "dragon64";
+            case "ipf" when IpfFormat.IsForSpectrum(image):
+                return "spectrumplus3";
             case "st" or "msa" or "stx" or "ipf" or "app" or "tos" or "ttp":
                 return "atarist";
             case "col":

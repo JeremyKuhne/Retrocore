@@ -52,6 +52,7 @@ internal static partial class ExpansionCatalog
         new("ti99-4a", "printer", "RS232 card", Name: null, "printer"),
         new("msx", "diskController", "Expansion bus", "Disk drives", "disks"),
         new("msx", "printer", ParallelPort, Name: null, "printer"),
+        new("spectrum", "printer", PrinterPort, Name: null, "printer"),
         new("ibmpc", "printer", ParallelPort, Name: null, "printer"),
         new("tandy1000", "printer", ParallelPort, Name: null, "printer"),
         new("trs80-model3", "diskController", "Drive bays", "Disk drives", "disk"),

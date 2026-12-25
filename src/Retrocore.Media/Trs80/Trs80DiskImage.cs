@@ -193,6 +193,23 @@ public static class Trs80DiskImage
         };
 
     /// <summary>
+    ///  Reads a Spectrum +3's disk image: IMD or DMK by its extension, or else IPF or IMD by its signature.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <param name="extension">The file's extension, such as <c>.ipf</c>.</param>
+    /// <returns>The disk and its format's name, <c>IPF</c>, <c>IMD</c> or <c>DMK</c>.</returns>
+    /// <exception cref="InvalidDataException">The image is not in the format it appears to be, or in none.</exception>
+    public static (FloppyDisk Disk, string Format) ReadSpectrum(ReadOnlySpan<byte> image, string? extension) =>
+        (extension ?? "").ToLowerInvariant() switch
+        {
+            ".imd" => (ImdFormat.Read(image), "IMD"),
+            ".dmk" => (DmkFormat.Read(image), "DMK"),
+            _ when IpfFormat.IsIpf(image) => (IpfFormat.Read(image), IpfFormat.Name),
+            _ when ImdFormat.IsImd(image) => (ImdFormat.Read(image), "IMD"),
+            _ => throw new InvalidDataException("A Spectrum +3's disk image is an IPF, IMD, DMK, HFE or flux file.")
+        };
+
+    /// <summary>
     ///  Reads an IMSAI's 8-inch disk image: IMD and DMK by their extensions, a file of the length of a disk's sectors
     ///  (<see cref="Ibm3740Format"/>) as those, and then IMD and Teledisk by their signatures.
     /// </summary>

@@ -2863,6 +2863,31 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [plus2Joystick, spectrum128Sound]
     },
+    // MAME's specpl2a and specpls3 sets. Their menu's Loader starts the disk in drive A, or without one loads a tape.
+    {
+        id: "spectrumplus2a",
+        label: "ZX Spectrum +2A",
+        detail: "Amstrad's black one: +3 BASIC, more ways to page the RAM and a printer port",
+        configuration: { machine: "spectrum", model: "plus2a" },
+        diskFormats: [],
+        tapeFormats: ["tzx", "tap", "wav"],
+        executableFormats: ["z80", "sna"],
+        basicDialects: [],
+        dos: false,
+        choices: [plus2Joystick, ...printing, spectrum128Sound]
+    },
+    {
+        id: "spectrumplus3",
+        label: "ZX Spectrum +3",
+        detail: "The +2A with +3DOS and 3-inch disk drives",
+        configuration: { machine: "spectrum", model: "plus3" },
+        diskFormats: ["ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["tzx", "tap", "wav"],
+        executableFormats: ["z80", "sna"],
+        basicDialects: [],
+        dos: false,
+        choices: [plus2Joystick, ...printing, spectrum128Sound]
+    },
     // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk.
     {
         id: "ibmpc",

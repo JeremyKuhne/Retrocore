@@ -550,8 +550,9 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <param name="value">The value.</param>
     internal void SetSecondBank(byte value)
     {
-        // The printer takes the character as its strobe goes low.
-        bool strobes = (SecondBankRegister & ~value & Strobe) != 0;
+        // The strobe is low while bit 4 is 0, and the printer takes the character as it goes high again. +3 BASIC changes
+        // the character while it is low, and leaves it low in between.
+        bool strobes = (~SecondBankRegister & value & Strobe) != 0;
         int memory = (BankRegister & Locked) != 0 ? SecondBankRegister : value;
         SecondBankRegister = (byte)((memory & MemoryBits) | (value & (Motor | Strobe)));
         if (strobes) { PrinterPort?.Strobe(_printerData); }

@@ -25,7 +25,7 @@ Commodore's.
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
-the IMSAI 8080, the Altair 8800, the TI-99/4A, the MSX, the IBM PC and PC AT and the Tandy 1000s. The ImageWriters are
+the IMSAI 8080, the Altair 8800, the TI-99/4A, the MSX, the ZX Spectrum +2A and +3, the IBM PC and PC AT and the Tandy 1000s. The ImageWriters are
 for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs any but Commodore's. The first ImageWriter
 also goes on an Apple II's Super Serial Card ([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only
 Commodore's.
@@ -148,6 +148,7 @@ lines are twice as far apart.
 | Altair 8800 | The 88-C700, which `printer` fits | the printer's, or the computer's with `printerLineFeeds` `computer`, for CP/M |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
 | MSX | The parallel port | the computer's |
+| ZX Spectrum +2A and +3 | The printer port | the computer's |
 | IBM PC and PC AT | The parallel port, `LPT1:`: the monochrome adapter's, or a Printer Adapter's with another | the computer's |
 | Tandy 1000 and 1000 SX | The parallel port | the computer's |
 | VIC-20, 64 and 128 | The serial bus, as device 4, or 5 with `printerUnit` | the printer's |
@@ -180,6 +181,7 @@ What prints from each:
 - **TI-99/4A.** `LIST "RS232"`, and `OPEN #1:"RS232"` with `PRINT #1:`. The ROM sends 300 baud unless the name says
   more, such as `RS232.BA=9600`. The card's parallel port takes no printer, as its handshake isn't documented.
 - **MSX.** `LPRINT` and `LLIST` in BASIC.
+- **ZX Spectrum +2A and +3.** `LPRINT` and `LLIST` in +3 BASIC.
 - **IBM PC and PC AT.** `COPY FILE.TXT LPT1:` in PC DOS, Ctrl+Print Screen at its prompt, Shift+Print Screen for the
   text on the screen, and `LPRINT` and `LLIST` in BASIC.
 - **Tandy 1000.** `COPY FILE.TXT LPT1:` in MS-DOS, and `LPRINT` and `LLIST` in GW-BASIC.

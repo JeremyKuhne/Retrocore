@@ -47,5 +47,10 @@ internal enum FloppyFamily
     /// <summary>
     ///  An IBM PC's or a compatible's: raw images (<c>.img</c>, <c>.ima</c>), DMK, IMD and Teledisk.
     /// </summary>
-    Pc
+    Pc,
+
+    /// <summary>
+    ///  A Spectrum +3's: IPF, IMD and DMK.
+    /// </summary>
+    Spectrum
 }

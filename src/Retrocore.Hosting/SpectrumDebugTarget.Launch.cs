@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Media;
@@ -16,32 +17,40 @@ internal sealed partial class SpectrumDebugTarget
     private const string RomVariable = "RETROCORE_SPECTRUM_ROMS";
     private const string RomFolder = "spectrum-roms/extract";
 
-    // A 128's bank register's port, and what it has as a program runs in BASIC: page 0 and the second ROM.
+    // A 128's bank register's port, and what it has as a program runs in BASIC: page 0 and the second ROM; and a +2A's
+    // and +3's second register's, with which that is the fourth ROM.
     private const ushort BankPort = 0x7FFD;
     private const byte BasicBank = 0x10;
+    private const ushort SecondBankPort = 0x1FFD;
+    private const byte BasicSecondBank = 0x04;
 
-    // Where a 128's editor keeps the bank register, and BASIC's stack pointer while it uses its own.
+    // Where a 128's editor keeps the bank register, and BASIC's stack pointer while it uses its own, and where a +2A's
+    // and +3's keep the second register and that pointer.
     private const ushort SavedBank = 0x5B5C;
     private const ushort SavedStack = 0x5B81;
+    private const ushort SavedSecondBank = 0x5B67;
+    private const ushort SavedPlus3Stack = 0x5B6A;
 
     // Where BASIC's variables start, after the editor's work area, which ends in its stack.
     private const ushort SystemVariables = 0x5C00;
 
     /// <summary>
-    ///  Builds a Spectrum from a launch's arguments: <c>model</c> <c>48k</c> (the default), <c>16k</c>, <c>128k</c> or
-    ///  <c>plus2</c>, its ROM, a <c>cartridge</c> image in the ZX Interface 2, a <c>cassette</c>, <c>.tap</c>, <c>.tzx</c> or <c>.wav</c>, with
-    ///  <c>fastCassette</c> false to play it at its own speed, an <c>executable</c>, a snapshot, <c>.sna</c> or
-    ///  <c>.z80</c>, to start from, <c>joystickInterface</c> <c>kempston</c> (the default, but <c>sinclair</c> on a
-    ///  <c>plus2</c>, which has its ports built in), <c>sinclair</c>, <c>cursor</c> or <c>none</c>,
-    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
-    ///  out.
+    ///  Builds a Spectrum from a launch's arguments: <c>model</c> <c>48k</c> (the default), <c>16k</c>, <c>128k</c>,
+    ///  <c>plus2</c>, <c>plus2a</c> or <c>plus3</c>, its ROM, a <c>cartridge</c> image in the ZX Interface 2, which a
+    ///  <c>plus2a</c> and <c>plus3</c> don't take, <c>disks</c> for a <c>plus3</c>'s two drives, a <c>cassette</c>,
+    ///  <c>.tap</c>, <c>.tzx</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, an
+    ///  <c>executable</c>, a snapshot, <c>.sna</c> or <c>.z80</c>, to start from, a <c>printer</c> on a <c>plus2a</c>'s
+    ///  or <c>plus3</c>'s port, <c>joystickInterface</c> <c>kempston</c> (the default, but <c>sinclair</c> on the Amstrad
+    ///  models, which have its ports built in), <c>sinclair</c>, <c>cursor</c> or <c>none</c>, <c>sound</c>
+    ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The ROM is MAME's dump, <c>spectrum.rom</c>, in <c>romDirectory</c>, <c>RETROCORE_SPECTRUM_ROMS</c> or the
     ///   cache's <c>spectrum-roms/extract</c> folder, or in the <c>spectrum</c> folder of it. A 128's are
     ///   <c>zx128_0.rom</c> and <c>zx128_1.rom</c>, or in the folder <c>spec128</c>, and a +2's <c>zxp2_0.rom</c> and
-    ///   <c>zxp2_1.rom</c>, or in <c>specpls2</c>.
+    ///   <c>zxp2_1.rom</c>, or in <c>specpls2</c>. A +2A's and a +3's are <c>40092.ic7</c> and <c>40093.ic8</c>, or in
+    ///   <c>specpl2a</c> or <c>specpls3</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -54,11 +63,22 @@ internal sealed partial class SpectrumDebugTarget
         SpectrumJoystickInterface joystickInterface = InterfaceOf(args, model);
         SpectrumMachine machine = new(model, Roms(args));
         machine.Bus.JoystickInterface = joystickInterface;
+        string? cartridge = args.String("cartridge") is { Length: > 0 } image ? image : null;
+        if (cartridge is not null && !machine.Bus.TakesCartridges)
+        {
+            throw new ArgumentException("The ZX Interface 2's cartridges don't work on a Spectrum +2A or +3.");
+        }
+
         SpectrumDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
         if (args.FullPath("executable") is { } snapshot)
         {
             SpectrumSnapshot state = SpectrumSnapshot.Read(File.ReadAllBytes(snapshot));
+            if (state.SecondBankRegister is not null && machine.Bus.TakesCartridges)
+            {
+                throw new ArgumentException("The snapshot is of a Spectrum +2A or +3: launch it with model plus2a or plus3.");
+            }
+
             if (state.BankRegister is not null && !machine.Bus.Is128)
             {
                 throw new ArgumentException("The snapshot is of a Spectrum 128: launch it with model 128k or plus2.");
@@ -69,10 +89,20 @@ internal sealed partial class SpectrumDebugTarget
         }
 
         // A snapshot goes on with the ROM it was saved with, so a cartridge beside it waits for a reset.
-        if (args.String("cartridge") is { Length: > 0 } cartridge)
+        if (cartridge is not null)
         {
             target.InsertCartridge(cartridge, hash: null);
             if (target._snapshot is null) { machine.Reset(); }
+        }
+
+        target.InsertLaunchDisks(args.ImagePaths("disks", "disk.ipf"));
+        if (machine.Bus.PrinterPort is { } port)
+        {
+            LaunchPrinter.Connect(args, port);
+        }
+        else if (LaunchPrinter.IsWanted(args))
+        {
+            throw new ArgumentException("printer goes on the port of a Spectrum +2A or +3: set model to plus2a or plus3.");
         }
 
         target.SetSound(args.String("sound") ?? "speaker");
@@ -115,9 +145,14 @@ internal sealed partial class SpectrumDebugTarget
     internal void LeaveMenu()
     {
         SpectrumBus bus = _machine.Bus;
+        bool isPlus3 = !bus.TakesCartridges;
+        ushort savedStack = isPlus3 ? SavedPlus3Stack : SavedStack;
 
         // While the RAM is as power-on leaves it there is no menu to leave.
-        if (!bus.Is128 || bus.AreaAt(0) == SpectrumMemoryArea.Cartridge || bus.Read(SavedStack + 1) == 0) { return; }
+        if (!bus.Is128 || bus.AreaAt(0) == SpectrumMemoryArea.Cartridge || bus.Read((ushort)(savedStack + 1)) == 0)
+        {
+            return;
+        }
 
         // The menu's interrupts and calls go through the other ROM, with BASIC's stack or with interrupts off, so it
         // runs until it is on its own again, or for two frames if it isn't there yet.
@@ -127,16 +162,23 @@ internal sealed partial class SpectrumDebugTarget
             _machine.StepCycle();
         }
 
-        int stack = bus.Read(SavedStack) | (bus.Read(SavedStack + 1) << 8);
+        int stack = bus.Read(savedStack) | (bus.Read((ushort)(savedStack + 1)) << 8);
         bus.Out(BankPort, BasicBank);
         bus.Write(SavedBank, BasicBank);
+        if (isPlus3)
+        {
+            bus.Out(SecondBankPort, BasicSecondBank);
+            bus.Write(SavedSecondBank, BasicSecondBank);
+        }
+
         _machine.Processor.Registers = _machine.Processor.Registers with { SP = (ushort)stack };
 
         bool InMenu() => _machine.Processor.IsInstructionBoundary
             && _machine.Processor.Registers.Iff1
             && bus.AreaAt(0) == SpectrumMemoryArea.Rom
-            && _machine.Processor.Registers.SP is > SavedStack and < SystemVariables
-            && bus.Read(SavedStack + 1) >= SystemVariables >> 8;
+            && _machine.Processor.Registers.SP < SystemVariables
+            && _machine.Processor.Registers.SP > savedStack
+            && bus.Read((ushort)(savedStack + 1)) >= SystemVariables >> 8;
     }
 
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>
@@ -176,8 +218,49 @@ internal sealed partial class SpectrumDebugTarget
             case (SpectrumCassetteDrive cassette, "eject"):
                 cassette.Eject();
                 break;
+            case (FloppyDrive drive, "insert"):
+                // The image is read before the disk in the drive comes out, so one that cannot be read leaves it.
+                FloppyMedia.Insert(drive, path ?? throw new ArgumentException("path is required."), FloppyFamily.Spectrum);
+                break;
+            case (FloppyDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (FloppyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(
+                    args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    private void InsertLaunchDisks(string?[] disks)
+    {
+        IReadOnlyList<FloppyDrive> drives = _machine.Bus.Drives;
+        if (drives.Count == 0 && disks.Any(disk => disk is not null))
+        {
+            throw new ArgumentException("disks go in a Spectrum +3's drives: set model to plus3.");
+        }
+
+        if (drives.Count > 0 && disks.Length > drives.Count)
+        {
+            throw new ArgumentException($"The Spectrum +3 has {drives.Count} drives.");
+        }
+
+        for (int drive = 0; drive < drives.Count && drive < disks.Length; drive++)
+        {
+            if (disks[drive] is not { } disk) { continue; }
+            if (!File.Exists(disk)) { throw new ArgumentException($"The disk {disk} doesn't exist."); }
+            try
+            {
+                FloppyMedia.Insert(drives[drive], disk, FloppyFamily.Spectrum);
+            }
+            catch (Exception exception)
+                when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                throw new ArgumentException($"The disk {disk} cannot be loaded: {exception.Message}", exception);
+            }
         }
     }
 
@@ -220,12 +303,14 @@ internal sealed partial class SpectrumDebugTarget
         "16k" => SpectrumModel.Spectrum16K,
         "128k" => SpectrumModel.Spectrum128,
         "plus2" => SpectrumModel.Plus2,
-        string other => throw new ArgumentException($"model must be 48k, 16k, 128k or plus2, not {other}.")
+        "plus2a" => SpectrumModel.Plus2A,
+        "plus3" => SpectrumModel.Plus3,
+        string other => throw new ArgumentException($"model must be 48k, 16k, 128k, plus2, plus2a or plus3, not {other}.")
     };
 
     private static SpectrumJoystickInterface InterfaceOf(JsonObject args, SpectrumModel model) => args.String("joystickInterface") switch
     {
-        null when model == SpectrumModel.Plus2 => SpectrumJoystickInterface.Sinclair,
+        null when model >= SpectrumModel.Plus2 => SpectrumJoystickInterface.Sinclair,
         null or "kempston" => SpectrumJoystickInterface.Kempston,
         "sinclair" => SpectrumJoystickInterface.Sinclair,
         "cursor" => SpectrumJoystickInterface.Cursor,
@@ -239,33 +324,47 @@ internal sealed partial class SpectrumDebugTarget
     {
         SpectrumModel.Spectrum128 => ("spec128", ["zx128_0.rom", "zx128_1.rom"]),
         SpectrumModel.Plus2 => ("specpls2", ["zxp2_0.rom", "zxp2_1.rom"]),
+        SpectrumModel.Plus2A => ("specpl2a", ["40092.ic7", "40093.ic8"]),
+        SpectrumModel.Plus3 => ("specpls3", ["40092.ic7", "40093.ic8"]),
         _ => ("spectrum", ["spectrum.rom"])
     };
 
     private static SpectrumRoms Roms(JsonObject args)
     {
-        (string set, string[] files) = RomFiles(ModelOf(args));
+        SpectrumModel model = ModelOf(args);
+        (string set, string[] files) = RomFiles(model);
         string named = string.Join(" and ", files);
         return LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
-            directory => LoadRoms(directory, set, files),
+            directory => LoadRoms(directory, model),
             () => throw new MissingRomsException(
                 $"The ZX Spectrum needs its ROM, MAME's {set} set, as the SDK has no build of it: set romDirectory or "
                     + $"{RomVariable} to a folder with {named}, or with a folder {set} that has it.")).Roms;
     }
 
     // The dumps in a folder, or in their set's folder there.
-    private static SpectrumRoms LoadRoms(string directory, string set, string[] files)
+    private static SpectrumRoms LoadRoms(string directory, SpectrumModel model)
     {
+        (string set, string[] files) = RomFiles(model);
         string folder = Path.Join(directory, set);
         string from = File.Exists(Path.Join(directory, files[0])) || !Directory.Exists(folder) ? directory : folder;
         return LaunchRoms.Load(
             () =>
             {
                 byte[][] roms = [.. files.Select(file => File.ReadAllBytes(Path.Join(from, file)))];
-                return roms.Length == 1 ? new SpectrumRoms(roms[0]) : new SpectrumRoms(roms[0], roms[1]);
+                return model switch
+                {
+                    // Each of the two chips has two ROMs.
+                    SpectrumModel.Plus2A or SpectrumModel.Plus3 => new SpectrumRoms(
+                        roms[0].AsSpan(..SpectrumRoms.RomSize),
+                        roms[0].AsSpan(SpectrumRoms.RomSize..),
+                        roms[1].AsSpan(..SpectrumRoms.RomSize),
+                        roms[1].AsSpan(SpectrumRoms.RomSize..)),
+                    SpectrumModel.Spectrum128 or SpectrumModel.Plus2 => new SpectrumRoms(roms[0], roms[1]),
+                    _ => new SpectrumRoms(roms[0])
+                };
             },
             $"MAME's {set} set unzipped, in its folder or alone");
     }

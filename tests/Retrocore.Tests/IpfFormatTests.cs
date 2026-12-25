@@ -459,9 +459,10 @@ public class IpfFormatTests
     /// <summary>
     ///  Makes the image of an Atari ST disk of nine sectors on one track.
     /// </summary>
+    /// <param name="platform">Whose disk the image says it is, the Atari ST's unless given.</param>
     /// <returns>The image.</returns>
-    internal static byte[] Disk() =>
-        Ipf(new IpfTestTrack(0, 0, [.. Enumerable.Range(1, 9).Select(number => Sector(0, 0, number))]));
+    internal static byte[] Disk(uint platform = 2) =>
+        Ipf(encoder: 2, platform, new IpfTestTrack(0, 0, [.. Enumerable.Range(1, 9).Select(number => Sector(0, 0, number))]));
 
     private static byte[] Ipf(params IpfTestTrack[] tracks) => Ipf(2, 2, tracks);
 

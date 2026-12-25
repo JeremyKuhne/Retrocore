@@ -813,7 +813,7 @@ saved to a new image of its blocks, never to the CHD.
 
 An `.ipf` image is the Software Preservation Society's copy of a disk with its copy protection: what was written on each
 track, rather than what a drive reads. Retrocore reads one of a disk that a PC or an Atari ST formats or could read, and
-an [Atari ST's drive](AtariST.md) takes it. It is only read: `convert` writes it as an STX, which keeps the protection,
+an [Atari ST's drive](AtariST.md) and a [Spectrum +3's](Spectrum.md#disks) take it. It is only read: `convert` writes it as an STX, which keeps the protection,
 or as the formats that hold its sectors alone.
 
 - Most Amiga disks have no sectors of this kind. Such an image is refused, with the computers that it says it is for.

@@ -50,11 +50,11 @@ floating bus and writes go nowhere, so BASIC finds the top of memory where the R
 | Slot | II and II Plus | IIe |
 | --- | --- | --- |
 | 0 | The language card or a firmware card, or empty (`slot0`) | Built in: the IIe's language card |
-| 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller, a Super Serial Card, a Grappler+ or the Z80 SoftCard | The same as the II Plus |
-| 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or the Z80 SoftCard | The 80-column firmware |
-| 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or the Z80 SoftCard | The same as the II Plus |
-| 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card, the 3.5 disk controller, a Super Serial Card or a Grappler+ | The same as the II Plus |
-| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv`, `.2mg` or `.chd` `diskImage`), a Disk II, a ProFile card, the 3.5 disk controller, a Super Serial Card or a Grappler+ | The same as the II Plus |
+| 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller, a Super Serial Card, a Grappler+, SCSI cards or the Z80 SoftCard | The same as the II Plus |
+| 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, SCSI cards or the Z80 SoftCard | The 80-column firmware |
+| 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, SCSI cards or the Z80 SoftCard | The same as the II Plus |
+| 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or a SCSI card | The same as the II Plus |
+| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv`, `.2mg` or `.chd` `diskImage`), a Disk II, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or a SCSI card | The same as the II Plus |
 
 **The language card** is 16 KB of RAM at $D000-$FFFF, its first 4 KB in two banks, switched at $C080-$C08F. The II
 Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the other BASIC into it.
@@ -267,6 +267,47 @@ differs from 3.2 in these ways:
 - A line that ends by itself starts the next without a stray space, and the left margin follows a picture at once.
 - The carriage return and line feed that end a line have bit 7 clear, also after `H`.
 - `V` prints the SDK's name for the firmware, and version 3.2's undocumented `Z` does nothing.
+
+**The Apple II SCSI Card** goes in any free slot (`scsiCards`; not 3 on a IIe), as many as there are slots: Apple's own card, with an
+NCR 5380, 8 KB of memory and Apple's 16 KB firmware, and the hard disks on its SCSI bus. The firmware is Apple's
+revision C, so the card needs a dump of its ROM, 341-0437-A, which `rom` names.
+
+```json
+"scsiCards": [{ "slot": 7, "rom": "341-0437-A.bin", "disks": ["hard.hda", null] }]
+```
+
+`disks` has up to seven images, for the SCSI IDs from 6 down; a card has two places at least, and a `null` or a missing
+one is empty. An image is the whole disk, its 512-byte blocks from block 0 (`.hda`, `.img`, `.hdv` or `.po`), or a
+[CHD](DiskImages.md#chd-images) of them. **New Blank Image...** on a disk's row makes an empty one. Put a disk in before
+the power comes on: the firmware finds all the disks at once, and then looks for no others, even after a reset.
+The hardware list's **Remove Card** takes the card out, and the launch's `scsiCards` is the one way to put it in.
+
+- **Starting.** The machine starts from the first disk there is, from ID 6 down: from the highest slot at the startup scan
+  on an enhanced IIe and a IIgs, and by `PR#7` on the others, whose scan passes by a SmartPort. From a blank disk there it goes on
+  with the scan at the next lower slot, or for `PR#7` says `SCSI BOOT ERROR`; the card's next disk isn't tried.
+- **Volumes.** A disk whose block 0 doesn't start with `ER` is one ProDOS volume. Otherwise the firmware follows Apple's
+  partition map from block 1 and takes the ProDOS partitions in the order of the map; other types are passed by. A disk with a
+  map and no ProDOS partition shows as one volume, map and all, so don't format it from ProDOS. ProDOS
+  has two for a slot, and two more of slot 5's as slot 2's when that has no disk card; ProDOS 2.4 gives the others
+  the numbers of free slots. The firmware keeps track of seven volumes.
+- **Apple's programs.** The Apple II SCSI Card Utilities, the disk that came with the card, partition and test the
+  disks. Version 2.0, the later High-Speed SCSI Card's, asks for that card instead.
+- **GS/OS** needs the files SCSI.MANAGER and SCSIHD.DRIVER in SYSTEM/DRIVERS of the disk it starts from, which its
+  Installer adds. It takes the same two kinds of disk.
+
+| Port | What it does |
+| --- | --- |
+| +0 to +7 | The 5380's registers |
+| +8 | A byte of data with the 5380's DACK |
+| +9 | Read: the switches, one bit for the card's SCSI ID, 7 |
+| +A | Write: the banks: bits 0-3 the 1 KB of the ROM at $CC00-$CFFF, bits 4-6 the 1 KB of the memory at $C800-$CBFF |
+| +B | Any access: resets the 5380 |
+| +E | Read: DRQ in bit 7 |
+
+The slot's page shows the ROM's first 256 bytes, or while bit 3 of the bank is set those of its second half. The disks
+are the ones the [Macintosh](Macintosh.md#scsi-hard-disks) has, and answer at once, with no seek or rotation time. The
+card is built from its schematic and from what the firmware does with it; the DMA of the later High-Speed SCSI Card isn't
+part of it, and a machine with the card can't be captured yet.
 
 **The Retrocore Block Controller** (formerly slot 7's block storage) is Retrocore's own ProDOS block device card,
 which a launch's `.po`, `.hdv`, `.2mg` or `.chd` `diskImage` installs in slot 7 (unless `diskController: "diskII"`, or
@@ -484,6 +525,7 @@ rest, in the [extension README](../extension/README.md)):
 | `superSerialCards` | all | Super Serial Cards, each `{ "slot": 2, "mode": "communications", "baud": 1200, "imageWriter": false }`; only the slot is required (none by default) |
 | `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) with a parallel port, `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
 | `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, and the Centronics 779's characters to the inch |
+| `scsiCards` | all | Apple II SCSI Cards, each `{ "slot": 7, "rom": "341-0437-A.bin", "disks": ["hard.hda"] }`; the slot and the dump of the card's ROM are required, and the disks are images for the SCSI IDs from 6 down (none by default) |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv`, `.2mg` and `.chd` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
 | `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
@@ -554,6 +596,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | `Apple2ProFileTests` | The ProFile card's firmware run on each CPU against the emulated ProFile: STATUS, READ, WRITE, FORMAT and their errors, the startup scan booting it, and ProDOS booting from it with A2DeskTop's first disk (in `<cache>\disks\a2desktop`) |
 | `Apple2SuperSerialTests`, `SuperSerialSourceTests`, `SuperSerialLaunchTests` | The Super Serial Card's ports and switches, and Apple's firmware printing, reading and taking commands for BASIC and Pascal, with an ImageWriter's handshake; its source against its digest and the ROM (from `apple2-card-roms` under `RETROCORE_CACHE`, or `RETROCORE_APPLE2_CARD_ROMS`); and the launch, saved cards and breakpoints in the firmware |
 | `Apple2GrapplerTests`, `GrapplerLaunchTests` | The Grappler+'s ports, banks and interrupt; the SDK's firmware taking the text commands, printing the screens for each kind of printer, read back dot by dot, printing on the pages of each of the printers, and answering Pascal and CP/M, against Orange Micro's ROMs where they are found (from `apple2-card-roms`, as above); and the launch, its printers, saved cards and breakpoints in both banks |
+| `Apple2ScsiTests`, `ScsiLaunchTests` | The Apple II SCSI Card's ports, banks and blocks moved through its bus; with Apple's ROM (from `apple2-card-roms`, as above) and ProDOS 2.4 (from `apple2gs-disks`, or `RETROCORE_IIGS_DISKS`), starting ProDOS from a volume or a partition on the II Plus, both IIes and the IIgs, and going on with the startup scan from a blank disk; and the launch and saved cards |
 | `Apple2DosTests`, `SystemMasterBasicTests` | DOS 3.3's System Master on the II and II Plus, switching BASIC with FP and INT through the language card and firmware cards, and the System Masters' `FPBASIC` and `INTBASIC` files |
 | `Apple2SoftCardTests`, `Apple2CpmTests`, `Apple2SoftCardOracleTests`, `tools/Test-SoftCardDap.mjs` | The SoftCard's switch, translation, clock, refresh read, reset and IIe switches; each SoftCard CP/M disk booting to `A>` and listing its files on the II Plus and the IIe; the Z80's instructions from the first switch to CP/M's prompt against MAME (`tools/SoftCardOracle.lua`); and the Z80 thread through the debug adapter |
 | `SoftCardExerciserTests` | ZEXALL and ZEXDOC, the Z80 instruction exercisers, as commands of the SoftCard's CP/M on a II Plus: ZEXALL's short tests, and with `RETROCORE_SOFTCARD_ZEX` set every test of both |

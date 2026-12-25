@@ -3435,6 +3435,40 @@
                 },
                 "description": "Apple II and Apple IIgs: Apple's Super Serial Cards, each a serial port for a printer, a modem or a terminal. What a card sends is held until Retro Devices' Record names a file. None by default; the Retro Devices view's Add Card puts one in while debugging."
               },
+              "scsiCards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "slot",
+                    "rom"
+                  ],
+                  "properties": {
+                    "slot": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7,
+                      "description": "The card's slot: 1 to 7, not 3 on a IIe. The startup scan starts from the highest, 7."
+                    },
+                    "rom": {
+                      "type": "string",
+                      "description": "A 16 KB dump of the card's ROM, revision C (341-0437-A)."
+                    },
+                    "disks": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "items": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": "The hard disks on the card, for the SCSI IDs from 6 down: raw images of their 512-byte blocks (.hda, .img, .hdv or .po) or CHDs, and null for an empty place. The first, from ID 6 down, is the one to start from: at the startup scan on an enhanced IIe or an Apple IIgs, and by PR# and the slot on the others."
+                    }
+                  }
+                },
+                "description": "Apple II and Apple IIgs: Apple II SCSI Cards with their hard disks, ProDOS volumes or disks with Apple's partition map. None by default."
+              },
               "grapplerCards": {
                 "type": "array",
                 "items": {

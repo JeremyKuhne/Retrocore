@@ -12,8 +12,8 @@ namespace Retrocore.Machines.Coco;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The VDG's 256 dots a line are half a cycle of the color subcarrier each, as its clock is the subcarrier's (the
-///   MC6847's data sheet), and the GIME's 640 a quarter. A set takes brightness that alternates every cycle for color,
+///   The VDG's 256 dots a line are half a cycle of the color subcarrier each, as its clock is the subcarrier's and it
+///   puts out a dot in each half of it (the MC6847's data sheet), and the GIME's 640 a quarter. A set takes brightness that alternates every cycle for color,
 ///   one color or its opposite by which dots are lit. The set's tint and color are taken as turned so that those two are
 ///   the blue and red the machine's artifact colors are on <see cref="CocoMonitor.Color"/>, as nearly as one setting can.
 ///  </para>

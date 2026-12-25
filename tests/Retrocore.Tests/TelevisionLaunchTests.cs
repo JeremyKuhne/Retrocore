@@ -69,6 +69,23 @@ public class TelevisionLaunchTests
         launch.Should().Throw<ArgumentException>().WithMessage("screen must be color, white, green or amber*");
     }
 
+    /// <summary>
+    ///  A PAL-M clone refuses it even with artifact colors asked for, and so does a CoCo 3's RGB monitor.
+    /// </summary>
+    [TestMethod]
+    public void OtherColorComputersRefuseThem()
+    {
+        JsonObject clone = Configuration("coco", "cp400", "tv");
+        clone["artifacts"] = "blue-red";
+        JsonObject rgb = Configuration("coco", "coco3", "tv");
+        rgb["monitor"] = "rgb";
+        foreach (JsonObject configuration in (JsonObject[])[clone, rgb])
+        {
+            Action launch = () => (OffMachine.Build(configuration) as IDisposable)?.Dispose();
+            launch.Should().Throw<ArgumentException>().WithMessage("screen must be color, white, green or amber*");
+        }
+    }
+
     private static JsonObject Configuration(string machine, string? model, string screen)
     {
         JsonObject configuration = new() { ["machine"] = machine, ["screen"] = screen, ["sound"] = "off" };

@@ -164,7 +164,7 @@ internal sealed class Apple2CompositeSignal
             float shownV = v[x] + ((before.V + here.V + after.V) / 3);
             float strength = MathF.Sqrt((shownU * shownU) + (shownV * shownV));
             float most = _kinds[margin + x] == TextDot ? CompositeDecoder.MostChroma : _strongest;
-                float held = strength > most ? most / strength : 1;
+            float held = strength > most ? most / strength : 1;
             line[x] = CompositeDecoder.Rgba(y[x] + ((before.Y + here.Y + after.Y) / 3), shownU * held, shownV * held);
             before = here;
             here = after;

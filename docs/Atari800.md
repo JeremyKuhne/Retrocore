@@ -206,6 +206,7 @@ Launch with `"machine": "atari800"`. The options:
 | `selfTestJumper` | On the 1200XL, whether the jumper J1 is on: the OS then goes to its self-test when its power-up test fails, which it always does (`OsXl/Reset.asm`). A program then loads over the self-test. |
 | `controllerType` | What the controller ports hold: `joystick` (the default), `paddles`, `lightPen` or `koalaPad`. |
 | `controllers` | Whether game controllers drive the ports; on by default. |
+| `screen` | `color` (the default), `composite` or `tv` on NTSC, `white`, `green` or `amber`. |
 | `sound` | `speaker` (the default) or `off`. |
 | `fastCassette` | Whether the machine runs flat out while the tape moves; on by default. |
 | `roms` | `auto` (the default), `sdk` or `dumps`: the ROMs' dumps or the SDK's build, as above. |

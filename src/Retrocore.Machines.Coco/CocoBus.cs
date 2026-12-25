@@ -202,15 +202,17 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     public IVideoSource VideoOutput { get; }
 
     /// <summary>
-    ///  Gets whether the monitor is a composite one that shows artifact colors, and so <see cref="Monitor"/> can change.
+    ///  Gets whether the monitor is an NTSC composite one that shows artifact colors, and so <see cref="Monitor"/> can
+    ///  change. PAL-M turns half of the color signal over on each line, which isn't decoded.
     /// </summary>
     public bool HasArtifactColors => Configuration.ArtifactColors != CocoArtifactColors.None
+        && !Configuration.Board.PalM
         && (_video3 is null ? Configuration.Board.ArtifactColors : !Configuration.RgbMonitor);
 
     /// <summary>
     ///  Gets or sets how the monitor shows the composite video.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The machine shows no artifact colors.</exception>
+    /// <exception cref="InvalidOperationException">The machine has no such monitor.</exception>
     public CocoMonitor Monitor
     {
         get => _video3?.Monitor ?? _video?.Monitor ?? CocoMonitor.Color;
@@ -218,7 +220,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         {
             if (value != CocoMonitor.Color && !HasArtifactColors)
             {
-                throw new InvalidOperationException("The machine's monitor shows no artifact colors.");
+                throw new InvalidOperationException("The machine has no NTSC composite monitor with artifact colors.");
             }
 
             _video3?.Monitor = value;

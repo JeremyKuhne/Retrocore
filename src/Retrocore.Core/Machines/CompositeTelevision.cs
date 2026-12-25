@@ -15,7 +15,7 @@ namespace Retrocore.Machines;
 ///   A set decodes color with much less detail than brightness, so colors run into their neighbors, and what it takes for
 ///   color it takes out of the brightness. What fine detail turns to depends on where the dots fall in the subcarrier's
 ///   cycle. Where a line is a whole number of cycles and a half, and a frame an odd number of lines, the false color of
-///   one frame is the opposite of the next's, and the eye evens them out: the picture is drawn so, without the shimmer.
+///   one frame is the opposite of the next's, and the eye evens them out: the picture is drawn without any, and without the shimmer.
 ///   Where a line is a whole number of cycles, the false colors stand still, and are drawn.
 ///  </para>
 /// </remarks>

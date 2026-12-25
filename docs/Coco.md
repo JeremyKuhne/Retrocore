@@ -47,8 +47,8 @@ all fine detail for color, as a television of the time did, so text has colored 
 order, and on a CoCo 3 its burst phase and monochrome bits. **Color composite**'s red and blue are **Color**'s;
 **Color TV**'s are the signal's, whose red is darker, as lit and dark dots alternate evenly either way round and so
 are equally bright. An RGB monitor, a PAL or PAL-M machine and `artifacts` `none` have neither. The dots' width is the
-MC6847 data sheet's, whose clock is the subcarrier's; how soft **Color TV** is follows from NTSC's bandwidths and
-hasn't been checked against a real set.
+MC6847 data sheet's: a dot for each half of the VDG's clock, which is the subcarrier's; how soft **Color TV** is
+follows from NTSC's bandwidths and hasn't been checked against a real set.
 
 **Sound.** The DAC, the cassette and the single-bit output, through the analog multiplexer as PIA 0's CA2 and
 CB2 select, while PIA 1's CB2 enables sound.
@@ -501,6 +501,7 @@ The options are:
 - `artifacts`: `blue-red` (the default but on a Brazilian clone), `red-blue` or `none`; on a CoCo 3, on the composite monitor, with
   `$FF98`'s burst phase bit clear;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
+- `screen`: `color` (the default), `composite`, `tv`, `white`, `green` or `amber`;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
 - `cpu`: `6809` (the default) or `6309`; a project target whose `cpu`, its own or its project's, is `6309`
   has the 6309 without this option;

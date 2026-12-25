@@ -21,12 +21,14 @@ namespace Retrocore.Machines.Apple2;
 ///  </para>
 ///  <para>
 ///   Scanned frames are rolling raster histories: completed cells retain their last fetch until
-///   scanned again. HGR uses a six-colour lookup with half-dot delay, not analog colour fringing.
+///   scanned again. On <see cref="Apple2Monitor.Color"/>, HGR uses a six-colour lookup with half-dot delay, not analog
+///   colour fringing, which only <see cref="Apple2Monitor.Television"/> has.
 ///   Mode changes are sampled at CPU-clock boundaries; sub-cycle propagation is not modeled.
 ///  </para>
 ///  <para>
 ///   On <see cref="Apple2Monitor.ColorRgb"/>, an RGB card's monitor, hi-res has no fringing: white runs stay white to
-///   their edges and colored areas are solid. Text is white; lo-res and double hi-res are as on a composite monitor.
+///   their edges and colored areas are solid. Text is white; lo-res and double hi-res are as on
+///   <see cref="Apple2Monitor.Color"/>.
 ///  </para>
 /// </remarks>
 public sealed partial class Apple2Video : IVideoSource, ICharacterSet

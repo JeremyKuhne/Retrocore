@@ -178,6 +178,39 @@ public class CompositeDecoderTests
         pal.Screens.Should().Equal("color", "white", "green", "amber");
     }
 
+    /// <summary>
+    ///  Dots that differ from each other but not from the background are looked at to the line's end and no farther, as
+    ///  with the CoCo 3's palette entries 8 and 16 on a border of entry 1.
+    /// </summary>
+    [TestMethod]
+    public void PatternsNearTheBackgroundStayInTheLine()
+    {
+        const float border = 0.1749f;
+        float[] line = [.. Enumerable.Range(0, 64).Select(dot => dot is < 8 or >= 56 ? border : dot % 4 < 2 ? 0.1660f : 0.1765f)];
+        CompositeDecoder.FindPattern(line, dot: 8, cycle: 4, out _, out _).Should().BeFalse();
+
+        byte[] rgba = new byte[line.Length * 4];
+        CompositeDecoder decoder = new(4 * CompositeDecoder.SubcarrierHertz, phase: 0, gain: 1);
+        Action decode = () => decoder.DecodeAdaptive(line, new float[line.Length], new float[line.Length], rgba);
+        decode.Should().NotThrow();
+        rgba.Where((_, index) => index % 4 == 3).Should().OnlyContain(alpha => alpha == 0xFF);
+    }
+
+    /// <summary>
+    ///  A player over a pattern keeps its color, though the brightness alternates the same under it.
+    /// </summary>
+    [TestMethod]
+    public void PatternsKeepAPlayersColor()
+    {
+        static byte Playfield(int dot) => (byte)(dot % 2 == 0 ? 0x9E : 0x94);
+        static byte Player(int dot) => (byte)(dot is >= 100 and < 140 ? (Playfield(dot) & 0x0F) | 0x30 : Playfield(dot));
+        uint[] without = Atari(AtariModel.Atari800, AtariGraphicsChip.Gtia, Playfield, adaptive: true);
+        uint[] with = Atari(AtariModel.Atari800, AtariGraphicsChip.Gtia, Player, adaptive: true);
+        with[..100].Should().Equal(without[..100]);
+        with[140..Gtia.FrameWidth].Should().Equal(without[140..Gtia.FrameWidth]);
+        with[100..140].Distinct().Should().ContainSingle().Which.Should().NotBe(without[120]);
+    }
+
     private static AtariDebugTarget Launch(string video, string screen = DebugScreens.Color) => AtariDebugTarget.Launch(new JsonObject
     {
         ["machine"] = "atari800",

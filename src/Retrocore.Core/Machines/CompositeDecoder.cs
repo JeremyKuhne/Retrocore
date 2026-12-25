@@ -50,7 +50,7 @@ public sealed class CompositeDecoder
 
     /// <summary>
     ///  How many cycles of the subcarrier a pattern must keep on for <see cref="DecodeAdaptive"/> to take it for color:
-    ///  one dot more, at half a cycle a dot, than the widest alternation in a letter five dots across, an M's or W's.
+    ///  where a dot is half a cycle, one dot more than the widest alternation in a letter five dots across, an M's or W's.
     /// </summary>
     public const int LeastCycles = 3;
 
@@ -390,18 +390,33 @@ public sealed class CompositeDecoder
 
             for (; dot < first; dot++) { Show(rgba, dot, luminance[dot], u[dot], v[dot], u[dot], v[dot]); }
             float y = 0;
-            float ownU = 0;
-            float ownV = 0;
             for (int index = first; index < first + dots; index++)
             {
                 cycle[index % dots] = luminance[index];
                 y += luminance[index] / dots;
-                ownU += u[index] / dots;
-                ownV += v[index] / dots;
             }
 
             (float falseU, float falseV) = FalseColor(cycle);
-            for (; dot <= last; dot++) { Show(rgba, dot, y, ownU + falseU, ownV + falseV, ownU, ownV); }
+            while (dot <= last)
+            {
+                // The machine's own color can change where the brightness doesn't, as under an Atari's player.
+                int end = dot + 1;
+                while (end <= last && (end - dot < dots || (u[end] == u[end - dots] && v[end] == v[end - dots])))
+                {
+                    end++;
+                }
+
+                float ownU = 0;
+                float ownV = 0;
+                int count = Math.Min(dots, end - dot);
+                for (int index = dot; index < dot + count; index++)
+                {
+                    ownU += u[index] / count;
+                    ownV += v[index] / count;
+                }
+
+                for (; dot < end; dot++) { Show(rgba, dot, y, ownU + falseU, ownV + falseV, ownU, ownV); }
+            }
         }
     }
 
@@ -431,8 +446,18 @@ public sealed class CompositeDecoder
         if (end - dot + 1 < LeastCycles * cycle) { return false; }
 
         last = end;
-        if (dot > 0) { while (Same(luminance[first], luminance[dot - 1])) { first++; } }
-        if (end + 1 < luminance.Length) { while (Same(luminance[last], luminance[end + 1])) { last--; } }
+
+        // Dots that differ from each other can both be the same as the background, so all of them may go.
+        while (dot > 0 && first <= end && Same(luminance[first], luminance[dot - 1]))
+        {
+            first++;
+        }
+
+        while (end + 1 < luminance.Length && last >= first && Same(luminance[last], luminance[end + 1]))
+        {
+            last--;
+        }
+
         return last - first + 1 >= LeastCycles * cycle;
 
         static bool Same(float first, float second) => Math.Abs(first - second) <= Difference;

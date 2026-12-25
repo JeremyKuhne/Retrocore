@@ -20,9 +20,9 @@ namespace Retrocore.Machines.Atari;
 ///  </para>
 ///  <para>
 ///   The color registers' colors are the ones a plain color screen shows, <see cref="AtariPalette"/>'s, as if the set's
-///   color and tint were turned to match, and the false colors are as strong as that setting makes them. The manual's
-///   own strengths (table 117), before such a setting, are 35.0% of white on an 800, 30.6% on a 400, 23.9% on an 800XL and
-///   23.3% on a 130XE, where the palette has 22%.
+///   color and tint were turned to match, and the false colors as strong as that setting makes them, up to
+///   <see cref="CompositeDecoder.MostChroma"/>. The manual's own strengths (table 117), before such a setting,
+///   are 35.0% of white on an 800, 30.6% on a 400, 23.9% on an 800XL and 23.3% on a 130XE, where the palette has 22%.
 ///  </para>
 ///  <para>
 ///   Table 118 doesn't say which column its hue is for. COMPUTE! does, for a machine of 1983 (July 1983, page 221: even

@@ -48,8 +48,7 @@ RGB** in the panel's Screen menu). Without a composite signal there is no color 
 another is white, to the run's exact edges; a lone dot is the even dot's violet or blue or the odd dot's green or
 orange, as bit 7 of its byte says; and the gap between two lone dots is filled with their color, so a colored area
 is solid, not striped. There is no half-dot delay. A line one dot wide, as HPLOT draws, is still colored, since each
-of its dots is alone. Text is white on black. Lo-res and double hi-res draw the same 16 colors as on a composite
-monitor.
+of its dots is alone. Text is white on black. Lo-res and double hi-res draw the same 16 colors as on **Color**.
 
 **Memory.** The II and II Plus came with 16, 32 or 48 KB on the board (`ramKilobytes`). Past it, reads see the
 floating bus and writes go nowhere, so BASIC finds the top of memory where the RAM ends.

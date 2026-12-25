@@ -465,6 +465,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
 | `I8086` | The Intel 8086 and 8088, [with memory in brackets](#8086-operands) and 20-bit addresses. The opcodes that Intel lists as not used disassemble as what they do. |
+| `I80286` | The Intel 80286: the 8086's instructions and [its own](#80286-operands), for real and protected mode, with 24-bit addresses. |
 | `M68000` | The Motorola 68000, with 24-bit addresses. |
 | `TMS9900` | The Texas Instruments TMS 9900. |
 | `GPL` | The TI-99/4A's GPL byte code, from the GPL Programmer's Guide (1979). |
@@ -1003,6 +1004,44 @@ Done:   inc word [Count]
         jmpf $F000:$E05B
 Text:   .byte "HELLO", 0
 Count:  .word 0
+```
+
+## 80286 operands
+
+The 80286's operands are [the 8086's](#8086-operands), and its addresses have 24 bits. Its own instructions have Intel's
+names:
+
+- Shifts and rotates take a count as well as `1` and `CL`, as `SHL AX,4`.
+- `PUSH` takes an immediate. `PUSHA` pushes every general word register, and `POPA` pops them, except `SP`.
+  `ENTER bytes,level` and `LEAVE` make and drop a stack frame.
+- `IMUL AX,[Width],10` multiplies by an immediate. Where the register is multiplied itself, both are written, as
+  `IMUL AX,AX,10`.
+- `PUSH` and `IMUL` use the short form, which extends a byte's sign, for a number from -128 to 127, as `ADD` does.
+- `INSB`, `INSW`, `OUTSB` and `OUTSW` are the string instructions for ports, and `BOUND BX,[Limits]` checks an index.
+- `LGDT`, `SGDT`, `LIDT`, `SIDT`, `LMSW`, `SMSW` and `CLTS` run in either mode, and `LLDT`, `SLDT`, `LTR`, `STR`, `LAR`,
+  `LSL`, `VERR`, `VERW` and `ARPL` in protected mode only.
+- In protected mode a far address is a selector and an offset. The assembler writes both words as they are, so the
+  offset is a plain number or a label whose segment's base is subtracted.
+
+`MOV CS,AX` and `POP CS` are errors, since the processor refuses the one and has other instructions in the other's
+place.
+
+```asm
+.cpu I80286
+Start:  cli
+        lgdt [Table]
+        mov ax,1
+        lmsw ax
+        jmpf $0008:Inside
+Inside: push $10
+        pop ds
+        hlt
+
+; The table of descriptors: none, code and data, each 64K at address 0
+Table:  .word $0017, First, 0
+First:  .word 0, 0, 0, 0
+        .word $FFFF, 0, $9A00, 0
+        .word $FFFF, 0, $9200, 0
 ```
 
 ## Macros

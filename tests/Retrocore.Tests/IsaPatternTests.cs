@@ -514,6 +514,96 @@ public class IsaPatternTests
         Name(derived, rtn).Should().Be("RTN");
     }
 
+    /// <summary>
+    ///  An opcode may have a third byte that selects the instruction or holds fields, after two that are fixed. The two
+    ///  may be an opcode of their own, which takes the third bytes that no longer one does.
+    /// </summary>
+    [TestMethod]
+    public void OpcodesMayHaveThreeBytes()
+    {
+        InstructionSet set = ParseWide();
+        set.OpcodeWordSize.Should().Be(3);
+
+        Disassembler.TryDecode([0x0F, 0x01, 0x25, 0xFF], 0x100, set, out DisassembledInstruction low).Should().BeTrue();
+        low.ToString().Should().Be("LOW #5");
+        low.Size.Should().Be(3);
+        low.Encoding.OpcodeLength.Should().Be(3);
+        low.Encoding.Opcode.Should().Be(0x20_010Fu);
+        low.Encoding.OpcodeMask.Should().Be(0xF0_FFFFu);
+        Disassembler.TryDecode([0x0F, 0x01, 0x25], 0x100, set, out _).Should().BeTrue();
+        set.TryDecode([0x0F, 0x01], out _, out _).Should().BeFalse();
+        set.TryDecode([0x0F, 0x01, 0x45], out _, out _).Should().BeFalse();
+        Disassembler.TryDecode([0x0F, 0x02, 0x35], 0x100, set, out DisassembledInstruction high).Should().BeTrue();
+        high.ToString().Should().Be("HIGH #5");
+
+        // 0F 03 is an opcode with an operand, except where the operand's first byte makes it another.
+        Disassembler.TryDecode([0x0F, 0x03, 0x34, 0x12], 0x100, set, out DisassembledInstruction stop).Should().BeTrue();
+        stop.ToString().Should().Be("STOP #$1234");
+        stop.Size.Should().Be(4);
+        Disassembler.TryDecode([0x0F, 0x03, 0x78, 0x12], 0x100, set, out DisassembledInstruction halt).Should().BeTrue();
+        halt.ToString().Should().Be("HALT");
+        halt.Size.Should().Be(3);
+
+        // Shorter opcodes keep their fields in their own bytes.
+        Disassembler.TryDecode([0xA7, 0xFF, 0xFF], 0x100, set, out DisassembledInstruction trap).Should().BeTrue();
+        trap.ToString().Should().Be("TRAP #7");
+        trap.Size.Should().Be(1);
+        Disassembler.TryDecode([0x80, 0x25, 0xFF], 0x100, set, out DisassembledInstruction two).Should().BeTrue();
+        two.ToString().Should().Be("TWO #5");
+        two.Size.Should().Be(2);
+    }
+
+    /// <summary>
+    ///  The assembler writes an opcode of three bytes, and refuses an operand that would make another instruction of a
+    ///  shorter one.
+    /// </summary>
+    [TestMethod]
+    public void OpcodesOfThreeBytesAssemble()
+    {
+        Assembler.Assembler assembler = new(new Dictionary<string, InstructionSet>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Wide"] = ParseWide()
+        });
+
+        Assembler.AssemblyResult result = assembler.Assemble(
+            new Assembler.AssemblySource("low #5\ntrap #12\ntwo #6\nstop #$1234\nhalt\nhigh #15"),
+            new("Wide", origin: 0x100, imageSize: 16));
+
+        result.Diagnostics.Should().BeEmpty();
+        byte[] expected = [0x0F, 0x01, 0x25, 0xAC, 0x80, 0x26, 0x0F, 0x03, 0x34, 0x12, 0x0F, 0x03, 0x78, 0x0F, 0x02, 0x3F];
+        result.Sections[0].Bytes.ToArray().Should().Equal(expected);
+
+        // The operand's first byte would make this HALT.
+        result = assembler.Assemble(new Assembler.AssemblySource("stop #$5678"), new("Wide", origin: 0, imageSize: 4));
+        result.Diagnostics.Should().ContainSingle();
+    }
+
+    /// <summary>
+    ///  An opcode of three bytes fixes the first two, and one that fixes no more than an opcode of two is ambiguous.
+    /// </summary>
+    [TestMethod]
+    public void OpcodesOfThreeBytesFixTheFirstTwo()
+    {
+        Action open = () => IsaParser.Parse($"{Header}\n[Cpu]\n0000_1111_0000_vvvv_0000_0000 TRAP Trap $1=v\n");
+        open.Should().Throw<FormatException>().WithMessage("*must fix the first two*");
+
+        Action same = () => IsaParser.Parse(
+            $"{Header}\n[Cpu]\n0000_1111_0000_0001_vvvvvvvv TRAP Trap $1=v\n0000_1111_0000_0001 RTN Implied\n");
+
+        same.Should().Throw<FormatException>().WithMessage("*RTN Implied and TRAP Trap both decode $0F0100*");
+    }
+
+    private static InstructionSet ParseWide() => IsaParser.Parse($"""
+        {Header.Replace("endian big", "endian little", StringComparison.Ordinal)}
+        [Wide]
+        1010_vvvv                      TRAP  Trap $1=v
+        1000_0000_0010_vvvv            TWO   Trap $1=v
+        0000_1111_0000_0011            STOP  Immediate
+        0000_1111_0000_0011_0111_1000  HALT  Implied
+        0000_1111_0000_0001_0010_vvvv  LOW   Trap $1=v
+        0000_1111_0000_0010_0011_vvvv  HIGH  Trap $1=v
+        """).InstructionSets["Wide"];
+
     private static InstructionSet ParseMixed() => IsaParser.Parse($"""
         {Header.Replace("endian big", "endian little", StringComparison.Ordinal)}
         [Mixed]

@@ -823,8 +823,17 @@ public sealed partial class InstructionSet
     }
 
     // An opcode word as bytes, first byte lowest.
-    private uint WordBytes(uint word, int size) =>
-        size == 2 && (_mixedPatterns || Description.Endianness == Endianness.Big) ? (word >> 8) | ((word & 0xFF) << 8) : word;
+    private uint WordBytes(uint word, int size)
+    {
+        if (!_opcodesInByteOrder && Description.Endianness != Endianness.Big) { return word; }
+        uint bytes = 0;
+        for (int index = 0; index < size; index++)
+        {
+            bytes |= ((word >> ((size - 1 - index) * 8)) & 0xFF) << (index * 8);
+        }
+
+        return bytes;
+    }
 
     // Split opcodes after one prefix share an operand size, so decoding knows which bytes to skip.
     private void AddSplit(IsaEntry entry, OperandForm form)

@@ -135,6 +135,11 @@ internal sealed class ScreenView : Control
     internal IReadOnlySet<string> ScanLineMachines { get; init; } = new HashSet<string>();
 
     /// <summary>
+    ///  Gets how the pictures of machines, by key map name, linger, which the machine's host draws them with.
+    /// </summary>
+    internal Dictionary<string, PicturePersistence> Persistence { get; init; } = [];
+
+    /// <summary>
     ///  Gets whether the machine's picture is drawn by a beam, and so has scan lines to show.
     /// </summary>
     internal bool HasBeam => PictureShape.HasBeam(_host.KeyMapName, _host.Model, _bitmap?.PixelSize.Height ?? 0);
@@ -241,6 +246,7 @@ internal sealed class ScreenView : Control
     private void OnFrame(TimeSpan time)
     {
         if (!_animating) { return; }
+        _host.Persistence = HasBeam ? Persistence.GetValueOrDefault(_host.KeyMapName) : PicturePersistence.None;
         long seen = _frameSeen;
         _frameSeen = _host.TakeFrame(_frameSeen, _copyFrame);
         Stats.Frame(time, drew: _frameSeen != seen);

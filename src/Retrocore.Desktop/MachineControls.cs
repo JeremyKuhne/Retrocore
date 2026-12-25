@@ -381,6 +381,18 @@ internal sealed class MachineControls : StackPanel
             };
 
             panel.Children.Add(Row("Effect", effect, "Scanlines darkens the gaps between lines, as a period screen shows them. Kept for each kind of machine."));
+
+            ComboBox persistence = Options.Choice(["None", "Steady", "Short", "Long"], (int)_settings.Persistence.GetValueOrDefault(machine));
+            persistence.SelectionChanged += (_, _) =>
+            {
+                PicturePersistence kind = (PicturePersistence)Math.Max(0, persistence.SelectedIndex);
+                if (kind == PicturePersistence.None) { _settings.Persistence.Remove(machine); }
+                else { _settings.Persistence[machine] = kind; }
+
+                _settings.Save();
+            };
+
+            panel.Children.Add(Row("Persistence", persistence, "Steady blends what flickers every other frame, such as sprites that take turns. Short and Long also let what goes dark fade, as an early green screen and a slow, flicker-free one do. Kept for each kind of machine."));
         }
 
         IReadOnlyList<string> screens = host.Screens;

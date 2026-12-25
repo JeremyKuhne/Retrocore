@@ -283,7 +283,7 @@ BASIC has what the FS-A1WX's has, and:
 
 Disk BASIC is MSX-DOS2's, with directories: `CALL MKDIR`, `CALL CHDIR`, `CALL RMDIR` and `CALL RAMDISK`.
 
-The PAUSE key stops a program until it is pressed again: Shift+Pause on the Desktop, and **Pause** in VS Code. The other
+The PAUSE key stops a program until it is pressed again: Shift+Pause on the Desktop, and the **Pause** button in VS Code. The other
 keys, the built-in programs, which `programSwitch` starts, and their battery's RAM are as the FS-A1WX's.
 
 ## The SVI-728

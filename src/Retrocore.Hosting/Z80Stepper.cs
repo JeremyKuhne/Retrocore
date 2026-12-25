@@ -104,7 +104,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     private readonly void Complete(in Z80Registers before, bool fromWait, in Z80Instruction ran)
     {
         if (fromWait && _core.IsWaiting) { return; }
-        Calls.Complete(before, _core.Registers.SP, ran);
+        Calls.Complete(before, _core.Registers.SP, _core.ChangedProcessor ? ran.WithOtherStack() : ran);
     }
 
     /// <inheritdoc/>

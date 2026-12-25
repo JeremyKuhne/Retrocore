@@ -45,6 +45,12 @@ internal interface IZ80Core
     bool IsTakingInterrupt { get; }
 
     /// <summary>
+    ///  Gets whether the last cycle ended with the machine's other processor chosen to run, as only the MSX turbo R's can,
+    ///  so <see cref="Registers"/> are another's than before it.
+    /// </summary>
+    bool ChangedProcessor { get; }
+
+    /// <summary>
     ///  Gets the last T-state's bus activity, read for the opcodes the Z80 fetches.
     /// </summary>
     ProcessorCycle LastCycle { get; }

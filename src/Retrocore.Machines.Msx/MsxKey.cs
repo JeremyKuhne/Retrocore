@@ -460,12 +460,12 @@ public enum MsxKey : byte
     KeypadPeriod = 0xBB,
 
     /// <summary>
-    ///  実行, "execute", which only the FS-A1WX has.
+    ///  実行, "execute", which only the Panasonics have.
     /// </summary>
     Execute = 0xBC,
 
     /// <summary>
-    ///  取消, "cancel", which only the FS-A1WX has.
+    ///  取消, "cancel", which only the Panasonics have.
     /// </summary>
     Cancel = 0xBD
 }

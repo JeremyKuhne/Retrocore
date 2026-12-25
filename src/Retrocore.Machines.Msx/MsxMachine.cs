@@ -60,6 +60,7 @@ public sealed class MsxMachine
     // The time in the R800's clocks, and whether half of one of the Z80's has passed since the board last ran.
     private ulong _clocks;
     private bool _half;
+    private int _lastTicks = 1;
 
     /// <summary>
     ///  Creates an SVI-728 with its ROM, an empty slot and RAM cleared.
@@ -199,6 +200,7 @@ public sealed class MsxMachine
         }
 
         _lastRan = Processor;
+        ulong start = _clocks;
         if (Processor == _r800)
         {
             _clocks++;
@@ -212,17 +214,20 @@ public sealed class MsxMachine
         }
 
         Z80Processor<MsxBus> chosen = Bus.SystemIc?.IsR800Selected == true ? _r800 : _z80;
-        if (chosen == Processor || !Processor.IsInstructionBoundary) { return; }
-
-        // The Z80 starts with a clock of the board's.
-        if (_half)
+        if (chosen != Processor && Processor.IsInstructionBoundary)
         {
-            _clocks++;
-            _half = false;
-            Bus.Tick();
+            // The Z80 starts with a clock of the board's.
+            if (_half)
+            {
+                _clocks++;
+                _half = false;
+                Bus.Tick();
+            }
+
+            Processor = chosen;
         }
 
-        Processor = chosen;
+        _lastTicks = (int)(_clocks - start);
     }
 
     private void UpdateSignals()
@@ -253,6 +258,18 @@ public sealed class MsxMachine
     ///  Gets the last T-state, of the processor that ran it, which may have chosen the other in it.
     /// </summary>
     public ProcessorCycle LastCycle => _r800 is null ? _z80.LastCycle : _lastRan.LastCycle with { Number = _clocks };
+
+    /// <summary>
+    ///  Gets whether the last <see cref="StepCycle"/> ended an instruction that chose the FS-A1ST's other processor, which
+    ///  is <see cref="Processor"/> now.
+    /// </summary>
+    public bool ChangedProcessor => _r800 is not null && _lastRan != Processor;
+
+    /// <summary>
+    ///  Gets how many of the clock's <see cref="IMachineClock.Ticks"/> the last <see cref="StepCycle"/> took: on the FS-A1ST
+    ///  one for the R800's and two for the Z80's.
+    /// </summary>
+    public int LastTicks => _lastTicks;
 
     /// <summary>
     ///  Resets the Z80, which then runs, the FS-A1ST's R800, and what the board's reset line reaches; the RAM and the
@@ -331,7 +348,7 @@ public sealed class MsxMachine
         return new() { Stop = StepStop.BudgetExhausted, Cycles = cycles };
     }
 
-    int IKeyboard.MaximumCode => MsxTyping.PauseKey;
+    int IKeyboard.MaximumCode => Bus.SystemIc is null ? MsxTyping.CancelKey : MsxTyping.PauseKey;
 
     bool IKeyboard.Type(int code) => Type(code);
 

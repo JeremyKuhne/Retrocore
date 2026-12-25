@@ -1019,7 +1019,7 @@ internal sealed class ScreenView : Control
             return;
         }
 
-        if (KeyMap.Code(_host.KeyMapName, e.Key, e.KeyModifiers) is { } code)
+        if (KeyMap.Code(_host.KeyMapName, e.Key, e.KeyModifiers, _host.Model) is { } code)
         {
             _host.Key(code);
             e.Handled = true;

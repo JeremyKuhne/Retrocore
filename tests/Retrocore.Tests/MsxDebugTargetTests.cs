@@ -330,6 +330,8 @@ public sealed class MsxDebugTargetTests
                 Hardware(target, "programSwitch").Should().Be("on");
                 target.ThreadName.Should().Be("MSX Z80 and R800");
 
+                target.FramesPerSecond.Should().BeApproximately(59.92, 0.01);
+
                 // The stand-in chooses the R800, whose clocks the machine counts, two for each of the Z80's.
                 target.Boot(1);
                 target.CycleCount.Should().BeInRange(7_159_090, 7_159_200);
@@ -365,6 +367,150 @@ public sealed class MsxDebugTargetTests
             launch.Should().Throw<ArgumentException>().WithMessage(message);
         }
     }
+
+    /// <summary>
+    ///  Steps over, into and out of a routine that changes the FS-A1ST's processor follow it to the other and keep its call,
+    ///  and a line's cycles are the clock's on either.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void StepsFollowTheFsA1stsChangeOfProcessor()
+    {
+        string folder = RomFolder();
+        try
+        {
+            WriteStRoms(folder, s_changes);
+            using (MsxDebugTarget target = Launch(folder, ("model", "fsa1st"), ("diskController", false)))
+            {
+                ulong total = 0;
+                ulong start = target.CycleCount;
+                while (target.ProgramCounter != 0x1F || !target.IsInstructionBoundary)
+                {
+                    target.StepCycle();
+                    total += (ulong)target.LineCycles;
+                    total.Should().BeLessThan(10_000);
+                }
+
+                total.Should().Be(target.CycleCount - start);
+            }
+
+            using DapTestClient client = LaunchClient(folder);
+            RunTo(client, 0x17);
+            Step(client, "next").Should().Be(0x1A);
+            Processor(client).Should().StartWith("R800");
+            Step(client, "next").Should().Be(0x1C);
+            Step(client, "next").Should().Be(0x1F);
+            Processor(client).Should().StartWith("Z80A");
+
+            using DapTestClient inside = LaunchClient(folder);
+            RunTo(inside, 0x17);
+            Step(inside, "stepIn").Should().Be(0x30);
+            Step(inside, "stepIn").Should().Be(0x34);
+            Frames(inside).Should().Be(2);
+            Step(inside, "stepIn").Should().Be(0, "the R800 starts there");
+            Frames(inside).Should().Be(2);
+            Step(inside, "stepOut").Should().Be(0x1A);
+            Frames(inside).Should().Be(1);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The FS-A1ST's PAUSE key holds the Z80 as a device does: a step waits for it a while and pauses, and goes on once the
+    ///  key is pressed again.
+    /// </summary>
+    [TestMethod]
+    [Timeout(60000)]
+    public void TheFsA1stsPauseHoldsAStep()
+    {
+        string folder = RomFolder();
+        try
+        {
+            WriteStRoms(folder, s_changes);
+            using DapTestClient client = LaunchClient(folder);
+            RunTo(client, 0x23);
+            client.Request("retro/key", new() { ["code"] = MsxTyping.PauseKey });
+            client.Request("next", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("pause");
+            client.Request("retro/key", new() { ["code"] = MsxTyping.PauseKey });
+            Step(client, "next").Should().Be(0x24);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // A BIOS that calls a routine at $0030 to change to the R800, which starts from 0 and returns for it from $0028, and again
+    // to change back. It then lets PAUSE hold the Z80, and loops.
+    private static readonly byte[] s_changes =
+    [
+        0x3E, 0x06, 0xD3, 0xE4,             // 0000 LD A,6: OUT ($E4),A
+        0xDB, 0xE5, 0xCB, 0x6F, 0x28, 0x1E, // 0004 IN A,($E5): BIT 5,A: JR Z,$0028
+        0x3E, 0x82, 0xD3, 0xAB,             // 000A LD A,$82: OUT ($AB),A
+        0x3E, 0xC0, 0xD3, 0xA8,             // 000E LD A,$C0: OUT ($A8),A
+        0x31, 0x00, 0xF0,                   // 0012 LD SP,$F000
+        0x3E, 0x40, 0xCD, 0x30, 0x00,       // 0015 LD A,$40: CALL $0030
+        0x3E, 0x60, 0xCD, 0x30, 0x00,       // 001A LD A,$60: CALL $0030
+        0x3E, 0x02, 0xD3, 0xA7,             // 001F LD A,2: OUT ($A7),A
+        0x00, 0x18, 0xFD,                   // 0023 NOP: JR $0023
+        0, 0,
+        0xED, 0x7B, 0xFD, 0xFF, 0xC9,       // 0028 LD SP,($FFFD): RET
+        0, 0, 0,
+        0xED, 0x73, 0xFD, 0xFF, 0xD3, 0xE5, // 0030 LD ($FFFD),SP: OUT ($E5),A
+        0xED, 0x7B, 0xFD, 0xFF, 0xC9        // 0036 LD SP,($FFFD): RET
+    ];
+
+    private static DapTestClient LaunchClient(string folder)
+    {
+        DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new()
+        {
+            ["machine"] = DebugMachines.Msx,
+            ["model"] = "fsa1st",
+            ["diskController"] = false,
+            ["romDirectory"] = folder,
+            ["controllers"] = false,
+            ["speed"] = "max",
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        return client;
+    }
+
+    private static void RunTo(DapTestClient client, int address)
+    {
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"0x{address:X4}" })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new() { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+    }
+
+    // Steps, and gives where it stops.
+    private static int Step(DapTestClient client, string request)
+    {
+        client.Request(request, new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+        client.Event("stopped").String("reason").Should().Be("step");
+        string? address = client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference");
+        return Convert.ToInt32(address, 16);
+    }
+
+    private static int? Frames(DapTestClient client) =>
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames");
+
+    private static string? Processor(DapTestClient client) =>
+        (client.Request("retro/devices", [])["hardware"] as JsonArray ?? [])
+            .Single(row => row.String("id") == "model").String("value");
 
     /// <summary>
     ///  The FS-A1WX's own ROMs are at BASIC's prompt when a program would load, and the Desktop types what loads a tape
@@ -963,13 +1109,14 @@ public sealed class MsxDebugTargetTests
     ///  nothing else.
     /// </summary>
     /// <param name="folder">The folder, which can have the others' too.</param>
-    internal static void WriteStRoms(string folder)
+    /// <param name="bios">Another BIOS, or null.</param>
+    internal static void WriteStRoms(string folder, byte[]? bios = null)
     {
         string set = Directory.CreateDirectory(Path.Join(folder, "fsa1st")).FullName;
         byte[] firmware = new byte[MsxFirmware.StRomSize];
 
         // LD A,6: OUT ($E4),A: XOR A: OUT ($E5),A: JR to itself, in each processor's turn.
-        byte[] bios = [0x3E, 0x06, 0xD3, 0xE4, 0xAF, 0xD3, 0xE5, 0x18, 0xFE];
+        bios ??= [0x3E, 0x06, 0xD3, 0xE4, 0xAF, 0xD3, 0xE5, 0x18, 0xFE];
         bios.CopyTo(firmware, 0x5_0000);
         File.WriteAllBytes(Path.Join(set, "a1stfirm.rom"), firmware);
         File.WriteAllBytes(Path.Join(set, "a1stkfn.rom"), new byte[MsxKanjiRom.Size]);

@@ -123,6 +123,25 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   The FS-A1ST's PAUSE key holds the Z80 until it is pressed again.
+    ///  </para>
+    /// </remarks>
+    public override bool IsHeld => _machine.Bus.SystemIc?.HoldsZ80 == true && !_machine.Processor.IsInstructionBoundary;
+
+    /// <inheritdoc/>
+    public override int LineCycles => _machine.LastTicks;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A frame is counted in the Z80's clocks, and the FS-A1ST's clock in the R800's, two for each.
+    ///  </para>
+    /// </remarks>
+    public override double FramesPerSecond => (double)MsxTiming.ClockHertz / _machine.Bus.Video.CyclesPerFrame;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
     ///   The machine runs as fast as it can while the cassette plays or records, unless the launch asks not to.
     ///  </para>
     /// </remarks>

@@ -13,7 +13,8 @@ namespace Retrocore.Machines.Msx;
 ///  <para>
 ///   The SVI-728's BIOS scans the matrix in every third frame's interrupt, so three frames down and three up are the
 ///   fewest that it always sees. The characters are the international keyboard's, or the Panasonics' Japanese one's,
-///   which the key tops show. While CAPS LOCK is on, letters are capitals with SHIFT or without, so a small one can't be typed.
+///   which the key tops show. While CAPS LOCK is on, letters are capitals with SHIFT or without, so a small one can't
+///   be typed.
 ///  </para>
 /// </remarks>
 /// <param name="keyboard">The keyboard.</param>
@@ -61,8 +62,8 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
     public const int CancelKey = 0x90;
 
     /// <summary>
-    ///  The code of the FS-A1ST's PAUSE key, which isn't in the keyboard's matrix: <see cref="MsxMachine"/> takes it, and
-    ///  <see cref="Type"/> doesn't.
+    ///  The code of the FS-A1ST's PAUSE key, which isn't in the keyboard's matrix: <see cref="MsxMachine"/> takes it,
+    ///  and <see cref="Type"/> doesn't.
     /// </summary>
     public const int PauseKey = 0x91;
 
@@ -129,7 +130,8 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
     /// </summary>
     /// <param name="code">The character.</param>
     /// <param name="japanese">
-    ///  Whether the keyboard is the Panasonics', whose matrix is on the FS-A1WX's schematic. Its yen sign has the backslash's code.
+    ///  Whether the keyboard is the Panasonics', whose matrix is on the FS-A1WX's schematic. Its yen sign has the
+    ///  backslash's code.
     /// </param>
     /// <returns>The key and SHIFT, CTRL or null, or null for a character the keyboard has none for.</returns>
     public static (MsxKey Key, MsxKey? With)? Key(int code, bool japanese = false) =>

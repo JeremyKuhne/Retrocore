@@ -34,6 +34,9 @@ internal sealed partial class MsxDebugTarget
         public bool IsTakingInterrupt => machine.Processor.IsTakingInterrupt;
 
         /// <inheritdoc/>
+        public bool ChangedProcessor => machine.ChangedProcessor;
+
+        /// <inheritdoc/>
         public ProcessorCycle LastCycle => machine.LastCycle;
 
         /// <inheritdoc/>

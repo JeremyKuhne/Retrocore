@@ -49,15 +49,15 @@ internal sealed partial class MsxDebugTarget
 
     /// <summary>
     ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default), <c>nms8250</c>,
-    ///  <c>fsa1wx</c> or <c>fsa1st</c>, its ROMs, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, a choice the SVI-728 alone has, a
-    ///  <c>cartridge</c> image, on the <c>cartridgeBoard</c> named or else the one its program tells, with its RAM kept in
-    ///  the file <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the others' second slot,
-    ///  <c>disks</c> for the drives of a disk interface, which <c>diskController</c> true fits without them, and which the
-    ///  others have unless that is false, their clock's <c>time</c> and the file <c>batteryRam</c> for what their battery
-    ///  keeps, the Panasonics' <c>programSwitch</c>, which true starts their built-in programs, a <c>cassette</c>,
-    ///  <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
-    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
-    ///  out.
+    ///  <c>fsa1wx</c> or <c>fsa1st</c>, its ROMs, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, a choice the
+    ///  SVI-728 alone has, a <c>cartridge</c> image, on the <c>cartridgeBoard</c> named or else the one its program
+    ///  tells, with its RAM kept in the file <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the
+    ///  others' second slot, <c>disks</c> for the drives of a disk interface, which <c>diskController</c> true fits
+    ///  without them, and which the others have unless that is false, their clock's <c>time</c> and the file
+    ///  <c>batteryRam</c> for what their battery keeps, the Panasonics' <c>programSwitch</c>, which true starts their
+    ///  built-in programs, a <c>cassette</c>, <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it
+    ///  at its own speed, a <c>printer</c>, <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and
+    ///  <c>controllers</c> false to leave game controllers out.
     /// </summary>
     /// <remarks>
     ///  <para>

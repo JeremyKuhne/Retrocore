@@ -34,7 +34,8 @@ MODE_GRAPHICS_640_4 = 10
 SOUND_DATA = $C0
 
 ;; The port that chooses the register of the video chip that <VIDEO_ARRAY_DATA> writes. Reading it is <CGA_STATUS>. The
-;; palette's 16 colors are registers $10 to $1F, and while one is chosen the picture is not shown.
+;; palette's 16 colors are registers $10 to $1F. While one is chosen the picture is disturbed: a program chooses them
+;; while the beam is blanked, and a register below $10 after them.
 VIDEO_ARRAY_INDEX = $03DA
 
 ;; The port that writes the register that <VIDEO_ARRAY_INDEX> chose.

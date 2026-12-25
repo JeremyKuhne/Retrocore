@@ -19,7 +19,7 @@ INT_KEYBOARD_DATA = $09
 
 ; The BIOS's services.
 
-;; The screen's services. Those here change AX, BP, SI and DI, and keep the rest.
+;; The screen's services. Those here change AX, and may change BP, and keep the rest.
 INT_VIDEO = $10
 
 ;; Returns in AX the equipment word, <EquipmentFlags>.
@@ -103,8 +103,8 @@ VIDEO_WRITE_DOT = $0C
 VIDEO_READ_DOT = $0D
 
 ;; Writes the character in AL at the cursor and moves it on, scrolling at the bottom, in the color in BL in a graphics
-;; mode. It takes the bell, a backspace, a line feed and a carriage return as what they do. BH is the page, 0 for
-;; the first.
+;; mode. It takes the bell, a backspace, a line feed and a carriage return as what they do. It writes on the page
+;; shown, which the PC's first BIOS takes from BH.
 VIDEO_TELETYPE = $0E
 
 ;; Returns the video mode in AL, the columns in AH and the page shown in BH.
@@ -149,7 +149,7 @@ KEYBOARD_SHIFT = $02
 ;; Returns the ticks since midnight in CX and DX, the high word in CX, and in AL whether midnight has passed.
 CLOCK_READ = $00
 
-;; Sets the ticks since midnight to those in CX and DX, the high word in CX.
+;; Sets the ticks since midnight to those in CX and DX, the high word in CX. Changes AH.
 CLOCK_SET = $01
 
 ; The BIOS's data.

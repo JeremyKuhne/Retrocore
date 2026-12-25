@@ -137,13 +137,19 @@ internal static partial class ProjectBuild
         if (target.Project.Entry is { } label && target.BasicEntry is null)
         {
             // An entry that names a file is a BASIC source this target does not have, rather than a label.
-            entry = result.Symbols.TryGetValue(label, out long value) && value >= 0 && value < (map?.Segment is null ? Top(target) : 0x1_0000)
+            entry = result.Symbols.TryGetValue(label, out long value) && value >= 0 && value < Top(target)
                 ? (int)value
                 : File.Exists(Path.GetFullPath(label, target.Project.Directory))
                     ? throw new ProjectException(
                         $"{target.Project.File}: target {target.Name}: the entry '{label}' is a file, but not one of the target's basic sources.")
                     : throw new ProjectException(
                         $"{target.Project.File}: target {target.Name}: the entry '{label}' is not an address the sources define.");
+
+            if (map?.Segment is not null && entry > 0xFFFF)
+            {
+                throw new ProjectException(
+                    $"{target.Project.File}: target {target.Name}: the entry '{label}', ${entry:X}, is past the program's 64K segment.");
+            }
         }
 
         string output = Path.Join(target.Project.Output, target.Name);

@@ -1666,7 +1666,7 @@ public sealed class ProjectLaunchTests
             Loop:
                 jmps Loop
             ;; Stores a value.
-            ;; Out: Value = the value
+            ;; Out: Value = the video interrupt's number
             Store:
                 mov  BYTE [Value],INT_VIDEO
                 ret

@@ -275,7 +275,7 @@ public sealed class MemoryMapTests
 
         Write("main.s", "Far = $10100\n    ret\n");
         Error(() => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"))).Should()
-            .Contain("the entry 'Far' is not an address the sources define");
+            .Contain("the entry 'Far', $10100, is past the program's 64K segment");
 
         Write("retrocore.json", """
             { "sdk": "1", "name": "maps", "cpu": "6502", "sources": ["main.s"],

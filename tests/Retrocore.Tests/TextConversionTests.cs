@@ -51,6 +51,7 @@ public class TextConversionTests
     [DataRow("ldos", ".dmk", "HELLO/BAS", "level2", "NOTES/TXT")]
     [DataRow("trsdos6", ".dmk", "HELLO/BAS", null, "NOTES/TXT")]
     [DataRow("cpm-altair", ".dsk", "HELLO.BAS", "mbasic", "NOTES.TXT")]
+    [DataRow("msx", ".dsk", "HELLO.BAS", "msx", "NOTES.TXT")]
     [DataRow("pascal", ".po", "HELLO.BAS.TEXT", null, "NOTES.TEXT")]
     [DataRow("alto", ".dsk", "hello.bas", null, "notes.txt")]
     [DataRow("commodore", ".d64", "HELLO", "cbmbasic", "NOTES.TXT")]

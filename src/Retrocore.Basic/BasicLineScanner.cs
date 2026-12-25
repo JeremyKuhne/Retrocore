@@ -247,6 +247,9 @@ internal sealed class BasicLineScanner
                 previous = previous == "ON" && word is "ERR" or "BRK" ? "ONERR" : word;
                 index = last;
 
+                // MSX BASIC's CALL has a statement's name after it, which is no variable.
+                if (Msx && word == "CALL") { index = SkipCallName(index); }
+
                 // TOP has no token of its own: BBC BASIC's tokeniser makes it TO, then P, which is no variable. Only
                 // where an operand starts, though: after one, as in FOR I%=1 TOP%, the TO is FOR's and P% a variable.
                 if (Bbc && word == "TO" && index + 1 < _bytes.Length && _bytes[index + 1] == 'P' && OperandStarts(first))
@@ -314,6 +317,32 @@ internal sealed class BasicLineScanner
             {
                 while (index + 1 < _bytes.Length && char.IsAsciiHexDigitUpper((char)_bytes[index + 1])) { index++; }
                 jump = BasicJump.None;
+                name = null;
+                continue;
+            }
+
+            // MSX BASIC's _ is CALL, and its &B number stays text in the crunched line.
+            if (Msx && value is (byte)'_' or (byte)'&')
+            {
+                if (value == '_') { index = SkipCallName(index); }
+                else if (index + 1 < _bytes.Length && _bytes[index + 1] is (byte)'B' or (byte)'b')
+                {
+                    index++;
+                    while (index + 1 < _bytes.Length && _bytes[index + 1] is (byte)'0' or (byte)'1') { index++; }
+                }
+
+                jump = BasicJump.None;
+                name = null;
+                continue;
+            }
+
+            // MSX BASIC has no token for INTERVAL: it is INT, ER and VAL, and the ER no variable.
+            if (Msx
+                && index >= 2
+                && index + 3 < _bytes.Length
+                && _bytes.AsSpan(index - 2, 6).SequenceEqual(MsxBasicDialect.Interval))
+            {
+                index++;
                 name = null;
                 continue;
             }
@@ -417,6 +446,13 @@ internal sealed class BasicLineScanner
         }
 
         return statements;
+    }
+
+    // The last byte of the name after MSX BASIC's CALL or _, which ends at the statement's end or at a parenthesis.
+    private int SkipCallName(int index)
+    {
+        while (index + 1 < _bytes.Length && _bytes[index + 1] is not ((byte)'(' or (byte)':')) { index++; }
+        return index;
     }
 
     // The column of the first byte at or after an index that is not a space.
@@ -904,6 +940,8 @@ internal sealed class BasicLineScanner
     private bool Ti => _dialect is TiBasicDialect;
 
     private bool Bbc => _dialect is BbcBasicDialect;
+
+    private bool Msx => _dialect is MsxBasicDialect;
 
     private bool Mbasic => _dialect == BasicDialect.Mbasic;
 

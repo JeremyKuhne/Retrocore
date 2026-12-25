@@ -1,0 +1,631 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "MSX BASIC",
+  "scopeName": "source.retrocore-msx",
+  "patterns": [
+    {
+      "include": "#pragma"
+    },
+    {
+      "match": "^\\s*(?:@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*:)\\s*$",
+      "name": "entity.name.label.retrocore-msx"
+    },
+    {
+      "match": "^\\s*(\\d+)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.line-number.retrocore-msx"
+        }
+      }
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "pragma": {
+      "match": "^\\s*(?:REM|')\\s*retrocore\\s+\\S+.*$",
+      "name": "comment.line.pragma.retrocore-msx"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#remark"
+        },
+        {
+          "include": "#data"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        },
+        {
+          "match": "&(?i:H[0-9A-F]+|O[0-7]+|B[01]+)",
+          "name": "constant.numeric.hex.retrocore-msx"
+        },
+        {
+          "match": "@[A-Za-z_][A-Za-z0-9_]*",
+          "name": "entity.name.label.retrocore-msx"
+        },
+        {
+          "match": "(?i:(AUTO)|(AND)|(ABS)|(ATN)|(ASC)|(ATTR\\$)|(BASE)|(BSAVE)|(BLOAD)|(BEEP)|(BIN\\$)|(CALL)|(CLOSE)|(COPY)|(CONT)|(CLEAR)|(CLOAD)|(CSAVE)|(CSRLIN)|(CINT)|(CSNG)|(CDBL)|(CVI)|(CVS)|(CVD)|(COS)|(CHR\\$)|(CIRCLE)|(COLOR)|(CLS)|(CMD)|(DELETE)|(DIM)|(DEFSTR)|(DEFINT)|(DEFSNG)|(DEFDBL)|(DSKO\\$)|(DEF)|(DSKI\\$)|(DSKF)|(DRAW)|(ELSE)|(END)|(ERASE)|(ERROR)|(ERL)|(ERR)|(EXP)|(EOF)|(EQV)|(FOR)|(FIELD)|(FILES)|(FN)|(FRE)|(FIX)|(FPOS)|(G\\s*O\\s*T\\s*O)|(GOSUB)|(GET)|(HEX\\$)|(INPUT)|(IF)|(INSTR)|(INT)|(INP)|(IMP)|(INKEY\\$)|(IPL)|(KILL)|(KEY)|(LPRINT)|(LLIST)|(LPOS)|(LET)|(LOCATE)|(LINE)|(LOAD)|(LSET)|(LIST)|(LFILES)|(LOG)|(LOC)|(LEN)|(LEFT\\$)|(LOF)|(MOTOR)|(MERGE)|(MOD)|(MKI\\$)|(MKS\\$)|(MKD\\$)|(MID\\$)|(MAX)|(NEXT)|(NAME)|(NEW)|(NOT)|(OPEN)|(OUT)|(ON)|(OR)|(OCT\\$)|(OFF)|(PRINT)|(PUT)|(POKE)|(POS)|(PEEK)|(PSET)|(PRESET)|(POINT)|(PAINT)|(PDL)|(PAD)|(PLAY)|(RETURN)|(READ)|(RUN)|(RESTORE)|(RESUME)|(RSET)|(RIGHT\\$)|(RND)|(RENUM)|(SCREEN)|(SPRITE)|(STOP)|(SWAP)|(SET)|(SAVE)|(SPC\\()|(STEP)|(SGN)|(SQR)|(SIN)|(STR\\$)|(STRING\\$)|(SPACE\\$)|(SOUND)|(STICK)|(STRIG)|(THEN)|(TRON)|(TROFF)|(TAB\\()|(TO)|(TIME)|(TAN)|(USING)|(USR)|(VAL)|(VARPTR)|(VDP)|(VPOKE)|(VPEEK)|(WIDTH)|(WAIT)|(XOR)|(\\+)|(-)|(\\*)|(/)|(\\^)|(\\\\)|(>)|(=)|(<))",
+          "captures": {
+            "1": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "2": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "3": {
+              "name": "support.function.retrocore-msx"
+            },
+            "4": {
+              "name": "support.function.retrocore-msx"
+            },
+            "5": {
+              "name": "support.function.retrocore-msx"
+            },
+            "6": {
+              "name": "support.function.retrocore-msx"
+            },
+            "7": {
+              "name": "support.function.retrocore-msx"
+            },
+            "8": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "9": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "10": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "11": {
+              "name": "support.function.retrocore-msx"
+            },
+            "12": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "13": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "14": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "15": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "16": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "17": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "18": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "19": {
+              "name": "support.function.retrocore-msx"
+            },
+            "20": {
+              "name": "support.function.retrocore-msx"
+            },
+            "21": {
+              "name": "support.function.retrocore-msx"
+            },
+            "22": {
+              "name": "support.function.retrocore-msx"
+            },
+            "23": {
+              "name": "support.function.retrocore-msx"
+            },
+            "24": {
+              "name": "support.function.retrocore-msx"
+            },
+            "25": {
+              "name": "support.function.retrocore-msx"
+            },
+            "26": {
+              "name": "support.function.retrocore-msx"
+            },
+            "27": {
+              "name": "support.function.retrocore-msx"
+            },
+            "28": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "29": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "30": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "31": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "32": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "33": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "34": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "35": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "36": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "37": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "38": {
+              "name": "support.function.retrocore-msx"
+            },
+            "39": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "40": {
+              "name": "support.function.retrocore-msx"
+            },
+            "41": {
+              "name": "support.function.retrocore-msx"
+            },
+            "42": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "43": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "44": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "45": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "46": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "47": {
+              "name": "support.function.retrocore-msx"
+            },
+            "48": {
+              "name": "support.function.retrocore-msx"
+            },
+            "49": {
+              "name": "support.function.retrocore-msx"
+            },
+            "50": {
+              "name": "support.function.retrocore-msx"
+            },
+            "51": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "52": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "53": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "54": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "55": {
+              "name": "support.function.retrocore-msx"
+            },
+            "56": {
+              "name": "support.function.retrocore-msx"
+            },
+            "57": {
+              "name": "support.function.retrocore-msx"
+            },
+            "58": {
+              "name": "support.function.retrocore-msx"
+            },
+            "59": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "60": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "61": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "62": {
+              "name": "support.function.retrocore-msx"
+            },
+            "63": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "64": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "65": {
+              "name": "support.function.retrocore-msx"
+            },
+            "66": {
+              "name": "support.function.retrocore-msx"
+            },
+            "67": {
+              "name": "support.function.retrocore-msx"
+            },
+            "68": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "69": {
+              "name": "support.function.retrocore-msx"
+            },
+            "70": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "71": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "72": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "73": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "74": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "75": {
+              "name": "support.function.retrocore-msx"
+            },
+            "76": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "77": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "78": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "79": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "80": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "81": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "82": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "83": {
+              "name": "support.function.retrocore-msx"
+            },
+            "84": {
+              "name": "support.function.retrocore-msx"
+            },
+            "85": {
+              "name": "support.function.retrocore-msx"
+            },
+            "86": {
+              "name": "support.function.retrocore-msx"
+            },
+            "87": {
+              "name": "support.function.retrocore-msx"
+            },
+            "88": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "89": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "90": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "91": {
+              "name": "support.function.retrocore-msx"
+            },
+            "92": {
+              "name": "support.function.retrocore-msx"
+            },
+            "93": {
+              "name": "support.function.retrocore-msx"
+            },
+            "94": {
+              "name": "support.function.retrocore-msx"
+            },
+            "95": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "96": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "97": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "98": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "99": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "100": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "101": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "102": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "103": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "104": {
+              "name": "support.function.retrocore-msx"
+            },
+            "105": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "106": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "107": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "108": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "109": {
+              "name": "support.function.retrocore-msx"
+            },
+            "110": {
+              "name": "support.function.retrocore-msx"
+            },
+            "111": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "112": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "113": {
+              "name": "support.function.retrocore-msx"
+            },
+            "114": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "115": {
+              "name": "support.function.retrocore-msx"
+            },
+            "116": {
+              "name": "support.function.retrocore-msx"
+            },
+            "117": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "118": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "119": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "120": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "121": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "122": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "123": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "124": {
+              "name": "support.function.retrocore-msx"
+            },
+            "125": {
+              "name": "support.function.retrocore-msx"
+            },
+            "126": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "127": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "128": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "129": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "130": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "131": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "132": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "133": {
+              "name": "support.function.retrocore-msx"
+            },
+            "134": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "135": {
+              "name": "support.function.retrocore-msx"
+            },
+            "136": {
+              "name": "support.function.retrocore-msx"
+            },
+            "137": {
+              "name": "support.function.retrocore-msx"
+            },
+            "138": {
+              "name": "support.function.retrocore-msx"
+            },
+            "139": {
+              "name": "support.function.retrocore-msx"
+            },
+            "140": {
+              "name": "support.function.retrocore-msx"
+            },
+            "141": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "142": {
+              "name": "support.function.retrocore-msx"
+            },
+            "143": {
+              "name": "support.function.retrocore-msx"
+            },
+            "144": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "145": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "146": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "147": {
+              "name": "support.function.retrocore-msx"
+            },
+            "148": {
+              "name": "keyword.control.retrocore-msx"
+            },
+            "149": {
+              "name": "support.function.retrocore-msx"
+            },
+            "150": {
+              "name": "support.function.retrocore-msx"
+            },
+            "151": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "152": {
+              "name": "support.function.retrocore-msx"
+            },
+            "153": {
+              "name": "support.function.retrocore-msx"
+            },
+            "154": {
+              "name": "support.function.retrocore-msx"
+            },
+            "155": {
+              "name": "support.function.retrocore-msx"
+            },
+            "156": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "157": {
+              "name": "support.function.retrocore-msx"
+            },
+            "158": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "159": {
+              "name": "keyword.other.retrocore-msx"
+            },
+            "160": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "161": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "162": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "163": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "164": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "165": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "166": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "167": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "168": {
+              "name": "keyword.operator.retrocore-msx"
+            },
+            "169": {
+              "name": "keyword.operator.retrocore-msx"
+            }
+          }
+        },
+        {
+          "match": "\\?",
+          "name": "keyword.other.retrocore-msx"
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[EeDd][+-]?\\d+)?",
+          "name": "constant.numeric.retrocore-msx"
+        },
+        {
+          "match": "[A-Za-z][0-9]*[$%!#]?",
+          "name": "variable.other.retrocore-msx"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.statement.retrocore-msx"
+        },
+        {
+          "match": "[;,]",
+          "name": "punctuation.separator.retrocore-msx"
+        }
+      ]
+    },
+    "remark": {
+      "match": "(?i:(REM)|(')).*$",
+      "name": "comment.line.retrocore-msx",
+      "captures": {
+        "1": {
+          "name": "keyword.other.remark.retrocore-msx"
+        },
+        "2": {
+          "name": "keyword.other.remark.retrocore-msx"
+        }
+      }
+    },
+    "data": {
+      "begin": "(?i:(DATA))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.retrocore-msx"
+        }
+      },
+      "end": "(?=:|$)",
+      "contentName": "string.unquoted.data.retrocore-msx",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.retrocore-msx",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\{(?:\\{|\\$[0-9A-Fa-f]{2}|CTRL-.)\\}",
+      "name": "constant.character.escape.retrocore-msx"
+    }
+  }
+}

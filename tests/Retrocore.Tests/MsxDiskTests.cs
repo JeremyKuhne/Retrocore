@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+using Retrocore.Hosting;
 using Retrocore.Machines.Msx;
 using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
@@ -116,8 +117,17 @@ public class MsxDiskTests
         Screen(machine).Should().Contain("\n 42");
         FatVolume volume = Volume(disk);
         volume.List().Should().ContainSingle();
-        volume.Read("ANSWER.BAS")[0].Should().Be(0xFF, "a tokenized program");
+        byte[] saved = volume.Read("ANSWER.BAS");
+        saved[0].Should().Be(0xFF, "a tokenized program");
         volume.Problems.Should().BeEmpty();
+
+        // The program lists here, and one put on the disk is as SAVE's and runs.
+        FilePreview.Of(volume.FileSystem, volume.List().Single(), saved).Text.Should().Be("10 PRINT 6*7\n");
+        Program(volume, "10 PRINT 6*7\n").Should().Equal(saved);
+        byte[] put = Program(volume, "10 FOR I=1 TO 3:PRINT I*1.5;:NEXT\n");
+        disks.Chip.Insert(0, StDiskFormat.Read(volume.Write("PUT.BAS", put)));
+        Type(machine, "cls:run\"put.bas\"\r", seconds: 5);
+        Screen(machine).Should().Contain(" 1.5  3  4.5");
     }
 
     /// <summary>
@@ -161,6 +171,10 @@ public class MsxDiskTests
         machine.Run(10UL * MsxTiming.ClockHertz);
         Screen(machine).Should().Contain("MSX-DOS version 1.03");
     }
+
+    private static byte[] Program(FatVolume volume, string listing) =>
+        TextConversion.FromLocal(volume.FileSystem, "A.BAS", Encoding.UTF8.GetBytes(listing))?.Contents
+            ?? throw new AssertFailedException("It was not converted.");
 
     private static FatVolume Volume(FloppyDisk disk) =>
         FatVolume.Read(StDiskFormat.Encode(disk).Bytes, FatMedium.Floppy)

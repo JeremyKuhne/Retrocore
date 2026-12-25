@@ -374,6 +374,7 @@ public static class TextConversion
         TextFamily.Ldos => [BasicDialect.Level2],
         TextFamily.Level1 => [BasicDialect.Level1],
         TextFamily.Cpm => [BasicDialect.Mbasic],
+        TextFamily.MsxDos => [BasicDialect.Msx],
         TextFamily.Model100 => [BasicDialect.Model100],
         TextFamily.Acorn => [BasicDialect.BbcBasic],
         TextFamily.Atari => [BasicDialect.AtariBasic],
@@ -442,7 +443,7 @@ public static class TextConversion
 
         // Its files leave out the zero link that ends the lines in memory.
         if (family == TextFamily.Model100) { return (image[..^2], null, null); }
-        return family is TextFamily.Ldos or TextFamily.Cpm
+        return family is TextFamily.Ldos or TextFamily.Cpm or TextFamily.MsxDos
             ? ([0xFF, .. image], null, null)
             : program.Dialect.Name switch
             {

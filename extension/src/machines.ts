@@ -2582,7 +2582,7 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
         tapeFormats: ["cas", "wav"],
         cartridgeFormats: ["rom", "bin"],
-        basicDialects: [],
+        basicDialects: ["msx"],
         dos: false,
         choices: [ti99Video, msxDisk, ...printing, msxSound]
     }

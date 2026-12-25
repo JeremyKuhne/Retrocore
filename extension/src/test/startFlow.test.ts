@@ -100,7 +100,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("colecovision"), ["machine", "source", "program", "cartridge"], "the ColecoVision's games are cartridges");
     assert.match(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /cartridge slot/);
     assert.doesNotMatch(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /BASIC/);
-    assert.deepEqual(kinds("msx"), ["machine", "source", "program", "cartridge", "disk", "tape"], "the MSX takes cartridges, disks and tapes");
+    assert.deepEqual(kinds("msx"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], "the MSX takes BASIC files, cartridges, disks and tapes");
     assert.match(runChoices(machine("msx")).find(choice => choice.kind === "cartridge")?.detail ?? "", /banked as its program expects/);
     assert.equal(setupConfiguration({ machineId: "msx", kind: "tape", path: "a.cas", options: {} }).cassette, "a.cas");
     assert.deepEqual(kinds("ti99-4a"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"],

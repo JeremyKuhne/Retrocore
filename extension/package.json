@@ -4073,15 +4073,17 @@
                 "enum": [
                   "joystick",
                   "paddles",
-                  "lightPen"
+                  "lightPen",
+                  "koalaPad"
                 ],
                 "enumDescriptions": [
                   "Joysticks. A game controller's left stick or d-pad is its port's stick, and any of A, B, X and Y the trigger.",
                   "Paddles. A game controller is its port's pair: the left stick turns the left one, whose trigger is A, X or the left shoulder button, and the right stick the right one, whose trigger is B, Y or the right shoulder button.",
-                  "A light pen in port 1, and joysticks in the others. The pointer over the display's picture is the pen and its left button the pen's."
+                  "A light pen in port 1, and joysticks in the others. The pointer over the display's picture is the pen and its left button the pen's.",
+                  "Koala's KoalaPad touch tablet: in an Apple II's or IIgs's game port, in port 1 of an Atari, 64 or 128, in a VIC-20's control port, or as a Color Computer's right joystick, where it is Radio Shack's TRS-80 Touch Pad. The picture stands for the pad: the pointer is the stylus, lifted while it is off the picture, and the left and right mouse buttons are the pad's, both the one button on a Color Computer. Game controllers drive the ports it leaves free."
                 ],
                 "default": "joystick",
-                "description": "Atari: what is plugged into the controller ports."
+                "description": "What is plugged into the controller ports. Apple II, Apple IIgs, VIC-20, 64, 128 and Color Computer: joystick or koalaPad. Atari: any of these."
               },
               "selfTestJumper": {
                 "type": "boolean",

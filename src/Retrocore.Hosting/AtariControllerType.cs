@@ -22,5 +22,10 @@ internal enum AtariControllerType
     /// <summary>
     ///  A light pen in port 1, and joysticks in the others.
     /// </summary>
-    LightPen
+    LightPen,
+
+    /// <summary>
+    ///  A KoalaPad in port 1, and joysticks in the others.
+    /// </summary>
+    KoalaPad
 }

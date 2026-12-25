@@ -1170,6 +1170,12 @@ press buttons 0, 1 and 2. A second controller is paddles 2 and 3. The Machine
 view's **Game port** row names the controllers it sees, and the launch option
 `"controllers": false` turns them off.
 
+With `"controllerType": "koalaPad"` a KoalaPad touch tablet is in the game port instead, on
+the Apple II and the Apple IIgs: the pointer over the picture is its stylus, off the picture
+the stylus is lifted, and the left and right mouse buttons are the pad's. The Atari, the
+VIC-20, the Commodore 64 and 128 and the Color Computers take one too
+([KoalaPad](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/KoalaPad.md)).
+
 The panel plays the IIe's sound while it runs. The `sound` launch option sets what
 you hear, and the key bar's **Sound** button changes it during the session:
 
@@ -1457,6 +1463,8 @@ interrupts on the 6809's S stack. The machine is configured by:
   Machine shows the Multi-Pak's selection and each slot, the disk controller's with its drives;
 - `diskController`, `diskBasic` and `disks` (JVC, VDK or DMK images for drives 0-3);
 - `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
+- `controllerType`: `koalaPad` for Radio Shack's TRS-80 Touch Pad, a KoalaPad, as the right
+  joystick, whose stylus is the pointer over the picture;
 - `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,
   and `rs232Pak`, the Deluxe RS-232 Program Pak at `$FF68`, with its terminal ROM (`EXEC &HC000`); what each
   sends goes to the file Record names in Retro Devices.
@@ -1630,6 +1638,8 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   `8k`, `16k` or `24k` (blocks 1 to 3, as the VIC-1110 and VIC-1111 add), or `32k`
   (the 3K and 24K together). With 8K or more, BASIC starts at `$1201` and the screen
   moves down to `$1000`;
+- `controllerType`: `koalaPad` for a KoalaPad in the control port, whose stylus is the pointer
+  over the picture;
 - `sound`: `speaker` (the default; the VIC's three tones and noise, as the TV plays
   them) or `off`;
 - `screen`: `color` (the default), `white`, `green` or `amber`;
@@ -1716,6 +1726,8 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
   and any of A, B, X and Y fires; a second controller is the other port's;
+- `controllerType`: `koalaPad` for a KoalaPad in control port 1, whose stylus is the pointer
+  over the picture;
 - `screen`: `color` (the default), `white`, `green` or `amber`.
 
 Each address reads what the PLA maps there now, as the 6510's port at `$01` chooses,
@@ -1763,6 +1775,8 @@ configured by:
   `1985` (-02, -02 and -03);
 - `display`: `40` (the default) or `80`, which starts with the 40/80 DISPLAY key down, so the
   screen editor starts on the VDC;
+- `controllerType`: `koalaPad` for a KoalaPad in control port 1, whose stylus is the pointer
+  over the picture;
 - `sound`: `speaker` (the default; the SID) or `off`;
 - `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
   (the default) or 1541s, and `.d64`, `.g64`, `.d71` or `.g71` images for them, running MAME's
@@ -1825,10 +1839,11 @@ checks. The machine is configured by:
   default) and `sound` (`speaker` or `off`);
 - `serialPorts`, for the 850 Interface Module's serial ports, `R1:` to `R4:`, off by default;
 - `selfTestJumper`, on the 1200XL, for its option jumper J1;
-- `controllerType`: `joystick`, `paddles` or `lightPen`. Game controllers drive the
-  ports, the first port 1 (port 2 with a light pen), unless `controllers` is false: each
+- `controllerType`: `joystick`, `paddles`, `lightPen` or `koalaPad`. Game controllers drive the
+  ports, the first port 1 (port 2 with a light pen or a KoalaPad), unless `controllers` is false: each
   is a joystick, or a pair of paddles, one on each stick. With `lightPen`, the pointer
-  over the picture is the pen, in port 1.
+  over the picture is the pen, in port 1; with `koalaPad`, it is the stylus on a
+  KoalaPad in port 1, and the left and right mouse buttons are the pad's.
 
 The OS, the floating point package, Atari BASIC and the drives' firmware are built from the
 SDK's sources, so every model needs nothing else, and debugging steps into the sources.

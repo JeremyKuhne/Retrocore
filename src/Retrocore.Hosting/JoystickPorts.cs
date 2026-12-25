@@ -25,6 +25,12 @@ internal sealed class JoystickPorts(int count, int first, Action<int, JoystickPo
     private ControllerMonitor? _monitor;
 
     /// <summary>
+    ///  Gets or sets the port something other than a joystick is in, such as the KoalaPad, or 0. No joystick is set
+    ///  there, and the game controllers drive the others.
+    /// </summary>
+    internal int TakenPort { get; set; }
+
+    /// <summary>
     ///  Starts reading game controllers.
     /// </summary>
     internal void ReadControllers() => _monitor ??= new(Apply);
@@ -37,11 +43,13 @@ internal sealed class JoystickPorts(int count, int first, Action<int, JoystickPo
     {
         lock (_lock)
         {
+            int next = 0;
             for (int index = 0; index < count; index++)
             {
                 int port = (first - 1 + index) % count;
-                _controllers[port] = index < controllers.Count
-                    ? JoystickPosition.Of(controllers[index])
+                if (port + 1 == TakenPort) { continue; }
+                _controllers[port] = next < controllers.Count
+                    ? JoystickPosition.Of(controllers[next++])
                     : JoystickPosition.Centered;
 
                 apply(port + 1, _controllers[port].With(_keys[port]));
@@ -72,7 +80,7 @@ internal sealed class JoystickPorts(int count, int first, Action<int, JoystickPo
                 args.Bool("fire") ?? false,
                 args.Bool("fire2") ?? false);
 
-            apply(port, _controllers[port - 1].With(_keys[port - 1]));
+            if (port != TakenPort) { apply(port, _controllers[port - 1].With(_keys[port - 1])); }
             JsonObject state = [];
             for (int index = 0; index < count; index++)
             {
@@ -101,7 +109,10 @@ internal sealed class JoystickPorts(int count, int first, Action<int, JoystickPo
         _monitor = null;
         lock (_lock)
         {
-            for (int port = 1; port <= count; port++) { apply(port, JoystickPosition.Centered); }
+            for (int port = 1; port <= count; port++)
+            {
+                if (port != TakenPort) { apply(port, JoystickPosition.Centered); }
+            }
         }
     }
 }

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Input;
+using Retrocore.Machines.Apple2;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -12,6 +13,7 @@ namespace Retrocore.Hosting;
 internal sealed partial class Apple2DebugTarget : IControllerTarget
 {
     private ControllerMonitor? _controllers;
+    private KoalaPad? _pad;
 
     /// <summary>
     ///  Starts reading game controllers into the game port, unless the launch's <c>controllers</c> is false.
@@ -23,17 +25,45 @@ internal sealed partial class Apple2DebugTarget : IControllerTarget
     }
 
     /// <inheritdoc/>
-    public void ReadControllers() => _controllers ??= new(states => _machine.Bus.GamePort.Apply(states));
+    public void ReadControllers()
+    {
+        // The game port has one connector, so nothing else drives it with the pad there.
+        if (_pad is null) { _controllers ??= new(states => _machine.Bus.GamePort.Apply(states)); }
+    }
 
-    private HardwareRow GamePortRow() => GamePortRow(_controllers);
+    private void ConnectPad() => _pad = Pad(_machine.Bus.GamePort);
+
+    /// <summary>
+    ///  Connects a KoalaPad to an Apple II's game port: paddles 0 and 1, and push buttons 0, the left, and 1, the right
+    ///  (KoalaPad Touch Tablet Owner's Manual, version two; The KoalaPad Book, chapter 7).
+    /// </summary>
+    /// <param name="port">The game port.</param>
+    /// <returns>The pad.</returns>
+    internal static KoalaPad Pad(Apple2GamePort port)
+    {
+        KoalaPad pad = new(pad =>
+        {
+            port.SetPaddle(0, pad.X);
+            port.SetPaddle(1, pad.Y);
+            port.SetButton(0, pad.Left);
+            port.SetButton(1, pad.Right);
+        });
+
+        pad.Connect();
+        return pad;
+    }
+
+    private HardwareRow GamePortRow() => GamePortRow(_controllers, _pad);
 
     /// <summary>
     ///  Gets the Retro Devices view's row for an Apple II's game port: the controllers driving it, or why none can.
     /// </summary>
     /// <param name="controllers">What reads the controllers, or null when they are off.</param>
+    /// <param name="pad">The KoalaPad, or null when there is none.</param>
     /// <returns>The row.</returns>
-    internal static HardwareRow GamePortRow(ControllerMonitor? controllers)
+    internal static HardwareRow GamePortRow(ControllerMonitor? controllers, KoalaPad? pad)
     {
+        if (pad is not null) { return new("gamePort", "Game port", "KoalaPad", KoalaPad.Description); }
         string value = "Controllers off";
         if (controllers?.Error is { } error)
         {
@@ -51,7 +81,7 @@ internal sealed partial class Apple2DebugTarget : IControllerTarget
             "Game controllers drive the game port. The first is the joystick: its left stick or d-pad moves paddles 0 "
                 + "and 1, and its A, B and X buttons (Cross, Circle and Square) press buttons 0, 1 and 2. A second "
                 + "controller is paddles 2 and 3, its A button pressing button 2. The launch option controllers: false "
-                + "turns this off.");
+                + "turns this off, and controllerType koalaPad connects a KoalaPad instead.");
     }
 
     /// <inheritdoc/>

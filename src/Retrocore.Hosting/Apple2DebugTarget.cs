@@ -47,6 +47,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     private Apple2LaunchRomSources? _launchRomSources;
 
     /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal Apple2Machine Machine => _machine;
+
+    /// <summary>
     ///  Creates the target for a launched IIe.
     /// </summary>
     /// <param name="machine">The machine.</param>
@@ -66,7 +71,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             ["apple2/button"] = Button,
             ["apple2/mouse"] = Mouse,
             ["apple2/sound"] = Sound,
-            ["apple2/fastDisk"] = FastDiskRequest
+            ["apple2/fastDisk"] = FastDiskRequest,
+            [KoalaPad.RequestName] = args => KoalaPad.Request(_pad, args)
         };
     }
 
@@ -316,6 +322,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
 
         target.FastDisk = args.Bool("fastDisk") ?? true;
+        if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
         target.StartControllers(args);
         return target;
     }
@@ -1556,6 +1563,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         ["disk"] = DiskState(),
         ["mockingboard"] = _machine.Bus.MockingboardInstalled,
         ["mouse"] = _machine.Bus.MouseSlot,
+        ["koalaPad"] = _pad is not null,
         ["fastDisk"] = FastDisk
     };
 

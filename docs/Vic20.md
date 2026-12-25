@@ -114,6 +114,8 @@ The options are:
 - `video`: `ntsc` (the default) or `pal`;
 - `ramExpansion`: `none` (the default), `3k`, `8k`, `16k`, `24k` (blocks 1 to 3) or `32k` (the 3K and blocks 1 to 3);
 - `cartridge`: a file, or a list of a cartridge's chip files;
+- `controllerType`: `joystick` (the default), or `koalaPad` for a [KoalaPad](KoalaPad.md) in the control port, which the
+  pointer over the picture touches;
 - `sound`: `speaker` (the default) or `off`;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape, put in with PLAY down; and `fastCassette` (on by default), which runs as
   fast as it can while the tape moves;

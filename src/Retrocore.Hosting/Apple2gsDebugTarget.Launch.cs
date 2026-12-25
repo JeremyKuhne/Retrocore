@@ -97,6 +97,7 @@ internal sealed partial class Apple2gsDebugTarget
         target.SetSound(args.String("sound") ?? "speaker");
         for (int i = 0; i < ResetClocks && !machine.Processor.IsInstructionBoundary; i++) { machine.StepCycle(); }
         target.Stepper.Forget();
+        if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
         target.StartControllers(args);
         return target;
 

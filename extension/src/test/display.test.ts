@@ -6,7 +6,7 @@ import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { Script, createContext } from "node:vm";
 import { panelSwitch } from "../panel";
-import { panelJoystick, panelKeyCode, panelMatrixKey, panelPen, webviewHtml } from "../display";
+import { panelJoystick, panelKeyCode, panelKoalaPad, panelMatrixKey, panelPen, webviewHtml } from "../display";
 
 function panelScript(focusOnLoad = true): string {
     const html = webviewHtml("NONCE", focusOnLoad);
@@ -944,6 +944,60 @@ test("the Atari's numeric keypad is a joystick, from port 1, and with a light pe
     assert.deepEqual(panelPen({ pen: { lifted: true, x: 0, y: 0 } }), { lifted: true });
     assert.equal(panelPen({ pen: { x: 2, y: 0 } }), undefined);
     assert.equal(panelPen({ code: 3 }), undefined);
+});
+
+test("with a KoalaPad the pointer is its stylus and the mouse buttons its two, on any machine", () => {
+    const { posted, screen, window, frames } = loadPanel();
+    const frame = (machine: string, koalaPad: boolean): void => window.dispatch("message", { data: {
+        machine, model: "", rows: [""], cycles: 1, running: true, koalaPad, mouse: 4,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: "AAAAAA==" }
+    } });
+    const flush = (): void => { for (const callback of frames.splice(0)) callback(); };
+    screen.clientWidth = 400;
+    screen.clientHeight = 200;
+    for (const machine of ["apple2", "apple2gs", "c64"]) {
+        frame(machine, true);
+        flush();
+        posted.splice(0);
+        screen.dispatch("mousemove", { clientX: 50, clientY: 50 });
+        screen.dispatch("mousemove", { clientX: 100, clientY: 100 });
+        assert.deepEqual(posted, [], "at most once a frame");
+        flush();
+        screen.dispatch("mousedown", { button: 0, clientX: 200, clientY: 100 });
+        screen.dispatch("mousedown", { button: 1, clientX: 200, clientY: 100 });
+        screen.dispatch("mousedown", { button: 2, clientX: 400, clientY: 200 });
+        window.dispatch("mouseup", { button: 0 });
+        screen.dispatch("mousemove", { clientX: 390, clientY: 100 });
+        screen.dispatch("mouseleave");
+        flush();
+        window.dispatch("mouseup", { button: 2 });
+        window.dispatch("mouseup", { button: 2 });
+        assert.deepEqual(posted.splice(0), [
+            { koalaPad: { x: 0.25, y: 0.5 } }, { koalaPad: { x: 0.5, y: 0.5, left: true } }, { koalaPad: { x: 1, y: 1, right: true } },
+            { koalaPad: { left: false } }, { koalaPad: { lifted: true } }, { koalaPad: { right: false } }
+        ], `${machine}: a button let go off the picture is let go, and a mouse card leaves the pointer to the pad`);
+    }
+
+    let prevented = 0;
+    const menu = { preventDefault: () => { prevented++; } };
+    screen.dispatch("contextmenu", menu);
+    assert.equal(prevented, 1, "the right button is the pad's");
+    frame("c64", false);
+    flush();
+    posted.splice(0);
+    screen.dispatch("contextmenu", menu);
+    screen.dispatch("mousemove", { clientX: 100, clientY: 100 });
+    screen.dispatch("mousedown", { button: 2, clientX: 100, clientY: 100 });
+    flush();
+    assert.equal(prevented, 1);
+    assert.deepEqual(posted.filter(message => typeof message === "object" && message !== null && "koalaPad" in message), [], "without one, nothing");
+
+    // The extension passes on only a place on the pad, that the stylus is lifted, and the buttons.
+    assert.deepEqual(panelKoalaPad({ koalaPad: { x: 0, y: 1, left: true, right: false, other: 1 } }), { x: 0, y: 1, left: true, right: false });
+    assert.deepEqual(panelKoalaPad({ koalaPad: { lifted: true, x: 0, y: 0 } }), { lifted: true });
+    for (const input of [{ koalaPad: { x: 2, y: 0 } }, { koalaPad: { x: 0.5 } }, { koalaPad: null }, { pen: { x: 0, y: 0 } }, 3]) {
+        assert.equal(panelKoalaPad(input), undefined);
+    }
 });
 
 test("the 64's key bar has the VIC-20's keys, Joystick and Freeze", () => {

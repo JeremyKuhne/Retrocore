@@ -1602,7 +1602,11 @@ internal sealed class MainWindow : Window
                 parts.Add($"{busy.Info.Name}: {busy.Activity.ToString().ToLowerInvariant()}");
             }
 
-            if (host.MouseSlot is > 0 and var slot)
+            if (host.HasKoalaPad)
+            {
+                parts.Add("KoalaPad");
+            }
+            else if (host.MouseSlot is > 0 and var slot)
             {
                 parts.Add($"mouse (slot {slot})");
             }

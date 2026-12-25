@@ -11,15 +11,17 @@ using Touki;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What is in the Atari's controller ports, as a debug target drives it: joysticks, paddles or a light pen, held by
-///  game controllers, which SDL reads on a thread of its own whatever window has focus, by the display's keys, through
-///  <c>retro/joystick</c>, and for the light pen by the display's pointer, through <c>atari/pen</c>.
+///  What is in the Atari's controller ports, as a debug target drives it: joysticks, paddles, a light pen or a KoalaPad,
+///  held by game controllers, which SDL reads on a thread of its own whatever window has focus, by the display's keys,
+///  through <c>retro/joystick</c>, and by the display's pointer, for the light pen through <c>atari/pen</c> and for the
+///  pad through <c>retro/koalaPad</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   A joystick is its port's four switches and its trigger; a paddle pair is the port's two <c>POT</c> inputs, with
 ///   the left and right switches its triggers; the pen's button is the up switch (Hardware Manual, III.24, and the
-///   OS manual's appendix L).
+///   OS manual's appendix L). The KoalaPad is read as a pair of paddles, its buttons their triggers (KoalaWare Instant
+///   Programmer's Guide, Atari Version, page 3).
 ///  </para>
 /// </remarks>
 /// <param name="bus">The machine's bus.</param>
@@ -27,8 +29,14 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
 {
     private const string ControllersOff = "controllers off";
 
-    // The port the light pen is in; game controllers' joysticks take the ones after it.
+    // The port the light pen or the KoalaPad is in; game controllers' joysticks take the ones after it.
     private const int PenPort = 0;
+
+    // The KoalaPad's readings (Instant Programmer's Guide, page 3): up to 228, no lower than about 4 where it is touched,
+    // and typically less than 4 but not 0 where it isn't.
+    private const byte PadLifted = 3;
+    private const byte PadLeast = 4;
+    private const byte PadMost = 228;
 
     // A controller's stick, past which it pushes the joystick's switch: half way.
     private const short StickThreshold = 16384;
@@ -59,6 +67,11 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     internal AtariControllerType Type { get; private set; }
 
     /// <summary>
+    ///  Gets the KoalaPad in port 1, or null when the launch connects none.
+    /// </summary>
+    internal KoalaPad? Pad { get; private set; }
+
+    /// <summary>
     ///  Gets the controller ports: four on the 400 and 800, two on the XL and XE.
     /// </summary>
     internal int Ports => _keys.Length;
@@ -76,6 +89,12 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     internal void Start(AtariControllerType type, bool read)
     {
         Type = type;
+        if (type == AtariControllerType.KoalaPad)
+        {
+            Pad = new(SetPad, PadLifted, PadLeast, PadMost);
+            Pad.Connect();
+        }
+
         if (read) { Read(); }
     }
 
@@ -95,12 +114,13 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
         "joystick" => AtariControllerType.Joystick,
         "paddles" => AtariControllerType.Paddles,
         "lightPen" => AtariControllerType.LightPen,
-        _ => throw new ArgumentException("controllerType must be joystick, paddles or lightPen.")
+        KoalaPad.TypeName => AtariControllerType.KoalaPad,
+        _ => throw new ArgumentException("controllerType must be joystick, paddles, lightPen or koalaPad.")
     };
 
     /// <summary>
     ///  Sets what the game controllers hold. As joysticks, the first is in port 1 and so on, or in port 2 when the light
-    ///  pen is in port 1: the left stick past half way or the d-pad pushes a direction, and A, B, X or Y (Cross, Circle,
+    ///  pen or KoalaPad is in port 1: the left stick past half way or the d-pad pushes a direction, and A, B, X or Y (Cross, Circle,
     ///  Square or Triangle) is the trigger. As paddles, each is a port's pair: the left stick's X or the d-pad turns the
     ///  left one, whose trigger is A, X or the left shoulder button, and the right stick's X the right one, whose
     ///  trigger is B, Y or the right shoulder button.
@@ -110,7 +130,7 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     {
         lock (_lock)
         {
-            int first = Type == AtariControllerType.LightPen ? PenPort + 1 : 0;
+            int first = Type is AtariControllerType.LightPen or AtariControllerType.KoalaPad ? PenPort + 1 : 0;
             for (int port = 0; port < Ports; port++)
             {
                 int index = port - first;
@@ -183,6 +203,16 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
         return new JsonObject { ["lightPen"] = true };
     }
 
+    private void SetPad(KoalaPad pad)
+    {
+        lock (_lock)
+        {
+            Paddles[PenPort * 2] = pad.X;
+            Paddles[(PenPort * 2) + 1] = pad.Y;
+            Apply();
+        }
+    }
+
     // The ports' switches, by port, as the machine reads them.
     private JsonObject State()
     {
@@ -218,14 +248,17 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
         {
             AtariControllerType.Paddles => "Paddles",
             AtariControllerType.LightPen => "Light pen in port 1, joysticks",
+            AtariControllerType.KoalaPad => "KoalaPad in port 1, joysticks",
             _ => "Joysticks"
         };
 
         return $"{type}: {controllers}";
     }
 
-    private int Held(int port) =>
-        _keys[port] | _controllers[port] | (port == PenPort && _penButton ? Up : 0);
+    // The KoalaPad's port has no joystick for the keys to hold.
+    private int Held(int port) => port == PenPort && Pad is { } pad
+        ? (pad.Left ? Left : 0) | (pad.Right ? Right : 0)
+        : _keys[port] | _controllers[port] | (port == PenPort && _penButton ? Up : 0);
 
     // Sets the ports, under _lock.
     private void Apply()

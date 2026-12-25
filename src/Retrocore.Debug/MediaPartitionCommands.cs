@@ -26,8 +26,6 @@ namespace Retrocore.Debug;
 /// </remarks>
 internal static class MediaPartitionCommands
 {
-    private const string Rest = "rest";
-
     private const string Usage = """
         Usage: retrocore media partitions <image> [--json]
                retrocore media partition create <image> apple|atari [--overwrite]
@@ -42,6 +40,7 @@ internal static class MediaPartitionCommands
                retrocore media partition get <image> <number> <file> [--overwrite]
                retrocore media partition put <image> <number> <file>
                retrocore media partition disk-size <image> <size>
+               retrocore media partition driver <image>
         """;
 
     /// <summary>
@@ -104,11 +103,11 @@ internal static class MediaPartitionCommands
                 Create(image, scheme == "apple" ? PartitionScheme.Apple : PartitionScheme.Atari, overwrite, output, error);
                 return 0;
             case ["partition", "add", string image, string size]:
-                return Edit(image, disk => disk.Add(Size(size), start: at, formatted: !unformatted), output, error);
+                return Edit(image, disk => disk.Add(PartitionSize.Read(size), start: at, formatted: !unformatted), output, error);
             case ["partition", "add", string image, string size, string kind]:
-                return Edit(image, disk => disk.Add(Size(size), kind, start: at, formatted: !unformatted), output, error);
+                return Edit(image, disk => disk.Add(PartitionSize.Read(size), kind, start: at, formatted: !unformatted), output, error);
             case ["partition", "add", string image, string size, string kind, string name]:
-                return Edit(image, disk => disk.Add(Size(size), kind, name, at, !unformatted), output, error);
+                return Edit(image, disk => disk.Add(PartitionSize.Read(size), kind, name, at, !unformatted), output, error);
             case ["partition", "rm", string image, string number]:
                 return Edit(image, disk => disk.Delete(Number(number)), output, error);
             case ["partition", "format", string image, string number]:
@@ -133,7 +132,9 @@ internal static class MediaPartitionCommands
             case ["partition", "put", string image, string number, string file]:
                 return Edit(image, disk => disk.Put(Number(number), File.ReadAllBytes(file)), output, error);
             case ["partition", "disk-size", string image, string size]:
-                return Edit(image, disk => disk.SetSize(Size(size) ?? disk.Blocks), output, error);
+                return Edit(image, disk => disk.SetSize(PartitionSize.Read(size) ?? disk.Blocks), output, error);
+            case ["partition", "driver", string image]:
+                return Edit(image, disk => disk.SetDriver(MacScsiDriver.Assemble()), output, error);
             default:
                 error.WriteLine(Usage);
                 return 2;
@@ -158,7 +159,7 @@ internal static class MediaPartitionCommands
             _ => "Atari hard disk"
         };
 
-        output.WriteLine($"{table}, {disk.Blocks:N0} blocks, {Text(disk.Blocks)}");
+        output.WriteLine($"{table}, {disk.Blocks:N0} blocks, {PartitionSize.Text(disk.Blocks)}");
         int type = Math.Max(4, disk.Partitions.Select(partition => partition.Type.Length).DefaultIfEmpty().Max());
         output.WriteLine($"  {"#",3}  {"type".PadRight(type)}  {"start",10}  {"blocks",10}  {"size",10}  contents");
         IEnumerable<(BlockRun Blocks, Partition? Partition)> rows =
@@ -169,7 +170,7 @@ internal static class MediaPartitionCommands
 
         foreach ((BlockRun blocks, Partition? partition) in rows.OrderBy(row => row.Blocks.Start))
         {
-            string row = $"{blocks.Start,10}  {blocks.Length,10}  {Text(blocks.Length),10}";
+            string row = $"{blocks.Start,10}  {blocks.Length,10}  {PartitionSize.Text(blocks.Length),10}";
             output.WriteLine(partition is null
                 ? $"  {"",3}  {"free".PadRight(type)}  {row}"
                 : $"  {partition.Number,3}  {MediaCommand.Printable(partition.Type).PadRight(type)}  {row}  {Contents(partition, volumes)}".TrimEnd());
@@ -268,7 +269,7 @@ internal static class MediaPartitionCommands
         }
 
         File.WriteAllBytes(file, contents);
-        output.WriteLine($"Copied partition {number}, {Text(contents.Length / PartitionedDisk.BlockSize)}, to {file}.");
+        output.WriteLine($"Copied partition {number}, {PartitionSize.Text(contents.Length / PartitionedDisk.BlockSize)}, to {file}.");
     }
 
     private static PartitionedDisk Open(string image, IReadOnlyList<MediaReading> readings) =>
@@ -276,31 +277,10 @@ internal static class MediaPartitionCommands
             ?? throw new InvalidDataException($"{Path.GetFileName(image)} has no partition table that Retrocore reads.");
 
     // The length that a size gives a partition, which for the rest is as much as it can have.
-    private static int Resized(PartitionedDisk disk, int number, string size) => Size(size) ?? disk.Lengths(number).Most;
-
-    // A size in blocks, or null for the rest.
-    private static int? Size(string size)
-    {
-        if (size.Equals(Rest, StringComparison.OrdinalIgnoreCase)) { return null; }
-        (string digits, long unit) = char.ToUpperInvariant(size.LastOrDefault()) switch
-        {
-            'M' => (size[..^1], 2048),
-            'K' => (size[..^1], 2),
-            'B' => (size[..^1], 1),
-            _ => (size, 2)
-        };
-
-        return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out int value) && value > 0 && value * unit <= int.MaxValue
-            ? (int)(value * unit)
-            : throw new ArgumentException($"'{size}' is no size: it is a number of K, or of MB with an M after it, or of blocks with a B, or {Rest}.", nameof(size));
-    }
+    private static int Resized(PartitionedDisk disk, int number, string size) => PartitionSize.Read(size) ?? disk.Lengths(number).Most;
 
     private static int Number(string text, string what = "partition") =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int number)
             ? number
             : throw new ArgumentException($"'{text}' is no {what}'s number.", nameof(text));
-
-    private static string Text(int blocks) => blocks % 2048 == 0
-        ? $"{blocks / 2048:N0} MB"
-        : blocks % 2 == 0 ? $"{blocks / 2:N0}K" : $"{blocks / 2:N0}.5K";
 }

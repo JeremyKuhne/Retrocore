@@ -230,11 +230,12 @@ public sealed class PartitionedDisk
     /// <param name="name">The volume's name, and on an Apple disk the partition's, or null for the usual.</param>
     /// <param name="start">Its first block, or null for the first place with room.</param>
     /// <param name="formatted">Whether it gets an empty volume.</param>
+    /// <param name="within">One of <see cref="Free"/> that it is to be in, or null for any.</param>
     /// <returns>The new image.</returns>
     /// <exception cref="ArgumentException">There is no such kind, or it takes no such name or size.</exception>
     /// <exception cref="InvalidDataException">The table is not edited.</exception>
     /// <exception cref="IOException">There is no room on the disk or in the table, or the image is locked.</exception>
-    public byte[] Add(int? length, string? kind = null, string? name = null, int? start = null, bool formatted = true)
+    public byte[] Add(int? length, string? kind = null, string? name = null, int? start = null, bool formatted = true, BlockRun? within = null)
     {
         if (length is <= 0)
         {
@@ -248,12 +249,66 @@ public sealed class PartitionedDisk
             throw new ArgumentException("Retrocore gives an Atari ST's partition no name.", nameof(name));
         }
 
-        PartitionEntry entry = table.Add(length, start, kind);
+        PartitionEntry entry = table.Add(length, start, kind, within);
         if (name is not null) { entry.Name = NameOf(name); }
         Span<byte> blocks = Slice(disk, entry.Start, entry.Length);
         if (formatted) { table.Format(kind, name, (int)entry.Length, VolumeNames(except: null)).CopyTo(blocks); }
         else { blocks[..Math.Min(blocks.Length, ClearedBlocks * BlockSize)].Clear(); }
         return Finish(disk, table);
+    }
+
+    /// <summary>
+    ///  Gets the most blocks that a new partition can have in a free run.
+    /// </summary>
+    /// <param name="kind">One of <see cref="Kinds"/>.</param>
+    /// <param name="within">One of <see cref="Free"/>.</param>
+    /// <returns>
+    ///  The blocks: fewer than the run's where the kind takes no more, or a root sector goes before them.
+    /// </returns>
+    /// <exception cref="ArgumentException">There is no such kind.</exception>
+    /// <exception cref="InvalidDataException">The table is not edited.</exception>
+    /// <exception cref="IOException">There is no such run, or no place in the table.</exception>
+    public int MostIn(string kind, BlockRun within)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return EditProblem is { } problem
+            ? throw new InvalidDataException(problem)
+            : (int)Table(_disk).Add(length: null, start: null, Kind(kind), within).Length;
+    }
+
+    /// <summary>
+    ///  Gets the runs of blocks with room for a partition, its own among them, where <see cref="Move"/> can put it.
+    /// </summary>
+    /// <param name="number">Its number.</param>
+    /// <returns>The runs, in the order of their places.</returns>
+    /// <exception cref="ArgumentException">The disk has no such partition.</exception>
+    public IReadOnlyList<BlockRun> Room(int number)
+    {
+        _ = Find(number);
+        PartitionEntry entry = _table.Entries.Single(entry => entry.Number == number);
+        if (entry.IsMisplaced) { return []; }
+
+        // An Atari's can have its root sector before it, which moves with it.
+        BlockRun own = new((int)entry.First, (int)(entry.End - entry.First));
+        int before = (int)(entry.Start - entry.First);
+        List<BlockRun> joined = [];
+        foreach (BlockRun run in Free.Append(own).OrderBy(run => run.Start))
+        {
+            if (joined.Count != 0 && joined[^1].End == run.Start)
+            {
+                joined[^1] = new(joined[^1].Start, run.End - joined[^1].Start);
+            }
+            else
+            {
+                joined.Add(run);
+            }
+        }
+
+        return
+        [
+            .. joined.Where(run => run.Length >= own.Length && _table.CanBeAt(entry, new(run.Start, own.Length)))
+                .Select(run => new BlockRun(run.Start + before, run.Length - before))
+        ];
     }
 
     /// <summary>
@@ -580,6 +635,33 @@ public sealed class PartitionedDisk
     }
 
     /// <summary>
+    ///  Puts Apple's driver for a Macintosh's SCSI hard disks, version 7.3.5, on the disk, in place of the one that it has.
+    /// </summary>
+    /// <param name="driver">The driver.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="ArgumentException">A driver has no such size.</exception>
+    /// <exception cref="InvalidDataException">The table is not edited.</exception>
+    /// <exception cref="IOException">The disk or its map has no room for it, or the image is locked.</exception>
+    /// <exception cref="NotSupportedException">The disk has no partition map of Apple's.</exception>
+    public byte[] SetDriver(ReadOnlySpan<byte> driver)
+    {
+        const int MostBytes = 64 * 1024;
+        if (driver.Length is 0 or > MostBytes)
+        {
+            throw new ArgumentException($"A driver has 1 to {MostBytes:N0} bytes.", nameof(driver));
+        }
+
+        (byte[] disk, PartitionTable table) = Work();
+        if (table is not ApplePartitionTable map)
+        {
+            throw new NotSupportedException("Only a disk with Apple's partition map takes a Macintosh's driver.");
+        }
+
+        map.SetDriver(disk, driver);
+        return Finish(disk, table);
+    }
+
+    /// <summary>
     ///  Writes the table again, which mends its <see cref="Faults"/>.
     /// </summary>
     /// <returns>The new image.</returns>
@@ -609,8 +691,14 @@ public sealed class PartitionedDisk
     {
         if (EditProblem is { } problem) { throw new InvalidDataException(problem); }
         byte[] disk = [.. _disk];
+        return (disk, Table(disk));
+    }
+
+    // The table read again, to change.
+    private PartitionTable Table(byte[] disk)
+    {
         PartitionTable? table = Scheme == PartitionScheme.Atari ? AhdiPartitionTable.Read(disk) : ApplePartitionTable.Read(disk);
-        return (disk, table ?? throw new InvalidDataException("The disk has no partition table."));
+        return table ?? throw new InvalidDataException("The disk has no partition table.");
     }
 
     private (byte[] Disk, PartitionTable Table, PartitionEntry Entry) Work(int number, string done)

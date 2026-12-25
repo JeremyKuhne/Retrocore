@@ -5,6 +5,7 @@
 using Retrocore.Media.Atari;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Lisa;
+using Retrocore.Media.Partitions;
 
 namespace Retrocore.Media.Volumes;
 
@@ -72,7 +73,7 @@ public static class ImageFormatter
             // The first of its systems that has a kind, as Kinds lists them: a Commodore 64's CP/M disk has the drive's own
             // directory too, and stays a CP/M disk.
             kind = target.Systems
-                .Select(own => NewImage.Kinds.FirstOrDefault(each => Like(target, each) is { } same && System(same) == own))
+                .Select(own => NewImage.Kinds.FirstOrDefault(each => IsOwn(each) && Like(target, each) is { } same && System(same) == own))
                 .FirstOrDefault(own => own is not null)
                 ?? throw new ArgumentException("The disk has no file system whose empty disk Retrocore makes in this size. Say what kind of disk to make it.");
         }
@@ -80,6 +81,10 @@ public static class ImageFormatter
         name ??= target.Names.FirstOrDefault(own => kind.LongestName != 0 && NewImage.NameProblem(kind, own) is null);
         return Make(target, kind, name, system)?.Image
             ?? throw new ArgumentException($"A {kind.System} disk does not have this image's format and size. Make a new image instead.", nameof(kind));
+
+        // A SCSI disk with one volume, and not a Hard Disk 20's volume alone, or several partitions that would be one.
+        bool IsOwn(NewImageKind each) => each.Id != "mac-hd" || MediaRecognizer.Read(image, extension)
+            .Any(reading => reading.Partitions?.Partitions.Count(partition => partition.Role == PartitionRole.Volume) == 1);
     }
 
     // An empty disk of the image's size and format, or null when the kind has none. In place of HFE, whose cells take long to

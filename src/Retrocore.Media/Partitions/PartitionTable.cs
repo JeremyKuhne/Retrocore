@@ -162,9 +162,18 @@ internal abstract class PartitionTable
     /// <param name="length">Its blocks, or null for all of the longest free run.</param>
     /// <param name="start">Its first block, or null for the first place with room.</param>
     /// <param name="kind">The kind of volume it is for.</param>
+    /// <param name="within">The free run that it is to be in, or null for any.</param>
     /// <returns>The partition.</returns>
     /// <exception cref="IOException">There is no room for it on the disk or in the table.</exception>
-    internal abstract PartitionEntry Add(int? length, int? start, string kind);
+    internal abstract PartitionEntry Add(int? length, int? start, string kind, BlockRun? within);
+
+    /// <summary>
+    ///  Gets whether the table's own rules let a partition be in some free blocks.
+    /// </summary>
+    /// <param name="entry">The partition.</param>
+    /// <param name="blocks">The blocks, those of its root sector among them.</param>
+    /// <returns>Whether they do.</returns>
+    internal virtual bool CanBeAt(PartitionEntry entry, BlockRun blocks) => true;
 
     /// <summary>
     ///  Puts a partition that was moved in its place in the table's order.

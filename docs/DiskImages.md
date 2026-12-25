@@ -492,6 +492,7 @@ format. `media new` alone lists the kinds:
 | `mac400`, `mac800`, `mac1440` | Macintosh floppy disks: 400K, MFS, and 800K and 1.4 MB, HFS | IMG, DSK, DC42, MOOF | 27 characters | |
 | `lisa` | Lisa Office System and Workshop, 400K | DC42, IMAGE | 32 characters | |
 | `lisa-hd` | The same on a ProFile, 4,864K to 65,536K | IMAGE, DC42 | 32 characters | |
+| `mac-hd` | Macintosh SCSI hard disk, 1024K to 262,144K, HFS, with Apple's driver | HDA, IMG | 27 characters | |
 | `atarist`, `atarist-360`, `atarist-1440` | Atari ST, 720K, or 360K on one side, or the Mega STE's 1440K | ST, MSA, DMK, IMD, HFE | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
 
@@ -519,8 +520,11 @@ format. `media new` alone lists the kinds:
   changed for another. A CP/M disk's is always `65`, or `80` on a 1581's disk.
 - A Macintosh disk's name keeps its case, and can have spaces and the Macintosh's other characters, but no colon or
   slash. It is empty as the Macintosh's own initialization leaves one: Apple's Installer makes it a disk that starts. A
-  hard disk is made as a blank one. On the [SCSI port](Macintosh.md#scsi-hard-disks), Apple's program initializes it
-  with its driver; as a [Hard Disk 20](Macintosh.md#hard-disk-20), the Finder initializes it.
+  [Hard Disk 20](Macintosh.md#hard-disk-20) is made as a blank one, and the Finder initializes it.
+- `mac-hd` is a disk for the [SCSI port](Macintosh.md#scsi-hard-disks), with one volume and Apple's driver, version
+  7.3.5, which is built from [the SDK's source of it](conversions/MacScsiDriver.md).
+- `--partitions 10M,5M,rest` gives a `mac-hd` or `atarist-hd` disk [partitions](#a-hard-disks-partitions) of those sizes.
+  The first takes the name.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
 A blank tape has no files. It has no name of its own, and `--system` is refused:
@@ -609,6 +613,7 @@ edit that is refused changes nothing.
 | `start <image> <number>` | Picks the one that the machine starts from. |
 | `get <image> <number> <file>` | Copies one to a file, as a volume alone. |
 | `put <image> <number> <file>` | Copies such a file, of its size or smaller, into one. |
+| `driver <image>` | Puts Apple's driver 7.3.5 on a Macintosh's disk, in the place of the one that it has. Where there is none, or it is too small, the driver takes 16K of free space, or 9.5K at the least. |
 | `disk-size <image> <size>` | Adds free space at the disk's end, or takes it away. |
 
 - **A size** is in K, or in MB as `10M`, or in blocks of 512 bytes as `800B`. `rest` is all of the longest free space, as far
@@ -619,8 +624,8 @@ edit that is refused changes nothing.
   32 MB as HFS, and a new one can have more. It gets smaller down to its last file, wherever that is, as no file is
   moved, but an Atari's of 16 MB or more never under that. A damaged volume is not resized:
   [repair](#checking-and-repairing) it first. For ProDOS and MFS, make a partition of the size and copy the files to it.
-- **A Macintosh's driver** is a partition too, and stays as it is: it is not deleted, moved or resized. A disk without
-  one shows no volume on a Macintosh. The driver of HD SC Setup 6.0.8 shows only the first HFS volume of a disk, and
+- **A Macintosh's driver** is a partition too, and stays as it is: it is not deleted, moved or resized, only replaced
+  with `driver`. A disk without one shows no volume on a Macintosh. The driver of HD SC Setup 6.0.8 shows only the first HFS volume of a disk, and
   Apple's 7.3.5 all of them, so the list says when the disk has more than its driver may show.
 - **An Apple II** needs no driver on the disk: its [SCSI card](Apple2.md) finds the ProDOS partitions in the map, and
   starts from the first.
@@ -819,10 +824,15 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
   text and BASIC](#text-and-basic) for another system.
 - **On an image** files can also be moved to the other pane, renamed, deleted and locked, and directories made on the
   systems that have them, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
-- **New Image** asks for the kind of disk, and for its size, name and system where it has them, writes [the
+- **New Image** asks for the kind of disk, and for its size, partitions, name and system where it has them, writes [the
   image](#a-new-image) and opens it.
 - **Format Disk…** in an image's menu lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
   one of it, as one change to undo until you save.
+- **Partitions…** in a hard disk's menu shows [its partitions](#a-hard-disks-partitions) and free space, to scale and as
+  a list, and adds, resizes, moves, formats and deletes them. The selected one's end can be dragged too. **More…** starts
+  the machine from a partition, renames it, changes its type, copies its volume out to an image or in from one, and
+  changes the disk's size or its Macintosh driver. Each change is one to undo until you save, so none asks first. A
+  blank disk is asked what machine its table is for.
 - **Convert…** in an image's menu lists [the other formats](#another-format) with what each would lose, asks again
   before it writes one that loses something, and opens it if its files read. Changes
   that are not saved are in the new image too.

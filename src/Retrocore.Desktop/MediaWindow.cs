@@ -816,11 +816,11 @@ internal sealed partial class MediaWindow : Window
     /// <returns>When it is shown.</returns>
     internal async Task Undo(bool redo = false)
     {
-        if (ActiveImage is not { } path || ImageEdits.Find(path) is not { } edit)
-        {
-            return;
-        }
+        if (ActiveImage is { } path && ImageEdits.Find(path) is { } edit) { await Undo(edit, redo); }
+    }
 
+    private async Task Undo(ImageEdit edit, bool redo)
+    {
         if ((redo ? edit.NextUndone : edit.LastDone) is null) { return; }
         await Work(async () =>
         {
@@ -1168,6 +1168,19 @@ internal sealed partial class MediaWindow : Window
             kilobytes = Kilobytes(size, sizes);
         }
 
+        string? partitions = null;
+        if (kind.Id is "mac-hd" or "atarist-hd")
+        {
+            partitions = await InputBox.Show(
+                _overlay,
+                Title,
+                "The partitions' sizes with commas between them, such as 10M,5M,rest. Leave it empty for the usual ones.",
+                "",
+                PartitionsProblem);
+
+            if (partitions is null) { return; }
+        }
+
         string? name = null;
         if (kind.LongestName != 0)
         {
@@ -1214,7 +1227,8 @@ internal sealed partial class MediaWindow : Window
             ShowOverwritePrompt = true
         });
 
-        if (file?.TryGetLocalPath() is { } path) { await MakeImage(path, kind, name, kilobytes, system, pane); }
+        if (file?.TryGetLocalPath() is not { } path) { return; }
+        await MakeImage(path, kind, name, kilobytes, system, pane, partitions);
 
         static QuickPickItem<string> Item(string label, string detail) => new()
         {
@@ -1241,13 +1255,40 @@ internal sealed partial class MediaWindow : Window
     /// <param name="kilobytes">What it holds, in K, or null for the kind's usual size.</param>
     /// <param name="system">The image of a disk whose system it takes, or null for none.</param>
     /// <param name="into">The pane that shows it, or null for the active one.</param>
+    /// <param name="partitions">
+    ///  A hard disk's partitions' sizes, with commas between them, or none for the usual ones.
+    /// </param>
     /// <returns>When it is shown.</returns>
-    internal Task MakeImage(string path, NewImageKind kind, string? name, int? kilobytes, string? system, MediaPane? into = null) =>
-        WriteImage(
-            path,
-            system is null ? [] : [system],
-            () => NewImageFile.Write(path, kind, name, kilobytes, system, overwrite: true),
-            into);
+    internal Task MakeImage(
+        string path,
+        NewImageKind kind,
+        string? name,
+        int? kilobytes,
+        string? system,
+        MediaPane? into = null,
+        string? partitions = null)
+    {
+        return WriteImage(path, system is null ? [] : [system], Make, into);
+
+        byte[] Make()
+        {
+            IReadOnlyList<int?>? sizes = string.IsNullOrWhiteSpace(partitions) ? null : PartitionSize.ReadAll(partitions);
+            return NewImageFile.Write(path, kind, name, kilobytes, system, overwrite: true, sizes);
+        }
+    }
+
+    private static string? PartitionsProblem(string sizes)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(sizes)) { _ = PartitionSize.ReadAll(sizes); }
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return "Enter sizes in K, or in MB with an M after each, such as 10M,5M,rest.";
+        }
+    }
 
     // Asks what format to convert an image to and where, saying what each would lose, and converts it.
     private async Task PickConversion(Func<MediaImage> open, int? volume)
@@ -1955,7 +1996,13 @@ internal sealed partial class MediaWindow : Window
         ImageLocation? disk = _active.Location as ImageLocation;
         if (disk is not null && disk.Volume is not ITapeVolume && (disk.Volume is not null || !disk.Image.IsRecording))
         {
-            menu.Add([new(Icon: null, "Show the Disk's Sectors", ShowSectors), new(Icon: null, "Format Disk…", () => _ = FormatDisk())]);
+            List<TreeAction> actions = [new(Icon: null, "Show the Disk's Sectors", ShowSectors), new(Icon: null, "Format Disk…", () => _ = FormatDisk())];
+            if (TakesPartitions(disk.Image))
+            {
+                actions.Add(new(Icon: null, "Partitions…", () => _ = ShowPartitions()));
+            }
+
+            menu.Add(actions);
         }
 
         if (OnVolume(_left) is not null && OnVolume(_right) is not null)

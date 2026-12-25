@@ -161,6 +161,17 @@ internal static class KeyShortcuts
             .. s_joystick,
             new("Ctrl+F12", "Power cycle")
         ],
+        "msx" =>
+        [
+            new("F1 to F10", "F1 to F10"),
+            new("Pause", "STOP"),
+            new("Ctrl+C", "CTRL+STOP, which breaks a program"),
+            new("Insert, Delete, Home", "INS, DEL, HOME"),
+            new("End", "SELECT"),
+            new("Ctrl+Letter", "CTRL"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
+        ],
         "colecovision" =>
         [
             new("Arrows", "Joystick"),

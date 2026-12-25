@@ -204,6 +204,9 @@ internal sealed partial class DebugSession
             // The debugger stops at no break instruction of the TMS 9900.
             DebugMachines.Ti99 => [reset, .. checks, .. BasicFilters],
 
+            // The debugger doesn't read MSX BASIC's lines yet, and the Z80 has no break instruction.
+            DebugMachines.Msx => [reset, .. checks],
+
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],
 

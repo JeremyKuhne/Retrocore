@@ -5,12 +5,11 @@ the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the
 Brazilian and Mexican clones, the Dragon 32, 64, 200 and 200-E, the Commodore PET 2001 and 4032, the Commodore VIC-20, the
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
 ST, Mega ST, STacy, STE and Mega STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
-Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
-ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
-ROMs or debug session. Language features (errors as you type, go to definition,
-hover, completion and symbols) come from a language server in the .NET debug host,
-which starts when a `retrocore-asm` document opens; see
-[Language features](#language-features).
+Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and
+Classic, the ColecoVision, the Coleco Adam, the TI-99/4A, the Xerox Alto and the MSX in one extension. Highlighting is
+declarative and needs no C# process, ROMs or debug session. Language features (errors as you type, go to definition,
+hover, completion and symbols) come from a language server in the .NET debug host, which starts when a `retrocore-asm`
+document opens; see [Language features](#language-features).
 
 ## Select the assembly language
 
@@ -153,6 +152,10 @@ compiler, and a launch's `bcpl` builds and debugs one ([the guide](../docs/AltoB
 server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Start Machine and Run and Debug start it,
 bare or with a pack; `retrocore bcpl` isn't part of a [project](#projects) yet, so
 Start Machine offers no source or binary and no project targets it.
+The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `RETROCORE_MSX_ROMS` or the cache's
+`msx-roms/extract`, which it needs, as the SDK has no source for it. `video` `pal` gives it the TMS9929A at 50 Hz. It
+takes a `cartridge`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks, and a program or
+source file, at `$C000` unless it says otherwise ([the guide](../docs/Msx.md)).
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
@@ -221,9 +224,10 @@ the Dragon 32, Dragon 64, Tano Dragon 64, Dragon 200 and Dragon 200-E, the Commo
 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model
 A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the Atari ST, Mega ST, STacy, STE
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
-01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the ColecoVision, the Coleco
-Adam, the Xerox Alto II or I, and the TI-99/4A, 99/4QI and 99/4. Pick one and press F5, and it boots as it is; the Altair and the IMSAI,
-which have no ROM, run empty RAM. **Debug: Select and Start Debugging** lists them too.
+01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
+ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, and the Spectravideo SVI-728
+(MSX). Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
+MSX needs its ROM's dump (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -246,11 +250,13 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
      Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file); on the Adam, a Data Pack (`.ddp`) in its first
      Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
-     in CS1, which plays when the console first reads the tape input with CS1's motor running;
+     in CS1, which plays when the console first reads the tape input with CS1's motor running; on the MSX, a `.cas` or
+     `.wav`, which plays as BASIC loads it;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
-     cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a `.rpk`
+     cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the MSX, a `.rom` or
+     `.bin` of up to 64 KB, which the BIOS starts; on the TI-99/4A, a `.rpk`
      package or a ROM image, banked when over 8 KB, in its cartridge port;
    - on the Atari ST, Mega ST, STacy, STE and Mega STE, a GEMDOS program (`.prg`, `.app`, `.tos` or `.ttp`), which TOS starts from a
      disk built for it, or a cartridge (`.bin`, `.img` or `.rom`) in its port;

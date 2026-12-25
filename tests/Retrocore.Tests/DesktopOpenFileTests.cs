@@ -343,6 +343,20 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  An MSX's tape and cartridge are told from other machines' by how they start.
+    /// </summary>
+    [TestMethod]
+    public void AnMsxFileGoesByItsStart()
+    {
+        byte[] tape = [0x1F, 0xA6, 0xDE, 0xBA, 0xCC, 0x13, 0x7D, 0x74, .. new byte[24]];
+        StartFile.Best(Write("game.cas", tape))?.Machine.Id.Should().Be("msx");
+        StartFile.Best(Write("game.rom", [.. "AB"u8, .. new byte[0x1FFE]]))?.Machine.Id.Should().Be("msx");
+        byte[] second = [.. new byte[0x4000], .. "AB"u8, .. new byte[0x3FFE]];
+        StartFile.Best(Write("second.rom", second))?.Machine.Id.Should().Be("msx");
+        LoadScript.For(Machine("msx"), StartKind.Tape, Write("other.cas", tape)).Should().BeNull("the tape doesn't tell");
+    }
+
+    /// <summary>
     ///  A disk with one BASIC program is run by its name, and one with several leaves the choice to the person.
     /// </summary>
     [TestMethod]

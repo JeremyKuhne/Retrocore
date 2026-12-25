@@ -541,6 +541,7 @@ public sealed partial class DesktopStartMediaTests
                 "dragon" => DragonDebugTargetTests.RomFolder(),
                 "coco" when machine.Id is not ("coco1" or "coco2" or "coco3") => CocoCloneTests.RomFolder(),
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
+                "msx" => MsxDebugTargetTests.RomFolder(),
                 "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null
             };

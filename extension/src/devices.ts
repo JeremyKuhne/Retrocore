@@ -126,6 +126,7 @@ const screens: Record<string, string> = {
     apple2gs: "coco",
     alto: "trs80-model1",
     "ti99-4a": "coco",
+    msx: "coco",
     bbc: "coco",
     atari800: "coco",
     atarist: "coco"

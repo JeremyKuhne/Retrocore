@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Msx;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
@@ -209,8 +210,15 @@ internal static class StartFile
                 return "trs80-model1-level2";
             case "atr" or "xfd" or "atx" or "xex" or "car":
                 return "atari800xl";
+            case "cas" when MsxTapeFiles.IsTape(image):
+                return "msx";
             case "cas":
                 return image.AsSpan().StartsWith("FUJI"u8) ? "atari800xl" : null;
+            case "rom" when image.AsSpan().StartsWith("AB"u8)
+                || (image.Length > 0x4000 && image.AsSpan(0x4000).StartsWith("AB"u8)):
+                // The two bytes the MSX's BIOS looks for at $4000 and $8000: a cartridge that starts at $0000 or $4000
+                // may have them 16K in.
+                return "msx";
             case "ssd" or "dsd" or "uef":
                 return "bbcb";
             case "ccc":

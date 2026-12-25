@@ -1,7 +1,8 @@
 # Backlog: the MSX computers
 
 Status: **started, 2026-12-25.** Jeremy asked for the MSX. The machine itself runs, in
-[`Retrocore.Machines.Msx`](../../src/Retrocore.Machines.Msx); it cannot be launched yet. The
+[`Retrocore.Machines.Msx`](../../src/Retrocore.Machines.Msx), and is launched and debugged from VS Code and the Desktop
+([Msx.md](../Msx.md)). The
 [decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
 
 MSX is a standard, not a machine: from 1983 many makers sold computers with the same Z80, video, sound, I/O ports and
@@ -51,7 +52,7 @@ clock, which drifts by about one video clock a second and later moves an interru
 ## Phases
 
 1. **The machine.** Done: see above.
-2. **Launch and debug.** `"machine": "msx"` in VS Code and the Desktop, with cartridges, `.cas` and `.wav` tapes,
+2. **Launch and debug.** Done: `"machine": "msx"` in VS Code and the Desktop, with cartridges, `.cas` and `.wav` tapes,
    a printer, joysticks from game controllers, typing, and `bare` projects; `docs/Msx.md`.
 3. **Cartridges over 64 KB**, whose banks switch: Konami's two boards, ASCII's 8 KB and 16 KB ones, battery RAM, and
    the Konami SCC's sound.

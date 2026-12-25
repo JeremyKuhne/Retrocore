@@ -1410,6 +1410,7 @@ internal sealed partial class DebugSession
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args),
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
+            DebugMachines.Msx => LaunchMsx(args, loads),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
         };
 
@@ -1991,6 +1992,14 @@ internal sealed partial class DebugSession
     {
         Vic20DebugTarget target = Vic20DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? 4 : 0));
+        return target;
+    }
+
+    // The BIOS looks for RAM and cartridges and shows its logo, and BASIC starts, before a program loads.
+    private static MsxDebugTarget LaunchMsx(JsonObject args, bool loads)
+    {
+        MsxDebugTarget target = MsxDebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 6 : 0));
         return target;
     }
 

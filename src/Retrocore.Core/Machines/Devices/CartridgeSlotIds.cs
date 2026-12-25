@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Devices;
 public static class CartridgeSlotIds
 {
     /// <summary>
-    ///  The single slot on C64, VIC-20, ColecoVision and direct CoCo, and Atari's left slot.
+    ///  The single slot on C64, VIC-20, ColecoVision, MSX and direct CoCo, and Atari's left slot.
     /// </summary>
     public const string Cartridge = "cartridge";
 

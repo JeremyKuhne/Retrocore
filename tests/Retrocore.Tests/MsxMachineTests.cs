@@ -136,7 +136,7 @@ public class MsxMachineTests
         bus.Out(0x9F, 0x34);
         bus.Out(0x99, 0x52);
         bus.Out(0x9E, 0x77);
-        bus.Video.Memory[0x1234].Should().Be(0x77);
+        MsxMameTraces.VideoMemory(bus)[0x1234].Should().Be(0x77);
         bus.Out(0xA4, 0);
         bus.Out(0xA5, 0x5A);
         bus.In(0xA2).Should().Be(0x5A);

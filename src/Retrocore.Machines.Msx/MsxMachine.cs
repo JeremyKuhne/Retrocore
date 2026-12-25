@@ -10,9 +10,10 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  An MSX, the Spectravideo SVI-728 (1984): a 3.58 MHz Z80A with 64K of RAM and 32K of BIOS and MSX BASIC, a TMS9918A
-///  video display processor with 16K of its own memory, an AY-3-8910, a cartridge slot, two joystick ports, a cassette
-///  and a printer port.
+///  An MSX: a 3.58 MHz Z80A with 32K of BIOS and MSX BASIC, an AY-3-8910, a cartridge slot, two joystick ports, a cassette
+///  and a printer port. The Spectravideo SVI-728 (1984) has 64K of RAM and a TMS9918A video display processor with 16K of
+///  its own memory. The Philips NMS 8250 (1986), an MSX2, has 16K more of ROM, 128K of RAM, a V9938 with 128K, a clock
+///  that a battery runs and a disk interface.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -24,7 +25,8 @@ namespace Retrocore.Machines.Msx;
 ///  </para>
 ///  <para>
 ///   The SVI-728 has a TMS9118 or, for PAL, a TMS9129, which are a TMS9918A and a TMS9929A with another memory
-///   interface.
+///   interface. The NMS 8250 is a PAL machine. Its MSX engine makes the wait state, and what its manual doesn't show of
+///   that is taken to be the SVI-728's.
 ///  </para>
 /// </remarks>
 public sealed class MsxMachine
@@ -40,7 +42,7 @@ public sealed class MsxMachine
     private bool _fetchWaited;
 
     /// <summary>
-    ///  Creates the machine with its ROM, an empty slot and RAM cleared.
+    ///  Creates an SVI-728 with its ROM, an empty slot and RAM cleared.
     /// </summary>
     /// <param name="roms">The BIOS and BASIC.</param>
     /// <param name="video">The video display processor: the 9918A (NTSC), or the 9929A for a PAL machine.</param>
@@ -58,9 +60,31 @@ public sealed class MsxMachine
             throw new ArgumentException("An SVI-728 has a TMS9918A or a TMS9929A.", nameof(video));
         }
 
-        Bus = new(roms, video, diskInterface);
+        Bus = new(MsxModel.Svi728, roms, video == Tms9918Model.Tms9929A, diskInterface);
         Processor = new(Bus);
         StartVideo();
+    }
+
+    private MsxMachine(MsxBus bus)
+    {
+        Bus = bus;
+        Processor = new(Bus);
+        StartVideo();
+    }
+
+    /// <summary>
+    ///  Creates an NMS 8250 with its ROMs, an empty slot and RAM cleared.
+    /// </summary>
+    /// <param name="roms">The BIOS and BASIC, with their extension.</param>
+    /// <param name="diskInterface">Its disk interface, or null to leave it out.</param>
+    /// <returns>The machine.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="roms"/> has no extension ROM.</exception>
+    public static MsxMachine CreateNms8250(MsxRoms roms, MsxDiskInterface? diskInterface = null)
+    {
+        ArgumentNullException.ThrowIfNull(roms);
+        if (roms.SubRom.IsEmpty) { throw new ArgumentException("An MSX2 needs its extension ROM.", nameof(roms)); }
+        return new(new MsxBus(MsxModel.Nms8250, roms, pal: true, diskInterface));
     }
 
     /// <summary>
@@ -122,19 +146,22 @@ public sealed class MsxMachine
 
     /// <summary>
     ///  Resets the Z80 and what the board's reset line reaches; the RAM and the video display processor's memory keep
-    ///  what they hold. The SVI-728 has no reset button: only power-on does this there.
+    ///  what they hold. The SVI-728 has no reset button: only power-on does this there. The NMS
+    ///  8250 has one.
     /// </summary>
     public void Reset()
     {
         Processor.Reset();
         Bus.Reset();
-        StartVideo();
+
+        // The NMS 8250's goes on through a reset.
+        if (Bus.Tms9918 is not null) { StartVideo(); }
         _fetchWaited = false;
     }
 
     // The video display processor starts a Z80 clock on, so that an interrupt raised within an instruction's last
     // T-state is seen at its end.
-    private void StartVideo() => Bus.Video.Run(MsxTiming.VideoClocksPerCycle);
+    private void StartVideo() => Bus.RunVideo();
 
     /// <summary>
     ///  Runs T-states.
@@ -295,6 +322,7 @@ public sealed class MsxMachine
     {
         MsxMemoryArea.Ram => MemoryKind.Ram,
         MsxMemoryArea.Empty => MemoryKind.None,
+        MsxMemoryArea.SlotRegister => MemoryKind.Io,
         _ => MemoryKind.Rom
     };
 }

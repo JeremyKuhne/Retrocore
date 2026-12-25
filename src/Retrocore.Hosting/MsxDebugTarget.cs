@@ -283,7 +283,7 @@ internal sealed partial class MsxDebugTarget
     public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
-        Tms9918 video = _machine.Bus.Video;
+        if (_machine.Bus.Tms9918 is not { } video) { return null; }
 
         // M3 is register 0's bit 1, and M1 and M2 register 1's bits 4 and 3.
         bool wide = (video.Registers[1] & TextModeBit) != 0;
@@ -343,7 +343,7 @@ internal sealed partial class MsxDebugTarget
         base.Dispose(disposing);
     }
 
-    private bool IsPal => _machine.Bus.Video.Model == Tms9918Model.Tms9929A;
+    private bool IsPal => _machine.Bus.Tms9918?.Model == Tms9918Model.Tms9929A;
 
     private string ModelName => IsPal ? "SVI-728 (PAL)" : "SVI-728";
 

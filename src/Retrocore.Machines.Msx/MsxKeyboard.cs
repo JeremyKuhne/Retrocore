@@ -5,22 +5,22 @@
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  The MSX's keyboard matrix: ten rows of eight keys on the SVI-728, a row at a time selected by the 8255's port C and
-///  read on its port B, where a key that is down is 0.
+///  The MSX's keyboard matrix: ten rows of eight keys on the SVI-728 and eleven on the NMS 8250, a row at a time selected
+///  by the 8255's port C and read on its port B, where a key that is down is 0.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The keys held (<see cref="SetKey"/>) and the one being typed (<see cref="MsxTyping"/>) are kept apart, so typing
 ///   doesn't let go of a key the user holds. The model has no ghost keys.
 ///  </para>
+///  <para>
+///   The two differ in the keypad: the SVI-728's digits, comma and point are the main keyboard's keys, wired in parallel,
+///   and the NMS 8250's keypad has rows 9 and 10 to itself (keyboard layout /00 of its service manual, PDF page 26).
+///  </para>
 /// </remarks>
-public sealed class MsxKeyboard
+/// <param name="model">The MSX.</param>
+public sealed class MsxKeyboard(MsxModel model)
 {
-    /// <summary>
-    ///  The rows that have keys; the 7445 that drives them selects none for 10 to 15.
-    /// </summary>
-    public const int Rows = 10;
-
     // Keys down, a bit each: the user's, and those being typed.
     private readonly byte[] _held = new byte[16];
     private readonly byte[] _typed = new byte[16];
@@ -37,7 +37,11 @@ public sealed class MsxKeyboard
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>Whether it is down.</returns>
-    public bool IsDown(MsxKey key) => (Read((int)key >> 4) & (1 << ((int)key & 7))) == 0;
+    public bool IsDown(MsxKey key)
+    {
+        int place = Place(key);
+        return (Read(place >> 4) & (1 << (place & 7))) == 0;
+    }
 
     /// <summary>
     ///  Lets go of every key held.
@@ -58,10 +62,40 @@ public sealed class MsxKeyboard
     /// <param name="down">Whether it is down.</param>
     internal void SetTyped(MsxKey key, bool down) => Set(_typed, key, down);
 
-    private static void Set(byte[] rows, MsxKey key, bool down)
+    private void Set(byte[] rows, MsxKey key, bool down)
     {
-        int bit = 1 << ((int)key & 7);
-        ref byte row = ref rows[(int)key >> 4];
+        int place = Place(key);
+        int bit = 1 << (place & 7);
+        ref byte row = ref rows[place >> 4];
         row = (byte)(down ? row | bit : row & ~bit);
+    }
+
+    // A key's row, times 16, and column.
+    private int Place(MsxKey key)
+    {
+        if (key < MsxKey.KeypadPlus) { return (int)key; }
+        int digit = key - MsxKey.Keypad0;
+        if (model == MsxModel.Svi728)
+        {
+            return key switch
+            {
+                MsxKey.KeypadComma => (int)MsxKey.Comma,
+                MsxKey.KeypadPeriod => (int)MsxKey.Period,
+                >= MsxKey.Keypad0 => ((digit >> 3) << 4) | (digit & 7),
+                _ => (int)key
+            };
+        }
+
+        // Rows 9, "* + / 0 1 2 3 4", and 10, "5 6 7 8 9 - , .".
+        return key switch
+        {
+            MsxKey.KeypadMultiply => 0x90,
+            MsxKey.KeypadPlus => 0x91,
+            MsxKey.KeypadDivide => 0x92,
+            MsxKey.KeypadMinus => 0xA5,
+            MsxKey.KeypadComma => 0xA6,
+            MsxKey.KeypadPeriod => 0xA7,
+            _ => digit < 5 ? 0x93 + digit : 0xA0 + digit - 5
+        };
     }
 }

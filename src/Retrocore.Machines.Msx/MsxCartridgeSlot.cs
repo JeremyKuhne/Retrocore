@@ -10,10 +10,11 @@ namespace Retrocore.Machines.Msx;
 ///  The MSX's cartridge slot, including a distinct debugger overlay. The bus reads the shared slot's
 ///  cartridge.
 /// </summary>
-internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
+/// <param name="number">The slot's number: 2 on the SVI-728, 1 on the NMS 8250.</param>
+internal sealed class MsxCartridgeSlot(int number) : ICartridgeSlot<MsxCartridge>
 {
     private readonly Lock _lock = new();
-    private CartridgeSlot<MsxCartridge> _state = State(initial: null);
+    private CartridgeSlot<MsxCartridge> _state = State(number, initial: null);
     private volatile MsxCartridge? _current;
 
     /// <inheritdoc/>
@@ -134,7 +135,7 @@ internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
                 mount = new(mount.Cartridge, mount.Label, mount.Format, board, mount.Source, mount.SourceHash);
             }
 
-            _state = State(mount);
+            _state = State(number, mount);
             _current = mount.Cartridge;
         }
     }
@@ -208,13 +209,13 @@ internal sealed class MsxCartridgeSlot : ICartridgeSlot<MsxCartridge>
 
     private static string BoardOf(MsxCartridge cartridge) => MsxCartridgeBoards.NameOf(cartridge.Board);
 
-    private static CartridgeSlot<MsxCartridge> State(CartridgeMount<MsxCartridge>? initial) => new(
+    private static CartridgeSlot<MsxCartridge> State(int number, CartridgeMount<MsxCartridge>? initial) => new(
         CartridgeSlotIds.Cartridge,
         new DeviceInfo
         {
             Name = "Cartridge",
-            Description = "ROM cartridge in slot 2.",
-            Controller = "Slot 2",
+            Description = $"ROM cartridge in slot {number}.",
+            Controller = $"Slot {number}",
             Formats = ["rom", "bin"]
         },
         CartridgeSlotCapabilities.Insert | CartridgeSlotCapabilities.Eject | CartridgeSlotCapabilities.ResetRequired,

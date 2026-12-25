@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { applySplices, fileWindow, invertSplices, partOf, partsOf, type Splice } from "./bytesModel";
-import { fromQuery } from "./mediaImages";
+import { fromQuery, isBytes } from "./mediaImages";
 import { findPattern, hex, type PatternByte } from "./memoryModel";
 import { answerCommon, loadFile, saveRange, type PageMessage } from "./memoryRequests";
 import { memoryEditorHtml } from "./memoryView";
@@ -108,7 +108,7 @@ class BytesEditors implements vscode.CustomEditorProvider<BytesDocument> {
     constructor(private readonly icons: vscode.Uri, private readonly files: RawFiles) {}
 
     async openCustomDocument(uri: vscode.Uri, open: vscode.CustomDocumentOpenContext): Promise<BytesDocument> {
-        if (fromQuery(uri.query)?.show !== "raw") throw new Error("Use Edit Bytes in the Disk Images view to edit this file's bytes.");
+        if (!isBytes(fromQuery(uri.query)?.show)) throw new Error("Use Edit Bytes in the Disk Images view to edit this file's bytes.");
         // Reading it as a file says what the document started from, which saving checks. One brought back with changes
         // started from what it was before.
         const bytes = open.backupId === undefined

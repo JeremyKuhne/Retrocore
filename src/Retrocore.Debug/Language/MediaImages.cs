@@ -45,7 +45,8 @@ internal sealed partial class MediaImages : DisposableBase
     /// <param name="parameters">The request's params.</param>
     /// <returns>
     ///  Its <c>path</c>, <c>name</c>, <c>readings</c>, each with a <c>format</c>, <c>notes</c> and <c>volumes</c>, as
-    ///  <c>retrocore media info --json</c> gives them with whether each is <c>editable</c> and <c>makesDirectories</c>;
+    ///  <c>retrocore media info --json</c> gives them with whether each is <c>editable</c> and <c>makesDirectories</c>, is
+    ///  <c>mapped</c>, and can have its deleted files listed as it is <c>recoverable</c>, or is a <c>tape</c>;
     ///  whether it is <c>changed</c>, with the names of the changes that <c>undo</c> and <c>redo</c> would step; the other
     ///  images whose changes go <c>together</c> with its, as files moved between them; and <c>readOnly</c>, why it cannot be
     ///  saved.
@@ -65,6 +66,9 @@ internal sealed partial class MediaImages : DisposableBase
                 JsonObject entry = MediaCommand.Json(volume, ++number);
                 entry["editable"] = volume is IEditableVolume;
                 entry["makesDirectories"] = volume is IDirectoryVolume;
+                entry["mapped"] = volume is ISectorVolume or ITapeVolume;
+                entry["recoverable"] = volume is IRecoverableVolume;
+                entry["tape"] = volume is ITapeVolume;
                 volumes.Add((JsonNode)entry);
             }
 
@@ -121,7 +125,9 @@ internal sealed partial class MediaImages : DisposableBase
     /// <summary>
     ///  Shows a file: <c>retrocore/media/view</c>, with the image's <c>path</c>, the <c>volume</c>'s number, the
     ///  <c>directory</c> the file is listed in, the <c>file</c>'s own path, and <c>show</c>: <c>bytes</c> in hex,
-    ///  <c>code</c> or its <c>raw</c> contents, or what its type and contents say when left out.
+    ///  <c>code</c> or its <c>raw</c> contents, or what its type and contents say when left out. Or <c>show</c> is
+    ///  <c>sector</c>, and the <c>file</c> the address of one of the disk's, whatever its files are. That gives the disk's
+    ///  <c>format</c>, which a request with it as the <c>directory</c> goes by, whatever the disk now looks like.
     /// </summary>
     /// <param name="parameters">The request's params.</param>
     /// <returns>
@@ -136,10 +142,11 @@ internal sealed partial class MediaImages : DisposableBase
     internal JsonObject View(JsonObject parameters)
     {
         OpenMediaImage image = Image(parameters);
+        string? show = parameters.String("show");
+        if (show == Sector) { return ViewSector(image, parameters); }
         IMediaVolume volume = Volume(image, parameters);
         MediaFile file = Find(volume, parameters);
         byte[] contents = volume.Read(file.Path);
-        string? show = parameters.String("show");
         JsonObject view = [];
         bool canChange = volume is IEditableVolume
             && file is { Problem: null, Locked: false }

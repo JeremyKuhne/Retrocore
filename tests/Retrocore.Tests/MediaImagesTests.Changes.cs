@@ -411,7 +411,7 @@ public partial class MediaImagesTests
     public void NewImagesAreMade()
     {
         JsonArray? kinds = MediaImages.Kinds()["kinds"]?.AsArray();
-        kinds.Should().NotBeNull().And.HaveCount(NewImage.Kinds.Count);
+        kinds.Should().NotBeNull().And.HaveCount(NewImage.All.Count);
         string path = Path.Join(_folder, "blank.po");
         JsonObject request = Of(path);
         request["kind"] = "prodos";
@@ -420,6 +420,14 @@ public partial class MediaImagesTests
         JsonNode? volume = _images.Open(Of(path))["readings"]?[0]?["volumes"]?[0];
         ((string?)volume?["name"]).Should().Be("WORK");
         ((bool?)volume?["makesDirectories"]).Should().BeTrue();
+        JsonNode? prodos = kinds?.First(kind => (string?)kind?["id"] == "prodos");
+        ((int?)prodos?["kilobytes"]?["least"]).Should().Be(140);
+        request["kilobytes"] = 800;
+        _images.Create(request);
+        new FileInfo(path).Length.Should().Be(800 * 1024);
+        request["system"] = Path.Join(_folder, "none.po");
+        Action lost = () => _images.Create(request);
+        lost.Should().Throw<IOException>();
     }
 
     // A disk whose MAZE moved to another one.

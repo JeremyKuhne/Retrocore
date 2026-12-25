@@ -249,8 +249,8 @@ Things to know:
 - **Type a line at a time.** BASIC reads the keyboard while it prints, to check for ^C, and drops what it reads
   there, as on a real Altair: keys typed while it is busy are lost.
 - **4K BASIC 3.2 with 64 KB.** Its memory test runs past `$FFFF` and overwrites BASIC, so answer the memory size,
-  or give it less RAM. SIMH avoids this only because its boot ROM sits at `$FF00`, and hangs the same way without
-  it.
+  or give it less RAM. A launch that starts at MBL has no such trouble, since the test stops at the PROM. SIMH avoids
+  it only because its boot ROM sits at `$FF00`, and hangs the same way without it.
 - **Tapes.** 8K BASIC's `CSAVE "P"` saves the program to the 88-ACR's tape, and `CLOAD "P"` reads it back. Record
   from the **Drives** view's cassette, or with `retro/media`. A recording is a changed tape
   ([Devices.md](Devices.md)): its TAP file is written blank as it starts, **Save** writes the recording there, an
@@ -299,7 +299,7 @@ PROM's source maps to it only while the source assembles to the dump's bytes. A 
 takes the other from the SDK.
 
 `startProm` chooses the PROM to start at, `dbl` or `mbl`, and fits it. By default (`auto`) a launch with a cassette and
-no program or controller starts at MBL, unless `proms` leaves it out, and any other at the first PROM fitted, DBL before
+no program or controller starts at MBL, unless `proms` leaves out MBL, and any other at the first PROM fitted, DBL before
 MBL.
 
 ## Debugging

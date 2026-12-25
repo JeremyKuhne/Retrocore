@@ -11,6 +11,7 @@ using Retrocore.Machines.Ti99;
 using Retrocore.Media;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Touki;
 
@@ -36,6 +37,9 @@ internal sealed class MachineHost : DisposableBase
 
     // The cycles run between looks at the clock.
     private const int BatchCycles = 256;
+
+    // The frames a second taken of a display that doesn't say how many it draws.
+    private const double UnknownFramesPerSecond = 60;
 
     private readonly IDebugTarget _target;
     private readonly Lock _gate = new();
@@ -82,6 +86,13 @@ internal sealed class MachineHost : DisposableBase
     private int _frameHeight;
     private long _frameNumber;
     private volatile bool _frameColor;
+
+    // How the picture lingers, as the window asks; the frames it is made of, used only by the run thread; and the
+    // machine tick the next one is taken at.
+    private volatile PicturePersistence _persistence;
+    private readonly PictureAfterglow _afterglow = new();
+    private volatile bool _afterglowStale;
+    private double _frameDue;
 
     // The machine's recovery journal, when it keeps one: held from building the machine to disposing it, taken for a
     // session as the machine starts, and checkpointed while it runs. What it had to say, for the window to tell once.
@@ -434,6 +445,7 @@ internal sealed class MachineHost : DisposableBase
         set
         {
             using (Gate()) { _shown = Math.Clamp(value, 0, _target.Displays.Count - 1); }
+            _afterglowStale = true;
             _frameWanted = true;
         }
     }
@@ -452,6 +464,7 @@ internal sealed class MachineHost : DisposableBase
         set
         {
             using (Gate()) { _target.ShowOn(value); }
+            _afterglowStale = true;
             _frameWanted = true;
         }
     }
@@ -467,6 +480,23 @@ internal sealed class MachineHost : DisposableBase
     /// <param name="screen">The monitor, one of <see cref="Screens"/>.</param>
     /// <returns>True when it does.</returns>
     internal static bool IsColor(string screen) => screen is not ("white" or "green" or "amber" or "lcd");
+
+    /// <summary>
+    ///  Gets or sets how the picture lingers.
+    /// </summary>
+    internal PicturePersistence Persistence
+    {
+        get => _persistence;
+        set => _persistence = value;
+    }
+
+    /// <summary>
+    ///  Gets how many frames a second the shown display draws at the machine's own speed, or 0 when it isn't known.
+    /// </summary>
+    internal double FramesPerSecond
+    {
+        get { using (Gate()) { return _target.Displays[_shown].FramesPerSecond; } }
+    }
 
     /// <summary>
     ///  Starts the machine running.
@@ -2038,6 +2068,10 @@ internal sealed class MachineHost : DisposableBase
 
                 ulong holdAt = _holdAt;
 
+                // A picture that lingers is made of every frame, each taken once the beam has been all the way round
+                // since the last. Sped up, there are more than are worth drawing, so it is made of those shown.
+                bool everyFrame = _persistence != PicturePersistence.None && speed is > 0 and <= 1 && !accelerated;
+
                 // With no debugger attached, the machine runs without the debugger's tracking, in batches between
                 // looks at the clock.
                 try
@@ -2050,8 +2084,9 @@ internal sealed class MachineHost : DisposableBase
                         // Pasted keys go in as the machine reaches each one's time.
                         if (_typing.Count != 0) { TypeNext(); }
                         int maximum = (int)Math.Min((ulong)BatchCycles, holdAt - _target.CycleCount);
+                        ulong until = everyFrame ? Math.Min(due, FrameDue()) : due;
                         if (_mediaSpeed.RunWithinMachineTicks(
-                            due - _target.MachineTicks, maximum, allowSkip: _typing.Count == 0) is ITapeDrive)
+                            until - _target.MachineTicks, maximum, allowSkip: _typing.Count == 0) is ITapeDrive)
                         {
                             _tapeSkippedAt = Stopwatch.GetTimestamp();
                         }
@@ -2067,7 +2102,7 @@ internal sealed class MachineHost : DisposableBase
                 if (_frameWanted)
                 {
                     _frameWanted = false;
-                    Publish();
+                    Publish(everyFrame && _stopped is null && _target.CycleCount < holdAt);
 
                     // Printers and serial ports write what they hold to their files as often as the screen is drawn.
                     MediaActions.FlushOutput(_target.Devices.Installed);
@@ -2105,8 +2140,43 @@ internal sealed class MachineHost : DisposableBase
         }
     }
 
-    // Renders the video into the frame the window takes.
-    private void Publish()
+    // The machine tick to take the next frame's picture at, a frame after the last, after taking the one that is due now.
+    private ulong FrameDue()
+    {
+        ulong now = _target.MachineTicks;
+        if (now >= _frameDue)
+        {
+            IDisplay display = _target.Displays[_shown];
+            double hertz = display.FramesPerSecond;
+            double ticks = _target.MachineHertz / (hertz > 0 ? hertz : UnknownFramesPerSecond);
+
+            // One frame on from the last, unless there was none, or it was longer ago than that.
+            bool next = now < _frameDue + ticks;
+            Linger(display, next);
+            _frameDue = (next ? _frameDue : now) + ticks;
+        }
+
+        return (ulong)Math.Ceiling(_frameDue);
+    }
+
+    // Gives the frame the display has now to the picture that lingers.
+    private void Linger(IDisplay display, bool next)
+    {
+        if (_afterglowStale)
+        {
+            _afterglowStale = false;
+            _afterglow.Clear();
+        }
+
+        ReadOnlySpan<byte> pixels = display.Render();
+        (int width, int height) = display.Size;
+        if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) { return; }
+        _afterglow.Take(MemoryMarshal.Cast<byte, uint>(pixels[..(width * height * 4)]), width, height, _persistence, Stopwatch.GetTimestamp(), next);
+    }
+
+    // Renders the video into the frame the window takes. A picture that lingers is drawn from the frames taken one by one
+    // as the machine drew them, or, where they are not taken so, from the one there is now.
+    private void Publish(bool everyFrame)
     {
         if (_target.Devices.Panel is { } panel)
         {
@@ -2121,6 +2191,24 @@ internal sealed class MachineHost : DisposableBase
         }
 
         IDisplay display = _target.Displays[_shown];
+        if (_persistence != PicturePersistence.None)
+        {
+            if (!everyFrame || _afterglowStale || !_afterglow.HasPicture) { Linger(display, next: false); }
+            if (!_afterglow.HasPicture) { return; }
+            lock (_frameLock)
+            {
+                (_frameWidth, _frameHeight) = (_afterglow.Width, _afterglow.Height);
+                _frameColor = IsColor(display.Monitor);
+                int length = _frameWidth * _frameHeight * 4;
+                if (_frame.Length != length) { _frame = new byte[length]; }
+                _afterglow.Show(MemoryMarshal.Cast<byte, uint>(_frame), Stopwatch.GetTimestamp());
+                _frameNumber++;
+            }
+
+            return;
+        }
+
+        _afterglow.Clear();
         ReadOnlySpan<byte> pixels = display.Render();
         (int width, int height) = display.Size;
         if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) { return; }

@@ -146,13 +146,32 @@ public sealed record MacBinaryFile(string Name, byte[] Contents, bool IsLocked, 
     /// </summary>
     /// <param name="volume">The volume.</param>
     /// <param name="path">The file's path.</param>
-    /// <returns>The file, as a copy of it has it, or null when the volume is not a Macintosh's.</returns>
+    /// <returns>
+    ///  The file, as a copy of it has it, or null when the volume is not a Macintosh's and the file not one of GS/OS's
+    ///  extended ones.
+    /// </returns>
     /// <exception cref="FileNotFoundException">The volume has no such file.</exception>
     /// <exception cref="InvalidDataException">The file doesn't read.</exception>
     public static MacBinaryFile? From(IMediaVolume volume, string path)
     {
         ArgumentNullException.ThrowIfNull(volume);
-        return volume is MacVolume macintosh ? Read(macintosh.Whole(path)) : null;
+        byte[]? whole = volume is MacVolume macintosh ? macintosh.Whole(path) : (volume as ProDosVolume)?.Whole(path);
+        return whole is null ? null : Read(whole);
+    }
+
+    /// <summary>
+    ///  Gets whether a volume takes the file with both its forks: a Macintosh's any, and a ProDOS one those that say which
+    ///  of its own types they are.
+    /// </summary>
+    /// <param name="volume">The volume.</param>
+    /// <returns>Whether it does.</returns>
+    public bool IsFor(IMediaVolume volume)
+    {
+        ArgumentNullException.ThrowIfNull(volume);
+        if (volume is MacVolume) { return true; }
+        return volume is ProDosVolume { FileSystem: "ProDOS" }
+            && Attributes is { } given
+            && ProDosFinderInfo.Read(given.FinderInfo.Span) is not null;
     }
 
     private static int Filled(int length) => (length + HeaderSize - 1) / HeaderSize * HeaderSize;

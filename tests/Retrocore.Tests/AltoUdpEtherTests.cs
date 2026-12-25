@@ -65,7 +65,7 @@ public class AltoUdpEtherTests
     {
         using UdpClient listener = new(AddressFamily.InterNetwork);
         listener.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, optionValue: true);
-        listener.Client.Bind(new IPEndPoint(IPAddress.Any, AltoUdpEther.ComputerPort));
+        listener.Client.Bind(new IPEndPoint(AltoUdpEther.ComputerAddress, AltoUdpEther.ComputerPort));
         listener.JoinMulticastGroup(IPAddress.Parse("239.255.42.24"), IPAddress.Loopback);
         listener.Client.ReceiveTimeout = 10_000;
         using AltoUdpEther ether = new(network: false);

@@ -6,6 +6,7 @@ using System.IO.Compression;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -73,10 +74,38 @@ public class C128CpmTests
             Screen(machine, eightyColumns: false));
     }
 
-    // A 128 with a 1571 holding the system disk, run until CP/M's prompt.
-    private static C128Machine CpmMachine(bool eightyColumns, out Cbm1571 drive)
+    /// <summary>
+    ///  A new disk of one side or two, with the system disk's system and a file, starts CP/M, which lists the file and
+    ///  shows its text.
+    /// </summary>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="extension">Its image's extension.</param>
+    [TestMethod]
+    [DataRow("cpm-c128", ".d64")]
+    [DataRow("cpm-c128", ".g64")]
+    [DataRow("cpm-c128-ds", ".d71")]
+    public void StartsFromANewDisk(string kind, string extension)
     {
-        byte[] image = Image("cpm.system.622-580745.d64");
+        const string From = "d64";
+        IMediaVolume system = MediaRecognizer.Read(Image("cpm.system.622-580745.d64"), From)[0].Volumes[0];
+        byte[] image = NewImage.Create(NewImage.Kinds.Single(made => made.Id == kind), extension, system: system);
+        image = Write(image, extension, "HELLO.TXT", "FROM OUTSIDE THE MACHINE\r\n"u8);
+        image = Write(image, extension, "BIG.BIN", new byte[50_000]);
+        C128Machine machine = CpmMachine(eightyColumns: true, out _, image);
+
+        Type(machine, "DIR\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "HELLO    TXT : BIG      BIN"), Screen(machine, eightyColumns: true));
+        Type(machine, "TYPE HELLO.TXT\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "FROM OUTSIDE THE MACHINE"), Screen(machine, eightyColumns: true));
+    }
+
+    private static byte[] Write(byte[] image, string extension, string name, ReadOnlySpan<byte> contents) =>
+        ((IEditableVolume)MediaRecognizer.Read(image, extension)[0].Volumes[0]).Write(name, contents);
+
+    // A 128 with a 1571 holding the system disk, or another, run until CP/M's prompt.
+    private static C128Machine CpmMachine(bool eightyColumns, out Cbm1571 drive, byte[]? image = null)
+    {
+        image ??= Image("cpm.system.622-580745.d64");
         C128Machine machine = C128MachineTests.Machine();
         machine.Mmu.Key4080Down = eightyColumns;
         drive = machine.AddDisk(Cbm1571Tests.Roms());

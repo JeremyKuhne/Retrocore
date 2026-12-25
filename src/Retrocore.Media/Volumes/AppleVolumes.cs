@@ -90,15 +90,52 @@ internal static class AppleVolumes
     /// <param name="image">Makes the image of changed sectors, in the same order.</param>
     /// <returns>The volume.</returns>
     /// <exception cref="InvalidDataException">The disk is not a Pascal one.</exception>
-    internal static IMediaVolume Pascal(byte[] sectors, bool proDosOrder, Func<byte[], byte[]> image)
-    {
-        PascalVolume disk = PascalVolume.Read(sectors, proDosOrder);
+    internal static IMediaVolume Pascal(byte[] sectors, bool proDosOrder, Func<byte[], byte[]> image) =>
+        Pascal(PascalVolume.Read(sectors, proDosOrder), PascalFiles.Apple, sectors, proDosOrder, image);
 
-        // The blocks after the last file's, and those between files, as the Filer's E(xtended listing counts them; the
-        // directory ends at block 6.
-        int free = disk.Blocks - 6 - disk.Files.Sum(file => Math.Max(0, file.NextBlock - file.FirstBlock));
-        FlatVolume volume = new("Apple Pascal", disk.Name, new(Math.Max(0, free), disk.Blocks, DiskBlocks.BlockSize, "blocks"));
-        if (disk.Problem is { } damage) { volume.Report(damage); }
+    /// <summary>
+    ///  Reads a volume of Apple Pascal or another p-System from blocks in order.
+    /// </summary>
+    /// <param name="blocks">The disk's blocks.</param>
+    /// <param name="fileSystem">The file system's name, one of <see cref="PascalFiles"/>'s.</param>
+    /// <param name="image">Makes the image of changed blocks, or null when the disk is only read.</param>
+    /// <param name="isLost">Whether the image lacks a block or has it damaged, or null when it has all of them.</param>
+    /// <param name="damage">What else is wrong with the disk, so that its files are not changed, or null.</param>
+    /// <returns>The volume, or null when the blocks hold none.</returns>
+    internal static IMediaVolume? PascalBlocks(
+        byte[] blocks,
+        string fileSystem,
+        Func<byte[], byte[]>? image,
+        Func<int, bool>? isLost = null,
+        string? damage = null)
+    {
+        if (!PascalVolume.IsVolume(blocks)) { return null; }
+        PascalVolume volume = PascalVolume.Read(blocks);
+
+        // An Apple's disk has nothing else to tell it by, and the Filer offers the disk's whole size for one.
+        return fileSystem == PascalFiles.Apple && volume.Blocks != blocks.Length / DiskBlocks.BlockSize
+            ? null
+            : Pascal(volume, fileSystem, blocks, proDosOrder: true, image, isLost, damage);
+    }
+
+    private static IMediaVolume Pascal(
+        PascalVolume disk,
+        string fileSystem,
+        byte[] sectors,
+        bool proDosOrder,
+        Func<byte[], byte[]>? image,
+        Func<int, bool>? isLost = null,
+        string? damage = null)
+    {
+        // The blocks after the last file's, and those between files, as the Filer's E(xtended listing counts them.
+        int free = disk.Blocks - disk.FirstFileBlock - disk.Files.Sum(file => Math.Max(0, file.NextBlock - file.FirstBlock));
+        FlatVolume volume = new(fileSystem, disk.Name, new(Math.Max(0, free), disk.Blocks, DiskBlocks.BlockSize, "blocks"));
+        if ((disk.Problem ?? damage) is { } problems) { volume.Report(problems); }
+        if (isLost is not null && Enumerable.Range(2, disk.FirstFileBlock - 2).Any(isLost))
+        {
+            volume.Report("A sector of the directory did not read, so files can be missing.");
+        }
+
         foreach (PascalFileEntry entry in disk.Files)
         {
             byte[]? contents = null;
@@ -106,6 +143,10 @@ internal static class AppleVolumes
             try
             {
                 contents = disk.ReadFile(entry);
+                if (isLost is not null && Enumerable.Range(entry.FirstBlock, entry.NextBlock - entry.FirstBlock).Any(isLost))
+                {
+                    problem = "The image lacks some of its sectors or has them damaged, and they read as they are or as zeros.";
+                }
             }
             catch (InvalidDataException exception)
             {
@@ -135,7 +176,7 @@ internal static class AppleVolumes
                 entry.Name + type);
         }
 
-        return new PascalFiles(volume, sectors, proDosOrder, image);
+        return image is null ? volume : new PascalFiles(volume, sectors, proDosOrder, image);
     }
 
     /// <summary>

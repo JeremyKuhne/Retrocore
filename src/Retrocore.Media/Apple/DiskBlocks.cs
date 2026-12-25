@@ -5,8 +5,8 @@
 namespace Retrocore.Media;
 
 /// <summary>
-///  The 512-byte blocks of a 140K disk image, as SOS, ProDOS and Apple Pascal number them: block n is two sectors of
-///  track n / 8.
+///  The 512-byte blocks of a disk image, as SOS, ProDOS and Pascal number them. On a 140K one in DOS's order, block n is
+///  two sectors of track n / 8.
 /// </summary>
 internal static class DiskBlocks
 {
@@ -26,14 +26,14 @@ internal static class DiskBlocks
     /// <summary>
     ///  Reads a block.
     /// </summary>
-    /// <param name="image">The 140K image.</param>
+    /// <param name="image">The image, of 140K unless its blocks are in order.</param>
     /// <param name="proDosOrder">Whether the image's sectors are in ProDOS order rather than DOS order.</param>
-    /// <param name="block">The block number, 0-279.</param>
+    /// <param name="block">The block number, from 0.</param>
     /// <returns>Its 512 bytes.</returns>
     internal static byte[] Read(byte[] image, bool proDosOrder, int block)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(block);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(block, DiskSize / BlockSize);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(block, image.Length / BlockSize);
         if (proDosOrder) { return image.AsSpan(block * BlockSize, BlockSize).ToArray(); }
 
         byte[] data = new byte[BlockSize];
@@ -51,14 +51,14 @@ internal static class DiskBlocks
     /// <summary>
     ///  Writes a block.
     /// </summary>
-    /// <param name="image">The 140K image.</param>
+    /// <param name="image">The image, of 140K unless its blocks are in order.</param>
     /// <param name="proDosOrder">Whether the image's sectors are in ProDOS order rather than DOS order.</param>
-    /// <param name="block">The block number, 0-279.</param>
+    /// <param name="block">The block number, from 0.</param>
     /// <param name="data">Its 512 bytes.</param>
     internal static void Write(byte[] image, bool proDosOrder, int block, ReadOnlySpan<byte> data)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(block);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(block, DiskSize / BlockSize);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(block, image.Length / BlockSize);
         ArgumentOutOfRangeException.ThrowIfNotEqual(data.Length, BlockSize);
         if (proDosOrder)
         {

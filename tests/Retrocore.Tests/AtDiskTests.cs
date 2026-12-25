@@ -172,7 +172,7 @@ public class AtDiskTests
     }
 
     /// <summary>
-    ///  Seeks take IBM's times, a verify reads with one interrupt, and a format clears its track.
+    ///  Seeks take IBM's times and 12 ms to settle, a verify reads with one interrupt, and a format clears its track.
     /// </summary>
     [TestMethod]
     public void OtherCommands()

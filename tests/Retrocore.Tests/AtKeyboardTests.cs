@@ -137,7 +137,7 @@ public class AtKeyboardTests
 
     /// <summary>
     ///  A command that waits for its parameter stops the scanning. Another command in the parameter's place starts it
-    ///  again after the lights', and after the rate's only Enable or Reset does.
+    ///  again after the lights', and after the rate's only Enable does here.
     /// </summary>
     [TestMethod]
     public void ParametersStopScanning()
@@ -180,7 +180,11 @@ public class AtKeyboardTests
         controller.Keyboard.Indicators.Should().Be(7);
 
         controller.Write(isCommand: false, 0xFF);
-        for (int clock = 0; clock < 5 * Millisecond && controller.Keyboard.Pending == 0; clock++) { controller.Clock(); }
+        for (int clock = 0; clock < 5 * Millisecond && controller.Keyboard.Pending == 0; clock++)
+        {
+            controller.Clock();
+        }
+
         controller.Keyboard.SetKey(PcKey.A, down: true);
         Await(controller, 5).Should().Be(0xFA);
         Await(controller, 760).Should().Be(0xAA);

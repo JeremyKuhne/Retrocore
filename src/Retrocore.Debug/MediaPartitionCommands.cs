@@ -239,6 +239,12 @@ internal static class MediaPartitionCommands
     private static void Create(string image, PartitionScheme scheme, bool overwrite, TextWriter output, TextWriter error)
     {
         ImageEdit edit = MediaCommand.Edit(image);
+        IReadOnlyList<MediaReading> readings = MediaRecognizer.Read(edit.Bytes, edit.Extension);
+        if (!overwrite && readings.Any(reading => reading.Volumes.Count != 0 || reading.Partitions is not null))
+        {
+            throw new IOException($"{Path.GetFileName(image)} has a volume or a partition table already. Use --overwrite to replace it.");
+        }
+
         byte[] made = PartitionedDisk.CreateOn(edit.Bytes, edit.Extension, scheme, overwrite);
         MediaCommand.Save(edit, made, error);
         List(image, json: false, output);

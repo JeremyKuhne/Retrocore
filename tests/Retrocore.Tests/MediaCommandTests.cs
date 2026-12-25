@@ -583,6 +583,64 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  A Macintosh hard disk's partitions are made, changed, copied and deleted, and its table's faults repaired.
+    /// </summary>
+    [TestMethod]
+    public void EditsAMacintoshDisksPartitions()
+    {
+        string disk = Write("disk.hda", new byte[20 * 1024 * 1024]);
+        Run(1, "partitions", disk).Should().Contain("no partition table");
+        Run(0, "partition", "create", disk, "apple").Should().Contain("Apple partition map, 40,960 blocks, 20 MB");
+        Run(1, "partition", "create", disk, "atari").Should().Contain("--overwrite");
+        Run(0, "partition", "add", disk, "5M", "hfs", "Work").Should().Contain("Apple_HFS").And.Contain("volume 1, HFS \"Work\"");
+        Run(0, "partition", "add", disk, "2M", "prodos", "GAMES").Should().Contain("Apple_PRODOS").And.Contain("GAMES");
+        Run(0, "put", disk, Write("notes", [1, 2, 3]), "--volume", "1");
+        Run(0, "partition", "resize", disk, "2", "4M").Should().Contain("8192");
+        Run(0, "partition", "move", disk, "2", "20000").Should().Contain("20000");
+        Run(1, "partition", "resize", disk, "2", "15M");
+        Run(1, "partition", "add", disk, "100M").Should().NotContain("Apple partition map");
+
+        string copy = Path.Join(_folder, "work.img");
+        Run(0, "partition", "get", disk, "2", copy).Should().Contain("Copied partition 2, 4 MB");
+        Run(1, "partition", "get", disk, "2", copy).Should().Contain("--overwrite");
+        Run(0, "ls", copy).Should().Contain("notes");
+        Run(0, "partition", "format", disk, "2", "hfs", "Empty").Should().Contain("\"Empty\"");
+        Run(0, "partition", "put", disk, "2", copy).Should().Contain("\"Work\"");
+        Run(0, "partition", "rename", disk, "3", "Apple").Should().Contain("\"Apple\"");
+        Run(0, "partition", "rm", disk, "3").Should().NotContain("GAMES");
+        Run(0, "partition", "disk-size", disk, "30M").Should().Contain("61,440 blocks, 30 MB");
+        string json = Run(0, "partitions", disk, "--json");
+        json.Should().StartWith("{\"scheme\":\"Apple\",\"blocks\":61440,").And.Contain("\"type\":\"Apple_partition_map\"");
+        json.Should().Contain("\"type\":\"Apple_HFS\"").And.Contain("\"volume\":1").And.NotContain("Apple_PRODOS");
+
+        byte[] damaged = File.ReadAllBytes(disk);
+        damaged[512 + 7]++;
+        File.WriteAllBytes(disk, damaged);
+        Run(1, "check", disk);
+        Run(0, "repair", disk);
+        Run(0, "check", disk);
+    }
+
+    /// <summary>
+    ///  An Atari ST hard disk's partitions show their drives, and the one it starts from can be chosen.
+    /// </summary>
+    [TestMethod]
+    public void EditsAnAtariDisksPartitions()
+    {
+        string disk = Path.Join(_folder, "disk.img");
+        Run(0, "new", disk, "atarist-hd", "--size", "20480");
+        string before = Run(0, "partitions", disk);
+        before.Should().Contain("Atari hard disk").And.Contain("C:").And.Contain("D:");
+        Run(0, "partition", "rm", disk, "2").Should().NotContain("D:").And.Contain("free");
+        Run(0, "partition", "add", disk, "2M").Should().Contain("GEM").And.Contain("D:");
+        Run(0, "partition", "add", disk, "rest", "--unformatted").Should().Contain("E:").And.NotContain("free");
+        Run(0, "put", disk, Write("a.txt", [1]), "--volume", "1");
+        Run(0, "partition", "start", disk, "1").Should().Contain("(starts the machine)");
+        Run(1, "partition", "rm", disk, "9").Should().NotContain("Atari hard disk");
+        Run(1, "partition", "resize", disk, "1", "big").Should().Contain("'big' is no size");
+    }
+
+    /// <summary>
     ///  Arguments it does not take show the usage.
     /// </summary>
     /// <param name="args">The arguments.</param>
@@ -605,6 +663,11 @@ public class MediaCommandTests
     [DataRow("view", "a", "b", "--contents")]
     [DataRow("find", "a")]
     [DataRow("find", "", "b")]
+    [DataRow("partitions")]
+    [DataRow("partitions", "a", "--overwrite")]
+    [DataRow("partition", "add", "a")]
+    [DataRow("partition", "rm", "a", "1", "--at", "5")]
+    [DataRow("partition", "create", "a", "gpt")]
     public void ShowsUsage(params string[] args) => Run(2, args).Should().StartWith("Usage: retrocore media");
 
     private static string Run(int code, params string[] args)

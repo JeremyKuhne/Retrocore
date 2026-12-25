@@ -405,7 +405,6 @@ public class StMachineTests
         byte[] image = PartitionedDisk.Create(new byte[60 * Megabyte * 512], PartitionScheme.Atari);
         foreach (int size in (int[])[5, 17, 5, 5, 5, 5, 5]) { image = Edit(disk => disk.Add(size * Megabyte)); }
         image = Edit(disk => disk.Delete(5));
-        CopyToLastDrive(image, 'H');
         image = Edit(disk => disk.Resize(6, 9 * Megabyte));
         CopyToLastDrive(image, 'H');
 
@@ -430,14 +429,13 @@ public class StMachineTests
         Partitions(image).Partitions.Select(partition => partition.Starts).Should().Equal(true, false, false, false);
         image = Partitions(image).Delete(2);
         image = Partitions(image).Resize(1, 6 * 2048);
-        image = Partitions(image).Add(1000);
-        image = Partitions(image).Add(1000);
-        image = Partitions(image).Add(1000);
         image = Partitions(image).Move(1, 5000);
-        image = Partitions(image).StartFrom(1);
+        image = Partitions(image).Add(1000);
+        image = Partitions(image).Add(1000);
+        image = Partitions(image).Add(1000);
         PartitionedDisk disk = Partitions(image);
         disk.Partitions.Should().HaveCount(6);
-        disk.Partitions[0].Starts.Should().BeTrue();
+        disk.Partitions.Single(partition => partition.Starts).Blocks.Should().Be(new BlockRun(5000, 6 * 2048));
 
         StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Color);
         machine.Bus.HardDisks[0].Insert(new(image, isReadOnly: false));

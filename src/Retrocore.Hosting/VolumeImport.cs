@@ -195,7 +195,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
 
         // Pascal's text files have a page of their own before the text, so there a name does not make one.
-        if (apple && type is null && text && editor.Volume.FileSystem != "Apple Pascal") { type = "TXT"; }
+        if (apple && type is null && text && !FilePreview.IsPascal(editor.Volume.FileSystem)) { type = "TXT"; }
 
         // A type in the name says that the file came from an Apple, with its name in the case it had there.
         return File(

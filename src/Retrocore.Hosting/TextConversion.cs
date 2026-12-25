@@ -331,7 +331,7 @@ public static class TextConversion
     {
         "DOS 3.2" or "DOS 3.3" => TextFamily.Dos,
         "ProDOS" or "SOS" => TextFamily.ProDos,
-        "Apple Pascal" or "Lisa" => TextFamily.Pascal,
+        "Apple Pascal" or "UCSD p-System" or "Lisa" => TextFamily.Pascal,
         "Alto" or "OS-9" => TextFamily.Alto,
         "FAT12" or "FAT16" => TextFamily.Gemdos,
         "MFS" or "HFS" => TextFamily.Macintosh,

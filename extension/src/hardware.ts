@@ -213,7 +213,7 @@ const addedHardwareOptions = [
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
     "cassetteBitRate", "linePrinter", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
-    "printer", "printerSpeed", "printerLayout", "printerDensity", "superSerialCards", "printerUnit"
+    "printer", "printerSpeed", "printerLayout", "printerPaper", "printerDensity", "superSerialCards", "printerUnit"
 ] as const;
 
 /**

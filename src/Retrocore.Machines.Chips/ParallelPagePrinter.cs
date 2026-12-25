@@ -71,7 +71,7 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
                 Description = description,
                 Controller = controller,
                 SaveFormats = PrinterJob.Formats,
-                Operations = MediaOperations.Record | MediaOperations.Eject
+                Operations = MediaOperations.Record | MediaOperations.Eject | MediaOperations.NextPage
             });
 
         if (takeSheet is null)
@@ -95,6 +95,18 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     {
         get => _job is { KeepsLines: true };
         set => _job?.KeepsLines = value;
+    }
+
+    /// <inheritdoc/>
+    public bool StartsAtPerforation
+    {
+        get => _paper.StartsAtPerforation;
+        set
+        {
+            if (value == _paper.StartsAtPerforation) { return; }
+            _paper.StartsAtPerforation = value;
+            _job?.AddMove(printer => printer.StartsAtPerforation = value);
+        }
     }
 
     /// <inheritdoc/>
@@ -188,12 +200,28 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     }
 
     /// <inheritdoc/>
-    public virtual void TakePaper()
+    public void TakePaper()
     {
         EndLine();
         _paper.Reload();
+        StartPage();
         if ((_lines & ~PrinterLines.Selected) == 0) { Lines = Selection; }
     }
+
+    /// <inheritdoc/>
+    public void StartNextPage()
+    {
+        EndLine();
+        _paper.FeedToNextSheet();
+        StartPage();
+        if ((_lines & ~PrinterLines.Selected) == 0) { Lines = Selection; }
+        _job?.AddMove(static printer => printer.StartNextPage());
+    }
+
+    /// <summary>
+    ///  Has the top of the printer's page where the paper is, after its owner has moved that to the start of a sheet.
+    /// </summary>
+    private protected virtual void StartPage() { }
 
     /// <summary>
     ///  Takes a character or part of a command.

@@ -89,7 +89,7 @@ public abstract class CommodorePrinter : IPagePrinter
                 Description = $"{name} dot matrix printer",
                 Controller = "the serial bus",
                 SaveFormats = PrinterJob.Formats,
-                Operations = MediaOperations.Record | MediaOperations.Eject
+                Operations = MediaOperations.Record | MediaOperations.Eject | MediaOperations.NextPage
             });
 
         if (takeSheet is null)
@@ -115,6 +115,18 @@ public abstract class CommodorePrinter : IPagePrinter
     {
         get => _job is { KeepsLines: true };
         set => _job?.KeepsLines = value;
+    }
+
+    /// <inheritdoc/>
+    public bool StartsAtPerforation
+    {
+        get => _paper.StartsAtPerforation;
+        set
+        {
+            if (value == _paper.StartsAtPerforation) { return; }
+            _paper.StartsAtPerforation = value;
+            _job?.AddMove(printer => printer.StartsAtPerforation = value);
+        }
     }
 
     /// <inheritdoc/>
@@ -239,6 +251,16 @@ public abstract class CommodorePrinter : IPagePrinter
         EndLine();
         _paper.Reload();
         LoadPage();
+    }
+
+    /// <inheritdoc/>
+    public void StartNextPage()
+    {
+        Drain();
+        EndLine();
+        _paper.FeedToNextSheet();
+        LoadPage();
+        _job?.AddMove(static printer => printer.StartNextPage());
     }
 
     /// <summary>

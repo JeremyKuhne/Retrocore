@@ -57,7 +57,7 @@ public sealed class SharedSettingsTests
     }
 
     /// <summary>
-    ///  The Desktop's volume, and whether it reads game controllers, are kept between runs.
+    ///  The Desktop's volume, whether it reads game controllers and whether paper has its tractor edges are kept between runs.
     /// </summary>
     [TestMethod]
     public void TheDesktopKeepsTheVolumeAndControllers()
@@ -65,12 +65,15 @@ public sealed class SharedSettingsTests
         DesktopSettings settings = DesktopSettings.Load(Settings);
         settings.Volume.Should().Be(100);
         settings.Controllers.Should().BeTrue();
+        settings.TractorEdges.Should().BeFalse();
         settings.Volume = 40;
         settings.Controllers = false;
+        settings.TractorEdges = true;
         settings.Save();
         settings = DesktopSettings.Load(Settings);
         settings.Volume.Should().Be(40);
         settings.Controllers.Should().BeFalse();
+        settings.TractorEdges.Should().BeTrue();
     }
 
     /// <summary>

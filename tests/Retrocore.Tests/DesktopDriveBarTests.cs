@@ -110,6 +110,24 @@ public sealed class DesktopDriveBarTests
     }
 
     /// <summary>
+    ///  A printer with paper shows below the drives, but not a port whose output only goes to a file.
+    /// </summary>
+    [TestMethod]
+    public void PrintersWithPaperShow()
+    {
+        CatalogMachine machine = MachineCatalog.ById("coco2") ?? throw new AssertFailedException("No CoCo 2.");
+        MachineChoice printer = machine.Choices.First(choice => choice.Option == "printer");
+        JsonObject configuration = MachineCatalog.Configuration(machine);
+        using MachineHost none = new(configuration);
+        DriveBar.ShownPrinters(none.DeviceStates()).Should().BeEmpty();
+        using MachineHost host = new(MachineCatalog.WithSetting(configuration, printer, "fx80"));
+        DriveBar.ShownPrinters(host.DeviceStates()).Should().ContainSingle().Which.Id.Should().Be("printer");
+        DriveBar.Shown(host.DeviceStates()).Should().NotContain(device => device.Id == "printer");
+        Codicon.Has("printer").Should().BeTrue();
+        Codicon.Has("printer-paper").Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A 64 with a 1541 shows it by its device number, and takes only its own images; the Datasette appears with a tape
     ///  in it.
     /// </summary>

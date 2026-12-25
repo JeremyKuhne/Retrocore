@@ -54,7 +54,8 @@ internal sealed record PrinterModel(
             {
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
-                KeepsLines = switches.KeepsLines
+                KeepsLines = switches.KeepsLines,
+                StartsAtPerforation = switches.StartsAtPerforation
             },
             (switches, takeSheet) => Mx80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
         Fx("fx80", "Epson FX-80", FxPrinterModel.Fx80),
@@ -68,7 +69,8 @@ internal sealed record PrinterModel(
             {
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
-                KeepsLines = switches.KeepsLines
+                KeepsLines = switches.KeepsLines,
+                StartsAtPerforation = switches.StartsAtPerforation
             },
             (switches, takeSheet) => GeminiPrinter.Create(switches.FeedsAfterReturn, takeSheet)),
         new(
@@ -79,7 +81,8 @@ internal sealed record PrinterModel(
             {
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
-                KeepsLines = switches.KeepsLines
+                KeepsLines = switches.KeepsLines,
+                StartsAtPerforation = switches.StartsAtPerforation
             },
             (switches, takeSheet) => Microline80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
         Microline("ml82a", "Okidata Microline 82A", MicrolineModel.Ml82A),
@@ -96,7 +99,8 @@ internal sealed record PrinterModel(
             {
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
-                KeepsLines = switches.KeepsLines
+                KeepsLines = switches.KeepsLines,
+                StartsAtPerforation = switches.StartsAtPerforation
             },
             (switches, takeSheet) => Centronics779Printer.Create(switches.FeedsAfterReturn, switches.Density, takeSheet)),
         new(
@@ -106,7 +110,8 @@ internal sealed record PrinterModel(
             (port, switches) => new Dmp100Printer(port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
             {
                 IsInstant = switches.IsInstant,
-                KeepsLines = switches.KeepsLines
+                KeepsLines = switches.KeepsLines,
+                StartsAtPerforation = switches.StartsAtPerforation
             },
             (_, takeSheet) => Dmp100Printer.Create(takeSheet))
             { HasSerialPort = true },
@@ -123,7 +128,8 @@ internal sealed record PrinterModel(
             ConnectSerialBus = switches => new Mps802Printer
             {
                 IsInstant = switches.IsInstant,
-                KeepsLines = switches.KeepsLines
+                KeepsLines = switches.KeepsLines,
+                StartsAtPerforation = switches.StartsAtPerforation
             }
         },
         Mps801("mps803", "Commodore MPS-803", Mps801Model.Mps803)
@@ -184,7 +190,8 @@ internal sealed record PrinterModel(
         {
             FeedsAfterReturn = switches.FeedsAfterReturn,
             IsInstant = switches.IsInstant,
-            KeepsLines = switches.KeepsLines
+            KeepsLines = switches.KeepsLines,
+            StartsAtPerforation = switches.StartsAtPerforation
         },
         (switches, takeSheet) => FxPrinter.Create(model, switches.FeedsAfterReturn, takeSheet));
 
@@ -197,7 +204,8 @@ internal sealed record PrinterModel(
             {
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
-                KeepsLines = switches.KeepsLines
+                KeepsLines = switches.KeepsLines,
+                StartsAtPerforation = switches.StartsAtPerforation
             },
         (switches, takeSheet) => Microline82Printer.Create(model, switches.FeedsAfterReturn, takeSheet));
 
@@ -211,7 +219,8 @@ internal sealed record PrinterModel(
         {
             FeedsAfterReturn = switches.FeedsAfterReturn,
             IsInstant = switches.IsInstant,
-            KeepsLines = switches.KeepsLines
+            KeepsLines = switches.KeepsLines,
+            StartsAtPerforation = switches.StartsAtPerforation
         });
 
     private static PrinterModel Mps801(string id, string name, Mps801Model model) => new(
@@ -224,7 +233,8 @@ internal sealed record PrinterModel(
         ConnectSerialBus = switches => new Mps801Printer(model)
         {
             IsInstant = switches.IsInstant,
-            KeepsLines = switches.KeepsLines
+            KeepsLines = switches.KeepsLines,
+            StartsAtPerforation = switches.StartsAtPerforation
         }
     };
 }

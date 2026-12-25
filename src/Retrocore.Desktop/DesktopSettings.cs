@@ -153,6 +153,11 @@ internal sealed class DesktopSettings
     internal bool Controllers { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
+    /// </summary>
+    internal bool TractorEdges { get; set; }
+
+    /// <summary>
     ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows, or the file
     ///  <c>RETROCORE_SETTINGS</c> names (<see cref="RetrocorePlaces.Settings"/>).
     /// </summary>
@@ -170,6 +175,7 @@ internal sealed class DesktopSettings
         int paneOpacity = DefaultPaneOpacity;
         int volume = 100;
         bool controllers = true;
+        bool tractorEdges = false;
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
@@ -196,6 +202,11 @@ internal sealed class DesktopSettings
             }
 
             if (desktop["controllers"] is JsonValue read && read.TryGetValue(out bool reads)) { controllers = reads; }
+
+            if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
+            {
+                tractorEdges = shows;
+            }
 
             if (desktop["fastDrives"] is JsonValue fastValue
                 && fastValue.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
@@ -224,6 +235,7 @@ internal sealed class DesktopSettings
         {
             Volume = Math.Clamp(volume, 0, 100),
             Controllers = controllers,
+            TractorEdges = tractorEdges,
         };
 
         return settings;
@@ -259,6 +271,7 @@ internal sealed class DesktopSettings
                 ["paneOpacity"] = PaneOpacity,
                 ["volume"] = Volume,
                 ["controllers"] = Controllers,
+                ["tractorEdges"] = TractorEdges,
                 ["tapeSpeed"] = MediaSpeedPolicy.Name(TapeSpeed),
                 ["diskSpeed"] = MediaSpeedPolicy.Name(DiskSpeed),
             };

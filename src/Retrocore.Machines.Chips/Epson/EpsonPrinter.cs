@@ -107,9 +107,8 @@ public abstract partial class EpsonPrinter : ParallelPagePrinter
     private protected override int CharactersPerSecond => 4_000;
 
     /// <inheritdoc/>
-    public override void TakePaper()
+    private protected override void StartPage()
     {
-        base.TakePaper();
         _pagePlace = 0;
         _sag = 0;
     }

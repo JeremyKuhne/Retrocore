@@ -58,9 +58,29 @@ after it. A form feed, such as `LPRINT CHR$(12)` in BASIC, brings a sheet out to
 [Centronics 779](#the-centronics-779) and the [DMP-100](#the-dmp-100) only from a TRS-80 Model I, III or 4.
 Commodore's printers have none.
 
-**Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row opens a window with the paper as it
-is printed on, line by line. A mark at the edge shows where the head is, and the window follows it until you scroll
-away. With more than one printer, the window goes to the one whose row was asked last.
+**Where pages start.** The paper is loaded with the head half an inch below the sheet's top edge (an inch on the
+ImageWriter II), so a program that prints 60 lines and a form feed has them in the middle of the page. Some programs leave
+the margin at the top themselves, and want the head at the perforation: The Print Shop does, and its pages run onto a
+second sheet otherwise. `printerPaper` set to `perforation`, **Pages start** among Retrocore Desktop's settings, or
+**Start pages at the perforation** on a Grappler+'s row, has every page start there. The last
+pin of a byte's eight is then at the perforation, where The Print Shop's own **Test Paper Position** wants it, so its pages have
+even margins; a line of text printed there is cut off by the sheet's edge. A sheet that nothing is on yet moves at once.
+
+**Form feed.** **Form Feed** on the printer's row turns the paper to the start of the next page, as the knob
+does, and makes that the top of the page for the printer too. It goes to the first sheet that nothing is printed on: when
+that is the one at the head, the paper goes back to its start, so no sheet is wasted. Use it after a program that leaves the
+paper somewhere on a page. A line that wasn't ended is printed first. The files that **Record** names have the pages as
+they came out, but a `.prn` has only the characters, and nothing of how the paper was moved.
+
+**Seeing it print.** In Retrocore Desktop, **Show the Paper** on the printer's row, or the printer below the drives in
+the activity bar, opens a window with the paper as it is printed on, line by line. A mark at the edge shows where the
+head is, and the window follows it until you scroll away. With more than one printer, the window goes to the one whose
+row was asked last.
+
+The window's toolbar has **Form Feed**, **Send to File...** and **Close the File**, as the printer's row does, and
+**Scroll with Printing**, which goes back to the page being printed and keeps it in view. **Tractor Feed Edges** shows the paper with the strips of
+holes that a tractor pulls it by, half an inch at each side, which tear off. They are only for looking at: the files have
+the pages without them. The status bar has the page, how far down it the head is, and what the printer's file has.
 
 **The speed.** Each printer takes the time that its original did, on the MX-80 80 characters a second and a fifth of a
 second for a line feed, and the computer waits for it. With `printerSpeed` set to `full` it takes characters as fast as they
@@ -90,7 +110,7 @@ The `retrocore` host prints a file of what a program sent, such as one that Reco
 
 ```
 retrocore --print letter.prn letter.docx [--printer NAME] [--layout flowing|printed]
-    [--density 16.5] [--auto-lf]
+    [--paper margin|perforation] [--density 16.5] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
 ```
 

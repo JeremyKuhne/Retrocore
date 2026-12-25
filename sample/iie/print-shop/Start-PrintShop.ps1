@@ -9,9 +9,8 @@
     Sets up an Apple IIe to print in color with The Print Shop Color, and starts it in Retrocore Desktop.
 .DESCRIPTION
     The machine is an original Apple IIe with a Grappler+ parallel card in slot 1, an Epson JX-80 color printer on it,
-    and a Disk II controller in slot 6 with The Print Shop Color (Broderbund, 1986) in drive 1. A second Disk II
-    controller, in slot 7, has a disk that this script assembles from PaperAlignment.asm: it starts first, turns the
-    paper to the top of a page, where The Print Shop wants it, and goes on to The Print Shop.
+    and a Disk II controller in slot 6 with The Print Shop Color (Broderbund, 1986) in drive 1. The printer's pages
+    start at the perforation, where The Print Shop wants them.
 
     The Print Shop's disk is not part of Retrocore. It is fetched once from the Internet Archive, checked, and kept
     unchanged in the cache folder (RETROCORE_CACHE, or Retrocore in your profile). The machine and its own copy of the
@@ -49,18 +48,19 @@ $setUp = Join-Path $originals 'The Print Shop Color side A, set up for the JX-80
 $machine = Join-Path $data "Machines\$name"
 $machineFile = Join-Path $machine "$name.machine.retrocore"
 $disk = Join-Path $machine 'Disks\The Print Shop Color.woz'
-$paperDisk = Join-Path $machine 'Disks\Paper alignment.dsk'
 
 function Invoke-Build([string] $project) {
     dotnet build (Join-Path $root "src\$project\$project.csproj") -c Release -v quiet -nologo
     if ($LASTEXITCODE -ne 0) { throw "$project did not build." }
 }
 
-Write-Host 'Building Retrocore...'
-Invoke-Build 'Retrocore.Debug'
-Invoke-Build 'Retrocore.Desktop'
-$tools = Join-Path $root 'artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll'
 $desktop = Join-Path $root 'artifacts\AnyCPU\Release\Retrocore.Desktop\net11.0\retrocore-desktop.exe'
+if (Get-Process -Name 'retrocore-desktop' -ErrorAction Ignore | Where-Object Path -EQ $desktop) {
+    throw 'Close the Retrocore that this script started before, so that it can be built again.'
+}
+
+Write-Host 'Building Retrocore...'
+Invoke-Build 'Retrocore.Desktop'
 
 if (-not (Test-Path -LiteralPath $original)) {
     Write-Host "Fetching The Print Shop Color from $image"
@@ -84,21 +84,6 @@ if ($Reset -or -not (Test-Path -LiteralPath $disk)) {
     Copy-Item -LiteralPath ((Test-Path -LiteralPath $setUp) ? $setUp : $original) -Destination $disk
 }
 
-# The paper's disk is its boot sector, and nothing else.
-$sector = Join-Path ([IO.Path]::GetTempPath()) "PaperAlignment-$PID.bin"
-try {
-    dotnet $tools --assemble (Join-Path $PSScriptRoot 'PaperAlignment.asm') $sector --origin '$0800'
-    if ($LASTEXITCODE -ne 0) { throw 'PaperAlignment.asm did not assemble.' }
-
-    # The assembler's file goes on to the end of memory; the source checks that its code fits in the sector.
-    $bytes = [byte[]]::new(35 * 16 * 256)
-    [Array]::Copy([IO.File]::ReadAllBytes($sector), $bytes, 256)
-    [IO.File]::WriteAllBytes($paperDisk, $bytes)
-}
-finally {
-    Remove-Item -LiteralPath $sector -ErrorAction Ignore
-}
-
 # An existing machine keeps its id, which its unsaved disks are kept under, and any changes made to it.
 if ($Reset -or -not (Test-Path -LiteralPath $machineFile)) {
     [ordered]@{
@@ -109,16 +94,17 @@ if ($Reset -or -not (Test-Path -LiteralPath $machineFile)) {
         machine = 'apple2-iie'
         cards = [ordered]@{
             '1' = 'grapplerJx80'; '2' = 'empty'; '4' = 'empty'; '5' = 'empty'
-            '6' = 'diskII16'; '7' = 'diskII16'
+            '6' = 'diskII16'; '7' = 'empty'
         }
-        settings = @{ slot1 = @{ fullSpeed = -not $RealSpeed } }
+        settings = @{ slot1 = [ordered]@{ fullSpeed = -not $RealSpeed; paperAtPerforation = $true } }
         media = [ordered]@{
             disk1 = @{ path = 'Disks/The Print Shop Color.woz' }
             disk2 = $null
-            slot7disk1 = @{ path = 'Disks/Paper alignment.dsk' }
-            slot7disk2 = $null
         }
     } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $machineFile
+}
+elseif ((Get-Content -Raw -LiteralPath $machineFile) -match 'Paper alignment\.dsk') {
+    throw 'This machine is from before its printer could start pages at the perforation. Run the script with -Reset.'
 }
 elseif ($PSBoundParameters.ContainsKey('RealSpeed')) {
     Write-Warning "The machine exists already: change Full speed on the Grappler+'s row, or add -Reset."

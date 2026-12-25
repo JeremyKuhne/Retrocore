@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Debug;
@@ -13,10 +14,10 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <c>--print input output [--printer name] [--layout flowing|printed] [--density number] [--auto-lf]</c>, where the
-///   name is one that the launch's <c>printer</c> option takes (<c>mx80</c>, unless given), writes the output in the form
-///   that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--density</c> is the Centronics 779's
-///   characters to the inch. <c>--auto-lf</c> feeds the paper after each carriage return, for a computer that leaves line
+///   <c>--print input output [--printer name] [--layout flowing|printed] [--paper margin|perforation]
+///   [--density number] [--auto-lf]</c>, where the name is one that the launch's <c>printer</c> option takes (<c>mx80</c>, unless given), writes the output in the form
+///   that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--paper</c> is where
+///   its pages start, as the launch's <c>printerPaper</c>. <c>--density</c> is the Centronics 779's characters to the inch. <c>--auto-lf</c> feeds the paper after each carriage return, for a computer that leaves line
 ///   feeds to the printer; Commodore's always feed it. <c>--print font output.ttf [--printer name] [--face name]
 ///   [--bold] [--italic]</c> writes the printer's characters as a TrueType font. The FX printers have several faces:
 ///   <c>draft</c>, <c>roman</c> and <c>sans-serif</c>, and with <c>-ps</c> after it each is proportionally spaced. The
@@ -27,7 +28,7 @@ namespace Retrocore.Debug;
 internal static class PrintCommand
 {
     private const string Usage = "Usage: --print input output.pdf|.docx|.txt [--printer name] [--layout flowing|printed]"
-        + " [--density number] [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic]";
+        + " [--paper margin|perforation] [--density number] [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic]";
 
     /// <summary>
     ///  Runs the command.
@@ -40,16 +41,18 @@ internal static class PrintCommand
         HashSet<string> options = [with(StringComparer.Ordinal)];
         string printer = PrinterModel.All[0].Id;
         string? layout = null;
+        string? paper = null;
         string? face = null;
         double? density = null;
         for (int index = 0; index < args.Length; index++)
         {
             string argument = args[index];
-            if (argument is "--printer" or "--layout" or "--face" or "--density")
+            if (argument is "--printer" or "--layout" or "--paper" or "--face" or "--density")
             {
                 if (++index == args.Length) { return Fail(Usage, code: 2); }
                 if (argument == "--printer") { printer = args[index]; }
                 else if (argument == "--layout") { layout = args[index]; }
+                else if (argument == "--paper") { paper = args[index]; }
                 else if (argument == "--face") { face = args[index]; }
                 else { density = Number(args[index]); }
                 options.Add(argument);
@@ -74,12 +77,23 @@ internal static class PrintCommand
             return Fail(Usage, code: 2);
         }
 
+        if (LaunchPrinter.StartsAtPerforation(paper) is not { } startsAtPerforation)
+        {
+            return Fail(Usage, code: 2);
+        }
+
         if (LaunchPrinter.Density(density) is not { } charactersPerInch)
         {
             return Fail("The density must be from 10 to 16.5 characters to the inch.", code: 2);
         }
 
-        PrinterSwitches switches = new(options.Contains("--auto-lf"), IsInstant: true, keepsLines, charactersPerInch);
+        PrinterSwitches switches = new(
+            options.Contains("--auto-lf"),
+            IsInstant: true,
+            keepsLines,
+            charactersPerInch,
+            startsAtPerforation);
+
         try
         {
             return operands switch
@@ -87,7 +101,7 @@ internal static class PrintCommand
                 ["font", string output] when IsFont(output)
                     && options.IsSubsetOf(["--printer", "--face", "--bold", "--italic"]) =>
                     WriteFont(model, output, face, options.Contains("--bold"), options.Contains("--italic")),
-                [string input, string output] when options.IsSubsetOf(["--printer", "--layout", "--density", "--auto-lf"]) =>
+                [string input, string output] when options.IsSubsetOf(["--printer", "--layout", "--paper", "--density", "--auto-lf"]) =>
                     Print(model, input, output, switches),
                 _ => Fail(Usage, code: 2)
             };
@@ -126,7 +140,12 @@ internal static class PrintCommand
             format,
             model.Fonts,
             switches.KeepsLines,
-            takeSheet => model.Create(switches, takeSheet));
+            takeSheet =>
+            {
+                IPagePrinter printer = model.Create(switches, takeSheet);
+                printer.StartsAtPerforation = switches.StartsAtPerforation;
+                return printer;
+            });
 
         File.WriteAllBytes(output, document);
         Console.WriteLine($"Printed {input} to {output}.");

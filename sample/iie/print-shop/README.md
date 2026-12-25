@@ -15,18 +15,16 @@ Retrocore Desktop. Run it again to go back to the same machine. `-Reset` makes t
 
 | Slot | Card |
 | --- | --- |
-| 1 | Grappler+, with an Epson JX-80 on it |
+| 1 | Grappler+, with an Epson JX-80 on it, whose pages start at the perforation |
 | 6 | Disk II controller, with The Print Shop Color in drive 1; drive 2 is empty, for a data disk |
-| 7 | Disk II controller, with a disk that turns the paper to the top of a page |
 
 The computer is an original IIe (6502, 128 KB). The machine is `Documents\Retrocore\Machines\Print Shop Color`, with its
 own copy of The Print Shop's disk.
 
-**The paper.** The Print Shop wants the print head at the paper's perforation, and Retrocore's paper starts half an inch
-further on, so a sign would run onto a second sheet. The machine starts from slot 7, whose disk
-([`PaperAlignment.asm`](PaperAlignment.asm)) feeds 10.5 inches and goes on to The Print Shop. So the first sheet is
-blank, and every page after it is in place. **Eject** puts new paper in half an inch down again, so restart the machine
-after it. Restart with Retrocore's button, which puts in new paper too, not with Control-Reset, which doesn't.
+**The paper.** The Print Shop wants the print head at the paper's perforation, and Retrocore's paper is usually loaded half an
+inch further on, where a sign would run onto a second sheet. So **Start pages at the perforation** is on for the printer, on
+the Grappler+'s row. If something else moved the paper, such as SETUP's test, **Form Feed** on the printer's row
+puts it right.
 
 ## The disk
 
@@ -45,8 +43,8 @@ A disk fresh from there has to be told of the ribbon once. Choose **SETUP**:
 | Printer interface in what slot? | `1` |
 | How many disk drives? | `2` |
 
-It then prints a line in color as a test, which moves the paper. Save the disk from its drive in
-Retrocore, which keeps the answers in its file, and restart the machine before printing a page.
+It then prints a line in color as a test, which moves the paper: choose **Form Feed** on the printer's row. Save
+the disk from its drive in Retrocore, which keeps the answers in its file.
 
 ## A color sign
 
@@ -57,6 +55,6 @@ Retrocore, which keeps the answers in its file, and restart the machine before p
    Return until it asks to center the text: **YES**.
 5. **CHOOSE COLORS**: the arrows go to an item, and Space changes its color: black, red, orange, yellow, green, blue,
    purple, rainbow and clear. Try a red border, green graphics and a rainbow font, then Return.
-6. **PRINT**. The page is in the PDF about a second after it is done, behind the blank first sheet.
+6. **PRINT**. The page is in the PDF about a second after it is done.
 
 The Apple works out the page for a few minutes at its own speed; a faster machine speed in Retrocore shortens it.

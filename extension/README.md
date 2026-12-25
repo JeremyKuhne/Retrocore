@@ -1647,7 +1647,7 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else the folder the
   VIC-20's dumps are looked for in, whatever `roms` says;
 - `printer`: `mps801`, `mps802` or `mps803`, one of Commodore's printers, on the serial bus as device 4, or 5 with `printerUnit`, with
-  `printerSpeed` and `printerLayout`
+  `printerSpeed`, `printerLayout` and `printerPaper`
   ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)).
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,

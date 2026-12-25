@@ -21,7 +21,7 @@ public interface IPagePrinter
     IReadOnlyList<PrintedSheet?> LoadedSheets { get; }
 
     /// <summary>
-    ///  Gets how far the head's top pin is from the top edge of the first of those, in the paper's steps.
+    ///  Gets how far the head is from the top edge of the first of those, in the paper's steps.
     /// </summary>
     long HeadPosition { get; }
 
@@ -36,6 +36,12 @@ public interface IPagePrinter
     bool KeepsLines { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether a page starts with the head at the perforation above its sheet, for a program that leaves the
+    ///  margin at the top itself, and not below it, where the printer's paper is loaded otherwise.
+    /// </summary>
+    bool StartsAtPerforation { get; set; }
+
+    /// <summary>
     ///  Prints characters at once.
     /// </summary>
     /// <param name="characters">The characters.</param>
@@ -46,4 +52,11 @@ public interface IPagePrinter
     ///  last one that is printed on or has passed the head come out.
     /// </summary>
     void TakePaper();
+
+    /// <summary>
+    ///  Prints what the printer has gathered of a line, and moves the paper to the start of the next page, as its owner
+    ///  does with the knob: on the first sheet from the head's on that nothing is printed on. That is the top of the page
+    ///  for the printer too.
+    /// </summary>
+    void StartNextPage();
 }

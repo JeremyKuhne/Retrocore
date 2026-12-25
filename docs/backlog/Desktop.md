@@ -86,6 +86,9 @@ closing or dragging it never moves or resizes the machine's picture.
   there; a right-click has everything the drive's row in the pane has. An empty drive is fainter than the other icons, and
   one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in the pane, as hard disks are.
   A tape drive shows when the machine has no floppy drive, or while a tape is in it.
+- **The machine's printers** are below its drives, when one with paper is connected: a click opens the window with its
+  paper, and a right-click has what the printer's row in the pane has. The icon has the row's color while it prints, and is
+  faint while the machine is off. Two show at most.
 - **The Machine Library** is the view the app opens with. **Open a Disk or Game**, **New Machine** (the machine
   picker, for a new quick start) and **Open Machine File** are at its top, above three sections:
   - **Recent**: the quick starts, newest first, which are not saved yet;

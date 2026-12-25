@@ -7,7 +7,7 @@ using Retrocore.Machines.Devices;
 
 namespace Retrocore.Desktop;
 
-// What the activity bar's drive icons do, as the machine tab's rows do it.
+// What the activity bar's drive and printer icons do, as the machine tab's rows do it.
 internal sealed partial class MachinePane
 {
     // The machine as the panes last showed it, for a drive's menu.
@@ -70,6 +70,50 @@ internal sealed partial class MachinePane
     }
 
     /// <summary>
+    ///  Opens the window of the paper in a printer.
+    /// </summary>
+    /// <param name="host">The machine the printer was shown for.</param>
+    /// <param name="id">The printer's id.</param>
+    internal void ShowPaper(MachineHost host, string id)
+    {
+        if (Drive(host, id) is not null) { _window.ShowPaper(id); }
+    }
+
+    /// <summary>
+    ///  Does something with a printer, as its row does.
+    /// </summary>
+    /// <param name="host">The machine the printer was shown for.</param>
+    /// <param name="id">The printer's id.</param>
+    /// <param name="action">The device action, such as <c>nextPage</c>.</param>
+    internal void PrinterAction(MachineHost host, string id, string action)
+    {
+        if (Drive(host, id) is { } printer) { Act(printer, action); }
+    }
+
+    /// <summary>
+    ///  Asks for a file, and sends what a printer prints to it.
+    /// </summary>
+    /// <param name="host">The machine the printer was shown for.</param>
+    /// <param name="id">The printer's id.</param>
+    /// <returns>A task that completes once the file is chosen or canceled.</returns>
+    internal async Task RecordPrinter(MachineHost host, string id)
+    {
+        if (Drive(host, id) is { } printer) { await Record(printer); }
+    }
+
+    /// <summary>
+    ///  Gets a printer's menu: its row's buttons.
+    /// </summary>
+    /// <param name="host">The machine the printer was shown for.</param>
+    /// <param name="id">The printer's id.</param>
+    /// <returns>The menu, or null when the printer is no longer there or the machine is off.</returns>
+    internal ContextMenu? PrinterMenu(MachineHost host, string id)
+    {
+        if (!_session.Running || Drive(host, id) is not { } printer) { return null; }
+        return ViewTree.Menu(OutputRow(printer).AllActions);
+    }
+
+    /// <summary>
     ///  Gives the keyboard back to a running machine: left on a drive's icon, Space or Return typed to it would click the
     ///  icon again.
     /// </summary>
@@ -78,7 +122,7 @@ internal sealed partial class MachinePane
         if (_session.Running) { _window.Screen.Focus(); }
     }
 
-    // The drive now, or null when another machine took its place or its card was taken out.
+    // The drive or printer now, or null when another machine took its place or its card was taken out.
     private DeviceState? Drive(MachineHost host, string id) => ReferenceEquals(host, _session.Host)
         ? host.DeviceStates().FirstOrDefault(state => state.Id == id)
         : null;

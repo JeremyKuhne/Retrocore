@@ -20,7 +20,14 @@ internal sealed class PaperView : Control
 {
     private static readonly IBrush s_paper = Brush.Parse("#fcfbf5");
     private static readonly IBrush s_mark = Brush.Parse("#3b7dd8");
+    private static readonly IBrush s_hole = Brush.Parse("#55565a");
+    private static readonly Pen s_rim = new(Brush.Parse("#b9b6a8"), 1);
     private static readonly Pen s_perforation = new(Brush.Parse("#b9b6a8"), 1, new DashStyle([2, 3], 0));
+
+    // The edges that a tractor feeds the paper by, in points: strips half an inch wide outside the page's own width, that
+    // tear off, with a hole 5/32 of an inch wide in the middle of each half inch.
+    private const double EdgePoints = 36;
+    private const double HolePoints = 72 * 5 / 32.0;
 
     // Black ink's color, as the bitmaps have it.
     private const byte Red = 0x1E;
@@ -34,6 +41,7 @@ internal sealed class PaperView : Control
     // The sheets in sight, by their numbers: the others are drawn again when they come back.
     private readonly Dictionary<int, (SheetPicture Picture, WriteableBitmap Bitmap)> _shown = [];
     private Rect _sight;
+    private double _holesTo;
     private int _count = 1;
     private long _head;
 
@@ -53,6 +61,9 @@ internal sealed class PaperView : Control
         {
             _sight = e.EffectiveViewport;
             Refresh();
+
+            // Only the holes in sight are drawn, so they are drawn again as the paper is scrolled.
+            if (HasTractorEdges) { InvalidateVisual(); }
         };
     }
 
@@ -60,6 +71,36 @@ internal sealed class PaperView : Control
     ///  Gets how far down the view the printer's head is.
     /// </summary>
     internal double HeadAt => (double)_head / _format.SheetSteps * SheetHeight(Bounds.Width);
+
+    /// <summary>
+    ///  Gets or sets whether the paper has the edges with holes that a tractor feeds it by.
+    /// </summary>
+    internal bool HasTractorEdges
+    {
+        get;
+        set
+        {
+            if (field == value) { return; }
+            field = value;
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the edges last drawn have holes in all of the paper that is in sight, for the tour.
+    /// </summary>
+    internal bool HasHolesInSight => _holesTo >= Math.Min(Bounds.Height, _sight.Bottom);
+
+    /// <summary>
+    ///  Gets the number of the sheet that the head is on, from 1.
+    /// </summary>
+    internal int HeadSheet => (int)(_head / _format.SheetSteps) + 1;
+
+    /// <summary>
+    ///  Gets how far down its sheet the head is, in inches.
+    /// </summary>
+    internal double HeadInches => (double)(_head % _format.SheetSteps) / _format.StepsPerInch;
 
     /// <summary>
     ///  Gets how many sheets there are.
@@ -138,6 +179,8 @@ internal sealed class PaperView : Control
     public override void Render(DrawingContext context)
     {
         double height = SheetHeight(Bounds.Width);
+        double edge = HasTractorEdges ? Bounds.Width * EdgePoints / PaperPoints : 0;
+        double page = Bounds.Width - (2 * edge);
         context.FillRectangle(s_paper, new Rect(Bounds.Size));
         RenderOptions smooth = new() { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality };
         using (context.PushRenderOptions(smooth))
@@ -145,7 +188,7 @@ internal sealed class PaperView : Control
             foreach (int number in _shown.Keys)
             {
                 // Twice, as a ribbon's ink that covers half of a screen's pixel looks darker than half.
-                Rect sheet = new(0, number * height, Bounds.Width, height);
+                Rect sheet = new(edge, number * height, page, height);
                 context.DrawImage(_shown[number].Bitmap, sheet);
                 context.DrawImage(_shown[number].Bitmap, sheet);
             }
@@ -155,6 +198,8 @@ internal sealed class PaperView : Control
         {
             context.DrawLine(s_perforation, new Point(0, number * height), new Point(Bounds.Width, number * height));
         }
+
+        if (HasTractorEdges) { DrawEdges(context, edge); }
 
         // Where the head's top pin is.
         double head = HeadAt;
@@ -173,11 +218,31 @@ internal sealed class PaperView : Control
     /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
-        double width = double.IsInfinity(availableSize.Width) ? _format.WidthPoints : availableSize.Width;
+        double width = double.IsInfinity(availableSize.Width) ? PaperPoints : availableSize.Width;
         return new(width, SheetHeight(width) * _count);
     }
 
-    private double SheetHeight(double width) => width * _format.HeightPoints / _format.WidthPoints;
+    // How wide the paper is, with its edges.
+    private double PaperPoints => _format.WidthPoints + (HasTractorEdges ? 2 * EdgePoints : 0);
+
+    private double SheetHeight(double width) => width * _format.HeightPoints / PaperPoints;
+
+    // The holes in the part of the edges that is in sight, and the perforations between the edges and the page.
+    private void DrawEdges(DrawingContext context, double edge)
+    {
+        double right = Bounds.Width - edge;
+        context.DrawLine(s_perforation, new Point(edge, 0), new Point(edge, Bounds.Height));
+        context.DrawLine(s_perforation, new Point(right, 0), new Point(right, Bounds.Height));
+        double radius = edge * HolePoints / EdgePoints / 2;
+        int first = Math.Max(0, (int)(_sight.Top / edge) - 1);
+        double end = Math.Min(Bounds.Height, _sight.Bottom + edge);
+        _holesTo = end;
+        for (double y = (first + 0.5) * edge; y < end; y += edge)
+        {
+            context.DrawEllipse(s_hole, s_rim, new Point(edge / 2, y), radius, radius);
+            context.DrawEllipse(s_hole, s_rim, new Point(right + (edge / 2), y), radius, radius);
+        }
+    }
 
     // Puts rows of a sheet's ink into its bitmap.
     private static void Copy((SheetPicture Picture, WriteableBitmap Bitmap) sheet, int row, int rows)

@@ -264,6 +264,7 @@ internal static class DeviceJson
         if ((operations & MediaOperations.Save) != 0) { result.Add((JsonNode)"save"); }
         if ((operations & MediaOperations.Keys) != 0) { result.Add((JsonNode)"keys"); }
         if ((operations & MediaOperations.Folder) != 0) { result.Add((JsonNode)"folder"); }
+        if ((operations & MediaOperations.NextPage) != 0) { result.Add((JsonNode)"nextPage"); }
         return result;
     }
 

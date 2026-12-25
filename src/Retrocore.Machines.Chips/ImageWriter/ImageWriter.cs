@@ -144,7 +144,7 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
                 Description = $"Apple {Name(model)} dot matrix printer",
                 Controller = controller,
                 SaveFormats = PrinterJob.Formats,
-                Operations = MediaOperations.Record | MediaOperations.Eject
+                Operations = MediaOperations.Record | MediaOperations.Eject | MediaOperations.NextPage
             });
 
         if (takeSheet is null)
@@ -216,6 +216,18 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
     }
 
     /// <inheritdoc/>
+    public bool StartsAtPerforation
+    {
+        get => _paper.StartsAtPerforation;
+        set
+        {
+            if (value == _paper.StartsAtPerforation) { return; }
+            _paper.StartsAtPerforation = value;
+            _job?.AddMove(printer => printer.StartsAtPerforation = value);
+        }
+    }
+
+    /// <inheritdoc/>
     public PaperFormat Paper => _paper.Format;
 
     /// <inheritdoc/>
@@ -264,6 +276,17 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
         _paper.Reload();
         _formLine = 0;
         _pagePlace = 0;
+    }
+
+    /// <inheritdoc/>
+    public void StartNextPage()
+    {
+        FinishRepeats();
+        EndLine();
+        _paper.FeedToNextSheet();
+        _formLine = 0;
+        _pagePlace = 0;
+        _job?.AddMove(static printer => printer.StartNextPage());
     }
 
     /// <inheritdoc/>

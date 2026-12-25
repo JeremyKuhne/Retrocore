@@ -135,7 +135,7 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
                 Description = "Centronics 779 dot matrix printer, the TRS-80 Line Printer",
                 Controller = controller,
                 SaveFormats = PrinterJob.Formats,
-                Operations = MediaOperations.Record | MediaOperations.Eject
+                Operations = MediaOperations.Record | MediaOperations.Eject | MediaOperations.NextPage
             });
 
         if (takeSheet is null)
@@ -175,6 +175,18 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     {
         get => _job is { KeepsLines: true };
         set => _job?.KeepsLines = value;
+    }
+
+    /// <inheritdoc/>
+    public bool StartsAtPerforation
+    {
+        get => _paper.StartsAtPerforation;
+        set
+        {
+            if (value == _paper.StartsAtPerforation) { return; }
+            _paper.StartsAtPerforation = value;
+            _job?.AddMove(printer => printer.StartsAtPerforation = value);
+        }
     }
 
     /// <inheritdoc/>
@@ -278,6 +290,14 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     {
         PrintLine();
         _paper.Reload();
+    }
+
+    /// <inheritdoc/>
+    public void StartNextPage()
+    {
+        PrintLine();
+        _paper.FeedToNextSheet();
+        _job?.AddMove(static printer => printer.StartNextPage());
     }
 
     // The grid that the dots of a density are on, with a dot as round as its columns allow.

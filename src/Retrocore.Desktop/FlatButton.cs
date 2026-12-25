@@ -72,6 +72,19 @@ internal sealed class FlatButton : Border
     }
 
     /// <summary>
+    ///  Gets or sets the tooltip while the button works, or null for its name.
+    /// </summary>
+    internal string? Tip
+    {
+        get;
+        set
+        {
+            field = value;
+            ToolTip.SetTip(this, Blocked ?? value ?? AutomationProperties.GetName(this));
+        }
+    }
+
+    /// <summary>
     ///  Gets or sets why the button does nothing now, or null when it works. It is dimmed, and says this in its tooltip.
     /// </summary>
     internal string? Blocked
@@ -82,7 +95,7 @@ internal sealed class FlatButton : Border
             if (field == value) { return; }
             field = value;
             if (Child is { } content) { content.Opacity = value is null ? 1 : 0.35; }
-            ToolTip.SetTip(this, value ?? AutomationProperties.GetName(this));
+            ToolTip.SetTip(this, value ?? Tip ?? AutomationProperties.GetName(this));
             AutomationProperties.SetHelpText(this, value);
             Paint();
         }

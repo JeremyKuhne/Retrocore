@@ -42,6 +42,37 @@ public class PdfPageWriterTests
     }
 
     /// <summary>
+    ///  A sheet with colors has a byte for each pixel, the inks that are there, also when it is an odd number wide.
+    /// </summary>
+    [TestMethod]
+    public void EachColoredPixelHasAByte()
+    {
+        PaperFormat format = new()
+        {
+            WidthPoints = 72,
+            HeightPoints = 72,
+            ColumnsPerInch = 9,
+            RowsPerInch = 3,
+            StepsPerInch = 3,
+            LeftEdge = 0,
+            PinRows = 1,
+            Dot = [0xE000]
+        };
+
+        // The first two overlap, and the last is cut off by the sheet's edge.
+        PrintedSheet sheet = new(format);
+        sheet.Add(new PrinterStrike(1, 1, 1, Ink: PrinterInk.Cyan));
+        sheet.Add(new PrinterStrike(3, 1, 1, Ink: PrinterInk.Yellow));
+        sheet.Add(new PrinterStrike(8, 2, 1, Ink: PrinterInk.Magenta));
+        (_, int width, int height, byte[] pixels) = PdfPages.Read(new PdfPageWriter().WritePage(sheet)).Should().ContainSingle().Which;
+        (width, height).Should().Be((9, 3));
+        pixels.Should().Equal(
+            0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 4, 4, 5, 1, 1, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 2);
+    }
+
+    /// <summary>
     ///  An image is as many bytes as its rows take.
     /// </summary>
     [TestMethod]

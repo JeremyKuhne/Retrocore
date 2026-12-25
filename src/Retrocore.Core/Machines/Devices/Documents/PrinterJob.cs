@@ -12,7 +12,8 @@ namespace Retrocore.Machines.Devices.Documents;
 /// <remarks>
 ///  <para>
 ///   The characters are all kept. Pages that have come out are printed again from them, by another printer of the kind,
-///   when a file is named. The printer calls <see cref="Add(byte)"/> and <see cref="Add(PrintedSheet)"/>.
+///   when a file is named, and its paper is moved between them as the printer's owner did (<see cref="AddMove"/>). The
+///   printer calls <see cref="Add(byte)"/> and <see cref="Add(PrintedSheet)"/>.
 ///  </para>
 ///  <para>
 ///   The forms are those of <see cref="Formats"/>: a PDF with the dots, a Word document, plain text and the characters
@@ -26,7 +27,10 @@ public sealed class PrinterJob : IPrintJob
     private readonly IPagePrinter _printer;
     private readonly Func<Action<PrintedSheet>, IPagePrinter> _create;
     private readonly List<byte> _characters = [];
-    private readonly List<int> _ends = [];
+
+    // What the owner did with the paper, and after how many characters; the first are those up to the last job's end.
+    private readonly List<(int At, Action<IPagePrinter> Move)> _moves = [];
+    private int _earlierMoves;
     private readonly List<PaperWatch> _watches = [];
 
     private int _start;
@@ -129,6 +133,17 @@ public sealed class PrinterJob : IPrintJob
     }
 
     /// <summary>
+    ///  Adds what the printer's owner did with its paper, after the characters so far.
+    /// </summary>
+    /// <param name="move">Does the same to another printer.</param>
+    public void AddMove(Action<IPagePrinter> move)
+    {
+        ArgumentNullException.ThrowIfNull(move);
+        _moves.Add((_characters.Count, move));
+        _completed = -1;
+    }
+
+    /// <summary>
     ///  Adds characters that say that the printer was reset. They are nothing to save by themselves.
     /// </summary>
     /// <param name="characters">The characters.</param>
@@ -203,12 +218,16 @@ public sealed class PrinterJob : IPrintJob
     }
 
     /// <inheritdoc/>
+    public void StartNextPage() => _printer.StartNextPage();
+
+    /// <inheritdoc/>
     public void End()
     {
         _printer.TakePaper();
         _completed = -1;
         _start = _saved = _characters.Count;
-        _ends.Add(_start);
+        _moves.Add((_start, static printer => printer.TakePaper()));
+        _earlierMoves = _moves.Count;
         _sheets = 0;
         foreach (PaperWatch watch in _watches) { watch.Clear(); }
     }
@@ -221,15 +240,16 @@ public sealed class PrinterJob : IPrintJob
         ReadOnlySpan<byte> characters = CollectionsMarshal.AsSpan(_characters);
         IPagePrinter printer = _create(sheets.Add);
         int from = 0;
-        foreach (int end in _ends)
+        for (int index = 0; index < _moves.Count; index++)
         {
-            printer.Print(characters[from..end]);
-            printer.TakePaper();
-            from = end;
+            (int at, Action<IPagePrinter> move) = _moves[index];
+            printer.Print(characters[from..at]);
+            move(printer);
+            from = at;
+            if (index + 1 == _earlierMoves) { sheets.Clear(); }
         }
 
-        sheets.Clear();
-        printer.Print(characters[_start..]);
+        printer.Print(characters[from..]);
         printer.TakePaper();
         return sheets;
     }

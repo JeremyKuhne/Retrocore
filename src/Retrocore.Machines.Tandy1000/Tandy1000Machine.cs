@@ -1,0 +1,104 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.I8086;
+using Retrocore.Machines.Chips;
+
+namespace Retrocore.Machines.Tandy1000;
+
+/// <summary>
+///  A Tandy 1000: an IBM PC compatible with 16-color graphics in system RAM and a four-voice sound chip.
+/// </summary>
+public sealed partial class Tandy1000Machine
+{
+    private const int DefaultMemory = Tandy1000Bus.MaximumMemory;
+    private const int MemoryStep = 0x20000;
+
+    /// <summary>
+    ///  Creates the machine, its RAM cleared and its drives empty.
+    /// </summary>
+    /// <param name="roms">The ROMs.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="memory">The RAM in bytes: 128K to 640K, in steps of 128K.</param>
+    /// <param name="drives">The floppy drives, or none for two 40-track 5¼-inch ones.</param>
+    /// <exception cref="ArgumentOutOfRangeException">There can't be that much RAM or that many drives.</exception>
+    public Tandy1000Machine(
+        Tandy1000Roms roms,
+        Tandy1000Model model = Tandy1000Model.Tandy1000,
+        int memory = DefaultMemory,
+        params ReadOnlySpan<Upd765DriveKind> drives)
+    {
+        ArgumentNullException.ThrowIfNull(roms);
+        if (memory is < MemoryStep or > DefaultMemory || memory % MemoryStep != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(memory), "The RAM is 128K to 640K, in steps of 128K.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(drives.Length, 2, nameof(drives));
+        Upd765DriveKind floppy = new(LastCylinder: 41);
+        Model = model;
+        if (drives.IsEmpty) { drives = new([floppy, floppy]); }
+        Bus = new(model, roms, memory, drives);
+        FloppyDrive[] devices = new FloppyDrive[drives.Length];
+        for (int number = 0; number < drives.Length; number++) { devices[number] = Drive(number, drives[number]); }
+        Drives = devices;
+        Processor = new(I8086Model.I8088, Bus);
+    }
+
+    /// <summary>
+    ///  Gets the model.
+    /// </summary>
+    public Tandy1000Model Model { get; }
+
+    /// <summary>
+    ///  Gets the memory and I/O.
+    /// </summary>
+    public Tandy1000Bus Bus { get; }
+
+    /// <summary>
+    ///  Gets the 8088.
+    /// </summary>
+    public I8086Processor<Tandy1000Bus> Processor { get; }
+
+    /// <summary>
+    ///  Runs one CPU clock.
+    /// </summary>
+    public void StepCycle()
+    {
+        I8086Signals signals = Bus.Interrupts.Interrupt ? I8086Signals.InterruptRequest : I8086Signals.None;
+        Dma8237? dma = Bus.Dma;
+        if (dma is { HoldRequest: true }) { signals |= I8086Signals.Hold; }
+        Processor.Signals = signals;
+        Processor.StepCycle();
+        dma?.HoldAcknowledge = Processor.IsHoldAcknowledged;
+        Bus.Tick();
+    }
+
+    /// <summary>
+    ///  Runs CPU clocks.
+    /// </summary>
+    /// <param name="cycles">The clocks.</param>
+    public void Run(ulong cycles)
+    {
+        for (ulong index = 0; index < cycles; index++) { StepCycle(); }
+    }
+
+    /// <summary>
+    ///  Runs until a time.
+    /// </summary>
+    /// <param name="dots">The time, as <see cref="Tandy1000Bus.Dots"/> counts it.</param>
+    public void RunTo(ulong dots)
+    {
+        while (Bus.Dots < dots) { StepCycle(); }
+    }
+
+    /// <summary>
+    ///  Presses the reset button, which on the 1000 is the only way back from a stopped CPU; the RAM keeps what it holds.
+    /// </summary>
+    public void Reset()
+    {
+        Bus.Reset();
+        Processor.Reset();
+    }
+}

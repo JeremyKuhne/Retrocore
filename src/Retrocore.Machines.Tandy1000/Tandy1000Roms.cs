@@ -1,0 +1,50 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Tandy1000;
+
+/// <summary>
+///  A Tandy 1000's ROMs: its BIOS and the video array's character generator.
+/// </summary>
+public sealed class Tandy1000Roms
+{
+    /// <summary>
+    ///  The space the BIOS has, which a smaller ROM repeats through, as the SX's decoder has it.
+    /// </summary>
+    public const int BiosSpace = 0x10000;
+
+    /// <summary>
+    ///  Creates the ROM set.
+    /// </summary>
+    /// <param name="bios">The BIOS, 32K or 64K, copied: for the 1000, MAME's <c>v010100.f0</c>.</param>
+    /// <param name="characters">
+    ///  The character generator, copied: at least the 4K of its first font, all 256 characters' first line first.
+    /// </param>
+    /// <exception cref="ArgumentException">A ROM has another size.</exception>
+    public Tandy1000Roms(ReadOnlySpan<byte> bios, ReadOnlySpan<byte> characters)
+    {
+        if (bios.Length is not (BiosSpace or (BiosSpace / 2)))
+        {
+            throw new ArgumentException($"A Tandy 1000's BIOS is 32K or 64K, not {bios.Length} bytes.", nameof(bios));
+        }
+
+        if (characters.Length < Tandy1000Video.CharacterSize)
+        {
+            throw new ArgumentException("The character generator is at least 4K.", nameof(characters));
+        }
+
+        Bios = bios.ToArray();
+        Characters = characters.ToArray();
+    }
+
+    /// <summary>
+    ///  Gets the BIOS.
+    /// </summary>
+    public ReadOnlyMemory<byte> Bios { get; }
+
+    /// <summary>
+    ///  Gets the character generator.
+    /// </summary>
+    public ReadOnlyMemory<byte> Characters { get; }
+}

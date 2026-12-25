@@ -1,0 +1,379 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Cpu.I8086;
+
+/// <summary>
+///  A caller-clocked Intel 8088 or 8086 with a caller-owned bus.
+/// </summary>
+/// <typeparam name="TBus">The bus, which sees each bus cycle's kind, width and segment register.</typeparam>
+/// <remarks>
+///  <para>
+///   Each <see cref="StepCycle"/> performs one clock of both halves of the chip: the bus unit, which runs four-clock
+///   bus cycles and fills the instruction queue, and the execution unit, which empties it. An instruction therefore
+///   takes the time it takes on the chip, which depends on what the queue holds and what the bus is doing.
+///  </para>
+///  <para>
+///   The bus is called once for each bus cycle, in T3, with the byte or word it moves; its answer gives the wait
+///   states. <see cref="I8086Signals.NotReady"/> also adds them.
+///  </para>
+/// </remarks>
+public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint, ushort, I8086BusAccess>
+{
+    // The bits of the flags word the chip has no flag for: 15 to 12 and 1 read as one.
+    private const ushort FixedFlags = 0xF002;
+    private const I8086Flags AllFlags = I8086Flags.Carry
+        | I8086Flags.Parity
+        | I8086Flags.Auxiliary
+        | I8086Flags.Zero
+        | I8086Flags.Sign
+        | I8086Flags.Trap
+        | I8086Flags.InterruptEnable
+        | I8086Flags.Direction
+        | I8086Flags.Overflow;
+
+    private readonly bool _wide;
+    private readonly int _queueCapacity;
+    private readonly int _fetchRoom;
+    private TBus _bus;
+    private I8086ExecutionState _state;
+
+    /// <summary>
+    ///  Initializes a processor as RESET leaves it, about to fetch from $FFFF0.
+    /// </summary>
+    /// <param name="model">Whether to be an 8088 or an 8086.</param>
+    /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
+    public I8086Processor(I8086Model model, TBus bus)
+    {
+        ArgumentNullException.ThrowIfNull(bus);
+        if (model is not (I8086Model.I8088 or I8086Model.I8086))
+        {
+            throw new ArgumentOutOfRangeException(nameof(model));
+        }
+
+        Model = model;
+        _wide = model == I8086Model.I8086;
+        _queueCapacity = _wide ? 6 : 4;
+        _fetchRoom = _wide ? 2 : 1;
+        _bus = bus;
+        ResetState();
+    }
+
+    /// <summary>
+    ///  Gets whether this is an 8088 or an 8086.
+    /// </summary>
+    public I8086Model Model { get; }
+
+    /// <summary>
+    ///  Gets a read-only reference to the live bus.
+    /// </summary>
+    public ref readonly TBus Bus => ref _bus;
+
+    /// <summary>
+    ///  Gets the elapsed clocks.
+    /// </summary>
+    public ulong ClockCount => _state.ClockCount;
+
+    /// <summary>
+    ///  Gets whether an instruction, or a hardware interrupt, has been chosen and none of it has run. The chip takes
+    ///  the next opcode from the queue in the last clock of the instruction before it, so its first byte has left the
+    ///  queue.
+    /// </summary>
+    public bool IsInstructionBoundary => _state.AtBoundary;
+
+    /// <summary>
+    ///  Gets whether a hardware interrupt is being taken, or the trap after an instruction.
+    /// </summary>
+    public bool IsTakingInterrupt => _state.HardwareInterrupt;
+
+    /// <summary>
+    ///  Gets whether the processor has halted.
+    /// </summary>
+    public bool IsHalted => _state.Phase == I8086Phase.Halted;
+
+    /// <summary>
+    ///  Gets or sets the registers at an instruction boundary. Setting them empties the instruction queue, so the next
+    ///  instruction is fetched anew.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Read between boundaries, the registers show partial state, and IP is where the execution unit has got to in
+    ///   the instruction.
+    ///  </para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    ///  Thrown when they are set while execution is not at an instruction boundary.
+    /// </exception>
+    public I8086Registers Registers
+    {
+        get => new()
+        {
+            AX = _state.Registers[AX],
+            CX = _state.Registers[CX],
+            DX = _state.Registers[DX],
+            BX = _state.Registers[BX],
+            SP = _state.Registers[SP],
+            BP = _state.Registers[BP],
+            SI = _state.Registers[SI],
+            DI = _state.Registers[DI],
+            ES = _state.Segments[ES],
+            CS = _state.Segments[CS],
+            SS = _state.Segments[SS],
+            DS = _state.Segments[DS],
+            IP = _state.AtBoundary ? _state.InstructionStart : _state.InstructionPointer,
+            Flags = _state.Flags
+        };
+        set
+        {
+            if (!IsInstructionBoundary)
+            {
+                throw new InvalidOperationException("Registers can only be replaced at an instruction boundary.");
+            }
+
+            SetRegisters(value);
+            BeginAt(value.IP);
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the input lines, which the next clock samples.
+    /// </summary>
+    public I8086Signals Signals
+    {
+        get => _state.Signals;
+        set
+        {
+            const I8086Signals Valid = I8086Signals.InterruptRequest
+                | I8086Signals.NonMaskableInterrupt
+                | I8086Signals.NotReady
+                | I8086Signals.Busy
+                | I8086Signals.Reset;
+
+            _state.Signals = (value & ~Valid) == 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+        }
+    }
+
+    /// <summary>
+    ///  Gets the state of the bus in the last clock.
+    /// </summary>
+    public I8086BusState BusState => _state.BusState;
+
+    /// <summary>
+    ///  Gets what the bus cycle in progress is for, or <see cref="I8086BusCycle.None"/> when the bus is idle.
+    /// </summary>
+    public I8086BusCycle BusCycle => _state.BusState == I8086BusState.Idle ? I8086BusCycle.None : _state.Cycle;
+
+    /// <summary>
+    ///  Gets the physical address, or the port, of the last bus cycle.
+    /// </summary>
+    public uint BusAddress => _state.Address;
+
+    /// <summary>
+    ///  Gets the data of the last bus cycle.
+    /// </summary>
+    public ushort BusData => _state.BusData;
+
+    /// <summary>
+    ///  Gets what the last clock did with the instruction queue. QS1 and QS0 report it in the clock after.
+    /// </summary>
+    public I8086QueueOperation QueueOperation => _state.QueueOperation;
+
+    /// <summary>
+    ///  Gets the byte the last clock took from the queue, when it took one.
+    /// </summary>
+    public byte QueueByte => _state.QueueByte;
+
+    /// <summary>
+    ///  Gets the bytes in the instruction queue.
+    /// </summary>
+    public int QueueLength => _state.QueueCount;
+
+    /// <summary>
+    ///  Puts the processor in the state RESET leaves it in, apart from the clock count and the input lines.
+    /// </summary>
+    public void Reset() => ResetState();
+
+    /// <summary>
+    ///  Captures the processor's state, any instruction and bus cycle in progress included. A struct bus's own state
+    ///  is not in it.
+    /// </summary>
+    /// <returns>The state.</returns>
+    public I8086Snapshot CaptureState() => new(_state);
+
+    /// <summary>
+    ///  Restores a captured state.
+    /// </summary>
+    /// <param name="snapshot">The state.</param>
+    /// <exception cref="ArgumentException">Thrown when the snapshot was not captured.</exception>
+    public void RestoreState(I8086Snapshot snapshot) =>
+        _state = snapshot.IsInitialized
+            ? snapshot.State
+            : throw new ArgumentException("A captured snapshot is required.", nameof(snapshot));
+
+    /// <summary>
+    ///  Replaces a struct bus's state.
+    /// </summary>
+    /// <param name="bus">The bus.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the bus is a class.</exception>
+    public void RestoreBus(TBus bus)
+    {
+        if (!typeof(TBus).IsValueType)
+        {
+            throw new InvalidOperationException("Only a struct bus's state can be replaced; a class bus holds its own.");
+        }
+
+        _bus = bus;
+    }
+
+    /// <summary>
+    ///  Performs one clock.
+    /// </summary>
+    public void StepCycle()
+    {
+        _state.ClockCount++;
+        _state.QueueOperation = I8086QueueOperation.None;
+        _state.RequestIsNew = false;
+        SampleSignals();
+        AdvanceBus();
+        RunExecution();
+        ScheduleBus();
+    }
+
+    /// <summary>
+    ///  Runs to the next instruction boundary.
+    /// </summary>
+    /// <param name="maximumCycles">
+    ///  The most clocks to run. A long division or a repeated string instruction takes many.
+    /// </param>
+    /// <returns>Why it stopped, and the clocks it ran.</returns>
+    public ProcessorExecutionResult StepInstruction(int maximumCycles = 1024)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
+        ulong start = _state.ClockCount;
+
+        // New registers leave the instruction still to be fetched, and taking it is no instruction's end.
+        bool fetching = _state.AtBoundary && _state.Phase == I8086Phase.FirstByte;
+        bool tookInterrupt = _state.HardwareInterrupt;
+        for (int index = 0; index < maximumCycles; index++)
+        {
+            StepCycle();
+            if (_state.AtBoundary)
+            {
+                if (!fetching)
+                {
+                    return new()
+                    {
+                        Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
+                        Cycles = _state.ClockCount - start
+                    };
+                }
+
+                fetching = false;
+            }
+            else if (IsHalted && !InterruptReady())
+            {
+                return new() { Stop = StepStop.Waiting, Cycles = _state.ClockCount - start };
+            }
+
+            tookInterrupt |= _state.HardwareInterrupt;
+        }
+
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = _state.ClockCount - start };
+    }
+
+    /// <summary>
+    ///  Runs a number of clocks.
+    /// </summary>
+    /// <param name="cycleBudget">The clocks.</param>
+    /// <returns>Whether the processor ended halted, and the clocks it ran.</returns>
+    public ProcessorExecutionResult Run(ulong cycleBudget)
+    {
+        for (ulong index = 0; index < cycleBudget; index++) { StepCycle(); }
+        return new() { Stop = IsHalted ? StepStop.Waiting : StepStop.BudgetExhausted, Cycles = cycleBudget };
+    }
+
+    /// <summary>
+    ///  Sets the registers and the instruction queue as they stand mid-stream, with the bus idle, for tests that start
+    ///  from a captured state.
+    /// </summary>
+    /// <param name="registers">The registers. IP is the first queued byte's offset.</param>
+    /// <param name="queue">The queued bytes.</param>
+    internal void LoadState(I8086Registers registers, ReadOnlySpan<byte> queue)
+    {
+        SetRegisters(registers);
+        BeginAt(registers.IP);
+        foreach (byte value in queue)
+        {
+            _state.Queue |= (ulong)value << (8 * _state.QueueCount++);
+            _state.FetchPointer++;
+        }
+
+        if (queue.Length != 0)
+        {
+            _state.NextCycle = I8086BusCycle.None;
+            _state.NextDelay = 0;
+        }
+    }
+
+    private void SetRegisters(I8086Registers value)
+    {
+        _state.Registers[AX] = value.AX;
+        _state.Registers[CX] = value.CX;
+        _state.Registers[DX] = value.DX;
+        _state.Registers[BX] = value.BX;
+        _state.Registers[SP] = value.SP;
+        _state.Registers[BP] = value.BP;
+        _state.Registers[SI] = value.SI;
+        _state.Registers[DI] = value.DI;
+        _state.Segments[ES] = value.ES;
+        _state.Segments[CS] = value.CS;
+        _state.Segments[SS] = value.SS;
+        _state.Segments[DS] = value.DS;
+        _state.Flags = value.Flags & AllFlags;
+    }
+
+    // RESET clears the flags, IP, DS, SS and ES, and sets CS to $FFFF (8086 Family User's Manual, table 2-4). The other
+    // registers keep what they held.
+    private void ResetState()
+    {
+        _state.Segments[ES] = 0;
+        _state.Segments[CS] = 0xFFFF;
+        _state.Segments[SS] = 0;
+        _state.Segments[DS] = 0;
+        _state.Flags = I8086Flags.None;
+        BeginAt(0);
+    }
+
+    // Abandons whatever was in progress and starts fetching at an offset in the code segment.
+    private void BeginAt(ushort offset)
+    {
+        _state.InstructionPointer = offset;
+        _state.InstructionStart = offset;
+        _state.FetchPointer = offset;
+        _state.Queue = 0;
+        _state.QueueCount = 0;
+        _state.BusState = I8086BusState.Idle;
+        _state.IdleClocks = 2;
+        _state.WaitClocks = 0;
+        _state.NextCycle = I8086BusCycle.Fetch;
+        _state.NextDelay = 1;
+        _state.FetchSegment = _state.Segments[CS];
+        _state.Suspended = false;
+        _state.Request = I8086BusCycle.None;
+        _state.RequestSecondByte = false;
+        _state.WaitingForBus = false;
+        _state.Phase = I8086Phase.FirstByte;
+        _state.Delay = 0;
+        _state.Step = 0;
+        _state.RisingNmi = false;
+        _state.PendingNmi = false;
+        _state.PendingTrap = false;
+        _state.InterruptsDelayed = false;
+        _state.InhibitInterrupts = false;
+        _state.HardwareInterrupt = false;
+        _state.AfterPrefix = false;
+        ClearPrefixes();
+        _state.AtBoundary = true;
+    }
+}

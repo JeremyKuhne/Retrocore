@@ -1,7 +1,7 @@
 ; retrocore: style=strict
-;; Execution errors: an entry for each error SYSTEM.APPLE raises, which loads its number and goes to Report. Report
-;; records the error in SYSCOM and runs <ExecutionError::Call>, a <CXP at Pcodes::CallExternalProcedure> to
-;; SYSTEM.PASCAL's execution error handler.
+;; Execution errors: an entry for each error SYSTEM.APPLE raises, which loads its number and goes to
+;; <ExecutionError::Report>. That records the error in SYSCOM and runs <ExecutionError::Call>, a
+;; <CXP at Pcodes::CallExternalProcedure> to SYSTEM.PASCAL's execution error handler.
 .scope ExecutionError
 
 ; Each entry's number is positive, so its BPL always goes to Report.

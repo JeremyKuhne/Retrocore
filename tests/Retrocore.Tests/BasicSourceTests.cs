@@ -160,6 +160,39 @@ public sealed class BasicSourceTests
     }
 
     /// <summary>
+    ///  The name after MSX BASIC's CALL or _, its &amp;B number and the ER in INTERVAL are no variables, and a number in a CALL's parentheses is
+    ///  no line, also after THEN.
+    /// </summary>
+    [TestMethod]
+    public void MsxBasicCallsAndBinaryNumbersAreNoVariables()
+    {
+        BasicSource source = BasicSource.Analyze("10 CALL SYSTEM:_SYSTEM:A=&B1010\n20 IF A THEN _FOO(99,Z)\n30 ON INTERVAL=60 GOSUB 10:INTERVAL ON\n", BasicDialect.Msx);
+        source.Diagnostics.Should().BeEmpty();
+        string[] keys = [.. source.Sites.Where(site => site.Kind == BasicSiteKind.Variable).Select(site => site.Key).Distinct()];
+        keys.Should().Equal("A", "Z");
+    }
+
+    /// <summary>
+    ///  HEX$ makes its number whole as each BASIC does, and gives BASIC 7.0's four digits.
+    /// </summary>
+    [TestMethod]
+    public void HexadecimalStringsAreEachDialects()
+    {
+        DelegateBasicMemory memory = new(_ => 0, (_, _) => { });
+        string Hex(BasicDialect dialect, string number)
+        {
+            BasicEvaluator evaluator = new(dialect, memory);
+            return evaluator.Format(evaluator.Evaluate($"HEX$({number})"));
+        }
+
+        Hex(BasicDialect.Mbasic, "1.5").Should().Be("\"2\"");
+        Hex(BasicDialect.Mbasic, "-1").Should().Be("\"FFFF\"");
+        Hex(BasicDialect.ColorBasic, "10.9").Should().Be("\"A\"");
+        Hex(BasicDialect.Basic7, "10").Should().Be("\"000A\"");
+        FluentActions.Invoking(() => Hex(BasicDialect.ColorBasic, "-1")).Should().Throw<FormatException>();
+    }
+
+    /// <summary>
     ///  Business BASIC keeps whole names, with dots in them and &amp; for a long integer; its words need separators,
     ///  so PRINTER is a name; and the words after $FF, such as THEN, ELSE's line and FN, are read as BASIC reads them.
     /// </summary>

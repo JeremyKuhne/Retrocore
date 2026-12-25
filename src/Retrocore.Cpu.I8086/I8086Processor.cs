@@ -100,6 +100,12 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     public bool IsInstructionBoundary => _state.AtBoundary;
 
     /// <summary>
+    ///  Gets whether the next instruction is still to be fetched, after RESET or a move of the program. When it has
+    ///  come there is another boundary, before it runs.
+    /// </summary>
+    public bool IsStarting => _state.IsStarting;
+
+    /// <summary>
     ///  Gets whether a hardware interrupt is being taken, or the trap after an instruction.
     /// </summary>
     public bool IsTakingInterrupt => _state.HardwareInterrupt;

@@ -1,0 +1,625 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.I8086;
+using Retrocore.Machines;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Tandy1000;
+using Retrocore.Media.Floppy;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Tandy 1000's memory map, ports and wait states, with programs in place of its BIOS.
+/// </summary>
+[TestClass]
+public class Tandy1000MachineTests
+{
+    private const int Memory256K = 0x40000;
+
+    private static readonly I8086BusAccess s_memoryRead = new(
+        I8086BusCycle.MemoryRead,
+        IsWord: false,
+        I8086Segment.Data,
+        IsLocked: false);
+
+    private static readonly I8086BusAccess s_portWrite = s_memoryRead with { Cycle = I8086BusCycle.IoWrite };
+
+    private static readonly I8086BusAccess s_portRead = s_memoryRead with { Cycle = I8086BusCycle.IoRead };
+
+    // A machine whose BIOS is a program at F000:0000, where the reset vector jumps.
+    private static Tandy1000Machine Create(
+        Tandy1000Model model = Tandy1000Model.Tandy1000,
+        params ReadOnlySpan<byte> program)
+    {
+        byte[] bios = new byte[Tandy1000Roms.BiosSpace / 2];
+        program.CopyTo(bios);
+        ReadOnlySpan<byte> jump = [0xEA, 0x00, 0x00, 0x00, 0xF0];
+        jump.CopyTo(bios.AsSpan(0x7FF0));
+        return new(new(bios, new byte[Tandy1000Video.CharacterSize]), model, Memory256K);
+    }
+
+    private static int PortWaits(Tandy1000Bus bus, uint port, byte value) =>
+        bus.Write(port, s_portWrite, value).WaitClocks;
+
+    /// <summary>
+    ///  Port A0h moves the shared RAM, which hides the CPU's own there, and the window at B8000h shows the page that
+    ///  port 3DFh gives.
+    /// </summary>
+    [TestMethod]
+    public void TheSharedRamMoves()
+    {
+        Tandy1000Bus bus = Create().Bus;
+        bus.AreaAt(0x00000).Should().Be(Tandy1000MemoryArea.SharedRam);
+        bus.AreaAt(0x20000).Should().Be(Tandy1000MemoryArea.Empty);
+
+        bus.Out(0xA0, 0x02);
+        bus.AreaAt(0x1FFFF).Should().Be(Tandy1000MemoryArea.Ram);
+        bus.AreaAt(0x20000).Should().Be(Tandy1000MemoryArea.SharedRam);
+        bus.AreaAt(0x3FFFF).Should().Be(Tandy1000MemoryArea.SharedRam);
+        bus.AreaAt(0x40000).Should().Be(Tandy1000MemoryArea.Empty);
+        bus.Peek(0x40000).Should().Be(0xFF);
+        bus.AreaAt(0xB7FFF).Should().Be(Tandy1000MemoryArea.Empty);
+        bus.AreaAt(0xB8000).Should().Be(Tandy1000MemoryArea.VideoWindow);
+        bus.AreaAt(0xC0000).Should().Be(Tandy1000MemoryArea.Empty);
+
+        bus.Out(0x3DF, 0x30);
+        bus.Poke(0xB8001, 0x5A);
+        bus.Peek(0x38001).Should().Be(0x5A);
+        bus.Poke(0x00001, 0x33);
+        bus.Out(0xA0, 0x0A);
+        bus.Peek(0x00001).Should().Be(0x33);
+        bus.AreaAt(0x20000).Should().Be(Tandy1000MemoryArea.Empty);
+    }
+
+    /// <summary>
+    ///  A 32K BIOS is there twice, and cannot be written.
+    /// </summary>
+    [TestMethod]
+    public void TheBiosRepeats()
+    {
+        Tandy1000Bus bus = Create(program: [0x12, 0x34]).Bus;
+        bus.Poke(0xF0000, 0);
+        bus.Peek(0xF0000).Should().Be(0x12);
+        bus.Peek(0xF8001).Should().Be(0x34);
+        bus.Peek(0xFFFF0).Should().Be(0xEA);
+    }
+
+    /// <summary>
+    ///  Only the SX lets port A0h bit 0 take the video's addresses and ports away.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="expected">What answers at B8000h then.</param>
+    [TestMethod]
+    [DataRow(Tandy1000Model.Tandy1000, Tandy1000MemoryArea.VideoWindow)]
+    [DataRow(Tandy1000Model.Tandy1000Sx, Tandy1000MemoryArea.Empty)]
+    public void TheSxTurnsItsVideoOff(Tandy1000Model model, Tandy1000MemoryArea expected)
+    {
+        Tandy1000Bus bus = Create(model).Bus;
+        bus.Out(0xA0, 0x01);
+        bus.AreaAt(0xB8000).Should().Be(expected);
+        bus.In(0x3DA).Should().Be(expected == Tandy1000MemoryArea.Empty ? (byte)0xFF : bus.Video.Read(0xA));
+        bus.AreaAt(0x00000).Should().Be(Tandy1000MemoryArea.SharedRam);
+    }
+
+    /// <summary>
+    ///  The timer's wave sounds only while port 61h bit 1 lets it out.
+    /// </summary>
+    [TestMethod]
+    public void TheTimerSoundsWhenLetOut()
+    {
+        Tandy1000Bus bus = Create().Bus;
+        bus.Out(0x63, 0x98);
+        bus.Out(0x43, 0xB6);
+        bus.Out(0x42, 0x10);
+        bus.Out(0x42, 0x00);
+        foreach (byte control in (byte[])[0x01, 0x03])
+        {
+            bus.Out(0x61, control);
+            HashSet<bool> levels = [];
+            for (int clock = 0; clock < 1000; clock++)
+            {
+                bus.Tick();
+                levels.Add(bus.Sound.Timer);
+            }
+
+            levels.Should().BeEquivalentTo(control == 0x01 ? new[] { false } : [false, true]);
+        }
+    }
+
+    /// <summary>
+    ///  On the SX port 3F1h swaps the drives, and leaves the motor on; on the 1000 it is the output register again.
+    /// </summary>
+    [TestMethod]
+    public void TheSxSwapsItsDrives()
+    {
+        Tandy1000Bus bus = Create(Tandy1000Model.Tandy1000Sx).Bus;
+        bus.Out(0x3F2, 0x1C);
+        bus.Floppy.SelectedDrive.Should().Be(0);
+        bus.Out(0x3F1, 0x02);
+        bus.Floppy.SelectedDrive.Should().Be(1);
+        bus.Floppy.MotorOn.Should().BeTrue();
+        bus.Out(0x3F2, 0x1D);
+        bus.Floppy.SelectedDrive.Should().Be(0);
+        bus.Out(0x3F1, 0x00);
+        bus.Floppy.SelectedDrive.Should().Be(1);
+
+        bus = Create().Bus;
+        bus.Out(0x3F2, 0x1C);
+        bus.Out(0x3F1, 0x01);
+        bus.Floppy.SelectedDrive.Should().Be(1);
+        bus.Floppy.MotorOn.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A port takes one wait state and the sound chip 32 of its clocks, which are more of the SX's faster ones.
+    /// </summary>
+    [TestMethod]
+    public void PortsWait()
+    {
+        Tandy1000Bus bus = Create(Tandy1000Model.Tandy1000Sx).Bus;
+        bus.DotsPerClock.Should().Be(3);
+        PortWaits(bus, 0xC0, 0x9F).Should().Be(43);
+        PortWaits(bus, 0x62, 0x08).Should().Be(1);
+        bus.DotsPerClock.Should().Be(2);
+        PortWaits(bus, 0xC0, 0x9F).Should().Be(64);
+        bus.Read(0x61, s_portRead, out _).WaitClocks.Should().Be(1);
+
+        bus = Create().Bus;
+        bus.Out(0x63, 0x98);
+        bus.Out(0x62, 0x08);
+        bus.DotsPerClock.Should().Be(3);
+    }
+
+    /// <summary>
+    ///  The shared RAM holds the CPU until its turn has gone by, none to two wait states; the rest of memory never does.
+    /// </summary>
+    [TestMethod]
+    public void TheSharedRamWaits()
+    {
+        Tandy1000Bus bus = Create().Bus;
+        bus.Out(0xA0, 0x02);
+        string shared = "";
+        for (int clock = 0; clock < 8; clock++)
+        {
+            shared += bus.Read(0x20000, s_memoryRead, out _).WaitClocks;
+            bus.Read(0xB8000, s_memoryRead, out _).WaitClocks.Should().Be((byte)(shared[^1] - '0'));
+            bus.Read(0x00000, s_memoryRead, out _).WaitClocks.Should().Be(0);
+            bus.Read(0xF0000, s_memoryRead, out _).WaitClocks.Should().Be(0);
+            bus.Tick();
+        }
+
+        // Three dots a clock against turns of eight: the ask moves through all eight dots of the pair.
+        shared.Distinct().Order().Should().Equal('0', '1', '2');
+    }
+
+    /// <summary>
+    ///  The timer interrupts the CPU through the interrupt controller.
+    /// </summary>
+    [TestMethod]
+    public void TheTimerInterrupts()
+    {
+        // The program sets vector 8 to the handler at F000:0040, starts counter 0 in mode 2 with a count
+        // of 100, and halts in a loop.
+        Tandy1000Machine machine = Create(program:
+        [
+            0xFA,
+            0xB0, 0x02, 0xE6, 0xA0,
+            0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xD0, 0xBC, 0x00, 0x04,
+            0xC7, 0x06, 0x20, 0x00, 0x40, 0x00,
+            0xC7, 0x06, 0x22, 0x00, 0x00, 0xF0,
+            0xB0, 0x13, 0xE6, 0x20, 0xB0, 0x08, 0xE6, 0x21, 0xB0, 0x09, 0xE6, 0x21,
+            0xB0, 0x34, 0xE6, 0x43, 0xB0, 0x64, 0xE6, 0x40, 0xB0, 0x00, 0xE6, 0x40,
+            0xFB,
+            0xF4,
+            0xEB, 0xFD,
+            .. new byte[0x40 - 0x36],
+            0xFF, 0x06, 0x00, 0x05, 0xB0, 0x20, 0xE6, 0x20, 0xCF
+        ]);
+
+        // Half a period on from an interrupt, whose handler is long done.
+        machine.RunTo((100 * 12 * 50) + 600);
+        int count = machine.Bus.Peek(0x500);
+        count.Should().BeInRange(45, 50);
+        machine.Bus.Interrupts.InService.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The keyboard's code interrupts and stays at port 60h until port 61h bit 7 clears it.
+    /// </summary>
+    [TestMethod]
+    public void TheKeyboardInterrupts()
+    {
+        Tandy1000Bus bus = Create().Bus;
+        InitializeInterrupts(bus);
+        bus.Out(0x63, 0x98);
+        bus.Out(0x61, 0x00);
+        bus.Keyboard.SetKey(Tandy1000Key.A, down: true);
+        for (int clock = 0; clock < 100_000 && !bus.Keyboard.Interrupt; clock++) { bus.Tick(); }
+        Requests(bus).Should().Be(0x02);
+        bus.In(0x60).Should().Be((byte)Tandy1000Key.A);
+        bus.Out(0x61, 0x80);
+        bus.Tick();
+        Requests(bus).Should().Be(0);
+        bus.In(0x60).Should().Be(0);
+        bus.In(0x61).Should().Be(0x80);
+    }
+
+    /// <summary>
+    ///  The floppy controller's interrupt gets out only with bit 3 of its output register, whose bit 2 resets it.
+    /// </summary>
+    [TestMethod]
+    public void TheDriveRegisterGatesTheInterrupt()
+    {
+        Tandy1000Bus bus = Create().Bus;
+        InitializeInterrupts(bus);
+        bus.Out(0x3F2, 0x04);
+        for (int clock = 0; clock < 20_000 && !bus.Floppy.Controller.Interrupt; clock++) { bus.Tick(); }
+        bus.Floppy.Controller.Interrupt.Should().BeTrue();
+        Requests(bus).Should().Be(0);
+        bus.Out(0x3F2, 0x1D);
+        bus.Tick();
+        Requests(bus).Should().Be(0x40);
+        bus.Floppy.SelectedDrive.Should().Be(1);
+        bus.Floppy.IsMotorOn(1).Should().BeTrue();
+        (bus.In(0x3F4) & 0x80).Should().Be(0x80);
+        bus.Out(0x3F2, 0x19);
+        bus.Tick();
+        Requests(bus).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Port 37Ah bit 0 strobes a character out of port 378h, and the printer's answer interrupts when bit 4 allows it.
+    /// </summary>
+    [TestMethod]
+    public void ThePrinterTakesACharacter()
+    {
+        Tandy1000Bus bus = Create().Bus;
+        InitializeInterrupts(bus);
+        bus.Out(0x378, 0x41);
+        bus.In(0x378).Should().Be(0x41);
+        (bus.In(0x379) & 0xF8).Should().Be(0xD8);
+        bus.Out(0x37A, 0x1D);
+        (bus.In(0x379) & 0xF8).Should().Be(0x98);
+        bus.In(0x37A).Should().Be(0xFD);
+        bus.PrinterPort.Device.Held.ToArray().Should().Equal((byte)0x41);
+        bus.Out(0x37A, 0x1D);
+        bus.PrinterPort.Device.Held.Length.Should().Be(1);
+
+        const int PrinterRequest = 0x80;
+        for (int clock = 0; clock < 100_000 && (bus.Interrupts.Requests & PrinterRequest) == 0; clock++) { bus.Tick(); }
+        (bus.Interrupts.Requests & PrinterRequest).Should().Be(PrinterRequest);
+    }
+
+    /// <summary>
+    ///  A reset brings the CPU back to the BIOS and the SX to its slow clock, and leaves the RAM alone.
+    /// </summary>
+    [TestMethod]
+    public void AResetStartsAgain()
+    {
+        Tandy1000Machine machine = Create(Tandy1000Model.Tandy1000Sx, 0xFA, 0xF4);
+        machine.Run(1000);
+        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Bus.Out(0x62, 0x08);
+        machine.Bus.Poke(0x1234, 0x56);
+        machine.Reset();
+        machine.Processor.Registers.CS.Should().Be(0xFFFF);
+        machine.Bus.DotsPerClock.Should().Be(3);
+        machine.Bus.Peek(0x1234).Should().Be(0x56);
+    }
+
+    /// <summary>
+    ///  Typed characters press the keys that give them, with the shifts let go after.
+    /// </summary>
+    [TestMethod]
+    public void TypingPressesKeys()
+    {
+        Tandy1000Bus bus = Create().Bus;
+        bus.Out(0x63, 0x98);
+        bus.Out(0x61, 0x00);
+        foreach (char character in "aB\r\n") { bus.Typing.Type(character).Should().BeTrue(); }
+        bus.Typing.Type(0xE9).Should().BeFalse();
+        bus.Typing.Pending.Should().Be(3);
+
+        List<int> codes = [];
+        for (int clock = 0; clock < 2_000_000; clock++)
+        {
+            bus.Tick();
+            if (!bus.Keyboard.Interrupt) { continue; }
+            codes.Add(bus.In(0x60));
+            bus.Out(0x61, 0x80);
+            bus.Out(0x61, 0x00);
+        }
+
+        const int Up = 0x80;
+        int shift = (int)Tandy1000Key.LeftShift;
+        int a = (int)Tandy1000Key.A;
+        int b = (int)Tandy1000Key.B;
+        int enter = (int)Tandy1000Key.Enter;
+        codes.Should().Equal(a, a | Up, shift, b, b | Up, shift | Up, enter, enter | Up);
+        bus.Typing.Pending.Should().Be(0);
+    }
+
+    // The keyboard's and the floppy controller's requests: the 6845, not programmed, may hold its own.
+    private static int Requests(Tandy1000Bus bus) => bus.Interrupts.Requests & 0x42;
+
+    private static void InitializeInterrupts(Tandy1000Bus bus)
+    {
+        bus.Out(0x20, 0x13);
+        bus.Out(0x21, 0x08);
+        bus.Out(0x21, 0x09);
+    }
+
+    /// <summary>
+    ///  A debugger steps instructions from the reset vector, sees the bytes that the bus moves, and is told when the CPU
+    ///  waits.
+    /// </summary>
+    [TestMethod]
+    public void InstructionsStep()
+    {
+        // mov al, 5Ah; mov [1234h], al; out 61h, al; hlt
+        IMachine machine = Create(Tandy1000Model.Tandy1000, 0xB0, 0x5A, 0xA2, 0x34, 0x12, 0xE6, 0x61, 0xF4);
+        ((IMachineLifecycle)machine).AtResetEntry.Should().BeTrue();
+        machine.StepInstruction(1024).Stop.Should().Be(StepStop.InstructionRetired);
+        machine.Cpu.ProgramCounter.Should().Be(0xF0000);
+        machine.StepInstruction(1024).Stop.Should().Be(StepStop.InstructionRetired);
+        machine.Cpu.ProgramCounter.Should().Be(0xF0002);
+        machine.Cpu.TryGetRegister("AL", out uint value).Should().BeTrue();
+        value.Should().Be(0x5A);
+
+        List<(BusOperation, uint, ushort)> moved = [];
+        while (machine.Cpu.Status == ProcessorExecutionStatus.Running)
+        {
+            machine.StepCycle();
+            ProcessorCycle cycle = machine.LastCycle;
+            if (cycle.Operation != BusOperation.None && !cycle.IsOpcodeFetch)
+            {
+                moved.Add((cycle.Operation, cycle.Address, cycle.Value));
+            }
+        }
+
+        moved.Should().Equal((BusOperation.Write, 0x1234u, (ushort)0x5A), (BusOperation.IoWrite, 0x61u, (ushort)0x5A));
+        machine.StepInstruction(1024).Stop.Should().Be(StepStop.Waiting);
+        ((IMachineLifecycle)machine).Reset(ResetKind.Warm);
+        machine.Cpu.ProgramCounter.Should().Be(0xFFFF0);
+    }
+
+    /// <summary>
+    ///  A step after a run is one instruction, and one that halts with interrupts off waits whatever asks.
+    /// </summary>
+    [TestMethod]
+    public void AStepAfterARunIsOneInstruction()
+    {
+        // inc ax; jmp back
+        Tandy1000Machine machine = Create(Tandy1000Model.Tandy1000, 0x40, 0xEB, 0xFD);
+        machine.Run(1000);
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        ushort before = machine.Processor.Registers.IP;
+        machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        machine.Processor.Registers.IP.Should().Be((ushort)(before ^ 1));
+
+        // cli; hlt
+        machine = Create(Tandy1000Model.Tandy1000, 0xFA, 0xF4);
+        InitializeInterrupts(machine.Bus);
+        machine.Bus.Out(0x21, 0x00);
+        machine.Bus.Interrupts.SetRequest(3, level: true);
+        machine.Run(1000);
+        machine.Bus.Interrupts.Interrupt.Should().BeTrue();
+        machine.StepInstruction().Stop.Should().Be(StepStop.Waiting);
+    }
+
+    /// <summary>
+    ///  Typing waits while the computer takes no codes, and says that the characters are still to come.
+    /// </summary>
+    [TestMethod]
+    public void TypingWaitsForTheComputer()
+    {
+        Tandy1000Bus bus = Create().Bus;
+        foreach (char character in "abc") { bus.Typing.Type(character); }
+        for (int clock = 0; clock < 2_000_000; clock++) { bus.Tick(); }
+        bus.Typing.Pending.Should().Be(3);
+        bus.Keyboard.Pending.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  The drives take an IBM PC's disks, the printer port is a device, and the memory has its kinds.
+    /// </summary>
+    [TestMethod]
+    public void DevicesAndMemoryShow()
+    {
+        IMachine machine = new Tandy1000Machine(
+            new(new byte[Tandy1000Roms.BiosSpace / 2], new byte[Tandy1000Video.CharacterSize]),
+            Tandy1000Model.Tandy1000Sx,
+            Memory256K,
+            new Upd765DriveKind(LastCylinder: 41),
+            new Upd765DriveKind(LastCylinder: 81));
+
+        machine.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1", "printer");
+        machine.Devices.Take(2).Select(device => device.Info.Tracks).Should().Equal(40, 80);
+        FloppyDrive drive = (FloppyDrive)machine.Devices[1];
+        drive.Media.Should().BeNull();
+        drive.Insert(PcDiskFormat.Read(new byte[720 * 1024]), "blank.img", "PC");
+        ((Tandy1000Machine)machine).Bus.Floppy.Disk(1).Should().BeSameAs(drive.Disk);
+
+        IMemoryInspection memory = (IMemoryInspection)machine;
+        memory.KindAt(0x00000).Should().Be(MemoryKind.Ram);
+        memory.KindAt(0xB8000).Should().Be(MemoryKind.Ram);
+        memory.KindAt(0xC0000).Should().Be(MemoryKind.None);
+        memory.KindAt(0xF0000).Should().Be(MemoryKind.Rom);
+        memory.Poke(0x1234, 0x77);
+        machine.Peek(0x1234).Should().Be(0x77);
+        Action poke = () => memory.Poke(0xF0000, 0);
+        poke.Should().Throw<ArgumentException>();
+
+        IKeyMatrix keys = (IKeyMatrix)machine;
+        keys.Press(Tandy1000Machine.FirstMatrixKey + (int)Tandy1000Key.F1).Should().BeTrue();
+        ((Tandy1000Machine)machine).Bus.Keyboard.IsDown(Tandy1000Key.F1).Should().BeTrue();
+        keys.Press(0x41).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The SX has DMA, and the 1000 has it with more memory than the video's. No port past 0Fh repeats it.
+    /// </summary>
+    [TestMethod]
+    public void TheMemoryBoardHasDma()
+    {
+        byte[] bios = new byte[Tandy1000Roms.BiosSpace / 2];
+        Tandy1000Roms roms = new(bios, new byte[Tandy1000Video.CharacterSize]);
+        const int Smallest = Tandy1000Bus.SharedSize;
+        new Tandy1000Machine(roms, Tandy1000Model.Tandy1000, Smallest).Bus.Dma.Should().BeNull();
+        new Tandy1000Machine(roms, Tandy1000Model.Tandy1000Sx, Smallest).Bus.Dma.Should().NotBeNull();
+
+        foreach (Tandy1000Model model in Enum.GetValues<Tandy1000Model>())
+        {
+            Tandy1000Bus bus = Create(model).Bus;
+            bus.Out(0x02, 0x34);
+            bus.Out(0x02, 0x12);
+            bus.In(0x02).Should().Be(0x34);
+            bus.In(0x12).Should().Be(0xFF);
+            bus.In(0x402).Should().Be(0xFF);
+        }
+    }
+
+    /// <summary>
+    ///  Each end of the timer's counter 1 makes DMA channel 0 read the next address, which takes the bus from the 8088.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(Tandy1000Model.Tandy1000)]
+    [DataRow(Tandy1000Model.Tandy1000Sx)]
+    public void TheTimerRefreshesMemory(Tandy1000Model model)
+    {
+        const int Count = 18;
+        const int Clocks = Count * 4 * 1000;
+        long[] instructions = new long[2];
+        for (int run = 0; run < 2; run++)
+        {
+            // The processor adds to AX and jumps back.
+            Tandy1000Machine machine = Create(model, 0x40, 0xEB, 0xFD);
+            Tandy1000Bus bus = machine.Bus;
+            bus.Out(0x43, 0x54);
+            bus.Out(0x41, Count);
+            bus.Out(0x00, 0x00);
+            bus.Out(0x00, 0x00);
+            bus.Out(0x01, 0xFF);
+            bus.Out(0x01, 0xFF);
+            bus.Out(0x0B, 0x58);
+            if (run == 1) { bus.Out(0x0A, 0x00); }
+
+            machine.Run(Clocks);
+            instructions[run] = machine.Processor.Registers.AX;
+            bus.Out(0x0C, 0x00);
+            int refreshed = bus.In(0x00) | (bus.In(0x00) << 8);
+            refreshed.Should().BeInRange(run * 995, run * 1000);
+        }
+
+        // Of every 72 clocks the refresh takes some 9 from it.
+        instructions[1].Should().BeInRange(instructions[0] * 82 / 100, instructions[0] * 93 / 100);
+    }
+
+    /// <summary>
+    ///  A sector goes from the disk to memory and back by DMA channel 2, whose page is port 81h, and ends at the count.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="address">Where it goes, in the CPU's own memory or the video's.</param>
+    [TestMethod]
+    [DataRow(Tandy1000Model.Tandy1000, 0x1F080u)]
+    [DataRow(Tandy1000Model.Tandy1000, 0x20100u)]
+    [DataRow(Tandy1000Model.Tandy1000Sx, 0x1F080u)]
+    [DataRow(Tandy1000Model.Tandy1000Sx, 0x20100u)]
+    public void TheFloppyUsesDma(Tandy1000Model model, uint address)
+    {
+        const byte ToMemory = 0x46;
+        const byte ToDisk = 0x4A;
+        const byte Verify = 0x42;
+        const byte OnDemand = 0x06;
+
+        byte[] sectors = new byte[360 * 1024];
+        for (int index = 0; index < 1024; index++) { sectors[index] = (byte)((index * 7) + (index >> 8)); }
+        Tandy1000Machine machine = Create(model, 0xEB, 0xFE);
+        Tandy1000Bus bus = machine.Bus;
+        bus.Floppy.Insert(0, StDiskFormat.Read(sectors));
+        bus.Out(0xA0, 0x02);
+        bus.Out(0x3F2, 0x1C);
+        machine.Run(6_000_000);
+        for (int drive = 0; drive < 4; drive++)
+        {
+            Send(0x08);
+            if (Results(1)[0] != 0x80) { Results(1); }
+        }
+
+        Send(0x03, 0xCF, 0x02);
+
+        Move(ToMemory, 0xE6);
+        Memory().Should().Equal(sectors[..512]);
+        bus.Peek(address + 512).Should().Be(0);
+
+        byte[] changed = [.. Enumerable.Range(0, 512).Select(index => (byte)(index ^ 0x5A))];
+        for (uint index = 0; index < 512; index++) { bus.Poke(address + index, changed[index]); }
+        Move(ToDisk, 0xC5);
+        for (uint index = 0; index < 512; index++) { bus.Poke(address + index, 0); }
+        Move(ToMemory, 0xE6);
+        Memory().Should().Equal(changed);
+
+        // The BIOS verifies a disk so: the bytes pass, and memory stays.
+        for (uint index = 0; index < 512; index++) { bus.Poke(address + index, 0); }
+        Move(Verify, 0xE6);
+        Memory().Should().OnlyContain(value => value == 0);
+
+        // Each request moves one byte also when the channel would take more.
+        Move(OnDemand, 0xE6);
+        Memory().Should().Equal(changed);
+
+        byte[] Memory() => [.. Enumerable.Range(0, 512).Select(index => bus.Peek(address + (uint)index))];
+
+        void Move(byte mode, byte command)
+        {
+            bus.Out(0x0C, 0);
+            bus.Out(0x0B, mode);
+            bus.Out(0x04, (byte)address);
+            bus.Out(0x04, (byte)(address >> 8));
+            bus.Out(0x81, (byte)(address >> 16));
+            bus.Out(0x05, 0xFF);
+            bus.Out(0x05, 0x01);
+            bus.Out(0x0A, 0x02);
+            Send(command, 0, 0, 0, 1, 2, 9, 0x2A, 0xFF);
+
+            // It ends normally after the sector, which only the terminal count can do before the track's end.
+            byte[] results = Results(7);
+            (results[0] & 0xC0).Should().Be(0);
+            results[1].Should().Be(0);
+            (bus.In(0x08) & 0x04).Should().Be(0x04);
+        }
+
+        void Send(params ReadOnlySpan<byte> bytes)
+        {
+            foreach (byte value in bytes)
+            {
+                Wait(0x80);
+                bus.Out(0x3F5, value);
+            }
+        }
+
+        byte[] Results(int count)
+        {
+            byte[] results = new byte[count];
+            for (int index = 0; index < count; index++)
+            {
+                Wait(0xC0);
+                results[index] = bus.In(0x3F5);
+            }
+
+            return results;
+        }
+
+        void Wait(byte status)
+        {
+            for (int tries = 0; (bus.In(0x3F4) & 0xC0) != status; tries++)
+            {
+                tries.Should().BeLessThan(200_000);
+                machine.Run(20);
+            }
+        }
+    }
+}

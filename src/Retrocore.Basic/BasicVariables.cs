@@ -66,18 +66,20 @@ public sealed partial class BasicVariables
 
     private bool Basic7 => _dialect == BasicDialect.Basic7;
 
-    // The Model 100 keeps Level II's layout with the name's characters in order, and its numbers are BCD.
-    private bool Model100 => _dialect == BasicDialect.Model100;
+    // The Model 100 and MSX BASIC keep Level II's layout with the name's characters in order, and their numbers are BCD.
+    private bool Bcd => _dialect == BasicDialect.Model100 || Msx;
+
+    private bool Msx => _dialect is MsxBasicDialect;
 
     // Whether numbers are Microsoft's later formats: integers low byte first, floats with the exponent last (the Model
-    // 100's are BCD, with it first), and each letter's type set by DEFINT and the others.
-    private bool Typed => LevelTwo || Mbasic || Model100;
+    // 100's and MSX BASIC's are BCD, with it first), and each letter's type set by DEFINT and the others.
+    private bool Typed => LevelTwo || Mbasic || Bcd;
 
     // Whether the stack's top is at StackTop, rather than where the dialect says.
-    private bool FixedStackTop => (LevelTwo && Extended is null) || Model100;
+    private bool FixedStackTop => (LevelTwo && Extended is null) || Bcd;
 
-    // Level II's and the Model 100's: where the stack, and so string space's floor, starts.
-    private int StackTop => Model100 ? Model100Dialect.StackTop : Level2Dialect.StackTop;
+    // Level II's, the Model 100's and MSX BASIC's: where the stack, and so string space's floor, starts.
+    private int StackTop => Msx ? MsxBasicDialect.StackTop : Bcd ? Model100Dialect.StackTop : Level2Dialect.StackTop;
 
     // Color BASIC keeps AppleSoft's layout, but a string's descriptor has a spare byte before its address, and a
     // string array's elements are five bytes.
@@ -122,15 +124,17 @@ public sealed partial class BasicVariables
                 variables.Add(new(MbasicName(at, kind), function ? BasicVariableKind.Function : kind, at, at + header));
                 at += header + type;
             }
-            else if (LevelTwo || Model100)
+            else if (LevelTwo || Bcd)
             {
                 int type = _memory.Read(at);
                 if (KindOfType(type) is not { } kind) { break; }
 
-                // Extended BASIC marks a DEF FN's first character with bit 7, as MBASIC does.
-                bool function = Extended is not null && (_memory.Read(at + 2) & High) != 0;
-                string name = Model100
-                    ? Name((char)_memory.Read(at + 1), (char)_memory.Read(at + 2), kind)
+                // Extended BASIC and MSX BASIC mark a DEF FN's first character with bit 7, as MBASIC does.
+                bool function = (Extended is not null && (_memory.Read(at + 2) & High) != 0)
+                    || (Msx && (_memory.Read(at + 1) & High) != 0);
+
+                string name = Bcd
+                    ? Name((char)(_memory.Read(at + 1) & (function ? 0x7F : 0xFF)), (char)_memory.Read(at + 2), kind)
                     : Name((char)(_memory.Read(at + 2) & (function ? 0x7F : 0xFF)), (char)_memory.Read(at + 1), kind);
 
                 variables.Add(new(name, function ? BasicVariableKind.Function : kind, at, at + 3));
@@ -185,10 +189,10 @@ public sealed partial class BasicVariables
                 (kind, first, second, header) = (type, (char)_memory.Read(at + 1), (char)_memory.Read(at + 2), MbasicHeader(at));
                 full = MbasicName(at, kind);
             }
-            else if (LevelTwo || Model100)
+            else if (LevelTwo || Bcd)
             {
                 if (KindOfType(_memory.Read(at)) is not { } type) { break; }
-                (kind, first, second, header) = Model100
+                (kind, first, second, header) = Bcd
                     ? (type, (char)_memory.Read(at + 1), (char)_memory.Read(at + 2), 3)
                     : (type, (char)_memory.Read(at + 2), (char)_memory.Read(at + 1), 3);
             }
@@ -268,7 +272,7 @@ public sealed partial class BasicVariables
             default:
                 byte[] value = new byte[ValueSize(kind)];
                 for (int index = 0; index < value.Length; index++) { value[index] = _memory.Read(address + index); }
-                return new(Model100 ? Model100Numbers.Read(value) : BasicNumbers.ReadFloat(value, exponentFirst: HighFirst));
+                return new(Bcd ? Model100Numbers.Read(value) : BasicNumbers.ReadFloat(value, exponentFirst: HighFirst));
         }
     }
 
@@ -356,7 +360,7 @@ public sealed partial class BasicVariables
             case BasicVariableKind.Function:
                 throw new ArgumentException("A function's value cannot be set.");
             default:
-                byte[] number = Model100
+                byte[] number = Bcd
                     ? Model100Numbers.Write(value.Number, ValueSize(kind))
                     : BasicNumbers.WriteFloat(value.Number, ValueSize(kind), exponentFirst: HighFirst);
 
@@ -431,6 +435,13 @@ public sealed partial class BasicVariables
     }
 
     /// <summary>
+    ///  Gets what a variable of a Microsoft BASIC holds by its name, whether BASIC has made it or not.
+    /// </summary>
+    /// <param name="name">The name, as a program writes it.</param>
+    /// <returns>The kind.</returns>
+    internal BasicVariableKind KindOf(string name) => Parse(name).Kind;
+
+    /// <summary>
     ///  Makes a simple variable, zero or empty, at the end of the simple variables, moving the arrays up as BASIC
     ///  does the first time a program uses a variable.
     /// </summary>
@@ -463,7 +474,7 @@ public sealed partial class BasicVariables
         if (Level1Basic) { throw new ArgumentException($"'{name}' {BadName} Level I's are A to Z, A$ and B$."); }
         (char first, char second, BasicVariableKind kind) = Parse(name);
         byte[] rest = Mbasic ? MbasicRest(name) : [];
-        int header = Mbasic ? 4 + rest.Length : LevelTwo || Model100 ? 3 : 2;
+        int header = Mbasic ? 4 + rest.Length : LevelTwo || Bcd ? 3 : 2;
         int size = Typed ? header + ValueSize(kind) : Altair is null ? AppleSoftEntry : AltairEntry;
         int start = Word(Pointers.Arrays);
         int end = Word(Pointers.FreeStart);
@@ -483,7 +494,7 @@ public sealed partial class BasicVariables
         {
             Store(start, [(byte)ValueSize(kind), (byte)second, (byte)first]);
         }
-        else if (Model100)
+        else if (Bcd)
         {
             Store(start, [(byte)ValueSize(kind), (byte)first, (byte)second]);
         }
@@ -550,8 +561,8 @@ public sealed partial class BasicVariables
             }
 
             if (token != forToken) { break; }
-            loops.Add(Mbasic ? MbasicLoop(at) : LevelTwo ? LevelTwoLoop(at) : Model100 ? Model100Loop(at) : Altair is null ? AppleSoftLoop(at) : AltairLoop(at));
-            at += Model100 ? Model100ForSize : forSize;
+            loops.Add(Mbasic ? MbasicLoop(at) : LevelTwo ? LevelTwoLoop(at) : Bcd ? Model100Loop(at) : Altair is null ? AppleSoftLoop(at) : AltairLoop(at));
+            at += Bcd ? Model100ForSize : forSize;
         }
 
         return loops;
@@ -822,7 +833,7 @@ public sealed partial class BasicVariables
     // Where each letter's default type is.
     private int DefaultTypes => _dialect is MbasicDialect mbasic
         ? mbasic.DefaultTypes
-        : Model100 ? Model100Dialect.DefaultTypes : Level2Dialect.DefaultTypes;
+        : Bcd ? Model100Dialect.DefaultTypes : Level2Dialect.DefaultTypes;
 
     private void WriteString(int address, byte[] text)
     {
@@ -850,7 +861,7 @@ public sealed partial class BasicVariables
             if (lowest < bottom)
             {
                 string full = Mbasic ? "Out of string space" : "?OUT OF MEMORY: string space is full.";
-                throw new InvalidOperationException(LevelTwo || Model100 || ColorBasic || Altair is not null
+                throw new InvalidOperationException(LevelTwo || Bcd || ColorBasic || Altair is not null
                     ? "?OS ERROR: out of string space; CLEAR sets aside more."
                     : full);
             }

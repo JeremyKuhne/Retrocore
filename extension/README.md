@@ -155,7 +155,7 @@ Start Machine offers no source or binary and no project targets it.
 The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `RETROCORE_MSX_ROMS` or the cache's
 `msx-roms/extract`, which it needs, as the SDK has no source for it. `video` `pal` gives it the TMS9929A at 50 Hz. It
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
-and a program or source file, at `$C000` unless it says otherwise. The disks' drives, which `diskController` `true` fits
+a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
 empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)).
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
@@ -2027,7 +2027,7 @@ Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BAS
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
 BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam and Altair 4K, 8K, Extended or Disk BASIC on the Altair once it is loaded, and TI BASIC or,
-with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu. It is in three places besides the
+with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu, and MSX BASIC on the MSX. It is in three places besides the
 Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
@@ -2064,7 +2064,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 ### The BASIC thread
 
 A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
-Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC or TI Extended BASIC has a **BASIC** thread beside the CPU's.
+Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC, TI Extended BASIC or MSX BASIC has a **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress, and each CALL of an Extended BASIC subprogram, at
 the statement that called it; it shows **BASIC: ready** at the prompt.
 
@@ -2154,9 +2154,9 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas`,
-`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
+`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.msx.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
-which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), TI BASIC and TI Extended BASIC, whose
+which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), MSX BASIC, TI BASIC and TI Extended BASIC, whose
 files bring the cartridge with them. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended

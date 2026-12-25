@@ -120,6 +120,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("ti99-4a")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("ti99-4")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
+    assert.deepEqual(machineById("msx")?.basicDialects, ["msx"]);
     assert.deepEqual(machineById("altair")?.basicDialects, ["altair4k", "altair8k", "altairextended", "altairdisk"]);
     assert.ok(machineById("altair")?.basicImage, "its BASIC is a memory image, which a basic launch asks for");
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });

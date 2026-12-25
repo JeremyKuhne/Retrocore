@@ -52,8 +52,8 @@ internal static class BasicFiles
 
     /// <summary>
     ///  Tokenizes text into a file in the form it had: <c>retrocore/basic/store</c>, with <c>path</c>, <c>text</c> and
-    ///  <c>dialect</c>. A tape keeps its name, a Level II Disk BASIC file its leading $FF, and an MBASIC or
-    ///  Altair Disk BASIC file always has one.
+    ///  <c>dialect</c>. A tape keeps its name, a Level II Disk BASIC file its leading $FF, and an MBASIC,
+    ///  Altair Disk BASIC or MSX Disk BASIC file always has one.
     /// </summary>
     /// <param name="args">The request.</param>
     /// <returns>Whether it was written (<c>success</c>), and the text's <c>diagnostics</c>.</returns>
@@ -78,9 +78,10 @@ internal static class BasicFiles
         else
         {
             // A Level II disk file keeps the $FF it had; MBASIC's LOAD, and Altair Disk BASIC's, needs it to read the
-            // file as tokenized, not ASCII, so their files always have it.
+            // file as tokenized, not ASCII, and MSX Disk BASIC's, so their files always have it.
             bool marked = dialect == BasicDialect.Mbasic
                 || dialect == BasicDialect.AltairDisk
+                || dialect == BasicDialect.Msx
                 || (dialect == BasicDialect.Level2 && old.Length > 0 && old[0] == 0xFF);
 
             bytes = marked ? [0xFF, .. program.ToImage()] : program.ToImage();
@@ -111,7 +112,7 @@ internal static class BasicFiles
         if (file.Contains("#fa", StringComparison.OrdinalIgnoreCase)) { return BasicDialect.Integer; }
         return file.Contains("#fc", StringComparison.OrdinalIgnoreCase)
             ? BasicDialect.AppleSoft
-            : throw new ArgumentException($"Say which BASIC {file} is: applesoft, integer, apple1, level2, level1, business, colorbasic, dragonbasic, mbasic, model100, cbmbasic, basic7, bbcbasic, atari, smartbasic, tibasic, tiextendedbasic, altair4k, altair8k, altairextended or altairdisk.");
+            : throw new ArgumentException($"Say which BASIC {file} is: applesoft, integer, apple1, level2, level1, business, colorbasic, dragonbasic, mbasic, model100, cbmbasic, basic7, bbcbasic, atari, smartbasic, tibasic, tiextendedbasic, altair4k, altair8k, altairextended, altairdisk or msx.");
     }
 
     private static bool IsTape(string path) => path.EndsWith(".cas", StringComparison.OrdinalIgnoreCase);

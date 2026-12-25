@@ -150,6 +150,202 @@ public class I8086CoreTests
     }
 
     /// <summary>
+    ///  HOLD takes the bus after the bus cycle in progress, HLDA two clocks after that one's T4; the execution unit goes
+    ///  on until it needs the bus, whose next T1 is four clocks after the one that sees HOLD low.
+    /// </summary>
+    [TestMethod]
+    public void HoldTakesTheBusBetweenCycles()
+    {
+        // MUL BL, which has more than 60 clocks to run, and NOPs.
+        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0xF6, 0xE3, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90);
+        while (cpu.Bus.Cycles.Count < 3) { cpu.StepCycle(); }
+        cpu.BusState.Should().Be(I8086BusState.T3);
+        cpu.StepCycle();
+        cpu.BusState.Should().Be(I8086BusState.T4);
+
+        // The fetch that follows was chosen in T3, so it runs first.
+        cpu.Signals = I8086Signals.Hold;
+        Clocks(cpu, 7).Should().Be("T1 T2 T3 T4 Idle Idle+ Idle+");
+        cpu.Bus.Cycles.Should().HaveCount(4);
+
+        // The multiplication ends, and then two of the queue's NOPs; the third is not there yet.
+        cpu.Run(200);
+        cpu.Bus.Cycles.Should().HaveCount(4);
+        cpu.IsHoldAcknowledged.Should().BeTrue();
+        cpu.Registers.IP.Should().Be(4);
+
+        cpu.Signals = I8086Signals.None;
+        Clocks(cpu, 6).Should().Be("Idle+ Idle+ Idle Idle T1 T2");
+    }
+
+    /// <summary>
+    ///  HOLD waits for the end of an instruction with a LOCK prefix, and of a word in two bus cycles.
+    /// </summary>
+    /// <param name="program">The instruction, which reads memory.</param>
+    /// <param name="cycles">The memory cycles that run before HLDA.</param>
+    [TestMethod]
+    [DataRow(new byte[] { 0xF0, 0x87, 0x07 }, 4)]
+    [DataRow(new byte[] { 0x8B, 0x07 }, 2)]
+    public void HoldWaitsForLockAndWords(byte[] program, int cycles)
+    {
+        // LOCK, XCHG AX,[BX]; or MOV AX,[BX], on the 8088, which moves a word as two bytes.
+        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, program);
+        while (cpu.BusCycle != I8086BusCycle.MemoryRead) { cpu.StepCycle(); }
+        cpu.Signals = I8086Signals.Hold;
+        while (!cpu.IsHoldAcknowledged) { cpu.StepCycle(); }
+        cpu.Bus.Cycles.Count(cycle => cycle.Access.Cycle is I8086BusCycle.MemoryRead or I8086BusCycle.MemoryWrite)
+            .Should().Be(cycles);
+    }
+
+    /// <summary>
+    ///  A master that asks again as soon as HLDA goes low gets the bus after a bus cycle, not before it.
+    /// </summary>
+    [TestMethod]
+    public void HoldLeavesACycleBetween()
+    {
+        byte[] program = new byte[100];
+        program.AsSpan().Fill(0x90);
+        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8086, program);
+        List<int> cycles = [];
+        for (int clock = 0; clock < 1000; clock++)
+        {
+            bool acknowledged = cpu.IsHoldAcknowledged;
+            cpu.Signals = acknowledged ? I8086Signals.None : I8086Signals.Hold;
+            cpu.StepCycle();
+            if (cpu.IsHoldAcknowledged && !acknowledged) { cycles.Add(cpu.Bus.Cycles.Count); }
+        }
+
+        cycles.Should().HaveCountGreaterThan(40).And.OnlyHaveUniqueItems();
+    }
+
+    /// <summary>
+    ///  Nothing starts a bus cycle while HOLD has the bus: not <c>HLT</c>, which says so on it afterwards, nor a new
+    ///  address, whose fetch waits.
+    /// </summary>
+    [TestMethod]
+    public void HoldKeepsHaltAndNewAddressesOffTheBus()
+    {
+        // MUL BL; HLT
+        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0xF6, 0xE3, 0xF4, 0x90, 0x90, 0x90, 0x90);
+        while (cpu.Bus.Cycles.Count < 4) { cpu.StepCycle(); }
+        cpu.Signals = I8086Signals.Hold;
+        cpu.Run(10);
+        cpu.IsHoldAcknowledged.Should().BeTrue();
+        for (int clock = 0; clock < 200; clock++)
+        {
+            cpu.StepCycle();
+            cpu.BusState.Should().Be(I8086BusState.Idle);
+        }
+
+        cpu.IsHalted.Should().BeTrue();
+        cpu.Signals = I8086Signals.None;
+        Clocks(cpu, 5).Should().Be("Idle+ Idle+ Idle Idle T1");
+        cpu.BusCycle.Should().Be(I8086BusCycle.Halt);
+
+        // MUL BL and NOPs; the first NOP is in the queue when the multiplication ends.
+        cpu = Create(I8086Model.I8088, 0xF6, 0xE3, 0x90, 0x90, 0x90, 0x90);
+        while (cpu.Bus.Cycles.Count < 4) { cpu.StepCycle(); }
+        cpu.Signals = I8086Signals.Hold;
+        cpu.StepInstruction();
+        cpu.IsHoldAcknowledged.Should().BeTrue();
+        int cycles = cpu.Bus.Cycles.Count;
+        cpu.Registers = cpu.Registers with { IP = 0x0200 };
+        Clocks(cpu, 4).Should().Be("Idle+ Idle+ Idle+ Idle+");
+        cpu.Signals = I8086Signals.None;
+        Clocks(cpu, 7).Should().Be("Idle+ Idle+ Idle Idle T1 T2 T3");
+        cpu.Bus.Cycles[cycles].Address.Should().Be(0x1_0200);
+    }
+
+    /// <summary>
+    ///  A halted processor gives up the bus, but not after a <c>LOCK</c> prefix (iAPX 86/88 User's Manual, 1985, on
+    ///  LOCK).
+    /// </summary>
+    [TestMethod]
+    public void HoldTakesTheBusFromHalt()
+    {
+        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0xF4);
+        cpu.Run(50);
+        cpu.IsHalted.Should().BeTrue();
+        cpu.Signals = I8086Signals.Hold;
+        Clocks(cpu, 3).Should().Be("Idle Idle Idle+");
+
+        cpu = Create(I8086Model.I8088, 0xF0, 0xF4);
+        cpu.Run(50);
+        cpu.IsHalted.Should().BeTrue();
+        cpu.Signals = I8086Signals.Hold;
+        cpu.Run(50);
+        cpu.IsHoldAcknowledged.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  RESET ends HLDA, and a HOLD that lasts longer has the bus again before the first fetch, but not one that ends
+    ///  with it.
+    /// </summary>
+    [TestMethod]
+    public void HoldComesBeforeTheFetchAfterReset()
+    {
+        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0x90);
+        cpu.Signals = I8086Signals.Hold;
+        while (!cpu.IsHoldAcknowledged) { cpu.StepCycle(); }
+        cpu.Signals |= I8086Signals.Reset;
+        Clocks(cpu, 4).Should().Be("Idle Idle Idle Idle");
+        cpu.Bus.ClearCycles();
+        cpu.Signals = I8086Signals.Hold;
+        Clocks(cpu, 4).Should().Be("Idle Idle Idle+ Idle+");
+        cpu.Signals = I8086Signals.None;
+        Clocks(cpu, 7).Should().Be("Idle+ Idle+ Idle Idle T1 T2 T3");
+        cpu.Bus.Cycles.Should().ContainSingle().Which.Address.Should().Be(0xF_FFF0);
+
+        cpu.Signals = I8086Signals.Hold | I8086Signals.Reset;
+        cpu.Run(4);
+        cpu.Signals = I8086Signals.None;
+        Clocks(cpu, 4).Should().Be("T1 T2 T3 T4");
+    }
+
+    /// <summary>
+    ///  A new address set just after HOLD goes low fetches no sooner than the bus comes back.
+    /// </summary>
+    /// <param name="clocks">The clocks before the new address, from the one that sees HOLD low.</param>
+    /// <param name="states">The bus after it.</param>
+    [TestMethod]
+    [DataRow(1, "Idle+ Idle Idle T1")]
+    [DataRow(2, "Idle Idle T1 T2")]
+    [DataRow(3, "Idle T1 T2 T3")]
+    [DataRow(4, "T1 T2 T3 T4")]
+    public void NewAddressWaitsForTheBus(int clocks, string states)
+    {
+        for (int delay = 0; delay < 20; delay++)
+        {
+            // MUL BL and NOPs, each a boundary; one of the delays puts one where it is needed.
+            I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0xF6, 0xE3, 0x90, 0x90, 0x90, 0x90);
+            while (cpu.Bus.Cycles.Count < 4) { cpu.StepCycle(); }
+            cpu.Signals = I8086Signals.Hold;
+            cpu.Run(60 + (ulong)delay);
+            cpu.Signals = I8086Signals.None;
+            cpu.Run((ulong)clocks);
+            if (!cpu.IsInstructionBoundary) { continue; }
+            cpu.Registers = cpu.Registers with { IP = 0x0200 };
+            Clocks(cpu, 4).Should().Be(states);
+            return;
+        }
+
+        Assert.Fail("No instruction ended in time.");
+    }
+
+    // Each clock's bus state, with a + when HLDA is high.
+    private static string Clocks(I8086Processor<I8086TestBus> cpu, int count)
+    {
+        List<string> clocks = [];
+        for (int clock = 0; clock < count; clock++)
+        {
+            cpu.StepCycle();
+            clocks.Add($"{cpu.BusState}{(cpu.IsHoldAcknowledged ? "+" : "")}");
+        }
+
+        return string.Join(' ', clocks);
+    }
+
+    /// <summary>
     ///  The 8086 moves a word at an even address in one bus cycle, and at an odd one in two, as the 8088 does at any.
     /// </summary>
     /// <param name="model">The processor.</param>

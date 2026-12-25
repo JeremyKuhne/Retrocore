@@ -24,8 +24,10 @@ namespace Retrocore.Cpu.I8086;
 ///   segment and the target shown is 64K away.
 ///  </para>
 /// </remarks>
-public sealed class I8086ExtensionCodec : ExtensionWordCodec
+public sealed partial class I8086ExtensionCodec : ExtensionWordCodec
 {
+    private const uint ByteDisplacementMode = 1;
+    private const uint WordDisplacementMode = 2;
     private const uint RegisterMode = 3;
 
     // Mod 0's r/m for an offset alone, in place of [BP].
@@ -37,8 +39,8 @@ public sealed class I8086ExtensionCodec : ExtensionWordCodec
     // The class names, in I8086OperandClass's order.
     private static readonly string[] s_classes =
     [
-        "reg8", "reg16", "segment", "rm8", "rm16", "byte-rm", "word-rm", "memory", "address", "imm8", "signed8",
-        "imm16", "short", "near", "far"
+        "reg8", "reg16", "segment", "rm8", "rm16", "byte-rm", "word-rm", "memory", "address8", "address16", "imm8",
+        "signed8", "imm16", "short", "near", "far", "other16"
     ];
 
     private static readonly string[] s_byteRegisters = ["AL", "CL", "DL", "BL", "AH", "CH", "DH", "BH"];
@@ -72,11 +74,15 @@ public sealed class I8086ExtensionCodec : ExtensionWordCodec
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Memory alone rejects a mod of 3, a register.
+    ///   Memory alone rejects a mod of 3, a register, and a register other than <c>AX</c> rejects that one.
     ///  </para>
     /// </remarks>
-    public override bool IsValid(byte fieldClass, uint bits) =>
-        (I8086OperandClass)fieldClass != Memory || Mode(bits) != RegisterMode;
+    public override bool IsValid(byte fieldClass, uint bits) => (I8086OperandClass)fieldClass switch
+    {
+        Memory => Mode(bits) != RegisterMode,
+        OtherWordRegister => bits != 0,
+        _ => true
+    };
 
     /// <inheritdoc/>
     public override bool TryGetSize(byte fieldClass, uint bits, ReadOnlySpan<byte> extension, out int size)
@@ -85,7 +91,7 @@ public sealed class I8086ExtensionCodec : ExtensionWordCodec
         {
             ByteOperand or WordOperand or SizedByteOperand or SizedWordOperand or Memory => DisplacementSize(bits),
             Immediate8 or SignedImmediate8 or Short => 1,
-            Address or Immediate16 or Near => 2,
+            ByteAddress or WordAddress or Immediate16 or Near => 2,
             Far => 4,
             _ => 0
         };
@@ -106,7 +112,7 @@ public sealed class I8086ExtensionCodec : ExtensionWordCodec
         {
             Immediate8 => extension[0],
             SignedImmediate8 => (ushort)(sbyte)extension[0],
-            Address or Immediate16 => Word(extension),
+            ByteAddress or WordAddress or Immediate16 => Word(extension),
             Short => (extensionAddress + 1 + (uint)(sbyte)extension[0]) & AddressMask,
             Near => (extensionAddress + 2 + (uint)(short)Word(extension)) & AddressMask,
             Far => (((uint)Word(extension[2..]) << 4) + Word(extension)) & AddressMask,
@@ -155,13 +161,13 @@ public sealed class I8086ExtensionCodec : ExtensionWordCodec
             case ByteRegister:
                 Append(buffer, ref length, s_byteRegisters[bits]);
                 break;
-            case WordRegister:
+            case WordRegister or OtherWordRegister:
                 Append(buffer, ref length, s_wordRegisters[bits]);
                 break;
             case Segment:
                 Append(buffer, ref length, s_segments[bits]);
                 break;
-            case Address:
+            case ByteAddress or WordAddress:
                 buffer[length++] = '[';
                 AppendHex(buffer, ref length, Word(extension), 4);
                 buffer[length++] = ']';
@@ -243,8 +249,8 @@ public sealed class I8086ExtensionCodec : ExtensionWordCodec
     private static int DisplacementSize(uint bits) => Mode(bits) switch
     {
         0 => (bits & 7) == DirectAddress ? 2 : 0,
-        1 => 1,
-        2 => 2,
+        ByteDisplacementMode => 1,
+        WordDisplacementMode => 2,
         _ => 0
     };
 

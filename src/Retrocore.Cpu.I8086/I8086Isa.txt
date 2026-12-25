@@ -52,7 +52,8 @@ flow return RET RETF IRET
 flow break INT3
 flow wait HLT
 
-# Forms in matching order: where two take the same text, the shorter opcode comes first.
+# Forms in matching order: where two take the same text, the shorter opcode comes first. Between two registers, the one
+# whose first operand is reg comes first, as in IBM's listings.
 [forms]
 Implied             ""
 PortToByte          "AL,DX"
@@ -76,10 +77,10 @@ Immediate           "{}"         fields=ext
 ByteOperand         "{}"         fields=ext
 WordOperand         "{}"         fields=ext
 Memory              "{}"         fields=ext
-ByteToOperand       "{},{}"      fields=ext,ext
-WordToOperand       "{},{}"      fields=ext,ext
 OperandToByte       "{},{}"      fields=ext,ext
 OperandToWord       "{},{}"      fields=ext,ext
+ByteToOperand       "{},{}"      fields=ext,ext
+WordToOperand       "{},{}"      fields=ext,ext
 SegmentToOperand    "{},{}"      fields=ext,ext
 OperandToSegment    "{},{}"      fields=ext,ext
 ImmediateToByte     "{},{}"      fields=ext,ext
@@ -250,7 +251,7 @@ Escape              "{},{}"      fields=bits,ext
 1010_1001             TEST   ImmediateToAx         $1=:imm16
 1111_0110_MM_000_mmm  TEST   ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8
 1111_0111_MM_000_mmm  TEST   ImmediateWordOperand  $1=Mm:word-rm $2=:imm16
-1001_0RRR             XCHG   RegisterWithAx        $1=R:reg16
+1001_0RRR             XCHG   RegisterWithAx        $1=R:other16
 1001_0000             NOP    Implied
 
 # Moves.
@@ -260,10 +261,10 @@ Escape              "{},{}"      fields=bits,ext
 1000_1011_MM_RRR_mmm  MOV    OperandToWord         $1=R:reg16 $2=Mm:rm16
 1000_1100_MM_0SS_mmm  MOV    SegmentToOperand      $1=Mm:rm16 $2=S:segment
 1000_1110_MM_0SS_mmm  MOV    OperandToSegment      $1=S:segment $2=Mm:rm16
-1010_0000             MOV    AddressToAl           $1=:address
-1010_0001             MOV    AddressToAx           $1=:address
-1010_0010             MOV    AlToAddress           $1=:address
-1010_0011             MOV    AxToAddress           $1=:address
+1010_0000             MOV    AddressToAl           $1=:address8
+1010_0001             MOV    AddressToAx           $1=:address16
+1010_0010             MOV    AlToAddress           $1=:address8
+1010_0011             MOV    AxToAddress           $1=:address16
 1011_0RRR             MOV    ImmediateToByte       $1=R:reg8 $2=:imm8
 1011_1RRR             MOV    ImmediateToWord       $1=R:reg16 $2=:imm16
 1100_0110_MM_000_mmm  MOV    ImmediateByteOperand  $1=Mm:byte-rm $2=:imm8

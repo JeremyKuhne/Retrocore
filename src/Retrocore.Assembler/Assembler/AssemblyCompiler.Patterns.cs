@@ -18,8 +18,8 @@ internal static partial class AssemblyCompiler
     /// <param name="statement">The instruction, whose <see cref="LayoutStatement.Form"/> is set.</param>
     private static void ClassifyPattern(InstructionSet codes, OperandFormMatcher matcher, ref LayoutStatement statement)
     {
-        // SP is A7, and forms that take an address register by number write it as A{}.
-        statement.EncodingOperand = StackPointerAsA7(statement.EncodingOperand);
+        // The 68000's SP is A7, and forms that take an address register by number write it as A{}.
+        if (NamesStackPointerA7(codes)) { statement.EncodingOperand = StackPointerAsA7(statement.EncodingOperand); }
         statement.Form = TryMatchPattern(codes, matcher, statement.Mnemonic, statement.EncodingOperand, out int form, out _)
             ? (ushort)form
             : OperandFormMatcher.NoForm;
@@ -80,10 +80,13 @@ internal static partial class AssemblyCompiler
     /// <summary>
     ///  Gets whether a proposed operand symbol keeps its spelling during pattern normalization.
     /// </summary>
+    /// <param name="codes">The set.</param>
     /// <param name="symbol">The symbol to substitute for a numeric address.</param>
     /// <returns>Whether native pattern syntax preserves the symbol.</returns>
-    internal static bool PreservesPatternSymbol(ReadOnlyMemory<char> symbol) =>
-        StackPointerAsA7(symbol).Span.SequenceEqual(symbol.Span);
+    internal static bool PreservesPatternSymbol(InstructionSet codes, ReadOnlyMemory<char> symbol) =>
+        !NamesStackPointerA7(codes) || StackPointerAsA7(symbol).Span.SequenceEqual(symbol.Span);
+
+    private static bool NamesStackPointerA7(InstructionSet codes) => codes.Extensions?.IsRegister("A7") == true;
 
     // Rewrites each SP that stands alone, outside quotes, as A7.
     private static ReadOnlyMemory<char> StackPointerAsA7(ReadOnlyMemory<char> operand)
@@ -118,8 +121,9 @@ internal static partial class AssemblyCompiler
         OperandForm form,
         Span<ReadOnlyMemory<char>> holes)
     {
+        // A form without fields may still have text, as the 8086's POP CS.
         return form.FieldCount == 0
-            ? operand.IsEmpty
+            ? matcher.HasLiteral(form.Id, operand.Span)
             : !operand.IsEmpty && matcher.Expressions(operand, form.Id, holes) == form.FieldCount;
     }
 

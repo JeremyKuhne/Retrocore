@@ -1335,14 +1335,18 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  Pattern operand normalization must not rebind an exported target to a different equate.
+    ///  Pattern operand normalization must not rebind an exported target to a different equate. Only a CPU with an A7
+    ///  register reads SP as A7; elsewhere a symbol of that name is like any other.
     /// </summary>
     /// <param name="name">The original target's symbol.</param>
     /// <param name="operand">The exact exported operand.</param>
+    /// <param name="hasCodec">Whether the CPU has the 68000's codec, and so its registers.</param>
     [TestMethod]
-    [DataRow("SP", "$1234")]
-    [DataRow("SPARE", "SPARE")]
-    public void PatternExportDoesNotRebindNormalizedSymbols(string name, string operand)
+    [DataRow("SP", "$1234", true)]
+    [DataRow("SPARE", "SPARE", true)]
+    [DataRow("SP", "SP", false)]
+    [DataRow("SPARE", "SPARE", false)]
+    public void PatternExportDoesNotRebindNormalizedSymbols(string name, string operand, bool hasCodec)
     {
         IsaDescription description = IsaParser.Parse("""
             [isa]
@@ -1353,7 +1357,8 @@ public class WideDisassemblyTests
             Word "{}" fields=word memory
             [Cpu]
             0000_0000_0000_0001 OP Word
-            """);
+            """,
+            extensions: hasCodec ? _ => M68000ExtensionCodec.Instance : null);
 
         byte[] image = [0x00, 0x01, 0x12, 0x34];
         AnalysisProject project = new(image, 0x1000, description.InstructionSets["Cpu"]);

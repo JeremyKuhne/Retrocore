@@ -39,5 +39,10 @@ public enum I8086Signals : byte
     /// <summary>
     ///  RESET, which holds the processor while it is asserted.
     /// </summary>
-    Reset = 16
+    Reset = 16,
+
+    /// <summary>
+    ///  HOLD, a request for the bus from another master, which the processor grants between bus cycles.
+    /// </summary>
+    Hold = 32
 }

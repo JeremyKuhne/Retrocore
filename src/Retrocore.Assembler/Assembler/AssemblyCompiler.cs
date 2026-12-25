@@ -1816,9 +1816,12 @@ internal static partial class AssemblyCompiler
             if (!TryExpressionRange(operand.Span, expression.Span, moved, out ranges[field])) { return -1; }
             if (!index.IsEmpty)
             {
-                // Only a parenthesis is between the address and its index, so one range has the names of both
+                // Only punctuation is between the address and its index, so one range has the names of both. The index is
+                // first in the 8086's $F000:$E05B.
                 if (!TryExpressionRange(operand.Span, index.Span, moved, out Range indexRange)) { return -1; }
-                ranges[field] = ranges[field].Start..indexRange.End;
+                ranges[field] = indexRange.Start.Value < ranges[field].Start.Value
+                    ? indexRange.Start..ranges[field].End
+                    : ranges[field].Start..indexRange.End;
             }
         }
 

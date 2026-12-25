@@ -50,9 +50,14 @@ internal enum I8086OperandClass : byte
     Memory,
 
     /// <summary>
-    ///  Memory at an offset with no mod reg r/m byte (<c>address</c>).
+    ///  A byte at an offset with no mod reg r/m byte (<c>address8</c>).
     /// </summary>
-    Address,
+    ByteAddress,
+
+    /// <summary>
+    ///  A word at an offset with no mod reg r/m byte (<c>address16</c>).
+    /// </summary>
+    WordAddress,
 
     /// <summary>
     ///  A byte (<c>imm8</c>).
@@ -82,5 +87,10 @@ internal enum I8086OperandClass : byte
     /// <summary>
     ///  A jump's or call's target, from an offset and a segment (<c>far</c>).
     /// </summary>
-    Far
+    Far,
+
+    /// <summary>
+    ///  A word register other than <c>AX</c> (<c>other16</c>), whose place <c>NOP</c> has.
+    /// </summary>
+    OtherWordRegister
 }

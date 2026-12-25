@@ -290,7 +290,8 @@ public sealed partial class I8086Processor<TBus>
             if (!fetches) { _state.NextCycle = I8086BusCycle.None; }
         }
 
-        if (fetches || _state.BusState is not (I8086BusState.Idle or I8086BusState.T4)) { return; }
+        bool held = _state.Held || _state.HoldDelay != 0;
+        if (fetches || held || _state.BusState is not (I8086BusState.Idle or I8086BusState.T4)) { return; }
         _state.Suspended = true;
         _state.NextCycle = I8086BusCycle.Halt;
         _state.NextDelay = 2;

@@ -37,7 +37,8 @@ public sealed partial class I8086Processor<TBus>
                 EndRead();
                 return;
             default:
-                if (_state.NextCycle != I8086BusCycle.None && --_state.NextDelay == 0)
+                // What a new address or RESET makes due while HOLD has the bus waits.
+                if (_state.NextCycle != I8086BusCycle.None && !_state.Held && --_state.NextDelay == 0)
                 {
                     BeginCycle();
                     return;
@@ -74,6 +75,7 @@ public sealed partial class I8086Processor<TBus>
                 return;
             case I8086BusState.T3:
                 // What follows T4 is chosen here, however many wait states come between.
+                if (IsHoldDue) { return; }
                 if (_state.Request != I8086BusCycle.None)
                 {
                     _state.NextCycle = _state.Request;
@@ -93,7 +95,7 @@ public sealed partial class I8086Processor<TBus>
 
                 return;
             case I8086BusState.Wait:
-                if (_state.RequestIsNew)
+                if (_state.RequestIsNew && !IsHoldDue)
                 {
                     _state.NextCycle = _state.Request;
                     _state.NextDelay = 3;
@@ -103,6 +105,7 @@ public sealed partial class I8086Processor<TBus>
         }
 
         if (_state.BusState == I8086BusState.T4 && _state.Cycle == I8086BusCycle.Fetch) { EndFetch(); }
+        if (TryHold()) { return; }
         if (_state.Request != I8086BusCycle.None)
         {
             if (_state.NextCycle != _state.Request)
@@ -132,6 +135,40 @@ public sealed partial class I8086Processor<TBus>
             _state.NextCycle = I8086BusCycle.Fetch;
             _state.NextDelay = (byte)(nearlyFull ? 4 : 3);
         }
+    }
+
+    // Whether HOLD keeps another bus cycle from being scheduled: not in a locked instruction (a locked HLT lasts until
+    // an interrupt), an interrupt acknowledge or the middle of a word.
+    private bool IsHoldDue =>
+        (_state.SampledSignals & I8086Signals.Hold) != 0
+            && _state.NextCycle == I8086BusCycle.None
+            && !_state.Locked
+            && !_state.RequestSecondByte;
+
+    // Gives the bus to HOLD, or takes it back, and reports whether HOLD has it. HLDA follows either by two clocks.
+    private bool TryHold()
+    {
+        if (_state.Held)
+        {
+            if ((_state.SampledSignals & I8086Signals.Hold) == 0 && _state.HoldDelay == 0)
+            {
+                _state.Held = false;
+                _state.HoldDelay = 2;
+                _state.HoldRecovery = 4;
+                if (_state.NextCycle != I8086BusCycle.None) { _state.NextDelay = _state.HoldRecovery; }
+            }
+
+            return true;
+        }
+
+        if (!IsHoldDue) { return false; }
+        if (_state.HoldDelay == 0)
+        {
+            _state.Held = true;
+            _state.HoldDelay = 2;
+        }
+
+        return true;
     }
 
     private bool TookByte =>

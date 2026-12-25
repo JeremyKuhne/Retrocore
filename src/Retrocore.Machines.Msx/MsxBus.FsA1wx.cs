@@ -49,16 +49,16 @@ public sealed partial class MsxBus
     private byte _firstSubslots;
 
     // Ports $F4 and $F5's Kanji bits.
-    private byte _resetStatus = 0xFF;
+    private byte _resetStatus;
     private int _kanjiEnabled;
 
     /// <summary>
-    ///  Gets the FS-A1WX's built-in programs, or null for another model.
+    ///  Gets the FS-A1WX's or FS-A1ST's built-in programs, or null for another model.
     /// </summary>
     public MsxFirmware? Firmware { get; }
 
     /// <summary>
-    ///  Gets the FS-A1WX's Kanji ROM, or null for another model.
+    ///  Gets the FS-A1WX's or FS-A1ST's Kanji ROM, or null for another model.
     /// </summary>
     public MsxKanjiRom? Kanji { get; }
 
@@ -89,10 +89,15 @@ public sealed partial class MsxBus
     private int WxSubslot(int slot, ushort address) =>
         ((slot == 0 ? _firstSubslots : _subslots) >> ((address >> 14) * 2)) & 3;
 
-    private byte WxRead(ushort address) => WxAreaAt(address) switch
+    private byte WxRead(ushort address)
+    {
+        MsxMemoryArea area = WxAreaAt(address);
+        return RamSource(address, area) is { } index ? _ram[index] : WxRead(address, area);
+    }
+
+    private byte WxRead(ushort address, MsxMemoryArea area) => area switch
     {
         MsxMemoryArea.Rom => _bios[address],
-        MsxMemoryArea.Ram => _ram[RamIndex(address)],
         MsxMemoryArea.Cartridge => Cartridge?.Read(address) ?? OpenBus,
         MsxMemoryArea.Cartridge2 => SecondCartridge?.Read(address) ?? OpenBus,
         MsxMemoryArea.SubRom => _subRom[address],
@@ -109,7 +114,7 @@ public sealed partial class MsxBus
         switch (WxAreaAt(address))
         {
             case MsxMemoryArea.Ram:
-                _ram[RamIndex(address)] = value;
+                WriteRam(RamIndex(address), value);
                 break;
             case MsxMemoryArea.SlotRegister when SlotAt(address) == 0:
                 _firstSubslots = value;
@@ -132,8 +137,12 @@ public sealed partial class MsxBus
         }
     }
 
+    // What a reset leaves at port $F4.
+    private byte ResetStatus => (byte)(Model == MsxModel.FsA1st ? 0 : 0xFF);
+
     private byte WxIn(int port)
     {
+        if (SystemIc?.Read(port) is { } value) { return value; }
         switch (port)
         {
             case >= 0x40 and <= 0x4F:
@@ -155,6 +164,7 @@ public sealed partial class MsxBus
 
     private void WxOut(int port, byte value)
     {
+        if (SystemIc?.Write(port, value) == true) { return; }
         switch (port)
         {
             case >= 0x40 and <= 0x4F:
@@ -185,7 +195,7 @@ public sealed partial class MsxBus
         }
     }
 
-    // What the reset line reaches in the FS-A1WX alone: its V9958 and YM2413 among it.
+    // What the reset line reaches in the FS-A1WX and FS-A1ST alone: their V9958 and YM2413 among it.
     private void ResetWx()
     {
         _v9938?.Reset();
@@ -193,7 +203,8 @@ public sealed partial class MsxBus
         Firmware?.Reset();
         PanasonicPorts?.Reset();
         _firstSubslots = 0;
-        _resetStatus = 0xFF;
+        SystemIc?.Reset();
+        _resetStatus = ResetStatus;
         _kanjiEnabled = 0;
     }
 }

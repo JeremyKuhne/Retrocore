@@ -14,14 +14,14 @@ namespace Retrocore.Machines.Msx;
 ///   doesn't let go of a key the user holds. The model has no ghost keys.
 ///  </para>
 ///  <para>
-///   The FS-A1WX's Japanese keyboard has a twelfth row with two keys for its built-in programs, <see cref="MsxKey.Execute"/>
-///   and <see cref="MsxKey.Cancel"/>. Its characters differ (<see cref="MsxTyping"/>), but <see cref="MsxKey"/>'s places
-///   don't.
+///   The Japanese keyboard of the FS-A1WX and the FS-A1ST has a twelfth row with two keys for its built-in programs,
+///   <see cref="MsxKey.Execute"/> and <see cref="MsxKey.Cancel"/>. Its characters differ (<see cref="MsxTyping"/>),
+///   but <see cref="MsxKey"/>'s places don't.
 ///  </para>
 ///  <para>
 ///   The models differ in the keypad: the SVI-728's digits, comma and point are the main keyboard's keys, wired in parallel,
 ///   and the others' has rows 9 and 10 to itself (keyboard layout /00 of the NMS 8250's service manual, PDF page 26, and the
-///   FS-A1WX's schematic).
+///   FS-A1WX's schematic; the FS-A1ST's technical guide, page 26, has the same).
 ///  </para>
 /// </remarks>
 /// <param name="model">The MSX.</param>
@@ -34,7 +34,7 @@ public sealed class MsxKeyboard(MsxModel model)
     /// <summary>
     ///  Gets whether the keys' characters are a Japanese keyboard's.
     /// </summary>
-    public bool IsJapanese => model == MsxModel.FsA1wx;
+    public bool IsJapanese => model is MsxModel.FsA1wx or MsxModel.FsA1st;
 
     /// <summary>
     ///  Gets whether the model has a key.
@@ -42,7 +42,7 @@ public sealed class MsxKeyboard(MsxModel model)
     /// <param name="key">The key.</param>
     /// <returns>Whether it does.</returns>
     public bool Has(MsxKey key) =>
-        Enum.IsDefined(key) && (model == MsxModel.FsA1wx || key is not (MsxKey.Execute or MsxKey.Cancel));
+        Enum.IsDefined(key) && (IsJapanese || key is not (MsxKey.Execute or MsxKey.Cancel));
 
     /// <summary>
     ///  Presses or lets go of a key.

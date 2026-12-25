@@ -16,6 +16,11 @@ public static class MsxTiming
     public const int ClockHertz = 3_579_545;
 
     /// <summary>
+    ///  The clock of the FS-A1ST's R800, twice the Z80's, which that machine's time is counted in.
+    /// </summary>
+    public const int R800ClockHertz = 2 * ClockHertz;
+
+    /// <summary>
     ///  The video display processor's clocks to each of the Z80's.
     /// </summary>
     public const int VideoClocksPerCycle = 3;

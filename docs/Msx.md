@@ -89,8 +89,8 @@ to one is a program there.
 The debugger finds BASIC by the statement loop's place in the ROM, which is the same in the SVI-728's and the NMS
 8250's. Their reserved words are the same too: BASIC 2.1's new statements, such as `SET PAGE` and `COLOR=`, start with
 words that 1.0 already had. A listing here always makes the same program again. Where the text that LIST writes would
-not, as with two numbers side by side, it has bytes in hexadecimal, such as `{$1D}`. The words have no help yet when the
-pointer is over them.
+not, as with two numbers side by side, it has bytes in hexadecimal, such as `{$1D}`. The pointer over a word shows how it
+is written and what it does, with what the MSX2 adds.
 
 ## Cartridges
 

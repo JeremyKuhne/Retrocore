@@ -39,9 +39,10 @@ public static class BasicKeywordHelp
             "altair8k" => '8',
             "altairextended" => 'e',
             "altairdisk" => 'k',
+            "msx" => 'x',
 
-            // The Model 100's, MSX BASIC's and the TI BASICs' words have no help of their own yet, and AppleSoft's would mislead.
-            "model100" or "msx" or "tibasic" or "tiextendedbasic" => '\0',
+            // The Model 100's and the TI BASICs' words have no help of their own yet, and AppleSoft's would mislead.
+            "model100" or "tibasic" or "tiextendedbasic" => '\0',
             _ => 'a'
         };
 

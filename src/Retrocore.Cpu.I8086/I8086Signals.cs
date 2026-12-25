@@ -26,8 +26,8 @@ public enum I8086Signals : byte
     NonMaskableInterrupt = 2,
 
     /// <summary>
-    ///  READY held low: the bus cycle in progress waits in Tw. The clock that is T3 or Tw samples it, and
-    ///  the wait states the bus asks for run out meanwhile.
+    ///  READY held low: the bus cycle in progress waits in Tw. The clock that is T3 or Tw samples it, and the first of
+    ///  them that finds READY high moves the data. The wait states the bus then asks for run out even while it is low.
     /// </summary>
     NotReady = 4,
 

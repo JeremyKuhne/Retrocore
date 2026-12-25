@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; DIM and the search for variables and arrays.
-
+;;
 ;; A variable is its type, the 2 characters of its name and its value, from <VariablesStart>. An array is its type, its
 ;; name, the length of the rest, the number of dimensions, the size of each, the last first, and the elements, from
 ;; <ArraysStart>.
@@ -17,7 +17,7 @@
     RST $10                             ; GetNextCharacter
     RET Z                               ; the end of the statement
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
 .endproc
 
 ;; The DIM statement: makes each array in the list, with the sizes given.
@@ -115,7 +115,7 @@
     LD A,[HL]
     SUB '('                             ; ( or [ starts the subscripts
     JP Z,ReadSubscripts
-    SUB '3'
+    SUB '['-'('
     JP Z,ReadSubscripts
 .endproc
 
@@ -398,16 +398,16 @@
     JP Z,FindElement
 .endproc
 
-;; Gives a BS error, a subscript out of range.
+;; Reports a Subscript out of range error.
 ;; Also: BSERR (GWBAS)
 .proc SubscriptOutOfRangeError
-    LD DE,9                             ; Subscript out of range
+    LD DE,ERROR_SUBSCRIPT_OUT_OF_RANGE
     JP ReportError
 .endproc
 
 ;; Makes a new array at the end of the arrays, zeroes it, and finds the element unless DIM is making it.
 ;;
-;; Each dimension's size is its subscript plus one if DIM gave it, otherwise 11 (10 in OPTION BASE 1).
+;; Each dimension's size is its subscript plus one if DIM gave it, otherwise 11.
 ;;
 ;; In: HL = <ArraysEnd>, C, B = the name, the stack = the subscript count, the
 ;;   subscripts

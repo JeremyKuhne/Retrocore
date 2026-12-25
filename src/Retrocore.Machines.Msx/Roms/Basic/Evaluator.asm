@@ -14,7 +14,8 @@
 ;; In: HL = the text, at the expression
 ;; Out: HL = the text after the expression, Accumulator = the value, ValueType = its type: 2 integer, 3 string
 ;;   (<Accumulator> = its descriptor), 4 single, 8 double
-;; Errors: MO without an operand, SN, TM, OV and the errors of the functions called
+;; Errors: Missing operand without an operand, Syntax error, Type mismatch, Overflow and the errors of the functions
+;;   called
 ;; Entry: AfterCharacter = HL at the character before the expression,
 ;;   NextOperand = evaluates only the operators that bind tighter than the precedence in D
 ;; Also: FRMEVL (GWBAS)
@@ -49,8 +50,8 @@
 ;; An operator that binds no tighter than the pending one in B returns, so that the caller applies the
 ;; pending one first. Relations go to <ReadRelations>, and + of two strings to <JoinStrings>.
 ;;
-;; In: Work2 = the text after the operand, the pending precedence on the stack
-;; Out: HL = the text at the character that ended the expression, Work3 = the same
+;; In: Scratch2 = the text after the operand, the pending precedence on the stack
+;; Out: HL = the text at the character that ended the expression, Scratch3 = the same
 ;; Also: RETAOP (GWBAS)
 .proc ApplyNextOperator
     LD HL,[Scratch2]                    ; HL = the text after the operand
@@ -99,12 +100,13 @@
     JR Z,PushIntegerOperand
 .endproc
 
-;; Pushes the <Accumulator> as an operator's left operand, then evaluates the right one and applies them at <ApplyOperator>.
+;; Pushes the <Accumulator> as an operator's left operand, then evaluates the right one and applies them at
+;; <ApplyOperator>.
 ;;
 ;; The value is pushed in the <Accumulator>'s order, then the type and operator as one word.
 ;;
 ;; In: D = the operator's precedence, E = the operator
-;; Errors: TM for a string
+;; Errors: Type mismatch for a string
 ;; Entry: PushType = pushes the type and operator, with A the type less 3
 ;; Also: NUMREL (GWBAS)
 .proc PushNumber
@@ -137,7 +139,7 @@
 ;;
 ;; Continues at <EvaluateExpression::NextOperand>.
 ;;
-;; In: BC = the routine, D = the operator's precedence, Work3 = the text at the operator
+;; In: BC = the routine, D = the operator's precedence, Scratch3 = the text at the operator
 ;; Also: FINTMP (GWBAS)
 .proc EvaluateRightOperand
     PUSH BC
@@ -150,7 +152,7 @@
 ;; Continues at <FinishRelation> with D = the mask.
 ;;
 ;; In: A = the first relational token, HL = the text there
-;; Errors: SN for the same relation twice
+;; Errors: Syntax error for the same relation twice
 ;; Entry: NextRelation = takes the next token, with D the mask so far
 ;; Also: DORELS (GWBAS)
 .proc ReadRelations
@@ -190,18 +192,18 @@
 
 ;; Pushes the left operand of a relation and evaluates the right one, comparing them at <ApplyRelation>.
 ;;
-;; Numbers go through <ApplyOperator> as operator 4, the comparison; strings push their descriptor for
+;; Numbers go through <ApplyOperator> as operator 5, the comparison; strings push their descriptor for
 ;; <CompareStrings>. If the pending operator binds at least as tightly, it returns at once, the relation unapplied.
 ;;
 ;; In: D = the relations' mask, B = the pending precedence
 ;; Also: FINREL (GWBAS)
 .proc FinishRelation
     LD A,B                              ; relations have precedence 100
-    CP 'd'
+    CP 100
     RET NC
     PUSH BC                             ; keep the pending precedence
     PUSH DE                             ; and the mask, for ApplyRelation
-    LD DE,$6405                         ; D = precedence 100, E = operator 4, compare
+    LD DE,$6405                         ; D = precedence 100, E = operator 5, compare
     LD HL,ApplyRelation                 ; the result becomes true or false there
     PUSH HL
     RST $28                             ; TestValueType
@@ -215,11 +217,11 @@
 ;; Applies an arithmetic operator or a numeric comparison to the left operand on the stack and the <Accumulator>.
 ;;
 ;; Both are brought to the wider of their types first. Integer routines get the left operand in DE and the
-;; right in HL; single ones the left in BC/DE and the right in the FAC; double ones the left in the <Accumulator> and
-;; the right in <Argument>.
+;; right in HL; single ones the left in BC/DE and the right in the <Accumulator>; double ones the left in the
+;; <Accumulator> and the right in <Argument>.
 ;;
 ;; The stack holds the left operand's type (B) and the operator (C) as a word, then the left operand.
-;; Errors: TM for a string on the right
+;; Errors: Type mismatch for a string on the right
 ;; Also: APPLOP (GWBAS)
 .proc ApplyOperator
     POP BC                              ; B = the left type, C = the operator
@@ -238,7 +240,7 @@
 ;; Converts the operand of the narrower type, for <ApplyOperator>'s operands of two types.
 ;;
 ;; In: A = the <Accumulator>'s type, B = the left operand's type
-;; Errors: TM for a string in the <Accumulator>
+;; Errors: Type mismatch for a string in the <Accumulator>
 ;; Also: VALNSM (GWBAS)
 .proc MatchTypes
     LD D,A                              ; D = the Accumulator's type
@@ -278,7 +280,7 @@
 ;; Applies a double precision operator whose left operand is double, converting the <Accumulator> to double.
 ;;
 ;; The left operand is on the stack.
-;; Entry: BothDouble = the FAC already double, PopSingle = pops a single into the <Accumulator>,
+;; Entry: BothDouble = the <Accumulator> already double, PopSingle = pops a single into the <Accumulator>,
 ;;   ConvertLeft = makes the <Accumulator> double and dispatches, Dispatch = dispatches through the table in HL
 ;; Also: STKDBL (GWBAS)
 .proc ApplyDoubleOperator
@@ -319,7 +321,7 @@
     JP [HL]
 .endproc
 
-;; Applies an operator to a double FAC and an integer or single left operand, which becomes double.
+;; Applies an operator to a double <Accumulator> and an integer or single left operand, which becomes double.
 ;;
 ;; In: B = the left operand's type, the left operand on the stack
 ;; Also: FACDBL (GWBAS)
@@ -355,7 +357,7 @@
     JR ApplyDoubleOperator::Dispatch
 .endproc
 
-;; Applies an operator to a single FAC and an integer left operand, which becomes single.
+;; Applies an operator to a single <Accumulator> and an integer left operand, which becomes single.
 ;;
 ;; The left operand is on the stack.
 ;; Also: FACSNG (GWBAS)
@@ -371,10 +373,10 @@
     JR ApplySingleOperator::Dispatch
 .endproc
 
-;; Divides two integers in single precision, for the / operator.
+;; Divides two integers as real numbers, for the / operator.
 ;;
 ;; In: DE = the dividend, HL = the divisor
-;; Out: Accumulator = the quotient, single precision
+;; Out: Accumulator = the quotient, double precision
 ;; Errors: Division by zero
 .proc DivideIntegers
     PUSH HL
@@ -383,7 +385,7 @@
     POP HL
     CALL PushSingle
     CALL IntegerToSingle::IntegerInHlToSingle
-    JP DividePushedSingle::DividePushed
+    JP DividePushedSingle
 .endproc
 
 ;; Evaluates one operand at HL into the <Accumulator>.
@@ -400,7 +402,7 @@
     CP ' '                              ; a crunched constant
     JP C,LoadSavedConstant
     CALL HookFormulaOperand
-    INC A                               ; a function
+    INC A                               ; $FF: a function
     JP Z,CallFunction
     DEC A
     CP TOKEN_PLUS                       ; a sign that changes nothing
@@ -423,6 +425,9 @@
     RET
 .endproc
 
+;; Evaluates ERL, or goes on with the other tokens.
+;;
+;; In: A = the token, HL = the text at it
 .proc EvaluateErl
     CP TOKEN_ERL
     JR NZ,EvaluateVarptr
@@ -434,17 +439,23 @@
     RET
 .endproc
 
+;; Evaluates VARPTR and the functions that share their token with a statement, or goes on with the other tokens.
+;;
+;; VARPTR gives a variable's address, or for `#` and a number that of a file's block.
+;;
+;; In: A = the token, HL = the text at it
+;; Errors: Syntax error, Illegal function call for a simple variable that does not exist
 .proc EvaluateVarptr
     CP TOKEN_POINT
-    JP Z,EvaluatePoint                  ; TIME$
+    JP Z,EvaluatePoint
     CP TOKEN_TIME
-    JP Z,TimeFunction                   ; DATE$
+    JP Z,TimeFunction
     CP TOKEN_SPRITE
-    JP Z,SpriteStringFunction           ; DAY$
+    JP Z,SpriteStringFunction
     CP TOKEN_VDP
-    JP Z,VdpFunction                    ; MAXFILES and MAXRAM
+    JP Z,VdpFunction
     CP TOKEN_BASE
-    JP Z,BaseFunction                   ; HighMemory
+    JP Z,BaseFunction
     CP TOKEN_PLAY
     JP Z,PlayFunction
     CP TOKEN_DSKI
@@ -485,8 +496,9 @@
     RET
 .endproc
 
-;; Evaluates INPUT$ (INPUT's token and a dollar sign) and the functions whose tokens follow the statements' ($C6-$CA),
-;; then the rest through <FunctionTable>.
+;; Evaluates USR, INSTR, INKEY$, STRING$, INPUT$, CSRLIN and FN. Anything else must be an expression in parentheses.
+;;
+;; In: A = the token, HL = the text at it
 .proc EvaluateTokenOperand
     CP TOKEN_USR
     JP Z,CallUserRoutine
@@ -508,7 +520,7 @@
 ;;
 ;; In: HL = the text at the opening parenthesis
 ;; Out: HL = the text after the closing one, Accumulator = the value, ValueType = its type
-;; Errors: SN without either parenthesis
+;; Errors: Syntax error without either parenthesis
 ;; Also: PARCHK (GWBAS)
 .proc EvaluateParenthesized
     CALL EvaluateAfterParenthesis
@@ -521,10 +533,10 @@
 ;;
 ;; In: HL = the text at the minus
 ;; Out: HL = the text after the operand, Accumulator = the value
-;; Entry: RestoreText = pops HL and returns, where the functions return
+;; Entry: RestoreText = pops the text and returns, where the functions return
 ;; Also: DOMIN (GWBAS)
 .proc ApplyMinus
-    LD D,$7D                            ; below ^, above the rest
+    LD D,125                            ; below ^, above the rest
     CALL EvaluateExpression::NextOperand
     LD HL,[Scratch2]
     PUSH HL
@@ -577,10 +589,7 @@
     RET
 .endproc
 
-;; Reads a line number, or an &H or &O constant.
-;;
-;; <Initialize> reads the numbers of the command line's /F:, /M: and /S: switches through it, so they may be &H or &O
-;; constants (Init.asm). Line numbers in programs are read by <ReadLineNumber> itself.
+;; Reads a line number, or an `&H`, `&O` or `&B` constant.
 ;;
 ;; In: A = the first character, HL = the text at it
 ;; Out: DE = the number, HL = the text after it
@@ -590,11 +599,11 @@
     JP NZ,ReadLineNumber
 .endproc
 
-;; Reads an &H hexadecimal or &O (or plain &) octal constant into the <Accumulator> as an integer.
+;; Reads an `&H` hexadecimal, `&O` octal or `&B` binary constant into the <Accumulator> as an integer.
 ;;
 ;; In: HL = the text at the &
 ;; Out: HL = the text after the constant, DE = the value, Accumulator = the value
-;; Errors: OV for more than 4 hex digits or an octal value past 65535, SN for an 8 or 9 in an octal one
+;; Errors: Overflow for a value past 65535, Syntax error for another letter after the `&`
 ;; Also: OCTCNS (GWBAS)
 .proc ReadRadixConstant
     LD DE,0                             ; DE = the value
@@ -611,12 +620,12 @@
     JP NZ,SyntaxError                   ; a letter must follow the &
 .endproc
 
-;; Reads the digits of an &H constant.
+;; Reads the digits of a constant in base 2, 8 or 16, up to the first character that is not one.
 ;;
 ;; Continues at <FinishRadixConstant>.
 ;;
-;; In: HL = the text before the digit, DE = the value so far, B = the digits allowed, plus one
-;; Errors: OV for a fifth digit
+;; In: HL = the text before the digit, DE = the value so far, B = the bits of a digit, C = the base
+;; Errors: Overflow for a value past 65535
 ;; Also: LOPHEX (GWBAS)
 .proc ReadHexDigit
     INC HL
@@ -630,14 +639,14 @@
     JR C,AddDigit
     CP 'A'
     JR C,FinishRadixConstant
-    SUB 7
+    SUB 'A'-'9'-1                       ; the letters follow the digits
     AddDigit:
     SUB '0'
     CP C
     JR NC,FinishRadixConstant
     PUSH BC
     Loop:
-    ADD HL,HL                           ; three bits up
+    ADD HL,HL                           ; make room for the digit
     JP C,OverflowError
     DJNZ Loop
     POP BC
@@ -647,7 +656,7 @@
     JR ReadHexDigit
 .endproc
 
-;; Ends an &H or &O constant: the value becomes the <Accumulator>'s integer.
+;; Ends a constant in base 2, 8 or 16: the value becomes the <Accumulator>'s integer.
 ;;
 ;; In: HL = the value, DE = the text
 ;; Out: HL = the text, DE = the value, Accumulator = the value
@@ -661,9 +670,8 @@
 ;; Calls a built-in function through <FunctionTable>, first evaluating its arguments.
 ;;
 ;; `LEFT$`, `RIGHT$` and `MID$` get the string's descriptor and the byte argument on the stack, and the text pointer
-;; in DE, and read the rest themselves. The others get their one argument in the <Accumulator>, in single precision for the
-;; functions from SQR to ATN, and return through <ApplyMinus::RestoreText>. RND without an argument goes to
-;; <RandomWithoutArgument>.
+;; in DE, and read the rest themselves. The others get their one argument in the <Accumulator>, in double precision for
+;; the functions from SQR to ATN, and return through <ApplyMinus::RestoreText>.
 ;;
 ;; In: HL = the text at the $FF before the function's token
 ;; Out: HL = the text after the function, Accumulator = the value
@@ -703,7 +711,7 @@
     JR DispatchFunction::ThroughTable
 .endproc
 
-;; Evaluates a function's argument in parentheses, in single precision where needed, and calls it.
+;; Evaluates a function's argument in parentheses, in double precision where needed, and calls it.
 ;;
 ;; In: HL = the text at the parenthesis, the function's offset on the stack
 ;; Out: HL = the text after the function, Accumulator = the value
@@ -714,9 +722,9 @@
     LD A,L
     CP $0C                              ; SGN, INT and ABS take any type
     JR C,DispatchFunction
-    CP $1B                              ; SQR to ATN take singles
-    CALL HookMathFunction               ; past ATN
-    JR NC,DispatchFunction
+    CP $1B                              ; SQR to ATN take doubles
+    CALL HookMathFunction
+    JR NC,DispatchFunction              ; past ATN
     RST $28                             ; carry for anything but a double
     PUSH HL
     CALL C,CdblFunction
@@ -795,7 +803,7 @@
 ;; In: HL = the text at the NOT
 ;; Also: NOTER (GWBAS)
 .proc ApplyNot
-    LD D,$5A                            ; precedence 90: NOT A=B is NOT (A=B)
+    LD D,90                             ; below the relations' 100: NOT A=B is NOT (A=B)
     CALL EvaluateExpression::NextOperand
     CALL CintFunction
     LD A,L
@@ -827,13 +835,13 @@
     CALL CintFunction                   ; HL = the right operand
     POP AF
     POP DE                              ; DE = the left one
-    CP 'z'                              ; MOD
+    CP 122                              ; MOD
     JP Z,ModuloIntegers
-    CP '{'                              ; \
+    CP 123                              ; \
     JP Z,DivideToInteger
     LD BC,ReturnByte::ReturnWord        ; A and L become the result
     PUSH BC
-    CP 'F'                              ; OR?
+    CP 70                               ; OR?
     JR NZ,ApplyAnd
     LD A,E
     OR L
@@ -849,7 +857,7 @@
 ;; Out: A, L = the result
 ;; Also: NOTOR (GWBAS)
 .proc ApplyAnd
-    CP 'P'                              ; AND?
+    CP 80                               ; AND?
     JR NZ,ApplyXor
     LD A,E
     AND L
@@ -865,7 +873,7 @@
 ;; Out: A, L = the result
 ;; Also: NOTAND (GWBAS)
 .proc ApplyXor
-    CP '<'                              ; XOR?
+    CP 60                               ; XOR?
     JR NZ,ApplyEqv
     LD A,E
     XOR L
@@ -881,7 +889,7 @@
 ;; Out: A, L = the result
 ;; Also: NOTXOR (GWBAS)
 .proc ApplyEqv
-    CP '2'                              ; EQV?
+    CP 50                               ; EQV?
     JR NZ,ApplyImp
     LD A,E
     XOR L
@@ -912,7 +920,8 @@
 .endproc
 
 ;; Returns a size from 0 to 65535 as a single-precision number.
-;; In: HL, DE = the end and the start, carry = clear for <OR A>'s sake
+;;
+;; In: HL = the end, DE = the start
 ;; Out: Accumulator = HL - DE
 .proc ReturnDifference
     OR A
@@ -920,7 +929,7 @@
     JP UnsignedToSingle
 .endproc
 
-;; Returns LPOS: the printer's column, from 1.
+;; Returns LPOS: the printer's column, from 0.
 ;;
 ;; Out: Accumulator = the column, an integer
 ;; Also: LPOS (GWBAS)
@@ -929,10 +938,9 @@
     JR ReturnByte
 .endproc
 
-;; Returns POS: the cursor's column, from 1.
+;; Returns POS: the cursor's column, from 0.
 ;;
 ;; Out: Accumulator = the column, an integer
-;; Entry: ReturnColumn = returns A plus one
 ;; Also: POS (GWBAS)
 .proc PosFunction
     LD A,[ScreenColumn]
@@ -992,9 +1000,9 @@
 .proc FindUserRoutine
     RST $10                             ; GetNextCharacter
     LD BC,0                             ; USR alone is USR0
-    CP $1B                              ; a one-digit constant, $11 to $1A?
+    CP SMALL_INTEGER+10                 ; a digit?
     JR NC,FromOffset
-    CP $11
+    CP SMALL_INTEGER
     JR C,FromOffset
     RST $10                             ; GetNextCharacter
     LD A,[ConstantValue]                ; its value
@@ -1015,7 +1023,7 @@
 ;;
 ;; In: HL = the text at the USR token
 ;; Out: HL = the end of the statement
-;; Errors: SN without the equal sign
+;; Errors: Syntax error without the equal sign
 ;; Also: DEFUSR (GWBAS)
 .proc DefUsrStatement
     CALL FindUserRoutine                ; DE = the entry
@@ -1037,7 +1045,7 @@
 ;;
 ;; In: HL = the text after DEF, A = its first character
 ;; Out: HL = the end of the statement
-;; Errors: ID in direct mode, SN
+;; Errors: Illegal direct in direct mode, Syntax error
 ;; Also: DEF (GWBAS)
 .proc DefStatement
     CP TOKEN_USR                        ; DEF USR
@@ -1078,8 +1086,8 @@
 ;;
 ;; In: HL = the text at the FN token
 ;; Out: HL = the text after the call, Accumulator = the value, of the function's type
-;; Errors: UF for an undefined function, SN when the arguments and the parameters differ, FC when the
-;;   parameter block would reach 100 bytes
+;; Errors: Undefined user function, Syntax error when the arguments and the parameters differ, Illegal function call
+;;   when the parameter block would reach 100 bytes
 ;; Also: FNDOER (GWBAS)
 .proc CallUserFunction
     CALL ReadFunctionName               ; DE = the function's value
@@ -1131,7 +1139,7 @@
     CALL ConvertToType                  ; to the parameter's type
     LD C,4
     CALL CheckStackRoom                 ; room for 8 bytes
-    LD HL,$FFF8                         ; -8: the value goes on the stack
+    LD HL,-8 & $FFFF                    ; the value goes on the stack
     ADD HL,SP
     LD SP,HL
     CALL StoreNumberAtHl
@@ -1185,7 +1193,7 @@
     LD A,[NewParametersLength]
     LD C,A                              ; C = NewParameters's length
     ADD A,B
-    CP 'd'                              ; 100 bytes or more do not fit
+    CP 100                              ; 100 bytes or more do not fit
     JP NC,IllegalFunctionCall
     PUSH AF                             ; the new length
     LD A,L
@@ -1202,7 +1210,7 @@
 
 ;; Checks that the arguments and the parameters ended together, then evaluates the function.
 ;;
-;; In: Work2 = the argument list, Work3 = the parameter list
+;; In: Scratch2 = the argument list, Scratch3 = the parameter list
 ;; Also: FINASG (GWBAS)
 .proc FinishArguments
     LD HL,[Scratch2]
@@ -1267,7 +1275,7 @@
 
 ;; Restores the caller's parameter block from the stack, then converts the result to the function's type.
 ;;
-;; In: PreviousParameters = the saved block, the caller's text and the function's type above it on the stack
+;; In: ParameterChain = the saved block on the stack, with the caller's text and the function's type above it
 ;; Also: NOCPRS (GWBAS)
 .proc RestoreParameters
     LD HL,[ParameterChain]              ; the saved block
@@ -1300,7 +1308,7 @@
 ;;
 ;; In: A = the type
 ;; Out: Accumulator = the value, of that type
-;; Errors: TM for a string to a number or a number to a string, OV past the integer range
+;; Errors: Type mismatch for a string to a number or a number to a string, Overflow past the integer range
 ;; Keeps: HL
 ;; Also: DOCNVF (GWBAS)
 .proc ConvertToType
@@ -1336,10 +1344,10 @@
     RET
 .endproc
 
-;; Gives an ID error in direct mode.
+;; Gives an Illegal direct error in direct mode.
 ;;
 ;; Keeps: BC, DE, HL
-;; Errors: ID
+;; Errors: Illegal direct
 ;; Also: ERRDIR (GWBAS)
 .proc RejectDirectMode
     PUSH HL
@@ -1349,7 +1357,7 @@
     OR L
     POP HL
     RET NZ
-    LD E,ERROR_ILLEGAL_DIRECT           ; Illegal direct
+    LD E,ERROR_ILLEGAL_DIRECT
     JP ReportError
 .endproc
 
@@ -1357,7 +1365,7 @@
 ;;
 ;; In: HL = the text at the FN token
 ;; Out: DE = the function's value, HL = the text after the name, ValueType = its type
-;; Errors: SN without FN
+;; Errors: Syntax error without FN
 ;; Also: GETFNM (GWBAS)
 .proc ReadFunctionName
     RST $08                             ; CheckNextCharacter
@@ -1369,10 +1377,10 @@
     JP FindVariable::KeepDimFlag
 .endproc
 
-;; Runs `MID$` on the left of an assignment, the one function allowed there.
+;; Runs the statements that start with a function's token: `MID$` on the left of an assignment, STRIG and INTERVAL.
 ;;
 ;; In: A = the token less <TOKEN_END>, <TOKEN_FUNCTION> less <TOKEN_END> for a function, HL = the text at it
-;; Errors: SN for anything but `MID$`
+;; Errors: Syntax error for anything else
 .proc MidStatement
     CP TOKEN_FUNCTION-TOKEN_END         ; a function?
     JR NZ,NotStatement
@@ -1390,7 +1398,11 @@
     JP SyntaxError
 .endproc
 
-;; TODO WidthStatement
+;; Runs WIDTH: sets the width of the text screen's lines, up to 40, or up to 32 in screen 1, and clears the screen.
+;;
+;; In: HL = the text after WIDTH
+;; Out: HL = the text after the width
+;; Errors: Illegal function call for 0 or a width too large
 .proc WidthStatement
     CALL EvaluateByte
     CALL HookWidthStatement
@@ -1430,7 +1442,7 @@
 ;; Works out the column of the last 14-column print zone a line of a given width can start a comma's item in.
 ;;
 ;; In: A, E = the width
-;; Out: A = the width less its remainder by 14, less 14
+;; Out: LastCommaColumn, A = the width less its remainder by 14, less 14
 .proc FindLastZone
     SUB $0E                             ; the remainder by 14, less 14
     JR NC,FindLastZone
@@ -1447,7 +1459,7 @@
 ;; In: HL = the text, at the character before the expression's
 ;; Out: DE = the integer, HL = the text after it, A = D, zero = set if it is 0-255,
 ;;   negative = set if it is negative
-;; Errors: OV past the integer range, and the errors of <EvaluateExpression>
+;; Errors: Overflow past the integer range, and the errors of <EvaluateExpression>
 ;; Also: GETINT (GWBAS)
 .proc SkipAndEvaluateInteger
     RST $10                             ; GetNextCharacter
@@ -1458,7 +1470,7 @@
 ;; In: HL = the text at the expression
 ;; Out: DE = the integer, HL = the text after it, A = D, zero = set if it is 0-255,
 ;;   negative = set if it is negative
-;; Errors: OV past the integer range, and the errors of <EvaluateExpression>
+;; Errors: Overflow past the integer range, and the errors of <EvaluateExpression>
 ;; Also: GETIN2 (GWBAS)
 .proc EvaluateInteger
     CALL EvaluateExpression
@@ -1469,7 +1481,7 @@
 ;; In: Accumulator = the value, HL = the text
 ;; Out: DE = the integer, A = D, zero = set if it is 0-255, negative = set if it is negative
 ;; Keeps: HL
-;; Errors: OV past the integer range, TM for a string
+;; Errors: Overflow past the integer range, Type mismatch for a string
 ;; Also: INTFR2 (GWBAS)
 .proc ConvertToInteger
     PUSH HL
@@ -1486,7 +1498,6 @@
 ;; In: HL = the text, at the character before the expression's
 ;; Out: A, E = the byte, HL = the text after it, zero = set at the end of the statement
 ;; Errors: Illegal function call past 255
-;; Entry: EvaluateByte = HL at the expression's first character, ConvertToByte = the value is in the <Accumulator>
 .proc SkipAndEvaluateByte
     RST $10                             ; GetNextCharacter
 .endproc
@@ -1495,7 +1506,8 @@
 ;;
 ;; In: HL = the text at the expression
 ;; Out: A, E = the byte, HL = the text after it, zero = set at the end of the statement
-;; Errors: FC past 255 or negative, OV past the integer range, and the errors of <EvaluateExpression>
+;; Errors: Illegal function call past 255 or negative, Overflow past the integer range, and the errors of
+;;   <EvaluateExpression>
 ;; Also: GETBYT (GWBAS)
 .proc EvaluateByte
     CALL EvaluateExpression
@@ -1505,7 +1517,7 @@
 ;;
 ;; In: Accumulator = the value, HL = the text
 ;; Out: A, E = the byte, HL = the text, past any spaces, zero = set at the end of the statement
-;; Errors: FC past 255 or negative, OV past the integer range, TM for a string
+;; Errors: Illegal function call past 255 or negative, Overflow past the integer range, Type mismatch for a string
 ;; Also: CONINT (GWBAS)
 .proc ConvertToByte
     CALL ConvertToInteger
@@ -1516,35 +1528,6 @@
     RET
 .endproc
 
-;; MBASIC 5.21: LIST, DELETE, PEEK AND POKE, RENUM AND OPTION BASE
-;;
-;; The program-listing half of Microsoft's BINTRP, GW-BASIC's GWLIST.ASM with the PEEK, POKE, RENUM (RESEQ)
-;; and OPTION BASE code that GW-BASIC keeps at the end of GWMAIN.ASM. In order:
-;;
-;; - <LlistStatement> and <ListStatement> parse a line range (<ReadLineRange>) and print each line of it in
-;;   <ListLines>: the line number, then the line expanded by <ExpandLine> into <LineBuffer> and printed by
-;;   <PrintExpandedLine>.
-;; - <ExpandLine> is the detokenizer. It copies the crunched line into <LineBuffer>, spells out each reserved word by
-;;   searching the reserved word lists (<WordsA> on, in Tables.asm) for its token, and turns each embedded constant
-;;   back into text through <FormatNumber>, <FormatOctal> or <FormatHex> (<ExpandConstant>). <KeepText> remembers what
-;;   was stored last, so a space goes between a word and a name or number, but not between operators. EDIT
-;;   (Console.asm) uses it too.
-;; - <DeleteStatement> removes a range of lines, printing Ok first, through <RemoveText>, which closes the gap in the
-;;   text.
-;; - <PeekFunction> and <PokeStatement>, with <EvaluateAddress> and <ConvertToAddress>, which read an address from
-;;   -32768 to 65535.
-;; - <RenumStatement> renumbers lines (RESEQ), checking the new numbers, then fixes every line number in the program
-;;   with <ConvertLinesToPointers>. <ConvertLinesToPointers> and <ConvertLinesToPointers::ToNumbers> convert the
-;;   program's line number constants (<LINE_NUMBER>) to pointers (<LINE_POINTER>) and back, and print "Undefined line"
-;;   for a reference to a missing line; <RestoreLineNumbers> converts back if pointers exist.
-;; - <OptionStatement> sets OPTION BASE 0 or 1, before any array exists.
-;; - <PrintToConsole> and <PrintCharacterToConsole> print a message straight to the console, for the math package's
-;;   overflow message.
-;;
-;; Runs at $2084-$2486. The main entry points are <ListStatement>, <LlistStatement>, <DeleteStatement>,
-;; <RenumStatement>, <OptionStatement>, <PeekFunction> and <PokeStatement> from the dispatch tables, and <ExpandLine>,
-;; <PrintExpandedLine>, <RemoveText>, <ConvertLinesToPointers::ToNumbers>, <RestoreLineNumbers> and <ConvertToAddress>
-;; for other modules.
 ;; Runs LLIST, listing the program to the printer.
 ;;
 ;; Sets <PrinterOutput> to send the output to the printer, then lists as LIST does.
@@ -1556,7 +1539,10 @@
     LD [PrinterOutput],A
 .endproc
 
-;; TODO ListStatement
+;; Runs LIST: prints the program's lines in a range, then goes back to the prompt.
+;;
+;; In: HL = the text after LIST, zero = set at the end of the statement
+;; Errors: Syntax error
 .proc ListStatement
     CALL HookListStatement
     POP BC                              ; drop the return to NextStatement
@@ -1598,7 +1584,7 @@
     PUSH HL
     PUSH BC
     EX DE,HL                            ; HL = the line number
-    LD [DotLine],HL                     ; the current line for EDIT and LIST .
+    LD [DotLine],HL                     ; the line a period stands for
     CALL PrintInteger
     POP HL                              ; HL = the line's text
     LD A,[HL]
@@ -1618,8 +1604,7 @@
 
 ;; Prints the zero-terminated text at HL, as a line from <ExpandLine>.
 ;;
-;; A line feed is followed by a carriage return (<PrintWithNewLines>).
-;;
+
 ;; In: HL = the text
 ;; Out: HL = the zero at its end
 ;; Also: LISPRT (GWBAS)

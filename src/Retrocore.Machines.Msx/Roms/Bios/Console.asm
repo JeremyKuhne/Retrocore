@@ -635,7 +635,7 @@ EscapeCodes:
     Draw:
     LD [FunctionKeysHalf],A
 
-    ; Make the line in <LineWork>, first all spaces.
+    ; Make the line in LineWork, first all spaces.
     LD DE,LineWork
     PUSH DE
     LD B,$28

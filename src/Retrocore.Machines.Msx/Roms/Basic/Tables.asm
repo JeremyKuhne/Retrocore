@@ -17,7 +17,7 @@
 .endmacro
 
 ;; A reserved word: its letters after the first, the last with bit 7 set, then its token. A function's is its number
-;; less $80 (FUNCTION_ABS & $7F), which <Tokenize> stores after <TOKEN_FUNCTION>.
+;; less $80 (for ABS, <FUNCTION_ABS> & $7F), which <Tokenize> stores after <TOKEN_FUNCTION>.
 ;; Parameters: rest = the letters after the first, token = the token
 .macro ReservedWord rest, token
     .repeat .strlen(rest) - 1, index

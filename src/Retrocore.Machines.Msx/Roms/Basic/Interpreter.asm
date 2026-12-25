@@ -2,8 +2,8 @@
 
 ;; Looks up the stack for a FOR's entry.
 ;;
-;; An entry is, from its lowest address, the token of FOR, the loop variable's address, the text of the NEXT, the type
-;; and the sign of the step, the step, the limit, the FOR's line and the end of the FOR's text: 25 bytes.
+;; An entry is, from its lowest address, the token of FOR, the loop variable's address, the step's sign and the loop's
+;; type, the step, the limit, the FOR's line and the end of the FOR's text: 25 bytes.
 ;;
 ;; In: DE = the loop variable's address, or 0 for any FOR
 ;; Out: zero = set if there is one, HL = the byte after its variable's address, BC = 22, the bytes from there to the
@@ -44,7 +44,11 @@
     JR AtHl
 .endproc
 
-;; TODO InpFunction
+;; Runs INP: reads a port.
+;;
+;; In: Accumulator = the port
+;; Out: Accumulator = the byte, an integer
+;; Errors: Type mismatch, Overflow
 .proc InpFunction
     CALL ConvertToAddress
     LD B,H
@@ -67,14 +71,24 @@
     RET
 .endproc
 
-;; TODO OutStatement
+;; Runs OUT: writes a byte to a port.
+;;
+;; In: HL = the text after OUT
+;; Out: HL = the text after the byte
+;; Errors: Type mismatch, Overflow, Illegal function call, Syntax error
 .proc OutStatement
     CALL ReadPortAndByte
     OUT [C],A
     RET
 .endproc
 
-;; TODO WaitStatement
+;; Runs WAIT: reads a port until a bit of the mask is on, or off for the bits in the second mask if there is one.
+;;
+;; CTRL+STOP ends the wait.
+;;
+;; In: HL = the text after WAIT
+;; Out: HL = the text after the masks
+;; Errors: Type mismatch, Overflow, Illegal function call, Syntax error
 .proc WaitStatement
     CALL ReadPortAndByte
     PUSH BC
@@ -104,8 +118,8 @@
     CALL HookProgramEnd
 .endproc
 
-;; Ends a run that has gone past the program's last line, with a No RESUME error (19) if an ON ERROR handler
-;; is still running.
+;; Ends a run that has gone past the program's last line, with a No RESUME error if an ON ERROR handler is still
+;; running.
 ;; Also: PRGEND (GWBAS)
 .proc EndOfProgram
     LD HL,[CurrentLine]
@@ -117,22 +131,19 @@
     OR A
     LD E,ERROR_NO_RESUME                ; No RESUME
     JR NZ,ReportError
-
-    ; Nothing reaches this jump.
     Finish:
     JP FinishStop
 .endproc
 
 ;; Reports a Syntax error in a DATA statement against the DATA line (<DataLine>), not the line `READ` is on.
 ;;
-;; Remarks: `READ` in PrintInput.asm jumps here when the DATA item is wrong.
 ;; Also: DATSNE (GWBAS)
 .proc DataSyntaxError
     LD HL,[DataLine]
     LD [CurrentLine],HL                 ; report the error against the DATA line
 .endproc
 
-;; Reports a Syntax error (2) through <ReportError>.
+;; Reports a Syntax error.
 ;; Also: SNERR (GWBAS)
 .proc SyntaxError
     LD E,ERROR_SYNTAX
@@ -153,14 +164,14 @@
     .byte $01                           ; LD BC,nn: skips the next two bytes
 .endproc
 
-;; Reports a Duplicate Definition error (10) through <ReportError>.
+;; Reports a Redimensioned array error, for a DIM of an array that is there already.
 ;; Also: DDERR (GWBAS)
 .proc DuplicateDefinitionError
-    LD E,$0A
+    LD E,ERROR_REDIMENSIONED_ARRAY
     .byte $01                           ; LD BC,nn: skips the next two bytes
 .endproc
 
-;; Reports an Undefined user function error (18) through <ReportError>.
+;; Reports an Undefined user function error.
 ;; Also: UFERR (GWBAS)
 .proc UndefinedUserFunction
     LD E,ERROR_UNDEFINED_USER_FUNCTION
@@ -188,23 +199,20 @@
     .byte $01                           ; LD BC,nn: skips the next two bytes
 .endproc
 
-;; Reports a Type mismatch error (13) through <ReportError>.
+;; Reports a Type mismatch error.
 ;; Also: TMERR (GWBAS)
 .proc TypeMismatchError
     LD E,ERROR_TYPE_MISMATCH
 .endproc
 
 ;; Reports the error whose code is in E: hands it to the program's own error routine when one is set, and otherwise
-;; records its line for ERL, resets the stack and goes on in <<ReportOrTrap>>.
+;; records its line for ERL, resets the stack and goes on in <ReportOrTrap>.
 ;;
-;; An error in <ValFunction> leaves a zero after <ValFunction>'s string; <ReportError> puts the byte back
-;; (<ValAddress>, <ValCharacter>). TEXT, TELCOM, ADDRSS, SCHEDL and the menu catch errors by setting <CurrentLine>,
-;; which <ReportError> jumps to with E still the code; BASIC sets it too while CLOAD reads the tape and while EDIT
-;; runs. In a program, the line becomes the current line (<DotLine>) for <ListStatement> . and EDIT .
+;; An error in <ValFunction> leaves a zero after the string; the byte that was there is put back (<ValAddress>,
+;; <ValCharacter>). In a program, the line becomes the current line (<DotLine>) for LIST with a period.
 ;;
 ;; In: E = the error code
-;; Entry: HandlerReturn = skips <ValFunction>'s byte, <CurrentLine> and the setting of <ErrorLine> and DotLine,
-;;   RestoreStack = resets the stack and goes on at BC instead of <ReportOrTrap>
+;; Entry: HandlerReturn = skips VAL's byte and the setting of <ErrorLine> and <DotLine>
 .proc ReportError
     CALL HookError
     XOR A
@@ -229,11 +237,13 @@
 
     ;; Also: ERRESM (GWBAS)
     HandlerReturn:
-    LD BC,ReportOrTrap                  ; where ReportError::RestoreStack goes on
+    LD BC,ReportOrTrap                  ; where RestoreStack goes on
     JR WarmStart::RestoreStack
 .endproc
 
-;; Goes to the prompt with the stack as at the last statement's start, for the break keys and <InitializeScreen>.
+;; Goes to the prompt with the stack as at the last statement's start.
+;;
+;; Entry: RestoreStack = resets the stack and goes on at BC
 .proc WarmStart
     LD BC,ShowReady
     RestoreStack:
@@ -246,8 +256,8 @@
 ;;
 ;; Remarks: Entered on the stack that <SetStack> has reset. A handler takes the error unless one is running already
 ;; (<InErrorHandler>), when the error is fatal. Otherwise the message is found in <ErrorMessages> by counting its zero
-;; bytes: codes 1 to 30 are the general errors, codes 50 to 67 the disk errors, which follow them in the table, and
-;; any other code is Unprintable error (21).
+;; bytes: codes 1 to 25 are the general errors, codes 50 to 59 the file errors, which follow them in the table, and
+;; any other code is Unprintable error.
 ;;
 ;; In: E = the error code
 ;; Also: ERRMOR (GWBAS)
@@ -293,7 +303,7 @@
     LD A,E
     CP ERROR_FILE_NOT_OPEN+1            ; past the last code
     JR NC,Unprintable
-    CP ERROR_FIELD_OVERFLOW             ; a disk error
+    CP ERROR_FIELD_OVERFLOW             ; a file error
     JR NC,DiskMessage
     CP ERROR_LINE_BUFFER_OVERFLOW+1     ; a general error
     JR C,NextMessage
@@ -325,15 +335,14 @@
 
 ;; Prints the message at HL, then " in " and the error's line unless in direct mode, then Ok.
 ;;
-;; Remarks: The error's line number is on the stack's top. A message that starts with a question mark is a gap in
-;; <ErrorMessages>, printed as Unprintable error instead. Line $FFFE marks an error during <Initialize>: BASIC then
-;; returns to CP/M through <ExitToCpm>.
+;; A message that starts with a question mark stands for a gap, and is printed as Unprintable error instead;
+;; <ErrorMessages> has none.
 ;;
-;; In: HL = the message
+;; In: HL = the message, the stack = the error's line number
 ;; Also: ERRFIN (GWBAS)
 .proc ReportMessage
     LD A,[HL]
-    CP '?'                              ; a gap in ErrorMessages
+    CP '?'                              ; a gap
     JR NZ,Ring
     POP HL
     LD HL,ErrorMessages
@@ -359,17 +368,13 @@
     POP BC
 .endproc
 
-;; Finishes any printer and file output, prints Ok and enters <CommandLoop>, editing the line of a Syntax error.
-;;
-;; Remarks: The CALL that prints Ok is CALL $0000, a CP/M warm boot, until <LayOutMemory> stores <PrintText>'s address
-;;   in <ReadyForCommand::PrintOkCall>. After a Syntax error in a program line, <EditErrorLine> starts EDIT on that
-;;   line.
+;; Goes back to a text screen, finishes any printer and file output, prints Ok and enters <CommandLoop>.
 ;; Also: READY (GWBAS)
 .proc ReadyForCommand
-    CALL Bios::TextScreen               ; finish any line on the printer
-    CALL FinishPrinter
-    CALL CloseProgramFile
-    CALL HookReady                      ; finish any file output
+    CALL Bios::TextScreen
+    CALL FinishPrinter                  ; finish any line on the printer
+    CALL CloseProgramFile               ; and any file a program is loaded from
+    CALL HookReady
     CALL StartNewLine                   ; start a new line if needed
     LD HL,ReadyMessage                  ; "Ok"
     CALL PrintText
@@ -381,9 +386,9 @@
 ;; Also: MAIN (GWBAS)
 .proc CommandLoop
     CALL HookMainLoop
-    LD HL,$FFFF
+    LD HL,$FFFF                         ; line $FFFF is direct mode
     LD [CurrentLine],HL
-    LD HL,DirectEnd                     ; line $FFFF is direct mode
+    LD HL,DirectEnd
     LD [SavedText],HL
     LD A,[AutoFlag]
     OR A
@@ -421,7 +426,8 @@
     CALL Bios::IsFileOutput             ; zero when no file is being loaded
     JP Z,SyntaxError
 
-    ;; Of AUTO.
+
+    ; Skip the mark AUTO printed after the number: a `*` or a space.
     SkipMark:
     CALL SkipTrailingSpace
     LD A,[AutoFlag]
@@ -563,10 +569,10 @@
 .proc FinishProgramChange
     POP DE
     CALL LinkFromLine
-    LD HL,[CurrentFile]                 ; keep the file a LoadStatement is reading
+    LD HL,[CurrentFile]                 ; keep the file a program is loaded from
     LD [Scratch2],HL
-    CALL ResetProgramState
-    CALL HookLineChanged                ; clear the variables
+    CALL ResetProgramState              ; clear the variables
+    CALL HookLineChanged
     LD HL,[Scratch2]
     LD [CurrentFile],HL
     JP CommandLoop
@@ -642,7 +648,7 @@
     RST $08                             ; a dash must follow
     .byte TOKEN_MINUS
     ToLastLine:
-    LD DE,-6 & $FFFF
+    LD DE,65530                         ; past the highest line number
     CALL NZ,ReadLineOrDot               ; DE = the last line number
     JP NZ,SyntaxError
 
@@ -700,16 +706,13 @@
 
 ;; Crunches the line at HL into <CrunchBuffer>: reserved words become tokens and numbers binary constants.
 ;;
-;; Remarks: Strings, and the rest of a DATA statement or of a remark, are copied as typed. A number is a line number
+;; Remarks: Strings, and the rest of a DATA statement or of a remark, are copied as typed. Elsewhere, characters from
+;; 128 on and the graphic characters, which are a 1 and a letter, are left out. A number is a line number
 ;; after a word in <StoreToken::LineNumberTokens> (<NumberKind> = 1), stored as token $0E and two bytes, and otherwise
 ;; a constant: tokens $11 to $1A for 0 to 9, $0F and a byte for 10 to 255, then $1C, $1D and $1F with 2, 4 and 8 bytes
 ;; for other integers, single and double precision. Digits in a variable's name (<NumberKind> = $FF) stay digits.
 ;;
-;; GO TO and GO SUB may have spaces after GO. GO and a space are matched first (<MatchWord::GoSpace>), then
-;; <GetNextCharacter> steps over the next character and any spaces after it. So GO SUB with one space matches UB
-;; (<MatchWord::UbSuffix>), while GO TO with one space is left to its own entry in <ReservedWordIndex> (O TO). With
-;; more spaces, GO TO matches TO (<MatchWord::ToWord>), but that jump lands on the load of GOSUB's token: as
-;; assembled, GO TO with two or more spaces crunches as GOSUB.
+;; GO TO with one space is a word of its own in <ReservedWordIndex>; no other word has a space.
 ;;
 ;; In: HL = the line, ending in a zero byte
 ;; Out: CrunchBuffer = the crunched line and three zero bytes, HL = <CrunchBuffer>-1, BC = the line's length in the
@@ -721,7 +724,7 @@
     LD [NumberKind],A                   ; numbers are constants
     LD [KeepText],A                     ; crunch words
     CALL HookCrunch
-    LD BC,Bios::WritePrimarySlots       ; BC = the room left, less the three zeros
+    LD BC,320-5                         ; BC = the room left, less five bytes
     LD DE,CrunchBuffer
 
     ;; Also: KLOOP (GWBAS)
@@ -763,7 +766,7 @@
     StoreAndTestColon:
     INC HL
     PUSH AF
-    CP 1
+    CP 1                                ; the first byte of a graphic character: unless the line ends after it
     JR NZ,Store
     LD A,[HL]
     AND A
@@ -816,10 +819,10 @@
     Crunch:
     INC HL
     OR A
-    JP M,NextTextByte
+    JP M,NextTextByte                   ; leave out a character from 128 on
     CP 1
     JR NZ,NotGraphic
-    LD A,[HL]
+    LD A,[HL]                           ; and a graphic character, both bytes
     AND A
     JR Z,EndOfLine
     INC HL
@@ -909,10 +912,7 @@
 
 ;; Stores the token in A for <Tokenize>, setting <NumberKind> by whether a line number may follow it.
 ;;
-;; Remarks: ELSE is stored after a colon, WHILE with a plus after it (so a number after WHILE isn't taken for
-;; a signed constant), and an apostrophe as a colon, REM and the apostrophe, with the rest of the line as typed.
-;; A & starts an octal or hexadecimal constant (&O, &H), stored as token $0B or $0C and two bytes.
-;;
+
 ;; In: A = the token, HL = the text after the word; the room left and <CrunchBuffer>'s pointer are on the stack
 ;; Entry: CheckLineToken = HL at the word's last character, StoreWithMode = with A = <NumberKind>'s new value and the
 ;;   character pushed
@@ -958,6 +958,12 @@
 .endproc
 
 ;; Stores a word's token, with the forms of ELSE, CALL, `_` and the apostrophe.
+;;
+;; ELSE is stored after a colon, and an apostrophe as a colon, REM and the apostrophe, with the rest of the line as
+;; typed.
+;;
+;; In: A = the token or character, HL = the text at the word's last character; the room left and <CrunchBuffer>'s
+;;   pointer are on the stack
 .proc StoreWord
     POP BC
     POP DE
@@ -966,8 +972,8 @@
     CALL Z,StoreColon                   ; a colon before ELSE
     POP AF
 
-    ; CALL and `_` keep the name after them in capitals, up to a colon or a parenthesis. The characters below 0 are left
-    ; out, but for spaces.
+    ; CALL and `_` keep the name after them in capitals, up to a colon or a parenthesis. The characters below the digits
+    ; are left out, but for spaces.
     CP TOKEN_CALL
     JR Z,StoreNameCharacter
     CP '_'
@@ -1031,7 +1037,7 @@
     POP DE
     JP M,Tokenize::StoreAndTestColon    ; a digit in a name
     JR Z,StoreNumber
-    CP '.'                              ; LIST . and EDIT .
+    CP '.'                              ; LIST and a period
     StoreCharacter:
     JP Z,Tokenize::StoreAndTestColon
     LD A,LINE_NUMBER                    ; the line number token
@@ -1091,7 +1097,7 @@
     TypedConstant:
     PUSH AF                             ; A = ValueType, the bytes to copy
     RRCA
-    ADD A,$1B                           ; $1C, $1D or $1F for 2, 4 or 8 bytes
+    ADD A,INTEGER_CONSTANT-1            ; $1C, $1D or $1F for 2, 4 or 8 bytes
     CALL StoreCrunchByte
     LD HL,Accumulator
     LD A,[ValueType]
@@ -1137,7 +1143,9 @@
     JP StoreUnlisted::AfterName
 .endproc
 
-;; Stores the character or token in A, or for & an octal or hexadecimal constant (<StoreToken> goes on here).
+;; Stores the character or token in A, or for & an octal or hexadecimal constant (<StoreWord> goes on here).
+;;
+;; `&O` and `&H` are stored as token $0B or $0C and two bytes.
 ;;
 ;; In: A = the character or token, HL = the text at it, DE = <CrunchBuffer>'s pointer, BC = the room left
 ;; Also: NTSNGT (GWBAS)
@@ -1174,7 +1182,7 @@
 ;;
 ;; In: DE = where it goes in <CrunchBuffer>, BC = the room left
 ;; Out: DE = after it, BC = the room left
-;; Errors: Line buffer overflow (23) when <CrunchBuffer> is full
+;; Errors: Line buffer overflow when <CrunchBuffer> is full
 ;; Keeps: HL
 ;; Also: KRNSVC (GWBAS)
 .proc StoreColon
@@ -1185,7 +1193,7 @@
 ;;
 ;; In: A = the byte, DE = where it goes in <CrunchBuffer>, BC = the room left
 ;; Out: DE = after it, BC = the room left
-;; Errors: Line buffer overflow (23) when <CrunchBuffer> is full
+;; Errors: Line buffer overflow when <CrunchBuffer> is full
 ;; Keeps: HL
 ;; Also: KRNSAV (GWBAS)
 .proc StoreCrunchByte
@@ -1197,7 +1205,7 @@
     RET NZ
 .endproc
 
-;; Reports a Line buffer overflow error (23) through <ReportError>.
+;; Reports a Line buffer overflow error.
 ;; Also: LBOERR (GWBAS)
 .proc LineBufferOverflow
     LD E,ERROR_LINE_BUFFER_OVERFLOW
@@ -1205,11 +1213,14 @@
 .endproc
 
 ;; Goes on with a word that is not reserved.
+;;
+;; In: A = 0
+;; Out: A = 0
 .proc LeaveWord
     CALL HookCrunchName
 .endproc
 
-;; Copies a variable's name into <CrunchBuffer> in uppercase, setting <NumberKind> so that digits in it stay digits.
+;; Stores a name's first letter in uppercase, setting <NumberKind> so that digits in the name stay digits.
 ;;
 ;; Remarks: The stack holds the text after the name's first letter, then the room left and <CrunchBuffer>'s pointer.
 ;;
@@ -1275,46 +1286,17 @@
     RET
 .endproc
 
-;; MBASIC 5.21: STATEMENTS: FOR, THE STATEMENT LOOP, READING THE TEXT, AND THE CONTROL STATEMENTS
+;; Runs FOR: assigns the start value, drops a loop left by this same FOR, and pushes a FOR entry.
 ;;
-;; The heart of the interpreter's statement loop and the statements that steer it, in the order of GW-BASIC's
-;; GWMAIN.ASM from FOR to IF (MBASIC's BINTRP). In order:
-;;
-;; - <ForStatement> builds a FOR entry on the stack, then scans ahead to the matching NEXT (<FindNext>) and runs it at
-;;   once (<NextLoopStatement::FromFor>), so a loop whose start is already past its limit never runs its body.
-;;   <ContinueFor> is where NEXT comes back to put the FOR token on again and fall into <NextStatement>.
-;; - <NextStatement> runs the program a statement at a time: it calls the console status routine
-;;   (<NextStatement::StatusCall>, patched by Init.asm) to check for CTRL+STOP and STOP, saves <SavedText>
-;;   and <SavedStack>, and moves to the next line at a line's end (tracing its number in brackets under TRON), and
-;;   falls into <ExecuteStatement>, which pushes <NextStatement> as every statement's return address and dispatches
-;;   the statement's token through <StatementTable> (Tables.asm). Other characters start an implied LET; tokens past
-;;   the statements go to `MID$` assignment (Evaluator.asm).
-;; - <GetNextCharacter> fetches the next character of the program text, skipping blanks and expanding the constants
-;;   <Tokenize> embeds in a line: <ConstantToken>, <ConstantType>, <ConstantValue> and <ConstantText> hold the last one,
-;;   and <LoadConstant> moves it into the floating accumulator.
-;; - DEFSTR, DEFINT, DEFSNG and DEFDBL fill <DefaultTypes> through <DefineRange>. <ReadIndex> and <EvaluateIndex> read
-;;   a non-negative integer, and <IllegalFunctionCall> is the Illegal function call error.
-;; - <ReadLineOrDot>, <ReadLineNumber> and <ReadLineNumber::ReadEmbeddedLine> read a line number, taking the embedded
-;;   line-number and line-pointer constants.
-;; - RUN, GOSUB, GOTO (<GotoLine> finds the line and changes its number in the text into a pointer), RETURN, DATA and
-;;   REM (which skip to the end of the statement or line), LET (with <AssignValue> and <AssignValue::CompareTypes>,
-;;   which INPUT and `READ` share), ON ERROR GOTO and ON ... GOTO/GOSUB, RESUME, ERROR, AUTO, and IF with its ELSE
-;;   search (<SkipToElse>).
-;;
-;; Runs at $11BF-$1693. The main entry points are <NextStatement>, <ExecuteStatement>, <GetNextCharacter>,
-;; <ReadLineNumber> and the statement handlers in <StatementTable>.
-;; Runs FOR: assigns the start value, drops a loop left by this same FOR, pushes a FOR entry and runs its NEXT.
-;;
-;; The start value is converted to the loop variable's type and kept in <ForStart>. An entry already on the stack for
-;; the same variable is dropped, with everything above it, only when it was made by this same FOR statement (its
-;; end-of-statement pointer equals <ForEnd>). The new entry holds, from the top: the FOR token, the loop variable's
-;; address, the text pointer at the NEXT, the loop type (B, negative for integer) and step sign (C), the step, the
-;; limit, the FOR's line number and the text pointer after the FOR statement. Integer loops keep two-byte step and
-;; limit values; strings and double precision give a TM error. FOR then scans ahead to the matching NEXT (an FN error
-;; if there is none) and jumps to <NextLoopStatement::FromFor>, which tests the loop before its first pass.
+;; An entry already on the stack for the same variable is dropped, with everything above it, only when it was made by
+;; this same FOR statement (its text pointer equals <ForEnd>). The new entry holds, from its lowest address: the FOR
+;; token, the loop variable's address, the step's sign and the loop's type (negative for integer), the step, the
+;; limit, the FOR's line number and the text pointer after the FOR statement. The step and the limit take 16 bytes in
+;; all: 8 each in double precision, 4 after 8 bytes of padding in single, and 2 after 12 for integers. The body always
+;; runs once: NEXT makes the test.
 ;;
 ;; In: HL = the text, at the loop variable
-;; Errors: SN, TM, FN, OM
+;; Errors: Syntax error, Type mismatch for a string variable, Out of memory
 .proc ForStatement
     LD A,$64                            ; 100: subscripted variables are not allowed
     LD [SubscriptFlag],A
@@ -1353,7 +1335,7 @@
     RoomNeeded:
     POP DE
     EX DE,HL
-    LD C,$0C                            ; room for 16 bytes
+    LD C,$0C                            ; room for 24 bytes
     CALL CheckStackRoom
     PUSH HL
     LD HL,[ForEnd]
@@ -1388,7 +1370,7 @@
 .proc PushDoubleLimit
     CALL CdblFunction
     POP DE
-    LD HL,$FFF8                         ; room for the limit
+    LD HL,-8 & $FFFF                         ; room for the limit
     ADD HL,SP
     LD SP,HL
     PUSH DE
@@ -1403,13 +1385,13 @@
     CALL EvaluateExpression             ; the step
     PUSH HL
     CALL CdblFunction
-    CALL GetFloatSign                   ; GetFloatSign
+    CALL GetFloatSign
     LD DE,Accumulator
     POP HL
     HaveStep:
     LD B,H
     LD C,L
-    LD HL,$FFF8                         ; room for the step
+    LD HL,-8 & $FFFF                         ; room for the step
     ADD HL,SP
     LD SP,HL
     PUSH AF
@@ -1441,7 +1423,7 @@
     CALL GetFloatSign                   ; A = the sign of the step
 .endproc
 
-;; Finishes the FOR entry: the step, the type and sign word, the NEXT's text pointer, the variable and the token.
+;; Finishes the FOR entry: the step, the type and sign word, and the variable.
 ;; Also: STPSGN (GWBAS)
 .proc FinishFor
     POP HL                              ; HL = the text
@@ -1461,7 +1443,7 @@
     RST $28                             ; negative for an integer loop
     LD B,A
     PUSH BC                             ; stack the type and sign
-    PUSH HL                             ; stack the NEXT's text pointer
+    PUSH HL                             ; HL stays the text
     LD HL,[Scratch]
     EX [SP],HL                          ; stack the loop variable's address
 .endproc

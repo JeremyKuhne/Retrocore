@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; Runs the next statement: first any ON COM, ON KEY or ON TIME$ trap that is due and BREAK or pause, then the
+;; Runs the next statement: first checks CTRL+STOP and STOP and runs the routine of an event that waits, then takes the
 ;; statement after a colon, or the next line.
 ;;
 ;; In: HL = the text after the last statement
@@ -8,9 +8,9 @@
     CALL HookNewStatement
     LD [SavedStack],SP
     CALL Bios::CheckBreak
-    LD A,[EventsWaiting]                ; nonzero: a function key or the clock has an event
+    LD A,[EventsWaiting]                ; nonzero: an event waits for its routine
     OR A
-    CALL NZ,RunWaitingTrap              ; serve them
+    CALL NZ,RunWaitingTrap
     AfterEvents:
     EI
     LD [SavedText],HL                   ; where CONT and errors find the statement
@@ -119,9 +119,9 @@
     JR NC,ClassifyCharacter
     OR A
     RET Z                               ; the end of the line
-    CP OCTAL_CONSTANT                   ; OCTAL_CONSTANT: below it, tabs and line feeds
+    CP OCTAL_CONSTANT                   ; below it, tabs and line feeds
     JR C,SkipLayout
-    CP CONSTANT_REREAD                  ; CONSTANT_REREAD: rescanning a constant already read
+    CP CONSTANT_REREAD                  ; rescanning a constant already read
     JR NZ,ReadConstant
     LD A,[ConstantToken]                ; the constant's token again
     OR A                                ; neither zero nor carry
@@ -131,12 +131,12 @@
 ;; Reads the embedded constant whose token is in A, or passes over one (<CONSTANT_SCANNED>) already read.
 ;; Also: NTRSCC (GWBAS)
 .proc ReadConstant
-    CP CONSTANT_SCANNED                 ; CONSTANT_SCANNED: go past the constant
+    CP CONSTANT_SCANNED                 ; go past the constant
     JR Z,ResumeText
     PUSH AF                             ; keep the token to return
     INC HL                              ; HL = the constant's value
     LD [ConstantToken],A
-    SUB INTEGER_CONSTANT                ; INTEGER_CONSTANT and above: integer, single and double constants
+    SUB INTEGER_CONSTANT                ; and above: integer, single and double constants
     JR NC,SaveEmbedded
     SUB (SMALL_INTEGER-INTEGER_CONSTANT) & $FF ; the digits 0 to 9, in the token
     JR NC,SmallInteger
@@ -235,10 +235,10 @@
 ConstantStandIn:
     .byte CONSTANT_REREAD, CONSTANT_SCANNED
 
-;; Moves the constant last read by <GetNextCharacter> into the <Accumulator>, a line number or pointer as a single-precision
-;; line number.
+;; Moves the constant last read by <GetNextCharacter> into the <Accumulator>, a line number or pointer as a line
+;; number in single precision.
 ;;
-;; Out: ValueType = the constant's type, Accumulator = the value in the <Accumulator> (<AccumulatorDoubleLow> for a double)
+;; Out: ValueType = the constant's type, Accumulator = the value
 ;; Also: CONFC1 (GWBAS)
 .proc LoadConstant
     LD A,[ConstantToken]
@@ -272,32 +272,44 @@ ConstantStandIn:
     LD [Accumulator+2],HL
 .endproc
 
-;; Moves a double-precision constant from <ConstantValue> into the <Accumulator>.
+;; Moves a constant of any type from <ConstantValue> into the <Accumulator>.
 ;; Also: CONFDB (GWBAS)
 .proc MoveDouble
     LD HL,ConstantValue
     JP LoadNumber
 .endproc
 
-;; TODO DefstrStatement
+;; Runs DEFSTR: makes variables that start with the letters listed strings.
+;;
+;; In: HL = the text, at the first letter
+;; Errors: Syntax error
 .proc DefstrStatement
     LD E,3                              ; 3 = string
     .byte $01                           ; LD BC,nn: skips the next two bytes
 .endproc
 
-;; TODO DefintStatement
+;; Runs DEFINT: makes variables that start with the letters listed integers.
+;;
+;; In: HL = the text, at the first letter
+;; Errors: Syntax error
 .proc DefintStatement
     LD E,2                              ; 2 = integer
     .byte $01                           ; LD BC,nn: skips the next two bytes
 .endproc
 
-;; TODO DefsngStatement
+;; Runs DEFSNG: makes variables that start with the letters listed single precision.
+;;
+;; In: HL = the text, at the first letter
+;; Errors: Syntax error
 .proc DefsngStatement
     LD E,4                              ; 4 = single precision
     .byte $01                           ; LD BC,nn: skips the next two bytes
 .endproc
 
-;; TODO DefdblStatement
+;; Runs DEFDBL: makes variables that start with the letters listed double precision.
+;;
+;; In: HL = the text, at the first letter
+;; Errors: Syntax error
 .proc DefdblStatement
     LD E,8                              ; 8 = double precision
 .endproc
@@ -305,7 +317,7 @@ ConstantStandIn:
 ;; Sets the default type of each letter or letter range in the list to the type code in E.
 ;;
 ;; In: E = the type code (2 integer, 3 string, 4 single, 8 double), HL = the text, at the first letter
-;; Errors: SN
+;; Errors: Syntax error
 ;; Also: DEFCON (GWBAS)
 .proc DefineRange
     CALL IsTextLetter                   ; carry when not a letter
@@ -358,7 +370,7 @@ ConstantStandIn:
 ;;
 ;; In: HL = the text, just before the expression
 ;; Out: DE = the integer, HL = the text after it
-;; Errors: FC, and the expression's errors
+;; Errors: Illegal function call, and the expression's errors
 ;; Also: INTIDX (GWBAS)
 .proc ReadIndex
     RST $10                             ; GetNextCharacter
@@ -368,14 +380,14 @@ ConstantStandIn:
 ;;
 ;; In: HL = the text, at the expression
 ;; Out: DE = the integer, HL = the text after it
-;; Errors: FC, and the expression's errors
+;; Errors: Illegal function call, and the expression's errors
 ;; Also: INTID2 (GWBAS)
 .proc EvaluateIndex
     CALL EvaluateInteger                ; DE = the integer, negative for a negative one
     RET P
 .endproc
 
-;; Reports an FC (Illegal function call) error.
+;; Reports an Illegal function call error.
 ;; Also: FCERR (GWBAS)
 .proc IllegalFunctionCall
     LD E,ERROR_ILLEGAL_FUNCTION_CALL
@@ -404,8 +416,7 @@ ConstantStandIn:
 ;; In: HL = the text, at the line number
 ;; Out: DE = the line number, or the address less one for <LINE_POINTER>, HL = the text after it,
 ;;   A = that character, zero = set for the end of the statement
-;; Entry: ReadEmbeddedLine = starts at the character after HL, TakeConstant = takes the embedded line number in
-;;   <ConstantValue>
+;; Entry: ReadEmbeddedLine = starts at the character after HL, ReadDigits = reads digits only
 ;; Also: LINGET (GWBAS)
 .proc ReadLineNumber
     DEC HL
@@ -413,9 +424,9 @@ ConstantStandIn:
     ;; Also: LINGT2 (GWBAS)
     ReadEmbeddedLine:
     RST $10                             ; GetNextCharacter
-    CP LINE_NUMBER                      ; LINE_NUMBER: an embedded line number
+    CP LINE_NUMBER                      ; an embedded line number
     JR Z,Embedded
-    CP LINE_POINTER                     ; LINE_POINTER: a line already converted to a pointer
+    CP LINE_POINTER                     ; a line already converted to a pointer
     Embedded:
     LD DE,[ConstantValue]
     JP Z,GetNextCharacter               ; a constant: fetch the character after it
@@ -464,7 +475,7 @@ ConstantStandIn:
 ;; In: A = the character after RUN, zero = set for the end of the statement, HL = the text at it
 .proc RunStatement
     JP Z,ResetProgramState              ; no argument, run from the start
-    CP LINE_NUMBER                      ; LINE_NUMBER: a line number
+    CP LINE_NUMBER                      ; a line number
     JR Z,ClearAndGoto
     CP LINE_POINTER
     JP NZ,RunFile                       ; a file name
@@ -480,10 +491,11 @@ ConstantStandIn:
 
 ;; Runs GOSUB: pushes a GOSUB entry with the text pointer and line number, then goes to the line.
 ;;
-;; The entry is the GOSUB token, the line number of the GOSUB and the text pointer after its line number.
+;; The entry is, from its lowest address, the GOSUB token, a zero word (or the event's trap, <GosubTrap>), the line
+;; number of the GOSUB and the text pointer after its line number.
 ;;
 ;; In: HL = the text, at the line number
-;; Errors: SN, UL, OM
+;; Errors: Syntax error, Undefined line number, Out of memory
 .proc GosubStatement
     LD C,3                              ; room for 6 bytes
     CALL CheckStackRoom
@@ -503,18 +515,18 @@ ConstantStandIn:
     JR GotoLine
 .endproc
 
-;; Makes the GOSUB of an ON COM (or MDM), ON KEY or ON TIME$ trap: stacks its entry with the trap's in place of
-;; GOSUB's zero word, and runs the trap's line.
+;; Makes the GOSUB of an event: stacks an entry with the event's trap (<KeyTraps>) in place of GOSUB's zero word, and runs
+;; the routine's line.
 ;;
 ;; RETURN turns the trap back on from the word (<TrapResume>).
 ;;
-;; In: HL = the text after the statement it interrupts, DE = the trap's line, BC = the trap's entry
+;; In: HL = the text after the statement it interrupts, DE = the routine's line, BC = the event's trap
 .proc GosubTrap
     PUSH HL
     PUSH HL
     LD HL,[CurrentLine]
     EX [SP],HL                          ; stack the line it interrupted
-    PUSH BC                             ; the trap's entry
+    PUSH BC                             ; the event's trap
     LD A,TOKEN_GOSUB
     PUSH AF
     INC SP                              ; only the token's byte
@@ -534,7 +546,7 @@ ConstantStandIn:
 ;; Runs GOTO: reads a line number and continues the program at that line.
 ;;
 ;; In: HL = the text, at the line number
-;; Errors: SN, UL
+;; Errors: Syntax error, Undefined line number
 .proc GotoStatement
     CALL ReadLineNumber
 .endproc
@@ -547,14 +559,14 @@ ConstantStandIn:
 ;; In: DE = the line number, or the line's address less one for <LINE_POINTER>, ConstantToken = the constant's token,
 ;;   HL = the text after it
 ;; Out: HL = the line, just before its link, for <NextStatement>
-;; Errors: SN, UL
+;; Errors: Syntax error, Undefined line number
 ;; Also: GOTO2 (GWBAS)
 .proc GotoLine
     LD A,[ConstantToken]                ; what ReadLineNumber read
-    CP LINE_POINTER                     ; LINE_POINTER: DE is the address less one
+    CP LINE_POINTER                     ; DE is the address less one
     EX DE,HL
     RET Z                               ; go straight on there
-    CP LINE_NUMBER                      ; LINE_NUMBER: the only other choice
+    CP LINE_NUMBER                      ; the only other choice
     JP NZ,SyntaxError
     EX DE,HL
     PUSH HL
@@ -579,17 +591,22 @@ ConstantStandIn:
     RET
 .endproc
 
-;; Reports a UL (Undefined line number) error.
+;; Reports an Undefined line number error.
 ;; Also: USERR (GWBAS)
 .proc UndefinedLine
     LD E,ERROR_UNDEFINED_LINE
     JP ReportError
 .endproc
 
-;; TODO ReturnStatement
+;; Runs RETURN: goes back to the statement after the last GOSUB, or to a line, ending the FOR loops started since.
+;;
+;; An event's trap is turned on again (<TrapResume>).
+;;
+;; In: HL = the text after RETURN
+;; Errors: RETURN without GOSUB, Syntax error, Undefined line number
 .proc ReturnStatement
     CALL HookReturnStatement
-    LD [Scratch],HL                     ; RETURN takes no argument
+    LD [Scratch],HL
     LD D,$FF                            ; a variable no FOR entry matches
     CALL FindFor                        ; past all the FOR entries
     CP TOKEN_GOSUB
@@ -600,22 +617,22 @@ ConstantStandIn:
     LD [SavedStack],HL
     LD E,ERROR_RETURN_WITHOUT_GOSUB
     JP NZ,ReportError                   ; no GOSUB is active
-    POP HL                              ; HL = the line of the GOSUB
+    POP HL                              ; HL = the event's trap, 0 for a GOSUB
     LD A,H
     OR L
     JR Z,HaveReturn
     LD A,[HL]
-    AND $01
+    AND $01                             ; the event is on
     CALL NZ,TrapResume                  ; turn the trap back on
     HaveReturn:
-    POP BC
+    POP BC                              ; BC = the line of the GOSUB
     LD HL,NextStatement
     EX [SP],HL                          ; HL = the text after the GOSUB's line number
     EX DE,HL
     LD HL,[Scratch]
     DEC HL
     RST $10                             ; GetNextCharacter
-    JP NZ,GotoStatement
+    JP NZ,GotoStatement                 ; RETURN and a line number
     LD H,B
     LD L,C
     LD [CurrentLine],HL
@@ -629,12 +646,18 @@ ConstantStandIn:
     POP HL
 .endproc
 
-;; TODO DataStatement
+;; Runs DATA: skips to the end of the statement.
+;;
+;; In: HL = the text
+;; Out: HL = the colon or zero that ends it, A = that byte, D = one more for each IF passed
 .proc DataStatement
-    .byte $01, $3A
+    .byte $01, ':'                      ; LD BC,nn: C = the colon, over the next instruction's first byte
 .endproc
 
-;; TODO RemStatement
+;; Runs REM: skips to the end of the line.
+;;
+;; In: HL = the text
+;; Out: HL = the line's zero byte, A = 0
 .proc RemStatement
     LD C,0
     LD B,0                              ; inside-quote terminator; SwapQuote moves it to C
@@ -671,11 +694,8 @@ ConstantStandIn:
     JR StepBack
 .endproc
 
-;; Assigns the <Accumulator> to the variable on the stack, with the variable's type minus 3 (from <TestValueType>) pushed above
-;; it.
-;;
-;; Microsoft's entry for a caller that has the type from <TestValueType>. Disk1.asm's LINE INPUT # pushes this address
-;; and returns into it.
+;; Assigns the <Accumulator> to the variable on the stack, with the variable's type less 3 (from <TestValueType>)
+;; pushed above it.
 ;;
 ;; In: HL = the text
 ;; Also: LETCON (GWBAS)
@@ -689,7 +709,7 @@ ConstantStandIn:
 ;;
 ;; In: HL = the text, at the variable's name
 ;; Out: DE = the variable's address, HL = the text after the expression
-;; Errors: SN, TM, and the expression's errors
+;; Errors: Syntax error, Type mismatch, and the expression's errors
 ;; Also: LET (GWBAS)
 .proc LetStatement
     CALL FindVariable                   ; DE = the variable's address
@@ -734,7 +754,7 @@ ConstantStandIn:
     LD DE,Accumulator
     CP 2
     JR NZ,AssignTyped
-    LD DE,Accumulator+2                 ; where doubles are
+    LD DE,Accumulator+2                 ; where integers are
 
     ;; Also: LETCN6 (GWBAS)
     AssignTyped:
@@ -749,14 +769,14 @@ ConstantStandIn:
     LD D,[HL]
     LD HL,CrunchBufferColon
     RST $20                             ; CompareHlDe
-    JR C,PopAndCopy                     ; copy it
+    JR C,PopAndCopy                     ; in a buffer: copy it
     LD HL,[ArraysEnd]
-    RST $20                             ; in string space?
+    RST $20                             ; in the program?
     POP DE                              ; DE = the descriptor
-    JR NC,FinishString
+    JR NC,FinishString                  ; yes: use it where it is
     LD HL,TemporaryDescriptors+29
-    RST $20                             ; NewDescriptor?
-    JR C,Copy                           ; copy it
+    RST $20                             ; past the temporary descriptors?
+    JR C,Copy                           ; yes: copy it
     LD HL,TemporaryPointer+1
     RST $20                             ; a temporary?
     JR C,FinishString                   ; its string is used where it is
@@ -788,7 +808,7 @@ ConstantStandIn:
 ;; Runs ON: sets the error trap line for ON ERROR GOTO, or dispatches ON n GOTO and ON n GOSUB.
 ;;
 ;; In: A = the character after ON, HL = the text at it
-;; Errors: SN, UL, FC
+;; Errors: Syntax error, Undefined line number, Illegal function call
 .proc OnStatement
     CP TOKEN_ERROR                      ; the ERROR token
     JR NZ,OnTrap
@@ -816,8 +836,7 @@ ConstantStandIn:
     JP ReportError::HandlerReturn
 .endproc
 
-;; Runs ON ... GOSUB for the events that can trap: KEY, STRIG, STOP, SPRITE and INTERVAL. Anything else is
-;; <OnGoto>'s.
+;; Runs ON ... GOSUB for the events: KEY, STRIG, STOP, SPRITE and INTERVAL. Anything else is <OnGoto>'s.
 ;;
 ;; In: HL = the text after ON
 .proc OnTrap
@@ -832,7 +851,7 @@ ConstantStandIn:
     POP BC
     PUSH BC
     CP C
-    JP NC,SyntaxError                   ; more lines than traps
+    JP NC,SyntaxError                   ; more lines than events
     PUSH AF
     CALL ReadLineNumber                 ; DE = the line, 0 if none
     LD A,D
@@ -847,7 +866,7 @@ ConstantStandIn:
     POP AF
     POP BC
     PUSH AF
-    ADD A,B                             ; A = the trap's number
+    ADD A,B                             ; A = the event's number
     PUSH BC
     CALL SetTrapLine                    ; its line
     DEC HL
@@ -858,7 +877,7 @@ ConstantStandIn:
     PUSH BC
     PUSH DE
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     POP AF
     INC A
     JR NextLine
@@ -890,13 +909,13 @@ ConstantStandIn:
     JR NextOnLine
 .endproc
 
-;; RESUME: goes back to the error's statement (RESUME or RESUME 0), the statement after it (RESUME
-;; <NextLoopStatement>) or a line (RESUME n), ending the error handler.
+;; Runs RESUME: goes back to the error's statement (RESUME or RESUME 0), the statement after it (RESUME NEXT) or a line
+;; (RESUME n), ending the error handler.
 ;;
-;; Outside a handler, RESUME also clears the ON <ReportError> GOTO line before RESUME without error.
+;; Outside a handler, RESUME also clears the line of ON ERROR GOTO before it reports RESUME without error.
 ;;
 ;; In: HL = the text after RESUME
-;; Errors: RESUME without error, Syntax error, Undefined line
+;; Errors: RESUME without error, Syntax error, Undefined line number
 .proc ResumeStatement
     LD A,[InErrorHandler]
     OR A
@@ -906,7 +925,7 @@ ConstantStandIn:
     JP ResumeWithoutError
     HandlerRuns:
     INC A                               ; $FF becomes 0
-    LD [ErrorNumber],A                  ; so CTRL+STOP gives no error
+    LD [ErrorNumber],A                  ; ERR is 0 again
     LD A,[HL]
     CP TOKEN_NEXT                       ; the NEXT token, for RESUME NEXT
     JR Z,ResumeNext
@@ -972,12 +991,12 @@ ConstantStandIn:
 ;; Runs ERROR: makes the error with the given code happen.
 ;;
 ;; In: HL = the text, at the code
-;; Errors: the given code, FC for 0, SN
+;; Errors: the given error, Illegal function call for 0, Syntax error
 .proc ErrorStatement
     CALL EvaluateByte                   ; A = E = the code
     RET NZ                              ; anything more: syntax error
     OR A
-    JP Z,IllegalFunctionCall            ; code 0 is an FC error
+    JP Z,IllegalFunctionCall            ; there is no error 0
     JP ReportError
 .endproc
 
@@ -986,7 +1005,7 @@ ConstantStandIn:
 ;; A period is the current line; a comma with no increment after it keeps the last increment.
 ;;
 ;; In: HL = the text after AUTO, zero = set for the end of the statement
-;; Errors: SN, FC for an increment of 0
+;; Errors: Syntax error, Illegal function call for an increment of 0
 .proc AutoStatement
     LD DE,10                            ; 10, the default start and increment
     PUSH DE                             ; the start line
@@ -1015,7 +1034,7 @@ ConstantStandIn:
 .proc SetAutoIncrement
     LD A,H
     OR L
-    JP Z,IllegalFunctionCall            ; an increment of 0 is an FC error
+    JP Z,IllegalFunctionCall            ; an increment of 0
     LD [AutoStep],HL
     LD [AutoFlag],A                     ; nonzero: AUTO on
     POP HL
@@ -1027,7 +1046,7 @@ ConstantStandIn:
 ;; Runs IF: evaluates the condition and runs the THEN part if it is true, else the matching ELSE part.
 ;;
 ;; In: HL = the text, at the condition
-;; Errors: SN, and the expression's errors
+;; Errors: Syntax error, and the expression's errors
 .proc IfStatement
     CALL EvaluateExpression             ; the condition
     LD A,[HL]
@@ -1050,9 +1069,9 @@ ConstantStandIn:
 .proc RunBranch
     RST $10                             ; GetNextCharacter
     RET Z                               ; THEN or ELSE with nothing after them
-    CP LINE_NUMBER                      ; LINE_NUMBER: a line number means GOTO
+    CP LINE_NUMBER                      ; a line number means GOTO
     JP Z,GotoStatement
-    CP LINE_POINTER                     ; LINE_POINTER: a line pointer
+    CP LINE_POINTER
     JP NZ,DispatchStatement             ; anything else is a statement
     LD HL,[ConstantValue]               ; HL = the byte before the line's link
     RET
@@ -1076,29 +1095,6 @@ ConstantStandIn:
     JR RunBranch
 .endproc
 
-;; MBASIC 5.21: `PRINT`, LINE INPUT, INPUT AND `READ`
-;;
-;; The statements that move values between the program and the outside: `PRINT` and LPRINT write a list of
-;; expressions, and LINE INPUT, INPUT and `READ` assign values to a list of variables from the keyboard, a file or
-;; the program's DATA statements. GW-BASIC's GWMAIN.ASM has this LINE INPUT, INPUT and `READ` code, and
-;; GIO86.ASM has `PRINT`'s item code. Level II BASIC (Level2.asm) names the statement entries and the console's
-;; width, last zone and TAB column. GW-BASIC's entry is `LINE`, a different spelling, so <LineInputStatement>
-;; is not cited.
-;;
-;; - <PrintStatement> picks the output with <ReadFileNumber> for `PRINT` #, and <PrintStatement::PrintNextItem> and
-;;   <PrintStatement::PrintItem> take the items in turn: USING goes to `PRINT` USING (<PrintUsing>), TAB( and SPC( to
-;;   <TabOrSpaces>, a comma to <NextPrintZone>'s next 14-column zone, and an expression is evaluated by
-;;   <EvaluateExpression> and printed by <PrintString>, after a new line if it would not fit. <FinishPrint> puts the
-;;   output back to the console.
-;; - <LineInputStatement> (LINE INPUT) reads a whole line into one string variable.
-;; - <InputStatement> prints its prompt with <PrintPrompt>, reads a line, and checks the reply in a first pass
-;;   (<NextVariable>) that assigns nothing, so that a reply of the wrong type or length asks again ("?Redo from
-;;   start") instead of assigning half the variables. The second pass is `READ`'s.
-;; - <ReadStatement> and the second pass of INPUT share <RequireComma::AssignNext>: each variable gets the next value,
-;;   a string through <ScanString::UntilBOrD> or a number through <ParseNumber>, assigned by LET's code. <NextData>
-;;   finds `READ`'s next DATA statement.
-;;
-;; Runs at $1694-$19F6. <FinishPrint>, <PrintPrompt> and the DATA scan are also entered from the disk statements.
 ;; Runs LPRINT: `PRINT` to the printer.
 ;;
 ;; In: HL = the text after LPRINT, A = its first character
@@ -1159,7 +1155,7 @@ ConstantStandIn:
 ;;
 ;; Continues with the next item at <PrintStatement::PrintNextItem>.
 ;;
-;; A file, a printer or console width of 255, and a cursor in the first column never start a new line.
+;; A file never starts a new line, and the printer's lines are 255 characters.
 ;;
 ;; In: Accumulator = the string's descriptor, the text pointer on the stack
 ;; Also: STRDON (GWBAS)
@@ -1171,17 +1167,18 @@ ConstantStandIn:
     LD A,[PrinterOutput]
     OR A
     JR Z,PrintingToScreen
-    LD A,[PrinterColumn]                ; B = the printer's width
+    LD A,[PrinterColumn]
     ADD A,[HL]
     CP $FF
     JR StartLineIfNeeded
 .endproc
 
-;; Starts a new console line if the item at HL would not fit on the current one, then prints it.
+;; Tests whether the item at HL fits on the screen's line, for <StartLineIfNeeded>.
 ;;
 ;; In: HL = the string's descriptor, the text pointer on the stack
+;; Out: carry = set if it fits, zero = set if it is one character too long
 .proc PrintingToScreen
-    LD A,[LineLength]                   ; B = the console's width
+    LD A,[LineLength]                   ; B = the screen's width
     LD B,A
     LD A,[ScreenColumn]                 ; the cursor's column
     ADD A,[HL]
@@ -1189,15 +1186,20 @@ ConstantStandIn:
     CP B
 .endproc
 
+;; Starts a new line if the string would not fit on this one, then prints it.
+;;
+;; In: carry, zero = as <PrintingToScreen> leaves them, HL = the string's descriptor, the text pointer on the stack
+;; Entry: PrintTheString = prints it on this line
 .proc StartLineIfNeeded
     JR C,PrintTheString                 ; it fits
-    CALL Z,ResetColumn                  ; just reaches the end
+    CALL Z,ResetColumn
     CALL NZ,PrintNewLine                ; a new line
     PrintTheString:
     CALL PrintStringValue
     OR A
 .endproc
 
+;; Prints the string in the <Accumulator> if zero is set, and goes on with the next item.
 .proc PrintStringValueAndFree
     CALL Z,PrintStringValue             ; a string
     POP HL                              ; HL = the text pointer
@@ -1222,13 +1224,13 @@ ConstantStandIn:
     OR A
     JR Z,ZoneOnScreen                   ; zero: the console
     LD A,[PrinterColumn]
-    CP $EE                              ; the printer's last zone
+    CP 238                              ; the printer's last zone
     JR ZoneOrNewline
 .endproc
 
-;; Moves to the console's next print zone, or starts a new line from the last zone's column.
+;; Moves to the screen's next print zone, or starts a new line from the last zone's column.
 .proc ZoneOnScreen
-    LD A,[LastCommaColumn]              ; B = the console's last zone
+    LD A,[LastCommaColumn]              ; B = the screen's last zone
     LD B,A
     LD A,[ScreenColumn]                 ; A = the cursor's column
     CP B                                ; at or past the last zone: a new line
@@ -1257,8 +1259,7 @@ ConstantStandIn:
 ;;
 ;; Continues with the next item at <PrintStatement::PrintItem>.
 ;;
-;; The count is taken modulo the line's width, unless the width is 255 or the output is a file. TAB( to a
-;; column left of the cursor starts a new line first.
+;; TAB( to the cursor's column or one left of it prints nothing.
 ;;
 ;; In: HL = the text at the TAB( or SPC( token, A = the token
 ;; Also: TABER (GWBAS)
@@ -1285,16 +1286,16 @@ ConstantStandIn:
     JR SpacesUntilColumn
 .endproc
 
-;; Prints spaces from the cursor's column up to the column in E.
+;; Prints spaces from the cursor's column on the screen up to the column in E.
 ;;
 ;; Continues with the next item at <PrintStatement::PrintItem>.
 ;;
 ;; In: E = the column to tab to, the text pointer on the stack
 .proc ConsoleColumn
-    LD A,[ScreenColumn]                 ; or the console's
+    LD A,[ScreenColumn]                 ; or the screen's
 .endproc
 
-;; Prints the spaces from the column in A to the column in E, starting a new line if E is left of A.
+;; Prints the spaces from the column in A to the column in E, or nothing if E is not to the right of A.
 ;;
 ;; Continues with the next item at <PrintStatement::PrintItem>.
 ;;
@@ -1333,10 +1334,11 @@ ConstantStandIn:
     CALL HookPrintEnd
 .endproc
 
-;; Ends `PRINT`, INPUT or `READ`: sends output back to the console.
+;; Ends `PRINT`, INPUT or `READ`: sends output back to the screen.
 ;;
 ;; In: HL = the text pointer
-;; Out: PrinterOutput = 0, ActiveFile = 0, A = 0, HL kept
+;; Out: PrinterOutput = 0, CurrentFile = 0, A = 0
+;; Keeps: BC, DE, HL
 ;; Also: FINPRT (GWBAS)
 .proc FinishPrint
     XOR A
@@ -1349,7 +1351,11 @@ ConstantStandIn:
     RET
 .endproc
 
-;; TODO LineStatement
+;; Runs LINE INPUT: reads a whole line into a string variable. LINE without INPUT draws a line.
+;;
+;; In: HL = the text after LINE, A = its first character
+;; Out: HL = the end of the statement
+;; Errors: Syntax error, Type mismatch for a variable that is not a string
 .proc LineStatement
     CP TOKEN_INPUT
     JP NZ,DrawLineStatement             ; the graphics LINE
@@ -1383,8 +1389,8 @@ RedoMessage:
 ;;
 ;; Returns to <NextStatement> with HL = the INPUT statement, to run it again.
 ;;
-;; In: ReadingData = nonzero for `READ`
-;; Errors: SN, at the DATA line, for `READ`
+;; In: InputFlag = nonzero for `READ`
+;; Errors: Syntax error, at the DATA line, for `READ`
 ;; Entry: AskAgain = asks again, dropping the variable list pointer
 ;; Also: TRMNOK (GWBAS)
 .proc BadValue
@@ -1417,8 +1423,9 @@ RedoMessage:
 
 ;; Runs INPUT: prints the prompt, reads a reply and assigns its values to the variables listed.
 ;;
-;; The reply is checked first (<NextVariable>) without assigning anything: each variable must get a value of its type,
-;; and there must be as many values as variables. If not, "?Redo from start" asks again.
+;; A value that is not a number for a numeric variable prints "?Redo from start" and runs the statement again; the
+;; values before it are assigned by then. "??" asks for the values that a reply leaves out, and those left over are
+;; reported and ignored.
 ;;
 ;; In: HL = the text after INPUT, A = its first character
 ;; Out: HL = the end of the statement
@@ -1434,13 +1441,11 @@ RedoMessage:
     PUSH BC
 .endproc
 
-;; Prints the quoted prompt at HL and the semicolon or comma after it, or returns at once if there is none.
-;;
-;; Turns Ctrl+O's output suppression off. A comma after the prompt leaves out the "? ".
+;; Prints the quoted prompt at HL and steps over the semicolon after it, or returns at once if there is none.
 ;;
 ;; In: HL = the text, A = the character there
-;; Out: HL = the text after the prompt; the byte after <KeepText> is 0 when a comma followed it, else $FF
-;; Errors: SN if neither a comma nor a semicolon follows the prompt
+;; Out: HL = the text after the semicolon
+;; Errors: Syntax error if no semicolon follows the prompt
 ;; Also: QTINP (GWBAS)
 .proc PrintPrompt
     CP '"'                              ; a prompt?
@@ -1467,16 +1472,10 @@ RedoMessage:
     RET
 .endproc
 
-;; Prints "? " unless the prompt ended in a comma, reads the reply, and checks it against the variables.
-;;
-;; Continues with the second pass at <StartAssigning>, or asks again at <DropPointersAndRedo> or <BadValue::AskAgain>.
-;;
-;; This is the first pass: it walks the variable list with <FindExistingVariable>, skipping subscripts without
-;; evaluating them, and scans a value for each with <ReadValue::ScanValue>, which assigns nothing (<InputPass> zero).
-;; The reply must have a value of the right type for each variable and nothing after the last.
+;; Prints "? ", reads the reply, and goes on to assign its values. An empty reply ends the statement and leaves the
+;; variables as they were.
 ;;
 ;; In: HL = the variable list
-;; Errors: SN for a badly formed variable list
 ;; Also: NOTQTI (GWBAS)
 .proc ReadAndCheck
     PUSH HL                             ; keep the variable list pointer
@@ -1499,12 +1498,12 @@ RedoMessage:
     JR ReadStatement::ForInput
 .endproc
 
-;; READ: assigns values from the DATA statements, from where the last READ stopped.
+;; Runs `READ`: assigns values from the DATA statements, from where the last `READ` stopped.
 ;;
 ;; In: HL = the text after READ, A = its first character
 ;; Out: HL = the end of the statement, DataText = where the data stopped
 ;; Errors: Out of DATA if the DATA runs out, Syntax error at the DATA line for a badly formed value
-;; Entry: AssignInput = enters for INPUT, with HL at the data and the variable list on the stack
+;; Entry: ForInput = enters for INPUT, with HL at the data and the variable list on the stack
 .proc ReadStatement
     PUSH HL                             ; keep the variable list pointer
     LD HL,[DataText]                    ; HL = where the last READ stopped
@@ -1598,8 +1597,6 @@ RedoMessage:
 
 ;; Assigns the value in the <Accumulator> to the variable on the stack, through LET's code, then goes on at <AfterValue>.
 ;;
-;; For INPUT's first pass (<InputPass> zero) it returns instead, to <ScanOneValue>.
-;;
 ;; In: HL = the data after the value, <TestValueType>'s flags and the variable on the stack
 ;; Also: DOASIG (GWBAS)
 .proc AssignScannedValue
@@ -1612,7 +1609,7 @@ RedoMessage:
     JP AssignValue::CompareTypes        ; assign it
 .endproc
 
-;; Converts the number in the data at HL into the <Accumulator>, then assigns it (<<AssignScannedValue>>).
+;; Converts the number in the data at HL into the <Accumulator>, then assigns it (<AssignScannedValue>).
 .proc ScanNumber
     RST $10                             ; past the byte before it and any blanks
     LD BC,AssignScannedValue            ; then assign it
@@ -1668,7 +1665,7 @@ ExtraIgnoredMessage:
 ;; Continues at <ReadValue> with HL at the DATA statement.
 ;;
 ;; In: HL = the text, the variable and the variable list on the stack
-;; Errors: OD at the end of the program
+;; Errors: Out of DATA at the end of the program
 ;; Entry: CheckStatement = checks the statement at HL
 ;; Also: DATLOP (GWBAS)
 .proc NextData

@@ -64,7 +64,7 @@ BlankMusic:
     OR A
     JR NZ,HaveString
 
-    ; An empty string: BC and DE as for <BlankMusic>.
+    ; An empty string: BC and DE as for BlankMusic.
     LD E,1
     LD BC,BlankMusic
     LD D,C
@@ -167,7 +167,7 @@ BlankMusic:
     EndString:
     CALL EndVoice
 
-    ; Keep the voice's place in the string, and the stack above <PlaySavedStack>.
+    ; Keep the voice's place in the string, and the stack above PlaySavedStack.
     SaveVoice:
     LD A,[PlayVoice]
     CALL Bios::VoiceBuffer
@@ -524,7 +524,7 @@ NotePeriods:
     INC E
     JR NC,NextOctave
     ADD A,12
-    ADD A,A                             ; C = the note's place in <NotePeriods>
+    ADD A,A                             ; C = the note's place in NotePeriods
     LD C,A
     JP PlayNote::WithPitch
 .endproc

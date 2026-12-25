@@ -36,7 +36,7 @@
     XOR A
     LD [BreakFlag],A
 
-    ; Do what a key asks: only <EnterLine> and <LineBroken> come back with a carry.
+    ; Do what a key asks: only EnterLine and LineBroken come back with a carry.
     NextKey:
     CALL CharacterIn
     LD HL,EditorCodes-2
@@ -198,7 +198,7 @@ EditorCodes:
     LD A,CHAR_RETURN
     AND A
 
-    ; Go to the line below the last row, and back past <RunCode> to <ReadLine>.
+    ; Go to the line below the last row, and back past RunCode to ReadLine.
     Leave:
     PUSH AF
     CALL EndLine
@@ -227,7 +227,7 @@ EditorCodes:
     PUSH HL
     CALL InitializeSound
 
-    ; Is it <ReadLine>'s end with a carry, or does ON STOP GOSUB or a cartridge get an empty line?
+    ; Is it ReadLine's end with a carry, or does ON STOP GOSUB or a cartridge get an empty line?
     CALL BreakIsTrapped
     POP HL
     JR C,EnterLine::Finish
@@ -501,7 +501,7 @@ EditorCodes:
     RST $20
     RET Z
 
-    ; Words have digits, letters, and characters from 134 on, but for 160 to 165. Each `RET` goes to <ClearZero>.
+    ; Words have digits, letters, and characters from 134 on, but for 160 to 165. Each `RET` goes to ClearZero.
     LD DE,ClearZero
     PUSH DE
     CALL ReadScreen

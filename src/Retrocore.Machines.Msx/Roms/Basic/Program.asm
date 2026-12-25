@@ -1,5 +1,6 @@
 ; retrocore: style=strict
 
+;; The program's state: memory, NEW, CLEAR, the traps of events, STOP, CONT, SWAP, ERASE, and NEXT.
 ;; Moves a block of memory up, after a check that there is room for it.
 ;;
 ;; In: HL = the new address of the block's last byte, BC = its present address, DE = the block's start
@@ -9,9 +10,6 @@
 .proc MoveBlockUpChecked
     CALL CheckMemoryRoom
 .endproc
-
-;; The program's state: memory, NEW, CLEAR, the traps of events, STOP, CONT, SWAP, ERASE, and NEXT.
-
 ;; Moves a block of memory up, from its end down.
 ;;
 ;; In: HL = the new address of the block's last byte, BC = its present address, DE = the block's start
@@ -47,6 +45,11 @@
     .byte $3E                           ; LD A,n: skips the next byte
 .endproc
 
+;; Checks that an address is at least 120 bytes below the stack.
+;;
+;; In: HL = the address
+;; Errors: Out of memory
+;; Keeps: BC, DE, HL
 .proc CheckMemoryRoom
     PUSH HL
     LD A,<-120                          ; HL = -120 less the address
@@ -74,7 +77,7 @@
 
     ;; Also: OMERRR (GWBAS)
     Report:
-    LD DE,7                             ; Out of memory
+    LD DE,ERROR_OUT_OF_MEMORY
     JP ReportError
 .endproc
 
@@ -121,7 +124,7 @@
 ;; Also: CLEARC (GWBAS)
 .proc ClearVariables
     CALL HookClearVariables
-    LD [Scratch],HL                     ; what <SetStack> gives back
+    LD [Scratch],HL                     ; what SetStack gives back
     KeepPointer:
     CALL ClearTraps
     LD B,26                             ; one type for each letter, A to Z
@@ -153,8 +156,8 @@
 
 ;; Resets the stack, dropping what FOR and GOSUB keep there, and the string temporaries.
 ;;
-;; It also ends output to the printer or a file, frees the user functions' parameters and allows subscripts again. The new
-;; stack starts with a zero word, so a search for a FOR always stops at its bottom.
+;; It also ends output to the printer or a file, frees the user functions' parameters and allows subscripts again. The
+;; new stack starts with a zero word, so a search for a FOR always stops at its bottom.
 ;;
 ;; In: Scratch = the value to return in HL
 ;; Out: HL = <Scratch>, A = 0
@@ -387,6 +390,7 @@
     LD C,3                              ; room for the GOSUB entry
     CALL CheckStackRoom
     POP BC                              ; BC = the trap
+
     POP DE                              ; DE = the line
     POP HL                              ; HL = the text
     EX [SP],HL                          ; drop the return address
@@ -467,7 +471,7 @@
     .byte $21                           ; LD HL,nn: skips the next two bytes
     AtInput:
     OR $FF                              ; not 0: print the message
-    POP BC                              ; drop the return address to <NextStatement>
+    POP BC                              ; drop the return address to NextStatement
 .endproc
 
 ;; Stops the program, remembering the line and statement for CONT unless in direct mode, and goes to Ready.
@@ -507,7 +511,7 @@
     LD HL,[OldText]                     ; zero: nothing to continue
     LD A,H
     OR L
-    LD DE,17                            ; Can't continue
+    LD DE,ERROR_CANT_CONTINUE
     JP Z,ReportError
     LD DE,[OldLine]
     LD [CurrentLine],DE
@@ -584,7 +588,7 @@
 ;; Also: ERASE (GWBAS)
 .proc EraseStatement
     LD A,1
-    LD [SubscriptFlag],A                ; <FindVariable> looks for an array
+    LD [SubscriptFlag],A                ; FindVariable looks for an array
     CALL FindVariable                   ; BC = the number of dimensions, DE = the length from there
     PUSH HL
     LD [SubscriptFlag],A                ; A = 0 again
@@ -669,7 +673,7 @@
     JR Z,SetSizes                       ; no high memory given
     POP HL
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     PUSH DE
     CALL EvaluateAddress                ; DE = the high memory
     DEC HL

@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; MSX BASIC's tokens, function numbers, error codes and the bytes that introduce a constant in a program line.
 
-; Tokens. A reserved word in a program line is one byte, by its place in <StatementTable> and then in the order below.
-; A function is <TOKEN_FUNCTION> and its number.
+; Tokens. A reserved word in a program line is one byte, by its place in StatementTable and then in the order below.
+; A function is TOKEN_FUNCTION and its number.
 
 ;; The token of `END`.
 TOKEN_END = $81
@@ -256,7 +256,7 @@ TOKEN_IDIV = $FC
 ;; Introduces a function: its FUNCTION_ number follows.
 TOKEN_FUNCTION = $FF
 
-; Function numbers, the byte after <TOKEN_FUNCTION>.
+; Function numbers, the byte after TOKEN_FUNCTION.
 
 ;; The function number of `LEFT$`.
 FUNCTION_LEFT = $81
@@ -355,7 +355,7 @@ FUNCTION_MKS = $AF
 ;; The function number of `MKD$`.
 FUNCTION_MKD = $B0
 
-; Error codes: the code is in E at <ReportError>, and `ERR` gives it.
+; Error codes: the code is in E at ReportError, and `ERR` gives it.
 
 ;; NEXT without FOR.
 ERROR_NEXT_WITHOUT_FOR = 1

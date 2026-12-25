@@ -252,12 +252,12 @@
     POP BC
     JR Z,DrawLineToLast                 ; just the line
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     RST $08                             ; CheckNextCharacter
-    .byte 'B'                           ; CheckCharacter
+    .byte 'B'
     JP Z,DrawBox                        ; B alone: a box
     RST $08                             ; CheckNextCharacter
-    .byte 'F'                           ; CheckCharacter
+    .byte 'F'
 
     ; A filled box: from its upper left corner, HL pixels wide and BC high.
     PUSH HL
@@ -348,7 +348,9 @@
 ;; <LineMajorStep> moves the pixel along the longer axis, and <LineMinorStep> along the other when the sum of its
 ;; length passes that of the longer.
 ;;
-;; In: BC, DE = the X and Y of one end, GraphicX, GraphicY = the other's; points off the screen are brought to its edge
+;; Points off the screen are brought to its edge.
+;;
+;; In: BC, DE = the X and Y of one end, GraphicX = the other's X, GraphicY = the other's Y
 ;; Out: BC, DE, HL = changed
 .proc DrawLine
     CALL HookDrawLine
@@ -614,7 +616,7 @@
 .endproc
 
 ;; Keeps a span if any of its pixels was painted.
-;; In: HL = the address to return to on the stack, DE = the length
+;; In: DE = the length
 .proc PushSpanIfPainted
     LD A,[PaintedLeft]
     LD C,A
@@ -683,8 +685,8 @@
 ;; The CIRCLE statement: draws a circle, an ellipse or an arc.
 ;;
 ;; An eighth of the circle is worked out, with a point for each step of Y, and each point is drawn in the 8 places
-;; it has around the center. The points are numbered from the angle 0, and only those between the numbers of the start and
-;; the end are drawn. An aspect ratio, times 256 in <CircleAspect>, shortens one of the axes.
+;; it has around the center. The points are numbered from the angle 0, and only those between the numbers of the start
+;; and the end are drawn. An aspect ratio, times 256 in <CircleAspect>, shortens one of the axes.
 .proc CircleStatement
     CALL ReadFirstPoint
     RST $08                             ; CheckNextCharacter
@@ -1035,7 +1037,8 @@
     RET
 .endproc
 
-;; Reads a comma and an angle, if they are there, of CIRCLE's start or end. A negative one asks for a line to the center.
+;; Reads a comma and an angle, if they are there, of CIRCLE's start or end. A negative one asks for a line to the
+;; center.
 ;;
 ;; In: HL = the text, DE = the number of the point if no angle is given, C = the bit for a line in <CircleLines>
 ;; Out: DE = the number of the point at the angle, HL = the text after it
@@ -1241,7 +1244,7 @@ DrawCommands:
     EX DE,HL
     POP DE
 
-    ; Turn by <DrawAngle> quarters.
+    ; Turn by DrawAngle quarters.
     LD A,[DrawAngle]
     RRA
     JR NC,CheckHalf
@@ -1372,5 +1375,5 @@ DrawCommands:
     CALL Bios::ClipPoint
     JP NC,IllegalFunctionCall
     POP HL
-    RET                                 ; Ok
+    RET
 .endproc

@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; Strings: comparing, the string functions, temporaries, and string space and its collection.
-
+;;
 ;; A string is a descriptor of 3 bytes, its length and its address. A result's descriptor is in one of the 10
 ;; <TemporaryDescriptors>, and <Accumulator>+2 points to it. Its text goes below <StringsBottom>, down towards the
 ;; stack; when there is no room, the strings still in use are moved up together.
@@ -63,26 +63,26 @@
 
 ;; The OCT$ function: gives a number in octal.
 .proc OctFunction
-    CALL FormatOctal                    ; the digits, in <NumberBuffer>
+    CALL FormatOctal                    ; the digits, in NumberBuffer
     JR StrFunction::FromText
 .endproc
 
 ;; The HEX$ function: gives a number in hexadecimal.
 .proc HexFunction
-    CALL FormatHex                      ; the digits, in <NumberBuffer>
+    CALL FormatHex                      ; the digits, in NumberBuffer
     JR StrFunction::FromText
 .endproc
 
 ;; The BIN$ function: gives a number in binary.
 .proc BinFunction
-    CALL FormatBinary                   ; the digits, in <NumberBuffer>
+    CALL FormatBinary                   ; the digits, in NumberBuffer
     JR StrFunction::FromText
 .endproc
 
 ;; The STR$ function: gives a number as the text PRINT would show.
 ;;
-;; The text is made a temporary by <ScanString>, freed again, and copied into string space by <CopyString>, which returns
-;; to <StoreOneCharacter::Finish> to make the copy the result.
+;; The text is made a temporary by <ScanString>, freed again, and copied into string space by <CopyString>, which
+;; returns to <StoreOneCharacter::Finish> to make the copy the result.
 ;;
 ;; In: Accumulator = the number
 ;; Out: Accumulator = the result's descriptor, ValueType = 3 (a string)
@@ -227,13 +227,13 @@
     LD A,3                              ; a string
     LD [ValueType],A
     CALL CopyNumber                     ; copy the descriptor there, HL = past it
-    LD DE,NewDescriptor+3               ; past <NewDescriptor>, which follows the temporaries: none was free
+    LD DE,NewDescriptor+3               ; past NewDescriptor, which follows the temporaries: none was free
     RST $20                             ; CompareHlDe
     LD [TemporaryPointer],HL
     POP HL
     LD A,[HL]
     RET NZ
-    LD DE,16                            ; String formula too complex
+    LD DE,ERROR_STRING_FORMULA_TOO_COMPLEX
     JP ReportError
 .endproc
 
@@ -291,9 +291,9 @@
 ;; Also: GETSPA (GWBAS)
 .proc ReserveSpace
     OR A                                ; zero clear: not collected yet (a length of 0 always fits)
-        .byte $0E ; LD C,n: skips the next byte
+    .byte $0E                           ; LD C,n: skips the next byte
     Retry:
-        POP AF ; the length, and zero once it has collected
+    POP AF                              ; the length, and zero once it has collected
     PUSH AF                             ; the length and the collected flag
     LD HL,[StackTop]
     EX DE,HL
@@ -326,7 +326,7 @@
 ;; Also: GARBAG (GWBAS)
 .proc CollectOrFail
     POP AF
-    LD DE,14                            ; Out of string space
+    LD DE,ERROR_OUT_OF_STRING_SPACE
     JP Z,ReportError                    ; collected already
     CP A                                ; zero = set: it has collected
     PUSH AF
@@ -358,7 +358,7 @@
     CheckTemporary:
     LD DE,[TemporaryPointer]
     RST $20                             ; CompareHlDe
-    LD BC,CheckTemporary                ; where <CheckDescriptor> returns
+    LD BC,CheckTemporary                ; where CheckDescriptor returns
     JP NZ,CheckAndContinue
     LD HL,ParameterPrevious             ; the parameter blocks' chain starts there
     LD [Scratch9],HL
@@ -439,7 +439,7 @@
     EX DE,HL
     RST $20                             ; the array's last element done?
     JR Z,NextArray
-    LD BC,NextElement                   ; where <CheckDescriptor> returns
+    LD BC,NextElement                   ; where CheckDescriptor returns
 
     ;; Also: DVAR2 (GWBAS)
     CheckAndContinue:
@@ -545,7 +545,7 @@
     LD HL,[Accumulator+2]               ; the second's descriptor
     PUSH HL
     ADD A,[HL]                          ; A = the two lengths
-    LD DE,15                            ; String too long
+    LD DE,ERROR_STRING_TOO_LONG
     JP C,ReportError
     CALL ReserveString
     POP DE
@@ -557,7 +557,7 @@
     EX DE,HL
     CALL CopyStackedString              ; the first string
     CALL CopyStackedString              ; and the second after it
-    LD HL,ContinueExpression            ; where <MakeTemporary> returns
+    LD HL,ContinueExpression            ; where MakeTemporary returns
     EX [SP],HL
     PUSH HL
     JP MakeTemporary
@@ -885,8 +885,8 @@
 
 ;; The MID$ function: gives characters from the middle of a string.
 ;;
-;; Without a count, or with one past the end, it gives the rest of the string; with a start past the end, an empty string.
-;; It returns to <LeftFunction::HaveText> with the count and offset in B and C.
+;; Without a count, or with one past the end, it gives the rest of the string; with a start past the end, an empty
+;; string. It returns to <LeftFunction::HaveText> with the count and offset in B and C.
 ;;
 ;; In: DE = the text, after the start, the stack = the start (in E), the string's descriptor, then the return address
 ;; Out: Accumulator = the result's descriptor, ValueType = 3 (a string)
@@ -1221,11 +1221,11 @@
     CP ')'                              ; ")": no count
     JR Z,Close
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     CALL EvaluateByte                   ; E = the count
     Close:
     RST $08                             ; CheckNextCharacter
-    .byte ')'                           ; CheckCharacter
+    .byte ')'
     RET
 .endproc
 

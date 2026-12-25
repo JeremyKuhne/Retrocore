@@ -156,7 +156,7 @@ CursorDirections:
 .proc TouchPad
     CP 4
     LD DE,$0CEC
-    JR C,Which                          ; D and E choose the plug, as <Paddle>'s do
+    JR C,Which                          ; D and E choose the plug, as Paddle's do
     LD DE,$03D3
     SUB 4
     Which:
@@ -170,7 +170,7 @@ CursorDirections:
     Ask:
     PUSH AF
     EX DE,HL
-    LD [FileName],HL                    ; where <WritePadLines> finds D and E
+    LD [FileName],HL                    ; where WritePadLines finds D and E
     SBC A,A
     CPL
     AND $40

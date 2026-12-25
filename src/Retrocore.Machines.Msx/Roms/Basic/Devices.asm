@@ -153,7 +153,7 @@ DeviceTables:
     RST $10                             ; GetNextCharacter
     JR Z,HaveSpeed
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     CALL ReadTapeSpeed
     HaveSpeed:
     PUSH HL

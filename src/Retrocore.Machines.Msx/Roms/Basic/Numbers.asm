@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; Reads the number at HL into the <Accumulator>, choosing the type from the number (Microsoft's <ParseNumber>).
+;; Reads the number at HL into the <Accumulator>, choosing the type from the number.
 ;;
 ;; It starts as an integer while it fits, becomes single precision past 32767, at a point or at an E exponent, and
 ;; double at a seventh digit, an E exponent on a double, a D exponent or a # suffix; % makes it an integer and !
@@ -71,9 +71,7 @@
 
 ;; Reads an exponent after its E or D, and goes on to scale the number by it.
 ;;
-;; In: A = nonzero for double precision, zero for single, HL = the text, at the E or D, SP = at the
-;;   sign flags, over <SaveOverflowState>
-;; Entry: NextDigit = reads the next exponent digit, with D $FF for a negative exponent and E the exponent so far
+;; In: A = nonzero for double precision, zero for single, HL = the text, at the E or D, the stack = the sign flags
 .proc ParseExponent
     OR A                                ; zero flag picks single precision, nonzero double
     Convert:
@@ -107,8 +105,8 @@
     JR EndExponent
 .endproc
 
+;; Makes an exponent that is too large 128, for <EndExponent>, which goes on past the digits.
 .proc ScaleNumber
-    TooLarge:
     LD E,$80                            ; cap it at 128
     JR EndExponent
 .endproc
@@ -148,7 +146,7 @@
     PUSH HL
     CALL Z,NegateNumber                 ; a leading minus
     RST $28                             ; TestValueType
-    JR NC,ParseDecimalPoint             ; a double: round it
+    JR NC,RoundDouble                   ; a double: round it
     POP HL
     RET PE                              ; not single precision, so not -32768
     PUSH HL
@@ -158,10 +156,11 @@
     RET
 .endproc
 
-;; Handles a decimal point while parsing a number, ending the number at a second one.
+;; Rounds a double that <FinishNumber> has read.
 ;;
-;; In: C = $FF before the first point, HL = the text, at the point
-.proc ParseDecimalPoint
+;; In: the stack = the text after the number
+;; Out: HL = the text
+.proc RoundDouble
     CALL RoundNumber
     POP HL
     RET
@@ -182,9 +181,9 @@
     JR NC,ParseIntegerSuffix::NextCharacter
 .endproc
 
-;; Ends a number with a % suffix, making it an integer.
+;; Makes an integer that has a point single precision, and goes on with the digits after it.
 ;;
-;; In: HL = the text, at the %, SP = at the sign flags, over <SaveOverflowState>
+;; In: zero = set, HL = the text, at the point
 .proc ParseIntegerSuffix
     CALL ConvertToFloat
     LD A,[Accumulator]
@@ -244,7 +243,7 @@
 ;; Takes the digit at HL into the number being read.
 ;;
 ;; A leading zero before the point is skipped. An integer is multiplied by 10 and the digit added while it fits
-;; (FINDGE), and goes to single precision when it would not (FINDG1, FINDG2). In a single or double the digit is put
+;; (<ParseDigit>), and goes to single precision when it would not. In a single or double the digit is put
 ;; in the mantissa (<AddDigitToMantissa>); a zero before any other digit counts only for the point.
 ;;
 ;; In: A = the digit's character, HL = the text, at the digit, D, B, C = as <ParseNumber> keeps them
@@ -313,6 +312,9 @@
     CALL IntegerToSingle                ; the integer to single precision
 .endproc
 
+;; Puts a digit in a single or double, unless it is a zero before any other digit.
+;;
+;; In: zero = set for a zero, the stack = the digit in A, the text, the counts in BC and DE
 .proc AddDigitToFloat
     POP AF
     POP HL
@@ -365,33 +367,6 @@
     JR ParseDigit::Finish
 .endproc
 
-;; MBASIC 5.21: MATH PACKAGE, PART 3: NUMBER OUTPUT AND THE TRANSCENDENTAL FUNCTIONS
-;;
-;; The end of the math package: turning numbers into text, then the power operator and the functions built on
-;; polynomials. GW-BASIC's MATH1.ASM and MATH2.ASM hold the same routines rewritten for the 8086 ($FOUT, $PUFOT,
-;; $FOUTH, $SIN and the rest), with BIPRTU.ASM's `PRINT USING` driving the formatted output. The code itself is
-;; Microsoft's Z80 math package as in the TRS-80's Level II BASIC (Level2.asm), routine for routine, so most of the
-;; old names are Level II's; MBASIC adds octal and hex output, the overflow handling of ^, a new EXP, SIN and RND, and
-;; fixed notation for small numbers.
-;;
-;; - Number output. <FormatNumber> converts the floating accumulator, of any numeric type, into text in <NumberBuffer>
-;;   and returns HL at it; <PrintInteger> prints a line number with it, and <PrintInLineNumber>, which falls into it,
-;;   prints " in " first. <FormatWithFlags> is the `PRINT USING` entry (Console.asm), taking the format's flags in A and
-;;   its field sizes in BC: <FormatField> lays out a fixed field and <FitField> makes the number fit, marking with %
-;;   one that does not. <ScaleToDigits> scales a single or double value into the 6 or 16 digit range by powers of ten,
-;;   <WriteFloatDigits>, <WriteSingleDigits> and <WriteIntegerDigits> write the digits by subtracting powers of ten
-;;   from <DoublePowersOfTen>, <SinglePowersOfTen> and <IntegerPowersOfTen>, and <PunctuateDigit> inserts the decimal
-;;   point and the commas as they fall due. <FormatShortest> is MBASIC's: it prints a small number such as 1E-06 as
-;;   .000001 when that needs no more than 7 places, or 15 in double precision.
-;; - <FormatOctal> and <FormatHex> convert an integer into octal or hex digits for `OCT$` and `HEX$` (Strings.asm).
-;; - The power operator (<RaiseToPower>, whose address <PushPowerOperand> stacks) and SQR raise a number to a power as
-;;   EXP(power * LOG(base)). EXP, SIN, COS, TAN and ATN reduce their argument and evaluate a polynomial with
-;;   <EvaluatePolynomial> or <EvaluateOddPolynomial>, whose coefficient tables follow each function. RND steps a seed
-;;   through tables of multipliers and addends.
-;;
-;; $3112-$397C. Its main entry points are <PrintInteger>, <FormatNumber>, <FormatWithFlags>, <FormatOctal>,
-;; <FormatHex>, the functions in <FunctionTable> (Tables.asm), <RaiseToPower>, <RandomWithoutArgument> for RND
-;; without an argument (Evaluator.asm) and <EvaluatePolynomial>, which LOG uses (Math1.asm).
 ;; Prints " in " and then the line number in HL, as in "Break in 100".
 ;;
 ;; In: HL = the line number
@@ -424,7 +399,7 @@
 ;; Converts the floating accumulator to text in free format, returning its address in HL.
 ;;
 ;; A positive number starts with a space, a negative one with -. Single and double precision use E or D notation
-;; when the number is too large or too small for its digits: see <FormatShortest>.
+;; when the number is too large or too small for its digits: see <FormatFree>.
 ;;
 ;; In: Accumulator = the number, ValueType = its type
 ;; Out: HL = the text in <NumberBuffer>, its sign first, ending in a zero byte
@@ -435,12 +410,14 @@
 
 ;; Converts the floating accumulator to text under `PRINT USING`'s format flags.
 ;;
-;; In: 
-;;   A       = the flags: bit 7 = a `PRINT USING` field, bit 6 = commas, bit 5 = leading asterisks, bit 4 = a
-;;   leading $, bit 3 = a + on positive numbers, bit 2 = the sign after the number, bit 0 = exponential
-;;   notation (^^^^)
-;;   B       = the field's digits before the decimal point, C = the places after it, counting the point
-;;   Accumulator = the number, ValueType = its type
+;; In:
+;;   A = the flags: bit 7 = a `PRINT USING` field, bit 6 = commas, bit 5 = leading asterisks, bit 4 = a
+;;     leading $, bit 3 = a + on positive numbers, bit 2 = the sign after the number, bit 0 = exponential
+;;     notation (^^^^)
+;;   B = the field's digits before the decimal point
+;;   C = the places after it, counting the point
+;;   Accumulator = the number
+;;   ValueType = its type
 ;;
 ;; Out: HL = the text in <NumberBuffer>, ending in a zero byte
 ;; Also: PUFOUT (GWBAS, MSX2TH)
@@ -485,7 +462,7 @@
 
 ;; Blanks (or star-fills) the leading zeros and commas, adding $ and the sign as the format asks.
 ;;
-;; In: NumberBuffer+1 = the formatted number, Work3 = the format flags
+;; In: NumberBuffer+1 = the formatted number, Scratch3 = the format flags
 ;; Out: HL = the number's first character, B = its sign character, zero = clear if the sign goes after
 ;;   the number (bit 2)
 .proc TidyLeadingCharacters
@@ -651,7 +628,7 @@
 
 ;; Finishes a fixed field: adds a trailing sign, tidies the leading characters, and makes the number fit.
 ;;
-;; In: D = the digits wanted before the decimal point, HL = the end of the text, Work2 = the decimal point
+;; In: D = the digits wanted before the decimal point, HL = the end of the text, Scratch2 = the decimal point
 ;; Out: HL = the field's start
 .proc FinishField
     PUSH HL
@@ -844,7 +821,7 @@
 .proc FormatExponential
     CALL GetMantissaLength
     LD E,B
-    CALL GetFloatSign                   ; GetFloatSign
+    CALL GetFloatSign
     PUSH AF
     CALL NZ,GetFloatExponent            ; scale a nonzero value, A = the powers of ten applied
     POP AF
@@ -876,6 +853,7 @@
     POP HL
 .endproc
 
+;; Writes the digits of <FormatExponential>'s number, its point and its exponent.
 .proc FormatExponentialDigits
     POP AF
     PUSH BC
@@ -953,7 +931,7 @@
 
 ;; Sets B to the digits before the decimal point, plus one, and C to count down to the first comma.
 ;;
-;; In: D = the significant digits, E = the powers of ten divided out, Work3 = the format flags
+;; In: D = the significant digits, E = the powers of ten divided out, Scratch3 = the format flags
 ;; Out: B = E+D+1, C = the digits before the first comma, plus one, or 0 for no commas
 ;; Keeps: DE, HL
 .proc SetDigitCounters
@@ -971,7 +949,7 @@
 
 ;; Clears the comma counter in C unless the format flags ask for commas.
 ;;
-;; In: C = the comma counter, Work3 = the format flags
+;; In: C = the comma counter, Scratch3 = the format flags
 ;; Out: C = unchanged, or 0 if bit 6 is clear
 ;; Keeps: B, DE, HL
 .proc ClearCommaCount
@@ -985,11 +963,11 @@
 ;; Counts a digit off B like <PunctuateDigit>, but for a B of zero or less writes the decimal point and the zeros of a
 ;; number below 0.01 in fixed notation, all but the last, which <FormatFree> writes.
 ;;
-;; MBASIC's: <FormatFree> calls it before the first digit, where Level II calls <PunctuateDigit>.
+;; <FormatFree> calls it before the first digit.
 ;;
 ;; In: B = the digits before the decimal point (negative for zeros after it), plus two, C = the comma counter,
 ;;   HL = where to write
-;; Out: BC = counted down, HL = after anything written, Work2 = the decimal point's address,
+;; Out: BC = counted down, HL = after anything written, Scratch2 = the decimal point's address,
 ;;   zero = set if the point or a comma was written
 ;; Keeps: A, DE
 .proc PunctuateFirstDigit
@@ -1011,7 +989,7 @@
 ;;
 ;; In: B = the digits left before the decimal point, plus one, C = those before the next comma, plus one, 0 for no
 ;;   commas, HL = where to write
-;; Out: BC = counted down, HL = after anything written, Work2 = the decimal point's address,
+;; Out: BC = counted down, HL = after anything written, Scratch2 = the decimal point's address,
 ;;   zero = set if the point or a comma was written
 ;; Keeps: A, DE
 .proc PunctuateDigit
@@ -1059,8 +1037,10 @@
     SCF                                 ; carry: the first digit of a byte
 .endproc
 
+;; Writes A digits from DE at HL, with the decimal point and commas as they fall due.
+;;
+;; In: carry = set for the first digit of a byte, BC = the counters of <PunctuateDigit>
 .proc CopyDigits
-    NextDigit:
     PUSH AF
     CALL PunctuateDigit
     LD A,[DE]
@@ -1148,7 +1128,6 @@ PowersOfTen:
 
 ;; Writes the <Accumulator>'s number, -32768 to 65535, in binary, for `BIN$`.
 ;; Out: HL = the text in <NumberBuffer>, ending with a zero
-;; Entry: WithBits = B bits a digit
 ;; Errors: Type mismatch, Overflow
 ;; Also: FOUTB (MSX2TH)
 .proc FormatBinary
@@ -1167,6 +1146,7 @@ PowersOfTen:
 
 ;; Writes the <Accumulator>'s number, -32768 to 65535, in hexadecimal, for `HEX$` and <ExpandConstant>.
 ;; Out: HL = the text in <NumberBuffer>, ending with a zero
+;; Entry: WithBits = B bits a digit
 ;; Errors: Type mismatch, Overflow
 ;; Also: FOUTH (MSX2TH)
 .proc FormatHex
@@ -1204,9 +1184,8 @@ PowersOfTen:
     ADD A,'0'
     CP '9'+1
     JR C,StoreDigit
-    ADD A,'A'-'9'-1
+    ADD A,'A'-'9'-1                     ; a letter for 10 and above
 
-    ;; As a letter for 10 and above.
     StoreDigit:
     LD [DE],A
     POP BC
@@ -1300,9 +1279,7 @@ PowersOfTen:
 
 ;; Makes the <Accumulator>'s exponent byte the power of ten that its digits, taken as a whole number, need.
 ;;
-;; MBASIC's <GetFloatExponent> scales the number by powers of ten to bring it into range; in BCD it is the exponent
-;; alone.
-;;
+
 ;; In: Accumulator = a positive number
 ;; Out: A = the exponent less $40 and the digits, the flags set by it
 ;; Keeps: BC, HL
@@ -1357,8 +1334,8 @@ PowersOfTen:
 
 ;; Raises the double-precision <Accumulator> to the power in <Argument>, for the ^ operator.
 ;;
-;; A power of zero gives 1. A whole power from -32768 to 32767 is done by squaring and multiplying (<PowerInteger>'s
-;; loop), as integers while both are whole numbers and the result fits, else in double precision with the base in
+;; A power of zero gives 1. A whole power from -32768 to 32767 is done by squaring and multiplying
+;; (<PowerIntegers>), as integers while both are whole numbers and the result fits, else in double precision with the base in
 ;; <NumberBuffer>; a negative one takes the reciprocal at the end. Any other power is EXP(power * LOG(base)).
 ;; <Scratch8> holds the power.
 ;;

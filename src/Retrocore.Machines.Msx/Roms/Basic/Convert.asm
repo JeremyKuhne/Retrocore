@@ -13,14 +13,16 @@
     LD HL,[Accumulator+2]               ; the integer, if it is one
     RET M                               ; an integer already
     JP Z,TypeMismatchError              ; a string
-    CALL ConvertFloatToInteger          ; double: Argument = the number
+    CALL ConvertFloatToInteger          ; DE = the integer
     JP C,OverflowError
     EX DE,HL
 
+    ;; Stores HL as an integer in the <Accumulator>.
     ;; Also: MAKINT (GWBAS)
     StoreInteger:
     LD [Accumulator+2],HL
 
+    ;; Sets <ValueType> to integer.
     ;; Also: VALINT (GWBAS)
     SetInteger:
     LD A,2                              ; 2: integer
@@ -29,14 +31,16 @@
     RET
 .endproc
 
-;; Accepts -32768 for <SingleToInteger>, the one number of 32768 or more in magnitude that fits an integer.
+;; Makes an <Accumulator> of -32768 an integer, for <FinishNumber>, and returns to its caller's caller.
 ;;
-;; If it is, <SingleToInteger> goes on with HL = $8000; if not, it returns to <SingleToInteger>'s caller.
+;; Any other number it leaves, and returns to its caller.
+;;
+;; Out: Accumulator, HL = -32768, an integer, if it returns past its caller
 .proc CheckLowestInteger
     LD BC,$32C5                         ; BCDE = -32768
     LD DE,$8076
     CALL CompareSingle
-    RET NZ                              ; not -32768: return to the caller
+    RET NZ                              ; not -32768
     LD HL,$8000
 .endproc
 
@@ -47,7 +51,7 @@
     JR CintFunction::StoreInteger
 .endproc
 
-;; Converts the <Accumulator> to single precision, for the CSNG function: Microsoft's <CsngFunction>.
+;; Converts the <Accumulator> to single precision, for the CSNG function.
 ;;
 ;; A double is rounded on its seventh and eighth digits (<RoundNumber>); its other bytes stay in the <Accumulator>.
 ;;
@@ -159,7 +163,7 @@
 NegatedPowersOfTen:
     .word -10000 & $FFFF, -1000 & $FFFF, -100 & $FFFF, -10 & $FFFF, -1 & $FFFF
 
-;; Converts the <Accumulator> to double precision, for the CDBL function: Microsoft's <CdblFunction>.
+;; Converts the <Accumulator> to double precision, for the CDBL function.
 ;;
 ;; Out: Accumulator = the number, ValueType = 8
 ;; Errors: Type mismatch for a string
@@ -172,8 +176,6 @@ NegatedPowersOfTen:
 .endproc
 
 ;; Converts the single-precision accumulator to double precision, clearing the low bytes.
-;;
-;; Entry: SetDouble = sets <ValueType> to double precision, using BC
 .proc SingleToDouble
     LD HL,0
     LD [Accumulator+4],HL
@@ -182,6 +184,10 @@ NegatedPowersOfTen:
     LD [Accumulator+8],A
 .endproc
 
+;; Sets <ValueType> to double precision.
+;;
+;; Out: A = 8
+;; Keeps: BC, DE, HL
 .proc SetDouble
     LD A,8
     JR SetSingle::Store
@@ -209,13 +215,13 @@ NegatedPowersOfTen:
 ;; Takes the whole part of the single- or double-precision <Accumulator> as an integer in DE, truncating toward zero.
 ;;
 ;; The digits before the point are read into DE, a digit at a time; <DecimalWork> holds the place while they are. A
-;; negative result is also stored as the integer <Accumulator> (INEGHL), except -32768; a positive one leaves the
+;; negative result is also stored as the integer <Accumulator>, except -32768; a positive one leaves the
 ;; <Accumulator> as it was.
 ;;
 ;; Out: DE = the integer, carry = set if it is outside -32768 to 32767
 .proc ConvertFloatToInteger
     LD HL,ConvertFloatToInteger::Overflow
-    PUSH HL                             ; returns through FACINT_6 for overflow
+    PUSH HL                             ; where it returns if the number is too large
     LD HL,Accumulator
     LD A,[HL]
     AND $7F
@@ -296,7 +302,7 @@ NegatedPowersOfTen:
 
 ;; Truncates the <Accumulator> toward zero, for the FIX function.
 ;;
-;; <TruncateSingle> for a positive number, and for a negative one <TruncateSingle> of its magnitude, negated
+;; <IntFunction> for a positive number, and for a negative one <IntFunction> of its magnitude, negated
 ;; (<NegateNumber>).
 ;;
 ;; Errors: Type mismatch for a string
@@ -311,8 +317,7 @@ NegatedPowersOfTen:
     JP NegateNumber
 .endproc
 
-;; Takes the largest whole number not above the <Accumulator>, for the <TruncateSingle> function: Microsoft's
-;; <TruncateSingle>.
+;; Takes the largest whole number not above the <Accumulator>, for the INT function.
 ;;
 ;; The digits after the point are cleared. A negative number that loses a nonzero digit has 1 taken off (<AddSingle>
 ;; or <AddDouble>), and one above -1 and below 0 gives the integer -1.
@@ -408,7 +413,7 @@ NegatedPowersOfTen:
 ;;
 ;; In: BC = the multiplicand, DE = the multiplier
 ;; Out: DE = the product
-;; Errors: BS error (subscript out of range) if the product is 64K or more
+;; Errors: Subscript out of range if the product is 64K or more
 ;; Keeps: BC, HL
 ;; Also: UMULT (GWBAS, MSX2TH)
 .proc MultiplyUnsigned
@@ -588,7 +593,7 @@ NegatedPowersOfTen:
 ;;
 ;; In: DE = the dividend, HL = the divisor
 ;; Out: Accumulator = DE \ HL, an integer, or single precision for -32768 \ -1, DE = the remainder times 2
-;; Errors: /0 error (division by zero) if HL is zero
+;; Errors: Division by zero if HL is zero
 ;; Also: IDIV (GWBAS, MSX2TH)
 .proc DivideToInteger
     LD A,H
@@ -639,7 +644,7 @@ NegatedPowersOfTen:
     EX DE,HL                            ; now do the first operand
 .endproc
 
-;; Stores the absolute value of the integer in HL as the integer FAC.
+;; Stores the absolute value of the integer in HL as the integer <Accumulator>.
 ;;
 ;; In: HL = the integer
 ;; Out: HL = Accumulator = its absolute value
@@ -651,7 +656,7 @@ NegatedPowersOfTen:
     JP P,CintFunction::StoreInteger     ; already positive
 .endproc
 
-;; Negates the integer in HL and stores it as the integer FAC.
+;; Negates the integer in HL and stores it as the integer <Accumulator>.
 ;;
 ;; In: HL = the integer
 ;; Out: HL = Accumulator = its negative, C = 0, carry = set unless HL was zero
@@ -666,7 +671,7 @@ NegatedPowersOfTen:
     JP CintFunction::StoreInteger
 .endproc
 
-;; Negates the integer FAC, turning the one overflow case (-32768) into single-precision 32768.
+;; Negates the integer <Accumulator>, turning the one overflow case (-32768) into single-precision 32768.
 ;;
 ;; In: Accumulator = an integer
 ;; Out: Accumulator = its negative
@@ -680,8 +685,12 @@ NegatedPowersOfTen:
     RET NZ                              ; no, a valid integer
 .endproc
 
+;; Converts HL, from 0 to 65535, to single precision in the <Accumulator>.
+;;
+;; In: HL = the number
+;; Out: Accumulator = the number, ValueType = 4
 .proc UnsignedToSingle
-    XOR A                               ; A D E = 0, H, L as an unsigned value
+    XOR A                               ; not negative, whatever H is
     JP IntegerToSingle::WithSign
 .endproc
 
@@ -691,7 +700,7 @@ NegatedPowersOfTen:
 ;;
 ;; In: DE = the dividend, HL = the divisor
 ;; Out: Accumulator = DE MOD HL, an integer
-;; Errors: /0 error (division by zero) if HL is zero
+;; Errors: Division by zero if HL is zero
 ;; Also: IMOD (GWBAS, MSX2TH)
 .proc ModuloIntegers
     PUSH DE                             ; keep the dividend, for its sign
@@ -750,13 +759,12 @@ NegatedPowersOfTen:
     JP MultiplyDouble
 .endproc
 
-;; Divides the single-precision number on the stack, under the return address, by the <Accumulator>.
-;; Out: Accumulator = the quotient
+;; Pops a single-precision number and divides it by the <Accumulator>, for <DivideIntegers>, which jumps here.
+;;
+;; In: the stack = the dividend, then the return address
+;; Out: Accumulator = the quotient, double precision
+;; Errors: Division by zero, Overflow
 .proc DividePushedSingle
-
-    ;; Pops a single-precision number into BCDE and divides it by the <Accumulator> (<DivideSingle>), for
-    ;; <DivideIntegers>'s / on integers.
-    DividePushed:
     POP BC
     POP DE
 .endproc

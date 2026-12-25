@@ -2,19 +2,17 @@
 
 ;; Expands the crunched line at HL into <LineBuffer>, spelling out its reserved words and constants.
 ;;
-;; At most 255 characters are stored; a longer line is cut short. <KeepText> says what was stored last:
-;; 0 a special character, 1 part of a name or number, $FF a reserved word. A space is put between a reserved
-;; word and a name next to it. A line cut short gets no ending zero here.
+;; At most 255 characters are stored; a longer line is cut short, and gets no ending zero here. <KeepText> says where
+;; the line is: bit 0 = inside quotes, bit 1 = in DATA, bit 2 = in a remark, where tokens are characters.
 ;;
 ;; In: HL = the line's text, after its link and number
-;; Out: InputBuffer = the line, ending in a zero unless it was cut short
-;; Errors: Illegal function call (<CheckProtection>) if the program is protected
+;; Out: LineBuffer = the line, ending in a zero unless it was cut short
 ;; Also: BUFLIN (GWBAS)
 .proc ExpandLine
-    LD BC,LineBuffer                    ; BC = where to store, LineBuffer
+    LD BC,LineBuffer                    ; BC = where to store
     LD D,$FF                            ; D = room left
     XOR A
-    LD [KeepText],A                     ; KeepText = special, no space first
+    LD [KeepText],A
     JR SameCharacter
 
     ;; Also: PLOOP (GWBAS)
@@ -30,7 +28,7 @@
     OR A
     LD [BC],A                           ; store it as it is
     RET Z                               ; the zero ends the line
-    CP OCTAL_CONSTANT                   ; below OCTAL_CONSTANT: not a constant
+    CP OCTAL_CONSTANT                   ; below it: not a constant
     JR C,UnquoteColon::NotConstant
     CP DOUBLE_CONSTANT+1                ; tokens $0B-$1F are embedded constants
     JP C,ExpandConstant
@@ -51,6 +49,7 @@
     LD [KeepText],A
 .endproc
 
+;; Goes on with a colon inside quotes.
 .proc UnquoteColon
     LD A,':'
 
@@ -116,6 +115,10 @@
     OR $02                              ; inside DATA
 .endproc
 
+;; Sets where <ExpandLine> is in the line.
+;;
+;; In: A = the bits for <KeepText>
+;; Out: A = 0
 .proc SetListFlag
     LD [KeepText],A
     XOR A                               ; A = 0
@@ -228,11 +231,11 @@
 
 ;; Expands an embedded constant into <LineBuffer> as text, during <ExpandLine>.
 ;;
-;; <LoadConstant> loads the constant into FAC, which <FormatNumber> prints as decimal, <FormatOctal> as octal and
+;; <LoadConstant> loads the constant into the <Accumulator>, which <FormatNumber> prints as decimal, <FormatOctal> as octal and
 ;; <FormatHex> as hex, returning to <CopyConstant> with the text in <NumberBuffer>. A number's type marker (! or #) is
 ;; added when its text does not show it, and octal and hex constants get &O and &H.
 ;;
-;; In: A = the constant's token, E = A, HL = the token, BC = the place in <LineBuffer>, D = room left
+;; In: A = the constant's token, HL = the text at it, BC = the place in <LineBuffer>, D = the room left
 ;; Out: BC = the place in <LineBuffer> after the constant, D = the room left, HL = the line after it
 ;; Also: NUMLIN (GWBAS)
 .proc ExpandConstant
@@ -263,9 +266,9 @@
     POP DE                              ; D = room left
     LD A,[ConstantToken]                ; the constant's token
     LD E,'O'
-    CP $0B                              ; octal?
+    CP OCTAL_CONSTANT
     JR Z,StoreRadix
-    CP $0C                              ; hex?
+    CP HEX_CONSTANT
     LD E,'H'
     JR NZ,ChooseMarker
 
@@ -405,7 +408,7 @@
     RET
 .endproc
 
-;; <PeekFunction>(address): the byte at the address.
+;; Returns PEEK: the byte at an address.
 ;;
 ;; In: Accumulator = the address, -32768 to 65535
 ;; Out: Accumulator = the byte
@@ -418,7 +421,7 @@
 ;; Runs POKE, storing a byte at an address.
 ;;
 ;; In: HL = the text after POKE
-;; Errors: Illegal function call (<CheckDirectProtection>) in direct mode with a protected program
+;; Errors: Syntax error, Overflow, Illegal function call for a value past 255
 ;; Also: POKE (GWBAS)
 .proc PokeStatement
     CALL EvaluateAddress                ; DE = the address
@@ -445,26 +448,26 @@
     RET
 .endproc
 
-;; Converts FAC to an integer address, taking 32768 to 65535 as the addresses -32768 to -1 stand for.
+;; Converts the <Accumulator> to an integer address, taking 32768 to 65535 as the addresses -32768 to -1 stand for.
 ;;
 ;; A single or double from 32768 to 65535 has 65536 subtracted before <CintFunction> makes it an integer.
 ;;
 ;; In: Accumulator = the number
 ;; Out: HL = the integer
-;; Errors: OV error outside -32768 to 65535
+;; Errors: Overflow outside -32768 to 65535
 ;; Also: FRQINT (GWBAS)
 .proc ConvertToAddress
-    LD BC,CintFunction                  ; CintFunction when done
+    LD BC,CintFunction                  ; goes there when done
     PUSH BC
     RST $28                             ; TestValueType
     RET M                               ; an integer already
-    CALL HookToInteger                  ; GetFloatSign
+    CALL HookToInteger
     CALL GetFloatSign
     RET M                               ; negative: CintFunction gives the error, or -32768
     CALL CsngFunction
     LD BC,$3245                         ; 32768
     LD DE,$8076
-    CALL CompareSingle                  ; single compare
+    CALL CompareSingle
     RET C                               ; below it: CintFunction as it is
     LD BC,$6545                         ; 65536
     LD DE,$6053
@@ -477,13 +480,15 @@
 
 ;; Runs RENUM, renumbering the program's lines and the line numbers that refer to them.
 ;;
-;; RENUM [new][,[old][,increment]]: the lines from old (the first line by default) on are numbered from new (10) in
-;; steps of increment (10). First checks that the new numbers fit, below 65530 and not overlapping the lines before
-;; old; then converts the references to pointers (<ConvertLinesToPointers>), renumbers, and converts them back to the
-;; new numbers (<ConvertLinesToPointers::ToNumbers>, through <ShowReady>).
+;; After RENUM come up to three numbers with commas between them: new, old and the increment. The lines from old (the
+;; first line by default) on are numbered from new (10) in steps of the increment (10). First checks that the new
+;; numbers fit, below 65530 and not overlapping the lines before old; then converts the references to pointers
+;; (<PointersToNumbers::ToPointers>), renumbers, and converts them back to the new numbers
+;; (<PointersToNumbers::RestoreNumbers>).
 ;;
 ;; In: HL = the text after RENUM, A = its first character, zero = set at the end of the statement
-;; Errors: Illegal function call for a zero increment or numbers that don't fit, Syntax error for anything after the increment
+;; Errors: Illegal function call for a zero increment or numbers that don't fit, Syntax error for anything after the
+;;   increment
 ;; Also: RESEQ (GWBAS)
 .proc RenumStatement
     LD BC,10                            ; the increment, 10 unless given
@@ -546,7 +551,7 @@
     JP C,IllegalFunctionCall            ; past 65535
     EX DE,HL                            ; DE = the number, HL = the line
     PUSH HL
-    LD HL,65529                         ; 65529, the largest line number
+    LD HL,65529                         ; the largest line number
     RST $20                             ; CompareHlDe
     POP HL
     JP C,IllegalFunctionCall
@@ -601,6 +606,10 @@
 .endproc
 
 ;; Turns the program's line pointers back into line numbers, if it has any.
+;;
+;; A line number that no line has prints "Undefined line" and stays a number.
+;;
+;; Entry: ToPointers = turns line numbers into pointers, RestoreNumbers = turns them back, then goes to <ShowReady>
 .proc PointersToNumbers
     LD A,[LinesArePointers]
     OR A
@@ -665,7 +674,7 @@
 
     ;; Also: NTERRG (GWBAS)
     CheckNumber:
-    CP LINE_NUMBER                      ; LINE_NUMBER: a line number
+    CP LINE_NUMBER                      ; a line number
     JR NZ,NextCharacter
     PUSH DE
     CALL ReadLineNumber::Embedded       ; DE = the line number
@@ -707,12 +716,12 @@
     .byte "Undefined line ", 0
 .endproc
 
-;; Turns the pointer at a scanned token back into its line's number, for <ConvertLinesToPointers::ToNumbers>.
+;; Turns the pointer at a scanned token back into its line's number, for <PointersToNumbers::ToNumbers>.
 ;;
 ;; In: A = the token, HL = the text at it, DE = the number of the line it is in
 ;; Also: SCNPT2 (GWBAS)
 .proc PointerToNumber
-    CP LINE_POINTER                     ; LINE_POINTER: a pointer
+    CP LINE_POINTER                     ; a pointer
     JR NZ,PointersToNumbers::ToNext
     PUSH DE
     CALL ReadLineNumber::Embedded       ; DE = the pointer
@@ -728,7 +737,7 @@
 .endproc
 
 ;; Replaces the constant just scanned by the token in A and the value in BC, then goes on scanning at
-;; <ConvertLinesToPointers::PopText>.
+;; <PointersToNumbers::PopText>.
 ;;
 ;; In: A = the token, BC = the value, ConstantText = the text after the constant, the stack = that text, then the
 ;;   number of the line it is in
@@ -762,7 +771,6 @@
 ;; In: HL = the text, and the byte after the RST = the character
 ;; Out: A, carry, zero = as <GetNextCharacter>'s
 ;; Errors: Syntax error
-;; Also: SYNCHR (GWBAS)
 .proc CheckNextCharacter
     LD A,[HL]
     EX [SP],HL
@@ -778,7 +786,6 @@
 ;; Out: A = the type less 3, carry = clear for a double, zero = set for a string,
 ;;   negative = set for an integer
 ;; Keeps: BC, DE, HL
-;; Also: GETYPR (GWBAS)
 .proc TestValueType
     LD A,[ValueType]
     CP 8

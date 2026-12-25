@@ -339,7 +339,7 @@
     PUSH HL
     EX DE,HL
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     CALL EvaluateExpression             ; the text
     PUSH HL
     CALL FreeStringOperand

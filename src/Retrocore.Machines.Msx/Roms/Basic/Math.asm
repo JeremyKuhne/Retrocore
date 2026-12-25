@@ -139,7 +139,7 @@
     PUSH BC
     LD C,B
     LD DE,Accumulator+1
-    LD B,0                              ; move the rest up
+    LD B,0
     LDIR                                ; move the rest up
     POP BC
     POP AF
@@ -225,8 +225,7 @@
 
 ;; Subtracts <Argument>'s mantissa from the <Accumulator>'s, guard bytes included, leaving the difference's magnitude.
 ;;
-;; An <Argument> guard byte of exactly $50 is made $51 first. The subtraction adds the nines' complement of <Argument>
-;; with a carry in; if it borrows, <Argument> was the larger, and the difference is complemented and the
+;; An <Argument> guard byte of exactly $50 is made $51 first. If the subtraction borrows, <Argument> was the larger, and the difference is complemented and the
 ;; <Accumulator>'s sign flipped.
 ;;
 ;; Out: Accumulator = the difference, unnormalized: its mantissa from <Accumulator>+1 to the guard byte
@@ -242,7 +241,7 @@
     XOR A
     Loop:
     LD A,[DE]
-    SBC A,[HL]                          ; added to the Accumulator's
+    SBC A,[HL]
     DAA
     LD [DE],A
     DEC DE
@@ -312,7 +311,7 @@
     ADD A,C
     LD C,A
     PUSH BC
-    LD B,0                              ; move the bytes down by A
+    LD B,0
     LDDR                                ; move the bytes down by A
     POP BC
     POP AF
@@ -373,7 +372,7 @@
 ;; Errors: Overflow
 ;; Also: DECMUL (MSX2TH)
 .proc MultiplyDouble
-    CALL GetFloatSign                   ; GetFloatSign
+    CALL GetFloatSign
     RET Z                               ; a zero Accumulator is the answer
     LD A,[Argument]
     OR A
@@ -416,7 +415,7 @@
     DJNZ Loop
     POP DE
     LD BC,FinishProduct
-    PUSH BC                             ; return through <FinishProduct>
+    PUSH BC                             ; return through FinishProduct
 
     ; The multiples by 1 to 80.
     ;; Multiplies the 7 bytes of <Argument> by the number ending at DE, into the <Accumulator>, for <RndFunction> too.
@@ -490,7 +489,7 @@
 ;; In: DE = the number's last byte
 ;; Out: DE = the last byte of the third, the number times 8, HL = the byte before the third
 .proc MakeMultiples
-    LD HL,$FFF8
+    LD HL,-8 & $FFFF
     ADD HL,DE
     LD C,3
     Loop:
@@ -594,8 +593,8 @@
     XOR A
     EX DE,HL
     NextByte:
-    LD A,[DE]                           ; the nines' complement of the divisor
-    SBC A,[HL]                          ; added to the dividend
+    LD A,[DE]                           ; the dividend less the divisor
+    SBC A,[HL]
     DAA
     LD [DE],A
     DEC HL
@@ -848,7 +847,7 @@
 ;; Errors: Illegal function call for zero or a negative number
 ;; Also: LOG (MSX2TH)
 .proc LogFunction
-    CALL GetFloatSign                   ; GetFloatSign
+    CALL GetFloatSign
     JP M,IllegalFunctionCall
     JP Z,IllegalFunctionCall            ; zero or negative: an error
     LD HL,Accumulator
@@ -916,7 +915,7 @@
 ;; Errors: Illegal function call for a negative number
 ;; Also: SQR (MSX2TH)
 .proc SqrFunction
-    CALL GetFloatSign                   ; GetFloatSign
+    CALL GetFloatSign
     RET Z                               ; SQR(0) is 0
     JP M,IllegalFunctionCall
     CALL CopyToArgument                 ; the first guess in Argument
@@ -1042,7 +1041,7 @@
 ;; Out: Accumulator = the number
 ;; Also: RND (MSX2TH)
 .proc RndFunction
-    CALL GetFloatSign                   ; GetFloatSign
+    CALL GetFloatSign
     LD HL,RandomNumber
     JR Z,MakeFraction                   ; RND(0): the last number again
     CALL M,StoreDouble                  ; negative: the argument is the seed
@@ -1185,6 +1184,8 @@
 .proc LoadDouble
     LD DE,Accumulator
     JR CopyDoubleToDe
+
+    ; Nothing comes here.
     CALL IntegerToSingle::IntegerInHlToSingle
     LD HL,RandomNumber
 .endproc
@@ -1354,8 +1355,8 @@
     JP [HL]                             ; return
 .endproc
 
-;; The constants below are packed decimal, as BASIC's double precision: the sign and the exponent of ten plus $40 in the
-;; first byte, and 14 digits after an implied decimal point.
+; The constants below are packed decimal, as BASIC's double precision: the sign and the exponent of ten plus $40 in the
+; first byte, and 14 digits after an implied decimal point.
 
 ;; The 14 digits .14389820420821, which RND adds to each product; the first byte, 0, is not used.
 RandomAddend:
@@ -1480,7 +1481,7 @@ AtnCoefficients:
 ;; Gives the sign of the single- or double-precision <Accumulator>.
 ;;
 ;; Out: A = 1, 0 or $FF (-1) as it is positive, zero or negative, with the flags to match
-;; Entry: FCOMPS = gives the sign of A's bit 7 turned round, OfByte = the sign of A's bit 7, OfCarry = 1 or $FF as
+;; Entry: Opposite = gives the sign of A's bit 7 turned round, OfByte = the sign of A's bit 7, OfCarry = 1 or $FF as
 ;;   carry is clear or set
 ;; Keeps: BC, DE, HL
 ;; Also: SIGN (MSX2TH)
@@ -1488,7 +1489,9 @@ AtnCoefficients:
     LD A,[Accumulator]
     OR A
     RET Z                               ; an exponent of 0 is zero
-    .byte $FE                              ; skips the complement
+    .byte $FE                           ; CP n: skips the next byte
+
+    ;; Also: FCOMPS (GWBAS)
     Opposite:
     CPL
 

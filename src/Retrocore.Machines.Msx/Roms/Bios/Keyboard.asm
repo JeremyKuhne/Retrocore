@@ -19,7 +19,7 @@
     INC HL
     DJNZ NextRow
 
-    ; CTRL+SHIFT+GRAPH+CODE goes back to BASIC, if <WarmStartEnabled> lets it.
+    ; CTRL+SHIFT+GRAPH+CODE goes back to BASIC, if WarmStartEnabled lets it.
     LD A,[WarmStartEnabled]
     AND A
     JR Z,Compare

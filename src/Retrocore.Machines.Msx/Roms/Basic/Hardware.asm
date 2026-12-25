@@ -252,7 +252,7 @@
     RET Z
     ReadPrinter:
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     CALL EvaluateByte                   ; not 0 for a printer that isn't an MSX one
     LD [PlainPrinter],A
     RET

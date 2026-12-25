@@ -19,7 +19,7 @@
     RST $08                             ; CheckNextCharacter
     .byte ';'
     EX DE,HL                            ; DE = the text pointer
-    LD HL,[Accumulator+2]               ; HL = the format's descriptor, from Accumulator+2
+    LD HL,[Accumulator+2]               ; HL = the format's descriptor
     JR StartPass
 
     ;; Starts another pass over the format string for the values left, unless the last pass printed none.
@@ -200,7 +200,7 @@
 ;; Also: FINNUM (GWBAS)
 .proc ScanExponent
     PUSH DE                             ; save the field's flags and digit count
-        LD DE,NoExponent ; return there to undo the lookahead if no carets
+    LD DE,NoExponent                    ; return there to undo the lookahead if no carets
     PUSH DE
     LD D,H                              ; DE = the position to restore
     LD E,L
@@ -223,10 +223,10 @@
     LD B,A                              ; B = the characters left after the carets
     INC D                               ; the exponential flag
     INC HL
-        .byte $CA ; JP Z,nn: skips the next two bytes
+    .byte $CA                           ; JP Z,nn: skips the next two bytes
     NoExponent:
-        EX DE,HL ; the format pointer
-        POP DE ; and the field back
+    EX DE,HL                            ; the format pointer
+    POP DE                              ; and the field back
 .endproc
 
 ;; Finishes a numeric field: places its sign, a leading + or a trailing + or -, and prints the next value in it.
@@ -381,7 +381,7 @@
     POP BC
     PUSH BC
     PUSH HL
-    LD HL,[Accumulator+2]               ; HL = its descriptor, from Accumulator+2
+    LD HL,[Accumulator+2]               ; HL = its descriptor
     LD B,C                              ; B = the field's width
     LD C,0                              ; taken from the first character
     LD A,B

@@ -29,7 +29,7 @@
     LD HL,[Bios::FontTable]
     LD [FontAddress],HL
 
-    ; For now, 200 bytes of strings below the end of memory, with the stack under <ParameterChain>.
+    ; For now, 200 bytes of strings below the end of memory, with the stack under ParameterChain.
     LD HL,ParameterChain
     LD [ParameterPrevious],HL
     LD [StackTop],HL

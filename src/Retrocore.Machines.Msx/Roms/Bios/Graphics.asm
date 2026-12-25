@@ -849,7 +849,7 @@ LeftMasks:
     CALL CheckScreen2
     JR NZ,PassBlocks
     LD A,B
-    LD [FileName],A                     ; for this and <PaintLeft>: whether to draw
+    LD [FileName],A                     ; for this and PaintLeft: whether to draw
     XOR A
     LD [FileName+3],A                   ; whether a pixel had another color
     LD A,[PaintBorder]
@@ -895,7 +895,7 @@ LeftMasks:
     LD A,[SavedPixelMask]
     CALL SetPixelPlace
     EX DE,HL
-    LD [FileName+1],HL                  ; the count, for <PaintLeft>
+    LD [FileName+1],HL                  ; the count, for PaintLeft
     LD A,[FileName]
     AND A
     CALL NZ,SetPixels

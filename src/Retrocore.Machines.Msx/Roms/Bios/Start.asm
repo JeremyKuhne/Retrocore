@@ -371,7 +371,7 @@
     PUSH BC
     PUSH AF
 
-    ; Clear the state of the music, up to <WarmStartEnabled>.
+    ; Clear the state of the music, up to WarmStartEnabled.
     LD HL,MusicPlaying
     LD B,$71
     XOR A

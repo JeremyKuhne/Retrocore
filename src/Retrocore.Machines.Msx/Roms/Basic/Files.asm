@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; Files: their names and blocks, OPEN, CLOSE, LOAD, SAVE, reading and writing, BSAVE and BLOAD.
-
+;;
 ;; A file's block says its mode and its device, and has a buffer. <FileTable> has the blocks' addresses; file 0 is the
 ;; one for LOAD and SAVE. Devices below 9 are disks, which only a disk's ROM can handle, through the hooks.
 
@@ -83,7 +83,7 @@
 
 ;; Finds the block of the file whose number is in the <Accumulator>.
 ;;
-;; Out, Errors: as <FindFile>'s
+;; It goes on into <FindFile>, with its results and errors.
 .proc FindFileFromAccumulator
     CALL ConvertToByte
 .endproc
@@ -173,11 +173,11 @@
     CP TOKEN_OUT
     JR Z,Output
     RST $08                             ; CheckNextCharacter
-    .byte 'A'                           ; CheckCharacter
+    .byte 'A'
     RST $08                             ; CheckNextCharacter
-    .byte 'P'                           ; CheckCharacter
+    .byte 'P'
     RST $08                             ; CheckNextCharacter
-    .byte 'P'                           ; CheckCharacter
+    .byte 'P'
     RST $08                             ; CheckNextCharacter
     .byte TOKEN_END                     ; the token of END
     LD E,FILE_APPEND
@@ -192,9 +192,9 @@
     RST $10                             ; GetNextCharacter
     HaveMode:
     RST $08                             ; CheckNextCharacter
-    .byte 'A'                           ; CheckCharacter
+    .byte 'A'
     RST $08                             ; CheckNextCharacter
-    .byte 'S'                           ; CheckCharacter
+    .byte 'S'
     PUSH DE
     LD A,[HL]
     CP '#'
@@ -316,7 +316,7 @@
     JR NZ,Open
     RST $10                             ; GetNextCharacter
     RST $08                             ; CheckNextCharacter
-    .byte 'R'                           ; CheckCharacter
+    .byte 'R'
     POP AF
     SCF
     PUSH AF
@@ -360,9 +360,9 @@
     SCF
     JR Z,HaveForm
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     RST $08                             ; CheckNextCharacter
-    .byte 'A'                           ; CheckCharacter
+    .byte 'A'
     OR A
     LD E,FILE_OUTPUT
     HaveForm:
@@ -583,7 +583,7 @@
 .proc InputFunction
     RST $10                             ; GetNextCharacter
     RST $08                             ; CheckNextCharacter
-    .byte '$'                           ; CheckCharacter
+    .byte '$'
     RST $08                             ; CheckNextCharacter
     .byte '('
 
@@ -749,8 +749,9 @@
 
 ;; Reads a file's number, if a # is there, for a statement that reads a file, and makes the file the current one.
 ;;
+;; It goes on into <ReadFileNumber>, with its results and errors.
+;;
 ;; In: HL = the text, A = its character
-;; Out: as <ReadFileNumber>'s
 ;; Also: FILINP (GWBAS)
 .proc ReadInputFileNumber
     LD C,FILE_INPUT
@@ -770,7 +771,7 @@
     PUSH BC
     CALL SkipAndEvaluateByte            ; E = the number
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     LD A,E
     PUSH HL
     CALL ReadOpenFile::SelectFile       ; C = the mode wanted, HL = the block
@@ -796,7 +797,7 @@
 ;;
 ;; Out: HL = <Scratch>
 .proc CloseProgramFile
-    LD BC,LoadWorkAndReturn             ; where <CloseFile> returns
+    LD BC,LoadWorkAndReturn             ; where CloseFile returns
     PUSH BC
     XOR A
     JP CloseFile
@@ -811,7 +812,7 @@
 ;; Errors: Input past end
 .proc InputFileItem
     RST $28                             ; TestValueType
-    LD BC,AssignScannedValue            ; where <ReadFileItem> returns
+    LD BC,AssignScannedValue            ; where ReadFileItem returns
     LD DE,',' << 8 | ' '                ; for a number: a comma or a space
     JR NZ,ReadFileItem
     LD E,D                              ; for a string: a comma
@@ -829,13 +830,14 @@
     CALL FindVariable
     CALL CheckString
     PUSH DE                             ; the variable
-    LD BC,AssignFromStack               ; where <ReadFileItem> returns: assign the string to it
+    LD BC,AssignFromStack               ; where ReadFileItem returns: assign the string to it
     XOR A                               ; a string
     LD D,A                              ; no terminators: the whole line
     LD E,A
 .endproc
 
-;; Reads an item from the current file into <LineBuffer>, makes it a string or a number, and returns to the address in BC.
+;; Reads an item from the current file into <LineBuffer>, makes it a string or a number, and returns to the address in
+;; BC.
 ;;
 ;; In: HL = the text, zero = set for a string, BC = the return address, D and E = the terminators, 0 for none
 ;; Out: NewDescriptor = a string item, Accumulator = a number, HL = the text
@@ -869,7 +871,7 @@
 
     ;; Also: NOTQTE (GWBAS)
     StartItem:
-    LD HL,LineBuffer                    ; <LineBuffer>, where the item goes
+    LD HL,LineBuffer                    ; LineBuffer, where the item goes
     LD B,$FF                            ; at most 255 characters
 
     ;; Also: LOPCRS (GWBAS)
@@ -1099,7 +1101,7 @@
     RST $10                             ; GetNextCharacter
     JR Z,HaveEntry
     RST $08                             ; CheckNextCharacter
-    .byte ','                           ; CheckCharacter
+    .byte ','
     CALL ReadAddress
     EX DE,HL
     LD [SaveEntry],HL

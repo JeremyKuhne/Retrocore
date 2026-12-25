@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  Within a major version the SDK only adds: every value a target's build names, the tool's <c>RC_</c> defines and its
 ///  headers' equates and labels, historical names included, keeps its value, every macro a target's <c>.inc</c> headers
-///  define keeps its parameters, and every memory map keeps its load and high addresses and frees at least the memory
+///  define keeps its parameters, and every memory map keeps its segment, load and high addresses and frees at least the memory
 ///  and zero page it did. <c>Baselines/Sdk1.txt</c> records SDK 1 so far; a change that adds updates it, and one that
 ///  changes a value or a macro's parameters, or takes memory back, is a fix listed in <c>sdk/1/CHANGELOG.md</c>.
 /// </summary>
@@ -57,6 +57,8 @@ public sealed class SdkCompatibilityTests
         ("coco3", "bare", "cpu machine"),
         ("ti99-4a", "bare", "cpu machine"),
         ("apple2gs", "bare", "cpu machine"),
+        ("ibmpc", "bare", "cpu machine"),
+        ("tandy1000", "bare", "cpu machine"),
         ("apple1", "wozmon", "cpu machine"),
         ("apple2-ii", "dos33", "cpu machine"),
         ("apple2-iiplus", "dos33", "cpu machine"),
@@ -99,7 +101,7 @@ public sealed class SdkCompatibilityTests
     private const string MacroProbe = "__RC_MACRO_";
 
     private const string Promise = "within SDK 1 a name keeps its value, a macro its parameters, and a map keeps its "
-        + "load and high addresses and frees at least the memory and zero page it did; a fix that changes one is "
+        + "segment, load and high addresses and frees at least the memory and zero page it did; a fix that changes one is "
         + "listed in sdk/1/CHANGELOG.md and the baseline updated (RETROCORE_UPDATE_SDK_BASELINE=1)";
 
     private string _folder = "";
@@ -177,7 +179,7 @@ public sealed class SdkCompatibilityTests
     }
 
     /// <summary>
-    ///  A map's baseline value is kept when the map is the same or only frees more: the same load and high addresses,
+    ///  A map's baseline value is kept when the map is the same or only frees more: the same segment, load and high addresses,
     ///  and each free range and zero-page range the baseline lists within one of its ranges now.
     /// </summary>
     [TestMethod]
@@ -192,6 +194,7 @@ public sealed class SdkCompatibilityTests
         Grew(Was, "load $0800 high - free $0800-$95FF zeroPage $06-$08 $FA").Should().BeFalse();
         Grew(Was, "load $0800 high - free $0800-$95FF").Should().BeFalse();
         Grew("load $0800 high - free $0800-$95FF", Was).Should().BeTrue();
+        Grew("segment $1000 load $0100 high - free $0100-$FDFF", "segment $0800 load $0100 high - free $0100-$FDFF").Should().BeFalse();
     }
 
     // What the SDK gives each target, and its maps, as "kind key = value" entries.
@@ -236,7 +239,8 @@ public sealed class SdkCompatibilityTests
             string free = string.Join(' ', (node["free"]?.AsArray() ?? []).Select(range => $"{range?["start"]}-{range?["end"]}"));
             string zeroPage = string.Join(' ', (node["zeroPage"]?.AsArray() ?? []).Select(range => $"{range}"));
             string key = Path.GetRelativePath(environments, map).Replace('\\', '/');
-            entries[$"map {key}"] = $"load {node["load"] ?? "-"} high {node["high"] ?? "-"} free {free} zeroPage {zeroPage}".TrimEnd();
+            string segment = node["segment"] is { } given ? $"segment {given} " : "";
+            entries[$"map {key}"] = $"{segment}load {node["load"] ?? "-"} high {node["high"] ?? "-"} free {free} zeroPage {zeroPage}".TrimEnd();
         }
 
         return entries;
@@ -279,23 +283,25 @@ public sealed class SdkCompatibilityTests
         return macros;
     }
 
-    // Whether a map's value now keeps the baseline's load and high addresses and frees at least the memory and zero
+    // Whether a map's value now keeps the baseline's segment, load and high addresses and frees at least the memory and zero
     // page it did: each range it had within one range it has now.
     private static bool Grew(string was, string now)
     {
         Dictionary<string, List<string>> before = ParseMap(was);
         Dictionary<string, List<string>> after = ParseMap(now);
-        return before["load"].SequenceEqual(after["load"])
+        return before["segment"].SequenceEqual(after["segment"])
+            && before["load"].SequenceEqual(after["load"])
             && before["high"].SequenceEqual(after["high"])
             && Within(before["free"], after["free"])
             && Within(before["zeroPage"], after["zeroPage"]);
     }
 
-    // Each of a map's fields, "load", "high", "free" and "zeroPage", and the words after it.
+    // Each of a map's fields, "segment", "load", "high", "free" and "zeroPage", and the words after it.
     private static Dictionary<string, List<string>> ParseMap(string value)
     {
         Dictionary<string, List<string>> fields = new()
         {
+            ["segment"] = [],
             ["load"] = [],
             ["high"] = [],
             ["free"] = [],

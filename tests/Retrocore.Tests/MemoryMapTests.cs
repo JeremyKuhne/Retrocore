@@ -203,6 +203,81 @@ public sealed class MemoryMapTests
     }
 
     /// <summary>
+    ///  An 8088's program has the 64K segment its map gives, or its target's <c>memoryMap</c>, which must be in RAM that
+    ///  the BIOS doesn't keep, and it is assembled at offsets in it.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="kilobytes">Its RAM.</param>
+    /// <param name="given">The target's segment, or null for the map's.</param>
+    /// <param name="segment">The segment it has, or 0 when that is not all RAM.</param>
+    [TestMethod]
+    [DataRow("ibmpc", 640, null, 0x1000)]
+    [DataRow("ibmpc", 128, null, 0x1000)]
+    [DataRow("ibmpc", 96, null, 0)]
+    [DataRow("ibmpc", 96, "$0800", 0x0800)]
+    [DataRow("ibmpc", 640, "$9000", 0x9000)]
+    [DataRow("ibmpc", 640, "$9001", 0)]
+    [DataRow("tandy1000", 640, null, 0x1000)]
+    [DataRow("tandy1000sx", 256, null, 0x1000)]
+    [DataRow("tandy1000", 128, null, 0x0800)]
+    [DataRow("tandy1000", 128, "$1000", 0)]
+    [DataRow("tandy1000", 640, "$9000", 0)]
+    public void ThePcsProgramsHaveASegment(string machine, int kilobytes, string? given, int segment)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "maps", "cpu": "8088", "sources": ["main.s"],
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare", "options": { "ramKilobytes": {{kilobytes}} }{{(given is null ? "" : $", \"memoryMap\": {{ \"segment\": \"{given}\" }}")}} } } }
+            """);
+
+        Write("main.s", ".section CODE\n    mov si,Text\n    ret\nText:\n    .byte 1\n");
+        ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
+        if (segment == 0)
+        {
+            Error(() => ProjectBuild.Build(target)).Should().Contain("its program has the 64K from $").And.Contain("give it more RAM");
+            return;
+        }
+
+        TargetBuild build = ProjectBuild.Build(target);
+        (build.Map?.Segment).Should().Be(segment);
+        (build.Map?.Base).Should().Be(segment * 16);
+        File.ReadAllBytes(build.Binary).Should().Equal(0xBE, 0x04, 0x01, 0xC3, 1);
+        File.ReadAllText(build.MapFile).Should().Contain($"\nload $0100-$0104 (5 bytes)\nsegment ${segment:X4}\nentry $0100\n");
+    }
+
+    /// <summary>
+    ///  A program that runs past its segment, through its stack, fails the build, as one that a linker configuration of
+    ///  its own puts past the segment does, and a machine without segments takes none.
+    /// </summary>
+    [TestMethod]
+    public void ASegmentsEndIsTheProgramsEnd()
+    {
+        Error(() => Build("ibmpc", 640, ".section CODE\n    ret\n.section BSS\n    .res $FD00\n", cpu: "8088")).Should()
+            .Contain("overlaps the program's stack").And.EndWith("so it is 1 bytes over.");
+
+        Write("link.cfg", """
+            MEMORY { RAM: start = $0100, size = $20000, file = %O; }
+            SEGMENTS { CODE: load = RAM, type = ro; BSS: load = RAM, type = bss, start = $FFF0; }
+            """);
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "maps", "cpu": "8088", "sources": ["main.s"],
+              "targets": { "t": { "machine": "ibmpc", "environment": "bare", "linkerConfiguration": "link.cfg" } } }
+            """);
+
+        Write("main.s", ".section CODE\n    ret\n.section BSS\n    .res $20\n");
+        Error(() => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"))).Should()
+            .Contain("section BSS ends at $1000F, past the 64K segment");
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "maps", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "pet4032", "environment": "bare", "memoryMap": { "segment": "$1000" } } } }
+            """);
+
+        Error(() => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"))).Should()
+            .Contain("its CPU has no segments, so its 'memoryMap' cannot give 'segment'");
+    }
+
+    /// <summary>
     ///  A zero-page section outside the bytes the map gives a program fails the build.
     /// </summary>
     [TestMethod]
@@ -294,7 +369,7 @@ public sealed class MemoryMapTests
         {
             // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2,
             // the TI-99/4A without the memory expansion and with it, and the Apple IIgs.
-            ["bare"] = 17,
+            ["bare"] = 20,
 
             // The Apple-1 at 4 sizes.
             ["wozmon"] = 4,

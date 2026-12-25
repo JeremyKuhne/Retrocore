@@ -1639,6 +1639,204 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  An 8088 target loads in its map's segment and launches at its entry with every segment register its own, a stack
+    ///  and interrupts on, and its breakpoints, labels and lines are at its addresses there.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="kilobytes">Its RAM.</param>
+    /// <param name="segment">The segment it runs in.</param>
+    [TestMethod]
+    [DataRow("ibmpc", 640, 0x1000)]
+    [DataRow("tandy1000", 128, 0x0800)]
+    [DataRow("tandy1000sx", 640, 0x1000)]
+    public void The8088sTargetsLaunchInTheirSegment(string machine, int kilobytes, int segment)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "pc", "cpu": "8088", "sources": ["main.s"], "entry": "Start",
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare", "options": { "ramKilobytes": {{kilobytes}} } } } }
+            """);
+
+        string main = Write("main.s", """
+            .include <cpu.inc>
+            .include <machine.inc>
+            Value:
+                .byte 0
+            Start:
+                call Store
+            Loop:
+                jmps Loop
+            Store:
+                mov  BYTE [Value],INT_VIDEO
+                ret
+            """);
+
+        string roms = machine == "ibmpc" ? PcDebugTargetTests.RomFolder() : Tandy1000DebugTargetTests.RomFolder();
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = Launch("t");
+            launch["romDirectory"] = roms;
+            JsonObject launched = client.Request("launch", launch);
+            int start = (segment * 16) + 0x0101;
+            ((int?)launched["project"]?["entry"]).Should().Be(start);
+            Evaluate("IP").Should().Be("$101 (257)");
+            foreach (string register in (string[])["CS", "DS", "ES", "SS"])
+            {
+                Evaluate(register).Should().StartWith($"${segment:X} ", register);
+            }
+
+            Evaluate("SP").Should().StartWith("$FFFE");
+            client.Request("setBreakpoints", new JsonObject
+            {
+                ["source"] = new JsonObject { ["path"] = main },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 11 })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("breakpoint");
+            Evaluate("[Value]").Should().Be("$10 (16)");
+            Evaluate("SP").Should().StartWith("$FFFC");
+
+            JsonNode? frame = client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["stackFrames"]?[1];
+            ((int?)frame?["line"]).Should().Be(6, "the caller's frame is at its line");
+
+            string? Evaluate(string expression) =>
+                client.Request("evaluate", new JsonObject { ["expression"] = expression }).String("result");
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  With the machine's own ROMs, an 8088 target's program calls the BIOS its headers name, reads its data, and gets
+    ///  the timer's interrupt, which the BIOS before it left able to come.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   <c>RETROCORE_IBMPC_ROMS</c> and <c>RETROCORE_TANDY1000_ROMS</c> name folders with the ROMs; a row without them
+    ///   is skipped.
+    ///  </para>
+    /// </remarks>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="kilobytes">Its RAM.</param>
+    /// <param name="roms">The variable that names its ROMs' folder.</param>
+    /// <param name="modes">The video modes to set, as the headers name them.</param>
+    [TestMethod]
+    [DataRow("ibmpc", 640, "RETROCORE_IBMPC_ROMS", "MODE_COLOR_40, MODE_GRAPHICS_320, MODE_GRAPHICS_640")]
+    [DataRow("ibmpc", 128, "RETROCORE_IBMPC_ROMS", "MODE_MONO_40, MODE_MONO_80, MODE_GRAPHICS_320_MONO")]
+    [DataRow("tandy1000", 128, "RETROCORE_TANDY1000_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
+    [DataRow("tandy1000sx", 640, "RETROCORE_TANDY1000_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
+    public void The8088sProgramsCallTheBios(string machine, int kilobytes, string roms, string modes)
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
+        {
+            Assert.Inconclusive($"{roms} isn't set.");
+        }
+
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "pc", "cpu": "8088", "sources": ["main.s"],
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare", "options": { "ramKilobytes": {{kilobytes}} } } } }
+            """);
+
+        string main = Write("main.s", $$"""
+            .include <cpu.inc>
+            .include <machine.inc>
+            Start:
+                mov  ax,MODE_COLOR_80
+                int  INT_VIDEO
+                mov  si,Text
+            Print:
+                lodsb
+                or   al,al
+                jz   Hook
+                mov  ah,VIDEO_TELETYPE
+                xor  bx,bx
+                int  INT_VIDEO
+                jmps Print
+            Hook:
+                xor  ax,ax
+                mov  es,ax
+                es
+                mov  WORD [InterruptVectors + INT_TIMER_TICK * 4],Tick
+                es
+                mov  [InterruptVectors + INT_TIMER_TICK * 4 + 2],cs
+            Wait:
+                cmp  BYTE [Ticks],3
+                jb   Wait
+            Printed:
+                mov  si,Modes
+                mov  di,Results
+            Next:
+                lodsb
+                mov  ah,VIDEO_SET_MODE
+                int  INT_VIDEO
+                mov  ah,VIDEO_GET_MODE
+                int  INT_VIDEO
+                es
+                mov  ah,[VideoMode]
+                mov  [di],ax
+                inc  di
+                inc  di
+                cmp  si,Results
+                jb   Next
+                int  INT_MEMORY_SIZE
+                es
+                sub  ax,[MemoryKilobytes]
+            Done:
+                jmps Done
+            Tick:
+                cs
+                inc  BYTE [Ticks]
+                iret
+            Text:
+                .byte "HELLO, 8088", 13, 10, "SECOND", 0
+            Ticks:
+                .byte 0
+            Modes:
+                .byte {{modes}}
+            Results:
+                .res 6
+            """);
+
+        string[] lines = File.ReadAllLines(main);
+        int printed = Array.IndexOf(lines, "Printed:") + 2;
+        int done = Array.IndexOf(lines, "Done:") + 2;
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", Launch("t"));
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = printed }, new JsonObject { ["line"] = done })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("breakpoint");
+        client.Request("retro/text", []).ToJsonString().Should().Contain("HELLO, 8088").And.Contain("SECOND");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("breakpoint");
+        for (int index = 0; index < 3; index++)
+        {
+            string? mode = Evaluate($"[Modes+{index}]");
+            Evaluate($"[Results+{index * 2}]").Should().Be(mode, "the BIOS returns the mode it set");
+            Evaluate($"[Results+{(index * 2) + 1}]").Should().Be(mode, "its data holds the mode");
+        }
+
+        Evaluate("AX").Should().Be("$0 (0)", "INT 12h returns the memory that the BIOS's data holds");
+
+        string? Evaluate(string expression) =>
+            client.Request("evaluate", new JsonObject { ["expression"] = expression }).String("result");
+    }
+
+    /// <summary>
     ///  An Apple IIgs target's cards, a Disk II among them, are in before the firmware runs, with a saved machine's over
     ///  them, so the firmware gives each its slot.
     /// </summary>

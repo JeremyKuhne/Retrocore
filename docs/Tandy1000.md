@@ -29,12 +29,16 @@ Each model needs its BIOS and its character generator, which the SDK has no sour
 | `printer` | One of the [printers](Printers.md) on the parallel port |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
-| `bootSeconds` | How long the BIOS runs before a program loads: 2 seconds, or 0 with no program |
+| `bootSeconds` | How long the BIOS runs before a program loads: 9 seconds, or 0 with no program |
 
-The BIOS tests all of the memory first, which takes about 15 seconds at the machine's own speed with 640 KB.
+The BIOS tests all of the memory first, which takes about 15 seconds at the machine's own speed with 640 KB. Before a
+program loads, the launch leaves the test out.
 
 A program or source file, with `.cpu I8086` in it, goes in RAM at `$10000` unless it says otherwise, and starts there.
-A project can't target the Tandy yet.
+
+A project's target can be either model, `tandy1000` or `tandy1000sx`, as [the PC's is](IbmPc.md#projects). With 128 KB its
+segment is `$0800`, below the 32 KB that the video's largest modes take from the end of the memory, and with more it is
+`$1000`. `<machine.inc>` adds the modes with 16 colors, the sound chip and the video array to the PC's names.
 
 ## Disks
 

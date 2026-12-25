@@ -40,18 +40,24 @@ namespace Retrocore.Debug.Project;
 ///   turns it off with <c>high</c> false, or gives <c>load</c> without <c>high</c>, a fixed address; a map's
 ///   <c>high</c> that the target's areas leave outside the free RAM the program loads in ends with that RAM instead.
 ///  </para>
+///  <para>
+///   A map for the 8088 gives the <c>segment</c> its program runs in, and every other address is an offset in it. The
+///   program has that one 64K for its code, data and stack, as a <c>.COM</c> program has under MS-DOS, so its labels
+///   are the offsets that its instructions use. A launch loads it at <see cref="Base"/> and its offset. A target's
+///   <c>memoryMap</c> can give another <c>segment</c>.
+///  </para>
 /// </remarks>
 internal sealed class MemoryMap
 {
     /// <summary>
     ///  The fields a map file gives.
     /// </summary>
-    internal static readonly string[] Fields = ["description", "load", "high", "free", "zeroPage", "reserved"];
+    internal static readonly string[] Fields = ["description", "segment", "load", "high", "free", "zeroPage", "reserved"];
 
     /// <summary>
     ///  The fields a target's <c>memoryMap</c> can give.
     /// </summary>
-    internal static readonly string[] OverrideFields = ["load", "high", "free", "zeroPage", "reserved"];
+    internal static readonly string[] OverrideFields = ["segment", "load", "high", "free", "zeroPage", "reserved"];
 
     /// <summary>
     ///  The fields a memory area gives.
@@ -60,10 +66,11 @@ internal sealed class MemoryMap
 
     private const string Extension = ".map.json";
 
-    private MemoryMap(string file, string description, int load, int? high, List<MemoryArea> free, List<MemoryArea> zeroPage, List<MemoryArea> reserved)
+    private MemoryMap(string file, string description, int? segment, int load, int? high, List<MemoryArea> free, List<MemoryArea> zeroPage, List<MemoryArea> reserved)
     {
         File = file;
         Description = description;
+        Segment = segment;
         Load = load;
         High = high;
         Free = free;
@@ -80,6 +87,17 @@ internal sealed class MemoryMap
     ///  Gets what the map describes.
     /// </summary>
     internal string Description { get; }
+
+    /// <summary>
+    ///  Gets the 8088's segment the program runs in, which every other address is an offset in, or null on a CPU
+    ///  without segments.
+    /// </summary>
+    internal int? Segment { get; }
+
+    /// <summary>
+    ///  Gets the address of offset <c>$0000</c>: the <see cref="Segment"/>'s, or 0 for a map with none.
+    /// </summary>
+    internal int Base => (Segment ?? 0) << 4;
 
     /// <summary>
     ///  Gets where a program loads, in free RAM.
@@ -178,11 +196,12 @@ internal sealed class MemoryMap
             ? Address(file, "'load'", loadNode)
             : throw new ProjectException($"{file}: the memory map must give 'load'.");
 
+        int? segment = json["segment"] is { } segmentNode ? Address(file, "'segment'", segmentNode) : null;
         int? high = HighEnd(file, "'high'", json["high"]);
         List<MemoryArea> free = Areas(file, "'free'", json["free"], why: false);
         List<MemoryArea> zeroPage = ZeroPageAreas(file, "'zeroPage'", json["zeroPage"]);
         List<MemoryArea> reserved = Areas(file, "'reserved'", json["reserved"], why: true);
-        MemoryMap map = new(file, description, load, high, Sorted(Merged(free)), Sorted(zeroPage), Sorted(reserved));
+        MemoryMap map = new(file, description, segment, load, high, Sorted(Merged(free)), Sorted(zeroPage), Sorted(reserved));
         map.Validate(file);
         return map;
     }
@@ -199,11 +218,12 @@ internal sealed class MemoryMap
     {
         if (node is not JsonObject json)
         {
-            throw new ProjectException($"{file}: {where}'s 'memoryMap' must be an object of load, high, free, zeroPage and reserved.");
+            throw new ProjectException($"{file}: {where}'s 'memoryMap' must be an object of segment, load, high, free, zeroPage and reserved.");
         }
 
         string what = $"{where}'s 'memoryMap'";
         Check(file, what, json, OverrideFields);
+        if (json["segment"] is { } segment) { _ = Address(file, $"{what} 'segment'", segment); }
         if (json["load"] is { } load) { _ = Address(file, $"{what} 'load'", load); }
         _ = HighEnd(file, $"{what} 'high'", json["high"]);
         _ = Areas(file, $"{what} 'free'", json["free"], why: false);
@@ -240,9 +260,10 @@ internal sealed class MemoryMap
         }
 
         List<MemoryArea> zeroPage = json["zeroPage"] is { } zero ? ZeroPageAreas(file, $"{what} 'zeroPage'", zero) : [.. ZeroPage];
+        int? segment = json["segment"] is { } segmentNode ? Address(file, $"{what} 'segment'", segmentNode) : Segment;
         int load = json["load"] is { } loadNode ? Address(file, $"{what} 'load'", loadNode) : Load;
         int? high = json["high"] is { } highNode ? HighEnd(file, $"{what} 'high'", highNode) : json["load"] is null ? High : null;
-        MemoryMap map = new(File, Description, load, high, Sorted(Merged(free)), Sorted(zeroPage), Sorted(reserved));
+        MemoryMap map = new(File, Description, segment, load, high, Sorted(Merged(free)), Sorted(zeroPage), Sorted(reserved));
         if (!map.Free.Any(area => area.Contains(load)))
         {
             throw new ProjectException(
@@ -260,7 +281,7 @@ internal sealed class MemoryMap
             // The map's own high, which the target's areas leave outside the free RAM its program loads in, ends with
             // that RAM instead.
             int top = Math.Min(end, map.LoadArea.End);
-            map = new(File, Description, load, top > load ? top : null, [.. map.Free], [.. map.ZeroPage], [.. map.Reserved]);
+            map = new(File, Description, segment, load, top > load ? top : null, [.. map.Free], [.. map.ZeroPage], [.. map.Reserved]);
         }
 
         map.Validate($"{file}: {what}");
@@ -312,7 +333,7 @@ internal sealed class MemoryMap
     /// </summary>
     /// <param name="load">The address.</param>
     /// <returns>The map.</returns>
-    internal MemoryMap At(int load) => new(File, Description, load, high: null, [.. Free], [.. ZeroPage], [.. Reserved]);
+    internal MemoryMap At(int load) => new(File, Description, Segment, load, high: null, [.. Free], [.. ZeroPage], [.. Reserved]);
 
     /// <summary>
     ///  Gets the linker configuration the build uses when a target gives none: <c>STARTUP</c>, <c>CODE</c>,
@@ -374,7 +395,13 @@ internal sealed class MemoryMap
     /// </exception>
     internal void Check(ProjectTarget target, AssemblyResult result)
     {
-        List<string> errors = [];
+        List<string> errors =
+        [
+            // An offset is a word, so nothing of a program in one segment is past its 64K.
+            .. result.Sections.Where(section => Segment is not null && section.Size > 0 && section.Origin + section.Size > 0x10000)
+                .Select(section => $"section {section.Name} ends at ${section.Origin + section.Size - 1:X}, past the 64K segment that the program runs in on target {target.Name}.")
+        ];
+
         List<(string Name, int Start, int End)> sections =
         [
             // The map gives the first 64K; a section above it, in another of a 65C816's banks, is not checked.

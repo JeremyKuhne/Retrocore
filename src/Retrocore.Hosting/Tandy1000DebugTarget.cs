@@ -20,7 +20,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class Tandy1000DebugTarget
-    : MachineDebugTarget<I8086Stepper<Tandy1000DebugTarget.Core>>, IControllerTarget
+    : MachineDebugTarget<I8086Stepper<Tandy1000DebugTarget.Core>>, IControllerTarget, ISegmentedProgramLoader
 {
     // The mode register's bits: 80 columns, graphics, and the video enabled.
     private const int WideBit = 0x01;
@@ -211,6 +211,20 @@ internal sealed partial class Tandy1000DebugTarget
 
         for (int index = 0; index < bytes.Length; index++) { Poke((uint)(address + index), bytes[index]); }
         _loaded = address;
+    }
+
+    /// <inheritdoc/>
+    public void Settle()
+    {
+        I8086ProgramStart.Settle(new Core(_machine), _machine.Bus.Interrupts);
+        Stepper.Forget();
+    }
+
+    /// <inheritdoc/>
+    public void Enter(ushort segment, ushort entry)
+    {
+        _machine.Processor.Registers = I8086ProgramStart.Registers(segment, entry);
+        Stepper.Forget();
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>

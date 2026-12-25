@@ -30,17 +30,22 @@ internal sealed partial class MsxDebugTarget
         && slot.SourceHash == _launchCartridgeHash ? cartridge : null;
 
     /// <inheritdoc/>
-    public void SaveRecordings()
-    {
-        SaveCartridgeRam(onlyChanged: false);
-        SaveClockMemory(onlyChanged: false);
-    }
+    public void SaveRecordings() => SaveFiles(onlyChanged: false);
 
     /// <inheritdoc/>
-    public void CheckpointRecordings()
+    public void CheckpointRecordings() => SaveFiles(onlyChanged: true);
+
+    // A cartridge RAM file that can't be written doesn't keep the clock's from being.
+    private void SaveFiles(bool onlyChanged)
     {
-        SaveCartridgeRam(onlyChanged: true);
-        SaveClockMemory(onlyChanged: true);
+        try
+        {
+            SaveCartridgeRam(onlyChanged);
+        }
+        finally
+        {
+            SaveClockMemory(onlyChanged);
+        }
     }
 
     private void SaveClockMemory(bool onlyChanged)

@@ -250,11 +250,13 @@ internal sealed partial class MsxDebugTarget
         string[] rows = new string[screen.Rows];
         for (int row = 0; row < rows.Length; row++)
         {
-            ReadOnlySpan<byte> line = memory.Slice(screen.Names + (row * screen.Columns), screen.Columns);
             char[] text = new char[screen.Columns];
             for (int column = 0; column < text.Length; column++)
             {
-                text[column] = line[column] is >= 0x20 and < 0x7F ? (char)line[column] : ' ';
+                // The addresses wrap at the end of the memory.
+                int address = screen.Names + (row * screen.Columns) + column;
+                byte name = memory[address & (memory.Length - 1)];
+                text[column] = name is >= 0x20 and < 0x7F ? (char)name : ' ';
             }
 
             rows[row] = new string(text);

@@ -191,7 +191,7 @@ to hot code (Windows, .NET 11, PowerShell 7.6 or later, Git, and `dotnet-trace` 
 The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
 math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
 ([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
-adds the other machines but the CoCo 3, TI-99/4A, IMSAI, Macintosh, Dragon, Atari ST, MSX, IBM PC and Tandy 1000 idling as launched, runs the
+adds the other machines but the CoCo 3, TI-99/4A, IMSAI, Macintosh, Dragon, Atari ST, MSXes, IBM PC and Tandy 1000 idling as launched, runs the
 JIT application with instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the
 1541 use the ROM dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step
 needs PowerShell 7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one

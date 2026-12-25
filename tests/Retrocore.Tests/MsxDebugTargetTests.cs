@@ -150,9 +150,29 @@ public sealed class MsxDebugTargetTests
                 target.SaveRecordings();
             }
 
+            // A cartridge RAM file that is gone by the end, folder and all, leaves the clock's to be written.
+            string game = Path.Join(folder, "game.rom");
+            File.WriteAllBytes(game, new byte[0x20000]);
+            string gone = Directory.CreateDirectory(Path.Join(folder, "gone")).FullName;
+            (string, JsonNode)[] saves =
+            [
+                .. options,
+                ("cartridge", game),
+                ("cartridgeBoard", "ascii8-ram"),
+                ("cartridgeRam", Path.Join(gone, "game.ram"))
+            ];
+
+            using (MsxDebugTarget target = Launch(folder, saves))
+            {
+                Directory.Delete(gone);
+                target.Machine.Bus.Clock?.LoadMemory([.. Enumerable.Repeat((byte)7, Rp5c01.MemorySize)]);
+                target.Invoking(machine => machine.SaveRecordings()).Should().Throw<IOException>();
+                File.ReadAllBytes(memory).Should().OnlyContain(digit => digit == 7);
+            }
+
             using (MsxDebugTarget again = Launch(folder, options))
             {
-                again.Machine.Bus.Clock?.Memory.ToArray().Should().OnlyContain(digit => digit == 5);
+                again.Machine.Bus.Clock?.Memory.ToArray().Should().OnlyContain(digit => digit == 7);
             }
 
             File.WriteAllBytes(memory, [1]);
@@ -207,6 +227,15 @@ public sealed class MsxDebugTargetTests
                 target.ReadTextSurface("visibleText")?.Rows.Should().HaveCount(26, "of 212 lines");
                 video.WriteRegister(9, 0);
             }
+
+            // SCREEN 5's page 3 with 212 lines in TEXT 1: the last line's end is at the memory's start.
+            video.WriteRegister(0, 0);
+            video.WriteRegister(1, 0x50);
+            video.WriteRegister(2, 0x7F);
+            video.WriteRegister(9, 0x80);
+            video.Memory[0x1_FFFF] = (byte)'A';
+            video.Memory[0] = (byte)'B';
+            target.ReadTextSurface("visibleText")?.Rows[25][23..25].Should().Be("AB");
 
             video.WriteRegister(1, 0);
             target.ReadTextSurface("visibleText")?.Rows.Should().BeEmpty("the screen is off");

@@ -77,20 +77,20 @@ checks it as you type, and a launch's `basic` option loads it and types `RUN`:
 
 The BASIC thread has breakpoints on lines and statements, steps, GOSUBs on the call stack, FOR loops, and the variables
 and arrays, which can be changed. Set Next Statement moves to another line, and the BASIC filters stop at errors and at
-STOP, END and Ctrl+STOP. A subroutine that `ON INTERVAL`, `ON KEY` or another event calls has the statement it interrupted
-as its caller. The Debug Console works out expressions as BASIC does, with its 14 digits and types; `RND`, `TIME`,
-`VPEEK`, `STICK` and the others that read the machine aren't available there. With disk drives the launch presses Return
-at Disk BASIC's question for the date, so the program has less memory. While BASIC is at its prompt, **Retrocore: Open
-BASIC Program** edits the program in memory.
+STOP, END and Ctrl+STOP. A subroutine that `ON INTERVAL`, `ON KEY` or another event calls has the statement it
+interrupted as its caller. The Debug Console works out expressions as BASIC does, with its 14 digits and types; `RND`,
+`TIME`, `VPEEK`, `STICK` and the others that read the machine aren't available there. With disk drives the program has
+less memory, and on the SVI-728 the launch presses Return at Disk BASIC's question for the date. While BASIC is at its
+prompt, **Retrocore: Open BASIC Program** edits the program in memory.
 
 On an [MSX-DOS disk](DiskImages.md#text-and-basic) a program that `SAVE` made opens as a listing, and a `.bas` file copied
 to one is a program there.
 
 The debugger finds BASIC by the statement loop's place in the ROM, which is the same in the SVI-728's and the NMS
-8250's. The words are the same too: BASIC 2.1's new statements, such as `SET PAGE` and `COLOR=`, are made of words that
-1.0 already had. A listing here always makes the same program again. Where the text that LIST writes would not, as with
-two numbers side by side, it has bytes in hexadecimal, such as `{$1D}`. The words have no help yet when the pointer is
-over them.
+8250's. Their reserved words are the same too: BASIC 2.1's new statements, such as `SET PAGE` and `COLOR=`, start with
+words that 1.0 already had. A listing here always makes the same program again. Where the text that LIST writes would
+not, as with two numbers side by side, it has bytes in hexadecimal, such as `{$1D}`. The words have no help yet when the
+pointer is over them.
 
 ## Cartridges
 

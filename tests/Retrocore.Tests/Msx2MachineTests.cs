@@ -4,6 +4,7 @@
 
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Msx;
 using Retrocore.Media.Floppy;
 
@@ -290,7 +291,7 @@ public class Msx2MachineTests
         bus.Read(0x4000).Should().Be((byte)'A');
         bus.CartridgeSlot.Info.Controller.Should().Be("Slot 1");
         bus.AreaAt(0x4000).Should().Be(MsxMemoryArea.Cartridge);
-        bus.AreaAt(0x8000).Should().Be(MsxMemoryArea.Empty, "slot 2");
+        bus.AreaAt(0x8000).Should().Be(MsxMemoryArea.Empty, "slot 2 is empty");
 
         IMemoryInspection memory = machine;
         bus.Write(0xFFFF, 0b10_10_10_10);
@@ -304,6 +305,48 @@ public class Msx2MachineTests
         small.Should().Throw<ArgumentException>().WithMessage("*16K*");
         Action none = () => MsxMachine.CreateNms8250(new(new byte[MsxRoms.BiosSize]));
         none.Should().Throw<ArgumentException>().WithMessage("*extension ROM*");
+    }
+
+    /// <summary>
+    ///  Slot 2 has a cartridge of its own, whose banks only writes to it switch and a reset starts again.
+    /// </summary>
+    [TestMethod]
+    public void SecondCartridgeIsInSlot2()
+    {
+        MsxMachine machine = Machine();
+        MsxBus bus = machine.Bus;
+        byte[] first = new byte[0x20000], second = new byte[0x20000];
+        for (int bank = 0; bank < 16; bank++)
+        {
+            first[bank * 0x2000] = (byte)bank;
+            second[bank * 0x2000] = (byte)(0x80 + bank);
+        }
+
+        bus.Cartridge = new(first, MsxCartridgeBoard.Ascii8);
+        bus.SecondCartridge = new(second, MsxCartridgeBoard.Ascii8);
+        ICartridgeSlot<MsxCartridge> slot = bus.SecondCartridgeSlot ?? throw new AssertFailedException("There is no slot 2.");
+        slot.Id.Should().Be("cartridge2");
+        slot.Info.Controller.Should().Be("Slot 2");
+        machine.Devices.OfType<ICartridgeSlot>().Select(device => device.Info.Name).Should().Equal("Cartridge 1", "Cartridge 2");
+
+        Select(bus, 0b11_10_01_00);
+        bus.AreaAt(0x8000).Should().Be(MsxMemoryArea.Cartridge2);
+        ((IMemoryInspection)machine).KindAt(0x8000).Should().Be(MemoryKind.Rom);
+        Select(bus, 0b11_10_10_00);
+        bus.Write(0x7000, 5);
+        bus.Read(0x8000).Should().Be(0x85);
+        Select(bus, 0b11_01_10_00);
+        bus.Read(0x8000).Should().Be(0, "the write was slot 2's");
+
+        machine.Reset();
+        slot.ResetRequired.Should().BeFalse();
+        Select(bus, 0b11_10_10_00);
+        bus.Read(0x8000).Should().Be(0x80);
+
+        MsxBus single = new MsxMachine(new MsxRoms(new byte[MsxRoms.BiosSize])).Bus;
+        single.SecondCartridgeSlot.Should().BeNull();
+        single.SecondCartridge.Should().BeNull();
+        single.Invoking(it => it.SecondCartridge = new(second)).Should().Throw<InvalidOperationException>();
     }
 
     // Selects each page's slot, on port A of the 8255 as the BIOS sets it up.

@@ -41,6 +41,12 @@ internal sealed partial class MsxDebugTarget
         : base(machine)
     {
         _machine = machine;
+        _launchCartridge = new(machine.Bus.CartridgeSlot, "cartridge", LaunchMedia.LaunchCartridge);
+        if (machine.Bus.SecondCartridgeSlot is { } second)
+        {
+            _secondLaunchCartridge = new(second, "cartridge2", LaunchMedia.SecondLaunchCartridge);
+        }
+
         Stepper = new(new Core(machine), this);
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         _joysticks = new(count: 2, first: 1, SetJoystick);

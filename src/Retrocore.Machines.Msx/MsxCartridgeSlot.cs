@@ -10,15 +10,17 @@ namespace Retrocore.Machines.Msx;
 ///  The MSX's cartridge slot, including a distinct debugger overlay. The bus reads the shared slot's
 ///  cartridge.
 /// </summary>
-/// <param name="number">The slot's number: 2 on the SVI-728, 1 on the NMS 8250.</param>
-internal sealed class MsxCartridgeSlot(int number) : ICartridgeSlot<MsxCartridge>
+/// <param name="number">The slot's number: 2 on the SVI-728, 1 or 2 on the NMS 8250.</param>
+/// <param name="id">The device's identifier.</param>
+/// <param name="name">The device's name.</param>
+internal sealed class MsxCartridgeSlot(int number, string id, string name) : ICartridgeSlot<MsxCartridge>
 {
     private readonly Lock _lock = new();
-    private CartridgeSlot<MsxCartridge> _state = State(number, initial: null);
+    private CartridgeSlot<MsxCartridge> _state = State(number, id, name, initial: null);
     private volatile MsxCartridge? _current;
 
     /// <inheritdoc/>
-    public string Id => CartridgeSlotIds.Cartridge;
+    public string Id => id;
 
     /// <inheritdoc/>
     public DeviceKind Kind => DeviceKind.Cartridge;
@@ -135,7 +137,7 @@ internal sealed class MsxCartridgeSlot(int number) : ICartridgeSlot<MsxCartridge
                 mount = new(mount.Cartridge, mount.Label, mount.Format, board, mount.Source, mount.SourceHash);
             }
 
-            _state = State(number, mount);
+            _state = State(number, id, name, mount);
             _current = mount.Cartridge;
         }
     }
@@ -209,11 +211,15 @@ internal sealed class MsxCartridgeSlot(int number) : ICartridgeSlot<MsxCartridge
 
     private static string BoardOf(MsxCartridge cartridge) => MsxCartridgeBoards.NameOf(cartridge.Board);
 
-    private static CartridgeSlot<MsxCartridge> State(int number, CartridgeMount<MsxCartridge>? initial) => new(
-        CartridgeSlotIds.Cartridge,
+    private static CartridgeSlot<MsxCartridge> State(
+        int number,
+        string id,
+        string name,
+        CartridgeMount<MsxCartridge>? initial) => new(
+        id,
         new DeviceInfo
         {
-            Name = "Cartridge",
+            Name = name,
             Description = $"ROM cartridge in slot {number}.",
             Controller = $"Slot {number}",
             Formats = ["rom", "bin"]

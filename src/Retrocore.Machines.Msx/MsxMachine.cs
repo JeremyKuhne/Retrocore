@@ -73,7 +73,7 @@ public sealed class MsxMachine
     }
 
     /// <summary>
-    ///  Creates an NMS 8250 with its ROMs, an empty slot and RAM cleared.
+    ///  Creates an NMS 8250 with its ROMs, empty slots and RAM cleared.
     /// </summary>
     /// <param name="roms">The BIOS and BASIC, with their extension.</param>
     /// <param name="diskInterface">Its disk interface, or null to leave it out.</param>
@@ -98,10 +98,16 @@ public sealed class MsxMachine
     public Z80Processor<MsxBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the cartridge slot, the cassette recorder, the disk interface's drives and the printer.
+    ///  Gets the cartridge slots, the cassette recorder, the disk interface's drives and the printer.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
-        [Bus.CartridgeSlot, Bus.CassetteDrive, .. Bus.DiskInterface?.Drives ?? [], Bus.PrinterPort.Device];
+    [
+        Bus.CartridgeSlot,
+        .. Bus.SecondCartridgeSlot is { } second ? [second] : Array.Empty<IDevice>(),
+        Bus.CassetteDrive,
+        .. Bus.DiskInterface?.Drives ?? [],
+        Bus.PrinterPort.Device
+    ];
 
     /// <summary>
     ///  Runs one T-state.

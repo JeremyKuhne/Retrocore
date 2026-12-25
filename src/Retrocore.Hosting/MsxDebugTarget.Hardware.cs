@@ -24,19 +24,8 @@ internal sealed partial class MsxDebugTarget
                 "Slot 3-2, eight 16K segments; BASIC uses the two at $8000 and $C000. Each page shows segment "
                     + $"{SegmentsText()}.")
             : new("memory", "Memory", "64 KB of RAM, 16 KB of video RAM", "Slot 1; BASIC uses the half from $8000."),
-        new(
-            "cartridge",
-            "Cartridge",
-            CartridgeText(),
-            $"A ROM cartridge in slot {(IsNms ? 1 : 2)}, which the BIOS starts at the next reset; its board, as its program "
-                + "tells it or the launch's cartridgeBoard names it, and the bank in each 8K from $4000.",
-            [CartridgeSlotIds.Cartridge]),
-        new(
-            "cartridgeRam",
-            "Cartridge RAM file",
-            CartridgeRamPath ?? "none",
-            "The launch's cartridgeRam option: the file that keeps the cartridge's RAM between sessions, as its battery "
-                + "does; saved as the session ends, at checkpoints, and as the cartridge comes out."),
+        .. CartridgeRows(_launchCartridge, "cartridge", IsNms ? " 1" : "", IsNms ? 1 : 2),
+        .. _secondLaunchCartridge is { } second ? CartridgeRows(second, "cartridge2", " 2", 2) : [],
         new(
             "disks",
             "Disks",
@@ -102,9 +91,25 @@ internal sealed partial class MsxDebugTarget
         ", ",
         Enumerable.Range(0, 4).Select(page => _machine.Bus.RamIndex((ushort)(page << 14)) >> 14));
 
-    private string CartridgeText()
+    private static IEnumerable<HardwareRow> CartridgeRows(LaunchCartridge launch, string option, string which, int number) =>
+    [
+        new(
+            option,
+            $"Cartridge{which}",
+            CartridgeText(launch.Slot),
+            $"A ROM cartridge in slot {number}, which the BIOS starts at the next reset; its board, as its program tells it "
+                + $"or the launch's {option}Board names it, and the bank in each 8K from $4000.",
+            [launch.Slot.Id]),
+        new(
+            $"{option}Ram",
+            $"Cartridge{which} RAM file",
+            launch.RamPath ?? "none",
+            $"The launch's {option}Ram option: the file that keeps the cartridge's RAM between sessions, as its battery "
+                + "does; saved as the session ends, at checkpoints, and as the cartridge comes out.")
+    ];
+
+    private static string CartridgeText(ICartridgeSlot<MsxCartridge> slot)
     {
-        ICartridgeSlot<MsxCartridge> slot = _machine.Bus.CartridgeSlot;
         if (slot.Cartridge is not { } cartridge) { return "none"; }
         string name = Path.GetFileName(slot.Mount?.Label) ?? "ROM cartridge";
         if (cartridge.Board == MsxCartridgeBoard.Standard) { return $"{name} (${cartridge.Start:X4})"; }

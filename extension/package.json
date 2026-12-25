@@ -4383,6 +4383,42 @@
                 "default": "auto",
                 "description": "MSX: the board of the launch's cartridge, which its image doesn't name, for one whose program auto takes for another's."
               },
+              "cartridge2": {
+                "type": "string",
+                "description": "MSX: a cartridge's ROM image for the second slot of the NMS 8250, as cartridge is for the first."
+              },
+              "cartridge2Ram": {
+                "type": "string",
+                "description": "MSX: a file that keeps the RAM of cartridge2 between sessions, as cartridgeRam does the first's."
+              },
+              "cartridge2Board": {
+                "enum": [
+                  "auto",
+                  "standard",
+                  "konami",
+                  "konami-scc",
+                  "ascii8",
+                  "ascii8-ram",
+                  "ascii16",
+                  "ascii16-ram",
+                  "game-master-2",
+                  "r-type"
+                ],
+                "enumDescriptions": [
+                  "The board that the image's size and its program's writes tell.",
+                  "ROM alone, up to 64 KB.",
+                  "Konami's board without a sound chip: 8 KB banks.",
+                  "Konami's board with the SCC sound chip: 8 KB banks.",
+                  "ASCII's board with 8 KB banks.",
+                  "ASCII's board with 8 KB banks and 8 KB of battery-backed RAM.",
+                  "ASCII's board with 16 KB banks.",
+                  "ASCII's board with 16 KB banks and 2 KB of battery-backed RAM.",
+                  "Konami's Game Master 2: 8 KB banks and 8 KB of battery-backed RAM.",
+                  "Irem's R-Type: 16 KB banks."
+                ],
+                "default": "auto",
+                "description": "MSX: the same as cartridgeBoard, for cartridge2."
+              },
               "cartridgeUltimax": {
                 "type": "boolean",
                 "description": "64: whether a raw 4K or 8K cartridge (not a .crt) is an Ultimax one, its ROM at $E000 in the kernal's place, rather than 8K at $8000."

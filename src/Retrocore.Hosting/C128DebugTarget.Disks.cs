@@ -38,7 +38,7 @@ internal sealed partial class C128DebugTarget
     /// <remarks>
     ///  <para>
     ///   As on the 64: <c>diskUnits</c> lists the drives' device numbers, 8-11, and <c>disks</c> lists images
-    ///   (<c>.d64</c>, <c>.g64</c>, and for a 1571 <c>.d71</c> or <c>.g71</c>) for those drives in the order
+    ///   (<c>.d64</c>, <c>.g64</c>, <c>.nib</c>, <c>.nbz</c>, and for a 1571 <c>.d71</c> or <c>.g71</c>) for those drives in the order
     ///   <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
     ///   as they need; with neither, no drive is connected. <c>diskModel</c> is <c>1571</c> (the default) or
     ///   <c>1541</c>. A 1571 runs MAME's <c>c1571</c> chip 310654-05, and a 1541 its <c>c1541</c> set, from

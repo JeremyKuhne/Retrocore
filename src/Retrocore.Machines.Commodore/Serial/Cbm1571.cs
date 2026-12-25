@@ -134,7 +134,7 @@ public sealed class Cbm1571 : ISerialDrive
             $"The 1571's 6502, VIAs and gate arrays, on the serial bus as device {address}",
             ["g71", "d71", "g64", "d64"],
             drive: 0,
-            ["d64", "d71", "g64", "g71"],
+            ["d64", "d71", "g64", "g71", "nib", "nbz"],
             sides: 2);
 
         GateArray = new(Drive);

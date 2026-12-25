@@ -40,6 +40,26 @@ public sealed class CommodoreDiskCodec(string format = "G64") : IImageCodec
         throw new InvalidDataException("The file is neither a G64 or G71 image nor a D64, D67 or D71 image's size.");
     }
 
+    /// <summary>
+    ///  Reads a disk image as <see cref="Load"/> does, or a NIB or NBZ image of a 1541's disk, which is only read.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <returns>
+    ///  The disk, the codec that writes it back, or null for a format that is only read, and the format as the drives
+    ///  show it.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The file is none of them, or is damaged.</exception>
+    public static (CommodoreDisk Disk, CommodoreDiskCodec? Codec, string Format) LoadAny(ReadOnlySpan<byte> image)
+    {
+        if (NibFormat.FormatOf(image) is { } packed)
+        {
+            return (NibFormat.Read(image, out _), Codec: null, packed == NbzFormat.Name ? "NBZ" : "NIB");
+        }
+
+        (CommodoreDisk disk, CommodoreDiskCodec codec) = Load(image);
+        return (disk, codec, codec.Format);
+    }
+
     /// <inheritdoc/>
     public EncodedImage Encode(MediumSnapshot snapshot)
     {

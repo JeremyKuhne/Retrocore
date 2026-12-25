@@ -20,8 +20,10 @@ namespace Retrocore.Media.Volumes;
 ///  <para>
 ///   The contents decide first: a format's signature, then the size of an image that has none together with a directory
 ///   that reads as its file system's. The extension orders readings that all fit, such as a 140K image that has a
-///   directory in both sector orders. Only an Acorn image needs it: <c>.dsd</c> says that it has two sides, which
-///   nothing in it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size.
+///   directory in both sector orders. An Acorn image needs it: <c>.dsd</c> says that it has two sides, which nothing in
+///   it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size. A Lisa's
+///   ProFile, whose files are not read here, is known by <see cref="ProFileImage.IsRaw"/>, which can need its
+///   <c>.image</c>.
 ///  </para>
 ///  <para>
 ///   A TRS-80's or Color Computer's tape has no signature either: it is one when it starts with a leader and a program of
@@ -31,6 +33,16 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 public static class MediaRecognizer
 {
+    /// <summary>
+    ///  The format of a Lisa's hard disk, a ProFile, of raw blocks: each one's 20 tag bytes and then its data.
+    /// </summary>
+    internal const string ProFile = "ProFile";
+
+    /// <summary>
+    ///  The format of a ProFile in a DiskCopy 4.2 image, as LisaEm writes it.
+    /// </summary>
+    internal const string ProFileDiskCopy = "ProFile in DiskCopy 4.2";
+
     private const int AppleTrack = 16 * DosDisk.SectorSize;
     private const int ThirteenSectorTrack = 13 * DosDisk.SectorSize;
     private const int ThirteenSectorDisk = DosDisk.TrackCount * ThirteenSectorTrack;
@@ -87,8 +99,9 @@ public static class MediaRecognizer
 
         if (FatVolumes.Sectors(image) is { } fat) { readings.Add(fat); }
 
-        // Only an Alto pack has its size and a directory's label on its second sector.
+        // Only an Alto pack has its size and a directory's label on a file system's page 1.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }
+        if (AltoVolume.ReadTrident(image) is [{ } first, ..] tridents) { readings.Add(new(first.Pack, tridents, [])); }
 
         foreach ((string format, CommodoreLayout layout, bool hasCodes) in s_commodore)
         {
@@ -139,6 +152,9 @@ public static class MediaRecognizer
         }
 
         if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, image, jv1, "JV1"); }
+
+        // A Lisa's hard disk has no file system that is read here.
+        if (readings.Count == 0 && ProFileImage.IsRaw(image, kind)) { return [new(ProFile, [], [])]; }
 
         if (readings.Count == 0 && Tape(image) is { } other) { readings.Add(other); }
 
@@ -206,6 +222,8 @@ public static class MediaRecognizer
             return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG", Replace)] : []);
         }
 
+        if (ProFileImage.IsDiskCopy(image)) { return [new(ProFileDiskCopy, [], [])]; }
+
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {
             byte[] data = copy.Data.ToArray();
@@ -258,14 +276,17 @@ public static class MediaRecognizer
 
         if (IpfFormat.IsIpf(image)) { return Ipf(image); }
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
-        if (G64Format.IsG64(image) || G64Format.IsG71(image))
+        string? nib = NibFormat.FormatOf(image);
+        if (nib is not null || G64Format.IsG64(image) || G64Format.IsG71(image))
         {
-            string format = G64Format.IsG71(image) ? "G71" : "G64";
-            GcrSectors? read = Attempt(() => GcrSectors.Read(image));
-            List<string> notes = [.. (read?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}.")];
+            string format = nib ?? (G64Format.IsG71(image) ? "G71" : "G64");
+            IReadOnlyList<string> unclear = [];
+            GcrSectors? read = Attempt(() => GcrSectors.Read(nib is null ? G64Format.Read(image) : NibFormat.Read(image, out unclear)));
+            List<string> notes = [.. (read?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}."), .. unclear];
+            IReadOnlyList<IMediaVolume> volumes = read is null ? [] : Gcr(image, read, isOnlyRead: nib is not null);
             return Or(
                 format,
-                read is not null && Gcr(image, read) is { Count: not 0 } volumes ? [new(format, volumes, notes)] : [],
+                volumes.Count != 0 ? [new(format, volumes, notes)] : [],
                 notes);
         }
 
@@ -415,11 +436,15 @@ public static class MediaRecognizer
             changed => [.. changed, .. codes]);
     }
 
-    // The volume of a G64 or G71, whose sectors change where they are on its tracks.
-    private static IReadOnlyList<IMediaVolume> Gcr(byte[] image, GcrSectors read)
+    // The volume of a G64 or G71, whose sectors change where they are on its tracks, or of a NIB, which is only read.
+    private static IReadOnlyList<IMediaVolume> Gcr(byte[] image, GcrSectors read, bool isOnlyRead)
     {
         bool[] bad = read.Lost();
-        return CommodoreVolumes.Read(read.Sectors, read.Layout, index => bad[index], changed => read.Replace(image, read.Sectors, changed));
+        return CommodoreVolumes.Read(
+            read.Sectors,
+            read.Layout,
+            index => bad[index],
+            isOnlyRead ? null : changed => read.Replace(image, read.Sectors, changed));
     }
 
     // The Macintosh volumes in a disk's blocks, or null when they have none.

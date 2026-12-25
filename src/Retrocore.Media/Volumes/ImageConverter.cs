@@ -78,9 +78,14 @@ public static class ImageConverter
     public static ConvertedImage Convert(byte[] image, string? extension, MediaReading reading, string format)
     {
         ArgumentNullException.ThrowIfNull(format);
-        string name = Normalize(format) is "IMAGE" ? "DC42" : Normalize(format);
         IReadOnlyList<ConversionTarget> targets = Writers(image, extension, reading);
-        ConversionTarget target = targets.FirstOrDefault(target => target.Format == name)
+
+        // A floppy disk's .image is a DiskCopy image, and a ProFile's is not.
+        string name = Normalize(format) is "IMAGE" && reading.Format is not (MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy)
+            ? "DC42"
+            : Normalize(format);
+
+        ConversionTarget target = targets.FirstOrDefault(target => string.Equals(target.Format, name, StringComparison.OrdinalIgnoreCase))
             ?? targets.FirstOrDefault(target => string.Equals(target.Extension, name, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidDataException(Refusal());
 
@@ -95,7 +100,10 @@ public static class ImageConverter
 
         string Refusal()
         {
-            if (name == reading.Format) { return $"The image is a {name} already."; }
+            bool isSame = string.Equals(name, reading.Format, StringComparison.OrdinalIgnoreCase)
+                || (name, reading.Format) is ("IMAGE", MediaRecognizer.ProFile) or ("DC42", MediaRecognizer.ProFileDiskCopy);
+
+            if (isSame) { return $"The image is a {reading.Format} already."; }
             return targets.Count == 0
                 ? "No other format holds this image."
                 : $"The {reading.Format} image is not written as {name}. It is written as {string.Join(", ", targets.Select(target => target.Format))}.";
@@ -141,16 +149,18 @@ public static class ImageConverter
                     AdfsVolumes.Losses(reading),
                     RestNote(image, AdfsDiskFormat.Sectors(image) * AdfsDiskFormat.SectorSize)),
             "SSD" or "DSD" => Floppy(AcornDiskImage.Read(image, reading.Format == "DSD"), []),
-            "D64" or "G64" or "G71" => Commodore(image),
+            "D64" or "G64" or "G71" or NibFormat.Name or NbzFormat.Name => Commodore(image),
             D81Format.Name when D81Format.IsD81(image) => Floppy(D81Format.Read(image), []),
             "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(image),
+            MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy => ProFile(image),
             "CAS" or "WAV" when reading.Volumes is [AtariTapeFiles tape] => AtariCassette(tape),
             "UEF" => [],
             "CAS" when reading.Volumes.Count != 0 => [new("WAV", "wav", () => Sound(image, reading))],
             "WAV" when reading.Volumes is [CommodoreTapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
             "TAP" or "T64" when reading.Volumes is [TapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
             "WAV" => Recording(image, reading),
+            "Trident T-80" or "Trident T-300" => [],
             "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or "ADAM" or "DDP" or "TI99" or "D80" or "D82" => [],
             Ti99HardVolume.FileSystemName or FatVolumes.HardDisk or AdfsVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)
@@ -336,6 +346,18 @@ public static class ImageConverter
         return targets;
 
         EncodedImage Bare(string name, byte[] file) => With(new(file, []), extra, LockNote(name, locked));
+    }
+
+    // A Lisa's hard disk. No other format has a place for its tags, and it is of no use without them.
+    private static IReadOnlyList<ConversionTarget> ProFile(byte[] image)
+    {
+        (TaggedBlockDevice blocks, ProFileImageCodec codec) = ProFileImageCodec.Load(image);
+        string? named = codec.Name is "" or ProFileImageCodec.DefaultName ? null : $"DiskCopy's name for the disk, \"{codec.Name}\", is not kept.";
+        return
+        [
+            new(MediaRecognizer.ProFile, "image", () => With(new(ProFileImage.ToRawImage(blocks), []), named)),
+            new(MediaRecognizer.ProFileDiskCopy, "dc42", () => new(ProFileImage.ToDiskCopyImage(blocks, codec.Name), []))
+        ];
     }
 
     private static MediumSnapshot WithLock(byte[] blocks, bool locked)
@@ -561,13 +583,13 @@ public static class ImageConverter
 
     private static IReadOnlyList<ConversionTarget> Commodore(byte[] image)
     {
-        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(image);
+        (CommodoreDisk disk, CommodoreDiskCodec? codec, _) = CommodoreDiskCodec.LoadAny(image);
         MediumSnapshot snapshot = disk.Snapshot();
 
         // A D67 is DOS 1's layout, of 20 sectors on tracks 18 to 24, where a D64's DOS 2 has 19; the disk was one's.
         string[] formats = disk.Back is not null
             ? ["G71", "D71", "G64", "D64"]
-            : codec.Format != "G64" ? ["G64"] : ["G64", Lost("D67") < Lost("D64") ? "D67" : "D64"];
+            : codec is not null && codec.Format != "G64" ? ["G64"] : ["G64", Lost("D67") < Lost("D64") ? "D67" : "D64"];
 
         return [.. formats.Select(name => new ConversionTarget(name, name.ToLowerInvariant(), () => new CommodoreDiskCodec(name).Encode(snapshot)))];
 

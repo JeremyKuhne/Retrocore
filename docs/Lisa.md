@@ -88,6 +88,9 @@ image the disk came from, or `-not a Macintosh disk-` for one that came from raw
 crash as other machines' disks are. When a program ejects the floppy disk with the controller's eject command, a changed
 disk is kept, as `ejected`, until a `save`, `insertAgain` or `discard` names it (see [Devices](Devices.md)).
 
+Outside the machine, [`retrocore media`](DiskImages.md) makes an empty ProFile (`blank-profile`), converts one between the
+two kinds of image, and reads and writes its blocks with their tags.
+
 **New Blank Image...** on the Lisa's ProFile or floppy row in **Drives** creates and inserts a blank image, whether the
 machine is on or off. If it is off, the image is in the drive on the next start. For the ProFile, pick 5 MB, 10 MB,
 16 MB, 32 MB or another whole-megabyte size up to 64 MB, then choose `.dc42` or `.image`. A launch's missing `profile`

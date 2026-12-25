@@ -69,7 +69,7 @@ public class AltoVolumeTests
         IEditableVolume volume = Open(New(".dsk"));
         volume = Open(volume.Write("Sys.Boot", Contents(3000)));
         byte[] image = volume.Write("Other", Contents(600));
-        AltoPages pages = new(image);
+        DiabloPages pages = new(image);
         AltoFile before = Files(image).Files[2];
         pages.Copy(before.Pages[1], 0);
 
@@ -84,8 +84,8 @@ public class AltoVolumeTests
             after.Pages[1].Should().Be(before.Pages[1]);
             files.Read(after).Should().Equal(Contents(length, seed: length));
             files.Boots(after).Should().BeTrue("the boot sector's label is the first data page's");
-            byte[] boot = new byte[AltoPages.PageBytes];
-            new AltoPages(image).Read(0, boot);
+            byte[] boot = new byte[DiabloPages.Bytes];
+            new DiabloPages(image).Read(0, boot);
             boot.AsSpan(0, 100).ToArray().Should().Equal(Contents(100, seed: length), "and so is its data");
         }
 
@@ -112,8 +112,8 @@ public class AltoVolumeTests
             volume.Read("B").Should().Equal(2);
             volume.List().Should().HaveCount(4);
             AltoFile file = Files(image).Files.First(file => file.Name == name);
-            byte[] leader = new byte[AltoPages.PageBytes];
-            new AltoPages(image).Read(file.Leader, leader);
+            byte[] leader = new byte[DiabloPages.Bytes];
+            new DiabloPages(image).Read(file.Leader, leader);
             leader[12].Should().Be((byte)(name.Length + 1));
             Encoding.Latin1.GetString(leader, 13, name.Length + 1).Should().Be($"{name}.");
         }
@@ -201,7 +201,7 @@ public class AltoVolumeTests
         volume = Open(volume.Write("Bad", Contents(2000)));
         byte[] image = volume.Write("Good", Contents(2000));
         AltoFile bad = Files(image).Files[2];
-        AltoPages pages = new(image);
+        DiabloPages pages = new(image);
         pages.SetLabel(bad.Pages[3], pages.Label(bad.Pages[3]) with { Number = 9 });
         volume = Open(image);
         volume.List()[2].Problem.Should().Contain("page 3");
@@ -315,7 +315,7 @@ public class AltoVolumeTests
     private static void CheckTable(byte[] image, int free)
     {
         AltoFileSystem files = Files(image);
-        AltoPages pages = new(image);
+        DiabloPages pages = new(image);
         AltoFile descriptor = files.Files[1];
         for (int page = 0; page < pages.Count; page++)
         {

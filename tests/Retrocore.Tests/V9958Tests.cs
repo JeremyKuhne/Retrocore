@@ -195,7 +195,8 @@ public class V9958Tests
         vdp.WriteRegister(26, 0x20 | 2);
         Pixel(vdp, 0, 0).Should().Be(s_white);
 
-        // The dots that register 27 leaves at the left are the backdrop's, not the ones from the right.
+        // The dots that register 27 leaves at the left are the backdrop's, not the picture's dots before the first.
+        Write(vdp, mode == V9938Mode.Graphic4 ? 11 : 23, (byte)(mode == V9938Mode.Graphic4 ? 0x0F : 0xFF));
         vdp.WriteRegister(26, 3);
         vdp.WriteRegister(27, 7);
         vdp.WriteRegister(7, mode == V9938Mode.Graphic7 ? (byte)0x1C : (byte)0x08);

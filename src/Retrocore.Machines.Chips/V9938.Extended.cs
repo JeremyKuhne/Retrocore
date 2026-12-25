@@ -46,7 +46,9 @@ public partial class V9938
     // Register 2, whose bit 5 is the page's lowest address bit: 15, or 16 in GRAPHIC 6 and 7.
     private int NameRegister => _drawnPage is { } page ? (_registers[2] & ~0x20) | (page << 5) : _registers[2];
 
-    // The text modes don't scroll: their characters aren't the eight dots that register 26 counts in.
+    // The handbook counts the scrolling in every mode's dots, with no word on the text modes, whose characters aren't
+    // the eight dots that register 26 moves by. That they don't scroll is MAME's reading (v9938.cpp). Register 25's
+    // mask would only cover the border there, as their picture starts nine dots in.
     private bool IsScrolledAcross(V9938Mode mode) => _isV9958
         && mode is not (V9938Mode.Text1 or V9938Mode.Text2)
         && (HasTwoPages || (_registers[26] & 0x3F) != 0 || (_registers[27] & 7) != 0);
@@ -84,8 +86,9 @@ public partial class V9938
     }
 
     // Four dots share J and K, the color, in their bytes' bits 0-2, and each has its own Y, the brightness, in bits
-    // 3-7, or in bits 4-7 when bit 3 marks a dot whose bits 4-7 are a color of the palette. The handbook has no color
-    // 0 that the backdrop shows through but the palette's, so that is the only one here.
+    // 3-7. With attributes Y has only bits 4-7, and bit 3 marks a dot for which they are a color of the palette
+    // instead. The handbook doesn't say what color 0 does then: here the backdrop shows through it, as in the other
+    // modes.
     private void DrawYjk(int y, Span<ushort> picture, ushort backdrop)
     {
         int address = BitmapLine(y, wide: true);

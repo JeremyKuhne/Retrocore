@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  Yamaha's V9958, the MSX2+'s and turbo R's video display processor: a <see cref="V9938"/> with 19,268 colors in
-///  GRAPHIC 7, scrolling across, and commands in every screen mode.
+///  Yamaha's V9958, the MSX2+'s and turbo R's video display processor: a <see cref="V9938"/> with YJK
+///  colors, 19,268 of them, in GRAPHIC 7, scrolling across, and commands in every screen mode.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -16,13 +16,14 @@ namespace Retrocore.Machines.Chips;
 ///   All are 0 after a reset, which makes it a V9938. Status register 1 has its identification number, 2.
 ///  </para>
 ///  <para>
-///   Not modeled, besides what the V9938 doesn't: the wait, which holds the processor while its last access to video
-///   memory goes on. The V9938 here never loses an access that comes too soon, so there is nothing for it to prevent,
-///   but the program doesn't run slower for it either.
+///   Not modeled, besides what the V9938 doesn't: register 25's bit 5, which makes a pin another output, and the wait,
+///   which holds the processor while its last access to video memory goes on. A program that turns the wait on loses no
+///   access here, as none ever is, but it runs a little faster than on the chip.
 ///  </para>
 ///  <para>
-///   Written from ASCII's MSX turbo R Technical Handbook, chapter 4, whose account of the chip is from Yamaha's V9958
-///   specification.
+///   Written from ASCII's MSX turbo R Technical Handbook, chapter 4: Yamaha's V9958 specification, as ASCII edited
+///   it, and articles from MSX Magazine, which have the counts of the colors. That the text modes don't scroll follows
+///   MAME 0.289's <c>v9938.cpp</c>, as the V9938 does where its books say nothing.
 ///  </para>
 /// </remarks>
 public sealed class V9958 : V9938

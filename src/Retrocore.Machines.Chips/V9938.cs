@@ -90,7 +90,8 @@ public partial class V9938 : IVideoSource
     private readonly byte[] _memory = new byte[VideoMemorySize];
     private readonly byte[] _registers = new byte[64];
 
-    // A color is nine bits here, green in 6-8, red in 3-5 and blue in 0-2, or a V9958's 15 bits: see DeepColor.
+    // A color is nine bits here, green in 6-8, red in 3-5 and blue in 0-2. The frame can also have a
+    // V9958's YJK colors, of 15 bits: see IsDeepColor.
     private readonly ushort[] _palette = new ushort[16];
     private readonly ushort[] _frame;
     private readonly ushort[] _spareRow = new ushort[FrameWidth];

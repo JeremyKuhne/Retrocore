@@ -45,7 +45,7 @@ public sealed class NewImageTests
 
                 if (name is not null)
                 {
-                    volume.Name.Should().Be(kind.Id.StartsWith("mac", StringComparison.Ordinal) ? "work" : "WORK");
+                    volume.Name.Should().Be(kind.Id[..3] is "mac" or "adf" ? "work" : "WORK");
                 }
 
                 string file = volume.FitName("HELLO.TXT");

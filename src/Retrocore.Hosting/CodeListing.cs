@@ -271,7 +271,7 @@ internal static class CodeListing
         {
             "ProDOS" or "SOS" when file.TypeCode == ProDosSystemFile => ("Rockwell65C02", "65C02"),
             "ProDOS" when file.TypeCode != SosSystemFile => ("Rockwell65C02", "65C02"),
-            "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" => ("Mos6502", "6502"),
+            "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" or "Acorn ADFS" => ("Mos6502", "6502"),
             _ when FilePreview.IsRsDos(fileSystem) || FilePreview.IsDragonDos(fileSystem) => ("M6809", "6809"),
             "TRS-80 Level I tape" => ("Z80", "Z80"),
             "FAT12" or "FAT16" => ("M68000", Motorola),

@@ -763,7 +763,8 @@ public class Ti99DebugTargetTests
 
     /// <summary>
     ///  A launch's <c>pcodeCard</c> puts the P-Code card in the expansion box, with the memory expansion, which it needs,
-    ///  and its chips from MAME's <c>ti99_pcode</c> set; without a chip, or with one of the wrong size, it is refused.
+    ///  and its chips from MAME's <c>ti99_pcode</c> set, or from the SDK's build when there are none of them. It is refused
+    ///  with only some of the chips or one of the wrong size, and with none for a launch that asks for dumps.
     /// </summary>
     [TestMethod]
     public void ThePcodeCardBringsTheMemoryExpansion()
@@ -821,6 +822,16 @@ public class Ti99DebugTargetTests
             wrongSize.Should().Throw<ArgumentException>().WithMessage("*4096 bytes*");
             File.Delete(paged);
             wrongSize.Should().Throw<ArgumentException>().WithMessage("*pcode_rom1.u18 is missing*");
+
+            Directory.Delete(set, recursive: true);
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(args))
+            {
+                Ti99PcodeCard? card = target.Machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Single();
+                card?.DsrRom.Span[0].Should().Be(0xAA, "the SDK's build has the DSR's header");
+            }
+
+            args["roms"] = "dumps";
+            wrongSize.Should().Throw<ArgumentException>().WithMessage("*The P-Code card needs MAME's ti99_pcode set*");
         }
         finally
         {

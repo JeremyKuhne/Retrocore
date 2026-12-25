@@ -222,7 +222,7 @@ public sealed class AtariChangeTests
         volume.Invoking(each => each.Read("ONE")).Should().Throw<InvalidDataException>();
         VolumeCheck.Check(volume).Should().NotBeEmpty();
 
-        // What MyDOS calls a directory.
+        // What MyDOS calls a directory, but not of its eight sectors.
         byte[] other = [.. image];
         other[Directory] = 0x10;
         volume = Open(other, isWhole: false);

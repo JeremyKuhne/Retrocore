@@ -566,7 +566,7 @@ internal sealed partial class RecoveryJournal
 
     private static string Extension(string kind) => kind switch
     {
-        WozDisk.SnapshotKind => "woz",
+        WozDisk.SnapshotKind or RecordedDisk35.WozSnapshotKind => "woz",
         TwoImgContainer.SnapshotKind => "2mg",
         Media.Commodore.CommodoreDisk.SnapshotKind => "g64",
         Media.Altair.AltairTape.SnapshotKind => "tap",

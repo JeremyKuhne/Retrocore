@@ -22,8 +22,8 @@ namespace Retrocore.Debug.Language;
 /// </remarks>
 internal sealed partial class MediaImages : DisposableBase
 {
-    // As Retrocore Desktop's media window: the largest blank disk made is a Macintosh's of 256 MB.
-    private const long Longest = 256 * 1024 * 1024;
+    // As Retrocore Desktop's media window: the largest image made is an Alto's T-300 pack, of 276 MB.
+    private const long Longest = 288 * 1024 * 1024;
 
     private readonly Dictionary<string, OpenMediaImage> _open = [with(StringComparer.FromComparison(LaunchMedia.PathComparison))];
 
@@ -327,7 +327,7 @@ internal sealed partial class MediaImages : DisposableBase
         if (!file.Exists) { throw new FileNotFoundException($"{path} is not there."); }
         if (file.Length > Longest)
         {
-            throw new InvalidDataException($"{file.Name} is larger than the 256 MB opened here.");
+            throw new InvalidDataException($"{file.Name} is larger than the 288 MB opened here.");
         }
 
         // A KryoFlux disk's tracks are a file each.

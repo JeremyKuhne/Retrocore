@@ -11,8 +11,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controllers, RS232 card and Speech
-///  Synthesizer, for the console's three GROMs, and for the ROM and GROMs of the TI Extended BASIC cartridge,
-///  byte-identical to the chips. The console's assemble to the TI-99/4's too.
+///  Synthesizer, for the console's three GROMs, for the ROM and GROMs of the TI Extended BASIC cartridge,
+///  and for the ROMs and GROMs of the P-Code card, byte-identical to the chips. The console's assemble to the TI-99/4's too.
 /// </summary>
 internal static class Ti99SdkModules
 {
@@ -85,6 +85,22 @@ internal static class Ti99SdkModules
     private const int ExtendedBasicPart = 0x1000;
     private const int ExtendedBasicGroms = 4;
     private const ushort CartridgeStart = 0x6000;
+
+    /// <summary>
+    ///  Gets the source file name of the P-Code card's interpreter: its ROMs, and what it copies to the memory expansion.
+    /// </summary>
+    internal const string PcodeInterpreterSource = "Ti99PcodeInterpreter.asm";
+
+    /// <summary>
+    ///  Gets the source file name of the P-Code card's GROMs, the UCSD p-System's operating system.
+    /// </summary>
+    internal const string PcodeSystemSource = "Ti99PcodeSystem.asm";
+
+    // The interpreter's image is the card's 12K of ROM, then what its last GROM has for the memory expansion, at
+    // G>E804.
+    private const int PcodeRomSize = Ti99PcodeCard.RomSize + Ti99PcodeCard.PagedRomSize;
+    private const int PcodeRamStart = 0xE804;
+    private const int PcodeRamSize = 0xFF8;
 
     /// <summary>
     ///  Gets the year of the newest of the versions of CorComp's ROM that its source has, a launch's.
@@ -318,6 +334,51 @@ internal static class Ti99SdkModules
     }
 
     /// <summary>
+    ///  Assembles the P-Code card's interpreter.
+    /// </summary>
+    /// <param name="path">The <c>Ti99PcodeInterpreter.asm</c> source.</param>
+    /// <returns>
+    ///  The assembly: the 4K ROM at <c>&gt;4000</c>, the two halves of the 8K ROM, both for <c>&gt;5000</c>, then what
+    ///  the card's last GROM has for the memory expansion.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssemblePcodeInterpreter(string path) =>
+        Assemble(path, Ti99PeripheralCard.DsrStart, PcodeRomSize + PcodeRamSize);
+
+    /// <summary>
+    ///  Assembles the P-Code card's GROMs, the UCSD p-System's operating system.
+    /// </summary>
+    /// <param name="path">The <c>Ti99PcodeSystem.asm</c> source.</param>
+    /// <returns>
+    ///  The assembly, from G<c>&gt;0000</c>: each GROM's 6K, and between them the 2K of zeros up to the next. The last
+    ///  GROM has zeros in place of the interpreter's part (<see cref="AssemblePcodeInterpreter"/>).
+    /// </returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssemblePcodeSystem(string path) =>
+        Assemble(path, 0, ((Ti99PcodeCard.GromCount - 1) * Tmc0430.Space) + GromSize);
+
+    /// <summary>
+    ///  Builds the P-Code card.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The card, its ROMs and GROMs byte-identical to TI's.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static Ti99PcodeCard BuildPcodeCard(string? directory = null)
+    {
+        string folder = SourceDirectory(directory);
+        ReadOnlyMemory<byte> interpreter =
+            AssemblePcodeInterpreter(Path.Join(folder, PcodeInterpreterSource)).Sections[0].Bytes;
+
+        byte[] system = AssemblePcodeSystem(Path.Join(folder, PcodeSystemSource)).Sections[0].Bytes.ToArray();
+        interpreter[PcodeRomSize..].CopyTo(system.AsMemory(PcodeRamStart));
+        return new Ti99PcodeCard(
+            interpreter[..Ti99PcodeCard.RomSize],
+            interpreter.Span[Ti99PcodeCard.RomSize..PcodeRomSize],
+            [.. Enumerable.Range(0, Ti99PcodeCard.GromCount)
+                .Select(grom => system.AsSpan(grom * Tmc0430.Space, GromSize).ToArray())]);
+    }
+
+    /// <summary>
     ///  Assembles the RS232 card's DSR ROM.
     /// </summary>
     /// <param name="path">The <c>Ti99Rs232.asm</c> source.</param>
@@ -434,6 +495,42 @@ internal static class Ti99SdkModules
     /// <param name="rom">The card's DSR ROM.</param>
     internal static void AddRs232(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
         Add(debug, Path.Join(SourceDirectory(directory), Rs232Source), AssembleRs232, Ti99MemoryArea.Rs232Dsr, rom);
+
+    /// <summary>
+    ///  Adds the source of the P-Code card's interpreter when the SDK's build of it is the ROMs the card has.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <param name="card">The card.</param>
+    /// <remarks>
+    ///  <para>
+    ///   Both halves of the 8K ROM are at <c>&gt;5000</c>, and the interpreter copies one part after another to the
+    ///   memory expansion. The source shown at an address is that of the half or the part with the bytes there. The
+    ///   operating system is p-code, which the processor doesn't run, so its source isn't added.
+    ///  </para>
+    /// </remarks>
+    internal static void AddPcodeCard(DebugInfo debug, string? directory, Ti99PcodeCard card)
+    {
+        string source = Path.Join(SourceDirectory(directory), PcodeInterpreterSource);
+        if (!File.Exists(source)) { return; }
+        AssemblyResult result = AssemblePcodeInterpreter(source);
+        ReadOnlySpan<byte> image = result.Sections[0].Bytes.Span;
+        if (!card.DsrRom.Span.SequenceEqual(image[..Ti99PcodeCard.RomSize])
+            || !card.PagedRom.Span.SequenceEqual(image[Ti99PcodeCard.RomSize..PcodeRomSize]))
+        {
+            return;
+        }
+
+        debug.Add(new SourceMapModule(
+            result,
+            Ti99MemoryArea.PcodeDsr,
+            range: (Ti99PeripheralCard.DsrStart, CartridgeStart - 1)));
+
+        debug.Add(new SourceMapModule(
+            result,
+            Ti99MemoryArea.LowExpansion,
+            range: (0x2000, Ti99PeripheralCard.DsrStart - 1)));
+    }
 
     /// <summary>
     ///  Adds the source of the TI Extended BASIC cartridge's ROM when the SDK's build of it is the ROM the cartridge has.

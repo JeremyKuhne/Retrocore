@@ -35,7 +35,7 @@ internal enum FloppyFamily
     Ti99,
 
     /// <summary>
-    ///  An Atari ST's: ST, MSA, STX, IMD and DMK.
+    ///  An Atari ST's: ST, MSA, STX, IPF, IMD and DMK.
     /// </summary>
     AtariSt
 }

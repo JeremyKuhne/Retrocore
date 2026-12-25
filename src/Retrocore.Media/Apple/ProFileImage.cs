@@ -14,14 +14,14 @@ namespace Retrocore.Media;
 ///  <para>
 ///   Two kinds are in use. A raw image, as the hardware ProFile emulators (IDEFile, ESProFile, Cameo/Aphid) keep
 ///   theirs and usually named <c>.image</c>, is each block's 20 tags then its 512 data bytes, 532 bytes a block, in
-///   the order the Lisa numbers the blocks; a 5 MB ProFile's 9,728 blocks make 5,175,296 bytes. Nothing in it
-///   identifies it, so only its size does. LisaEm keeps its ProFiles in DiskCopy 4.2 images (see
-///   <see cref="DiskCopyImage"/>) with 20 tag bytes for each block, encoding 3 and format byte <c>$96</c>, and with
-///   the blocks of each group of 16 in a 5:1 interleave: block 1 is the image's sector 13, block 2 its sector 10,
-///   and so on (LisaEm's <c>profile.c</c>, <c>deinterleave5</c>), so its blocks are whole groups of 16, as every
-///   ProFile's are. Its checksums are written as DiskCopy's, the tag checksum leaving out the first sector's tags,
-///   but not checked when it is read: LisaEm never checks them, and rewrites them only when it closes the image,
-///   so one left open when LisaEm stopped holds stale ones.
+///   the order the Lisa numbers the blocks; a 5 MB ProFile's 9,728 blocks make 5,175,296 bytes. It has no signature,
+///   so <see cref="IsRaw"/> goes by its size, its name or a boot block. LisaEm keeps its ProFiles in DiskCopy 4.2
+///   images (see <see cref="DiskCopyImage"/>) with 20 tag bytes for each block, encoding 3 and format byte
+///   <c>$96</c>, and with the blocks of each group of 16 in a 5:1 interleave: block 1 is the image's sector 13, block
+///   2 its sector 10, and so on (LisaEm's <c>profile.c</c>, <c>deinterleave5</c>), so its blocks are whole groups of
+///   16, as every ProFile's are. Its checksums are written as DiskCopy's, the tag checksum leaving out the first
+///   sector's tags, but not checked when it is read: LisaEm never checks them, and rewrites them only when it closes
+///   the image, so one left open when LisaEm stopped holds stale ones.
 ///  </para>
 /// </remarks>
 public static class ProFileImage
@@ -55,6 +55,10 @@ public static class ProFileImage
     ///  The DiskCopy format byte LisaEm gives its hard disk images.
     /// </summary>
     public const byte DiskCopyFormat = 0x96;
+
+    // Where a block's tags have its file, and the file that the boot ROM starts, by "Lisa Boot ROM Manual", version 1.3.
+    private const int BootTag = 4;
+    private const ushort BootFile = 0xAAAA;
 
     // For each block of a group of 16, the sector of the group a DiskCopy image keeps it in.
     private static ReadOnlySpan<byte> DiskCopySectors => [0, 13, 10, 7, 4, 1, 14, 11, 8, 5, 2, 15, 12, 9, 6, 3];
@@ -192,6 +196,52 @@ public static class ProFileImage
         image[0x51] = DiskCopyFormat;
         image[0x52] = 1;
         return image;
+    }
+
+    /// <summary>
+    ///  Writes changed blocks in the kind of image they were read from; a DiskCopy one keeps its name.
+    /// </summary>
+    /// <param name="image">The image they were read from, which is not changed.</param>
+    /// <param name="device">The blocks, as many as the image's, with 20 tag bytes each.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The blocks don't carry 20 tag bytes, or are more or fewer than the image's.
+    /// </exception>
+    public static byte[] Replace(ReadOnlySpan<byte> image, ITaggedBlockDevice device)
+    {
+        CheckTags(device);
+        bool isDiskCopy = IsDiskCopy(image);
+        int header = isDiskCopy ? DiskCopyImage.HeaderSize : 0;
+        if (image.Length - header != (long)device.BlockCount * RawBlockSize)
+        {
+            throw new ArgumentException("The image has another number of blocks.", nameof(device));
+        }
+
+        if (!isDiskCopy) { return ToRawImage(device); }
+        byte[] changed = ToDiskCopyImage(device, name: "");
+        image[..0x48].CopyTo(changed);
+        image[0x50..0x54].CopyTo(changed.AsSpan(0x50));
+        return changed;
+    }
+
+    /// <summary>
+    ///  Gets whether an image reads as a ProFile's raw blocks, which have no signature.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="extension">Its extension, with or without its dot, or null.</param>
+    /// <returns>
+    ///  True for whole blocks that are named <c>.image</c>, as the hardware emulators name theirs, or start with a block
+    ///  whose tags say that a Lisa boots from it, or are as many as a 5 MB or 10 MB drive's. Those sizes are also whole
+    ///  blocks of 512 bytes, so they do not count for one named <c>.hda</c>, <c>.hdv</c>, <c>.img</c> or <c>.po</c>.
+    /// </returns>
+    public static bool IsRaw(ReadOnlySpan<byte> image, string? extension = null)
+    {
+        if (image.IsEmpty || image.Length % RawBlockSize != 0) { return false; }
+        int blocks = image.Length / RawBlockSize;
+        string kind = (extension ?? "").TrimStart('.').ToUpperInvariant();
+        return kind == "IMAGE"
+            || (blocks is FiveMegabyteBlocks or 2 * FiveMegabyteBlocks && kind is not ("HDA" or "HDV" or "IMG" or "PO"))
+            || BinaryPrimitives.ReadUInt16BigEndian(image[BootTag..]) == BootFile;
     }
 
     /// <summary>

@@ -308,7 +308,7 @@ public sealed class ImageConverterTests
         MediaRecognizer.Read(game, ".dsk")[0].Volumes.Should().BeEmpty();
         ConvertsBack(game, ".dsk", "a game").Should().BeGreaterThan(2);
         byte[] disk = Numbered(819_200);
-        ConvertsBack(disk, ".po", "a 3.5-inch disk").Should().Be(2);
+        ConvertsBack(disk, ".po", "a 3.5-inch disk").Should().Be(4);
     }
 
     // Converts to each lossless format and back; the count of them.

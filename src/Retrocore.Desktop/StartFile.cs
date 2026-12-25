@@ -181,6 +181,9 @@ internal static class StartFile
             case "woz" when image is { Length: > 21 } && image[21] == 2:
                 // The INFO chunk's disk type, its second byte: 1 for 5.25 inches, 2 for 3.5 (the WOZ specification).
                 return "apple2gs";
+            case "moof":
+                // Its INFO chunk's disk type: 3 for a 1.4 MB disk, which a Macintosh Plus's drives do not read.
+                return image is { Length: > 21 } && image[21] == 3 ? "macsefdhd" : "macplus";
             case "2mg" or "hdv":
                 // ProDOS's larger disks start an Apple IIe from slot 7.
                 return StartsGsOs(extension, image) ? "apple2gs" : "apple2-iie-enhanced";
@@ -200,7 +203,7 @@ internal static class StartFile
                 return "coco2";
             case "dgn" or "vdk":
                 return "dragon64";
-            case "st" or "msa" or "stx" or "app" or "tos" or "ttp":
+            case "st" or "msa" or "stx" or "ipf" or "app" or "tos" or "ttp":
                 return "atarist";
             case "col":
                 return "colecovision";

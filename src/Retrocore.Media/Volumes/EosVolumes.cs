@@ -15,6 +15,11 @@ namespace Retrocore.Media.Volumes;
 ///   A pack's image has its blocks in order. A disk's has its sectors in order, and the drive's firmware puts a block's
 ///   two halves on sectors that are not neighbors, the same way on each track.
 ///  </para>
+///  <para>
+///   A two-sided disk's image has the second side's tracks after the first's. Its blocks are read in that order too,
+///   160 to a side. That is a reading of the image's layout: no 320K drive's firmware, and no disk one wrote, has been
+///   seen.
+///  </para>
 /// </remarks>
 internal static class EosVolumes
 {
@@ -34,11 +39,11 @@ internal static class EosVolumes
     /// <summary>
     ///  Reads the volume of an image.
     /// </summary>
-    /// <param name="image">The image, as long as a data pack's or a single-sided disk's.</param>
+    /// <param name="image">The image, as long as a data pack's or a disk's of one side or two.</param>
     /// <returns>The volume, or null when it has none.</returns>
     internal static EosFiles? Read(byte[] image)
     {
-        bool disk = image.Length == AdamDiskFormat.SingleSidedLength;
+        bool disk = AdamDiskFormat.IsImage(image.Length);
         if (!disk && image.Length != PackLength) { return null; }
         if (EosDirectory.Read(disk ? Blocks(image, toImage: false) : image) is not { } directory)
         {
@@ -83,13 +88,14 @@ internal static class EosVolumes
     ///  Makes the image of a new disk or data pack.
     /// </summary>
     /// <param name="name">The volume's name.</param>
-    /// <param name="isPack">Whether it is a data pack.</param>
+    /// <param name="length">
+    ///  Its length: <see cref="PackLength"/> for a data pack, or that of a disk of one side or two.
+    /// </param>
     /// <returns>The image.</returns>
-    internal static byte[] Create(string name, bool isPack)
+    internal static byte[] Create(string name, int length)
     {
-        int length = isPack ? PackLength : AdamDiskFormat.SingleSidedLength;
         byte[] blocks = EosDirectory.Format(length / EosDirectory.BlockSize, name).ToBlocks();
-        return isPack ? blocks : Blocks(blocks, toImage: true);
+        return length == PackLength ? blocks : Blocks(blocks, toImage: true);
     }
 
     // A disk's blocks from its image, or the other way.

@@ -40,6 +40,8 @@ internal static class RawDisks
                 return Apple(format, image, format == "ProDOS order", changed => changed);
             case "D13":
                 return Flat(format, image, Tracks(image.Length / (13 * DosDisk.SectorSize), 13, DosDisk.SectorSize), changed => changed);
+            case "WOZ" or "MOOF" when RecordedDisk35.IsImage(image):
+                return Recorded(format, image);
             case "WOZ":
                 return Woz(format, WozDisk.Load(image), (before, changed, _) => WozSectors.Replace(image, before, changed));
             case NibImage.Name:
@@ -50,6 +52,10 @@ internal static class RawDisks
                 return Blocks(format, ChdImage.Read(image), save: null);
             case "DiskCopy 4.2":
                 return Blocks(format, image[DiskCopyImage.HeaderSize..(DiskCopyImage.HeaderSize + DataLength(image))], changed => DiskCopyImage.Replace(image, changed));
+            case MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy:
+                // The Lisa moves a block's tags and data as one, the tags first.
+                byte[] blocks = ProFileImage.ToRawImage(ProFileImage.Load(image));
+                return Blocks(format, blocks, changed => ProFileImage.Replace(image, ProFileImage.LoadRaw(changed)), ProFileImage.RawBlockSize);
             case "D64":
                 return D64Format.IsD64(image) ? Commodore(format, image, GcrDiskLayout.Dos2) : throw Size(format);
             case "D71":
@@ -94,6 +100,8 @@ internal static class RawDisks
                 return Floppy(format, FluxImage.Decode(image, format).Disk, make: null);
             case StxFormat.Name:
                 return Floppy(format, StxFormat.Read(image), make: null);
+            case IpfFormat.Name:
+                return Floppy(format, IpfFormat.Read(image), make: null);
             case StDiskFormat.Name:
                 StGeometry geometry = StGeometry.Find(image) ?? throw new InvalidDataException("The image has no Atari ST disk's size.");
                 return Floppy(format, image, () => geometry.Read(image), disk => geometry.Write(disk, new()));
@@ -108,7 +116,9 @@ internal static class RawDisks
             case "Kaypro sectors":
                 return Floppy(format, image, () => KayproFormat.Read(image), disk => KayproFormat.Encode(disk).Bytes);
             case "Diablo 31" or "Diablo 44":
-                return Alto(format, image);
+                return Alto(format, image, bytes => new DiabloPages(bytes));
+            case "Trident T-80" or "Trident T-300":
+                return Alto(format, image, TridentPages.Whole);
             case "ProDOS blocks" or "Macintosh blocks" or "Sectors" or FatVolumes.HardDisk:
                 return Blocks(format, image, changed => changed);
             case "CAS" or "WAV" or "T64" or "TAP" or "UEF":
@@ -151,11 +161,8 @@ internal static class RawDisks
         if (length == Drive8050Layout.Drive8250.Size) { return "D82"; }
         if (TpddVolumes.IsImage(length)) { return TpddDisk.Load(image).Model == TpddModel.Tpdd1 ? "PDD1" : "PDD2"; }
         if (AltairDisk.IsImage(length)) { return "Altair 8-inch"; }
-        if (AltoPages.IsPack(length))
-        {
-            return new AltoPages(image).Count > AltoPages.Model31Cylinders * AltoPages.CylinderPages ? "Diablo 44" : "Diablo 31";
-        }
-
+        if (DiabloPages.IsPack(length)) { return new DiabloPages(image).Format; }
+        if (TridentPages.IsPack(length)) { return TridentPages.Whole(image).Format; }
         if (length == DiskBlocks.DiskSize) { return "DOS order"; }
         if (kind != "XFD" && Ibm3740Format.IsImage(length)) { return MediaRecognizer.Ibm3740Sectors; }
         if (length == AdamDiskFormat.SingleSidedLength) { return "ADAM"; }
@@ -284,6 +291,26 @@ internal static class RawDisks
             full: tracks * AppleSectors * DosDisk.SectorSize);
     }
 
+    // A 3.5-inch disk's sectors, read from its tracks. A track with none is not formatted, or a protected disk's own.
+    private static RawDisk Recorded(string format, byte[] image)
+    {
+        RecordedDisk35 disk = RecordedDisk35.Load(image, writable: true);
+        RecordedSectors35 read = RecordedSectors35.Read(disk);
+        return Flat(
+            format,
+            read.Data,
+            from block in Enumerable.Range(0, read.Found.Length)
+            let place = read.Locate(block)
+            group (Block: block, place.Sector) by (place.Track, place.Side) into track
+            where track.Any(place => read.Found[place.Block])
+            from place in track
+            let number = place.Sector + (disk.IsMfm ? 1 : 0)
+            let sector = new RawSector(track.Key.Track, disk.Sides == 1 ? null : track.Key.Side, number, BlockSize)
+            select (Marked(sector, read.Found[place.Block]), place.Block * BlockSize),
+            (before, changed, _) => RecordedSectors35.Replace(image, before, changed),
+            full: read.Data.Length);
+    }
+
     // Notes a sector that did not read.
     private static RawSector Marked(RawSector sector, bool read) =>
         read ? sector : sector with { Problem = "It does not read.", HasData = false };
@@ -381,26 +408,26 @@ internal static class RawDisks
     }
 
     // A pack's pages have their data, with the bytes of each word as the Alto counts them.
-    private static RawDisk Alto(string format, byte[] image)
+    private static RawDisk Alto(string format, byte[] image, Func<byte[], AltoPages> read)
     {
-        AltoPages pages = new(image);
+        AltoPages pages = read(image);
         return new(
             format,
             "page",
-            [.. Enumerable.Range(0, pages.Count).Select(page => new RawSector(Track: null, Side: null, page, AltoPages.PageBytes))],
+            [.. Enumerable.Range(0, pages.Count).Select(page => new RawSector(Track: null, Side: null, page, pages.PageBytes))],
             Read,
             Write);
 
         byte[] Read(int page)
         {
-            byte[] data = new byte[AltoPages.PageBytes];
+            byte[] data = new byte[pages.PageBytes];
             pages.Read(page, data);
             return data;
         }
 
         byte[] Write(int page, byte[] contents)
         {
-            AltoPages changed = new([.. image]);
+            AltoPages changed = read([.. image]);
             changed.Write(page, contents);
             return changed.Image;
         }

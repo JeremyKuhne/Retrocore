@@ -15,6 +15,7 @@ using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using Retrocore.Media.Partitions;
 using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -823,6 +824,106 @@ internal static class MediaTour
         await Settle(window);
     }
 
+    // Makes a hard disk with two partitions, and resizes one, deletes the other, adds one in its place, and undoes it all;
+    // then gives a blank disk a table.
+    private static async Task PartitionDisk(MediaWindow window, string disks, Func<string, Task> shot)
+    {
+        const int Megabyte = 2048;
+        string disk = Path.Join(disks, "work.hda");
+        NewImageKind kind = NewImage.Kinds.First(kind => kind.Id == "mac-hd");
+        await window.MakeImage(disk, kind, "Work", kilobytes: 20480, system: null, partitions: "8M,4M");
+        await Settle(window);
+        byte[] made = File.ReadAllBytes(disk);
+        Task open = window.ShowPartitions();
+        await Settle(window);
+        PartitionsView view = window.Partitions ?? throw new TourCheckException("Expected the partitions.");
+        await shot("m04p-partitions");
+        Expect(view.Parts.Count == 5 && view.Selected.Partition?.Volume?.Name == "Work", "a new hard disk has the partitions asked for, and its driver");
+        view.Ask(PartitionAction.Delete);
+        await Settle(window);
+        Expect(view.Selected.Partition is null, "a deleted partition's space is free");
+
+        // The second comes while the first is being done.
+        Press(window, Key.Z, KeyModifiers.Control);
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Partitions == view && view.Parts.Count == 5, "Undo pressed twice leaves the partitions open");
+        view.Select(3);
+        view.Ask(PartitionAction.Resize);
+        await Settle(window);
+        await shot("m04q-resize");
+        Type("6M");
+        await Settle(window);
+        Expect(view.Selected.Partition?.Volume is not null && view.Selected.Blocks.Length == 6 * Megabyte, "a partition is resized with its volume");
+        double end = view.Bar.End() ?? throw new TourCheckException("Expected the end of a partition.");
+        Expect(view.Bar.Press(end), "a partition's end is taken in the bar");
+        view.Bar.Drag(end + 5000);
+        Expect(view.Said.Contains("Let go", StringComparison.Ordinal), "the size is shown as the end is dragged");
+        view.Bar.Drop();
+        await Settle(window);
+        Expect(view.Selected.Blocks.Length > 6 * Megabyte && view.Parts.Count == 4, "a dragged end stops where the free space does");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        view.Select(4);
+        Press(window, Key.Insert);
+        await Settle(window);
+        Press(window, Key.Enter);
+        await Settle(window);
+        Press(window, Key.Enter);
+        await Settle(window);
+        Type("Third");
+        await Settle(window);
+        await shot("m04r-added");
+        Expect(view.Parts.Count == 5 && view.Selected.Partition?.Volume?.Name == "Third", "a partition is added in the free space");
+        view.Ask(PartitionAction.More);
+        await shot("m04s-more");
+        Press(window, Key.Escape);
+        await Settle(window);
+        view.Select(3);
+        view.Ask(PartitionAction.Move);
+        await Settle(window);
+        Press(window, Key.Escape);
+        await Settle(window);
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        Expect(File.ReadAllBytes(disk).AsSpan().SequenceEqual(made), "Undo takes each change back");
+        Press(window, Key.Escape);
+        await open;
+        await Settle(window);
+        Expect(window.Partitions is null, "Escape closes the partitions");
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+
+        string blank = Path.Join(disks, "blank.img");
+        File.WriteAllBytes(blank, new byte[4 * Megabyte * PartitionedDisk.BlockSize]);
+        window.OpenPath(blank);
+        await Settle(window);
+        open = window.ShowPartitions();
+        await Settle(window);
+        await shot("m04t-table");
+        Press(window, Key.Enter);
+        await Settle(window);
+        view = window.Partitions ?? throw new TourCheckException("Expected the partitions of a disk with a new table.");
+        Expect(view.Parts.Any(part => part.Partition?.Role == PartitionRole.Driver), "a blank disk gets a table and the driver");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await open;
+        await Settle(window);
+        Expect(window.Partitions is null, "undoing the table closes the partitions");
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+
+        void Type(string text)
+        {
+            TextBox box = window.FocusManager?.GetFocusedElement() as TextBox ?? throw new TourCheckException("Expected a box to type in.");
+            box.Text = text;
+            Press(window, Key.Enter);
+        }
+    }
+
     // Edits text on a Commodore disk, and goes over its map, whose tracks do not all have as many sectors.
     private static async Task CommodoreDisk(MediaWindow window, string disks, Func<string, Task> shot)
     {
@@ -960,6 +1061,7 @@ internal static class MediaTour
 
         await CheckDisk(window, disks, shot);
         await FormatDisk(window, disks, shot);
+        await PartitionDisk(window, disks, shot);
         await CommodoreDisk(window, disks, shot);
         NewImageKind proDos = NewImage.Kinds.First(kind => kind.Id == "prodos");
         await window.MakeImage(Path.Join(disks, "new.po"), proDos, "FRESH", kilobytes: 800, system: null, window.Right);

@@ -16,8 +16,11 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class MediaImage
 {
-    // The largest images made are an Alto's T-300 pack, of 276 MB, and blank disks of 256 MB. A larger image isn't opened.
-    private const long Longest = 288 * 1024 * 1024;
+    /// <summary>
+    ///  The most bytes in an image that opens here. The largest that are made are an Alto's T-300 pack, of 276 MB, and
+    ///  blank disks of 256 MB.
+    /// </summary>
+    internal const long Longest = 288 * 1024 * 1024;
 
     private static readonly HashSet<string> s_extensions =
     [

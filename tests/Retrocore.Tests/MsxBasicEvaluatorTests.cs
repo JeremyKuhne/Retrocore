@@ -146,7 +146,7 @@ public class MsxBasicEvaluatorTests
 
     private static MsxMachine Start()
     {
-        MsxMachine machine = new(MsxMameTraces.LoadRomsOrSkip());
+        MsxMachine machine = new(MsxMameTraces.LoadRoms());
         machine.Reset();
         machine.Run(6UL * MsxTiming.ClockHertz);
         machine.StepInstruction();

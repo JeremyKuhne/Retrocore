@@ -14,8 +14,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The MSX under the debugger: its launch from a folder holding the SVI-728's ROM, its cartridge, tapes, joysticks and
-///  programs. A ROM that only loops stands in for Spectravideo's, which CI does not have, but for the tests that load a
-///  tape in BASIC, which are inconclusive without it.
+///  programs. A ROM that only loops stands in for Spectravideo's, but in the tests that load a tape in BASIC.
 /// </summary>
 [TestClass]
 public sealed class MsxDebugTargetTests
@@ -24,7 +23,8 @@ public sealed class MsxDebugTargetTests
 
     /// <summary>
     ///  The launch loads the ROM from the folder or its <c>svi728</c> folder, the cartridge and the tape, and lists its
-    ///  hardware; an unknown <c>model</c> or <c>video</c>, and a folder without the ROM, are refused.
+    ///  hardware; an unknown <c>model</c> or <c>video</c>, and a folder without the ROM, are refused,
+    ///  and <c>roms</c> <c>sdk</c> takes the SDK's build.
     /// </summary>
     [TestMethod]
     public void LaunchLoadsTheRomCartridgeAndTape()
@@ -53,6 +53,7 @@ public sealed class MsxDebugTargetTests
                     "model", "rom", "memory", "cartridge", "cartridgeRam", "disks", "cassette", "printer", "video", "sound", "joysticks");
 
                 hardware[0].Name.Should().Be("SVI-728");
+                hardware[1].Value.Should().NotContain("SDK");
                 hardware[3].Value.Should().Be("game.rom ($4000)");
                 hardware[6].Value.Should().Be("game.cas");
                 target.Accelerated.Should().BeFalse("the motor is off");
@@ -72,8 +73,10 @@ public sealed class MsxDebugTargetTests
             video.Should().Throw<ArgumentException>().WithMessage("video is ntsc or pal, not secam.");
             Action model = () => Launch(folder, ("model", "hb10"));
             model.Should().Throw<ArgumentException>().WithMessage("model must be svi728, not hb10.");
-            Action sdk = () => Launch(folder, ("roms", "sdk"));
-            sdk.Should().Throw<ArgumentException>().WithMessage("The MSX needs its ROM*");
+            using (MsxDebugTarget sdk = Launch(folder, ("roms", "sdk")))
+            {
+                sdk.Hardware()[1].Value.Should().Contain("SDK");
+            }
 
             Directory.Delete(Path.Join(folder, "svi728"), recursive: true);
             JsonObject args = new() { ["romDirectory"] = folder, ["roms"] = "dumps" };
@@ -260,7 +263,7 @@ public sealed class MsxDebugTargetTests
     [DataRow(data: true)]
     public void TheDesktopTypesATapesCommand(bool text)
     {
-        MsxRoms roms = MsxMameTraces.LoadRomsOrSkip();
+        MsxRoms roms = MsxMameTraces.LoadRoms();
         string tape = Path.Join(Path.GetTempPath(), $"{Path.GetRandomFileName()}.cas");
         File.WriteAllBytes(tape, text ? TextTape() : BasicTape());
         try

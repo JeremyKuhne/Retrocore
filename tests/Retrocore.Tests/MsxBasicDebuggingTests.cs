@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The tests need the SVI-728's ROM, as <see cref="MsxMameTraces"/> says, and are inconclusive without it.
+///   They run the SVI-728's ROM, its dump or the SDK's build of it.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -191,6 +191,7 @@ public sealed class MsxBasicDebuggingTests
     [TestMethod]
     public void ProgramsRunInDiskBasic()
     {
+        MsxMameTraces.LoadDiskInterfaceOrSkip();
         using DapTestClient client = Launch(
             "10 A=1\n20 OPEN \"NONE.TXT\" FOR INPUT AS #1\n",
             options: new() { ["diskController"] = true });
@@ -206,7 +207,6 @@ public sealed class MsxBasicDebuggingTests
 
     private DapTestClient Launch(string text, bool stopOnEntry = true, JsonObject? options = null)
     {
-        MsxMameTraces.LoadRomsOrSkip();
         File.WriteAllText(_program, text);
         options ??= [];
         options["machine"] = DebugMachines.Msx;

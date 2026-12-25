@@ -81,7 +81,7 @@ public class MsxDiskTests
         FloppyDisk copy = StDiskFormat.Read(image);
         disks.Chip.Insert(0, StDiskFormat.Read(image));
         disks.Chip.Insert(1, copy);
-        MsxMachine machine = new(MsxMameTraces.LoadRomsOrSkip(), diskInterface: disks);
+        MsxMachine machine = new(MsxMameTraces.LoadRoms(), diskInterface: disks);
         machine.Run(10UL * MsxTiming.ClockHertz);
         Screen(machine).Should().Contain("Enter new date:");
         Type(machine, "\r");
@@ -102,7 +102,7 @@ public class MsxDiskTests
     public void BasicFormatsAndSaves()
     {
         MsxDiskInterface disks = MsxMameTraces.LoadDiskInterfaceOrSkip();
-        MsxMachine machine = new(MsxMameTraces.LoadRomsOrSkip(), diskInterface: disks);
+        MsxMachine machine = new(MsxMameTraces.LoadRoms(), diskInterface: disks);
         machine.Run(10UL * MsxTiming.ClockHertz);
         Screen(machine).Should().Contain("Enter date");
         Type(machine, "\r", seconds: 3);
@@ -144,7 +144,7 @@ public class MsxDiskTests
         byte[] made = NewImage.Create(NewImage.Kinds.Single(candidate => candidate.Id == kind), ".dsk");
         MsxDiskInterface disks = MsxMameTraces.LoadDiskInterfaceOrSkip();
         disks.Chip.Insert(0, StDiskFormat.Read(made));
-        MsxMachine machine = new(MsxMameTraces.LoadRomsOrSkip(), diskInterface: disks);
+        MsxMachine machine = new(MsxMameTraces.LoadRoms(), diskInterface: disks);
         machine.Run(10UL * MsxTiming.ClockHertz);
         Type(machine, "\r", seconds: 3);
         Screen(machine).Should().Contain("Disk BASIC version 1.0").And.Contain("23430 Bytes free", "as MAME has");

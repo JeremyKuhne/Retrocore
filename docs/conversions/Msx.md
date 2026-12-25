@@ -1,0 +1,60 @@
+# The MSX's BIOS and BASIC: conversion log
+
+`src/Retrocore.Machines.Msx/Roms/Msx.asm`: the 32K ROM of the Spectravideo SVI-728, MAME's `728bios.rom`, the MSX BIOS and
+Microsoft's MSX BASIC 1.0. It includes `Constants.asm`, `WorkArea.asm`, the BIOS in `Bios` (`$0000`-`$268B`) and BASIC in
+`Basic` (`$268C`-`$7FFF`), and its header lists their addresses. It assembles byte for byte to the ROM
+(`MsxRomSourceTests`).
+
+## Sources and citations
+
+- **MSXTDB**, the MSX Technical Data Book: the BIOS's entries with what each takes and gives, the listing of the work
+  area with its first values, the hooks with the routine that calls each, the tokens, the tape's and the files'
+  formats, and the registers of the disk's and the slots' hardware.
+- **MSX2TH**, the MSX2 Technical Handbook: the same entries and work area again, in clearer type, and the Math-Pack: the
+  entries of the math package, with their addresses, and what they take and give.
+- **GWBAS**, GW-BASIC's source: Microsoft's names for the routines BASIC shares with it. They were matched through the
+  SDK's own source of [MBASIC](Mbasic.md), an earlier BASIC for the same processor with much of the same code, whose log
+  says how each was found.
+- **The SVI-728's service manual**, for the ports and the slots.
+- Our own reading of the code, for everything else: the names of the other routines and labels, and all the comments.
+- Not used: any other disassembly or source of an MSX's ROM.
+
+## How it was done
+
+The code was found from the BIOS's table, BASIC's tables of statements and functions, the interpreter's jumps and what
+those call. MBASIC's source gave the matching parts of BASIC their structure and Microsoft's names, whose comments were
+then checked against this ROM's code and rewritten where it differs. The rest was read routine by routine. A script
+wrote the first text from the names and comments; from here all of it is maintained by hand.
+
+## Decisions
+
+The IDs are MSX.
+
+- MSX-1. The names are the SDK's, after what each routine or variable does. The documented ones are in `Also:`, by the
+  book that has them.
+- MSX-2. The BIOS's entries are in the scope `Bios`, and the routines they jump to have the same name outside it
+  (but for the start and the interrupt at `$0066`, `Start` and `NonMaskableInterrupt`):
+  `Bios::WriteVdp` is the entry at `$0047`, `WriteVdp` the routine. The old name is the entry's. BASIC calls the BIOS
+  through the entries, as the ROM does.
+- MSX-3. A name with a period, as the hooks' have, is written with an underscore: `H_CHPU` is the books' `H.CHPU`.
+- MSX-4. The restarts that BASIC uses for its most frequent calls stay `RST` with the address, and a comment names the
+  routine: `RST $10` is `GetNextCharacter`. The byte that follows `RST $08` is the character it checks for.
+- MSX-5. The trick of hiding instructions in the operand of another (`$01` for `LD BC,nn`, `$3E` for `LD A,n`) is a
+  `.byte` with a comment that says what it skips.
+- MSX-6. The five event traps of `ON KEY`, `ON STOP`, `ON SPRITE`, `ON STRIG` and `ON INTERVAL` are called traps, as
+  GW-BASIC does.
+- MSX-7. The work area's first values are data in `Basic/Start.asm`, with the three slot routines among them as the
+  instructions they are. The variables themselves have addresses in `WorkArea.asm`.
+- MSX-8. The font is drawn in rows of `#` and `.`, as the SDK's others are.
+
+## What was found
+
+- **BASE sets the wrong mode up.** After `BASE(n)=` for the screen that shows, `SetScreenAgain` calls the BIOS for the mode
+  after it: on `SCREEN 1` for mode 2, and on `SCREEN 2` for mode 3. The SVI-728's ROM jumps to `$007E` and `$0081` where
+  `$007B` and `$007E` were meant.
+- An error while the cassette's header is written goes unnoticed: `StartCassetteWrite` doesn't look at what the BIOS
+  returns.
+- `RND`'s constants are `.14389820420821`, `.21132486540519` and, for the first number, `.40649651372358`.
+- The last 66 bytes, from `$7FBE`, are zeros that nothing uses.
+- The handbook's work area gives three addresses wrong, by a digit or two: `TEMPPT` is at `$F678`, `MUSICF` at `$FB3F` and
+  `H.FILE` at `$FE7B`, as the data book has them.

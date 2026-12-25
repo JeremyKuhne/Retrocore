@@ -8,8 +8,8 @@ using Retrocore.Machines.Msx;
 
 namespace Retrocore.Hosting;
 
-// MSX BASIC: the BASIC thread, for the BASIC 1.0 in the SVI-728's ROM, whose routines are found by address as the SDK
-// has no source for it. The variables are the MSX2 Technical Handbook's work area, from its appendix.
+// MSX BASIC: the BASIC thread, for the BASIC 1.0 in the SVI-728's ROM, whose routines are found by address, so that a
+// dump needs no source. The variables are the MSX2 Technical Handbook's work area, from its appendix.
 internal sealed partial class MsxDebugTarget
 {
     private const ushort StatementStart = 0x4601;

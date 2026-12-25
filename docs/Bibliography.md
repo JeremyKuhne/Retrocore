@@ -71,6 +71,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SOFTCARD80 | SoftCard: A Peripheral for the Apple II, with CP/M and Microsoft BASIC on diskette, Volume I | 1980 | Microsoft Consumer Products | <https://mirrors.apple2.org.za/ftp.apple.asimov.net/documentation/hardware/processors/> |
 | M6502 | BASIC M6502 8K version 1.1 source (MACRO-10), published under the MIT license | 1978 | Microsoft | <https://github.com/microsoft/BASIC-M6502> |
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
+| MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
+| MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
 | AS82 | Applesoft source listing, May 26, 1982 (Roger Wagner Publishing's reference copy) | 1982 | Apple Computer | <https://archive.org/details/roger_wagner_applesoft_source> |
@@ -320,3 +322,13 @@ where the check found that the document gives that name for that thing:
   `ISCTTY`, `TTYIST`, `ST_INPUT` and `ST_READ` are cited the same way. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are
   descriptive spellings in that file, and `FAC_SIGN_TEMP` is the byte after the sign (`UNPACK` stores the sign at
   `FAC`+1), so none of them is cited. A name GW-BASIC also defines cites GWBAS.
+
+## How the MSX documents were checked
+
+- **MSXTDB:** the listing of the work area and the hooks and the BIOS's entries, in the archive's text, which was read
+  from a scan: letters and digits it mistook (`RGOSAV` for `RG0SAV`) were settled by MSX2TH and the ROM. The addresses of
+  the names cited for the work area were compared with the listing's by a script, and agree.
+- **MSX2TH:** appendix 1 (the BIOS's entries), appendix 2 (the Math-Pack) and appendix 4 (the work area). The addresses of
+  the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
+  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
+  ROM lacks and which aren't cited.

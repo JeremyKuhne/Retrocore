@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
+using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Msx;
 
@@ -25,7 +26,21 @@ namespace Retrocore.Tests;
 internal static class MsxMameTraces
 {
     /// <summary>
-    ///  Loads the SVI-728's ROM, or ends the test inconclusive without it.
+    ///  Loads the SVI-728's ROM: the dump, or without it the SDK's build.
+    /// </summary>
+    /// <returns>The ROM.</returns>
+    public static MsxRoms LoadRoms()
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? path = directory is null ? null : Path.Join(directory, "svi728", "728bios.rom");
+        return File.Exists(path)
+            ? new(File.ReadAllBytes(path))
+            : MsxSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs"));
+    }
+
+    /// <summary>
+    ///  Loads the dump of the SVI-728's ROM, for a comparison with it or with MAME, or ends the test inconclusive without
+    ///  it.
     /// </summary>
     /// <returns>The ROM.</returns>
     public static MsxRoms LoadRomsOrSkip()

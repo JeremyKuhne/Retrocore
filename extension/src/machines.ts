@@ -2609,7 +2609,7 @@ export const machines: readonly Machine[] = [
         programs: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99ExtendedBasic, ti99Sound]
     },
-    // The MSX: MAME's svi728 set, which the SDK can't build. Its tapes load at BASIC's prompt.
+    // The MSX: MAME's svi728 set, or without it the SDK's build. Its tapes load at BASIC's prompt.
     {
         id: "msx",
         label: "Spectravideo SVI-728 (MSX)",

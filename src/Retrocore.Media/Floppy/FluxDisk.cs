@@ -75,20 +75,8 @@ internal static class FluxDisk
     {
         FloppyDisk disk = new();
         List<FluxTrack> tracks = [];
-        List<((int Cylinder, int Side) Place, List<FluxSectorCopies> Sectors)> read =
-        [
-            .. captures
-                .GroupBy(capture => (capture.Cylinder, capture.Side))
-                .OrderBy(group => group.Key)
-                .AsParallel()
-                .AsOrdered()
-                .Select(track => (track.Key, Merge(track, nominalRevolution)))
-        ];
-
-        bool doubleStepped = IsDoubleStepped(read);
-        foreach (((int cylinder, int side), List<FluxSectorCopies> sectors) in read
-            .Where(track => !doubleStepped || track.Place.Cylinder % 2 == 0)
-            .Select(track => doubleStepped ? ((track.Place.Cylinder / 2, track.Place.Side), track.Sectors) : track))
+        (IReadOnlyList<(int, int, List<FluxSectorCopies>)> read, bool doubleStepped) = Copies(captures, nominalRevolution);
+        foreach ((int cylinder, int side, List<FluxSectorCopies> sectors) in read)
         {
             if (sectors.Count == 0 || cylinder >= FloppyDisk.MaximumCylinders) { continue; }
 
@@ -139,6 +127,48 @@ internal static class FluxDisk
 
         return (disk, tracks, doubleStepped);
     }
+
+    /// <summary>
+    ///  Reads each track's sectors, all their copies.
+    /// </summary>
+    /// <param name="captures">The captures, any number of each track.</param>
+    /// <param name="nominalRevolution">
+    ///  The time of a revolution in nanoseconds, for a capture that nothing else gives it for.
+    /// </param>
+    /// <returns>
+    ///  The disk's tracks, by cylinder and side, and whether they are every other one of the captures'.
+    /// </returns>
+    internal static (IReadOnlyList<(int Cylinder, int Side, List<FluxSectorCopies> Sectors)> Tracks, bool IsDoubleStepped) Copies(
+        IEnumerable<FluxCapture> captures,
+        double nominalRevolution)
+    {
+        List<((int Cylinder, int Side) Place, List<FluxSectorCopies> Sectors)> read =
+        [
+            .. captures
+                .GroupBy(capture => (capture.Cylinder, capture.Side))
+                .OrderBy(group => group.Key)
+                .AsParallel()
+                .AsOrdered()
+                .Select(track => (track.Key, Merge(track, nominalRevolution)))
+        ];
+
+        bool doubleStepped = IsDoubleStepped(read);
+        int step = doubleStepped ? 2 : 1;
+        return (
+        [
+            .. read
+                .Where(track => track.Place.Cylinder % step == 0)
+                .Select(track => (track.Place.Cylinder / step, track.Place.Side, track.Sectors))
+        ], doubleStepped);
+    }
+
+    /// <summary>
+    ///  Gets whether two places on a track, in revolutions, are one.
+    /// </summary>
+    /// <param name="first">The one.</param>
+    /// <param name="second">The other.</param>
+    /// <returns>Whether they are.</returns>
+    internal static bool IsSamePlace(double first, double second) => Distance(first, second) < SamePlace;
 
     // Whether the disk's tracks are at every other one of the drive's: most ID fields that read there say half the
     // drive's track.

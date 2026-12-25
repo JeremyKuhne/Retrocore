@@ -17,12 +17,14 @@ namespace Retrocore.Perf;
 public class ChipThroughputBenchmarks
 {
     private const int CyclesPerOperation = 100_000;
+    private const int AtariFrameCycles = 29_868;
 
     private KayproMachine? _kaypro;
     private Trs80Model2Machine? _model2;
     private Sid? _sidIdle;
     private Sid? _sidActive;
     private Pokey? _pokeyIdle;
+    private Pokey? _pokeyAtariBasic;
     private Pokey? _pokeyActive;
     private ulong _initialKayproTicks;
     private ulong _initialModel2Ticks;
@@ -35,7 +37,7 @@ public class ChipThroughputBenchmarks
 
     /// <summary>
     ///  Initializes Z80 daisy-chain machine loops, idle and 3-voice active SID chips, and idle and 4-channel active
-    ///  POKEY chips.
+    ///  POKEY chips, including the Atari BASIC prompt configuration.
     /// </summary>
     [GlobalSetup]
     public void Setup()
@@ -123,6 +125,10 @@ public class ChipThroughputBenchmarks
         _pokeyIdle = new();
         _pokeyIdle.Write(15, 0x03);
         for (int i = 0; i < 1_000; i++) { _pokeyIdle.Tick(); }
+
+        _pokeyAtariBasic = new();
+        _pokeyAtariBasic.Write(15, 0x13);
+        _pokeyAtariBasic.Write(8, 0x28);
 
         _pokeyActive = new();
         _pokeyActive.Write(15, 0x03);
@@ -234,6 +240,23 @@ public class ChipThroughputBenchmarks
     {
         Pokey pokey = _pokeyIdle ?? throw new InvalidOperationException("Setup was not run.");
         for (int i = 0; i < CyclesPerOperation; i++)
+        {
+            pokey.Tick();
+        }
+
+        return pokey.Read(10);
+    }
+
+    /// <summary>
+    ///  Steps POKEY with the Atari OS's idle SIO settings and one POTGO write per NTSC frame.
+    /// </summary>
+    /// <returns>The <c>RANDOM</c> reading.</returns>
+    [Benchmark(OperationsPerInvoke = AtariFrameCycles)]
+    public byte PokeyAtariBasicCycle()
+    {
+        Pokey pokey = _pokeyAtariBasic ?? throw new InvalidOperationException("Setup was not run.");
+        pokey.Write(11, 0);
+        for (int i = 0; i < AtariFrameCycles; i++)
         {
             pokey.Tick();
         }

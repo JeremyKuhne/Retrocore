@@ -36,6 +36,112 @@ public class PokeyTests
     private const int Skstat = 15;
 
     /// <summary>
+    ///  Verifies that held timers pick up AUDF writes on a quiet tick before the serial start edge.
+    /// </summary>
+    [TestMethod]
+    public void HeldTimersReloadBeforeSerialStartEdge()
+    {
+        Pokey fast = new();
+        Pokey full = new();
+        foreach (Pokey pokey in new[] { fast, full })
+        {
+            pokey.Write(Skctl, 0x13);
+            pokey.Write(Audctl, 0x28);
+            pokey.Write(Irqen, Pokey.Timer4Interrupt);
+        }
+
+        fast.Tick();
+        full.TickWithoutFastPath();
+
+        foreach (Pokey pokey in new[] { fast, full })
+        {
+            pokey.Write(Audf3, 5);
+            pokey.Write(Audf4, 1);
+        }
+
+        fast.Tick();
+        full.TickWithoutFastPath();
+
+        fast.SerialInputLevel = full.SerialInputLevel = false;
+        for (int cycle = 1; cycle <= 300; cycle++)
+        {
+            fast.Tick();
+            full.TickWithoutFastPath();
+            byte expected = full.Read(Irqst);
+            Assert.AreEqual(expected, fast.Read(Irqst), $"IRQST on cycle {cycle} after the serial start edge.");
+            if ((expected & Pokey.Timer4Interrupt) == 0)
+            {
+                return;
+            }
+        }
+
+        Assert.Fail("Timer 4 did not fire after the serial start edge.");
+    }
+
+    /// <summary>
+    ///  Compares the quiet-cycle shortcut against the full step across slow pot scans, serial edges and timer writes.
+    /// </summary>
+    [TestMethod]
+    public void FastPathMatchesFullTickWithRandomizedInputs()
+    {
+        const int FrameCycles = 29_868;
+        Random random = new(0x504F4B);
+        Pokey fast = new();
+        Pokey full = new();
+        for (int pot = 0; pot < 8; pot++)
+        {
+            byte target = pot == 7 ? byte.MaxValue : (byte)random.Next(256);
+            fast.SetPot(pot, target);
+            full.SetPot(pot, target);
+        }
+
+        void WriteBoth(int register, byte value)
+        {
+            fast.Write(register, value);
+            full.Write(register, value);
+        }
+
+        for (int cycle = 0; cycle < 3 * FrameCycles; cycle++)
+        {
+            if (cycle % FrameCycles == 0)
+            {
+                WriteBoth(Skctl, 0x13);
+                WriteBoth(Audctl, 0x28);
+                WriteBoth(Potgo, 0);
+            }
+
+            // Let the first slow scan finish in the OS's idle mode before exercising arbitrary modes and edges.
+            bool varyMode = cycle >= FrameCycles;
+            if (random.Next(32) == 0)
+            {
+                WriteBoth(random.Next(varyMode ? 16 : 8), (byte)random.Next(256));
+            }
+
+            if (varyMode && random.Next(64) == 0)
+            {
+                fast.SerialInputLevel = full.SerialInputLevel = !fast.SerialInputLevel;
+            }
+
+            fast.Tick();
+            full.TickWithoutFastPath();
+            for (int register = 0; register < 16; register++)
+            {
+                byte expected = full.Read(register);
+                byte actual = fast.Read(register);
+                if (expected != actual)
+                {
+                    Assert.Fail($"Cycle {cycle}, register ${register:X}: expected ${expected:X2}, got ${actual:X2}.");
+                }
+            }
+
+            if (fast.Output != full.Output || fast.SerialOutputLevel != full.SerialOutputLevel)
+            {
+                Assert.Fail($"Audio or serial output differed at cycle {cycle}.");
+            }
+        }
+    }
+
+    /// <summary>
     ///  Verifies an 8-bit 1.79 MHz timer first fires N+8 cycles after STIMER, then every N+4.
     /// </summary>
     /// <param name="audf">The AUDF1 value.</param>

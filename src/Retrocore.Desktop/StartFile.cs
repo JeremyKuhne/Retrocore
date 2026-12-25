@@ -97,7 +97,8 @@ internal static class StartFile
     ///  <para>
     ///   An Atari starts a disk or a program without BASIC, as holding OPTION does, since a game that boots needs its
     ///   memory; the machine's BASIC setting puts it back. A tape it boots from is started without BASIC too. A VIC-20 gets the
-    ///   memory its first program loads into.
+    ///   memory its first program loads into. An Altair's tape types capitals, and has the terminal on the board that its
+    ///   software looks for one on.
     ///  </para>
     /// </remarks>
     internal static JsonObject Configuration(StartFileChoice choice, string path)
@@ -114,6 +115,14 @@ internal static class StartFile
         {
             configuration["basicCartridge"] = "none";
             configuration["boot"] = true;
+        }
+
+        // MITS's software takes only capitals, and before BASIC 4.0 its terminal was on the 88-SIO with the switches that
+        // MBL loads a cassette by.
+        if (choice is { Kind: StartKind.Tape, Machine.Id: "altair" })
+        {
+            configuration["upperCase"] = true;
+            if (AltairDebugTarget.IsBefore4(Contents(path))) { configuration["console"] = "sio"; }
         }
 
         // The disk interface takes memory that most tapes' programs need, and makes the disk the filing system.
@@ -168,6 +177,9 @@ internal static class StartFile
                 return "c128";
             case "d64" or "g64" or "prg":
                 return Commodore(extension, image);
+            case "tap" when TapeVolume(image) is { } tape:
+                // MBL loads only a tape in MITS's loaders' format, not BASIC's CSAVE.
+                return tape.List().Any(file => file.ExecutionAddress is not null) ? "altair" : null;
             case "t64" or "tap":
                 return "c64";
             case "crt":
@@ -239,7 +251,8 @@ internal static class StartFile
             // Level Two needs a Color Computer 3, which runs Level One too.
             "OS-9" => "coco3",
             "DragonDOS" => "dragon64",
-            _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
+            // Not "CP/M (Altair Minidisk)" too: the Altair's drives take only 8-inch disks.
+            "CP/M (Altair)" => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",
             "CP/M (Adam)" => "adam",
             "CP/M (C128)" => "c128",
@@ -261,6 +274,10 @@ internal static class StartFile
             },
         };
     }
+
+    // An Altair's tape, whose extension is a Commodore's tape's too.
+    private static IMediaVolume? TapeVolume(byte[] image) =>
+        Volumes("tap", image).FirstOrDefault(volume => volume.FileSystem == "Altair tape");
 
     // Whether a disk starts GS/OS, which needs an Apple IIgs: its boot program loads START.GS.OS from the SYSTEM
     // directory (Apple II Technical Note GS/OS #1, which lists a system disk's files).

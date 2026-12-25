@@ -50,7 +50,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], id);
     }
     assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
-    assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
+    assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk", "tape"], "an Altair disk boots through DBL, and a tape loads through MBL");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
     assert.deepEqual(kinds("tandy102"), kinds("trs80-model100"), "the Tandy 102 has the same Portable Disk Drive");

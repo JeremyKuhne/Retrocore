@@ -728,7 +728,9 @@ internal static class OffMachine
             DebugMachines.Vic20 => Vic20DebugTarget.Launch(args),
             DebugMachines.C64 => C64DebugTarget.Launch(args),
             DebugMachines.C128 => C128DebugTarget.Launch(args),
-            DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Altair => AltairDebugTarget.Launch(
+                args,
+                loads: args.String("source") is not null || args.String("program") is not null || args.String("project") is not null),
             DebugMachines.Imsai => ImsaiDebugTarget.Launch(args),
             DebugMachines.Osi400 => Osi400Launch.Launch(args),
             DebugMachines.Bbc => BbcDebugTarget.Launch(args),

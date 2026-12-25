@@ -415,6 +415,16 @@ public sealed class NorthStarTests
 
             args = Args($$"""{ "diskController": "northStar", "romDirectory": {{Json(folder)}} }""");
             Fitted(AltairDebugTarget.Launch(args).Machine).Drives.Should().HaveCount(3);
+
+            // A tape does not choose MBL over the controller's PROM, but startProm does.
+            string tape = Path.Join(folder, "basic.tap");
+            File.WriteAllBytes(tape, [0xC2]);
+            args["cassette"] = tape;
+            AltairDebugTarget.Launch(args).ProgramCounter.Should().Be(NorthStarController.BootAddress);
+            args["startProm"] = "mbl";
+            args["roms"] = "sdk";
+            AltairDebugTarget.Launch(args).ProgramCounter.Should().Be(AltairBus.MblAddress);
+
             Refuses(Args("""{ "diskController": "tarbell" }"""), "diskController must be*");
             Refuses(Args($$"""{ "diskController": false, "disks": [{{Json(disk)}}] }"""), "Disks need*");
             Refuses(

@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What changed between two snapshots of one medium, by the snapshot's own unit: the tracks of a WOZ2, DMK or STX, the
+///  What changed between two snapshots of one medium, by the snapshot's own unit: the tracks of a WOZ2, MOOF, DMK or STX, the
 ///  blocks of a 2MG, and the bytes of any other, such as a tape's.
 /// </summary>
 /// <remarks>
@@ -65,6 +65,19 @@ internal static class HistoryDifferences
                     }
 
                     break;
+                case RecordedDisk35.WozSnapshotKind or RecordedDisk35.MoofSnapshotKind:
+                    RecordedDisk35 before = RecordedDisk35.Load(older, writable: true);
+                    RecordedDisk35 after = RecordedDisk35.Load(newer, writable: true);
+                    List<string> differ = [];
+                    for (int place = 0; place < DiskCopyImage.Tracks * 2; place++)
+                    {
+                        RecordedTrack35? then = after.Track(place / 2, place % 2);
+                        bool isSame = before.Track(place / 2, place % 2)?.Matches(then) ?? then is null;
+                        if (isSame) { continue; }
+                        differ.Add(after.Sides == 1 ? $"{place / 2}" : $"{place / 2} side {place % 2}");
+                    }
+
+                    return new("track", differ.Count, differ, before.IsWriteProtected != after.IsWriteProtected);
                 case TwoImgContainer.SnapshotKind when TwoImgContainer.IsTwoImg(older) && TwoImgContainer.IsTwoImg(newer):
                     TwoImgContainer.Read(older, out ReadOnlySpan<byte> oldBlocks, out bool oldLocked);
                     TwoImgContainer.Read(newer, out ReadOnlySpan<byte> newBlocks, out bool newLocked);

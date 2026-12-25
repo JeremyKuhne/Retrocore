@@ -1486,11 +1486,11 @@ internal sealed partial class MachinePane : ScrollViewer
             && _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device
             && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>(), still, format);
 
-    // The formats that hold all of a disk, in the order the extension offers them.
-    private static readonly string[] s_lossless = ["woz", "dmk", "2mg"];
+    // The formats that hold all of a disk, in the order the extension offers them, and moof, which it does not have yet.
+    private static readonly string[] s_lossless = ["woz", "moof", "dmk", "2mg"];
 
-    // The format among a drive's that holds all of a disk, as the extension's lossless picks it, or null: for one read
-    // from an STX or an IPF that, as a DMK leaves out what protects it.
+    // The format among a drive's that holds all of a disk, as the extension's lossless picks it but for moof, or null:
+    // for one read from an STX or an IPF that, as a DMK leaves out what protects it.
     private static string? Lossless(DeviceState? device) =>
         ((string[])[.. device?.Media?.Format is "STX" or "IPF" ? ["stx"] : (string[])[], .. s_lossless])
             .FirstOrDefault(format => device?.Info.SaveFormats.Contains(format) == true);

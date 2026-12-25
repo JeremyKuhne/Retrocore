@@ -1202,8 +1202,8 @@ internal sealed partial class MediaWindow : Window
         }
 
         // A ProDOS image over 140K, which is what the first size is, has fewer formats.
-        IReadOnlyList<string> extensions = kind.Id == "prodos" && kilobytes > kind.Kilobytes?.Least
-            ? [.. kind.Extensions.Where(extension => extension is ".po" or ".2mg" or ".hdv")]
+        IReadOnlyList<string> extensions = kind.Id == "prodos" && kilobytes is { } holds && holds > kind.Kilobytes?.Least
+            ? [.. kind.Extensions.Where(extension => extension is ".po" or ".2mg" or ".hdv" || (extension == ".woz" && NewImage.IsWozSize(holds)))]
             : kind.Extensions;
 
         IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions

@@ -1,0 +1,386 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Avalonia;
+using Retrocore.Desktop;
+using SkiaSharp;
+using System.Runtime.InteropServices;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Retrocore Desktop's Authentic scaling: the shapes of the machines' dots, and pictures scaled with every dot the same
+///  size.
+/// </summary>
+[TestClass]
+public sealed class DesktopPictureScalingTests
+{
+    private const uint Black = 0xFF00_0000;
+    private const uint White = 0xFFFF_FFFF;
+
+    /// <summary>
+    ///  A 64's dots are three quarters as wide as tall on NTSC and nearly square on PAL, and an Apple II's 280 across
+    ///  are six sevenths.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="dots">The dots across the frame.</param>
+    /// <param name="height">The frame's lines.</param>
+    /// <param name="lines">The scan lines those are.</param>
+    /// <param name="dot">A dot's width over its height.</param>
+    [TestMethod]
+    [DataRow("c64", 384, 235, 235, 0.75)]
+    [DataRow("c64", 384, 234, 234, 0.75)]
+    [DataRow("c64", 384, 272, 272, 0.9357)]
+    [DataRow("c128", 384, 235, 235, 0.75)]
+    [DataRow("apple2", 280, 192, 192, 6.0 / 7)]
+    [DataRow("apple1", 280, 192, 192, 6.0 / 7)]
+    [DataRow("apple3", 280, 384, 192, 6.0 / 7)]
+    public void DotsHaveTheirMonitorsShape(string machine, int dots, int height, int lines, double dot)
+    {
+        PictureShape.Of(machine, other: false, height).Should().BeApproximately(dots * dot / lines, 0.0005);
+    }
+
+    /// <summary>
+    ///  A picture's lines are whole pixels tall once two fit, and its dots whole pixels across where that is their
+    ///  shape: an NTSC 64's are 3 by 4, and an Apple II's 560 are 3 by 7.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="dots">The dots across the frame.</param>
+    /// <param name="height">The frame's lines.</param>
+    /// <param name="space">The height there is.</param>
+    /// <param name="across">The width it takes.</param>
+    /// <param name="down">The height it takes.</param>
+    [TestMethod]
+    [DataRow("c64", 384, 235, 1000, 1152, 940)]
+    [DataRow("c64", 384, 235, 777, 864, 705)]
+    [DataRow("c64", 384, 235, 400, 490, 400)]
+    [DataRow("c64", 384, 235, 1410, 1728, 1410)]
+    [DataRow("apple2", 560, 192, 1370, 1680, 1344)]
+    [DataRow("apple2", 560, 192, 777, 960, 768)]
+    public void LinesAreWholePixels(string machine, int dots, int height, int space, int across, int down)
+    {
+        double aspect = PictureShape.Of(machine, other: false, height) ?? throw new InvalidOperationException();
+        PictureShape.Fit(new Size(3440, space), aspect, dots, height).Should().Be(new PixelSize(across, down));
+    }
+
+    /// <summary>
+    ///  Frames with two rows to a scan line count each line once.
+    /// </summary>
+    [TestMethod]
+    public void DoubledRowsAreOneLine()
+    {
+        PictureShape.Lines("bbc", 576).Should().Be(288);
+        PictureShape.Lines("atarist", 552).Should().Be(276);
+        PictureShape.Lines("atarist", 400).Should().Be(400);
+        PictureShape.Lines("apple3", 384).Should().Be(192);
+        PictureShape.Lines("apple3", 192).Should().Be(192);
+        PictureShape.Lines("c64", 235).Should().Be(235);
+    }
+
+    /// <summary>
+    ///  The 128's 80 columns, and machines not worked out, have no shape of their own here.
+    /// </summary>
+    [TestMethod]
+    public void OtherPicturesHaveNoShape()
+    {
+        PictureShape.Of("c128", other: true, 200).Should().BeNull();
+        PictureShape.Of("trs80-model1", other: false, 192).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A whole number of pixels a dot gives solid dots, and leaves the target's padding alone.
+    /// </summary>
+    [TestMethod]
+    public void WholeStepsAreSolid()
+    {
+        uint[] source = [0xFF11_2233, 0xFF44_5566, 7, 0xFF77_8899, 0xFFAA_BBCC, 7];
+        uint[] target = new uint[4 * 5];
+        new PictureScaler().Scale(source, 2, 2, 3, target, 4, 4, 5);
+        target.Should().Equal(
+            0xFF11_2233, 0xFF11_2233, 0xFF44_5566, 0xFF44_5566, 0,
+            0xFF11_2233, 0xFF11_2233, 0xFF44_5566, 0xFF44_5566, 0,
+            0xFF77_8899, 0xFF77_8899, 0xFFAA_BBCC, 0xFFAA_BBCC, 0,
+            0xFF77_8899, 0xFF77_8899, 0xFFAA_BBCC, 0xFFAA_BBCC, 0);
+    }
+
+    /// <summary>
+    ///  A pixel two dots share is a mix of their light, half of white's being sRGB 188, each way across and down.
+    /// </summary>
+    [TestMethod]
+    public void SharedPixelsMixLight()
+    {
+        const uint half = 0xFFBC_BCBC;
+        uint[] across = new uint[3];
+        new PictureScaler().Scale([Black, White], 2, 1, 2, across, 3, 1, 3);
+        across.Should().Equal(Black, half, White);
+
+        uint[] down = new uint[3];
+        new PictureScaler().Scale([Black, White], 1, 2, 1, down, 1, 3, 1);
+        down.Should().Equal(Black, half, White);
+    }
+
+    /// <summary>
+    ///  A picture of one color stays that color at any size, larger or smaller, for every value.
+    /// </summary>
+    [TestMethod]
+    public void OneColorStaysItself()
+    {
+        PictureScaler scaler = new();
+        for (uint value = 0; value < 256; value++)
+        {
+            uint color = Black | value | ((255 - value) << 8) | ((value / 2) << 16);
+            uint[] source = [.. Enumerable.Repeat(color, 7 * 5)];
+            foreach ((int width, int height) in ((int, int)[])[(11, 13), (3, 2)])
+            {
+                uint[] target = new uint[width * height];
+                scaler.Scale(source, 7, 5, 7, target, width, height, width);
+                target.Should().AllBeEquivalentTo(color);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  The shader draws what the CPU scales, larger or smaller, to within its half-precision rounding.
+    /// </summary>
+    /// <param name="width">The scaled picture's width.</param>
+    /// <param name="height">The scaled picture's height.</param>
+    [TestMethod]
+    [DataRow(80, 48)]
+    [DataRow(101, 113)]
+    [DataRow(53, 97)]
+    [DataRow(17, 11)]
+    [DataRow(30, 37)]
+    [DataRow(10, 6)]
+    public void TheShaderMatchesTheScaler(int width, int height)
+    {
+        const int across = 40;
+        const int down = 24;
+        Random random = new(64);
+        uint[] source = [.. Enumerable.Range(0, across * down).Select(_ => Black | (uint)random.Next(0x100_0000))];
+        uint[] expected = new uint[width * height];
+        new PictureScaler().Scale(source, across, down, across, expected, width, height, width);
+
+        SKImageInfo frame = new(across, down, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        using SKImage image = SKImage.FromPixelCopy(frame, MemoryMarshal.AsBytes<uint>(source));
+        SKImageInfo info = new(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        using SKSurface surface = SKSurface.Create(info);
+        PictureDrawing.Draw(surface.Canvas, image, new PixelSize(width, height), opacity: 1).Should().BeTrue();
+        using SKPixmap pixels = surface.PeekPixels();
+        ReadOnlySpan<byte> drawn = pixels.GetPixelSpan();
+        ReadOnlySpan<byte> scaled = MemoryMarshal.AsBytes<uint>(expected);
+        int most = 0;
+        for (int at = 0; at < scaled.Length; at++)
+        {
+            most = Math.Max(most, Math.Abs(drawn[at] - scaled[at]));
+        }
+
+        most.Should().BeLessThanOrEqualTo(2);
+    }
+
+    /// <summary>
+    ///  Scan lines darken the picture between lines, alike on every line, and spread nothing: each line's light, dark or
+    ///  lit, adds up to what it is without them, but for bright colors, which lose a little.
+    /// </summary>
+    /// <param name="pixelsPerLine">The pixels to a line.</param>
+    /// <param name="width">The picture's width, of 64 dots.</param>
+    /// <param name="rowsPerLine">The frame's rows to a line.</param>
+    /// <param name="hard">Whether each pixel shows one dot.</param>
+    [TestMethod]
+    [DataRow(2, 128, 1, true)]
+    [DataRow(3, 144, 1, false)]
+    [DataRow(5, 240, 1, false)]
+    [DataRow(5, 200, 1, true)]
+    [DataRow(4, 50, 1, false)]
+    [DataRow(4, 192, 2, false)]
+    public void ScanLinesKeepEachLinesLight(int pixelsPerLine, int width, int rowsPerLine, bool hard)
+    {
+        const int dots = 64;
+        const int lines = 48;
+        int rows = lines * rowsPerLine;
+
+        // Letters' worth of lit and dark dots, the same on every eighth line.
+        uint[] source = new uint[dots * rows];
+        for (int at = 0; at < source.Length; at++)
+        {
+            int line = at / dots / rowsPerLine % 8;
+            source[at] = Black | (((0xB4_5A_2D_96 >> ((at + (line * 5)) % 32)) & 1) == 0 ? 0x30_2010u : 0xA0_C8F0u);
+        }
+
+        SKImageInfo frame = new(dots, rows, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        using SKImage image = SKImage.FromPixelCopy(frame, MemoryMarshal.AsBytes<uint>(source));
+        PixelSize size = new(width, lines * pixelsPerLine);
+        SKImageInfo info = new(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        using SKSurface plain = SKSurface.Create(info);
+        using SKSurface scanned = SKSurface.Create(info);
+        PictureDrawing.Draw(plain.Canvas, image, size, opacity: 1, lines: 0, hard).Should().BeTrue();
+        PictureDrawing.Draw(scanned.Canvas, image, size, opacity: 1, lines, hard).Should().BeTrue();
+        using SKPixmap without = plain.PeekPixels();
+        using SKPixmap with = scanned.PeekPixels();
+        for (int x = 0; x < size.Width; x++)
+        {
+            for (int line = 0; line < lines; line++)
+            {
+                double sum = 0;
+                double brightest = 0;
+                double most = 0;
+                double least = 1;
+                for (int y = line * pixelsPerLine; y < (line + 1) * pixelsPerLine; y++)
+                {
+                    double before = LightOf(without.GetPixelColor(x, y).Green);
+                    double after = LightOf(with.GetPixelColor(x, y).Green);
+                    double share = after / before;
+                    SKColor color = without.GetPixelColor(x, y);
+                    brightest = Math.Max(brightest, LightOf(Math.Max(color.Red, Math.Max(color.Green, color.Blue))));
+                    sum += share;
+                    most = Math.Max(most, share);
+                    least = Math.Min(least, share);
+                    if (line >= 8)
+                    {
+                        int same = with.GetPixelColor(x, y - (8 * pixelsPerLine)).Green;
+                        ((int)with.GetPixelColor(x, y).Green).Should().BeInRange(same - 1, same + 1, "every line has the same pattern");
+                    }
+                }
+
+                double mean = sum / pixelsPerLine;
+                mean.Should().BeInRange(brightest < 0.3 ? 0.92 : 0.86, 1.08);
+                (least / most).Should().BeLessThan(0.85);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Making up for the dark between lines leaves every gray apart from the next, and white white.
+    /// </summary>
+    [TestMethod]
+    public void ScanLinesKeepGraysApart()
+    {
+        const int grays = 52;
+        const int lines = 4;
+        uint[] source = [.. Enumerable.Range(0, grays * lines).Select(at => Black | ((uint)(at % grays * 5) * 0x01_0101u))];
+        using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(grays, lines, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(source));
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(grays, lines * 5, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        PictureDrawing.Draw(surface.Canvas, image, new PixelSize(grays, lines * 5), opacity: 1, lines, hard: true).Should().BeTrue();
+        using SKPixmap pixels = surface.PeekPixels();
+        int before = -1;
+        for (int x = 0; x < grays; x++)
+        {
+            int green = Enumerable.Range(5, 5).Max(y => (int)pixels.GetPixelColor(x, y).Green);
+            green.Should().BeGreaterThan(before);
+            before = green;
+        }
+
+        before.Should().BeGreaterThan(250);
+    }
+
+    /// <summary>
+    ///  Pictures drawn on liquid crystals have no scan lines: the Model 100's, and the STacy's on its own panel.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="model">Its model's name, as the host has it.</param>
+    /// <param name="height">The frame's rows.</param>
+    /// <param name="beam">Whether a beam draws it.</param>
+    [TestMethod]
+    [DataRow("trs80-model100", null, 64, false)]
+    [DataRow("atarist", "Atari STacy", 400, false)]
+    [DataRow("atarist", "Atari STacy", 552, true)]
+    [DataRow("atarist", "Atari ST", 400, true)]
+    [DataRow("c64", null, 235, true)]
+    public void LiquidCrystalsHaveNoBeam(string machine, string? model, int height, bool beam) =>
+        PictureShape.HasBeam(machine, model, height).Should().Be(beam);
+
+    /// <summary>
+    ///  The shaders take a frame up to four times the picture's size, and lines two pixels apart or more.
+    /// </summary>
+    [TestMethod]
+    public void VerySmallPicturesAreLeftToTheScaler()
+    {
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(160, 100), hard: false).Should().BeTrue();
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(160, 99), hard: false).Should().BeFalse();
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(320, 200), hard: true).Should().BeTrue();
+        PictureDrawing.Takes(new PixelSize(640, 400), new PixelSize(319, 200), hard: true).Should().BeFalse();
+        PictureDrawing.ShowsLines(200, new PixelSize(640, 400)).Should().BeTrue();
+        PictureDrawing.ShowsLines(200, new PixelSize(640, 399)).Should().BeFalse();
+        PictureDrawing.ShowsLines(0, new PixelSize(640, 400)).Should().BeFalse();
+    }
+
+    // sRGB's transfer function (IEC 61966-2-1).
+    private static double LightOf(byte value)
+    {
+        double part = value / 255.0;
+        return part <= 0.04045 ? part / 12.92 : Math.Pow((part + 0.055) / 1.055, 2.4);
+    }
+
+    /// <summary>
+    ///  With hard edges each pixel shows the one dot its middle is on, as Sharp and Fit draw theirs, also where the middle
+    ///  is just where two dots meet.
+    /// </summary>
+    /// <param name="width">The pixels 40 dots are drawn over, half as many or more.</param>
+    [TestMethod]
+    [DataRow(107)]
+    [DataRow(100)]
+    [DataRow(60)]
+    [DataRow(50)]
+    [DataRow(40)]
+    [DataRow(33)]
+    [DataRow(20)]
+    public void HardEdgesMixNothing(int width)
+    {
+        const int dots = 40;
+        uint[] source = [.. Enumerable.Range(0, dots).Select(dot => Black | ((uint)(dot * 101 % 256) << 8))];
+        using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(dots, 1, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(source));
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(width, 3, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        PictureDrawing.Draw(surface.Canvas, image, new PixelSize(width, 3), opacity: 1, lines: 0, hard: true).Should().BeTrue();
+        using SKPixmap pixels = surface.PeekPixels();
+        for (int x = 0; x < width; x++)
+        {
+            byte expected = (byte)(source[((2 * x) + 1) * dots / (2 * width)] >> 8);
+            ((int)pixels.GetPixelColor(x, 1).Green).Should().BeInRange(expected - 1, expected + 1);
+        }
+    }
+
+    /// <summary>
+    ///  The scaling and the machines with scan lines are kept, and a scaling by an unknown name reads as Sharp.
+    /// </summary>
+    [TestMethod]
+    public void ThePictureIsKept()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-{Guid.NewGuid():N}.json");
+        try
+        {
+            DesktopSettings settings = DesktopSettings.Load(path);
+            settings.Scaling.Should().Be(PictureScaling.Sharp);
+            settings.ScanLines.Should().BeEmpty();
+            settings.Scaling = PictureScaling.Authentic;
+            settings.ScanLines.Add("c64");
+            settings.Save().Should().BeTrue();
+
+            settings = DesktopSettings.Load(path);
+            settings.Scaling.Should().Be(PictureScaling.Authentic);
+            settings.ScanLines.Should().Equal("c64");
+
+            File.WriteAllText(path, """{ "desktop": { "scaling": "monitor", "scanLines": [3, "apple2"], "volume": 40 } }""");
+            settings = DesktopSettings.Load(path);
+            settings.Scaling.Should().Be(PictureScaling.Sharp);
+            settings.ScanLines.Should().Equal("apple2");
+            settings.Volume.Should().Be(40);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".lock");
+        }
+    }
+
+    /// <summary>
+    ///  The scaling is named the same on the command line and in the settings, and an unknown name is none.
+    /// </summary>
+    [TestMethod]
+    public void ScalingsHaveNames()
+    {
+        DesktopSettings.ReadScaling("sharp").Should().Be(PictureScaling.Sharp);
+        DesktopSettings.ReadScaling("fit").Should().Be(PictureScaling.Fit);
+        DesktopSettings.ReadScaling("authentic").Should().Be(PictureScaling.Authentic);
+        DesktopSettings.ReadScaling("monitor").Should().BeNull();
+    }
+}

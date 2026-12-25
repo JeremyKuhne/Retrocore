@@ -31,6 +31,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | TIDISKFN | Functional Specification for the 99/4 Disk Peripheral, version 3.0 | 1983 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/> |
 | TIRS232 | TI-99/4 Home Computer EIA RS232C Peripheral General Software Interface and Operational Specification, version 2.0 | 1983 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/> |
 | TIRS232D | TI-99/4 Home Computer EIA RS232C Peripheral Detailed Software Functional Specification, version 2.0 | 1983 | Texas Instruments | <https://archive.org/details/rs-232-detailed-specs> |
+| TIPCODE82 | P-Code Card (PHP1270) | 1982 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Texas%20Instruments/PHP1270%20P-Code%20Card/> |
+| PSYSIA83 | p-System Internal Architecture Reference Manual | 1983 | SofTech Microsystems | <https://ftp.whtech.com/datasheets%20and%20manuals/SofTech%20Microsystems/Internal%20Architecture.pdf> |
 | CC9900 | 9900 Disk Controller Card reference manual | | CorComp | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/CorComp/corcomp%20floppy%20controller%20manual.pdf> |
 | MYDDCC1 | Disk Memory System manual, model DDCC-1 | | Myarc | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Myarc/myarc%20floppy%20disk%20card%20manual.pdf> |
 | MYHFDC | Hard and Floppy Disk Controller manual, 4th edition | | Myarc | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Myarc/MYARC%20HFDC%20Manual%204th%20edition.pdf> |

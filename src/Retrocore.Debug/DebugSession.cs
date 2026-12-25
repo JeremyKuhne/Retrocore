@@ -59,7 +59,8 @@ internal sealed partial class DebugSession
         "alto/keyset",
         "apple2gs/key",
         "apple2gs/mouse",
-        "atari/pen"
+        "atari/pen",
+        KoalaPad.RequestName
     ];
 
     private readonly object _gate = new();

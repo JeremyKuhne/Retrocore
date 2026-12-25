@@ -217,6 +217,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     public C128Keyboard Keyboard { get; }
 
     /// <summary>
+    ///  Gets the paddles in the control ports: port 1's X and Y, then port 2's, each 0-255, or <c>$FF</c> where none is
+    ///  connected. The SID reads the port CIA 1's PA6 and PA7 choose, as on the 64.
+    /// </summary>
+    public byte[] Paddles { get; } = [0xFF, 0xFF, 0xFF, 0xFF];
+
+    /// <summary>
     ///  Gets or sets the switches of the joystick in control port 1, which pull CIA 1's port B lines 0-4 low, the
     ///  keyboard's rows: up, down, left, right and the fire button, as on the 64.
     /// </summary>
@@ -732,6 +738,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             Cia2.TodTick();
         }
 
+        // The SID reads its paddles every 512 cycles, so they are routed to it just before.
+        if (Sid.ReadsPaddlesNext) { ControlPortPaddles.Route(Sid, Cia1.PortA, Paddles); }
         Sid.Tick();
         Vdc.Tick();
         Keyboard.Tick();

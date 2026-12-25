@@ -7,25 +7,19 @@ using Retrocore.Media.Altair;
 namespace Retrocore.Machines.Altair;
 
 /// <summary>
-///  A Pertec FD-400 8-inch drive on the 88-DCDD: its head's track, whether it is loaded, and its step and settle
-///  times.
+///  A Pertec FD-400 8-inch drive on the 88-DCDD: the track its head is on, and the disk in it.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A step moves the head at once, but the status shows the move as the drive does: head movement is held off for
-///   <see cref="AltairDiskTiming.StepCycles"/>, when track 0 also changes, then allowed for
-///   <see cref="AltairDiskTiming.StepWindowCycles"/> so a seek can step again, then held off for
-///   <see cref="AltairDiskTiming.SettleStepCycles"/>, until 43.5 ms after the step. The head is settled for
-///   reading <see cref="AltairDiskTiming.HeadLoadCycles"/>, 50 ms, after a step or a head load. Selecting a drive
-///   unloads its head, as the controller drops every drive signal first.
+///   The controller keeps the step, settle and head load times (<see cref="AltairDiskController"/>). The drive's track 0
+///   line reaches the status straight from its sensor; the head is taken to arrive, and the line to change, when the
+///   controller's first hold-off after a step, <see cref="AltairDiskTiming.StepCycles"/>, ends.
 ///  </para>
 /// </remarks>
 public sealed partial class AltairDiskDrive
 {
     private readonly AltairDiskController _controller;
-    private ulong _settleAt;
-    private ulong _stepAt;
-    private bool _stepped;
+    private ulong _arrivesAt;
     private bool _trackZeroBefore;
 
     /// <summary>
@@ -51,38 +45,16 @@ public sealed partial class AltairDiskDrive
     public int Track { get; private set; }
 
     /// <summary>
-    ///  Gets whether the head is loaded against the disk.
+    ///  Gets whether the head is loaded against the disk, which only the selected drive's can be.
     /// </summary>
-    public bool HeadLoaded { get; private set; }
+    public bool HeadLoaded => _controller.Selected == this && _controller.HeadDown;
 
     /// <summary>
-    ///  Gets whether the head is loaded and has settled.
-    /// </summary>
-    /// <param name="cycle">The cycle count now.</param>
-    /// <returns>True once the head may read and write.</returns>
-    internal bool Settled(ulong cycle) => HeadLoaded && cycle >= _settleAt;
-
-    /// <summary>
-    ///  Gets whether the status allows a step.
-    /// </summary>
-    /// <param name="cycle">The cycle count now.</param>
-    /// <returns>True when head movement is allowed.</returns>
-    internal bool MayStep(ulong cycle)
-    {
-        if (!_stepped) { return true; }
-        ulong since = cycle - _stepAt;
-        if (since < AltairDiskTiming.StepCycles) { return false; }
-        if (since < AltairDiskTiming.StepCycles + AltairDiskTiming.StepWindowCycles) { return true; }
-        return since >= AltairDiskTiming.StepCycles + AltairDiskTiming.StepWindowCycles + AltairDiskTiming.SettleStepCycles;
-    }
-
-    /// <summary>
-    ///  Gets track 0 as the status shows it, which follows a step only once the step's first period ends.
+    ///  Gets track 0 as the status shows it, which follows a step only once the head has arrived.
     /// </summary>
     /// <param name="cycle">The cycle count now.</param>
     /// <returns>True when the status shows track 0.</returns>
-    internal bool AtTrackZero(ulong cycle) =>
-        _stepped && cycle - _stepAt < AltairDiskTiming.StepCycles ? _trackZeroBefore : Track == 0;
+    internal bool AtTrackZero(ulong cycle) => cycle < _arrivesAt ? _trackZeroBefore : Track == 0;
 
     /// <summary>
     ///  Steps the head a track, as far as track 0 and track 76.
@@ -93,45 +65,9 @@ public sealed partial class AltairDiskDrive
     internal bool Step(ulong cycle, bool inward)
     {
         _trackZeroBefore = AtTrackZero(cycle);
+        _arrivesAt = cycle + AltairDiskTiming.StepCycles;
         int track = Track;
-        if (inward)
-        {
-            if (Track < AltairDisk.Tracks - 1) { Track++; }
-        }
-        else if (Track > 0)
-        {
-            Track--;
-        }
-
-        _stepAt = cycle;
-        _stepped = true;
-        _settleAt = cycle + AltairDiskTiming.HeadLoadCycles;
+        Track = Math.Clamp(track + (inward ? 1 : -1), 0, AltairDisk.Tracks - 1);
         return Track != track;
-    }
-
-    /// <summary>
-    ///  Loads the head, which settles <see cref="AltairDiskTiming.HeadLoadCycles"/> later.
-    /// </summary>
-    /// <param name="cycle">The cycle count now.</param>
-    internal void Load(ulong cycle)
-    {
-        HeadLoaded = true;
-        _settleAt = cycle + AltairDiskTiming.HeadLoadCycles;
-    }
-
-    /// <summary>
-    ///  Unloads the head.
-    /// </summary>
-    internal void Unload() => HeadLoaded = false;
-
-    /// <summary>
-    ///  Readies the drive as the controller selects it: the head is unloaded and may be stepped.
-    /// </summary>
-    /// <param name="cycle">The cycle count now.</param>
-    internal void Selected(ulong cycle)
-    {
-        HeadLoaded = false;
-        _stepped = false;
-        _settleAt = cycle;
     }
 }

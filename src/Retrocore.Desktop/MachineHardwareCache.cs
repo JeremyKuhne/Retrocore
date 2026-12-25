@@ -14,6 +14,7 @@ namespace Retrocore.Desktop;
 ///  The stepping mouse button count (3 for the Alto, 2 for the Atari ST, 1 for the others', or 0).
 /// </param>
 /// <param name="LightPen">Whether the machine has a light pen for the pointer to be.</param>
+/// <param name="KoalaPad">Whether a KoalaPad is connected, whose stylus the pointer is.</param>
 /// <param name="SoundModes">The sound modes the machine offers.</param>
 /// <param name="Screens">The monitors the machine's video can be shown on.</param>
 internal sealed record MachineHardwareCache(
@@ -22,5 +23,6 @@ internal sealed record MachineHardwareCache(
     int MouseSlot,
     int SteppingMouseButtons,
     bool LightPen,
+    bool KoalaPad,
     IReadOnlyList<string> SoundModes,
     IReadOnlyList<string> Screens);

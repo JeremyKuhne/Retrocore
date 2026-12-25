@@ -58,6 +58,7 @@ internal sealed partial class Vic20DebugTarget
         {
             ["retro/media"] = Media,
             ["retro/joystick"] = args => _joysticks.Request(args),
+            [KoalaPad.RequestName] = args => KoalaPad.Request(Pad, args),
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/sound"] = args =>
             {
@@ -71,6 +72,25 @@ internal sealed partial class Vic20DebugTarget
     ///  Gets the machine.
     /// </summary>
     internal Vic20Machine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the KoalaPad in the control port, or null when the launch connects none.
+    /// </summary>
+    internal KoalaPad? Pad { get; private set; }
+
+    // The pad's buttons are a pair of paddles', the joystick's left and right.
+    private void ConnectPad()
+    {
+        _joysticks.TakenPort = 1;
+        Pad = new(pad =>
+        {
+            _machine.Vic.PaddleX = pad.X;
+            _machine.Vic.PaddleY = pad.Y;
+            _machine.Bus.Joystick = pad.Switches;
+        });
+
+        Pad.Connect();
+    }
 
     /// <inheritdoc/>
     public void ReadControllers() => _joysticks.ReadControllers();
@@ -341,7 +361,8 @@ internal sealed partial class Vic20DebugTarget
     /// <inheritdoc cref="IDeviceService.State"/>
     public override JsonObject DeviceState() => new()
     {
-        ["media"] = MediaState()
+        ["media"] = MediaState(),
+        ["koalaPad"] = Pad is not null
     };
 
     /// <inheritdoc/>
@@ -386,6 +407,7 @@ internal sealed partial class Vic20DebugTarget
             new("sound", "Sound", SoundMode == "off" ? "off" : "the VIC's four voices", "The launch's sound option: speaker plays the VIC's three tones and noise, as the TV does; off is silent."),
             new("cassette", "Cassette", "C2N Datasette", "The Datasette on the cassette port.", [machine.Cassette.Id]),
             new("cartridge", "Cartridge", CartridgeText(), "The launch's cartridge option: a MAME chip file, a .prg or a VICE .crt, or a list of chips."),
+            .. KoalaPad.Row(Pad, "Control port"),
             LaunchPrinter.Row(_machine.Printer),
             .. DiskRows()
         ];

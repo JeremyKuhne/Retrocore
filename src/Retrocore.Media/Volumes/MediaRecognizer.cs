@@ -396,7 +396,7 @@ public static class MediaRecognizer
         byte[] ReplaceBoth(byte[] changed, byte[] tags)
         {
             CheckWhole();
-            return RecordedSectors35.Replace(image, sectors.Data, changed, tags);
+            return replace(sectors.Data, changed, tags);
         }
 
         // A sector that did not read is zeros here, which could say that a directory ends or a block is free.

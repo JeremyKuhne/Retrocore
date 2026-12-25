@@ -111,7 +111,7 @@ public abstract class Ti99DiskCard : Ti99PeripheralCard
         Description = description,
         FloppySize = FloppySize.Inch525,
         Controller = controller,
-        Formats = ["dsk", "dmk", "a2r", "scp"],
+        Formats = ["dsk", "dmk", "a2r", "scp", "raw"],
         SaveFormats = ["dsk", "dmk"],
         Operations = MediaOperations.Insert
             | MediaOperations.Eject

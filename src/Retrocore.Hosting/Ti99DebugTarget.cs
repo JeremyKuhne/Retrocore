@@ -521,7 +521,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Disks",
             DisksText(),
             "The disk controller card in the expansion box, from the launch's diskController option or its disks "
-                + "(DSK1-DSK3, .dsk sector dumps, DMK, or A2R or SCP flux), with MAME's ti99_fdc DSR ROM in romDirectory "
+                + "(DSK1-DSK3, .dsk sector dumps, DMK, or flux captures), with MAME's ti99_fdc DSR ROM in romDirectory "
                 + "or its ti99_fdc or ti99_4a folder, or else the SDK's build of it; or, for four drives in double "
                 + "density, CorComp's with MAME's ti99_ccdcc or ti99_ccfdc set or Myarc's with its ti99_ddcc1; or "
                 + "Myarc's Hard and Floppy Disk Controller with its ti99_hfdc, for hard disks WDS1-WDS3 too, from the "

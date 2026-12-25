@@ -35,7 +35,7 @@ public sealed class BbcFloppyDrive : IDiskDrive, IMediumSlot
             Description = "5¼-inch floppy drive, 40 or 80 tracks, single density",
             FloppySize = FloppySize.Inch525,
             Controller = "Intel 8271 on the Acorn disk interface",
-            Formats = ["ssd", "dsd", "a2r", "scp"],
+            Formats = ["ssd", "dsd", "a2r", "scp", "raw"],
             SaveFormats = ["ssd", "dsd"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 80,

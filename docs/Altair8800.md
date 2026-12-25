@@ -3,8 +3,9 @@
 Retrocore's Altair 8800 is [`AltairMachine`](../src/Retrocore.Machines.Altair/AltairMachine.cs): a state-exact 8080,
 RAM, the 88-2SIO serial board or the original 88-SIO with a terminal, the 88-ACR cassette interface, the 88-DCDD
 floppy controller with 8-inch drives, the 88-C700 printer interface, MITS's boot PROMs, and the front panel's
-switches. It runs Altair BASIC, Disk
-BASIC, Altair DOS and CP/M 2.2 from images you supply. This guide covers what it emulates and how to debug on it.
+switches. North Star's 5.25-inch disk controller goes in a slot in place of the 88-DCDD. It runs Altair BASIC, Disk
+BASIC, Altair DOS, North Star DOS and CP/M 2.2 from images you supply. This guide covers what it emulates and how to
+debug on it.
 [The backlog](backlog/Altair8800.md) has what comes next, CP/M's sources first.
 
 ## The machine
@@ -17,6 +18,7 @@ BASIC, Altair DOS and CP/M 2.2 from images you supply. This guide covers what it
 | 88-C700 | Ports `$02`-`$03` | The interface of MITS's C700 printer, for any parallel [printer](Printers.md) (`LinePrinter`, off by default). |
 | 88-ACR | Ports `$06`-`$07` | An 88-SIO at 300 baud with a cassette recorder (`CassetteInterface`, on by default). |
 | 88-DCDD | Ports `$08`-`$0A` | The floppy controller and its Pertec FD-400 8-inch drives (`DiskDrives`, 0 to 16; none by default). |
+| North Star MDS-A | `$E800`-`$EBFF` | North Star's single-density floppy controller and its three 5.25-inch drives, with its boot PROM at `$E900`, when it is in the slot. |
 | DBL PROM | `$FF00`-`$FFFF` | MITS's disk boot loader 4.1, from its dump or its SDK source, when fitted (`AltairRoms`). |
 | MBL PROM | `$FE00`-`$FEFF` | MITS's multi-boot loader, which loads tapes, from its dump or its SDK source, when fitted. |
 | Sense switches | Port `$FF` | The front panel's high 8 switches (`HighSwitches`). |
@@ -122,6 +124,37 @@ tapes passes its checksum. Two system tracks come first, then 2 KB blocks, 16 re
 Tracks 0-5 have the 128 data bytes at offset 3 of each sector, and tracks 6-76 at offset 7. A track's logical record r
 is in the sector numbered h, where k = r mod 16 and h = 8(k mod 4) + 2(k div 4), plus 1 for r of 16 or more. On tracks
 0-5 that is image sector h; from track 6 it is image sector 17h mod 32, as the sector headers' numbers show.
+
+**North Star MDS-A.** Many S-100 machines had North Star's Micro Disk System rather than their maker's drives. Its
+controller ([`NorthStarController`](../src/Retrocore.Machines.S100/NorthStarController.cs)) is a card any S-100 machine
+here can take ([`IS100Card`](../src/Retrocore.Machines.S100/IS100Card.cs)), and follows its 1977 manual's theory of
+operation and schematics. It has no ports: it answers reads of 1 KB of memory, in place of RAM.
+
+| Read | What it does |
+| --- | --- |
+| `$E900`-`$E9FF` | The boot PROM. The place for a second, `$E800`-`$E8FF`, is empty and reads `$FF`. |
+| `$EA00`-`$EAFF` | Writes the address's low byte to the disk. |
+| `$EB00`-`$EBFF` | The address's low byte is a command. Bit 7 keeps the motors on; bit 6 reads the disk's data, and without it bit 5 chooses the B status over the A; bits 4-2 select a drive, start a write, step the head, set its direction, clear the sector flag or reset the card, with bits 1-0 as the operand. |
+
+- **The card's clock** is its own, 2 MHz, 16 ticks to an 8 µs bit. The disk turns once in 200 ms with 10 sector holes
+  and an index hole, which comes before sector 0 and sets the sector counter. Each sector raises the sector flag, and
+  its window lasts 96 µs.
+- **Waits.** The card holds READY low until the disk's next byte, every 64 µs, so its software has no status loop
+  between bytes. The wait goes on without a disk, so a program never hangs in one. The front panel stops and steps
+  through these waits, and the debugger steps over them.
+- **Sectors** are 256 bytes after 15 zeros and a sync character of `$FB`, with a check character after them. Software
+  writes them all, so an image holds only the 256 bytes. A sector written with a wrong check character, or none of the
+  form, reads back as written while the disk stays in the machine, but a saved image, and the recovery journal, keep
+  only its 256 bytes.
+- **The drives** are Shugart SA-400s ([`NorthStarDrive`](../src/Retrocore.Machines.S100/NorthStarDrive.cs)) of 35
+  tracks. A step takes 40 ms and 10 ms to settle, and a selected drive's head 75 ms to load; a sector that starts sooner
+  reads nothing. All the motors start together and stop 16 revolutions, 3.2 s, after the last command with bit 7 on.
+- **Not modeled:** the motors' second of starting, which the software waits for, and the jumper that puts the sector
+  flag on an interrupt line. RESET leaves the card as it is, since only the bus's power-on clear reaches it.
+
+Its disk images are `.nsi` files ([`NorthStarDisk`](../src/Retrocore.Media/NorthStar/NorthStarDisk.cs)): the sectors in
+order, 89,600 bytes. Images of the later double-density controller's disks, of 179,200 bytes or more, are refused by
+name.
 
 **Boot PROMs.** [`Dbl.asm`](../src/Retrocore.Machines.Altair/Roms/Dbl.asm) is MITS's disk boot loader 4.1: it
 copies itself to `$2C00`, waits for drive 0, steps out to track 0, reads the disk from there into memory
@@ -305,6 +338,39 @@ whatever dumps there are, or `dumps` to refuse the launch without them. The PROM
 PROM's source maps to it only while the source assembles to the dump's bytes. The launch still
 starts at DBL; to load a tape with MBL, set the program counter to `$FE00` in the debugger and continue.
 
+### North Star's disks
+
+A launch whose first disk is an `.nsi` image fits North Star's controller in place of the 88-DCDD, and starts at its
+boot PROM, `$E900`, so the disk in the first drive boots:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "North Star DOS",
+    "machine": "altair",
+    "disks": ["${workspaceFolder}/NSDOS-51-SDC-ALTAIR.NSI"],
+    "romDirectory": "${workspaceFolder}/roms",
+    "upperCase": true
+}
+```
+
+`"diskController": "northStar"` fits it with the drives empty, or with a second disk alone. The boot PROM has no SDK
+source, so it needs the dump, `mds-a-boot.bin`: 256 bytes that start `31 14 21`, the two 4-bit PROMs of bitsavers' dump
+of the MDC-A4 board put together. It is looked for in `romDirectory`, `RETROCORE_ALTAIR_ROMS` and the cache's
+`altair-disk` folder.
+
+These images, by Mike Douglas, from deramp.com's `north_star_floppy_controllers/single_density_controller`, boot with
+their console on the 88-2SIO:
+
+| Disk | What it does |
+| --- | --- |
+| North Star DOS 5.1, `NSDOS-51-SDC-ALTAIR.NSI` | Shows `*`. `LI` lists the disk, and `GO BASIC` starts North Star BASIC, which saves with `NSAVE` and `SAVE`. |
+| CP/M 2.2b, 48K, `CPM22b14-48K-SDC-ALTAIR.NSI` | Boots to `A>`. |
+
+North Star sold its DOS without console routines, which the owner wrote for the machine, so a disk needs ones for the
+88-2SIO, as these have. The drives are `northStar1`-`northStar3` in the **Drives** view.
+
 ## Printing
 
 `"printer"` in a launch, or **Printer** among the machine's choices, fits the 88-C700 with one of the
@@ -340,13 +406,15 @@ characters came.
 The launch options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (110-9600, for the 88-2SIO and
 the 88-SIO), `console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a
 `.tap` tape that plays from the start), `fastCassette` (run as fast as possible while a tape plays or records,
-on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskController` (the 88-DCDD, on with disks),
+on by default), `disks` (up to four `.dsk` images, for drives 0-3, or three `.nsi` ones), `diskController` (the 88-DCDD,
+on with disks, or `northStar`),
 `linePrinter` and `printer` with its settings ([Printing](#printing)),
 `command` (typed at CP/M's first prompt, such as a program's name), `proms` (`dbl` and `mbl`), and `roms` and
 `romDirectory` (where the PROMs come from).
 
 A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at DBL's
-`$FF00` when DBL is fitted, and otherwise at `$0000` in empty RAM, which executes `NOP`s. MBL's source, and DBL's
+`$FF00` when DBL is fitted, at North Star's `$E900` when its controller is, and otherwise at `$0000` in empty RAM, which
+executes `NOP`s. MBL's source, and DBL's
 copy loop, map to source lines, whether built from the sources or MITS's dumps, which the sources assemble to;
 a PROM the sources do not assemble to has no source map. DBL's loader runs in RAM at `$2C00` once copied, which has no source map, so
 stepping it shows disassembly.
@@ -403,6 +471,11 @@ Screen**.
   and CP/M 2.2b, Burcon CP/M, Disk BASIC 5.0 and Altair DOS boot through DBL; CP/M lists its disk, saves a file,
   which changes the disk, lists it with STAT and erases it. The same disks also boot on SIMH's `altairz80`, with
   its own boot ROM, which was checked by hand rather than by a test.
+- [`NorthStarTests`](../tests/Retrocore.Tests/NorthStarTests.cs) check North Star's controller by its manual: the
+  window, sector and index holes, the motors' stop, stepping, reading and writing a sector byte by byte, write
+  protection, the waits under the debugger's and the front panel's steps, and the launches. With the boot PROM and the
+  two disks above in the `altair-disk` folder, as `mds-a-boot.bin`, `ns-dos-5.1-sd.nsi` and `ns-cpm22b-48k-sd.nsi`,
+  North Star DOS boots and BASIC saves a program that a second machine loads, and CP/M lists its disk and renames a file.
 - [`RecoveryJournalTests`](../tests/Retrocore.Tests/RecoveryJournalTests.cs) keep a changed Altair disk, bring it
   back into a new machine's drive with its codec, and save it with the change and its trailer.
 - The same programs, a greeting, an echo and a table of squares in decimal, print identically on SIMH's

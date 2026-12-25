@@ -73,7 +73,7 @@ public sealed class AtariDisk : IImageLock
     public int SectorCount { get; private set; }
 
     /// <summary>
-    ///  Gets the disk's tracks as a controller finds them, for one read from an ATX image, or null. They change only
+    ///  Gets the disk's tracks as a controller finds them, for one read from an ATX image or flux captures, or null. They change only
     ///  through <see cref="WriteSector"/> and <see cref="ReplaceTrack"/>, and formatting the disk leaves it none.
     /// </summary>
     public FloppyDisk? Tracks { get; private set; }
@@ -129,11 +129,7 @@ public sealed class AtariDisk : IImageLock
     {
         if (IsAtx(image))
         {
-            FloppyDisk tracks = AtxFormat.Read(image);
-            AtariDisk disk = new(128, 0, [], writeProtected);
-            disk.Tracks = tracks;
-            disk.ReadTracks(tracks);
-            return disk;
+            return OfTracks(AtxFormat.Read(image), writeProtected);
         }
 
         if (IsAtr(image))
@@ -192,6 +188,20 @@ public sealed class AtariDisk : IImageLock
         }
 
         return new(128, image.Length / 128, image.ToArray(), writeProtected);
+    }
+
+    /// <summary>
+    ///  Makes a disk of tracks as a controller finds them.
+    /// </summary>
+    /// <param name="tracks">The tracks, which the disk keeps.</param>
+    /// <param name="writeProtected">Whether to protect the disk from writes.</param>
+    /// <returns>The disk.</returns>
+    internal static AtariDisk OfTracks(FloppyDisk tracks, bool writeProtected)
+    {
+        AtariDisk disk = new(128, 0, [], writeProtected);
+        disk.Tracks = tracks;
+        disk.ReadTracks(tracks);
+        return disk;
     }
 
     /// <summary>

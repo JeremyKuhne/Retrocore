@@ -99,7 +99,7 @@ bytes read and encodes the bytes written. Each mechanism steps its head a half t
   `diskUnits`, such as `[8, 9]`, and `diskModel`, `4040` (the default) or `2040`.
 - **Images:** a drive takes `.d64` images, whose sectors are laid out as DOS 2.0 formats them in the four speed
   zones (21, 19, 18 and 17 sectors); `.d67` images, laid out as DOS 1 formats them (21, 20, 18 and 17 sectors); and
-  `.g64` images, which keep every cell of every half track.
+  `.g64` images, which keep every cell of every half track. They read [flux captures](DiskImages.md#flux-captures) too.
 - **Saving:** a disk the drive has written is a changed disk. Save writes it back to its image, and Save As writes
   it as G64 or as the unit's sectors: D64 on a 4040, D67 on a 2040. A sector image holds only the sectors that read:
   any sector the drive cannot read is written as zeros, and the save names each one. DOS 1 formats a sector's header
@@ -240,7 +240,7 @@ The options are:
   `fastCassette` boolean is still accepted. Skip can accelerate PET 4032 (both keyboards) and PET 2001
   BASIC 2 project and interactive loads of a canonical tape; unsupported operations use Fast;
 - `diskUnits`: the device numbers of disk units on the IEEE-488 bus, such as `[8]`; `diskModel`: `4040` (the
-  default) or `2040`; `disks`: `.d64`, `.d67` or `.g64` images for the first unit's drive 0, its drive 1, then the
+  default) or `2040`; `disks`: `.d64`, `.d67` or `.g64` images or flux captures for the first unit's drive 0, its drive 1, then the
   next unit's (without `diskUnits`, as many units as they need, from 8, and on a 4032 at least one); and
   `driveRomDirectory`, the drives' ROMs;
 - `screen`: `white`, `green` or `amber`;

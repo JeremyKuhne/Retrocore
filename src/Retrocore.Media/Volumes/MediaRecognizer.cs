@@ -278,6 +278,28 @@ public static class MediaRecognizer
                 return apple.ConvertAll(reading => new MediaReading(fluxFormat, reading.Volumes, [.. notes, .. reading.Notes]));
             }
 
+            if (Attempt(() => CommodoreFlux.Read(image, fluxFormat)) is { } commodore)
+            {
+                GcrSectors sectors = GcrSectors.Read(commodore);
+                IEnumerable<string> lost = sectors.Unreadable.Select(place => $"Did not read, so it is zeros: {place}.");
+                return [new(fluxFormat, Gcr(image, sectors, isOnlyRead: true), [.. FluxImage.Notes(image, fluxFormat), .. lost])];
+            }
+
+            List<string> leftOut = [];
+            if (Attempt(() => AtariFlux.Read(image, fluxFormat, leftOut: leftOut)) is { } atari)
+            {
+                List<MediaReading> readings = Atari(atari.Snapshot().Image.ToArray(), fluxFormat);
+                FloppyDisk found = atari.Tracks ?? new();
+                IEnumerable<string> unread =
+                    from track in found.Tracks()
+                    let sectors = track.Sectors.Where(sector => !sector.HasData).Select(sector => sector.Sector)
+                    where sectors.Any()
+                    select $"Track {track.Cylinder}, side {track.Side} has no data for sector {string.Join(", ", sectors)}.";
+
+                string[] notes = [.. FluxImage.Notes(image, fluxFormat), .. unread, .. BadChecksums(found), .. leftOut.Select(part => $"Not read: {part}")];
+                return Or(fluxFormat, readings.ConvertAll(reading => new MediaReading(fluxFormat, reading.Volumes, notes)), notes);
+            }
+
             (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks, IReadOnlyList<string> Notes)? flux =
                 Attempt<(FloppyDisk, IReadOnlyList<FluxTrack>, IReadOnlyList<string>)?>(() => FluxImage.Decode(image, fluxFormat));
 

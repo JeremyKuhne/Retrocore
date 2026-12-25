@@ -6,7 +6,7 @@ namespace Retrocore.Media.Atari;
 
 /// <summary>
 ///  Writes an <see cref="AtariDisk"/> as an ATR or XFD image. Neither holds the tracks of a disk read from an ATX
-///  image, so the losses say what of them goes.
+///  image or flux captures, so the losses say what of them goes.
 /// </summary>
 public sealed class AtariDiskCodec : IImageCodec
 {

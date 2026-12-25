@@ -41,6 +41,85 @@ internal static class FluxRevolution
     // Devices take 5 or so revolutions. What a damaged or hostile image has after these is left out.
     private const int MostRevolutions = 10;
 
+    // A turn's cells, as a part of those at the nominal length: a turn given is less than twice the nominal one, and the
+    // cells that repeat can be a little further on than it says. The separator makes a cell of each transition, of which a
+    // damaged or hostile image can have any number.
+    private const double MostOfTurn = 2.1;
+
+    // Programs take a few captures of a track. A hostile image could have any number.
+    private const int MostCaptures = 16;
+
+    // The turns of a drive at 600 and at 300 rpm, and a little.
+    private const double ShortestTurn = 95e6;
+    private const double LongestTurn = 210e6;
+
+    /// <summary>
+    ///  Finds the turn of a track's captures that the most sectors read from.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   When a capture doesn't say how long a turn is, the shortest usual one that has as many sectors is right: too long a one has
+    ///   some twice, and repeats where two are alike.
+    ///  </para>
+    /// </remarks>
+    /// <param name="captures">The captures of the track, of which so many are looked at.</param>
+    /// <param name="cell">
+    ///  The length of a cell as a part of a turn: a track has as many however long the drive took to turn.
+    /// </param>
+    /// <param name="usualTurns">The turns that a drive could have, in nanoseconds, the shortest first.</param>
+    /// <param name="full">The sectors of a whole track, with which no more is looked at.</param>
+    /// <param name="count">Counts the sectors that read from a turn.</param>
+    /// <returns>
+    ///  The turn, its sectors and whether it repeats, or null when none has sectors or repeats, as those of a track that was never
+    ///  written don't.
+    /// </returns>
+    internal static (DiskTrack Bits, int Sectors, bool Repeats)? Best(
+        IEnumerable<FluxCapture> captures,
+        double cell,
+        double[] usualTurns,
+        int full,
+        Func<DiskTrack, int> count)
+    {
+        (DiskTrack Bits, int Sectors, bool Repeats)? best = null;
+        foreach (FluxCapture capture in captures.Take(MostCaptures))
+        {
+            foreach (double turn in TurnOf(capture) is { } given ? [given] : usualTurns)
+            {
+                bool isFirst = true;
+                foreach ((byte[] cells, bool repeats) in Read(capture, cell * turn, turn))
+                {
+                    DiskTrack bits = ToTrack(cells);
+                    int sectors = count(bits);
+                    if (!repeats && sectors == 0) { continue; }
+                    int better = best is { } other ? (sectors, repeats).CompareTo((other.Sectors, other.Repeats)) : 1;
+
+                    // Without sectors to tell, it is the last of the usual turns, a 300 rpm drive's.
+                    if (better > 0 || (better == 0 && sectors == 0 && isFirst && turn == usualTurns[^1]))
+                    {
+                        best = (bits, sectors, repeats);
+                    }
+
+                    isFirst = false;
+                    if (repeats && sectors == full) { return best; }
+                }
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    ///  Gets how long the drive took for a turn, as a capture gives it.
+    /// </summary>
+    /// <param name="capture">The capture.</param>
+    /// <returns>The time in nanoseconds, or null when the capture has none that a drive could take.</returns>
+    internal static double? TurnOf(FluxCapture capture)
+    {
+        double turn = capture.IndexTicks.Count > 1 ? capture.IndexTicks[1] - capture.IndexTicks[0] : capture.RevolutionTicks ?? 0;
+        turn *= capture.TickNanoseconds;
+        return turn is >= ShortestTurn and <= LongestTurn ? turn : null;
+    }
+
     /// <summary>
     ///  Gets the revolutions of a capture, the ones that repeat best first.
     /// </summary>
@@ -67,7 +146,7 @@ internal static class FluxRevolution
 
         try
         {
-            return Read(cells.AsSpan(0, length), times.AsSpan(0, length), capture, tick, nominalRevolution);
+            return Read(cells.AsSpan(0, length), times.AsSpan(0, length), capture, nominalRevolution, (int)(MostOfTurn * nominalRevolution / cellNanoseconds));
         }
         finally
         {
@@ -80,9 +159,10 @@ internal static class FluxRevolution
         ReadOnlySpan<byte> cells,
         ReadOnlySpan<double> times,
         FluxCapture capture,
-        double tick,
-        double nominalRevolution)
+        double nominalRevolution,
+        int mostCells)
     {
+        double tick = capture.TickNanoseconds;
         double? given = capture.IndexTicks.Count > 1 ? capture.IndexTicks[1] - capture.IndexTicks[0] : capture.RevolutionTicks;
         double revolution = given * tick ?? 0;
         bool isGiven = revolution > nominalRevolution / 2 && revolution < nominalRevolution * 2;
@@ -111,7 +191,7 @@ internal static class FluxRevolution
 
             // Nothing repeats on a track that was never written, whose turn is then only as long as the drive's.
             if (cut.Different > MostDifferent) { cut.To = At(times, times[cut.From] + revolution); }
-            if (cut.To <= cut.From) { continue; }
+            if (cut.To <= cut.From || cut.To - cut.From > mostCells) { continue; }
             int index = Index(times, capture, tick, revolution, cut.From);
             found.Add((Turn(cells[cut.From..cut.To], index), cut.Different));
         }
@@ -212,5 +292,12 @@ internal static class FluxRevolution
         int shift = at & 7;
         ulong word = BinaryPrimitives.ReadUInt64BigEndian(packed.AsSpan(at >> 3));
         return shift == 0 ? word : (word << shift) | ((ulong)packed[(at >> 3) + 8] >> (8 - shift));
+    }
+
+    private static DiskTrack ToTrack(byte[] cells)
+    {
+        byte[] bits = new byte[(cells.Length + 7) / 8];
+        for (int at = 0; at < cells.Length; at++) { bits[at >> 3] |= (byte)(cells[at] << (7 - (at & 7))); }
+        return new(bits, cells.Length);
     }
 }

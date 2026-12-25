@@ -495,8 +495,9 @@ internal static class KeyMap
     /// <param name="machine">The launch's machine, such as <c>apple2</c>.</param>
     /// <param name="key">The key.</param>
     /// <param name="modifiers">The modifiers held.</param>
+    /// <param name="model">The machine's model, as its state names it, or null when it isn't known.</param>
     /// <returns>The ASCII code, or null when the key types a character or nothing.</returns>
-    internal static int? Code(string machine, Key key, KeyModifiers modifiers)
+    internal static int? Code(string machine, Key key, KeyModifiers modifiers, string? model = null)
     {
         // Ctrl with Alt is AltGr on Windows layouts, which types a character, such as @ on a German keyboard, that
         // comes as text; only Ctrl alone makes a control letter, as the display panel has it.
@@ -525,8 +526,14 @@ internal static class KeyMap
             if (control is not null) { return control; }
         }
 
-        // The FS-A1WX's kana key with SHIFT, which spells kana in letters.
+        // The Japanese keyboard's kana key with SHIFT, which spells kana in letters.
         if (machine == "msx" && key == Key.F12 && modifiers == KeyModifiers.Shift) { return 0x8E; }
+
+        // The FS-A1ST's PAUSE key.
+        if (machine == "msx" && model == "FS-A1ST" && key == Key.Pause && modifiers == KeyModifiers.Shift)
+        {
+            return 0x91;
+        }
 
         return s_maps.TryGetValue(machine, out Dictionary<Key, int>? map) && map.TryGetValue(key, out int code) ? code : null;
     }

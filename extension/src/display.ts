@@ -243,6 +243,7 @@ ${frontPanelStyle}</style></head>
 <button data-code="142" title="SHIFT and the kana key: letters spell kana, until it is pressed again">Romaji</button>
 <button data-code="143" title="Execute, of the built-in programs (Page Down)">Execute</button>
 <button data-code="144" title="Cancel, of the built-in programs (Page Up)">Cancel</button></span>
+<button id="msx-pause" data-code="145" title="The PAUSE key, which stops the machine until it is pressed again" hidden>Pause</button>
 <button data-code="129" title="F1">F1</button><button data-code="130" title="F2">F2</button>
 <button data-code="131" title="F3">F3</button><button data-code="132" title="F4">F4</button>
 <button data-code="133" title="F5">F5</button><button data-code="134" title="F6">F6</button>
@@ -927,7 +928,7 @@ const keys={
     // DEL, Insert INS, Backspace the left arrow and Home BEGIN.
     'ti99-4a':{Enter:13,Tab:129,Escape:130,Delete:131,Insert:132,Backspace:136,ArrowLeft:136,ArrowRight:137,ArrowDown:138,
         ArrowUp:139,Home:142},
-    // The MSX's are its BIOS's codes, SELECT's 24 among them, 139 for STOP, and the FS-A1WX's 143 Execute and 144 Cancel.
+    // The MSX's are its BIOS's codes, SELECT's 24 among them, 139 for STOP, and the Panasonics' 143 Execute and 144 Cancel.
     'msx':{PageDown:143,PageUp:144,Enter:13,Tab:9,Escape:27,Backspace:8,Delete:127,Insert:18,Home:11,End:24,Pause:139,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
         ArrowDown:31},
     // The Spectrum's are its typing's, whose keys without a character start at 128: Tab EXTEND MODE, Insert GRAPHICS
@@ -1082,8 +1083,9 @@ function showKeys(){
     const xl=machine()==='atari800'&&/X[LE]$/.test(lastFrame?.model??'');
     document.getElementById('atari-help').hidden=!xl;
     document.getElementById('atari-functions').hidden=!(xl&&lastFrame.model==='Atari 1200XL');
-    // Only the FS-A1WX's keyboard is Japanese.
-    document.getElementById('msx-japanese').hidden=lastFrame?.model!=='FS-A1WX';
+    // Only the Panasonics' keyboards are Japanese.
+    document.getElementById('msx-japanese').hidden=lastFrame?.model!=='FS-A1WX'&&lastFrame?.model!=='FS-A1ST';
+    document.getElementById('msx-pause').hidden=lastFrame?.model!=='FS-A1ST';
     const hint=board()?boardHint:machine()==='ti99-4a'&&lastFrame?.model==='TI-99/4'?ti994Hint:(hints[machine()]??'');
     // A Spectrum's interface has one joystick, two or none.
     document.getElementById('spectrum-joystick').hidden=lastFrame?.joysticks===0;
@@ -1106,7 +1108,7 @@ function showKeys(){
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
-        :machine()==='msx'?'Audio output (AY-3-8910'+(lastFrame?.model==='FS-A1WX'?' and YM2413':'')+' sound and key click)'
+        :machine()==='msx'?'Audio output (AY-3-8910'+(lastFrame?.model==='FS-A1WX'?' and YM2413':lastFrame?.model==='FS-A1ST'?', YM2413 and PCM':'')+' sound and key click)'
         :machine()==='spectrum'?'Audio output (loudspeaker, and from the 128 on the AY-3-8912)'
         :machine()==='ibmpc'?'Audio output (speaker)'
         :machine()==='tandy1000'?'Audio output (SN76489 and timer sound)'

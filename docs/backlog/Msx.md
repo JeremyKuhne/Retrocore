@@ -92,7 +92,9 @@ by an instruction.
       switches them (`MsxS1990`), the R800's waits (`MsxR800Waits`), 256K of RAM that can stand in for the ROMs, the system
       timer, the PCM sound, the PAUSE key and MSX-DOS2's disk interface. The sound's filters, a microphone, the rapid-fire
       slider and the main RAM through the built-in programs' banks aren't modeled.
-   3. VS Code, the Desktop and the guide.
+   3. VS Code, the Desktop and the guide. Done: `"model": "fsa1st"`, with BASIC's debugging, a debugger that follows
+      whichever processor runs, the program switch, and the PAUSE key; `docs/Msx.md`.
+   4. `MULUB` and `MULUW` in the assembler and the disassembler.
 10. **More models**: other makers' memory layouts.
 
 ## Documents

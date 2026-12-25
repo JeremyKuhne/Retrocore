@@ -56,14 +56,18 @@ public sealed class DesktopKeyShortcutsTests
     /// <param name="key">The key.</param>
     /// <param name="shift">Whether Shift is held too.</param>
     /// <param name="code">The code it types.</param>
+    /// <param name="model">The model, of which only the FS-A1ST has a PAUSE key.</param>
     [TestMethod]
     [DataRow(Key.F11, false, MsxTyping.CapsKey)]
     [DataRow(Key.F12, false, MsxTyping.KanaKey)]
     [DataRow(Key.F12, true, MsxTyping.RomanKanaKey)]
     [DataRow(Key.PageDown, false, MsxTyping.ExecuteKey)]
     [DataRow(Key.PageUp, false, MsxTyping.CancelKey)]
-    public void MsxKeysTypeTheirCodes(Key key, bool shift, int code) =>
-        KeyMap.Code("msx", key, shift ? KeyModifiers.Shift : KeyModifiers.None).Should().Be(code);
+    [DataRow(Key.Pause, false, MsxTyping.StopKey)]
+    [DataRow(Key.Pause, true, MsxTyping.StopKey)]
+    [DataRow(Key.Pause, true, MsxTyping.PauseKey, "FS-A1ST")]
+    public void MsxKeysTypeTheirCodes(Key key, bool shift, int code, string? model = "FS-A1WX") =>
+        KeyMap.Code("msx", key, shift ? KeyModifiers.Shift : KeyModifiers.None, model).Should().Be(code);
 
     /// <summary>
     ///  A machine is called by its name, in the window's title and the keys panel's, when its hardware's row is only
@@ -103,6 +107,9 @@ public sealed class DesktopKeyShortcutsTests
     [DataRow("ti99-4a", "TI-99/4", "F9", "BACK")]
     [DataRow("msx", "NMS 8250", "F12", null)]
     [DataRow("msx", "FS-A1WX", "F12", "Kana, by the keys they are on")]
+    [DataRow("msx", "FS-A1WX", "Shift+Pause", null)]
+    [DataRow("msx", "FS-A1ST", "F12", "Kana, by the keys they are on")]
+    [DataRow("msx", "FS-A1ST", "Shift+Pause", "PAUSE, and again to go on")]
     public void ModelsListTheirOwnKeys(string machine, string? model, string keys, string? does) =>
         KeyShortcuts.For(machine, model).Where(key => key.Keys == keys).Select(key => key.Does).SingleOrDefault().Should().Be(does);
 }

@@ -534,6 +534,7 @@ public class AtMachineTests
 
         machine.Bus.Diskettes.Slots[0].Insert(disk, "disk", "img");
         Poke(machine, 0x472, 0x34, 0x12);
+        machine.Bus.Keyboard.Keyboard.EndPowerOn();
     }
 
     private static void StartInterruptController(AtMachine machine, uint port, byte mask)

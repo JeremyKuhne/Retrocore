@@ -143,6 +143,12 @@ public sealed class AtKeyboard
     }
 
     /// <summary>
+    ///  Ends the keyboard's start and its test, as if it had had its power for a while. Ctrl+Alt+Del finds it so, and the
+    ///  BIOS, which leaves its memory test out then, looks for the keyboard before one just turned on would answer.
+    /// </summary>
+    public void EndPowerOn() => _testing = 0;
+
+    /// <summary>
     ///  Runs one clock.
     /// </summary>
     /// <param name="isInhibited">Whether the machine holds the interface's clock line low.</param>

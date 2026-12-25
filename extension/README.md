@@ -160,7 +160,9 @@ empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)). With `model`
 `nms8250` set from the same places; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
 first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.
 With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive built in, which needs MAME's `fsa1wx` set and
-takes the same options; `programSwitch` `true` starts its own programs in place of BASIC.
+takes the same options; `programSwitch` `true` starts its own programs in place of BASIC. With `fsa1st` it is the Panasonic
+FS-A1ST, an MSX turbo R, with an R800 beside its Z80, which needs MAME's `fsa1st` set and takes the FS-A1WX's options but for
+`cassette`.
 The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, needs MAME's `spectrum`, `spec128`, `specpls2`, `specpl2a` or `specpls3` set, from `romDirectory`,
 `RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
 or `.sna` snapshot as its `executable`, a `cartridge` on any but the +2A and +3, up to two `disks` on the +3, a `printer` on the +2A and +3, game controllers as the joysticks of its `joystickInterface`, and a
@@ -248,8 +250,8 @@ A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE 
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
-(MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the IBM PC and PC AT, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-NMS 8250, the FS-A1WX, the Spectrums, the IBM PC and PC AT and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
+(MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the IBM PC and PC AT, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
+NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums, the IBM PC and PC AT and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -294,7 +296,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
    the [cartridge guide](../docs/CartridgeSlots.md) names the machines that also take one while they run.
    Unsupported hardware and volatile cartridge state remain launch-only, except a TI-99/4A or MSX
-   cartridge's RAM, which `cartridgeRam` keeps (`cartridge2Ram` for an MSX2's or MSX2+'s second slot).
+   cartridge's RAM, which `cartridgeRam` keeps (`cartridge2Ram` for a later MSX's second slot).
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the
@@ -304,7 +306,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
 SID and sound, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
-memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s program switch and sound, the ZX Spectrum's joystick interface, sound and printer, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
+memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s and MSX turbo R's program switch and sound, the ZX Spectrum's joystick interface, sound and printer, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
 goes back.

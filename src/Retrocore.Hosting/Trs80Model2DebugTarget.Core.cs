@@ -32,6 +32,9 @@ internal sealed partial class Trs80Model2DebugTarget
         public bool IsTakingInterrupt => machine.Processor.IsTakingInterrupt;
 
         /// <inheritdoc/>
+        public bool ChangedProcessor => false;
+
+        /// <inheritdoc/>
         public ProcessorCycle LastCycle => machine.Processor.LastCycle;
 
         /// <inheritdoc/>

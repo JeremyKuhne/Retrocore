@@ -1055,7 +1055,7 @@ const msxSound: MachineChoice = {
     default: "speaker"
 };
 
-// The FS-A1WX's front switch and sound.
+// The Panasonics' front switch and sound.
 const msxProgramSwitch: MachineChoice = {
     option: "programSwitch",
     label: "Program switch",
@@ -1071,6 +1071,16 @@ const msxPlusSound: MachineChoice = {
     label: "Sound",
     values: [
         { label: "Speaker", detail: "The AY-3-8910's three tones and noise, the YM2413's FM music and the key click", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
+const msxTurboSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The AY-3-8910's three tones and noise, the YM2413's FM music, PCM and the key click", value: "speaker" },
         { label: "Off", value: "off" }
     ],
     default: "speaker"
@@ -2862,6 +2872,19 @@ export const machines: readonly Machine[] = [
         basicDialects: ["msx"],
         dos: false,
         choices: [msxProgramSwitch, ...printing, msxPlusSound]
+    },
+    // The first MSX turbo R: MAME's fsa1st set, which the SDK can't build. It has no cassette port.
+    {
+        id: "fsa1st",
+        label: "Panasonic FS-A1ST (MSX turbo R)",
+        detail: "R800 at 7.16 MHz and Z80, MSX BASIC 4.0, 256 KB, the V9958, FM music, PCM sound and a disk drive",
+        configuration: { machine: "msx", model: "fsa1st" },
+        diskFormats: ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: ["rom", "bin"],
+        basicDialects: ["msx"],
+        dos: false,
+        choices: [msxProgramSwitch, ...printing, msxTurboSound]
     },
     // The Spectrum: MAME's spectrum set, which the SDK can't build. Its tapes load at BASIC's prompt.
     {

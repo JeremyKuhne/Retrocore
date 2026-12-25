@@ -3006,7 +3006,10 @@ internal sealed partial class DebugSession
             }
 
             bool endsHostCycle = hostLine && busTaker is { StartsHostCycle: true };
-            if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
+            if (_cycleSource is not null && (!hostLine || endsHostCycle))
+            {
+                _pendingLineCycles += (ulong)Target.LineCycles;
+            }
 
             // Either CPU's instruction may end in the other's steps; its watchpoints stop then, on its own thread.
             if (_coprocessorDataHits.Count != 0 && !CoprocessorDataStop()) { return false; }

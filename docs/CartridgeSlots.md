@@ -7,7 +7,7 @@ but that state is not persisted by this contract: the MSX host keeps a cartridge
 `cartridgeRam` file, and a second slot's in `cartridge2Ram`.
 
 `IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, MSX, ZX Spectrum, Atari ST, direct
-CoCo and the 8-bit Atari's left slot; `cartridge2` for the second slot of the MSX's NMS 8250 and FS-A1WX; `rightCartridge` for the
+CoCo and the 8-bit Atari's left slot; `cartridge2` for the second slot of the MSX's NMS 8250, FS-A1WX and FS-A1ST; `rightCartridge` for the
 Atari's right slot; `multiPakSlot1` through `multiPakSlot4` for CoCo's Multi-Pak. `CartridgeSlotIds` names these
 constants. The CoCo row describing the CTS-selected ROM is not a replacement target. The ID stays stable across mounts
 and rebuilt slots. `ICartridgeSlot.MountGeneration` is process-wide, shared with writable media drives, and changes

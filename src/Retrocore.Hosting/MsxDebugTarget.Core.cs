@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.Z80;
+using Retrocore.Machines;
 using Retrocore.Machines.Msx;
 using System.Runtime.CompilerServices;
 
@@ -11,7 +12,8 @@ namespace Retrocore.Hosting;
 internal sealed partial class MsxDebugTarget
 {
     /// <summary>
-    ///  Reaches the machine's Z80 for the stepper.
+    ///  Reaches the machine's processor for the stepper: the one that runs, on the FS-A1ST, whose registers and calls go
+    ///  on through its BIOS's change to the other.
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal readonly struct Core(MsxMachine machine) : IZ80Core
@@ -32,13 +34,16 @@ internal sealed partial class MsxDebugTarget
         public bool IsTakingInterrupt => machine.Processor.IsTakingInterrupt;
 
         /// <inheritdoc/>
-        public ProcessorCycle LastCycle => machine.Processor.LastCycle;
+        public bool ChangedProcessor => machine.ChangedProcessor;
+
+        /// <inheritdoc/>
+        public ProcessorCycle LastCycle => machine.LastCycle;
 
         /// <inheritdoc/>
         public ProcessorExecutionStatus Status => machine.Processor.Status;
 
         /// <inheritdoc/>
-        public ulong CycleCount => machine.Processor.CycleCount;
+        public ulong CycleCount => ((IMachineClock)machine).Ticks;
 
         /// <inheritdoc/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

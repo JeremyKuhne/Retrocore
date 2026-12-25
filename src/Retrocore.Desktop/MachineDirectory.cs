@@ -91,6 +91,7 @@ internal static class MachineDirectory
             One("msx", "Spectravideo SVI-728", "MSX, Z80, 64 KB", "msx\nmsx1\nsvi 728"),
             One("nms8250", "Philips NMS 8250", "MSX2, Z80, 128 KB", "msx2\nmsx 2\nnms8250"),
             One("fsa1wx", "Panasonic FS-A1WX", "MSX2+, Z80, 64 KB", "msx2+\nmsx 2+\nfs a1wx\nmatsushita\nnational"),
+            One("fsa1st", "Panasonic FS-A1ST", "MSX turbo R, R800 and Z80, 256 KB", "msx turbo r\nturbor\nfs a1st\nr800\nmatsushita\nnational"),
             One("spectrum", "ZX Spectrum 48K", "Z80, 48 KB", "sinclair\nzx\nspeccy\nspectrum+"),
             One("spectrum16", "ZX Spectrum 16K", "Z80, 16 KB", "sinclair\nzx\nspeccy"),
             One("spectrum128", "ZX Spectrum 128", "Z80, 128 KB", "sinclair\nzx\nspeccy\n128k\ntoastrack"),

@@ -582,14 +582,17 @@ public sealed class AtDebugTargetTests
     /// </summary>
     /// <param name="megahertz">The processor's clock.</param>
     /// <param name="adapter">The display adapter.</param>
+    /// <param name="extended">The memory above the first megabyte.</param>
     [TestMethod]
-    [DataRow(6, "cga")]
-    [DataRow(6, "ega")]
-    [DataRow(6, "mda")]
-    [DataRow(8, "cga")]
-    [DataRow(8, "ega")]
-    [DataRow(8, "mda")]
-    public void TheBiosIsReadyForAProgram(int megahertz, string adapter)
+    [DataRow(6, "cga", 0)]
+    [DataRow(6, "ega", 0)]
+    [DataRow(6, "cga", AtOptions.MostExtendedKilobytes)]
+    [DataRow(6, "ega", AtOptions.MostExtendedKilobytes)]
+    [DataRow(6, "mda", AtOptions.MostExtendedKilobytes)]
+    [DataRow(8, "cga", AtOptions.MostExtendedKilobytes)]
+    [DataRow(8, "ega", AtOptions.MostExtendedKilobytes)]
+    [DataRow(8, "mda", AtOptions.MostExtendedKilobytes)]
+    public void TheBiosIsReadyForAProgram(int megahertz, string adapter, int extended)
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
         if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
@@ -599,7 +602,7 @@ public sealed class AtDebugTargetTests
                 ["romDirectory"] = folder,
                 ["processorMegahertz"] = megahertz,
                 ["displayAdapter"] = adapter,
-                ["extendedKilobytes"] = AtOptions.MostExtendedKilobytes
+                ["extendedKilobytes"] = extended
             });
 
         target.Boot(target.ReadySeconds);

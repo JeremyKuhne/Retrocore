@@ -174,6 +174,55 @@ public sealed class MsxBasicDebuggingTests
     }
 
     /// <summary>
+    ///  BASIC 4.0 in the FS-A1ST's ROM, on the R800 with the ROMs in RAM, has them there too, and a step over a statement
+    ///  goes on through a change to the Z80 and back.
+    /// </summary>
+    /// <param name="drive">Whether the machine has its disk interface, without which there is no Disk BASIC.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void TheFsA1stsBasicDebugs(bool drive)
+    {
+        MsxMameTraces.LoadStOrSkip();
+
+        // The machine code is INC HL twice and LD A,(HL), which is USR's integer, and a JP to CHGCPU: 0 is the Z80's mode
+        // and 2 the R800's with the ROMs in RAM.
+        using DapTestClient client = Launch(
+            """
+            10 FOR I=0 TO 5:READ A:POKE &HC000+I,A:NEXT:DEFUSR=&HC000
+            20 DATA 35,35,126,195,128,1
+            30 B=USR(0)
+            40 C=USR(2)
+            50 A$="MSX"+STR$(4):X=1/0
+
+            """,
+            options: new() { ["model"] = "fsa1st", ["diskController"] = drive });
+
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
+        SetBreakpoint(client, 3);
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        Processor().Should().Be(drive ? "R800 at 7.16 MHz, the ROMs in RAM" : "Z80A at 3.58 MHz", "the disk ROM chooses it");
+        Continue(client);
+        Stop(client, "breakpoint");
+        Frames(client).Should().Equal("30: B=USR(0)");
+        Step(client, "next");
+        Frames(client).Should().Equal("40: C=USR(2)");
+        Processor().Should().Be("Z80A at 3.58 MHz");
+        Step(client, "next");
+        Processor().Should().Be("R800 at 7.16 MHz, the ROMs in RAM");
+        Continue(client);
+        Stop(client, "exception").String("description").Should().Contain("Division by zero");
+        Evaluate(client, "A$").Should().Be("\"MSX 4\"");
+        Row("disks").Should().Be(drive ? "A: empty" : "none");
+
+        string? Processor() => Row("model");
+
+        string? Row(string id) => (client.Request("retro/devices", [])["hardware"] as JsonArray ?? [])
+            .Single(row => row.String("id") == id).String("value");
+    }
+
+    /// <summary>
     ///  An error with nothing to take it stops at its statement with its message.
     /// </summary>
     /// <param name="statement">A statement that fails.</param>

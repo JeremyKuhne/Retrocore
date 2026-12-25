@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Msx;
@@ -35,23 +36,28 @@ internal sealed partial class MsxDebugTarget
     private static readonly string[] s_wxRomNames =
         ["a1wxbios.rom", "a1wxext.rom", "a1wxkdr.rom", "a1wxmusp.rom", "a1wxfirm.rom", "a1wxkfn.rom"];
 
+    // The FS-A1ST's set, and its ROMs: one with the BIOS, BASIC, disk interface's and all else, and the Kanji font.
+    private const string StSetName = "fsa1st";
+    private const string StFirmwareName = "a1stfirm.rom";
+    private const string StKanjiName = "a1stkfn.rom";
+
     // The year that the MSX2's clock counts from.
     private const int ClockBaseYear = 1980;
 
-    // The file that the launch keeps the battery's memory in, or null: the clock's, then the FS-A1WX's programs' RAM.
+    // The file that the launch keeps the battery's memory in, or null: the clock's, then the Panasonics' programs' RAM.
     private BatteryRamFile? _batteryMemory;
 
     /// <summary>
-    ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default), <c>nms8250</c> or
-    ///  <c>fsa1wx</c>, its ROMs, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, a choice the SVI-728 alone has, a
-    ///  <c>cartridge</c> image, on the <c>cartridgeBoard</c> named or else the one its program tells, with its RAM kept in
-    ///  the file <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the others' second slot,
-    ///  <c>disks</c> for the drives of a disk interface, which <c>diskController</c> true fits without them, and which the
-    ///  others have unless that is false, their clock's <c>time</c> and the file <c>batteryRam</c> for what their battery
-    ///  keeps, the FS-A1WX's <c>programSwitch</c>, which true starts its built-in programs, a <c>cassette</c>,
-    ///  <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
-    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
-    ///  out.
+    ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default), <c>nms8250</c>,
+    ///  <c>fsa1wx</c> or <c>fsa1st</c>, its ROMs, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, a choice the
+    ///  SVI-728 alone has, a <c>cartridge</c> image, on the <c>cartridgeBoard</c> named or else the one its program
+    ///  tells, with its RAM kept in the file <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the
+    ///  others' second slot, <c>disks</c> for the drives of a disk interface, which <c>diskController</c> true fits
+    ///  without them, and which the others have unless that is false, their clock's <c>time</c> and the file
+    ///  <c>batteryRam</c> for what their battery keeps, the Panasonics' <c>programSwitch</c>, which true starts their
+    ///  built-in programs, a <c>cassette</c>, <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it
+    ///  at its own speed, a <c>printer</c>, <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and
+    ///  <c>controllers</c> false to leave game controllers out.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -62,7 +68,8 @@ internal sealed partial class MsxDebugTarget
     ///   where the dumps are looked for, or in the <c>fscf351</c> folder there; the SDK has no source for it. Nor has it
     ///   for the NMS 8250's, <c>d23c256eac.ic119</c>, <c>d23128ec.ic118</c> and <c>v1.08.ic117</c>, there or in the
     ///   <c>nms8250</c> folder, nor for the FS-A1WX's seven, whose names start with <c>a1wx</c>, there or in the
-    ///   <c>fsa1wx</c> folder.
+    ///   <c>fsa1wx</c> folder, nor for the FS-A1ST's two, <c>a1stfirm.rom</c> and <c>a1stkfn.rom</c>, there or in the
+    ///   <c>fsa1st</c> folder.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -79,6 +86,8 @@ internal sealed partial class MsxDebugTarget
                 throw new ArgumentException("The NMS 8250 is a PAL machine: leave video out."),
             "pal" when model == MsxModel.FsA1wx =>
                 throw new ArgumentException("The FS-A1WX is an NTSC machine: leave video out."),
+            "pal" when model == MsxModel.FsA1st =>
+                throw new ArgumentException("The FS-A1ST is an NTSC machine: leave video out."),
             "ntsc" => false,
             "pal" => true,
             string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
@@ -91,9 +100,14 @@ internal sealed partial class MsxDebugTarget
             throw new ArgumentException("batteryRam keeps what an MSX2's battery does, and the SVI-728 has none.");
         }
 
-        if (args.Bool("programSwitch") is not null && model != MsxModel.FsA1wx)
+        if (args.Bool("programSwitch") is not null && model is not (MsxModel.FsA1wx or MsxModel.FsA1st))
         {
-            throw new ArgumentException($"programSwitch is the switch on the front of model {WxSetName}.");
+            throw new ArgumentException($"programSwitch is the switch on the front of models {WxSetName} and {StSetName}.");
+        }
+
+        if (args.String("cassette") is not null && model == MsxModel.FsA1st)
+        {
+            throw new ArgumentException("The FS-A1ST has no cassette port.");
         }
 
         (MsxRoms roms, string? directory) = Roms(args, model);
@@ -103,6 +117,7 @@ internal sealed partial class MsxDebugTarget
         {
             MsxModel.Nms8250 => MsxMachine.CreateNms8250(roms, (MsxDiskInterface?)diskInterface),
             MsxModel.FsA1wx => MsxMachine.CreateFsA1wx(roms, (MsxTc8566DiskInterface?)diskInterface),
+            MsxModel.FsA1st => MsxMachine.CreateFsA1st(roms, HasDiskInterface(args, model, disks)),
             _ => new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A, (MsxDiskInterface?)diskInterface)
         };
 
@@ -118,7 +133,9 @@ internal sealed partial class MsxDebugTarget
             if (batteryMemory is not null) { target.KeepBatteryMemory(clock, batteryMemory); }
         }
 
-        if (machine.Bus.PanasonicPorts is { } ports) { ports.ProgramSwitch = args.Bool("programSwitch") ?? false; }
+        bool programs = args.Bool("programSwitch") ?? false;
+        if (machine.Bus.PanasonicPorts is { } ports) { ports.ProgramSwitch = programs; }
+        if (machine.Bus.SystemIc is { } system) { system.ProgramSwitch = programs; }
 
         target.InsertLaunchCartridges(args);
         target.InsertLaunchDisks(disks);
@@ -155,7 +172,9 @@ internal sealed partial class MsxDebugTarget
         null or "" or SetName => MsxModel.Svi728,
         NmsSetName => MsxModel.Nms8250,
         WxSetName => MsxModel.FsA1wx,
-        string other => throw new ArgumentException($"model must be {SetName}, {NmsSetName} or {WxSetName}, not {other}.")
+        StSetName => MsxModel.FsA1st,
+        string other => throw new ArgumentException(
+            $"model must be {SetName}, {NmsSetName}, {WxSetName} or {StSetName}, not {other}.")
     };
 
     private static DateTime ParseTime(string time) =>
@@ -176,7 +195,7 @@ internal sealed partial class MsxDebugTarget
         _batteryMemory.MarkSaved(BatteryMemory(clock));
     }
 
-    // What the battery keeps: the clock's memory, and after it the RAM of the FS-A1WX's built-in programs.
+    // What the battery keeps: the clock's memory, and after it the RAM of the Panasonics' built-in programs.
     private byte[] BatteryMemory(Rp5c01 clock) =>
         _machine.Bus.Firmware is { } firmware ? [.. clock.Memory, .. firmware.Ram] : [.. clock.Memory];
 
@@ -200,6 +219,15 @@ internal sealed partial class MsxDebugTarget
                 $"The FS-A1WX needs its ROMs, MAME's {WxSetName} set, as the SDK has no build of them: set romDirectory or "
                     + $"{RomVariable} to a folder with {string.Join(", ", s_wxRomNames)} and {WxDiskRomName}, or with a "
                     + $"folder {WxSetName} that has them.")),
+        MsxModel.FsA1st => LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            LoadStRoms,
+            () => throw new MissingRomsException(
+                $"The FS-A1ST needs its ROMs, MAME's {StSetName} set, as the SDK has no build of them: set romDirectory or "
+                    + $"{RomVariable} to a folder with {StFirmwareName} and {StKanjiName}, or with a folder {StSetName} that "
+                    + "has them.")),
         _ => LaunchRoms.Choose(
             args,
             RomVariable,
@@ -214,7 +242,10 @@ internal sealed partial class MsxDebugTarget
     /// <param name="seconds">The emulated seconds.</param>
     internal void Boot(double seconds)
     {
-        _machine.Run((ulong)(seconds * MsxTiming.ClockHertz));
+        // The FS-A1ST's clock counts the R800's, two to a T-state.
+        IMachineClock clock = _machine;
+        ulong end = clock.Ticks + (ulong)(seconds * clock.TicksPerSecond.Hertz);
+        while (clock.Ticks < end) { _machine.StepCycle(); }
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
     }
 
@@ -319,6 +350,12 @@ internal sealed partial class MsxDebugTarget
                 kanjiFont: roms[5]);
         },
         $"MAME's {WxSetName} set unzipped, in its folder or alone");
+
+    private static MsxRoms LoadStRoms(string directory) => LaunchRoms.Load(
+        () => MsxRoms.CreateFsA1st(
+            File.ReadAllBytes(Chip(directory, StSetName, StFirmwareName)),
+            File.ReadAllBytes(Chip(directory, StSetName, StKanjiName))),
+        $"MAME's {StSetName} set unzipped, in its folder or alone");
 
     // A chip's dump in a folder, or in its set's folder there.
     private static string Chip(string directory, string set, string name)

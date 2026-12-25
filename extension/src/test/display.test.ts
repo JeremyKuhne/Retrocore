@@ -101,7 +101,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "spectrum-joystick", "pc-reset", "pc-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "spectrum-joystick", "pc-reset", "pc-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     (byId.get("frontPanel") as Element).hidden = true;
@@ -1613,7 +1613,7 @@ test("the MSX types its BIOS's codes, F1 to F10 and STOP, and its key bar has th
     }
 });
 
-test("only the FS-A1WX has the kana, Execute and Cancel keys", () => {
+test("only the Panasonics have the kana, Execute and Cancel keys", () => {
     const { posted, screen, byId, window } = loadPanel();
     const show = (model: string): void => window.dispatch("message", { data: {
         machine: "msx", model, rows: [""], cycles: 1, running: true,
@@ -1621,8 +1621,14 @@ test("only the FS-A1WX has the kana, Execute and Cancel keys", () => {
     } });
     show("NMS 8250");
     assert.equal((byId.get("msx-japanese") as Element).hidden, true);
+    assert.equal((byId.get("msx-pause") as Element).hidden, true);
+    show("FS-A1ST");
+    assert.equal((byId.get("msx-japanese") as Element).hidden, false);
+    assert.equal((byId.get("msx-pause") as Element).hidden, false);
+    assert.match((byId.get("sound") as Element & { title: string }).title, /AY-3-8910, YM2413 and PCM sound/);
     show("FS-A1WX");
     assert.equal((byId.get("msx-japanese") as Element).hidden, false);
+    assert.equal((byId.get("msx-pause") as Element).hidden, true);
     posted.splice(0);
     for (const key of ["PageDown", "PageUp"]) {
         screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false });
@@ -1634,6 +1640,7 @@ test("only the FS-A1WX has the kana, Execute and Cancel keys", () => {
     for (const [code, name] of [[141, "Kana"], [142, "Romaji"], [143, "Execute"], [144, "Cancel"]] as const) {
         assert.match(keys.slice(0, keys.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
+    assert.match(html, /<button id="msx-pause" data-code="145"/);
 });
 
 test("a held keypad direction stays down as a machine's frames arrive with its joysticks' state", () => {

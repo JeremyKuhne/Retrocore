@@ -85,6 +85,7 @@ internal sealed class MachineHost : DisposableBase
     private int _frameWidth;
     private int _frameHeight;
     private long _frameNumber;
+    private long _framePublished;
     private volatile bool _frameColor;
     private volatile int _frameLines;
 
@@ -427,6 +428,11 @@ internal sealed class MachineHost : DisposableBase
     ///  Gets whether the sound device opened.
     /// </summary>
     internal bool AudioOpen => _audio.IsOpen;
+
+    /// <summary>
+    ///  Gets or sets the optional smoke measurements, enabled before the run thread starts.
+    /// </summary>
+    internal SmokeMetrics? Smoke { get; set; }
 
     /// <summary>
     ///  Gets the names of the machine's displays, the main one first, such as the 128's 40 and 80 columns.
@@ -1935,6 +1941,11 @@ internal sealed class MachineHost : DisposableBase
         lock (_frameLock)
         {
             if (_frameNumber == seen || _frame.Length == 0) { return seen; }
+            if (Smoke is { } smoke && _framePublished != 0)
+            {
+                smoke.FrameAge.Add(Stopwatch.GetElapsedTime(_framePublished).TotalMilliseconds);
+            }
+
             copy(_frame, _frameWidth, _frameHeight);
             return _frameNumber;
         }
@@ -2029,9 +2040,15 @@ internal sealed class MachineHost : DisposableBase
     // Takes the gate for the window, telling the run thread to let it in.
     private Lock.Scope Gate()
     {
+        long requested = Smoke is null ? 0 : Stopwatch.GetTimestamp();
         Interlocked.Increment(ref _waiting);
         Lock.Scope scope = _gate.EnterScope();
         Interlocked.Decrement(ref _waiting);
+        if (requested != 0)
+        {
+            Smoke?.GateWait.Add(Stopwatch.GetElapsedTime(requested).TotalMilliseconds);
+        }
+
         return scope;
     }
 
@@ -2146,7 +2163,7 @@ internal sealed class MachineHost : DisposableBase
                 IReadOnlyList<IAudioOutput> sources = _target.Audio;
                 if (sources[0].Take(out PcmBlock audio) && SoundOn && speed == 1 && !accelerated && _stopped is null)
                 {
-                    _audio.Queue(audio);
+                    _audio.Queue(audio, Smoke?.SoundQueue);
                 }
 
                 for (int index = 1; index < sources.Count; index++)
@@ -2236,6 +2253,7 @@ internal sealed class MachineHost : DisposableBase
                 if (_frame.Length != length) { _frame = new byte[length]; }
                 _afterglow.Show(MemoryMarshal.Cast<byte, uint>(_frame), Stopwatch.GetTimestamp());
                 _frameNumber++;
+                if (Smoke is not null) { _framePublished = Stopwatch.GetTimestamp(); }
             }
 
             return;
@@ -2255,6 +2273,7 @@ internal sealed class MachineHost : DisposableBase
             _frameColor = IsColor(display.Monitor);
             _frameLines = display.ScanLines;
             _frameNumber++;
+            if (Smoke is not null) { _framePublished = Stopwatch.GetTimestamp(); }
         }
     }
 

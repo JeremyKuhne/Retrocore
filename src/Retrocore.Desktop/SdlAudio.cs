@@ -57,7 +57,8 @@ internal sealed class SdlAudio : DisposableBase
     ///  Queues the sound a machine's <see cref="IAudioOutput.Take(out PcmBlock)"/> gave.
     /// </summary>
     /// <param name="audio">The rate, channels and samples.</param>
-    internal void Queue(PcmBlock audio)
+    /// <param name="queueDepth">The optional smoke run's queue observations before each block.</param>
+    internal void Queue(PcmBlock audio, SmokeSamples? queueDepth)
     {
         int rate = audio.Rate;
         int channels = audio.Channels;
@@ -66,6 +67,7 @@ internal sealed class SdlAudio : DisposableBase
         if (_stream == IntPtr.Zero) { return; }
 
         int queued = SDL.GetAudioStreamQueued(_stream);
+        if (queueDepth is not null && queued >= 0) { queueDepth.Add(1000.0 * queued / (rate * channels * 2)); }
         if (_started && queued == 0) { Underruns++; }
         if (queued > rate * channels * 2 * MaximumQueuedSeconds) { SDL.ClearAudioStream(_stream); }
 

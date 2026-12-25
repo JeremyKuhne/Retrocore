@@ -11,10 +11,7 @@ internal sealed class FrameStats
 {
     // The latest intervals, a fixed number of them, so a long session keeps no more than a smoke run needs: over
     // a minute of frames at 60 Hz.
-    private const int Kept = 4096;
-    private readonly double[] _intervals = new double[Kept];
-    private int _count;
-    private int _next;
+    private readonly SmokeSamples _intervals = new(4096);
     private TimeSpan? _last;
     private int _secondFrames;
     private TimeSpan _secondStart;
@@ -32,7 +29,7 @@ internal sealed class FrameStats
     /// <summary>
     ///  Gets the display frames counted.
     /// </summary>
-    internal int Frames { get; private set; }
+    internal int Frames => _intervals.Count;
 
     /// <summary>
     ///  Gets the display frames that drew a new picture.
@@ -49,10 +46,7 @@ internal sealed class FrameStats
         FirstFrame ??= DateTime.Now;
         if (_last is { } last)
         {
-            _intervals[_next] = (time - last).TotalMilliseconds;
-            _next = (_next + 1) % Kept;
-            _count = Math.Min(_count + 1, Kept);
-            Frames++;
+            _intervals.Append((time - last).TotalMilliseconds);
         }
 
         _last = time;
@@ -72,9 +66,7 @@ internal sealed class FrameStats
     /// </summary>
     internal void Restart()
     {
-        _count = 0;
-        _next = 0;
-        Frames = 0;
+        _intervals.Restart();
         Drawn = 0;
         _last = null;
     }
@@ -84,11 +76,5 @@ internal sealed class FrameStats
     /// </summary>
     /// <param name="percent">The percentile, 0 to 100.</param>
     /// <returns>The time in milliseconds, or 0 with too few frames.</returns>
-    internal double Percentile(double percent)
-    {
-        if (_count == 0) { return 0; }
-        double[] sorted = _intervals[.._count];
-        Array.Sort(sorted);
-        return sorted[Math.Clamp((int)Math.Ceiling(percent / 100 * sorted.Length) - 1, 0, sorted.Length - 1)];
-    }
+    internal double Percentile(double percent) => SmokeSamples.Percentile(_intervals.Sorted(), percent);
 }

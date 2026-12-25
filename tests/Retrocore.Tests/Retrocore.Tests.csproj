@@ -39,6 +39,7 @@
     <ProjectReference Include="..\..\src\Retrocore.Machines.Coco\Retrocore.Machines.Coco.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Commodore\Retrocore.Machines.Commodore.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Trs80\Retrocore.Machines.Trs80.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Tandy1000\Retrocore.Machines.Tandy1000.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Ti99\Retrocore.Machines.Ti99.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Coleco\Retrocore.Machines.Coleco.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Imsai\Retrocore.Machines.Imsai.csproj" />

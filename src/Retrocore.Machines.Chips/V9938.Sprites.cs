@@ -6,7 +6,7 @@ namespace Retrocore.Machines.Chips;
 
 // The sprites: mode 1, the TMS9918A's, in GRAPHIC 1, GRAPHIC 2 and MULTICOLOR, and mode 2, with eight to a line and a
 // color for each of a sprite's lines, in GRAPHIC 3 to 7.
-public sealed partial class V9938
+public partial class V9938
 {
     private const int SpriteCount = 32;
 
@@ -119,7 +119,7 @@ public sealed partial class V9938
             {
                 // A sprite's dot covers two of GRAPHIC 5's, with a color of four for each.
                 V9938Mode.Graphic5 => (_palette[color >> 2], _palette[color & 3]),
-                V9938Mode.Graphic7 => (s_graphic7SpriteColors[color], s_graphic7SpriteColors[color]),
+                V9938Mode.Graphic7 when !IsYjk => (s_graphic7SpriteColors[color], s_graphic7SpriteColors[color]),
                 _ => (_palette[color], _palette[color])
             };
         }

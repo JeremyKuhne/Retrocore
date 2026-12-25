@@ -6,7 +6,7 @@ namespace Retrocore.Machines.Chips;
 
 // The commands, registers 32-46: writing register 46 starts one, and the chip works through it a byte or a dot at a
 // time while it shows the picture. They see the video memory as one bitmap in the screen mode's coordinates.
-public sealed partial class V9938
+public partial class V9938
 {
     // The command codes, register 46's bits 4-7. A lower code stops the command that is running.
     private const int Point = 4;
@@ -24,8 +24,8 @@ public sealed partial class V9938
 
     private int _command;
 
-    // The source and destination across, in dots, or in bytes for the commands that move bytes, and what is left of the
-    // command's line.
+    // The source and destination across, in dots, or in bytes for the commands that move bytes, and what is left of
+    // the command's line.
     private int _sourceX;
     private int _destinationX;
     private int _remaining;
@@ -61,21 +61,24 @@ public sealed partial class V9938
     private bool IsDestinationExpansion => (_registers[45] & 0x20) != 0;
 
     // The dots across in the bitmap modes, the dots in a byte as a power of two, and a dot's bits.
-    private int BitmapWidth => Mode is V9938Mode.Graphic5 or V9938Mode.Graphic6 ? 512 : 256;
+    private int BitmapWidth => CommandMode is V9938Mode.Graphic5 or V9938Mode.Graphic6 ? 512 : 256;
 
-    private int DotShift => Mode switch
+    private int DotShift => CommandMode switch
     {
         V9938Mode.Graphic7 => 0,
         V9938Mode.Graphic5 => 2,
         _ => 1
     };
 
-    private int DotMask => Mode switch
+    private int DotMask => CommandMode switch
     {
         V9938Mode.Graphic7 => 0xFF,
         V9938Mode.Graphic5 => 0x03,
         _ => 0x0F
     };
+
+    private static bool IsBitmap(V9938Mode mode) =>
+        mode is V9938Mode.Graphic4 or V9938Mode.Graphic5 or V9938Mode.Graphic6 or V9938Mode.Graphic7;
 
     // The width of a line in the units the command moves.
     private int CommandWidth => MovesBytes ? BitmapWidth >> DotShift : BitmapWidth;
@@ -106,11 +109,7 @@ public sealed partial class V9938
         _transferPending = false;
         _commandClocks = 0;
         int command = CommandCode;
-        if (command < Point
-            || Mode is not (V9938Mode.Graphic4 or V9938Mode.Graphic5 or V9938Mode.Graphic6 or V9938Mode.Graphic7))
-        {
-            return;
-        }
+        if (command < Point || !IsBitmap(CommandMode)) { return; }
 
         _command = command;
         _borderFound = command != Search && _borderFound;
@@ -128,9 +127,9 @@ public sealed partial class V9938
     }
 
     // The tenths of a clock a byte or dot of the command takes with the screen off, with it on, and with it on but no
-    // sprites, by command code. Neither book has them; these are the NTSC times of MAME's v9938.cpp, where 13,662 are a
-    // line. They are averages, so the lines above and below the picture count as the screen's too. PSET and POINT take
-    // a dot's time of LMMV.
+    // sprites, by command code. Neither book has them; these are the NTSC times of MAME's v9938.cpp, where 13,662 are
+    // a line. They are averages, so the lines above and below the picture count as the screen's too. PSET and POINT
+    // take a dot's time of LMMV.
     private static readonly int[][] s_stepClocks =
     [
         [873, 1135, 1056],
@@ -283,8 +282,8 @@ public sealed partial class V9938
         StartCommandLine();
     }
 
-    // Steps SY or DY, and gives whether it went above line 0, which ends a command that works through a rectangle. From
-    // the last line it goes on at 0.
+    // Steps SY or DY, and gives whether it went above line 0, which ends a command that works through a rectangle.
+    // From the last line it goes on at 0.
     private bool AdvanceLine(int register)
     {
         int line = GetNumber(register, 0x3FF) + StepY;
@@ -338,7 +337,7 @@ public sealed partial class V9938
     // An X past the right edge, up to 511, counts from the left of the same line again.
     private int BitmapAddress(int column, int y)
     {
-        int shift = Mode is V9938Mode.Graphic6 or V9938Mode.Graphic7 ? 8 : 7;
+        int shift = CommandMode is V9938Mode.Graphic6 or V9938Mode.Graphic7 ? 8 : 7;
         return ((y << shift) | (column & ((1 << shift) - 1))) & AllBits;
     }
 

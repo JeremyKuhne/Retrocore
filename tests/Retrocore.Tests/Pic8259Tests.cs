@@ -209,6 +209,28 @@ public sealed class Pic8259Tests
     }
 
     /// <summary>
+    ///  A polled request that drops before the read is still given, and its line's next edge is a new one; a third
+    ///  operation command word without a poll calls an earlier one off.
+    /// </summary>
+    [TestMethod]
+    public void APollKeepsTheNextEdge()
+    {
+        Pic8259 chip = Create();
+        Pulse(chip, 5);
+        chip.Write(0, 0x0C);
+        chip.SetRequest(5, level: false);
+        chip.Read(0).Should().Be(0x85);
+        chip.Write(0, 0x20);
+        chip.SetRequest(5, level: true);
+        chip.Interrupt.Should().BeTrue();
+
+        chip.Write(0, 0x0C);
+        chip.Write(0, 0x0B);
+        chip.Read(0).Should().Be(0x00);
+        chip.Interrupt.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  An 8080 gets a <c>CALL</c>, to addresses 8 or 4 bytes apart.
     /// </summary>
     /// <param name="first">The first initialization word.</param>

@@ -13,11 +13,12 @@ namespace Retrocore.Media.Trs80;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Sectors are 256 bytes, numbered from 0 on each track. The boot sector's third byte is the directory's cylinder.
-///   Its first sector is the granule allocation table (GAT): a byte for each cylinder, a bit for each granule, set
-///   when it is in use or does not exist; at <c>$CB</c> the DOS's version, at <c>$CC</c> the cylinders past 35, at
-///   <c>$CD</c> the disk's flags, two-sided in bit 5 and the granules on a cylinder less one in bits 0 to 2, and from
-///   <c>$D0</c> the disk's name and date. Its second is the hash index table (HIT): a byte for each directory entry, 0
+///   Sectors are 256 bytes, numbered from 0 on each side of a track. On a disk of two sides a cylinder's
+///   sectors, and its granules, are the first side's and then the second's. The boot sector's third byte is the
+///   directory's cylinder. Its first sector is the granule allocation table (GAT): a byte for each cylinder, a bit for
+///   each granule, set when it is in use or does not exist; at <c>$CB</c> the DOS's version, at <c>$CC</c> the cylinders past 35, at
+///   <c>$CD</c> the disk's flags, two-sided in bit 5 and the granules on one side of a cylinder less one in bits 0 to
+///   2, and from <c>$D0</c> the disk's name and date. Its second is the hash index table (HIT): a byte for each entry, 0
 ///   when it is free, else the hash of the file's name. The rest hold the entries, eight of 32 bytes to a sector. The
 ///   HIT's byte <c>p</c> is entry <c>p >> 5</c> of the directory's sector <c>(p &amp; $1F) + 2</c>, and the first two
 ///   entries of the first eight sectors are the system's files, but for a data disk's, whose first two are
@@ -69,8 +70,8 @@ public static class LdosDisk
     /// <param name="extension">Its extension: up to 3 capital letters and digits, from a letter, or empty.</param>
     /// <param name="contents">Its bytes.</param>
     /// <exception cref="ArgumentException">
-    ///  The name or extension is not one, the disk already has the file, or the disk is not one the SDK writes: a
-    ///  single-sided LDOS disk of 256-byte sectors.
+    ///  The name or extension is not one, the disk already has the file, or the disk is not one the SDK writes: an
+    ///  LDOS disk of 256-byte sectors.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     ///  The file does not fit: the disk has too few free granules, or its directory too few entries.

@@ -24,20 +24,20 @@ internal sealed class LdosLayout
 
     private readonly FloppyDisk _disk;
 
-    private LdosLayout(FloppyDisk disk, int directory, int sectorsPerTrack, int granulesPerCylinder, int cylinders, byte configuration)
+    private LdosLayout(FloppyDisk disk, int directory, int trackSectors, int sides, int granulesPerCylinder, int cylinders, byte configuration)
     {
         _disk = disk;
         Directory = directory;
-        SectorsPerTrack = sectorsPerTrack;
+        TrackSectors = trackSectors;
+        SectorsPerTrack = sides * trackSectors;
         GranulesPerCylinder = granulesPerCylinder;
-        SectorsPerGranule = sectorsPerTrack / granulesPerCylinder;
+        SectorsPerGranule = SectorsPerTrack / granulesPerCylinder;
         Cylinders = cylinders;
-        Sectors = cylinders * sectorsPerTrack;
+        Sectors = cylinders * SectorsPerTrack;
         HasTimes = (configuration & 0x08) != 0;
         IsData = (configuration & 0x80) != 0;
-        TrackSectors = sectorsPerTrack;
-        DirectorySectors = Math.Min(sectorsPerTrack - 2, 32);
-        DirectoryLength = sectorsPerTrack;
+        DirectorySectors = Math.Min(SectorsPerTrack - 2, 32);
+        DirectoryLength = SectorsPerTrack;
     }
 
     private LdosLayout(FloppyDisk disk, int directory, int trackSectors, int granules)
@@ -76,18 +76,19 @@ internal sealed class LdosLayout
     internal int Directory { get; }
 
     /// <summary>
-    ///  Gets the sectors on a cylinder, as the directory's has.
+    ///  Gets the sectors on a cylinder, with both sides', as the directory's has.
     /// </summary>
     internal int SectorsPerTrack { get; }
 
     /// <summary>
-    ///  Gets the sectors on a track of the disk, which a cylinder can have more or fewer than on an older disk.
+    ///  Gets the sectors on one side of a track. A cylinder has twice as many on a disk of two sides, and can have more or
+    ///  fewer on an older disk.
     /// </summary>
     internal int TrackSectors { get; }
 
     /// <summary>
-    ///  Gets the granules on a cylinder, which the GAT's byte <c>$CD</c> gives. On an older disk it is the number that
-    ///  puts the directory where the boot sector says.
+    ///  Gets the granules on a cylinder, with both sides'. The GAT's byte <c>$CD</c> gives those of one side. On an older
+    ///  disk it is the number that puts the directory where the boot sector says.
     /// </summary>
     internal int GranulesPerCylinder { get; }
 
@@ -142,12 +143,12 @@ internal sealed class LdosLayout
     /// <param name="disk">The disk.</param>
     /// <returns>Its layout.</returns>
     /// <exception cref="ArgumentException">
-    ///  The disk is not a single-sided LDOS disk of 256-byte sectors: it has no boot sector, no directory where the
-    ///  boot sector says, two sides, or tracks that are not a whole number of granules.
+    ///  The disk is not an LDOS disk of 256-byte sectors: it has no boot sector, no directory where the boot sector
+    ///  says, on both sides where its table says that it has two, or tracks that are not a whole number of granules.
     /// </exception>
     internal static LdosLayout Of(FloppyDisk disk)
     {
-        const string Kind = "The SDK reads and writes single-sided LDOS, TRSDOS 6 and LS-DOS disks of 256-byte sectors";
+        const string Kind = "The SDK reads and writes LDOS, TRSDOS 6 and LS-DOS disks of 256-byte sectors";
         FloppySector? boot = disk.Track(0, 0).FirstOrDefault(sector => sector.Sector == 0);
         if (boot is null || boot.Data.Length != LdosDisk.SectorSize)
         {
@@ -156,24 +157,38 @@ internal sealed class LdosLayout
 
         int directory = boot.Data[2];
         IReadOnlyList<FloppySector> track = directory < disk.Cylinders ? disk.Track(directory, 0) : [];
-        HashSet<int> numbers = [.. track.Where(sector => sector.Data.Length == LdosDisk.SectorSize).Select(sector => (int)sector.Sector)];
-        bool whole = track.Count >= 3 && numbers.Count == track.Count && numbers.Max() == track.Count - 1;
-        if (!whole)
+        if (track.Count < 3 || !HasEvery(track, track.Count))
         {
             throw new ArgumentException($"{Kind}; this one's boot sector names no directory on cylinder {directory}.");
         }
 
         byte[] gat = track.First(sector => sector.Sector == 0).Data.ToArray();
-        if ((gat[0xCD] & 0x20) != 0) { throw new ArgumentException($"{Kind}; this one is two-sided."); }
+        int sides = (gat[0xCD] & 0x20) == 0 ? 1 : 2;
+        if (sides == 2 && !HasEvery(disk.Track(directory, 1), track.Count))
+        {
+            throw new ArgumentException($"{Kind}; this one's directory is not on the second side that its table says it has.");
+        }
 
         int granules = (gat[0xCD] & 0x07) + 1;
+        const int MostGranules = 8;
+        if (sides * granules > MostGranules)
+        {
+            throw new ArgumentException($"{Kind}; this one's {sides * granules} granules a cylinder are more than its table can have.");
+        }
+
         if (track.Count % granules != 0)
         {
             throw new ArgumentException($"{Kind}; this one's {track.Count} sectors a track are not {granules} granules.");
         }
 
-        return new(disk, directory, track.Count, granules, Math.Min(disk.Cylinders, gat[0xCC] + 35), gat[0xCD]);
+        return new(disk, directory, track.Count, sides, sides * granules, Math.Min(disk.Cylinders, gat[0xCC] + 35), gat[0xCD]);
     }
+
+    // Whether a track's sectors are those numbered from 0 to one less than so many.
+    private static bool HasEvery(IReadOnlyList<FloppySector> track, int count) =>
+        track.Count == count
+            && track.All(sector => sector.Data.Length == LdosDisk.SectorSize && sector.Sector < count)
+            && track.Select(sector => sector.Sector).Distinct().Count() == count;
 
     /// <summary>
     ///  Finds the layout of a disk of the Model I's TRSDOS 2 or NEWDOS/80.
@@ -313,7 +328,7 @@ internal sealed class LdosLayout
     ///  Reads a sector.
     /// </summary>
     /// <param name="cylinder">Its cylinder.</param>
-    /// <param name="sector">Its number on the track, from 0.</param>
+    /// <param name="sector">Its number on the cylinder, from 0.</param>
     /// <returns>A copy of its bytes.</returns>
     /// <exception cref="InvalidDataException">The track has no such sector of 256 bytes.</exception>
     internal byte[] Read(int cylinder, int sector) => Sector(cylinder, sector).Data.ToArray();
@@ -322,7 +337,7 @@ internal sealed class LdosLayout
     ///  Writes a sector, keeping its data mark: the directory's deleted mark, <c>$F8</c>, or a file's <c>$FB</c>.
     /// </summary>
     /// <param name="cylinder">Its cylinder.</param>
-    /// <param name="sector">Its number on the track, from 0.</param>
+    /// <param name="sector">Its number on the cylinder, from 0.</param>
     /// <param name="data">Its 256 bytes.</param>
     /// <exception cref="InvalidDataException">The track has no such sector of 256 bytes.</exception>
     internal void Write(int cylinder, int sector, byte[] data)
@@ -336,10 +351,13 @@ internal sealed class LdosLayout
 
     private FloppySector? Found(int cylinder, int sector)
     {
-        (int track, int number) = IsOlder ? Math.DivRem((cylinder * SectorsPerTrack) + sector, TrackSectors) : (cylinder, sector);
+        // The second side's sectors follow the first's. They have the first's numbers on the disk.
+        (int track, int number) = Math.DivRem(IsOlder ? (cylinder * SectorsPerTrack) + sector : sector, TrackSectors);
+        int side = IsOlder ? 0 : track;
+        track = IsOlder ? track : cylinder;
         return track >= _disk.Cylinders
             ? null
-            : _disk.Track(track, 0).FirstOrDefault(found => found.Sector == number && found.Data.Length == LdosDisk.SectorSize);
+            : _disk.Track(track, side).FirstOrDefault(found => found.Sector == number && found.Data.Length == LdosDisk.SectorSize);
     }
 
     // Whether the disk has some of a cylinder's sectors that follow each other.

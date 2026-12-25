@@ -98,7 +98,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | --- | --- |
 | Apple DOS 3.3 and 3.2, Apple Pascal, SoftCard CP/M | DSK, DO, PO, 2MG, WOZ; D13 for DOS 3.2 |
 | ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
-| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | DMK, JV1, JV3, IMD |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, on one side or two; the Model I's TRSDOS 2 and NEWDOS/80, on one | DMK, JV1, JV3, IMD |
 | TRSDOS 1.3 of the Model III | DMK, JV3, IMD |
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), VDK, DMK, IMD |
 | DragonDOS | VDK, JVC (`.dsk`), DMK, IMD |
@@ -108,8 +108,8 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Commodore 8050, and 8250 or SFD-1001 | D80; D82 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3 |
 | Acorn ADFS, 160K, 320K and 640K | ADF, ADL, DMK, IMD; a hard disk's sectors |
-| Atari DOS 2.0 and 2.5 | ATR, XFD |
-| Adam EOS, on 160K disks and Data Packs | DSK, DDP |
+| Atari DOS 2.0 and 2.5, and MyDOS with its directories, to 16 MB | ATR, XFD |
+| Adam EOS, on 160K and 320K disks and Data Packs | DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3; the sectors of a hard disk of Myarc's controller |
 | Portable Disk Drive and Portable Disk Drive 2, each bank a volume | PDD1, PDD2 |
 | Altair (8-inch) CP/M | Raw sectors |
@@ -189,11 +189,14 @@ not given to a new file.
   first gap that holds it, and `*COMPACT` joins the gaps, of which the disk's map has room for 80. A disk whose map has
   a bad checksum is not changed.
 - On an Atari disk a name is up to 8 letters and digits, the first a letter, with up to 3 more after a period. There are
-  no types, and a program's addresses are in its contents. A disk with a file that Atari's DOS does not make, such as a
-  directory of MyDOS's, is not changed, nor is one of DOS 1. On a disk that DOS formatted, or that `--system` made, the
+  no types, and a program's addresses are in its contents. A disk with an entry that neither Atari's DOS nor MyDOS
+  makes is not changed, nor is one of DOS 1. On a disk that DOS formatted, or that `--system` made, the
   boot sectors follow `DOS.SYS` when it is written, renamed or deleted, as when DOS does that, so the disk starts or no
   longer does. On a DOS 2.5 disk with 1,040 sectors a file with a sector past 719 is marked, as DOS 2.5 does, so that
   DOS 2.0 does not list it.
+- A MyDOS disk has directories, each of up to 64 files or directories, which need eight free sectors in a row. A disk of
+  MyDOS's with more than 1,023 sectors, or 943 of 128 bytes, has files that only MyDOS reads. A directory that MyDOS
+  made on a disk of Atari's DOS makes it list as MyDOS's.
 - On an Adam disk or Data Pack a name is up to 10 letters, digits and ``! # $ % & ' + - . @ \ ^ ` { | } ~ _``, and keeps
   its case. `--type` is `A`, for text and SmartBASIC's programs, `H`, for files that start with a header, as SmartWriter
   and `BSAVE` write, another letter, or `$` and a code in hex, as in `'$02'`. Without it a new file has the type of its
@@ -403,6 +406,8 @@ format. `media new` alone lists the kinds:
 | `cpm-kaypro2`, `cpm-kaypro4` | Kaypro II and 4 CP/M | IMG, DMK, IMD | | Yes |
 | `cpm-model4` | TRS-80 Model 4 CP/M | DMK, JV3, IMD | | Yes |
 | `ldos`, `trsdos6`, `lsdos` | LDOS 5.1, TRSDOS 6.2, LS-DOS 6.3: 40 tracks, one side | DMK, JV3, IMD | 8 characters | |
+| `ldos-360`, `trsdos6-360`, `lsdos-360` | The same with two sides | DMK, JV3, IMD | 8 characters | |
+| `ldos-720`, `trsdos6-720`, `lsdos-720` | The same with two sides of 80 tracks | DMK, JV3, IMD | 8 characters | |
 | `rsdos` | Color Computer Disk BASIC | DSK, DMK, IMD | | |
 | `dragondos`, `dragondos-360`, `dragondos-720` | DragonDOS: 40 tracks on one side, or on two, or 80 on two | VDK, DSK, DMK | | |
 | `commodore` | Commodore 1541 or 4040 | D64, G64 | 16 characters | |
@@ -416,7 +421,11 @@ format. `media new` alone lists the kinds:
 | `atari` | Atari DOS 2.0 or 2.5, the 810's 90K | ATR, XFD | | Yes |
 | `atari-enhanced` | Atari DOS 2.5, the 1050's 130K | ATR, XFD | | Yes |
 | `atari-double` | Atari DOS 2.0D, 180K | ATR | | Yes |
+| `mydos`, `mydos-enhanced` | MyDOS, the 810's 90K or the 1050's 130K | ATR, XFD | | Yes |
+| `mydos-double`, `mydos-360`, `mydos-720` | MyDOS, 180K, 360K or 720K in double density | ATR | | Yes |
+| `mydos-hd` | MyDOS, 128K to 16,383K | ATR | | Yes |
 | `adam` | Adam EOS, a 160K disk or a 256K Data Pack | DSK, DDP | 11 characters | |
+| `adam-320` | Adam EOS, a 320K disk | DSK | 11 characters | |
 | `ti99`, `ti99-double` | TI-99/4A, 90K on one side or 180K on two | DSK | 10 characters | |
 | `ti99-hd` | TI-99/4A hard disk for Myarc's controller, 64K to 32,768K | IMG, HDA | 10 characters | |
 | `tpdd`, `tpdd2` | Portable Disk Drive, 100K, or Portable Disk Drive 2, 200K | PDD1, or PDD2 | | |
@@ -856,7 +865,7 @@ only first   NOTES  T, 600 bytes.
 | DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13; NIB, which is only read |
 | ProDOS and SOS, with directories | DSK, DO, PO, WOZ, MOOF, 2MG, DiskCopy 4.2, HDV and other block images; NIB and CHD, which are only read |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
-| LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, on one side or two; the Model I's TRSDOS 2 and NEWDOS/80, on one | JV1, JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | RS-DOS, 35 tracks | JVC (DSK), VDK, DMK, IMD, Teledisk, [flux](#flux-captures) |
 | DragonDOS, 40 or 80 tracks, on one side or two | VDK, JVC (DSK), DMK, IMD, Teledisk, [flux](#flux-captures) |
@@ -867,7 +876,8 @@ only first   NOTES  T, 600 bytes.
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, [flux](#flux-captures) |
 | Acorn ADFS of the BBC Micro, Master and Electron, with directories: 160K, 320K and 640K disks, and hard disks | ADF, ADL, DMK, IMD, Teledisk, [flux](#flux-captures); a hard disk's sectors, whatever their extension; CHD, which is only read |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
-| Adam EOS | 160K DSK, DDP |
+| MyDOS, with directories, to 65,535 sectors | ATR, XFD; ATX, which is only read |
+| Adam EOS | 160K and 320K DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, [flux](#flux-captures) |
 | TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors; CHD, which is only read |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
@@ -892,12 +902,12 @@ A D81 has 800K, as some Macintosh, Apple II and Atari ST disks do, so one whose 
 only under its own extension. In a DMK or IMD of a 1581's disk the two sides are the drive mechanism's, which the 1581
 numbers the other way round. Its CP/M disks list the one file that Commodore put on them, not CP/M's own.
 
-An Atari disk of MyDOS's or another DOS that keeps to DOS 2's form reads as one, but for its subdirectories. Larger
-disks of MyDOS's, and those of DOS 3, DOS XE and SpartaDOS, do not read. Lines of text that a disk has among its files
-list as files with no bytes.
+An Atari disk of another DOS that keeps to DOS 2's form, or to MyDOS's, reads as one. Those of DOS 3, DOS XE and
+SpartaDOS do not read. Lines of text that a disk has among its files list as files with no bytes.
 
 An Adam's programs that start by themselves, such as Coleco's games, mostly have no directory, and list no files. Its
-CP/M disks and two-sided disks do not read.
+CP/M disks do not read. The blocks of a 320K disk are taken to go through the first side and then the second, as its
+image does. No disk that a 320K drive wrote was found to check that with.
 
 The TI-99/4A's disks are those of TI's own controller, with nine sectors of single density on a track, and the later
 controllers' of double density, with 16 or 18. Disks of more than 1,600 sectors do not read. The files of a disk with
@@ -985,7 +995,7 @@ systems:
 | CP/M | ASCII, `$1A` after its end | MBASIC |
 | Commodore | PETSCII, in a `SEQ` file | Commodore BASIC, or BASIC 7.0 |
 | Acorn DFS and ADFS | ASCII, with `£` for the grave accent | BBC BASIC |
-| Atari DOS | ATASCII | Atari BASIC, in a `.BAS` file |
+| Atari DOS, MyDOS | ATASCII | Atari BASIC, in a `.BAS` file |
 | Adam EOS | ASCII | Text, as SmartBASIC keeps its programs |
 | TI-99/4A | ASCII, a record of a `DIS/VAR 80` or `DIS/VAR 254` file for each line | TI BASIC, or TI Extended BASIC |
 | Xerox Alto | ASCII | Text |

@@ -5,7 +5,7 @@
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A volume with no directories whose files can be changed: what it reads comes from a <see cref="FlatVolume"/>.
+///  A volume whose files can be changed: what it reads comes from a <see cref="FlatVolume"/>.
 /// </summary>
 /// <param name="files">The files.</param>
 internal abstract class FlatFiles(FlatVolume files) : IEditableVolume
@@ -114,5 +114,5 @@ internal abstract class FlatFiles(FlatVolume files) : IEditableVolume
     /// </summary>
     /// <param name="index">The other file's place in the list.</param>
     /// <returns>The exception.</returns>
-    protected IOException Taken(int index) => new($"The volume already has '{files.List()[index].Path}'.");
+    protected IOException Taken(int index) => new($"The volume already has '{files.All[index].Path}'.");
 }

@@ -1071,12 +1071,14 @@ public sealed class AltairDiskTests
     /// </summary>
     /// <param name="bytes">The disk's image.</param>
     /// <param name="image">Its label.</param>
+    /// <param name="linePrinter">Whether the machine has the 88-C700 printer interface.</param>
     /// <returns>The machine, four seconds on.</returns>
-    internal static AltairMachine Booted(byte[] bytes, string image)
+    internal static AltairMachine Booted(byte[] bytes, string image, bool linePrinter = false)
     {
         AssemblyResult dbl = AltairSdkModules.AssembleDbl(Path.Join(Inputs, AltairSdkModules.DblSource));
         AltairRoms roms = new() { Dbl = dbl.Sections[0].Bytes.ToArray() };
-        AltairMachine machine = new(new AltairConfiguration { DiskDrives = 4, UpperCase = true }, roms);
+        AltairConfiguration configuration = new() { DiskDrives = 4, LinePrinter = linePrinter, UpperCase = true };
+        AltairMachine machine = new(configuration, roms);
         Drives(machine)[0].Insert(AltairDisk.Load(bytes), image, AltairDiskCodec.Name);
         I8080Registers registers = machine.Processor.Registers;
         registers.PC = AltairBus.DblAddress;

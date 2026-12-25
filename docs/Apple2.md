@@ -285,8 +285,8 @@ the power comes on: the firmware finds all the disks at once, and then looks for
 
 - **Starting.** The machine starts from the first disk there is, from ID 6 down: from the highest slot at the startup scan
   on an enhanced IIe and a IIgs, and by `PR#7` on the others, whose scan passes by a SmartPort. From a blank disk there it goes on
-  with the scan at the next lower slot, or for `PR#7` to BASIC, whose start clears the firmware's `SCSI BOOT ERR` at once; the
-  card's next disk isn't tried.
+  with the scan at the next lower slot, or for `PR#7` to BASIC, whose first new line scrolls the firmware's `SCSI BOOT ERR`
+  off the top of the screen at once; the card's next disk isn't tried.
 - **Volumes.** A disk whose block 0 doesn't start with `ER` is one ProDOS volume. Otherwise the firmware follows Apple's
   partition map from block 1 and takes the ProDOS partitions in the order of the map; other types are passed by. A disk with a
   map and no ProDOS partition shows as one volume, map and all, so don't format it from ProDOS. ProDOS

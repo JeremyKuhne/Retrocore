@@ -33,6 +33,6 @@ start, from a disassembly of the dump.
   assembled for the W65C816. No other computer comes to them.
 - SC8. **What looks like a mistake in the firmware is kept and said in a comment**: control codes that read a setting from
   where the control list's address is (`SetBlockSize`, `SetTimeout`, `ControlFormat`), a pointer whose top byte comes back from the
-  wrong place (`RescanIfChanged`), and `SCSI BOOT ERROR`, which prints without its last two letters and is cleared at once by BASIC's
-  start.
+  wrong place (`RescanIfChanged`), and `SCSI BOOT ERROR`, which prints without its last two letters, and on the top line, off
+  which BASIC's first new line scrolls it.
 - SC9. **Routines that nothing calls** say so. There are many, mostly copies of a bank's helpers.

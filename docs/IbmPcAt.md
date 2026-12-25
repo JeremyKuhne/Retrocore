@@ -103,7 +103,16 @@ memory that it was asked to, and goes on where the program says.
 The fixed disks have the times that IBM gives for its 20 MB drive, and an interleave of 3.
 
 What isn't there: the 80287, parity errors, and the 101-key keyboard of the last models.
-The machine hasn't been compared with a real AT or with another emulator of one.
+
+The machine has been compared with MAME 0.264's `ibm5170` and `ibm5170a`, with each of the three BIOSes. From power-on
+to where the BIOS starts the diskette, both read and write the same ports in the same order, but for how often a loop
+waits and when interrupts come. From there to PC DOS 3.30's first prompt, with the two BIOSes of 1985, the diskette
+controller gets the same 141 commands to seek, read and recalibrate, but the 1.2 MB drive's heads step twice here for
+each track of a 360 KB diskette. The values that are read were compared too, but for the display's status, the timer,
+port `61h` and the diskette controller's status. They differ in the time of day, undefined bits, the bits of `3F7h`
+that show the fixed disk's lines, the EGA's two feature bits at `3C2h`, port `64h` before the first self-test, and the
+fixed disk's status, as only MAME had a drive. MAME has no cycles for the coprocessor's ports, and it gets there
+sooner. The machine hasn't been compared with a real AT.
 
 ## Documents
 

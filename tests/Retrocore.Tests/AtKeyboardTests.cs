@@ -23,14 +23,46 @@ public class AtKeyboardTests
     public void SelfTests()
     {
         AtKeyboardController controller = new(Clock) { Jumpers = 0x50 };
-        Command(controller, 0xAA).Should().Be(0x55);
+        controller.Write(isCommand: true, 0xAA);
+        Until(controller, 160);
+        controller.Read(isStatus: false).Should().Be(0x55);
         Command(controller, 0xAB).Should().Be(0x00);
-        Command(controller, 0xC0).Should().Be(0xD0);
+        Command(controller, 0xC0).Should().Be(0xDF);
         controller.IsLocked = true;
-        Command(controller, 0xC0).Should().Be(0x50);
+        Command(controller, 0xC0).Should().Be(0x5F);
         controller.IsLocked = false;
         controller.Write(isCommand: true, 0xAE);
         Await(controller, 1300).Should().Be(0xAA);
+    }
+
+    /// <summary>
+    ///  The self-test's answer isn't there yet when the BIOS, once the command is taken, throws away what waits for it. A
+    ///  reset ends the test.
+    /// </summary>
+    [TestMethod]
+    public void TheSelfTestTakesItsTime()
+    {
+        AtKeyboardController controller = new(Clock);
+        controller.Write(isCommand: true, 0xAA);
+        for (int clock = 0; clock < 140 * Millisecond; clock++) { controller.Clock(); }
+        controller.Read(isStatus: true).Should().Be(0x08, "the command has been read, and nothing has come");
+        controller.Reset();
+        for (int clock = 0; clock < 200 * Millisecond; clock++) { controller.Clock(); }
+        (controller.Read(isStatus: true) & 0x01).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A keyboard that had its power before the machine started takes keys at once, and has nothing to say.
+    /// </summary>
+    [TestMethod]
+    public void AKeyboardWithPowerIsReady()
+    {
+        AtKeyboard keyboard = new(Millisecond);
+        keyboard.TakesKeys.Should().BeFalse();
+        keyboard.EndPowerOn();
+        keyboard.TakesKeys.Should().BeTrue();
+        for (int clock = 0; clock < 2000 * Millisecond; clock++) { keyboard.Clock(isInhibited: false); }
+        keyboard.Pending.Should().Be(0);
     }
 
     /// <summary>

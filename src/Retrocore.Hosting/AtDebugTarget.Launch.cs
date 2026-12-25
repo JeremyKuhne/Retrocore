@@ -221,6 +221,7 @@ internal sealed partial class AtDebugTarget
         if (seconds <= 0) { return; }
         Poke(ResetFlagAddress, WarmReset & 0xFF);
         Poke(ResetFlagAddress + 1, WarmReset >> 8);
+        _machine.Bus.Keyboard.Keyboard.EndPowerOn();
         RunCycles((int)(seconds * _machine.ClockHertz));
 
         // The program counter can't be set in an instruction or in a HLT, whose end the timer's interrupt brings.

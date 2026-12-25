@@ -12,7 +12,9 @@ namespace Retrocore.Machines.Pc;
 ///  <para>
 ///   Port <c>60h</c> is its data, both ways, and port <c>64h</c> its status and its commands. This does what IBM's
 ///   <i>Personal Computer AT Technical Reference</i> (1502494, March 1984, pages 1-31 to 1-44) says of the program, and
-///   doesn't run it. The manual gives no time for its answers: they take 100 µs here.
+///   doesn't run it. The manual gives no time for its answers: they take 100 µs here, but the self-test 150 ms, about
+///   what the program takes for it when MAME runs its dump. It has to be long, because the BIOS drops an answer that
+///   comes at once, and then waits for one until it gives up.
 ///  </para>
 ///  <para>
 ///   Known limits: a transmission has no parity errors, and the diagnostic dump, command <c>ACh</c>, isn't there.
@@ -70,6 +72,7 @@ public sealed class AtKeyboardController
     private readonly int _byteClocks;
     private readonly int _timeoutClocks;
     private readonly int _pulseClocks;
+    private readonly int _testClocks;
 
     private byte _status;
     private byte _commandByte = KeyboardDisable;
@@ -81,10 +84,11 @@ public sealed class AtKeyboardController
     private byte _dataOf;
 
     // The clocks until the controller reads its input buffer, until the keyboard has the byte that is sent to it, until
-    // the next one from it, and until the end of a pulse on the output port.
+    // the next one from it, until the self-test's answer, and until the end of a pulse on the output port.
     private int _reading;
     private int _sending;
     private int _receiving;
+    private int _testing;
     private int _pulse;
     private byte _pulsed;
     private byte _toKeyboard;
@@ -103,6 +107,7 @@ public sealed class AtKeyboardController
         _byteClocks = clockHertz / 1000;
         _timeoutClocks = _byteClocks * 15;
         _pulseClocks = clockHertz / 1_000_000 * 6;
+        _testClocks = clockHertz / 20 * 3;
         _receiving = _byteClocks;
     }
 
@@ -151,7 +156,7 @@ public sealed class AtKeyboardController
         _commandByte = KeyboardDisable;
         _outputPort = 0xFF;
         _dataOf = 0;
-        _reading = _sending = _pulse = 0;
+        _reading = _sending = _pulse = _testing = 0;
         _pulsed = 0;
         _receiving = _byteClocks;
         _isBreak = _isRetry = false;
@@ -164,6 +169,13 @@ public sealed class AtKeyboardController
     {
         Keyboard.Clock(IsKeyboardHeld);
         if (_pulse != 0 && --_pulse == 0) { _pulsed = 0; }
+
+        // The self-test is all it does.
+        if (_testing != 0)
+        {
+            if (--_testing == 0) { Put(SelfTestPassed); }
+            return;
+        }
 
         // While it sends to the keyboard it reads nothing. The input buffer's bit says so, which programs wait for.
         if (_sending == 0 && _reading != 0 && --_reading == 0) { TakeInput(); }
@@ -260,7 +272,7 @@ public sealed class AtKeyboardController
                 // shuts the processor down with the line held, the BIOS tests the controller, never asks for the line,
                 // and stops unless it has it.
                 _outputPort = 0xFF;
-                Put(SelfTestPassed);
+                _testing = _testClocks;
                 break;
             case 0xAB:
                 Put(0);
@@ -272,7 +284,8 @@ public sealed class AtKeyboardController
                 _commandByte &= unchecked((byte)~KeyboardDisable);
                 break;
             case 0xC0:
-                Put((byte)((Jumpers & 0x70) | (IsLocked ? 0 : 0x80)));
+                // Bits 0 to 3 are undefined, and their lines, which nothing drives, are high.
+                Put((byte)((Jumpers & 0x70) | 0x0F | (IsLocked ? 0 : 0x80)));
                 break;
             case 0xD0:
                 Put(ReadOutputPort());

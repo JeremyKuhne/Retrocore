@@ -1265,7 +1265,7 @@ systems:
 | TI-99/4A | ASCII, a record of a `DIS/VAR 80` or `DIS/VAR 254` file for each line | TI BASIC, or TI Extended BASIC |
 | Xerox Alto | ASCII | Text |
 | Atari ST | ASCII, with a carriage return and a line feed after each line | Text |
-| MSX-DOS | ASCII, with a carriage return and a line feed after each line, and `$1A` after its end | Text |
+| MSX-DOS | ASCII, with a carriage return and a line feed after each line, and `$1A` after its end | MSX BASIC |
 | Lisa | The Workshop Editor's pages, in a `.TEXT` file | Text |
 | Macintosh | Its own characters, in a `TEXT` file of TeachText's | Text |
 | Model 100 tape, Portable Disk Drive | ASCII, with a carriage return and a line feed after each line, in a `.DO` file | Model 100 BASIC, in a `.BA` file |
@@ -1280,8 +1280,8 @@ systems:
   in capitals.
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
   `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
-  dialect, for TRSDOS 6, LS-DOS, the Model II's TRSDOS, the Alto, the Atari ST, the MSX, the Macintosh and for CP/M,
-  where CBASIC's source files are such.
+  dialect, for TRSDOS 6, LS-DOS, the Model II's TRSDOS, the Alto, the Atari ST, the Macintosh and for CP/M, where
+  CBASIC's source files are such.
 - Text of an Atari's in inverse video comes out as plain text, with a warning. Text there with ASCII's line ends, as
   other computers write it, is taken for ASCII. In the editor a character that has no other form here, such as one in
   inverse video, is `\xC1` or the like, and stays as it was. A program with statements that Atari BASIC does not have,
@@ -1295,8 +1295,8 @@ systems:
   the file is made for longer ones. Spaces at the end of a `DIS/FIX` file's lines fill its records, and are left out.
 - A Macintosh's text file can have a resource fork, as one with styles does. Text to read here leaves that out, with a
   warning. Between two Macintosh volumes files keep both forks.
-- TRSDOS 6, LS-DOS, the Model II's TRSDOS, Pascal, the Alto, the Atari ST, the MSX and the Macintosh have no BASIC that
-  Retrocore checks other listings against.
+- TRSDOS 6, LS-DOS, the Model II's TRSDOS, Pascal, the Alto, the Atari ST and the Macintosh have no BASIC that Retrocore
+  checks other listings against.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
   by the window, and refused by `put --text`.

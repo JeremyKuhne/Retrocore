@@ -458,6 +458,10 @@ const altairDiskOnly = new Set([...keywords("AltairExtendedDialect.cs", "s_diskK
 const altairSymbols = keywords("AltairExtendedDialect.cs", "s_extendedKeywords").filter(word => !/^[A-Z]/.test(word));
 const altairDisk = [...altairWords, ...altairSymbols];
 const altairExtended = altairDisk.filter(word => !altairDiskOnly.has(word));
+// MSX BASIC's words as CRUNCH tries them, a letter at a time, so STRING$ is found before TO; the symbols after them.
+const msxSource = readFileSync(resolve(library, "MsxBasicDialect.cs"), "utf8");
+const msxWords = [.../s_letters =\s*\[([\s\S]*?)\];/.exec(msxSource)[1].matchAll(/\("([^"]+)", 0x/g)].map(match => match[1]);
+const msxBasic = [...msxWords.filter(word => word !== "GO TO"), "+", "-", "*", "/", "^", "\\", "'", ">", "=", "<"];
 const union = [...appleSoft, ...level2.filter(word => !appleSoft.includes(word))];
 const outputs = [
     ["applesoft.tmLanguage.json", grammar("applesoft", "AppleSoft BASIC", appleSoft)],
@@ -480,6 +484,7 @@ const outputs = [
     ["altair8k.tmLanguage.json", grammar("altair8k", "Altair 8K BASIC", altair8K, { names: "[A-Za-z][0-9]*\\$?" })],
     ["altairextended.tmLanguage.json", grammar("altairextended", "Altair Extended BASIC", altairExtended)],
     ["altairdisk.tmLanguage.json", grammar("altairdisk", "Altair Disk Extended BASIC", altairDisk, { ownFunctions: new Set(["DSKF"]) })],
+    ["msx.tmLanguage.json", grammar("msx", "MSX BASIC", msxBasic, { hex: "&(?i:H[0-9A-F]+|O[0-7]+|B[01]+)", ownFunctions: new Set(["CSRLIN", "DSKF", "FPOS", "PAD", "STICK", "STRIG", "TIME", "VDP", "VPEEK", "BASE"]) })],
     ["basic.tmLanguage.json", grammar("basic", "Retrocore BASIC", union)]
 ];
 for (const [file, content] of outputs) {
@@ -487,4 +492,4 @@ for (const [file, content] of outputs) {
     writeGenerated(output, JSON.stringify(content, null, 2) + "\n", `${file} is stale. Run npm run generate:grammar.`);
 }
 console.log(`BASIC grammars: ${appleSoft.length} AppleSoft, ${level2.length} Level II, ${level1.length} Level I, ${integer.length} Integer BASIC, `
-    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC, ${tiExtendedBasic.length} TI Extended BASIC, ${altair4K.length} Altair 4K BASIC, ${altair8K.length} Altair 8K BASIC, ${altairExtended.length} Altair Extended BASIC and ${altairDisk.length} Altair Disk Extended BASIC reserved words.`);
+    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC, ${tiExtendedBasic.length} TI Extended BASIC, ${altair4K.length} Altair 4K BASIC, ${altair8K.length} Altair 8K BASIC, ${altairExtended.length} Altair Extended BASIC, ${altairDisk.length} Altair Disk Extended BASIC and ${msxBasic.length} MSX BASIC reserved words.`);

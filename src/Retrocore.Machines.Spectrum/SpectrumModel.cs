@@ -17,5 +17,15 @@ public enum SpectrumModel
     /// <summary>
     ///  The ZX Spectrum of 1982 with 48K of RAM, and the Spectrum+ of 1984, which is one with another keyboard.
     /// </summary>
-    Spectrum48K
+    Spectrum48K,
+
+    /// <summary>
+    ///  The ZX Spectrum 128 of 1986: 128K of RAM, a second ROM and a sound chip.
+    /// </summary>
+    Spectrum128,
+
+    /// <summary>
+    ///  Amstrad's grey ZX Spectrum +2 of 1986: a 128 with its own ROMs, a cassette recorder and two joystick ports.
+    /// </summary>
+    Plus2
 }

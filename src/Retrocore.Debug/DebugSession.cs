@@ -2040,7 +2040,9 @@ internal sealed partial class DebugSession
     private static SpectrumDebugTarget LaunchSpectrum(JsonObject args, bool loads)
     {
         SpectrumDebugTarget target = SpectrumDebugTarget.Launch(args);
-        target.Boot(args.Double("bootSeconds") ?? (loads && args.String("executable") is null ? 3 : 0));
+        bool starts = loads && args.String("executable") is null;
+        target.Boot(args.Double("bootSeconds") ?? (starts ? 3 : 0));
+        if (starts) { target.LeaveMenu(); }
         return target;
     }
 

@@ -58,7 +58,7 @@ public class SpectrumSnapshotTests
         SpectrumSnapshot snapshot = SpectrumSnapshot.Read(file);
         snapshot.Registers.Should().Be(s_registers);
         snapshot.Border.Should().Be(5);
-        snapshot.Ram.ToArray().Should().Equal(file[27..]);
+        Ram(snapshot).Should().Equal(file[27..]);
 
         SpectrumMachine machine = new(SpectrumModel.Spectrum48K, new(new byte[SpectrumRoms.RomSize]));
         machine.Bus.CartridgeSlot.Insert(new(new byte[0x4000]), "a.rom", "ROM");
@@ -94,7 +94,7 @@ public class SpectrumSnapshotTests
         snapshot.Registers.Should().Be(s_registers);
         snapshot.Border.Should().Be(5);
         snapshot.FrameCycle.Should().BeNull();
-        snapshot.Ram.ToArray().Should().Equal(ram);
+        Ram(snapshot).Should().Equal(ram);
         ((Action)(() => SpectrumSnapshot.Read(file.AsSpan(0, file.Length - 1)))).Should().Throw<InvalidDataException>();
     }
 
@@ -133,7 +133,7 @@ public class SpectrumSnapshotTests
 
         SpectrumSnapshot snapshot = SpectrumSnapshot.Read(file);
         snapshot.Registers.Should().Be(s_registers);
-        snapshot.Ram.ToArray().Should().Equal(ram);
+        Ram(snapshot).Should().Equal(ram);
         snapshot.FrameCycle.Should().Be(cycle < 0 ? null : cycle);
         SpectrumMachine machine = new(SpectrumModel.Spectrum48K, new(new byte[SpectrumRoms.RomSize]));
         machine.Load(snapshot);
@@ -210,4 +210,8 @@ public class SpectrumSnapshotTests
     {
         for (int i = 0; i < words.Length; i++) { BinaryPrimitives.WriteUInt16LittleEndian(bytes[(i * 2)..], words[i]); }
     }
+
+    // A 48K machine's RAM.
+    private static byte[] Ram(SpectrumSnapshot snapshot) =>
+        [.. snapshot.Page(5).Span, .. snapshot.Page(2).Span, .. snapshot.Page(0).Span];
 }

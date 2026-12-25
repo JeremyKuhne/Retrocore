@@ -46,7 +46,7 @@ public sealed class SpectrumCassette
 
     private readonly int _clockHertz;
     private readonly int _cyclesToStop;
-    private readonly bool _is48K;
+    private readonly Func<bool> _is48K;
 
     private SpectrumTape? _tape;
     private SpectrumTapeSignal? _signal;
@@ -69,8 +69,8 @@ public sealed class SpectrumCassette
     ///  Creates the recorder.
     /// </summary>
     /// <param name="timing">The machine's timing.</param>
-    /// <param name="is48K">Whether the machine is a 16K or 48K one.</param>
-    internal SpectrumCassette(SpectrumTiming timing, bool is48K)
+    /// <param name="is48K">Whether the machine is a 16K or 48K one, or a 128 locked to be like one.</param>
+    internal SpectrumCassette(SpectrumTiming timing, Func<bool> is48K)
     {
         _clockHertz = timing.ClockHertz;
         _cyclesToStop = (int)((long)MillisecondsToStop * _clockHertz / 1000);

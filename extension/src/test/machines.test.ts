@@ -94,7 +94,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)", "Philips NMS 8250 (MSX2)", "ZX Spectrum 48K", "ZX Spectrum 16K", "IBM PC", "IBM PC AT", "Tandy 1000", "Tandy 1000 SX"
+        "Spectravideo SVI-728 (MSX)", "Philips NMS 8250 (MSX2)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "IBM PC", "IBM PC AT", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -353,6 +353,9 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(spectrum?.choices.map(choice => [choice.option, choice.default]), [["joystickInterface", "kempston"], ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "spectrum", model: "48k" })?.id, "spectrum", "the 48K, named");
     assert.equal(catalogMachine({ machine: "spectrum", model: "16k" })?.id, "spectrum16");
+    assert.equal(catalogMachine({ machine: "spectrum", model: "128k" })?.id, "spectrum128");
+    assert.equal(catalogMachine({ machine: "spectrum", model: "plus2" })?.id, "spectrumplus2");
+    assert.equal(machineById("spectrumplus2")?.choices[0].default, "sinclair", "its joystick ports are built in");
     const pc = machineById("ibmpc");
     assert.deepEqual(pc?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
     assert.deepEqual(pc?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["floppyDrives", "auto"], ...printing, ["sound", "speaker"]], "as the launch defaults them");

@@ -12,7 +12,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a ZX Spectrum, 16K or 48K: its Z80, memory, screen, cassette, cartridge and joysticks.
+///  Debugs a ZX Spectrum, 16K, 48K, 128 or +2: its Z80, memory, screen, cassette, cartridge and joysticks.
 /// </summary>
 internal sealed partial class SpectrumDebugTarget
     : MachineDebugTarget<Z80Stepper<SpectrumDebugTarget.Core>>, IControllerTarget
@@ -255,6 +255,7 @@ internal sealed partial class SpectrumDebugTarget
     {
         if (surface is not "visibleText") { return null; }
         Dictionary<ulong, char> characters = Patterns();
+        ReadOnlySpan<byte> screen = _machine.Bus.Page(_machine.Bus.ShownPage);
         string[] rows = new string[Rows];
         for (int row = 0; row < Rows; row++)
         {
@@ -264,8 +265,7 @@ internal sealed partial class SpectrumDebugTarget
                 ulong pattern = 0;
                 for (int line = 0; line < 8; line++)
                 {
-                    int address = SpectrumBus.PageSize + SpectrumUla.BitmapAddress((row * 8) + line, column);
-                    pattern = (pattern << 8) | _machine.Bus.Read((ushort)address);
+                    pattern = (pattern << 8) | screen[SpectrumUla.BitmapAddress((row * 8) + line, column)];
                 }
 
                 text[column] = characters.TryGetValue(pattern, out char character)
@@ -282,7 +282,7 @@ internal sealed partial class SpectrumDebugTarget
     private Dictionary<ulong, char> Patterns()
     {
         Dictionary<ulong, char> characters = [];
-        ReadOnlySpan<byte> rom = _machine.Bus.Rom;
+        ReadOnlySpan<byte> rom = _machine.Bus.BasicRom;
         for (int code = ' '; code < 0x80; code++)
         {
             ulong pattern = BinaryPrimitives.ReadUInt64BigEndian(rom[(Characters + ((code - ' ') * 8))..]);
@@ -331,7 +331,13 @@ internal sealed partial class SpectrumDebugTarget
 
     private int MemoryEnd => Is16K ? 0x8000 : 0x10000;
 
-    private string ModelName => Is16K ? "ZX Spectrum 16K" : "ZX Spectrum 48K";
+    private string ModelName => _machine.Model switch
+    {
+        SpectrumModel.Spectrum16K => "ZX Spectrum 16K",
+        SpectrumModel.Spectrum128 => "ZX Spectrum 128",
+        SpectrumModel.Plus2 => "ZX Spectrum +2",
+        _ => "ZX Spectrum 48K"
+    };
 
     private void SetJoystick(int port, JoystickPosition stick) => _machine.Bus.SetJoystick(port - 1, Switches(stick));
 

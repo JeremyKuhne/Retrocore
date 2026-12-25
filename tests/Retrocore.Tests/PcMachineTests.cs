@@ -352,6 +352,37 @@ public class PcMachineTests
         Screen(machine).Should().Contain(line => line.StartsWith("4.77 MHz 8088: TRUE", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    ///  The Enhanced Graphics Adapter's BIOS finds its memory, its timing and its colors good, and starts BASIC on each
+    ///  monitor.
+    /// </summary>
+    /// <param name="monitor">The monitor.</param>
+    /// <param name="kilobytes">The adapter's memory.</param>
+    /// <param name="mode">The video mode.</param>
+    /// <param name="info">
+    ///  The BIOS's byte at 40:87: the memory in bits 5 and 6, and bit 1 for a monochrome monitor.
+    /// </param>
+    [TestMethod]
+    [DataRow(EgaMonitor.Enhanced, 256, 0x03, 0x60)]
+    [DataRow(EgaMonitor.Color, 64, 0x03, 0x00)]
+    [DataRow(EgaMonitor.Monochrome, 128, 0x07, 0x22)]
+    public void EnhancedGraphicsBiosStarts(EgaMonitor monitor, int kilobytes, int mode, int info)
+    {
+        PcOptions options = new()
+        {
+            RamKilobytes = 64,
+            DriveCount = 0,
+            Adapter = PcAdapter.Ega,
+            EgaMonitor = monitor,
+            EgaKilobytes = kilobytes
+        };
+
+        PcMachine machine = Start(Roms(), options);
+        RunUntil(machine, "The IBM Personal Computer Basic");
+        machine.Bus.Peek(0x449).Should().Be((byte)mode);
+        machine.Bus.Peek(0x487).Should().Be((byte)info);
+    }
+
     // Puts a raw image in a drive: 8 or 9 sectors on each of 40 tracks, on one side or two.
     private static void Insert(PcMachine machine, int drive, string file)
     {
@@ -382,15 +413,18 @@ public class PcMachineTests
         return new(
             Read(bios),
             basic.SelectMany(Read).ToArray(),
-            File.ReadAllBytes(Path.Join(folder, "cga", "5788005.u33")));
+            File.ReadAllBytes(Path.Join(folder, "cga", "5788005.u33")),
+            File.ReadAllBytes(Path.Join(folder, "ega", "6277356.u44")));
 
         byte[] Read(string file) => File.ReadAllBytes(Path.Join(folder, "ibm5150", file));
     }
 
     // Starts a machine as Ctrl+Alt+Del does, which leaves the memory test out.
-    private static PcMachine Start(PcRoms roms, int ram = 64)
+    private static PcMachine Start(PcRoms roms, int ram = 64) => Start(roms, new PcOptions() { RamKilobytes = ram });
+
+    private static PcMachine Start(PcRoms roms, PcOptions options)
     {
-        PcMachine machine = new(roms, new() { RamKilobytes = ram });
+        PcMachine machine = new(roms, options);
         machine.Bus.Poke(0x472, 0x34);
         machine.Bus.Poke(0x473, 0x12);
         return machine;
@@ -420,8 +454,12 @@ public class PcMachineTests
     private static string[] Screen(PcMachine machine) =>
     [
         .. Enumerable.Range(0, 25).Select(row => new string(
-            [.. Enumerable.Range(0, 80).Select(column => (char)machine.Video.Memory[((row * 80) + column) * 2])]))
+            [.. Enumerable.Range(0, 80).Select(column =>
+                (char)machine.Bus.Peek(TextAddress(machine) + (uint)(((row * 80) + column) * 2)))]))
     ];
+
+    private static uint TextAddress(PcMachine machine) =>
+        machine.Bus.AreaAt(0xB8000) == PcMemoryArea.Video ? 0xB8000u : 0xB0000;
 
     private static byte NextCode(PcMachine machine)
     {

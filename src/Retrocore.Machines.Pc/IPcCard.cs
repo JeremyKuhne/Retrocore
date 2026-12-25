@@ -27,6 +27,11 @@ public interface IPcCard
     bool IsReady { get; }
 
     /// <summary>
+    ///  Gets whether the card asks for an interrupt on the channel's IRQ 2, the line that no part of the PC has.
+    /// </summary>
+    bool InterruptRequest => false;
+
+    /// <summary>
     ///  Gets what the card has at a memory address.
     /// </summary>
     /// <param name="address">The address, 20 bits.</param>

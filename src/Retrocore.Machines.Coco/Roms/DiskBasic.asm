@@ -20,7 +20,8 @@
 ;; in other files' buffers and leaves those files' buffers where they were; and its LOC and LOF, which go negative
 ;; past 32767.
 ;;
-;; CLONE (CloneEquates.asm) builds the Disk BASIC of Prológica's CP 450 instead, from 1.1.
+;; CLONE (CloneEquates.asm) builds the Disk BASIC of Prológica's CP 450 instead, from 1.1, or that of Codimex's
+;; CD-6809, from 1.0, which is A. J. Flexser's ADOS for 40 tracks (Ados.asm).
 ;;
 ;; Labels follow the names Microsoft's BASIC and Spectral Associates' Disk Basic Unravelled use where they have them,
 ;; such as <DSKCON>, <DVEC0> and <FCBTMP>. The comments are our own.
@@ -33,7 +34,9 @@ VERSION = 11
 .assert (VERSION = 10) | (VERSION = 11), "VERSION is 10 or 11."
 
 .include "CloneEquates.asm"
-.assert (CLONE = CLONE_NONE) | (CLONE = CLONE_CP400) & (VERSION = 11), "The clone's Disk BASIC is the CP 450's, from 1.1."
+.assert (CLONE = CLONE_NONE) | (CLONE = CLONE_CP400) | (CLONE = CLONE_CD6809), "CLONE is one with its own."
+.assert (CLONE != CLONE_CP400) | (VERSION = 11), "The CP 450's Disk BASIC is from 1.1."
+.assert (CLONE != CLONE_CD6809) | (VERSION = 10), "The CD-6809's Disk BASIC is from 1.0."
 
 .cpu M6809
 .include <ascii.inc>
@@ -44,9 +47,11 @@ VERSION = 11
 .include "ExtendedBasicEntries.asm"
 .include "DiskBasicEquates.asm"
 
-;; The highest command token: DSKO$ in 1.0, DOS, which 1.1 adds, and SO08 after it in the CP 450's.
+;; The highest command token: DSKO$ in 1.0, DOS, which 1.1 adds, SO08 after it in the CP 450's, and PEEP in ADOS.
 .if CLONE = CLONE_CP400
 DHITOK = TK_SO08
+.elseif CLONE = CLONE_CD6809
+DHITOK = TK_PEEP
 .elseif VERSION = 10
 DHITOK = TK_DSKO
 .else
@@ -181,10 +186,16 @@ DKINIT_PAGES:
     ANDCC #$AF                      ; clear the interrupt and fast-interrupt masks
     LDX #DSIGNON-1
     JSR STROUT1
+.if CLONE = CLONE_CD6809
+    LDX #ADOS_WARM
+.else
     LDX #DKWMST
+.endif
     STX RSTVEC                      ; RESET now warm starts here
 .if CLONE = CLONE_CP400
     JMP INIT80
+.elseif CLONE = CLONE_CD6809
+    JMP ADOS_INIT
 .else
     JMP COLDST_RSTFLG
 .endif
@@ -221,14 +232,38 @@ DCOMVEC:
 
 ;; The RAM hooks Disk BASIC takes, from <RVEC0> to <RVEC18>, which <DKINIT> fills with JMPs to these.
 DVECTAB:
+.if CLONE = CLONE_CD6809
+    .dbyt DVEC0, DVEC1, DVEC2, ADOS_CHROUT, ADOS_CHRIN, DVEC5, DVEC6, DVEC7, DVEC8, XVEC9, DVEC10, DVEC11, ADOS_LINE
+    .dbyt DVEC13, DVEC14, DVEC15, DVEC12, DVEC17, ADOS_RUN
+.else
     .dbyt DVEC0, DVEC1, DVEC2, DVEC3, DVEC4, DVEC5, DVEC6, DVEC7, DVEC8, XVEC9, DVEC10, DVEC11, DVEC12, DVEC13
     .dbyt DVEC14, DVEC15, DVEC12, DVEC17, DVEC18
+.endif
 
 ;; The sign-on message, ended by a zero.
 DSIGNON:
 .if CLONE = CLONE_CP400
     .byte "PROLOGICA BASIC DISCO VS-1.0  84", Ascii::CR, 0
     .res 49, ' '                    ; unused
+.elseif CLONE = CLONE_CD6809
+    .byte "     codimex (C) 1986  VR-1.0   DISK EXTENDED COLOR BASIC"
+    .byte $BF, $FF, $9F, $EF, $AF, $80, Ascii::CR, Ascii::CR, 0
+
+    ; Unused: a program that fills the RAM from $0600 to $7FFF with $FF and starts BASIC cold. The sign-on message
+    ; took the first two bytes of its first instruction, LDS #$03FF.
+    .byte $03, $FF
+    LDU #DBUF0
+    LDD #$FFFF
+CLEAR_RAM:
+    STD ,U++
+    CMPU #EXBAS
+    BLO CLEAR_RAM
+    JMP ADOS_COLD
+
+;; What <ADOS_SEEK> takes from a command for each drive, for a step rate faster than 30 ms: 1 for 20, 2 for 12 and 3
+;; for 6. All four are 0.
+ADOS_STEP:
+    .byte 0, 0, 0, 0
 .else
     .byte "DISK EXTENDED COLOR BASIC 1."
 .if VERSION = 10
@@ -260,14 +295,26 @@ DCOMWRD:
     KEYWORD "COPY"
     KEYWORD "DSKI$"
     KEYWORD "DSKO$"
-.if VERSION = 11
+.if (VERSION = 11) | (CLONE = CLONE_CD6809)
     KEYWORD "DOS"
 .endif
 .if CLONE = CLONE_CP400
     KEYWORD "SO08"
+.elseif CLONE = CLONE_CD6809
+    KEYWORD "AUTO"
+    KEYWORD "RAM"
+    KEYWORD "ROM"
+    KEYWORD "CAT"
+    KEYWORD "SCAN"
+    KEYWORD "DISABLE"
+    KEYWORD "MON"
+    KEYWORD "PRT"
+    KEYWORD "PEEP"
+    .byte $FF                       ; unused
 .endif
 
-;; The commands' routines, in token order from <TK_DIR>.
+.if CLONE != CLONE_CD6809
+;; The commands' routines, in token order from <TK_DIR>. ADOS's are at <ADOS_COMDSP>.
 DCOMDSP:
     .dbyt DIR
     .dbyt DRIVE
@@ -294,6 +341,7 @@ DCOMDSP:
 .if CLONE = CLONE_CP400
     .dbyt SO08
 .endif
+.endif
 
 ;; The functions' reserved words, in token order from <TK_CVN>.
 DFUNWRD:
@@ -317,6 +365,19 @@ DFUNDSP:
 ;;
 ;; In:   A = the token
 DCOMMAND:
+.if CLONE = CLONE_CD6809
+    SUBA #TK_DIR
+    CMPA COMVEC+20                  ; fewer after <DISABLE>
+    BHS DCOMMAND_USER
+    LDX #ADOS_COMDSP
+    JMP GONE_DISPATCH
+DCOMMAND_USER:
+    ADDA #TK_DIR
+    JMP [COMVEC+33]                 ; a user's commands
+    NOP
+    NOP
+    NOP
+.else
     CMPA #DHITOK
     BHI DCOMMAND_USER
     LDX #DCOMDSP
@@ -326,6 +387,7 @@ DCOMMAND_USER:
     CMPA #DHITOK
     LBLS SNERR                      ; never, after the BHI above
     JMP [COMVEC+33]                 ; a user's commands
+.endif
 
 ;; Runs a Disk BASIC function, or passes a token past them on to a user's table. Each takes one argument in
 ;; parentheses, which is evaluated first.
@@ -448,7 +510,11 @@ DGETPUT_CURRENT:
     PULS X                          ; X = the sector it is in, from the file's start
     PULS B                          ; B = the byte in that sector
 DGETPUT_SECTOR:
+.if CLONE = CLONE_CD6809
+    CMPX #34*SECMAX                 ; still 35 tracks' sectors, so the end of a larger file can't be reached
+.else
     CMPX #(TRKMAX-1)*SECMAX
+.endif
     BLO DGETPUT_CHECK               ; a file has at most 612 sectors
 ;; Raises ?BR ERROR: a bad record number.
 BRERR:
@@ -491,6 +557,7 @@ DGETPUT_GRANULE:
     TST VD8
     BNE DGETPUT_GROW                ; PUT grows it
 DGETPUT_IE:
+IEERR:
     LDB #ERR_IE
     JMP ERROR
 
@@ -1054,6 +1121,7 @@ FILECHK:
 KILL:
     JSR GETFNAM
     JSR NAMEND_CHECK
+KILL_NAMED:
     JSR FATLOAD
     BSR DIRSRCH
     BSR FILECHK
@@ -1096,7 +1164,11 @@ FATWRITE:
     LEAX FATCON,X
     LDB #GRANMX
     JSR MOVEXU
-.if VERSION = 10
+.if CLONE = CLONE_CD6809
+FATWRITE_CLEAR:
+    JSR ADOS_CLEAR
+    BNE FATWRITE_CLEAR
+.elseif VERSION = 10
 FATWRITE_CLEAR:
     CLR ,X+                         ; 1.0 clears just the byte after the FAT in RAM, not the rest of the sector
     CMPX #DBUF0+SECLEN
@@ -1133,7 +1205,11 @@ FILEFCB:
 DRVFAT:
     PSHS A,B
     LDA DCDRV
+.if CLONE = CLONE_CD6809
+    LDB #1                          ; ADOS's FATs overlap: four of 40 tracks have no room
+.else
     LDB #FATLEN
+.endif
     MUL
     LDX #FATBL0
     LEAX D,X
@@ -1507,7 +1583,11 @@ GETFNAM_BLANK:
     BNE GETFNAM_BLANK
     LDB #3
     JSR MOVEXU                      ; the default extension
+.if CLONE = CLONE_CD6809
+    JSR ADOS_FILE_NAME
+.else
     JSR FRMSTR
+.endif
     LEAU ,X
     CMPB #2
     BLO GETFNAM_PARSE
@@ -1857,7 +1937,11 @@ DCLOSE_STRING:
     BHS DCLOSE_STRING_DONE          ; not in the random file buffers
 .if VERSION = 10
     CMPX 4,S                        ; 1.0 finds the buffer through the stack, two bytes off for an array
+.if CLONE = CLONE_CD6809
+    BLO DCLOSE_STRING_DONE          ;   but in ADOS keeps the strings below it
+.else
     BLO DCLOSE_STRING_CLEAR         ;   and lets go of strings below it too
+.endif
     CMPX 6,S
 .else
     CMPX 2,Y
@@ -2087,10 +2171,18 @@ DIR_ENTRY:
     LDB <<0,X                       ; X is at DIRTYP now
     CMPB #10
     BHS DIR_TYPE
+.if CLONE = CLONE_CD6809
+    NOP                             ; no space before a type of one digit
+    NOP
+DIR_TYPE:
+    CLRA
+    JSR ADOS_TYPE
+.else
     BSR OUTSP
 DIR_TYPE:
     CLRA
     JSR LINPRT
+.endif
     BSR OUTSP
     LDX ,S
     LDA #'A'+1                      ; B, or A for $FF
@@ -2102,6 +2194,7 @@ DIR_TYPE:
     CLRA
     JSR LINPRT
     JSR PRNTCR
+DIR_LISTED:
     PULS X
 DIR_NEXT:
     LEAX DIRLEN,X
@@ -2384,6 +2477,7 @@ FREE:
     CMPB #3
     LBHI DNERR
     STB DCDRV
+FREE_DRIVE:
     JSR FATLOAD
     JSR DRVFAT
     LEAX FATCON,X
@@ -2610,6 +2704,7 @@ RENAME:
     LDX CHARAD
     PSHS X
     BSR RENAME_NAME
+RENAME_OLD:
     LDA DCDRV
     PSHS A
     BSR RENAME_TO
@@ -2620,6 +2715,7 @@ RENAME:
     PULS X
     STX CHARAD                      ; read the old name again
     BSR RENAME_NAME
+RENAME_AGAIN:
     JSR DIRSRCH
     JSR FILECHK
     BSR RENAME_TO
@@ -2634,14 +2730,22 @@ RENAME_TO:
     LDB #TK_TO
     JSR SYNCHR
 RENAME_NAME:
+.if CLONE = CLONE_CD6809
+    JMP ADOS_NAME
+.else
     JMP GETFNAM
+.endif
 
 ;; Raises ?AE ERROR when the file named in <DNAMBF> exists.
 NEWNAME:
     JSR DIRSRCH
     LDB #ERR_AE
     TST FNDSEC
+.if CLONE = CLONE_CD6809
+    LBNE ADOS_REPLACE
+.else
     LBNE ERROR
+.endif
     RTS
 
 ;; Runs WRITE [#file,]items: prints the items separated by commas, strings in quotes, then a carriage return. To
@@ -3175,13 +3279,19 @@ COPY_TO:
     COM ,S                          ; a destination
     LDB #TK_TO
     JSR SYNCHR
+.if CLONE = CLONE_CD6809
+    JSR ADOS_COPY_TO
+.else
     JSR GETFNAM
+.endif
 COPY_NAMES:
     BSR PUSHNAM                     ; the destination, or the source again
     JSR NAMEND_CHECK
     JSR DVEC7                       ; close every file
     CLR ,-S
-.if VERSION = 10
+.if CLONE = CLONE_CD6809
+    LEAX -128,S
+.elseif VERSION = 10
     LEAX -100,S                     ; 1.0 leaves the stack 100 bytes
 .else
     LEAX -SECLEN,S                  ; 1.1 a sector
@@ -3492,8 +3602,13 @@ DSKINI_SET:
     COM DRESFL                      ; erase the program afterwards
     LDS #DBUF1+SECLEN
     JSR TEXTSCREEN
+.if CLONE = CLONE_CD6809
+    CLR DCTRK
+    CLR DCOPC                       ; restore to track 0
+.else
     LDA #0                          ; restore to track 0
     STA DCOPC
+.endif
 .if VERSION = 11
     CLR DCTRK
 .endif
@@ -3745,9 +3860,15 @@ DSKCON_TRY:
     ORA #$10                        ; write precompensation from track 22
 DSKCON_SELECT:
     TFR A,B
+.if CLONE = CLONE_CD6809
+    ORA #$08                        ; the motor on
+    JSR ADOS_SELECT
+    STA DRGRAM
+.else
     ORA #$08                        ; the motor on
     STA DRGRAM
     STA DSKREG
+.endif
     BITB #$08
     BNE DSKCON_READY                ; it was on already
     JSR DELAY                       ; else give it a second to come up to speed
@@ -3783,7 +3904,11 @@ DSKREST:
     LDB DCDRV
     CLR B,X
     LDA #$03                        ; restore
+.if CLONE = CLONE_CD6809
+    JSR ADOS_SEEK_DRIVE
+.else
     STA FDCREG
+.endif
     EXG A,A
     EXG A,A
     BSR FDCWAIT
@@ -3840,14 +3965,22 @@ DSKWRITE:
     LDB DCDRV
     ABX
     LDB ,X
+.if CLONE = CLONE_CD6809
+    JSR ADOS_HEAD
+.else
     STB FDCREG+1                    ; the track the head is on
+.endif
     CMPB DCTRK
     BEQ DSKRW_SECTOR
     LDA DCTRK
     STA FDCREG+3
     STA ,X
     LDA #$17                        ; seek, and check the track
+.if CLONE = CLONE_CD6809
+    JSR ADOS_SEEK
+.else
     STA FDCREG
+.endif
     EXG A,A
     EXG A,A
     BSR FDCWAIT
@@ -3951,6 +4084,8 @@ DIRQSV_EB:
 
 .if CLONE = CLONE_CP400
 .include "Cp450.asm"
+.elseif CLONE = CLONE_CD6809
+.include "Ados.asm"
 .else
 ; Unused: in 1.1 to $DF00, where DOS's routine is, and in 1.0 to the end. These are the bytes the ROM holds.
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00

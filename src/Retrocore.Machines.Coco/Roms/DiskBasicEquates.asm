@@ -18,8 +18,13 @@ SECMAX = 18
 ;; The bytes in a track.
 TRKLEN = SECMAX*SECLEN
 
-;; The tracks on a disk, 0 to 34. Track 17 holds the directory; the rest hold two granules each.
+;; The tracks on a disk, 0 to 34, or 0 to 39 in the CD-6809's. Track 17 holds the directory; the rest hold two granules
+;; each.
+.if CLONE = CLONE_CD6809
+TRKMAX = 40
+.else
 TRKMAX = 35
+.endif
 
 ;; The bytes in a directory entry, eight to a sector.
 DIRLEN = 32
@@ -346,6 +351,15 @@ TK_DSKI = $DF                       ;; DSKI$
 TK_DSKO = $E0                       ;; DSKO$
 TK_DOS = $E1                        ;; DOS, in 1.1
 TK_SO08 = $E2                       ;; SO08, in the CP 450's
+TK_AUTO = $E2                       ;; AUTO, in ADOS, the CD-6809's
+TK_RAM = $E3                        ;; RAM, in ADOS
+TK_ROM = $E4                        ;; ROM, in ADOS
+TK_CAT = $E5                        ;; CAT, in ADOS
+TK_SCAN = $E6                       ;; SCAN, in ADOS
+TK_DISABLE = $E7                    ;; DISABLE, in ADOS
+TK_MON = $E8                        ;; MON, in ADOS
+TK_PRT = $E9                        ;; PRT, in ADOS
+TK_PEEP = $EA                       ;; PEEP, in ADOS
 
 ; Function tokens: $FF, then Disk BASIC's functions follow Extended BASIC's, from $A2.
 TK_CVN = $A2                        ;; CVN

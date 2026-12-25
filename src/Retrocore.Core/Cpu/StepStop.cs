@@ -36,7 +36,7 @@ public enum StepStop : byte
 
     /// <summary>
     ///  The processor waits for an interrupt (<see cref="ProcessorExecutionStatus.Waiting"/>) and nothing in the
-    ///  inputs wakes it.
+    ///  inputs wakes it. The 8086 also reports it while RESET holds it.
     /// </summary>
     Waiting,
 

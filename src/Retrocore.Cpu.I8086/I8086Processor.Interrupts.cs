@@ -10,6 +10,9 @@ public sealed partial class I8086Processor<TBus>
     private const int InterruptPushSegment = 6;
     private const int InterruptJump = 7;
 
+    // The step that leads to reading the vector.
+    private const int InterruptEntry = 9;
+
     // Samples the input lines at the end of a clock, so the next one acts on them.
     private void SampleSignals()
     {
@@ -78,7 +81,7 @@ public sealed partial class I8086Processor<TBus>
     private void BeginInterrupt(int type)
     {
         _state.TemporaryA = (ushort)type;
-        Enter(I8086Phase.Interrupt, 0, 6);
+        Enter(I8086Phase.Interrupt, InterruptEntry, 4);
         BeginTaking();
     }
 
@@ -90,11 +93,11 @@ public sealed partial class I8086Processor<TBus>
         ClearPrefixes();
     }
 
-    // Reads the vector in this clock.
+    // Interrupts from within an instruction.
     private void StartInterrupt(int type)
     {
         _state.TemporaryA = (ushort)type;
-        Enter(I8086Phase.Interrupt, 0, 1);
+        Enter(I8086Phase.Interrupt, InterruptEntry, 1);
         Interrupt();
     }
 
@@ -104,6 +107,19 @@ public sealed partial class I8086Processor<TBus>
     {
         switch (_state.Step)
         {
+            case InterruptEntry:
+                // The 8086 that was captured stops prefetching and waits for the bus before it reads the vector. The 8088
+                // does neither.
+                if (!_wide)
+                {
+                    GoTo(0, 2);
+                }
+                else if (TrySuspend())
+                {
+                    GoTo(0, 3);
+                }
+
+                return;
             case 0:
                 ReadVector(_state.TemporaryA * 4);
                 return;
@@ -153,21 +169,32 @@ public sealed partial class I8086Processor<TBus>
 
     private void Acknowledge()
     {
+        const int First = 1;
+        const int Between = 2;
+        const int Second = 3;
+        const int Acknowledged = 4;
+
         switch (_state.Step)
         {
-            case 0:
-                Next(1);
-                return;
-            case 1:
-                // The two acknowledge cycles follow each other as a word's halves do. The type comes with the second.
+            case First:
                 _state.Locked = true;
                 TrySuspend();
-                Request(I8086BusCycle.InterruptAcknowledge, CS, 0, word: true, 0);
+
+                // The 8088's two acknowledge cycles follow each other as a word's halves do; the 8086's stand apart.
+                Request(I8086BusCycle.InterruptAcknowledge, CS, 0, word: !_wide, 0);
+                if (!_wide) { _state.Step = Acknowledged; }
+                return;
+            case Second:
+                Request(I8086BusCycle.InterruptAcknowledge, CS, 0, word: false, 0);
+                return;
+            case 0 or Between:
+                Next(1);
                 return;
             default:
+                // The type comes with the second.
                 _state.Locked = false;
-                _state.TemporaryA = (ushort)(_state.Operand >> 8);
-                Enter(I8086Phase.Interrupt, 0, 5);
+                _state.TemporaryA = _wide ? (byte)_state.Operand : (ushort)(_state.Operand >> 8);
+                Enter(I8086Phase.Interrupt, 0, _wide ? 3 : 5);
                 return;
         }
     }
@@ -179,7 +206,7 @@ public sealed partial class I8086Processor<TBus>
             case 0xCC:
                 if (_state.Step == 0)
                 {
-                    Next(7);
+                    Next(5);
                     return;
                 }
 
@@ -194,7 +221,7 @@ public sealed partial class I8086Processor<TBus>
                         return;
                     }
 
-                    Next(8);
+                    Next(6);
                     return;
                 }
 
@@ -209,48 +236,29 @@ public sealed partial class I8086Processor<TBus>
 
                 if (!TryTakeImmediate(word: false, out int type)) { return; }
                 _state.TemporaryB = (ushort)type;
-                GoTo(2, 4);
+                GoTo(2, _wide ? 3 : 2);
                 return;
         }
     }
 
     private void Halt()
     {
-        const int Commit = 1;
+        AnnounceHalt(halted: false);
+        _state.Phase = I8086Phase.Halted;
+    }
+
+    private void Halted()
+    {
         const int Wake = 2;
 
-        if (_state.Phase == I8086Phase.Halted && _state.Step == Wake)
+        if (_state.Step == Wake)
         {
             _state.Resuming = 2;
             AcceptInterruptRequest(1);
             return;
         }
 
-        // Says so on the bus once it is free. An interrupt that comes before that keeps it from being said.
-        bool halting = _state.Phase == I8086Phase.Halted;
-        if (_state.Step == 0)
-        {
-            if (halting)
-            {
-                _state.Suspended = true;
-                if (_state.NextCycle == I8086BusCycle.Fetch && _state.NextDelay > 1)
-                {
-                    _state.NextCycle = I8086BusCycle.None;
-                }
-            }
-
-            if (_state.BusState is I8086BusState.Idle or I8086BusState.T4
-                && !(_state.NextCycle == I8086BusCycle.Fetch && _state.NextDelay <= (halting ? 1 : 2)))
-            {
-                _state.Suspended = true;
-                _state.NextCycle = I8086BusCycle.Halt;
-                _state.NextDelay = 2;
-                _state.Step = Commit;
-            }
-        }
-
-        _state.Phase = I8086Phase.Halted;
-        if (!halting) { return; }
+        if (_state.Step == 0) { AnnounceHalt(halted: true); }
         if (_state.PendingNmi || (_state.PendingTrap && !InterruptReady()))
         {
             _state.Resuming = 2;
@@ -260,6 +268,26 @@ public sealed partial class I8086Processor<TBus>
         {
             _state.Step = Wake;
         }
+    }
+
+    // Stops prefetching and says so on the bus once it is free. An interrupt that comes before that keeps it from being
+    // said. In its first clock HLT does not yet stop a prefetch that would begin two clocks later.
+    private void AnnounceHalt(bool halted)
+    {
+        const int Announced = 1;
+
+        bool fetches = _state.NextCycle == I8086BusCycle.Fetch && _state.NextDelay <= (halted ? 1 : 2);
+        if (halted)
+        {
+            _state.Suspended = true;
+            if (!fetches) { _state.NextCycle = I8086BusCycle.None; }
+        }
+
+        if (fetches || _state.BusState is not (I8086BusState.Idle or I8086BusState.T4)) { return; }
+        _state.Suspended = true;
+        _state.NextCycle = I8086BusCycle.Halt;
+        _state.NextDelay = 2;
+        _state.Step = Announced;
     }
 
     // Looks at TEST every five clocks, and for an interrupt between those. An interrupt returns to the instruction, but

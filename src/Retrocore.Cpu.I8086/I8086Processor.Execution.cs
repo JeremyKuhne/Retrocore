@@ -52,7 +52,7 @@ public sealed partial class I8086Processor<TBus>
                 Acknowledge();
                 return;
             case I8086Phase.Halted:
-                Halt();
+                Halted();
                 return;
         }
     }

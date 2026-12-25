@@ -141,7 +141,7 @@ public sealed partial class I8086Processor<TBus>
             return;
         }
 
-        Store(word, result, clocks, clocks == 1 ? 2 : 4);
+        Store(word, result, clocks, clocks == 1 ? 3 : 4);
     }
 
     // DAA, DAS, AAA and AAS. Intel leaves OF undefined for all four, and SF, ZF and PF for the last two; the chip sets

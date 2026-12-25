@@ -128,7 +128,7 @@ internal struct I8086ExecutionState
     internal bool Suspended;
 
     /// <summary>
-    ///  The clocks before prefetching goes on after HLT.
+    ///  Two in the clock HLT ends in, and one until prefetching goes on after it.
     /// </summary>
     internal byte Resuming;
 

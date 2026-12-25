@@ -87,7 +87,7 @@ public sealed partial class I8086Processor<TBus>
         if (!TryDivide(dividend, divisor, bits, out uint quotient, out uint remainder, out I8086Flags flags, ref clocks))
         {
             SetArithmeticFlags(flags);
-            GoTo(1, signed ? 25 + (dividendNegative ? 4 : 0) - (divisorNegative ? 1 : 0) - memory : 15 - memory);
+            GoTo(1, signed ? 23 + (dividendNegative ? 4 : 0) - (divisorNegative ? 1 : 0) - memory : 13 - memory);
             return;
         }
 
@@ -96,7 +96,7 @@ public sealed partial class I8086Processor<TBus>
             if (quotient >= sign)
             {
                 SetArithmeticFlags(flags);
-                GoTo(1, clocks - 4 - memory);
+                GoTo(1, clocks - 6 - memory);
                 return;
             }
 
@@ -182,7 +182,7 @@ public sealed partial class I8086Processor<TBus>
         if (!TryDivide(GetByte(0), (uint)divisor, 8, out uint quotient, out uint remainder, out _, ref clocks))
         {
             SetArithmeticFlags(FlagsOf(0, word: false));
-            GoTo(3, 12);
+            GoTo(3, 10);
             return;
         }
 

@@ -54,8 +54,8 @@ public sealed partial class I8086Processor<TBus>
     // Whether T4 follows this T3 or Tw.
     private bool IsLastDataClock => _state.WaitClocks == 0 && (_state.SampledSignals & I8086Signals.NotReady) == 0;
 
-    // Chooses the next bus cycle, once the execution unit has had its clock. The execution unit goes first; a prefetch
-    // it overtakes after that was chosen costs it two clocks.
+    // Chooses the next bus cycle, once the execution unit has had its clock. The execution unit goes first, and a
+    // prefetch it overtakes can cost it a clock.
     private void ScheduleBus()
     {
         // Prefetching goes on a clock after the processor stops halting, but a last T3 or Tw has decided by then.
@@ -108,7 +108,8 @@ public sealed partial class I8086Processor<TBus>
                 bool overtakes = _state.NextCycle == I8086BusCycle.Fetch && _state.NextDelay == 2;
                 bool overtakesResuming = resuming
                     && _state.BusState == I8086BusState.Idle
-                    && HasQueueRoom(_state.IdleClocks == 1 ? 1 : 0);
+                    && HasQueueRoom(0)
+                    && !(_state.IdleClocks == 1 && _state.QueueCount >= 3);
 
                 _state.NextCycle = _state.Request;
                 _state.NextDelay = (byte)(overtakes || overtakesResuming ? 4 : 3);
@@ -119,10 +120,10 @@ public sealed partial class I8086Processor<TBus>
 
         if (_state.NextCycle == I8086BusCycle.None && HasFetchRoom(0))
         {
-            // After a prefetch that leaves the 8088's queue one byte short of full, the next waits a clock more.
+            // After a prefetch that leaves three bytes or more in the queue, the next waits a clock more.
             bool nearlyFull = _state.BusState == I8086BusState.T4
                 && _state.Cycle == I8086BusCycle.Fetch
-                && !HasFetchRoom(1);
+                && _state.QueueCount >= 3;
 
             _state.NextCycle = I8086BusCycle.Fetch;
             _state.NextDelay = (byte)(nearlyFull ? 4 : 3);

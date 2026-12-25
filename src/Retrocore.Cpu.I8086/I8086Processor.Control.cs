@@ -125,24 +125,19 @@ public sealed partial class I8086Processor<TBus>
             case 2:
                 if (!TryTake(out byte high)) { return; }
                 _state.TemporaryB |= (ushort)(high << 8);
+                Next((opcode & 2) == 0 ? 1 : 2);
+                return;
+            case 3:
                 if ((opcode & 2) == 0)
                 {
                     Read(DataSegment, _state.TemporaryB, word);
-                }
-                else
-                {
-                    Next(3);
-                }
-
-                return;
-            default:
-                if ((opcode & 2) != 0)
-                {
-                    Write(DataSegment, _state.TemporaryB, word, _state.Registers[AX]);
-                    _state.Phase = I8086Phase.FirstByte;
                     return;
                 }
 
+                Write(DataSegment, _state.TemporaryB, word, _state.Registers[AX]);
+                _state.Phase = I8086Phase.FirstByte;
+                return;
+            default:
                 SetRegister(AX, word, _state.Operand);
                 Finish(0);
                 return;
@@ -410,6 +405,12 @@ public sealed partial class I8086Processor<TBus>
             return;
         }
 
+        if (_state.Step == 5)
+        {
+            Next(1);
+            return;
+        }
+
         if (TrySuspend()) { Enter(I8086Phase.Interrupt, InterruptPushSegment, 3); }
     }
 
@@ -455,7 +456,7 @@ public sealed partial class I8086Processor<TBus>
             default:
                 if (_state.Step == 0)
                 {
-                    Next(4);
+                    Next(_state.HasMemory ? 4 : 5);
                     return;
                 }
 
@@ -501,7 +502,7 @@ public sealed partial class I8086Processor<TBus>
         switch (_state.Step)
         {
             case 0:
-                    Next(2);
+                Next(_state.HasMemory ? 2 : 3);
                 return;
             case 1:
                 Read((int)_state.OperandSegment, _state.OperandOffset + 2, word, 1);
@@ -519,7 +520,7 @@ public sealed partial class I8086Processor<TBus>
         switch (_state.Step)
         {
             case 0:
-                    Next(2);
+                Next(_state.HasMemory ? 2 : 3);
                 return;
             case 1:
                 if (TrySuspend()) { Next(1); }

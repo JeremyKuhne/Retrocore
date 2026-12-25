@@ -9,7 +9,7 @@ using Retrocore.Media.Altair;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Altair's disk systems from boot to dismount, compared with SIMH: each of MITS's Disk BASICs saves a program and
+///  The Altair's disk systems from the boot on, compared with SIMH: each of MITS's Disk BASICs saves a program and
 ///  loads it back, Altair DOS edits a file, CP/M copies a file and erases another, and BASIC works two drives.
 /// </summary>
 /// <remarks>
@@ -68,12 +68,12 @@ public sealed class AltairDiskSessionTests
         AltairMachine machine = Booted(image);
         Enter(machine, "");
 
-        // Every version but 4.0 asks which line printer there is: C, O or Q.
+        // Every version but 4.0 asks which line printer there is, and takes O.
         if (image != "disk-basic-4.0.dsk") { Enter(machine, "O"); }
         Enter(machine, "", "", "");
         Screen(machine).Should().Contain(version).And.Contain(free);
 
-        Enter(machine, "MOUNT 0", "10 FOR I=1 TO 5", "20 PRINT I;I*I", "30 NEXT", "SAVE \"SQUARES\"", "NEW");
+        Enter(machine, "MOUNT 0", "FILES", "10 FOR I=1 TO 5", "20 PRINT I;I*I", "30 NEXT", "SAVE \"SQUARES\"", "NEW");
         Enter(machine, "LOAD \"SQUARES\"", "RUN");
         Screen(machine).Should().EndWith("LOAD \"SQUARES\"\nOK\nRUN\n 1  1\n 2  4\n 3  9\n 4  16\n 5  25\nOK");
         Enter(machine, "FILES", "UNLOAD 0");
@@ -93,7 +93,8 @@ public sealed class AltairDiskSessionTests
         AltairDiskDrive drive = Drives(machine)[1];
         drive.Insert(AltairDisk.Load(second), "disk-basic-4.1.dsk", AltairDiskCodec.Name);
         Enter(machine, "", "O", "1", "2", "");
-        Enter(machine, "MOUNT 0,1", "10 PRINT \"HELLO\"", "SAVE \"GREET\",1", "NEW", "LOAD \"GREET\",1", "RUN");
+        Enter(machine, "MOUNT 0,1", "FILES 1", "10 PRINT \"HELLO\"", "SAVE \"GREET\",1", "NEW");
+        Enter(machine, "LOAD \"GREET\",1", "RUN");
         Screen(machine).Should().EndWith("RUN\nHELLO\nOK");
         Enter(machine, "SAVE \"GREET\",0", "FILES", "FILES 1", "UNLOAD 0,1");
         EndsWith(
@@ -160,7 +161,7 @@ public sealed class AltairDiskSessionTests
     ///  Each CP/M 2.2 boots, copies a file with PIP and erases another, as on SIMH.
     /// </summary>
     /// <param name="image">The disk image's file name.</param>
-    /// <param name="banner">Its first sign-on line.</param>
+    /// <param name="banner">The start of its sign-on.</param>
     /// <param name="left">The room STAT shows on the disk after the copy.</param>
     /// <param name="digest">The SHA-256 of the disk afterwards on SIMH.</param>
     [TestMethod]
@@ -214,7 +215,7 @@ public sealed class AltairDiskSessionTests
     private static IReadOnlyList<AltairDiskDrive> Drives(AltairMachine machine) =>
         (machine.Bus.Disk ?? throw new InvalidOperationException("The 88-DCDD is missing.")).Drives;
 
-    // Types lines as a fast typist would, a key each 50 ms, since Altair DOS loses keys that come faster, and
+    // Types lines as a fast typist would, a key each 50 ms, since Altair DOS loses keys that come at once, and
     // runs until each has had its effect.
     private static void Enter(AltairMachine machine, params ReadOnlySpan<string> lines)
     {

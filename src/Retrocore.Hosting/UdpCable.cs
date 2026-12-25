@@ -56,8 +56,8 @@ internal abstract class UdpCable<TPacket> : DisposableBase
     ///  <para>
     ///   Windows Firewall asks about a program that listens at every address, whatever it hears there, but not
     ///   about one that listens at the loopback address. Only Windows gives a socket at that address a multicast
-    ///   group's datagrams, so elsewhere it is every address, and joining the group on the loopback interface keeps
-    ///   the network out.
+    ///   group's datagrams, so elsewhere it is every address, and the cable joins the group on the loopback
+    ///   interface alone.
     ///  </para>
     /// </remarks>
     internal static IPAddress ComputerAddress { get; } =

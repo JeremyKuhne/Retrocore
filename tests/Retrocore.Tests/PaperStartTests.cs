@@ -61,6 +61,7 @@ public class PaperStartTests
         sheets.Should().AllSatisfy(sheet =>
         {
             sheet.Strikes.Should().NotBeEmpty();
+            PaperFormat format = sheet.Format;
             int top = sheet.Strikes.Min(strike => strike.Row);
             if (id == "centronics779")
             {
@@ -68,7 +69,10 @@ public class PaperStartTests
             }
             else
             {
-                top.Should().BeNegative("the top pin is above the perforation");
+                // The eighth pin, or the last of a head that has seven, is within half a step of the perforation.
+                int pins = id is "mps801" or "mps803" or "dmp100" or "ml80" ? 7 : 8;
+                int step = format.RowsPerInch / format.StepsPerInch;
+                (top + ((pins - 1) * format.PinRows)).Should().BeInRange(-step / 2, step / 2);
             }
         });
     }
@@ -232,6 +236,24 @@ public class PaperStartTests
         paper.Strike(0, 0x01);
         paper.FeedToNextSheet();
         paper.Position.Should().Be((2 * format.SheetSteps) + (format.StepsPerInch / 2));
+    }
+
+    /// <summary>
+    ///  A text file has the blank lines that a program leaves at the top of a page itself.
+    /// </summary>
+    [TestMethod]
+    public void ATextFileKeepsTheProgramsOwnMargin()
+    {
+        foreach (bool atPerforation in (bool[])[false, true])
+        {
+            byte[] text = PrinterJob.Convert("\r\r\r\r\r\rA\r"u8, "txt", PrinterModel.Find("jx80")!.Fonts, keepsLines: true, takeSheet =>
+            {
+                IPagePrinter printer = FxPrinter.Create(FxPrinterModel.Jx80, feedsAfterReturn: true, takeSheet);
+                printer.StartsAtPerforation = atPerforation;
+                return printer;
+            });
+            System.Text.Encoding.UTF8.GetString(text).Should().StartWith("\n\n\n\n\n\nA\n");
+        }
     }
 
     /// <summary>

@@ -63,7 +63,7 @@ ImageWriter II), so a program that prints 60 lines and a form feed has them in t
 the margin at the top themselves, and want the head at the perforation: The Print Shop does, and its pages run onto a
 second sheet otherwise. `printerPaper` set to `perforation`, **Pages start** among Retrocore Desktop's settings, or
 **Start pages at the perforation** on a Grappler+'s row, has pages start there. The last
-pin of a byte's eight is then at the perforation, or as near above it as the paper's steps allow, where The Print Shop's own
+pin of a byte's eight is then at the perforation, or as near it as the paper's steps allow, where The Print Shop's own
 **Test Paper Position** wants it, so its pages have even margins; a line of text printed there is cut off by the sheet's edge.
 Paper at the start of a sheet that nothing is on moves at once. Anywhere else it stays, and **Form Feed** takes it to the new
 start.

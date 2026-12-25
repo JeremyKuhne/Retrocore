@@ -48,8 +48,11 @@ public sealed class PrinterPaper
         _takeSheet = takeSheet;
         _rowsPerStep = format.RowsPerInch / format.StepsPerInch;
         _margin = _start = position;
-        _pinsAbove = (Math.Min(pins, 8) - 1) * format.PinRows / _rowsPerStep;
         _strikeRows = ((pins - 1) * format.PinRows) + format.Dot.Count;
+
+        // A printer that only moves its paper by whole lines would have the first one above the sheet.
+        int above = (Math.Min(pins, 8) - 1) * format.PinRows;
+        _pinsAbove = _rowsPerStep < _strikeRows ? (above + (_rowsPerStep / 2)) / _rowsPerStep : 0;
         Position = position;
     }
 
@@ -100,10 +103,10 @@ public sealed class PrinterPaper
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The pin at the perforation, to the nearest step above it, is the last of the eight that a byte of graphics strikes, or the
-    ///   head's last when it has fewer, so the top one is above it. The
-    ///   Print Shop's manual (Test Paper Position) has the paper set so that the line of dots it prints runs over the
-    ///   perforation, and it prints that line with this pin. Its pages then have even margins.
+    ///   At the perforation, to the nearest of the paper's steps, is the last of the eight pins that a byte of graphics
+    ///   strikes, or the last of a head that has fewer, so the top one is above it. The Print Shop's manual (Test Paper
+    ///   Position) has the paper set so that the line of dots it prints runs over the perforation, and it prints that line
+    ///   with this pin. Its pages then have even margins.
     ///  </para>
     ///  <para>
     ///   A printer that only moves its paper by whole lines, as the Centronics 779 does, has no graphics, and keeps its top
@@ -133,6 +136,9 @@ public sealed class PrinterPaper
 
     // The grid's row that the head's top pin is at.
     private long TopPinRow => (Position - (StartsAtPerforation ? _pinsAbove : 0)) * _rowsPerStep;
+
+    // The grid's row that the head's top pin is at, on a sheet, for its first line.
+    private int FirstRow => StartsAtPerforation ? -_pinsAbove * _rowsPerStep : _format.FirstRow;
 
     // The sheet that the head is at, or the first that is there when the paper was moved back past it.
     private long SheetAtHead => Math.Max(_tornOff, Position / _format.SheetSteps);
@@ -264,7 +270,7 @@ public sealed class PrinterPaper
     {
         if (!_sheets.TryGetValue(number, out PrintedSheet? sheet))
         {
-            sheet = new(_format);
+            sheet = new(_format) { FirstRow = FirstRow };
             _sheets.Add(number, sheet);
         }
 

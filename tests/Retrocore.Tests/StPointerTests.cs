@@ -55,6 +55,28 @@ public sealed class StPointerTests
         Follow(machine, "1.04", place: 0x2882, seconds: 8, dot: (2, 2), origin: (96, 76), last: (319, 199));
     }
 
+    /// <summary>
+    ///  A program that keeps something else where TOS has its pointer gets the host's movements alone.
+    /// </summary>
+    [TestMethod]
+    public void WhatIsNoPlaceOnTheScreenIsNotFollowed()
+    {
+        string folder = StDebugTargetTests.RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(new() { ["romDirectory"] = folder, ["controllers"] = false });
+            StMachine machine = target.Machine;
+            machine.RunTo(StMachine.ClocksPerSecond);
+            machine.Bus.TryPoke(0x2882, 0x4E).Should().BeTrue();
+            target.Requests["atarist/mouse"](new() { ["dx"] = 6, ["dy"] = 2, ["x"] = 400, ["y"] = 300 });
+            (machine.Bus.Keyboard.PendingRight, machine.Bus.Keyboard.PendingDown).Should().Be((3, 1));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     private static void Follow(
         StMachine machine,
         string version,
@@ -79,6 +101,23 @@ public sealed class StPointerTests
         Settle(last.X, last.Y);
         To(-500, -500);
         Settle(x: 0, y: 0);
+
+        // It turns back at an edge before TOS's pointer got there.
+        To(100, 100);
+        Settle(100, 100);
+        To(100, 0);
+        Wait(milliseconds: 50);
+        To(100, 50);
+        Wait(milliseconds: 300);
+        Pointer().Y.Should().BeInRange(48, 52);
+
+        // It goes away and back at once, and comes in elsewhere.
+        Settle(100, 100);
+        Wait(milliseconds: 100);
+        To(150, 100);
+        Wait(milliseconds: 60);
+        To(100, 100);
+        Settle(x: 40, y: 60);
 
         // Back and forth, which drops a step at each turn.
         for (int move = 0; move < 40; move++)

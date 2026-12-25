@@ -57,8 +57,14 @@ public sealed class StKeyboard
     // The cycles a typed key is held for, and after it until the next.
     private const int HoldCycles = 40_000;
 
-    // The cycles between two steps of the mouse. The firmware counts all but a turn's first at 900, and misses some at 800.
+    // The cycles between two steps of the mouse. Measured with TOS 1.02 and 1.04, the
+    // firmware counts all but a turn's first at 900, and misses some at 800.
     private const int CyclesPerStep = 1_000;
+
+    /// <summary>
+    ///  The mouse's steps in a second.
+    /// </summary>
+    public const int MouseStepsPerSecond = CyclesPerSecond / CyclesPerStep;
 
     // The firmware's scan codes, by column and row, 0 where it has no key.
     private static readonly byte[] s_codes =

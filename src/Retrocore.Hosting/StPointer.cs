@@ -22,11 +22,13 @@ namespace Retrocore.Hosting;
 /// <param name="tos">The version of TOS in its ROM, such as <c>1.04</c>.</param>
 internal sealed class StPointer(StMachine machine, string tos)
 {
-    // How long after its last step the mouse's report has surely reached TOS: its three bytes take 4 ms at 7812.5 baud,
-    // and the firmware and TOS a little more.
-    private const ulong SettleClocks = StMachine.ClocksPerSecond / 25;
+    // How long after its last step the mouse is taken as still, 40 ms: its report's three bytes alone take 4 ms at 7812.5
+    // baud, and the firmware and TOS have to get to them.
+    private const long SettleClocks = (long)StMachine.ClocksPerSecond / 25;
 
-    // The fewest steps that a pointer which follows the mouse is sure to have moved for, as the firmware can drop one
+    private const long StepClocks = (long)StMachine.ClocksPerSecond / StKeyboard.MouseStepsPerSecond;
+
+    // How far a pointer that follows the mouse is sure to have moved from where it was, as the firmware can drop a step
     // when a wheel turns back.
     private const int SureSteps = 4;
 
@@ -48,8 +50,7 @@ internal sealed class StPointer(StMachine machine, string tos)
     // Where the pointer goes once the mouse has moved all its steps, and where TOS last had it.
     private (int X, int Y) _aim;
     private (int X, int Y) _seen;
-    private int _steps;
-    private ulong _lastMove;
+    private long _lastStep;
     private bool _follows = true;
 
     /// <summary>
@@ -64,47 +65,54 @@ internal sealed class StPointer(StMachine machine, string tos)
         steps = default;
         if (_place == 0) { return false; }
         StKeyboard keyboard = machine.Bus.Keyboard;
-        if ((keyboard.PendingRight | keyboard.PendingDown) != 0) { _lastMove = machine.Clock; }
-        else if (machine.Clock - _lastMove >= SettleClocks)
+        (int width, int height) = Screen;
+        (int right, int down) = (keyboard.PendingRight, keyboard.PendingDown);
+        if ((right | down) == 0 && (long)machine.Clock - _lastStep >= SettleClocks)
         {
             (int X, int Y) now = (Word(_place), Word(_place + 2));
-            if (now != _seen) { _follows = true; }
-            else if (_steps >= SureSteps) { _follows = false; }
+
+            // A program that takes the mouse can also keep something else there.
+            if (now.X < 0 || now.X >= width || now.Y < 0 || now.Y >= height) { _follows = false; }
+            else if (now != _seen) { _follows = true; }
+            else if (Away(now) >= SureSteps) { _follows = false; }
             _seen = now;
             _aim = now;
-            _steps = 0;
         }
 
-        (int width, int height) = Screen;
         x = Math.Clamp(x, 0, width - 1);
         y = Math.Clamp(y, 0, height - 1);
-        steps = (Steps(_aim.X, x, width - 1), Steps(_aim.Y, y, height - 1));
+        steps = (Steps(_aim.X, x, width - 1, right), Steps(_aim.Y, y, height - 1, down));
         return _follows;
     }
 
     /// <summary>
-    ///  Notes steps the mouse was given.
+    ///  Notes steps the mouse is about to be given.
     /// </summary>
     /// <param name="right">The steps right.</param>
     /// <param name="down">The steps down.</param>
     internal void Moved(int right, int down)
     {
         if ((right | down) == 0) { return; }
+        StKeyboard keyboard = machine.Bus.Keyboard;
         (int width, int height) = Screen;
-        (int X, int Y) aim = (Math.Clamp(_aim.X + right, 0, width - 1), Math.Clamp(_aim.Y + down, 0, height - 1));
-
-        // Steps into the screen's edge move nothing.
-        _steps += Math.Abs(aim.X - _aim.X) + Math.Abs(aim.Y - _aim.Y);
-        _aim = aim;
-        _lastMove = machine.Clock;
+        _aim = (Math.Clamp(_aim.X + right, 0, width - 1), Math.Clamp(_aim.Y + down, 0, height - 1));
+        int left = Math.Max(Math.Abs(keyboard.PendingRight + right), Math.Abs(keyboard.PendingDown + down));
+        _lastStep = (long)machine.Clock + (left * StepClocks);
     }
 
-    private static int Steps(int from, int to, int last)
+    // The steps from the aim to a place along one axis, past it at an edge. Those past the edge that the mouse still has to
+    // move as the pointer leaves it again are taken back, as they would be missing from the way.
+    private static int Steps(int from, int to, int last, int pending)
     {
         if (to == from) { return 0; }
-        if (to == 0) { return -from - EdgeSteps; }
-        return to == last ? to - from + EdgeSteps : to - from;
+        int steps = to - from;
+        if (from == 0) { steps += Math.Clamp(-pending, 0, EdgeSteps); }
+        else if (from == last) { steps -= Math.Clamp(pending, 0, EdgeSteps); }
+        if (to == 0) { return steps - EdgeSteps; }
+        return to == last ? steps + EdgeSteps : steps;
     }
+
+    private int Away((int X, int Y) now) => Math.Max(Math.Abs(_aim.X - now.X), Math.Abs(_aim.Y - now.Y));
 
     private (int Width, int Height) Screen => machine.Bus.Shifter.Resolution switch
     {

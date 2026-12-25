@@ -229,6 +229,10 @@ the Classic, [`SeRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/SeRom.asm), 
 68000's code. The Classic's source leaves out the disk in its ROM, and with Apple's own ROM the debugger
 shows it all the same.
 
+Apple's driver for SCSI hard disks, version 7.3.5, is a source as well,
+[`ScsiDriver.asm`](../src/Retrocore.Machines.Macintosh/Roms/ScsiDriver.asm) ([its log](conversions/MacScsiDriver.md)).
+It is on the disk, not in the ROM, and gives the system a drive for each of the disk's partitions with a file system.
+
 ## What is not modeled
 
 - The two serial ports send to a file or [a terminal](../extension/README.md) and take what the host sends, and their

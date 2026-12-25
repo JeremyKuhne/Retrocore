@@ -87,7 +87,7 @@ public static class ImageConverter
         // A floppy disk's .image is a DiskCopy image, and a ProFile's is not.
         string name = Normalize(format) is "IMAGE" && reading.Format is not (MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy)
             ? "DC42"
-            : Normalize(format);
+            : Normalize(format) is "IMA" ? PcDiskFormat.Name : Normalize(format);
 
         ConversionTarget target = targets.FirstOrDefault(target => string.Equals(target.Format, name, StringComparison.OrdinalIgnoreCase))
             ?? targets.FirstOrDefault(target => string.Equals(target.Extension, name, StringComparison.OrdinalIgnoreCase))
@@ -148,6 +148,7 @@ public static class ImageConverter
             "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, [], RestNote(image, KayproLength(image))).Where(target => target.Format != "IMG")],
             MediaRecognizer.Ibm3740Sectors => [.. Floppy(Ibm3740Format.Read(image), []).Where(target => target.Format != "IMG")],
             StDiskFormat.Name when StDiskFormat.IsImage(image) => Floppy(StDiskFormat.Read(image), []),
+            PcDiskFormat.Name when PcDiskFormat.IsImage(image) => Floppy(PcDiskFormat.Read(image), []),
             AdfsDiskFormat.Name or AdfsDiskFormat.InterleavedName when reading.Volumes.Count != 0 =>
                 Floppy(
                     AdfsDiskFormat.Read(image, reading.Format),
@@ -248,6 +249,11 @@ public static class ImageConverter
     // An image in which no file system reads, such as a game's own disk, by its size and extension.
     private static IReadOnlyList<ConversionTarget> Unread(byte[] image, string kind, string format)
     {
+        if (PcDiskFormat.IsPcExtension(kind) && PcDiskFormat.IsImage(image))
+        {
+            return Floppy(PcDiskFormat.Read(image), []);
+        }
+
         // An Adam's .dsk has 160K too, with nothing to tell the two apart.
         bool adam = kind == "DSK" && image.Length == AdamDiskFormat.SingleSidedLength;
         bool diskII = !adam && image.Length % AppleTrack == 0 && image.Length / AppleTrack is >= 35 and <= 40;
@@ -599,7 +605,11 @@ public static class ImageConverter
 
         if (sectors.Any(sector => sector.DoubleDensity && sector.Data.Length == 512))
         {
-            targets.Add(new("IMG", "img", () => Encode("IMG")));
+            // A Kaypro's image has the extension too, whose sectors have other numbers.
+            targets.Add(PcDiskFormat.HasTracks(disk)
+                ? new(PcDiskFormat.Name, "img", () => Encode(PcDiskFormat.Name))
+                : new("IMG", "img", () => Encode("IMG")));
+
             targets.Add(new(StDiskFormat.Name, "st", () => Encode(StDiskFormat.Name)));
             targets.Add(new(MsaFormat.Name, "msa", () => Encode(MsaFormat.Name)));
         }

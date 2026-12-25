@@ -354,15 +354,23 @@ public sealed class CocoRomSourceTests
     }
 
     /// <summary>
-    ///  The CP 450's Disk BASIC builds byte-identically from <c>DiskBasic.asm</c> and <c>Cp450.asm</c>.
+    ///  A clone maker's own Disk BASIC builds byte-identically from <c>DiskBasic.asm</c>, the CP 450's with
+    ///  <c>Cp450.asm</c> and the CD-6809's with <c>Ados.asm</c>, and with its dump compares byte for byte.
     /// </summary>
+    /// <param name="model">The clone.</param>
+    /// <param name="version">The version of Tandy's that it was made from.</param>
+    /// <param name="expectedHash">The SHA-256 of the 8K ROM.</param>
     [TestMethod]
-    public void Cp450DiskBasicMatchesTheRom()
+    [DataRow(CocoModel.Cp400, 11, "B4D7F1E07AF8D348BACAB4F9744CC62106517273F390A11935FC9C992A924C9D")]
+    [DataRow(CocoModel.Cd6809, 10, "E4DB2B2DCE7E1B7B002EA12A6AA328563DE2FBC9DC887989A97A7FE58543F8ED")]
+    public void CloneDiskBasicMatchesTheRom(CocoModel model, int version, string expectedHash)
     {
-        AssemblyResult result = CocoSdkModules.AssembleDiskBasic(Source("DiskBasic.asm"), 11, CocoModel.Cp400);
+        AssemblyResult result = CocoSdkModules.AssembleDiskBasic(Source("DiskBasic.asm"), version, model);
         result.Diagnostics.Should().BeEmpty();
-        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span))
-            .Should().Be("B4D7F1E07AF8D348BACAB4F9744CC62106517273F390A11935FC9C992A924C9D");
+        ReadOnlySpan<byte> rom = result.Sections[0].Bytes.Span;
+        int first = rom.CommonPrefixLength(CocoTestRoms.CloneDiskBasic(model));
+        first.Should().Be(rom.Length, $"the first difference is at ${CocoSdkModules.DiskBasicOrigin + first:X4}");
+        Convert.ToHexString(SHA256.HashData(rom)).Should().Be(expectedHash);
     }
 
     /// <summary>

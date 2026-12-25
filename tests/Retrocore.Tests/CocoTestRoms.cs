@@ -18,8 +18,8 @@ internal static class CocoTestRoms
     private static readonly ConcurrentDictionary<(string Source, int Version), Lazy<byte[]>> s_built = new();
     private static readonly Lazy<byte[]> s_coco3 = new(() => CocoSdkModules.AssembleCoco3(SourceDirectory).Image);
     private static readonly ConcurrentDictionary<CocoModel, Lazy<CocoRoms>> s_dragons = new();
-    private static readonly Lazy<byte[]> s_dragonDos = new(
-        () => CocoSdkModules.AssembleDragonDos(Path.Join(SourceDirectory, "Dragon", "DragonDos.asm")).Sections[0].Bytes.ToArray());
+    private static readonly Lazy<byte[]> s_dragonDos = new(() => BuiltDragonDos(superDos: false));
+    private static readonly Lazy<byte[]> s_superDos = new(() => BuiltDragonDos(superDos: true));
 
     private static readonly Lazy<byte[]> s_rs232Pak = new(
         () => CocoSdkModules.AssembleRs232Pak(Path.Join(SourceDirectory, "Rs232Pak.asm")).Sections[0].Bytes.ToArray());
@@ -74,16 +74,17 @@ internal static class CocoTestRoms
             ?? s_dragons.GetOrAdd(model, key => new(() => CocoSdkModules.BuildDragon(SourceDirectory, key))).Value;
 
     /// <summary>
-    ///  Gets the DOS of a Dragon's disk controller. Without its dump DragonDOS is built, and SuperDOS, which has no
-    ///  source, ends the test as inconclusive.
+    ///  Gets the DOS of a Dragon's disk controller, built from its source without its dump.
     /// </summary>
     /// <param name="superDos">Whether it is SuperDOS for the Color Computer's controller.</param>
     /// <returns>The 8 KB ROM.</returns>
-    internal static byte[] DragonDos(bool superDos = false)
+    internal static byte[] DragonDos(bool superDos = false) =>
+        Dump(directory => CocoRoms.LoadDragonDos(directory, superDos)) ?? (superDos ? s_superDos : s_dragonDos).Value;
+
+    private static byte[] BuiltDragonDos(bool superDos)
     {
-        if (Dump(directory => CocoRoms.LoadDragonDos(directory, superDos)) is { } rom) { return rom; }
-        if (superDos) { Assert.Inconclusive("SuperDOS has no source, and its dump, sdtandy.rom, is missing."); }
-        return s_dragonDos.Value;
+        string source = Path.Join(SourceDirectory, "Dragon", "DragonDos.asm");
+        return CocoSdkModules.AssembleDragonDos(source, superDos).Sections[0].Bytes.ToArray();
     }
 
     /// <summary>
@@ -114,19 +115,17 @@ internal static class CocoTestRoms
         ?? Path.Join(ExternalTestData.Root, "coco-clone-roms", "extract");
 
     /// <summary>
-    ///  Gets the Disk BASIC a clone runs: its maker's own, or Tandy's 1.1 where it has none. Without its dump, the CP
-    ///  450's is built from its source, and the CD-6809's, which has none, ends the test as inconclusive.
+    ///  Gets the Disk BASIC a clone runs: its maker's own, or Tandy's 1.1 where it has none. Without its dump, it is built
+    ///  from its source.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The 8 KB ROM.</returns>
     internal static byte[] CloneDiskBasic(CocoModel model)
     {
         if (CocoRoms.LoadCloneDiskBasic(model, CloneDumps) is { } rom) { return rom; }
-        if (model == CocoModel.Cd6809) { Assert.Inconclusive("The CD-6809's Disk BASIC has no source."); }
+        if (model is not (CocoModel.Cp400 or CocoModel.Cd6809)) { return DiskBasic(); }
         string path = Path.Join(SourceDirectory, "DiskBasic.asm");
-        return model == CocoModel.Cp400
-            ? CocoSdkModules.AssembleDiskBasic(path, 11, model).Sections[0].Bytes.ToArray()
-            : DiskBasic();
+        return CocoSdkModules.AssembleDiskBasic(path, model == CocoModel.Cp400 ? 11 : 10, model).Sections[0].Bytes.ToArray();
     }
 
     // One of the Dragons' dumps, or null when it is not there.

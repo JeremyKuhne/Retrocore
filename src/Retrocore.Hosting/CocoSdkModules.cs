@@ -142,7 +142,10 @@ internal static class CocoSdkModules
     /// </summary>
     /// <param name="path">The <c>DiskBasic.asm</c> source.</param>
     /// <param name="version">10 or 11, given to the source as <c>VERSION</c>.</param>
-    /// <param name="model">The CP 400, for its CP 450's ROM, or a Color Computer for Tandy's.</param>
+    /// <param name="model">
+    ///  The CP 400, for its CP 450's ROM, which is 11's; the CD-6809, for its controller's, 10's with ADOS; or a Color
+    ///  Computer for Tandy's.
+    /// </param>
     /// <returns>The assembly, byte-identical to that version's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleDiskBasic(string path, int version, CocoModel model = CocoModel.Coco2) =>
@@ -276,13 +279,16 @@ internal static class CocoSdkModules
         Assemble(path, origin: 0, CocoRoms.CharacterRomSize, version: null, []);
 
     /// <summary>
-    ///  Assembles DragonDOS 1.0, <c>DragonDos.asm</c>.
+    ///  Assembles DragonDOS 1.0 or SuperDOS E7T, <c>DragonDos.asm</c>.
     /// </summary>
     /// <param name="path">The source's path.</param>
+    /// <param name="superDos">
+    ///  Whether to build SuperDOS, for Tandy's controller, given to the source as <c>SUPERDOS</c>.
+    /// </param>
     /// <returns>The assembly, byte-identical to the disk controller's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleDragonDos(string path) =>
-        Assemble(path, DragonDosOrigin, CocoDiskPak.RomSize, version: null, []);
+    internal static AssemblyResult AssembleDragonDos(string path, bool superDos = false) =>
+        Assemble(path, DragonDosOrigin, CocoDiskPak.RomSize, version: null, new() { ["SUPERDOS"] = superDos ? 1 : 0 });
 
     /// <summary>
     ///  Assembles the Deluxe RS-232 Program Pak's 4 KB terminal ROM, <c>Rs232Pak.asm</c>.

@@ -23,11 +23,11 @@ namespace Retrocore.Cpu.Z80;
 ///  </para>
 ///  <para>
 ///   It prints 3 for the last turn of <c>INIR</c> and <c>OTIR</c>, whose four accesses take 4 here. Its <c>DJNZ</c>
-///   takes 2 whether it branches or not. It doesn't time an interrupt's response: here an acknowledge takes the place of the opcode of an
-///   <c>RST</c>, 4 clocks, with 2 more to read mode 2's vector. The flags it leaves undefined, the X and Y flags and
-///   MEMPTR are the Z80's, as are the flags of the block I/O instructions, where the table repeats what Zilog's manual
-///   has and the Z80 doesn't do. The turbo R has no NMI, and this one's is as long as an <c>RST</c>. R counts opcode
-///   fetches as the Z80's does, without a refresh on the bus: the R800 refreshes by itself.
+///   takes 2 whether it branches or not. It doesn't time an interrupt's response: here an acknowledge takes the place
+///   of the opcode of an <c>RST</c>, 4 clocks, with 2 more to read mode 2's vector. The flags it leaves undefined, the X
+///   and Y flags and MEMPTR are the Z80's, as are the flags of the block I/O instructions, where the table repeats what
+///   Zilog's manual has and the Z80 doesn't do. The turbo R has no NMI, and this one's is as long as an <c>RST</c>. R
+///   counts opcode fetches as the Z80's does, without a refresh on the bus: the R800 refreshes by itself.
 ///  </para>
 ///  <para>
 ///   <c>SLL</c> shifting a 0 into bit 0 on the R800 follows MAME 0.289's r800.cpp by AJR and Wilbert Pol
@@ -257,7 +257,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
             : _isR800 && R800NextCycle == Z80MachineCycle.R800OutputWrite ? _state.Address : null;
 
     // The cycle the R800's next clock runs, as each of its accesses is a cycle's first clock: between instructions, the
-    // one it will begin.
+    // one it will begin, and an idle one while the bus is released. It doesn't foresee a RESET edge not sampled yet.
     private Z80MachineCycle R800NextCycle
     {
         get
@@ -308,7 +308,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     ///  Gets the address on the bus in the next T-state: a new machine cycle's own from its T1, the last one's in an
     ///  internal operation, which after an opcode's fetch is the refresh's, I and R, or the R800's opcode's own.
     /// </summary>
-    public ushort NextAddress => _state.T != 0
+    public ushort NextAddress => _state.T != 0 || (_isR800 && R800Phase == Z80BusPhase.Idle)
         ? _state.Bus
         : _state.Cycle switch
         {
@@ -317,7 +317,6 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
             Z80MachineCycle.R800Read or Z80MachineCycle.R800Write => _state.Address,
             Z80MachineCycle.R800InputRead or Z80MachineCycle.R800OutputWrite => _state.Address,
             Z80MachineCycle.Internal => _state.Bus,
-            _ when _isR800 && R800Phase == Z80BusPhase.Idle => _state.Bus,
             _ => _state.Registers.PC
         };
 

@@ -385,6 +385,7 @@ public sealed class R800CoreTests
         cpu.IsBusReleased.Should().BeTrue();
         cpu.StepCycle();
         cpu.NextPhase.Should().Be(Z80BusPhase.Idle);
+        cpu.NextAddress.Should().Be(1, "the bus keeps the operand's");
         cpu.OutputSamplingWait.Should().BeNull();
         cpu.Bus.Outputs.Should().BeEmpty();
         cpu.Signals = Z80Signals.None;

@@ -145,7 +145,7 @@ try {
     assert.equal(paused.standard, "ntsc");
     assert.equal(paused.columns, 40);
     assert.equal(Buffer.from(paused.video.pixels, "base64").length, paused.video.width * paused.video.height * 4);
-    assert.deepEqual(paused.screens, ["color", "white", "green", "amber"]);
+    assert.deepEqual(paused.screens, ["color", "tv", "white", "green", "amber"]);
     const pausedFrame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
     const frameId = pausedFrame.id;
     const scopes = Object.fromEntries((await request("scopes", { frameId })).scopes.map(scope => [scope.name, scope.variablesReference]));

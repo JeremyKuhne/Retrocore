@@ -16,6 +16,17 @@ internal static class DebugScreens
     internal const string Color = "color";
 
     /// <summary>
+    ///  A composite monitor that shows patterns of fine dots as the machine's artifact colors and leaves other detail
+    ///  sharp, where <see cref="Color"/> shows each dot in its own color.
+    /// </summary>
+    internal const string Composite = "composite";
+
+    /// <summary>
+    ///  A color television of the time, which takes all fine detail for color, so text has colored fringes too.
+    /// </summary>
+    internal const string Television = "tv";
+
+    /// <summary>
     ///  An RGB color monitor, on a IIe's RGB card: colors without the composite signal's fringing.
     /// </summary>
     internal const string Rgb = "rgb";
@@ -41,9 +52,20 @@ internal static class DebugScreens
     internal static IReadOnlyList<string> WithColor { get; } = [Color, White, Green, Amber];
 
     /// <summary>
-    ///  Gets the monitors of a machine with color video and an RGB card, composite color first.
+    ///  Gets the monitors of a machine whose composite signal makes no colors from patterns of dots, so that a composite
+    ///  monitor shows plain color and only a television differs.
     /// </summary>
-    internal static IReadOnlyList<string> WithRgb { get; } = [Color, Rgb, White, Green, Amber];
+    internal static IReadOnlyList<string> WithTelevision { get; } = [Color, Television, White, Green, Amber];
+
+    /// <summary>
+    ///  Gets the monitors of a machine whose composite signal can be decoded, plain color first.
+    /// </summary>
+    internal static IReadOnlyList<string> WithComposite { get; } = [Color, Composite, Television, White, Green, Amber];
+
+    /// <summary>
+    ///  Gets the monitors of a machine with color video and an RGB card, plain color first.
+    /// </summary>
+    internal static IReadOnlyList<string> WithRgb { get; } = [Color, Composite, Television, Rgb, White, Green, Amber];
 
     /// <summary>
     ///  Gets the monitors of a machine whose video has no color, green first, as its default.

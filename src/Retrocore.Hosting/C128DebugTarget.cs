@@ -6,6 +6,7 @@ using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C128;
+using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -67,6 +68,10 @@ internal sealed partial class C128DebugTarget
     private readonly JoystickPorts _joysticks;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
+
+    // The picture on a television, made when it is first shown on one.
+    private CompositeTelevision? _television;
+
     private IDisplay[]? _displays;
 
     // A key that types no character, held down until the 1 MHz cycle count reaches the release.
@@ -471,7 +476,7 @@ internal sealed partial class C128DebugTarget
     public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithTelevision;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
@@ -483,9 +488,21 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
-        _machine.Vic.Render(_pixels, scanned: true);
-        DebugScreens.Show(_pixels, _screen);
+        Draw(scanned: true);
         return _pixels;
+    }
+
+    private void Draw(bool scanned)
+    {
+        _machine.Vic.Render(_pixels, scanned);
+        if (_screen != DebugScreens.Television)
+        {
+            DebugScreens.Show(_pixels, _screen);
+            return;
+        }
+
+        _television ??= new(8 * VicII.NtscCpuHertz, 8 * _machine.Vic.CyclesPerLine);
+        _television.Show(_pixels, _machine.Vic.Width);
     }
 
     /// <inheritdoc cref="IDisplay.Size"/>
@@ -686,8 +703,7 @@ internal sealed partial class C128DebugTarget
 
     private JsonObject VideoFrame(bool scanned)
     {
-        _machine.Vic.Render(_pixels, scanned);
-        DebugScreens.Show(_pixels, _screen);
+        Draw(scanned);
         JsonObject frame = VideoObject();
         frame["pixels"] = Convert.ToBase64String(_pixels);
         return frame;

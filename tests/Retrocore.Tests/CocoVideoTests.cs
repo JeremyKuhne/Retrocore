@@ -54,6 +54,119 @@ public class CocoVideoTests
     }
 
     /// <summary>
+    ///  The composite monitor leaves text as a color monitor shows it, and a television gives it fringes. Neither is for
+    ///  an RGB monitor or a machine without artifact colors.
+    /// </summary>
+    /// <param name="model">The machine.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco2)]
+    [DataRow(CocoModel.Coco3)]
+    public void OnlyTelevisionFringesText(CocoModel model)
+    {
+        CocoRoms roms = model == CocoModel.Coco3
+            ? CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size])
+            : CocoRoms.ForCoco12(new byte[CocoRoms.BasicSize], extendedBasic: default);
+
+        CocoMachine machine = new(new() { Model = model }, roms);
+        CocoBus bus = machine.Bus;
+        foreach ((ushort address, byte value) in ((ushort, byte)[])[(0xFF23, 0), (0xFF22, 0xFF), (0xFF23, 4), (0xFF22, 0)])
+        {
+            bus.Write(address, value);
+        }
+
+        if (model == CocoModel.Coco3)
+        {
+            bus.Write(0xFF90, 0x80);
+            for (int entry = 0; entry < 16; entry++) { bus.Write((ushort)(0xFFB0 + entry), (byte)(entry * 4)); }
+        }
+
+        for (int index = 0; index < 512; index++)
+        {
+            bus.Write((ushort)(bus.Sam.DisplayOffset + index), (byte)(index & 0x3F));
+        }
+
+        uint[] Shown(CocoMonitor monitor)
+        {
+            machine.Bus.Monitor = monitor;
+            byte[] pixels = new byte[machine.Bus.VideoOutput.Width * machine.Bus.VideoOutput.Height * 4];
+            machine.Bus.VideoOutput.Render(pixels, scanned: false);
+            return MemoryMarshal.Cast<byte, uint>(pixels).ToArray();
+        }
+
+        uint[] plain = Shown(CocoMonitor.Color);
+        plain.Distinct().Should().HaveCountGreaterThan(1);
+        Shown(CocoMonitor.Composite).Should().Equal(plain);
+        Shown(CocoMonitor.Television).Should().NotEqual(plain);
+
+        CocoMachine sharp = new(new() { Model = model, ArtifactColors = CocoArtifactColors.None }, roms);
+        Action set = () => sharp.Bus.Monitor = CocoMonitor.Television;
+        set.Should().Throw<InvalidOperationException>();
+        if (model == CocoModel.Coco3)
+        {
+            new CocoMachine(new() { Model = model, RgbMonitor = true }, roms).Bus.HasArtifactColors.Should().BeFalse();
+        }
+    }
+
+    /// <summary>
+    ///  Alternate dots of PMODE 4 are solid blue or red by which are lit, and the artifacts option swaps them; a lone dot
+    ///  stays buff on the composite monitor.
+    /// </summary>
+    /// <param name="monitor">The monitor.</param>
+    [TestMethod]
+    [DataRow(CocoMonitor.Composite)]
+    [DataRow(CocoMonitor.Television)]
+    public void AlternateDotsAreSolidArtifactColors(CocoMonitor monitor)
+    {
+        foreach (CocoArtifactColors order in (CocoArtifactColors[])[CocoArtifactColors.BlueRed, CocoArtifactColors.RedBlue])
+        {
+            CocoMachine machine = new(
+                new() { Model = CocoModel.Coco2, ArtifactColors = order },
+                CocoRoms.ForCoco12(new byte[CocoRoms.BasicSize], extendedBasic: default));
+
+            CocoBus bus = machine.Bus;
+            bus.Write(0xFF23, 0x00);
+            bus.Write(0xFF22, 0xFF);
+            bus.Write(0xFF23, 0x04);
+            bus.Write(0xFF22, 0xF8);
+            foreach (ushort address in (ushort[])[0xFFC3, 0xFFC5]) { bus.Write(address, 0); }
+            int start = bus.Sam.DisplayOffset;
+            for (int index = 0; index < 32; index++)
+            {
+                bus.Write((ushort)(start + index), 0xAA);
+                bus.Write((ushort)(start + 32 + index), 0x55);
+                bus.Write((ushort)(start + 64 + index), index == 16 ? (byte)0x10 : (byte)0);
+            }
+
+            bus.Monitor = monitor;
+            byte[] pixels = new byte[bus.VideoOutput.Width * bus.VideoOutput.Height * 4];
+            bus.VideoOutput.Render(pixels, scanned: false);
+            uint[] frame = MemoryMarshal.Cast<byte, uint>(pixels).ToArray();
+            uint first = Pixel(frame, 128, 0);
+            uint second = Pixel(frame, 128, 1);
+            for (int x = 120; x < 136; x++)
+            {
+                Pixel(frame, x, 0).Should().Be(first);
+                Pixel(frame, x, 1).Should().Be(second);
+            }
+
+            if (monitor == CocoMonitor.Composite)
+            {
+                bus.Monitor = CocoMonitor.Color;
+                bus.VideoOutput.Render(pixels, scanned: false);
+                uint[] plain = MemoryMarshal.Cast<byte, uint>(pixels).ToArray();
+                Pixel(plain, 128, 0).Should().Be(first, "Color composite has Color's artifact colors");
+                Pixel(plain, 128, 1).Should().Be(second);
+            }
+
+            uint blue = order == CocoArtifactColors.BlueRed ? first : second;
+            uint red = order == CocoArtifactColors.BlueRed ? second : first;
+            ((blue >> 16) & 0xFF).Should().BeGreaterThan((blue & 0xFF) + 80);
+            (red & 0xFF).Should().BeGreaterThan(((red >> 16) & 0xFF) + 80);
+            if (monitor == CocoMonitor.Composite) { Pixel(frame, 131, 2).Should().Be(0xFFADC8BF); }
+        }
+    }
+
+    /// <summary>
     ///  PMODE 4 shows two-color 256 x 192 graphics: buff on black with color set 1, and a buff border.
     /// </summary>
     [TestMethod]

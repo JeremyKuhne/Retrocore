@@ -90,6 +90,8 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
     // The Dragon 200-E's character ROM, or empty.
     private readonly byte[] _characterRom;
     private readonly CocoArtifactColors _artifacts;
+    private CocoCompositeDecoder? _composite;
+    private uint[]? _artifactLine;
     private readonly byte[] _lineBytes = new byte[ActiveLines * 32];
     private readonly byte[] _lineMode = new byte[ActiveLines];
     private int _unit;
@@ -124,6 +126,11 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
         HorizontalSync = true;
         FieldSync = true;
     }
+
+    /// <summary>
+    ///  Gets or sets how the video is shown, on a machine with artifact colors.
+    /// </summary>
+    internal CocoMonitor Monitor { get; set; }
 
     /// <inheritdoc/>
     public int Width => 256 + (2 * BorderX);
@@ -347,7 +354,24 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
             uint border = BorderColor(mode);
             row[..BorderX].Fill(border);
             row[(BorderX + 256)..].Fill(border);
-            RenderLine(row.Slice(BorderX, 256), mode, bytes, line);
+            Span<uint> picture = row.Slice(BorderX, 256);
+            if (Monitor == CocoMonitor.Color)
+            {
+                RenderLine(picture, mode, bytes, line, _artifacts);
+                continue;
+            }
+
+            Span<uint> artifacts = default;
+            if (Monitor == CocoMonitor.Composite)
+            {
+                artifacts = _artifactLine ??= new uint[width];
+                row.CopyTo(artifacts);
+                RenderLine(artifacts.Slice(BorderX, 256), mode, bytes, line, _artifacts);
+            }
+
+            RenderLine(picture, mode, bytes, line, CocoArtifactColors.None);
+            _composite ??= new(cycleDots: 2, s_palette[8], s_palette[4], s_palette[13], s_palette[14]);
+            _composite.Decode(row, artifacts, _artifacts == CocoArtifactColors.BlueRed);
         }
 
         uint frameBorder = BorderColor(scanned ? _lineMode[^1] : currentMode);
@@ -422,12 +446,17 @@ public sealed class CocoVideo : IVideoSource, ICharacterSet
         ? s_palette[12]
         : s_palette[(mode & ColorSetBit) != 0 ? 4 : 0];
 
-    private void RenderLine(Span<uint> row, byte mode, ReadOnlySpan<byte> bytes, int line)
+    private void RenderLine(
+        Span<uint> row,
+        byte mode,
+        ReadOnlySpan<byte> bytes,
+        int line,
+        CocoArtifactColors artifacts)
     {
         bool css = (mode & ColorSetBit) != 0;
         if ((mode & AlphaGraphicsBit) != 0)
         {
-            RenderGraphics(row, (mode >> 4) & 7, css, bytes, _artifacts);
+            RenderGraphics(row, (mode >> 4) & 7, css, bytes, artifacts);
             return;
         }
 

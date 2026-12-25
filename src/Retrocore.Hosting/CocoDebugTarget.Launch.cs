@@ -294,6 +294,7 @@ internal sealed partial class CocoDebugTarget
             _autostart = args.Bool("autostart") ?? true
         };
 
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
 
         if (machine.Bus.Printer is { } printer) { LaunchPrinter.Connect(args, printer.Port, feedsAfterReturn: true); }

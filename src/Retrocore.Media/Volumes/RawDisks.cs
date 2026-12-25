@@ -172,7 +172,14 @@ internal static class RawDisks
         if (length == Drive8050Layout.Drive8050.Size) { return "D80"; }
         if (length == Drive8050Layout.Drive8250.Size) { return "D82"; }
         if (TpddVolumes.IsImage(length)) { return TpddDisk.Load(image).Model == TpddModel.Tpdd1 ? "PDD1" : "PDD2"; }
-        if (AltairDiskLayout.Find(length) is { } altair) { return $"Altair {altair.Name}"; }
+        if (AltairDiskLayout.EightInch.IsImage(length)) { return "Altair 8-inch"; }
+
+        // With its trailer, a Minidisk's image is whole 256-byte sectors too, so it needs its extension.
+        if (length == AltairDiskLayout.Minidisk.ImageBytes || (kind == "DSK" && AltairDiskLayout.Minidisk.IsImage(length)))
+        {
+            return "Altair Minidisk";
+        }
+
         if (DiabloPages.IsPack(length)) { return new DiabloPages(image).Format; }
         if (TridentPages.IsPack(length)) { return TridentPages.Whole(image).Format; }
         if (length == DiskBlocks.DiskSize) { return "DOS order"; }

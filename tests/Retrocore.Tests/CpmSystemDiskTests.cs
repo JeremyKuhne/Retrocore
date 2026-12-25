@@ -180,7 +180,7 @@ public sealed class CpmSystemDiskTests
         Dictionary<string, byte[]> before = Files(records, CpmGeometry.AltairMinidisk);
         before.Keys.Should().Contain("STAT.COM");
 
-        // Each record of a file is emptied and put back, so that its sector's header and checksum are made again.
+        // The records of blocks 1 and 2 are changed and put back, so that their sectors' headers and checksums are made again.
         byte[] original = [.. image];
         byte[] emptied = [.. records];
         emptied.AsSpan(CpmGeometry.AltairMinidisk.BlockOffset(1), 16 * CpmDisk.RecordSize).Fill(0xA5);

@@ -234,7 +234,8 @@ internal static class StartFile
             // Level Two needs a Color Computer 3, which runs Level One too.
             "OS-9" => "coco3",
             "DragonDOS" => "dragon64",
-            _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
+            // Not "CP/M (Altair Minidisk)" too: the Altair's drives take only 8-inch disks.
+            "CP/M (Altair)" => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",
             "CP/M (Kaypro II)" => "kaypro2",
             "CP/M (Kaypro 4)" => "kaypro4",

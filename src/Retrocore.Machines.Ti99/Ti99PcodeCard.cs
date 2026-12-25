@@ -108,6 +108,11 @@ public sealed class Ti99PcodeCard : Ti99PeripheralCard
     public override Ti99MemoryArea DsrArea => Ti99MemoryArea.PcodeDsr;
 
     /// <summary>
+    ///  Gets the 8 KB ROM at <c>&gt;5000</c>, its lower half first.
+    /// </summary>
+    public ReadOnlyMemory<byte> PagedRom => _pagedRom;
+
+    /// <summary>
     ///  Gets the card's GROMs, 0 to 7.
     /// </summary>
     public IReadOnlyList<Tmc0430> Groms => _groms;

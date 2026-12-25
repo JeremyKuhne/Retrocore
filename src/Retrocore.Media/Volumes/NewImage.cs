@@ -46,7 +46,7 @@ public static partial class NewImage
     private static readonly string[] s_adfs = [".adf", ".dmk", ".imd"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
     private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk"];
-    private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42"];
+    private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42", ".moof"];
     private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd"];
 
     /// <summary>
@@ -67,6 +67,12 @@ public static partial class NewImage
         new("ldos", "LDOS 5.1", s_trs80, LongestName: 8, Boots: false),
         new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
+        new("ldos-360", "LDOS 5.1, two sides", s_trs80, LongestName: 8, Boots: false),
+        new("ldos-720", "LDOS 5.1, two sides of 80 tracks", s_trs80, LongestName: 8, Boots: false),
+        new("trsdos6-360", "TRSDOS 6.2, two sides", s_trs80, LongestName: 8, Boots: false),
+        new("trsdos6-720", "TRSDOS 6.2, two sides of 80 tracks", s_trs80, LongestName: 8, Boots: false),
+        new("lsdos-360", "LS-DOS 6.3, two sides", s_trs80, LongestName: 8, Boots: false),
+        new("lsdos-720", "LS-DOS 6.3, two sides of 80 tracks", s_trs80, LongestName: 8, Boots: false),
         new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false),
         new("dragondos", "DragonDOS (180K)", s_dragon, Boots: false),
         new("dragondos-360", "DragonDOS (360K)", s_dragon, Boots: false),
@@ -80,11 +86,18 @@ public static partial class NewImage
         new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
+        new("mydos", "MyDOS (90K)", [".atr", ".xfd"]),
+        new("mydos-enhanced", "MyDOS (130K)", [".atr", ".xfd"]),
+        new("mydos-double", "MyDOS (180K)", [".atr"]),
+        new("mydos-360", "MyDOS (360K)", [".atr"]),
+        new("mydos-720", "MyDOS (720K)", [".atr"]),
+        new("mydos-hd", "MyDOS (hard)", [".atr"], Kilobytes: (128, AtariDosDisk.MaximumSectors / 4, AtariDosDisk.MaximumSectors / 4)),
         new("acorn", "Acorn DFS", [".ssd", ".dsd"], LongestName: AcornDfsDisk.MaximumTitleLength, Boots: false),
         new("adfs", "Acorn ADFS (640K)", [".adl", ".dmk", ".imd"], LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adfs-320", "Acorn ADFS (320K)", s_adfs, LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adfs-160", "Acorn ADFS (160K)", s_adfs, LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adam", "Adam EOS", [".dsk", ".ddp"], LongestName: 11, Boots: false),
+        new("adam-320", "Adam EOS (two sides)", [".dsk"], LongestName: 11, Boots: false),
         new("ti99", "TI-99/4A", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
         new("ti99-double", "TI-99/4A (double-sided)", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
         new("ti99-hd", "TI-99/4A (hard)", [".img", ".hda"], LongestName: Ti99File.NameLength, Kilobytes: (Ti99CylinderKilobytes * 2, Ti99CylinderKilobytes * 1024, Ti99HardKilobytes), Boots: false),
@@ -107,6 +120,9 @@ public static partial class NewImage
     public static IReadOnlyList<NewImageKind> Unformatted { get; } =
     [
         new("blank-apple2", "Unformatted 5.25-inch (Apple II)", [".woz"], Boots: false),
+        new("blank-35", "Unformatted 3.5-inch (800K)", [".woz", ".moof"], Boots: false),
+        new("blank-35-400", "Unformatted 3.5-inch (400K)", [".woz", ".moof"], Boots: false),
+        new("blank-35-1440", "Unformatted 3.5-inch (1.4 MB)", [".moof"], Boots: false),
         new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64", ".g71"], Boots: false),
         new("blank-floppy", "Unformatted floppy (DMK)", [".dmk"], Boots: false),
         new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false),
@@ -154,7 +170,7 @@ public static partial class NewImage
                     _ when kind.Id.StartsWith("commodore", StringComparison.Ordinal) => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "adfs" or "adfs-320" or "adfs-160" => "The ADFS is in ROM, so its disks need no system.",
-                    "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
+                    "adam" or "adam-320" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
                     "ti99" or "ti99-double" or "ti99-hd" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
                     "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
                     "alto-trident" => "The Alto starts from a Diablo pack, not from a Trident one, so it needs no system.",
@@ -185,6 +201,12 @@ public static partial class NewImage
             "ldos" => Trs80(LdosFormatter.Format(0x51, label), extension),
             "trsdos6" => Trs80(LdosFormatter.Format(0x62, label), extension),
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
+            "ldos-360" => Trs80(LdosFormatter.Format(0x51, label, cylinders: 40, sides: 2), extension),
+            "ldos-720" => Trs80(LdosFormatter.Format(0x51, label, cylinders: 80, sides: 2), extension),
+            "trsdos6-360" => Trs80(LdosFormatter.Format(0x62, label, cylinders: 40, sides: 2), extension),
+            "trsdos6-720" => Trs80(LdosFormatter.Format(0x62, label, cylinders: 80, sides: 2), extension),
+            "lsdos-360" => Trs80(LdosFormatter.Format(0x63, label, cylinders: 40, sides: 2), extension),
+            "lsdos-720" => Trs80(LdosFormatter.Format(0x63, label, cylinders: 80, sides: 2), extension),
             "rsdos" => extension == ".dsk" ? RsDosDisk.Create([]) : Trs80(JvcFormat.Read(RsDosDisk.Create([])), extension),
             "dragondos" => Dragon(tracks: 40, sides: 1, extension),
             "dragondos-360" => Dragon(tracks: 40, sides: 2, extension),
@@ -198,11 +220,18 @@ public static partial class NewImage
             "atari" => Atari(720, 128, extension),
             "atari-enhanced" => Atari(1040, 128, extension),
             "atari-double" => Atari(720, 256, extension),
+            "mydos" => Atari(720, 128, extension, myDos: true),
+            "mydos-enhanced" => Atari(1040, 128, extension, myDos: true),
+            "mydos-double" => Atari(720, 256, extension, myDos: true),
+            "mydos-360" => Atari(1440, 256, extension, myDos: true),
+            "mydos-720" => Atari(2880, 256, extension, myDos: true),
+            "mydos-hd" => Atari((kilobytes ?? AtariDosDisk.MaximumSectors / 4) * 4, 256, extension, myDos: true),
             "acorn" => Acorn(label, extension),
             "adfs" => Adfs(label, AdfsDiskFormat.LargestSectors, extension),
             "adfs-320" => Adfs(label, 80 * AdfsDiskFormat.SectorsPerTrack, extension),
             "adfs-160" => Adfs(label, 40 * AdfsDiskFormat.SectorsPerTrack, extension),
-            "adam" => EosVolumes.Create(label, isPack: extension == ".ddp"),
+            "adam" => EosVolumes.Create(label, extension == ".ddp" ? EosVolumes.PackLength : AdamDiskFormat.SingleSidedLength),
+            "adam-320" => EosVolumes.Create(label, AdamDiskFormat.DoubleSidedLength),
             "ti99" => Ti99Volumes.Create(label, sides: 1),
             "ti99-double" => Ti99Volumes.Create(label, sides: 2),
             "ti99-hd" => Ti99Hard(label, kilobytes ?? Ti99HardKilobytes),
@@ -218,6 +247,9 @@ public static partial class NewImage
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
             "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
             "blank-apple2" => WozDisk.CreateBlank().Export(),
+            "blank-35" => RecordedDisk35.Blank(Disk35Format.Gcr800, isMoof: extension == ".moof").ToImage(),
+            "blank-35-400" => RecordedDisk35.Blank(Disk35Format.Gcr400, isMoof: extension == ".moof").ToImage(),
+            "blank-35-1440" => RecordedDisk35.Blank(Disk35Format.Mfm1440, isMoof: true).ToImage(),
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
             "blank-floppy" => UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
@@ -293,11 +325,15 @@ public static partial class NewImage
     private static byte[] Macintosh(string name, int kilobytes, string extension)
     {
         byte[] blocks = MacFormatter.Floppy(name, kilobytes);
+        if (extension == ".moof") { return Recorded(blocks, isMoof: true); }
         if (extension != ".dc42") { return blocks; }
         return DiskCopyMfmImage.IsSize(blocks.Length)
             ? DiskCopyMfmImage.Write(blocks, name)
             : DiskCopyImage.Create(name, blocks, [], DiskCopyImage.MacintoshFormat(sides: kilobytes / 400)).ToImage();
     }
+
+    // A 3.5-inch disk's blocks on tracks.
+    private static byte[] Recorded(byte[] blocks, bool isMoof) => RecordedSectors35.Record(Disk35Disk.Load(blocks), isMoof).ToImage();
 
     private static byte[] WithSystem(byte[] image, string extension, IMediaVolume system)
     {
@@ -332,6 +368,13 @@ public static partial class NewImage
     private static byte[] TwoMg(byte[] blocks) =>
         TwoImgContainer.Create((uint)(blocks.Length / DiskBlocks.BlockSize)).Wrap(blocks, locked: false);
 
+    /// <summary>
+    ///  Gets whether a WOZ image is of a disk of some size: a 5.25-inch one, or a 3.5-inch one of one or two sides.
+    /// </summary>
+    /// <param name="kilobytes">What the disk holds, in K.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsWozSize(int kilobytes) => kilobytes is FloppyKilobytes or 400 or 800;
+
     private static byte[] ProDos(string name, int kilobytes, string extension)
     {
         byte[] blocks = new SosVolumeBuilder(name, kilobytes * 1024 / DiskBlocks.BlockSize).Build(proDosOrder: true);
@@ -340,7 +383,9 @@ public static partial class NewImage
         {
             ".2mg" => TwoMg(blocks),
             ".po" or ".hdv" => blocks,
-            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv; {extension} holds {FloppyKilobytes}K.", nameof(extension))
+            ".woz" when IsWozSize(kilobytes) => Recorded(blocks, isMoof: false),
+            ".woz" => throw new ArgumentException($"A .woz disk is of {FloppyKilobytes}K, 400K or 800K, not {kilobytes}K.", nameof(extension)),
+            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv, or of 400K or 800K .woz; {extension} holds {FloppyKilobytes}K.", nameof(extension))
         };
     }
 
@@ -384,9 +429,9 @@ public static partial class NewImage
         };
     }
 
-    private static byte[] Atari(int sectors, int size, string extension)
+    private static byte[] Atari(int sectors, int size, string extension, bool myDos = false)
     {
-        AtariDisk disk = AtariDosDisk.Format(AtariDisk.Create(sectors, size)).Disk;
+        AtariDisk disk = AtariDosDisk.Format(AtariDisk.Create(sectors, size), myDos).Disk;
         return extension == ".xfd" ? disk.ToXfd() : disk.ToAtr();
     }
 

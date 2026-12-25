@@ -5,7 +5,7 @@
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A volume with no directories, whose files were found when it was opened.
+///  A volume whose files were found when it was opened, with no directories unless <see cref="HasDirectories"/> says so.
 /// </summary>
 internal sealed class FlatVolume : IMediaVolume
 {
@@ -86,10 +86,34 @@ internal sealed class FlatVolume : IMediaVolume
     public IReadOnlyList<MediaFile> List(string directory = "")
     {
         ArgumentNullException.ThrowIfNull(directory);
-        return directory.Trim('/').Length == 0
-            ? [.. _files.Select(file => file.File)]
+        directory = directory.Trim('/');
+        if (HasDirectories)
+        {
+            if (directory.Length != 0)
+            {
+                MediaFile found = _files[Require(directory)].File;
+                directory = found.IsDirectory
+                    ? $"{found.Path}/"
+                    : throw new FileNotFoundException($"'{found.Path}' is not a directory.", directory);
+            }
+
+            return [.. All.Where(file => file.Path.StartsWith(directory, StringComparison.Ordinal) && !file.Path.AsSpan(directory.Length).Contains('/'))];
+        }
+
+        return directory.Length == 0
+            ? All
             : throw new FileNotFoundException($"{FileSystem} has no directories, so the volume has no '{directory}'.", directory);
     }
+
+    /// <summary>
+    ///  Gets whether its files can be in directories, which their paths then have before a slash.
+    /// </summary>
+    internal bool HasDirectories { get; init; }
+
+    /// <summary>
+    ///  Gets every file, of any directory, in the order that they were added in.
+    /// </summary>
+    internal IReadOnlyList<MediaFile> All => [.. _files.Select(file => file.File)];
 
     /// <summary>
     ///  Finds a file's place in the list.
@@ -150,5 +174,8 @@ internal sealed class FlatVolume : IMediaVolume
     }
 
     private static byte[] Whole(MediaFile file, Func<byte[]>? contents) =>
-        contents?.Invoke() ?? throw new InvalidDataException($"'{file.Path}' does not read. {file.Problem}");
+        contents?.Invoke() ?? throw new InvalidDataException(
+            file is { IsDirectory: true, Problem: null }
+                ? $"'{file.Path}' is a directory."
+                : $"'{file.Path}' does not read. {file.Problem}");
 }

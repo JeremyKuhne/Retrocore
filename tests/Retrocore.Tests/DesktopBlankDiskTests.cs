@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Tests;
 
@@ -48,8 +49,8 @@ public sealed class DesktopBlankDiskTests
     [DataRow("apple2gs", null, null, "dos33 pascal prodos")]
     [DataRow("apple3", null, null, "pascal prodos")]
     [DataRow("trs80-model1-level2", "expansionInterface true", null, "")]
-    [DataRow("trs80-model3", "diskController true", null, "ldos")]
-    [DataRow("trs80-model4", null, null, "cpm-model4 ldos lsdos trsdos6")]
+    [DataRow("trs80-model3", "diskController true", null, "ldos ldos-360 ldos-720")]
+    [DataRow("trs80-model4", null, null, "cpm-model4 ldos ldos-360 ldos-720 lsdos lsdos-360 lsdos-720 trsdos6 trsdos6-360 trsdos6-720")]
     [DataRow("trs80-model2", null, null, "cpm-8inch")]
     [DataRow("trs80-model100", null, null, "tpdd tpdd2")]
     [DataRow("coco2", "diskController true", null, "rsdos")]
@@ -59,7 +60,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("c64", null, "serial8 add1541", "commodore")]
     [DataRow("c128", null, "serial8 add1571", "commodore commodore-1571")]
     [DataRow("bbcb", null, null, "acorn")]
-    [DataRow("atari800", "diskDrives 1", null, "atari")]
+    [DataRow("atari800", "diskDrives 1", null, "atari mydos")]
     [DataRow("atarist", null, null, "atarist atarist-360")]
     [DataRow("altair", "diskController true", null, "cpm-altair")]
     [DataRow("imsai", "diskController true", null, "cpm-8inch")]
@@ -136,6 +137,17 @@ public sealed class DesktopBlankDiskTests
         proDos.VolumeName("2027 budget and more letters.po").Should().Be("budgetandmorele");
         proDos.VolumeName("1234.po").Should().BeNull();
         disks.First(disk => disk.Kind.Id == "dos33").VolumeName("Work.dsk").Should().BeNull();
+    }
+
+    /// <summary>
+    ///  An Apple IIgs's 3.5-inch drive takes a new disk as a WOZ too.
+    /// </summary>
+    [TestMethod]
+    public void A35InchDriveTakesAWoz()
+    {
+        using MachineSession session = Session("apple2gs", setting: null, card: null);
+        DeviceState drive = session.Host.DeviceStates().First(device => device.Info.FloppySize == FloppySize.Inch35);
+        For(session, drive).Should().ContainSingle().Which.Formats.Should().Contain("woz").And.Contain("po").And.NotContain("dsk");
     }
 
     private static IReadOnlyList<BlankDisk> For(MachineSession session, DeviceState drive) => BlankDisk.For(

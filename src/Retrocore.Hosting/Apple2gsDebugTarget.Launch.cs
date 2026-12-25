@@ -261,15 +261,16 @@ internal sealed partial class Apple2gsDebugTarget
     internal static bool IsFloppy(string path) => File.Exists(path) && (Is525(path) || Is35(path));
 
     /// <summary>
-    ///  Finds whether a <c>diskImage</c>'s name allows a hard disk, as those of formats only 5.25-inch disks have do not.
+    ///  Finds whether a <c>diskImage</c>'s name allows a hard disk, as those of formats only floppy disks have do not.
     /// </summary>
     /// <param name="path">The image, which may be gone.</param>
     /// <returns>Whether it may have been in the block controller.</returns>
-    internal static bool MayBeHardDisk(string path) => Path.GetExtension(path).ToLowerInvariant() is not (".woz" or ".do" or ".nib");
+    internal static bool MayBeHardDisk(string path) => Path.GetExtension(path).ToLowerInvariant() is not (".woz" or ".moof" or ".do" or ".nib");
 
-    // A sector image of a 5.25-inch disk is 35 to 40 tracks of 4 KB.
+    // A sector image of a 5.25-inch disk is 35 to 40 tracks of 4 KB. A WOZ is of either size, and says which.
     private static bool Is525(string path)
     {
+        if (IsRecorded35(path)) { return false; }
         if (!MayBeHardDisk(path)) { return true; }
         FileInfo file = new(path);
         return file.Exists && !IsChd(path) && file.Length % 4096 == 0 && file.Length / 4096 is >= 35 and <= 40;
@@ -283,8 +284,18 @@ internal sealed partial class Apple2gsDebugTarget
         return ChdImage.IsChd(start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)]);
     }
 
+    private static bool IsRecorded35(string path)
+    {
+        bool isNamed = Path.GetExtension(path).ToLowerInvariant() is ".woz" or ".moof";
+        if (!isNamed || !File.Exists(path)) { return false; }
+        byte[] start = new byte[22];
+        using FileStream file = File.OpenRead(path);
+        return file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length && RecordedDisk35.IsImage(start);
+    }
+
     private static bool Is35(string path)
     {
+        if (IsRecorded35(path)) { return true; }
         try
         {
             return !IsChd(path) && !Disk35Disk.Load(File.ReadAllBytes(path)).IsMfm;

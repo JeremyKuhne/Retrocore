@@ -7,13 +7,13 @@ using Retrocore.Media.Atari;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  A disk of Atari DOS 2.0 or 2.5, whose files can be changed.
+///  A disk of Atari DOS 2.0 or 2.5, or of MyDOS, whose files can be changed.
 /// </summary>
 /// <param name="files">The files, which are in the order of <paramref name="entries"/>.</param>
 /// <param name="entries">The files as the directory has them.</param>
 /// <param name="read">Reads the disk again, to look at or to change.</param>
 /// <param name="save">Makes the image of the disk from the changed one.</param>
-internal sealed class AtariFiles(
+internal class AtariFiles(
     FlatVolume files,
     IReadOnlyList<AtariDosFile> entries,
     Func<AtariDosDisk> read,
@@ -51,6 +51,7 @@ internal sealed class AtariFiles(
     public override byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
         ArgumentNullException.ThrowIfNull(path);
+        if (Files.HasDirectories) { path = path.Trim('/'); }
         options ??= new();
         if (options.Type is not (null or "") || options.Address is not null || options.ExecutionAddress is not null)
         {
@@ -58,16 +59,44 @@ internal sealed class AtariFiles(
         }
 
         int index = Files.Find(path);
-        MediaFileRules.Exists(index < 0 ? null : Files.List()[index], overwrite);
-        byte[] name = index < 0 ? AtariDosDisk.EncodeName(path) : [];
+        MediaFileRules.Exists(index < 0 ? null : Files.All[index], overwrite);
+        if (index >= 0 && entries[index].IsDirectory)
+        {
+            throw new IOException($"'{entries[index].Path}' is a directory.");
+        }
+
+        (AtariDosFile? parent, string own) = index < 0 ? Place(path) : (null, "");
+        byte[] name = index < 0 ? AtariDosDisk.EncodeName(own) : [];
         byte[] data = contents.ToArray();
-        return Changed(disk => disk.Write(name, options.Locked, data, index < 0 ? null : entries[index]));
+        return Changed(disk => disk.Write(name, options.Locked, data, index < 0 ? null : entries[index], parent));
+    }
+
+    /// <summary>
+    ///  Finds where a new file goes.
+    /// </summary>
+    /// <param name="path">The file's path.</param>
+    /// <returns>The directory, or null for the disk's own, and the file's name there.</returns>
+    /// <exception cref="FileNotFoundException">The volume has no such directory.</exception>
+    protected (AtariDosFile? Parent, string Name) Place(string path)
+    {
+        int end = Files.HasDirectories ? path.LastIndexOf('/') : -1;
+        if (end < 0) { return (null, path); }
+        AtariDosFile parent = entries[Files.Require(path[..end])];
+        return parent.IsDirectory && _disk.SectorsOf(parent).Problem is null
+            ? (parent, path[(end + 1)..])
+            : throw new FileNotFoundException($"'{parent.Path}' is not a directory that reads.", path);
     }
 
     /// <inheritdoc/>
     public override byte[] Delete(string path)
     {
         AtariDosFile file = Unlocked(path);
+        string own = $"{Files.All[Files.Require(path)].Path}/";
+        if (file.IsDirectory && entries.Any(other => other.Parent == own))
+        {
+            throw new IOException($"'{file.Path}' has files, so it is not deleted.");
+        }
+
         return Changed(disk => disk.Delete(file));
     }
 
@@ -77,7 +106,7 @@ internal sealed class AtariFiles(
         ArgumentNullException.ThrowIfNull(name);
         AtariDosFile file = Unlocked(path);
         byte[] next = AtariDosDisk.EncodeName(name);
-        int taken = Files.FindOther(name, Files.Require(path));
+        int taken = Files.FindOther(file.Parent + name, Files.Require(path));
         return taken >= 0 ? throw Taken(taken) : Changed(disk => disk.Rename(file, next));
     }
 
@@ -92,15 +121,16 @@ internal sealed class AtariFiles(
     public IReadOnlyList<string> SystemFiles =>
     [
         .. from name in (string[])[AtariDosDisk.SystemName, MenuName]
-           where Files.List().Any(file => file.Name == name)
+           where entries.Any(file => file.Path == name && !file.IsDirectory)
            select name
     ];
 
     /// <inheritdoc/>
     public byte[] CopyBoot(IMediaVolume system)
     {
-        // The same DOS.SYS runs from either density, and says of the disk what its boot sectors do.
-        if (system is not AtariFiles other)
+        // The same DOS.SYS runs from either density, and says of the disk what its boot sectors do. Atari's does not know
+        // MyDOS's disks, and MyDOS formats its own.
+        if (system is not AtariFiles other || other._disk.IsMyDos != _disk.IsMyDos)
         {
             bool isAtari = system.FileSystem.StartsWith("Atari DOS 2", StringComparison.Ordinal);
             throw NewImage.OtherSystem(system, isAtari ? system.FileSystem : FileSystem);
@@ -152,7 +182,7 @@ internal sealed class AtariFiles(
             {
                 <= AtariDosDisk.BootSectors => SectorKind.System,
                 AtariDosDisk.SecondTableSector when _disk.IsEnhanced => SectorKind.Directory,
-                >= AtariDosDisk.TableSector and < AtariDosDisk.FirstDirectorySector + AtariDosDisk.DirectorySectors => SectorKind.Directory,
+                < AtariDosDisk.FirstDirectorySector + AtariDosDisk.DirectorySectors when sector >= _disk.FirstTableSector => SectorKind.Directory,
                 _ when !_disk.IsForFiles(sector) => SectorKind.Outside,
                 _ => _disk.SaysFree(sector) ? SectorKind.Free : SectorKind.Used
             };
@@ -199,10 +229,16 @@ internal sealed class AtariFiles(
         CheckWhole();
         CheckEveryFile();
         DeletedFiles.Require(this, file);
-        if (name is not null) { CheckNew(name); }
+        AtariDosFile found = _disk.DeletedEntries.First(entry => entry.Key == file.Place);
+        if (name is not null)
+        {
+            CheckName(name);
+            if (Files.Find(found.Parent + name) is >= 0 and int taken) { throw Taken(taken); }
+        }
+
         string next = name ?? file.Name;
-        byte[]? encoded = next == file.Path ? null : AtariDosDisk.EncodeName(next);
-        return Changed(disk => disk.Recover(disk.DeletedEntries.First(entry => entry.Place == file.Place), encoded));
+        byte[]? encoded = next == found.Name ? null : AtariDosDisk.EncodeName(next);
+        return Changed(disk => disk.Recover(found, encoded));
     }
 
     // The places in the map of a file's sectors.
@@ -211,7 +247,13 @@ internal sealed class AtariFiles(
     // A deleted file that all is there of, or null.
     private DeletedFile? File(AtariDosFile file) => file.IsLine || !HasAll(file, exactly: true)
         ? null
-        : new(file.Name, FreeName(file.Name), "", _disk.ReadFile(file).Length, file.Count, file.Place);
+        : new(
+            file.Path,
+            DeletedFiles.FreeName(this, file.Name, free => Files.Find(file.Parent + free) >= 0),
+            "",
+            _disk.ReadFile(file).Length,
+            file.Count,
+            file.Key);
 
     // Whether a file's sectors can all be followed, and are as many as its entry counts, or no fewer.
     private bool HasAll(AtariDosFile file, bool exactly)
@@ -223,11 +265,16 @@ internal sealed class AtariFiles(
     private AtariDosFile Unlocked(string path)
     {
         int index = Files.Require(path);
-        MediaFile file = Files.List()[index];
+        MediaFile file = Files.All[index];
         return file.Locked ? throw new IOException($"'{file.Path}' is locked.") : entries[index];
     }
 
-    private byte[] Changed(Action<AtariDosDisk> change)
+    /// <summary>
+    ///  Changes the disk.
+    /// </summary>
+    /// <param name="change">Makes the change.</param>
+    /// <returns>The new image.</returns>
+    protected byte[] Changed(Action<AtariDosDisk> change)
     {
         CheckWhole();
         AtariDosDisk disk = read();

@@ -411,7 +411,7 @@ internal static class Tour
             ("12-fit", () =>
             {
                 window.ShowView(PaneView.Machine);
-                window.Screen.Sharp = false;
+                window.Screen.Scaling = PictureScaling.Fit;
                 window.Screen.InvalidateVisual();
                 window.ZoomTo(100);
             }),
@@ -709,7 +709,7 @@ internal static class Tour
     // The window as it draws itself now, at its own scale.
     private static bool Save(MainWindow window, string path)
     {
-        if (window.Screen is { Sharp: false, HasPicture: true } screen)
+        if (window.Screen is { Scaling: not PictureScaling.Sharp, HasPicture: true } screen)
         {
             Rect picture = screen.PictureBounds;
             Rect viewport = new Rect(screen.Bounds.Size).Inflate(0.001);

@@ -442,6 +442,71 @@ public sealed class Trs80ChangeTests
         after.Read("COPY.DAT").Should().Equal(big);
     }
 
+    /// <summary>
+    ///  Files go on from one side of a disk to the other, and fill it.
+    /// </summary>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="cylinders">Its cylinders.</param>
+    /// <param name="version">The system's version.</param>
+    [TestMethod]
+    [DataRow("ldos-360", 40, 0x51)]
+    [DataRow("trsdos6-360", 40, 0x62)]
+    [DataRow("lsdos-720", 80, 0x63)]
+    public void BothSidesHaveFiles(string kind, int cylinders, int version)
+    {
+        const int Granule = 6 * 256;
+        byte[] image = NewImage.Create(NewImage.Kinds.Single(each => each.Id == kind), ".dmk", "SIDES");
+        FloppyDisk made = DmkFormat.Read(image);
+        (made.Cylinders, made.Sides).Should().Be((cylinders, 2));
+
+        // As FORMAT leaves the table: the version, the cylinders past 35, two sides of three granules each, and none in use
+        // but for BOOT/SYS's and the directory's.
+        ReadOnlySpan<byte> gat = made.Track(cylinders / 2, 0).Single(sector => sector.Sector == 0).Data;
+        (gat[0], gat[1], gat[cylinders / 2]).Should().Be((0xC1, 0xC0, 0xFF));
+        (gat[0xCB], gat[0xCC], gat[0xCD] & 0x27).Should().Be(((byte)version, (byte)(cylinders - 35), 0x22));
+        made.Track(cylinders / 2, 1).Should().HaveCount(18).And.OnlyContain(sector => sector.DataAddressMark == 0xF8);
+
+        IEditableVolume volume = Open(image, ".dmk");
+        int free = (cylinders * 6) - 7;
+        (volume.Space?.Total, volume.Space?.Free).Should().Be((cylinders * 6, free));
+        byte[] large = [.. Enumerable.Range(0, (20 * Granule) - 5).Select(value => (byte)(value * 11 / 7))];
+        int count = 0;
+        while (free >= 20)
+        {
+            volume = Open(volume.Write($"F{count++}/DAT", large), ".dmk");
+            free -= 20;
+            volume.Space?.Free.Should().Be(free);
+        }
+
+        volume.Invoking(each => each.Write("LAST/DAT", large)).Should().Throw<IOException>();
+        volume = Open(volume.Write("LAST/DAT", new byte[free * Granule]), ".dmk");
+        volume.Space?.Free.Should().Be(0);
+        VolumeCheck.Check(volume).Should().BeEmpty();
+        for (int file = 0; file < count; file++) { volume.Read($"F{file}/DAT").Should().Equal(large); }
+
+        // One in the places of two others, which have a third between them.
+        volume = Open(volume.Delete("F0/DAT"), ".dmk");
+        volume = Open(volume.Delete("F2/DAT"), ".dmk");
+        byte[] larger = [.. large, .. large];
+        volume = Open(volume.Write("PARTS/DAT", larger), ".dmk");
+        volume.Read("PARTS/DAT").Should().Equal(larger);
+        volume.Read("F1/DAT").Should().Equal(large);
+        VolumeCheck.Check(volume).Should().BeEmpty();
+
+        // The map has a cylinder's sectors in a row, and sector 18 is the second side's first.
+        SectorMap map = ((ISectorVolume)volume).Map();
+        (map.PerTrack, map.Sectors.Count).Should().Be((36, cylinders * 36));
+        byte[] second = [.. Enumerable.Repeat((byte)0x5A, 256)];
+        FloppyDisk changed = DmkFormat.Read(((ISectorVolume)volume).WriteSector(36 + 18, second));
+        changed.Track(1, 1).Single(sector => sector.Sector == 0).Data.ToArray().Should().Equal(second);
+
+        // A table with more granules to a cylinder than its bytes have bits is no such disk's.
+        byte[] damaged = made.Track(cylinders / 2, 0).Single(sector => sector.Sector == 0).Data.ToArray();
+        damaged[0xCD] = 0x25;
+        made.Write(made.Track(cylinders / 2, 0).Single(sector => sector.Sector == 0), damaged, 0xF8);
+        Trs80Volumes.Ldos(made, image: null).Should().BeNull();
+    }
+
     private static MediaFile Named(IMediaVolume volume, string path) => volume.List().Single(file => file.Path == path);
 
     private static IEditableVolume Open(byte[] image, string extension) =>

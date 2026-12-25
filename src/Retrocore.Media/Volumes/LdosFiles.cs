@@ -163,7 +163,7 @@ internal sealed class LdosFiles(
             map.MarkUnclaimed((disk.Directory * disk.SectorsPerTrack) + sector, SectorKind.Directory);
         }
 
-        return new("sector", HasTracks: true, disk.TrackSectors, First: 0, LdosDisk.SectorSize, map.Build());
+        return new("sector", HasTracks: true, disk.IsOlder ? disk.TrackSectors : disk.SectorsPerTrack, First: 0, LdosDisk.SectorSize, map.Build());
     }
 
     /// <inheritdoc/>

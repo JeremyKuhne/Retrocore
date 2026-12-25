@@ -102,6 +102,45 @@ public sealed class MsxBasicDebuggingTests
     }
 
     /// <summary>
+    ///  BASIC 2.1 in the NMS 8250's ROM has BASIC 1.0's routines and work area at the same addresses, so a program with its
+    ///  new screens debugs too.
+    /// </summary>
+    [TestMethod]
+    public void TheNms8250sBasicDebugs()
+    {
+        MsxMameTraces.LoadNmsOrSkip();
+        using DapTestClient client = Launch(
+            """
+            10 SCREEN 0:WIDTH 80:COLOR=(1,7,0,0)
+            20 FOR I=1 TO 2:GOSUB 100:NEXT
+            30 A$="MSX"+STR$(2):X=1/0
+            40 END
+            100 SCREEN 5:SET PAGE 1,1:LINE (0,0)-(255,211),I,BF
+            110 RETURN
+
+            """,
+            options: new() { ["model"] = "nms8250" });
+
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
+        SetBreakpoint(client, 6);
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        Frames(client).Should().Equal("10: SCREEN 0");
+        Step(client, "next");
+        Frames(client).Should().Equal("10: WIDTH 80");
+        Continue(client);
+        Stop(client, "breakpoint");
+        Frames(client).Should().Equal("110: RETURN", "20: GOSUB 100 (GOSUB)");
+        Evaluate(client, "I").Should().Be("1");
+        SetBreakpoint(client);
+        Continue(client);
+        Stop(client, "exception").String("description").Should().Contain("Division by zero");
+        Evaluate(client, "A$").Should().Be("\"MSX 2\"");
+        Frames(client).Should().Equal("30: X=1/0");
+        client.Request("retro/devices", [])["hardware"]?[0]?["name"]?.GetValue<string>().Should().Be("NMS 8250");
+    }
+
+    /// <summary>
     ///  An error with nothing to take it stops at its statement with its message.
     /// </summary>
     /// <param name="statement">A statement that fails.</param>

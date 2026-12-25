@@ -72,7 +72,7 @@ public sealed class MsxDebugTargetTests
             Action video = () => Launch(folder, ("video", "secam"));
             video.Should().Throw<ArgumentException>().WithMessage("video is ntsc or pal, not secam.");
             Action model = () => Launch(folder, ("model", "hb10"));
-            model.Should().Throw<ArgumentException>().WithMessage("model must be svi728, not hb10.");
+            model.Should().Throw<ArgumentException>().WithMessage("model must be svi728 or nms8250, not hb10.");
             using (MsxDebugTarget sdk = Launch(folder, ("roms", "sdk")))
             {
                 sdk.Hardware()[1].Value.Should().Contain("SDK");
@@ -83,6 +83,135 @@ public sealed class MsxDebugTargetTests
             MsxDebugTarget.MissingRoms(args).Should().Contain(BiosName);
             File.WriteAllBytes(Path.Join(folder, BiosName), new byte[MsxRoms.BiosSize]);
             MsxDebugTarget.MissingRoms(args).Should().BeNull("the ROM may be in the folder itself");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  <c>model</c> <c>nms8250</c> launches the MSX2 from its set's ROMs, with its drives fitted, its clock at the
+    ///  launch's time and the clock's memory in the file that <c>batteryRam</c> names; a program goes in the RAM its
+    ///  mapper shows.
+    /// </summary>
+    [TestMethod]
+    public void TheNms8250LaunchesFromItsSet()
+    {
+        string folder = RomFolder();
+        try
+        {
+            (string, JsonNode) model = ("model", "nms8250");
+            Action missing = () => Launch(folder, model);
+            missing.Should().Throw<MissingRomsException>().WithMessage("*romDirectory needs MAME's nms8250 set*");
+            Action sdk = () => Launch(folder, model, ("roms", "sdk"));
+            sdk.Should().Throw<MissingRomsException>().WithMessage("The NMS 8250 needs its ROMs*no build of them*");
+            WriteNmsRoms(folder);
+            string memory = Path.Join(folder, "clock.ram");
+            (string, JsonNode)[] options = [model, ("batteryRam", memory), ("time", "1986-05-04T03:02:01")];
+            using (MsxDebugTarget target = Launch(folder, options))
+            {
+                MsxBus bus = target.Machine.Bus;
+                IReadOnlyList<HardwareRow> hardware = target.Hardware();
+                hardware.Select(row => row.Id).Should().Equal(
+                    "model",
+                    "rom",
+                    "memory",
+                    "cartridge",
+                    "cartridgeRam",
+                    "disks",
+                    "cassette",
+                    "printer",
+                    "video",
+                    "sound",
+                    "batteryRam",
+                    "joysticks");
+
+                hardware[0].Name.Should().Be("NMS 8250");
+                Hardware(target, "video").Should().Be("V9938");
+                Hardware(target, "disks").Should().Be("A: empty, B: empty");
+                Hardware(target, "batteryRam").Should().Be(memory);
+                target.VideoSize.Should().Be((568, 588));
+                target.RenderVideo().Length.Should().Be(568 * 588 * 4);
+                target.PressesReturnForPrompt.Should().BeFalse("the clock has the date");
+                Rp5c01 clock = bus.Clock ?? throw new AssertFailedException("There is no clock.");
+                clock.Read(0).Should().Be(1, "the seconds' units");
+                clock.Read(11).Should().Be(6, "years are counted from 1980");
+
+                target.Boot(0.001);
+                target.Load(0xBFFF, [1, 2]);
+                bus.Ram[0x7FFF].Should().Be(1, "segment 1 is at $8000");
+                bus.Ram[0x0000].Should().Be(2, "and 0 at $C000");
+                target.Peek(0xC000).Should().Be(2);
+                target.Hardware()[2].Description.Should().EndWith("shows segment 0, 0, 1, 0.");
+                target.CheckpointRecordings();
+                File.Exists(memory).Should().BeTrue();
+                clock.LoadMemory([.. Enumerable.Repeat((byte)5, Rp5c01.MemorySize)]);
+                target.SaveRecordings();
+            }
+
+            using (MsxDebugTarget again = Launch(folder, options))
+            {
+                again.Machine.Bus.Clock?.Memory.ToArray().Should().OnlyContain(digit => digit == 5);
+            }
+
+            File.WriteAllBytes(memory, [1]);
+            Refused("*has 1 bytes; the clock's memory has 26.", options);
+            Refused("time must be a date and time*", model, ("time", "noon"));
+            Refused("The NMS 8250 is a PAL machine*", model, ("video", "ntsc"));
+            Refused("batteryRam keeps the memory of the NMS 8250's clock*", ("batteryRam", memory));
+            File.Delete(Path.Join(folder, "nms8250", "v1.08.ic117"));
+            Refused("*v1.08.ic117 of MAME's nms8250 set*", model);
+            using MsxDebugTarget driveless = Launch(folder, model, ("diskController", false));
+            driveless.Machine.Bus.DiskInterface.Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        void Refused(string message, params (string, JsonNode)[] options)
+        {
+            Action launch = () => Launch(folder, options);
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
+    }
+
+    /// <summary>
+    ///  The text of the NMS 8250's screens reads as wide as its mode, where register 2 puts it, and the bitmap modes have
+    ///  none.
+    /// </summary>
+    [TestMethod]
+    public void TheNms8250sTextIsRead()
+    {
+        string folder = RomFolder();
+        try
+        {
+            WriteNmsRoms(folder);
+            using MsxDebugTarget target = Launch(folder, ("model", "nms8250"));
+            V9938 video = target.Machine.Bus.V9938 ?? throw new AssertFailedException("There is no V9938.");
+            foreach ((V9938Mode mode, int table, int address, int columns) in ((V9938Mode, int, int, int)[])
+                [(V9938Mode.Text1, 0x41, 0x1_0400, 40), (V9938Mode.Text2, 0x43, 0x1_0000, 80), (V9938Mode.Graphic1, 6, 0x1800, 32)])
+            {
+                // M3 to M5 are register 0's bits 1 to 3, and M1 and M2 register 1's bits 4 and 3.
+                video.WriteRegister(0, (byte)(((int)mode >> 2) << 1));
+                video.WriteRegister(1, (byte)(0x40 | (((int)mode & 1) << 4)));
+                video.Mode.Should().Be(mode);
+                video.WriteRegister(2, (byte)table);
+                "MSX2"u8.CopyTo(video.Memory[(address + columns)..]);
+                DebugTextSurface text = target.ReadTextSurface("visibleText") ?? throw new AssertFailedException($"{mode}");
+                text.Columns.Should().Be(columns);
+                text.Rows.Should().HaveCount(24);
+                text.Rows[1].Should().Be("MSX2".PadRight(columns));
+                video.WriteRegister(9, 0x80);
+                target.ReadTextSurface("visibleText")?.Rows.Should().HaveCount(26, "of 212 lines");
+                video.WriteRegister(9, 0);
+            }
+
+            video.WriteRegister(1, 0);
+            target.ReadTextSurface("visibleText")?.Rows.Should().BeEmpty("the screen is off");
+            video.WriteRegister(0, 6);
+            target.ReadTextSurface("textMemory").Should().BeNull("GRAPHIC 4 is a bitmap");
         }
         finally
         {
@@ -453,6 +582,29 @@ public sealed class MsxDebugTargetTests
     {
         string set = Directory.CreateDirectory(Path.Join(folder, "fscf351")).FullName;
         File.WriteAllBytes(Path.Join(set, "fs_cf351.rom"), new byte[MsxDiskInterface.RomSize]);
+    }
+
+    /// <summary>
+    ///  Puts stand-ins for the NMS 8250's ROMs where MAME's are looked for: a BIOS that selects the RAM for the upper half
+    ///  of the memory, with its segments 1 and 0, and loops, and others that are blank.
+    /// </summary>
+    /// <param name="folder">The folder, which can have the SVI-728's too.</param>
+    internal static void WriteNmsRoms(string folder)
+    {
+        string set = Directory.CreateDirectory(Path.Join(folder, "nms8250")).FullName;
+        byte[] bios = new byte[MsxRoms.BiosSize];
+
+        // LD A,$82: OUT ($AB),A: LD A,$F0: OUT ($A8),A: LD A,$A0: LD ($FFFF),A, which is slot 3-2 for $8000 on, then
+        // LD A,1: OUT ($FE),A: XOR A: OUT ($FF),A: JR to itself.
+        new byte[]
+        {
+            0x3E, 0x82, 0xD3, 0xAB, 0x3E, 0xF0, 0xD3, 0xA8, 0x3E, 0xA0, 0x32, 0xFF, 0xFF,
+            0x3E, 0x01, 0xD3, 0xFE, 0xAF, 0xD3, 0xFF, 0x18, 0xFE
+        }.CopyTo(bios, 0);
+
+        File.WriteAllBytes(Path.Join(set, "d23c256eac.ic119"), bios);
+        File.WriteAllBytes(Path.Join(set, "d23128ec.ic118"), new byte[MsxRoms.SubRomSize]);
+        File.WriteAllBytes(Path.Join(set, "v1.08.ic117"), new byte[MsxDiskInterface.RomSize]);
     }
 
     private static MsxDebugTarget Launch() => LaunchWith(new() { ["controllers"] = false });

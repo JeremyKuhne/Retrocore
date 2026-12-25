@@ -274,7 +274,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
      in CS1, which plays when the console first reads the tape input with CS1's motor running; on the MSX, a `.cas` or
      `.wav`, which plays as BASIC loads it; on the ZX Spectrum, a `.tzx`, `.tap` or `.wav`, which plays as a program loads
-     it, BASIC's `LOAD ""` first, typed `j""`;
+     it, BASIC's `LOAD ""` first, typed `j""`, or Enter at the 128's and +2's menu;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its

@@ -33,7 +33,7 @@ internal sealed partial class SpectrumDebugTarget
             "rom",
             "ROM",
             _machine.Bus.Is128 ? "128 BASIC and 48 BASIC (32K)" : "Sinclair BASIC (16K)",
-            "MAME's dump from romDirectory, RETROCORE_SPECTRUM_ROMS or the cache's spectrum-roms/extract folder."),
+            $"MAME's {RomFiles(_machine.Model).Set} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder."),
         new(
             "memory",
             "Memory",

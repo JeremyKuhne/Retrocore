@@ -83,6 +83,13 @@ public class Spectrum128Tests
         SpectrumBus bus = Machine().Bus;
         bus.In(BankPort).Should().Be(0xFF);
         bus.BankRegister.Should().Be(0x3F);
+
+        // A joystick interface that answers the same address puts its byte on the bus.
+        bus = Machine().Bus;
+        bus.JoystickInterface = SpectrumJoystickInterface.Kempston;
+        bus.SetJoystick(0, SpectrumJoystick.Fire);
+        bus.In(0x0001).Should().Be(0x10);
+        bus.BankRegister.Should().Be(0x10);
     }
 
     /// <summary>

@@ -5,7 +5,7 @@ Status: **started, 2026-12-25.** Jeremy asked for the Spectrum machines. The 16K
 [decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
 
 Sinclair's Spectrum (1982) is a Z80, a ROM, RAM and one custom chip, the ULA, which makes the picture and shares the
-first 16K of RAM with the Z80. The Spectrum+ (1984) is the same board in a better case. The 128 (1985) adds banks of
+first 16K of RAM with the Z80. The Spectrum+ (1984) is the same board in a better case. The 128 (1986) adds banks of
 RAM, a second ROM and a sound chip; Amstrad's +2 (1986) is a 128 with a cassette recorder in its case, and its +2A and
 +3 (1987) are a new board with four ROMs, more ways to arrange the RAM and, in the +3, a floppy disk drive.
 

@@ -1098,7 +1098,7 @@ function showKeys(){
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
         :machine()==='msx'?'Audio output (AY-3-8910 sound and key click)'
-        :machine()==='spectrum'?'Audio output (loudspeaker)'
+        :machine()==='spectrum'?'Audio output (loudspeaker, and on a 128 or +2 the AY-3-8912)'
         :machine()==='ibmpc'?'Audio output (speaker)'
         :machine()==='tandy1000'?'Audio output (SN76489 and timer sound)'
         :machine()==='atarist'?'Audio output (YM2149 and STE sampled sound)'

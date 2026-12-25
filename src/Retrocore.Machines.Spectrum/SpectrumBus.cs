@@ -288,6 +288,14 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <inheritdoc/>
     public byte In(ushort port)
     {
+        byte value = Answer(port);
+        if (IsBankPort(port)) { SetBank(value); }
+        return value;
+    }
+
+    // What a port's read finds on the bus.
+    private byte Answer(ushort port)
+    {
         // A Kempston interface is there while A5 to A7 are 0 (comp.sys.sinclair FAQ, "Hardware Ports"), and wins over
         // the ULA (the same, "48K ZX Spectrum Technical Information").
         if (JoystickInterface == SpectrumJoystickInterface.Kempston && (port & 0xE0) == 0)
@@ -298,15 +306,10 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if ((port & 1) == 0)
         {
             UlaWasRead = true;
-            byte value = (byte)(0xA0 | Keyboard.Read((byte)(port >> 8)) | (TapeInput ? 0x40 : 0));
-            if (IsBankPort(port)) { SetBank(value); }
-            return value;
+            return (byte)(0xA0 | Keyboard.Read((byte)(port >> 8)) | (TapeInput ? 0x40 : 0));
         }
 
-        if (Audio.Chip is { } chip && (port & 0xC002) == 0xC000) { return chip.Read(); }
-        byte floating = Ula.ReadFloatingBus(IsShared(port));
-        if (IsBankPort(port)) { SetBank(floating); }
-        return floating;
+        return Audio.Chip is { } chip && (port & 0xC002) == 0xC000 ? chip.Read() : Ula.ReadFloatingBus(IsShared(port));
     }
 
     private bool IsBankPort(ushort port) => Is128 && (port & 0x8002) == 0;

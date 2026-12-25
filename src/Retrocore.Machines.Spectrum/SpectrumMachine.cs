@@ -127,8 +127,9 @@ public sealed class SpectrumMachine
         : Processor.LastCycle with { Number = Clock };
 
     /// <summary>
-    ///  Resets the Z80, as power-on does; the RAM keeps what it holds, and the ULA, which has no reset, goes on. The
-    ///  Spectrum has no reset button, but its expansion port has the line and the Spectrum+ a button on it.
+    ///  Resets the Z80 and a 128's bank register and sound chip, as power-on does; the RAM keeps what it holds, and the
+    ///  ULA, which has no reset, goes on. The first Spectrums have no reset button, but their expansion port has the
+    ///  line, and the Spectrum+, the 128 and the +2 a button on it.
     /// </summary>
     public void Reset()
     {
@@ -147,14 +148,14 @@ public sealed class SpectrumMachine
     public void Load(SpectrumSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (Model == SpectrumModel.Spectrum16K && !snapshot.Is16K)
-        {
-            throw new ArgumentException("The snapshot is of a 48K Spectrum.", nameof(snapshot));
-        }
-
         if (!Bus.Is128 && snapshot.BankRegister is not null)
         {
             throw new ArgumentException("The snapshot is of a Spectrum 128.", nameof(snapshot));
+        }
+
+        if (Model == SpectrumModel.Spectrum16K && !snapshot.Is16K)
+        {
+            throw new ArgumentException("The snapshot is of a 48K Spectrum.", nameof(snapshot));
         }
 
         Processor.Reset();

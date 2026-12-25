@@ -1,7 +1,7 @@
 # ZX Spectrum
 
 Sinclair's ZX Spectrum of 1982 is a Z80 at 3.5 MHz, a 16 KB ROM with Sinclair BASIC, RAM and one custom chip, the ULA,
-which makes the picture and the sound and reads the keyboard and the tape. The 128 of 1985 adds RAM in pages, a second
+which makes the picture and the sound and reads the keyboard and the tape. The 128 of 1986 adds RAM in pages, a second
 ROM and a sound chip. Retrocore has four of its models:
 
 | `model` | Machine | Has |
@@ -9,7 +9,7 @@ ROM and a sound chip. Retrocore has four of its models:
 | `48k` | ZX Spectrum 48K, and the Spectrum+ of 1984, the same board in a better case | 48 KB of RAM |
 | `16k` | ZX Spectrum 16K | 16 KB of RAM, all of it shared with the ULA |
 | `128k` | ZX Spectrum 128 | 128 KB of RAM in 8 pages, two ROMs and an AY-3-8912 sound chip |
-| `plus2` | ZX Spectrum +2, Amstrad's gray one of 1986 | What the 128 has, a cassette recorder and two joystick ports |
+| `plus2` | ZX Spectrum +2, Amstrad's grey one of 1986 | What the 128 has, a cassette recorder and two joystick ports |
 
 [`SpectrumMachine`](../src/Retrocore.Machines.Spectrum/SpectrumMachine.cs) runs them all. [The backlog](backlog/Spectrum.md)
 has the hardware, how it was measured, and what comes next: the +2A and +3.
@@ -40,7 +40,7 @@ have all four.
 | `joystickInterface` | `kempston`, `sinclair`, `cursor` or `none`, by default `kempston`, and on the +2 `sinclair`: [what the joysticks are on](#joysticks) |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
-| `bootSeconds` | How long the ROM runs before a program loads: 3 seconds, which takes BASIC to its start, and 0 with a snapshot or no program |
+| `bootSeconds` | How long the ROM runs before a program loads: 3 seconds, which takes BASIC or the 128's menu to its start, and 0 with a snapshot or no program |
 
 A program or source file goes in RAM at `$8000`, or `$6000` on the 16K, unless it says otherwise. It can be anywhere
 after the screen, from `$5B00`. The ROM stays at `$0000` for it to call. A project targets the machines as `spectrum`,

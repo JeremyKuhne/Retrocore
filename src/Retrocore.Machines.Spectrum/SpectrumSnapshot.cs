@@ -292,7 +292,7 @@ public sealed class SpectrumSnapshot
             offset += 3 + length;
         }
 
-        // The flag makes a 48K machine a 16K one, and a 128 a +2.
+        // The flag means a 16K machine in a 48K file. In a 128 file it means a +2, which reads the same.
         bool is16K = !is128 && (file[37] & 0x80) != 0;
         ReadOnlySpan<int> needed = is16K ? [5] : is128 ? [0, 1, 2, 3, 4, 5, 6, 7] : [5, 2, 0];
         foreach (int number in needed)

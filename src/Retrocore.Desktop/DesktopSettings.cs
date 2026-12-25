@@ -135,6 +135,11 @@ internal sealed class DesktopSettings
     internal MediaSpeed DiskSpeed { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether printing and serial sends unthrottle the machine.
+    /// </summary>
+    internal bool FastPrint { get; set; }
+
+    /// <summary>
     ///  Gets or sets how loud every machine is, in percent.
     /// </summary>
     internal int Volume
@@ -250,6 +255,7 @@ internal sealed class DesktopSettings
         int volume = 100;
         bool controllers = true;
         bool tractorEdges = false;
+        bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Sharp;
         string[] scanLines = [];
         string[] crystals = [];
@@ -332,6 +338,7 @@ internal sealed class DesktopSettings
             MediaSpeed? savedTape = MediaSpeedPolicy.Read(desktop["tapeSpeed"]);
             fastPaste = MediaSpeedPolicy.Read(desktop["pasteSpeed"]) == MediaSpeed.Fast;
             MediaSpeed? savedDisk = MediaSpeedPolicy.Read(desktop["diskSpeed"]);
+            fastPrint = MediaSpeedPolicy.Read(desktop["printSpeed"]) == MediaSpeed.Fast;
             tapeSpeed = savedTape ?? tapeSpeed;
             diskSpeed = savedDisk ?? diskSpeed;
             if ((savedTape is null && desktop["tapeSpeed"] is not null)
@@ -353,6 +360,7 @@ internal sealed class DesktopSettings
             FastPaste = fastPaste,
             Controllers = controllers,
             TractorEdges = tractorEdges,
+            FastPrint = fastPrint,
             Scaling = scaling,
             CrystalContrast = Math.Clamp(contrast, 0, 100),
         };
@@ -409,6 +417,7 @@ internal sealed class DesktopSettings
                 ["tapeSpeed"] = MediaSpeedPolicy.Name(TapeSpeed),
                 ["pasteSpeed"] = FastPaste ? "fast" : "normal",
                 ["diskSpeed"] = MediaSpeedPolicy.Name(DiskSpeed),
+                ["printSpeed"] = FastPrint ? "fast" : "normal",
             };
 
             if (ScanLines.Count != 0)

@@ -171,6 +171,9 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     public bool IsInstant { get; set; }
 
     /// <inheritdoc/>
+    public bool IsPrinting => _now < _busyUntil;
+
+    /// <inheritdoc/>
     public bool KeepsLines
     {
         get => _job is { KeepsLines: true };

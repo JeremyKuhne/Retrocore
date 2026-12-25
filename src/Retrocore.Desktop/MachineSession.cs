@@ -1583,6 +1583,7 @@ internal sealed class MachineSession : DisposableBase
         host.FastPaste = MediaSpeedPolicy.LaunchPasteSpeed(host.Configuration) ?? _settings.FastPaste;
         host.ReadsControllers = () => _settings.Controllers;
         Problems = problems;
+        host.FastPrint = MediaSpeedPolicy.LaunchPrintSpeed(host.Configuration) ?? _settings.FastPrint;
         MediaSpeed tape = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: true) ?? _settings.TapeSpeed;
         MediaSpeed disk = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: false) ?? _settings.DiskSpeed;
         host.SetMediaSpeed(tape: true, tape);

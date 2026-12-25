@@ -31,6 +31,11 @@ public interface IPagePrinter
     bool IsInstant { get; set; }
 
     /// <summary>
+    ///  Gets whether the printer is still processing queued characters or moving its mechanism.
+    /// </summary>
+    bool IsPrinting { get; }
+
+    /// <summary>
     ///  Gets or sets whether Word documents have every line where it was printed (<see cref="Documents.PrinterJob.KeepsLines"/>).
     /// </summary>
     bool KeepsLines { get; set; }

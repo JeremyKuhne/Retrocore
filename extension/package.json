@@ -3462,6 +3462,11 @@
                 "enum": ["normal", "fast", "skip"],
                 "description": "Disk speed: normal honors machine speed, fast unthrottles without changing guest timing, and skip skips supported operations or falls back to fast. See the Devices and media guide for Skip support."
               },
+              "printSpeed": {
+                "type": "string",
+                "enum": ["normal", "fast"],
+                "description": "Print and serial speed: normal (the default) honors machine speed; fast unthrottles while the printer works or a serial send makes progress without changing device timing."
+              },
               "fastDisk": {
                 "type": "boolean",
                 "default": true,

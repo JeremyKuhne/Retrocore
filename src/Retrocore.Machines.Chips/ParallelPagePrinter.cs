@@ -91,6 +91,9 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     public bool IsInstant { get; set; }
 
     /// <inheritdoc/>
+    public bool IsPrinting => _now < Math.Max(_busyUntil, _worksUntil);
+
+    /// <inheritdoc/>
     public bool KeepsLines
     {
         get => _job is { KeepsLines: true };

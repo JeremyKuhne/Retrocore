@@ -245,6 +245,7 @@ internal sealed class MachineControls : StackPanel
             if (host.HasMedia(tape)) { panel.Children.Add(MediaSpeedRow(host, tape)); }
         }
 
+        if (host.HasPrintOrSerial) { panel.Children.Add(PrintSpeedRow(host)); }
         if (host.HasMedia(tape: true) || host.HasMedia(tape: false))
         {
             panel.Children.Add(new HyperlinkButton
@@ -256,6 +257,33 @@ internal sealed class MachineControls : StackPanel
         }
 
         _speedPanel.SetContent(panel);
+    }
+
+    private Grid PrintSpeedRow(MachineHost host)
+    {
+        ComboBox print = Options.Choice(["Normal", "Fast"], host.FastPrint ? 1 : 0);
+        print.SelectionChanged += (_, _) =>
+        {
+            if (print.SelectedIndex < 0) { return; }
+            bool fast = print.SelectedIndex == 1;
+            _settings.FastPrint = fast;
+            _session.Host.FastPrint = fast;
+            if (_session.Configuration["printSpeed"] is not null)
+            {
+                try
+                {
+                    _session.KeepOption("printSpeed", fast ? "fast" : "normal");
+                }
+                catch (InvalidOperationException exception)
+                {
+                    _window.Notify($"Retrocore: {exception.Message}");
+                }
+            }
+
+            _settings.Save();
+        };
+
+        return Row("Print and serial", print, "Unthrottle the machine while its printer works or a serial send is making progress.");
     }
 
     private Grid MediaSpeedRow(MachineHost host, bool tape)

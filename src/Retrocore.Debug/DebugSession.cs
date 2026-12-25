@@ -683,6 +683,7 @@ internal sealed partial class DebugSession
         CancelPhysicalInput();
         // A reset abandons every call in progress, even where it keeps the stack pointer and RAM, as the 8080's does.
         reset();
+        MediaSpeedSettings.ClearPrintPacing();
         NotifyDevices();
 
         // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints and the
@@ -1366,6 +1367,7 @@ internal sealed partial class DebugSession
         }
 
         double speed = Speed(args["speed"]);
+        bool fastPrint = MediaSpeedPolicy.LaunchPrintSpeed(args) ?? false;
         string machine = DebugMachines.Require(args.String("machine"));
         string? sourceFile = args.String("source");
         string? program = args.String("program");
@@ -1451,6 +1453,7 @@ internal sealed partial class DebugSession
         };
 
         ConfigureMediaSpeed(mediaSpeed);
+        MediaSpeedSettings.FastPrint = fastPrint;
         if (!Target.Input.SetFastIo(fastIo))
         {
             throw new ArgumentException($"Fast I/O is not supported for machine '{machine}'.", nameof(args));
@@ -3557,7 +3560,7 @@ internal sealed partial class DebugSession
         JsonObject speed = new()
         {
             ["setting"] = _speed == 0 ? "max" : (JsonNode)_speed,
-            ["accelerated"] = running && _speed != 0 && MediaSpeedSettings.Accelerated
+            ["accelerated"] = running && _speed != 0 && MediaSpeedSettings.DriveAccelerated
         };
 
         bool measured = running && !double.IsNaN(_measured);

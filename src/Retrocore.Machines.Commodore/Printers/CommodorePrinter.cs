@@ -111,6 +111,9 @@ public abstract class CommodorePrinter : IPagePrinter
     public bool IsInstant { get; set; }
 
     /// <inheritdoc/>
+    public bool IsPrinting => _now < _busyUntil || _buffer.Count != 0;
+
+    /// <inheritdoc/>
     public bool KeepsLines
     {
         get => _job is { KeepsLines: true };

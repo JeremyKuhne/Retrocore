@@ -221,6 +221,34 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         _state.Cycle == Z80MachineCycle.OutputWrite && _state.T == 2 ? _state.Bus : null;
 
     /// <summary>
+    ///  Gets what the request lines do as the next T-state starts, for a machine that holds the Z80's clock instead of
+    ///  its WAIT line: it runs no <see cref="StepCycle"/> while it holds it.
+    /// </summary>
+    public Z80BusPhase NextPhase => _state.T == 0
+        ? Z80BusPhase.Idle
+        : _state.Cycle switch
+        {
+            Z80MachineCycle.Internal => Z80BusPhase.Idle,
+            Z80MachineCycle.InputRead or Z80MachineCycle.OutputWrite =>
+                _state.T == 1 ? Z80BusPhase.PortRequest : Z80BusPhase.Port,
+            _ => Z80BusPhase.Memory
+        };
+
+    /// <summary>
+    ///  Gets the address on the bus in the next T-state: a new machine cycle's own from its T1, the last one's in an
+    ///  internal operation, which after an opcode's fetch is the refresh's, I and R.
+    /// </summary>
+    public ushort NextAddress => _state.T != 0
+        ? _state.Bus
+        : _state.Cycle switch
+        {
+            Z80MachineCycle.Read or Z80MachineCycle.Write or Z80MachineCycle.InputRead or Z80MachineCycle.OutputWrite =>
+                _state.Address,
+            Z80MachineCycle.Internal => _state.Bus,
+            _ => _state.Registers.PC
+        };
+
+    /// <summary>
     ///  Gets the elapsed T-states.
     /// </summary>
     public ulong CycleCount => _state.CycleCount;

@@ -642,7 +642,10 @@ public class MediaCommandTests
         Run(0, "new", disk, "mac-hd", "My Work", "--size", "10240").Should().Contain("Macintosh HFS (hard) disk");
         Run(0, "partitions", disk).Should().Contain("Apple_Driver43").And.Contain("HFS \"My Work\"").And.NotContain("no driver");
         byte[] made = File.ReadAllBytes(disk);
+        string file = Write("a.txt", [1]);
+        Run(0, "put", disk, file);
         Run(0, "format", disk).Should().Contain("Formatted");
+        Run(0, "put", disk, file);
         Run(0, "format", disk, "mac-hd").Should().Contain("Formatted");
         Run(0, "partitions", disk).Should().Contain("Apple_Driver43").And.Contain("HFS \"My Work\"");
         Run(0, "partition", "driver", disk).Should().Contain("Apple_Driver43");

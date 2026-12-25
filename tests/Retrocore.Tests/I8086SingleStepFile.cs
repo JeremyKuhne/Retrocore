@@ -173,7 +173,12 @@ internal static class I8086SingleStepFile
             bytes[14]);
     }
 
-    private static List<(string Name, byte[] Content)> Chunks(ReadOnlySpan<byte> bytes)
+    /// <summary>
+    ///  Splits a file, or a chunk's content, into its chunks.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <returns>The chunks.</returns>
+    internal static List<(string Name, byte[] Content)> Chunks(ReadOnlySpan<byte> bytes)
     {
         List<(string Name, byte[] Content)> chunks = [];
         while (bytes.Length >= 8)

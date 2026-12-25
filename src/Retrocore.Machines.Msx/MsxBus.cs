@@ -56,10 +56,10 @@ namespace Retrocore.Machines.Msx;
 ///  </list>
 ///  <para>
 ///   The sound chip's port A reads the joystick that port B's bit 6 selects, in the bits of <see cref="MsxJoystick"/>
-///   (0 is closed), bit 6 tied low, but high on the FS-A1WX, and the tape in bit 7. Port B's bits 0 and 1 drive the
-///   first joystick's pins 6 and 7 through open collector gates and bits 2 and 3 the second's, so a 0 there reads as a
-///   closed trigger; bits 4 and 5 drive their pins 8, which is the common side of a joystick's switches, so they read
-///   closed only while it is 0.
+///   (0 is closed), bit 6 tied low, but high on the FS-A1WX and FS-A1ST, and the tape in bit 7. Port B's bits 0 and 1
+///   drive the first joystick's pins 6 and 7 through open collector gates and bits 2 and 3 the second's, so a 0 there
+///   reads as a closed trigger; bits 4 and 5 drive their pins 8, which is the common side of a joystick's switches,
+///   so they read closed only while it is 0.
 ///  </para>
 /// </remarks>
 public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
@@ -78,7 +78,8 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const byte OpenBus = 0xFF;
 
     // Bit 6 of the sound chip's port A: whether the kana are at the places of the JIS keyboard, not in the order of the
-    // syllabary. The BIOS copies it to KANAMD. The FS-A1WX's jumper J4 ties it to 5 volts (its engine's KLS input).
+    // syllabary. The BIOS copies it to KANAMD. The FS-A1WX's jumper J4 ties it to 5 volts (its engine's KLS input), as
+    // the FS-A1ST's schematic does.
     private const byte JisArrangement = 0x40;
 
     private readonly byte[] _bios;
@@ -104,7 +105,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     /// <param name="model">The MSX.</param>
     /// <param name="roms">The ROMs.</param>
-    /// <param name="pal">Whether an SVI-728 is a PAL one. The NMS 8250 is, and the FS-A1WX isn't.</param>
+    /// <param name="pal">Whether an SVI-728 is a PAL one. The NMS 8250 is, and the others aren't.</param>
     /// <param name="diskInterface">The disk interface, or null for none.</param>
     internal MsxBus(MsxModel model, MsxRoms roms, bool pal, IMsxDiskInterface? diskInterface)
     {
@@ -130,14 +131,24 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             Clock = new();
             Video = _v9938;
         }
-        else if (model == MsxModel.FsA1wx)
+        else if (IsPanasonic)
         {
-            _ram = new byte[WxRamSize];
+            _ram = new byte[model == MsxModel.FsA1st ? StRamSize : WxRamSize];
+            _resetStatus = ResetStatus;
             _kanjiDriver = roms.KanjiDriver.ToArray();
             _musicRom = roms.Music.ToArray();
             Firmware = new(roms.Firmware.Span);
+            if (model == MsxModel.FsA1st)
+            {
+                SystemIc = new();
+                Audio.System = SystemIc;
+            }
+            else
+            {
+                PanasonicPorts = new();
+            }
+
             Kanji = new(roms.KanjiFont.Span);
-            PanasonicPorts = new();
             Audio.Music = new();
             _v9938 = new V9958(palMonitor: false, MsxTiming.V9938ClocksPerCycle);
             Clock = new();
@@ -170,7 +181,8 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public Tms9918? Tms9918 => _tms9918;
 
     /// <summary>
-    ///  Gets an MSX2's video display processor, the FS-A1WX's <see cref="V9958"/> among them, or null on the SVI-728.
+    ///  Gets an MSX2's video display processor, the later models' <see cref="V9958"/> among them, or null on the
+    ///  SVI-728.
     /// </summary>
     public V9938? V9938 => _v9938;
 
@@ -205,6 +217,11 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public MsxCassetteDrive CassetteDrive { get; }
 
     /// <summary>
+    ///  Gets whether the machine has a cassette port: every model but the FS-A1ST.
+    /// </summary>
+    public bool HasCassette => Model != MsxModel.FsA1st;
+
+    /// <summary>
     ///  Gets the printer port.
     /// </summary>
     public ParallelPort PrinterPort { get; } = new(MsxTiming.ClockHertz, "ports $90 and $91");
@@ -224,7 +241,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ICartridgeSlot<MsxCartridge> CartridgeSlot => _cartridgeSlot;
 
     /// <summary>
-    ///  Gets or sets the cartridge in the NMS 8250's or FS-A1WX's slot 2, or null for none.
+    ///  Gets or sets the cartridge in slot 2 of a model that has one, or null for none.
     /// </summary>
     /// <exception cref="InvalidOperationException">The model has no second slot.</exception>
     public MsxCartridge? SecondCartridge
@@ -239,7 +256,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ICartridgeSlot<MsxCartridge>? SecondCartridgeSlot => _secondCartridgeSlot;
 
     /// <summary>
-    ///  Gets the disk interface, on the SVI-728's expansion bus, in the NMS 8250's slot 3-3 or the FS-A1WX's 3-2, or
+    ///  Gets the disk interface, on the SVI-728's expansion bus, in the NMS 8250's slot 3-3 or the others' 3-2, or
     ///  null for none.
     /// </summary>
     public IMsxDiskInterface? DiskInterface { get; }
@@ -320,7 +337,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public MsxMemoryArea AreaAt(ushort address) => Model switch
     {
         MsxModel.Nms8250 => NmsAreaAt(address),
-        MsxModel.FsA1wx => WxAreaAt(address),
+        MsxModel.FsA1wx or MsxModel.FsA1st => WxAreaAt(address),
         _ => SviAreaAt(address)
     };
 
@@ -337,7 +354,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public byte Read(ushort address) => Model switch
     {
         MsxModel.Nms8250 => NmsRead(address),
-        MsxModel.FsA1wx => WxRead(address),
+        MsxModel.FsA1wx or MsxModel.FsA1st => WxRead(address),
         _ => SviRead(address)
     };
 
@@ -366,7 +383,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             return;
         }
 
-        if (Model == MsxModel.FsA1wx)
+        if (IsPanasonic)
         {
             WxWrite(address, value);
             return;
@@ -391,7 +408,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         int low = port & 0xFF;
         if (Model == MsxModel.Nms8250) { return NmsIn(low); }
-        if (Model == MsxModel.FsA1wx) { return WxIn(low); }
+        if (IsPanasonic) { return WxIn(low); }
         switch (low >> 3)
         {
             case 0x90 >> 3:
@@ -417,7 +434,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             return;
         }
 
-        if (Model == MsxModel.FsA1wx)
+        if (IsPanasonic)
         {
             WxOut(low, value);
             return;
@@ -491,6 +508,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (Typing.IsActive) { Typing.Tick(); }
         if ((portC & 0x10) == 0) { Cassette.Tick((portC & 0x20) != 0); }
         if (Clock is not null) { TickClock(Clock); }
+        SystemIc?.Tick();
     }
 
     /// <summary>
@@ -505,7 +523,8 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Resets what the board's reset line reaches, the cartridges' banks among it; the RAM and the video display
     ///  processor's memory keep what they hold. The NMS 8250's line doesn't reach the V9938, whose own reset pin is
-    ///  open (its service manual, PDF page 14), nor the mapper's registers; the FS-A1WX's reaches its V9958.
+    ///  open (its service manual, PDF page 14), nor the mapper's registers; the FS-A1WX's and FS-A1ST's reach their
+    ///  V9958.
     /// </summary>
     internal void Reset()
     {
@@ -519,7 +538,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Cartridge?.Reset();
         SecondCartridge?.Reset();
         DiskInterface?.Reset();
-        if (Model == MsxModel.FsA1wx) { ResetWx(); }
+        if (IsPanasonic) { ResetWx(); }
         _cartridgeSlot.AcknowledgeReset();
         _secondCartridgeSlot?.AcknowledgeReset();
     }
@@ -533,6 +552,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
         // Pins 6 and 7, pulled low by the port's own gates.
         closed |= (~(portB >> (selected * 2)) & 3) << 4;
-        return (byte)((~closed & 0x3F) | (Keyboard.IsJapanese ? JisArrangement : 0) | (Cassette.Input ? 0x80 : 0));
+        int tape = !HasCassette || Cassette.Input ? 0x80 : 0;
+        return (byte)((~closed & 0x3F) | (Keyboard.IsJapanese ? JisArrangement : 0) | tape);
     }
 }

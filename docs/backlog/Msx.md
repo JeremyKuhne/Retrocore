@@ -88,8 +88,10 @@ by an instruction.
    1. The R800 processor. Done: `Z80Processor` with `Z80Model.R800`, its times and multiplications from the handbook's
       instruction table. The machine adds the waits of memory. The debugger's disassembly and the assembler don't know
       `MULUB` and `MULUW` yet.
-   2. The machine: both processors, one held while the other runs, the S1990 that switches them and times each access, 256K
-      of RAM that can stand in for the ROM, the 4 MB ROM, the system timer, the PCM sound and the pause key.
+   2. The machine. Done: `MsxMachine.CreateFsA1st`, with both processors, one held while the other runs, the S1990 that
+      switches them (`MsxS1990`), the R800's waits (`MsxR800Waits`), 256K of RAM that can stand in for the ROMs, the system
+      timer, the PCM sound, the PAUSE key and MSX-DOS2's disk interface. The sound's filters, a microphone, the rapid-fire
+      slider and the main RAM through the built-in programs' banks aren't modeled.
    3. VS Code, the Desktop and the guide.
 10. **More models**: other makers' memory layouts.
 

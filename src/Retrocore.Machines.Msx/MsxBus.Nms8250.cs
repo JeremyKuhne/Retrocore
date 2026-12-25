@@ -81,7 +81,7 @@ public sealed partial class MsxBus
     public int? SubslotAt(ushort address) =>
         SlotAt(address) switch
         {
-            0 when Model == MsxModel.FsA1wx => WxSubslot(0, address),
+            0 when IsPanasonic => WxSubslot(0, address),
             ExpandedSlot when Model != MsxModel.Svi728 => Subslot(address),
             _ => null
         };

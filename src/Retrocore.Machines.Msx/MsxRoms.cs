@@ -5,7 +5,8 @@
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  An MSX's ROMs: the BIOS and MSX BASIC, 32K, an MSX2's extension of them, 16K, and the FS-A1WX's others.
+///  An MSX's ROMs: the BIOS and MSX BASIC, 32K, an MSX2's extension of them, 16K, and the others of the FS-A1WX and
+///  FS-A1ST.
 /// </summary>
 public sealed class MsxRoms
 {
@@ -28,6 +29,13 @@ public sealed class MsxRoms
     ///  The size of the FS-A1WX's MSX-MUSIC ROM.
     /// </summary>
     public const int MusicSize = 0x4000;
+
+    // Where the FS-A1ST's are in its 4 MB.
+    private const int StBios = 0x5_0000;
+    private const int StDisk = 0x6_0000;
+    private const int StSubRom = 0x7_0000;
+    private const int StKanjiDriver = 0x7_4000;
+    private const int StMusic = 0x7_C000;
 
     /// <summary>
     ///  Creates the ROM set.
@@ -88,23 +96,56 @@ public sealed class MsxRoms
         KanjiFont = Copy(kanjiFont, MsxKanjiRom.Size, "Kanji ROM", nameof(kanjiFont));
     }
 
+    // An FS-A1ST's, out of its 4 MB.
+    private MsxRoms(byte[] firmware, ReadOnlySpan<byte> kanjiFont)
+        : this(firmware.AsSpan(StBios, BiosSize), firmware.AsSpan(StSubRom, SubRomSize))
+    {
+        KanjiDriver = firmware.AsMemory(StKanjiDriver, KanjiDriverSize);
+        Music = firmware.AsMemory(StMusic, MusicSize);
+        DiskRom = firmware.AsMemory(StDisk, MsxTc8566DiskInterface.StRomSize);
+        Firmware = firmware;
+        KanjiFont = Copy(kanjiFont, MsxKanjiRom.Size, "Kanji ROM", nameof(kanjiFont));
+    }
+
     /// <summary>
-    ///  Gets the FS-A1WX's Kanji driver, empty for another model.
+    ///  Creates the FS-A1ST's ROM set: the system IC has all but the Kanji ROM in one space.
+    /// </summary>
+    /// <param name="firmware">The 4 MB, copied: MAME's <c>fsa1st</c> set's <c>a1stfirm.rom</c>.</param>
+    /// <param name="kanjiFont">The 256K Kanji ROM, copied: that set's <c>a1stkfn.rom</c>.</param>
+    /// <returns>The ROM set, with <see cref="DiskRom"/>.</returns>
+    /// <exception cref="ArgumentException">A ROM is the wrong size.</exception>
+    /// <remarks>
+    ///  <para>
+    ///   Where each is within the 4 MB is by what is there: the technical guide has only their slots.
+    ///  </para>
+    /// </remarks>
+    public static MsxRoms CreateFsA1st(ReadOnlySpan<byte> firmware, ReadOnlySpan<byte> kanjiFont) =>
+        firmware.Length == MsxFirmware.StRomSize
+            ? new(firmware.ToArray(), kanjiFont)
+            : throw new ArgumentException($"An FS-A1ST's firmware is 4 MB, not {firmware.Length} bytes.", nameof(firmware));
+
+    /// <summary>
+    ///  Gets the FS-A1WX's or FS-A1ST's Kanji driver, empty for another model.
     /// </summary>
     public ReadOnlyMemory<byte> KanjiDriver { get; }
 
     /// <summary>
-    ///  Gets the FS-A1WX's MSX-MUSIC ROM, empty for another model.
+    ///  Gets the FS-A1WX's or FS-A1ST's MSX-MUSIC ROM, empty for another model.
     /// </summary>
     public ReadOnlyMemory<byte> Music { get; }
 
     /// <summary>
-    ///  Gets the FS-A1WX's built-in programs, empty for another model.
+    ///  Gets the FS-A1WX's or FS-A1ST's built-in programs, empty for another model.
     /// </summary>
     public ReadOnlyMemory<byte> Firmware { get; }
 
     /// <summary>
-    ///  Gets the FS-A1WX's Kanji ROM, empty for another model.
+    ///  Gets the FS-A1ST's disk interface's ROM, 64K, empty for another model, whose is a file of its own.
+    /// </summary>
+    public ReadOnlyMemory<byte> DiskRom { get; }
+
+    /// <summary>
+    ///  Gets the FS-A1WX's or FS-A1ST's Kanji ROM, empty for another model.
     /// </summary>
     public ReadOnlyMemory<byte> KanjiFont { get; }
 
@@ -120,5 +161,5 @@ public sealed class MsxRoms
 
     private static byte[] Copy(ReadOnlySpan<byte> rom, int size, string name, string parameter) => rom.Length == size
         ? rom.ToArray()
-        : throw new ArgumentException($"An FS-A1WX's {name} is {size} bytes, not {rom.Length}.", parameter);
+        : throw new ArgumentException($"The {name} is {size} bytes, not {rom.Length}.", parameter);
 }

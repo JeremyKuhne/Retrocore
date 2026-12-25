@@ -9,8 +9,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  The FS-A1WX's disk interface, in its slot 3-2: Toshiba's TC8566AF, which is a µPD765 with the registers around it, and
-///  one 3½-inch drive.
+///  The FS-A1WX's or FS-A1ST's disk interface, in its slot 3-2: Toshiba's TC8566AF, which is a µPD765 with the
+///  registers around it, and one 3½-inch drive.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -55,26 +55,47 @@ namespace Retrocore.Machines.Msx;
 ///  <para>
 ///   The program moves the bytes itself, so the controller's requests go nowhere.
 ///  </para>
+///  <para>
+///   The FS-A1ST's has the same registers from <c>$7FF2</c> to <c>$7FF5</c>, by its ROM's code, and two more. The
+///   last two bits written at <c>$7FF0</c> choose which 16K of its 64K ROM shows, which that ROM's code does at the
+///   same place in all four; and in <c>$7FF1</c>, bit 4 is the drive's change line, 0 while the disk may be another.
+///   That <c>$7FF0</c> reads the bank back, that bits 0 and 1 of <c>$7FF1</c> are 1 and the rest 0, and that reads of
+///   page 2 get them too, is from MAME's <c>disk.cpp</c> (BSD-3-Clause, Wilbert Pol). The
+///   machine's ROM writes the lines and the data there, and the other registers are taken to be alike.
+///  </para>
 /// </remarks>
 public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
 {
-    private const int Registers = 0x3FF8;
+    /// <summary>
+    ///  The size of the FS-A1ST's ROM: three banks of MSX-DOS2's and one of MSX-DOS1's.
+    /// </summary>
+    public const int StRomSize = 0x1_0000;
+
+    // The chip's four registers, on either machine, and the two before them on the FS-A1ST.
+    private const int WxRegisters = 0x3FF8;
+    private const int StRegisters = 0x3FF2;
+    private const int BankRegister = 0x3FF0;
+    private const int ChangeRegister = 0x3FF1;
 
     private readonly byte[] _rom;
     private readonly Upd765FloppyDrives _drives;
+    private readonly bool _isSt;
     private bool _terminalCount;
+    private int _bank;
 
     /// <summary>
     ///  Creates the interface with its ROM and an empty drive.
     /// </summary>
-    /// <param name="rom">The ROM, 16K.</param>
-    /// <exception cref="ArgumentException">The ROM is not 16K.</exception>
+    /// <param name="rom">The ROM, 16K for the FS-A1WX's or 64K for the FS-A1ST's.</param>
+    /// <exception cref="ArgumentException">The ROM is neither.</exception>
     public MsxTc8566DiskInterface(ReadOnlySpan<byte> rom)
     {
-        if (rom.Length != MsxDiskInterface.RomSize)
+        if (rom.Length is not (MsxDiskInterface.RomSize or StRomSize))
         {
-            throw new ArgumentException($"A disk interface's ROM is 16K, not {rom.Length} bytes.", nameof(rom));
+            throw new ArgumentException($"A disk interface's ROM is 16K or 64K, not {rom.Length} bytes.", nameof(rom));
         }
+
+        _isSt = rom.Length == StRomSize;
 
         _rom = rom.ToArray();
         _drives = new(MsxTiming.ClockHertz, new Upd765DriveKind(LastCylinder: 81));
@@ -119,16 +140,17 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
     public byte Control { get; private set; }
 
     /// <inheritdoc/>
-    public bool Answers(ushort address) => (address & 0xC000) == 0x4000 || IsRegister(address);
+    public bool Answers(ushort address) => (address & 0xC000) == 0x4000 || Register(address) >= 0;
 
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
-        if (!IsRegister(address)) { return RomByte(address); }
-        return (address & 3) switch
+        return Register(address) switch
         {
             2 => _drives.Controller.ReadStatus(),
             3 => _drives.Controller.ReadData(),
+            Bank => (byte)_bank,
+            Change => DiskChange(),
             _ => RomByte(address)
         };
     }
@@ -136,11 +158,12 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
     /// <inheritdoc/>
     public byte Peek(ushort address)
     {
-        if (!IsRegister(address)) { return RomByte(address); }
-        return (address & 3) switch
+        return Register(address) switch
         {
             2 => _drives.Controller.ReadStatus(),
             3 => _drives.Controller.PeekData(),
+            Bank => (byte)_bank,
+            Change => DiskChange(),
             _ => RomByte(address)
         };
     }
@@ -148,8 +171,7 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
-        if (!IsRegister(address)) { return; }
-        switch (address & 3)
+        switch (Register(address))
         {
             case 0:
                 Select(value);
@@ -159,6 +181,9 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
                 break;
             case 3:
                 _drives.Controller.WriteData(value);
+                break;
+            case Bank:
+                _bank = value & 3;
                 break;
         }
     }
@@ -170,16 +195,32 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
     public void Reset()
     {
         _terminalCount = false;
+        _bank = 0;
         _drives.IsReadyWired = true;
         Select(0);
     }
 
-    // $3FF8-$3FFB of pages 1 and 2.
-    private static bool IsRegister(ushort address) =>
-        (address & 0x3FFC) == Registers && address is >= 0x4000 and < 0xC000;
+    // The registers, in pages 1 and 2: from 0, the drive's, the lines', the status and the data; and the FS-A1ST's
+    // other two.
+    private const int Bank = 4;
+    private const int Change = 5;
 
-    private byte RomByte(ushort address) =>
-        (address & 0xC000) == 0x4000 ? _rom[address & (MsxDiskInterface.RomSize - 1)] : (byte)0xFF;
+    private int Register(ushort address)
+    {
+        int offset = address & 0x3FFF;
+        if (address is < 0x4000 or >= 0xC000 || offset < BankRegister) { return -1; }
+        if (_isSt && offset == BankRegister) { return Bank; }
+        if (_isSt && offset == ChangeRegister) { return Change; }
+        int register = offset - (_isSt ? StRegisters : WxRegisters);
+        return register is >= 0 and < 4 ? register : -1;
+    }
+
+    private byte RomByte(ushort address) => (address & 0xC000) == 0x4000
+        ? _rom[(_bank * MsxDiskInterface.RomSize) | (address & (MsxDiskInterface.RomSize - 1))]
+        : (byte)0xFF;
+
+    // The drives' change lines, 0 for a disk that may be another, in bit 4; bit 5 is for a second drive, which isn't there.
+    private byte DiskChange() => (byte)(0x03 | (_drives.IsDiskChanged(0) ? 0 : 0x10));
 
     private void WriteLines(byte value)
     {

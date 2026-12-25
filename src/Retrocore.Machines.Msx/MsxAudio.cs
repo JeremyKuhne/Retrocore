@@ -24,7 +24,9 @@ namespace Retrocore.Machines.Msx;
 ///   The FS-A1WX's YM2413 swings about an eighteenth of 2 volts a channel (its application manual's DC characteristics, a channel
 ///   driving the output for one of a sample's 18 slots), which the schematic's op amps, IC6, amplify 330K / 51.7K times and
 ///   then mix through 47K where the sound chip has 56K: 0.7 volts. The sound chip's own swing there isn't in the
-///   documents, so a channel of each at its loudest is taken to be as loud, and the rest is the SVI-728's.
+///   documents, so a channel of each at its loudest is taken to be as loud, and the rest is the SVI-728's. The FS-A1ST's
+///   levels are taken from it, with its PCM sound's by the parts around IC2, IC3 and IC8 on its schematic (its technical
+///   guide, page 21, with their values on page 38).
 ///  </para>
 /// </remarks>
 public sealed class MsxAudio
@@ -38,6 +40,11 @@ public sealed class MsxAudio
 
     // A channel of the YM2413 swings two ninths of the chip's output, which this makes that third too.
     private const float MusicLevel = 3f / 2;
+
+    // The FS-A1ST's converter swings 5 volts and joins through 150K: 33 µA. A channel of its YM2413 swings a ninth of a
+    // volt, amplified 56K / 9.4K times, and joins through 39K: 17 µA. That channel being a third of the chip's output,
+    // the converter is about two thirds of it.
+    private const float PcmLevel = 2f / 3;
 
     private readonly PcmIntegrator _pcm;
     private bool _half;
@@ -56,9 +63,14 @@ public sealed class MsxAudio
     public Ay38910 Chip { get; } = new();
 
     /// <summary>
-    ///  Gets the FS-A1WX's YM2413, or null for another model.
+    ///  Gets the FS-A1WX's or FS-A1ST's YM2413, or null for another model.
     /// </summary>
     public Ym2413? Music { get; internal set; }
+
+    /// <summary>
+    ///  Gets the FS-A1ST's system IC, for its PCM sound and its mute, or null for another model.
+    /// </summary>
+    internal MsxS1990? System { get; set; }
 
     /// <summary>
     ///  Gets the sample rate in hertz.
@@ -92,11 +104,12 @@ public sealed class MsxAudio
         cartridge?.Tick();
         second?.Tick();
         Music?.Tick();
-        _pcm.Tick(_pcm.Listening
+        _pcm.Tick(_pcm.Listening && System?.IsAudible != false
             ? Chip.Output
                 + (soundBit ? ClickLevel : 0)
                 + (((cartridge?.Output ?? 0) + (second?.Output ?? 0)) * CartridgeLevel)
                 + ((Music?.Output ?? 0) * MusicLevel)
+                + ((System?.SoundLevel ?? 0) * PcmLevel)
             : 0);
     }
 }

@@ -54,7 +54,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         _hasBasic = !roms.Basic.IsEmpty;
         _cards = cards.ToArray();
         Diskettes = new(options.DriveCount);
-        Typing = new(this);
+        Typing = new(PcTiming.ClockHertz, () => Keyboard.Pending, Keyboard.SetKey, Peek);
         Parallel.PortBInput = 0xFF;
         UpdatePortB();
     }

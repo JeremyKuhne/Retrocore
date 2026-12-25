@@ -10,6 +10,11 @@ namespace Retrocore.Hosting;
 internal interface ISegmentedProgramLoader
 {
     /// <summary>
+    ///  Gets the segment of the code the CPU runs, <c>CS</c>.
+    /// </summary>
+    ushort CodeSegment { get; }
+
+    /// <summary>
     ///  Runs the machine until the CPU is between instructions with no hardware interrupt in service, so the program
     ///  that takes its place leaves no interrupt that the interrupt controller still waits for the end of.
     /// </summary>

@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.I8086;
 using Retrocore.Isa;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
 
 namespace Retrocore.Hosting;
@@ -115,6 +116,14 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address) =>
         I8086CallStack.CallAt(this, I8086Frames.MovedTo(_machine.Processor.Registers, address).CS, address);
+
+    /// <summary>
+    ///  Gets drive A, which the BIOS boots, or <see langword="null"/> in a machine without drives.
+    /// </summary>
+    internal FloppyDrive? BootDrive => _machine.Bus.Diskettes.Slots is [var first, ..] ? first : null;
+
+    /// <inheritdoc/>
+    public ushort CodeSegment => _machine.Processor.Registers.CS;
 
     /// <inheritdoc/>
     public void Settle()

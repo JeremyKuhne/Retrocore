@@ -145,7 +145,7 @@ internal static partial class ProjectBuild
                     : throw new ProjectException(
                         $"{target.Project.File}: target {target.Name}: the entry '{label}' is not an address the sources define.");
 
-            if (map?.Segment is not null && entry > 0xFFFF)
+            if (target.Cpu == ProjectCpu.I8088 && entry > 0xFFFF)
             {
                 throw new ProjectException(
                     $"{target.Project.File}: target {target.Name}: the entry '{label}', ${entry:X}, is past the program's 64K segment.");

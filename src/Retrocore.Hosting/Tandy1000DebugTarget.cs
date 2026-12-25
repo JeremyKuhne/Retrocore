@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.I8086;
 using Retrocore.Isa;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Tandy1000;
 using System.Text.Json.Nodes;
@@ -212,6 +213,14 @@ internal sealed partial class Tandy1000DebugTarget
         for (int index = 0; index < bytes.Length; index++) { Poke((uint)(address + index), bytes[index]); }
         _loaded = address;
     }
+
+    /// <summary>
+    ///  Gets drive A, which the BIOS boots, or <see langword="null"/> in a machine without drives.
+    /// </summary>
+    internal FloppyDrive? BootDrive => _machine.Drives is [var first, ..] ? first : null;
+
+    /// <inheritdoc/>
+    public ushort CodeSegment => _machine.Processor.Registers.CS;
 
     /// <inheritdoc/>
     public void Settle()

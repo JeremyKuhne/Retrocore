@@ -347,7 +347,9 @@ public sealed partial class ProjectHeaderTests
     [DataRow("ti99-4a", "bare", "")]
     [DataRow("apple2gs", "bare", "")]
     [DataRow("ibmpc", "bare", "")]
+    [DataRow("ibmpc", "msdos", "")]
     [DataRow("tandy1000sx", "bare", "")]
+    [DataRow("tandy1000sx", "msdos", "")]
     public void HeadersAreCleanInTheEditor(string machine, string environment, string modules)
     {
         string cpu = CatalogMachine.Find(machine)?.Cpu?.Name ?? "6502";

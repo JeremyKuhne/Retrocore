@@ -1,0 +1,11 @@
+{
+  "description": "A Tandy 1000 under MS-DOS, which picks the segment of a .COM program.",
+  "load": "$0100",
+  "free": [
+    { "start": "$0100", "end": "$FDFF" }
+  ],
+  "reserved": [
+    { "start": "$0000", "end": "$00FF", "writable": true, "why": "the program segment prefix, which DOS makes" },
+    { "start": "$FE00", "end": "$FFFF", "writable": true, "why": "the program's stack, which starts at the segment's end" }
+  ]
+}

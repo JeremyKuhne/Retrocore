@@ -127,6 +127,39 @@
       "files": [
         { "name": "CPM2.2(56k).dsk", "size": 143360, "sha1": "ca227e7901cdf4d0f5042bb7a1b30152135adcc5" }
       ]
+    },
+    {
+      "id": "pcdos210",
+      "title": "PC DOS 2.10's first disk",
+      "for": "an IBM PC msdos target's disk, which has that disk's DOS and the program",
+      "source": "MAME's ibm5150 software list, pcdos21's disk1.img, which the IBM PC's tests use as pcdos210-disk1.img in RETROCORE_IBMPC_MEDIA",
+      "variable": "RETROCORE_IBMPC_MEDIA",
+      "folder": "ibmpc-media",
+      "files": [
+        { "name": "pcdos210-disk1.img", "size": 184320, "sha1": "db165cb9bf2b2abbf5fa826dfe3a8f9819ce7ea5" }
+      ]
+    },
+    {
+      "id": "pcdos330",
+      "title": "PC DOS 3.30's first disk",
+      "for": "an IBM PC msdos target's disk, where PC DOS 2.10's is not found",
+      "source": "MAME's ibm5150 software list, pcdos33's Ibm330_1.img, which the IBM PC's tests use as pcdos330-disk1.img in RETROCORE_IBMPC_MEDIA",
+      "variable": "RETROCORE_IBMPC_MEDIA",
+      "folder": "ibmpc-media",
+      "files": [
+        { "name": "pcdos330-disk1.img", "size": 368640, "sha1": "64d6ca2e0ea4ab8ed2d51e90d40dffa015cde4bc" }
+      ]
+    },
+    {
+      "id": "msdos320-tandy1000",
+      "title": "MS-DOS 3.20's first disk for the Tandy 1000, version 03.20.00",
+      "for": "a Tandy 1000 or 1000 SX msdos target's disk, which has that disk's DOS and the program",
+      "source": "the Internet Archive's item ms-dos-for-tandy-1000, which the Tandy's tests use as msdos320-disk1.img in RETROCORE_TANDY1000_MEDIA",
+      "variable": "RETROCORE_TANDY1000_MEDIA",
+      "folder": "tandy1000-media",
+      "files": [
+        { "name": "msdos320-disk1.img", "size": 368640, "sha1": "59baafdaf5476fd090479182cb889fdb9bf6d1f8" }
+      ]
     }
   ]
 }

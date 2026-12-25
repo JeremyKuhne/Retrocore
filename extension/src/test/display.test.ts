@@ -228,6 +228,28 @@ test("on the Lisa, a click locks the pointer and the mouse moves the Lisa's mous
     assert.deepEqual(posted.splice(0), [{ mouse: { pressed: true } }]);
 });
 
+test("the IBM PC's mouse is there when it is on the serial port, with two buttons", () => {
+    const { posted, screen, window, document, frames, byId } = loadPanel();
+    screen.clientWidth = 1408;
+    screen.clientHeight = 960;
+    const frame = (mouse: boolean): Record<string, unknown> => ({
+        machine: "ibmpc", rows: [], cycles: 1, running: true, mouse,
+        video: { width: 704, height: 480, pixelFormat: "rgba", pixels: Buffer.alloc(704 * 480 * 4).toString("base64") }
+    });
+    window.dispatch("message", { data: frame(false) });
+    const state = byId.get("mouseState") as Element;
+    assert.equal(state.hidden, true);
+    window.dispatch("message", { data: frame(true) });
+    assert.match(state.textContent, /^IBM PC mouse · click the screen to capture/);
+    screen.dispatch("mousedown", { button: 0 });
+    assert.equal(document.pointerLockElement, screen);
+    posted.splice(0);
+    screen.dispatch("mousemove", { movementX: 6, movementY: -4 });
+    frames.splice(0).forEach(callback => callback());
+    screen.dispatch("mousedown", { button: 2 });
+    assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }, { mouse: { pressed: true, button: 2 } }]);
+});
+
 test("on the Macintosh, the mouse moves in dots, and the keys are held, with Ctrl as Command", () => {
     const { posted, screen, window, frames, byId } = loadPanel();
     screen.clientWidth = 1024;

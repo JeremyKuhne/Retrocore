@@ -76,7 +76,7 @@ public sealed class AtMachine
 
         if (options.HasSerialAdapter)
         {
-            Serial = new();
+            Serial = new(options.HasSerialMouse ? new PcSerialMouse() : null);
             cards.Add(Serial);
         }
 
@@ -143,7 +143,7 @@ public sealed class AtMachine
         .. Bus.Diskettes.Slots,
         .. Bus.FixedDisks.Drives,
         .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : [],
-        .. Serial is { } serial ? (IDevice[])[serial.Device] : []
+        .. Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : []
     ];
 
     /// <summary>

@@ -9,6 +9,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
 using Retrocore.Media;
+using System.Reflection;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -166,6 +167,7 @@ public sealed class PcDebugTargetTests
         Refused(new() { ["model"] = "5160" }, "model must be 5150 or 5170, not 5160.");
         Refused(new() { ["ramKilobytes"] = 80 }, "ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not 80.");
         Refused(new() { ["displayAdapter"] = "vga" }, "displayAdapter must be cga, ega or mda, not vga.");
+        Refused(new() { ["serialPort"] = "modem" }, "serialPort must be file or mouse, not modem.");
         Refused(new() { ["cgaVersion"] = "1984" }, "cgaVersion must be old or new, not 1984.");
         Refused(new() { ["egaKilobytes"] = 512 }, "egaKilobytes is 64, 128 or 256, not 512.");
         Refused(new() { ["monitor"] = "rgb" }, "monitor must be enhanced, color or monochrome, not rgb.");
@@ -303,6 +305,99 @@ public sealed class PcDebugTargetTests
         none.Should().Throw<ArgumentException>().WithMessage("There is no drive 2.");
         Action other = () => target.DeviceAction(drive, "play", []);
         other.Should().Throw<ArgumentException>().WithMessage("Drive A does not support play.");
+    }
+
+    /// <summary>
+    ///  A mouse takes the serial port's place, and the Desktop moves it: a step for a dot of the CGA's picture, two for
+    ///  a line of the EGA's graphics of 350, and 8 by 16 for a character of 9 dots by 14 lines.
+    /// </summary>
+    [TestMethod]
+    public void TheMouseMoves()
+    {
+        JsonObject configuration = new()
+        {
+            ["machine"] = "ibmpc",
+            ["romDirectory"] = _folder,
+            ["serialPort"] = "mouse"
+        };
+
+        using MachineHost host = new(configuration);
+        host.SteppingMouseButtons.Should().Be(2);
+        PcDebugTarget shown = (typeof(MachineHost).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.GetValue(host) as PcDebugTarget) ?? throw new AssertFailedException("No IBM PC target.");
+
+        Reports(shown, [], () => host.StepMouse(5, -3, pressed: true, button: 2)).Should().Equal(0x5C, 0x05, 0x3D);
+        using PcDebugTarget none = Launch([]);
+        none.Requests.Should().NotContainKey("ibmpc/mouse");
+        ((bool?)none.MachineState()["mouse"]).Should().BeFalse();
+
+        using PcDebugTarget target = Launch(new() { ["serialPort"] = "mouse" });
+        ((bool?)target.MachineState()["mouse"]).Should().BeTrue();
+        target.InstalledDevices.Should().NotContain(device => device.Id == "serial");
+        target.Hardware().Single(row => row.Id == "serial").Value.Should().Be("COM1, a mouse");
+        Reports(target, new() { ["dx"] = 5, ["dy"] = -3, ["pressed"] = true, ["button"] = 2 })
+            .Should().Equal(0x5C, 0x05, 0x3D);
+
+        Reports(target, new() { ["pressed"] = false, ["button"] = 2 }).Should().Equal(0x40, 0x00, 0x00);
+        Action middle = () => target.Requests["ibmpc/mouse"](new() { ["pressed"] = true, ["button"] = 1 });
+        middle.Should().Throw<ArgumentException>().WithMessage("button must be 0*");
+
+        // On the monochrome display a character of 9 dots by 14 lines is 8 steps by 16, and what is left of a step counts.
+        using PcDebugTarget mda = Launch(new() { ["serialPort"] = "mouse", ["displayAdapter"] = "mda" });
+        Reports(mda, new() { ["dx"] = 5, ["dy"] = 7 }).Should().Equal(0x40, 0x04, 0x08);
+        Reports(mda, new() { ["dx"] = 4, ["dy"] = 7 }).Should().Equal(0x40, 0x04, 0x08);
+
+        // The EGA's too, on its monochrome display.
+        using PcDebugTarget ega = Launch(new()
+        {
+            ["serialPort"] = "mouse",
+            ["displayAdapter"] = "ega",
+            ["monitor"] = "monochrome"
+        });
+
+        SetMode(ega, "07");
+        Reports(ega, new() { ["dx"] = 9, ["dy"] = 7 }).Should().Equal(0x40, 0x08, 0x08);
+
+        // Its graphics of 350 lines have two steps for each.
+        using PcDebugTarget enhanced = Launch(new() { ["serialPort"] = "mouse", ["displayAdapter"] = "ega" });
+        SetMode(enhanced, "10");
+        Reports(enhanced, new() { ["dx"] = 9, ["dy"] = 7 }).Should().Equal(0x40, 0x09, 0x0E);
+
+        static void SetMode(PcDebugTarget target, string mode)
+        {
+            EgaTests.SetMode(target.Machine.Ega ?? throw new AssertFailedException("There is no EGA."), mode);
+            target.RunCycles(target.Machine.Video.CyclesPerFrame * 2);
+        }
+
+        static byte[] Reports(PcDebugTarget target, JsonObject args, Action? move = null)
+        {
+            PcSerialAdapter card = target.Machine.Serial ?? throw new AssertFailedException("There is no port.");
+            List<byte> characters = [];
+            if (card.Uart.Divisor == 0)
+            {
+                card.WritePort(0x3FB, 0x82);
+                card.WritePort(0x3F8, PcSerialMouse.BaudDivisor);
+                card.WritePort(0x3FB, 0x02);
+                card.WritePort(0x3FC, 0x03);
+                Run();
+                characters.Should().Equal((byte)'M');
+                characters.Clear();
+            }
+
+            if (move is null) { target.Requests["ibmpc/mouse"](args); }
+            else { move(); }
+            Run();
+            return [.. characters];
+
+            void Run()
+            {
+                for (int clock = 0; clock < 200_000; clock++)
+                {
+                    card.Clock();
+                    if (card.Uart.HasData) { characters.Add(card.ReadPort(0x3F8)); }
+                }
+            }
+        }
     }
 
     /// <summary>

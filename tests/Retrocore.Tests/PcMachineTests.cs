@@ -482,6 +482,70 @@ public class PcMachineTests
     }
 
     /// <summary>
+    ///  Microsoft's mouse driver of 1985 finds the mouse on the serial port, and counts its steps and sees its buttons.
+    /// </summary>
+    [TestMethod]
+    public void MicrosoftsDriverFindsTheMouse()
+    {
+        PcMachine machine = Start(
+            Roms(),
+            new PcOptions() { RamKilobytes = 128, HasSerialAdapter = true, HasSerialMouse = true });
+
+        PcSerialMouse mouse = machine.Serial?.Mouse ?? throw new AssertFailedException("There is no mouse.");
+        machine.Devices.Should().NotContain(device => device.Id == "serial");
+        Insert(machine, 0, "pcdos210-disk1.img");
+        Insert(machine, 1, "mouse400-disk1.img");
+        RunUntil(machine, "Enter new date");
+        Type(machine, "\r");
+        RunUntil(machine, "Enter new time");
+        Type(machine, "\r");
+        RunUntil(machine, "A>");
+        Type(machine, "B:MOUSE\r");
+        RunUntil(machine, "--- Installing MOUSE");
+        machine.Run(3 * PcTiming.ClockHertz);
+        mouse.IsPowered.Should().BeTrue(string.Join('\n', Screen(machine)));
+
+        // XOR AX,AX; INT 33h, which resets the driver, and MOV [200h],AX. Then, for good, MOV AX,3; INT 33h for the
+        // buttons, column and row, and MOV [202h],BX; MOV [204h],CX; MOV [206h],DX.
+        byte[] program =
+        [
+            0x31, 0xC0, 0xCD, 0x33, 0xA3, 0x00, 0x02,
+            0xB8, 0x03, 0x00, 0xCD, 0x33, 0x89, 0x1E, 0x02, 0x02, 0x89, 0x0E, 0x04, 0x02, 0x89, 0x16, 0x06, 0x02, 0xEB, 0xED
+        ];
+
+        const uint start = 0x1_8000;
+        for (int index = 0; index < program.Length; index++) { machine.Bus.Poke(start + (uint)index, program[index]); }
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        machine.Processor.Registers = machine.Processor.Registers with
+        {
+            CS = 0x1800,
+            DS = 0x1800,
+            SS = 0x1800,
+            SP = 0x1000,
+            IP = 0,
+            Flags = I8086Flags.InterruptEnable
+        };
+
+        machine.Run(2 * PcTiming.ClockHertz);
+        Word(0x200).Should().Be(0xFFFF, "the driver has its mouse");
+        (Word(0x202), Word(0x204), Word(0x206)).Should().Be((0, 320, 96), "the pointer starts in the middle");
+
+        // The driver doubles steps that come faster than 64 a second, so they come one by one: one of 640 dots for a step across, and one of
+        // 200 lines for two down.
+        for (int step = 0; step < 48; step++)
+        {
+            mouse.Move(1, -1);
+            machine.Run(PcTiming.ClockHertz / 20);
+        }
+
+        mouse.SetButtons(left: false, right: true);
+        machine.Run(PcTiming.ClockHertz / 10);
+        (Word(0x202), Word(0x204), Word(0x206)).Should().Be((2, 368, 72));
+
+        int Word(uint offset) => machine.Bus.Peek(start + offset) | (machine.Bus.Peek(start + offset + 1) << 8);
+    }
+
+    /// <summary>
     ///  Cassette BASIC saves a program on a tape and loads it back, also from the tape's <c>.wav</c> file, and runs the
     ///  motor only meanwhile.
     /// </summary>

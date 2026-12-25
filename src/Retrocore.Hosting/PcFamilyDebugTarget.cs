@@ -42,6 +42,10 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     private readonly IReadOnlyList<IDevice> _hardDisks;
     private readonly byte[] _pixels;
     private string _screen;
+    private int _mouseAcross;
+    private int _mouseDown;
+    private bool _leftButton;
+    private bool _rightButton;
 
     /// <summary>
     ///  Creates the target.
@@ -83,7 +87,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             .. hardDisks,
             .. cassette is null ? (IDevice[])[] : [cassette],
             .. printer is null ? (IDevice[])[] : [printer.Port.Device],
-            .. serial is null ? (IDevice[])[] : [serial.Device]
+            .. serial is { Mouse: null } ? (IDevice[])[serial.Device] : []
         ];
 
         _pixels = new byte[video.Width * video.Height * 4];
@@ -95,7 +99,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         };
 
         _screen = Screens[0];
-        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        Dictionary<string, Func<JsonObject, JsonObject>> requests = new()
         {
             ["retro/media"] = Media,
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
@@ -107,6 +111,9 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
                 return new JsonObject { ["mode"] = SoundMode };
             }
         };
+
+        if (serial?.Mouse is { } mouse) { requests["ibmpc/mouse"] = args => MoveMouse(mouse, args); }
+        Requests = requests;
     }
 
     /// <summary>
@@ -184,7 +191,18 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             ]
             : [],
         .. _printer is { } printer ? (HardwareRow[])[LaunchPrinter.Row(printer.Port)] : [],
-        .. _serial is { } serial
+        .. _serial is { Mouse: not null }
+            ? (HardwareRow[])
+            [
+                new(
+                    "serial",
+                    "Serial port",
+                    "COM1, a mouse",
+                    "An Asynchronous Communications Adapter at port 3F8h with a mouse of two buttons, which speaks as "
+                        + "Microsoft's does. DOS needs a mouse driver. The launch's serialPort option: file or mouse.")
+            ]
+            : [],
+        .. _serial is { Mouse: null } serial
             ? (HardwareRow[])
             [
                 new(
@@ -313,6 +331,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     {
         ["machine"] = DebugMachines.IbmPc,
         ["model"] = ModelName,
+        ["mouse"] = _serial?.Mouse is not null,
         ["cycles"] = CycleCount
     };
 
@@ -575,6 +594,55 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
+    }
+
+    // ibmpc/mouse: moves the mouse by dx dots right and dy lines down of the picture, and with pressed sets its left
+    // button, or with button 2 its right. Microsoft's driver moves its pointer a dot of 640 for each step across, and a line
+    // for every two down, while the mouse is slow. A line of 200 is two of the picture's, one of the EGA's 350 is one, and
+    // a character is 8 of the driver's dots by 8 of its lines whatever its size. What is left of a step waits for the next
+    // move. A fast one goes twice as far in the driver, which the host doesn't undo.
+    private JsonObject MoveMouse(PcSerialMouse mouse, JsonObject args)
+    {
+        (int Steps, int Dots) across = (1, 1);
+        (int Steps, int Lines) down = (1, 1);
+        if (_mda is not null)
+        {
+            across = (8, 9);
+            down = (16, 14);
+        }
+        else if (_ega is { } ega)
+        {
+            bool isText = TextPage() is not null;
+            if (isText && ega.CharacterPixels == 9) { across = (8, 9); }
+            if (ega.ScanLines == ega.Height)
+            {
+                down = isText ? (16, (ega.Crtc.Registers[0x09] & 0x1F) + 1) : (2, 1);
+            }
+        }
+
+        _mouseAcross += (args.Int("dx") ?? 0) * across.Steps;
+        _mouseDown += (args.Int("dy") ?? 0) * down.Steps;
+        mouse.Move(_mouseAcross / across.Dots, _mouseDown / down.Lines);
+        _mouseAcross %= across.Dots;
+        _mouseDown %= down.Lines;
+        if (args.Bool("pressed") is { } pressed)
+        {
+            switch (args.Int("button") ?? 0)
+            {
+                case 0:
+                    _leftButton = pressed;
+                    break;
+                case 2:
+                    _rightButton = pressed;
+                    break;
+                default:
+                    throw new ArgumentException("button must be 0, the left, or 2, the right.");
+            }
+
+            mouse.SetButtons(_leftButton, _rightButton);
+        }
+
+        return [];
     }
 
     // retro/media: inserts, ejects, saves, reverts and undoes the disk in a diskette drive, 0 for A, a fixed

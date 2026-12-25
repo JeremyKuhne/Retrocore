@@ -72,7 +72,10 @@ public sealed partial class Ega
     /// </summary>
     public ReadOnlySpan<byte> Palette => _palette;
 
-    private int CharacterPixels => (Memory.Sequencer[1] & NarrowCharacter) != 0 ? 8 : 9;
+    /// <summary>
+    ///  Gets the dots of a character: 8 or 9.
+    /// </summary>
+    public int CharacterPixels => (Memory.Sequencer[1] & NarrowCharacter) != 0 ? 8 : 9;
 
     private int CharacterDots => (Memory.Sequencer[1] & HalfClock) != 0 ? CharacterPixels * 2 : CharacterPixels;
 

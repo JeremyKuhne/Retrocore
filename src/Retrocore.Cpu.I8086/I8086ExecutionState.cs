@@ -267,7 +267,7 @@ internal struct I8086ExecutionState
     internal byte Repeat;
 
     /// <summary>
-    ///  Whether a LOCK prefix applies.
+    ///  Whether a LOCK prefix applies, or the first of an interrupt's two acknowledge cycles has begun.
     /// </summary>
     internal bool Locked;
 

@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  What the pins of a captured 8086 or 8088 showed in one clock.
 /// </summary>
-/// <param name="Signals">The input lines, which the next clock sees.</param>
+/// <param name="Signals">The input lines. This clock sees READY, and the next one the others.</param>
 /// <param name="IsLocked">Whether LOCK is asserted.</param>
 /// <param name="Address">The physical address the latches hold.</param>
 /// <param name="Segment">The segment register S4 and S3 report from T2 to T4.</param>

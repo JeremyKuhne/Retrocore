@@ -32,7 +32,7 @@ public readonly struct I8086Snapshot
     }
 
     /// <summary>
-    ///  Gets whether an 8088 or an 8086 was captured.
+    ///  Gets the processor that was captured, an 8088 or an 8086.
     /// </summary>
     public I8086Model Model { get; }
 

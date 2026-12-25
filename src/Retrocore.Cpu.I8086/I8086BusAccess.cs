@@ -14,7 +14,8 @@ namespace Retrocore.Cpu.I8086;
 ///  byte, which is the value's low byte, whichever half of an 8086's bus carries it.
 /// </param>
 /// <param name="Segment">
-///  The segment register the address came from, as S4 and S3 report. For ports and acknowledges they report CS.
+///  The segment register the address came from, as S4 and S3 report. For ports and acknowledges they report CS, and
+///  an acknowledge's address, which the chip doesn't drive, is zero.
 /// </param>
 /// <param name="IsLocked">Whether LOCK is asserted.</param>
 /// <remarks>

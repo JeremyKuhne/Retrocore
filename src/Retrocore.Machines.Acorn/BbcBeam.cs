@@ -50,9 +50,9 @@ internal struct BbcBeam
     /// </summary>
     public int CursorLeft;
 
-    // The last four characters' address, raster line and display enable, 20 bits each, newest first: the address in
-    // bits 6-19, the line in bits 1-5, display enable in bit 0. Four take 80 bits, more than a long holds.
-    private UInt128 _pipeline;
+    // Each entry stores the address in bits 6-19, the raster line in bits 1-5, and display enable in bit 0.
+    private BbcCharacterPipeline _pipeline;
+    private int _newest;
 
     /// <summary>
     ///  Takes in a character's address, raster line and display enable, before any skew.
@@ -60,8 +60,11 @@ internal struct BbcBeam
     /// <param name="address">The 6845's address.</param>
     /// <param name="line">The raster line.</param>
     /// <param name="display">The display enable.</param>
-    public void Push(int address, int line, bool display) =>
-        _pipeline = (_pipeline << 20) | (uint)((address << 6) | ((line & 0x1F) << 1) | (display ? 1 : 0));
+    public void Push(int address, int line, bool display)
+    {
+        int index = _newest = (_newest + 1) & 3;
+        _pipeline[index] = (uint)((address << 6) | ((line & 0x1F) << 1) | (display ? 1 : 0));
+    }
 
     /// <summary>
     ///  Gets a character's address, raster line and display enable from some characters back.
@@ -70,7 +73,7 @@ internal struct BbcBeam
     /// <returns>The character.</returns>
     public readonly (int Address, int Line, bool Display) Delayed(int characters)
     {
-        uint entry = (uint)(_pipeline >> (characters * 20)) & 0xFFFFF;
+        uint entry = _pipeline[(_newest - characters) & 3];
         return ((int)(entry >> 6) & 0x3FFF, (int)(entry >> 1) & 0x1F, (entry & 1) != 0);
     }
 

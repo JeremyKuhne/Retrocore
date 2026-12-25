@@ -125,8 +125,8 @@ or meets a transfer can take much longer than usual, and in the blitter's HOG mo
 
 The STacy is an ST in a portable case, with the Mega ST's clock and no blitter, and came with TOS 1.04. Its LCD panel is
 640 by 400 in black and white, and TOS takes it for a monochrome monitor. Bit 1 of `$FF827E` turns the panel off and bit
-2 its backlight, and bit 0 turns off the chip that drives it: with any of them the picture here is black. The mouse is
-its trackball. Its hard disk goes on the hard disk port, as any ST's.
+2 its backlight, and bit 0 turns off the chip that drives it: with any of them the picture here is black, or
+with the desktop app's LCD look all dark dots. The mouse is its trackball. Its hard disk goes on the hard disk port, as any ST's.
 
 ## The STE
 

@@ -100,8 +100,8 @@ internal sealed class StPointer(StMachine machine, string tos)
         _lastStep = (long)machine.Clock + (left * StepClocks);
     }
 
-    // The steps from the aim to a place along one axis, past it at an edge. Those past the edge that the mouse still has to
-    // move as the pointer leaves it again are taken back, as they would be missing from the way.
+    // The steps from the aim to a place along one axis, past it at an edge. Any past the edge that are still to be moved
+    // when the pointer turns back are made up for, as the way back would be that much short.
     private static int Steps(int from, int to, int last, int pending)
     {
         if (to == from) { return 0; }

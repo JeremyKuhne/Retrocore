@@ -37,6 +37,7 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 | `cassette` | A `.wav` recording in [the recorder](#the-cassette), with PLAY down |
 | `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `sound` | `speaker` (the default) or `off` |
+| `serialPort` | What is on [COM1](#the-serial-port): `file` (the default), a device that is always ready, or `mouse` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads: 5 seconds, 8 with an EGA, or 0 with no program |
 
@@ -137,11 +138,19 @@ each axis's bit falls. In BASIC, `STICK(0)` to `STICK(3)` give the positions, an
 
 COM1 is an output device, `serial`: what it sends goes to the file that **Record** names, and is held until there is one.
 It takes what the host sends, a file or what is typed in its terminal, at the rate and format that the program set, each
-character once the last has been read. The far end is always ready, so CTS, DSR and the carrier are on. There is no modem,
-no mouse and no second port yet.
+character once the last has been read. The far end is always ready, so CTS, DSR and the carrier are on. There is no modem
+and no second port yet.
 
 DOS sends there with `COPY FILE.TXT COM1:`, after `MODE COM1:9600,N,8,1`, and Advanced BASIC with `OPEN "COM1:9600,N,8,1"
 AS #1`.
+
+With `serialPort` `mouse`, a mouse of two buttons that speaks as Microsoft's does is on COM1 instead. In the
+editor, a click on the screen gives it the host's mouse, and Esc lets it go. In the desktop app the pointer over the
+picture moves it. DOS knows no mouse of its own: load
+a driver, such as Microsoft's `MOUSE.COM`, before a program that uses one. The mouse takes its power from the port's DTR
+or RTS, and sends an `M` when a driver turns RTS off and on; then it sends three characters at 1200 baud when it moves or
+a button changes. It moves by the picture's dots, but Microsoft's driver doubles quick
+movements, so in the desktop app the two can drift apart; pushing against the screen's edge brings them together.
 
 ## Debugging
 
@@ -168,7 +177,7 @@ From the schematics of the 64/256K board and of the adapters.
 | CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |
 | EGA | Four planes of 16 to 64 KB, its BIOS at `C0000h`, ports `3C0h` to `3CFh` and `3B0h` or `3D0h`, IRQ 2 | `Ega`, `EgaMemory`, `EgaCrtc` |
 | MDA | A 6845, 4 KB at `B0000h`, ports `3B0h` to `3BFh`, `3BCh` to `3BEh` the printer's | `Mda`, `PcPrinterPort` |
-| Asynchronous Communications Adapter | A serial port at `3F8h` on IRQ 4, which DOS calls COM1 | `Ins8250`, `PcSerialAdapter` |
+| Asynchronous Communications Adapter | A serial port at `3F8h` on IRQ 4, which DOS calls COM1, and a mouse on it | `Ins8250`, `PcSerialAdapter`, `PcSerialMouse` |
 | Game Control Adapter | Two joysticks at `201h`: four one-shots of 24 to 1,124 µs, and four buttons | `PcGameAdapter` |
 | Printer Adapter | A printer port at `378h`, in a PC without an MDA | `PcPrinterAdapter`, `PcPrinterPort` |
 
@@ -255,6 +264,8 @@ In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where ea
 - *IBM Personal Computer Technical Reference*, April 1983 (1502234): the boards, the BIOS's listing and schematics
 - *IBM Options and Adapters Technical Reference*: the CGA, the MDA, the diskette adapters and drives, and in volume 2
   the EGA with its schematics and its BIOS's listing
+- Logitech's [*LOGIMOUSE C7 Technical Reference Manual*, January
+  1986](https://archive.org/details/bitsavers_logitechmoeC7FirmwareRev3.0Jan86_1143953): the serial mouse's format and power
 - *IBM DOS Technical Reference*, February 1985 (6138536): DOS 2.10 to 3.10's functions, for `msdos` projects
 - Intel's *8086 Family User's Manual* (9800722-03) and *iAPX 86/88, 186/188 User's Manual* (210912-001), and the data
   sheets in `docs/pc-chips`

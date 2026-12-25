@@ -56,6 +56,19 @@ internal static class PcLaunch
     };
 
     /// <summary>
+    ///  Gets whether a launch asks for a mouse on the serial port.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>Whether it does.</returns>
+    /// <exception cref="ArgumentException">There is no such device for the port.</exception>
+    internal static bool HasMouse(JsonObject args) => args.String("serialPort") switch
+    {
+        null or "" or "file" => false,
+        "mouse" => true,
+        string other => throw new ArgumentException($"serialPort must be file or mouse, not {other}.")
+    };
+
+    /// <summary>
     ///  Gets the EGA's monitor that a launch asks for.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>

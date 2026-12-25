@@ -70,6 +70,11 @@ public sealed record AtOptions
     public bool HasSerialAdapter { get; init; }
 
     /// <summary>
+    ///  Gets whether a mouse is on the serial port.
+    /// </summary>
+    public bool HasSerialMouse { get; init; }
+
+    /// <summary>
     ///  Gets the time that the battery's clock starts at, or null for the host's.
     /// </summary>
     public DateTime? StartTime { get; init; }

@@ -19,7 +19,7 @@ for the same files for the display adapter. The BIOS is in two chips:
 ## Launching
 
 `"machine": "ibmpc"` with `"model": "5170"` starts it, as Start Machine and the Desktop's machine list do.
-`displayAdapter`, `cgaVersion`, `monitor`, `egaKilobytes`, `screen`, `printer`, `sound` and `controllers` are
+`displayAdapter`, `cgaVersion`, `monitor`, `egaKilobytes`, `screen`, `printer`, `serialPort`, `sound` and `controllers` are
 [the PC's](IbmPc.md#launching), and these are its own:
 
 | Option | What it does |
@@ -61,7 +61,7 @@ The keys are [the PC's](IbmPc.md#the-keyboard-and-joysticks). The AT's keyboard 
 which only the `ibmpc/key` request holds, with `code` 84. The joysticks are the PC's too, and the AT's BIOS reads them
 for a program with `INT 15h` and AH `84h`.
 
-[The serial port](IbmPc.md#the-serial-port) is the PC's as well.
+[The serial port](IbmPc.md#the-serial-port) is the PC's as well, with its mouse.
 
 ## Debugging
 

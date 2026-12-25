@@ -55,6 +55,11 @@ public sealed record PcOptions
     public bool HasSerialAdapter { get; init; }
 
     /// <summary>
+    ///  Gets whether a mouse is on the serial port.
+    /// </summary>
+    public bool HasSerialMouse { get; init; }
+
+    /// <summary>
     ///  Gets the display the switches name for a color/graphics adapter. With a monochrome adapter they name that, and
     ///  with an Enhanced Graphics Adapter none, as it has switches of its own.
     /// </summary>

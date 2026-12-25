@@ -869,14 +869,14 @@ internal sealed class MachineHost : DisposableBase
 
     /// <summary>
     ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Alto's, the Macintosh's, the
-    ///  Apple IIgs's and the Atari ST's do, rather than a mouse card's.
+    ///  Apple IIgs's, the Atari ST's and the IBM PC's do, rather than a mouse card's.
     /// </summary>
     internal bool HasSteppingMouse => SteppingMouseButtons != 0;
 
     /// <summary>
     ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's, the Apple IIgs's and the
-    ///  Macintosh's one, the Atari ST's two, the Alto's three (red, yellow and blue, left to right), or 0 for a machine
-    ///  without one.
+    ///  Macintosh's one, the Atari ST's and the IBM PC's two, the Alto's three (red, yellow and blue, left to right), or
+    ///  0 for a machine without one.
     /// </summary>
     internal int SteppingMouseButtons => _hardwareCache.SteppingMouseButtons;
 
@@ -896,15 +896,15 @@ internal sealed class MachineHost : DisposableBase
     };
 
     /// <summary>
-    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIgs's or the Atari ST's mouse by steps, and presses
-    ///  or lets go of a button when given.
+    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIgs's, the Atari ST's or the IBM PC's mouse by steps, and
+    ///  presses or lets go of a button when given.
     /// </summary>
     /// <param name="right">The steps to the right; negative to the left.</param>
     /// <param name="down">The steps down; negative up.</param>
     /// <param name="pressed">Whether the button is down, or null to leave it.</param>
     /// <param name="button">
-    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST has 0 and 2,
-    ///  and the others only 0.
+    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST and the IBM PC
+    ///  have 0 and 2, and the others only 0.
     /// </param>
     /// <param name="place">The pointer's place in the frame, to which the Atari ST's goes when it can.</param>
     internal void StepMouse(int right, int down, bool? pressed = null, int button = 0, (int X, int Y)? place = null)
@@ -912,7 +912,8 @@ internal sealed class MachineHost : DisposableBase
         using (Gate())
         {
             bool hasButtons = _target.Devices.Requests.TryGetValue(AltoMouseRequest, out Func<JsonObject, JsonObject>? mouse)
-                || _target.Devices.Requests.TryGetValue(StMouseRequest, out mouse);
+                || _target.Devices.Requests.TryGetValue(StMouseRequest, out mouse)
+                || _target.Devices.Requests.TryGetValue(IbmPcMouseRequest, out mouse);
 
             if (mouse is null
                 && !_target.Devices.Requests.TryGetValue(LisaMouseRequest, out mouse)
@@ -1818,7 +1819,7 @@ internal sealed class MachineHost : DisposableBase
         bool HasRequest(string request) => _target.Devices.Requests.ContainsKey(request);
         bool oneButton = HasRequest(LisaMouseRequest) || HasRequest(MacMouseRequest) || HasRequest(IigsMouseRequest);
         int steppingButtons = oneButton ? 1 : 0;
-        if (HasRequest(StMouseRequest)) { steppingButtons = 2; }
+        if (HasRequest(StMouseRequest) || HasRequest(IbmPcMouseRequest)) { steppingButtons = 2; }
         else if (HasRequest(AltoMouseRequest)) { steppingButtons = 3; }
 
         JsonObject state = _target.Devices.State();
@@ -1979,7 +1980,8 @@ internal sealed class MachineHost : DisposableBase
     private const string StMouseRequest = "atarist/mouse";
     private const string StKeyRequest = "atarist/key";
 
-    // The IBM PC's keys, held too (PcDebugTarget).
+    // The IBM PC's mouse on its serial port, which has two buttons, and its keys, held too (PcFamilyDebugTarget).
+    private const string IbmPcMouseRequest = "ibmpc/mouse";
     private const string IbmPcKeyRequest = "ibmpc/key";
 
     // The Tandy 1000's keys, held too (Tandy1000DebugTarget).

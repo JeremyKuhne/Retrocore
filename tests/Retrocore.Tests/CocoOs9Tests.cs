@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Coco;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -81,6 +82,66 @@ public class CocoOs9Tests
         image.Should().HaveCount(630 * JvcFormat.SectorSize);
         image[..3].Should().Equal([0x00, 0x02, 0x76], "DD.TOT is 630 sectors");
         Command(machine, "dir /d1").Should().Contain("Directory of /d1");
+    }
+
+    /// <summary>
+    ///  A disk that Retrocore makes is the one Level Two formats, and files put there list, read and run. What Level Two
+    ///  changes reads back, and its own check finds nothing wrong.
+    /// </summary>
+    [TestMethod]
+    public void LevelTwoUsesARetrocoreDisk()
+    {
+        FloppyDisk system = Load("OS9LVL2A.DSK");
+        IMediaVolume own = MediaRecognizer.Read(JvcFormat.Write(system), ".dsk")[0].Volumes[0];
+        CocoMachine machine = Create(CocoModel.Coco3, M6809Variant.MC6809, system);
+        FloppyDisk formatted = new();
+        machine.Bus.DiskController?.Drives[1].Insert(formatted, "blank", "dsk");
+        BootLevelTwo(machine);
+        CocoMachineTests.Type(machine, "format /d1\r");
+        WaitFor(machine, "Ready?");
+        CocoMachineTests.Type(machine, "y");
+        WaitFor(machine, "Disk name:");
+        CocoMachineTests.Type(machine, "work\r");
+        WaitFor(machine, Prompt);
+        byte[] theirs = JvcFormat.Write(formatted);
+        byte[] ours = Os9Disk.Create(tracks: 35, sides: 1, "work", new(1986, 12, 22, 12, 0, 0), id: 0);
+
+        // The disk's number is by chance, the time is the clock's, and the driver's own options go on in sector 0.
+        ours[1..0x0E].Should().Equal(theirs[1..0x0E]);
+        ours[0x10..0x1D].Should().Equal(theirs[0x10..0x1D]);
+        ours[0x1F..0x3F].Should().Equal(theirs[0x1F..0x3F]);
+        ours[256..512].Should().Equal(theirs[256..512]);
+        ours[768..].Should().Equal(theirs[768..]);
+
+        byte[] image = Volume(ours).MakeDirectory("TOOLS");
+        image = Volume(image).Write("TOOLS/note", "hello there\r"u8);
+        image = Volume(image).Write("mydate", own.Read("CMDS/date"));
+        for (int number = 0; number < 50; number++) { image = Volume(image).Write($"f{number}", [0x0D]); }
+        image = Volume(image).Delete("f3");
+        FloppyDisk disk = JvcFormat.Read(image);
+        machine.Bus.DiskController?.Drives[1].Insert(disk, "work", "dsk");
+        Command(machine, "list /d1/tools/note").Should().Contain("\nhello there");
+        Command(machine, "/d1/mydate").Should().Contain("December 22, 1986");
+        Command(machine, "echo more>/d1/tools/own");
+        Command(machine, "del /d1/f7");
+        Command(machine, "dcheck /d1").Should().Contain("file structure is intact").And.Contain("2 directories");
+
+        Os9Files changed = Volume(JvcFormat.Write(disk));
+        VolumeCheck.Check(changed).Should().BeEmpty();
+        changed.Read("TOOLS/own").Should().Equal("more\r"u8.ToArray());
+
+        // OS-9 itself doesn't leave how long a deleted file was.
+        changed.List().Should().NotContain(file => file.Name == "f7");
+        changed.Deleted().Should().BeEmpty();
+
+        // The directory's next sectors are elsewhere. dcheck doesn't follow a disk's own directory there, which it says
+        // of one that Level Two has made longer itself too, so this comes after it.
+        image = JvcFormat.Write(disk);
+        for (int number = 50; number < 70; number++) { image = Volume(image).Write($"f{number}", "far\r"u8); }
+        machine.Bus.DiskController?.Drives[1].Insert(JvcFormat.Read(image), "longer", "dsk");
+        Command(machine, "list /d1/f69").Should().Contain("\nfar");
+
+        static Os9Files Volume(byte[] image) => (Os9Files)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0];
     }
 
     /// <summary>

@@ -50,7 +50,7 @@ internal enum TextFamily
     Level1,
 
     /// <summary>
-    ///  TRSDOS 6 and LS-DOS 6: as LDOS, with another BASIC.
+    ///  TRSDOS 6 and LS-DOS 6, and the Model II's TRSDOS: as LDOS, with another BASIC.
     /// </summary>
     Trsdos6,
 
@@ -60,7 +60,8 @@ internal enum TextFamily
     Cpm,
 
     /// <summary>
-    ///  The Xerox Alto: a carriage return after each line, and names in small letters too. It has no BASIC.
+    ///  The Xerox Alto and OS-9: a carriage return after each line, and names in small letters too. They have no BASIC that
+    ///  Retrocore reads.
     /// </summary>
     Alto,
 

@@ -282,10 +282,10 @@ it loads the boot from track 34. Either processor runs them. OS-9 reads the keyb
 disk transfers mask, so keys typed during one are lost; wait for the prompt.
 
 OS-9 disks may have 40 or 80 tracks and two sides, and their images usually have no header. Some archives name them
-`.os9`; rename one to `.dsk` for a file picker to offer it. The disk's first sector, the identification sector the *OS-9
-Technical Reference* describes, gives the disk's sectors (`DD.TOT`), sides (bit 0 of `DD.FMT`) and sectors per track
-(`DD.SPT`). A headerless image is read with two sides when they are two sides of 18 sectors and the whole file, and
-saves back without a header.
+`.os9`; rename one to `.dsk` for a drive's file picker to offer it. The disk's first sector, the identification sector
+the *OS-9 Technical Reference* describes, gives the disk's sectors (`DD.TOT`), sides (bit 0 of `DD.FMT`) and sectors per
+track (`DD.SPT`). A headerless image is read with two sides when they are two sides of 18 sectors and the whole file, and
+saves back without a header. The [media commands and window](DiskImages.md) make OS-9 disks and change their files.
 
 [`CocoOs9Tests`](../tests/Retrocore.Tests/CocoOs9Tests.cs) boots Level One 2.00.00, Level Two 2.00.01 and
 Multi-Vue's disk, and lists, writes, formats and opens a window; it needs the disks. The screens of Level One's

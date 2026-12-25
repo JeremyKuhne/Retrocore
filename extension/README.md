@@ -1360,8 +1360,12 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `cassetteInterface`: the 88-ACR at ports `$06` and `$07` (on by default), and
   `cassette`, a `.tap` tape that plays at 300 baud from the start;
 - `fastCassette`: run as fast as possible while a tape plays or records (on by default);
-- `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
-- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
+- `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD, or up to
+  three `.nsi` 5.25-inch ones for North Star's controller;
+- `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `.dsk` `disks` are given), or
+  `northStar` for North Star's at `$E800` (the default when the first disk is an `.nsi`), which needs
+  its boot PROM's dump, `mds-a-boot.bin`, where the other PROMs' are looked for
+  ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
 - `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings, and
   `printerLineFeeds`, `computer` for CP/M ([Printing](../docs/Altair8800.md#printing));
   `linePrinter` fits the interface alone;
@@ -1397,8 +1401,8 @@ A launch with only a `cassette` starts at MBL's `$FE00`, which loads one of MITS
 as BASIC's, with the switches set for the 88-ACR and the terminal's board. A tape of BASIC 3.2
 needs `"console": "sio"`, and MITS's software takes only capitals (`"upperCase": true`).
 
-A launch with `disks` starts at DBL's `$FF00`, which boots the disk in drive 0, such as
-CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
+A launch with `disks` starts at DBL's `$FF00`, or for an `.nsi` at North Star's `$E900`, which
+boots the disk in the first drive, such as CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
 and out and a disk CP/M has changed is saved back to its image.
 
 ## Debugging on the IMSAI 8080

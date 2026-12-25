@@ -18,7 +18,7 @@ import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
-import { atariBasicRefusal, basicRomRefusal, describeSetup, dragonDiskRefusal, driveOptions, isUsable, pcodeMemoryRefusal, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
+import { altairDiskRefusal, atariBasicRefusal, basicRomRefusal, describeSetup, dragonDiskRefusal, driveOptions, isUsable, pcodeMemoryRefusal, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
 
 /** Where an off machine came from, which decides how it boots. */
 export type OffSource =
@@ -473,7 +473,8 @@ export class OffMachine {
         // A cartridge holds the left slot, where BASIC would go, or covers an XL's or XE's built-in BASIC.
         const basicOut = atariBasicRefusal(this.name ?? "The machine", configuration, option, value);
         if (basicOut !== undefined) return basicOut;
-        const diskOut = dragonDiskRefusal(this.name ?? "The machine", configuration, option, value);
+        const diskOut = dragonDiskRefusal(this.name ?? "The machine", configuration, option, value)
+            ?? altairDiskRefusal(this.name ?? "The machine", configuration, option, value);
         if (diskOut !== undefined) return diskOut;
         const memoryOut = pcodeMemoryRefusal(this.name ?? "The machine", configuration, option, value);
         if (memoryOut !== undefined) return memoryOut;

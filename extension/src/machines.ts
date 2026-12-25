@@ -234,6 +234,9 @@ const model2Ram: MachineChoice = {
     default: 64
 };
 
+/** The Altair's disk controller that takes North Star's disks. */
+export const northStarController = "northStar";
+
 const model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "hfe", "a2r", "scp", "raw"];
 
 const cocoSound: MachineChoice = {
@@ -2089,10 +2092,10 @@ export const machines: readonly Machine[] = [
     {
         id: "altair",
         label: "MITS Altair 8800",
-        detail: "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
+        detail: "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch or North Star 5.25-inch disks and 64 KB",
         configuration: { machine: "altair" },
-        // A disk boots through DBL, which a launch with disks fits.
-        diskFormats: ["dsk"],
+        // A disk boots through DBL, or an .nsi through North Star's PROM, which a launch with disks fits.
+        diskFormats: ["dsk", "nsi"],
         // A tape alone loads through MBL, which a launch with one fits.
         tapeFormats: ["tap"],
         basicDialects: ["altair4k", "altair8k", "altairextended", "altairdisk"],
@@ -2135,7 +2138,12 @@ export const machines: readonly Machine[] = [
                 label: "Disk controller",
                 values: [
                     { label: "None", value: false },
-                    { label: "88-DCDD", detail: "Four 8-inch drives, with DBL at $FF00 to boot drive 0", value: true }
+                    { label: "88-DCDD", detail: "Four 8-inch drives, with DBL at $FF00 to boot drive 0", value: true },
+                    {
+                        label: "North Star MDS-A",
+                        detail: "Three 5.25-inch drives, with its own PROM at $E900 to boot the first; needs that PROM's dump",
+                        value: northStarController
+                    }
                 ],
                 default: false
             },
@@ -2143,7 +2151,7 @@ export const machines: readonly Machine[] = [
                 option: "startProm",
                 label: "Starts at",
                 values: [
-                    { label: "Automatic", detail: "DBL with the disk controller, MBL with a tape alone, or empty RAM", value: "auto" },
+                    { label: "Automatic", detail: "The disk controller's PROM, MBL with a tape alone, or empty RAM", value: "auto" },
                     { label: "DBL", detail: "MITS's disk boot loader, at $FF00", value: "dbl" },
                     { label: "MBL", detail: "MITS's tape loader, at $FE00, with the switches set for the 88-ACR", value: "mbl" }
                 ],
@@ -2627,6 +2635,13 @@ export function startsWithDisks(configuration: Record<string, unknown>): boolean
     return Array.isArray(configuration.disks) && configuration.disks.length !== 0;
 }
 
+/** Whether an Altair launch's first disk is one for North Star's controller, which the debug host then fits. */
+export function startsWithNorthStarDisk(configuration: Record<string, unknown>): boolean {
+    if (configuration.machine !== "altair" || !Array.isArray(configuration.disks)) return false;
+    const first: unknown = configuration.disks.find(disk => typeof disk === "string");
+    return typeof first === "string" && first.toLowerCase().endsWith(".nsi");
+}
+
 // The TI-99/4A's disk controller that takes hard disks.
 const hardDiskController = "myarc-hfdc";
 
@@ -2729,7 +2744,7 @@ export function shownChoices(choices: MachineChoice[], configuration: Record<str
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, a TI-99/4A's P-Code card brings its memory expansion, its printer the RS232 card and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, which for an Altair's North Star disk is North Star's, a TI-99/4A's P-Code card brings its memory expansion, its printer the RS232 card and its hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I. A TI-99/4A's `basic` for TI Extended BASIC
  * brings that cartridge too, but the program's file says so and isn't read here.
  */
@@ -2738,6 +2753,7 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
     if (bringsHardDiskController(choice, configuration)) return hardDiskController;
+    if (choice.option === "diskController" && startsWithNorthStarDisk(configuration)) return northStarController;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // A TI-99/4A's P-Code card works only with the memory expansion and brings it.
     if (choice.option === "memoryExpansion" && configuration.pcodeCard === true) return true;

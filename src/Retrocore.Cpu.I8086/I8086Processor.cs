@@ -19,6 +19,13 @@ namespace Retrocore.Cpu.I8086;
 ///   states, and <see cref="I8086Signals.NotReady"/> holds the cycle for as long as it is set.
 ///  </para>
 ///  <para>
+///   <see cref="I8086Signals.Hold"/> takes the bus once no bus cycle runs or is due, except within an instruction with a
+///   <c>LOCK</c> prefix, an interrupt acknowledge or a word's two bytes. <see cref="IsHoldAcknowledged"/> follows two
+///   clocks later. The execution unit goes on until it needs the bus, which comes back four clocks after HOLD goes low
+///   at the soonest. This is the timing of the iAPX 86/88, 186/188 User's Manual (Intel, 1985, 210912-001), figure 1-94
+///   and "Latency of HLDA to HOLD", for the 8086's minimum mode; a maximum mode board uses RQ/GT, or READY as the IBM PC.
+///  </para>
+///  <para>
 ///   Intel's 8086 Family User's Manual (9800722-03) gives the instructions, the bus and the queue. What it leaves
 ///   out, the clocks in which the two units meet and the flags it calls undefined, comes from SingleStepTests' 8088
 ///   and 8086 captures and documents (MIT; see <c>THIRD-PARTY-NOTICES</c>).
@@ -103,6 +110,11 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     public bool IsHalted => _state.Phase == I8086Phase.Halted;
 
     /// <summary>
+    ///  Gets whether HLDA is high: the processor has given up the bus to who asserts <see cref="I8086Signals.Hold"/>.
+    /// </summary>
+    public bool IsHoldAcknowledged => _state.HoldAcknowledged;
+
+    /// <summary>
     ///  Gets or sets the registers at an instruction boundary. Setting CS or IP to another address empties the
     ///  instruction queue and fetches from there; setting the others leaves the queue alone. An interrupt that is
     ///  pending, or being taken, stays so.
@@ -178,7 +190,8 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
                 | I8086Signals.NonMaskableInterrupt
                 | I8086Signals.NotReady
                 | I8086Signals.Busy
-                | I8086Signals.Reset;
+                | I8086Signals.Reset
+                | I8086Signals.Hold;
 
             _state.Signals = (value & ~Valid) == 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
@@ -269,6 +282,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.LockLine = _state.Locked;
         SampleSignals();
         if ((_state.SampledSignals & I8086Signals.Reset) != 0) { return; }
+        if (_state.HoldDelay != 0 && --_state.HoldDelay == 0) { _state.HoldAcknowledged = _state.Held; }
         AdvanceBus();
         RunExecution();
         ScheduleBus();

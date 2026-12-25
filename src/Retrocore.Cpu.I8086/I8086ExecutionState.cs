@@ -128,6 +128,21 @@ internal struct I8086ExecutionState
     internal ushort FetchSegment;
 
     /// <summary>
+    ///  Whether HOLD has the bus, from the clock that grants it to the one that sees HOLD low.
+    /// </summary>
+    internal bool Held;
+
+    /// <summary>
+    ///  Whether HLDA is high.
+    /// </summary>
+    internal bool HoldAcknowledged;
+
+    /// <summary>
+    ///  The clocks until HLDA follows <see cref="Held"/>, or 0 when it has.
+    /// </summary>
+    internal byte HoldDelay;
+
+    /// <summary>
     ///  Whether prefetching is suspended.
     /// </summary>
     internal bool Suspended;

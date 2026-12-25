@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using System.Text;
 using Retrocore.Media.Floppy;
 
 // A sector to record: its ID, mark and data, and whether to spoil its CRCs.
@@ -49,7 +50,7 @@ internal static class FluxFixtures
         foreach (Sector sector in sectors)
         {
             Fm(cells, 0xFF, 0x00, 6);
-            byte[] id = [0xFE, sector.Track, sector.Side, sector.Number, 1];
+            byte[] id = [0xFE, sector.Track, sector.Side, sector.Number, (byte)(sector.Data.Length >> 8)];
             Fm(cells, 0xC7, 0xFE, 1);
             FmBytes(cells, [.. id[1..], .. Crc(doubleDensity: false, id, sector.IdCrcError)]);
             Fm(cells, 0xFF, 0xFF, 11);
@@ -85,7 +86,7 @@ internal static class FluxFixtures
         Mfm(cells, Enumerable.Repeat((byte)0x4E, 60));
         foreach (Sector sector in sectors)
         {
-            byte[] id = [0xFE, sector.Track, sector.Side, sector.Number, 1];
+            byte[] id = [0xFE, sector.Track, sector.Side, sector.Number, (byte)(sector.Data.Length >> 8)];
             MfmSync(cells);
             Mfm(cells, [.. id, .. Crc(doubleDensity: true, id, sector.IdCrcError)]);
             Mfm(cells, Enumerable.Repeat((byte)0x4E, 22));
@@ -173,5 +174,73 @@ internal static class FluxFixtures
         Span<byte> buffer = stackalloc byte[4];
         BinaryPrimitives.WriteUInt32LittleEndian(buffer, value);
         bytes.AddRange(buffer.ToArray());
+    }
+
+    /// <summary>
+    ///  Makes an A2R 2 image, whose tick is 125 ns: INFO, and a STRM chunk of xtiming captures.
+    /// </summary>
+    /// <param name="driveType">The drive's type.</param>
+    /// <param name="captures">Where each capture is, its intervals, and how many revolutions they are.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Version2(byte driveType, params (int Location, int[] Intervals, int Revolutions)[] captures)
+    {
+        List<byte> image = [.. "A2R2"u8, 0xFF, 0x0A, 0x0D, 0x0A];
+        Chunk(image, "INFO", [1, .. Creator(), driveType, 0, 1]);
+        List<byte> stream = [];
+        foreach ((int location, int[] intervals, int revolutions) in captures)
+        {
+            byte[] data = Flux(intervals);
+            stream.Add((byte)location);
+            stream.Add(3);
+            Add32(stream, (uint)data.Length);
+            Add32(stream, (uint)(Ticks(intervals) / revolutions));
+            stream.AddRange(data);
+        }
+
+        stream.Add(0xFF);
+        Chunk(image, "STRM", stream);
+        return [.. image];
+    }
+
+    /// <summary>
+    ///  Gets the name of the program that made an A2R image, as its INFO has it.
+    /// </summary>
+    /// <returns>Its 32 bytes.</returns>
+    internal static byte[] Creator() => Encoding.UTF8.GetBytes("Retrocore tests".PadRight(32));
+
+    /// <summary>
+    ///  Packs intervals as A2R does: a byte of ticks for each, 255 adding 255 and going on.
+    /// </summary>
+    /// <param name="intervals">The intervals.</param>
+    /// <returns>The bytes.</returns>
+    internal static byte[] Flux(int[] intervals)
+    {
+        List<byte> data = [];
+        foreach (int interval in intervals)
+        {
+            int left = interval;
+            while (left >= 255)
+            {
+                data.Add(255);
+                left -= 255;
+            }
+
+            data.Add((byte)left);
+        }
+
+        return [.. data];
+    }
+
+    /// <summary>
+    ///  Adds a chunk to an A2R image.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="id">The chunk's name.</param>
+    /// <param name="data">What it holds.</param>
+    internal static void Chunk(List<byte> image, string id, IReadOnlyCollection<byte> data)
+    {
+        image.AddRange(Encoding.ASCII.GetBytes(id));
+        Add32(image, (uint)data.Count);
+        image.AddRange(data);
     }
 }

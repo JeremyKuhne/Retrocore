@@ -42,6 +42,7 @@ internal sealed partial class CocoDebugTarget
         {
             ["retro/media"] = Media,
             ["retro/joystick"] = args => _joysticks.Request(args),
+            [KoalaPad.RequestName] = args => KoalaPad.Request(Pad, args),
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/sound"] = args =>
             {
@@ -64,6 +65,27 @@ internal sealed partial class CocoDebugTarget
         joysticks.Set(left, stick.X >> 2, stick.Y >> 2);
         joysticks.SetButton(left, second: false, stick.Fire);
         joysticks.SetButton(left, second: true, stick.Second);
+    }
+
+    /// <summary>
+    ///  Gets the KoalaPad, sold as the TRS-80 Touch Pad, in the right joystick port, or null when the launch connects none.
+    /// </summary>
+    internal KoalaPad? Pad { get; private set; }
+
+    // Radio Shack's manual puts the pad in "the appropriate joystick port", taken here to be the right one, JOYSTK(0)'s,
+    // and doesn't say how its two buttons reach the machine. A joystick of its time, 1984, had one button line, so both
+    // are taken to press that button.
+    private void ConnectPad()
+    {
+        _joysticks.TakenPort = 1;
+        Pad = new(pad =>
+        {
+            CocoJoysticks joysticks = _machine.Bus.Joysticks;
+            joysticks.Set(left: false, pad.X >> 2, pad.Y >> 2);
+            joysticks.SetButton(left: false, second: false, pad.Left || pad.Right);
+        });
+
+        Pad.Connect();
     }
 
     /// <inheritdoc/>
@@ -399,9 +421,10 @@ internal sealed partial class CocoDebugTarget
         {
             int? disk = CocoSdkModules.DiskVersionOf(controller.Rom.Bytes);
             CocoModel maker = disk is null ? _machine.Model : CocoModel.Coco2;
-            if (disk is not null || maker == CocoModel.Cp400)
+            if (disk is not null || maker is CocoModel.Cp400 or CocoModel.Cd6809)
             {
-                Assembler.AssemblyResult diskBasic = CocoSdkModules.AssembleDiskBasic(source, disk ?? 11, maker);
+                int built = disk ?? (maker == CocoModel.Cd6809 ? 10 : 11);
+                Assembler.AssemblyResult diskBasic = CocoSdkModules.AssembleDiskBasic(source, built, maker);
                 debug.Add(new SourceMapModule(diskBasic, coco3 ? null : CocoMemoryArea.Cartridge));
             }
         }
@@ -449,7 +472,8 @@ internal sealed partial class CocoDebugTarget
     /// <inheritdoc cref="IDeviceService.State"/>
     public override JsonObject DeviceState() => new()
     {
-        ["media"] = MediaState()
+        ["media"] = MediaState(),
+        ["koalaPad"] = Pad is not null
     };
 
     /// <inheritdoc/>
@@ -541,6 +565,7 @@ internal sealed partial class CocoDebugTarget
                 "Cassette recorder",
                 "The cassette port, at 1500 baud.",
                 [_machine.Cassette.Id]),
+            .. KoalaPad.Row(Pad, "Right joystick", "TRS-80 Touch Pad"),
             new(
                 "cartridge",
                 "Cartridge",

@@ -21,7 +21,7 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
 {
     private readonly DiskPort _port;
     private readonly List<EjectedMedium> _ejected = [];
-    private Disk35Disk? _known;
+    private IMedium? _known;
     private int _mountGeneration = MountGenerations.Next();
     private string _label = "";
     private string _format = "";
@@ -43,8 +43,8 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
             Description = "Apple 3.5 Drive: 400K and 800K disks",
             FloppySize = FloppySize.Inch35,
             Controller = "Disk port, slot 5",
-            Formats = [.. Disk35Disk.Extensions],
-            SaveFormats = ["po", "2mg", "hdv", "img"],
+            Formats = [.. Disk35Disk.Extensions, "woz", "a2r", "scp", "raw"],
+            SaveFormats = ["po", "2mg", "hdv", "img", "woz"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 80,
             Sides = 2
@@ -66,12 +66,10 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
     public DeviceInfo Info { get; }
 
     /// <summary>
-    ///  Gets the disk in the drive, with what has been written to it so far in its blocks, or null when it is empty.
+    ///  Gets the disk in the drive, with what has been written to it so far in it, or null when it is empty: a
+    ///  <see cref="Disk35Disk"/>, or a <see cref="RecordedDisk35"/> from a WOZ image.
     /// </summary>
-    public Disk35Disk? Disk => Look().Disk;
-
-    /// <inheritdoc/>
-    public IMedium? Medium => Disk;
+    public IMedium? Medium => Look().Medium;
 
     /// <inheritdoc/>
     public int MountGeneration
@@ -84,7 +82,7 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
     }
 
     /// <inheritdoc/>
-    public MediaState? Media => Disk is { } disk ? new(_label, _format, disk.IsReadOnly, disk.IsDirty) : null;
+    public MediaState? Media => Medium is { } disk ? new(_label, _format, disk.IsWriteProtected, disk.IsDirty) : null;
 
     /// <inheritdoc/>
     public DeviceActivity Activity
@@ -92,7 +90,7 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
         get
         {
             SonyDrive drive = Look();
-            if (drive.Disk is null || !drive.IsMotorOn) { return DeviceActivity.Idle; }
+            if (drive.Medium is null || !drive.IsMotorOn) { return DeviceActivity.Idle; }
             return _port.IsWriting && _port.IsEnabled35(Drive) ? DeviceActivity.Writing : DeviceActivity.Reading;
         }
     }
@@ -126,8 +124,25 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
     /// <exception cref="ArgumentException">The disk is an MFM one, which only a SuperDrive reads.</exception>
     public void Insert(Disk35Disk disk, string label, string format)
     {
-        SonyDrive drive = Look();
-        drive.Insert(disk);
+        Look().Insert(disk);
+        Inserted(disk, label, format);
+    }
+
+    /// <summary>
+    ///  Inserts a disk of recorded tracks, in place of any there.
+    /// </summary>
+    /// <param name="disk">A 400K or 800K disk.</param>
+    /// <param name="label">What the host calls it, such as its image's path.</param>
+    /// <param name="format">Its image format, such as <c>WOZ</c>.</param>
+    /// <exception cref="ArgumentException">The disk is an MFM one, which only a SuperDrive reads.</exception>
+    public void Insert(RecordedDisk35 disk, string label, string format)
+    {
+        Look().Insert(disk);
+        Inserted(disk, label, format);
+    }
+
+    private void Inserted(IMedium disk, string label, string format)
+    {
         Changed(disk);
         _label = label;
         _format = format;
@@ -137,10 +152,9 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
     ///  Ejects the disk, leaving any unsaved changes to the caller.
     /// </summary>
     /// <returns>The disk, or null when the drive was empty.</returns>
-    public Disk35Disk? Eject()
+    public IMedium? Eject()
     {
-        SonyDrive drive = Look();
-        Disk35Disk? disk = drive.Eject() as Disk35Disk;
+        IMedium? disk = Look().Eject();
         if (disk is not null) { Changed(disk: null); }
         return disk;
     }
@@ -150,12 +164,12 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
     /// </summary>
     /// <param name="writeProtected">Whether it is.</param>
     /// <exception cref="InvalidOperationException">The drive is empty.</exception>
-    public void SetWriteProtected(bool writeProtected) => RequireDisk().IsReadOnly = writeProtected;
+    public void SetWriteProtected(bool writeProtected) => RequireDisk().IsWriteProtected = writeProtected;
 
     /// <inheritdoc/>
     public void Saved(string label, string format, bool whole = true)
     {
-        Disk35Disk disk = RequireDisk();
+        IMedium disk = RequireDisk();
         if (whole) { disk.MarkSaved(); }
         else { disk.MarkChanged(); }
         _label = label;
@@ -163,10 +177,20 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
     }
 
     /// <inheritdoc/>
-    public void Mount(IMedium medium, string label, string format) => Insert(
-        medium as Disk35Disk ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)),
-        label,
-        format);
+    public void Mount(IMedium medium, string label, string format)
+    {
+        switch (medium)
+        {
+            case Disk35Disk disk:
+                Insert(disk, label, format);
+                break;
+            case RecordedDisk35 disk:
+                Insert(disk, label, format);
+                break;
+            default:
+                throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium));
+        }
+    }
 
     /// <inheritdoc/>
     public IMedium? Unmount() => Eject();
@@ -185,13 +209,13 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
     private SonyDrive Look()
     {
         SonyDrive drive = _port.Drive35(Drive);
-        if (ReferenceEquals(drive.Disk, _known)) { return drive; }
+        if (ReferenceEquals(drive.Medium, _known)) { return drive; }
         if (_known is { } known && ReferenceEquals(drive.Ejected, known)) { _ejected.Add(new(known, _label, _format)); }
-        Changed(drive.Disk);
+        Changed(drive.Medium);
         return drive;
     }
 
-    private void Changed(Disk35Disk? disk)
+    private void Changed(IMedium? disk)
     {
         _known = disk;
         _mountGeneration = MountGenerations.Next();
@@ -199,5 +223,5 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
         _format = "";
     }
 
-    private Disk35Disk RequireDisk() => Disk ?? throw new InvalidOperationException($"{Info.Name} is empty.");
+    private IMedium RequireDisk() => Medium ?? throw new InvalidOperationException($"{Info.Name} is empty.");
 }

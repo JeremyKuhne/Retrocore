@@ -34,6 +34,10 @@ internal static class CodeListing
     private const int ProDosSystemFile = 0xFF;
     private const int SosSystemFile = 0x0C;
 
+    // An OS-9 module's header, and the place in it of where the module starts.
+    private const int ModuleHeader = 13;
+    private const int ModuleStart = 9;
+
     // How many of an instruction's bytes are shown in their column, which the longest of the processors' fit in, and the
     // 68000's.
     private const int BytesShown = 5;
@@ -271,11 +275,11 @@ internal static class CodeListing
         {
             "ProDOS" or "SOS" when file.TypeCode == ProDosSystemFile => ("Rockwell65C02", "65C02"),
             "ProDOS" when file.TypeCode != SosSystemFile => ("Rockwell65C02", "65C02"),
-            "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" or "Acorn ADFS" => ("Mos6502", "6502"),
-            _ when FilePreview.IsRsDos(fileSystem) || FilePreview.IsDragonDos(fileSystem) => ("M6809", "6809"),
+            "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" or "Acorn ADFS" or "Acorn tape" or "Apple-1 tape" => ("Mos6502", "6502"),
+            _ when FilePreview.IsRsDos(fileSystem) || FilePreview.IsDragonDos(fileSystem) || fileSystem == "OS-9" => ("M6809", "6809"),
             "TRS-80 Level I tape" => ("Z80", "Z80"),
-            "FAT12" or "FAT16" => ("M68000", Motorola),
-            "CP/M (Altair)" or "CP/M (8-inch)" => ("I8080", "8080"),
+            "FAT12" or "FAT16" or "Lisa" => ("M68000", Motorola),
+            "CP/M (Altair)" or "CP/M (8-inch)" or "Altair tape" => ("I8080", "8080"),
             _ when FilePreview.IsModel100(fileSystem) => ("I8085", "8085"),
             _ when FilePreview.IsCommodore(fileSystem) || FilePreview.IsAtari(fileSystem) => ("Mos6502", "6502"),
             _ when FilePreview.IsCpm(fileSystem) => ("Z80", "Z80"),
@@ -343,6 +347,13 @@ internal static class CodeListing
         if (FilePreview.IsDragonDos(fileSystem) && file.Address is { } dragon && contents.Length > DragonDosProgram.HeaderLength)
         {
             return ([After(DragonDosProgram.HeaderLength, (int)dragon)], (int?)file.ExecutionAddress);
+        }
+
+        // An OS-9 module runs at any address. All of it lists, as its name and data can be anywhere, with where it starts.
+        if (fileSystem == "OS-9" && file.Type == "module" && contents.Length > ModuleHeader)
+        {
+            int start = BinaryPrimitives.ReadUInt16BigEndian(contents.AsSpan(ModuleStart));
+            return ([After(0, 0)], start < contents.Length ? start : null);
         }
 
         // The Editor/Assembler's programs have their address in a header too, and start at their first byte.

@@ -18,7 +18,7 @@ namespace Retrocore.Hosting;
 ///   <see cref="Refresh"/> lists the library's files and reads one only when it is new, or its length or time changed
 ///   since it was indexed. A file whose bytes are in the cloud only, as OneDrive's files-on-demand keeps them, is
 ///   listed by its length and time and not read, so indexing does not download it; it is read once it is on the PC.
-///   A file over <see cref="MostRead"/> bytes, larger than any disk image, is listed and not read either; a tape
+///   A file over <see cref="MostRead"/> bytes, larger than any floppy disk's image, is listed and not read either; a tape
 ///   recorded long enough as a WAV to be that large is listed without its hash and metadata.
 ///  </para>
 ///  <para>

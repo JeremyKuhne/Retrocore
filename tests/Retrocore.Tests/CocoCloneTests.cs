@@ -65,7 +65,6 @@ public sealed class CocoCloneTests
     [DataRow("microsep3", false, "PROGRAMA MICROSEP", "Micro-SEP Model 3", "1986 GIME, composite monitor")]
     public void LaunchesByItsModel(string model, bool disk, string signOn, string name, string video)
     {
-        if (disk) { _ = CocoTestRoms.CloneDiskBasic(Model(model)); }
         using CocoDebugTarget target = Launch(model, ("diskController", disk));
         target.Boot(4);
         string.Join('\n', Rows(target)).Should().Contain(signOn);

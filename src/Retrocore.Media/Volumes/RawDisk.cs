@@ -12,7 +12,8 @@ namespace Retrocore.Media.Volumes;
 ///   A floppy disk's sectors have the track, side and number that their controller finds them by, so a disk with sectors
 ///   of several sizes, with one missing or with two of one number shows as it is. An Apple's are numbered as DOS numbers
 ///   them, a Commodore's and an Atari's as their drives do. A disk that a machine only sees as a row of blocks has those.
-///   What a format keeps around the sectors, such as the gaps between them or a Macintosh sector's tags, is not here.
+///   What a format keeps around the sectors, such as the gaps between them or a Macintosh sector's tags, is not here,
+///   except the tags of a Lisa's hard disk, which are a part of each of its blocks.
 ///  </para>
 ///  <para>
 ///   It is a volume with no files, so that what shows and edits a volume's sectors does so with these.

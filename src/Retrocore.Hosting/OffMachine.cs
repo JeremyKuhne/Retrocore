@@ -530,7 +530,7 @@ internal static class OffMachine
             }
 
             if (name == "executable" || !Gone(node, out string gonePath)) { continue; }
-            bool block = Path.GetExtension(gonePath).ToLowerInvariant() is ".po" or ".hdv" or ".2mg";
+            bool block = ProFileMedia.IsBlockImage(gonePath);
             if (apple2 && name == "diskImage")
             {
                 // The image's card stays, empty: the Retrocore Block Controller for a block image, the Disk II for a
@@ -753,6 +753,8 @@ internal static class OffMachine
     internal static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
         rows.Select(row => row.Id switch
         {
+            // The KoalaPad has the whole game port, and one of the 64's two.
+            "gamePort" when row.Value == KoalaPad.Name => row,
             "gamePort" or "joysticks" when configuration.Bool("controllers") ?? true =>
                 row with { Value = AtariControllerInput.OffText(row.Value) ?? "Controllers, read while it runs" },
             "ethernet" when row.Value != "None" && configuration.Int("hostAddress") is null =>

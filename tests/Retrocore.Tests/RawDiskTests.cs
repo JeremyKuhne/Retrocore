@@ -226,7 +226,9 @@ public sealed class RawDiskTests
     [TestMethod]
     public void DoesNotFormatWhatItDoesNotMake()
     {
-        byte[] vdk = [.. "dk"u8, 12, 0, 0x10, 0x10, 0, 0, 35, 1, 0, 0, .. NewImage.Create(Kind("rsdos"), ".dsk")];
+        // 35 tracks on both sides.
+        byte[] disk = [.. NewImage.Create(Kind("rsdos"), ".dsk"), .. new byte[35 * 18 * 256]];
+        byte[] vdk = [.. "dk"u8, 12, 0, 0x10, 0x10, 0, 0, 35, 2, 0, 0, .. disk];
         ImageFormatter.Kinds(vdk, ".vdk").Should().BeEmpty();
     }
 
@@ -313,7 +315,7 @@ public sealed class RawDiskTests
     [TestMethod]
     public void UnformattedDisksAreFormatted()
     {
-        foreach (NewImageKind blank in NewImage.Unformatted.Where(kind => kind.Id != "blank-blocks"))
+        foreach (NewImageKind blank in NewImage.Unformatted.Where(kind => kind.Id is not ("blank-blocks" or "blank-profile")))
         {
             string extension = blank.Extensions[0];
             byte[] image = NewImage.Create(blank, extension);

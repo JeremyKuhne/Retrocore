@@ -10,6 +10,7 @@ using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Fat;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Lisa;
 using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Tpdd;
@@ -39,12 +40,19 @@ public static partial class NewImage
     private const int Ti99CylinderKilobytes = Ti99HardDisk.Heads * Ti99HardDisk.SectorsPerTrack * Ti99HardDisk.SectorSize / 1024;
     private const int Ti99HardKilobytes = Ti99CylinderKilobytes * 615;
 
+    // Apple's 5 MB drive for the Lisa and Apple III.
+    private const int ProFileKilobytes = ProFileImage.FiveMegabyteBlocks / 2;
+
     private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
-    private static readonly string[] s_adfs = [".adf", ".dmk", ".imd"];
-    private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
-    private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk"];
-    private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42"];
-    private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd"];
+    private static readonly string[] s_adfs = [".adf", ".dmk", ".imd", ".hfe"];
+    private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd", ".hfe"];
+    private static readonly string[] s_lisa = [".dc42", ".image"];
+    private static readonly string[] s_profile = [".image", ".dc42"];
+    private static readonly string[] s_model2 = [".imd", ".dmk", ".hfe"];
+    private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk", ".hfe"];
+    private static readonly string[] s_os9 = [".dsk", ".vdk", ".dmk", ".hfe"];
+    private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42", ".moof"];
+    private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd", ".hfe"];
 
     /// <summary>
     ///  Gets the kinds of formatted disk that it makes.
@@ -57,34 +65,59 @@ public static partial class NewImage
         new("pascal", "Apple Pascal", s_apple, LongestName: 7),
         new("cpm-softcard", "CP/M (SoftCard)", s_apple),
         new("cpm-altair", "CP/M (Altair 8-inch)", [".dsk"]),
-        new("cpm-8inch", "CP/M (8-inch, IBM 3740)", [".dsk", ".dmk", ".imd"]),
-        new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd"]),
-        new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd"]),
+        new("cpm-8inch", "CP/M (8-inch, IBM 3740)", [".dsk", ".dmk", ".imd", ".hfe"]),
+        new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd", ".hfe"]),
+        new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd", ".hfe"]),
         new("cpm-model4", "CP/M (TRS-80 Model 4)", s_trs80),
         new("ldos", "LDOS 5.1", s_trs80, LongestName: 8, Boots: false),
         new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
         new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
-        new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false),
+        new("ldos-360", "LDOS 5.1, two sides", s_trs80, LongestName: 8, Boots: false),
+        new("ldos-720", "LDOS 5.1, two sides of 80 tracks", s_trs80, LongestName: 8, Boots: false),
+        new("trsdos6-360", "TRSDOS 6.2, two sides", s_trs80, LongestName: 8, Boots: false),
+        new("trsdos6-720", "TRSDOS 6.2, two sides of 80 tracks", s_trs80, LongestName: 8, Boots: false),
+        new("lsdos-360", "LS-DOS 6.3, two sides", s_trs80, LongestName: 8, Boots: false),
+        new("lsdos-720", "LS-DOS 6.3, two sides of 80 tracks", s_trs80, LongestName: 8, Boots: false),
+        new("trsdos-model2-12", "TRSDOS 1.2 (Model II)", s_model2, LongestName: 8, Boots: false),
+        new("trsdos-model2", "TRSDOS 2.0 (Model II)", s_model2, LongestName: 8, Boots: false),
+        new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd", ".hfe"], Boots: false),
         new("dragondos", "DragonDOS (180K)", s_dragon, Boots: false),
         new("dragondos-360", "DragonDOS (360K)", s_dragon, Boots: false),
         new("dragondos-720", "DragonDOS (720K)", s_dragon, Boots: false),
+        new("os9", "OS-9 (35 tracks)", s_os9, LongestName: Os9Disk.LongestDiskName, Boots: false),
+        new("os9-180", "OS-9 (180K)", s_os9, LongestName: Os9Disk.LongestDiskName, Boots: false),
+        new("os9-360", "OS-9 (360K)", s_os9, LongestName: Os9Disk.LongestDiskName, Boots: false),
+        new("os9-720", "OS-9 (720K)", s_os9, LongestName: Os9Disk.LongestDiskName, Boots: false),
         new("commodore", "Commodore 1541 or 4040", [".d64", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-1571", "Commodore 1571 (two sides)", [".d71", ".g71"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("commodore-2040", "Commodore 2040 (DOS 1)", [".d67", ".g64"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-1581", "Commodore 1581 (3.5-inch)", [".d81", ".dmk", ".imd", ".hfe"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-8050", "Commodore 8050", [".d80"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
+        new("commodore-8250", "Commodore 8250 or SFD-1001", [".d82"], LongestName: CbmDosDisk.MaximumNameLength, Boots: false),
         new("atari", "Atari DOS 2.0", [".atr", ".xfd"]),
         new("atari-enhanced", "Atari DOS 2.5 (1050)", [".atr", ".xfd"]),
         new("atari-double", "Atari DOS 2.0 (double density)", [".atr"]),
-        new("acorn", "Acorn DFS", [".ssd", ".dsd"], LongestName: AcornDfsDisk.MaximumTitleLength, Boots: false),
-        new("adfs", "Acorn ADFS (640K)", [".adl", ".dmk", ".imd"], LongestName: AdfsVolume.TitleLength, Boots: false),
+        new("mydos", "MyDOS (90K)", [".atr", ".xfd"]),
+        new("mydos-enhanced", "MyDOS (130K)", [".atr", ".xfd"]),
+        new("mydos-double", "MyDOS (180K)", [".atr"]),
+        new("mydos-360", "MyDOS (360K)", [".atr"]),
+        new("mydos-720", "MyDOS (720K)", [".atr"]),
+        new("mydos-hd", "MyDOS (hard)", [".atr"], Kilobytes: (128, AtariDosDisk.MaximumSectors / 4, AtariDosDisk.MaximumSectors / 4)),
+        new("acorn", "Acorn DFS", [".ssd", ".dsd", ".hfe"], LongestName: AcornDfsDisk.MaximumTitleLength, Boots: false),
+        new("adfs", "Acorn ADFS (640K)", [".adl", ".dmk", ".imd", ".hfe"], LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adfs-320", "Acorn ADFS (320K)", s_adfs, LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adfs-160", "Acorn ADFS (160K)", s_adfs, LongestName: AdfsVolume.TitleLength, Boots: false),
         new("adam", "Adam EOS", [".dsk", ".ddp"], LongestName: 11, Boots: false),
-        new("ti99", "TI-99/4A", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
-        new("ti99-double", "TI-99/4A (double-sided)", [".dsk"], LongestName: Ti99File.NameLength, Boots: false),
+        new("adam-320", "Adam EOS (two sides)", [".dsk"], LongestName: 11, Boots: false),
+        new("ti99", "TI-99/4A", [".dsk", ".hfe"], LongestName: Ti99File.NameLength, Boots: false),
+        new("ti99-double", "TI-99/4A (double-sided)", [".dsk", ".hfe"], LongestName: Ti99File.NameLength, Boots: false),
         new("ti99-hd", "TI-99/4A (hard)", [".img", ".hda"], LongestName: Ti99File.NameLength, Kilobytes: (Ti99CylinderKilobytes * 2, Ti99CylinderKilobytes * 1024, Ti99HardKilobytes), Boots: false),
         new("tpdd", "Portable Disk Drive", [".pdd1"], Boots: false),
         new("tpdd2", "Portable Disk Drive 2", [".pdd2"], Boots: false),
         new("alto", "Alto", [".dsk", ".dsk44"], Boots: false),
+        new("alto-trident", "Alto (Trident)", [".dsk80", ".dsk300"], Boots: false),
+        new("lisa", "Lisa (400K)", s_lisa, LongestName: LisaDisk.LongestName, Boots: false),
+        new("lisa-hd", "Lisa ProFile", s_profile, LongestName: LisaDisk.LongestName, Kilobytes: (ProFileKilobytes, 64 * 1024, ProFileKilobytes), Boots: false),
         new("mac400", "Macintosh MFS (400K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
         new("mac800", "Macintosh HFS (800K)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
         new("mac1440", "Macintosh HFS (1.4 MB)", s_macintosh, LongestName: MacFormatter.LongestName, Boots: false),
@@ -100,9 +133,13 @@ public static partial class NewImage
     public static IReadOnlyList<NewImageKind> Unformatted { get; } =
     [
         new("blank-apple2", "Unformatted 5.25-inch (Apple II)", [".woz"], Boots: false),
+        new("blank-35", "Unformatted 3.5-inch (800K)", [".woz", ".moof"], Boots: false),
+        new("blank-35-400", "Unformatted 3.5-inch (400K)", [".woz", ".moof"], Boots: false),
+        new("blank-35-1440", "Unformatted 3.5-inch (1.4 MB)", [".moof"], Boots: false),
         new("blank-commodore", "Unformatted 5.25-inch (Commodore)", [".g64", ".g71"], Boots: false),
-        new("blank-floppy", "Unformatted floppy (DMK)", [".dmk"], Boots: false),
-        new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false)
+        new("blank-floppy", "Unformatted floppy (FM or MFM)", [".dmk", ".hfe"], Boots: false),
+        new("blank-blocks", "Empty blocks (hard or 3.5-inch)", [".hda", ".hdv", ".img", ".po", ".2mg"], Kilobytes: (400, 256 * 1024, HardDiskKilobytes), Boots: false),
+        new("blank-profile", "Empty ProFile (Lisa)", s_profile, Kilobytes: (ProFileKilobytes, 64 * 1024, ProFileKilobytes), Boots: false)
     ];
 
     /// <summary>
@@ -143,13 +180,17 @@ public static partial class NewImage
                 {
                     "rsdos" => "The Color Computer has Disk BASIC in ROM, so its disks need no system.",
                     "dragondos" or "dragondos-360" or "dragondos-720" => "DragonDOS is in the Dragon's controller's ROM, so its disks need no system.",
-                    "commodore" or "commodore-1571" or "commodore-2040" => "A Commodore drive has its DOS in ROM, so its disks need no system.",
+                    "os9" or "os9-180" or "os9-360" or "os9-720" => "A startable OS-9 disk is made with the system's own COBBLER or OS9GEN.",
+                    _ when kind.Id.StartsWith("commodore", StringComparison.Ordinal) => "A Commodore drive has its DOS in ROM, so its disks need no system.",
                     "acorn" => "The BBC Micro has its DFS in ROM, so its disks need no system.",
                     "adfs" or "adfs-320" or "adfs-160" => "The ADFS is in ROM, so its disks need no system.",
-                    "adam" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
+                    "adam" or "adam-320" => "The Adam has EOS in ROM, so its disks and data packs need no system.",
                     "ti99" or "ti99-double" or "ti99-hd" => "The TI-99/4A has the disk's software in the controller card's ROM, so its disks need no system.",
                     "tpdd" or "tpdd2" => "The Model 100 has its system in ROM, so its disks need none.",
+                    "alto-trident" => "The Alto starts from a Diablo pack, not from a Trident one, so it needs no system.",
                     "alto" => "The Alto's system is installed for the pack it is on, so a startable pack is a copy of one, less its files.",
+                    "lisa" => "A startable Lisa disk is made with the Workshop, which puts the system's own code on it.",
+                    "lisa-hd" => "The Office System's and the Workshop's first disks make a ProFile anew as they put the system on it.",
                     "mac400" or "mac800" or "mac1440" => "A startable Macintosh disk is made with Apple's own Installer.",
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
@@ -176,27 +217,53 @@ public static partial class NewImage
             "ldos" => Trs80(LdosFormatter.Format(0x51, label), extension),
             "trsdos6" => Trs80(LdosFormatter.Format(0x62, label), extension),
             "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
+            "ldos-360" => Trs80(LdosFormatter.Format(0x51, label, cylinders: 40, sides: 2), extension),
+            "ldos-720" => Trs80(LdosFormatter.Format(0x51, label, cylinders: 80, sides: 2), extension),
+            "trsdos6-360" => Trs80(LdosFormatter.Format(0x62, label, cylinders: 40, sides: 2), extension),
+            "trsdos6-720" => Trs80(LdosFormatter.Format(0x62, label, cylinders: 80, sides: 2), extension),
+            "lsdos-360" => Trs80(LdosFormatter.Format(0x63, label, cylinders: 40, sides: 2), extension),
+            "lsdos-720" => Trs80(LdosFormatter.Format(0x63, label, cylinders: 80, sides: 2), extension),
+            "trsdos-model2-12" => Trs80(Model2Formatter.Format(isOlder: true, label), extension),
+            "trsdos-model2" => Trs80(Model2Formatter.Format(isOlder: false, label), extension),
             "rsdos" => extension == ".dsk" ? RsDosDisk.Create([]) : Trs80(JvcFormat.Read(RsDosDisk.Create([])), extension),
             "dragondos" => Dragon(tracks: 40, sides: 1, extension),
             "dragondos-360" => Dragon(tracks: 40, sides: 2, extension),
             "dragondos-720" => Dragon(tracks: 80, sides: 2, extension),
-            "commodore" => Commodore(label, extension, new(CommodoreDos.Dos2)),
-            "commodore-1571" => Commodore(label, extension, new(CommodoreDos.Dos2, Sides: 2)),
-            "commodore-2040" => Commodore(label, extension, new(CommodoreDos.Dos1)),
+            "os9" => Os9(label, tracks: 35, sides: 1, extension),
+            "os9-180" => Os9(label, tracks: 40, sides: 1, extension),
+            "os9-360" => Os9(label, tracks: 40, sides: 2, extension),
+            "os9-720" => Os9(label, tracks: 80, sides: 2, extension),
+            "commodore" => Commodore(label, extension, GcrDiskLayout.Dos2),
+            "commodore-1571" => Commodore(label, extension, GcrDiskLayout.Drive1571),
+            "commodore-2040" => Commodore(label, extension, GcrDiskLayout.Dos1),
+            "commodore-1581" => Commodore(label, extension, Drive1581Layout.Disk),
+            "commodore-8050" => Commodore(label, extension, Drive8050Layout.Drive8050),
+            "commodore-8250" => Commodore(label, extension, Drive8050Layout.Drive8250),
             "atari" => Atari(720, 128, extension),
             "atari-enhanced" => Atari(1040, 128, extension),
             "atari-double" => Atari(720, 256, extension),
+            "acorn" when extension == ".hfe" => Trs80(AcornDiskImage.Read(Acorn(label, ".ssd"), doubleSided: false), extension),
+            "mydos" => Atari(720, 128, extension, myDos: true),
+            "mydos-enhanced" => Atari(1040, 128, extension, myDos: true),
+            "mydos-double" => Atari(720, 256, extension, myDos: true),
+            "mydos-360" => Atari(1440, 256, extension, myDos: true),
+            "mydos-720" => Atari(2880, 256, extension, myDos: true),
+            "mydos-hd" => Atari((kilobytes ?? AtariDosDisk.MaximumSectors / 4) * 4, 256, extension, myDos: true),
             "acorn" => Acorn(label, extension),
             "adfs" => Adfs(label, AdfsDiskFormat.LargestSectors, extension),
             "adfs-320" => Adfs(label, 80 * AdfsDiskFormat.SectorsPerTrack, extension),
             "adfs-160" => Adfs(label, 40 * AdfsDiskFormat.SectorsPerTrack, extension),
-            "adam" => EosVolumes.Create(label, isPack: extension == ".ddp"),
-            "ti99" => Ti99Volumes.Create(label, sides: 1),
-            "ti99-double" => Ti99Volumes.Create(label, sides: 2),
+            "adam" => EosVolumes.Create(label, extension == ".ddp" ? EosVolumes.PackLength : AdamDiskFormat.SingleSidedLength),
+            "adam-320" => EosVolumes.Create(label, AdamDiskFormat.DoubleSidedLength),
+            "ti99" => Ti99(label, sides: 1, extension),
+            "ti99-double" => Ti99(label, sides: 2, extension),
             "ti99-hd" => Ti99Hard(label, kilobytes ?? Ti99HardKilobytes),
             "tpdd" => TpddVolumes.Create(TpddModel.Tpdd1),
             "tpdd2" => TpddVolumes.Create(TpddModel.Tpdd2),
-            "alto" => AltoFileSystem.Format(extension == ".dsk44" ? AltoPages.Model44Cylinders : AltoPages.Model31Cylinders),
+            "alto" => AltoFileSystem.Format(extension == ".dsk44" ? DiabloPages.Model44Cylinders : DiabloPages.Model31Cylinders),
+            "alto-trident" => AltoFileSystem.FormatTrident(extension == ".dsk300" ? TridentPages.T300Heads : TridentPages.T80Heads),
+            "lisa" => Lisa(label),
+            "lisa-hd" => ProFile(label, kilobytes ?? ProFileKilobytes, extension),
             "mac400" => Macintosh(label, kilobytes: 400, extension),
             "mac800" => Macintosh(label, kilobytes: 800, extension),
             "mac1440" => Macintosh(label, kilobytes: 1440, extension),
@@ -205,9 +272,13 @@ public static partial class NewImage
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
             "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
             "blank-apple2" => WozDisk.CreateBlank().Export(),
+            "blank-35" => RecordedDisk35.Blank(Disk35Format.Gcr800, isMoof: extension == ".moof").ToImage(),
+            "blank-35-400" => RecordedDisk35.Blank(Disk35Format.Gcr400, isMoof: extension == ".moof").ToImage(),
+            "blank-35-1440" => RecordedDisk35.Blank(Disk35Format.Mfm1440, isMoof: true).ToImage(),
             "blank-commodore" => G64Format.Write(CommodoreDisk.Blank(), both: extension == ".g71"),
-            "blank-floppy" => UnformattedDmk(),
+            "blank-floppy" => extension == ".hfe" ? HfeFormat.CreateBlank(cylinders: 80, sides: 2) : UnformattedDmk(),
             "blank-blocks" => EmptyBlocks(kilobytes ?? HardDiskKilobytes, extension),
+            "blank-profile" => ProFile(name: null, kilobytes ?? ProFileKilobytes, extension),
             _ when kind.IsTape => Tape(kind, extension),
             _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
         };
@@ -271,7 +342,14 @@ public static partial class NewImage
     private static string Name(NewImageKind kind, string? name)
     {
         if (name is null) { return kind.LongestName == 0 ? "" : "BLANK"; }
-        return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : IsMacintosh(kind) || kind.Id.StartsWith("adfs", StringComparison.Ordinal) ? name : name.ToUpperInvariant();
+        return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : IsMacintosh(kind) || kind.Id is "lisa" or "lisa-hd" || kind.Id.StartsWith("adfs", StringComparison.Ordinal) ? name : name.ToUpperInvariant();
+    }
+
+    private static byte[] Lisa(string name)
+    {
+        TaggedBlockDevice device = new(DiskCopyImage.SectorsPerSide, DiskCopyImage.TagSize);
+        LisaDisk.Create(device, name, DateTime.Now);
+        return DiskCopyImage.Create(ImageConverter.NotMacintosh, device.Data, device.Tags, DiskCopyImage.MacintoshFormat(sides: 1)).ToImage();
     }
 
     private static bool IsMacintosh(NewImageKind kind) => kind.Id is "mac400" or "mac800" or "mac1440";
@@ -279,11 +357,15 @@ public static partial class NewImage
     private static byte[] Macintosh(string name, int kilobytes, string extension)
     {
         byte[] blocks = MacFormatter.Floppy(name, kilobytes);
+        if (extension == ".moof") { return Recorded(blocks, isMoof: true); }
         if (extension != ".dc42") { return blocks; }
         return DiskCopyMfmImage.IsSize(blocks.Length)
             ? DiskCopyMfmImage.Write(blocks, name)
             : DiskCopyImage.Create(name, blocks, [], DiskCopyImage.MacintoshFormat(sides: kilobytes / 400)).ToImage();
     }
+
+    // A 3.5-inch disk's blocks on tracks.
+    private static byte[] Recorded(byte[] blocks, bool isMoof) => RecordedSectors35.Record(Disk35Disk.Load(blocks), isMoof).ToImage();
 
     private static byte[] WithSystem(byte[] image, string extension, IMediaVolume system)
     {
@@ -318,6 +400,13 @@ public static partial class NewImage
     private static byte[] TwoMg(byte[] blocks) =>
         TwoImgContainer.Create((uint)(blocks.Length / DiskBlocks.BlockSize)).Wrap(blocks, locked: false);
 
+    /// <summary>
+    ///  Gets whether a WOZ image is of a disk of some size: a 5.25-inch one, or a 3.5-inch one of one or two sides.
+    /// </summary>
+    /// <param name="kilobytes">What the disk holds, in K.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsWozSize(int kilobytes) => kilobytes is FloppyKilobytes or 400 or 800;
+
     private static byte[] ProDos(string name, int kilobytes, string extension)
     {
         byte[] blocks = new SosVolumeBuilder(name, kilobytes * 1024 / DiskBlocks.BlockSize).Build(proDosOrder: true);
@@ -326,7 +415,9 @@ public static partial class NewImage
         {
             ".2mg" => TwoMg(blocks),
             ".po" or ".hdv" => blocks,
-            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv; {extension} holds {FloppyKilobytes}K.", nameof(extension))
+            ".woz" when IsWozSize(kilobytes) => Recorded(blocks, isMoof: false),
+            ".woz" => throw new ArgumentException($"A .woz disk is of {FloppyKilobytes}K, 400K or 800K, not {kilobytes}K.", nameof(extension)),
+            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv, or of 400K or 800K .woz; {extension} holds {FloppyKilobytes}K.", nameof(extension))
         };
     }
 
@@ -362,12 +453,17 @@ public static partial class NewImage
     {
         const string Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         CbmDosDisk disk = CbmDosDisk.Format(name, new(Random.Shared.GetItems<char>(Characters, 2)), layout);
-        return extension is ".g64" or ".g71" ? G64Format.Write(disk.ToDisk()) : disk.ToD64();
+        return extension switch
+        {
+            ".g64" or ".g71" => G64Format.Write(disk.ToDisk()),
+            ".dmk" or ".imd" or ".hfe" => Trs80(D81Format.Read(disk.ToD64()), extension),
+            _ => disk.ToD64()
+        };
     }
 
-    private static byte[] Atari(int sectors, int size, string extension)
+    private static byte[] Atari(int sectors, int size, string extension, bool myDos = false)
     {
-        AtariDisk disk = AtariDosDisk.Format(AtariDisk.Create(sectors, size)).Disk;
+        AtariDisk disk = AtariDosDisk.Format(AtariDisk.Create(sectors, size), myDos).Disk;
         return extension == ".xfd" ? disk.ToXfd() : disk.ToAtr();
     }
 
@@ -420,19 +516,31 @@ public static partial class NewImage
     private static byte[] Dragon(int tracks, int sides, string extension)
     {
         byte[] header = sides == 1 ? [] : [JvcFormat.SectorsPerTrack, (byte)sides];
-        byte[] sectors = [.. header, .. DragonDosDisk.Create(tracks, sides)];
-        return extension switch
-        {
-            ".dsk" => sectors,
-            ".vdk" => VdkFormat.Encode(JvcFormat.Read(sectors)).Bytes,
-            _ => DmkFormat.Write(JvcFormat.Read(sectors))
-        };
+        return Coco([.. header, .. DragonDosDisk.Create(tracks, sides)], extension);
+    }
+
+    // OS-9's first sector says how many sides there are, so its image of bare sectors needs no header.
+    private static byte[] Os9(string name, int tracks, int sides, string extension) =>
+        Coco(Os9Disk.Create(tracks, sides, name, DateTime.Now, (ushort)Random.Shared.Next(ushort.MaxValue + 1)), extension);
+
+    private static byte[] Coco(byte[] sectors, string extension) => extension switch
+    {
+        ".dsk" => sectors,
+        ".vdk" => VdkFormat.Encode(JvcFormat.Read(sectors)).Bytes,
+        _ => Trs80(JvcFormat.Read(sectors), extension)
+    };
+
+    private static byte[] Ti99(string name, int sides, string extension)
+    {
+        byte[] sectors = Ti99Volumes.Create(name, sides);
+        return extension == ".dsk" ? sectors : Trs80(Ti99DiskFormat.Read(sectors), extension);
     }
 
     private static byte[] Trs80(FloppyDisk disk, string extension) => extension switch
     {
         ".jv3" => Jv3Format.Write(disk),
         ".imd" => ImdFormat.Encode(disk).Bytes,
+        ".hfe" => HfeFormat.Encode(disk).Bytes,
         _ => DmkFormat.Write(disk)
     };
 
@@ -459,6 +567,16 @@ public static partial class NewImage
     {
         byte[] blocks = new byte[kilobytes * 1024];
         return extension == ".2mg" ? TwoMg(blocks) : blocks;
+    }
+
+    // A ProFile with the Lisa's file system, or without a name an empty one.
+    private static byte[] ProFile(string? name, int kilobytes, string extension)
+    {
+        // DiskCopy images have whole groups of 16 blocks, as Apple's drives do.
+        uint blocks = (uint)((kilobytes + 7) / 8 * 16);
+        TaggedBlockDevice device = new(blocks, ProFileImage.TagSize);
+        if (name is not null) { LisaDisk.Create(device, name, DateTime.Now); }
+        return extension == ".dc42" ? ProFileImage.ToDiskCopyImage(device, ProFileImageCodec.DefaultName) : ProFileImage.ToRawImage(device);
     }
 
     private static string OneOf(IReadOnlyList<string> names) =>

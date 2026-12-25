@@ -100,6 +100,12 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
     // A disk with one BASIC program, or no BASIC and one in machine code, leaves no doubt which to run.
     private static LoadScript? ColorDisk(IReadOnlyList<MediaFile> files)
     {
+        // OS-9's own disk starts with Extended Color BASIC's DOS command. Only its files are modules.
+        if (files.Any(file => file.Type == "module" && file.Name.Equals("OS9Boot", StringComparison.OrdinalIgnoreCase)))
+        {
+            return new("DOS", [new("OK", "DOS\n")]);
+        }
+
         MediaFile[] basic = [.. files.Where(file => Kind(file) == BasicType)];
         MediaFile[] machine = [.. files.Where(file => Kind(file) == MachineType)];
         return (basic, machine) switch

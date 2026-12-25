@@ -2,7 +2,8 @@
 
 Retrocore's Altair 8800 is [`AltairMachine`](../src/Retrocore.Machines.Altair/AltairMachine.cs): a state-exact 8080,
 RAM, the 88-2SIO serial board or the original 88-SIO with a terminal, the 88-ACR cassette interface, the 88-DCDD
-floppy controller with 8-inch drives, MITS's boot PROMs, and the front panel's switches. It runs Altair BASIC, Disk
+floppy controller with 8-inch drives, the 88-C700 printer interface, MITS's boot PROMs, and the front panel's
+switches. It runs Altair BASIC, Disk
 BASIC, Altair DOS and CP/M 2.2 from images you supply. This guide covers what it emulates and how to debug on it.
 [The backlog](backlog/Altair8800.md) has what comes next, CP/M's sources first.
 
@@ -13,6 +14,7 @@ BASIC, Altair DOS and CP/M 2.2 from images you supply. This guide covers what it
 | RAM | `$0000` up | 1 to 64 KB (`RamKilobytes`, 64 by default). Addresses past it read `$FF`, as the S-100 bus's pull-ups leave them, and lose writes. |
 | 88-2SIO | Ports `$10`-`$11` and `$12`-`$13` | Two MC6850 ACIAs. The terminal is on the first unless it is on the 88-SIO; the second has nothing connected. |
 | 88-SIO | Ports `$00`-`$01` | When the terminal is on it (`Console`). |
+| 88-C700 | Ports `$02`-`$03` | The interface of MITS's C700 printer, for any parallel [printer](Printers.md) (`LinePrinter`, off by default). |
 | 88-ACR | Ports `$06`-`$07` | An 88-SIO at 300 baud with a cassette recorder (`CassetteInterface`, on by default). |
 | 88-DCDD | Ports `$08`-`$0A` | The floppy controller and its Pertec FD-400 8-inch drives (`DiskDrives`, 0 to 16; none by default). |
 | DBL PROM | `$FF00`-`$FFFF` | MITS's disk boot loader 4.1, from its dump or its SDK source, when fitted (`AltairRoms`). |
@@ -35,11 +37,37 @@ leaves after a character time at the baud rate (`BaudRate`, 9600 by default: 2,0
 carrier and are clear to send, and characters never have framing or parity errors.
 
 **88-SIO.** MITS's first serial board ([`AltairSio`](../src/Retrocore.Machines.Altair/AltairSio.cs)), a UART with
-status and control at the even port and data at the odd one. Its ready bits are low when ready: status bit 0 is low
-while a received character waits, and bit 7 is low while the transmitter can take one. Bit 4 is set when a
-character arrived before the last was read and was lost; the other bits read 0. It needs no setting up, since its
-format and baud rate are jumpers. Control bit 0 enables its input interrupt and bit 1 its output interrupt, and
-RESET clears both.
+status and control at the even port and data at the odd one, from its 1975 documentation, the errata and the revision 1
+schematic. Its ready bits are low when ready:
+
+| Status bit | Meaning |
+| --- | --- |
+| 7 | Low while the transmitter can take a character. |
+| 6, 5, 1 | Not used, and read 1: the schematic gives the TTL buffers behind them nothing to read. |
+| 4 | Overrun: the last character that arrived replaced one that had not been read. It stays until the next arrives. |
+| 3, 2 | Framing and parity errors, which never happen here. |
+| 0 | Low while a received character waits. |
+
+It needs no setting up, since its format and baud rate are jumpers. Control bit 0 enables its input interrupt and bit 1
+its output interrupt. Neither RESET nor CLR is wired to the board, so they leave both as they are.
+
+**88-C700.** The interface board of MITS's Altair C700 printer
+([`AltairPrinterCard`](../src/Retrocore.Machines.Altair/AltairPrinterCard.cs)), a Centronics port, from the *Altair C700
+Printer User's Guide* (1977) and its schematic. Characters go out at port `$03`. Port `$02` is status when read:
+
+| Status bit | Meaning when 1 |
+| --- | --- |
+| 7 | The board requests an interrupt. |
+| 6 | Interrupts are enabled. |
+| 5 | Never here: an optional line of the printer, `LN CT` on the schematic, which nothing drives. |
+| 4, 3, 2 | The printer has a fault, is not selected, is out of paper. |
+| 1 | The printer is not busy. The guide's table has this the other way around, but its schematic and CP/M agree on it. |
+| 0 | The printer acknowledged the last character. The next one clears it. |
+
+Written, bit 1 enables an interrupt at each acknowledge, which the next character clears; the board's switch for one at
+the end of busy instead is not modeled. Bit 0 low would reset the printer, which does nothing here. RESET and CLR aren't
+wired to this board either. MITS's other printer boards, the 88-LPC for the Okidata printer and the one for the Qume,
+are not emulated.
 
 **88-ACR.** The cassette interface is an 88-SIO at 300 baud with a modem
 ([`AltairCassette`](../src/Retrocore.Machines.Altair/AltairCassette.cs)); a tape is the bytes the modem carried, a
@@ -50,33 +78,40 @@ lost, as on a real recorder. A tape that records takes each byte the program sen
 **88-DCDD.** MITS's floppy controller
 ([`AltairDiskController`](../src/Retrocore.Machines.Altair/AltairDiskController.cs)) drives up to 16 Pertec FD-400
 8-inch drives ([`AltairDiskDrive`](../src/Retrocore.Machines.Altair/AltairDiskDrive.cs)) of hard-sectored disks: 77
-tracks of 32 sectors of 137 bytes. Its timing is the one Mike Douglas's FDC+ board reproduces, in CPU cycles
-([`AltairDiskTiming`](../src/Retrocore.Machines.Altair/AltairDiskTiming.cs)),
-from that board's firmware (1.8, `altair-8in.s`). The Disk IO Timing paper agrees on the byte timing that MITS's read
-loops rely on:
+tracks of 32 sectors of 137 bytes. It follows the I/O information (pp. 133-136) and the schematics of its two boards in
+MITS's *Altair Floppy Disk Documentation*. Its one-shots' times
+([`AltairDiskTiming`](../src/Retrocore.Machines.Altair/AltairDiskTiming.cs)) are the last MITS gave, in its notes *8"
+Altair Floppy Disk Controller Timing*, with the 1977 timing modification that puts a sector's data later. The Disk IO
+Timing paper agrees on the byte timing that MITS's read loops rely on:
 
-- **The disk turns all the time**, a sector every 5.2 ms. Sector True is asserted for 32 µs after each sector's pulse.
-- **Reading.** A sector's bytes come one every 32 µs from 452 µs into it, each setting NRDA and holding the data port
+- **The disk turns all the time**, a sector every 5.2 ms. Sector True is asserted for 30 µs after each sector's pulse.
+- **Reading.** A sector's bytes come one every 32 µs from 449 µs into it, each setting NRDA and holding the data port
   until the next replaces it, which MITS's loops that read two bytes a pass rely on. Reading the port clears NRDA,
-  as does the sector's end, and the port keeps the last byte until another comes; an image holds nothing of the
-  gap after a sector's 137. A head loaded, or stepped to another track, reads from the next byte; a byte waiting
-  when the head steps, unloads or loads again still waits, until it is read or its sector ends.
+  as does the next sector's start, and the port keeps the last byte until another comes. An image holds nothing of the
+  disk after a sector's 137 bytes, which read as the zeros MITS's software leaves the controller writing there. A head
+  loaded, or stepped to another track, reads from the next byte; a byte waiting when the head steps, unloads or loads
+  again still waits, until it is read or the next sector starts.
   The controller assembles bytes from the sector's first one bit, so a sector that does not start with bit 7 set
   reads shifted, its bytes that many 4 µs bit times later, and a blank sector gives no bytes at all.
-- **Writing.** A write enable in a sector's first 212 µs writes it, one after the sector's end (5.008 ms) writes the
-  next, and one in between is forgotten. ENWD asks for each byte from 388 µs, a byte time apart, and the controller
-  takes the data port's value at each, new or not; the first 137 become the sector. Head movement stays held off
-  until the drive's trim erase ends, 452 µs into the next sector. A write-protected disk keeps its sectors, as the
-  drive would refuse to write, and a disk taken out during a write keeps the bytes written so far.
+- **Writing.** A write lasts from its write enable to the next sector's start, wherever in the sector it is enabled. It
+  writes zeros until the 8080 sends a byte, and from then the data port's value each byte time, new or not. ENWD asks
+  for a byte every 32 µs, at times that run from the write enable, but not in a sector's first 389 µs, and the byte is
+  taken 28 µs later. The first 137 become the sector; a write enabled past the start of the data leaves the bytes
+  before it. The drive's trim erase goes on for 475 µs into the next sector, holding off head movement, and an unloaded
+  head stays down until it ends, though the status shows it unloaded at once. A write-protected disk keeps its sectors,
+  as the drive would refuse to write, and a disk taken out during a write keeps the bytes written so far.
 - **The head.** A step holds off further steps for 10.5 ms, when track 0 follows it, allows one for 1 ms, then holds
-  them off while the head settles, until 43.5 ms. A head loaded, or stepped, is settled 50 ms later, and the sector
-  position shows only from the first sector to begin with it settled.
+  them off while the head settles, until 43.5 ms. A head loaded, or stepped, is settled 50 ms later.
+- **The sector position** shows while the head is loaded and settled, but after a drive is selected only from the first
+  sector 0 to begin so, up to a revolution (167 ms) later: the board waits for the index hole to set its sector counter.
 - **Selecting** a drive with no disk leaves the controller disabled, its status and position reading `$FF`.
-  Selecting a drive unloads its head and disables the controller's interrupts. Status bit 5 shows the 8080's INTE,
-  as the controller reads it from the bus.
-
-The controller's sector interrupts are not modeled, as none of the software here uses them, nor is the
-FDC+'s wait for the index hole after a drive is selected: the sector position shows once the head has settled.
+  Selecting another drive without deselecting first also leaves it disabled, by the schematics: the first drive's
+  letting go clears the enable. MITS's BASIC and DOS and the CP/M BIOSes all deselect first. Selecting the same drive
+  again changes nothing. Status bit 5 shows the 8080's INTE, as the controller reads it from the bus. RESET and CLR
+  leave the controller as it is, since only the bus's power-on clear resets it.
+- **Interrupts.** With its interrupts enabled (control bit 4; bit 5 disables them) the controller requests one at each
+  sector's start, whether or not the head is loaded, until the 8080 acknowledges an interrupt. A jumper takes the
+  request to the bus's INT line or to the vectored line VI7; here it is on INT.
 
 **Disk images** ([`AltairDisk`](../src/Retrocore.Media/Altair/AltairDisk.cs)) are SIMH's `.dsk` files: the
 sectors in order, track by track, 337,568 bytes. Many archive images have 96 more bytes, which are kept, so an image
@@ -97,9 +132,9 @@ the device that sense switches A11-A8 name, skipping its leader and checksum loa
 that assemble byte-identically to the PROMs.
 
 **Interrupts.** The serial boards' interrupt requests drive the 8080's INT line: on the 88-2SIO, a full receiver
-with control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO and 88-ACR, as their control
-bits enable. The Altair has no vectored interrupt board here, so the acknowledge
-reads the floating bus's `$FF`, `RST 7`, and the handler is at `$0038`.
+with control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO, 88-ACR and 88-C700, as their
+control bits enable. So does the 88-DCDD's, at each sector's start. The Altair has no vectored interrupt board here, so
+the acknowledge reads the floating bus's `$FF`, `RST 7`, and the handler is at `$0038`.
 
 **Terminal.** An 80-by-24 glass teletype with the Lear Siegler ADM-3A's controls, the most common terminal on
 Altairs: ^H left, ^J down, ^K up, ^L right, ^M to the first column, ^Z clear and home, ^^ home, and ESC `=` row
@@ -117,7 +152,7 @@ the 16 switches on the bus, so it moves the program counter, and EXAMINE NEXT a 
 at the address shown. All but RUN and STOP need a stopped CPU, and a halted one answers only an interrupt or RESET. The
 debugger's run, stop, step and RESET stand apart from the panel's. PROTECT is not modeled, so its switch and light do
 nothing, and the CPU runs at power-on, though a real panel's flip-flop comes up either way. RESET leaves a stopped CPU
-stopped, and CLR resets the interface boards alone.
+stopped, and CLR resets the interface boards alone. Of those here only the 88-2SIO takes either line.
 
 The panel is shown as [the IMSAI's](Imsai8080.md#the-front-panel) is, in VS Code and in Retrocore Desktop, with the layout
 that the drawing on the *Altair 8800 Assembly Manual*'s cover and its Display/Control Board give. Its WO light is the
@@ -213,7 +248,7 @@ the 4.x loaders take device 3, the 88-ACR, in A11-A8. With the terminal's switch
 
 A tape plays at 30 bytes a second, so 4K BASIC takes two and a half minutes and Extended BASIC nine; with
 `fastCassette`, on by default, the machine runs as fast as it can meanwhile. Extended BASIC 4.1 also asks
-`LINEPRINTER?`, where `C` answers that there is none but the console. The example gives 4K BASIC 3.2 32 KB, since
+`LINEPRINTER?`, where `C` is the C700 ([Printing](#printing)) and does no harm without one. The example gives 4K BASIC 3.2 32 KB, since
 its memory test runs past the top of 64 KB (below). The tapes come from altairclone.com's "MITS
 Tapes" CP/M disk; the `.TAP` files on it are the tapes' bytes.
 
@@ -250,10 +285,16 @@ These 8-inch images, from deramp.com's Altair software archive, boot this way:
 
 | Disk | What it does |
 | --- | --- |
-| Mike Douglas's CP/M 2.2b, 56K | Boots to `A>` with its console on the 88-2SIO. |
-| Burcon's CP/M 2.2, 56K | Boots to its sign-on. |
-| MITS Disk BASIC 5.0 | Asks `MEMORY SIZE?`. |
-| Altair DOS | Asks `MEMORY SIZE?`. |
+| Mike Douglas's CP/M 2.2b, 24K and 56K | Boots to `A>` with its console on the 88-2SIO. |
+| Burcon's CP/M 2.2, 48K and 56K | Signs on and boots to `A>`. |
+| MITS Disk BASIC 4.0, 4.1, 5.0, 300-5-C and 300-5-F | Asks its start-up questions, then `OK`. |
+| Altair DOS 1.0, and the same with Fortran | Asks its start-up questions, then `.`. |
+
+Return takes the default for BASIC's and DOS's start-up questions, except that every BASIC but 4.0 needs an answer to
+`LINEPRINTER?`, such as `O`. The highest disk number is 0 unless you give more, and DOS needs disk files (`2`, say) to
+run its editor. Both then use a disk only once it is mounted: `MOUNT 0` and `FILES` in BASIC, `MNT 0` and `DIR 0` in
+DOS; before taking the disk out, `UNLOAD 0` or `DSM 0`. Altair DOS loses keys that come a few milliseconds apart, so
+text pasted into it in VS Code, whose keys come at once, loses characters.
 
 The drives are `disk0`-`disk3` in the **Drives** view, where disks go in and come out, and a disk the machine has changed
 can be saved to its image, saved as another, reverted or undone, as for the other machines' disks. Drive 0 is A: to
@@ -270,6 +311,34 @@ whatever dumps there are, or `dumps` to refuse the launch without them. The PROM
 PROM's source maps to it only while the source assembles to the dump's bytes. The launch still
 starts at DBL; to load a tape with MBL, set the program counter to `$FE00` in the debugger and continue.
 
+## Printing
+
+`"printer"` in a launch, or **Printer** among the machine's choices, fits the 88-C700 with one of the
+[printers](Printers.md) on its cable:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "Disk BASIC with a printer",
+    "machine": "altair",
+    "disks": ["${workspaceFolder}/disk-basic-5.0.dsk"],
+    "upperCase": true,
+    "printer": "mx80"
+}
+```
+
+- **BASIC.** Extended BASIC 4.1 and Disk BASIC 5.0 ask `LINEPRINTER?` as they start. Answer `C`, for the C700, and
+  `LPRINT` and `LLIST` print. BASIC ends a line with a carriage return alone, since the C700 fed the paper by itself, so
+  the printer feeds it here too. A C700 had 132 columns; the Okidata Microline 83A (`ml83a`) has the paper for them.
+- **CP/M.** Mike Douglas's CP/M 2.2b starts with its list device on the terminal: `STAT LST:=LPT:` puts it on the
+  printer. Burcon's always prints there. Then Ctrl-P prints what the terminal shows, and `PIP LST:=FILE.TXT` a file. CP/M
+  sends a line feed after each carriage return, so set `"printerLineFeeds": "computer"`, or its lines are twice as far
+  apart.
+
+`"linePrinter": true` fits the board alone: what a program prints then goes to the file that **Record** names, as the
+characters came.
+
 ## Debugging
 
 `"machine": "altair"` debugs an Altair with source debugging, the 8080 call stack (`CALL`, the conditional calls,
@@ -278,6 +347,7 @@ The launch options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (
 the 88-SIO), `console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a
 `.tap` tape that plays from the start), `fastCassette` (run as fast as possible while a tape plays or records,
 on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskController` (the 88-DCDD, on with disks),
+`linePrinter` and `printer` with its settings ([Printing](#printing)),
 `command` (typed at CP/M's first prompt, such as a program's name), `proms` (`dbl` and `mbl`), and `roms` and
 `romDirectory` (where the PROMs come from).
 
@@ -315,8 +385,8 @@ Screen**.
 ## How it is checked
 
 - [`AltairMachineTests`](../tests/Retrocore.Tests/AltairMachineTests.cs) run 8080 programs: printing, echoing,
-  receive interrupts, the ACIA's master reset and overrun, the 88-SIO's status, input interrupt and overflow (its
-  output interrupt is not tested), the 88-ACR's tape at 300 baud, playing and recording, sense switches, RAM size,
+  receive interrupts, the ACIA's master reset and overrun, the 88-SIO's status, overrun and both interrupts (a program
+  prints by the output one), the 88-ACR's tape at 300 baud, playing and recording, sense switches, RAM size,
   the front panel and the terminal's controls.
 - [`AltairBasicTests`](../tests/Retrocore.Tests/AltairBasicTests.cs) need SIMH's images in the external test
   data's `altair-basic` folder (or `RETROCORE_ALTAIR_BASIC`), and are inconclusive without them.
@@ -327,16 +397,21 @@ Screen**.
   - **From MITS's tapes**, in the folder's `tapes` folder: 4K BASIC 3.2 and 4.0, 8K BASIC 3.2 and 4.0 and Extended
     BASIC 4.1 load through the front panel's bootstrap and the 88-ACR. The three SIMH has images of come up with
     the images' bytes free; SIMH has no 8K BASIC 3.2 or Extended BASIC 4.1 to compare with.
+- [`AltairPrinterTests`](../tests/Retrocore.Tests/AltairPrinterTests.cs) check the 88-C700's status, acknowledge latch and
+  interrupt with a slow printer, and with the disks' images print from Disk BASIC 5.0 and CP/M 2.2b.
 - [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting
-  drives, the status bits, the head's load and settle, stepping's timing and track 0, each byte's arrival and how
-  long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit, writing at ENWD's
-  handshakes and a late write enable, and write protection. They check the images' sizes and trailer, the drives'
-  mounts, and that DBL's and MBL's sources assemble to the PROMs' digests. With the PROM dumps and disk images in the
-  external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS`
+  drives, the status bits, the head's load and settle, the wait for the index, stepping's timing and track 0, each
+  byte's arrival and how long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit,
+  writing at ENWD's handshakes, a write enabled mid-sector, the trim erase, sector interrupts, RESET, and write
+  protection. They check the images' sizes and trailer, the drives' mounts, and that DBL's and MBL's sources assemble
+  to the PROMs' digests. With the PROM dumps and disk images in the external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS`
   when it is set), the sources match the dumps byte for byte,
-  and CP/M 2.2b, Burcon CP/M, Disk BASIC 5.0 and Altair DOS boot through DBL; CP/M lists its disk, saves a file,
-  which changes the disk, lists it with STAT and erases it. The same disks also boot on SIMH's `altairz80`, with
-  its own boot ROM, which was checked by hand rather than by a test.
+  and CP/M 2.2b lists its disk, saves a file, which changes the disk, lists it with STAT and erases it.
+- [`AltairDiskSessionTests`](../tests/Retrocore.Tests/AltairDiskSessionTests.cs) boot all eleven disks above through DBL
+  and work them, as the same sessions on SIMH's `altairz80` (open-simh `87eb7d5`) did: each Disk BASIC saves a program and
+  loads it back, Disk BASIC 5.0 does so on two drives, Altair DOS writes a file with its editor, and CP/M copies a file
+  and erases another. The text matches SIMH's, and the disks end up byte for byte as SIMH leaves them. They need the
+  images in the same folder.
 - [`RecoveryJournalTests`](../tests/Retrocore.Tests/RecoveryJournalTests.cs) keep a changed Altair disk, bring it
   back into a new machine's drive with its codec, and save it with the change and its trailer.
 - The same programs, a greeting, an echo and a table of squares in decimal, print identically on SIMH's

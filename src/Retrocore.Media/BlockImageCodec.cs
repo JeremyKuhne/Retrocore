@@ -14,6 +14,9 @@ namespace Retrocore.Media;
 ///   was read from, and its locked flag is the disk's lock, so an unchanged disk saved to its own 2MG gives back the
 ///   file. Bare blocks keep no lock, and a save to them from a 2MG with a comment or creator data says so.
 ///  </para>
+///  <para>
+///   Of a <see cref="RecordedDisk35"/>, from a WOZ or MOOF image, it writes the sectors that read, and lists the others.
+///  </para>
 /// </remarks>
 public sealed class BlockImageCodec : IImageCodec
 {
@@ -73,6 +76,18 @@ public sealed class BlockImageCodec : IImageCodec
     public EncodedImage Encode(MediumSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.Kind is RecordedDisk35.WozSnapshotKind or RecordedDisk35.MoofSnapshotKind)
+        {
+            RecordedDisk35 recorded = RecordedDisk35.Load(snapshot.Image.Span, writable: true);
+            RecordedSectors35 sectors = RecordedSectors35.Read(recorded);
+            (IReadOnlyList<string> losses, IReadOnlyList<string> notes) = sectors.Lacks(Format, keepsTags: false);
+            byte[] image = IsTwoImg
+                ? Disk35Disk.Load(sectors.Data, snapshot.WriteProtected).Snapshot().Image.ToArray()
+                : sectors.Data;
+
+            return new(image, losses) { Notes = [.. notes, .. recorded.OtherChunksNotes] };
+        }
+
         if (snapshot.Kind != TwoImgContainer.SnapshotKind)
         {
             throw new ArgumentException($"A block image holds a block device, not a {snapshot.Kind} snapshot.", nameof(snapshot));

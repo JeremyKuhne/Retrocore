@@ -18,22 +18,22 @@ public class CommodoreFloppyDriveTests
 {
     /// <summary>
     ///  The PET's IEEE-488 drives take D67 as well as D64 and G64, but each saves sectors in its own DOS format;
-    ///  the serial 1540 and 1541 take and save only D64 and G64.
+    ///  the serial 1540 and 1541 take and save D64 and G64, and also take NIB and NBZ.
     /// </summary>
     [TestMethod]
     public void FormatsFollowTheDriveVariant()
     {
         CommodoreFloppyDrive pet4040 = new(8, 0, "4040");
         CommodoreFloppyDrive pet2040 = new(8, 1, "2040");
-        pet4040.Info.Formats.Should().Equal("d64", "d67", "g64");
-        pet2040.Info.Formats.Should().Equal("d64", "d67", "g64");
+        pet4040.Info.Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
+        pet2040.Info.Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
         pet4040.Info.SaveFormats.Should().Equal("g64", "d64");
         pet2040.Info.SaveFormats.Should().Equal("g64", "d67");
 
         foreach (string model in (string[])["1540", "1541"])
         {
             Cbm1541 serial = new(new Cbm1541Roms(new byte[8192], new byte[8192], model), new SerialBus());
-            serial.Drive.Info.Formats.Should().Equal("d64", "g64");
+            serial.Drive.Info.Formats.Should().Equal("d64", "g64", "nib", "nbz", "a2r", "scp", "raw");
             serial.Drive.Info.SaveFormats.Should().Equal("g64", "d64");
         }
     }

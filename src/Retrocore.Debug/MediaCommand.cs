@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Macintosh;
 using Retrocore.Media.Ti99;
 using Retrocore.Media.Volumes;
@@ -368,14 +369,14 @@ internal static class MediaCommand
     // The formats an image can be converted to, each with what it would lose.
     private static int ListFormats(string image, int? number, TextWriter output, TextWriter error)
     {
-        byte[] bytes = File.ReadAllBytes(image);
+        byte[] bytes = KryoFluxImage.ReadFile(image);
         string extension = Path.GetExtension(image);
         MediaReading reading = Reading(image, MediaRecognizer.Read(bytes, extension), number, error);
         IReadOnlyList<ConvertedImage> images = ImageConverter.All(bytes, extension, reading);
         if (images.Count == 0) { output.WriteLine("No other format holds this image."); }
         foreach (ConvertedImage converted in images)
         {
-            output.WriteLine($"{converted.Format,-5}.{converted.Extension,-5}{(converted.Image.IsLossless ? "keeps all the data" : "loses:")}");
+            output.WriteLine($"{converted.Format + " ",-5}.{converted.Extension + " ",-5}{(converted.Image.IsLossless ? "keeps all the data" : "loses:")}");
             IEnumerable<string> lines = [.. converted.Image.Losses, .. converted.Image.Notes.Select(note => $"Note: {note}")];
             foreach (string line in lines.Take(MostLosses))
             {
@@ -406,7 +407,7 @@ internal static class MediaCommand
             throw new IOException($"{converted} already exists. {OverwriteHint}");
         }
 
-        byte[] bytes = File.ReadAllBytes(image);
+        byte[] bytes = KryoFluxImage.ReadFile(image);
         string extension = Path.GetExtension(image);
         format ??= Path.GetExtension(converted) is { Length: > 1 } named
             ? named
@@ -608,7 +609,7 @@ internal static class MediaCommand
     /// <exception cref="IOException">It may not be written.</exception>
     internal static ImageEdit Edit(string image)
     {
-        ImageEdit edit = new(image, File.ReadAllBytes(image));
+        ImageEdit edit = new(image, KryoFluxImage.ReadFile(image));
         edit.CheckWritable();
         return edit;
     }
@@ -643,7 +644,7 @@ internal static class MediaCommand
     /// <param name="image">The image's path.</param>
     /// <returns>The readings.</returns>
     internal static IReadOnlyList<MediaReading> Read(string image) =>
-        MediaRecognizer.Read(File.ReadAllBytes(image), Path.GetExtension(image));
+        MediaRecognizer.Read(KryoFluxImage.ReadFile(image), Path.GetExtension(image));
 
     /// <summary>
     ///  Opens a volume of an image.

@@ -27,14 +27,15 @@ The debugger reads unadorned ProDOS-order (`.po`) images itself, as their 512-by
 
 Three layers, each usable without the ones above it:
 
-1. **Images.** A format reads and writes a container: WOZ, 2MG, DSK/DO/PO, NIB, JV1, JV3, DMK, IMD, CAS, WAV. Formats
+1. **Images.** A format reads and writes a container: WOZ, 2MG, DSK/DO/PO, NIB, JV1, JV3, DMK, IMD, HFE, CAS, WAV. Formats
    are found by content first and extension second, report what they could not represent, and keep unknown chunks so a
    round trip loses nothing. Teledisk (`.td0`) is read, not written (`TelediskFormat`): normal images and those packed
    with Teledisk 2's "advanced compression" (`td`, LZSS with adaptive Huffman coding, `TelediskLzhuf`), with every CRC
    checked; a disk read from one saves as another format, such as IMD. Applesauce A2R flux images (`.a2r`, versions 2
-   and 3) are read, not written, too (`A2rImage`, `A2rFormat`), as SuperCard Pro's are (`.scp`, `ScpImage`): decoded as
-   a Western Digital controller reads FM and MFM, the best of each track's revolutions. Still open: Teledisk 1.x's
-   compression, another scheme, which no image here uses; and the TRS-80 drives alone take Teledisk, not the Kaypro's.
+   and 3) are read, not written, too (`A2rImage`, `A2rFormat`), as SuperCard Pro's (`.scp`, `ScpImage`) and KryoFlux's
+   (`track00.0.raw`, `KryoFluxImage`) are: decoded as a Western Digital controller reads FM and MFM, the best of each
+   track's revolutions, or for an Apple II's, a Lisa's or a Macintosh's own disks as the bits of each track (`AppleFlux`), a Commodore's as those of its zones (`CommodoreFlux`) and an Atari 8-bit's as an ATX has it (`AtariFlux`). Still open: Teledisk 1.x's compression, another scheme, which no image here uses; and the TRS-80
+   drives alone take Teledisk, not the Kaypro's.
 2. **Physical media.** What a drive sees:
    - flux or bit tracks (`DiskTrack`);
    - sectored tracks with IDs, density, deleted marks and errors (`FloppyDisk`);

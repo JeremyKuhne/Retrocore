@@ -27,7 +27,8 @@ public interface ISectorVolume : IMediaVolume
     /// </summary>
     /// <param name="index">Its place in the <see cref="Map"/>.</param>
     /// <returns>
-    ///  Its bytes, <see cref="SectorMap.Size"/> of them, unless a <see cref="RawDisk"/> has sectors of several sizes.
+    ///  Its bytes, <see cref="SectorMap.Size"/> of them, unless the disk has sectors of several sizes, as a
+    ///  <see cref="RawDisk"/> can.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The volume has no such sector.</exception>
     /// <exception cref="InvalidDataException">The image does not have the sector.</exception>

@@ -1772,7 +1772,7 @@
         },
         {
           "command": "retrocore.images.open",
-          "when": "resourceScheme == file && resourceExtname =~ /^\\.(2mg|a2r|adf|atr|atx|cas|d13|d64|d67|d71|d81|dc42|ddp|dmk|do|dsd|dsk|dsk44|g64|g71|hda|hdv|image|imd|img|jv1|jv3|jvc|msa|nib|pdd1|pdd2|po|ssd|st|stx|t64|tap|td0|uef|vdk|wav|woz|xfd)$/i",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(2mg|a2r|adf|atr|atx|cas|d13|d64|d67|d71|d81|dc42|ddp|dmk|do|dsd|dsk|dsk44|g64|g71|hda|hdv|image|imd|img|jv1|jv3|jvc|msa|nib|os9|pdd1|pdd2|po|ssd|st|stx|t64|tap|td0|uef|vdk|wav|woz|xfd)$/i",
           "group": "navigation@10"
         }
       ],
@@ -2500,7 +2500,7 @@
               },
               "romDirectory": {
                 "type": "string",
-                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II (for these three, see roms), RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set; see roms), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder; for these, see roms), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin, with aci.bin and basic.bin where they are there; see roms), RETROCORE_COCO_ROMS for the Color Computer (see roms) and RETROCORE_COCO_CLONE_ROMS for its clones (MAME's set for the model: cp400, mx1600, lzcolor64, cd6809, ms1600 or msm3, in the directory or its folder of that name; see roms), RETROCORE_DRAGON_ROMS for the Dragon (MAME's set for the model: dragon32, dragon64, tanodr64, dragon200 or dragon200e, in the directory or its folder of that name; see roms; with dragon_fdc's ddos10.rom for DragonDOS, else the SDK's build of it, or sdtandy_fdc's sdtandy.rom for SuperDOS), RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms), RETROCORE_C128_ROMS for the 128 (MAME's c128 set, 318018, 318019 and 318020 of the romYear's revisions, 251913-01 and 390059-01, in the directory or its c128 folder; see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II and 4 (81-149c.u47 or 81-149c.rom for the II, 81-232.u47 or 81-232.rom for the 4, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii or kayproiv folder; see roms), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari (for these two, see roms). Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (Disk BASIC's, disk10.rom or disk11.rom, and the RS-232 Pak's, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, are taken from the folder the dumps are looked for in whatever roms says, and otherwise built from DiskBasic.asm and Rs232Pak.asm), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom, or an XL's or XE's a1200xl, a600xl, a800xl, a65xe, a130xe or a800xe set), with the 810's or 1050's firmware in an atari810 or atari1050 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Altair 8800's PROMs default to RETROCORE_ALTAIR_ROMS, MITS's dbl.bin and mbl.bin; see roms. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, else the cache's trs80m100-roms, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder; without them, see roms. The Model 400 defaults to RETROCORE_OSI_ROMS, and takes 65A_FE00.bin, 65A_boot_FF00.bin and 68A2.bin from it where they are there, else the SDK's build. The Lisa defaults to RETROCORE_LISA_ROMS, else the cache's lisa-roms/extract, and takes MAME's lisa2, lisa2fdc and lisavideo sets there, in the directory or their own folders; with no folder named and no whole set in the cache, see roms. The Macintosh 128K, 512K, 512K enhanced, Plus and SE default to RETROCORE_MAC_ROMS, else the cache's mac-roms/extract, for MAME's mac128k set (342-0220-a.u6d and 342-0221-a.u8d), mac512k set (342-0220-b.u6d and 342-0221-b.u8d), mac512ke or macplus set (each 342-0341-c.u6d and 342-0342-b.u8d), or macse set (macse.rom and 342s0440-b.bin), or for the SE FDHD macsefd (be06e171.rom and 342s0440-b.bin) or for the Classic macclasc (341-0813__=c=1983-90_apple__japan__910d_d.27c4096_be.ue1 and 342s0440-b.bin), there or in its own folder; without dumps, the SDK's build of them (see roms), the Classic's without the startup disk in its ROM. The Atari ST defaults to RETROCORE_ATARIST_ROMS, else the cache's atarist-roms/extract, and takes MAME's st set there or in its st folder: tos100.bin, tos102.bin or tos104.bin, or the boot ROM tos099.bin, as tos says, and keyboard.u1, or for the STE its ste set there or in its ste folder: tos106.bin or tos162.bin, and keyboard.u1, or for the Mega STE its megaste set there or in its megaste folder: tos206.bin, or 2.05's two chips, and keyboard.u1; the SDK builds every TOS, the boot ROM and the keyboard's where there is no dump. The ColecoVision defaults to RETROCORE_COLECO_ROMS, else the cache's coleco-roms/extract folder, and takes OS7 from MAME's 313_10031-4005_73108a.u2 (r72114a_8317.u2 for PAL), there or in its coleco (colecop) folder, or the Adam's os7.u2 there or in its adam folder; with no folder named and none in the cache, the ColecoVision runs the SDK's build of OS7, NTSC or PAL (see roms). The Adam defaults to the same, and needs MAME's adam set there or in its adam folder (os7.u2, SmartWriter's alf @1, @2 and @3 rev 57, eos 6 rev 57 08dd.u22 and master rev a 174b.u6) and adam_kb's keyboard.u2 there or in its adam_kb folder, with adam_ddp's tape rev a 8865.u24 there or in its adam_ddp folder for the Digital Data Pack drive and adam_fdc's adam disk u10 ad 31 rev a 09-27-84.u10 there or in its adam_fdc folder for the disk drives and adam_prn's printer.u2 there or in its adam_prn folder for the printer; with no folder named and none in the cache, the Adam runs the SDK's build of every chip (see roms). The TI-99/4A defaults to RETROCORE_TI99_ROMS, else the cache's ti99-roms/extract, for MAME's ti99_4a set there or in its ti99_4a folder: 994a_rom_hb.u610, 994a_rom_lb.u611 and 994a_grom0.u500-994a_grom2.u502 (with no folder named and none in the cache, the SDK's build of them; see roms), or for model 99-4 its ti99_4 set there or in its ti99_4 folder (994_rom_hb.u610, 994_rom_lb.u611 and 994_grom0.u500-994_grom2.u502; with no folder named and none in the cache, the SDK's build of them), with ti99_fdc's fdc_dsr.u26 and fdc_dsr.u27 there or in its ti99_fdc or ti99_4a folder for the disk controller, or else the SDK's build of them, and ti99_rs232's rs232pio_dsr.u1 there or in its ti99_rs232 or ti99_4a folder for the RS232 card, or else the SDK's build of it, and ti99_speech's cd2325a.u2a and cd2326a.u2b there or in its ti99_speech or ti99_4a folder for the Speech Synthesizer, and ti99_pcode's ten chips there or in its ti99_pcode or ti99_4a folder for the P-Code card. The Apple IIgs defaults to RETROCORE_IIGS_ROMS, else the cache's apple2gs-roms/extract, and needs the model's set there or in its folder: apple2gsr1 for ROM 01 (342-0077-b, 341s0345.bin and 344s0047.bin), apple2gs for ROM 03 (341-0728, 341-0748, 341s0632-2.bin and 344s0047.bin) or apple2gsr0 for ROM 00 (342-0077-a, 341s0345.bin and 344s0047.bin); with no folder named and none in the cache, the SDK's build of ROM 01 or 03 and their chips, which it doesn't have for ROM 00 (see roms)."
+                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II (for these three, see roms), RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set; see roms), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder; for these, see roms), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin, with aci.bin and basic.bin where they are there; see roms), RETROCORE_COCO_ROMS for the Color Computer (see roms) and RETROCORE_COCO_CLONE_ROMS for its clones (MAME's set for the model: cp400, mx1600, lzcolor64, cd6809, ms1600 or msm3, in the directory or its folder of that name; see roms), RETROCORE_DRAGON_ROMS for the Dragon (MAME's set for the model: dragon32, dragon64, tanodr64, dragon200 or dragon200e, in the directory or its folder of that name; see roms; with dragon_fdc's ddos10.rom for DragonDOS or sdtandy_fdc's sdtandy.rom for SuperDOS, else the SDK's build of it), RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms), RETROCORE_C128_ROMS for the 128 (MAME's c128 set, 318018, 318019 and 318020 of the romYear's revisions, 251913-01 and 390059-01, in the directory or its c128 folder; see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II and 4 (81-149c.u47 or 81-149c.rom for the II, 81-232.u47 or 81-232.rom for the 4, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii or kayproiv folder; see roms), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari (for these two, see roms). Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (Disk BASIC's, disk10.rom or disk11.rom, and the RS-232 Pak's, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, are taken from the folder the dumps are looked for in whatever roms says, and otherwise built from DiskBasic.asm and Rs232Pak.asm), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom, or an XL's or XE's a1200xl, a600xl, a800xl, a65xe, a130xe or a800xe set), with the 810's or 1050's firmware in an atari810 or atari1050 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Altair 8800's PROMs default to RETROCORE_ALTAIR_ROMS, MITS's dbl.bin and mbl.bin; see roms. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, else the cache's trs80m100-roms, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder; without them, see roms. The Model 400 defaults to RETROCORE_OSI_ROMS, and takes 65A_FE00.bin, 65A_boot_FF00.bin and 68A2.bin from it where they are there, else the SDK's build. The Lisa defaults to RETROCORE_LISA_ROMS, else the cache's lisa-roms/extract, and takes MAME's lisa2, lisa2fdc and lisavideo sets there, in the directory or their own folders; with no folder named and no whole set in the cache, see roms. The Macintosh 128K, 512K, 512K enhanced, Plus and SE default to RETROCORE_MAC_ROMS, else the cache's mac-roms/extract, for MAME's mac128k set (342-0220-a.u6d and 342-0221-a.u8d), mac512k set (342-0220-b.u6d and 342-0221-b.u8d), mac512ke or macplus set (each 342-0341-c.u6d and 342-0342-b.u8d), or macse set (macse.rom and 342s0440-b.bin), or for the SE FDHD macsefd (be06e171.rom and 342s0440-b.bin) or for the Classic macclasc (341-0813__=c=1983-90_apple__japan__910d_d.27c4096_be.ue1 and 342s0440-b.bin), there or in its own folder; without dumps, the SDK's build of them (see roms), the Classic's without the startup disk in its ROM. The Atari ST defaults to RETROCORE_ATARIST_ROMS, else the cache's atarist-roms/extract, and takes MAME's st set there or in its st folder: tos100.bin, tos102.bin or tos104.bin, or the boot ROM tos099.bin, as tos says, and keyboard.u1, or for the STE its ste set there or in its ste folder: tos106.bin or tos162.bin, and keyboard.u1, or for the Mega STE its megaste set there or in its megaste folder: tos206.bin, or 2.05's two chips, and keyboard.u1; the SDK builds every TOS, the boot ROM and the keyboard's where there is no dump. The ColecoVision defaults to RETROCORE_COLECO_ROMS, else the cache's coleco-roms/extract folder, and takes OS7 from MAME's 313_10031-4005_73108a.u2 (r72114a_8317.u2 for PAL), there or in its coleco (colecop) folder, or the Adam's os7.u2 there or in its adam folder; with no folder named and none in the cache, the ColecoVision runs the SDK's build of OS7, NTSC or PAL (see roms). The Adam defaults to the same, and needs MAME's adam set there or in its adam folder (os7.u2, SmartWriter's alf @1, @2 and @3 rev 57, eos 6 rev 57 08dd.u22 and master rev a 174b.u6) and adam_kb's keyboard.u2 there or in its adam_kb folder, with adam_ddp's tape rev a 8865.u24 there or in its adam_ddp folder for the Digital Data Pack drive and adam_fdc's adam disk u10 ad 31 rev a 09-27-84.u10 there or in its adam_fdc folder for the disk drives and adam_prn's printer.u2 there or in its adam_prn folder for the printer; with no folder named and none in the cache, the Adam runs the SDK's build of every chip (see roms). The TI-99/4A defaults to RETROCORE_TI99_ROMS, else the cache's ti99-roms/extract, for MAME's ti99_4a set there or in its ti99_4a folder: 994a_rom_hb.u610, 994a_rom_lb.u611 and 994a_grom0.u500-994a_grom2.u502 (with no folder named and none in the cache, the SDK's build of them; see roms), or for model 99-4 its ti99_4 set there or in its ti99_4 folder (994_rom_hb.u610, 994_rom_lb.u611 and 994_grom0.u500-994_grom2.u502; with no folder named and none in the cache, the SDK's build of them), with ti99_fdc's fdc_dsr.u26 and fdc_dsr.u27 there or in its ti99_fdc or ti99_4a folder for the disk controller, or else the SDK's build of them, and ti99_rs232's rs232pio_dsr.u1 there or in its ti99_rs232 or ti99_4a folder for the RS232 card, or else the SDK's build of it, and ti99_speech's cd2325a.u2a and cd2326a.u2b there or in its ti99_speech or ti99_4a folder for the Speech Synthesizer, and ti99_pcode's ten chips there or in its ti99_pcode or ti99_4a folder for the P-Code card, or else the SDK's build of them. The Apple IIgs defaults to RETROCORE_IIGS_ROMS, else the cache's apple2gs-roms/extract, and needs the model's set there or in its folder: apple2gsr1 for ROM 01 (342-0077-b, 341s0345.bin and 344s0047.bin), apple2gs for ROM 03 (341-0728, 341-0748, 341s0632-2.bin and 344s0047.bin) or apple2gsr0 for ROM 00 (342-0077-a, 341s0345.bin and 344s0047.bin); with no folder named and none in the cache, the SDK's build of ROM 01 or 03 and their chips, which it doesn't have for ROM 00 (see roms)."
               },
               "highRam": {
                 "type": "boolean",
@@ -2767,7 +2767,7 @@
               "linePrinter": {
                 "type": "boolean",
                 "default": false,
-                "description": "IMSAI 8080: the LIF line printer interface at port $F6, which a printer brings. Its output is held until Retro Devices' Record names a file."
+                "description": "IMSAI 8080: the LIF line printer interface at port $F6. Altair 8800: the 88-C700 printer interface at ports $02 and $03. A printer brings either. Its output is held until Retro Devices' Record names a file."
               },
               "floppyFirmware": {
                 "type": "string",
@@ -2886,7 +2886,7 @@
               "pcodeCard": {
                 "type": "boolean",
                 "default": false,
-                "description": "TI-99/4A: TI's P-Code card in the Peripheral Expansion System, at CRU >1F00, with the 32K memory expansion it needs: the console starts the UCSD p-System in its ROMs and GROMs at power-up. Needs MAME's ti99_pcode set in romDirectory's folder or its ti99_pcode or ti99_4a folder, with roms as sdk if the 99/4A's set isn't there too."
+                "description": "TI-99/4A: TI's P-Code card in the Peripheral Expansion System, at CRU >1F00, with the 32K memory expansion it needs: the console starts the UCSD p-System in its ROMs and GROMs at power-up. Takes MAME's ti99_pcode set from romDirectory's folder or its ti99_pcode or ti99_4a folder, or else the SDK's build of it."
               },
               "speech": {
                 "type": "boolean",
@@ -2993,7 +2993,7 @@
               "controllers": {
                 "type": "boolean",
                 "default": true,
-                "description": "Apple II: read game controllers (Xbox, PlayStation and others) into the game port while the machine runs, even with VS Code in the background. The first controller's left stick or d-pad is the joystick (paddles 0 and 1) and its A, B and X buttons are buttons 0, 1 and 2; a second controller is paddles 2 and 3. False leaves the paddles unconnected. Apple IIgs: the same. Apple III: the first controller is joystick 0, in port B, and a second joystick 1, in port A: the left stick or d-pad moves the stick, A is its pushbutton and B its switch; in Apple II emulation the first is the Apple II's joystick (paddles 0 and 1, buttons 0 and 1) and the second paddles 2 and 3. False leaves the sticks centered. 64: the first controller's left stick or d-pad is the joystick in control port 2 (or joystickPort) and any of its A, B, X and Y buttons is fire; a second controller is the other port's. False leaves the ports to the display's keys. ColecoVision: the first controller is the first ColecoVision controller and a second the second: the left stick or d-pad is the joystick, A or X (Cross or Square) the left fire button, B or Y (Circle or Triangle) the right, Start # and Back *, the shoulder buttons the Super Action Controller's blue and purple buttons, and the right stick's X the port's spinner (see rollerController). False leaves them to the display's keys. Adam: the same, but the display's keys are its keyboard's. TI-99/4A: the first controller is joystick 1 and a second joystick 2: the left stick or d-pad is the stick and any of A, B, X and Y fires. False leaves the joysticks to the display's keys. Atari: the first controller drives port 1, the second port 2 and so on to port 4, as controllerType says; with the light pen, from port 2 on. False leaves the ports to the display's keys, and its pointer as a light pen. Atari ST: the first controller is the joystick in port 1, the second the one in port 0, the mouse's, and on the STE four more its controller ports': the left stick or d-pad is the stick and any of A, B, X and Y fires. False leaves ports 1 and 0 to the display's keys."
+                "description": "Apple II: read game controllers (Xbox, PlayStation and others) into the game port while the machine runs, even with VS Code in the background. The first controller's left stick or d-pad is the joystick (paddles 0 and 1) and its A, B and X buttons are buttons 0, 1 and 2; a second controller is paddles 2 and 3. False leaves the paddles unconnected. With a KoalaPad (controllerType), controllers are not read. Apple IIgs: the same. Apple III: the first controller is joystick 0, in port B, and a second joystick 1, in port A: the left stick or d-pad moves the stick, A is its pushbutton and B its switch; in Apple II emulation the first is the Apple II's joystick (paddles 0 and 1, buttons 0 and 1) and the second paddles 2 and 3. False leaves the sticks centered. 64: the first controller's left stick or d-pad is the joystick in control port 2 (or joystickPort) and any of its A, B, X and Y buttons is fire; a second controller is the other port's. With a KoalaPad, the first is port 2's and a second nothing. False leaves the ports to the display's keys. ColecoVision: the first controller is the first ColecoVision controller and a second the second: the left stick or d-pad is the joystick, A or X (Cross or Square) the left fire button, B or Y (Circle or Triangle) the right, Start # and Back *, the shoulder buttons the Super Action Controller's blue and purple buttons, and the right stick's X the port's spinner (see rollerController). False leaves them to the display's keys. Adam: the same, but the display's keys are its keyboard's. TI-99/4A: the first controller is joystick 1 and a second joystick 2: the left stick or d-pad is the stick and any of A, B, X and Y fires. False leaves the joysticks to the display's keys. Atari: the first controller drives port 1, the second port 2 and so on to port 4, as controllerType says; with the light pen or a KoalaPad, from port 2 on. False leaves the ports to the display's keys, and its pointer as a light pen. Atari ST: the first controller is the joystick in port 1, the second the one in port 0, the mouse's, and on the STE four more its controller ports': the left stick or d-pad is the stick and any of A, B, X and Y fires. False leaves ports 1 and 0 to the display's keys."
               },
               "programmersAid": {
                 "type": "boolean",
@@ -3202,7 +3202,7 @@
                   "Commodore's MPS-803 on the same bus: the MPS-801's commands, printed in both directions."
                 ],
                 "default": "none",
-                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF or an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. A Macintosh's printer port takes only the ImageWriters. The LIF, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer. A VIC-20, 64 and 128 take only Commodore's printers (mps801, mps802 and mps803), on the serial bus."
+                "description": "The printer, on the parallel port of a TRS-80 Model I (with the Expansion Interface), II, 12, 16, III, 4, 4P or 100, a Dragon, a BBC Micro Model B, a Kaypro or an Atari ST, the 850 Interface Module of an Atari 8-bit, an IMSAI's LIF, an Altair's 88-C700 or an Apple II's Grappler+, and on the serial port of a Color Computer, an Apple IIgs or a TI-99/4A's RS232 card. A Macintosh's printer port takes only the ImageWriters. The LIF, the 88-C700, the RS232 card and a Grappler+ in slot 1 come with it; with grapplerCards, it goes on the first card that names no printer. A VIC-20, 64 and 128 take only Commodore's printers (mps801, mps802 and mps803), on the serial bus."
               },
               "printerUnit": {
                 "type": "integer",
@@ -3251,6 +3251,19 @@
                 ],
                 "default": "margin",
                 "description": "With printer, or a printer on one of grapplerCards: where its pages start."
+              },
+              "printerLineFeeds": {
+                "type": "string",
+                "enum": [
+                  "printer",
+                  "computer"
+                ],
+                "enumDescriptions": [
+                  "The printer feeds the paper after each carriage return, as Altair BASIC and Disk BASIC need.",
+                  "The computer sends its own line feeds, as CP/M does."
+                ],
+                "default": "printer",
+                "description": "Altair 8800 with printer: what feeds the paper after a carriage return."
               },
               "printerDensity": {
                 "type": "number",
@@ -3461,6 +3474,40 @@
                   }
                 },
                 "description": "Apple II and Apple IIgs: Apple's Super Serial Cards, each a serial port for a printer, a modem or a terminal. What a card sends is held until Retro Devices' Record names a file. None by default; the Retro Devices view's Add Card puts one in while debugging."
+              },
+              "scsiCards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "slot",
+                    "rom"
+                  ],
+                  "properties": {
+                    "slot": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7,
+                      "description": "The card's slot: 1 to 7, not 3 on a IIe. The startup scan starts from the highest, 7."
+                    },
+                    "rom": {
+                      "type": "string",
+                      "description": "A 16 KB dump of the card's ROM, revision C (341-0437-A)."
+                    },
+                    "disks": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "items": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": "The hard disks on the card, for the SCSI IDs from 6 down: raw images of their 512-byte blocks (.hda, .img, .hdv or .po) or CHDs, and null for an empty place. The first, from ID 6 down, is the one to start from: at the startup scan on an enhanced IIe or an Apple IIgs, and by PR# and the slot on the others."
+                    }
+                  }
+                },
+                "description": "Apple II and Apple IIgs: Apple II SCSI Cards with their hard disks, ProDOS volumes or disks with Apple's partition map. None by default."
               },
               "grapplerCards": {
                 "type": "array",
@@ -3818,7 +3865,7 @@
                   "1.0"
                 ],
                 "default": "1.1",
-                "description": "Color Computer: the disk controller's Disk Extended Color BASIC ROM, disk10.rom or disk11.rom; without dumps, built from the SDK's DiskBasic.asm. Left out, a CP 400 or CD-6809 has its maker's own from MAME's cp450_fdc or cd6809_fdc set; without it, a CP 400 has the SDK's build of its own and a CD-6809 Tandy's 1.1."
+                "description": "Color Computer: the disk controller's Disk Extended Color BASIC ROM, disk10.rom or disk11.rom; without dumps, built from the SDK's DiskBasic.asm. Left out, a CP 400 or CD-6809 has its maker's own from MAME's cp450_fdc or cd6809_fdc set, or the SDK's build of it."
               },
               "dragonDos": {
                 "enum": [
@@ -4057,7 +4104,7 @@
                   2
                 ],
                 "default": 2,
-                "description": "64: the control port the first game controller drives; the second controller drives the other. Most games read port 2."
+                "description": "64: the control port the first game controller drives; the second controller drives the other. Most games read port 2. With a KoalaPad (controllerType), which is in port 1, it is always 2."
               },
               "os": {
                 "enum": [
@@ -4100,15 +4147,17 @@
                 "enum": [
                   "joystick",
                   "paddles",
-                  "lightPen"
+                  "lightPen",
+                  "koalaPad"
                 ],
                 "enumDescriptions": [
                   "Joysticks. A game controller's left stick or d-pad is its port's stick, and any of A, B, X and Y the trigger.",
                   "Paddles. A game controller is its port's pair: the left stick turns the left one, whose trigger is A, X or the left shoulder button, and the right stick the right one, whose trigger is B, Y or the right shoulder button.",
-                  "A light pen in port 1, and joysticks in the others. The pointer over the display's picture is the pen and its left button the pen's."
+                  "A light pen in port 1, and joysticks in the others. The pointer over the display's picture is the pen and its left button the pen's.",
+                  "Koala's KoalaPad touch tablet: in an Apple II's or IIgs's game port, in port 1 of an Atari, 64 or 128, in a VIC-20's control port, or as a Color Computer's right joystick, where it is Radio Shack's TRS-80 Touch Pad. The picture stands for the pad: the pointer is the stylus, lifted while it is off the picture, and the left and right mouse buttons are the pad's, both the one button on a Color Computer. On an Atari or a 64, game controllers drive the ports it leaves free."
                 ],
                 "default": "joystick",
-                "description": "Atari: what is plugged into the controller ports."
+                "description": "What is plugged into the controller ports. Apple II, Apple IIgs, VIC-20, 64, 128 and Color Computer: joystick or koalaPad. Atari: any of these."
               },
               "selfTestJumper": {
                 "type": "boolean",

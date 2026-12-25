@@ -297,7 +297,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsTi99(string fileSystem) => fileSystem is "TI-99/4A disk" or "TI-99/4A hard disk";
+    internal static bool IsTi99(string fileSystem) => fileSystem is "TI-99/4A disk" or "TI-99/4A hard disk" or "TI-99/4A tape";
 
     /// <summary>
     ///  Tells whether a file system is a Macintosh's.
@@ -375,18 +375,19 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     }
 
     /// <summary>
-    ///  Tells whether a file system is Acorn's DFS or ADFS.
+    ///  Tells whether a file system is Acorn's DFS or ADFS, or its tape.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsAcorn(string fileSystem) => fileSystem is "Acorn DFS" or "Acorn ADFS";
+    internal static bool IsAcorn(string fileSystem) => fileSystem is "Acorn DFS" or "Acorn ADFS" or "Acorn tape";
 
     /// <summary>
     ///  Tells whether a file system is one of the Atari 8-bit computers'.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsAtari(string fileSystem) => fileSystem.StartsWith("Atari DOS", StringComparison.Ordinal);
+    internal static bool IsAtari(string fileSystem) =>
+        fileSystem is "MyDOS" or "Atari tape" || fileSystem.StartsWith("Atari DOS", StringComparison.Ordinal);
 
     /// <summary>
     ///  Tells whether a file system is one of CP/M's.
@@ -436,7 +437,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     private static bool IsPrg(MediaFile file) => file.Type == "PRG";
 
     /// <summary>
-    ///  Tells whether a file is text in the form that Apple Pascal's Editor keeps it.
+    ///  Tells whether a file is text in the form that Apple Pascal's Editor, and the Lisa Workshop's, keep it.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <param name="file">The file.</param>
@@ -445,7 +446,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
 
         // ProDOS and SOS share their types' codes, whose names differ, and either can have the other's files.
         (fileSystem, file.TypeCode) is ("ProDOS" or "SOS", 0x03)
-            || (fileSystem, file.Type) is ("Apple Pascal", nameof(PascalFileKind.Text));
+            || (fileSystem, file.Type) is ("Apple Pascal", nameof(PascalFileKind.Text)) or ("Lisa", "TEXT");
 
     /// <summary>
     ///  Tells whether the file system says that a file is text.
@@ -458,9 +459,11 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         "DOS 3.2" or "DOS 3.3" => file.Type == "T",
         "ProDOS" or "SOS" => file.TypeCode == 0x04 || IsPascalText(fileSystem, file),
         "Apple Pascal" => IsPascalText(fileSystem, file),
+        "Lisa" when IsPascalText(fileSystem, file) => true,
         _ when IsRsDos(fileSystem) && file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
         _ when IsCommodore(fileSystem) && IsPrg(file) => false,
         _ when IsDragonDos(fileSystem) && file.Type is "BASIC" or "machine" => false,
+        "OS-9" when file.Type == "module" => false,
         _ when IsTi99(fileSystem) && !file.Type.StartsWith("DIS/", StringComparison.Ordinal) => false,
         _ when IsModel100(fileSystem) && file.Name.EndsWith(".DO", StringComparison.OrdinalIgnoreCase) => true,
         _ when IsMacintosh(fileSystem) && file.Type.StartsWith("TEXT", StringComparison.Ordinal) => true,

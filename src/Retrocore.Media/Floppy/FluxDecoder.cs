@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers;
+
 namespace Retrocore.Media.Floppy;
 
 /// <summary>
@@ -39,6 +41,7 @@ public static class FluxDecoder
     private const double CellTolerance = 0.15;
     private const double CellGain = 0.02;
     private const double PhaseKept = 0.4;
+    private const ushort MarkCells = 0xFFC0;
     private const ushort FmZeros = 0xAAAA;
     private const int LongestGapCells = 64;
 
@@ -59,7 +62,8 @@ public static class FluxDecoder
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tickNanoseconds);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cellNanoseconds);
-        (byte[] cells, double[] times) = Separate(intervals, tickNanoseconds, cellNanoseconds);
+        (byte[] separated, double[] times, int length) = Separate(intervals, tickNanoseconds, cellNanoseconds);
+        ReadOnlySpan<byte> cells = separated.AsSpan(0, length);
         List<(int End, byte Mark)> marks = doubleDensity ? MfmMarks(cells) : FmMarks(cells);
         List<FluxSector> sectors = [];
         int window = (doubleDensity ? 43 : 30) * 16;
@@ -99,6 +103,8 @@ public static class FluxDecoder
             sectors.Add(new(id[1], id[2], id[3], id[4], doubleDensity, idCrcError, dataMark, data, dataCrcError, times[end]));
         }
 
+        ArrayPool<byte>.Shared.Return(separated);
+        ArrayPool<double>.Shared.Return(times);
         return sectors;
     }
 
@@ -149,39 +155,69 @@ public static class FluxDecoder
         return crc;
     }
 
-    // The data separator: each interval becomes that many cells, the last holding the transition, and the cell length
-    // follows what the intervals measure. The part of each interval's error that is kept goes to the next one.
-    private static (byte[] Cells, double[] Times) Separate(ReadOnlySpan<int> intervals, double tickNanoseconds, double cellNanoseconds)
+    /// <summary>
+    ///  Separates cells: each interval becomes that many, the last holding the transition, and the cell length follows what the
+    ///  intervals measure. The part of each interval's error that is kept goes to the next one.
+    /// </summary>
+    /// <param name="intervals">The ticks between transitions, the first from the capture's start.</param>
+    /// <param name="tickNanoseconds">The length of a tick in nanoseconds.</param>
+    /// <param name="cellNanoseconds">The nominal length of a cell.</param>
+    /// <param name="longestGap">The most cells to give for one interval, which is enough to end a sector.</param>
+    /// <param name="mostCells">How many cells to stop after.</param>
+    /// <returns>
+    ///  The cells, 1 for one with a transition, when each ends in nanoseconds, and how many there are. The arrays are the pool's,
+    ///  to be returned to it, and longer than that.
+    /// </returns>
+    internal static (byte[] Cells, double[] Times, int Length) Separate(
+        ReadOnlySpan<int> intervals,
+        double tickNanoseconds,
+        double cellNanoseconds,
+        int longestGap = LongestGapCells,
+        int mostCells = int.MaxValue)
     {
-
-        List<byte> cells = [with(intervals.Length * 2)];
-        List<double> times = [with(intervals.Length * 2)];
+        byte[] cells = ArrayPool<byte>.Shared.Rent(intervals.Length * 3);
+        double[] times = ArrayPool<double>.Shared.Rent(intervals.Length * 3);
+        int length = 0;
         double cell = cellNanoseconds;
         double time = 0;
         double late = 0;
         foreach (int ticks in intervals)
         {
+            if (length >= mostCells) { break; }
             double interval = (ticks * tickNanoseconds) + late;
             time += ticks * tickNanoseconds;
             int count = Math.Max(1, (int)Math.Round(interval / cell));
             late = (interval - (count * cell)) * PhaseKept;
             cell += CellGain * ((interval / count) - cell);
             cell = Math.Clamp(cell, cellNanoseconds * (1 - CellTolerance), cellNanoseconds * (1 + CellTolerance));
-            for (int index = Math.Min(count, LongestGapCells); index > 1; index--)
+            int written = Math.Min(count, longestGap);
+            Grow(ref cells, length, written);
+            Grow(ref times, length, written);
+            for (int index = written - 1; index > 0; index--)
             {
-                cells.Add(0);
-                times.Add(time - ((index - 1) * cell));
+                cells[length] = 0;
+                times[length++] = time - (index * cell);
             }
 
-            cells.Add(1);
-            times.Add(time);
+            cells[length] = 1;
+            times[length++] = time;
         }
 
-        return ([.. cells], [.. times]);
+        return (cells, times, length);
+    }
+
+    // Gives an array from the pool room for more.
+    private static void Grow<T>(ref T[] array, int length, int more)
+    {
+        if (length + more <= array.Length) { return; }
+        T[] longer = ArrayPool<T>.Shared.Rent(Math.Max(array.Length * 2, length + more));
+        array.AsSpan(0, length).CopyTo(longer);
+        ArrayPool<T>.Shared.Return(array);
+        array = longer;
     }
 
     // FM marks: an ID or data mark's 16 cells, wherever they end.
-    private static List<(int End, byte Mark)> FmMarks(byte[] cells)
+    private static List<(int End, byte Mark)> FmMarks(ReadOnlySpan<byte> cells)
     {
         Span<ushort> patterns = [FmCells(0xC7, IdMark), FmCells(0xC7, 0xF8), FmCells(0xC7, 0xF9), FmCells(0xC7, 0xFA), FmCells(0xC7, 0xFB)];
         ReadOnlySpan<byte> marks = [IdMark, 0xF8, 0xF9, 0xFA, 0xFB];
@@ -190,7 +226,9 @@ public static class FluxDecoder
         for (int index = 0; index < cells.Length; index++)
         {
             register = (ushort)((register << 1) | cells[index]);
-            if (index < 15) { continue; }
+
+            // All of the marks start as $F8 does, to its last three bits.
+            if (index < 15 || (register & MarkCells) != (patterns[1] & MarkCells)) { continue; }
             int which = patterns.IndexOf(register);
             if (which >= 0) { found.Add((index, marks[which])); }
         }
@@ -199,7 +237,7 @@ public static class FluxDecoder
     }
 
     // MFM marks: three $A1s with their missing clock, then the mark, whose last cell the mark's position is.
-    private static List<(int End, byte Mark)> MfmMarks(byte[] cells)
+    private static List<(int End, byte Mark)> MfmMarks(ReadOnlySpan<byte> cells)
     {
         List<(int, byte)> found = [];
         ushort register = 0;
@@ -223,14 +261,14 @@ public static class FluxDecoder
     }
 
     // A byte's data bits: the second cell of each pair.
-    private static byte Byte(byte[] cells, int start)
+    private static byte Byte(ReadOnlySpan<byte> cells, int start)
     {
         int value = 0;
         for (int bit = 0; bit < 8; bit++) { value = (value << 1) | cells[start + (bit * 2) + 1]; }
         return (byte)value;
     }
 
-    private static ushort Cells(byte[] cells, int start)
+    private static ushort Cells(ReadOnlySpan<byte> cells, int start)
     {
         int value = 0;
         for (int index = 0; index < 16; index++) { value = (value << 1) | cells[start + index]; }

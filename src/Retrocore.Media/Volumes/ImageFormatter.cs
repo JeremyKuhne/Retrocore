@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media.Atari;
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Lisa;
 
 namespace Retrocore.Media.Volumes;
 
@@ -29,7 +31,7 @@ public static class ImageFormatter
         ArgumentNullException.ThrowIfNull(image);
         FormatTarget target = FormatTarget.Of(image, extension);
         return [.. from kind in NewImage.Kinds
-                   let made = Make(target, kind, name: null, system: null)
+                   let made = Like(target, kind)
                    where made is not null
                    orderby !target.Systems.Contains(System(made.Value))
                    select kind];
@@ -63,17 +65,24 @@ public static class ImageFormatter
         CheckUnlocked(image, target);
         if (kind is null)
         {
-            kind = Kinds(image, extension) is [{ } first, ..]
-                && Make(target, first, name: null, system: null) is { } same
-                && target.Systems.Contains(System(same))
-                    ? first
-                    : throw new ArgumentException("The disk has no file system whose empty disk Retrocore makes in this size. Say what kind of disk to make it.");
+            kind = NewImage.Kinds.FirstOrDefault(each => Like(target, each) is { } same && target.Systems.Contains(System(same)))
+                ?? throw new ArgumentException("The disk has no file system whose empty disk Retrocore makes in this size. Say what kind of disk to make it.");
         }
 
         name ??= target.Names.FirstOrDefault(own => kind.LongestName != 0 && NewImage.NameProblem(kind, own) is null);
         return Make(target, kind, name, system)?.Image
             ?? throw new ArgumentException($"A {kind.System} disk does not have this image's format and size. Make a new image instead.", nameof(kind));
     }
+
+    // An empty disk of the image's size and format, or null when the kind has none. In place of HFE, whose cells take long to
+    // lay out and read, it is a DMK, which has the same sectors.
+    private static (byte[] Image, string Extension)? Like(FormatTarget target, NewImageKind kind) => Make(
+        target.Container == HfeFormat.Name && kind.Extensions.Contains(".hfe") && kind.Extensions.Contains(".dmk")
+            ? target with { Container = "DMK", Extension = ".dmk" }
+            : target,
+        kind,
+        name: null,
+        system: null);
 
     // The empty disk in the image's own format and size, or null when the kind has none.
     private static (byte[] Image, string Extension)? Make(FormatTarget target, NewImageKind kind, string? name, IMediaVolume? system)
@@ -91,24 +100,40 @@ public static class ImageFormatter
         long? capacity = target.Disk?.FullCapacity;
         if (kind.Kilobytes is { } sizes)
         {
-            // Without sectors there is no size to keep, so the disk is the usual one.
-            kilobytes = capacity is { } bytes ? (int)(bytes / 1024) : sizes.Usual;
-            if (kilobytes < sizes.Least || kilobytes > sizes.Most || capacity % 1024 > 0) { return null; }
+            // Without sectors there is no size to keep, so the disk is the usual one. An Atari's first three sectors can be
+            // half as long as the rest, so a size that is no whole number of K goes up to one, and the disk that is made
+            // says whether it was right. A ProFile's size is without its tags.
+            long? held = target.Container is MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy
+                ? capacity / (ProFileImage.TagSize + LisaDisk.PageSize) * LisaDisk.PageSize
+                : capacity;
+
+            kilobytes = held is { } bytes ? (int)((bytes + 1023) / 1024) : sizes.Usual;
+            if (kilobytes < sizes.Least || kilobytes > sizes.Most) { return null; }
         }
 
         // The image's own extension first: it says the order of a disk's sectors, which nothing in one of an empty disk does.
         foreach (string extension in kind.Extensions.OrderBy(extension => extension != target.Extension))
         {
-            if (FormatTarget.ContainerOf(extension) != target.Container) { continue; }
-            if (extension is ".dsk" or ".do" or ".woz" && kilobytes > DiskBlocks.DiskSize / 1024) { continue; }
+            if (FormatTarget.ContainerOf(kind, extension) != target.Container) { continue; }
+            if (extension is ".dsk" or ".do" && kilobytes > DiskBlocks.DiskSize / 1024) { continue; }
+            if (extension == ".woz" && kilobytes is { } size && !NewImage.IsWozSize(size)) { continue; }
             byte[] made = NewImage.Create(kind, extension, name, kilobytes, system);
-            if (capacity is not null && RawDisk.Open(made, extension).FullCapacity != capacity) { continue; }
+            if (target.Disk is { } old)
+            {
+                RawDisk fresh = RawDisk.Open(made, extension);
+
+                // Bytes alone don't tell an Atari's sectors of 256 bytes, the first three of 128, from more of 128.
+                bool isOdd = capacity % 1024 > 0;
+                if (fresh.FullCapacity != capacity || (isOdd && Largest(fresh) != Largest(old))) { continue; }
+            }
 
             // Under the image's own name it has to read as that system too, which other names can keep it from.
             if (System((made, target.Extension)) == System((made, extension))) { return (made, extension); }
         }
 
         return null;
+
+        static int Largest(RawDisk disk) => disk.Sectors.Max(sector => sector.Size);
     }
 
     private static string System((byte[] Image, string Extension) made) =>
@@ -119,9 +144,10 @@ public static class ImageFormatter
         bool isLocked = target.Container switch
         {
             "2MG" => TwoImgContainer.IsLocked(image),
+            "WOZ" or "MOOF" when RecordedDisk35.IsImage(image) => RecordedDisk35.Load(image, writable: true).IsWriteProtected,
             "WOZ" => WozDisk.Load(image, writable: true).IsWriteProtected,
             "ATR" => AtariDisk.Load(image).IsWriteProtected,
-            "DMK" or "JV3" or "IMD" => FloppyChanges.Read(image, target.Container).IsWriteProtected,
+            "DMK" or "JV3" or "IMD" or HfeFormat.Name => FloppyChanges.Read(image, target.Container).IsWriteProtected,
             _ => false
         };
 

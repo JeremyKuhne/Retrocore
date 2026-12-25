@@ -5,6 +5,7 @@
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -85,8 +86,8 @@ internal sealed partial class Vic20DebugTarget
     /// <remarks>
     ///  <para>
     ///   <c>diskUnits</c> lists the drives' device numbers, 8-11, and <c>diskModel</c> says what they are, 1541 (the
-    ///   default) or 1540; <c>disks</c> lists images (<c>.d64</c> or <c>.g64</c>) for those drives in the order
-    ///   <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
+    ///   default) or 1540; <c>disks</c> lists images (<c>.d64</c>, <c>.g64</c>, <c>.nib</c>, <c>.nbz</c> or flux) for those drives in
+    ///   <c>diskUnits</c>' order, a null leaving a drive empty. Disks without units connect as many drives, from 8,
     ///   as they need. With neither, no drive is connected, as a VIC-20 came without one. The ROMs are MAME's
     ///   <c>c1541</c> (901229-06) or <c>c1540</c> set, in <c>driveRomDirectory</c>, else the folder the VIC-20's dumps
     ///   are looked for in (<see cref="LaunchRoms.Folders"/>), whichever ROMs it runs; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
@@ -284,25 +285,26 @@ internal sealed partial class Vic20DebugTarget
     }
 
     /// <summary>
-    ///  Puts a disk in a serial-bus drive, a G64 or D64 image, which saves back to its file. The image is read before
-    ///  the disk in the drive comes out, so a file that cannot be read leaves it in.
+    ///  Puts a disk in a serial-bus drive, a G64 or D64 image, which saves back to its file, or a NIB or NBZ or
+    ///  flux captures, which save only as another. The image is read before the disk in the drive comes out, so a file that cannot be read
+    ///  leaves it in.
     /// </summary>
     /// <param name="drive">The drive.</param>
     /// <param name="path">The image's path.</param>
     internal static void Insert(CommodoreFloppyDrive drive, string path)
     {
         string full = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(full);
-        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(bytes);
-        if (!drive.Info.Formats.Contains(codec.Format, StringComparer.OrdinalIgnoreCase))
+        byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
+        (CommodoreDisk disk, CommodoreDiskCodec? codec, string format) = CommodoreDiskCodec.LoadAny(bytes);
+        if (!drive.Takes(format))
         {
-            string formats = string.Join(" or ", drive.Info.Formats.Select(format => "." + format));
-            throw new ArgumentException($"{drive.Info.Name} takes {formats} images, not .{codec.Format.ToLowerInvariant()}.");
+            string formats = string.Join(" or ", drive.Info.Formats.Select(taken => "." + taken));
+            throw new ArgumentException($"{drive.Info.Name} takes {formats} images, not .{format.ToLowerInvariant()}.");
         }
 
         drive.Eject();
-        drive.Insert(disk, full, codec.Format);
-        MediaActions.Register(disk, full, codec, bytes);
+        drive.Insert(disk, full, format);
+        MediaActions.Register(disk, full, codec, own);
     }
 
     /// <summary>

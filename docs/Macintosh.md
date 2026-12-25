@@ -47,11 +47,11 @@ the Classic's ROM has no [disk](#the-classics-own-disk) in it.
 | --- | --- |
 | `model` | The 512K's: `512k` (the default) or `512ke`, the 512K enhanced. The SE's: `fdhd`, the SE FDHD, or `classic`, the Classic. |
 | `ramKilobytes` | The Plus's or SE's memory: 1024 (the default), 2048, 2560 or 4096. |
-| `disks` | DiskCopy 4.2 images (`.dc42` or `.image`), or raw ones, a disk's sectors alone (`.img` or `.dsk`), of 400K disks and, on the 512K enhanced, the Plus and the SE, 800K ones, and on the SE FDHD 720K and 1.4 MB ones too: the internal drive's, the external one's, then the SE's second internal one's. A `null` leaves its drive empty. |
+| `disks` | DiskCopy 4.2 images (`.dc42` or `.image`), raw ones, a disk's sectors alone (`.img` or `.dsk`), or [MOOF](DiskImages.md#woz-and-moof-images-of-35-inch-disks) ones (`.moof`), a disk's own tracks, or [flux captures](DiskImages.md#flux-captures), which are only read, of 400K disks and, on the 512K enhanced, the Plus and the SE, 800K ones, and on the SE FDHD 720K and 1.4 MB ones too: the internal drive's, the external one's, then the SE's second internal one's. A `null` leaves its drive empty. |
 | `externalDrive` | Plugs in the external drive; on by default when `disks` has a second entry, else off. |
 | `upperDrive` | Puts in the SE's second internal drive, above the first; on by default when `disks` has a third entry, else off. The Classic has no place for it. |
-| `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
-| `hd20Disks` | Apple's Hard Disk 20s, on the external drive port of all but the 128K, up to four, or two on the SE: raw images of their 512-byte blocks (`.img` or `.hda`), in their order there. A `null` leaves its place empty. Without the option there is one empty place. See [Hard Disk 20](#hard-disk-20). |
+| `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), or [CHDs](DiskImages.md#chd-images), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
+| `hd20Disks` | Apple's Hard Disk 20s, on the external drive port of all but the 128K, up to four, or two on the SE: raw images of their 512-byte blocks (`.img` or `.hda`), or [CHDs](DiskImages.md#chd-images), in their order there. A `null` leaves its place empty. Without the option there is one empty place. See [Hard Disk 20](#hard-disk-20). |
 | `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the 512K enhanced, the Plus and the SE), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
 | `printer` | `none` (the default), `imagewriter` or `imagewriter2`: Apple's printer on the printer port; see [Printing](#printing). `printerSpeed`, `printerLayout` and `printerPaper` go with it ([Printers](Printers.md)). `imageWriter`, with `true`, is the older way to ask for the first one. |
@@ -83,8 +83,8 @@ Reset, on the editor's key bar or in the panel the desktop app's keyboard icon o
 ## Disks
 
 The drives save to their images: a DiskCopy 4.2 image with the 12 bytes of tags that each sector has, and a raw one
-without them, which the Finder doesn't need. An image's size, not its name, says that it is raw: 409,600 bytes for a
-400K disk, 819,200 for an 800K one, 737,280 for a 720K one and 1,474,560 for a 1.4 MB one. **New Blank Image...** on a
+without them, which the Finder doesn't need. A MOOF has the disk's tracks as they are, so a copy-protected disk's too, and
+no 720K disk. An image's size, not its name, says that it is raw: 409,600 bytes for a 400K disk, 819,200 for an 800K one, 737,280 for a 720K one and 1,474,560 for a 1.4 MB one. **New Blank Image...** on a
 drive makes an empty 400K disk, on the 512K enhanced, the Plus and the SE an 800K one too, and on the SE FDHD also a 1.4
 MB one, which the Finder asks to initialize. The Macintosh ejects disks itself,
 by its software and not a button: a changed disk it ejects is kept, as `ejected`, until a `save`, `insertAgain` or
@@ -228,6 +228,10 @@ the Classic, [`SeRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/SeRom.asm), 
 [`AdbTransceiver.asm`](../src/Retrocore.Machines.Macintosh/Roms/AdbTransceiver.asm), though the debugger only shows the
 68000's code. The Classic's source leaves out the disk in its ROM, and with Apple's own ROM the debugger
 shows it all the same.
+
+Apple's driver for SCSI hard disks, version 7.3.5, is a source as well,
+[`ScsiDriver.asm`](../src/Retrocore.Machines.Macintosh/Roms/ScsiDriver.asm) ([its log](conversions/MacScsiDriver.md)).
+It is on the disk, not in the ROM, and gives the system a drive for each of the disk's partitions with a file system.
 
 ## What is not modeled
 

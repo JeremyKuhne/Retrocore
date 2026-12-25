@@ -18,6 +18,13 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     /// </summary>
     protected abstract (int Count, int Size) Shape { get; }
 
+    /// <summary>
+    ///  Gets the bytes in one sector, which are fewer than the rest's in some systems' first track.
+    /// </summary>
+    /// <param name="index">Its place in the map.</param>
+    /// <returns>How many it has.</returns>
+    protected virtual int SizeOf(int index) => Shape.Size;
+
     /// <inheritdoc/>
     public byte[] ReadSector(int index)
     {
@@ -36,7 +43,7 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     public byte[] WriteSector(int index, ReadOnlySpan<byte> contents)
     {
         CheckSector(index, Shape.Count);
-        CheckSize(contents.Length, Shape.Size);
+        CheckSize(contents.Length, SizeOf(index));
         return WithSector(index, contents.ToArray());
     }
 
@@ -61,8 +68,8 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     /// <inheritdoc/>
     public virtual bool CanSeparate(string path)
     {
-        MediaFile file = Files.List()[Files.Require(path)];
-        return !file.Locked && file.Problem is null;
+        MediaFile file = Files.All[Files.Require(path)];
+        return !file.Locked && !file.IsDirectory && file.Problem is null;
     }
 
     /// <inheritdoc/>
@@ -148,5 +155,5 @@ internal abstract class SectorFiles(FlatVolume files) : FlatFiles(files), IRepai
     ///  Gets each file's path, as a map's builder takes it.
     /// </summary>
     /// <returns>The paths, in the files' order.</returns>
-    protected IReadOnlyList<IReadOnlyList<string>> Paths() => [.. Files.List().Select(file => (IReadOnlyList<string>)[file.Path])];
+    protected IReadOnlyList<IReadOnlyList<string>> Paths() => [.. Files.All.Select(file => (IReadOnlyList<string>)[file.Path])];
 }

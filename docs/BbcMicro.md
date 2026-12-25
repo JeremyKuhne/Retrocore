@@ -95,7 +95,8 @@ The options are:
 
 - `model`: `bbcb` (the default) or `bbca`;
 - `diskInterface`: the 8271 and DNFS on the Model B, on by default;
-- `disks`: SSD or DSD images for drives 0 and 1, or A2R or SCP flux captures, which are only read;
+- `disks`: SSD, DSD or [HFE](DiskImages.md#hfe-images) images for drives 0 and 1, or [flux
+  captures](DiskImages.md#flux-captures), which are only read;
 - `cassette` and `fastCassette` (on by default): a `.uef` tape, or a file with an `.inf` file beside it;
 - `roms`, `romDirectory` and `sdkRoms`: whether the ROMs are the dumps or the SDK's build (`auto`, `sdk` or
   `dumps`), the dumps' folder, and the folder of the ROM sources, such as the repository's, so breakpoints set there

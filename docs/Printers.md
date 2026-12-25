@@ -25,8 +25,8 @@ Commodore's.
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
-the IMSAI 8080 and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes only them, and the
-Apple IIgs any but Commodore's. The first ImageWriter also goes on an Apple II's Super Serial Card
+the IMSAI 8080, the Altair 8800 and the TI-99/4A. The ImageWriters are for Apple's serial ports: the Macintosh takes
+only them, and the Apple IIgs any but Commodore's. The first ImageWriter also goes on an Apple II's Super Serial Card
 ([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only Commodore's.
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
@@ -142,6 +142,7 @@ lines are twice as far apart.
 | | A Grappler+ card with its own `printer`, as on the Apple II | the card's |
 | Macintosh 128K, 512K, Plus, SE and Classic | The printer port, for an ImageWriter | the computer's |
 | IMSAI 8080 | The LIF, which `printer` fits | the computer's |
+| Altair 8800 | The 88-C700, which `printer` fits | the printer's, or the computer's with `printerLineFeeds` `computer`, for CP/M |
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
 | VIC-20, 64 and 128 | The serial bus, as device 4, or 5 with `printerUnit` | the printer's |
 
@@ -168,6 +169,8 @@ What prints from each:
 - **Macintosh.** Every program that prints, with Apple's ImageWriter driver ([Macintosh guide](Macintosh.md#printing)).
 - **IMSAI.** CP/M's list device, as after Ctrl-P. CP/M 1.31 takes its printer from the switches as it boots, so it needs
   `"switches": 32768` too.
+- **Altair.** `LPRINT` and `LLIST` in Extended and Disk BASIC, after `C` at `LINEPRINTER?`, and CP/M's list device
+  ([Altair 8800](Altair8800.md#printing)).
 - **TI-99/4A.** `LIST "RS232"`, and `OPEN #1:"RS232"` with `PRINT #1:`. The ROM sends 300 baud unless the name says
   more, such as `RS232.BA=9600`. The card's parallel port takes no printer, as its handshake isn't documented.
 - **Kaypro.** CP/M's list device: `PIP LST:=FILE.TXT`, Ctrl-P at the prompt, and `LPRINT` and `LLIST` in MBASIC.

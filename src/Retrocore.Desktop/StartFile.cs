@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
@@ -148,7 +149,7 @@ internal static class StartFile
         return start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
     }
 
-    private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? File.ReadAllBytes(path) : [];
+    private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? KryoFluxImage.ReadFile(path) : [];
 
     /// <summary>
     ///  Gets a file's extension, in lowercase and without its dot.
@@ -180,11 +181,16 @@ internal static class StartFile
             case "woz" when image is { Length: > 21 } && image[21] == 2:
                 // The INFO chunk's disk type, its second byte: 1 for 5.25 inches, 2 for 3.5 (the WOZ specification).
                 return "apple2gs";
+            case "moof":
+                // Its INFO chunk's disk type: 3 for a 1.4 MB disk, which a Macintosh Plus's drives do not read.
+                return image is { Length: > 21 } && image[21] == 3 ? "macsefdhd" : "macplus";
             case "2mg" or "hdv":
                 // ProDOS's larger disks start an Apple IIe from slot 7.
                 return StartsGsOs(extension, image) ? "apple2gs" : "apple2-iie-enhanced";
             case "hda":
                 return IsMacDisk(image) ? "macplus" : null;
+            case "chd":
+                return HardDisk(extension, image);
             case "jv1":
                 return "trs80-model1-level2";
             case "atr" or "xfd" or "atx" or "xex" or "car":
@@ -197,7 +203,7 @@ internal static class StartFile
                 return "coco2";
             case "dgn" or "vdk":
                 return "dragon64";
-            case "st" or "msa" or "stx" or "app" or "tos" or "ttp":
+            case "st" or "msa" or "stx" or "ipf" or "app" or "tos" or "ttp":
                 return "atarist";
             case "col":
                 return "colecovision";
@@ -219,11 +225,15 @@ internal static class StartFile
         {
             "ProDOS" when StartsGsOs(extension, image) => "apple2gs",
             "SOS" => "apple3",
+            "Lisa" => "lisa",
             "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => "apple2-iie-enhanced",
             "HFS" when Is720KOrMore(image) => "macsefdhd",
             "MFS" or "HFS" => "macplus",
-            "FAT12" when extension is "dmk" or "imd" => "atarist",
+            "FAT12" when extension is "dmk" or "imd" or "hfe" => "atarist",
             "RS-DOS" => "coco2",
+
+            // Level Two needs a Color Computer 3, which runs Level One too.
+            "OS-9" => "coco3",
             "DragonDOS" => "dragon64",
             _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",
@@ -232,6 +242,7 @@ internal static class StartFile
             _ when system.StartsWith("CP/M (TRS-80 Model 4", StringComparison.Ordinal) => "trs80-model4",
             _ when system.StartsWith("TRSDOS 6", StringComparison.Ordinal) || system.StartsWith("LS-DOS", StringComparison.Ordinal) => "trs80-model4",
             _ when system.StartsWith("LDOS", StringComparison.Ordinal) => "trs80-model3",
+            _ when system.EndsWith("(Model II)", StringComparison.Ordinal) => "trs80-model2",
             "TRSDOS 1.3" => "trs80-model3",
             "TRSDOS 2 or NEWDOS/80" => "trs80-model1-level2",
             _ => (extension, image.Length) switch
@@ -260,6 +271,18 @@ internal static class StartFile
         {
             return false;
         }
+    }
+
+    // The machine that starts from the hard disk in a CHD, by its file system.
+    private static string? HardDisk(string extension, byte[] image)
+    {
+        return Volumes(extension, image).FirstOrDefault()?.FileSystem switch
+        {
+            "ProDOS" => StartsGsOs(extension, image) ? "apple2gs" : "apple2-iie-enhanced",
+            "HFS" => "macplus",
+            "FAT12" or "FAT16" => "atarist",
+            _ => null
+        };
     }
 
     // Whether a hard disk is a Macintosh's: block 0 begins with the driver descriptor's signature, ER (Inside Macintosh,

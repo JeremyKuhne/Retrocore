@@ -84,8 +84,8 @@ public sealed class Trs80Model3Machine : IMachine, IMachineClock, IMachineLifecy
         Description = "5¼-inch floppy drive",
         FloppySize = FloppySize.Inch525,
         Controller = "FD1793, selected at port $F4",
-        Formats = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "a2r", "scp"],
-        SaveFormats = ["jv3", "dmk", "imd", "dsk", "jv1"],
+        Formats = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "hfe", "a2r", "scp", "raw"],
+        SaveFormats = ["jv3", "dmk", "imd", "dsk", "jv1", "hfe"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = 40,
         Sides = 2

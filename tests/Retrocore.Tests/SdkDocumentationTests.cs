@@ -427,7 +427,8 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The Color Computer's ROM sources pass the lint as the editor runs it, 6809 registers and flags included.
+    ///  The Color Computer's ROM sources pass the lint as the editor runs it, 6809 registers and flags included, and so do
+    ///  the builds of Disk BASIC and DragonDOS for the CP 450, the CD-6809 and Tandy's controller on a Dragon.
     /// </summary>
     [TestMethod]
     public void CocoDocumentationIsCleanInTheEditor()
@@ -437,7 +438,30 @@ public class SdkDocumentationTests
         string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
         names.Should().Contain("ColorBasic.asm");
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+
+        // The editor takes the values that the sources have as their usual ones, so the other builds get theirs in place.
+        string disk = Path.Join(folder, "DiskBasic.asm");
+        string clones = Path.Join(folder, "CloneEquates.asm");
+        string dragon = Path.Join(folder, "Dragon", "DragonDos.asm");
+        Build("CP 450", disk, (clones, "CLONE = CLONE_NONE", "CLONE = CLONE_CP400"));
+        Build("CD-6809", disk, (clones, "CLONE = CLONE_NONE", "CLONE = CLONE_CD6809"), (disk, "VERSION = 11", "VERSION = 10"));
+        Build("SuperDOS", dragon, (dragon, "SUPERDOS = 0", "SUPERDOS = 1"));
+
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+
+        void Build(string name, string root, params (string Path, string Usual, string Other)[] changes)
+        {
+            Dictionary<string, string> texts = [];
+            foreach ((string path, string usual, string other) in changes)
+            {
+                string text = File.ReadAllText(path);
+                text.Should().Contain(usual);
+                texts[path] = text.Replace(usual, other, StringComparison.Ordinal);
+            }
+
+            SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => texts.GetValueOrDefault(path));
+            problems.AddRange(OwnProblems(analysis, [analysis, .. sdk.Where(source => source.Root != analysis.Root)], name).Order());
+        }
     }
 
     /// <summary>
@@ -506,6 +530,8 @@ public class SdkDocumentationTests
             "Ti99Hfdc.asm",
             "Ti99Monitor.asm",
             "Ti99Myarc.asm",
+            "Ti99PcodeInterpreter.asm",
+            "Ti99PcodeSystem.asm",
             "Ti99Rs232.asm",
             "Ti99Speech.asm"
         ];

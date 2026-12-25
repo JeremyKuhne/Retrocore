@@ -154,7 +154,7 @@ At a prompt the interpreter waits for a key in the card's ROM, and runs no p-cod
 
 ## Disks and code files
 
-`Retrocore.Debug --pascal` reads Pascal and SOS volumes from `.dsk`, `.po`, `.woz` or `.nib` images:
+`Retrocore.Debug --pascal` reads Pascal and SOS volumes from `.dsk`, `.po`, `.woz`, `.nib`, `.a2r` or `.scp` images:
 
 - `--pascal catalog disk` lists the files;
 - `--pascal extract disk NAME output` copies one out, a text file as plain text (`--raw` keeps Pascal's format);
@@ -625,8 +625,8 @@ what both have. It compiles the same way, on 1.2's disks built from 1.1's and th
 - `node tools/Test-PascalDap.mjs` drives the debug host on the Apple III, the II Plus (1.1) and a 128K IIe (1.3),
   and on the Apple III compiles a program and stops in its source. On the IIe, with 1.3_2.DSK (the Compiler) beside
   1.3_1.DSK, it compiles one too and checks that Retrocore Memory finds its variable in the bank 1.3 keeps it in.
-- `PSystemTests` decode version IV.0's p-code and read its stack from memory of the tests' own. With the P-Code card's
-  ROMs, `Ti99RomTests` read the stack at the p-System's command line, and `node tools/Test-PSystemDap.mjs` drives the
+- `PSystemTests` decode version IV.0's p-code and read its stack from memory of the tests' own. With the P-Code card,
+  from its dumps or the SDK's build, `Ti99RomTests` read the stack at the p-System's command line, and `node tools/Test-PSystemDap.mjs` drives the
   debug host on it, and stops in the source of a program compiled there.
 - `PSystemListingTests` read the listings TI's Compiler wrote for programs of the tests' own, against the words the
   compiled code uses.

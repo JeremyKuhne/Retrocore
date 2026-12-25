@@ -368,8 +368,9 @@ public sealed class FloppyMediaSaveTests
         FloppyImageCodec.For(".JV3", [])?.Format.Should().Be("JV3");
         FloppyImageCodec.For(".dmk", [])?.Format.Should().Be("DMK");
         FloppyImageCodec.For(".imd", [])?.Format.Should().Be("IMD");
-        FloppyImageCodec.For(".hfe", []).Should().BeNull();
-        FloppyImageCodec.ForImage("HFE", []).Should().BeNull();
+        FloppyImageCodec.For(".hfe", [])?.Format.Should().Be("HFE");
+        FloppyImageCodec.For(".scp", []).Should().BeNull("flux is only read");
+        FloppyImageCodec.ForImage("SCP", []).Should().BeNull();
 
         FloppyDisk disk = Varied();
         MediumSnapshot snapshot = disk.Snapshot();

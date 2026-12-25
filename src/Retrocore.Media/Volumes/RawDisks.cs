@@ -8,6 +8,7 @@ using Retrocore.Media.Adam;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Alto;
 using Retrocore.Media.Atari;
+using Retrocore.Media.Chd;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Tpdd;
@@ -39,22 +40,38 @@ internal static class RawDisks
                 return Apple(format, image, format == "ProDOS order", changed => changed);
             case "D13":
                 return Flat(format, image, Tracks(image.Length / (13 * DosDisk.SectorSize), 13, DosDisk.SectorSize), changed => changed);
+            case "WOZ" or "MOOF" when RecordedDisk35.IsImage(image):
+                return Recorded(format, RecordedDisk35.Load(image, writable: true), (before, changed, _) => RecordedSectors35.Replace(image, before, changed));
             case "WOZ":
                 return Woz(format, WozDisk.Load(image), (before, changed, _) => WozSectors.Replace(image, before, changed));
             case NibImage.Name:
                 return Woz(format, NibImage.Read(image), save: null);
             case "2MG":
                 return TwoMg(image);
+            case ChdImage.Name:
+                return Blocks(format, ChdImage.Read(image), save: null);
             case "DiskCopy 4.2":
                 return Blocks(format, image[DiskCopyImage.HeaderSize..(DiskCopyImage.HeaderSize + DataLength(image))], changed => DiskCopyImage.Replace(image, changed));
+            case MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy:
+                // The Lisa moves a block's tags and data as one, the tags first.
+                byte[] blocks = ProFileImage.ToRawImage(ProFileImage.Load(image));
+                return Blocks(format, blocks, changed => ProFileImage.Replace(image, ProFileImage.LoadRaw(changed)), ProFileImage.RawBlockSize);
             case "D64":
-                return D64Format.IsD64(image) ? Commodore(format, image, new(CommodoreDos.Dos2)) : throw Size(format);
+                return D64Format.IsD64(image) ? Commodore(format, image, GcrDiskLayout.Dos2) : throw Size(format);
             case "D71":
-                return D71Format.IsD71(image) ? Commodore(format, image, new(CommodoreDos.Dos2, Sides: 2)) : throw Size(format);
+                return D71Format.IsD71(image) ? Commodore(format, image, GcrDiskLayout.Drive1571) : throw Size(format);
             case "D67":
-                return D67Format.IsD67(image) ? Commodore(format, image, new(CommodoreDos.Dos1)) : throw Size(format);
+                return D67Format.IsD67(image) ? Commodore(format, image, GcrDiskLayout.Dos1) : throw Size(format);
+            case D81Format.Name:
+                return D81Format.IsD81(image) ? Commodore(format, image, Drive1581Layout.Disk) : throw Size(format);
+            case "D80":
+                return image.Length == Drive8050Layout.Drive8050.Size ? Commodore(format, image, Drive8050Layout.Drive8050) : throw Size(format);
+            case "D82":
+                return image.Length == Drive8050Layout.Drive8250.Size ? Commodore(format, image, Drive8050Layout.Drive8250) : throw Size(format);
             case "G64" or "G71":
-                return Gcr(format, image);
+                return Gcr(format, GcrSectors.Read(image), image);
+            case NibFormat.Name or NbzFormat.Name:
+                return Gcr(format, GcrSectors.Read(NibFormat.Read(image, out _)), image: null);
             case "ATR" or "ATX" or "XFD":
                 return Atari(image, format);
             case "DDP":
@@ -74,15 +91,28 @@ internal static class RawDisks
 
             case AdfsVolumes.HardDisk:
                 return Blocks(format, image, changed => changed, AdfsDiskFormat.SectorSize);
-            case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name:
+            case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name or HfeFormat.Name:
                 FloppyDisk disk = FloppyChanges.Read(image, format);
                 return Floppy(format, disk, change => FloppyChanges.Make(image, format, change, mends: true));
             case "TD0":
                 return Floppy(format, TelediskFormat.Read(image), make: null);
-            case "A2R" or ScpImage.Name:
-                return Floppy(format, FluxImage.Decode(image, format).Disk, make: null);
+            case "A2R" or ScpImage.Name or KryoFluxImage.Name:
+                (WozDisk? diskII, RecordedDisk35? disk35) = AppleFlux.Read(image, format);
+                if (diskII is not null) { return Woz(format, diskII, save: null); }
+                if (disk35 is not null) { return Recorded(format, disk35, save: null); }
+                if (CommodoreFlux.Read(image, format) is { } commodore)
+                {
+                    return Gcr(format, GcrSectors.Read(commodore), image: null);
+                }
+
+                return AtariFlux.Read(image, format) is { Tracks: { } atari }
+                    ? Floppy(format, atari, make: null)
+                    : Floppy(format, FluxImage.Decode(image, format).Disk, make: null);
+
             case StxFormat.Name:
                 return Floppy(format, StxFormat.Read(image), make: null);
+            case IpfFormat.Name:
+                return Floppy(format, IpfFormat.Read(image), make: null);
             case StDiskFormat.Name:
                 StGeometry geometry = StGeometry.Find(image) ?? throw new InvalidDataException("The image has no Atari ST disk's size.");
                 return Floppy(format, image, () => geometry.Read(image), disk => geometry.Write(disk, new()));
@@ -97,7 +127,9 @@ internal static class RawDisks
             case "Kaypro sectors":
                 return Floppy(format, image, () => KayproFormat.Read(image), disk => KayproFormat.Encode(disk).Bytes);
             case "Diablo 31" or "Diablo 44":
-                return Alto(format, image);
+                return Alto(format, image, bytes => new DiabloPages(bytes));
+            case "Trident T-80" or "Trident T-300":
+                return Alto(format, image, TridentPages.Whole);
             case "ProDOS blocks" or "Macintosh blocks" or "Sectors" or FatVolumes.HardDisk:
                 return Blocks(format, image, changed => changed);
             case "CAS" or "WAV" or "T64" or "TAP" or "UEF":
@@ -120,6 +152,8 @@ internal static class RawDisks
             case "JV1" when length % (Jv1Format.SectorsPerTrack * Jv1Format.SectorSize) == 0:
             case "JVC" or "XFD" or "D13" or "SSD" or "DSD" when length != 0 && length % 128 == 0:
                 return kind;
+            case D81Format.Name when D81Format.IsD81(image):
+                return kind;
             case "ST" when StGeometry.Find(image) is not null:
                 return StDiskFormat.Name;
             case AdfsDiskFormat.InterleavedName when length == AdfsDiskFormat.LargestSectors * AdfsDiskFormat.SectorSize:
@@ -134,13 +168,12 @@ internal static class RawDisks
         if (D71Format.IsD71(image)) { return "D71"; }
         if (D67Format.IsD67(image)) { return "D67"; }
         if (D64Format.IsD64(image)) { return "D64"; }
+        if (length == Drive8050Layout.Drive8050.Size) { return "D80"; }
+        if (length == Drive8050Layout.Drive8250.Size) { return "D82"; }
         if (TpddVolumes.IsImage(length)) { return TpddDisk.Load(image).Model == TpddModel.Tpdd1 ? "PDD1" : "PDD2"; }
         if (AltairDisk.IsImage(length)) { return "Altair 8-inch"; }
-        if (AltoPages.IsPack(length))
-        {
-            return new AltoPages(image).Count > AltoPages.Model31Cylinders * AltoPages.CylinderPages ? "Diablo 44" : "Diablo 31";
-        }
-
+        if (DiabloPages.IsPack(length)) { return new DiabloPages(image).Format; }
+        if (TridentPages.IsPack(length)) { return TridentPages.Whole(image).Format; }
         if (length == DiskBlocks.DiskSize) { return "DOS order"; }
         if (kind != "XFD" && Ibm3740Format.IsImage(length)) { return MediaRecognizer.Ibm3740Sectors; }
         if (length == AdamDiskFormat.SingleSidedLength) { return "ADAM"; }
@@ -215,7 +248,12 @@ internal static class RawDisks
         }
     }
 
-    private static RawDisk Blocks(string format, byte[] data, Func<byte[], byte[]> save, int size = BlockSize, string unit = "block") => Flat(
+    private static RawDisk Blocks(
+        string format,
+        byte[] data,
+        Func<byte[], byte[]>? save,
+        int size = BlockSize,
+        string unit = "block") => Flat(
         format,
         data,
         Enumerable.Range(0, data.Length / size).Select(block => (new RawSector(Track: null, Side: null, block, size), block * size)),
@@ -264,6 +302,25 @@ internal static class RawDisks
             full: tracks * AppleSectors * DosDisk.SectorSize);
     }
 
+    // A 3.5-inch disk's sectors, read from its tracks. A track with none is not formatted, or a protected disk's own.
+    private static RawDisk Recorded(string format, RecordedDisk35 disk, Func<byte[], byte[], int, byte[]>? save)
+    {
+        RecordedSectors35 read = RecordedSectors35.Read(disk);
+        return Flat(
+            format,
+            read.Data,
+            from block in Enumerable.Range(0, read.Found.Length)
+            let place = read.Locate(block)
+            group (Block: block, place.Sector) by (place.Track, place.Side) into track
+            where track.Any(place => read.Found[place.Block])
+            from place in track
+            let number = place.Sector + (disk.IsMfm ? 1 : 0)
+            let sector = new RawSector(track.Key.Track, disk.Sides == 1 ? null : track.Key.Side, number, BlockSize)
+            select (Marked(sector, read.Found[place.Block]), place.Block * BlockSize),
+            save,
+            full: read.Data.Length);
+    }
+
     // Notes a sector that did not read.
     private static RawSector Marked(RawSector sector, bool read) =>
         read ? sector : sector with { Problem = "It does not read.", HasData = false };
@@ -300,10 +357,9 @@ internal static class RawDisks
         }
     }
 
-    // The sectors of a G64's or G71's tracks that have any that reads.
-    private static RawDisk Gcr(string format, byte[] image)
+    // The sectors of the tracks that have any that reads, and the G64 or G71 image to write them in, or none for a NIB.
+    private static RawDisk Gcr(string format, GcrSectors read, byte[]? image)
     {
-        GcrSectors read = GcrSectors.Read(image);
         bool[] lost = read.Lost();
         return Flat(
             format,
@@ -313,7 +369,7 @@ internal static class RawDisks
                 .GroupBy(place => place.Sector.Track)
                 .Where(track => track.Any(place => place.Sector.HasData))
                 .SelectMany(track => track),
-            (before, changed, _) => read.Replace(image, before, changed),
+            image is null ? null : (before, changed, _) => read.Replace(image, before, changed),
 
             // DOS 2's size, though DOS 1 has seven sectors more, so that a disk of either can be formatted as the other's.
             full: GcrLayout.Sectors * GcrLayout.SectorSize * (format == "G71" ? 2 : 1));
@@ -362,26 +418,26 @@ internal static class RawDisks
     }
 
     // A pack's pages have their data, with the bytes of each word as the Alto counts them.
-    private static RawDisk Alto(string format, byte[] image)
+    private static RawDisk Alto(string format, byte[] image, Func<byte[], AltoPages> read)
     {
-        AltoPages pages = new(image);
+        AltoPages pages = read(image);
         return new(
             format,
             "page",
-            [.. Enumerable.Range(0, pages.Count).Select(page => new RawSector(Track: null, Side: null, page, AltoPages.PageBytes))],
+            [.. Enumerable.Range(0, pages.Count).Select(page => new RawSector(Track: null, Side: null, page, pages.PageBytes))],
             Read,
             Write);
 
         byte[] Read(int page)
         {
-            byte[] data = new byte[AltoPages.PageBytes];
+            byte[] data = new byte[pages.PageBytes];
             pages.Read(page, data);
             return data;
         }
 
         byte[] Write(int page, byte[] contents)
         {
-            AltoPages changed = new([.. image]);
+            AltoPages changed = read([.. image]);
             changed.Write(page, contents);
             return changed.Image;
         }

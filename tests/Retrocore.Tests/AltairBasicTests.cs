@@ -31,8 +31,11 @@ public sealed class AltairBasicTests
     private const string Basic8K = "8kbas.bin";
     private const string BasicExtended = "exbas.bin";
 
-    // What 8K BASIC's CSAVE "P" records for its program: three $D3s and the name, then the program as it is in memory.
-    private const string Tape =
+    /// <summary>
+    ///  What 8K BASIC's <c>CSAVE "P"</c> records for its program: three $D3s and the name, then the program as it is in
+    ///  memory.
+    /// </summary>
+    internal const string Tape =
         "D3D3D35047190A0096202248454C4C4F22005D191400812049AC31209E20333A962049A6493A82000000";
 
     private static readonly Dictionary<string, string> s_digests = new()
@@ -155,7 +158,7 @@ public sealed class AltairBasicTests
     ///  MITS's own tapes load through the 88-ACR with MITS's bootstrap keyed in at the front panel, and BASIC comes up
     ///  as from its image: the 3.2 loaders take the 88-ACR with A15 up, and the 4.x loaders take device 3, the 88-ACR,
     ///  in A11-A8. 8K BASIC 3.2 and Extended BASIC 4.1, which SIMH's images lack, come only from tapes; 4.1 asks
-    ///  whether there is a line printer, and C answers that there is none but the console.
+    ///  whether there is a line printer, and C answers that it is a C700, which this machine has not.
     /// </summary>
     /// <param name="tape">The tape in the external test data's <c>altair-basic/tapes</c> folder.</param>
     /// <param name="loadAddress">The bootstrap's load address.</param>

@@ -5,7 +5,7 @@
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
-using Retrocore.Media.Commodore;
+using Retrocore.Media.Atari;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Hosting;
@@ -17,12 +17,12 @@ internal static partial class MediaActions
     /// </summary>
     /// <param name="device">The device.</param>
     /// <returns>
-    ///  Whether it can: a disk of any kind, and a tape of a TRS-80, a Color Computer, a Commodore or a Model 100, whose files
-    ///  are read. Another machine's tape has no files here.
+    ///  Whether it can: a disk of any kind, and a tape of any machine. An Atari's that has sound beside its files cannot,
+    ///  as a change would lose the sound, and nor can a Color Computer's recording.
     /// </returns>
     internal static bool CanBrowse(IDevice device) => device is IMediumSlot { Medium: { } medium }
         && (device.Kind == DeviceKind.TapeDrive
-            ? medium is CassetteImage or CommodoreTape or Trs80Model100Tape
+            ? medium is AtariTape atari ? atari.Sound is null : IsTape(medium.GetType().Name) && medium is not WaveTape
             : device.Kind != DeviceKind.Cartridge);
 
     /// <summary>

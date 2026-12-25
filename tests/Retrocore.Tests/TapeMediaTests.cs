@@ -4,15 +4,19 @@
 
 using Retrocore.Hosting;
 using Retrocore.Desktop;
+using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Apple1;
+using Retrocore.Machines.Atari;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
+using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
+using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
@@ -770,6 +774,69 @@ public sealed class TapeMediaTests
         read = Image(deck);
         (read.Extension, read.IsWhole).Should().Be(("tap", true));
         TapeOf(read).List().Should().ContainSingle().Which.Name.Should().Be("ONE");
+    }
+
+    /// <summary>
+    ///  A tape in a BBC Micro's and an Atari's recorder is changed there, and is still its own image's.
+    /// </summary>
+    [TestMethod]
+    public void AnAcornAndAnAtariTapeAreChangedInTheirRecorders()
+    {
+        BbcMachine bbc = new(new BbcRoms(new byte[0x4000], new byte[960]));
+        using BbcDebugTarget acorn = new(bbc);
+        bbc.Cassette.Insert(UefFormat.Read(NewImage.Create(NewImage.Tapes.Single(kind => kind.Id == "tape-bbc"), ".uef")), "blank.uef");
+        IDevice deck = acorn.Devices.Installed.Single(device => device.Kind == DeviceKind.TapeDrive);
+        DriveImage read = Changed(acorn, deck, "blank.uef");
+        read.Extension.Should().Be("uef");
+        TapeOf(read).List().Should().ContainSingle().Which.Name.Should().Be("ONE");
+
+        AtariMachine machine = new(new AtariRoms(new byte[AtariRoms.Size]));
+        using AtariDebugTarget atari = new(machine);
+        machine.Cassette.Insert(new AtariTape(), "blank.cas");
+        deck = atari.Devices.Installed.Single(device => device.Kind == DeviceKind.TapeDrive);
+        read = Changed(atari, deck, "blank.cas");
+        read.Extension.Should().Be("cas");
+        TapeOf(read).List().Should().ContainSingle().Which.Name.Should().Be("DATA");
+
+        static DriveImage Changed(IDebugTarget target, IDevice drive, string label)
+        {
+            DeviceState.Of(drive).CanBrowse.Should().BeTrue();
+            DriveImage from = Image(drive);
+            from.IsWhole.Should().BeTrue();
+            byte[] changed = TapeOf(from).Write("ONE", [1, 2, 3]);
+            Rewrite(target, drive, changed, from, label).String("outcome").Should().Be("rewritten");
+            drive.Media.Should().Match<MediaState>(media => media.Label == label && media.Changed);
+            return Image(drive);
+        }
+    }
+
+    /// <summary>
+    ///  A tape in an Altair's and an Apple-1's recorder is changed there.
+    /// </summary>
+    [TestMethod]
+    public void AnAltairAndAnApple1TapeAreChangedInTheirRecorders()
+    {
+        AltairDebugTarget altair = Altair();
+        AltairCassette deck = altair.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        byte[] saved = Convert.FromHexString(AltairBasicTests.Tape);
+        deck.Play(saved, "program.tap");
+        Changed(altair, deck, "program.tap", saved.AsSpan(4)).List().Select(file => file.Name).Should().Equal("P", "Q");
+
+        Apple1DebugTarget apple = Apple1DebugTarget.Launch([]);
+        Apple1CassetteDrive drive = apple.Machine.CassetteDrive ?? throw new InvalidOperationException("No cassette interface.");
+        drive.Play(Apple1Tape.FromData([0x12, 0x34]), "data.wav");
+        ITapeVolume tape = Changed(apple, drive, "data.wav", [5, 6, 7]);
+        tape.List().Should().HaveCount(2);
+        tape.Read(tape.List()[1].Path).Should().Equal(5, 6, 7);
+
+        static ITapeVolume Changed(IDebugTarget target, IDevice drive, string label, ReadOnlySpan<byte> contents)
+        {
+            DeviceState.Of(drive).CanBrowse.Should().BeTrue();
+            DriveImage from = Image(drive);
+            from.IsWhole.Should().BeTrue();
+            Rewrite(target, drive, TapeOf(from).Write("Q", contents), from, label).String("outcome").Should().Be("rewritten");
+            return TapeOf(Image(drive));
+        }
     }
 
     /// <summary>

@@ -38,15 +38,20 @@ public static class A2rFormat
     public static (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks) Decode(ReadOnlySpan<byte> image)
     {
         A2rImage a2r = A2rImage.Read(image);
-        (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks) = FluxDisk.Decode(
-            a2r.Captures
-                .Where(capture => !a2r.QuarterTracks || capture.Location % 4 == 0)
-                .Select(capture => Capture(a2r, capture)),
+        (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks, _) = FluxDisk.Decode(
+            Captures(a2r).Where(capture => capture.QuarterTrack is not { } quarter || quarter % 4 == 0),
             a2r.DriveType == 6 ? FluxDisk.Revolution360 : FluxDisk.Revolution300);
 
         disk.IsWriteProtected = a2r.IsWriteProtected;
         return (disk, tracks);
     }
+
+    /// <summary>
+    ///  Lists an image's captures, those between the whole tracks too.
+    /// </summary>
+    /// <param name="a2r">The image.</param>
+    /// <returns>The captures, in the image's order.</returns>
+    internal static IEnumerable<FluxCapture> Captures(A2rImage a2r) => a2r.Captures.Select(capture => Capture(a2r, capture));
 
     // Version 2's captures start at the index, and version 3's have its times ("RWCP Chunk", Index Signals). A
     // hard-sectored disk's index times are its sectors' too, so they are not used.
@@ -55,6 +60,7 @@ public static class A2rFormat
         (int cylinder, int side) = a2r.QuarterTracks ? (capture.Location / 4, 0) : (capture.Location >> 1, capture.Location & 1);
         return new(cylinder, side, capture.TickPicoseconds / 1000.0, () => capture.Intervals)
         {
+            QuarterTrack = a2r.QuarterTracks ? capture.Location : null,
             RevolutionTicks = capture.RevolutionTicks,
             IndexTicks = a2r.HardSectors == 0 ? [.. capture.IndexTicks.Select(index => (double)index)] : [],
             IsLoop = capture.Type == A2rCaptureType.Solved,

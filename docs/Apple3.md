@@ -25,7 +25,7 @@ configuration names it with `"machine": "apple3"`:
 | `model` | `iii` (the default) or `iiiplus`, the [Apple III Plus](#the-apple-iii-plus). |
 | `interlace` | The Apple III Plus's interlace switch, `false` by default. |
 | `ramKilobytes` | 128, 256 (the default) or 512 (third-party upgrades). |
-| `disks` | Images for .D1, the built-in drive, then the external .D2-.D4: DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`), WOZ or `.nib`. Disks load with their images' locks ([the default lock](Devices.md#the-default-lock)); the machine writes an unlocked one in memory, and **Save** saves it. |
+| `disks` | Images for .D1, the built-in drive, then the external .D2-.D4: DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`), WOZ or `.nib`, or [flux captures](DiskImages.md#flux-captures). Disks load with their images' locks ([the default lock](Devices.md#the-default-lock)); the machine writes an unlocked one in memory, and **Save** saves it. |
 | `roms` | `auto` (the default): MAME's `apple3` set when it is found, else the SDK's build of the same chip; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. A dump whose bytes differ from the build, as MAME's archived sets do at `$FFC0-$FFEF`, runs without `BootRom.asm`'s source, and the Machine view's ROM row says so. |
 | `romDirectory` | MAME's `apple3` set (`apple3.rom`, and `341-0028-a.rom` where it is there), else `RETROCORE_APPLE3_ROMS`, else the cache's `apple3-roms/mame/apple3` when the set loads from it. Without it the ROM comes from the SDK, and the Machine view's ROM row says so. |
 | `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed). Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
@@ -124,8 +124,8 @@ controller is centered.
 Apple's ProFile is a 5 MB hard disk, cabled to a ProFile interface card in one of the four slots. SOS reaches it through
 the `.PROFILE` driver in `SOS.DRIVER`; the System Utilities disk's copy is configured for slot 4, so a card there (the
 launch's `proFiles`, or **Add Card** in the Machine view) with an image in its ProFile works once SOS boots
-from the floppy. The boot ROM cannot boot from it. The image is a ProDOS-order (`.po` or `.hdv`) image of a SOS volume,
-up to 65535 blocks, of which `.PROFILE` as Apple shipped it uses the first 9728; the machine can write to it, and
+from the floppy. The boot ROM cannot boot from it. The image is a ProDOS-order (`.po`, `.hdv` or `.chd`) image of a SOS
+volume, up to 65535 blocks, of which `.PROFILE` as Apple shipped it uses the first 9728; the machine can write to it, and
 changes stay in memory.
 
 The card follows Apple's driver ([Sos.md](Sos.md)):

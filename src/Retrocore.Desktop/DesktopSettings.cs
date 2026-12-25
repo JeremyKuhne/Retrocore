@@ -158,6 +158,29 @@ internal sealed class DesktopSettings
     internal bool TractorEdges { get; set; }
 
     /// <summary>
+    ///  Gets or sets how the machine's picture is sized and scaled.
+    /// </summary>
+    internal PictureScaling Scaling { get; set; }
+
+    /// <summary>
+    ///  Gets the machines, by key map name, whose pictures show their scan lines.
+    /// </summary>
+    internal HashSet<string> ScanLines { get; } = [];
+
+    /// <summary>
+    ///  Reads a scaling's name, as the settings and the command line have it.
+    /// </summary>
+    /// <param name="name">The name: <c>sharp</c>, <c>fit</c> or <c>authentic</c>.</param>
+    /// <returns>The scaling, or null for another name.</returns>
+    internal static PictureScaling? ReadScaling(string? name) => name switch
+    {
+        "sharp" => PictureScaling.Sharp,
+        "fit" => PictureScaling.Fit,
+        "authentic" => PictureScaling.Authentic,
+        _ => null
+    };
+
+    /// <summary>
     ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows, or the file
     ///  <c>RETROCORE_SETTINGS</c> names (<see cref="RetrocorePlaces.Settings"/>).
     /// </summary>
@@ -176,6 +199,8 @@ internal sealed class DesktopSettings
         int volume = 100;
         bool controllers = true;
         bool tractorEdges = false;
+        PictureScaling scaling = PictureScaling.Sharp;
+        string[] scanLines = [];
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
@@ -208,6 +233,16 @@ internal sealed class DesktopSettings
                 tractorEdges = shows;
             }
 
+            if (desktop["scaling"] is JsonValue scalingValue && scalingValue.TryGetValue(out string? scalingName))
+            {
+                scaling = ReadScaling(scalingName) ?? scaling;
+            }
+
+            if (desktop["scanLines"] is JsonArray machines)
+            {
+                scanLines = [.. machines.OfType<JsonValue>().Select(name => name.TryGetValue(out string? text) ? text : null).OfType<string>()];
+            }
+
             if (desktop["fastDrives"] is JsonValue fastValue
                 && fastValue.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
             {
@@ -236,8 +271,10 @@ internal sealed class DesktopSettings
             Volume = Math.Clamp(volume, 0, 100),
             Controllers = controllers,
             TractorEdges = tractorEdges,
+            Scaling = scaling,
         };
 
+        settings.ScanLines.UnionWith(scanLines);
         return settings;
     }
 
@@ -264,7 +301,7 @@ internal sealed class DesktopSettings
             (JsonObject? read, bool broken) = Read(_path);
             if (broken) { return false; }
             JsonObject root = read ?? [];
-            root["desktop"] = new JsonObject
+            JsonObject desktop = new()
             {
                 ["theme"] = ThemeName,
                 ["zoom"] = Zoom,
@@ -272,9 +309,22 @@ internal sealed class DesktopSettings
                 ["volume"] = Volume,
                 ["controllers"] = Controllers,
                 ["tractorEdges"] = TractorEdges,
+                ["scaling"] = Scaling switch
+                {
+                    PictureScaling.Fit => "fit",
+                    PictureScaling.Authentic => "authentic",
+                    _ => "sharp"
+                },
                 ["tapeSpeed"] = MediaSpeedPolicy.Name(TapeSpeed),
                 ["diskSpeed"] = MediaSpeedPolicy.Name(DiskSpeed),
             };
+
+            if (ScanLines.Count != 0)
+            {
+                desktop["scanLines"] = new JsonArray([.. ScanLines.Order(StringComparer.Ordinal).Select(name => (JsonNode)name)]);
+            }
+
+            root["desktop"] = desktop;
 
             string temporary = $"{_path}.{Environment.ProcessId}.{Guid.NewGuid():N}.saving";
             try

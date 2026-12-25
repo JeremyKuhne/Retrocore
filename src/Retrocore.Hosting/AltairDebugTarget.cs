@@ -21,6 +21,10 @@ namespace Retrocore.Hosting;
 ///   are the sense switches) and <c>baudRate</c> (the 88-2SIO's, default 9600).
 ///  </para>
 ///  <para>
+///   <c>linePrinter</c> fits the 88-C700 printer interface, which <c>printer</c> brings. <c>printerSpeed</c>,
+///   <c>printerLayout</c>, <c>printerPaper</c>, <c>printerDensity</c> and <c>printerLineFeeds</c> set the printer up.
+///  </para>
+///  <para>
 ///   The boot PROMs <c>proms</c> fits, DBL and MBL, are MITS's dumps or the SDK's build of the same PROMs, by
 ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_ALTAIR_ROMS</c> or the cache's
 ///   <c>altair-disk</c>, holding <c>dbl.bin</c> and <c>mbl.bin</c>.
@@ -87,6 +91,7 @@ internal sealed partial class AltairDebugTarget
                 _ => throw new ArgumentException("console must be 2sio or sio.")
             },
             CassetteInterface = args.Bool("cassetteInterface") ?? true,
+            LinePrinter = args.Bool("linePrinter") ?? LaunchPrinter.IsWanted(args),
             UpperCase = args.Bool("upperCase") ?? false
         };
 
@@ -108,6 +113,7 @@ internal sealed partial class AltairDebugTarget
         string? sdkRoms = args.FullPath("sdkRoms");
         (AltairRoms proms, bool sdkProms) = Proms(args, controller, sdkRoms);
         AltairMachine machine = new(configuration, proms);
+        ConnectPrinter(args, machine);
         AltairDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,
@@ -135,6 +141,27 @@ internal sealed partial class AltairDebugTarget
         }
 
         return target;
+    }
+
+    // The C700 fed the paper by itself after a carriage return, and MITS's BASICs send it no line feed with one. CP/M
+    // sends both.
+    private static void ConnectPrinter(JsonObject args, AltairMachine machine)
+    {
+        bool feedsAfterReturn = (args.String("printerLineFeeds") ?? "printer") switch
+        {
+            "printer" => true,
+            "computer" => false,
+            _ => throw new ArgumentException("printerLineFeeds must be printer or computer.")
+        };
+
+        if (machine.Bus.Printer is { } card)
+        {
+            LaunchPrinter.Connect(args, card.Cable, feedsAfterReturn);
+        }
+        else if (LaunchPrinter.IsWanted(args))
+        {
+            throw new ArgumentException("A printer needs linePrinter, the interface that it is on.");
+        }
     }
 
     /// <summary>
@@ -455,6 +482,15 @@ internal sealed partial class AltairDebugTarget
                 configuration.CassetteInterface ? "Cassette interface at ports $06 and $07, 300 baud" : "none",
                 "The launch's cassetteInterface option: an 88-SIO with a modem for a cassette recorder; cassette loads a tape.",
                 _machine.Bus.Cassette is { } drive ? [drive.Id] : null),
+            new(
+                "printer",
+                "88-C700",
+                _machine.Bus.Printer is { } card
+                    ? $"{card.Cable.Printer?.Device.Info.Name ?? "Line printer"} at ports $02 and $03"
+                    : "none",
+                "The launch's linePrinter option, and its printer option for a dot matrix printer's pages. What it prints is "
+                    + "held until Record names a file.",
+                _machine.Bus.Printer is { } printer ? [printer.Device.Id] : null),
             new(
                 "disk",
                 "88-DCDD",

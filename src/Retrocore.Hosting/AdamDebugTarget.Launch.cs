@@ -19,7 +19,7 @@ internal sealed partial class AdamDebugTarget
     ///  Builds an Adam from a launch's arguments: its ROMs, the cartridge in <c>cartridge</c> (a file, or a list of
     ///  files put together in order, as MAME's software list splits them), which starts the machine as the cartridge
     ///  reset switch does, <c>dataPack1</c> and <c>dataPack2</c> (<c>.ddp</c> images in the Data Pack drives),
-    ///  <c>disks</c> (<c>.dsk</c>, IMD, DMK, A2R or SCP images for the two disk drives, in order), <c>memoryExpander</c> false
+    ///  <c>disks</c> (<c>.dsk</c>, IMD, DMK, HFE or flux images for the two disk drives, in order), <c>memoryExpander</c> false
     ///  to leave the 64K memory expander out of the right expansion slot (MAME's Adam has it), <c>sound</c>
     ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
     ///  Without a cartridge it starts as the computer reset switch does: EOS boots a disk in a disk drive or a pack in

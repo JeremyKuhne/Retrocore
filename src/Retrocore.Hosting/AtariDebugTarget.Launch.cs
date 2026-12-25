@@ -5,6 +5,7 @@
 using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Atari;
+using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -47,8 +48,8 @@ internal sealed partial class AtariDebugTarget
     ///   An <c>executable</c> (an <c>.xex</c>) goes in drive 1 on a disk that boots it, as does a disk image.
     ///  </para>
     ///  <para>
-    ///   <c>controllerType</c> is what is in the controller ports: joysticks unless it says paddles or a light pen. Game
-    ///   controllers drive them unless <c>controllers</c> is false.
+    ///   <c>controllerType</c> is what is in the controller ports: joysticks unless it says paddles, a light pen or a
+    ///   KoalaPad. Game controllers drive them unless <c>controllers</c> is false.
     ///  </para>
     ///  <para>
     ///   <c>serialPorts</c> puts the 850's serial ports on the bus, off by default as their handler, which the OS then
@@ -661,8 +662,8 @@ internal sealed partial class AtariDebugTarget
         cassette.Record();
     }
 
-    // An ATR, ATX or XFD image, or a binary load file (.xex) on a disk that boots it. An ATX has no codec: it isn't
-    // written.
+    // An ATR, ATX or XFD image, flux captures, or a binary load file (.xex) on a disk that boots it. An ATX and flux have no
+    // codec: they aren't written.
     private void InsertDisk(int drive, string path)
     {
         if (drive < 0 || drive >= _machine.Drives.Count)
@@ -671,7 +672,7 @@ internal sealed partial class AtariDebugTarget
         }
 
         string full = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(full);
+        byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
         AtariDiskDrive target = _machine.Drives[drive];
         if (AtariExecutable.IsExecutable(bytes))
         {
@@ -681,10 +682,14 @@ internal sealed partial class AtariDebugTarget
         }
 
         bool xfd = Path.GetExtension(full).TrimStart('.').ToUpperInvariant() == "XFD";
-        string format = AtariDisk.IsAtx(bytes) ? "ATX" : xfd ? "XFD" : "ATR";
-        AtariDisk disk = AtariDisk.Load(bytes);
+        string? flux = FluxImage.Find(bytes) is { } found && found != HfeFormat.Name ? found : null;
+        string format = flux ?? (AtariDisk.IsAtx(bytes) ? "ATX" : xfd ? "XFD" : "ATR");
+        AtariDisk disk = flux is null
+            ? AtariDisk.Load(bytes)
+            : AtariFlux.Load(bytes, flux);
+
         target.Eject();
-        MediaActions.Register(disk, full, AtariDiskCodec.For(format), bytes);
+        MediaActions.Register(disk, full, AtariDiskCodec.For(format), own);
         target.Insert(disk, full, format);
     }
 

@@ -9,6 +9,7 @@ using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Trs80;
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -222,14 +223,14 @@ public sealed class DragonDebugTargetTests
         CocoDebugTarget.MissingDragonRoms(new() { ["romDirectory"] = _folder, ["model"] = "dragon32" })
             .Should().Contain("dragon32 set");
 
-        // DragonDOS has a build to run without its dump, and SuperDOS has none.
-        JsonObject disk = new() { ["romDirectory"] = _folder, ["dragonDos"] = "superdos" };
-        CocoDebugTarget.MissingDragonRoms(disk).Should().BeNull();
+        // The disk controller's DOS has a build to run without its dump.
         File.Delete(Path.Join(_folder, "dragon_fdc", "ddos10.rom"));
         File.Delete(Path.Join(_folder, "sdtandy_fdc", "sdtandy.rom"));
-        CocoDebugTarget.MissingDragonRoms(disk).Should().Contain("sdtandy_fdc set");
-        disk["dragonDos"] = "dragondos";
-        CocoDebugTarget.MissingDragonRoms(disk).Should().BeNull();
+        foreach (string dos in (string[])["superdos", "dragondos"])
+        {
+            JsonObject disk = new() { ["romDirectory"] = _folder, ["dragonDos"] = dos };
+            CocoDebugTarget.MissingDragonRoms(disk).Should().BeNull();
+        }
     }
 
     /// <summary>
@@ -278,8 +279,8 @@ public sealed class DragonDebugTargetTests
     }
 
     /// <summary>
-    ///  Disks fit the controller, whose DOS is the dump in the ROM folder that <c>dragonDos</c> names, DragonDOS's build
-    ///  when it is not there, or <c>dosRom</c>'s.
+    ///  Disks fit the controller, whose DOS is the dump in the ROM folder that <c>dragonDos</c> names, its build when it is
+    ///  not there, or <c>dosRom</c>'s.
     /// </summary>
     [TestMethod]
     public void FitsADiskController()
@@ -288,11 +289,11 @@ public sealed class DragonDebugTargetTests
         byte[] header = [(byte)'d', (byte)'k', 16, 0, 0x10, 0x10, 2, 0x10, 40, 1, 0, 4 << 3, .. "GAME"u8];
         File.Delete(Path.Join(_folder, "dragon_fdc", "ddos10.rom"));
         File.Delete(Path.Join(_folder, "sdtandy_fdc", "sdtandy.rom"));
-        Action missing = () => Launch(("dragonDos", "superdos")).Dispose();
-        missing.Should().Throw<ArgumentException>().WithMessage("*sdtandy_fdc set*");
-        using (CocoDebugTarget built = Launch(("dragonDos", "dragondos")))
+        foreach ((string name, string signOn) in ((string, string)[])[("dragondos", "DRAGONDOS 1.0"), ("superdos", "SUPERDOS E7T")])
         {
-            built.Machine.Bus.DiskController?.Rom.Bytes[..2].ToArray().Should().Equal((byte)'D', (byte)'K');
+            using CocoDebugTarget built = Launch(("dragonDos", name));
+            CocoDiskPak controller = built.Machine.Bus.DiskController ?? throw new AssertFailedException("No controller.");
+            Encoding.ASCII.GetString(controller.Rom.Bytes).Should().Contain(signOn);
         }
 
         string disk = Write("game.vdk", [.. header, .. body]);

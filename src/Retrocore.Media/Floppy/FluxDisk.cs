@@ -49,6 +49,13 @@ internal static class FluxDisk
     // The fewest tracks that show that a drive stepped twice for each of the disk's.
     private const int FewestDoubleSteps = 3;
 
+    // With cells of 2 microseconds in FM and 1 in MFM, most intervals are shorter than this, and with cells twice as long
+    // only noise is. The passes for the short cells need more of them than noise makes, and those for the long ones fewer than
+    // short cells make.
+    private const double ShortInterval = 3000;
+    private const double MostNoise = 0.02;
+    private const double LeastOfShortCells = 0.3;
+
     private static readonly (double Cell, bool DoubleDensity)[] s_passes = [(4000, false), (2000, false), (2000, true), (1000, true)];
 
     // Also for a 300 rpm disk in a 360 rpm drive.
@@ -61,25 +68,15 @@ internal static class FluxDisk
     /// <param name="nominalRevolution">
     ///  The time of a revolution in nanoseconds, for a capture that nothing else gives it for.
     /// </param>
-    /// <returns>The disk, and what each track held.</returns>
-    internal static (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks) Decode(IEnumerable<FluxCapture> captures, double nominalRevolution)
+    /// <returns>
+    ///  The disk, what each track held, and whether the disk's tracks are every other one of the captures'.
+    /// </returns>
+    internal static (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks, bool IsDoubleStepped) Decode(IEnumerable<FluxCapture> captures, double nominalRevolution)
     {
         FloppyDisk disk = new();
         List<FluxTrack> tracks = [];
-        List<((int Cylinder, int Side) Place, List<FluxSectorCopies> Sectors)> read =
-        [
-            .. captures
-                .GroupBy(capture => (capture.Cylinder, capture.Side))
-                .OrderBy(group => group.Key)
-                .AsParallel()
-                .AsOrdered()
-                .Select(track => (track.Key, Merge(track, nominalRevolution)))
-        ];
-
-        bool doubleStepped = IsDoubleStepped(read);
-        foreach (((int cylinder, int side), List<FluxSectorCopies> sectors) in read
-            .Where(track => !doubleStepped || track.Place.Cylinder % 2 == 0)
-            .Select(track => doubleStepped ? ((track.Place.Cylinder / 2, track.Place.Side), track.Sectors) : track))
+        (IReadOnlyList<(int, int, List<FluxSectorCopies>)> read, bool doubleStepped) = Copies(captures, nominalRevolution);
+        foreach ((int cylinder, int side, List<FluxSectorCopies> sectors) in read)
         {
             if (sectors.Count == 0 || cylinder >= FloppyDisk.MaximumCylinders) { continue; }
 
@@ -128,8 +125,50 @@ internal static class FluxDisk
             tracks.Add(new(cylinder, side, added, crcErrors, idErrors, missing));
         }
 
-        return (disk, tracks);
+        return (disk, tracks, doubleStepped);
     }
+
+    /// <summary>
+    ///  Reads each track's sectors, all their copies.
+    /// </summary>
+    /// <param name="captures">The captures, any number of each track.</param>
+    /// <param name="nominalRevolution">
+    ///  The time of a revolution in nanoseconds, for a capture that nothing else gives it for.
+    /// </param>
+    /// <returns>
+    ///  The disk's tracks, by cylinder and side, and whether they are every other one of the captures'.
+    /// </returns>
+    internal static (IReadOnlyList<(int Cylinder, int Side, List<FluxSectorCopies> Sectors)> Tracks, bool IsDoubleStepped) Copies(
+        IEnumerable<FluxCapture> captures,
+        double nominalRevolution)
+    {
+        List<((int Cylinder, int Side) Place, List<FluxSectorCopies> Sectors)> read =
+        [
+            .. captures
+                .GroupBy(capture => (capture.Cylinder, capture.Side))
+                .OrderBy(group => group.Key)
+                .AsParallel()
+                .AsOrdered()
+                .Select(track => (track.Key, Merge(track, nominalRevolution)))
+        ];
+
+        bool doubleStepped = IsDoubleStepped(read);
+        int step = doubleStepped ? 2 : 1;
+        return (
+        [
+            .. read
+                .Where(track => track.Place.Cylinder % step == 0)
+                .Select(track => (track.Place.Cylinder / step, track.Place.Side, track.Sectors))
+        ], doubleStepped);
+    }
+
+    /// <summary>
+    ///  Gets whether two places on a track, in revolutions, are one.
+    /// </summary>
+    /// <param name="first">The one.</param>
+    /// <param name="second">The other.</param>
+    /// <returns>Whether they are.</returns>
+    internal static bool IsSamePlace(double first, double second) => Distance(first, second) < SamePlace;
 
     // Whether the disk's tracks are at every other one of the drive's: most ID fields that read there say half the
     // drive's track.
@@ -200,12 +239,18 @@ internal static class FluxDisk
         return sectors;
     }
 
-    // A revolution's intervals twice over. The time from the last transition to the revolution's end goes before the first
-    // transition of the second, which is measured from its start.
-    private static int[] Loop(int[] intervals, double? revolution)
+    /// <summary>
+    ///  Gets a revolution's intervals twice over. The time from the last transition to the revolution's end goes before the
+    ///  first transition of the second, which is measured from its start.
+    /// </summary>
+    /// <param name="intervals">The intervals.</param>
+    /// <param name="revolution">The ticks of the revolution.</param>
+    /// <returns>The intervals of two.</returns>
+    internal static int[] Loop(int[] intervals, double? revolution)
     {
         int[] twice = [.. intervals, .. intervals];
-        double rest = (revolution ?? 0) - intervals.Sum(interval => (double)interval);
+        double rest = revolution ?? 0;
+        foreach (int interval in intervals) { rest -= interval; }
         if (intervals.Length != 0 && rest > 0)
         {
             twice[intervals.Length] = (int)Math.Min(twice[intervals.Length] + rest, int.MaxValue);
@@ -215,13 +260,31 @@ internal static class FluxDisk
     }
 
     // The sectors of the pass that reads each density best: another pass, at cells near those, can misread the same marks.
-    private static List<FluxSector> Read(int[] intervals, double tick, (double Cell, bool DoubleDensity)[] passes) =>
-    [
-        .. from pass in passes
-           group FluxDecoder.Decode(intervals, tick, pass.Cell, pass.DoubleDensity) by pass.DoubleDensity into density
-           from sector in density.MaxBy(sectors => (sectors.Count(sector => !sector.IdCrcError), sectors.Count)) ?? []
-           select sector
-    ];
+    private static List<FluxSector> Read(int[] intervals, double tick, (double Cell, bool DoubleDensity)[] passes)
+    {
+        double limit = ShortInterval / tick;
+        int shorts = 0;
+        foreach (int interval in intervals)
+        {
+            if (interval < limit) { shorts++; }
+        }
+
+        // Noise on part of a track is mostly short, so the passes left out get their turn when the others read nothing.
+        double part = (double)shorts / Math.Max(1, intervals.Length);
+        List<FluxSector> sectors = Read(passes.Where(IsLikely));
+        return sectors.Any(sector => !sector.IdCrcError) ? sectors : Read(passes);
+
+        bool IsLikely((double Cell, bool DoubleDensity) pass) =>
+            pass.Cell < (pass.DoubleDensity ? 1500 : 3000) ? part > MostNoise : part < LeastOfShortCells;
+
+        List<FluxSector> Read(IEnumerable<(double Cell, bool DoubleDensity)> tried) =>
+        [
+            .. from pass in tried
+               group FluxDecoder.Decode(intervals, tick, pass.Cell, pass.DoubleDensity) by pass.DoubleDensity into density
+               from sector in density.MaxBy(sectors => (sectors.Count(sector => !sector.IdCrcError), sectors.Count)) ?? []
+               select sector
+        ];
+    }
 
     // How far a capture's start is from the index, in revolutions: the median difference between where this capture
     // read each sector whose ID is at one place on the track so far and that place, each revolution's read counting,

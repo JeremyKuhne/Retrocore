@@ -149,7 +149,7 @@ internal sealed partial class Ti99DebugTarget
     ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>, in
     ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder, else the SDK's build of it,
     ///   which <c>roms</c> <c>dumps</c> refuses. A disk is a sector dump (<c>.dsk</c>,
-    ///   <see cref="Ti99DiskFormat"/>), DMK, or an A2R or SCP flux capture.
+    ///   <see cref="Ti99DiskFormat"/>), DMK, HFE, or a flux capture.
     ///  </para>
     ///  <para>
     ///   <c>diskController</c> <c>corcomp</c> and <c>myarc</c> are double-density cards with four drives, DSK1-DSK4:
@@ -170,7 +170,8 @@ internal sealed partial class Ti99DebugTarget
     ///  </para>
     ///  <para>
     ///   The P-Code card's ROMs and GROMs are MAME's <c>ti99_pcode</c> set, in the console's ROM folder or its
-    ///   <c>ti99_pcode</c> or <c>ti99_4a</c> folder. The console starts the p-System in them at power-up.
+    ///   <c>ti99_pcode</c> or <c>ti99_4a</c> folder, else the SDK's build of them, which <c>roms</c> <c>dumps</c>
+    ///   refuses. The console starts the p-System in them at power-up.
     ///  </para>
     ///  <para>
     ///   <c>memoryExpansion</c> <c>16-bit</c> is a console with the 32K modification, at the card's addresses without
@@ -329,7 +330,11 @@ internal sealed partial class Ti99DebugTarget
 
         if (pcodeCard)
         {
-            cards.Add(FromFirst(args, deviceRoms, build: false, (folder, _) => LoadPcodeCard(folder)));
+            cards.Add(FromFirst(
+                args,
+                deviceRoms,
+                buildCards,
+                (folder, build) => LoadPcodeCard(folder, build, sources)));
         }
 
         if (cards.Count > 0)
@@ -711,22 +716,32 @@ internal sealed partial class Ti99DebugTarget
 
     /// <summary>
     ///  Makes the P-Code card from its ROMs' and GROMs' dumps in the console's ROM folder, or in its
-    ///  <c>ti99_pcode</c> folder or the <c>ti99_4a</c> folder the console's dumps may be in.
+    ///  <c>ti99_pcode</c> folder or the <c>ti99_4a</c> folder the console's dumps may be in; without any of them, builds
+    ///  it from the SDK's sources.
     /// </summary>
     /// <param name="directory">The folder, or null when there is none.</param>
+    /// <param name="build">Whether the SDK's build may take the missing dumps' place.</param>
+    /// <param name="sources">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The card.</returns>
-    /// <exception cref="ArgumentException">A chip is missing or the wrong size.</exception>
-    internal static Ti99PcodeCard LoadPcodeCard(string? directory)
+    /// <exception cref="ArgumentException">
+    ///  A chip is the wrong size, or missing with another there or no build to take its place.
+    /// </exception>
+    internal static Ti99PcodeCard LoadPcodeCard(string? directory, bool build, string? sources = null)
     {
         const string Needed = $"MAME's {PcodeSet} set";
         if (directory is null)
         {
-            throw new ArgumentException(
-                $"The P-Code card needs {Needed}: set romDirectory to its folder, and roms to sdk if the console's set "
-                    + "isn't there too.");
+            return build
+                ? Ti99SdkModules.BuildPcodeCard(sources)
+                : throw new ArgumentException($"The P-Code card needs {Needed}: set romDirectory to its folder.");
         }
 
         string[] folders = [directory, Path.Join(directory, PcodeSet), Path.Join(directory, "ti99_4a")];
+        if (build && !s_pcodeChips.Any(chip => folders.Any(folder => File.Exists(Path.Join(folder, chip.Name)))))
+        {
+            return Ti99SdkModules.BuildPcodeCard(sources);
+        }
+
         byte[][] chips = [.. s_pcodeChips.Select(Chip)];
         return new(chips[0], chips[1], chips[2..]);
 

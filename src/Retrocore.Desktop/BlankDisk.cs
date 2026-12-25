@@ -49,25 +49,32 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             "apple2" => ["dos33", "prodos", "pascal", "cpm-softcard"],
             "apple2gs" => ["prodos", "dos33", "pascal"],
             "apple3" => ["prodos", "pascal"],
-            "atari800" => info.Controller.Contains("1050", StringComparison.Ordinal) ? ["atari", "atari-enhanced"] : ["atari"],
+            "atari800" => info.Controller.Contains("1050", StringComparison.Ordinal)
+                ? ["atari", "atari-enhanced", "mydos", "mydos-enhanced"]
+                : ["atari", "mydos"],
             "atarist" => ["atarist", "atarist-360"],
             "bbc" => ["acorn"],
-            "coco" => ["rsdos"],
-            "dragon" => ["dragondos", "dragondos-360", "dragondos-720"],
+            "coco" => ["rsdos", "os9", "os9-180", "os9-360", "os9-720"],
+            "dragon" => ["dragondos", "dragondos-360", "dragondos-720", "os9-180", "os9-360", "os9-720"],
             // A 2040's DOS 1 writes only its own disks.
             "pet" => info.Description.Contains("2040", StringComparison.Ordinal) ? ["commodore-2040"] : ["commodore"],
             "vic20" or "c64" => ["commodore"],
             "c128" => ["commodore-1571", "commodore"],
             "adam" => ["adam"],
             "altair" => ["cpm-altair"],
-            "imsai" or "trs80-model2" => ["cpm-8inch"],
+            "imsai" => ["cpm-8inch"],
+            "trs80-model2" => ["trsdos-model2", "trsdos-model2-12", "cpm-8inch"],
             "kaypro2" => [info.Sides == 2 ? "cpm-kaypro4" : "cpm-kaypro2"],
             "ti99-4a" => ["ti99", "ti99-double"],
             "trs80-model100" => ["tpdd", "tpdd2"],
 
             // LDOS's disks are double density, which a Model I reads only with a doubler.
-            "trs80-model1" => info.Controller.Contains("doubler", StringComparison.Ordinal) ? ["ldos"] : [],
-            "trs80-model3" => model is "4" or "4p" ? ["lsdos", "trsdos6", "ldos", "cpm-model4"] : ["ldos"],
+            "trs80-model1" => info.Controller.Contains("doubler", StringComparison.Ordinal) ? ["ldos", "ldos-360", "ldos-720"] : [],
+            "trs80-model3" when model is "4" or "4p" =>
+            [
+                "lsdos", "lsdos-360", "lsdos-720", "trsdos6", "trsdos6-360", "trsdos6-720", "ldos", "ldos-360", "ldos-720", "cpm-model4"
+            ],
+            "trs80-model3" => ["ldos", "ldos-360", "ldos-720"],
             _ => [],
         };
 
@@ -97,12 +104,14 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
         {
             NewImageKind kind = NewImage.Kinds.First(candidate => candidate.Id == id);
 
-            // Only a 140K ProDOS disk comes in the formats of a 5.25-inch one.
+            bool isWozSize = kilobytes is { } size && NewImage.IsWozSize(size);
+
+            // Only a 140K ProDOS disk comes in the formats of a 5.25-inch one, and a 3.5-inch one as a WOZ.
             string[] formats =
             [
                 .. kind.Extensions.Select(extension => extension.TrimStart('.'))
                     .Where(format => info.Formats.Contains(format) && info.SaveFormats.Contains(format))
-                    .Where(format => (kilobytes is null && !asksSize) || format is "po" or "2mg" or "hdv"),
+                    .Where(format => (kilobytes is null && !asksSize) || format is "po" or "2mg" or "hdv" || (format == "woz" && isWozSize)),
             ];
 
             if (formats.Length != 0) { disks.Add(new(kind, formats, kilobytes, asksSize)); }

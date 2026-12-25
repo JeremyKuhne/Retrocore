@@ -196,7 +196,9 @@ public class MediaCommandTests
         Run(1, "order", Write("order.dsk", MediaVolumeTests.Dos()), "maze", "1").Should().Contain("no order");
         Run(0, "rm", tape, "one");
         File.ReadAllBytes(tape).Should().Equal(two);
-        Run(1, "rm", tape, "two").Should().Contain("last file");
+        Run(0, "rm", tape, "two");
+        File.ReadAllBytes(tape).Should().OnlyContain(value => value == CocoTape.Leader, "it is a blank tape");
+        File.WriteAllBytes(tape, two);
 
         // A name is without its extension, and a Level II program's is one character.
         string list = Write("list.bas", "10 PRINT 1\n"u8.ToArray());

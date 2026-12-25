@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Media;
+using Retrocore.Media.Chd;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -21,7 +22,7 @@ internal static class ProFileMedia
 
     /// <summary>
     ///  Puts an image in a ProFile, in place of any there: a ProDOS-order image (<c>.po</c> or <c>.hdv</c>), its
-    ///  512-byte blocks in order with no header, or a 2MG of them, which the machine can write unless a 2MG locks it.
+    ///  512-byte blocks in order with no header, or a 2MG or CHD of them, which the machine can write unless a 2MG locks it.
     ///  Changes stay in memory until the host saves them. The image is read and checked before the one in the drive
     ///  comes out, so one that cannot be read leaves that one.
     /// </summary>
@@ -31,12 +32,35 @@ internal static class ProFileMedia
     internal static void Insert(ProFileDrive drive, string path)
     {
         path = Path.GetFullPath(path);
-        byte[] bytes = ReadImage(path);
-        MemoryBlockDevice image = MemoryBlockDevice.Load(bytes);
-        BlockImageCodec? codec = BlockImageCodec.ForImage(bytes, Path.GetExtension(path));
+        (MemoryBlockDevice image, BlockImageCodec? codec, byte[] bytes) = Read(path);
         drive.Eject();
         MediaActions.Register(image, path, codec, bytes);
-        drive.Insert(image, path, codec?.Format ?? "PO");
+        drive.Insert(image, path, codec?.Format ?? (ChdImage.IsChd(bytes) ? ChdImage.Name : "PO"));
+    }
+
+    /// <summary>
+    ///  Gets whether a file is one of these images, by its name.
+    /// </summary>
+    /// <param name="path">The file, which may be gone.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsBlockImage(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".po" or ".hdv" or ".2mg" or ".chd";
+
+    /// <summary>
+    ///  Reads a ProDOS-order image, bare, in a 2MG or in a CHD, of at most <see cref="MaximumBlocks"/> blocks.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <returns>The disk, the codec that saves it to its file, or null for a CHD, and the file's bytes.</returns>
+    /// <exception cref="InvalidDataException">The file is not a whole number of blocks, or holds too many.</exception>
+    internal static (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes) Read(string path)
+    {
+        byte[] bytes = ReadImage(path);
+        if (!ChdImage.IsChd(bytes))
+        {
+            return (MemoryBlockDevice.Load(bytes), BlockImageCodec.ForImage(bytes, Path.GetExtension(path)), bytes);
+        }
+
+        return (MemoryBlockDevice.Load(ChdImage.Read(bytes, MaximumBlocks)), null, bytes);
     }
 
     /// <summary>
@@ -46,7 +70,7 @@ internal static class ProFileMedia
     /// <param name="path">The image's path.</param>
     /// <returns>The file's bytes.</returns>
     /// <exception cref="InvalidDataException">The image holds more than <see cref="MaximumBlocks"/> blocks.</exception>
-    internal static byte[] ReadImage(string path)
+    private static byte[] ReadImage(string path)
     {
         const long MostData = MaximumBlocks * 512L;
         using (FileStream file = File.OpenRead(path))
@@ -55,16 +79,21 @@ internal static class ProFileMedia
             int read = file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
             bool twoImg = TwoImgContainer.IsTwoImg(header[..read]);
 
+            // A CHD's length says nothing of its disk's.
+            if (ChdImage.IsChd(header[..read])) { return File.ReadAllBytes(path); }
+
             // A 2MG's comment and creator data follow its blocks; a megabyte is far more than any writer puts there.
             if ((twoImg ? TwoImgContainer.DataLength(header) : file.Length) > MostData || file.Length > MostData + (1 << 20))
             {
-                throw new InvalidDataException(
-                    $"{Path.GetFileName(path)} is not a ProDOS-order block image: it must be 1 to {MaximumBlocks} whole 512-byte blocks.");
+                throw TooLong(path);
             }
         }
 
         return File.ReadAllBytes(path);
     }
+
+    private static InvalidDataException TooLong(string path) => new(
+        $"{Path.GetFileName(path)} is not a ProDOS-order block image: it must be 1 to {MaximumBlocks} whole 512-byte blocks.");
 
     /// <summary>
     ///  Reads the launch's <c>proFiles</c>: each card's slot and, optionally, its ProFile's image.

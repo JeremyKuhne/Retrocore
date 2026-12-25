@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using Touki;
 
@@ -21,8 +22,8 @@ namespace Retrocore.Debug.Language;
 /// </remarks>
 internal sealed partial class MediaImages : DisposableBase
 {
-    // As Retrocore Desktop's media window: the largest blank disk made is a Macintosh's of 256 MB.
-    private const long Longest = 256 * 1024 * 1024;
+    // As Retrocore Desktop's media window: the largest image made is an Alto's T-300 pack, of 276 MB.
+    private const long Longest = 288 * 1024 * 1024;
 
     private readonly Dictionary<string, OpenMediaImage> _open = [with(StringComparer.FromComparison(LaunchMedia.PathComparison))];
 
@@ -326,19 +327,22 @@ internal sealed partial class MediaImages : DisposableBase
         if (!file.Exists) { throw new FileNotFoundException($"{path} is not there."); }
         if (file.Length > Longest)
         {
-            throw new InvalidDataException($"{file.Name} is larger than the 256 MB opened here.");
+            throw new InvalidDataException($"{file.Name} is larger than the 288 MB opened here.");
         }
 
-        if (there is not null && there.Modified == file.LastWriteTimeUtc && there.Length == file.Length)
+        // A KryoFlux disk's tracks are a file each.
+        IReadOnlyList<FileInfo> files = KryoFluxImage.Files(path);
+        (DateTime modified, long length) = (files.Max(track => track.LastWriteTimeUtc), files.Sum(track => track.Length));
+        if (there is not null && there.Modified == modified && there.Length == length)
         {
             return there;
         }
 
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes = KryoFluxImage.ReadFile(path);
 
         // What was undone and can be made again is of the file as it was.
         if (edit is not null && !edit.IsOf(bytes)) { _edits.Remove(path); }
-        return _open[path] = new(path, file.LastWriteTimeUtc, file.Length, bytes, MediaRecognizer.Read(bytes, file.Extension));
+        return _open[path] = new(path, modified, length, bytes, MediaRecognizer.Read(bytes, file.Extension));
     }
 
     private static IMediaVolume Volume(OpenMediaImage image, JsonObject parameters)

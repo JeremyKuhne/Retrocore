@@ -41,8 +41,9 @@ internals. Its types are internal, visible to the two hosts, the tests and the p
   loaded at run time, as its [Native AOT guidance](https://docs.avaloniaui.net/docs/deployment/native-aot) asks. The
   controls are Avalonia's own, and AvaloniaEdit where the media window edits text.
 - **The screen** is a control that draws the machine's latest frame with Skia on the GPU: the frame's pixels are
-  copied into a bitmap the control owns, and drawn scaled, sharp (whole pixels) or fitted. Shaders for CRT and NTSC
-  effects can come later as Skia runtime effects. If pacing or latency falls short, the fallback is Avalonia's
+  copied into a bitmap the control owns, and drawn scaled, sharp (whole pixels), fitted, or in the shape a
+  period monitor gave it, with or without scan lines, which Skia runtime effects draw. Composite color, persistence and
+  a tube's mask and curve can come later the same way. If pacing or latency falls short, the fallback is Avalonia's
   `OpenGlControlBase`, which uses ANGLE over Direct3D on Windows.
 - **SDL3** for audio and game controllers, as the debug host already uses it; Avalonia owns the window.
 - **Native AOT** on win-x64, linux-x64 and osx-arm64. Windows is built and tested first; the others follow once the
@@ -147,8 +148,20 @@ closing or dragging it never moves or resizes the machine's picture.
   **Sharp keeps the picture's whole-pixel size independent of UI zoom. Fit always shows the complete picture**
   inside the actual space left by the activity bar and status bar, preserving its aspect ratio as the window or
   UI zoom changes. Sharp enforces a minimum window size for its first whole-pixel step; if the desktop cannot
-  accommodate that size, Sharp clips rather than using fractional scaling. The side pane overlays the picture,
-  so opening or resizing it does not change either mode's sizing. The pane keeps its width, scrolling when its
+  accommodate that size, Sharp clips rather than using fractional scaling. **Authentic** is the shape a monitor of
+  the machine's time gave the picture, as large as fits with each scan line a whole number of screen pixels tall, once
+  there is room for two, and dots even to within half a pixel. The shape comes from the dot clock
+  (`PictureShape`) for the 64, the 128's 40 columns and the Apple-1, II and III: a dot is 0.75 as wide as tall on an NTSC
+  64, 0.94 on a PAL one, and 0.86 for each of an Apple's 280. The other machines keep Fit's shape. A shader draws it
+  (`PictureDrawing`), or the CPU where Skia does not take the shader (`PictureScaler`). The choice is kept in the
+  settings, and `--scale` sets it.
+  **Effect** in the same panel draws the picture's scan lines, with any of the three (`PictureShaders`): the scale's own picture
+  darkened between lines, less so where it is bright, and nowhere spread, so text stays as crisp. Lines are brightened
+  by what the dark takes, as far as their color has room, so only bright colors look dimmer: white keeps about 89% of
+  its light. Two bright colors within about 12% of each other's light can so change places. It is off unless chosen,
+  for each kind of machine, needs two pixels to a line, and is left out where Skia does not take the shader;
+  `--scanlines` chooses it. How dark it gets is by eye, as no document gives it. The side pane overlays the picture,
+  so opening or resizing it does not change any mode's sizing. The pane keeps its width, scrolling when its
   zoomed contents need more.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as
   VS Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to

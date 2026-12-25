@@ -25,7 +25,11 @@ public class ScpImageTests
 {
     // The fixtures' ticks, of 125 ns: a resolution of 25 ns and 4 more ("Byte 0x0B").
     private const byte Resolution = 4;
-    private const int TickNanoseconds = 125;
+
+    /// <summary>
+    ///  The length of the images' ticks.
+    /// </summary>
+    internal const int TickNanoseconds = 125;
 
     private const byte FromIndex = 0x01;
     private const byte Fast = 0x04;
@@ -293,11 +297,18 @@ public class ScpImageTests
     public void RealCapturesMatchTheirSectorImages()
     {
         string folder = Path.Join(ExternalTestData.Root, "flux-disks");
-        string[] images = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.scp") : [];
-        if (images.Length == 0) { Assert.Inconclusive($"There are no .scp images in {folder}."); }
-        foreach (string image in images)
+        (string Image, string Other)[] pairs =
+        [
+            .. from image in Directory.Exists(folder) ? Directory.GetFiles(folder, "*.scp") : []
+               from extension in (string[])[".imd", ".dmk", ".st"]
+               let other = Path.ChangeExtension(image, extension)
+               where File.Exists(other)
+               select (image, other)
+        ];
+
+        if (pairs.Length == 0) { Assert.Inconclusive($"There are no .scp images with sector images in {folder}."); }
+        foreach ((string image, string other) in pairs)
         {
-            string other = Directory.GetFiles(folder, Path.ChangeExtension(Path.GetFileName(image), ".*")).First(file => file != image);
             byte[] bytes = File.ReadAllBytes(other);
             FloppyDisk expected = Path.GetExtension(other) switch
             {
@@ -335,8 +346,16 @@ public class ScpImageTests
             revolutions,
             [.. tracks.Select(track => (track.Entry, Enumerable.Repeat(Intervals(track.Track.Cells, track.Track.Ticks, 1), revolutions).ToArray()))]);
 
-    // An image as the specification lays it out: the header, the table of offsets, each track and its revolutions' times.
-    private static byte[] Image(
+    /// <summary>
+    ///  Makes an image as the specification lays it out: the header, the table of offsets, each track and its revolutions' times.
+    /// </summary>
+    /// <param name="flags">The header's flags.</param>
+    /// <param name="heads">0 for both sides, or 1 for side 0 alone.</param>
+    /// <param name="diskType">The disk's type.</param>
+    /// <param name="revolutions">The revolutions of each track.</param>
+    /// <param name="tracks">Each track's place in the table, and its revolutions' intervals.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Image(
         byte flags,
         byte heads,
         byte diskType,

@@ -88,7 +88,7 @@ public class CocoWaveVolumeTests
         Names(tape).Should().Equal("GAME");
         tape.Read("GAME").Should().Equal(code);
         tape.Problems.Should().BeEmpty();
-        FluentActions.Invoking(() => tape.Delete("GAME")).Should().Throw<IOException>();
+        Open(tape.Delete("GAME")).List().Should().BeEmpty();
         FluentActions.Invoking(() => tape.Rename("GAME", "2BAD")).Should().Throw<ArgumentException>();
     }
 

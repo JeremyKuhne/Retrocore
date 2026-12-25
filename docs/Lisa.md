@@ -52,7 +52,7 @@ the debug host is used, or the folder `sdkRoms` names, such as the repository's 
 
 | Option | What it does |
 | --- | --- |
-| `disks` | The floppy disk: a DiskCopy 4.2 image of a 400K disk (TOSEC's `.image` files), or of an 800K disk in the 800K drive. |
+| `disks` | The floppy disk: a DiskCopy 4.2 image of a 400K disk (TOSEC's `.image` files), or of an 800K disk in the 800K drive; or a [flux capture](DiskImages.md#flux-captures), which is only read, and has to read whole. |
 | `floppyDrive` | `400K` (the default) or `800K`: the Lisa 2's single-sided drive, or the double-sided drive of Sun Remarketing's 800K upgrade with its floppy disk controller ROM, 341-8003-B, which MAME has no set for (the plans repository keeps a dump in `lisa-roms/extract/sun800k`). MacWorks Plus reads 800K Macintosh disks, such as System 6's, in it; the boot ROM still boots only from 400K disks, so MacWorks Plus boots from its 400K disk first. |
 | `profile` | The ProFile's disk: raw 532-byte blocks (each block's 20 tag bytes, then its 512 data bytes, in block order) or a DiskCopy 4.2 image with 20-byte tags. |
 | `profileSize` | A blank ProFile: `none` (the default), `5MB` or `10MB` (Apple's drives, 9,728 and 19,456 blocks), or another whole number of megabytes up to `64MB`, at 2,048 blocks a megabyte. The blank limit keeps creation within the image codecs' in-memory budget; existing ProFile images can be larger. Without `profile` the blank drive is in memory, to keep with Save As; with a `profile` file that isn't there yet, it is written there first, raw for a `.image` and DiskCopy for a `.dc42`. An existing `profile` image keeps its own size. |
@@ -87,6 +87,10 @@ the new file's name instead: raw blocks to a `.image`, and a DiskCopy image to a
 image the disk came from, or `-not a Macintosh disk-` for one that came from raw blocks. A changed disk is kept across a
 crash as other machines' disks are. When a program ejects the floppy disk with the controller's eject command, a changed
 disk is kept, as `ejected`, until a `save`, `insertAgain` or `discard` names it (see [Devices](Devices.md)).
+
+Outside the machine, [`retrocore media`](DiskImages.md) makes an empty ProFile (`blank-profile`), converts one between the
+two kinds of image, and reads and writes its blocks with their tags. It also lists, copies, changes, checks and recovers
+the files of the Office System's and Workshop's floppies and ProFiles, and makes new ones (`lisa`, `lisa-hd`).
 
 **New Blank Image...** on the Lisa's ProFile or floppy row in **Drives** creates and inserts a blank image, whether the
 machine is on or off. If it is off, the image is in the drive on the next start. For the ProFile, pick 5 MB, 10 MB,
@@ -202,5 +206,8 @@ No software seen needs these:
   both sides of MacWorks Plus's 800K installer disk.
 - **The ProFile.** `LisaProFileTests` follow the boot ROM driver's handshakes and boot from the drive. A whole install
   of the Office System from its five floppies, and its start to the desktop, were run by hand.
+- **Disk files.** `LisaWorkshopTests` starts the Workshop 3.0 from a ProFile that Retrocore added a file to. Its File
+  Manager repairs a floppy that Retrocore made, copies files on it and to the ProFile, and deletes some, and the floppy
+  is whole after it.
 - **MacWorks.** MacWorks XL 3.0 and the 1984 MacWorks start the Finder (`MacWorksStartsTheFinder`), and MacWorks Plus
   1.1h starts System 6's from the 800K drive (`MacWorksPlusStartsTheFinderFromAn800KDisk`).

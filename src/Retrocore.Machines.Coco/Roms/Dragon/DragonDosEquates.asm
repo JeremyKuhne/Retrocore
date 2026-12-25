@@ -249,6 +249,11 @@ IOMODE = $F5
 ;; See: <DOSIRQ>
 DSKBSY = $F6
 
+.if SUPERDOS
+;; The sector <DSKCON> gave the controller, which it checks before each try.
+SECWNT = $F8
+.endif
+
 ; ----------------------------------------------------------------------------------------------------------------
 ; The RAM from $0600
 ; ----------------------------------------------------------------------------------------------------------------
@@ -271,10 +276,12 @@ REDCNT = $0604
 ;; See: <DOSIRQ>, <SELDRV>
 MOTCNT = $0605
 
-;; 2 for the disk's second side, which goes in a controller's command, else 0.
+;; 2 for the disk's second side, which goes in a controller's command, else 0. SuperDOS leaves it 0, as Tandy's
+;; controller has the side in <DSKREG>.
 SIDSEL = $0606
 
-;; What <DSKREG> is to have, but for write precompensation, which <PRECMP> adds without keeping it here.
+;; What <DSKREG> is to have, but for write precompensation, which <PRECMP> adds without keeping it here, and in SuperDOS
+;; bit 7, which halts the processor in an operation.
 DRGRAM = $0607
 
 ;; Nonzero when what is written is read back to check it, which VERIFY ON sets.
@@ -389,7 +396,8 @@ CREFCB = $0678
 ;; The new file's extension, while <CREFIL> uses <NAMEXT> for BAK, three bytes.
 CREEXT = $067A
 
-;; The number of the file control block <CREFIL> was given.
+;; The number of the file control block <CREFIL> was given. In SuperDOS also nonzero while <FNDDIR> has the first
+;; entry to leave.
 CRENUM = $067D
 
 ;; <FNDDIR>'s count of entries, or whether FREAD has a FROM.
@@ -443,7 +451,8 @@ SECBUF = $0800
 ;; See: <BOOT>
 BOOTAD = $2600
 
-;; A second ROM in the cartridge: if it starts with "EI", DragonDOS jumps past that when it has started.
+;; A second ROM in the cartridge: if it starts with "EI", DragonDOS jumps past that when it has started. SuperDOS
+;; does not look for one.
 ;; See: <DKINIT>
 ROMEXT = $E000
 
@@ -451,6 +460,22 @@ ROMEXT = $E000
 ; The disk controller
 ; ----------------------------------------------------------------------------------------------------------------
 
+.if SUPERDOS
+;; The WD1793 controller's command register when written, and its status register when read.
+;;
+;; Its track register follows at +1, its sector register at +2 and its data register at +3. DRQ, which asks for
+;; each byte, lets the processor go on when <DSKREG> has it halted; INTRQ, which ends an operation, raises NMI when
+;; <DSKREG> lets it.
+FDCREG = $FF48
+
+;; The drive control latch of Tandy's controller, which can only be written.
+;;
+;; Bits 0, 1 and 2 select drives 1, 2 and 3, bit 3 turns the motors on, bit 4 sets write precompensation, bit 5 selects
+;; double density and lets INTRQ raise NMI, bit 6 selects the drive's second side, where Tandy's Disk BASIC selects its
+;; last drive, and bit 7 halts the processor until the controller asks for a byte or ends the operation.
+;; See: <DRGRAM>, <DRVBIT>
+DSKREG = $FF40
+.else
 ;; The WD2797 controller's command register when written, and its status register when read.
 ;;
 ;; Its track register follows at +1, its sector register at +2 and its data register at +3. DRQ, which asks for
@@ -464,6 +489,7 @@ FDCREG = $FF40
 ;; density, bit 4 sets write precompensation, and bit 5 lets INTRQ raise NMI.
 ;; See: <DRGRAM>
 DSKREG = $FF48
+.endif
 
 ;; The direct page while a sector moves, which reaches the PIAs and the controller.
 FDCDP = $FF

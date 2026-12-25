@@ -3,12 +3,15 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Media.Chd;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Media;
 
 /// <summary>
 ///  Reads Disk II images into disks, and gives the codec that writes each format: WOZ, and 16-sector images in DOS's
-///  or ProDOS's sector order. A 13-sector <c>.d13</c> image and a <c>.nib</c> are read only.
+///  or ProDOS's sector order. A 13-sector <c>.d13</c> image, a <c>.nib</c> and a flux image
+///  (<see cref="AppleFlux"/>) are read only.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -41,7 +44,22 @@ public static class DiskIIImage
     /// <exception cref="InvalidDataException">The image is not a disk of its format.</exception>
     public static LoadedDisk Load(ReadOnlySpan<byte> image, string extension, bool writable = false)
     {
+        // Its length can be that of a disk's sectors.
+        if (ChdImage.IsChd(image))
+        {
+            throw new InvalidDataException("A CHD is of a hard disk, which this drive has no place for.");
+        }
+
         string format = Normalize(extension);
+        if (format != "WOZ" && FluxImage.Find(image, extension) is { } flux)
+        {
+            WozDisk captured = AppleFlux.Read(image.ToArray(), flux).DiskII
+                ?? throw new InvalidDataException($"No Apple II disk's sectors read from the {flux} image.");
+
+            captured.IsWriteProtected |= !writable;
+            return new(captured, Codec: null, flux);
+        }
+
         switch (format)
         {
             case "WOZ":
@@ -56,7 +74,7 @@ public static class DiskIIImage
                 nibbles.IsWriteProtected = !writable;
                 return new(nibbles, Codec: null, format);
             default:
-                bool proDosOrder = format is "PO" or "HDV" || (format == "DSK" && IsProDosOrder(image));
+                bool proDosOrder = format is "PO" or "HDV" || (format is "DSK" or "RAW" && IsProDosOrder(image));
                 WozDisk disk = SectorDiskConverter.Convert(image, proDosOrder);
                 disk.IsWriteProtected = !writable;
                 return new(disk, new SectorImageCodec(format, proDosOrder), format);

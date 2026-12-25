@@ -22,18 +22,18 @@ internal static class FloppyMedia
     /// <param name="drive">The drive.</param>
     /// <param name="path">The image's path.</param>
     /// <param name="family">
-    ///  Whose drive it is. Each reads the flux formats (<see cref="FluxImage"/>); a TRS-80's also reads JV1, JV3, DMK, IMD and Teledisk, a Color Computer's or a Dragon's JVC,
-    ///  VDK and DMK, a Kaypro's and an Adam's raw images, IMD and DMK, a TI-99/4A's sector dumps and DMK, and an Atari
-    ///  ST's ST, MSA, STX, IMD and DMK.
+    ///  Whose drive it is. Each reads HFE and the flux formats (<see cref="FluxImage"/>); a TRS-80's also reads JV1, JV3,
+    ///  DMK, IMD and Teledisk, a Color Computer's or a Dragon's JVC, VDK and DMK, a Kaypro's and an Adam's raw images, IMD
+    ///  and DMK, a TI-99/4A's sector dumps and DMK, and an Atari ST's ST, MSA, STX, IPF, IMD and DMK.
     /// </param>
     internal static void Insert(FloppyDrive drive, string path, FloppyFamily family)
     {
         string full = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(full);
+        byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
         string extension = Path.GetExtension(full);
         (FloppyDisk disk, string format) = FluxImage.Read(bytes, extension) ?? Sectors();
         drive.Eject();
-        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), bytes);
+        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), own);
         drive.Insert(disk, full, format);
 
         (FloppyDisk, string) Sectors() => family switch
@@ -56,11 +56,11 @@ internal static class FloppyMedia
     internal static void Insert(ImsaiFloppyDrive drive, string path)
     {
         string full = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(full);
+        byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
         string extension = Path.GetExtension(full);
         (FloppyDisk disk, string format) = FluxImage.Read(bytes, extension) ?? Trs80DiskImage.ReadIbm3740(bytes, extension);
         drive.Eject();
-        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), bytes);
+        MediaActions.Register(disk, full, FloppyImageCodec.ForImage(format, bytes), own);
         drive.Insert(disk, full, format);
     }
 }

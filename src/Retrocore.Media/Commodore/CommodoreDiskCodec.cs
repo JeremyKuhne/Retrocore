@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Floppy;
+
 namespace Retrocore.Media.Commodore;
 
 /// <summary>
@@ -38,6 +40,35 @@ public sealed class CommodoreDiskCodec(string format = "G64") : IImageCodec
         if (D67Format.IsD67(image)) { return (D67Format.Read(image), new("D67")); }
         if (D71Format.IsD71(image)) { return (D71Format.Read(image), new("D71")); }
         throw new InvalidDataException("The file is neither a G64 or G71 image nor a D64, D67 or D71 image's size.");
+    }
+
+    /// <summary>
+    ///  Reads a disk image as <see cref="Load"/> does, or a NIB or NBZ image of a 1541's disk or flux captures of one, which are
+    ///  only read.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <returns>
+    ///  The disk, the codec that writes it back, or null for a format that is only read, and the format as the drives
+    ///  show it.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The file is none of them, or is damaged.</exception>
+    public static (CommodoreDisk Disk, CommodoreDiskCodec? Codec, string Format) LoadAny(ReadOnlySpan<byte> image)
+    {
+        if (NibFormat.FormatOf(image) is { } packed)
+        {
+            return (NibFormat.Read(image, out _), Codec: null, packed == NbzFormat.Name ? "NBZ" : "NIB");
+        }
+
+        if (FluxImage.Find(image) is { } flux && flux != HfeFormat.Name)
+        {
+            CommodoreDisk captured = CommodoreFlux.Read(image.ToArray(), flux)
+                ?? throw new InvalidDataException($"The {flux} image is not of a Commodore disk: no sectors of one read from its tracks.");
+
+            return (captured, Codec: null, flux);
+        }
+
+        (CommodoreDisk disk, CommodoreDiskCodec codec) = Load(image);
+        return (disk, codec, codec.Format);
     }
 
     /// <inheritdoc/>

@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Commodore;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -83,7 +84,7 @@ internal sealed partial class PetDebugTarget
     /// <remarks>
     ///  <para>
     ///   <c>diskUnits</c> lists the units' device numbers, 8-15, and <c>diskModel</c> says what they are, 4040 (the
-    ///   default) or 2040; <c>disks</c> lists images (<c>.d64</c>, <c>.d67</c> or <c>.g64</c>) for unit 8's drive 0,
+    ///   default) or 2040; <c>disks</c> lists images (<c>.d64</c>, <c>.d67</c>, <c>.g64</c> or flux) for unit 8's drive 0,
     ///   its drive 1, then the next unit's, a null leaving a drive empty. Disks without units connect as many units,
     ///   from 8, as they need. With neither, a BASIC 4 PET gets one unit as 8 when it has ROMs for it, and an empty
     ///   <c>diskUnits</c> leaves it out. The ROMs are MAME's <c>c4040</c> or <c>c2040</c> set, in
@@ -278,23 +279,27 @@ internal sealed partial class PetDebugTarget
         return problems;
     }
 
-    // Puts a disk in a drive, a G64, D64 or D67 image, which saves back to its file. The image is read before the disk in
-    // the drive comes out, so a file that cannot be read, or is a format the drive does not take (a 1571's D71 or
-    // G71), leaves it in.
-    private static void Insert(CommodoreFloppyDrive drive, string path)
+    /// <summary>
+    ///  Puts a disk in a drive, a G64, D64 or D67 image, which saves back to its file, or flux captures, which save only as
+    ///  another. The image is read before the disk in the drive comes out, so a file that cannot be read, or is a format
+    ///  the drive does not take (a 1571's D71 or G71), leaves it in.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <param name="path">The image's path.</param>
+    internal static void Insert(CommodoreFloppyDrive drive, string path)
     {
         string full = Path.GetFullPath(path);
-        byte[] bytes = File.ReadAllBytes(full);
-        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(bytes);
-        if (!drive.Info.Formats.Contains(codec.Format, StringComparer.OrdinalIgnoreCase))
+        byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
+        (CommodoreDisk disk, CommodoreDiskCodec? codec, string read) = CommodoreDiskCodec.LoadAny(bytes);
+        if (!drive.Takes(read))
         {
             string formats = string.Join(" or ", drive.Info.Formats.Select(format => "." + format));
-            throw new ArgumentException($"{drive.Info.Name} takes {formats} images, not .{codec.Format.ToLowerInvariant()}.");
+            throw new ArgumentException($"{drive.Info.Name} takes {formats} images, not .{read.ToLowerInvariant()}.");
         }
 
         drive.Eject();
-        drive.Insert(disk, full, codec.Format);
-        MediaActions.Register(disk, full, codec, bytes);
+        drive.Insert(disk, full, read);
+        MediaActions.Register(disk, full, codec, own);
     }
 
     // A drive's actions: insert, eject and writeProtect; saving is the session's.

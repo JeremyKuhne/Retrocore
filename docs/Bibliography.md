@@ -31,6 +31,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | TIDISKFN | Functional Specification for the 99/4 Disk Peripheral, version 3.0 | 1983 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/> |
 | TIRS232 | TI-99/4 Home Computer EIA RS232C Peripheral General Software Interface and Operational Specification, version 2.0 | 1983 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/> |
 | TIRS232D | TI-99/4 Home Computer EIA RS232C Peripheral Detailed Software Functional Specification, version 2.0 | 1983 | Texas Instruments | <https://archive.org/details/rs-232-detailed-specs> |
+| TIPCODE82 | P-Code Card (PHP1270) | 1982 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Texas%20Instruments/PHP1270%20P-Code%20Card/> |
+| PSYSIA83 | p-System Internal Architecture Reference Manual | 1983 | SofTech Microsystems | <https://ftp.whtech.com/datasheets%20and%20manuals/SofTech%20Microsystems/Internal%20Architecture.pdf> |
 | CC9900 | 9900 Disk Controller Card reference manual | | CorComp | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/CorComp/corcomp%20floppy%20controller%20manual.pdf> |
 | MYDDCC1 | Disk Memory System manual, model DDCC-1 | | Myarc | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Myarc/myarc%20floppy%20disk%20card%20manual.pdf> |
 | MYHFDC | Hard and Floppy Disk Controller manual, 4th edition | | Myarc | <https://ftp.whtech.com/datasheets%20and%20manuals/Hardware/Myarc/MYARC%20HFDC%20Manual%204th%20edition.pdf> |
@@ -44,10 +46,13 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | COMPENDIUM92 | The Atari Compendium | 1992 | Scott Sanders | <https://archive.org/details/Atari_Compendium_-_Scott_Sanders> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
 | LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
+| LOSRM | Operating System Reference Manual for the Lisa (Workshop beta) | undated | Apple Computer | <https://archive.org/details/bitsavers_applelisawgSystemReferenceManualForTheLISA_6576312> |
+| LOSRN30 | Release 3.0 Notes for the Operating System Reference Manual for the Lisa | undated | Apple Computer | <https://archive.org/details/bitsavers_applelisaw0NotesfortheOperatingSystemReferenceManu_225649> |
 | INSIDEMAC2 | Inside Macintosh, Volume II | 1984 | Apple Computer | <https://bitsavers.trailing-edge.com/pdf/apple/mac/> |
 | INSIDEMAC3 | Inside Macintosh, Volume III | 1985 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_III_1985.pdf> |
 | INSIDEMAC4 | Inside Macintosh, Volume IV | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_IV_1986.pdf> |
 | INSIDEMAC5 | Inside Macintosh, Volume V | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_V_1986.pdf> |
+| IMDEVICES | Inside Macintosh: Devices | 1994 | Apple Computer | <https://developer.apple.com/library/archive/documentation/mac/pdf/Devices/> |
 | MACDCD | Rigid Disk Interface Spec (the Hard Disk 20's, version 1.2a) | 1985 | Apple Computer | <https://bitsavers.trailing-edge.com/pdf/apple/disk/hd20/> |
 | MACTN86 | Macintosh Technical Notes, 1986 collection | 1986 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
 | MACTN87 | Macintosh Technical Notes, 1987 collection | 1987 | Apple Computer | <https://archive.org/details/macintosh-technical-notes-1987> |
@@ -117,6 +122,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | IMSCPM | BOOT.ASM and BIOS.ASM, IMSAI's source of CP/M 1.31's loader and BIOS, of December 1976, on its system disk and in its *CP/M System Alteration Guide* | 1976 | IMSAI | <https://github.com/udo-munk/z80pack/tree/91fd28eb> |
 | VIOFM77 | VIOFM1.ASM, IMSAI's source of the VIO-C's firmware, SMP/80.0 of June 1, 1977 | 1977 | IMSAI | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-Imsai/40-Imsai%20Software/VIO-C/D2/> |
 | VIOD77 | IMSAI VDP-80 manual, section III: the VIO-D, with the VIO Rev. 1's schematic of June 1977 and the character set in appendix 1 | 1977 | IMSAI | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-Imsai/10-Imsai%20S100%20Boards/Imsai%20VIO-D%20Video/> |
+| ADOS86 | ADOS: An Enhanced, EPROM-able Disk Basic | about 1986 | SpectroSystems | <https://colorcomputerarchive.com/repo/Documents/Manuals/Operating%20Systems/ADOS%20(SpectroSystems).pdf> |
 | UNKN | Unclear where this originated: a name no listed document gives | | | |
 
 ## How the Apple Pascal documents were checked

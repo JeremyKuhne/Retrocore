@@ -245,12 +245,12 @@ The references, downloaded on 2026-12-05 and not committed:
 The disk controller cartridge (`CocoDiskController`) holds Disk Extended Color BASIC 1.0 or 1.1 in its ROM, a WD1793 and
 four drives. `$FF40` selects the drive, side, motor and density, and lets the WD1793's INTRQ drive NMI and its DRQ
 release HALT, which Disk BASIC uses to move each sector's bytes. Disks are JVC images (`.dsk`, `.jvc`): 35 tracks of 18
-256-byte sectors, with an optional header for other geometries; the Dragon's `.vdk` images; or DMK images (`.dmk`, or a
-`.dsk` whose DMK header gives its length); or A2R and SCP flux captures, which are only read. A headerless image of an
-OS-9 disk has the two sides its identification sector gives ([OS-9](#os-9)). A changed disk saves to its image, keeping
-a JVC's header, or as `.dsk`, `.vdk`, `.jvc` or `.dmk` ([Devices.md](Devices.md#the-debug-protocol)). The implementation
-is shared with the TRS-80's code, but the CoCo always uses the 179x command model, not the Model I's single-density
-FD1771.
+256-byte sectors, with an optional header for other geometries; the Dragon's `.vdk` images;
+[HFE](DiskImages.md#hfe-images) images; or DMK images (`.dmk`, or a `.dsk` whose DMK header gives its length); or [flux
+captures](DiskImages.md#flux-captures), which are only read. A headerless image of an OS-9 disk has the two sides its
+identification sector gives ([OS-9](#os-9)). A changed disk saves to its image, keeping a JVC's header, or as `.dsk`,
+`.vdk`, `.jvc`, `.dmk` or `.hfe` ([Devices.md](Devices.md#the-debug-protocol)). The implementation is shared with the
+TRS-80's code, but the CoCo always uses the 179x command model, not the Model I's single-density FD1771.
 
 The [26-3022 service manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Color%20Computer%20Disk%20Interface%20Service%20Manual%20(Cat.%2026-3022)%20(Tandy).pdf)
 specifies a WD1793 clocked at 1 MHz. Control bit 5 selects FM when clear and MFM when set (the chip's DDEN input
@@ -282,10 +282,10 @@ it loads the boot from track 34. Either processor runs them. OS-9 reads the keyb
 disk transfers mask, so keys typed during one are lost; wait for the prompt.
 
 OS-9 disks may have 40 or 80 tracks and two sides, and their images usually have no header. Some archives name them
-`.os9`; rename one to `.dsk` for a file picker to offer it. The disk's first sector, the identification sector the *OS-9
-Technical Reference* describes, gives the disk's sectors (`DD.TOT`), sides (bit 0 of `DD.FMT`) and sectors per track
-(`DD.SPT`). A headerless image is read with two sides when they are two sides of 18 sectors and the whole file, and
-saves back without a header.
+`.os9`; rename one to `.dsk` for a drive's file picker to offer it. The disk's first sector, the identification sector
+the *OS-9 Technical Reference* describes, gives the disk's sectors (`DD.TOT`), sides (bit 0 of `DD.FMT`) and sectors per
+track (`DD.SPT`). A headerless image is read with two sides when they are two sides of 18 sectors and the whole file, and
+saves back without a header. The [media commands and window](DiskImages.md) make OS-9 disks and change their files.
 
 [`CocoOs9Tests`](../tests/Retrocore.Tests/CocoOs9Tests.cs) boots Level One 2.00.00, Level Two 2.00.01 and
 Multi-Vue's disk, and lists, writes, formats and opens a window; it needs the disks. The screens of Level One's
@@ -384,6 +384,12 @@ Tandy's addresses, apart from their messages and a few patches. Their BASIC debu
 What two-color graphics show on a PAL-M set is not known, so `artifacts` is `none` by default on the Brazilian machines;
 `blue-red` or `red-blue` gives them NTSC's. The Color 64's manual does not name its standard, which is taken to be PAL-M.
 
+**The CD-6809's Disk BASIC** is ADOS as A. J. Flexser made it in 1984, from Disk BASIC 1.0, with Codimex's messages. Its
+disks have 40 tracks, so 78 granules, `VERIFY` starts on, every drive steps at the slowest rate and the printer runs at 9600
+baud. Random files still stop at 612 sectors, a 35-track disk's. In direct mode a slash edits the last line again, the down
+arrow held with a letter types a command, which `Ados.asm` lists as they are not the ones in SpectroSystems' manual, and a
+file's name may be in small letters.
+
 **The Micro-SEP 1600's Spanish BASIC** is a third ROM, at `$F000-$FEFF`, whose place a cartridge's ROM does not get. Extended
 BASIC's start-up jumps to it, and it puts Spanish words in place of BASIC's for the same tokens (`DESDE` for `FOR`, `IMPRIM`
 for `PRINT`, `CORRER` for `RUN`), adds `MIENTRAS`, `REPETIR`, `MFIN`, `HASTA`, `HACER`, `REL`, `CJUNTAR`, `EVAL` and
@@ -398,16 +404,16 @@ character under it. On a graphics page, printing `CHR$(27)` draws the text after
 They run on MAME's `cp400`, `mx1600`, `lzcolor64`, `cd6809`, `ms1600` and `msm3` sets, with `cp450_fdc` and `cd6809_fdc` for
 the disk controllers, from `romDirectory`, `RETROCORE_COCO_CLONE_ROMS` or the cache's `coco-clone-roms/extract`, each set in
 the folder itself or one of its name. Without them the SDK's sources build their BASIC, by the launch's
-`roms` as for the Color Computers. They build the CP 450's Disk BASIC too. Codimex's has no source: without its dump Tandy's
-runs in its place. `diskBasic` picks Tandy's for either. The SDK's projects build machine-language programs for them, `bare`.
+`roms` as for the Color Computers, and the CP 450's and Codimex's Disk BASIC. `diskBasic` picks Tandy's for either. The SDK's projects build machine-language programs for them, `bare`.
 
 ## ROMs
 
 Every ROM the three Color Computers run is an SDK source, maintained by hand and byte-identical to the ROM. So are the
-clones', but for Codimex's Disk BASIC: they are
+clones': they are
 [conditions](../src/Retrocore.Machines.Coco/Roms/CloneEquates.asm) in the same sources, and
 [`SpanishBasic.asm`](../src/Retrocore.Machines.Coco/Roms/SpanishBasic.asm) for the Micro-SEP 1600's third ROM and
-[`Cp450.asm`](../src/Retrocore.Machines.Coco/Roms/Cp450.asm) for what the CP 450 adds. The
+[`Cp450.asm`](../src/Retrocore.Machines.Coco/Roms/Cp450.asm) and [`Ados.asm`](../src/Retrocore.Machines.Coco/Roms/Ados.asm)
+for what the CP 450's and the CD-6809's Disk BASIC add. The
 versions are Color BASIC 1.0 to 1.3,
 Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, the CoCo 3's 32 KB ROM, and the RS-232 Pak's
 4 KB terminal ROM, [`ColorBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm),
@@ -491,7 +497,7 @@ The options are:
 - `cartridge` and `autostart`: a `.ccc` or `.rom` ROM pack image; Start Machine offers both, and `autostart` defaults
   to true. It is fitted at launch; live hot-swap is not implemented here;
 - `diskController` (on by default when a non-null disk path is given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
-  dumps, built from the source) and `disks`, JVC, VDK, DMK, A2R or SCP images for drives 0-3;
+  dumps, built from the source) and `disks`, JVC, VDK, DMK or HFE images or flux captures for drives 0-3;
 - `multiPak`: the [Multi-Pak](#the-cartridge-port-and-the-multi-pak), `{ "slots": [...], "switch": 1-4 }`, in place of
   `cartridge`, `diskController` and `rs232Pak`. Each of `slots`, slot 1 (the front) to 4, is `null` (empty),
   `"diskController"`, `"rs232Pak"`, or a ROM pack: its path, or `{ "path": ..., "autostart": false }` (`autostart` is
@@ -502,6 +508,8 @@ The options are:
   in slot 3 and the disk controller in slot 4, with the switch on the ROM pack's slot, or else the disk controller's
   (beside a ROM pack, the controller's registers answer once software gives its slot SCS);
 - `cassette`, a `.cas` tape or a `.wav` recording, and `fastCassette` (on by default);
+- `controllerType`, on the Color Computers: `joystick` (the default), or `koalaPad` for Radio Shack's TRS-80 Touch Pad, a
+  [KoalaPad](KoalaPad.md), as the right joystick, which the pointer over the picture touches;
 - `sound`: `speaker` (the default) or `off`;
 - `speed`: `1` (the default) runs at real machine speed (0.895 or 1.79 MHz as the guest selects), `2`, `4` or `8` that many times as fast, and `"max"` as fast as
   possible.

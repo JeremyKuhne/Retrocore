@@ -138,8 +138,8 @@ public sealed class CocoDiskController : CocoDiskPak
         Description = "5¼-inch floppy drive",
         FloppySize = FloppySize.Inch525,
         Controller = "WD1793 in the disk controller cartridge",
-        Formats = ["dsk", "jvc", "vdk", "dmk", "a2r", "scp"],
-        SaveFormats = ["dsk", "jvc", "vdk", "dmk"],
+        Formats = ["dsk", "jvc", "vdk", "dmk", "hfe", "a2r", "scp", "raw"],
+        SaveFormats = ["dsk", "jvc", "vdk", "dmk", "hfe"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = 40,
 

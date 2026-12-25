@@ -5,6 +5,7 @@
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Machines.Commodore;
 
@@ -31,7 +32,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="unit">The unit's device number, 8-15.</param>
     /// <param name="drive">0 or 1.</param>
     /// <param name="model">
-    ///  The unit's name, <c>2040</c> or <c>4040</c>; both take D64, D67 and G64, but a 2040 saves as D67 sectors
+    ///  The unit's name, <c>2040</c> or <c>4040</c>; both take D64, D67, G64 and flux captures, but a 2040 saves as D67 sectors
     ///  and a 4040 as D64.
     /// </param>
     internal CommodoreFloppyDrive(int unit, int drive, string model)
@@ -43,9 +44,17 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
             $"The {model}'s 6504 and its GCR read/write logic, on the IEEE-488 bus as device {unit}",
             model == "2040" ? ["g64", "d67"] : ["g64", "d64"],
             drive,
-            ["d64", "d67", "g64"])
+            ["d64", "d67", "g64", "a2r", "scp", "raw"])
     {
     }
+
+    /// <summary>
+    ///  Gets whether the drive takes images of a format.
+    /// </summary>
+    /// <param name="format">The format's name, which is its extension in capitals but for a KryoFlux's streams.</param>
+    /// <returns>Whether it does.</returns>
+    public bool Takes(string format) =>
+        Info.Formats.Contains(format == KryoFluxImage.Name ? "raw" : format, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///  Builds a mechanism.
@@ -57,7 +66,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="controller">What drives it.</param>
     /// <param name="saveFormats">The formats its disks save as, the lossless one first.</param>
     /// <param name="drive">Its number in its unit, 0 for a single drive.</param>
-    /// <param name="formats">The formats it takes, D64 and G64 for a serial drive unless given.</param>
+    /// <param name="formats">The formats it takes, those of a 1541 unless given.</param>
     /// <param name="sides">Its heads: 1, or 2 for a 1571's.</param>
     internal CommodoreFloppyDrive(
         string id,
@@ -79,7 +88,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
             Description = description,
             FloppySize = FloppySize.Inch525,
             Controller = controller,
-            Formats = formats ?? ["d64", "g64"],
+            Formats = formats ?? ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"],
             SaveFormats = saveFormats,
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 35,

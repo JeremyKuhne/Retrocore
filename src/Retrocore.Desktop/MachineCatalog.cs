@@ -21,6 +21,29 @@ internal static class MachineCatalog
         new("8 KB", 8, "The smallest RAM size"),
     ], 32);
 
+    // The KoalaPad, for the machines Koala and Radio Shack sold one for. These come before the choices that use them.
+    private static readonly ChoiceValue s_koalaPad = new("KoalaPad", "koalaPad",
+        "The pointer over the picture is the pad's stylus, and the left and right mouse buttons its own; it goes in the first port");
+
+    private static readonly MachineChoice s_gamePort = new("controllerType", "Game port",
+    [
+        new("Joysticks", "joystick", "Game controllers"),
+        new("KoalaPad", "koalaPad", "The pointer over the picture is the pad's stylus, and the left and right mouse buttons its own"),
+    ], "joystick");
+
+    private static readonly MachineChoice s_controlPort = new("controllerType", "Controllers",
+    [
+        new("Joysticks", "joystick", "Game controllers, or the arrow keys or numeric keypad"),
+        s_koalaPad,
+    ], "joystick");
+
+    private static readonly MachineChoice s_touchPad = new("controllerType", "Controllers",
+    [
+        new("Joysticks", "joystick", "Game controllers, or the arrow keys or numeric keypad"),
+        new("TRS-80 Touch Pad", "koalaPad",
+            "Koala's KoalaPad, as the right joystick: the pointer over the picture is its stylus, and the mouse buttons press the joystick's"),
+    ], "joystick");
+
     private static readonly MachineChoice s_sound = new("sound", "Sound",
     [
         new("Speaker", "speaker"),
@@ -138,6 +161,13 @@ internal static class MachineCatalog
         new("16.5 to the inch", 16.5, "132 characters on a line, all that the printer holds"),
     ], 10) { NeedsPrinter = true, OnlyPrinter = "centronics779" };
 
+    // Only an Altair has this one, whose software doesn't agree on it.
+    private static readonly MachineChoice s_printerLineFeeds = new("printerLineFeeds", "Line feeds",
+    [
+        new("From the printer", "printer", "The printer feeds the paper after each return, as Altair BASIC needs"),
+        new("From the computer", "computer", "As CP/M needs, which sends a line feed after each return"),
+    ], "printer") { NeedsPrinter = true };
+
     private static readonly MachineChoice[] s_printerSettings = [s_printerSpeed, s_printerLayout, s_printerPaper, s_printerDensity];
 
     // What a machine's port can have at the end of its cable, and how that prints.
@@ -171,6 +201,12 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice[] s_lifPrinting = Printing("No printer on the LIF", "On the LIF's cable");
 
+    private static readonly MachineChoice[] s_c700Printing =
+    [
+        .. Printing("No 88-C700 printer interface", "On the 88-C700's cable, with the board; Altair BASIC's printer C"),
+        s_printerLineFeeds,
+    ];
+
     private static readonly MachineChoice[] s_serialBusPrinting =
     [
         new("printer", "Printer",
@@ -185,7 +221,8 @@ internal static class MachineCatalog
         s_printerPaper,
     ];
 
-    // The settings that take out a board which a printer's port is on: a TI-99/4A's RS232 card and an IMSAI's LIF.
+    // The settings that take out a board which a printer's port is on: a TI-99/4A's RS232 card, an IMSAI's LIF and
+    // an Altair's 88-C700.
     private static readonly string[] s_printerBoards = ["rs232Card", "linePrinter"];
 
     private static MachineChoice[] Printing(string none, string port) =>
@@ -348,7 +385,7 @@ internal static class MachineCatalog
         new(
             "P-Code card",
             Value: true,
-            "The UCSD p-System, with the 32K memory expansion, from MAME's ti99_pcode set"),
+            "The UCSD p-System, with the 32K memory expansion"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Speech = new("speech", "Speech Synthesizer",
@@ -504,6 +541,7 @@ internal static class MachineCatalog
     [
         new("Joysticks", "joystick", "Game controllers, or the arrow keys or numeric keypad in port 1 or 2"),
         new("Light pen", "lightPen", "The pointer over the picture is the pen, in port 1"),
+        s_koalaPad,
     ], "joystick");
 
     private static readonly MachineChoice s_atariSound = new("sound", "Sound",
@@ -596,11 +634,11 @@ internal static class MachineCatalog
     internal static IReadOnlyList<CatalogMachine> Machines { get; } =
     [
         new("apple2-iie-enhanced", "Apple IIe (enhanced)", "65C02, 128 KB, 80 columns and MouseText",
-            Options(("machine", "apple2"), ("model", "iie-enhanced")), [s_sound]),
+            Options(("machine", "apple2"), ("model", "iie-enhanced")), [s_gamePort, s_sound]),
         new("apple2-iie", "Apple IIe", "6502, 128 KB and 80 columns",
-            Options(("machine", "apple2"), ("model", "iie")), [s_sound]),
+            Options(("machine", "apple2"), ("model", "iie")), [s_gamePort, s_sound]),
         new("apple2-iiplus", "Apple II Plus", "6502, AppleSoft and the Autostart Monitor, 48 KB and a language card",
-            Options(("machine", "apple2"), ("model", "iiplus")), [Slot0("languageCard"), s_ram, s_sound]),
+            Options(("machine", "apple2"), ("model", "iiplus")), [Slot0("languageCard"), s_ram, s_gamePort, s_sound]),
         new("apple2-ii", "Apple II", "6502, Integer BASIC and the original Monitor, 48 KB",
             Options(("machine", "apple2"), ("model", "ii")),
             [
@@ -617,6 +655,7 @@ internal static class MachineCatalog
                     new("Empty", Value: false),
                     new("Programmer's Aid #1", Value: true, "Hi-res graphics, renumber, tape verify and more"),
                 ], Default: false),
+                s_gamePort,
                 s_sound,
             ]),
         new("apple3", "Apple III", "6502A at 1 or 2 MHz, 256 KB and the built-in drive",
@@ -695,6 +734,7 @@ internal static class MachineCatalog
                 s_cocoCpu,
                 s_cocoDisk,
                 .. s_serialPrinting,
+                s_touchPad,
                 s_cocoSound,
             ]),
         new("coco2", "TRS-80 Color Computer 2", "6809, Extended Color BASIC 1.1 and 64 KB",
@@ -708,6 +748,7 @@ internal static class MachineCatalog
                 s_cocoCpu,
                 s_cocoDisk,
                 .. s_serialPrinting,
+                s_touchPad,
                 s_cocoSound,
             ]),
         new("coco3", "TRS-80 Color Computer 3", "6809, Extended Color BASIC 2.0, the GIME and 128 KB",
@@ -719,6 +760,7 @@ internal static class MachineCatalog
                 s_cocoCpu,
                 s_cocoDisk,
                 .. s_serialPrinting,
+                s_touchPad,
                 s_cocoSound,
             ]),
         new("cp400", "CP 400", "Prológica's Color Computer, from Brazil: 6809, Extended Color BASIC and 64 KB, on PAL-M",
@@ -804,14 +846,14 @@ internal static class MachineCatalog
             [s_pet4032Ram, s_basic4Revision, s_petSound]),
         new("vic20", "Commodore VIC-20", "6502, BASIC 2, the VIC's 22x23 colour screen, the Datasette and 5 KB",
             Options(("machine", "vic20")),
-            [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, s_vic20Sound]),
+            [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, s_controlPort, s_vic20Sound]),
         new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
             Options(("machine", "c64")),
-            [s_c64Video, s_c64Sid, .. s_serialBusPrinting, s_c64Sound]),
+            [s_c64Video, s_c64Sid, .. s_serialBusPrinting, s_controlPort, s_c64Sound]),
         new("c128", "Commodore 128",
             "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
             Options(("machine", "c128")),
-            [s_c128RomYear, s_c128Display, s_c128DiskModel, .. s_serialBusPrinting, s_c128Sound]),
+            [s_c128RomYear, s_c128Display, s_c128DiskModel, .. s_serialBusPrinting, s_controlPort, s_c128Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [
@@ -879,6 +921,7 @@ internal static class MachineCatalog
                     new("None", Value: false),
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
+                .. s_c700Printing,
             ]),
         new("imsai", "IMSAI 8080", "8080, a terminal on the SIO 2, the front panel, FIF 8-inch disks and 64 KB",
             Options(("machine", "imsai")),
@@ -943,10 +986,10 @@ internal static class MachineCatalog
             Options(("machine", "kaypro2"), ("model", "4")), [.. s_printing, s_kayproSound]),
         new("apple2gs", "Apple IIgs (ROM 01)",
             "65C816 at 2.8 MHz, 4.25 MB, Super Hi-Res, the Ensoniq 5503, a mouse and 3.5-inch and 5.25-inch drives",
-            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), .. s_iigsPrinting, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), .. s_iigsPrinting, s_gamePort, s_iigsSound]),
         new("apple2gs-rom03", "Apple IIgs (ROM 03)",
             "The 1989 logic board: 65C816 at 2.8 MHz, 5.125 MB and Super Hi-Res",
-            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), .. s_iigsPrinting, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), .. s_iigsPrinting, s_gamePort, s_iigsSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
@@ -1095,7 +1138,7 @@ internal static class MachineCatalog
         ["ti99-4"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
-    private static readonly string[] s_hardDisks = ["hda"];
+    private static readonly string[] s_hardDisks = ["hda", "chd"];
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
     private static readonly Dictionary<string, Dictionary<string, string>> s_models = new()
@@ -1239,7 +1282,12 @@ internal static class MachineCatalog
                 _ => "Boots it from the first drive",
             };
 
-            choices.Add(new(StartKind.Disk, "A disk image", detail, media.Disks));
+            // Slot 7's controller takes a compressed hard disk too, and an Atari ST's drive a preserved disk.
+            IReadOnlyList<string> formats = kind is "apple2" or "apple2gs"
+                ? [.. media.Disks, "chd"]
+                : media.Disks == s_stDisks ? [.. s_stDisks, "ipf"] : media.Disks;
+
+            choices.Add(new(StartKind.Disk, "A disk image", detail, formats));
         }
 
         // Their hard disk ports (docs/Macintosh.md and docs/AtariST.md). An .img is a floppy's more often, and goes in
@@ -1594,7 +1642,7 @@ internal static class MachineCatalog
         {
             changed.Remove(FormerImageWriter);
             changed["printer"] = Node(value);
-            foreach (MachineChoice setting in s_printerSettings)
+            foreach (MachineChoice setting in s_printerSettings.Append(s_printerLineFeeds))
             {
                 // A Grappler+'s own printer keeps them.
                 if (!IsForPrinter(setting, changed)) { changed.Remove(setting.Option); }

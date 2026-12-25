@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
@@ -66,6 +67,9 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 
     // The Grappler+ in each slot, by slot number.
     private readonly Apple2GrapplerCard?[] _grapplers = new Apple2GrapplerCard?[8];
+
+    // The Apple II SCSI Card in each slot, by slot number.
+    private readonly Apple2ScsiCard?[] _scsiCards = new Apple2ScsiCard?[8];
 
     // The cards with a port to something outside the machine, which run every cycle and can interrupt.
     private IApple2SlotCard[] _portCards = [];
@@ -385,6 +389,60 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         _grapplers[slot] = null;
         Empty(slot);
         PortCardsChanged();
+    }
+
+    /// <summary>
+    ///  Gets the Apple II SCSI Card in a slot.
+    /// </summary>
+    /// <param name="slot">The slot, 1 to 7.</param>
+    /// <returns>The card, or null when the slot has none.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such slot.</exception>
+    public Apple2ScsiCard? ScsiIn(int slot)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(slot, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(slot, 7);
+        return _scsiCards[slot];
+    }
+
+    /// <summary>
+    ///  Puts an Apple II SCSI Card in a free slot, with places for hard disks that have no image yet. Its firmware
+    ///  answers at once at $Cn00, so <c>PR#</c> boots it and the startup scan finds it after a reset.
+    /// </summary>
+    /// <param name="slot">The slot: 1 to 7, though 3 only on the II Plus.</param>
+    /// <param name="rom">The card's 16K ROM.</param>
+    /// <param name="disks">How many places for hard disks, from 1 to <see cref="Apple2ScsiCard.MostDisks"/>.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">The ROM is not 16K.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="disks"/> is another number.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free.</exception>
+    public Apple2ScsiCard InstallScsi(int slot, ReadOnlySpan<byte> rom, int disks = 1)
+    {
+        if (!IsSlotFree(slot))
+        {
+            throw new InvalidOperationException($"Slot {slot} is not free for a card.");
+        }
+
+        Apple2ScsiCard card = new(slot, this, rom, disks);
+        _scsiCards[slot] = card;
+        _slots.Set(slot, card);
+        CardsChanged();
+        return card;
+    }
+
+    /// <summary>
+    ///  Takes the Apple II SCSI Card out of a slot, with its hard disks.
+    /// </summary>
+    /// <param name="slot">The slot.</param>
+    /// <exception cref="InvalidOperationException">The slot has no SCSI card.</exception>
+    public void RemoveScsi(int slot)
+    {
+        Apple2ScsiCard card = (slot is >= 1 and <= 7 ? _scsiCards[slot] : null)
+            ?? throw new InvalidOperationException($"Slot {slot} has no SCSI card.");
+
+        foreach (ScsiHardDiskSlot disk in card.Disks) { disk.Eject(); }
+        _scsiCards[slot] = null;
+        Empty(slot);
+        CardsChanged();
     }
 
     /// <summary>
@@ -920,6 +978,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         Disk35.Reset();
         _superDrive?.Reset();
         foreach (Apple2ProFileCard? card in _proFiles) { card?.Reset(); }
+        foreach (IApple2SlotCard? card in _scsiCards) { card?.Reset(); }
         foreach (IApple2SlotCard card in _portCards) { card.Reset(); }
 
         ((IApple2SlotCard?)BlockController)?.Reset();
@@ -1035,12 +1094,8 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         if (InternalRom(address)) { return Apple2MemoryArea.SystemRom; }
         if (address >= 0xC800)
         {
-            return CardAt(address) switch
-            {
-                null => Apple2MemoryArea.None,
-                Apple2SuperDriveCard => Apple2MemoryArea.CardRam,
-                _ => Apple2MemoryArea.CardRom
-            };
+            if (CardAt(address) is not { } card) { return Apple2MemoryArea.None; }
+            return card.ExpansionStorage(address) is null ? Apple2MemoryArea.CardRom : Apple2MemoryArea.CardRam;
         }
 
         int slot = (address >> 8) & 7;
@@ -1069,7 +1124,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         IApple2SlotCard? card = CardAt(address);
         if (address >= 0xC800)
         {
-            return card is Apple2SuperDriveCard ? Apple2MemoryArea.CardRam : Apple2MemoryArea.None;
+            return card?.ExpansionStorage(address) is null ? Apple2MemoryArea.None : Apple2MemoryArea.CardRam;
         }
 
         return card is { Page: Apple2SlotPage.Registers }
@@ -1082,8 +1137,9 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// </summary>
     /// <param name="area">
     ///  The area: main or auxiliary RAM at $0000-$BFFF, language-card RAM at $D000-$FFFF (bank one at
-    ///  $D000-$DFFF), the system ROM at $C100-$FFFF, a slot's ROM when it has one, the 3.5 controller's RAM at
-    ///  $C800-$CFFF, with the bank its latch chooses at $C800, or the ROM there of the card that has that space.
+    ///  $D000-$DFFF), the system ROM at $C100-$FFFF, a slot's ROM when it has one, or the RAM or the ROM at
+    ///  $C800-$CFFF of the card that has that space, with the banks its latch chooses; the RAM is the 3.5
+    ///  controller's when no other card with RAM there has the space.
     /// </param>
     /// <param name="address">The CPU address the byte answers at when the area is mapped.</param>
     /// <param name="value">The byte.</param>
@@ -1113,7 +1169,9 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 
         if (area == Apple2MemoryArea.CardRom)
         {
-            if (address is < 0xC800 or >= 0xD000 || _slots.ExpansionCard is not { } card || card is Apple2SuperDriveCard)
+            if (address is < 0xC800 or >= 0xD000
+                || _slots.ExpansionCard is not { } card
+                || card.ExpansionStorage(address) is not null)
             {
                 value = 0;
                 return false;
@@ -1172,7 +1230,8 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         Apple2MemoryArea.AuxiliaryLanguageCard when address >= 0xD000 => (_auxiliary, address),
         Apple2MemoryArea.MainLanguageCardBank1 when address is >= 0xD000 and < 0xE000 => (_mainBank1, address - 0xD000),
         Apple2MemoryArea.AuxiliaryLanguageCardBank1 when address is >= 0xD000 and < 0xE000 => (_auxiliaryBank1, address - 0xD000),
-        Apple2MemoryArea.CardRam when address is >= 0xC800 and < 0xD000 => _superDrive?.HostStorage(address),
+        Apple2MemoryArea.CardRam when address is >= 0xC800 and < 0xD000 =>
+            _slots.ExpansionCard?.ExpansionStorage(address) ?? _superDrive?.HostStorage(address),
         _ => null
     };
 

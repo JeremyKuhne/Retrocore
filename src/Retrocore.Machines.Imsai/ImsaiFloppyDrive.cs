@@ -78,8 +78,8 @@ public sealed class ImsaiFloppyDrive : IDiskDrive, IMediumSlot
         Name = $"Drive {Number}",
         Description = "CalComp 140 8-inch drive",
         Controller = "the FIF, port $FD",
-        Formats = ["dsk", "img", "imd", "dmk", "td0", "a2r", "scp"],
-        SaveFormats = ["dsk", "imd", "dmk"],
+        Formats = ["dsk", "img", "imd", "dmk", "td0", "hfe", "a2r", "scp", "raw"],
+        SaveFormats = ["dsk", "imd", "dmk", "hfe"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = Ibm3740Format.Tracks,
         Sides = 1

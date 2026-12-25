@@ -6,6 +6,8 @@ using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips;
 using Retrocore.Media;
+using Retrocore.Media.Chd;
+using Retrocore.Media.Floppy;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -50,9 +52,9 @@ internal sealed partial class Apple2gsDebugTarget
     ///   <c>diskImage</c> goes where it fits: a 5.25-inch disk or a 3.5-inch one in the first drive of its size, and
     ///   a larger ProDOS image in the Retrocore Block Controller, which it puts in slot 7. <c>diskController</c>
     ///   <c>blockController</c> puts that card in for an image of any size, or empty with none. <c>mockingboard</c>
-    ///   puts a Mockingboard in slot 4, and <c>proFiles</c>, <c>superSerialCards</c> and <c>grapplerCards</c> put ProFile
-    ///   cards, Super Serial Cards and Grappler+ cards in theirs. <c>batteryRam</c> is a
-    ///   file that keeps the Control Panel's settings between sessions (<see cref="SaveRecordings"/>), and <c>time</c> what
+    ///   puts a Mockingboard in slot 4, and <c>proFiles</c>, <c>superSerialCards</c>, <c>grapplerCards</c> and
+    ///   <c>scsiCards</c> put ProFile cards, Super Serial Cards, Grappler+ cards and Apple II SCSI Cards in theirs.
+    ///   <c>batteryRam</c> is a file that keeps the Control Panel's settings between sessions (<see cref="SaveRecordings"/>), and <c>time</c> what
     ///   the clock starts at, the host's by default.
     ///  </para>
     /// </remarks>
@@ -96,6 +98,7 @@ internal sealed partial class Apple2gsDebugTarget
         target.SetSound(args.String("sound") ?? "speaker");
         for (int i = 0; i < ResetClocks && !machine.Processor.IsInstructionBoundary; i++) { machine.StepCycle(); }
         target.Stepper.Forget();
+        if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
         target.StartControllers(args);
         return target;
 
@@ -260,25 +263,62 @@ internal sealed partial class Apple2gsDebugTarget
     internal static bool IsFloppy(string path) => File.Exists(path) && (Is525(path) || Is35(path));
 
     /// <summary>
-    ///  Finds whether a <c>diskImage</c>'s name allows a hard disk, as those of formats only 5.25-inch disks have do not.
+    ///  Finds whether a <c>diskImage</c>'s name allows a hard disk, as those of formats only floppy disks have do not.
     /// </summary>
     /// <param name="path">The image, which may be gone.</param>
     /// <returns>Whether it may have been in the block controller.</returns>
-    internal static bool MayBeHardDisk(string path) => Path.GetExtension(path).ToLowerInvariant() is not (".woz" or ".do" or ".nib");
+    internal static bool MayBeHardDisk(string path) => Path.GetExtension(path).ToLowerInvariant() is not (".woz" or ".moof" or ".do" or ".nib")
+        && !IsFlux(path);
 
-    // A sector image of a 5.25-inch disk is 35 to 40 tracks of 4 KB.
+    // A file named as one of flux. A KryoFlux track's name says that it is one, as .raw does not.
+    private static bool IsFlux(string path) => Path.GetExtension(path).ToLowerInvariant() is ".a2r" or ".scp" || KryoFluxImage.IsTrack(path);
+
+    // A sector image of a 5.25-inch disk is 35 to 40 tracks of 4 KB. A WOZ is of either size, and says which.
+    // So is a flux image, whose first tracks do.
     private static bool Is525(string path)
     {
+        if (IsRecorded35(path)) { return false; }
         if (!MayBeHardDisk(path)) { return true; }
         FileInfo file = new(path);
-        return file.Exists && file.Length % 4096 == 0 && file.Length / 4096 is >= 35 and <= 40;
+        return file.Exists && !IsChd(path) && file.Length % 4096 == 0 && file.Length / 4096 is >= 35 and <= 40;
+    }
+
+    // A CHD's length can be a floppy's.
+    private static bool IsChd(string path)
+    {
+        using FileStream file = File.OpenRead(path);
+        Span<byte> start = stackalloc byte[8];
+        return ChdImage.IsChd(start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)]);
+    }
+
+    private static bool IsRecorded35(string path)
+    {
+        if (IsFlux(path))
+        {
+            try
+            {
+                return File.Exists(path) && AppleFlux.IsDisk35(KryoFluxImage.ReadFile(path), Path.GetExtension(path));
+            }
+            catch (InvalidDataException)
+            {
+                // The drive that it goes in says what is wrong with it.
+                return false;
+            }
+        }
+
+        bool isNamed = Path.GetExtension(path).ToLowerInvariant() is ".woz" or ".moof";
+        if (!isNamed || !File.Exists(path)) { return false; }
+        byte[] start = new byte[22];
+        using FileStream file = File.OpenRead(path);
+        return file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length && RecordedDisk35.IsImage(start);
     }
 
     private static bool Is35(string path)
     {
+        if (IsRecorded35(path)) { return true; }
         try
         {
-            return !Disk35Disk.Load(File.ReadAllBytes(path)).IsMfm;
+            return !IsChd(path) && !Disk35Disk.Load(File.ReadAllBytes(path)).IsMfm;
         }
         catch (InvalidDataException)
         {

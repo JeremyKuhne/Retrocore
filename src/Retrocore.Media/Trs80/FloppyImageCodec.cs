@@ -8,7 +8,7 @@ namespace Retrocore.Media.Trs80;
 
 /// <summary>
 ///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST or IMSAI floppy disk as an image: JV1,
-///  JV3, JVC, VDK, DMK, IMD, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a TI sector dump
+///  JV3, JVC, VDK, DMK, IMD, HFE, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a TI sector dump
 ///  (TI99, a <c>.dsk</c> file), an Atari ST's sectors (ST), packed tracks (MSA)
 ///  or protected disk (STX), or an 8-inch single-density disk's sectors (3740, a <c>.dsk</c> file).
 /// </summary>
@@ -17,7 +17,7 @@ namespace Retrocore.Media.Trs80;
 ///   A disk's snapshot is a DMK image, which holds all of it, or a protected Atari ST disk's an STX one, so a new image
 ///   of that format is the snapshot itself. The other formats read the snapshot back and list what their format cannot hold. A codec for an image that was read keeps what
 ///   that image says beyond its sectors: a JVC image's header, and so its geometry, and a DMK, IMD or VDK image's
-///   layout (<see cref="DmkFormat.Layout"/>, <see cref="ImdFormat.Layout"/>, <see cref="VdkFormat.Header"/>), so the disk saves back to the same tracks,
+///   layout (<see cref="DmkFormat.Layout"/>, <see cref="ImdFormat.Layout"/>, <see cref="VdkFormat.Header"/>), or an HFE image itself, so the disk saves back to the same tracks,
 ///   gaps, ID offsets, modes and compression.
 ///  </para>
 /// </remarks>
@@ -39,10 +39,10 @@ public sealed class FloppyImageCodec : IImageCodec
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A JV3 keeps it in its last table byte and a DMK in its first byte; the other formats keep none.
+    ///   A JV3 keeps it in its last table byte, a DMK in its first byte and an HFE in its header; the other formats keep none.
     ///  </para>
     /// </remarks>
-    public bool KeepsLock => Format is "JV3" or "DMK";
+    public bool KeepsLock => Format is "JV3" or "DMK" or HfeFormat.Name;
 
     /// <summary>
     ///  Gets the header a JVC image was read with, which saving it back keeps; null for another format or a new image.
@@ -50,7 +50,7 @@ public sealed class FloppyImageCodec : IImageCodec
     public byte[]? JvcHeader => _jvcHeader is null ? null : [.. _jvcHeader];
 
     /// <summary>
-    ///  Gets the layout a DMK or IMD image was read with, or a VDK image's header, which saving it back keeps; null for
+    ///  Gets the layout a DMK or IMD image was read with, a VDK image's header, or an HFE image, which saving it back keeps; null for
     ///  another format or a new image.
     /// </summary>
     public byte[]? Layout => _layout is null ? null : [.. _layout];
@@ -86,7 +86,7 @@ public sealed class FloppyImageCodec : IImageCodec
             format = jvc ? "JVC" : kaypro ? "IMG" : jv1 ? "JV1" : AdamDiskFormat.Name;
         }
 
-        bool written = format is "JV1" or "JV3" or "JVC" or "DMK" or "IMD" or "IMG" or VdkFormat.Name;
+        bool written = format is "JV1" or "JV3" or "JVC" or "DMK" or "IMD" or "IMG" or VdkFormat.Name or HfeFormat.Name;
         written |= format is StDiskFormat.Name or MsaFormat.Name or StxFormat.Name;
         return written || format is AdamDiskFormat.Name or Ti99DiskFormat.Name or Ibm3740Format.Name ? new(format, jvcHeader: null) : null;
     }
@@ -96,7 +96,7 @@ public sealed class FloppyImageCodec : IImageCodec
     /// </summary>
     /// <param name="format">The format the image was read as, such as <c>JV3</c>.</param>
     /// <param name="image">
-    ///  The image's bytes, whose header a JVC or VDK codec keeps and whose layout a DMK or IMD codec does.
+    ///  The image's bytes, whose header a JVC or VDK codec keeps and whose layout a DMK, IMD or HFE codec does.
     /// </param>
     /// <returns>The codec, or null for a format with no writer.</returns>
     /// <exception cref="InvalidDataException">A DMK, IMD or VDK image is not in its format.</exception>
@@ -111,6 +111,7 @@ public sealed class FloppyImageCodec : IImageCodec
         "DMK" => new(format, jvcHeader: null, DmkFormat.Layout(image)),
         "IMD" => new(format, jvcHeader: null, ImdFormat.Layout(image)),
         VdkFormat.Name => new(format, jvcHeader: null, VdkFormat.Header(image).ToArray()),
+        HfeFormat.Name => new(format, jvcHeader: null, image.ToArray()),
         _ => null,
     };
 
@@ -118,7 +119,7 @@ public sealed class FloppyImageCodec : IImageCodec
     ///  Gets the codec that writes a disk back in a layout kept from an image (<see cref="Layout"/>), as a recovery
     ///  journal keeps it.
     /// </summary>
-    /// <param name="format">The format, <c>DMK</c>, <c>IMD</c> or <c>VDK</c>.</param>
+    /// <param name="format">The format, <c>DMK</c>, <c>IMD</c>, <c>VDK</c> or <c>HFE</c>.</param>
     /// <param name="layout">The layout.</param>
     /// <returns>The codec, or null for another format.</returns>
     /// <exception cref="InvalidDataException">The layout is not in its format.</exception>
@@ -129,8 +130,9 @@ public sealed class FloppyImageCodec : IImageCodec
         {
             "DMK" when DmkFormat.IsDmk(layout) => new(format, jvcHeader: null, [.. layout]),
             "IMD" => new(format, jvcHeader: null, ImdFormat.Layout(layout)),
+            HfeFormat.Name when HfeFormat.IsHfe(layout) => new(format, jvcHeader: null, [.. layout]),
             VdkFormat.Name when VdkFormat.IsHeader(layout) => new(format, jvcHeader: null, [.. layout]),
-            "DMK" or VdkFormat.Name => throw new InvalidDataException($"The layout is not {format}."),
+            "DMK" or VdkFormat.Name or HfeFormat.Name => throw new InvalidDataException($"The layout is not {format}."),
             _ => null,
         };
     }
@@ -158,6 +160,8 @@ public sealed class FloppyImageCodec : IImageCodec
         {
             "DMK" when _layout is not null => DmkFormat.Encode(disk, _layout),
             "DMK" => DmkFormat.Encode(disk),
+            HfeFormat.Name when _layout is not null => HfeFormat.Encode(disk, _layout),
+            HfeFormat.Name => HfeFormat.Encode(disk),
             "IMD" => ImdFormat.Encode(disk, _layout),
             VdkFormat.Name => VdkFormat.Encode(disk, _layout),
             "JV1" => Jv1Format.Encode(disk),

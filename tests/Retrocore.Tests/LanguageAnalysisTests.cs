@@ -133,6 +133,8 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(path, text);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            // With the SDK's sources there, whose P-Code card has a macro named LDA.
+            await workspace.SdkIndexing;
             workspace.Update(path, text);
             (await workspace.AnalysisOfAsync(path, CancellationToken.None)).Should().NotBeNull();
             HoverHandler handler = new(workspace, new BasicDocuments(client));

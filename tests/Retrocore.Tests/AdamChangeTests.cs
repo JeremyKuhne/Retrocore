@@ -34,14 +34,16 @@ public sealed class AdamChangeTests
     /// <summary>
     ///  A file is written, replaced, renamed, locked and deleted.
     /// </summary>
+    /// <param name="kind">The kind of disk.</param>
     /// <param name="extension">The image's extension.</param>
     /// <param name="blocks">The blocks that the disk or pack has.</param>
     [TestMethod]
-    [DataRow(".dsk", 160)]
-    [DataRow(".ddp", 256)]
-    public void FilesChange(string extension, int blocks)
+    [DataRow("adam", ".dsk", 160)]
+    [DataRow("adam-320", ".dsk", 320)]
+    [DataRow("adam", ".ddp", 256)]
+    public void FilesChange(string kind, string extension, int blocks)
     {
-        byte[] image = NewImage.Create(Kind, extension, "WORK");
+        byte[] image = NewImage.Create(NewImage.Kinds.First(each => each.Id == kind), extension, "WORK");
         image.Should().HaveCount(blocks * Block);
         SectorFiles volume = Open(image);
         volume.Name.Should().Be("WORK");

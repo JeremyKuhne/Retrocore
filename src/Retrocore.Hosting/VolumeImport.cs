@@ -316,7 +316,8 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             || isCommodore
             || (FilePreview.IsAdam(from.FileSystem) && FilePreview.IsAdam(editor.Volume.FileSystem)))
         {
-            type = file.Type;
+            // Data on a TI's tape has no type of a disk's.
+            type = file.Type is "data" ? null : file.Type;
         }
 
         // Only a Level I tape has a file's address beside its contents and no types.

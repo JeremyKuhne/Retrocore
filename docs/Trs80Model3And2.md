@@ -62,12 +62,12 @@ none of them. `$60` is also shift-@'s code, so F1 pauses a running BASIC program
 which `INKEY$` then gets.
 
 **Disks.** The FD1793 is the Model I's controller in WD179x mode: both densities, 179x step rates and record types. A
-drive select with bit 6 set holds the Z80 in WAIT until the controller asks for data or finishes, as Model III DOSes
-use for double density. Either ends the wait until drive select sets it again, so the NMI handler's read of the
-status after INTRQ, which clears INTRQ, is not held: the ROM's boot reads the boot sector this way. A wait that neither
-ends is over after 1,024 µs, by the disk board's watchdog timer (M3TR, "Wait State Generation and WAITIMOUT Logic");
-LDOS's sector read runs into it after an error. Selecting a drive runs the motors for 3 seconds. Four drives take JV1,
-JV3, DMK, IMD, Teledisk (TD0), A2R or SCP images (see [Disk images](#disk-images)).
+drive select with bit 6 set holds the Z80 in WAIT until the controller asks for data or finishes, as Model III DOSes use
+for double density. Either ends the wait until drive select sets it again, so the NMI handler's read of the status after
+INTRQ, which clears INTRQ, is not held: the ROM's boot reads the boot sector this way. A wait that neither ends is over
+after 1,024 µs, by the disk board's watchdog timer (M3TR, "Wait State Generation and WAITIMOUT Logic"); LDOS's sector
+read runs into it after an error. Selecting a drive runs the motors for 3 seconds. Four drives take JV1, JV3, DMK, IMD,
+HFE, Teledisk (TD0), A2R, SCP or KryoFlux images (see [Disk images](#disk-images)).
 
 **Cassette.** Tapes play and record from CAS images through port `$FF`, with the motor on port `$EC` bit 1, at either
 speed `Cass?` offers. At 500 baud (L) each bit is a clock pulse and maybe a data pulse, which latch port `$FF` bit 7,
@@ -277,7 +277,7 @@ IORQ, data, IEI and IEO lines on such sequences.
 
 ## Disk images
 
-These machines, like the Model I, read seven formats, by extension or, for `.dsk`, by contents:
+These machines, like the Model I, read nine formats, by extension or, for `.dsk`, by contents:
 
 | Format | Notes |
 | --- | --- |
@@ -285,31 +285,37 @@ These machines, like the Model I, read seven formats, by extension or, for `.dsk
 | JV3 | Sector tables with density, side and record type per sector. |
 | DMK | Raw tracks with their ID marks' offsets, single and double density. |
 | IMD | ImageDisk, the usual format for Model II disks: FM and MFM, compressed, deleted and bad sectors. |
+| HFE | The bits of each track, for the HxC floppy emulators and Goteks ([HFE images](DiskImages.md#hfe-images)). |
 | TD0 | Teledisk, read only: normal (`TD`) and packed with Teledisk 2's advanced compression (`td`), its comment, raw, pattern and run-length sectors, FM and MFM, deleted and bad sectors. A sector skipped as unused or with no data field is left off its track, and one Teledisk read twice over a turn is kept once. A disk read from one saves as another format, such as IMD. |
 | A2R | Applesauce flux captures, versions 2 and 3, read only (see below). A disk read from one saves as another format, such as DMK. |
 | SCP | SuperCard Pro flux captures, read only (see below), saved as another format in the same way. |
+| KryoFlux | A file for each track, named as `track00.0.raw` is, read only and saved in the same way. Any one of them opens the disk ([Flux captures](DiskImages.md#flux-captures)). |
 
-A changed disk saves to its image in its own format, but for a Teledisk, A2R or SCP image, which is read only. Any disk
-saves as DMK, and as JV3 or IMD, and on the Model III and 4 as JV1 (`.dsk`, `.jv1`), where it fits
+A changed disk saves to its image in its own format, but for a Teledisk, A2R, SCP or KryoFlux image, which is read only.
+Any disk saves as DMK or HFE, and as JV3 or IMD, and on the Model III and 4 as JV1 (`.dsk`, `.jv1`), where it fits
 ([Devices.md](Devices.md#the-debug-protocol)). A DMK or IMD image keeps its layout: its tracks, gaps and ID offsets, or
-its comment, modes and compression, so an unchanged disk saves byte for byte. A new IMD image is at 250 kbps, or at 500
-kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.
+its comment, modes and compression, so an unchanged disk saves byte for byte, as it does to an HFE image. A new IMD
+image is at 250 kbps, or at 500 kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.
 
 An A2R image holds the times between flux transitions, several revolutions of each track, as an Applesauce read the disk
 (the [A2R 2.x](https://applesaucefdc.com/a2r2-reference/) and [3.x](https://applesaucefdc.com/a2r/) references). An SCP
 image holds the same from a SuperCard Pro, or from another program that writes its format (its
-[specification](https://www.cbmstuff.com/downloads/scp/scp_image_specs.txt)). `FluxDisk` finds in either what a Western
-Digital controller reads, as the FD1771 and FD179x data sheets define it: FM and MFM address marks, ID fields and data
-fields with their CRCs, in FM at 4 and 2 microsecond cells and MFM at 2 and 1, so a track may mix densities. A sector is
-the first copy, in any revolution, whose data CRC matched; when none did, the data most revolutions read, with a CRC
-error. An ID field no revolution read with a good CRC, or with no data field after it, is left out. A drive stepped in
-quarter tracks, an Apple drive's, gives each whole track; captures between tracks are skipped. A 40-track disk captured
-by an 80-track drive at every step gives its 40 tracks. Real captures that have been read whole are an A2R image of LDOS
-5.3.1's single-density Model I disk, from an Apple drive (`Trs80RomTests.LdosBootsFromAnA2rFluxImage`), and SCP images
-of a Model III CP/M disk, two Atari ST disks and a Color Computer FLEX disk with a single-density track; one of the
-Atari ST's and the FLEX disk agree with their sector images (`ScpImageTests.RealCapturesMatchTheirSectorImages`, when
-the captures are in the cache). Version 3 A2R images are tested only on flux built from the documents, and 8-inch images
-of either format too. An SCP image of a hard disk or a tape is refused.
+[specification](https://www.cbmstuff.com/downloads/scp/scp_image_specs.txt)), and a KryoFlux stream too (its
+[documentation](https://www.kryoflux.com/download/kryoflux_stream_protocol_rev1.1.pdf)). `FluxDisk` finds in each what a
+Western Digital controller reads, as the FD1771 and FD179x data sheets define it: FM and MFM address marks, ID fields
+and data fields with their CRCs, in FM at 4 and 2 microsecond cells and MFM at 2 and 1, so a track may mix densities. A
+sector is the first copy, in any revolution, whose data CRC matched; when none did, the data most revolutions read, with
+a CRC error. An ID field no revolution read with a good CRC, or with no data field after it, is left out. A drive
+stepped in quarter tracks, an Apple drive's, gives each whole track; captures between tracks are skipped. A 40-track
+disk captured by an 80-track drive at every step gives its 40 tracks. Real captures that have been read whole are an A2R
+image of LDOS 5.3.1's single-density Model I disk, from an Apple drive (`Trs80RomTests.LdosBootsFromAnA2rFluxImage`),
+and SCP images of a Model III CP/M disk, two Atari ST disks and a Color Computer FLEX disk with a single-density track;
+one of the Atari ST's and the FLEX disk agree with their sector images
+(`ScpImageTests.RealCapturesMatchTheirSectorImages`, when the captures are in the cache). Version 3 A2R images are
+tested only on flux built from the documents, and 8-inch images of any format too. KryoFlux streams of two Atari ST
+disks hold the same as the sector images that its own software made
+(`KryoFluxImageTests.RealCapturesMatchTheirSectorImages`, when they are in the cache), and those of a 40-track PC disk
+have been seen to list its files. An SCP image of a hard disk or a tape is refused.
 
 ## DOSes
 
@@ -372,6 +378,12 @@ TRSDOS 1.3's `COPY` from drive 0 to drive 0 copies with one disk, asking for the
 and finishes once each prompt is answered with ENTER. In MAME 0.289's `trs80m3`, checked by hand, `DUMP` gives the
 same `ERROR 11` and `COPY` asks for the same disks: no test runs TRSDOS 1.3's `COPY`, nor does an oracle test run
 `DUMP` or `COPY`.
+
+Retrocore reads, changes and makes disks of TRSDOS 1.2 and 2.0 outside the machine
+([DiskImages.md](DiskImages.md)). An empty one has the same bytes as `FORMAT` puts on it, but for Tandy's programs on
+track 0, the notice in the last sector of TRSDOS 2.0's tracks, and the dates
+(`Trs80Model2RomTests.FormatMakesTheSameDisk`), and TRSDOS and its BASIC list, run, delete and save files on it
+(`TrsdosUsesWhatIsWritten`).
 
 TRSDOS's boot code checks the machine before it loads the DOS. One check copies 80 bytes to video RAM with the DMA,
 interrupting at the block's end with status affecting the vector, and waits for the routine at that vector; a vector

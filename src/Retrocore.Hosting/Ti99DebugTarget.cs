@@ -313,9 +313,9 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The sources of the console's ROM and GROMs, of the disk controller's and the RS232 card's ROMs and of the
-    ///   Extended BASIC cartridge's ROM and GROMs, for each that is the one its source assembles to. The speech ROMs'
-    ///   source has no code to show.
+    ///   The sources of the console's ROM and GROMs, of the disk controller's, the RS232 card's and the P-Code card's
+    ///   ROMs and of the Extended BASIC cartridge's ROM and GROMs, for each that is the one its source assembles to.
+    ///   The speech ROMs' source has no code to show, and the P-Code card's GROMs have p-code.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -329,6 +329,11 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         if (_machine.ExpansionBox?.Cards.OfType<Ti99Rs232Card>().FirstOrDefault() is { } card)
         {
             Ti99SdkModules.AddRs232(debug, directory, card.DsrRom.Span);
+        }
+
+        if (_machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().FirstOrDefault() is { } pcodeCard)
+        {
+            Ti99SdkModules.AddPcodeCard(debug, directory, pcodeCard);
         }
 
         AssemblyResult? extended = _machine.Cartridge is { } cartridge
@@ -521,11 +526,11 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Disks",
             DisksText(),
             "The disk controller card in the expansion box, from the launch's diskController option or its disks "
-                + "(DSK1-DSK3, .dsk sector dumps, DMK, or A2R or SCP flux), with MAME's ti99_fdc DSR ROM in romDirectory "
+                + "(DSK1-DSK3, .dsk sector dumps, DMK, HFE, or flux captures), with MAME's ti99_fdc DSR ROM in romDirectory "
                 + "or its ti99_fdc or ti99_4a folder, or else the SDK's build of it; or, for four drives in double "
                 + "density, CorComp's with MAME's ti99_ccdcc or ti99_ccfdc set or Myarc's with its ti99_ddcc1; or "
                 + "Myarc's Hard and Floppy Disk Controller with its ti99_hfdc, for hard disks WDS1-WDS3 too, from the "
-                + "launch's hardDisks (.img). Without those sets they have the SDK's build of their ROMs too.",
+                + "launch's hardDisks (.img or .chd). Without those sets they have the SDK's build of their ROMs too.",
             [
                 .. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? [],
                 .. _machine.DiskController?.HardDrives.Select(drive => drive.Id) ?? []
@@ -556,7 +561,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             _machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Any() == true ? "P-Code card" : "none",
             "The P-Code card in the expansion box, from the launch's pcodeCard option, which brings the 32K card "
                 + "unless memoryExpansion names another, with MAME's ti99_pcode set in romDirectory or its ti99_pcode "
-                + "or ti99_4a folder: the UCSD p-System's ROMs and GROMs, which start it at power-up.",
+                + "or ti99_4a folder, or else the SDK's build of it: the UCSD p-System's ROMs and GROMs, which start it at power-up.",
             []),
         new(
             "joysticks",

@@ -34,7 +34,7 @@ public sealed class AdamDiskHostTests
 
             FloppyDrive drive = (FloppyDrive)target.Devices.Installed.Single(device => device.Id == "disk0");
             drive.Kind.Should().Be(DeviceKind.FloppyDrive);
-            drive.Info.SaveFormats.Should().Equal("dsk", "imd", "dmk");
+            drive.Info.SaveFormats.Should().Equal("dsk", "imd", "dmk", "hfe");
             drive.Media.Should().BeNull();
 
             string path = Path.Join(folder, "blank.dsk");

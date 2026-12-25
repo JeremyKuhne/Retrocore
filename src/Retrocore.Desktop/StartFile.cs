@@ -245,7 +245,8 @@ internal static class StartFile
         }
 
         // The sector images many makers' machines share, by the file system on them.
-        string system = Volumes(extension, image).FirstOrDefault()?.FileSystem ?? "";
+        IMediaVolume? volume = Volumes(extension, image).FirstOrDefault();
+        string system = volume?.FileSystem ?? "";
         return system switch
         {
             "ProDOS" when StartsGsOs(extension, image) || Captured(extension, image) >= 400 * 1024 => "apple2gs",
@@ -259,6 +260,11 @@ internal static class StartFile
             "HFS" when Captured(extension, image) is 709_632 or 737_280 or > 1_000_000 => "macsefdhd",
             "MFS" or "HFS" => "macplus",
             "FAT12" when extension is "dmk" or "imd" or "hfe" => "atarist",
+
+            // Its drives read disks up to 720K. A Teledisk image's own length does not say, as it can be packed.
+            "FAT12" when extension is "img" or "ima" or "td0"
+                && volume?.Space is { } space
+                && space.Total * space.UnitBytes <= 737_280 => "tandy1000",
             "MSX-DOS" => "msx",
 
             // One whose boot sector is its own, as a game's can be: other machines' such images have other names.
@@ -293,6 +299,9 @@ internal static class StartFile
                 ("po" or "woz", _) or ("dsk" or "do", AppleFloppy) or ("nib", NibImage.Length) => "apple2-iie-enhanced",
                 ("dsk", 337_568 or 337_664 or 76_720 or 76_800) => "altair",
                 ("dsk", 256_256) => "imsai",
+
+                // MS-DOS 1's disks say nothing of themselves, and a game's may not either.
+                ("img" or "ima", 163_840 or 184_320 or 327_680 or 368_640) => "tandy1000",
                 _ => null,
             },
         };

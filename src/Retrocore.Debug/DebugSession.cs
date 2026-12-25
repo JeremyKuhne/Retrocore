@@ -53,6 +53,7 @@ internal sealed partial class DebugSession
         "lisa/mouse",
         "atarist/key",
         "atarist/mouse",
+        "tandy1000/key",
         "mac/key",
         "mac/mouse",
         "alto/mouse",
@@ -1420,6 +1421,7 @@ internal sealed partial class DebugSession
             DebugMachines.Alto => AltoDebugTarget.Launch(args),
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             DebugMachines.Msx => LaunchMsx(args, loads),
+            DebugMachines.Tandy1000 => LaunchTandy1000(args, loads),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
         };
 
@@ -2009,6 +2011,14 @@ internal sealed partial class DebugSession
     {
         MsxDebugTarget target = MsxDebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? target.StartupSeconds : 0));
+        return target;
+    }
+
+    // The BIOS sets up its vectors, its data and the screen before a program loads.
+    private static Tandy1000DebugTarget LaunchTandy1000(JsonObject args, bool loads)
+    {
+        Tandy1000DebugTarget target = Tandy1000DebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 2 : 0));
         return target;
     }
 

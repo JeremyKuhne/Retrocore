@@ -137,7 +137,7 @@ CALL_FORMAT_DEVICE = $D3
 ;; Resets everything on the bus, and looks whether the disk is ready again.
 CALL_RESET_BUS = $E3
 
-;; `RequestSense`, without waiting for the data phase.
+;; REQUEST SENSE, as `RequestSense`, but to the address that <BufferPointer> has.
 CALL_READ_SENSE = $F3
 
 ; Bank 4: ScsiStatus.asm.
@@ -160,7 +160,7 @@ CALL_PREPARE_DMA_IN = $54
 ;; Has the chip expect to give a block with DMA requests, but doesn't start it.
 CALL_PREPARE_DMA_OUT = $64
 
-;; Reads the block number of a control call into <BlockNumber> and <CommandBlock>, as the disk's own.
+;; Reads a control call's byte count and block number.
 CALL_READ_CONTROL_BLOCK = $74
 
 ;; Points <BufferPointer> to ProDOS's buffer.
@@ -238,8 +238,8 @@ CALL_CHECK_DISK = $66
 
 ; Bank 7: ScsiPartitions.asm.
 
-;; READ and WRITE for a device without blocks, such as a tape drive or a scanner: moves as many bytes as the call asks
-;; for.
+;; READ and WRITE for a device without blocks, such as a tape drive or a scanner: moves the bytes that the device
+;; gives or takes.
 CALL_TRANSFER_BYTES = $07
 
 ;; Looks for the disk's ProDOS partitions, and adds each to <VolumeTable>.
@@ -297,7 +297,7 @@ CALL_SET_BLOCK_SIZE = $4A
 ;; Control code $08: changes the device's settings.
 CALL_MODE_SELECT = $5A
 
-;; Puts the volume's status byte and size in the call's buffer, as the entry has them.
+;; Puts the volume's status byte and size at <BufferPointer>, as the entry has them.
 CALL_READ_DEVICE_STATUS = $6A
 
 ;; Copies the volume's device information block to the call's buffer: 25 bytes, or 26 in an extended call, whose size
@@ -330,7 +330,7 @@ CALL_DIVIDE_BY_BLOCK_SIZE = $3B
 ;; Waits for BSY, which tells that the selected disk is there.
 CALL_WAIT_FOR_BUSY = $4B
 
-;; Control codes $16 to $1E: a SCSI command each.
+;; Control codes $16 to $1E: a SCSI command each, but for $1E, which calls `ControlHook`.
 CALL_DEVICE_CONTROL = $5B
 
 ;; Calls the third of the three hooks in the card's RAM, for OPEN and CLOSE.
@@ -353,7 +353,7 @@ CALL_FEED_ZEROS = $2C
 ;; Takes 512 bytes to a four-byte pointer, at the IIgs's fast speed.
 CALL_RECEIVE_LONG_BLOCK = $3C
 
-;; Gives the disk 512 bytes from a four-byte pointer, at the IIgs's fast speed.
+;; Gives the disk a block from a four-byte pointer, at the IIgs's fast speed.
 CALL_SEND_LONG_BLOCK = $4C
 
 ;; Gives a WRITE its bytes from a four-byte pointer, at the IIgs's fast speed.
@@ -362,7 +362,7 @@ CALL_SEND_LONG_PAGES = $5C
 ;; Gives a WRITE its bytes from a two-byte pointer, as long as the disk takes them.
 CALL_SEND_PAGES = $6C
 
-;; Ends the call with an error if a read or a write is of a block that the volume doesn't have.
+;; Ends the call with an error if a read or a write is of a block that `CheckRange` refuses.
 CALL_CHECK_BLOCK = $7C
 
 ;; Finds out whether the computer is a IIgs: its slot register keeps what is written to it.

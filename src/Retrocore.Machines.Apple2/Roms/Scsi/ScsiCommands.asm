@@ -126,7 +126,7 @@ THIS_BANK = 3
     jsr MakeInquiry
     jsr ToStartCommand
 
-    ; The buffer's address moves with the bytes, but this keeps <BlockNumber>, not the buffer's.
+    ; The end of the command puts back the caller's <BlockNumber>, so this keeps the call's.
     lda BlockNumber
     sta SavedCommandPointer
     lda BlockNumber+1
@@ -329,7 +329,7 @@ THIS_BANK = 3
 ;; Calls `ReadControlBlock`.
 ;;
 ;; Nothing calls it.
-.proc ToPointToDiskBlock
+.proc ToReadControlBlock
     lda #CALL_READ_CONTROL_BLOCK
     ; Falls into CallFromBank3.
 .endproc
@@ -350,7 +350,7 @@ THIS_BANK = 3
     ; Falls into ToWaitForStatus.
 .endproc
 
-;; Calls `WaitForStatus`.
+;; Calls bank 0's `WaitForStatus`.
 .proc ToWaitForStatus
     lda #CALL_WAIT_FOR_STATUS
     jmp CallFromBank3
@@ -419,7 +419,7 @@ THIS_BANK = 3
     rts
 .endproc
 
-;; Takes data in a mode that the firmware no longer has.
+;; Takes data in the mode <TRANSFER_BY_HAND_2>.
 ;;
 ;; Nothing calls it.
 .proc ReceiveOther
@@ -429,7 +429,7 @@ THIS_BANK = 3
     jmp SendOther::RestoreMode
 .endproc
 
-;; Gives data in a mode that the firmware no longer has.
+;; Gives data in the mode <TRANSFER_BY_HAND_2>.
 ;;
 ;; Nothing calls it.
 ;; Entry:
@@ -632,7 +632,7 @@ THIS_BANK = 3
     jmp Fail
 .endproc
 
-;; <RequestSense>, without waiting for the data phase.
+;; REQUEST SENSE, as <RequestSense>, but to the address that <BufferPointer> has.
 .proc ReadSense
     jsr ClearCommand
     lda #REQUEST_SENSE

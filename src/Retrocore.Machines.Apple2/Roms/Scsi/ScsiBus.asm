@@ -45,6 +45,8 @@ THIS_BANK = 15
 .endproc
 
 ;; The partition's type.
+;;
+;; Only its first ten letters are copied, `Apple PROD`, which the firmware takes as well.
 ProDosType:
     .byte "Apple PRODOS"
 
@@ -248,6 +250,8 @@ BootErrorText:
 
 ;; Makes the volume's entry in <DeviceTable> again if its disk was changed, and gives the call its device information
 ;; block.
+;;
+;; Otherwise it gives only the status byte.
 .proc GiveNewInformation
     jsr RescanIfChanged
     bcc GiveAndStore::StoreOnly
@@ -258,6 +262,8 @@ BootErrorText:
 .endproc
 
 ;; Makes the volume's entry in <DeviceTable> again if its disk was changed, and gives the call its status.
+;;
+;; Otherwise it gives only the status byte.
 .proc GiveNewStatus
     jsr RescanIfChanged
     bcc GiveAndStore::StoreOnly
@@ -294,7 +300,7 @@ BootErrorText:
 
     CheckStatus:
     sta GivenStatus
-    and #$01
+    and #STATUS_CHANGED
     beq NotChanged
     lda CallKind
     sta SavedCallKind

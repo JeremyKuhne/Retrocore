@@ -351,7 +351,8 @@ ParameterCounts:
 
 ;; FORMAT.
 ;;
-;; The disk gets a partition map, with the whole of it a ProDOS volume. One that has a map stays as it is.
+;; The disk gets a partition map, with the whole of it a ProDOS volume. One that has a map stays as it is, and a
+;; CD-ROM is an error.
 .proc FormatCall
     lda #>BlockBuffer
     sta BufferPointer+1
@@ -455,7 +456,7 @@ ParameterCounts:
     and #CALL_EXTENDED
     beq ShortCall
     lda IsGs
-    beq ShortOnGs
+    beq ExtendedShort
     clc
     xce
     ldy #6
@@ -466,7 +467,7 @@ ParameterCounts:
     txa
     jmp CheckCode
 
-    ShortOnGs:
+    ExtendedShort:
     ldy #6
     jmp LoadCode
 
@@ -680,8 +681,7 @@ ParameterCounts:
 .proc OpenOrClose
     lda #CALL_CALL_OPEN_HOOK
     jsr CallFromBank2
-    bne FinishCall
-    ; Falls into ControlDeviceReset.
+    bne FinishCall                  ; always
 .endproc
 
 ;; Control code $00: resets the device.

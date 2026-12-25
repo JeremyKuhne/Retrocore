@@ -42,8 +42,9 @@
 ;;
 ;; Y holds <SlotOffset>, to reach the card's ports, unless a routine says otherwise. An error ends the call from
 ;; however deep: every bank's `Fail` goes to <Abort>, which puts back the stack, the caller's page zero bytes and the
-;; IIgs's speed. The transfer loops for a IIgs run in native mode, with the 65816's instructions; no other computer
-;; comes to them.
+;; IIgs's speed. Some of the transfer loops for a IIgs run in native mode, with the 65816's instructions. Other
+;; computers don't come to them, but for one path that doesn't look: an extended READ or WRITE for a device without
+;; blocks.
 ;;
 ;; NAMES
 ;;
@@ -319,7 +320,7 @@ ProDosEntryOffset:
 .endproc
 
 ;; Takes the status and the message that end a command.
-;; Out: ErrorCode = the disk's status byte, 0 for good; Y = <SlotOffset>
+;; Out: ErrorCode = the disk's status byte, 0 for good, if it gave one; Y = <SlotOffset>
 .proc TakeStatus
     jsr StartTimers
     ; Falls into WaitForStatus.
@@ -407,7 +408,6 @@ ProDosEntryOffset:
 .endproc
 
 ;; Ends the call with <ERROR_PROTECTED>.
-;; Keeps: X, Y
 .proc WriteProtected
     lda #ERROR_PROTECTED
     sta ErrorCode
@@ -474,8 +474,8 @@ ProDosEntryOffset:
 
 ;; Ends a call after its command: with no error, or with what the disk's status led to.
 ;;
-;; The startup's own call, which reads to $0800, ends with no error whatever happened; so does any before the disks
-;; have been found.
+;; It returns no error, whatever the disk's status was, if <ProDosBuffer>+1 is 8, as for the startup's own read, or if
+;; the disks haven't been found yet. A SmartPort call still finds the status in <ErrorCode> at its end.
 .proc FinishCommand
     lda ProDosBuffer+1
     cmp #8
@@ -512,7 +512,7 @@ ProDosEntryOffset:
     jmp NoError
 .endproc
 
-;; Makes a READ of the block in <CommandBlock>.
+;; Makes a READ of the block in <BlockNumber>.
 ;; Keeps: Y
 .proc MakeRead
     jsr ToUseProDosBuffer
@@ -520,7 +520,7 @@ ProDosEntryOffset:
     bne MakeTransfer                ; always
 .endproc
 
-;; Makes a WRITE of the block in <CommandBlock>.
+;; Makes a WRITE of the block in <BlockNumber>.
 ;; Keeps: Y
 .proc MakeWrite
     jsr ToUseProDosBuffer

@@ -132,7 +132,7 @@ ProDosUnit = $43
 ;; ProDOS's buffer.
 ProDosBuffer = $44
 
-;; The block's number, from ProDOS or a SmartPort call.
+;; The block's number: ProDOS's, or the firmware's own for the startup and the partition map.
 BlockNumber = $46
 
 ;; A SmartPort call's parameter list, four bytes in an extended call.
@@ -202,11 +202,11 @@ UnitNumber = $C800
 ;; How long is left, the byte that counts fastest.
 Timer = $C801
 
-;; How long is left, the middle byte; or the pages a transfer has left. Two banks' loops count this byte slowest, and
+;; How long is left, the middle byte; or the pages a transfer has left. Some loops count this byte slowest, and
 ;; <TimerHigh> before it.
 TimerMiddle = $C802
 
-;; How long is left, high byte; or the pages a transfer has left.
+;; How long is left, high byte.
 TimerHigh = $C803
 
 ;; How <ReceiveData> and <SendData> move the data: a `TRANSFER_` value.
@@ -359,7 +359,7 @@ SavedCommand = $C8E6
 ;; <TransferMode>, while a transfer uses another.
 SavedMode = $C8E7
 
-;; The SmartPort call's unit: <UnitNumber> before the drive's own number replaces it.
+;; The SmartPort call's unit: <UnitNumber> before the entry's place replaces it.
 CallUnit = $C8E8
 
 ;; <ParameterPointer>, while the disks are found.
@@ -409,12 +409,13 @@ SavedBufferHigh = $C921
 ;; <ParameterPointer>'s high bytes, beside <SavedPointer>.
 SavedParametersHigh = $C925
 
-;; The disk's last block number and block size, eight bytes as READ CAPACITY gives them. A transfer keeps its own sizes
-;; here: <DivisionRest>, <Divisor> and <TransferBlocks>.
+;; The number of the disk's last block, high byte first. <WriteMapBlocks> copies the four bytes after it to block 0 too,
+;; where `FinishDriverMap` clears them. A transfer keeps its own sizes here: <DivisionRest>, <Divisor> and
+;; <TransferBlocks>.
 Capacity = $C929
 
 ;; What is left of the bytes of a transfer after its whole blocks, low byte first. It and the names from
-;; here to <VolumeBlockSize> are in <Capacity>'s bytes.
+;; here to <VolumeBlockSize> are in <Capacity>'s bytes and the four after it.
 DivisionRest = $C929
 
 ;; <TargetId>, while the disks are found again.
@@ -498,7 +499,7 @@ TRANSFER_BLOCK = 0
 ;; <TransferMode>: a block, by DMA requests, as fast as a IIgs goes.
 TRANSFER_FAST = 1
 
-;; <TransferMode>: by hand, with REQ and ACK; nothing here uses it.
+;; <TransferMode>: by hand, with REQ and ACK; only routines that nothing calls use it.
 TRANSFER_BY_HAND_2 = 2
 
 ;; <TransferMode>: as many bytes as the disk gives or takes, by hand, with REQ and ACK.

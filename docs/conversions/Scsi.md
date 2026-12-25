@@ -30,7 +30,8 @@ start, from a disassembly of the dump.
 - SC6. **`-INDEX_BIAS`**: some loops reach a port with X nine higher than the slot's offset, from a base nine lower, so
   that the 6502's extra read in an indexed access that crosses a page doesn't touch a port.
 - SC7. **65816 instructions** (`[BufferPointer],y`, `xce`) are in the transfer loops for a IIgs, so all the banks are
-  assembled for the W65C816. No other computer comes to them.
+  assembled for the W65C816. Other computers don't come to them, but
+  for one path that doesn't look: an extended READ or WRITE for a device without blocks.
 - SC8. **What looks like a mistake in the firmware is kept and said in a comment**: control codes that read a setting from
   where the control list's address is (`SetBlockSize`, `SetTimeout`, `ControlFormat`), a pointer whose top byte comes back from the
   wrong place (`RescanIfChanged`), and `SCSI BOOT ERROR`, which prints without its last two letters, and on the top line, off

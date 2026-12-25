@@ -163,7 +163,7 @@ THIS_BANK = 10
     jmp ReloadPorts
 .endproc
 
-;; Puts the volume's status byte and size in the call's buffer, as the entry has them.
+;; Puts the volume's status byte and size at <BufferPointer>, as the entry has them.
 .proc ReadDeviceStatus
     jsr FindDeviceEntry
     bcc HaveEntry
@@ -258,7 +258,7 @@ THIS_BANK = 10
     cmp #INITIALIZED
     bne Finish
 
-    ; Once the disks have been found, find them again, but without asking this one about CD-ROM blocks.
+    ; Once the disks have been found, find them again, but take this one as one volume, without looking for a map.
     lda #CHANGING_SIZE
     sta ChangingFlag
     lda TargetId
@@ -321,7 +321,7 @@ THIS_BANK = 10
     rts
 .endproc
 
-;; Starts the timer for a short command.
+;; Starts the timer.
 ;; Keeps: X
 .proc StartTimer
     lda #0
@@ -369,7 +369,7 @@ THIS_BANK = 10
     bne CallFromBank10              ; always
 .endproc
 
-;; Calls `WaitForStatus`.
+;; Calls bank 0's `WaitForStatus`.
 .proc ToWaitForStatus
     lda #CALL_WAIT_FOR_STATUS
     bne CallFromBank10              ; always
@@ -619,7 +619,7 @@ SenseCommand:
     ; Falls into StoreAndLeave.
 .endproc
 
-;; Puts the status byte in the call's buffer.
+;; Puts the status byte at <BufferPointer>.
 ;; Keeps: X
 .proc StoreAndLeave
     jsr StoreStatus
@@ -659,14 +659,13 @@ SenseCommand:
     bne StoreAndLeave
     lda StatusByte
     ora #STATUS_ONLINE | STATUS_CHANGED
-    bne KeepReason
-    ; Falls into LoadFromBuffer.
+    bne KeepReason                  ; always
 .endproc
 
 ;; Loads a byte of the buffer.
 ;; In: Y = which
 ;; Out: A = the byte
-;; Keeps: X
+;; Keeps: X, Y
 .proc LoadFromBuffer
     lda CallKind
     and #CALL_EXTENDED
@@ -686,11 +685,10 @@ SenseCommand:
     lda [BufferPointer],y
     sec
     xce
-    bcc Done
-    ; Falls into StoreStatus.
+    bcc Done                        ; always
 .endproc
 
-;; Stores the status byte in the call's buffer.
+;; Stores the status byte at <BufferPointer>.
 ;; Keeps: X
 .proc StoreStatus
     ldy #0

@@ -16,8 +16,8 @@ THIS_BANK = 7
 
 .org $CC00
 
-;; READ and WRITE for a device without blocks, such as a tape drive or a scanner: moves as many bytes as the call asks
-;; for.
+;; READ and WRITE for a device without blocks, such as a tape drive or a scanner: moves the bytes that the device
+;; gives or takes.
 .proc TransferBytes
     jsr CallCommandHook
     jsr MakeByteTransfer
@@ -282,7 +282,7 @@ THIS_BANK = 7
     rts
 .endproc
 
-;; Starts the timer with its longest time.
+;; Starts the timer for <CountLongTimer>.
 ;; Keeps: X, Y
 .proc StartLongTimer
     lda #$FF
@@ -321,7 +321,7 @@ THIS_BANK = 7
 
 ;; Looks for the disk's ProDOS partitions, and adds each to <VolumeTable>.
 ;;
-;; A CD-ROM drive is set to blocks of 512 bytes first, and if the disc has no map there, back to 2,048.
+;; A CD-ROM drive is set to blocks of 512 bytes first, and if no ProDOS partition is found on the disc, back to 2,048.
 ;; Out: MapFound = how many there are
 .proc FindVolumes
     lda #0
@@ -391,7 +391,7 @@ THIS_BANK = 7
 .endproc
 
 ;; Looks for a partition map: `ER` in block 0 and `PM` in block 1.
-;; Out: MapFound = $FF if there is one, 0 if not; <BlockBuffer> = the map's first entry
+;; Out: MapFound = $FF if there is one, 0 if not; <BlockBuffer> = the map's first entry, if there is one
 .proc CheckForMap
     lda TransferMode
     sta SavedMode
@@ -631,7 +631,7 @@ THIS_BANK = 7
     ; Falls into LeaveReading.
 .endproc
 
-;; The end of this and the next routine.
+;; The end of <ReadMapEntry> and <ReadDiskMap>.
 ;; Out: Y = <SlotOffset>
 ;; Keeps: X
 .proc LeaveReading

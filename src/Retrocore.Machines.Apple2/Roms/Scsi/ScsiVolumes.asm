@@ -437,7 +437,7 @@ IdBits:
 .endproc
 
 ;; Points <EntryPointer> to the volume of <UnitNumber>.
-;; Out: UnitNumber = the entry's place in <VolumeTable>, from 0
+;; Out: UnitNumber = the entry's place in <VolumeTable>, from 0; with no volume at the startup, a place that has none
 .proc FindUnit
     jsr KeepProDosUnit
     lda #<VolumeTable
@@ -524,7 +524,7 @@ IdBits:
 EntryIds:
     .byte $40, $20, $10, $08, $04, $02, $01
 
-;; A volume's number for each entry, from the last.
+;; Each entry's place in <VolumeTable>, from the last.
 EntryUnits:
     .byte $06, $05, $04, $03, $02, $01, $00
 

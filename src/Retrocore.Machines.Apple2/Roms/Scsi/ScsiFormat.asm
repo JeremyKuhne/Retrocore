@@ -19,7 +19,7 @@ THIS_BANK = 6
 ;; Formats the volume.
 ;;
 ;; On a disk that has a partition map that does nothing, so its partitions stay; any other is formatted whole and gets
-;; a map with one ProDOS partition.
+;; a map with one ProDOS partition. A CD-ROM is an error.
 .proc FormatDisk
     lda DeviceKind
     cmp #KIND_CD_ROM
@@ -67,7 +67,7 @@ THIS_BANK = 6
 
 ;; Reads the disk's capacity and works out the partition's size.
 ;;
-;; The first blocks are the map's, 64 of them; and a hard disk keeps 5 blocks back.
+;; The first 64 blocks are the map's. The disk's last block stays unused, and 5 more on a hard disk.
 .proc MeasureDisk
     lda #0
     sta BufferPointer
@@ -182,7 +182,7 @@ THIS_BANK = 6
     jmp CallFromBank6
 .endproc
 
-;; Goes to a block, and clears the buffer.
+;; Goes to a block, and clears the first 256 bytes of the buffer.
 ;; In: A = the block's number
 ;; Keeps: X
 .proc NextMapBlock
@@ -526,7 +526,10 @@ THIS_BANK = 6
     rts
 .endproc
 
-;; Has the disk put another block in this one's place, until writing and reading it works.
+;; Has the disk put another block in this one's place, until it can be written.
+;;
+;; If the first write fails, that takes <TestWrites>.
+;; Out: carry = set if the disk can't
 .proc ReplaceBlock
     lda #CALL_REPLACE_BAD_BLOCK
     jsr CallAgain
@@ -681,7 +684,9 @@ THIS_BANK = 6
     rts
 .endproc
 
-;; Clears the bus, and gives up if it can't.
+;; Clears the bus.
+;;
+;; If it can't, the call ends there, so the branch here is never taken.
 .proc ClearBusFirst
     jsr ToRelayClearBus
     bcs NoDisk

@@ -35,7 +35,7 @@ THIS_BANK = 11
     iny
     lda (ParameterPointer),y
 
-    ; An ordinary call has the count next; after ProDOS's or an extended call's address come two more bytes.
+    ; An ordinary call has the count next; an extended call's address has two more bytes.
     sta BufferPointer+1
     lda CallKind
     beq ReadCount
@@ -168,7 +168,8 @@ THIS_BANK = 11
 ;; In: TransferBlocks = the bytes; Divisor = the block size
 ;; Out: TransferBlocks = the whole blocks; DivisionRest = the bytes left over
 .proc DivideByBlockSize
-    ; The quotient grows on the stack and in X. First move the divisor up until its top bit is set, and count.
+    ; The quotient grows on the stack and in X. First move the divisor up until its top bit is set, and count. The
+    ; first test looks at the low byte, so a block size with $80 or more there comes out wrong.
     lda #0
     tax
     pha
@@ -225,7 +226,7 @@ THIS_BANK = 11
     rts
 .endproc
 
-;; Control codes $16 to $1E: a SCSI command each.
+;; Control codes $16 to $1E: a SCSI command each, but for $1E, which calls <ControlHook>.
 .proc DeviceControl
     lda CallKind
     and #CALL_EXTENDED
@@ -302,7 +303,7 @@ ControlHigh:
 
 ;; Control code $17: reads the results of a test.
 ;;
-;; `RunSmartPort` doesn't let the code through.
+;; `ControlCall` doesn't let the code through.
 .proc ControlReceiveDiagnostic
     jsr MakeReceiveDiagnostic
     jsr ToStartCommand
@@ -431,7 +432,7 @@ ControlHigh:
     rts
 .endproc
 
-;; Calls <WaitForStatus>.
+;; Calls bank 0's `WaitForStatus`.
 .proc ToWaitForStatus
     lda #CALL_WAIT_FOR_STATUS
     jmp CallFromBank11
@@ -479,7 +480,7 @@ ControlHigh:
     jmp Fail
 .endproc
 
-;; Starts the timer with its longest time.
+;; Starts the timer for <CountLongTimer>.
 ;; Keeps: X, Y
 .proc StartLongTimer
     lda #$FF

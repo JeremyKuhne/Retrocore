@@ -17,7 +17,7 @@ THIS_BANK = 4
 .org $CC00
 
 ;; Takes a byte with REQ and ACK, in the phase that <TargetCommand> has.
-;; Out: ReceivedByte = the byte; ErrorCode = <ERROR_IO> if none came
+;; Out: ReceivedByte = the byte; ErrorCode = <ERROR_IO> if none came, or if the disk kept its REQ after it
 .proc ReceiveByte
     jsr WaitForRequest
     bcs IoError
@@ -271,9 +271,9 @@ THIS_BANK = 4
 .proc GiveSense
     lda CallUnit
     beq GiveDeviceInformation::BadUnit
-    lda #4
+    lda #4                          ; CONTROL's number: `ReceiveByHand` then notes the count of bytes
     sta SmartPortCommand
-    ldy SlotOffset                  ; CONTROL's number, which has the end of the transfer note the count of bytes
+    ldy SlotOffset
     lda #CALL_READ_SENSE
     jmp CallAgain
 .endproc
@@ -412,7 +412,7 @@ StatusHigh:
 
 ;; Has the chip expect a block with DMA requests, but doesn't start it.
 ;;
-;; Nothing calls it.
+;; Only bank 9's `UnusedPrepare` calls it, which nothing calls.
 ;; Keeps: Y
 .proc PrepareDmaIn
     lda #MODE_DMA
@@ -476,9 +476,10 @@ StatusHigh:
     rts
 .endproc
 
-;; Reads the block number of a control call into <BlockNumber> and <CommandBlock>, as the disk's own.
+;; Reads a control call's byte count and block number.
 ;;
-;; Nothing calls it.
+;; The count goes in <BlockNumber>, and as blocks of 512 bytes in the command, with the block's number on the disk.
+;; Only bank 3's `ToReadControlBlock` calls it, which nothing calls.
 ;; Keeps: X
 .proc ReadControlBlock
     lda CallKind

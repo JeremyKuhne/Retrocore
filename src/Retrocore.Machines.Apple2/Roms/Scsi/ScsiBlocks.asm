@@ -25,7 +25,7 @@ THIS_BANK = 12
     lda #CALL_KEEP_TIMEOUTS
     jsr CallFromBank12
     lda #CALL_FIND_DISKS_AGAIN
-    sta InitState
+    sta InitState                   ; the value of <FINDING_AGAIN> too
     jsr CallFromBank12
     lda KeptTargetId
     sta TargetId
@@ -47,6 +47,9 @@ THIS_BANK = 12
 .endproc
 
 ;; Makes the call's block number the disk's own: adds the volume's first block.
+;;
+;; For an extended call on a IIgs the number is one too high, as `xce` leaves the carry set. The commands work theirs
+;; out again.
 ;; Out: DiskBlock = the block's number on the disk; Y = <SlotOffset>
 ;; Keeps: X
 .proc FindDiskBlock
@@ -189,7 +192,7 @@ THIS_BANK = 12
     jmp CallFromBank12
 .endproc
 
-;; Ends the call with an error if a read or a write is of a block that the volume doesn't have.
+;; Ends the call with an error if a read or a write is of a block that <CheckRange> refuses.
 ;; Keeps: X
 .proc CheckBlock
     lda CallKind
@@ -200,12 +203,12 @@ THIS_BANK = 12
 
 ;; Looks whether <DiskBlock> is in the volume.
 ;;
-;; The block just past the end passes too.
+;; The block just past the end passes too, and on a hard disk five more.
 ;; Entry:
 ;;   InRange = where <BadBlock> goes
 ;; Keeps: X
 .proc CheckRange
-    ; `MeasureDisk` keeps the last 5 blocks of a hard disk back; this allows them.
+    ; `MeasureDisk` keeps 5 blocks of a hard disk back; this allows them.
     lda DeviceKind
     cmp #KIND_DISK
     bne FindEnd
@@ -350,6 +353,8 @@ THIS_BANK = 12
 .endproc
 
 ;; Notes how many bytes of the last page went, but for the last.
+;;
+;; After <LongTimedOut> on a IIgs, Y no longer has that.
 ;; Out: Y = <SlotOffset>
 ;; Keeps: X
 .proc FinishSend
@@ -416,7 +421,10 @@ THIS_BANK = 12
     jmp LongTimedOut
 .endproc
 
-;; Gives the disk 512 bytes from a four-byte pointer, at the IIgs's fast speed.
+;; Gives the disk a block from a four-byte pointer, at the IIgs's fast speed.
+;;
+;; The count of pages is never set to 2: it is the timer's <CommandTimeout>. So the bytes go on until the disk has
+;; enough.
 ;; In: Y = <SlotOffset>
 .proc SendLongBlock
     jsr WaitForPhase
@@ -458,7 +466,7 @@ THIS_BANK = 12
     jmp NextByte
 
     Pad:
-    ; A disk with larger blocks gets whatever the chip's data port gave last until it has enough.
+    ; Past that many pages the disk gets what was last read from <DmaRequest>.
     lda #0
     sta TimerMiddle
 

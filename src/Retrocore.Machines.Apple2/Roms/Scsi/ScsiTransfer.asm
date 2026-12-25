@@ -151,7 +151,7 @@ THIS_BANK = 1
     rts
 .endproc
 
-;; The disk asked for nothing.
+;; The disk asked for nothing, or not for data.
 ;;
 ;; Once the disks have been found, that ends the call with an error, except at the startup.
 ;; Out: ErrorCode = <ERROR_IO>; X = <SlotOffset>
@@ -240,7 +240,7 @@ THIS_BANK = 1
     jmp NextByte
 
     PhaseOver:
-    ; A status or control call gives how many bytes came.
+    ; A control call gives how many bytes came: the low byte of it.
     lda SmartPortCommand
     cmp #4
     bne Finish
@@ -335,7 +335,7 @@ THIS_BANK = 1
     rts
 .endproc
 
-;; Notes <ERROR_IO>, where the disk asked for nothing.
+;; Notes <ERROR_IO>, where the disk has its status to give and not data.
 ;; Keeps: X, Y
 .proc NoteIoError
     lda #ERROR_IO
@@ -344,7 +344,7 @@ THIS_BANK = 1
 .endproc
 
 ;; Has the chip give a block with DMA requests, and waits for the disk to be in its data phase.
-;; Out: X = <SlotOffset> + <INDEX_BIAS>
+;; Out: X = <SlotOffset> + <INDEX_BIAS>, or <SlotOffset> after an error
 ;; Keeps: Y
 .proc StartDmaOut
     jsr WaitForFirstRequest
@@ -366,7 +366,10 @@ THIS_BANK = 1
 .endproc
 
 ;; Waits for the disk's REQ.
-;; Out: carry = set if it took too long
+;;
+;; When the time is up it returns as if there were one. If the disk has its status to give, <NoRequest> ends the call,
+;; or returns with the carry clear if the disks haven't been found yet and set otherwise.
+;; Out: carry = clear if there is a REQ, or the time is up
 ;; Keeps: Y
 .proc WaitForFirstRequest
     lda #0
@@ -458,7 +461,7 @@ THIS_BANK = 1
     jmp NextByte
 
     Pad:
-    ; A disk with larger blocks gets whatever the chip's data port gave last until it has enough.
+    ; A disk with larger blocks gets what was last read from <DmaRequest> until it has enough.
     lda #0
     sta TimerMiddle
 
@@ -653,10 +656,10 @@ THIS_BANK = 1
 
     Again:
     sta (ParameterPointer),y
-
-    ; The buffer's address, behind the parameter list.
     dey
     bpl Again
+
+    ; The buffer's address, behind the parameter list.
     ldy #2
     lda #$F9
     sta (ParameterPointer),y

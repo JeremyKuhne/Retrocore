@@ -259,7 +259,7 @@ ControlHigh:
     rts
 .endproc
 
-;; Calls <WaitForStatus>.
+;; Calls bank 0's `WaitForStatus`.
 .proc ToWaitForStatus
     lda #CALL_WAIT_FOR_STATUS
     jmp CallFromBank14
@@ -312,7 +312,7 @@ ControlHigh:
     jmp Fail
 .endproc
 
-;; Starts the timer with its longest time.
+;; Starts the timer for <CountLongTimer>.
 ;; Keeps: X, Y
 .proc StartLongTimer
     lda #$FF
@@ -514,8 +514,8 @@ ControlHigh:
     rts
 .endproc
 
-;; Reads a position from the control list into the command: whether to wait or how to play, the place in four bytes
-;; with the low byte first, and the kind of place.
+;; Reads a position from the control list into the command: whether to wait, how to play, the place in four bytes with
+;; the low byte first, and the kind of place.
 ;; Keeps: X
 .proc ReadPosition
     jsr LoadListPointer
@@ -541,7 +541,7 @@ ControlHigh:
 
     AddFlag:
     ora #$10
-    bne StoreMode
+    bne StoreMode                   ; always
 
     NoFlag:
     iny

@@ -30,7 +30,8 @@ THIS_BANK = 13
     jsr PutStatus
     jsr FindName
 
-    ; The name is up to 16 letters, digits and signs of the maker's and the product's names, without the spaces.
+    ; The name is up to 16 letters, digits and signs of the maker's and the product's names and the first of the
+    ; revision, without the spaces.
     lda #0
     sta Counter
 
@@ -353,7 +354,7 @@ Version:
 .endproc
 
 ;; Finds where the name starts in INQUIRY's answer.
-;; Out: X = where the word at its start starts, or 0 if there is none; Counter = its length
+;; Out: X = the place of the word's first letter, or 0 if there is none; Counter = its length
 ;; Keeps: Y
 .proc FindName
     tya
@@ -382,6 +383,8 @@ Version:
     InWord:
     inx
     iny
+
+    ; Meant for Y, which has the place: it looks at the character, so a word doesn't end at +24.
     cmp #24
     beq WordEnds
     lda BlockBuffer,y

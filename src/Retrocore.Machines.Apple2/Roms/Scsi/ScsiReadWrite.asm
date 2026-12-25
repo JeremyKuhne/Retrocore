@@ -15,7 +15,7 @@ THIS_BANK = 9
 
 .org $CC00
 
-;; Moves a READ's or a WRITE's whole pages.
+;; Moves a READ's whole pages, or all of a WRITE's bytes.
 ;;
 ;; <ReceiveRest> takes what a READ has left over.
 .proc MoveBytes
@@ -365,7 +365,7 @@ THIS_BANK = 9
     rts
 .endproc
 
-;; Calls <WaitForStatus>.
+;; Calls bank 0's `WaitForStatus`.
 .proc ToWaitForStatus
     lda #CALL_WAIT_FOR_STATUS
     jmp CallFromBank9
@@ -641,7 +641,7 @@ THIS_BANK = 9
     rts
 .endproc
 
-;; Starts the timer with its longest time.
+;; Starts the timer for <CountLongTimer>.
 ;; Keeps: X, Y
 .proc StartLongTimer
     lda #$FF
@@ -678,10 +678,13 @@ THIS_BANK = 9
     jmp Fail
 .endproc
 
-;; Ends the call with an error if the transfer goes past the end of the volume.
+;; Ends the call with an error if the transfer goes past the end that <VolumeSize> has.
+;;
+;; That is too far: `CheckRange` has run twice before this, and each time it added the volume's first block, and 5 on
+;; a hard disk. So a transfer in a partition can go past its end.
 ;; Keeps: X, Y
 .proc CheckLastBlock
-    ; The block after the last, on the disk.
+    ; The block after the last whole one, on the disk. Only the low byte of the count is added.
     clc
     lda DiskBlock
     adc TransferBlocks

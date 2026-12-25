@@ -33,7 +33,7 @@ internal sealed partial class C64DebugTarget
     /// <remarks>
     ///  <para>
     ///   As on the VIC-20: <c>diskUnits</c> lists the drives' device numbers, 8-11, and <c>disks</c> lists images
-    ///   (<c>.d64</c> or <c>.g64</c>) for those drives in the order <c>diskUnits</c> lists them, a null leaving a
+    ///   (<c>.d64</c>, <c>.g64</c>, <c>.nib</c> or <c>.nbz</c>) for those drives in the order <c>diskUnits</c> lists them, a null leaving a
     ///   drive empty. Disks without units connect as many drives, from 8, as they need; with neither, no drive is
     ///   connected. <c>diskModel</c>, if given, is <c>1541</c>. The ROMs are MAME's <c>c1541</c> set (325302-01 and
     ///   901229-06) in <c>driveRomDirectory</c>, else the folders the 64's dumps are looked for in

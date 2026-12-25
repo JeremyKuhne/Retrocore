@@ -284,14 +284,17 @@ public static class MediaRecognizer
 
         if (IpfFormat.IsIpf(image)) { return Ipf(image); }
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
-        if (G64Format.IsG64(image) || G64Format.IsG71(image))
+        string? nib = NibFormat.FormatOf(image);
+        if (nib is not null || G64Format.IsG64(image) || G64Format.IsG71(image))
         {
-            string format = G64Format.IsG71(image) ? "G71" : "G64";
-            GcrSectors? read = Attempt(() => GcrSectors.Read(image));
-            List<string> notes = [.. (read?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}.")];
+            string format = nib ?? (G64Format.IsG71(image) ? "G71" : "G64");
+            IReadOnlyList<string> unclear = [];
+            GcrSectors? read = Attempt(() => GcrSectors.Read(nib is null ? G64Format.Read(image) : NibFormat.Read(image, out unclear)));
+            List<string> notes = [.. (read?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}."), .. unclear];
+            IReadOnlyList<IMediaVolume> volumes = read is null ? [] : Gcr(image, read, isOnlyRead: nib is not null);
             return Or(
                 format,
-                read is not null && Gcr(image, read) is { Count: not 0 } volumes ? [new(format, volumes, notes)] : [],
+                volumes.Count != 0 ? [new(format, volumes, notes)] : [],
                 notes);
         }
 
@@ -443,11 +446,15 @@ public static class MediaRecognizer
             changed => [.. changed, .. codes]);
     }
 
-    // The volume of a G64 or G71, whose sectors change where they are on its tracks.
-    private static IReadOnlyList<IMediaVolume> Gcr(byte[] image, GcrSectors read)
+    // The volume of a G64 or G71, whose sectors change where they are on its tracks, or of a NIB, which is only read.
+    private static IReadOnlyList<IMediaVolume> Gcr(byte[] image, GcrSectors read, bool isOnlyRead)
     {
         bool[] bad = read.Lost();
-        return CommodoreVolumes.Read(read.Sectors, read.Layout, index => bad[index], changed => read.Replace(image, read.Sectors, changed));
+        return CommodoreVolumes.Read(
+            read.Sectors,
+            read.Layout,
+            index => bad[index],
+            isOnlyRead ? null : changed => read.Replace(image, read.Sectors, changed));
     }
 
     // The Macintosh volumes in a disk's blocks, or null when they have none.

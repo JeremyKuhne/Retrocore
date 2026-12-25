@@ -119,6 +119,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | IMSCPM | BOOT.ASM and BIOS.ASM, IMSAI's source of CP/M 1.31's loader and BIOS, of December 1976, on its system disk and in its *CP/M System Alteration Guide* | 1976 | IMSAI | <https://github.com/udo-munk/z80pack/tree/91fd28eb> |
 | VIOFM77 | VIOFM1.ASM, IMSAI's source of the VIO-C's firmware, SMP/80.0 of June 1, 1977 | 1977 | IMSAI | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-Imsai/40-Imsai%20Software/VIO-C/D2/> |
 | VIOD77 | IMSAI VDP-80 manual, section III: the VIO-D, with the VIO Rev. 1's schematic of June 1977 and the character set in appendix 1 | 1977 | IMSAI | <https://deramp.com/downloads/mfe_archive/010-S100%20Computers%20and%20Boards/00-Imsai/10-Imsai%20S100%20Boards/Imsai%20VIO-D%20Video/> |
+| ADOS86 | ADOS: An Enhanced, EPROM-able Disk Basic | about 1986 | SpectroSystems | <https://colorcomputerarchive.com/repo/Documents/Manuals/Operating%20Systems/ADOS%20(SpectroSystems).pdf> |
 | UNKN | Unclear where this originated: a name no listed document gives | | | |
 
 ## How the Apple Pascal documents were checked

@@ -399,9 +399,10 @@ internal sealed partial class CocoDebugTarget
         {
             int? disk = CocoSdkModules.DiskVersionOf(controller.Rom.Bytes);
             CocoModel maker = disk is null ? _machine.Model : CocoModel.Coco2;
-            if (disk is not null || maker == CocoModel.Cp400)
+            if (disk is not null || maker is CocoModel.Cp400 or CocoModel.Cd6809)
             {
-                Assembler.AssemblyResult diskBasic = CocoSdkModules.AssembleDiskBasic(source, disk ?? 11, maker);
+                int built = disk ?? (maker == CocoModel.Cd6809 ? 10 : 11);
+                Assembler.AssemblyResult diskBasic = CocoSdkModules.AssembleDiskBasic(source, built, maker);
                 debug.Add(new SourceMapModule(diskBasic, coco3 ? null : CocoMemoryArea.Cartridge));
             }
         }

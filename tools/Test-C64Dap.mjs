@@ -263,6 +263,8 @@ try {
     await settle();
     assert.equal((await request("retro/key", { code: 257 })).delivered, 1);
     await screen(screen => ready(screen) && !joined(screen).includes("RUN"), "RUN/STOP and RESTORE's warm start");
+    // The keys are down for a tenth of a second, longer than the warm start can take, and the next would be lost.
+    await settle();
     await type("LIST\r");
     await screen(screen => screen.includes("10 GOTO 10") && ready(screen), "the program kept");
     await command("NEW", "NEW");

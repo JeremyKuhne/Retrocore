@@ -61,18 +61,19 @@ public sealed class DragonRomSourceTests
     }
 
     /// <summary>
-    ///  DragonDOS 1.0 builds byte-identically.
+    ///  DragonDOS 1.0 and SuperDOS E7T build byte-identically.
     /// </summary>
+    /// <param name="superDos">Whether it is SuperDOS.</param>
+    /// <param name="dump">Its dump, under MAME's name.</param>
+    /// <param name="expectedHash">The SHA-256 of the 8K ROM.</param>
     [TestMethod]
-    public void DragonDosMatchesTheRom()
+    [DataRow(false, "dragon_fdc/ddos10.rom", "6DFC01C48E325032A025DBBA7539796E0E56452A98FA6EECE87F259CB9E4284F")]
+    [DataRow(true, "sdtandy_fdc/sdtandy.rom", "561BCCF5EB57F9C9706103FC4D0150BCC1F30515349D42A061E089C2DDC1199F")]
+    public void DragonDosMatchesTheRom(bool superDos, string dump, string expectedHash)
     {
-        AssemblyResult result = CocoSdkModules.AssembleDragonDos(Source("DragonDos.asm"));
+        AssemblyResult result = CocoSdkModules.AssembleDragonDos(Source("DragonDos.asm"), superDos);
         result.Diagnostics.Should().BeEmpty();
-        Matches(
-            result.Sections[0].Bytes.Span,
-            CocoSdkModules.DragonDosOrigin,
-            "dragon_fdc/ddos10.rom",
-            "6DFC01C48E325032A025DBBA7539796E0E56452A98FA6EECE87F259CB9E4284F");
+        Matches(result.Sections[0].Bytes.Span, CocoSdkModules.DragonDosOrigin, dump, expectedHash);
     }
 
     /// <summary>
@@ -137,6 +138,28 @@ public sealed class DragonRomSourceTests
             At(0xC100).Should().EndWith("DragonBasic.asm");
 
             string At(int address) => debug.Position(target, (uint)address)?.Chain[^1].Path ?? "";
+        }
+        finally
+        {
+            Directory.Delete(empty);
+        }
+    }
+
+    /// <summary>
+    ///  A Tano's SuperDOS is built when there is no dump of it, signs on, and shows its source.
+    /// </summary>
+    [TestMethod]
+    public void SuperDosRunsOnItsBuild()
+    {
+        string empty = Directory.CreateTempSubdirectory("retrocore-dragon-").FullName;
+        try
+        {
+            using CocoDebugTarget target = Launch("tano64", ("diskController", true), ("romDirectory", empty));
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, directory: null);
+            Seconds(target.Machine, 4);
+            CocoMachineTests.Screen(target.Machine).Should().Contain("SUPERDOS E7T").And.Contain("OK");
+            (debug.Position(target, 0xC100)?.Chain[^1].Path ?? "").Should().EndWith("DragonDos.asm");
         }
         finally
         {

@@ -10,12 +10,12 @@ namespace Retrocore.Machines.Spectrum;
 public enum SpectrumMemoryArea
 {
     /// <summary>
-    ///  The ROM, at <c>$0000</c>-<c>$3FFF</c>.
+    ///  The ROM, at <c>$0000</c>-<c>$3FFF</c>: a 128's first, with its menu and editor.
     /// </summary>
     Rom,
 
     /// <summary>
-    ///  The RAM.
+    ///  The RAM: a 128's pages 5, 2 and 0, which a 48K program has.
     /// </summary>
     Ram,
 
@@ -27,5 +27,45 @@ public enum SpectrumMemoryArea
     /// <summary>
     ///  A cartridge in the ZX Interface 2, in place of the ROM.
     /// </summary>
-    Cartridge
+    Cartridge,
+
+    /// <summary>
+    ///  A 128's second ROM, with 48K BASIC, at <c>$0000</c>-<c>$3FFF</c>.
+    /// </summary>
+    Rom1,
+
+    /// <summary>
+    ///  A 128's page 1 of RAM at <c>$C000</c>.
+    /// </summary>
+    Page1,
+
+    /// <summary>
+    ///  A 128's page 2 at <c>$C000</c>, which is also at <c>$8000</c>.
+    /// </summary>
+    Page2,
+
+    /// <summary>
+    ///  A 128's page 3 at <c>$C000</c>.
+    /// </summary>
+    Page3,
+
+    /// <summary>
+    ///  A 128's page 4 at <c>$C000</c>.
+    /// </summary>
+    Page4,
+
+    /// <summary>
+    ///  A 128's page 5 at <c>$C000</c>, which is also at <c>$4000</c>.
+    /// </summary>
+    Page5,
+
+    /// <summary>
+    ///  A 128's page 6 at <c>$C000</c>.
+    /// </summary>
+    Page6,
+
+    /// <summary>
+    ///  A 128's page 7 at <c>$C000</c>, which holds the second screen.
+    /// </summary>
+    Page7
 }

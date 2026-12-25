@@ -53,6 +53,12 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
             ("trs80-model100", StartKind.Tape) => Model100Tape(path),
             ("msx", StartKind.Tape) => MsxTape(path),
 
+            // The menu's first line, which ENTER chooses, loads a tape. The copyright line is the menu's last.
+            ("spectrum", StartKind.Tape) when machine.Id == "spectrum128" =>
+                new("Tape Loader", [new("\u00A9 1986 Sinclair Research Ltd", "\n")]),
+            ("spectrum", StartKind.Tape) when machine.Id == "spectrumplus2" =>
+                new("Tape Loader", [new("Electronics plc", "\n")]),
+
             // J is LOAD at the K cursor, which the first key brings in place of the copyright line; the program starts
             // itself, or stays for RUN.
             ("spectrum", StartKind.Tape) => new("LOAD \"\"", [new("\u00A9 1982 Sinclair Research Ltd", "j\"\"\n")]),

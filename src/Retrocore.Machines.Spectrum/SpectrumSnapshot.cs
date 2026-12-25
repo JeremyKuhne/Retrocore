@@ -8,12 +8,14 @@ using Retrocore.Cpu.Z80;
 namespace Retrocore.Machines.Spectrum;
 
 /// <summary>
-///  A 16K or 48K Spectrum's state from a <c>.sna</c> or <c>.z80</c> file: its registers, RAM and border.
+///  A Spectrum's state from a <c>.sna</c> or <c>.z80</c> file: its registers, RAM and border, and a 128's bank register
+///  and, from a <c>.z80</c> file, sound chip.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A <c>.sna</c> file, always of a 48K machine here, is 27 bytes of registers and the RAM from <c>$4000</c>, with the program counter on the stack
-///   (<i>SNA format</i>, Sinclair Wiki). A <c>.z80</c> file has 30 bytes of registers and then, in version 1, the RAM,
+///   A <c>.sna</c> file is 27 bytes of registers and the RAM from <c>$4000</c>. A 48K machine's has the program counter
+///   on the stack; a 128's has after the RAM the program counter, the bank register, a byte for a disk interface and
+///   then, in order, the pages that weren't in the Z80's space (<i>SNA format</i>, Sinclair Wiki). A <c>.z80</c> file has 30 bytes of registers and then, in version 1, the RAM,
 ///   or in versions 2 and 3 more of the machine's state and the RAM in 16K blocks, most of it with runs shortened
 ///   (<i>Z80 File Format</i>, comp.sys.sinclair FAQ).
 ///  </para>
@@ -27,13 +29,18 @@ public sealed class SpectrumSnapshot
     // The bytes up to the length of what version 2 adds, which every .z80 file goes past.
     private const int SmallestZ80 = Z80Header + 2;
 
-    private SpectrumSnapshot(Z80Registers registers, byte[] ram, byte border, int? frameCycle, bool is16K)
+    // A 128's .sna file has these after the 48K one's, then five pages, or six when the one at $C000 is also below it.
+    private const int SnaExtra = 4;
+    private const int Sna128 = SnaHeader + RamSize + SnaExtra + (5 * SpectrumBus.PageSize);
+    private const int LongSna128 = Sna128 + SpectrumBus.PageSize;
+
+    // The RAM's pages, null for those the file hasn't.
+    private readonly byte[]?[] _pages;
+
+    private SpectrumSnapshot(Z80Registers registers, byte[]?[] pages)
     {
         Registers = registers;
-        Ram = ram;
-        Border = border;
-        FrameCycle = frameCycle;
-        Is16K = is16K;
+        _pages = pages;
     }
 
     /// <summary>
@@ -42,24 +49,41 @@ public sealed class SpectrumSnapshot
     public Z80Registers Registers { get; }
 
     /// <summary>
-    ///  Gets the RAM from <c>$4000</c>.
+    ///  Gets a page of RAM, by the 128's numbers: a 48K machine has 5, 2 and 0, and a 16K one 5.
     /// </summary>
-    public ReadOnlyMemory<byte> Ram { get; }
+    /// <param name="number">The page, 0 to 7.</param>
+    /// <returns>Its 16K, or nothing for one the machine hasn't.</returns>
+    public ReadOnlyMemory<byte> Page(int number) => _pages[number];
 
     /// <summary>
     ///  Gets the border's colour, 0 to 7.
     /// </summary>
-    public byte Border { get; }
+    public byte Border { get; private init; }
 
     /// <summary>
     ///  Gets the T-state of the frame, from the interrupt, or null when the file doesn't say.
     /// </summary>
-    public int? FrameCycle { get; }
+    public int? FrameCycle { get; private init; }
 
     /// <summary>
     ///  Gets whether the file is of a 16K machine.
     /// </summary>
-    public bool Is16K { get; }
+    public bool Is16K => _pages[2] is null;
+
+    /// <summary>
+    ///  Gets a 128's bank register, or null for a 16K or 48K machine.
+    /// </summary>
+    public byte? BankRegister { get; private init; }
+
+    /// <summary>
+    ///  Gets the sound chip's 16 registers, or nothing when the file hasn't them.
+    /// </summary>
+    public ReadOnlyMemory<byte> ChipRegisters { get; private init; }
+
+    /// <summary>
+    ///  Gets the sound chip's register chosen last.
+    /// </summary>
+    public byte ChipAddress { get; private init; }
 
     /// <summary>
     ///  Reads a file: a <c>.sna</c> one by its size, or else a <c>.z80</c> one.
@@ -67,21 +91,40 @@ public sealed class SpectrumSnapshot
     /// <param name="file">The file.</param>
     /// <returns>The snapshot.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The file is damaged, or of another machine than a 16K or 48K one.
+    ///  The file is damaged, or of another machine than a 16K, 48K or 128K one.
     /// </exception>
     public static SpectrumSnapshot Read(ReadOnlySpan<byte> file) => file.Length switch
     {
         SnaHeader + RamSize => ReadSna(file),
-        131_103 or 147_487 => throw new InvalidDataException("The snapshot is of a Spectrum 128, not a 48K one."),
+        Sna128 or LongSna128 => ReadSna(file),
         < SmallestZ80 => throw new InvalidDataException("The file is too short for a snapshot."),
         _ => ReadZ80(file)
     };
 
+    /// <summary>
+    ///  Gets whether a file is a snapshot of a 128.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>Whether it is; not when it can't be read.</returns>
+    public static bool IsOf128(ReadOnlySpan<byte> file)
+    {
+        try
+        {
+            return Read(file).BankRegister is not null;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     private static SpectrumSnapshot ReadSna(ReadOnlySpan<byte> file)
     {
-        byte[] ram = file[SnaHeader..].ToArray();
+        ReadOnlySpan<byte> ram = file.Slice(SnaHeader, RamSize);
+        ReadOnlySpan<byte> rest = file[(SnaHeader + RamSize)..];
+        bool is128 = !rest.IsEmpty;
         ushort stack = Word(file, 0x17);
-        if (stack is < 0x4000 or 0xFFFF)
+        if (!is128 && stack is < 0x4000 or 0xFFFF)
         {
             throw new InvalidDataException($"The snapshot's stack, at ${stack:X4}, has no place for the program counter.");
         }
@@ -104,12 +147,33 @@ public sealed class SpectrumSnapshot
             Iff2 = interrupts,
             R = file[0x14],
             AF = Word(file, 0x15),
-            SP = (ushort)(stack + 2),
-            PC = Word(ram, stack - 0x4000),
+            SP = is128 ? stack : (ushort)(stack + 2),
+            PC = is128 ? Word(rest, 0) : Word(ram, stack - 0x4000),
             InterruptMode = Mode(file[0x19])
         };
 
-        return new(registers, ram, (byte)(file[0x1A] & 7), frameCycle: null, is16K: false);
+        byte[]?[] pages = new byte[]?[8];
+        int upper = is128 ? rest[2] & 7 : 0;
+        pages[upper] = ram[0x8000..].ToArray();
+        pages[5] = ram[..0x4000].ToArray();
+        pages[2] = ram[0x4000..0x8000].ToArray();
+        if (is128)
+        {
+            if ((upper is 2 or 5) != (file.Length == LongSna128))
+            {
+                throw new InvalidDataException($"The snapshot, with page {upper} at $C000, has the wrong length.");
+            }
+
+            ReadOnlySpan<byte> others = rest[SnaExtra..];
+            for (int page = 0; page < pages.Length; page++)
+            {
+                if (pages[page] is not null) { continue; }
+                pages[page] = others[..SpectrumBus.PageSize].ToArray();
+                others = others[SpectrumBus.PageSize..];
+            }
+        }
+
+        return new(registers, pages) { Border = (byte)(file[0x1A] & 7), BankRegister = is128 ? rest[2] : null };
     }
 
     private static SpectrumSnapshot ReadZ80(ReadOnlySpan<byte> file)
@@ -139,9 +203,10 @@ public sealed class SpectrumSnapshot
         };
 
         byte border = (byte)((flags >> 1) & 7);
-        byte[] ram = new byte[RamSize];
+        byte[]?[] pages = new byte[]?[8];
         if (registers.PC != 0)
         {
+            byte[] ram = new byte[RamSize];
             ReadOnlySpan<byte> data = file[Z80Header..];
             if ((flags & 0x20) == 0)
             {
@@ -163,7 +228,10 @@ public sealed class SpectrumSnapshot
                 Expand(data[..^4], ram);
             }
 
-            return new(registers, ram, border, frameCycle: null, is16K: false);
+            pages[5] = ram[..0x4000];
+            pages[2] = ram[0x4000..0x8000];
+            pages[0] = ram[0x8000..];
+            return new(registers, pages) { Border = border };
         }
 
         int extra = Word(file, Z80Header);
@@ -173,11 +241,13 @@ public sealed class SpectrumSnapshot
             throw new InvalidDataException("The file is neither a .sna nor a .z80 snapshot.");
         }
 
-        // Version 2's machine 3 is the 128; version 3's is a 48K machine with a disk interface.
+        // Version 2's machine 3 is the 128; version 3's is a 48K machine with a disk interface. 12 is another
+        // program's number for the +2.
         byte hardware = file[34];
-        if (hardware is not (0 or 1) && (hardware != 3 || extra == 23))
+        bool is128 = hardware is 4 or 12 || (extra == 23 ? hardware == 3 : hardware is 5 or 6);
+        if (!is128 && hardware is not (0 or 1) && (hardware != 3 || extra == 23))
         {
-            throw new InvalidDataException("The snapshot is of another machine than a 16K or 48K Spectrum.");
+            throw new InvalidDataException("The snapshot is of another machine than a 16K, 48K or 128K Spectrum.");
         }
 
         registers.PC = Word(file, 32);
@@ -185,12 +255,11 @@ public sealed class SpectrumSnapshot
         if (extra >= 54)
         {
             // The low counter counts each quarter of a frame down; the high one is 3 in the first.
-            const int Quarter = 69888 / 4;
+            int quarter = (is128 ? SpectrumTiming.Spectrum128 : SpectrumTiming.Spectrum48K).CyclesPerFrame / 4;
             int low = Word(file, 55);
-            if (low < Quarter) { cycle = (((file[57] + 1) & 3) * Quarter) + (Quarter - 1 - low); }
+            if (low < quarter) { cycle = (((file[57] + 1) & 3) * quarter) + (quarter - 1 - low); }
         }
 
-        int found = 0;
         while (offset < file.Length)
         {
             int length = file.Length - offset < 3 ? int.MaxValue : Word(file, offset);
@@ -201,30 +270,45 @@ public sealed class SpectrumSnapshot
                 throw new InvalidDataException("The snapshot's RAM is cut short.");
             }
 
-            int start = file[offset + 2] switch
+            // A 48K machine's blocks have other numbers than a 128's.
+            int number = file[offset + 2] switch
             {
-                8 => 0,
-                4 => 0x4000,
-                5 => 0x8000,
+                byte block and >= 3 and <= 10 when is128 => block - 3,
+                8 => 5,
+                4 => 2,
+                5 => 0,
                 _ => -1
             };
 
-            if (start >= 0)
+            if (number >= 0)
             {
-                found |= 1 << (start / SpectrumBus.PageSize);
                 ReadOnlySpan<byte> data = file.Slice(offset + 3, length);
-                Span<byte> page = ram.AsSpan(start, SpectrumBus.PageSize);
+                byte[] page = new byte[SpectrumBus.PageSize];
                 if (whole) { data.CopyTo(page); }
                 else { Expand(data, page); }
+                pages[number] = page;
             }
 
             offset += 3 + length;
         }
 
-        bool is16K = (file[37] & 0x80) != 0;
-        int needed = is16K ? 0b001 : 0b111;
-        if ((found & needed) != needed) { throw new InvalidDataException("The snapshot lacks some of its RAM."); }
-        return new(registers, ram, border, cycle, is16K);
+        // The flag means a 16K machine in a 48K file. In a 128 file it means a +2, which reads the same.
+        bool is16K = !is128 && (file[37] & 0x80) != 0;
+        ReadOnlySpan<int> needed = is16K ? [5] : is128 ? [0, 1, 2, 3, 4, 5, 6, 7] : [5, 2, 0];
+        foreach (int number in needed)
+        {
+            if (pages[number] is null) { throw new InvalidDataException("The snapshot lacks some of its RAM."); }
+        }
+
+        if (is16K) { pages[2] = pages[0] = null; }
+        return new(registers, pages)
+        {
+            Border = border,
+            FrameCycle = cycle,
+            BankRegister = is128 ? file[35] : null,
+            ChipRegisters = is128 ? file.Slice(39, 16).ToArray() : default,
+            ChipAddress = file[38]
+        };
     }
 
     // ED ED n b is n of the byte b.

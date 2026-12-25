@@ -432,6 +432,8 @@ public sealed class DesktopOpenFileTests
         string tap = Write("game.tap", SpectrumDebugTargetTests.BasicTape());
         StartFile.Best(tap)?.Machine.Id.Should().Be("spectrum");
         Script("spectrum", StartKind.Tape, tap).Command.Should().Be("LOAD \"\"");
+        Script("spectrum128", StartKind.Tape, tap).Command.Should().Be("Tape Loader");
+        Script("spectrumplus2", StartKind.Tape, tap).Command.Should().Be("Tape Loader");
         StartFile.Best(Write("other.tap", [.. "C64-TAPE-RAW"u8, .. new byte[8]]))?.Machine.Id.Should().Be("c64");
         StartFile.Best(Write("game.tzx", [.. "ZXTape!"u8, 0x1A, 1, 20]))?.Machine.Id.Should().Be("spectrum");
         string snapshot = Write("game.z80", new byte[40]);

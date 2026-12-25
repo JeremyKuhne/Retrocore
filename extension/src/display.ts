@@ -47,7 +47,7 @@ export function panelMatrixKey(input: unknown): PanelMatrixKey | undefined {
 export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean; fire2?: true }
 
 /**
- * The 64's, the Ataris', the TI-99/4A's, the MSX's or the Spectrum's joystick in a message from the display panel, as the numeric
+ * The 64's, the Ataris', the TI-99/4A's, the MSX's, the Spectrum's or the PCs' joystick in a message from the display panel, as the numeric
  * keypad holds it while the Joystick button names a port, or undefined for another message: a port, 1 or 2,
  * and each switch, held when true.
  */
@@ -269,6 +269,7 @@ ${frontPanelStyle}</style></head>
 <button data-tap="63" title="F5">F5</button><button data-tap="64" title="F6">F6</button>
 <button data-tap="65" title="F7">F7</button><button data-tap="66" title="F8">F8</button>
 <button data-tap="67" title="F9">F9</button><button data-tap="68" title="F10">F10</button>
+<button id="pc-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 <button id="pc-reset" title="Reset (Ctrl+F12)">Reset</button>
 </span>
 <span class="keys" data-machine="tandy1000">
@@ -765,7 +766,7 @@ overlay.addEventListener('change',()=>{
 });
 // The 64's frame's lines, as a frame gives them: 235, the 6567R8's, for a frame that gives none.
 const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height>0?frame.video.height:235;
-// The 64's, the Ataris', the TI's, the MSX's or the Spectrum's joystick on the numeric keypad, by key code, while the Joystick button names a port:
+// The 64's, the Ataris', the TI's, the MSX's, the Spectrum's or the PCs' joystick on the numeric keypad, by key code, while the Joystick button names a port:
 // the keys held now, sent whole to retro/joystick at each change.
 let joystickPort=0;
 const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['right'],Numpad7:['up','left'],Numpad9:['up','right'],
@@ -775,7 +776,7 @@ const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['righ
 const colecoKeys={ArrowUp:['up'],ArrowDown:['down'],ArrowLeft:['left'],ArrowRight:['right'],Space:['fire'],KeyZ:['fire'],
     KeyX:['fire2']};
 const stickHeld=new Set();
-const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='atarist'||machine()==='ti99-4a'||machine()==='msx'||machine()==='spectrum'||machine()==='tandy1000'?joystickPort!==0&&event.code in stickKeys
+const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='atarist'||machine()==='ti99-4a'||machine()==='msx'||machine()==='spectrum'||machine()==='ibmpc'||machine()==='tandy1000'?joystickPort!==0&&event.code in stickKeys
     :machine()==='colecovision'&&event.code in colecoKeys;
 function sendStick(){
     const coleco=machine()==='colecovision';
@@ -986,7 +987,7 @@ const hints={
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Numpad: joystick · Ctrl+F12: Power cycle',
     'atarist':'Page Up: Help · Page Down: Undo · Home: Clr Home · Alt: Alternate · Buttons: F1–F10 · Numpad: keypad or joystick · Ctrl+F12: Reset',
-    'ibmpc':'Ctrl+Pause: Break · Ctrl+Num Lock: Pause · Buttons: F1–F10 · Shift+Insert: paste · Ctrl+F12: Reset',
+    'ibmpc':'Ctrl+Pause: Break · Ctrl+Num Lock: Pause · Buttons: F1–F10 · Numpad: keypad or joystick · Shift+Insert: paste · Ctrl+F12: Reset',
     'tandy1000':'Pause: BREAK · Scroll Lock: HOLD · Backslash and accent: keypad 7 and 2 · Buttons: F1–F12 · Numpad: keypad or joystick · Ctrl+F12: Reset',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
     'ti99-4a':'Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle',
@@ -1106,7 +1107,7 @@ function showKeys(){
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
         :machine()==='msx'?'Audio output (AY-3-8910'+(lastFrame?.model==='FS-A1WX'?' and YM2413':'')+' sound and key click)'
-        :machine()==='spectrum'?'Audio output (loudspeaker)'
+        :machine()==='spectrum'?'Audio output (loudspeaker, and on a 128 or +2 the AY-3-8912)'
         :machine()==='ibmpc'?'Audio output (speaker)'
         :machine()==='tandy1000'?'Audio output (SN76489 and timer sound)'
         :machine()==='atarist'?'Audio output (YM2149 and STE sampled sound)'
@@ -1243,9 +1244,9 @@ function tap(names){
 // Open Apple-Control-Esc, which the host's own shortcuts can take first.
 document.getElementById('iigs-panel').addEventListener('click',()=>tap(['55','54','53']));
 for(const button of document.querySelectorAll('[data-tap]'))button.addEventListener('click',()=>tap([button.dataset.tap]));
-// The 64's, the Ataris', the TI's, the MSX's and the Spectrum's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the
+// The 64's, the Ataris', the TI's, the MSX's, the Spectrum's and the PCs' joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the
 // others, then the other, which the ST names 0. Changing port lets go of the old one's switches.
-const joystickButtons=[['joystick',2],['atari-joystick',1],['atarist-joystick',1],['ti99-joystick',1],['msx-joystick',1],['spectrum-joystick',1],['tandy-joystick',1]].map(([id,first])=>({id,button:document.getElementById(id),first}));
+const joystickButtons=[['joystick',2],['atari-joystick',1],['atarist-joystick',1],['ti99-joystick',1],['msx-joystick',1],['spectrum-joystick',1],['pc-joystick',1],['tandy-joystick',1]].map(([id,first])=>({id,button:document.getElementById(id),first}));
 function nameJoysticks(){
     for(const {id,button} of joystickButtons){
         button.textContent='Joystick: '+(joystickPort===0?'off':'port '+(joystickPort===2&&id==='atarist-joystick'?0:joystickPort));

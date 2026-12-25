@@ -162,7 +162,7 @@ Hardware details, system sources, media formats, and launch options are covered 
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
   [Kaypro II and 4](docs/Kaypro.md) · [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md) ·
-  [MSX (Spectravideo SVI-728), MSX2 (Philips NMS 8250) and MSX2+ (Panasonic FS-A1WX)](docs/Msx.md) · [ZX Spectrum 48K and 16K](docs/Spectrum.md) ·
+  [MSX (Spectravideo SVI-728), MSX2 (Philips NMS 8250) and MSX2+ (Panasonic FS-A1WX)](docs/Msx.md) · [ZX Spectrum 48K, 16K, 128 and +2](docs/Spectrum.md) ·
   Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
 - **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3, and its Brazilian and Mexican clones](docs/Coco.md) · [Dragon 32, 64, Tano 64, 200, and 200-E](docs/Dragon.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
@@ -180,7 +180,7 @@ STE are in both too, on dumps or the SDK's build of TOS, from 1.00 to 2.06.
 So are the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the Apple IIgs and the TI-99/4A, 99/4QI
 and 99/4, which run on dumps or the SDK's build. The Xerox Alto II and I are in both, and always run the SDK's microcode.
 The MSX is in both too, and needs its disk interface's ROM for drives. The Philips NMS 8250, the Panasonic FS-A1WX, the
-ZX Spectrum, the IBM PC, the PC AT and the Tandy 1000 and 1000 SX are in both, and need their ROMs' dumps.
+ZX Spectrums, the IBM PC, the PC AT and the Tandy 1000 and 1000 SX are in both, and need their ROMs' dumps.
 
 ## Documentation
 

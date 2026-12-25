@@ -74,6 +74,20 @@ internal static class SpectrumInstructionProgram
     }
 
     /// <summary>
+    ///  Makes a 128's <c>.sna</c> snapshot of a 48K machine's, with the pages that has not empty.
+    /// </summary>
+    /// <param name="file">The 48K machine's.</param>
+    /// <param name="bank">The bank register.</param>
+    /// <returns>The file.</returns>
+    public static byte[] To128(byte[] file, byte bank)
+    {
+        ushort stack = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(23));
+        byte[] result = [.. file, .. file.AsSpan(27 + stack - 0x4000, 2), bank, 0, .. new byte[5 * 0x4000]];
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(23), (ushort)(stack + 2));
+        return result;
+    }
+
+    /// <summary>
     ///  Leaves out of a trace the clocks at the bytes after an instruction. After a prefixed one MAME counts part of
     ///  the next one's time as its own; the clocks after them show that the times are right together.
     /// </summary>

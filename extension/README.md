@@ -161,17 +161,17 @@ empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)). With `model`
 first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.
 With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive built in, which needs MAME's `fsa1wx` set and
 takes the same options; `programSwitch` `true` starts its own programs in place of BASIC.
-The ZX Spectrum, 48K or with `model` `16k` the 16K, needs MAME's `spectrum` set, from `romDirectory`,
+The ZX Spectrum, 48K or by `model` `16k`, `128k` or `plus2`, needs MAME's `spectrum`, `spec128` or `specpls2` set, from `romDirectory`,
 `RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
 or `.sna` snapshot as its `executable`, a `cartridge`, game controllers as the joysticks of its `joystickInterface`, and a
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), and for the EGA `monitor` and
-`egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, a `printer`, and a program or an 8086 source file,
+`egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, a `printer`, game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
-places. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, and an 80286 or 8086 source file
+places. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, game controllers, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)).
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
 `RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, which they need, as the SDK has no source for them.
@@ -248,7 +248,7 @@ A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE 
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
-(MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+), the ZX Spectrum 48K and 16K, the IBM PC and PC AT, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
+(MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+), the ZX Spectrum 48K, 16K, 128 and +2, the IBM PC and PC AT, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
 NMS 8250, the FS-A1WX, the Spectrums, the IBM PC and PC AT and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
@@ -276,7 +276,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
      in CS1, which plays when the console first reads the tape input with CS1's motor running; on the MSX, a `.cas` or
      `.wav`, which plays as BASIC loads it; on the ZX Spectrum, a `.tzx`, `.tap` or `.wav`, which plays as a program loads
-     it, BASIC's `LOAD ""` first, typed `j""`;
+     it, BASIC's `LOAD ""` first, typed `j""`, or Enter at the 128's and +2's menu;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its

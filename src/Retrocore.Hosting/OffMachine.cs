@@ -789,8 +789,9 @@ internal static class OffMachine
 
     /// <summary>
     ///  Gets an off machine's hardware rows as the machine will have them when it runs: the game port, or the Apple
-    ///  III's, the 64's, the ColecoVision's, the TI-99/4A's, the MSX's, the Spectrum's, the Tandy 1000's or the Atari ST's
-    ///  joysticks, read controllers then, unless the launch turns them off, and an Alto's Ethernet without a <c>hostAddress</c> takes a random one each time.
+    ///  III's, the 64's, the ColecoVision's, the TI-99/4A's, the MSX's, the Spectrum's, the IBM PCs', the
+    ///  Tandy 1000's or the Atari ST's joysticks, read controllers then, unless the launch turns them off, and an Alto's
+    ///  Ethernet without a <c>hostAddress</c> takes a random one each time.
     /// </summary>
     /// <param name="rows">The rows of the machine built off.</param>
     /// <param name="configuration">The launch arguments.</param>

@@ -12,10 +12,11 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  What debugging an IBM PC and a PC AT has in common: the display adapters, the diskettes and fixed disks, the
-///  keyboard and the speaker.
+///  keyboard, the joysticks and the speaker.
 /// </summary>
 /// <typeparam name="TStepper">The stepper of its processor.</typeparam>
-internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStepper> where TStepper : struct, IStepper
+internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStepper>, IControllerTarget
+    where TStepper : struct, IStepper
 {
     // Where a program loads unless the launch or the source says.
     private const int DefaultAddress = 0x1_0000;
@@ -29,6 +30,10 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     private readonly Ega? _ega;
     private readonly Mda? _mda;
     private readonly PcPrinterPort? _printer;
+    private readonly PcGameAdapter? _game;
+    private readonly JoystickPorts _joysticks;
+    private readonly JoystickPosition[] _sticks = [JoystickPosition.Centered, JoystickPosition.Centered];
+    private readonly bool[] _isPluggedIn = new bool[2];
     private readonly bool _isMonochrome;
     private readonly IReadOnlyList<FloppyDrive> _diskettes;
     private readonly IReadOnlyList<IDevice> _hardDisks;
@@ -41,12 +46,14 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <param name="machine">The machine.</param>
     /// <param name="video">Its display adapter.</param>
     /// <param name="printer">Its printer port, or null for none.</param>
+    /// <param name="game">Its Game Control Adapter, or null for none.</param>
     /// <param name="diskettes">Its diskette drives.</param>
     /// <param name="hardDisks">Its places for fixed disks.</param>
     protected PcFamilyDebugTarget(
         IMachine machine,
         IVideoSource video,
         PcPrinterPort? printer,
+        PcGameAdapter? game,
         IReadOnlyList<FloppyDrive> diskettes,
         IReadOnlyList<IDevice> hardDisks)
         : base(machine)
@@ -56,6 +63,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         _ega = video as Ega;
         _mda = video as Mda;
         _printer = printer;
+        _game = game;
+        _joysticks = new(count: 2, first: 1, SetJoystick);
         _isMonochrome = _mda is not null || _ega is { Monitor: EgaMonitor.Monochrome };
         _diskettes = diskettes;
         _hardDisks = hardDisks;
@@ -73,6 +82,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         {
             ["retro/media"] = Media,
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["retro/joystick"] = args => _joysticks.Request(args),
             ["ibmpc/key"] = PressKey,
             ["retro/sound"] = args =>
             {
@@ -86,6 +96,22 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     ///  Gets or sets whether running outpaces the clock while the disks' controllers are busy.
     /// </summary>
     internal bool FastDisk { get; set; } = true;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Both joysticks are plugged in then, with or without a controller for them.
+    ///  </para>
+    /// </remarks>
+    public void ReadControllers()
+    {
+        for (int port = 1; port <= _sticks.Length; port++)
+        {
+            if (!_isPluggedIn[port - 1]) { SetJoystick(port, JoystickPosition.Centered); }
+        }
+
+        _joysticks.ReadControllers();
+    }
 
     /// <summary>
     ///  Gets the machine's name without its adapter's.
@@ -115,7 +141,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     };
 
     /// <summary>
-    ///  Gets the hardware rows of the drives, the printer port, the display adapter and the speaker.
+    ///  Gets the hardware rows of the drives, the printer port, the display adapter, the speaker and the joysticks.
     /// </summary>
     protected IReadOnlyList<HardwareRow> DeviceRows =>
     [
@@ -132,7 +158,19 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             "sound",
             "Sound",
             SoundMode == "off" ? "off" : "speaker",
-            "The timer's tones and what a program sends to port 61h; the launch's sound option: speaker or off.")
+            "The timer's tones and what a program sends to port 61h; the launch's sound option: speaker or off."),
+        .. _game is null
+            ? (HardwareRow[])[]
+            :
+            [
+                new(
+                    "joysticks",
+                    "Joysticks",
+                    $"{_joysticks.ControllersText}; first {Held(0)}, second {Held(1)}",
+                    "On the Game Control Adapter at port 201h. The first game controller is the first joystick and the "
+                        + "second the other, unless the launch's controllers option is false. The display's keys can move "
+                        + "them too.")
+            ]
     ];
 
     private HardwareRow VideoRow => _video switch
@@ -309,6 +347,30 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         if (_cga is not { } cga || (cga.Mode & 0x02) != 0) { return null; }
         int columns = (cga.Mode & 0x01) != 0 ? 80 : 40;
         return (Cga.MemoryAddress, Cga.MemorySize, cga.Crtc.StartAddress, columns, columns, 25, (cga.Mode & 0x08) != 0);
+    }
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { _joysticks.Dispose(); }
+        base.Dispose(disposing);
+    }
+
+    private void SetJoystick(int port, JoystickPosition stick)
+    {
+        const float Full = byte.MaxValue;
+        _sticks[port - 1] = stick;
+        _isPluggedIn[port - 1] = true;
+        _game?.Set(port - 1, stick.X / Full, stick.Y / Full, stick.Fire, stick.Second);
+    }
+
+    private string Held(int stick)
+    {
+        if (!_isPluggedIn[stick]) { return "not plugged in"; }
+        JoystickPosition held = _sticks[stick];
+        return held == JoystickPosition.Centered
+            ? "centered"
+            : $"at {held.X},{held.Y}{(held.Fire ? ", button 1" : "")}{(held.Second ? ", button 2" : "")}";
     }
 
     // ibmpc/key: presses or releases a key by the scan code it sends (PcKey), or with releaseAll lets go of every key. A

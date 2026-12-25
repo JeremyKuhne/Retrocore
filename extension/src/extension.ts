@@ -384,7 +384,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         void to.customRequest(request.command, request.args).then(undefined, showError);
                     }
                 } else if (panelJoystick(input) !== undefined) {
-                    // The 64's, the Atari's, the TI-99/4A's, the MSX's, the Spectrum's or the Tandy 1000's joystick, from the numeric keypad, or the ColecoVision's first controller.
+                    // The 64's, the Atari's, the TI-99/4A's, the MSX's, the Spectrum's, the IBM PC's or the Tandy 1000's joystick, from the numeric keypad, or the ColecoVision's first controller.
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
                     }

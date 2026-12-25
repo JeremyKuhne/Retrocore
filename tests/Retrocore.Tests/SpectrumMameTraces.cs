@@ -21,30 +21,63 @@ namespace Retrocore.Tests;
 /// </remarks>
 internal static class SpectrumMameTraces
 {
+    // MAME's 128 starts the picture 2 T-states later after the interrupt than the FAQ's measurements have it.
+    private static readonly SpectrumTiming s_mame128 = new()
+    {
+        ClockHertz = SpectrumTiming.Spectrum128.ClockHertz,
+        CyclesPerLine = SpectrumTiming.Spectrum128.CyclesPerLine,
+        LinesPerFrame = SpectrumTiming.Spectrum128.LinesPerFrame,
+        PictureStart = SpectrumTiming.Spectrum128.PictureStart + 2,
+        InterruptLength = SpectrumTiming.Spectrum128.InterruptLength
+    };
+
     /// <summary>
-    ///  Loads a model's ROM, or ends the test inconclusive without it.
+    ///  Loads a model's ROMs, or ends the test inconclusive without them.
     /// </summary>
-    /// <returns>The ROM.</returns>
-    public static SpectrumRoms LoadRomsOrSkip()
+    /// <param name="model">The model.</param>
+    /// <returns>The ROMs.</returns>
+    public static SpectrumRoms LoadRomsOrSkip(SpectrumModel model = SpectrumModel.Spectrum48K)
     {
         string? directory = Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_ROMS");
-        string? path = directory is null ? null : Path.Join(directory, "spectrum", "spectrum.rom");
-        if (path is null || !File.Exists(path))
+        string set = MameSystem(model);
+        string[] names = model switch
         {
-            Assert.Inconclusive("Set RETROCORE_SPECTRUM_ROMS to a folder with MAME's spectrum set unzipped.");
+            SpectrumModel.Spectrum128 => ["zx128_0.rom", "zx128_1.rom"],
+            SpectrumModel.Plus2 => ["zxp2_0.rom", "zxp2_1.rom"],
+            _ => ["spectrum.rom"]
+        };
+
+        string[] paths = [.. names.Select(name => Path.Join(directory, set, name))];
+        if (directory is null || !paths.All(File.Exists))
+        {
+            Assert.Inconclusive($"Set RETROCORE_SPECTRUM_ROMS to a folder with MAME's {set} set unzipped.");
         }
 
-        return new(File.ReadAllBytes(path));
+        byte[][] roms = [.. paths.Select(File.ReadAllBytes)];
+        return roms.Length == 1 ? new(roms[0]) : new(roms[0], roms[1]);
     }
+
+    /// <summary>
+    ///  Gets a model's name in MAME.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The system.</returns>
+    public static string MameSystem(SpectrumModel model) => model switch
+    {
+        SpectrumModel.Spectrum128 => "spec128",
+        SpectrumModel.Plus2 => "specpls2",
+        _ => "spectrum"
+    };
 
     /// <summary>
     ///  Makes a machine whose Z80's registers, which come up undefined, are MAME's at power-on.
     /// </summary>
     /// <param name="roms">The ROM.</param>
+    /// <param name="model">The model.</param>
     /// <returns>The machine.</returns>
-    public static SpectrumMachine MameStart(SpectrumRoms roms)
+    public static SpectrumMachine MameStart(SpectrumRoms roms, SpectrumModel model = SpectrumModel.Spectrum48K)
     {
-        SpectrumMachine machine = new(SpectrumModel.Spectrum48K, roms);
+        SpectrumMachine machine = Create(model, roms);
         machine.Processor.Registers = machine.Processor.Registers with
         {
             A = 0x00,
@@ -59,16 +92,18 @@ internal static class SpectrumMameTraces
     }
 
     /// <summary>
-    ///  Makes a 48K machine about to run a <c>.sna</c> snapshot, as MAME is at power-on when it is given one. It
+    ///  Makes a 48K machine or a 128 about to run a <c>.sna</c> snapshot, as MAME is at power-on when it is given one. It
     ///  leaves the border as it is.
     /// </summary>
     /// <param name="roms">The ROM.</param>
-    /// <param name="file">The snapshot.</param>
+    /// <param name="file">The snapshot, a 48K machine's or a 128's with page 0 at $C000.</param>
     /// <returns>The machine.</returns>
     public static SpectrumMachine MameStart(SpectrumRoms roms, byte[] file)
     {
-        SpectrumMachine machine = new(SpectrumModel.Spectrum48K, roms);
-        for (int i = 27; i < file.Length; i++) { machine.Bus.Write((ushort)(0x4000 + i - 27), file[i]); }
+        const int End = 27 + 0xC000;
+        bool is128 = file.Length > End;
+        SpectrumMachine machine = Create(is128 ? SpectrumModel.Spectrum128 : SpectrumModel.Spectrum48K, roms);
+        for (int i = 27; i < End; i++) { machine.Bus.Write((ushort)(0x4000 + i - 27), file[i]); }
 
         ushort Word(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(offset));
         ushort stack = Word(23);
@@ -86,19 +121,23 @@ internal static class SpectrumMameTraces
             IX = Word(17),
             R = file[20],
             AF = Word(21),
-            SP = (ushort)(stack + 2),
+            SP = is128 ? stack : (ushort)(stack + 2),
             InterruptMode = file[25],
-            PC = Word(27 + stack - 0x4000)
+            PC = Word(is128 ? End : 27 + stack - 0x4000)
         };
 
         StartMamesFrame(machine);
         return machine;
     }
 
+    private static SpectrumMachine Create(SpectrumModel model, SpectrumRoms roms) =>
+        model >= SpectrumModel.Spectrum128 ? new(model, roms, s_mame128) : new(model, roms);
+
     // MAME's frames start 24 T-states after the first multiples of a frame from power-on.
     private static void StartMamesFrame(SpectrumMachine machine)
     {
-        for (int cycle = 24; cycle < machine.Bus.Ula.CyclesPerFrame; cycle++) { machine.Bus.Ula.Tick(); }
+        SpectrumUla ula = machine.Bus.Ula;
+        for (int cycle = 24; cycle < ula.CyclesPerFrame; cycle++) { ula.Tick(); }
     }
 
     /// <summary>
@@ -168,6 +207,41 @@ internal static class SpectrumMameTraces
             }
 
             if (stop != StepStop.InterruptEntered) { rows.Add(row); }
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    ///  Runs a 128 and traces it as <see cref="Trace(SpectrumMachine, int)"/> does, where writing the bank register in
+    ///  the picture takes it 6 T-states longer than MAME's: MAME stops the Z80's clock for the first two of such a
+    ///  write's four T-states only, though its port's address is in the shared RAM for all of them, and does for all of
+    ///  them with other such ports. There the ULA is put 6 T-states back and the trace's clock too.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="expected">MAME's trace.</param>
+    /// <returns>The trace.</returns>
+    public static List<ColecoTraceRow> TraceAsMame(SpectrumMachine machine, List<ColecoTraceRow> expected)
+    {
+        const int Difference = 6;
+        List<ColecoTraceRow> rows = [];
+        ulong back = 0;
+        while (rows.Count < expected.Count)
+        {
+            ushort pc = machine.Processor.Registers.PC;
+            bool banks = machine.Bus.Read(pc) == 0xED
+                && machine.Bus.Read((ushort)(pc + 1)) == 0x79
+                && (machine.Processor.Registers.BC & 0x8002) == 0;
+
+            rows.AddRange(Trace(machine, 1).Select(row => row with { Clocks = row.Clocks - back }));
+            if (banks
+                && rows.Count < expected.Count
+                && expected[rows.Count].Clocks + Difference == machine.Clock - back)
+            {
+                back += Difference;
+                SpectrumUla ula = machine.Bus.Ula;
+                for (int cycle = Difference; cycle < ula.CyclesPerFrame; cycle++) { ula.Tick(); }
+            }
         }
 
         return rows;

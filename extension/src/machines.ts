@@ -1089,11 +1089,34 @@ const spectrumJoystick: MachineChoice = {
     default: "kempston"
 };
 
+// The +2's joystick ports are Sinclair's interface, built in.
+const plus2Joystick: MachineChoice = {
+    option: "joystickInterface",
+    label: "Joystick",
+    values: [
+        { label: "Built in", detail: "Two, as the keys 6 to 0 and 1 to 5", value: "sinclair" },
+        { label: "Kempston", detail: "One, on an interface that most games take", value: "kempston" },
+        { label: "Cursor", detail: "One, as the cursor keys and 0", value: "cursor" },
+        { label: "None", value: "none" }
+    ],
+    default: "sinclair"
+};
+
 const spectrumSound: MachineChoice = {
     option: "sound",
     label: "Sound",
     values: [
         { label: "Speaker", detail: "The loudspeaker, as the ULA drives it", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
+const spectrum128Sound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The loudspeaker and the AY-3-8912's three tones and noise", value: "speaker" },
         { label: "Off", value: "off" }
     ],
     default: "speaker"
@@ -2846,6 +2869,33 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [spectrumJoystick, spectrumSound]
+    },
+    // MAME's spec128 and specpls2 sets. A tape loads from the menu's Tape Loader.
+    {
+        id: "spectrum128",
+        label: "ZX Spectrum 128",
+        detail: "Z80 at 3.55 MHz, 128 BASIC and 48 BASIC, 128 KB and the AY-3-8912's sound",
+        configuration: { machine: "spectrum", model: "128k" },
+        diskFormats: [],
+        tapeFormats: ["tzx", "tap", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        executableFormats: ["z80", "sna"],
+        basicDialects: [],
+        dos: false,
+        choices: [spectrumJoystick, spectrum128Sound]
+    },
+    {
+        id: "spectrumplus2",
+        label: "ZX Spectrum +2",
+        detail: "Amstrad's grey one: the 128 with two joystick ports",
+        configuration: { machine: "spectrum", model: "plus2" },
+        diskFormats: [],
+        tapeFormats: ["tzx", "tap", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        executableFormats: ["z80", "sna"],
+        basicDialects: [],
+        dos: false,
+        choices: [plus2Joystick, spectrum128Sound]
     },
     // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk.
     {

@@ -20,8 +20,8 @@ namespace Retrocore.Machines.Tandy1000;
 ///   111 ms, here 88, but SHIFT, CTRL, CAPS, ENTER and NUM LOCK don't. ALT isn't among the exceptions, so it repeats.
 ///  </para>
 ///  <para>
-///   The manuals give the serial signals' shortest times only; a code here takes a millisecond. How many codes the
-///   keyboard itself remembers isn't given either, so this one never loses any.
+///   The manual's timing chart gives only the shortest times a code's bits may take; a code here takes a millisecond.
+///   How many codes the keyboard itself remembers isn't given either, so this one never loses a press or a release.
 ///  </para>
 /// </remarks>
 public sealed class Tandy1000Keyboard

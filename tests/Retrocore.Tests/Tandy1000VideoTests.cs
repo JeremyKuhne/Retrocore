@@ -22,7 +22,7 @@ public class Tandy1000VideoTests
     private const int BrightCyan = 0x55FFFF;
     private const int BrightWhite = 0xFFFFFF;
 
-    // The manual's 6845 table: text on a TV, 160 by 200 and 320 by 200, and the modes of 32 KB.
+    // From the manual's 6845 tables: 200-line text, the 16 KB graphics modes and the 32 KB ones.
     private static readonly byte[] s_text80 = [0x71, 0x50, 0x5A, 0x0E, 0x1F, 0x06, 0x19, 0x1C, 0x02, 0x07, 0x06, 0x07];
     private static readonly byte[] s_graphics40 = [0x38, 0x28, 0x2D, 0x08, 0x7F, 0x06, 0x64, 0x70, 0x02, 0x01, 0x06, 0x07];
     private static readonly byte[] s_graphics80 = [0x71, 0x50, 0x5A, 0x0E, 0x3F, 0x06, 0x32, 0x38, 0x02, 0x03, 0x06, 0x07];
@@ -124,7 +124,7 @@ public class Tandy1000VideoTests
     }
 
     /// <summary>
-    ///  The 640 by 200 mode shows a bit a pixel, in the color select register's color.
+    ///  The 640 by 200 mode shows a bit a pixel, in the color select register's color, which the border doesn't take.
     /// </summary>
     [TestMethod]
     public void TwoColorsAt640()
@@ -134,6 +134,7 @@ public class Tandy1000VideoTests
         video.Memory[0] = 0x80;
         video.Memory[79] = 0x01;
         byte[] frame = Frame(video);
+        Pixel(frame, -1, 0).Should().Be(Black);
         Row(frame, 0, 0, 2).Should().Equal(BrightWhite, Black);
         Row(frame, 0, 638, 2).Should().Equal(Black, BrightWhite);
     }
@@ -209,7 +210,7 @@ public class Tandy1000VideoTests
     }
 
     /// <summary>
-    ///  While a palette register is addressed, the whole screen shows its color.
+    ///  While a palette register is addressed, the picture and a border from the palette show its color.
     /// </summary>
     [TestMethod]
     public void AddressedPaletteRegisterFillsTheScreen()

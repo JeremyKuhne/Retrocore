@@ -16,8 +16,8 @@ namespace Retrocore.Machines.Tandy1000;
 ///   and 6 address both halves of a 14529 analog switch. The audio jack gets the timer's wave, nothing, the expansion
 ///   bus's audio line, or the sound generator. The internal speaker gets the sound generator for all but the third,
 ///   when it too gets the bus's line; bit 4 turns it off. The timer's wave always enters the generator, so the speaker
-///   has PC beeps whatever the switch says. On the first Tandy 1000 the speaker is wired straight to the generator
-///   (its <i>Service Manual</i>, "Sound Function"), with no bit to turn it off.
+///   has PC beeps wherever it has the generator. On the first Tandy 1000 the speaker is wired straight to the generator
+///   (its <i>Service Manual</i>, "Sound Function"), so neither the switch nor bit 4 reaches it.
 ///  </para>
 ///  <para>
 ///   <see cref="Level"/> is what a listener has: the speaker, or the jack's amplifier once a program has turned the
@@ -28,7 +28,8 @@ namespace Retrocore.Machines.Tandy1000;
 public sealed class Tandy1000Sound
 {
     /// <summary>
-    ///  The generator's clocks, at 3.58 MHz, that it holds the CPU for on each write.
+    ///  The generator's clocks, at 3.58 MHz, that it holds the CPU for on each write: about 42 of the CPU's at
+    ///  4.77 MHz, as the manual has it.
     /// </summary>
     public const int WriteClocks = 32;
 

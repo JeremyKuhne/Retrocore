@@ -22,21 +22,24 @@ namespace Retrocore.Machines.Tandy1000;
 ///  </para>
 ///  <para>
 ///   A pixel's 4-bit color is masked by array register 1 and looks up one of the 16 palette registers. Outside the
-///   picture the color select register's color goes the same way, unless the mode control's bit 2 puts the border
-///   register's there, after the palette. While the array's address is <c>10h</c> or more, the palette shows the
-///   register addressed on the whole screen.
+///   picture the color select register's color goes the same way, or color 0 in the 640-dot graphics modes, where that
+///   register is the foreground's only. The mode control's bit 2 puts the border register's color there instead, after
+///   the palette. While the array's address is <c>10h</c> or more, the palette gives the register addressed for every
+///   color, so all but that border shows it.
 ///  </para>
 ///  <para>
-///   What the manual leaves open: a picture turned off (mode bit 3) shows as border here. With blinking on, the manual
-///   gives the color select register's bit 4 as the background's intensity; the BIOS sets that bit in every text mode,
-///   where the background is plain black, so here a blinking mode's background is never intense. The cursor blinks
-///   every 8 frames and characters every 16, as on IBM's color adapter. The secondary 640 by 200 layout (mode control
-///   bit 5) and the 1000 SX's 350-line monochrome monitor aren't modeled.
+///   Where the manual is open or disagrees with itself: its palette section numbers the 2-color and 4-color modes'
+///   colors 0 to 3, but its color select section, followed here, has that register take part in all but the 640 by
+///   200 4-color mode. A picture turned off (mode bit 3) shows as border here. With blinking on, the manual gives
+///   the color select register's bit 4 as the background's intensity; the BIOS sets that bit in every text mode, where
+///   the background is plain black, so here a blinking mode's background is never intense. The cursor blinks every 8
+///   frames and characters every 16, as on IBM's color adapter. The secondary 640 by 200 layout (mode control bit 5)
+///   and the 1000 SX's 350-line monochrome monitor aren't modeled.
 ///  </para>
 ///  <para>
 ///   The frame is 704 by 480: 704 dots of each line from 160 dots after the horizontal sync starts, and 240 lines from
-///   the 20th after the vertical sync starts, each two pixels high. The BIOS's modes start 192 dots and 38 lines (28
-///   in text on a monitor) after the syncs, so their 640 by 200 or 225 picture sits inside a border.
+///   the 20th after the vertical sync starts, each two pixels high. The BIOSes' modes start 192 to 208 dots and 38
+///   lines (28 in text on a monitor) after the syncs, so their 640 by 200 or 225 picture sits inside a border.
 ///  </para>
 /// </remarks>
 public sealed class Tandy1000Video : IVideoSource
@@ -160,7 +163,12 @@ public sealed class Tandy1000Video : IVideoSource
 
     /// <inheritdoc/>
     public int CyclesPerFrame =>
-        Tandy1000Timing.DotsPerLine * Tandy1000Timing.LinesPerFrame / Tandy1000Timing.DotsPerSlowClock;
+        Tandy1000Timing.DotsPerLine * Tandy1000Timing.LinesPerFrame / DotsPerClock;
+
+    /// <summary>
+    ///  Gets or sets the dots of a CPU clock, which the 1000 SX's port <c>62h</c> changes.
+    /// </summary>
+    internal int DotsPerClock { get; set; } = Tandy1000Timing.DotsPerSlowClock;
 
     /// <summary>
     ///  Gets a palette register: intensity, red, green and blue in bits 3 to 0.
@@ -321,6 +329,10 @@ public sealed class Tandy1000Video : IVideoSource
         }
     }
 
+    // The color select register's color, but black where that is the 640-dot modes' foreground.
+    private int OutsideColor =>
+        (Mode & Graphics) != 0 && (Mode & WideGraphics) != 0 ? 0 : ColorSelect & 0x0F;
+
     private int CharacterDots => (Mode & FastClock) != 0 ? 8 : 16;
 
     // Bit 0 no display, bit 1 the light pen's latch, bit 2 its switch, open, and bit 3 the vertical sync.
@@ -379,7 +391,7 @@ public sealed class Tandy1000Video : IVideoSource
         if (dots.IsEmpty) { return; }
         if (!crtc.DisplayEnable || (Mode & Enable) == 0)
         {
-            dots.Fill((ModeControl & BorderEnable) != 0 ? s_colors[Border] : Color(ColorSelect & 0x0F));
+            dots.Fill((ModeControl & BorderEnable) != 0 ? s_colors[Border] : Color(OutsideColor));
             return;
         }
 

@@ -16,8 +16,9 @@ namespace Retrocore.Machines.Tandy1000;
 ///   stays 1, as on IBM's game adapter, though here every stick takes the same time.
 ///  </para>
 ///  <para>
-///   With no joystick plugged in, the comparator's input floats, and its current into the feedback resistor holds the
-///   bit at 1. The ramp stops above 5 volts, so a plugged-in stick always ends its pulse.
+///   The ramp goes on past 5 volts, to about 5.7. With no joystick plugged in, a comparator's input floats just above
+///   5 volts, held there by its feedback resistor and its own input current, so the bit ends a little after a stick at
+///   its far end would end it. How little is an estimate from the parts' usual values.
 ///  </para>
 /// </remarks>
 public sealed class Tandy1000Joysticks
@@ -25,8 +26,14 @@ public sealed class Tandy1000Joysticks
     // 1.12 ms of the 14.31818 MHz dot clock.
     private const int RampDots = 16_036;
 
+    // 5.03 volts: 25 nA, an LM339's usual input current, through 1M.
+    private const int UnpluggedDots = RampDots * 503 / 500;
+    private const int LastDot = UnpluggedDots + 1;
+    private static readonly Tandy1000Joystick s_unplugged =
+        new(UnpluggedDots, UnpluggedDots, Button1: false, Button2: false);
+
     private readonly Tandy1000Joystick?[] _sticks = new Tandy1000Joystick?[2];
-    private int _ramp = RampDots + 1;
+    private int _ramp = LastDot;
 
     /// <summary>
     ///  Plugs in or moves a joystick.
@@ -59,12 +66,7 @@ public sealed class Tandy1000Joysticks
         int value = 0xF0;
         for (int index = 0; index < 2; index++)
         {
-            if (_sticks[index] is not { } stick)
-            {
-                value |= 3 << (index * 2);
-                continue;
-            }
-
+            Tandy1000Joystick stick = _sticks[index] ?? s_unplugged;
             if (_ramp < stick.X) { value |= 1 << (index * 2); }
             if (_ramp < stick.Y) { value |= 2 << (index * 2); }
             if (stick.Button1) { value &= ~(0x10 << (index * 2)); }
@@ -78,7 +80,7 @@ public sealed class Tandy1000Joysticks
     ///  Charges the ramp for some dots of the 14.31818 MHz clock.
     /// </summary>
     /// <param name="dots">The dots.</param>
-    internal void Advance(int dots) => _ramp = Math.Min(_ramp + dots, RampDots + 1);
+    internal void Advance(int dots) => _ramp = Math.Min(_ramp + dots, LastDot);
 
     private static int Voltage(float position) => (int)(Math.Clamp(position, 0, 1) * RampDots);
 }

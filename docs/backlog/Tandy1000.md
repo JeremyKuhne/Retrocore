@@ -27,7 +27,7 @@ and five slots.
 | Slots | 3 | 5 |
 | Video | 6845 and a custom video array, in system RAM | The same, in one chip |
 | Sound | SN76489-type chip at `C0h` | The same |
-| ROM | 64 KB socket at `F0000h`; the dump is the same 32 KB twice | 32 KB at `F8000h` |
+| ROM | 64 KB at `F0000h`; the dump is the same 32 KB twice | 32 KB, selected for all of `F0000h`-`FFFFFh`, so it is there twice |
 
 ### I/O ports
 
@@ -37,8 +37,8 @@ and five slots.
 | `20h`, `40h` | 8259 and 8253 |
 | `60h` | The keyboard's scan code |
 | `61h` | Bit 0 gate of timer 2, 1 speaker data, 4 internal speaker off (SX), 5-6 sound source, 7 keyboard clear |
-| `62h` | Out: bits 1-2 keyboard data and clock, 3 fast CPU. In: 4 256 KB video RAM, 5 timer 2, 6 mono monitor |
-| `A0h` | Bit 0 video off, 1-3 which 128 KB the video RAM is at, 4 256 KB of it, 7 NMI enable |
+| `62h` | Out: bits 1-2 keyboard data and clock, 3 fast CPU (SX). In: 5 timer 2, 4 256 KB video RAM and 6 mono monitor (SX) |
+| `A0h` | Bits 1-3 which 128 KB the video RAM is at, 7 NMI enable; on the SX also 0 video off and 4 256 KB of video RAM |
 | `C0h` | Sound chip, write only. It holds the CPU for 32 of its clocks |
 | `200h` | Joysticks |
 | `378h` | Printer |
@@ -73,16 +73,16 @@ The scan codes past the PC's 83 are Tandy's own.
 
 ### Sound
 
-The timer's square wave enters the sound chip's audio input, so the chip's output has PC beeps too. The internal
-speaker gets that output. Port `61h` bits 5-6 choose what the audio jack gets: 0 the timer's wave alone, 1 nothing, 2
-the expansion bus's audio line, 3 the sound chip. On the SX, 2 sends the bus's line to the speaker as well, and bit 4
-turns the speaker off.
+The timer's square wave enters the sound chip's audio input, so the chip's output has PC beeps too. On the 1000
+the internal speaker always gets that output. Port `61h` bits 5-6 choose what the audio jack gets: 0 the timer's wave alone, 1 nothing, 2
+the expansion bus's audio line, 3 the sound chip. On the SX the switch serves the speaker too, which gets the
+bus's line from 2 and the sound chip from the rest, and bit 4 turns the speaker off.
 
 ## Phases
 
 1. **Tandy's own parts**: video, keyboard, sound switching, joysticks, with tests written from the manual. Done, in
    [`Retrocore.Machines.Tandy1000`](../../src/Retrocore.Machines.Tandy1000).
-2. **The Tandy 1000**: on the shared 8088, chips and floppy controller; its BIOS and MS-DOS 2.11 to a prompt, checked
+2. **The Tandy 1000**: on the shared 8088, chips and floppy controller; its BIOS and MS-DOS 3.20 to a prompt, checked
    against MAME.
 3. **The 1000 SX**: the CPU speed switch, DMA on the board.
 4. **Launch and debug**: VS Code, the Desktop, printer, `docs/Tandy1000.md`.

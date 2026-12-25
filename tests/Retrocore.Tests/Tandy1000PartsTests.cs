@@ -79,7 +79,8 @@ public class Tandy1000PartsTests
     }
 
     /// <summary>
-    ///  The switch gives the jack the timer, nothing, the bus or the sound chip; the speaker has the chip.
+    ///  The switch gives the jack the timer, nothing, the bus or the sound chip; the speaker has the chip but for the
+    ///  bus's place in the switch, or none when turned off.
     /// </summary>
     /// <param name="control">Port 61h.</param>
     /// <param name="speaker">Whether the speaker has a sound.</param>
@@ -104,7 +105,7 @@ public class Tandy1000PartsTests
     }
 
     /// <summary>
-    ///  The generator's tones reach the speaker always, and the jack from source 3 only.
+    ///  The generator's tones reach the speaker from source 0, and the jack only from source 3.
     /// </summary>
     [TestMethod]
     public void JackGetsTheChipFromSource3()
@@ -153,14 +154,14 @@ public class Tandy1000PartsTests
     }
 
     /// <summary>
-    ///  An axis reads 1 for its position's share of the 1.12 ms ramp, and an empty connector's always.
+    ///  An axis reads 1 for its position's share of the 1.12 ms ramp, and an empty connector's just past it.
     /// </summary>
     [TestMethod]
     public void JoysticksAreTimed()
     {
         Tandy1000Joysticks joysticks = new();
         joysticks.Set(0, 0.25f, 1, button1: true, button2: false);
-        joysticks.Read().Should().Be(0xEC);
+        joysticks.Read().Should().Be(0xE0);
         joysticks.Write();
         joysticks.Read().Should().Be(0xEF);
         joysticks.Advance(Second / 1000 * 27 / 100);
@@ -170,12 +171,17 @@ public class Tandy1000PartsTests
         joysticks.Advance(Second / 1000 * 80 / 100);
         joysticks.Read().Should().Be(0xEE);
         joysticks.Advance(Second / 1000 * 4 / 100);
-        joysticks.Read().Should().Be(0xEC);
+        joysticks.Read().Should().Be(0xE0);
 
         joysticks.Set(1, 0, 0, button1: false, button2: true);
         joysticks.Read().Should().Be(0x60);
         joysticks.Unplug(0);
+        joysticks.Read().Should().Be(0x70);
+        joysticks.Write();
+        joysticks.Advance(16_036);
         joysticks.Read().Should().Be(0x73);
+        joysticks.Advance(200);
+        joysticks.Read().Should().Be(0x70);
     }
 
     private static void Run(Tandy1000Keyboard keyboard, int milliseconds)

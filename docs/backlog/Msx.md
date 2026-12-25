@@ -23,6 +23,8 @@ of the memory, how the slots are wired, and extras. The MSX2 (1985), MSX2+ (1988
    the memory layout, and it has a disk drive built in. It is a PAL machine: slot 0 is the 32 KB ROM, 1 and 2 the
    cartridges, and 3 is expanded, with the second ROM in 3-0, 128 KB of RAM behind the memory mapper in 3-2 and the
    disk interface in 3-3.
+6. **The Panasonic FS-A1WX is the first MSX2+** (1988), as the model `fsa1wx`. There is a schematic of the whole
+   computer, dumps of its ROMs, and MAME runs it to compare with. It has MSX-MUSIC and a disk drive built in.
 
 ## The hardware
 
@@ -73,7 +75,12 @@ by an instruction.
    3. VS Code, the Desktop and the guide. Done: `"model": "nms8250"`, with BASIC's debugging, 80-column text, the
       clock's memory in a file, and projects; `docs/Msx.md`.
    4. The second cartridge slot. Done: `cartridge2` and its board and RAM file; `docs/Msx.md`.
-8. **More models**: other makers' memory layouts, the MSX2+ and the turbo R.
+8. **The MSX2+**, Panasonic's FS-A1WX:
+   1. The V9958 video chip. Done: `V9958`, from the *MSX turbo R Technical Handbook*. Its processor wait isn't modeled.
+   2. The YM2413 (OPLL) music chip.
+   3. The machine: its slots, the banked firmware, the Kanji ROM and the TC8566AF disk controller.
+   4. VS Code, the Desktop and the guide.
+9. **More models**: other makers' memory layouts and the turbo R.
 
 ## Documents
 
@@ -82,6 +89,8 @@ the machine follows.
 
 - *Spectravideo SVI-728 Service and Technical Manual*, which also covers the SVI-707 disk drive
 - *Philips NMS 8250 Service Manual* and Yamaha's *V9938 MSX-VIDEO Technical Data Book*, for the MSX2
+- Panasonic's FS-A1WX schematics, the *MSX turbo R Technical Handbook* (V9958 and Kanji BASIC) and Yamaha's YM2413
+  catalogs, for the MSX2+
 - The *MSX Technical Data Book* and *MSX2 Technical Handbook*, for what every MSX has in common
 
 The ROM is in `RetroCore/assets/msx-roms`, and MAME's cartridges, cassettes and MSX-DOS disks in

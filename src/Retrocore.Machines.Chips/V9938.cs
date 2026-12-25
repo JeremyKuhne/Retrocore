@@ -45,7 +45,7 @@ namespace Retrocore.Machines.Chips;
 ///   height changes in time, and the sprite number without a sprite too many.
 ///  </para>
 /// </remarks>
-public sealed partial class V9938 : IVideoSource
+public partial class V9938 : IVideoSource
 {
     /// <summary>
     ///  The master clock, in Hz.
@@ -90,7 +90,8 @@ public sealed partial class V9938 : IVideoSource
     private readonly byte[] _memory = new byte[VideoMemorySize];
     private readonly byte[] _registers = new byte[64];
 
-    // A color is nine bits here, green in 6-8, red in 3-5 and blue in 0-2.
+    // A color is nine bits here, green in 6-8, red in 3-5 and blue in 0-2. The frame can also have a
+    // V9958's YJK colors, of 15 bits: see IsDeepColor.
     private readonly ushort[] _palette = new ushort[16];
     private readonly ushort[] _frame;
     private readonly ushort[] _spareRow = new ushort[FrameWidth];
@@ -143,7 +144,20 @@ public sealed partial class V9938 : IVideoSource
     /// </param>
     /// <param name="clocksPerCpuCycle">The master clocks in a cycle of the processor the chip serves.</param>
     public V9938(bool palMonitor = false, int clocksPerCpuCycle = 6)
+        : this(isV9958: false, palMonitor, clocksPerCpuCycle)
     {
+    }
+
+    /// <summary>
+    ///  Creates a chip as <see cref="Reset"/> leaves it, with or without what the V9958 adds.
+    /// </summary>
+    /// <param name="isV9958">Whether it is a <see cref="V9958"/>.</param>
+    /// <param name="palMonitor">Whether the frame is a PAL monitor's 294 lines rather than an NTSC one's 243.</param>
+    /// <param name="clocksPerCpuCycle">The master clocks in a cycle of the processor the chip serves.</param>
+    private protected V9938(bool isV9958, bool palMonitor, int clocksPerCpuCycle)
+    {
+        _isV9958 = isV9958;
+        _pages = isV9958 ? new ushort[PictureWidth * 2] : [];
         ArgumentOutOfRangeException.ThrowIfLessThan(clocksPerCpuCycle, 1);
         ClocksPerCpuCycle = clocksPerCpuCycle;
         _frameLines = ShownLines(palMonitor ? PalLines : NtscLines);
@@ -365,8 +379,8 @@ public sealed partial class V9938 : IVideoSource
     {
         0 => (byte)(Bit(_frameFlag, 0x80) | Bit(_tooManySprites, 0x40) | Bit(_collision, 0x20) | _spriteNumber),
 
-        // The light pen's flags, and the chip's identification number, are 0.
-        1 => (byte)Bit(_lineFlag, 0x01),
+        // The light pen's flags are 0. Bits 1-5 are the chip's identification number, 0 or the V9958's 2.
+        1 => (byte)(Bit(_isV9958, 0x04) | Bit(_lineFlag, 0x01)),
         2 => (byte)(0x0C | BeamStatus | CommandStatus),
         3 => (byte)_collisionX,
         4 => (byte)(0xFE | (_collisionX >> 8)),
@@ -518,7 +532,7 @@ public sealed partial class V9938 : IVideoSource
         {
             for (int index = 0; index < _frame.Length; index++)
             {
-                output[index] = s_rgbaColors[_frame[index]];
+                output[index] = GetRgba(_frame[index]);
             }
 
             return;
@@ -537,7 +551,7 @@ public sealed partial class V9938 : IVideoSource
             Span<uint> destination = output.Slice(index * FrameWidth, FrameWidth);
             for (int pixel = 0; pixel < FrameWidth; pixel++)
             {
-                destination[pixel] = s_rgbaColors[_spareRow[pixel]];
+                destination[pixel] = GetRgba(_spareRow[pixel]);
             }
         }
     }
@@ -561,10 +575,11 @@ public sealed partial class V9938 : IVideoSource
     /// </summary>
     /// <param name="x">The pixel across, two to a dot, from the left border's first.</param>
     /// <param name="y">The row, two to a line, from the frame's top.</param>
-    /// <returns>Its red, green and blue levels, each 0-7.</returns>
+    /// <returns>Its red, green and blue levels, each 0-7, or 0-31 for a YJK dot of a <see cref="V9958"/>.</returns>
     public (int Red, int Green, int Blue) ScannedColor(int x, int y)
     {
         int value = _frame[(y * FrameWidth) + x];
+        if ((value & IsDeepColor) != 0) { return ((value >> 5) & 31, (value >> 10) & 31, value & 31); }
         return ((value >> 3) & 7, value >> 6, value & 7);
     }
 

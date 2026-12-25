@@ -47,6 +47,7 @@ public class VideoSourceFrameTests
         [typeof(AltoDisplay)] = () => new AltoDisplay(),
         [typeof(Tms9918)] = () => new Tms9918(Tms9918Model.Tms9928A),
         [typeof(V9938)] = () => new V9938(),
+        [typeof(V9958)] = () => new V9958(),
         [typeof(SerialTerminal)] = () => new SerialTerminal(new Acia6850(), cyclesPerFrame: 60),
         [typeof(Apple1Terminal)] = () => new Apple1Terminal(new byte[0x200], new Pia6821()),
         [typeof(Apple2Video)] = () =>

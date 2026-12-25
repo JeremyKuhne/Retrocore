@@ -51,6 +51,9 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/media/convert", parameters => images.ConvertTo(parameters ?? []));
         server.OnRequest("retrocore/media/formatKinds", parameters => images.FormatKinds(parameters ?? []));
         server.OnRequest("retrocore/media/tool", parameters => images.Tool(parameters ?? []));
+        server.OnRequest("retrocore/media/partitions", parameters => images.Partitions(parameters ?? []));
+        server.OnRequest("retrocore/media/partition", parameters => images.Partition(parameters ?? []));
+        server.OnRequest("retrocore/media/partitionOut", parameters => images.PartitionOut(parameters ?? []));
         server.OnRequest("retrocore/media/create", parameters => images.Create(parameters ?? []));
 
         // The roaming settings, which own the media history's settings; the extension's Drives view writes them here.

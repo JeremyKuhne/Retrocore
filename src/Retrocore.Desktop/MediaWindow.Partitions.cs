@@ -53,25 +53,6 @@ internal sealed partial class MediaWindow
         _active.FocusList();
     }
 
-    /// <summary>
-    ///  Gets whether a disk has partitions, or is a blank one that can have them.
-    /// </summary>
-    /// <param name="image">The disk's image.</param>
-    /// <returns>Whether it is.</returns>
-    private static bool TakesPartitions(MediaImage image)
-    {
-        const int LeastBytes = 1024 * 1024;
-
-        // A blank disk's first blocks have one byte throughout. A 2MG's header is before them.
-        const int Header = 64;
-        const int Looked = 64 * PartitionedDisk.BlockSize;
-        return image.Readings.Any(reading => reading.Partitions is not null)
-            || (image.Volumes.Count == 0
-                && image.Bytes.Length >= LeastBytes
-                && image.Extension.ToLowerInvariant() is ".img" or ".hda" or ".hdv" or ".po" or ".2mg"
-                && !image.Bytes.AsSpan(Header, Looked).ContainsAnyExcept(image.Bytes[Header]));
-    }
-
     private static (MediaImage Image, PartitionedDisk? Disk) ReadPartitions(MediaImage image)
     {
         if (image.Key is { } key && ImageEdits.Find(key) is { } edit && !edit.Bytes.AsSpan().SequenceEqual(image.Bytes))
@@ -79,7 +60,7 @@ internal sealed partial class MediaWindow
             image = image.Again();
         }
 
-        return (image, image.Readings.Select(reading => reading.Partitions).FirstOrDefault(disk => disk is not null));
+        return (image, PartitionTables.Find(image.Readings));
     }
 
     private async Task ShowPartitions(PartitionedDisk disk)
@@ -235,21 +216,21 @@ internal sealed partial class MediaWindow
         async Task MovePartition()
         {
             BlockRun own = view.Selected.Blocks;
-            BlockRun[] places = [.. disk.Room(view.Selected.Partition?.Number ?? 0).Where(run => run != own)];
-            if (places.Length == 0)
+            IReadOnlyList<(int First, int Last)> places = view.Selected.Partition is { } moved ? PartitionTables.Moves(disk, moved) : [];
+            if (places.Count == 0)
             {
                 Notify($"No free space has the {PartitionSize.Text(own.Length)} that the partition needs.", "info");
                 return;
             }
 
-            string where = string.Join(" or ", places.Select(run => $"{run.Start} to {run.End - own.Length}"));
-            int first = places[0].Start == own.Start ? places[0].End - own.Length : places[0].Start;
+            string where = string.Join(" or ", places.Select(place => $"{place.First} to {place.Last}"));
+            int first = places[0].First == own.Start ? places[0].Last : places[0].First;
             string? block = await InputBox.Show(
                 _overlay,
                 "Move the Partition",
                 $"Its first block, which is {own.Start} now: {where}.",
                 first.ToString(CultureInfo.InvariantCulture),
-                text => Block(text) is { } start && places.Any(run => run.Contains(new(start, own.Length))) ? null : $"Enter a block from {where}.");
+                text => Block(text) is { } start && places.Any(place => start >= place.First && start <= place.Last) ? null : $"Enter a block from {where}.");
 
             if (block is null || Block(block) is not { } start) { return; }
             await Change("Move Partition", (now, number) => now.Move(number, start), start);
@@ -365,7 +346,7 @@ internal sealed partial class MediaWindow
         async Task CopyOut()
         {
             if (view.Selected.Partition is not { } partition) { return; }
-            string name = PartitionBar.NameOf(partition).Replace(":", "", StringComparison.Ordinal);
+            string name = PartitionTables.NameOf(partition).Replace(":", "", StringComparison.Ordinal);
             string extension = partition.Volume?.FileSystem.Contains("ProDOS", StringComparison.Ordinal) == true ? ".po" : ".img";
             IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
@@ -411,20 +392,15 @@ internal sealed partial class MediaWindow
     // Asks for the table that a blank disk is to have, and makes it.
     private async Task MakeTable(string name)
     {
-        const string Macintosh = "Macintosh";
-        const string Apple = "Apple II or IIGS";
-        const string Atari = "Atari ST";
-        bool isBare = _partitioned?.Extension.ToLowerInvariant() is ".img" or ".hda";
-        List<QuickPickItem<string>> items =
-        [
-            Item(Macintosh, "Apple's partition map, with the driver that starts a Macintosh from a SCSI disk."),
-            Item(Apple, "Apple's partition map, for the Apple II SCSI Card, which needs no driver.")
-        ];
+        IEnumerable<QuickPickItem<PartitionMachine>> items = PartitionTables.Machines(_partitioned?.Extension ?? "").Select(machine =>
+        {
+            (string label, string detail) = PartitionTables.Describe(machine);
+            return new QuickPickItem<PartitionMachine> { Label = label, Detail = detail, Value = machine };
+        });
 
-        if (isBare) { items.Add(Item(Atari, "A root sector, as Atari's own programs make it.")); }
-        QuickPickItem<string>? picked = await QuickPick.Show(
+        QuickPickItem<PartitionMachine>? picked = await QuickPick.Show(
             _overlay,
-            items,
+            [.. items],
             $"Partitions of {name}",
             "The disk has no partition table. Select the machine to make one for");
 
@@ -435,19 +411,12 @@ internal sealed partial class MediaWindow
             {
                 ImageEdit edit = ImageEdits.For(_partitioned ?? throw new InvalidOperationException("No disk is shown."));
                 edit.CheckWritable();
-                PartitionScheme scheme = machine == Atari ? PartitionScheme.Atari : PartitionScheme.Apple;
-                byte[] made = PartitionedDisk.CreateOn(edit.Bytes, edit.Extension, scheme);
-                edit.Apply("Make Partition Table", machine == Macintosh ? MacScsiDriver.Complete(made, edit.Extension) : made);
+                edit.Apply("Make Partition Table", PartitionTables.Make(edit.Bytes, edit.Extension, machine));
                 return edit;
             });
 
             await Changed(edit.Path);
         });
-
-        static QuickPickItem<string> Item(string label, string detail) => new()
-        {
-            Label = label, Detail = detail, Value = label
-        };
     }
 
     // Makes a change to the partitions shown, and says why when it cannot be made.
@@ -479,7 +448,7 @@ internal sealed partial class MediaWindow
         if (disk.Kinds is [string only]) { return only; }
         IEnumerable<QuickPickItem<string>> kinds = disk.Kinds.Select(each => new QuickPickItem<string>
         {
-            Label = KindOf(each).System, Value = each
+            Label = PartitionTables.KindOf(each).System, Value = each
         });
 
         return (await QuickPick.Show(_overlay, [.. kinds], title, "Select the kind of volume"))?.Value;
@@ -488,23 +457,10 @@ internal sealed partial class MediaWindow
     // Asks for a new volume's name, when it has one, which an Atari's does not here.
     private async Task<(bool IsNamed, string? Name)> PickName(string title, string kind)
     {
-        NewImageKind made = KindOf(kind);
+        NewImageKind made = PartitionTables.KindOf(kind);
         if (made.LongestName == 0) { return (true, null); }
         string? name = await InputBox.Show(_overlay, title, "The volume's name.", NewImage.UsualName, text => NewImage.NameProblem(made, text));
         return (name is not null, name);
-    }
-
-    // The kind of disk whose volume is of a partition's kind.
-    private static NewImageKind KindOf(string kind)
-    {
-        string id = kind switch
-        {
-            "hfs" => "mac-hd",
-            "prodos" => "prodos",
-            _ => "atarist-hd"
-        };
-
-        return NewImage.Kinds.First(each => each.Id == id);
     }
 
     // Says why a size will not do, or null when it will.

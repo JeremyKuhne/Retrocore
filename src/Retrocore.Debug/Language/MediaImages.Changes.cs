@@ -306,9 +306,10 @@ internal sealed partial class MediaImages
     ///  Lists the kinds of new image there are: <c>retrocore/media/kinds</c>.
     /// </summary>
     /// <returns>
-    ///  The <c>kinds</c>, each with its <c>id</c>, <c>system</c>, <c>extensions</c>, the length of the <c>longestName</c>
-    ///  its volume can have, 0 for none, and whether one that <c>boots</c> can be made. One of any size has as
-    ///  <c>kilobytes</c> the <c>least</c>, the <c>most</c> and the <c>usual</c>.
+    ///  The <c>kinds</c>, each with its <c>id</c>, <c>system</c>, <c>extensions</c>, the length of the
+    ///  <c>longestName</c> its volume can have, 0 for none, whether one that <c>boots</c> can be made, and whether
+    ///  its <c>partitions</c> can be chosen. One of any size has as <c>kilobytes</c> the <c>least</c>, the
+    ///  <c>most</c> and the <c>usual</c>.
     /// </returns>
     internal static JsonObject Kinds() => new()
     {
@@ -317,7 +318,8 @@ internal sealed partial class MediaImages
 
     /// <summary>
     ///  Makes a new, formatted image: <c>retrocore/media/create</c>, with its <c>path</c>, the <c>kind</c>'s id, the
-    ///  volume's <c>name</c>, what it holds in <c>kilobytes</c>, and as <c>system</c> the path of a disk whose system it is
+    ///  volume's <c>name</c>, what it holds in <c>kilobytes</c>, a hard disk's <c>partitions</c> as sizes with commas
+    ///  between them, or none for the usual ones, and as <c>system</c> the path of a disk whose system it is
     ///  to start with. A file there is replaced, as the person chose its name.
     /// </summary>
     /// <param name="parameters">The request's params.</param>
@@ -341,7 +343,8 @@ internal sealed partial class MediaImages
                 string.IsNullOrEmpty(name) ? null : name,
                 parameters.Int("kilobytes"),
                 parameters.FullPath("system"),
-                overwrite: true);
+                overwrite: true,
+                parameters.String("partitions") is { Length: > 0 } sizes ? PartitionSize.ReadAll(sizes) : null);
 
             Forget(path);
         }
@@ -357,7 +360,8 @@ internal sealed partial class MediaImages
             ["system"] = kind.System,
             ["extensions"] = MediaCommand.Strings(kind.Extensions),
             ["longestName"] = kind.LongestName,
-            ["boots"] = kind.Boots
+            ["boots"] = kind.Boots,
+            ["partitions"] = PartitionTables.HasPartitions(kind)
         };
 
         if (kind.Kilobytes is { } sizes)

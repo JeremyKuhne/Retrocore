@@ -1462,6 +1462,11 @@
           "group": "8_whole@2"
         },
         {
+          "command": "retrocore.images.partitions",
+          "when": "view == retrocore.images && viewItem =~ /\\bpartitioned\\b/",
+          "group": "8_whole@3"
+        },
+        {
           "command": "retrocore.images.moveEarlier",
           "when": "view == retrocore.images && viewItem =~ /\\bfile\\b.*\\beditable\\b.*\\btape\\b/",
           "group": "4_change@5"
@@ -1918,6 +1923,10 @@
         },
         {
           "command": "retrocore.images.format",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.partitions",
           "when": "false"
         },
         {
@@ -2572,6 +2581,10 @@
       {
         "command": "retrocore.images.format",
         "title": "Format..."
+      },
+      {
+        "command": "retrocore.images.partitions",
+        "title": "Partitions..."
       },
       {
         "command": "retrocore.images.moveEarlier",

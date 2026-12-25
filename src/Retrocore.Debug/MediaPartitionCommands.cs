@@ -152,14 +152,7 @@ internal static class MediaPartitionCommands
             return;
         }
 
-        string table = disk.Scheme switch
-        {
-            PartitionScheme.Apple => "Apple partition map",
-            PartitionScheme.AppleOld => "Apple partition map, older form",
-            _ => "Atari hard disk"
-        };
-
-        output.WriteLine($"{table}, {disk.Blocks:N0} blocks, {PartitionSize.Text(disk.Blocks)}");
+        output.WriteLine($"{PartitionTables.NameOf(disk.Scheme)}, {disk.Blocks:N0} blocks, {PartitionSize.Text(disk.Blocks)}");
         int type = Math.Max(4, disk.Partitions.Select(partition => partition.Type.Length).DefaultIfEmpty().Max());
         output.WriteLine($"  {"#",3}  {"type".PadRight(type)}  {"start",10}  {"blocks",10}  {"size",10}  contents");
         IEnumerable<(BlockRun Blocks, Partition? Partition)> rows =
@@ -273,7 +266,7 @@ internal static class MediaPartitionCommands
     }
 
     private static PartitionedDisk Open(string image, IReadOnlyList<MediaReading> readings) =>
-        readings.Select(reading => reading.Partitions).FirstOrDefault(disk => disk is not null)
+        PartitionTables.Find(readings)
             ?? throw new InvalidDataException($"{Path.GetFileName(image)} has no partition table that Retrocore reads.");
 
     // The length that a size gives a partition, which for the rest is as much as it can have.

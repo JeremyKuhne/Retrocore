@@ -195,7 +195,7 @@ internal sealed class PartitionsView : Grid
     {
         _disk = disk;
         _title.Text = $"Partitions of {name}";
-        _scheme.Text = $"{NameOf(disk.Scheme)}, {PartitionSize.Text(disk.Blocks)}";
+        _scheme.Text = $"{PartitionTables.NameOf(disk.Scheme)}, {PartitionSize.Text(disk.Blocks)}";
         _parts =
         [
             .. disk.Partitions.Select(partition => (partition.Blocks, (Partition?)partition))
@@ -303,13 +303,6 @@ internal sealed class PartitionsView : Grid
         PartitionAction shown = action == PartitionAction.Rename ? PartitionAction.Delete : action;
         if (_buttons.GetValueOrDefault(shown)?.Blocked is null) { Asked?.Invoke(this, action); }
     }
-
-    private static string NameOf(PartitionScheme scheme) => scheme switch
-    {
-        PartitionScheme.Apple => "Apple partition map",
-        PartitionScheme.AppleOld => "Apple partition map, older form",
-        _ => "Atari hard disk"
-    };
 
     private static string Contents(Partition partition)
     {

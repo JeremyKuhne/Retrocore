@@ -1,0 +1,78 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The launch's <c>screen</c> option on machines with a composite monitor or a color television, and without.
+/// </summary>
+[TestClass]
+public class TelevisionLaunchTests
+{
+    /// <summary>
+    ///  A machine takes the screens its composite video can be decoded for, and lists them.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="model">Its model, or null for the default.</param>
+    /// <param name="composite">Whether it has a composite monitor beside the television.</param>
+    [TestMethod]
+    [DataRow("apple2", "iiplus", true)]
+    [DataRow("apple2", null, true)]
+    [DataRow("atari800", null, true)]
+    [DataRow("coco", "coco2", true)]
+    [DataRow("coco", "coco3", true)]
+    [DataRow("vic20", null, false)]
+    [DataRow("c64", null, false)]
+    [DataRow("c128", null, false)]
+    public void NtscMachinesTakeThem(string machine, string? model, bool composite)
+    {
+        JsonObject configuration = Configuration(machine, model, "tv");
+        IDebugTarget television = OffMachine.Build(configuration);
+        using (television as IDisposable)
+        {
+            television.MainDisplay.Monitor.Should().Be("tv");
+            television.MainDisplay.Monitors.Contains("composite").Should().Be(composite);
+            television.MainDisplay.Render().Length.Should().BePositive();
+        }
+
+        Action launch = () => (OffMachine.Build(Configuration(machine, model, "composite")) as IDisposable)?.Dispose();
+        if (composite)
+        {
+            launch.Should().NotThrow();
+        }
+        else
+        {
+            launch.Should().Throw<ArgumentException>().WithMessage("screen must be color, tv, white, green or amber*");
+        }
+    }
+
+    /// <summary>
+    ///  PAL machines and an RGB monitor refuse a television, and say what they have.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="option">The option that leaves it without one.</param>
+    /// <param name="value">The option's value.</param>
+    [TestMethod]
+    [DataRow("atari800", "video", "pal")]
+    [DataRow("vic20", "video", "pal")]
+    [DataRow("c64", "video", "pal")]
+    [DataRow("coco", "artifacts", "none")]
+    public void OthersRefuseThem(string machine, string option, string value)
+    {
+        JsonObject configuration = Configuration(machine, model: null, "tv");
+        configuration[option] = value;
+        Action launch = () => (OffMachine.Build(configuration) as IDisposable)?.Dispose();
+        launch.Should().Throw<ArgumentException>().WithMessage("screen must be color, white, green or amber*");
+    }
+
+    private static JsonObject Configuration(string machine, string? model, string screen)
+    {
+        JsonObject configuration = new() { ["machine"] = machine, ["screen"] = screen, ["sound"] = "off" };
+        if (model is not null) { configuration["model"] = model; }
+        return configuration;
+    }
+}

@@ -40,7 +40,8 @@ patterns they form. **Color**, the default, colors hi-res dots one at a time, so
 or more are solid colors. **Color TV** (`"screen": "tv"`) decodes the whole signal as a television of the time did:
 edges are softer and have colored fringes. Text has them where the color burst is on, in mixed mode's four lines and on
 a revision 0 board, and none on a full screen of text, as the 1979 reference manual describes. Solid areas are the same
-colors on all three.
+colors on all three. The dots, their colors and the burst are the 1979 reference manual's and the IIe technical reference
+manual's; how soft **Color TV** is follows from NTSC's bandwidths and hasn't been checked against a real set.
 
 **RGB.** A IIe can drive an RGB monitor through an RGB card in its auxiliary slot (`"screen": "rgb"`, or **Color
 RGB** in the panel's Screen menu). Without a composite signal there is no color fringing: in hi-res a dot lit beside

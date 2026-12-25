@@ -115,6 +115,8 @@ The machine's floppy drives, or its tape drives if it has none, are icons in the
 image, or drop an image on it.
 The display button in the status bar scales the picture: **Sharp** by whole pixels, **Fit** to the window, or
 **Authentic**, the shape it had on a period monitor. **Effect** there adds **Scanlines**, kept for each kind of machine.
+**Screen** picks the monitor: **Color**, a monochrome one, or on some NTSC machines **Color composite** (patterns of fine
+dots as solid colors, text sharp) and **Color TV** (a television of the time, softer, with color that runs).
 **Start Machine** starts a machine as it is or with a file of the machine's formats. To run it:
 
 ```powershell

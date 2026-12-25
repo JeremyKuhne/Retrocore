@@ -40,13 +40,15 @@ semigraphics 4 and 6, and the eight graphics modes, line by line as the beam rea
 graphics show composite artifact colors, blue-red by default. The frame is 320x240, the 256x192 picture in its
 border.
 
-**Composite.** **Screen**'s **Color**, the default, looks artifact colors up a pair of dots at a time. **Color composite**
-(`"screen": "composite"`) decodes the signal instead, taking only patterns that go on for three cycles of the color
-subcarrier for color, so letters drawn in PMODE 4 are sharp and buff. **Color TV** (`"screen": "tv"`) takes all fine
-detail for color, as a television of the time did, so text has colored fringes. Both follow the `artifacts` order, and on
-a CoCo 3 its burst phase and monochrome bits. **Color composite**'s red and blue are **Color**'s; **Color TV**'s are the
-signal's, whose red is darker, as lit and dark dots alternate evenly either way round and so are equally bright. An RGB monitor, a PAL or PAL-M machine and `artifacts`
-`none` have neither.
+**Composite.** **Screen**'s **Color**, the default, looks artifact colors up a pair of dots at a time. **Color
+composite** (`"screen": "composite"`) decodes the signal instead, taking only patterns that go on for three cycles of
+the color subcarrier for color, so letters drawn in PMODE 4 are sharp and buff. **Color TV** (`"screen": "tv"`) takes
+all fine detail for color, as a television of the time did, so text has colored fringes. Both follow the `artifacts`
+order, and on a CoCo 3 its burst phase and monochrome bits. **Color composite**'s red and blue are **Color**'s;
+**Color TV**'s are the signal's, whose red is darker, as lit and dark dots alternate evenly either way round and so
+are equally bright. An RGB monitor, a PAL or PAL-M machine and `artifacts` `none` have neither. The dots' width is the
+MC6847 data sheet's, whose clock is the subcarrier's; how soft **Color TV** is follows from NTSC's bandwidths and
+hasn't been checked against a real set.
 
 **Sound.** The DAC, the cassette and the single-bit output, through the analog multiplexer as PIA 0's CA2 and
 CB2 select, while PIA 1's CB2 enables sound.

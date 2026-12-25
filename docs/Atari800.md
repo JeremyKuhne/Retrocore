@@ -65,7 +65,9 @@ model's:
 
 The CTIA's swap follows what owners reported, not a measurement. Flat areas of a color look as they do on **Color**, as if
 the set's color and tint were turned to match, and the false colors are held to a strength that doesn't glare beside them.
-The manual measured stronger color on a 400 and 800. PAL has no composite choice yet, as its color works differently.
+The manual measured stronger color on a 400 and 800. PAL has no composite choice yet, as its color works differently. How
+much softer **Color TV** is follows from the bandwidths of NTSC's standard (SMPTE 170M) and hasn't been checked against a
+real set, here or on the other machines.
 
 ANTIC's playfield fetches come from its DMA clock, as the Altirra Hardware Reference Manual describes it (sections 4.7,
 4.11 and 4.12). A write to `DMACTL` or `HSCROL` in the middle of a line moves the playfield's ends, and one that moves

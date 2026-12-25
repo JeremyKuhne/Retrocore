@@ -179,6 +179,16 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  An Altair's Minidisk goes to no machine by itself, as the Altair's drives take only 8-inch disks.
+    /// </summary>
+    [TestMethod]
+    public void AnAltairMinidiskGoesToNoMachine()
+    {
+        string path = Write("mini.dsk", NewImage.Create(NewImage.Kinds.First(each => each.Id == "cpm-altair-minidisk"), ".dsk"));
+        StartFile.Best(path).Should().BeNull();
+    }
+
+    /// <summary>
     ///  A Macintosh's 1.4 MB disk goes to the one whose drives take it, and an 800K one to the Plus.
     /// </summary>
     /// <param name="name">The image's name.</param>

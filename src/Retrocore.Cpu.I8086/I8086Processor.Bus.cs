@@ -137,9 +137,8 @@ public sealed partial class I8086Processor<TBus>
         }
     }
 
-    // Whether HOLD keeps another bus cycle from being scheduled: not in a locked instruction, which HLT is until an
-    // interrupt, an interrupt acknowledge or
-    // the middle of a word.
+    // Whether HOLD keeps another bus cycle from being scheduled: not in a locked instruction (a locked HLT lasts until
+    // an interrupt), an interrupt acknowledge or the middle of a word.
     private bool IsHoldDue =>
         (_state.SampledSignals & I8086Signals.Hold) != 0
             && _state.NextCycle == I8086BusCycle.None
@@ -155,7 +154,8 @@ public sealed partial class I8086Processor<TBus>
             {
                 _state.Held = false;
                 _state.HoldDelay = 2;
-                if (_state.NextCycle != I8086BusCycle.None) { _state.NextDelay = 4; }
+                _state.HoldRecovery = 4;
+                if (_state.NextCycle != I8086BusCycle.None) { _state.NextDelay = _state.HoldRecovery; }
             }
 
             return true;

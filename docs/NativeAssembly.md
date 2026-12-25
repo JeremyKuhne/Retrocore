@@ -973,8 +973,9 @@ An immediate is a plain expression, as `MOV AX,5`. A displacement takes a byte w
 constants defined earlier, from -128 to 127. A number written in hexadecimal with more than two digits, as `[BX+$0005]`,
 takes a word, and so does a label's address. `ADD`, `SUB`, `CMP` and the other operations with a word and an immediate
 use the short form, which extends a byte's sign, in the same way but only for a number: a constant's name takes a word.
-With `AX` they always take a word, which their opcodes for it make no longer. For `AND`, `OR` and `XOR` Intel lists the
-short form as not used, though the processors run it. The disassembler writes the digits of the form it read.
+With `AX` they always take a word, in an opcode of its own that makes the instruction the same length. For `AND`, `OR`
+and `XOR` Intel lists the short form as not used, though the processors run it. The disassembler writes the digits of the
+form it read.
 
 - `JMP` and `CALL` stay in the segment, `JMPS` is the two-byte jump, and `JMPF`, `CALLF` and `RETF` go to another segment.
   Each jump takes the form that its name says, whatever the distance.

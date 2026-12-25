@@ -143,6 +143,11 @@ internal struct I8086ExecutionState
     internal byte HoldDelay;
 
     /// <summary>
+    ///  The clocks until the first T1 that can follow a HOLD that has gone low, or 0.
+    /// </summary>
+    internal byte HoldRecovery;
+
+    /// <summary>
     ///  Whether the next clock is the first after RESET, in which HOLD comes before the first fetch.
     /// </summary>
     internal bool LeavingReset;

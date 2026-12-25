@@ -305,11 +305,13 @@ public class I8086CoreTests
     /// <summary>
     ///  A new address set just after HOLD goes low fetches no sooner than the bus comes back.
     /// </summary>
-    /// <param name="clocks">The clocks between HOLD going low and the new address.</param>
+    /// <param name="clocks">The clocks before the new address, from the one that sees HOLD low.</param>
     /// <param name="states">The bus after it.</param>
     [TestMethod]
     [DataRow(1, "Idle+ Idle Idle T1")]
     [DataRow(2, "Idle Idle T1 T2")]
+    [DataRow(3, "Idle T1 T2 T3")]
+    [DataRow(4, "T1 T2 T3 T4")]
     public void NewAddressWaitsForTheBus(int clocks, string states)
     {
         for (int delay = 0; delay < 20; delay++)

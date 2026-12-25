@@ -288,6 +288,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         }
 
         if (_state.HoldDelay != 0 && --_state.HoldDelay == 0) { _state.HoldAcknowledged = _state.Held; }
+        if (_state.HoldRecovery != 0) { _state.HoldRecovery--; }
         if (_state.LeavingReset) { LeaveReset(); }
         AdvanceBus();
         RunExecution();
@@ -396,6 +397,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.Held = false;
         _state.HoldAcknowledged = false;
         _state.HoldDelay = 0;
+        _state.HoldRecovery = 0;
         _state.LeavingReset = true;
         BeginAt(0);
     }
@@ -441,8 +443,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.WaitClocks = 0;
         _state.NextCycle = I8086BusCycle.Fetch;
 
-        // The bus comes back two clocks after HLDA goes low.
-        _state.NextDelay = (byte)(_state.Held || _state.HoldDelay == 0 ? 1 : _state.HoldDelay + 2);
+        _state.NextDelay = Math.Max((byte)1, _state.HoldRecovery);
         _state.FetchSegment = _state.Segments[CS];
         _state.Suspended = false;
         _state.Request = I8086BusCycle.None;

@@ -58,6 +58,7 @@ public static partial class NewImage
     private static readonly string[] s_dragon = [".vdk", ".dsk", ".dmk", ".hfe"];
     private static readonly string[] s_os9 = [".dsk", ".vdk", ".dmk", ".hfe"];
     private static readonly string[] s_macintosh = [".img", ".dsk", ".dc42", ".moof"];
+    private static readonly string[] s_pc = [".img", ".ima", ".dmk", ".imd", ".hfe"];
     private static readonly string[] s_atariSt = [".st", ".msa", ".dmk", ".imd", ".hfe"];
 
     /// <summary>
@@ -140,7 +141,14 @@ public static partial class NewImage
         new("atarist", "Atari ST (720K)", s_atariSt, Boots: false),
         new("atarist-360", "Atari ST (360K)", s_atariSt, Boots: false),
         new("atarist-1440", "Atari Mega STE (1440K)", s_atariSt, Boots: false),
-        new("atarist-hd", "Atari ST (hard)", [".img"], Kilobytes: (1024, 256 * 1024, HardDiskKilobytes), Boots: false)
+        new("atarist-hd", "Atari ST (hard)", [".img"], Kilobytes: (1024, 256 * 1024, HardDiskKilobytes), Boots: false),
+        new("msdos", "MS-DOS (360K)", s_pc, Boots: false),
+        new("msdos-160", "MS-DOS (160K)", s_pc, Boots: false),
+        new("msdos-180", "MS-DOS (180K)", s_pc, Boots: false),
+        new("msdos-320", "MS-DOS (320K)", s_pc, Boots: false),
+        new("msdos-720", "MS-DOS (720K)", s_pc, Boots: false),
+        new("msdos-1200", "MS-DOS (1.2 MB)", s_pc, Boots: false),
+        new("msdos-1440", "MS-DOS (1.44 MB)", s_pc, Boots: false)
     ];
 
     /// <summary>
@@ -212,6 +220,8 @@ public static partial class NewImage
                     "atarist-hd" => "A hard disk starts an Atari ST once Atari's HINSTALL.PRG has put its driver on it.",
                     _ when kind.Id.StartsWith("atarist", StringComparison.Ordinal) =>
                         "An Atari ST has TOS in ROM, so its disks need no system.",
+                    _ when kind.Id.StartsWith("msdos", StringComparison.Ordinal) =>
+                        "A startable MS-DOS disk is made with the system's own SYS or FORMAT /S.",
                     _ when kind.IsTape => "A tape has no system.",
                     _ when Unformatted.Contains(kind) => "An unformatted disk has no system.",
                     _ => $"A startable {kind.System} disk is made with the system's own BACKUP."
@@ -298,6 +308,13 @@ public static partial class NewImage
             "atarist-360" => AtariSt(sides: 1, sectorsPerTrack: 9, extension),
             "atarist-1440" => AtariSt(sides: 2, sectorsPerTrack: 18, extension),
             "atarist-hd" => FatFormatter.HardDisk(kilobytes ?? HardDiskKilobytes),
+            "msdos" => MsDos(kilobytes: 360, extension),
+            "msdos-160" => MsDos(kilobytes: 160, extension),
+            "msdos-180" => MsDos(kilobytes: 180, extension),
+            "msdos-320" => MsDos(kilobytes: 320, extension),
+            "msdos-720" => MsDos(kilobytes: 720, extension),
+            "msdos-1200" => MsDos(kilobytes: 1200, extension),
+            "msdos-1440" => MsDos(kilobytes: 1440, extension),
             "blank-apple2" => WozDisk.CreateBlank().Export(),
             "blank-35" => RecordedDisk35.Blank(Disk35Format.Gcr800, isMoof: extension == ".moof").ToImage(),
             "blank-35-400" => RecordedDisk35.Blank(Disk35Format.Gcr400, isMoof: extension == ".moof").ToImage(),
@@ -577,6 +594,12 @@ public static partial class NewImage
             ".msa" => MsaFormat.Encode(StDiskFormat.Read(sectors)).Bytes,
             _ => Trs80(StDiskFormat.Read(sectors), extension)
         };
+    }
+
+    private static byte[] MsDos(int kilobytes, string extension)
+    {
+        byte[] sectors = PcFormatter.Floppy(PcDiskShape.All.Single(shape => shape.Disk.Length == kilobytes * 1024));
+        return extension is ".img" or ".ima" ? sectors : Trs80(PcDiskFormat.Read(sectors), extension);
     }
 
     // Bare sectors of two sides have a header that says so.

@@ -7,7 +7,7 @@ using System.Buffers.Binary;
 namespace Retrocore.Media.Floppy;
 
 /// <summary>
-///  The shape of an Atari ST's disk: 512-byte sectors, numbered from 1, the same number on every track.
+///  The shape of an Atari ST's or IBM PC's disk: 512-byte sectors, numbered from 1, the same number on every track.
 /// </summary>
 /// <param name="Cylinders">The cylinders.</param>
 /// <param name="Sides">The sides, 1 or 2.</param>
@@ -39,8 +39,8 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
     /// </summary>
     public const int MostHighDensitySectors = 22;
 
-    // The fewest that make a track a high-density one.
-    private const int FewestHighDensitySectors = 16;
+    // The fewest that make a track a high-density one, as an IBM PC's 1.2 MB disk has.
+    private const int FewestHighDensitySectors = 15;
 
     /// <summary>
     ///  The cylinders TOS formats.
@@ -266,11 +266,20 @@ internal readonly record struct StGeometry(int Cylinders, int Sides, int Sectors
         }
     }
 
-    // Whether this has at least another's cylinders, sides and sectors to a track.
-    private bool Holds(StGeometry other) =>
+    /// <summary>
+    ///  Gets whether this has at least another's cylinders, sides and sectors to a track.
+    /// </summary>
+    /// <param name="other">The other.</param>
+    /// <returns>Whether it does.</returns>
+    public bool Holds(StGeometry other) =>
         Cylinders >= other.Cylinders && Sides >= other.Sides && SectorsPerTrack >= other.SectorsPerTrack;
 
-    private static StGeometry? InBootSector(ReadOnlySpan<byte> sector)
+    /// <summary>
+    ///  Gives the geometry that a boot sector says its whole disk has.
+    /// </summary>
+    /// <param name="sector">The boot sector, or more.</param>
+    /// <returns>The geometry, or null when it is no disk's of 8 or more sectors to a track.</returns>
+    public static StGeometry? InBootSector(ReadOnlySpan<byte> sector)
     {
         if (sector.Length < SectorSize) { return null; }
         int total = BinaryPrimitives.ReadUInt16LittleEndian(sector[TotalSectors..]);

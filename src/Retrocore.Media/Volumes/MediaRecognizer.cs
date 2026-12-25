@@ -110,7 +110,7 @@ public static class MediaRecognizer
             readings.Add(blocks);
         }
 
-        if (FatVolumes.Sectors(image) is { } fat) { readings.Add(fat); }
+        if (FatVolumes.Sectors(image, kind) is { } fat) { readings.Add(fat); }
 
         // Only an Alto pack has its size and a directory's label on a file system's page 1.
         if (AltoVolume.Read(image) is { } alto) { readings.Add(new(alto.Pack, [alto], [])); }

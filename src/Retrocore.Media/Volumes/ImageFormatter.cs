@@ -38,7 +38,7 @@ public static class ImageFormatter
                    let made = Like(target, kind)
                    where made is not null
                    let place = systems.IndexOf(System(made.Value))
-                   orderby place < 0 ? int.MaxValue : place
+                   orderby place < 0 ? int.MaxValue : place, IsOther(target, kind)
                    select kind];
     }
 
@@ -73,7 +73,8 @@ public static class ImageFormatter
             // The first of its systems that has a kind, as Kinds lists them: a Commodore 64's CP/M disk has the drive's own
             // directory too, and stays a CP/M disk.
             kind = target.Systems
-                .Select(own => NewImage.Kinds.FirstOrDefault(each => IsOwn(each) && Like(target, each) is { } same && System(same) == own))
+                .Select(own => NewImage.Kinds.OrderBy(each => IsOther(target, each))
+                    .FirstOrDefault(each => IsOwn(each) && Like(target, each) is { } same && System(same) == own))
                 .FirstOrDefault(own => own is not null)
                 ?? throw new ArgumentException("The disk has no file system whose empty disk Retrocore makes in this size. Say what kind of disk to make it.");
         }
@@ -96,6 +97,10 @@ public static class ImageFormatter
         kind,
         name: null,
         system: null);
+
+    // Whether a kind is an Atari ST's and the disk an IBM PC's, or the other way around: they have the same file system.
+    private static bool IsOther(FormatTarget target, NewImageKind kind) =>
+        kind.Id.StartsWith(target.IsPc ? "atarist" : "msdos", StringComparison.Ordinal);
 
     // The empty disk in the image's own format and size, or null when the kind has none.
     private static (byte[] Image, string Extension)? Make(FormatTarget target, NewImageKind kind, string? name, IMediaVolume? system)
@@ -137,6 +142,9 @@ public static class ImageFormatter
 
                 // Bytes alone don't tell an Atari's sectors of 256 bytes, the first three of 128, from more of 128.
                 bool isOdd = capacity % 1024 > 0;
+
+                // Two sides of 40 tracks hold what one of 80 does. In sectors alone nothing else says which it is.
+                if (target.Container.Length != 0 && Sides(fresh) != Sides(old)) { continue; }
                 if (fresh.FullCapacity != capacity || (isOdd && Largest(fresh) != Largest(old))) { continue; }
             }
 
@@ -146,6 +154,7 @@ public static class ImageFormatter
 
         return null;
 
+        static int Sides(RawDisk disk) => 1 + disk.Sectors.Max(sector => sector.Side ?? 0);
         static int Largest(RawDisk disk) => disk.Sectors.Max(sector => sector.Size);
     }
 

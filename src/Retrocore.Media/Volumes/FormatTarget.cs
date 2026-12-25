@@ -21,12 +21,14 @@ namespace Retrocore.Media.Volumes;
 ///  size it is without any.
 /// </param>
 /// <param name="Systems">The file systems on it now.</param>
+/// <param name="IsPc">Whether it is an IBM PC's disk and not an Atari ST's (<see cref="PcDiskFormat.IsPc"/>).</param>
 /// <param name="Names">Its name, in each way that it reads. A partition's is not the disk's.</param>
 internal sealed record FormatTarget(
     string Extension,
     string Container,
     RawDisk? Disk,
     IReadOnlyList<string> Systems,
+    bool IsPc,
     IReadOnlyList<string> Names)
 {
     // The formats with something around the sectors, or tags in them.
@@ -59,7 +61,28 @@ internal sealed record FormatTarget(
             s_containers.Contains(format) ? format : "",
             disk.Sectors.Count == 0 && !RecordedDisk35.IsImage(image) ? null : disk,
             [.. volumes.Select(volume => volume.FileSystem)],
+            IsPcDisk(disk),
             [.. readings.Where(reading => reading.Volumes.Count != 0).Select(reading => reading.Volumes[0].Name)]);
+    }
+
+    // The boot sector and the starts of the tables say it, with the disk's size.
+    private static bool IsPcDisk(RawDisk disk)
+    {
+        const int Told = 4;
+        if (disk.Sectors.Count < Told
+            || disk.FullCapacity > PcDiskShape.All[^1].Disk.Length
+            || disk.Sectors.Take(Told).Any(sector => sector.Size != StGeometry.SectorSize))
+        {
+            return false;
+        }
+
+        byte[] start = new byte[disk.FullCapacity];
+        for (int index = 0; index < Told; index++)
+        {
+            disk.ReadSector(index).CopyTo(start, index * StGeometry.SectorSize);
+        }
+
+        return PcDiskFormat.IsPc(start);
     }
 
     /// <summary>

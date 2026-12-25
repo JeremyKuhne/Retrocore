@@ -5,6 +5,7 @@
 using System.Globalization;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Media.Floppy;
 
@@ -16,7 +17,7 @@ namespace Retrocore.Media.Floppy;
 ///  <para>
 ///   An image is known by its size: 143,360 bytes for a SoftCard's (the Apple II's or the Apple III's), in DOS's sector
 ///   order; 204,800 for a Kaypro II's and 409,600 for a Kaypro 4's, or up to a track more;
-///   <see cref="AltairDisk.ImageBytes"/>, with or without a trailer, for an Altair's 8-inch disk; and
+///   what <see cref="AltairDiskLayout.Find"/> knows for an Altair's 8-inch disk or Minidisk; and
 ///   <see cref="Ibm3740Format.Length"/> for a standard 8-inch disk. Any other is read as a TRS-80's, for the Model 4's
 ///   CP/M, which is changed in a JV3 or DMK image. The directory must then be CP/M's
 ///   (<see cref="CpmDisk.IsDirectory"/>), as a DOS 3.3 disk's, of the same size, is not.
@@ -77,9 +78,10 @@ public sealed class CpmVolume
                 return copy;
             });
         }
-        else if (raw && AltairDisk.IsImage(bytes.Length))
+        else if (raw && AltairDiskLayout.Find(bytes.Length) is { } altair)
         {
-            volume = new("Altair", CpmSectorOrder.Altair(bytes), CpmGeometry.Altair, records =>
+            (string machine, CpmGeometry geometry) = CpmVolumes.Altair(altair);
+            volume = new(machine, CpmSectorOrder.Altair(bytes), geometry, records =>
             {
                 byte[] copy = [.. bytes];
                 CpmSectorOrder.Altair(copy, records);

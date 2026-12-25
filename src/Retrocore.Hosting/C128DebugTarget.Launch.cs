@@ -59,6 +59,7 @@ internal sealed partial class C128DebugTarget
             StartDisplayId = eighty ? "vdc" : "main"
         };
 
+        if (args.String("screen") is { } screen) { target.ShowOn(screen); }
         target.SetSound(args.String("sound") ?? "speaker");
         if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
         target.SetBasicSymbols(sdk);

@@ -11,8 +11,9 @@ namespace Retrocore.Media;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Only the 343 nibbles of a changed sector's data field are written, over the old ones, so everything else in the
-///   file stays as it is: the address fields, the gaps, the other sectors and the other chunks. The file's checksum is
+///   Only the nibbles of a changed sector's data field are written, over the old ones, so everything else in the file
+///   stays as it is: the address fields, the gaps, the other sectors and the other chunks. There are 343 of them on a
+///   disk of 16 sectors a track, and 411 on one of 13. The file's checksum is
 ///   figured again when it has one. A sector is written in every copy the track has of it, and in a quarter or half
 ///   track beside it that has one of its own. See
 ///   <see href="https://applesaucefdc.com/woz/reference2/">the WOZ 2 reference</see> for the file, and
@@ -22,10 +23,8 @@ namespace Retrocore.Media;
 internal static class WozSectors
 {
     private const int SectorSize = DosDisk.SectorSize;
-    private const int SectorsPerTrack = 16;
     private const int HeaderSize = 12;
     private const int QuarterTracks = 160;
-    private const int DataNibbles = 343;
     private const int AddressNibbles = 11;
     private const byte NoTrack = 0xFF;
 
@@ -36,12 +35,16 @@ internal static class WozSectors
     ///  Writes the sectors that changed.
     /// </summary>
     /// <param name="image">The WOZ file, which <see cref="WozDisk.Load"/> reads.</param>
-    /// <param name="before">Its sectors in DOS's order, as <see cref="SectorDiskReader.Decode"/> gives them.</param>
+    /// <param name="before">
+    ///  Its sectors in DOS's order, as <see cref="SectorDiskReader.Decode"/> or
+    ///  <see cref="SectorDiskReader.DecodeThirteenSector"/> gives them.
+    /// </param>
     /// <param name="after">The changed sectors, in the same order.</param>
+    /// <param name="sectorsPerTrack">The sectors on each track, 13 or 16.</param>
     /// <returns>The new file.</returns>
     /// <exception cref="InvalidDataException">A changed sector is not one that can be written over.</exception>
     /// <exception cref="IOException">The image is write-protected.</exception>
-    internal static byte[] Replace(ReadOnlySpan<byte> image, ReadOnlySpan<byte> before, ReadOnlySpan<byte> after)
+    internal static byte[] Replace(ReadOnlySpan<byte> image, ReadOnlySpan<byte> before, ReadOnlySpan<byte> after, int sectorsPerTrack = 16)
     {
         byte[] file = image.ToArray();
         if (WozDisk.Load(image, writable: true).IsWriteProtected)
@@ -50,12 +53,12 @@ internal static class WozSectors
         }
 
         (int map, int tracks) = Chunks(file);
-        for (int track = 0; track < after.Length / (SectorsPerTrack * SectorSize); track++)
+        for (int track = 0; track < after.Length / (sectorsPerTrack * SectorSize); track++)
         {
             int changed = 0;
-            for (int physical = 0; physical < SectorsPerTrack; physical++)
+            for (int physical = 0; physical < sectorsPerTrack; physical++)
             {
-                int at = Place(track, physical);
+                int at = Place(track, physical, sectorsPerTrack);
                 if (!before.Slice(at, SectorSize).SequenceEqual(after.Slice(at, SectorSize)))
                 {
                     changed |= 1 << physical;
@@ -63,7 +66,7 @@ internal static class WozSectors
 
             }
 
-            if (changed != 0) { WriteTrack(file, map, tracks, track, changed, after); }
+            if (changed != 0) { WriteTrack(file, map, tracks, track, changed, after, sectorsPerTrack); }
         }
 
         if (BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(8)) != 0)
@@ -71,16 +74,21 @@ internal static class WozSectors
             BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(8), WozCrc.Compute(file.AsSpan(HeaderSize)));
         }
 
-        return SectorDiskReader.Decode(WozDisk.Load(file), proDosOrder: false).Bytes.AsSpan().SequenceEqual(after)
+        WozDisk written = WozDisk.Load(file);
+        SectorImage read = sectorsPerTrack == 13
+            ? SectorDiskReader.DecodeThirteenSector(written)
+            : SectorDiskReader.Decode(written, proDosOrder: false);
+
+        return read.Bytes.AsSpan().SequenceEqual(after)
             ? file
             : throw new InvalidDataException("The WOZ image's tracks do not read back as they were written, so it is not changed.");
     }
 
-    // Where a track's physical sector is among sectors in DOS's order.
-    private static int Place(int track, int physical)
+    // Where a track's physical sector is among sectors in DOS's order, which is the physical one on a disk of 13.
+    private static int Place(int track, int physical, int sectorsPerTrack)
     {
-        int logical = physical == 15 ? 15 : physical * 7 % 15;
-        return ((track * SectorsPerTrack) + logical) * SectorSize;
+        int logical = sectorsPerTrack == 13 || physical == 15 ? physical : physical * 7 % 15;
+        return ((track * sectorsPerTrack) + logical) * SectorSize;
     }
 
     // Where the contents of the TMAP and TRKS chunks start.
@@ -99,7 +107,14 @@ internal static class WozSectors
     }
 
     // Writes a track's changed sectors, a bit for each physical one.
-    private static void WriteTrack(byte[] file, int map, int tracks, int track, int changed, ReadOnlySpan<byte> sectors)
+    private static void WriteTrack(
+        byte[] file,
+        int map,
+        int tracks,
+        int track,
+        int changed,
+        ReadOnlySpan<byte> sectors,
+        int sectorsPerTrack)
     {
         int written = 0;
         HashSet<int> done = [];
@@ -108,11 +123,11 @@ internal static class WozSectors
             int index = file[map + quarter];
             if (index == NoTrack || !done.Add(index)) { continue; }
             (int start, int bitCount) = Bits(file, tracks, index);
-            int found = WriteSectors(file.AsSpan(start, (bitCount + 7) / 8), bitCount, track, changed, sectors);
+            int found = WriteSectors(file.AsSpan(start, (bitCount + 7) / 8), bitCount, track, changed, sectors, sectorsPerTrack);
             if (index == file[map + (track * 4)]) { written = found; }
         }
 
-        for (int physical = 0; physical < SectorsPerTrack; physical++)
+        for (int physical = 0; physical < sectorsPerTrack; physical++)
         {
             if ((changed & ~written & (1 << physical)) != 0)
             {
@@ -138,41 +153,60 @@ internal static class WozSectors
     }
 
     // Writes over the data of the changed sectors a stream of bits has. Gives a bit for each one found.
-    private static int WriteSectors(Span<byte> bits, int bitCount, int track, int changed, ReadOnlySpan<byte> sectors)
+    private static int WriteSectors(
+        Span<byte> bits,
+        int bitCount,
+        int track,
+        int changed,
+        ReadOnlySpan<byte> sectors,
+        int sectorsPerTrack)
     {
+        // The third byte of the address mark tells the two kinds of disk apart.
+        bool isThirteen = sectorsPerTrack == 13;
+        byte mark = isThirteen ? (byte)0xB5 : (byte)0x96;
+        int dataNibbles = isThirteen ? 411 : 343;
         (byte Value, int Start)[] nibbles = Nibbles(bits, bitCount);
-        Span<byte> encoded = stackalloc byte[DataNibbles];
+        Span<byte> encoded = stackalloc byte[dataNibbles];
         int written = 0;
         for (int index = 0; index + AddressNibbles < nibbles.Length; index++)
         {
-            if (!IsMark(nibbles, index, third: 0x96)) { continue; }
+            if (!IsMark(nibbles, index, mark)) { continue; }
             int volume = FourAndFour(nibbles, index + 3);
             int number = FourAndFour(nibbles, index + 5);
             int physical = FourAndFour(nibbles, index + 7);
             bool ours = (volume ^ number ^ physical ^ FourAndFour(nibbles, index + 9)) == 0
                 && number == track
-                && physical < SectorsPerTrack
+                && physical < sectorsPerTrack
                 && (changed & (1 << physical)) != 0;
 
             if (!ours) { continue; }
             int data = index + AddressNibbles;
-            while (data < index + DataReach && data + 3 + DataNibbles <= nibbles.Length && !IsMark(nibbles, data, third: 0xAD))
+            while (data < index + DataReach && data + 3 + dataNibbles <= nibbles.Length && !IsMark(nibbles, data, third: 0xAD))
             {
                 data++;
             }
 
-            if (data + 3 + DataNibbles > nibbles.Length || !IsMark(nibbles, data, third: 0xAD)) { continue; }
+            if (data + 3 + dataNibbles > nibbles.Length || !IsMark(nibbles, data, third: 0xAD)) { continue; }
 
             // The new nibbles take the old ones' places only when those are eight bits each. A copy left as it was would
             // be read again.
             int start = nibbles[data + 3].Start;
-            if (nibbles[data + 3 + DataNibbles - 1].Start - start != (DataNibbles - 1) * 8)
+            if (nibbles[data + 3 + dataNibbles - 1].Start - start != (dataNibbles - 1) * 8)
             {
                 throw new InvalidDataException($"The data of track {track}, sector {physical} has bits between its nibbles, so it cannot be written over, and the WOZ image is not changed.");
             }
 
-            SectorDiskConverter.EncodeSector(sectors.Slice(Place(track, physical), SectorSize), encoded);
-            for (int bit = 0; bit < DataNibbles * 8; bit++)
+            ReadOnlySpan<byte> contents = sectors.Slice(Place(track, physical, sectorsPerTrack), SectorSize);
+            if (isThirteen)
+            {
+                SectorDiskConverter.EncodeSectorFiveAndThree(contents, encoded);
+            }
+            else
+            {
+                SectorDiskConverter.EncodeSector(contents, encoded);
+            }
+
+            for (int bit = 0; bit < dataNibbles * 8; bit++)
             {
                 int at = (start + bit) % bitCount;
                 byte mask = (byte)(0x80 >> (at & 7));

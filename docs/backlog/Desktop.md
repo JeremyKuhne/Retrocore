@@ -42,8 +42,9 @@ internals. Its types are internal, visible to the two hosts, the tests and the p
   controls are Avalonia's own, and AvaloniaEdit where the media window edits text.
 - **The screen** is a control that draws the machine's latest frame with Skia on the GPU: the frame's pixels are
   copied into a bitmap the control owns, and drawn scaled, sharp (whole pixels), fitted, or in the shape a
-  period monitor gave it, with or without scan lines and a color tube's mask, which Skia runtime effects draw. Composite
-  color and a tube's curve can come later the same way. If pacing or latency falls short, the fallback is Avalonia's
+  period monitor gave it, with or without scan lines and a color tube's mask, which Skia runtime effects draw.
+  A tube's curve can come later the same way; composite color is the machines' own **Screen** choice.
+  If pacing or latency falls short, the fallback is Avalonia's
   `OpenGlControlBase`, which uses ANGLE over Direct3D on Windows.
 - **SDL3** for audio and game controllers, as the debug host already uses it; Avalonia owns the window.
 - **Native AOT** on win-x64, linux-x64 and osx-arm64. Windows is built and tested first; the others follow once the
@@ -178,9 +179,14 @@ closing or dragging it never moves or resizes the machine's picture.
   `--persistence none|steady|short|long` sets it. An interlaced picture has both its fields in every frame, so its rows
   don't fade between them. While it is on, the picture is taken once in each of the machine's frames
   (`IDisplay.FramesPerSecond`), up to normal speed; sped up, only those shown are, and nothing is mixed. The 128's
-  80 columns don't say their rate, and are taken 60 times a second. The side pane overlays the picture,
-  so opening or resizing it does not change any mode's sizing. The pane keeps its width, scrolling when its
-  zoomed contents need more.
+  80 columns don't say their rate, and are taken 60 times a second.
+  For the Model 100, the Tandy 102 and the STacy on its own panel, whose pictures have no scan lines, **Effect** has
+  **LCD** instead (`LiquidCrystal`): the gaps between the panel's dots, each kept to its dot's last pixel or two so
+  the dots stay sharp, a **Contrast** slider in place of the machine's dial, and dots that take 150 ms to darken or
+  clear, or on the STacy, whose dots are blue on white, 80, so a moving cursor or scrolling text trails. The gaps need
+  two pixels to a dot and the shader; the rest shows without them. It is off unless chosen, and `--lcd` chooses it.
+  The STacy's **Screen** colors do not show with it. The side pane overlays the picture, so opening or resizing it
+  does not change any mode's sizing. The pane keeps its width, scrolling when its zoomed contents need more.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as
   VS Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to
   100%) for how much of the machine shows through the pane. They are kept in Retrocore's roaming `settings.json`

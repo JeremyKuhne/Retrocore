@@ -1000,6 +1000,9 @@ public sealed class C128DebugTargetTests
         colours.Should().BeEquivalentTo([((byte)0, (byte)0, (byte)0), ((byte)0x55, (byte)0xFF, (byte)0xFF)]);
 
         target.ShowOn(DebugScreens.Green);
+        target.ShowOn(DebugScreens.Television);
+        target.Displays.Select(static display => display.Monitor).Should().Equal(DebugScreens.Television, DebugScreens.Color);
+        target.ShowOn(DebugScreens.Green);
         target.Displays[1].Monitor.Should().Be(DebugScreens.Green);
         target.Displays[1].Render().ToArray().Chunk(4).Where(dot => dot[1] != 0)
             .Should().NotBeEmpty().And.OnlyContain(dot => dot[0] < dot[1], "a green phosphor lights green most");

@@ -35,6 +35,9 @@ public static class CpmSectorOrder
         2, 10, 18, 26, 4, 12, 20, 28, 6, 14, 22, 30, 8, 16, 24, 32
     ];
 
+    // The same table for the Minidisk, whose BIOS reads every other sector and swaps none.
+    private static readonly int[] s_minidiskTranslate = [1, 3, 5, 7, 9, 11, 13, 15, 2, 4, 6, 8, 10, 12, 14, 16];
+
     // CP/M's standard translate table, a skew of 6 (the skeletal CBIOS of Digital Research's CP/M 2): the
     // one-based sector its record n is.
     private static readonly int[] s_ibmTranslate =
@@ -281,25 +284,23 @@ public static class CpmSectorOrder
     }
 
     /// <summary>
-    ///  Gets the records of an Altair 8-inch CP/M 2.2b disk, as its BIOS reads them: CP/M's record n is the BIOS's
-    ///  translated sector, and on the data tracks, from track 6, an odd one is the hard sector 16 from it; its 128
-    ///  bytes are from offset 3 of the 137-byte sector on the system tracks, and offset 7 on the data tracks.
+    ///  Gets the records of an Altair CP/M 2.2b disk, 8-inch or Minidisk, as its BIOS reads them: CP/M's record n is the
+    ///  BIOS's translated sector, and on an 8-inch disk's data tracks, from track 6, an odd one is the hard sector 16 from
+    ///  it; its 128 bytes are from offset 3 of the 137-byte sector on the system tracks, and offset 7 on the data tracks,
+    ///  which start at track 4 on a Minidisk.
     /// </summary>
-    /// <param name="image">The image, 337,568 bytes, or with SIMH's trailer.</param>
-    /// <returns>The records, 77 tracks of 32.</returns>
+    /// <param name="image">The image, of a length that <see cref="AltairDiskLayout.Find"/> knows.</param>
+    /// <returns>The records, 77 tracks of 32, or 35 of 16.</returns>
     /// <exception cref="ArgumentException">The image is not an Altair disk's.</exception>
     public static byte[] Altair(ReadOnlySpan<byte> image)
     {
-        CheckAltair(image.Length);
-        byte[] records = new byte[AltairDisk.Tracks * 32 * CpmDisk.RecordSize];
-        for (int track = 0; track < AltairDisk.Tracks; track++)
+        AltairDiskLayout layout = AltairLayout(image.Length);
+        byte[] records = new byte[layout.Tracks * layout.SectorsPerTrack * CpmDisk.RecordSize];
+        for (int index = 0; index < layout.Tracks * layout.SectorsPerTrack; index++)
         {
-            for (int record = 0; record < 32; record++)
-            {
-                (int offset, _) = AltairSector(track, record);
-                image.Slice(offset + AltairPayload(track), CpmDisk.RecordSize)
-                    .CopyTo(records.AsSpan(((track * 32) + record) * CpmDisk.RecordSize));
-            }
+            int track = index / layout.SectorsPerTrack;
+            (int offset, _) = AltairSector(layout, index);
+            image.Slice(offset + AltairPayload(layout, track), CpmDisk.RecordSize).CopyTo(records.AsSpan(index * CpmDisk.RecordSize));
         }
 
         return records;
@@ -309,8 +310,8 @@ public static class CpmSectorOrder
     ///  Puts an Altair CP/M disk's records back in its image, in the order <see cref="Altair(ReadOnlySpan{byte})"/>
     ///  reads them, each record that differs in a sector made as CP/M 2.2b's BIOS writes one: on a system track the
     ///  track with its top bit, <c>$0100</c>, the record, <c>$FF</c> and the record's checksum; on a data track the
-    ///  track with its top bit, the sector before the hard sector's swap, two zeros, the checksum, two zeros, the
-    ///  record and <c>$FF</c>. The checksum is the record's bytes' sum.
+    ///  track with its top bit, the sector (on an 8-inch disk the one before the hard sector's swap), two zeros, the
+    ///  checksum, two zeros, the record and <c>$FF</c>. The checksum is the record's bytes' sum.
     /// </summary>
     /// <param name="image">The image, which is changed.</param>
     /// <param name="records">The records.</param>
@@ -318,49 +319,45 @@ public static class CpmSectorOrder
     public static void Altair(byte[] image, ReadOnlySpan<byte> records)
     {
         ArgumentNullException.ThrowIfNull(image);
-        CheckAltair(image.Length);
-        if (records.Length != AltairDisk.Tracks * 32 * CpmDisk.RecordSize)
+        AltairDiskLayout layout = AltairLayout(image.Length);
+        int count = layout.Tracks * layout.SectorsPerTrack;
+        if (records.Length != count * CpmDisk.RecordSize)
         {
-            throw new ArgumentException($"The records are {records.Length} bytes; an Altair disk's are {AltairDisk.Tracks * 32 * CpmDisk.RecordSize}.", nameof(records));
+            throw new ArgumentException($"The records are {records.Length} bytes; an Altair {layout.Name} disk's are {count * CpmDisk.RecordSize}.", nameof(records));
         }
 
-        for (int track = 0; track < AltairDisk.Tracks; track++)
+        for (int index = 0; index < count; index++)
         {
-            for (int record = 0; record < 32; record++)
-            {
-                (int offset, int sector) = AltairSector(track, record);
-                ReadOnlySpan<byte> data = records.Slice(((track * 32) + record) * CpmDisk.RecordSize, CpmDisk.RecordSize);
-                Span<byte> target = image.AsSpan(offset, AltairDisk.SectorBytes);
-                int payload = AltairPayload(track);
-                if (target.Slice(payload, CpmDisk.RecordSize).SequenceEqual(data)) { continue; }
+            int track = index / layout.SectorsPerTrack;
+            (int offset, int sector) = AltairSector(layout, index);
+            ReadOnlySpan<byte> data = records.Slice(index * CpmDisk.RecordSize, CpmDisk.RecordSize);
+            Span<byte> target = image.AsSpan(offset, AltairDisk.SectorBytes);
+            int payload = AltairPayload(layout, track);
+            if (target.Slice(payload, CpmDisk.RecordSize).SequenceEqual(data)) { continue; }
 
-                byte sum = 0;
-                foreach (byte value in data) { sum += value; }
-                data.CopyTo(target[payload..]);
-                target[0] = (byte)(track | 0x80);
-                if (track < AltairDataTrack)
-                {
-                    target[1] = 0x00;
-                    target[2] = 0x01;
-                    target[131] = 0xFF;
-                    target[132] = sum;
-                }
-                else
-                {
-                    target[1] = (byte)sector;
-                    target[2] = target[3] = target[5] = target[6] = 0;
-                    target[4] = sum;
-                    target[135] = 0xFF;
-                }
+            byte sum = 0;
+            foreach (byte value in data) { sum += value; }
+            data.CopyTo(target[payload..]);
+            target[0] = (byte)(track | 0x80);
+            if (track < AltairDataTrack(layout))
+            {
+                target[1] = 0x00;
+                target[2] = 0x01;
+                target[131] = 0xFF;
+                target[132] = sum;
+            }
+            else
+            {
+                target[1] = (byte)sector;
+                target[2] = target[3] = target[5] = target[6] = 0;
+                target[4] = sum;
+                target[135] = 0xFF;
             }
         }
     }
 
     // The tracks of the Model 4's CP/M disk, a 40-track drive's.
     private const int Model4Tracks = 40;
-
-    // The Altair's first data track, whose sectors' format differs from the system tracks'.
-    private const int AltairDataTrack = 6;
 
     private static int Ibm3740Offset(int record) =>
         ((record / s_ibmTranslate.Length * s_ibmTranslate.Length) + s_ibmTranslate[record % s_ibmTranslate.Length] - 1)
@@ -420,21 +417,25 @@ public static class CpmSectorOrder
             ?? throw new InvalidDataException($"The disk has no 256-byte sector {number} on track {track}.");
     }
 
-    // A record's sector's offset in the image, and its sector before the data tracks' swap.
-    private static (int Offset, int Sector) AltairSector(int track, int record)
+    // The first data track of an Altair's disk, whose sectors' format differs from the system tracks'.
+    private static int AltairDataTrack(AltairDiskLayout layout) => layout == AltairDiskLayout.Minidisk ? 4 : 6;
+
+    // The offset in the image of a record's sector, counting from the disk's first, and the sector's number before the
+    // 8-inch disk's data tracks' swap.
+    private static (int Offset, int Sector) AltairSector(AltairDiskLayout layout, int index)
     {
-        int sector = s_altairTranslate[record] - 1;
-        int hard = track >= AltairDataTrack && (sector & 1) != 0 ? sector ^ 0x10 : sector;
-        return (((track * AltairDisk.SectorsPerTrack) + hard) * AltairDisk.SectorBytes, sector);
+        (int track, int record) = Math.DivRem(index, layout.SectorsPerTrack);
+        bool isMinidisk = layout == AltairDiskLayout.Minidisk;
+        int sector = (isMinidisk ? s_minidiskTranslate : s_altairTranslate)[record] - 1;
+        bool swapped = !isMinidisk && track >= AltairDataTrack(layout) && (sector & 1) != 0;
+        int hard = swapped ? sector ^ 0x10 : sector;
+        return (((track * layout.SectorsPerTrack) + hard) * AltairDisk.SectorBytes, sector);
     }
 
-    private static int AltairPayload(int track) => track < AltairDataTrack ? 3 : 7;
+    private static int AltairPayload(AltairDiskLayout layout, int track) => track < AltairDataTrack(layout) ? 3 : 7;
 
-    private static void CheckAltair(int length)
-    {
-        if (!AltairDisk.IsImage(length))
-        {
-            throw new ArgumentException($"An Altair 8-inch disk image is {AltairDisk.ImageBytes:N0} bytes, or with SIMH's trailer; this is {length:N0}.");
-        }
-    }
+    private static AltairDiskLayout AltairLayout(int length) =>
+        AltairDiskLayout.Find(length) ?? throw new ArgumentException(
+            $"An Altair disk image is {AltairDiskLayout.EightInch.ImageBytes:N0} bytes for an 8-inch disk and "
+                + $"{AltairDiskLayout.Minidisk.ImageBytes:N0} for a Minidisk, or with its trailer; this is {length:N0}.");
 }

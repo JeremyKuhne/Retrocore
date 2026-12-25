@@ -1324,6 +1324,56 @@
           "command": "retrocore.images.delete",
           "when": "view == retrocore.images && viewItem =~ /\\beditable\\b/",
           "group": "4_change@4"
+        },
+        {
+          "command": "retrocore.images.map",
+          "when": "view == retrocore.images && viewItem =~ /\\bmapped\\b/",
+          "group": "6_disk@1"
+        },
+        {
+          "command": "retrocore.images.check",
+          "when": "view == retrocore.images && viewItem =~ /\\b(image files|volume)\\b/",
+          "group": "6_disk@2"
+        },
+        {
+          "command": "retrocore.images.recover",
+          "when": "view == retrocore.images && viewItem =~ /\\brecoverable\\b/",
+          "group": "6_disk@3"
+        },
+        {
+          "command": "retrocore.images.compare",
+          "when": "view == retrocore.images && viewItem =~ /\\b(image files|volume)\\b/",
+          "group": "6_disk@4"
+        },
+        {
+          "command": "retrocore.images.openSector",
+          "when": "view == retrocore.images && viewItem =~ /\\bdisk\\b/",
+          "group": "7_sectors@1"
+        },
+        {
+          "command": "retrocore.images.sectors",
+          "when": "view == retrocore.images && viewItem =~ /\\bdisk\\b/",
+          "group": "7_sectors@2"
+        },
+        {
+          "command": "retrocore.images.convert",
+          "when": "view == retrocore.images && viewItem =~ /\\bimage\\b/ && viewItem =~ /\\b(files|container)\\b/",
+          "group": "8_whole@1"
+        },
+        {
+          "command": "retrocore.images.format",
+          "when": "view == retrocore.images && viewItem =~ /\\bdisk\\b/",
+          "group": "8_whole@2"
+        },
+        {
+          "command": "retrocore.images.moveEarlier",
+          "when": "view == retrocore.images && viewItem =~ /\\bfile\\b.*\\beditable\\b.*\\btape\\b/",
+          "group": "4_change@5"
+        },
+        {
+          "command": "retrocore.images.moveLater",
+          "when": "view == retrocore.images && viewItem =~ /\\bfile\\b.*\\beditable\\b.*\\btape\\b/",
+          "group": "4_change@6"
         }
       ],
       "webview/context": [
@@ -1741,6 +1791,46 @@
         {
           "command": "retrocore.images.delete",
           "when": "false"
+        },
+        {
+          "command": "retrocore.images.map",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.check",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.recover",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.compare",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.openSector",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.sectors",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.convert",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.format",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.moveEarlier",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.images.moveLater",
+          "when": "false"
         }
       ],
       "editor/title": [
@@ -1763,7 +1853,7 @@
         },
         {
           "command": "retrocore.images.open",
-          "when": "resourceScheme == file && resourceExtname =~ /^\\.(2mg|a2r|adf|atr|atx|cas|d13|d64|d67|d71|d81|dc42|ddp|dmk|do|dsd|dsk|dsk44|g64|g71|hda|hdv|image|imd|img|jv1|jv3|jvc|msa|nib|os9|pdd1|pdd2|po|ssd|st|stx|t64|tap|td0|uef|vdk|wav|woz|xfd)$/i",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(2mg|a2r|adf|adl|atr|atx|cas|chd|d13|d64|d67|d71|d80|d81|d82|dc42|ddp|dmk|do|dsd|dsk|dsk300|dsk44|dsk80|g64|g71|hda|hdv|hfe|image|imd|img|ipf|jv1|jv3|jvc|moof|msa|nbz|nib|os9|pdd1|pdd2|po|scp|ssd|st|stx|t64|tap|td0|uef|vdk|wav|woz|xfd)$/i || resourceScheme == file && resourceFilename =~ /\\d\\d\\.[01]\\.raw$/i",
           "group": "navigation@10"
         }
       ],
@@ -2354,6 +2444,46 @@
       {
         "command": "retrocore.images.delete",
         "title": "Delete"
+      },
+      {
+        "command": "retrocore.images.map",
+        "title": "Show Map"
+      },
+      {
+        "command": "retrocore.images.check",
+        "title": "Check and Repair..."
+      },
+      {
+        "command": "retrocore.images.recover",
+        "title": "Recover Deleted Files..."
+      },
+      {
+        "command": "retrocore.images.compare",
+        "title": "Compare with..."
+      },
+      {
+        "command": "retrocore.images.openSector",
+        "title": "Open Sector..."
+      },
+      {
+        "command": "retrocore.images.sectors",
+        "title": "List Sectors"
+      },
+      {
+        "command": "retrocore.images.convert",
+        "title": "Convert to Another Format..."
+      },
+      {
+        "command": "retrocore.images.format",
+        "title": "Format..."
+      },
+      {
+        "command": "retrocore.images.moveEarlier",
+        "title": "Move Earlier on the Tape"
+      },
+      {
+        "command": "retrocore.images.moveLater",
+        "title": "Move Later on the Tape"
       }
     ],
     "debuggers": [
@@ -3059,6 +3189,8 @@
                 "type": "string",
                 "enum": [
                   "color",
+                  "composite",
+                  "tv",
                   "rgb",
                   "white",
                   "green",
@@ -3066,6 +3198,8 @@
                 ],
                 "enumDescriptions": [
                   "A color monitor or television (the default on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari, the Atari ST with its color monitor and the Apple IIgs).",
+                  "Apple II family, Color Computer and NTSC Atari 400, 800, XL and XE: a composite monitor that shows patterns of fine dots as the model's false (artifact) colors and leaves text sharp.",
+                  "The same machines and the NTSC VIC-20, 64 and 128: a color television of the time, which takes all fine detail for color, so text is softer, with colored fringes or colors that run into their neighbors.",
                   "Apple IIe: an RGB card and color monitor, without the composite signal's fringing: white runs stay white to their edges, colored areas are solid, and text is white.",
                   "A black and white monochrome monitor: on an Apple II, every dot sharp, as double hi-res desktops need.",
                   "A green-phosphor monochrome monitor.",

@@ -159,7 +159,7 @@ export const cards: Card[] = [
         args: { action: "add2040" }, slots: ieeeDevices, machines: ["pet"]
     },
     {
-        label: "1571 disk drive", detail: "The 128's double-sided drive on the serial bus, with its fast serial mode; insert .d64, .g64, .d71 or .g71 disks",
+        label: "1571 disk drive", detail: "The 128's double-sided drive on the serial bus, with its fast serial mode; insert .d64, .g64, .d71 or .g71 disks, or .nib, .nbz and flux captures",
         args: { action: "add1571" }, slots: serialDevices, machines: ["c128"]
     },
     {

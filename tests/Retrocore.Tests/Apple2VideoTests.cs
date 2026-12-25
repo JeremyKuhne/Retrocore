@@ -506,7 +506,93 @@ public class Apple2VideoTests
     }
 
     /// <summary>
-    ///  The monitor is one of the four.
+    ///  A solid area is the same color on every color monitor, lo-res and hi-res.
+    /// </summary>
+    /// <param name="monitor">The monitor.</param>
+    [TestMethod]
+    [DataRow(Apple2Monitor.Composite)]
+    [DataRow(Apple2Monitor.Television)]
+    public void CompositeKeepsSolidColors(Apple2Monitor monitor)
+    {
+        Apple2Bus bus = Bus();
+        bus.Read(0xC050);
+        for (int color = 0; color < 16; color++)
+        {
+            for (int column = 0; column < 40; column++)
+            {
+                bus.SetRam(auxiliary: false, (ushort)(0x400 + column), (byte)(color * 0x11));
+            }
+
+            bus.Video.Monitor = Apple2Monitor.Color;
+            byte[] plain = Pixel(bus.Video.RenderBitmap(), x: 280, y: 0);
+            bus.Video.Monitor = monitor;
+            Near(Pixel(bus.Video.RenderBitmap(), x: 280, y: 0), plain, $"lo-res {color}");
+        }
+
+        // Every other dot, which Color shows as lit and dark stripes.
+        bus.Read(0xC057);
+        foreach ((byte even, byte odd) in ((byte, byte)[])[(0x55, 0x2A), (0x2A, 0x55), (0xD5, 0xAA), (0xAA, 0xD5)])
+        {
+            for (int column = 0; column < 40; column++)
+            {
+                bus.SetRam(auxiliary: false, (ushort)(0x2000 + column), (column & 1) == 0 ? even : odd);
+            }
+
+            bus.Video.Monitor = Apple2Monitor.Color;
+            byte[] striped = bus.Video.RenderBitmap();
+            byte[] lit = Enumerable.Range(280, 4)
+                .Select(x => Pixel(striped, x, y: 0))
+                .First(pixel => !pixel.SequenceEqual((byte[])[0, 0, 0, 255]));
+
+            bus.Video.Monitor = monitor;
+            byte[] solid = bus.Video.RenderBitmap();
+            for (int x = 280; x < 300; x++) { Near(Pixel(solid, x, y: 0), lit, $"hi-res {even:X2}, dot {x}"); }
+        }
+
+        static void Near(byte[] pixel, byte[] expected, string because)
+        {
+            for (int part = 0; part < 4; part++)
+            {
+                ((int)pixel[part]).Should().BeInRange(expected[part] - 1, expected[part] + 1, because);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  The composite monitor leaves text, lone dots and white as they are on a color monitor. A television does so for
+    ///  a screen of text, which has no color burst, but not on a revision 0 board or for mixed mode's text.
+    /// </summary>
+    [TestMethod]
+    public void OnlyTelevisionFringesText()
+    {
+        Apple2Bus bus = Bus();
+        bus.SetRam(auxiliary: false, address: 0x2001, value: 0x01);
+        bus.SetRam(auxiliary: false, address: 0x2003, value: 0x7F);
+        bus.SetRam(auxiliary: false, address: 0x2005, value: 0x15);
+        byte[] Shown(Apple2Monitor monitor)
+        {
+            bus.Video.Monitor = monitor;
+            return bus.Video.RenderBitmap();
+        }
+
+        Shown(Apple2Monitor.Composite).Should().Equal(Shown(Apple2Monitor.Color));
+        byte[] text = Shown(Apple2Monitor.Color);
+        byte[] television = Shown(Apple2Monitor.Television);
+        television.Zip(text).Should().OnlyContain(pair => Math.Abs(pair.First - pair.Second) <= 1);
+        bus.Video.Revision0 = true;
+        Shown(Apple2Monitor.Television).Should().NotEqual(television);
+        Shown(Apple2Monitor.Composite).Should().Equal(text);
+        bus.Video.Revision0 = false;
+
+        foreach (ushort address in (ReadOnlySpan<ushort>)[0xC050, 0xC053, 0xC057]) { bus.Read(address); }
+        byte[] mixed = Shown(Apple2Monitor.Color);
+        Shown(Apple2Monitor.Composite).Should().Equal(mixed);
+        const int textStart = 160 * Apple2Video.Width * 4;
+        Shown(Apple2Monitor.Television)[textStart..].Should().NotEqual(television[textStart..]);
+    }
+
+    /// <summary>
+    ///  The monitor is one of those there are.
     /// </summary>
     [TestMethod]
     public void MonitorRejectsAnUnknownValue()

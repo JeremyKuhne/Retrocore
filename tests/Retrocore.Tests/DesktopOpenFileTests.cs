@@ -68,6 +68,9 @@ public sealed class DesktopOpenFileTests
     /// <param name="machine">The machine, or null to ask.</param>
     [TestMethod]
     [DataRow("game.g64", 1000, "c64")]
+    [DataRow("game.nbz", 1000, "c64")]
+    [DataRow("game.nib", 1000, "c64")]
+    [DataRow("game.nib", 232960, "apple2-iie-enhanced")]
     [DataRow("game.D64", 174_848, "c64")]
     [DataRow("game.t64", 1000, "c64")]
     [DataRow("game.d71", 349_696, "c128")]
@@ -176,6 +179,16 @@ public sealed class DesktopOpenFileTests
     {
         string path = Write($"{kind}.dsk", NewImage.Create(NewImage.Kinds.First(each => each.Id == kind), ".dsk"));
         (StartFile.Best(path)?.Machine.Id).Should().Be(machine);
+    }
+
+    /// <summary>
+    ///  An Altair's Minidisk goes to no machine by itself, as the Altair's drives take only 8-inch disks.
+    /// </summary>
+    [TestMethod]
+    public void AnAltairMinidiskGoesToNoMachine()
+    {
+        string path = Write("mini.dsk", NewImage.Create(NewImage.Kinds.First(each => each.Id == "cpm-altair-minidisk"), ".dsk"));
+        StartFile.Best(path).Should().BeNull();
     }
 
     /// <summary>
@@ -400,6 +413,31 @@ public sealed class DesktopOpenFileTests
         ZipImages.Extract(archive, "../../two.d64", folder).Should().Be(copy);
         File.ReadAllBytes(copy).Should().Equal([1, 2, 3], "what was saved to it stays");
         FluentActions.Invoking(() => ZipImages.List(Write("bad.zip", [1, 2, 3]))).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  A KryoFlux capture, a file for each track, is one image of a .zip file's, and is copied out with all its tracks.
+    /// </summary>
+    [TestMethod]
+    public void AKryoFluxCaptureIsOneImage()
+    {
+        string archive = Path.Join(s_root, "capture.zip");
+        using (ZipArchive zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+        {
+            string[] names = ["one/track00.0.raw", "one/track01.0.raw", "two/track00.0.raw", "photo.raw"];
+            foreach (string name in names)
+            {
+                using Stream entry = zip.CreateEntry(name).Open();
+                entry.WriteByte((byte)name[0]);
+            }
+        }
+
+        ZipImages.List(archive).Should().Equal("one/track00.0.raw", "two/track00.0.raw");
+        string copy = ZipImages.Extract(archive, "one/track00.0.raw", Path.Join(s_root, "Captures"));
+        string folder = Path.GetDirectoryName(copy) ?? "";
+        Directory.EnumerateFiles(folder).Select(Path.GetFileName).Should().BeEquivalentTo("track00.0.raw", "track01.0.raw");
+        File.ReadAllBytes(copy).Should().Equal((byte)'o');
+        ZipImages.Extract(archive, "one/track00.0.raw", Path.Join(s_root, "Captures")).Should().Be(copy);
     }
 
     /// <summary>

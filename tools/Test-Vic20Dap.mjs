@@ -159,7 +159,7 @@ try {
     assert.equal(paused.columns, 22);
     assert.equal(Buffer.from(paused.video.pixels, "base64").length, paused.video.width * paused.video.height * 4);
     assert.equal(paused.screen, "color");
-    assert.deepEqual(paused.screens, ["color", "white", "green", "amber"]);
+    assert.deepEqual(paused.screens, ["color", "tv", "white", "green", "amber"]);
     await request("continue", { threadId: 1 });
 
     // A breakpoint in the kernal: the jiffy clock, which the IRQ ticks 60 times a second, with the interrupt below it.

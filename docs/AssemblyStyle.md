@@ -33,8 +33,8 @@ The editor's lint then reports, as warnings, what can be checked mechanically:
 - a type's members not one level in, and a nested type's members not one more;
 - a comment not indented like the code it describes;
 - a macro body not indented one level in, with a `.repeat` or `.if` body one more;
-- prose in a `;;` comment that names a documented definition without linking it (other than a scope, whose name is
-  often a plain word too);
+- prose in a `;;` comment that names a documented definition without linking it (other than a scope, or a plain
+  capitalized word such as `Report` that only another module defines, as these are often plain English);
 - non-ASCII characters, and lines over 120 columns.
 
 Each warning ends with its rule's ID, such as `[line-length]`, and the editor shows the ID as the diagnostic's

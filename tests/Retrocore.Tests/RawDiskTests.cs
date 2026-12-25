@@ -264,17 +264,26 @@ public sealed class RawDiskTests
     }
 
     /// <summary>
-    ///  A format that is only read says so.
+    ///  A WOZ image of 13 sectors a track takes changes, but not when it is write-protected.
     /// </summary>
     [TestMethod]
-    public void AFormatThatIsOnlyReadSaysSo()
+    public void ThirteenSectorWozIsWritten()
     {
         byte[] sectors = NewImage.Create(Kind("dos32"), ".d13");
         byte[] image = ImageConverter.Convert(sectors, ".d13", MediaRecognizer.Read(sectors, ".d13")[0], "woz").Image.Bytes;
         RawDisk disk = RawDisk.Open(image, ".woz");
         disk.Sectors[^1].Address.Should().Be("34/12");
-        disk.CanWrite.Should().BeFalse();
-        disk.Invoking(whole => whole.WriteSector(0, new byte[256])).Should().Throw<InvalidDataException>().WithMessage("*only reads WOZ*");
+        byte[] contents = [.. Enumerable.Range(0, 256).Select(value => (byte)~value)];
+        byte[] written = disk.WriteSector(disk.Sectors.Count - 1, contents);
+        written.Should().HaveCount(image.Length);
+        RawDisk.Open(written, ".woz").ReadSector(disk.Sectors.Count - 1).Should().Equal(contents);
+        RawDisk.Open(written, ".woz").ReadSector(0).Should().Equal(disk.ReadSector(0));
+
+        // The byte of the INFO chunk that says the disk is write-protected, in a file without a checksum.
+        image[22] = 1;
+        image.AsSpan(8, 4).Clear();
+        RawDisk protectedDisk = RawDisk.Open(image, ".woz");
+        protectedDisk.Invoking(whole => whole.WriteSector(0, contents)).Should().Throw<IOException>().WithMessage("*write-protected*");
     }
 
     /// <summary>

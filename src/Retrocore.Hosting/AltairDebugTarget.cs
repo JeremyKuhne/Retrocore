@@ -134,7 +134,7 @@ internal sealed partial class AltairDebugTarget
         }
 
         // An operator starts North Star's PROM from the front panel too.
-        if (card is not null)
+        if (card is not null && !loads)
         {
             I8080Registers registers = machine.Processor.Registers;
             registers.PC = NorthStarController.BootAddress;

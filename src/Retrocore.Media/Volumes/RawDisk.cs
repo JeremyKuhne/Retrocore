@@ -82,7 +82,7 @@ public sealed class RawDisk : ISectorVolume
     /// <summary>
     ///  Gets the bytes that the disk would hold if every track of it were formatted as its fullest is.
     /// </summary>
-    internal long FullCapacity
+    public long FullCapacity
     {
         get => field == 0 ? Capacity : field;
         init;

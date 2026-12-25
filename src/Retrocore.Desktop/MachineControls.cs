@@ -409,6 +409,44 @@ internal sealed class MachineControls : StackPanel
             panel.Children.Add(Row("Persistence", persistence, "Steady blends what flickers every other frame, such as sprites that take turns. Short and Long also let what goes dark fade, as an early green screen and a slow, flicker-free one do. Kept for each kind of machine."));
         }
 
+        if (_window.Screen.Panel is not null)
+        {
+            string machine = host.KeyMapName;
+            ComboBox effect = Options.Choice(["None", "LCD"], _settings.Crystals.Contains(machine) ? 1 : 0);
+            Slider contrast = new()
+            {
+                Minimum = 0,
+                Maximum = 100,
+                Value = _settings.CrystalContrast,
+                TickFrequency = 1,
+                IsSnapToTickEnabled = true,
+                Width = Options.Width,
+                MinHeight = 0,
+                IsEnabled = effect.SelectedIndex == 1,
+            };
+
+            AutomationProperties.SetName(contrast, "Contrast");
+            contrast.ValueChanged += (_, _) =>
+            {
+                int percent = (int)Math.Round(contrast.Value);
+                if (percent == _settings.CrystalContrast) { return; }
+                _settings.CrystalContrast = _window.Screen.CrystalContrast = percent;
+                _settings.Save();
+            };
+
+            effect.SelectionChanged += (_, _) =>
+            {
+                if (effect.SelectedIndex == 1) { _settings.Crystals.Add(machine); }
+                else { _settings.Crystals.Remove(machine); }
+
+                contrast.IsEnabled = effect.SelectedIndex == 1;
+                _settings.Save();
+            };
+
+            panel.Children.Add(Row("Effect", effect, "LCD shows the gaps between the panel's dots, and how slowly its dots change."));
+            panel.Children.Add(Row("Contrast", contrast, "How dark the LCD's dots are, as the machine's display dial sets it."));
+        }
+
         IReadOnlyList<string> screens = host.Screens;
         if (screens.Count > 1)
         {

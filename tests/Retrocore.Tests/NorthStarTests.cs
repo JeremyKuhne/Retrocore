@@ -421,6 +421,7 @@ public sealed class NorthStarTests
             File.WriteAllBytes(tape, [0xC2]);
             args["cassette"] = tape;
             AltairDebugTarget.Launch(args).ProgramCounter.Should().Be(NorthStarController.BootAddress);
+            AltairDebugTarget.Launch(args, loads: true).ProgramCounter.Should().Be(0, "a program starts in its place");
             args["startProm"] = "mbl";
             args["roms"] = "sdk";
             AltairDebugTarget.Launch(args).ProgramCounter.Should().Be(AltairBus.MblAddress);

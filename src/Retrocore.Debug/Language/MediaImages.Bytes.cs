@@ -87,6 +87,11 @@ internal sealed partial class MediaImages
 
     private (IEnumerable<CodeLine> Lines, Func<int, int?> OffsetOf) Instructions(JsonObject parameters, out int length)
     {
+        if (parameters.String("show") == Sector)
+        {
+            throw new NotSupportedException("A sector does not say which processor's instructions it has.");
+        }
+
         IMediaVolume volume = Volume(Image(parameters), parameters);
         MediaFile file = Find(volume, parameters);
         byte[] contents;

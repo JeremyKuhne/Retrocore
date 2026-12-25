@@ -2370,9 +2370,27 @@ Images can be changed, unless Retrocore only reads their format or file system:
   moved. It asks once when names are taken, and when text or programs would have to be converted for the other system.
 - **Rename...** (F2), **Delete** (Del), **Lock** and **Unlock**, and **New Directory...** where the system has them, are in
   the files' menus.
-- **New Disk Image...**, in the view's `...` menu, makes an empty, formatted one.
+- **Move Earlier on the Tape** and **Move Later on the Tape** put a tape's files in another order.
+- **New Disk Image...**, in the view's `...` menu, makes an empty disk or tape, formatted or not, of the size you say where the
+  system has several, and with the system of another disk to start from where that can be copied.
 
 On macOS these keys are Command's, with Return to rename, Command+Backspace to delete and Shift+Command+Z to redo.
+
+An image's menu works on all of it, with its unsaved changes, and has these. Of an image with several volumes, the first
+four are in each volume's menu:
+
+- **Show Map** shows every sector or block, with a letter for each that says what has it, and a tape's parts. On a
+  disk's file it marks the file's own. The map follows the image as it changes.
+- **Check and Repair...** lists what is wrong with a disk, and makes the repair of the one you choose.
+- **Recover Deleted Files...** lists those that nothing was written over since, with what is in doubt, and brings back the
+  ones you tick. On a Macintosh's disk recovering one can leave no trace of the others, and it says so: undo it to choose
+  another.
+- **Compare with...** lists the files that differ from those of another volume or image. With two rows selected it
+  compares those.
+- **Open Sector...** opens one by its address, such as `17/0`, in the memory editor, whatever file it is of, or on a disk
+  with no file system that Retrocore reads. **List Sectors** says which there are.
+- **Convert to Another Format...** saves the disk as a new image, and says of each format what it would lose.
+- **Format...** empties the disk for the system you choose. Undo Last Change brings the files back.
 
 No change reaches the image's file until you **Save Image**, the button on its row, which says *not saved* until then.
 **Undo Last Change** (Ctrl+Z in the view) takes changes back one at a time, also after a save, and **Redo Change** (Ctrl+Y)
@@ -2384,7 +2402,7 @@ file. Changes that are not saved when VS Code closes are there again when the im
 whose names keep each file's type and address. **Copy as Text to Folder...** makes text and BASIC programs readable here.
 When files of those names are there already, it asks once whether to replace them, keep both or skip them. [Disk
 images](../docs/DiskImages.md) says what reads and what can be changed, and how the copies are named. Retrocore Desktop's
-media window also has the disk map, sector editing, checks and repairs, and the disks of running machines.
+media window does the same with two images side by side, and also has the disks of running machines.
 
 ## Themes and optional colors
 

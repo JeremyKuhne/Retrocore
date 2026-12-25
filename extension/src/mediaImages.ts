@@ -10,9 +10,22 @@
  * in the Explorer's menu, and a test compares the two.
  */
 export const imageExtensions = [
-    "2mg", "a2r", "adf", "atr", "atx", "cas", "d13", "d64", "d67", "d71", "d81", "dc42", "ddp", "dmk", "do", "dsd", "dsk", "dsk44", "g64", "g71", "hda", "hdv",
-    "image", "imd", "img", "jv1", "jv3", "jvc", "msa", "nib", "os9", "pdd1", "pdd2", "po", "ssd", "st", "stx", "t64", "tap", "td0", "uef", "vdk", "wav", "woz", "xfd"
+    "2mg", "a2r", "adf", "adl", "atr", "atx", "cas", "chd", "d13", "d64", "d67", "d71", "d80", "d81", "d82", "dc42", "ddp", "dmk", "do", "dsd", "dsk",
+    "dsk300", "dsk44", "dsk80", "g64", "g71", "hda", "hdv", "hfe", "image", "imd", "img", "ipf", "jv1", "jv3", "jvc", "moof", "msa", "nbz", "nib",
+    "os9", "pdd1", "pdd2", "po", "raw", "scp", "ssd", "st", "stx", "t64", "tap", "td0", "uef", "vdk", "wav", "woz", "xfd"
 ];
+
+/** The files with one for each disk: a KryoFlux capture is a folder of files, a track each, and any of them opens it all. */
+export function onePerDisk(files: string[]): string[] {
+    const seen = new Set<string>();
+    return files.filter(file => {
+        const disk = /^(.*)\d\d\.[01]\.raw$/i.exec(file)?.[1].toLowerCase();
+        if (disk === undefined) return true;
+        const taken = seen.has(disk);
+        seen.add(disk);
+        return !taken;
+    });
+}
 
 /** A volume, as `retrocore/media/open` gives it. */
 export interface MediaVolume {
@@ -24,6 +37,10 @@ export interface MediaVolume {
     /** Whether its files can be changed, and directories made in it. */
     editable: boolean;
     makesDirectories: boolean;
+    /** Whether there is a map of it, deleted files can be found on it, and it is a tape. */
+    mapped: boolean;
+    recoverable: boolean;
+    tape: boolean;
     free?: number;
     total?: number;
     unit?: string;
@@ -60,8 +77,52 @@ export interface MediaFile {
     problem?: string;
 }
 
-/** What a file is shown as: what its type and contents say, its bytes in hex, its processor's instructions, or its own bytes to edit. */
-export type Shown = "file" | "bytes" | "code" | "raw";
+/**
+ * What a file is shown as: what its type and contents say, its bytes in hex, its processor's instructions, or
+ * its own bytes to edit. A sector's bytes to edit are not a file's: its address is in the file's place,
+ * and the format of its disk in the directory's.
+ */
+export type Shown = "file" | "bytes" | "code" | "raw" | "sector";
+
+/** Whether a document is bytes to edit, rather than text. */
+export function isBytes(show: Shown | undefined): boolean {
+    return show === "raw" || show === "sector";
+}
+
+/** Something wrong with a volume, as `retrocore/media/faults` gives it, and what would mend it. */
+export interface MediaFault {
+    text: string;
+    repair?: string;
+}
+
+/** A deleted file, as `retrocore/media/deleted` gives it. */
+export interface DeletedFile {
+    path: string;
+    name: string;
+    type: string;
+    length?: number;
+    sectors: number;
+    /** Its place in the directory, which recovering it takes. */
+    place: number;
+    doubt?: string;
+}
+
+/** A format that an image can be converted to, as `retrocore/media/formats` gives it. */
+export interface ImageFormat {
+    name: string;
+    extension: string;
+    losses: string[];
+    notes: string[];
+}
+
+/** What `retrocore/media/report` is asked for. */
+export interface ReportQuery {
+    report: "map" | "sectors" | "compare";
+    path: string;
+    volume: number;
+    file?: string;
+    other?: { path: string; volume: number };
+}
 
 /** Where a file is: its image, its volume's number, the directory that lists it, and its own path. */
 export interface FileAddress {
@@ -107,6 +168,16 @@ export interface ImageKind {
     system: string;
     extensions: string[];
     longestName: number;
+    /** Whether one that starts its machine can be made, with the system of a disk that does. */
+    boots: boolean;
+    /** What one of any size can hold, in K. */
+    kilobytes?: { least: number; most: number; usual: number };
+}
+
+/** The whole number of K that a text says, or none when a new image cannot hold that. */
+export function kilobytesOf(text: string, sizes: { least: number; most: number }): number | undefined {
+    const size = /^\d{1,7}$/.test(text.trim()) ? Number(text.trim()) : NaN;
+    return size >= sizes.least && size <= sizes.most ? size : undefined;
 }
 
 /** An image's volumes, in order. */
@@ -169,10 +240,10 @@ export function fileDetails(file: MediaFile): string[] {
  * editor of a file's own bytes is only for a path with raw in it.
  */
 export function fileUri(address: FileAddress, name: string, show: Shown): { path: string; query: string } {
-    const image = address.image.slice(Math.max(address.image.lastIndexOf("/"), address.image.lastIndexOf("\\")) + 1);
+    const image = lastOf(address.image);
     const label = `${name.replace(/[/\\]/g, "\u2215")}${show === "bytes" ? " (bytes)" : show === "code" ? " (code)" : ""}`;
     return {
-        path: `/${image}/${address.volume}/${show === "raw" ? "raw/" : ""}${label}`,
+        path: `/${image}/${address.volume}/${isBytes(show) ? "raw/" : ""}${label}`,
         query: JSON.stringify([address.image, address.volume, address.directory, address.file, show])
     };
 }
@@ -188,7 +259,32 @@ export function fromQuery(query: string): { address: FileAddress; show: Shown } 
     if (!Array.isArray(parts) || parts.length !== 5) return undefined;
     const [image, volume, directory, file, show] = parts as unknown[];
     if (typeof image !== "string" || typeof volume !== "number" || typeof directory !== "string" || typeof file !== "string") return undefined;
-    return { address: { image, volume, directory, file }, show: show === "bytes" || show === "code" || show === "raw" ? show : "file" };
+    return { address: { image, volume, directory, file }, show: show === "bytes" || show === "code" || show === "raw" || show === "sector" ? show : "file" };
+}
+
+/** The last part of a path, whichever system it is of. */
+function lastOf(file: string): string {
+    return file.slice(Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")) + 1);
+}
+
+/** The name of a report's tab. */
+export function reportTitle(query: ReportQuery): string {
+    const [image, slash] = [lastOf(query.path), "\u2215"];
+    if (query.report === "compare") return `${image} and ${lastOf(query.other?.path ?? "")}`;
+    if (query.report !== "map") return `${image} ${query.report}`;
+    return `${image} map${query.file === undefined ? "" : ` of ${query.file.replace(/[/\\]/g, slash)}`}`;
+}
+
+/** A deleted file's type and size. */
+export function describeDeleted(file: DeletedFile): string {
+    return [file.type.trim(), file.length !== undefined ? count(file.length, "bytes") : count(file.sectors, "sectors")]
+        .filter(part => part.length !== 0).join(" · ");
+}
+
+/** What another format does not hold of a disk, or what there is to know of it, if anything. */
+export function changeOfFormat(format: ImageFormat): string | undefined {
+    const said = [...format.losses.map(loss => `Lost: ${loss}`), ...format.notes];
+    return said.length === 0 ? undefined : said.join(" ");
 }
 
 /**

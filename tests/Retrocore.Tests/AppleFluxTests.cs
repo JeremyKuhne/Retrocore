@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Devices;
@@ -422,6 +423,74 @@ public class AppleFluxTests
     }
 
     /// <summary>
+    ///  A Macintosh's 1.4 MB disk, whose tracks are a PC's, lists its files from an image of tracks, and takes changes.
+    /// </summary>
+    /// <param name="extension">The image's extension.</param>
+    [TestMethod]
+    [DataRow(".dmk")]
+    [DataRow(".imd")]
+    [DataRow(".hfe")]
+    public void AMacintoshDiskOfAPcsTracksReads(string extension)
+    {
+        byte[] blocks = NewImage.Create(NewImage.Kinds.Single(each => each.Id == "mac1440"), ".img", "WORK");
+        byte[] image = DmkFormat.Write(new StGeometry(80, 2, 18).Read(blocks));
+        if (extension != ".dmk")
+        {
+            image = ImageConverter.Convert(image, ".dmk", MediaRecognizer.Read(image, ".dmk")[0], extension).Image.Bytes;
+        }
+
+        IEditableVolume volume = (IEditableVolume)MediaRecognizer.Read(image, extension)[0].Volumes.Should().ContainSingle().Subject;
+        (volume.FileSystem, volume.Name).Should().Be(("HFS", "WORK"));
+        image = volume.Write("PICTURE", Bytes(5000));
+        MediaRecognizer.Read(image, extension)[0].Volumes[0].Read("PICTURE").Should().Equal(Bytes(5000));
+    }
+
+    /// <summary>
+    ///  A Macintosh's disk of a PC's tracks that is missing some says which, and is only read.
+    /// </summary>
+    [TestMethod]
+    public void AMacintoshDiskWithoutATrackIsOnlyRead()
+    {
+        byte[] blocks = NewImage.Create(NewImage.Kinds.Single(each => each.Id == "mac1440"), ".img", "WORK");
+        StGeometry geometry = new(79, 2, 18);
+        MediaReading reading = MediaRecognizer.Read(DmkFormat.Write(geometry.Read(blocks.AsSpan(0, 79 * 2 * 18 * 512))), ".dmk")[0];
+        reading.Notes.Should().Contain("Track 79, side 1 is missing sectors, which read as zeros. The disk is only read.");
+        IEditableVolume volume = (IEditableVolume)reading.Volumes.Should().ContainSingle().Subject;
+        Action write = () => volume.Write("PICTURE", Bytes(5000));
+        write.Should().Throw<InvalidDataException>().WithMessage("The disk is missing sectors, so it is only read.");
+    }
+
+    /// <summary>
+    ///  A capture opened in Retrocore Desktop starts a machine whose drive takes a disk of its size.
+    /// </summary>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="isHighDensity">Whether it is a 1.4 MB disk.</param>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow("prodos", false, "apple2gs")]
+    [DataRow("mac800", false, "macplus")]
+    [DataRow("mac1440", true, "macsefdhd")]
+    public void ItStartsAMachineThatReadsIt(string kind, bool isHighDensity, string machine)
+    {
+        NewImageKind made = NewImage.Kinds.Single(candidate => candidate.Id == kind);
+        string extension = kind == "prodos" ? ".woz" : ".moof";
+        RecordedDisk35 disk = RecordedDisk35.Load(NewImage.Create(made, extension, "WORK", kind == "prodos" ? 800 : null));
+        int cellTicks = isHighDensity ? MfmCellTicks / 2 : MfmCellTicks;
+
+        // The second capture is without a track near the disk's end, and the third without its last three cylinders.
+        foreach (int[] leftOut in (int[][])[[], [150], [154, 155, 156, 157, 158, 159]])
+        {
+            string path = Path.Join(s_root, $"{kind}{leftOut.Length}.a2r");
+            File.WriteAllBytes(path, A2r(disk, cellTicks, leftOut));
+            (StartFile.Best(path)?.Machine.Id).Should().Be(machine, $"{leftOut.Length} tracks are left out");
+        }
+
+        string small = Path.Join(s_root, "starts.a2r");
+        File.WriteAllBytes(small, A2r(Disk(Image(16))));
+        (StartFile.Best(small)?.Machine.Id).Should().Be("apple2-iie-enhanced");
+    }
+
+    /// <summary>
     ///  An Apple IIgs puts a flux image in the drive of its disk's size.
     /// </summary>
     [TestMethod]
@@ -550,10 +619,11 @@ public class AppleFluxTests
         Disk525,
         [.. Enumerable.Range(0, 35).Select(track => (track * 4, Intervals(Cells(disk.Track(track * 4)), FmCellTicks, 3), 3))]);
 
-    private static byte[] A2r(RecordedDisk35 disk) => Version2(
+    // Of 1.4 MB disks, the cells are half as long.
+    private static byte[] A2r(RecordedDisk35 disk, int cellTicks = MfmCellTicks, params int[] leftOut) => Version2(
         Disk35,
-        [.. Enumerable.Range(0, 80 * disk.Sides).Select(place => place * (3 - disk.Sides))
-            .Select(place => (place, Intervals(Cells(disk.Track(place >> 1, place & 1)?.Cells), MfmCellTicks, 3), 3))]);
+        [.. Enumerable.Range(0, 80 * disk.Sides).Select(place => place * (3 - disk.Sides)).Where(place => !leftOut.Contains(place))
+            .Select(place => (place, Intervals(Cells(disk.Track(place >> 1, place & 1)?.Cells), cellTicks, 3), 3))]);
 
     // Three turns of a track from the index on, whose drive's speed drifts by a part in a thousand.
     private static FluxCapture Capture(DiskTrack? bits, int cylinder, int side, double cell)

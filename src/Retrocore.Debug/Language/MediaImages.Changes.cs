@@ -91,6 +91,7 @@ internal sealed partial class MediaImages
         lock (_lock)
         {
             ImageEdit edit = Edit(PathOf(parameters));
+            if (parameters.String("show") == Sector) { return WriteSector(edit, parameters); }
             int number = parameters.Int("volume") ?? 1;
             VolumeEditor editor = new(edit, number);
             MediaFile file = Find(editor.Volume, parameters);
@@ -305,17 +306,19 @@ internal sealed partial class MediaImages
     ///  Lists the kinds of new image there are: <c>retrocore/media/kinds</c>.
     /// </summary>
     /// <returns>
-    ///  The <c>kinds</c>, each with its <c>id</c>, <c>system</c>, <c>extensions</c> and the length of the
-    ///  <c>longestName</c> its volume can have, 0 for none.
+    ///  The <c>kinds</c>, each with its <c>id</c>, <c>system</c>, <c>extensions</c>, the length of the <c>longestName</c>
+    ///  its volume can have, 0 for none, and whether one that <c>boots</c> can be made. One of any size has as
+    ///  <c>kilobytes</c> the <c>least</c>, the <c>most</c> and the <c>usual</c>.
     /// </returns>
     internal static JsonObject Kinds() => new()
     {
-        ["kinds"] = new JsonArray([.. NewImage.Kinds.Select(Json)])
+        ["kinds"] = new JsonArray([.. NewImage.All.Select(Json)])
     };
 
     /// <summary>
-    ///  Makes a new, formatted image: <c>retrocore/media/create</c>, with its <c>path</c>, the <c>kind</c>'s id and the
-    ///  volume's <c>name</c>. A file there is replaced, as the person chose its name.
+    ///  Makes a new, formatted image: <c>retrocore/media/create</c>, with its <c>path</c>, the <c>kind</c>'s id, the
+    ///  volume's <c>name</c>, what it holds in <c>kilobytes</c>, and as <c>system</c> the path of a disk whose system it is
+    ///  to start with. A file there is replaced, as the person chose its name.
     /// </summary>
     /// <param name="parameters">The request's params.</param>
     /// <returns>Nothing to tell.</returns>
@@ -327,34 +330,48 @@ internal sealed partial class MediaImages
     {
         string path = PathOf(parameters);
         string id = parameters.String("kind") ?? "";
-        NewImageKind kind = NewImage.Kinds.FirstOrDefault(each => each.Id == id) ?? throw new ArgumentException($"There is no {id} image.");
+        NewImageKind kind = NewImage.All.FirstOrDefault(each => each.Id == id) ?? throw new ArgumentException($"There is no {id} image.");
         string? name = parameters.String("name");
         lock (_lock)
         {
-            if (!_open.ContainsKey(path)) { Recover(path); }
-            if (_edits.TryGetValue(path, out ImageEdit? edit) && edit.IsChanged)
-            {
-                throw new IOException($"{edit.Name} has changes that are not saved. Open it, and save or discard them first.");
-            }
+            Replaced(path);
+            NewImageFile.Write(
+                path,
+                kind,
+                string.IsNullOrEmpty(name) ? null : name,
+                parameters.Int("kilobytes"),
+                parameters.FullPath("system"),
+                overwrite: true);
 
-            NewImageFile.Write(path, kind, string.IsNullOrEmpty(name) ? null : name, kilobytes: null, system: null, overwrite: true);
-            _open.Remove(path);
-            _edits.Remove(path);
-
-            // What other windows left of the disk before is not this one's.
-            _discarded.Add(path);
+            Forget(path);
         }
 
         return [];
     }
 
-    private static JsonNode Json(NewImageKind kind) => new JsonObject
+    private static JsonNode Json(NewImageKind kind)
     {
-        ["id"] = kind.Id,
-        ["system"] = kind.System,
-        ["extensions"] = MediaCommand.Strings(kind.Extensions),
-        ["longestName"] = kind.LongestName
-    };
+        JsonObject each = new()
+        {
+            ["id"] = kind.Id,
+            ["system"] = kind.System,
+            ["extensions"] = MediaCommand.Strings(kind.Extensions),
+            ["longestName"] = kind.LongestName,
+            ["boots"] = kind.Boots
+        };
+
+        if (kind.Kilobytes is { } sizes)
+        {
+            each["kilobytes"] = new JsonObject
+            {
+                ["least"] = sizes.Least,
+                ["most"] = sizes.Most,
+                ["usual"] = sizes.Usual
+            };
+        }
+
+        return each;
+    }
 
     private static JsonNode Json((string From, string To) renamed) => new JsonObject
     {

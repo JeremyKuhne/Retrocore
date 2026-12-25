@@ -124,13 +124,13 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Adam CP/M, on 160K disks and Data Packs | DSK, DDP |
 | Xerox Alto, each file system a volume | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST | ST, MSA, DMK, IMD, HFE; a hard disk's blocks |
-| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; DMK, IMD and HFE of a 720K or 1.4 MB disk, changed only when all its sectors are there |
 | Lisa Office System and Workshop, with catalogs | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks (`.image`) or DiskCopy image |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
-WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, or a WOZ whose tracks
-are not 16 sectors, as DOS 3.2's are not; [converted](#another-format) to D13 it is. A NIB or NBZ is only read, so
+WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, though
+a copy of it [converted](#another-format) to sectors can be. A NIB or NBZ is only read, so
 convert it first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks stay
 as they were read, and a D64's error codes are kept. On a TRS-80, RS-DOS, DragonDOS, OS-9 or Commodore disk a sector
 that did not read, had a bad checksum, or that a D64's error codes mark is not given to a new file.
@@ -428,7 +428,7 @@ a Lisa starts from, or by the size of Apple's 5 MB and 10 MB drives when the ext
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
 and one that a D64's, D71's or D81's error codes mark damaged is good again.
 
-ATX, Teledisk, STX, IPF, NIB, NBZ and [flux](#flux-captures) images, and WOZ images with 13 sectors a track, are only read. So
+ATX, Teledisk, STX, IPF, NIB, NBZ and [flux](#flux-captures) images are only read. So
 is a track that a WOZ or MOOF of a 3.5-inch disk keeps as the times of its transitions.
 
 ## A new image
@@ -666,7 +666,6 @@ or an Apple III's drive, the IIgs's own drives of either size, or a Macintosh's,
 read differently each time or in a track's exact length in time. Tracks between the whole ones are kept when they are the
 disk's own. A Lisa's drive takes a 400K disk when all its sectors read, and an SE FDHD's or a Classic's the 720K and
 1.4 MB disks too.
-The files of a 720K or 1.4 MB Macintosh disk are not listed from its capture, only read in the machine.
 
 A 5.25-inch disk of a Commodore 2040, 4040, 1541 or 1571 reads as bits too, as a G64 or G71 image holds them, with each
 track's speed and the half tracks that have data of their own. The second side is read when it is a 1571's. The back of
@@ -1029,7 +1028,7 @@ only first   NOTES  T, 600 bytes.
 | TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors; CHD, which is only read |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB and [flux](#flux-captures), which are only read |
 | CP/M of the Altair's 8-inch disk and Minidisk, the standard (IBM 3740) 8-inch disk, the Kaypro II and 4 and the TRS-80 Model 4 | The Altair's, 8-inch disk's and Kaypro's sector images; JVC, JV3, DMK, IMD, HFE, Teledisk and [flux](#flux-captures) |
-| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; CHD and [flux](#flux-captures) of 400K and 800K disks, which are only read |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; CHD and [flux](#flux-captures) of 400K, 720K, 800K and 1.4 MB disks, which are only read |
 | Lisa Office System and Workshop, with catalogs, in version 17 of the file system | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks or DiskCopy image |
 | CP/M 2.2 of the Commodore 64's cartridge | D64, G64; NIB, NBZ and [flux](#flux-captures), which are only read |
 | CP/M Plus of the C128, on one side or two, or a 1581's disk | D64, G64; D71, G71; NIB, NBZ and [flux](#flux-captures), which are only read; D81, DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |

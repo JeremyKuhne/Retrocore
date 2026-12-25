@@ -131,7 +131,7 @@ internal static class StartFile
         // With 8 KB or more added, a VIC-20's BASIC starts at $1201 instead of $1001.
         if (choice.Machine.Id == "vic20"
             && choice.Kind is StartKind.Disk or StartKind.Tape
-            && Extension(path) is "d64" or "g64" or "prg"
+            && Extension(path) is "d64" or "g64" or "nib" or "nbz" or "prg" or "a2r" or "scp" or "raw"
             && FirstAddress(Extension(path), Contents(path)) == 0x1201)
         {
             configuration["ramExpansion"] = "8k";
@@ -173,9 +173,10 @@ internal static class StartFile
         {
             case "prg" when StProgram.IsProgram(image):
                 return "atarist";
-            case "d64" or "g64" when Volumes(extension, image).FirstOrDefault()?.FileSystem == "CP/M (C128)":
+            case "d64" or "g64" or "nib" or "nbz" when Volumes(extension, image).FirstOrDefault()?.FileSystem == "CP/M (C128)":
                 return "c128";
-            case "d64" or "g64" or "prg":
+            case "d64" or "g64" or "nbz" or "prg":
+            case "nib" when image.Length != NibImage.Length:
                 return Commodore(extension, image);
             case "tap" when TapeVolume(image) is { } tape:
                 // MBL loads only a tape in MITS's loaders' format, not BASIC's CSAVE.
@@ -239,11 +240,15 @@ internal static class StartFile
         string system = Volumes(extension, image).FirstOrDefault()?.FileSystem ?? "";
         return system switch
         {
-            "ProDOS" when StartsGsOs(extension, image) => "apple2gs",
+            "ProDOS" when StartsGsOs(extension, image) || Captured(extension, image) >= 400 * 1024 => "apple2gs",
             "SOS" => "apple3",
             "Lisa" => "lisa",
             "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => "apple2-iie-enhanced",
             "HFS" when Is720KOrMore(image) => "macsefdhd",
+
+            // A capture's 720K or 1.4 MB disk, of 80 tracks or the 77 that it seems to have when its last ones do not read.
+            // A 400K or 800K disk is always 409,600 or 819,200 bytes here.
+            "HFS" when Captured(extension, image) is 709_632 or 737_280 or > 1_000_000 => "macsefdhd",
             "MFS" or "HFS" => "macplus",
             "FAT12" when extension is "dmk" or "imd" or "hfe" => "atarist",
             "RS-DOS" => "coco2",
@@ -263,6 +268,13 @@ internal static class StartFile
             _ when system.StartsWith("LDOS", StringComparison.Ordinal) => "trs80-model3",
             _ when system.EndsWith("(Model II)", StringComparison.Ordinal) => "trs80-model2",
             "TRSDOS 1.3" => "trs80-model3",
+
+            // Most of these have an extension of their own, above, but not in a flux capture or HFE image.
+            _ when system.StartsWith("Commodore DOS", StringComparison.Ordinal) => Commodore(extension, image),
+            "Atari DOS" or "MyDOS" => "atari800xl",
+            "Acorn DFS" => "bbcb",
+            "TI-99/4A disk" or "UCSD p-System" => "ti99-4a",
+            "Adam EOS" => "adam",
             "TRSDOS 2 or NEWDOS/80" => "trs80-model1-level2",
             _ => (extension, image.Length) switch
             {
@@ -319,12 +331,27 @@ internal static class StartFile
         or 737_280 + DiskCopyImage.HeaderSize
         or 1_474_560 + DiskCopyImage.HeaderSize;
 
+    // How many bytes a flux capture's disk holds, with those of tracks that do not read, or 0 for another image. The
+    // capture's own length does not say.
+    private static long Captured(string extension, byte[] image)
+    {
+        if (extension is not ("a2r" or "scp" or "raw")) { return 0; }
+        try
+        {
+            return RawDisk.Open(image, extension).FullCapacity;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or NotSupportedException)
+        {
+            return 0;
+        }
+    }
+
     // Where the first program loads: BASIC's start on each Commodore, else a 64's, which has most of the software.
     private static string Commodore(string extension, byte[] image)
     {
         return FirstAddress(extension, image) switch
         {
-            0x0401 => extension == "g64" || extension == "d64" ? "pet4032" : "pet2001-basic2",
+            0x0401 => extension == "prg" ? "pet2001-basic2" : "pet4032",
             0x1001 or 0x1201 => "vic20",
             0x1C01 => "c128",
             _ => "c64",

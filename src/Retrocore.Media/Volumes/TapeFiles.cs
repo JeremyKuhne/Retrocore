@@ -32,16 +32,21 @@ internal abstract class TapeFiles : ITapeVolume
         _files = new(fileSystem, "", space: null) { Listing = path => OnTape(path).ToUpperInvariant() };
         foreach (TapeRecording recording in recordings)
         {
-            _files.Add(recording.File, recording.Contents, recording.HostName);
+            _files.Add(recording.File, recording.Contents, recording.HostName, recording.Inf);
 
             // A few are what a motor's start or stop left.
-            if (recording.Loose > 16)
+            if (recording.Loose > MostStray)
             {
                 string path = _files.List()[^1].Path;
-                _files.Report($"{recording.Loose:N0} bytes beside '{path}' are of no file that reads, and are moved or deleted with it.");
+                _files.Report($"{recording.Loose:N0} bytes beside '{path}' are of no file that reads, and are moved, replaced or deleted with it.");
             }
         }
     }
+
+    /// <summary>
+    ///  The most bytes beside a file that are taken for noise.
+    /// </summary>
+    protected const int MostStray = 16;
 
     /// <summary>
     ///  Gets the bytes that the files are in, which are the image unless <see cref="ToImage"/> says otherwise.
@@ -86,7 +91,12 @@ internal abstract class TapeFiles : ITapeVolume
     public bool HasAppleTypes => false;
 
     /// <inheritdoc/>
-    public bool KeepsCase => false;
+    public virtual bool KeepsCase => false;
+
+    /// <summary>
+    ///  Gets whether a file on the tape can be locked.
+    /// </summary>
+    protected virtual bool HasLocks => false;
 
     /// <inheritdoc/>
     public IReadOnlyList<TapePart> Parts
@@ -144,7 +154,7 @@ internal abstract class TapeFiles : ITapeVolume
     {
         ArgumentNullException.ThrowIfNull(path);
         options ??= new();
-        if (options.Locked) { throw NoLocks(); }
+        if (options.Locked && !HasLocks) { throw NoLocks(); }
         int index = _files.Find(path);
         MediaFileRules.Exists(index < 0 ? null : _files.List()[index], overwrite);
         TapeRecording? there = index < 0 ? null : Recordings[index];
@@ -174,7 +184,7 @@ internal abstract class TapeFiles : ITapeVolume
             ? ToImage(tape)
             : throw new IOException(
                 "The machine could not tell the tape's files apart then. One is cut short or has too short a leader to follow another, or "
-                    + "two files of data would run together.");
+                    + "two files of data would run together, or other data would go with another file than now.");
     }
 
     /// <summary>
@@ -203,6 +213,31 @@ internal abstract class TapeFiles : ITapeVolume
     }
 
     /// <summary>
+    ///  Tells whether the files of a tape, and what a reader counts as beside each, read back as each of its parts alone does, wherever a pause between two is found.
+    /// </summary>
+    /// <param name="tape">The tape.</param>
+    /// <param name="parts">The parts, in order.</param>
+    /// <returns>Whether they do.</returns>
+    protected bool ReadAlike(byte[] tape, List<byte[]> parts)
+    {
+        IReadOnlyList<TapeRecording> found = Reads(tape);
+        return found.Count == parts.Count
+            && parts.Index().All(part => Reads(part.Item) is [{ } alone] && IsAlike(alone, found[part.Index]));
+    }
+
+    private static bool IsAlike(TapeRecording one, TapeRecording other) =>
+        IsSame(one, other) && Math.Abs(one.Loose - other.Loose) <= MostStray;
+
+    /// <summary>
+    ///  Tells whether two recordings are of the same file.
+    /// </summary>
+    /// <param name="one">One.</param>
+    /// <param name="other">The other.</param>
+    /// <returns>Whether they are.</returns>
+    protected static bool IsSame(TapeRecording one, TapeRecording other) =>
+        one.File == other.File && one.Contents.AsSpan().SequenceEqual(other.Contents);
+
+    /// <summary>
     ///  Gets how many bytes of the leader after it a whole file can take for its own.
     /// </summary>
     protected virtual int ShortBy => 0;
@@ -229,7 +264,7 @@ internal abstract class TapeFiles : ITapeVolume
     /// <inheritdoc/>
     public byte[] Delete(string path)
     {
-        int index = _files.Require(path);
+        int index = Unlocked(path);
         List<byte[]> parts = Pieces();
         parts.RemoveAt(index);
         return !CanBeEmpty && Reads([.. parts.SelectMany(part => part)]).Count == 0
@@ -241,7 +276,7 @@ internal abstract class TapeFiles : ITapeVolume
     public byte[] Rename(string path, string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        TapeRecording recording = Recordings[_files.Require(path)];
+        TapeRecording recording = Recordings[Unlocked(path)];
         if (recording.NameAt is not { } at)
         {
             throw new IOException($"'{path}' has no name on the tape.");
@@ -276,9 +311,31 @@ internal abstract class TapeFiles : ITapeVolume
     /// <inheritdoc/>
     public byte[] SetLocked(string path, bool locked)
     {
-        _ = _files.Require(path);
-        throw NoLocks();
+        int index = _files.Require(path);
+        return HasLocks ? ToImage(WithLock(Recordings[index], locked)) : throw NoLocks();
     }
+
+    /// <summary>
+    ///  Gives the tape with a file locked or not, when <see cref="HasLocks"/>.
+    /// </summary>
+    /// <param name="recording">The file.</param>
+    /// <param name="locked">Whether to lock it.</param>
+    /// <returns>The bytes that the files are in.</returns>
+    protected virtual byte[] WithLock(TapeRecording recording, bool locked) => throw NoLocks();
+
+    private int Unlocked(string path)
+    {
+        int index = _files.Require(path);
+        MediaFile file = _files.List()[index];
+        return HoldsLock(file) ? throw new IOException($"'{file.Path}' is locked.") : index;
+    }
+
+    /// <summary>
+    ///  Tells whether a file is locked against a change.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>Whether it is.</returns>
+    protected virtual bool HoldsLock(MediaFile file) => file.Locked;
 
     /// <summary>
     ///  Gives a file's name without the extension that a disk's or the computer's has, as a tape has none.

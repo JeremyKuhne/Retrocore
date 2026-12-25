@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Chd;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Media.Volumes;
@@ -30,7 +31,7 @@ internal sealed record FormatTarget(
     private static readonly string[] s_containers =
     [
         "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MOOF", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "SCP", "STX",
-        NibImage.Name
+        NibImage.Name, ChdImage.Name
     ];
 
     /// <summary>

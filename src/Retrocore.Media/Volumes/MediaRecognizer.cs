@@ -5,6 +5,7 @@
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Atari;
+using Retrocore.Media.Chd;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Macintosh;
@@ -181,6 +182,8 @@ public static class MediaRecognizer
                 "A NIB image is only read. Convert it to D13 to change it.");
         }
 
+        if (ChdImage.IsChd(image)) { return [Chd(image)]; }
+
         if (TwoImgContainer.IsTwoImg(image))
         {
             bool proDosOrder = false;
@@ -267,13 +270,15 @@ public static class MediaRecognizer
         if (AtariDisk.IsAtx(image)) { return Or("ATX", Atari(image, "ATX")); }
         if (T64Format.IsT64(image)) { return Tape("T64", () => T64Files.Open(image)); }
         if (TapFormat.IsTap(image)) { return Tape("TAP", () => CommodoreTapFiles.Open(image)); }
-        if (UefFormat.IsUef(image)) { return Or("UEF", []); }
+        if (image.AsSpan().StartsWith("FUJI"u8)) { return Tape("CAS", () => AtariTapeFiles.Open(image)); }
+        if (UefFormat.IsUef(image)) { return Tape("UEF", () => AcornTapeFiles.Open(image)); }
         if (image.AsSpan().StartsWith("RIFF"u8))
         {
             TapeFiles? recording = Attempt(() => Model100TapeFiles.Open(image));
             recording ??= Attempt(() => CocoWaveFiles.OpenWave(image));
             recording ??= Attempt(() => Trs80WaveFiles.OpenWave(image));
             recording ??= Attempt(() => CommodoreWaveFiles.Open(image));
+            recording ??= Attempt(() => AtariTapeFiles.OpenWave(image));
             return Or("WAV", recording is not null ? [new("WAV", [recording], [])] : []);
         }
 
@@ -324,6 +329,28 @@ public static class MediaRecognizer
             if (unread is not [string lost, ..]) { return; }
             throw new InvalidDataException($"Not all of the {format} image reads, so it is not changed. {lost}");
         }
+    }
+
+    // A CHD's hard disk, or why it does not read. Its hunks are compressed, so no change goes back into it.
+    private static MediaReading Chd(byte[] image)
+    {
+        byte[] disk;
+        try
+        {
+            disk = ChdImage.Read(image);
+        }
+        catch (InvalidDataException exception)
+        {
+            return new(ChdImage.Name, [], [exception.Message]);
+        }
+
+        if (MacDisk(disk, ChdImage.Name, Refuse) is { } macintosh) { return macintosh; }
+        if (ProDosVolume.IsVolume(disk)) { return BlockReading(disk, ChdImage.Name, Refuse); }
+        if (Attempt(() => AdfsVolumes.Contained(disk, ChdImage.Name, Refuse)) is { } adfs) { return adfs; }
+        if (Ti99HardVolume.Read(disk, container: Refuse) is { } ti) { return new(ChdImage.Name, [ti], []); }
+        return FatVolumes.Contained(disk, ChdImage.Name, Refuse) ?? new(ChdImage.Name, [], []);
+
+        static byte[] Refuse(byte[] changed) => throw new InvalidDataException(ChdImage.OnlyRead);
     }
 
     // The reading of a tape whose format says what it is, or of its format alone when it is damaged.

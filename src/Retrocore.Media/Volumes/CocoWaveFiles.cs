@@ -110,9 +110,6 @@ internal sealed class CocoWaveFiles : CocoTapeFiles
             && parts.Index().All(part => Reads(part.Item) is [{ } alone] && IsSame(alone, found[part.Index]));
     }
 
-    private static bool IsSame(TapeRecording one, TapeRecording other) =>
-        one.File == other.File && one.Contents.AsSpan().SequenceEqual(other.Contents);
-
     /// <inheritdoc/>
     protected override byte[] NameOf(TapeRecording recording) =>
         _headers[Recordings.TakeWhile(each => each != recording).Count()][..CocoTape.NameLength];

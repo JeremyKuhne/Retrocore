@@ -6,6 +6,7 @@ using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips;
 using Retrocore.Media;
+using Retrocore.Media.Chd;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -272,7 +273,15 @@ internal sealed partial class Apple2gsDebugTarget
         if (IsRecorded35(path)) { return false; }
         if (!MayBeHardDisk(path)) { return true; }
         FileInfo file = new(path);
-        return file.Exists && file.Length % 4096 == 0 && file.Length / 4096 is >= 35 and <= 40;
+        return file.Exists && !IsChd(path) && file.Length % 4096 == 0 && file.Length / 4096 is >= 35 and <= 40;
+    }
+
+    // A CHD's length can be a floppy's.
+    private static bool IsChd(string path)
+    {
+        using FileStream file = File.OpenRead(path);
+        Span<byte> start = stackalloc byte[8];
+        return ChdImage.IsChd(start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)]);
     }
 
     private static bool IsRecorded35(string path)
@@ -289,7 +298,7 @@ internal sealed partial class Apple2gsDebugTarget
         if (IsRecorded35(path)) { return true; }
         try
         {
-            return !Disk35Disk.Load(File.ReadAllBytes(path)).IsMfm;
+            return !IsChd(path) && !Disk35Disk.Load(File.ReadAllBytes(path)).IsMfm;
         }
         catch (InvalidDataException)
         {

@@ -199,7 +199,7 @@ internal sealed partial class Apple2gsDebugTarget
                 label,
                 "ProFile interface card",
                 "Apple's ProFile hard disk as a ProDOS block device, through Retrocore's firmware for the card. Insert a "
-                    + ".po or .hdv image of up to 65535 blocks. The launch's proFiles puts it in; Remove Card takes it "
+                    + ".po, .hdv or .chd image of up to 65535 blocks. The launch's proFiles puts it in; Remove Card takes it "
                     + $"out. {SettingNote}",
                 [card.Drive.Id],
                 ["removeCard"]),

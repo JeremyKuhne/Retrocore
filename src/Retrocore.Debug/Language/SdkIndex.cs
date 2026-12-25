@@ -32,6 +32,7 @@ internal sealed class SdkIndex
     private readonly List<SourceAnalysis> _analyses = [];
     private volatile SourceAnalysis[] _snapshot = [];
     private volatile DocumentationNames? _knownNames;
+    private SdkNameDiagnostics? _nameDiagnostics;
 
     private SdkIndex(string roms) => Completion = Task.Factory.StartNew(
         () => Build(roms),
@@ -48,6 +49,12 @@ internal sealed class SdkIndex
     ///  Gets the SDK name index once it covers the entire snapshot.
     /// </summary>
     internal DocumentationNames? KnownNames => _knownNames;
+
+    /// <summary>
+    ///  Gets the diagnostics data after indexing completes.
+    /// </summary>
+    internal SdkNameDiagnostics NameDiagnostics =>
+        _nameDiagnostics ?? throw new InvalidOperationException("The SDK index is not complete.");
 
     /// <summary>
     ///  Gets the index of a ROM directory, starting to build it on first use, or again after it failed.
@@ -119,5 +126,6 @@ internal sealed class SdkIndex
         }
 
         _knownNames = new(_snapshot.Select(source => source.Documentation));
+        _nameDiagnostics = new(_snapshot);
     }
 }

@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   All this is from NEC's <i>µPD765 Single/Double Density Floppy Disk Controller</i> (December 1978) and Intel's
 ///   8272A data sheet in the <i>Microprocessor and Peripheral Handbook</i> (1989). These readings are where they leave
-///   something open or differ, and the last two are where the controller does less than they say:
+///   something open or differ, and the last two are where the controller doesn't do as they say:
 ///  </para>
 ///  <list type="bullet">
 ///   <item>
@@ -66,8 +66,8 @@ namespace Retrocore.Machines.Chips;
 ///   </item>
 ///   <item>
 ///    <description>
-///     READY is looked at as a command starts and between commands, not while data moves, where the sheets end the command
-///     when it changes. IBM's boards tie it active.
+///     READY is looked at as a command starts, at each step of a seek and between commands, but not while data moves,
+///     where the sheets end the command when it changes. IBM's boards tie it active.
 ///    </description>
 ///   </item>
 ///  </list>

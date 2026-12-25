@@ -65,7 +65,7 @@ the other chip extensions. Cartridges are launch inputs here; live hot-swap is n
 **Drives.** 1541s and 1540s on the serial bus as devices 8 to 11, each with its own 6502, 2K of RAM, two VIAs and the
 gate array that reads and writes GCR, running its own DOS from MAME's `c1541` or `c1540` set, or without them from the
 SDK's build of the same chips (`Serial/Dos1541.asm`, 901229-06 for a 1541 and 325303-01 for a 1540). Disks are D64 and
-G64 images, which save back; DOS 1's D67 is for the PET's IEEE-488 drives, not these serial drives. The reset line
+G64 images, which save back, or [NIB and NBZ](DiskImages.md#1541-nib-and-nbz-images), which save as those; DOS 1's D67 is for the PET's IEEE-488 drives, not these serial drives. The reset line
 resets them with the computer.
 
 ## ROMs
@@ -118,9 +118,9 @@ The options are:
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape, put in with PLAY down; and `fastCassette` (on by default), which runs as
   fast as it can while the tape moves;
 - `diskUnits`: the device numbers of drives on the serial bus, 8 to 11, such as `[8]`; `diskModel`: `1541` (the
-  default) or `1540`; `disks`: `.d64` or `.g64` images for those drives in `diskUnits`' order (without `diskUnits`,
-  as many drives as they need, from 8); and `driveRomDirectory`, the drives' ROMs, MAME's sets (without them, the drives
-  run the SDK's build of their DOS);
+  default) or `1540`; `disks`: `.d64`, `.g64`, `.nib` or `.nbz` images for those drives in `diskUnits`' order (without
+  `diskUnits`, as many drives as they need, from 8); and `driveRomDirectory`, the drives' ROMs, MAME's sets (without
+  them, the drives run the SDK's build of their DOS);
 - `printer`: `mps801`, `mps802` or `mps803` on the serial bus, with `printerSpeed`, `printerLayout` and `printerUnit`
   ([Printers.md](Printers.md));
 - `sdkRoms`: the folder of the ROM sources, such as the repository's, so breakpoints set there bind;

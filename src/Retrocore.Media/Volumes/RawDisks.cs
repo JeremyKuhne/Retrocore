@@ -63,7 +63,9 @@ internal static class RawDisks
             case "D82":
                 return image.Length == Drive8050Layout.Drive8250.Size ? Commodore(format, image, Drive8050Layout.Drive8250) : throw Size(format);
             case "G64" or "G71":
-                return Gcr(format, image);
+                return Gcr(format, GcrSectors.Read(image), image);
+            case NibFormat.Name or NbzFormat.Name:
+                return Gcr(format, GcrSectors.Read(NibFormat.Read(image, out _)), image: null);
             case "ATR" or "ATX" or "XFD":
                 return Atari(image, format);
             case "DDP":
@@ -318,10 +320,9 @@ internal static class RawDisks
         }
     }
 
-    // The sectors of a G64's or G71's tracks that have any that reads.
-    private static RawDisk Gcr(string format, byte[] image)
+    // The sectors of the tracks that have any that reads, and the G64 or G71 image to write them in, or none for a NIB.
+    private static RawDisk Gcr(string format, GcrSectors read, byte[]? image)
     {
-        GcrSectors read = GcrSectors.Read(image);
         bool[] lost = read.Lost();
         return Flat(
             format,
@@ -331,7 +332,7 @@ internal static class RawDisks
                 .GroupBy(place => place.Sector.Track)
                 .Where(track => track.Any(place => place.Sector.HasData))
                 .SelectMany(track => track),
-            (before, changed, _) => read.Replace(image, before, changed),
+            image is null ? null : (before, changed, _) => read.Replace(image, before, changed),
 
             // DOS 2's size, though DOS 1 has seven sectors more, so that a disk of either can be formatted as the other's.
             full: GcrLayout.Sectors * GcrLayout.SectorSize * (format == "G71" ? 2 : 1));

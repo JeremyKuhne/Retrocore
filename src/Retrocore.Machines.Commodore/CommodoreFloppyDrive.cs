@@ -57,7 +57,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="controller">What drives it.</param>
     /// <param name="saveFormats">The formats its disks save as, the lossless one first.</param>
     /// <param name="drive">Its number in its unit, 0 for a single drive.</param>
-    /// <param name="formats">The formats it takes, D64 and G64 for a serial drive unless given.</param>
+    /// <param name="formats">The formats it takes, D64, G64, NIB and NBZ for a serial drive unless given.</param>
     /// <param name="sides">Its heads: 1, or 2 for a 1571's.</param>
     internal CommodoreFloppyDrive(
         string id,
@@ -79,7 +79,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
             Description = description,
             FloppySize = FloppySize.Inch525,
             Controller = controller,
-            Formats = formats ?? ["d64", "g64"],
+            Formats = formats ?? ["d64", "g64", "nib", "nbz"],
             SaveFormats = saveFormats,
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 35,

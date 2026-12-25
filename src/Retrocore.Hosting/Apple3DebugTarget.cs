@@ -999,7 +999,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
             $"Slot {slot}",
             "ProFile interface card",
             "Apple's ProFile hard disk, which SOS reaches through the .PROFILE driver in SOS.DRIVER (the System "
-                + "Utilities disk's is set for slot 4). Insert a .po or .hdv image of a SOS volume, up to 65535 blocks; "
+                + "Utilities disk's is set for slot 4). Insert a .po, .hdv or .chd image of a SOS volume, up to 65535 blocks; "
                 + ".PROFILE as Apple shipped it uses the first 9728. The launch's proFiles installs it; Remove Card takes "
                 + "it out.",
             [card.Drive.Id],

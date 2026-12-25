@@ -15,7 +15,8 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 public sealed class Ti99HardDrive : IBlockStorage, IHardDiskSlot, IBlankMediumSource
 {
-    private static readonly string[] s_formats = ["img"];
+    private static readonly string[] s_formats = ["img", "chd"];
+    private static readonly string[] s_saveFormats = ["img"];
 
     // The manual's common drives: 5, 10 and 20 megabytes, of 4 heads and 32 sectors a track.
     private static readonly (string Id, string Label, int Cylinders)[] s_blanks =
@@ -47,7 +48,7 @@ public sealed class Ti99HardDrive : IBlockStorage, IHardDiskSlot, IBlankMediumSo
             Description = "ST506 hard disk drive",
             Controller = $"HDC9234 on Myarc's Hard and Floppy Disk Controller, connector J{select + 2}",
             Formats = s_formats,
-            SaveFormats = s_formats,
+            SaveFormats = s_saveFormats,
             Operations = MediaOperations.Insert
                 | MediaOperations.Eject
                 | MediaOperations.WriteProtect
@@ -59,7 +60,7 @@ public sealed class Ti99HardDrive : IBlockStorage, IHardDiskSlot, IBlankMediumSo
                     Id = blank.Id,
                     Label = blank.Label,
                     Description = $"Formatted, {blank.Cylinders} cylinders and 4 heads",
-                    Formats = s_formats
+                    Formats = s_saveFormats
                 })
             ]
         };

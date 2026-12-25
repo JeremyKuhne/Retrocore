@@ -54,7 +54,7 @@ floating bus and writes go nowhere, so BASIC finds the top of memory where the R
 | 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or the Z80 SoftCard | The 80-column firmware |
 | 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or the Z80 SoftCard | The same as the II Plus |
 | 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card, the 3.5 disk controller, a Super Serial Card or a Grappler+ | The same as the II Plus |
-| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card, the 3.5 disk controller, a Super Serial Card or a Grappler+ | The same as the II Plus |
+| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv`, `.2mg` or `.chd` `diskImage`), a Disk II, a ProFile card, the 3.5 disk controller, a Super Serial Card or a Grappler+ | The same as the II Plus |
 
 **The language card** is 16 KB of RAM at $D000-$FFFF, its first 4 KB in two banks, switched at $C080-$C08F. The II
 Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the other BASIC into it.
@@ -148,8 +148,8 @@ reference the emulator's firmware follows:
 | Timing | Calls take hundreds of cycles, passing bytes to the microcontroller | About a hundred |
 
 **The ProFile card** goes in any free slot (`proFiles`, or Add Card), as many as there are slots, each with Apple's
-ProFile hard disk cabled to it. The ProFile takes a ProDOS-order image (`.po` or `.hdv`) of up to 65535 blocks, inserted
-from the Drives view or the launch; the machine can write to it, and the changes stay in memory. The card's
+ProFile hard disk cabled to it. The ProFile takes a ProDOS-order image (`.po`, `.hdv` or `.chd`) of up to 65535 blocks,
+inserted from the Drives view or the launch; the machine can write to it, and the changes stay in memory. The card's
 256-byte firmware (`ProFile.rom.asm`) is the SDK's own, not Apple's: it is a ProDOS block device ($20, $00 and $03 at
 $Cn01-$Cn05, its driver's offset at $CnFF), so ProDOS lists it and the startup scan boots it, from the highest slot
 first. The firmware talks to the ProFile as Apple's SOS driver does on the Apple III: CMD and BSY handshakes, the
@@ -269,7 +269,7 @@ differs from 3.2 in these ways:
 - `V` prints the SDK's name for the firmware, and version 3.2's undocumented `Z` does nothing.
 
 **The Retrocore Block Controller** (formerly slot 7's block storage) is Retrocore's own ProDOS block device card,
-which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"`, or
+which a launch's `.po`, `.hdv`, `.2mg` or `.chd` `diskImage` installs in slot 7 (unless `diskController: "diskII"`, or
 `diskBootRom` with no `diskController`, asks for the Disk II; `blockController` is its `diskController` value, its
 device's id and its saved card). `diskController: "blockController"` with no `diskImage` (and no `dos`) installs it
 with its slot empty, for a disk to go in later, as `diskII` does the Disk II. Its 256-byte
@@ -485,7 +485,7 @@ rest, in the [extension README](../extension/README.md)):
 | `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) with a parallel port, `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
 | `printer`, `printerSpeed`, `printerLayout`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, and the Centronics 779's characters to the inch |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
-| `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
+| `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv`, `.2mg` and `.chd` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
 | `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
 | `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)) |
 | `diskSpeed` | all | [Normal, Fast or Skip](Devices.md#media-speed) in the display's **Disk speed** control. Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |

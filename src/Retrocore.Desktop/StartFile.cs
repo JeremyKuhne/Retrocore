@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
@@ -148,7 +149,7 @@ internal static class StartFile
         return start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
     }
 
-    private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? File.ReadAllBytes(path) : [];
+    private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? KryoFluxImage.ReadFile(path) : [];
 
     /// <summary>
     ///  Gets a file's extension, in lowercase and without its dot.
@@ -185,6 +186,8 @@ internal static class StartFile
                 return StartsGsOs(extension, image) ? "apple2gs" : "apple2-iie-enhanced";
             case "hda":
                 return IsMacDisk(image) ? "macplus" : null;
+            case "chd":
+                return HardDisk(extension, image);
             case "jv1":
                 return "trs80-model1-level2";
             case "atr" or "xfd" or "atx" or "xex" or "car":
@@ -260,6 +263,18 @@ internal static class StartFile
         {
             return false;
         }
+    }
+
+    // The machine that starts from the hard disk in a CHD, by its file system.
+    private static string? HardDisk(string extension, byte[] image)
+    {
+        return Volumes(extension, image).FirstOrDefault()?.FileSystem switch
+        {
+            "ProDOS" => StartsGsOs(extension, image) ? "apple2gs" : "apple2-iie-enhanced",
+            "HFS" => "macplus",
+            "FAT12" or "FAT16" => "atarist",
+            _ => null
+        };
     }
 
     // Whether a hard disk is a Macintosh's: block 0 begins with the driver descriptor's signature, ER (Inside Macintosh,

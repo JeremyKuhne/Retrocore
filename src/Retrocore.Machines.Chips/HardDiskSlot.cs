@@ -21,7 +21,8 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
 
     private const int BlocksPerMegabyte = 2048;
 
-    private static readonly string[] s_formats = ["img", "hda"];
+    private static readonly string[] s_formats = ["img", "hda", "chd"];
+    private static readonly string[] s_saveFormats = ["img", "hda"];
 
     private readonly Func<ulong> _now;
     private readonly ulong _activityClocks;
@@ -58,7 +59,7 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
             Description = description,
             Controller = controller,
             Formats = s_formats,
-            SaveFormats = s_formats,
+            SaveFormats = s_saveFormats,
             Operations = MediaOperations.Insert
                 | MediaOperations.Eject
                 | MediaOperations.WriteProtect
@@ -206,14 +207,14 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
             Id = "20MB",
             Label = "20 MB",
             Description = commonSize,
-            Formats = s_formats
+            Formats = s_saveFormats
         },
         new()
         {
             Id = "MB",
             Label = "Other size...",
             Description = $"Whole megabytes, from 1 to {MostBlankMegabytes}",
-            Formats = s_formats,
+            Formats = s_saveFormats,
             Size = new()
             {
                 Unit = "MB",

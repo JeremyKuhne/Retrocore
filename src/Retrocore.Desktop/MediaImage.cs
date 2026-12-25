@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -21,7 +22,7 @@ internal sealed class MediaImage
     private static readonly HashSet<string> s_extensions =
     [
         with(StringComparer.OrdinalIgnoreCase),
-        ".2mg", ".a2r", ".adf", ".adl", ".atr", ".atx", ".cas", ".d13", ".d64", ".d67", ".d71", ".d81", ".dc42", ".ddp", ".dmk", ".do", ".dsd", ".dsk",
+        ".2mg", ".a2r", ".adf", ".adl", ".atr", ".atx", ".cas", ".chd", ".d13", ".d64", ".d67", ".d71", ".d81", ".dc42", ".ddp", ".dmk", ".do", ".dsd", ".dsk",
         ".dsk44", ".g64", ".g71", ".hda", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".msa", ".nib", ".pdd1", ".pdd2", ".po", ".scp", ".ssd", ".st", ".stx", ".t64",
         ".tap", ".td0", ".uef", ".vdk", ".wav", ".woz", ".xfd"
     ];
@@ -165,7 +166,7 @@ internal sealed class MediaImage
             throw new InvalidDataException($"{file.Name} is larger than the 256 MB opened here.");
         }
 
-        return Of(File.ReadAllBytes(path));
+        return Of(KryoFluxImage.ReadFile(path));
 
         MediaImage Of(byte[] bytes) => new(file.Name, path, bytes, file.Extension, () => Open(path));
     }

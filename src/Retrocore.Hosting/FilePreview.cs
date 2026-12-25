@@ -375,11 +375,11 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     }
 
     /// <summary>
-    ///  Tells whether a file system is Acorn's DFS.
+    ///  Tells whether a file system is Acorn's DFS or ADFS.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsAcorn(string fileSystem) => fileSystem == "Acorn DFS";
+    internal static bool IsAcorn(string fileSystem) => fileSystem is "Acorn DFS" or "Acorn ADFS";
 
     /// <summary>
     ///  Tells whether a file system is one of the Atari 8-bit computers'.

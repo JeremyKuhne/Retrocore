@@ -2122,12 +2122,13 @@ internal sealed class MachineHost : DisposableBase
                 bool everyFrame = _persistence != PicturePersistence.None && speed is > 0 and <= 1 && !accelerated;
 
                 // With no debugger attached, the machine runs without the debugger's tracking, in batches between
-                // looks at the clock.
+                // looks at the clock. End the slice at a batch boundary if the window is waiting for the gate.
                 try
                 {
                     while (_stopped is null
                         && _target.MachineTicks < due
                         && _target.CycleCount < holdAt
+                        && Volatile.Read(ref _waiting) == 0
                         && Stopwatch.GetElapsedTime(slice).TotalMilliseconds < SliceMilliseconds)
                     {
                         // Pasted keys go in as the machine reaches each one's time.

@@ -1,0 +1,198 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.I80286;
+using Retrocore.Isa;
+using Retrocore.Machines.Pc;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Debugs an IBM PC AT: its 80286, memory and ports, screen, disks and speaker.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Addresses are the 80286's 24-bit ones, a segment's base plus an offset. The program counter is <c>CS:IP</c>'s,
+///   with the base that the processor has for CS in protected mode too, and the stack pointer is <c>SP</c> alone, an
+///   offset in the stack segment. Memory is read as if address line 20 were let through.
+///  </para>
+/// </remarks>
+internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
+{
+    private static readonly DebugRegisters s_registers = new(I80286Isa.Description);
+
+    private readonly AtMachine _machine;
+    private readonly string _bios;
+
+    /// <summary>
+    ///  Creates the target.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="bios">The date of its BIOS.</param>
+    internal AtDebugTarget(AtMachine machine, string bios)
+        : base(machine, machine.Video, machine.Bus.Diskettes.Slots, machine.Bus.FixedDisks.Drives)
+    {
+        _machine = machine;
+        _bios = bios;
+        Stepper = new(machine, this);
+    }
+
+    /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal AtMachine Machine => _machine;
+
+    /// <inheritdoc/>
+    public override string ThreadName => "IBM PC AT 80286";
+
+    /// <inheritdoc/>
+    public override string Cpu => I80286Isa.Name;
+
+    /// <inheritdoc/>
+    public override InstructionSet InstructionSet => I80286Isa.InstructionSet;
+
+    /// <inheritdoc/>
+    public override DebugRegisters Registers => s_registers;
+
+    /// <inheritdoc/>
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
+
+    /// <inheritdoc/>
+    public override DebugFrame Frame => Context.ToFrame();
+
+    /// <inheritdoc/>
+    public override int StackPointer => _machine.Processor.Registers.SP;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A new address keeps the code segment when it holds the address. Otherwise in real mode it gets the segment of
+    ///   the 64K it is in, and in protected mode it is refused, as only the program can load a descriptor.
+    ///  </para>
+    /// </remarks>
+    public override uint ProgramCounter
+    {
+        get => I80286Context.Address(
+            _machine.Processor.GetSegment(I80286Segment.Code).Base,
+            _machine.Processor.Registers.IP);
+        set
+        {
+            value &= I80286Context.AddressMask;
+            I80286Registers moved = Context.MovedTo(value);
+            if (I80286Context.Address(_machine.Processor.GetSegment(I80286Segment.Code).Base, moved.IP) != value)
+            {
+                // The processor keeps the base of a selector that stays, and after RESET CS's isn't the selector's.
+                _machine.Processor.Registers = moved with { CS = (ushort)~moved.CS };
+            }
+
+            _machine.Processor.Registers = moved;
+            Stepper.Move();
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   An instruction can end before its last write is on the bus. RAM reads as it will be then, when the processor has
+    ///   the data.
+    ///  </para>
+    /// </remarks>
+    public override byte Peek(uint address) =>
+        _machine.Processor.TryGetPendingWrite(address, out byte value) && _machine.Bus.AreaAt(address) == PcMemoryArea.Ram
+            ? value
+            : base.Peek(address);
+
+    /// <inheritdoc/>
+    public override void Poke(uint address, byte value)
+    {
+        base.Poke(address, value);
+        _machine.Processor.ReplacePendingWrite(address, value);
+    }
+
+    /// <inheritdoc/>
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The machine runs as fast as it can while a disk controller is busy, unless the launch asks not to.
+    ///  </para>
+    /// </remarks>
+    public override bool Accelerated =>
+        FastDisk && (_machine.Bus.Diskettes.Drives.IsBusy || _machine.Bus.FixedDisks.IsBusy);
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<DebugRegion> Regions =>
+    [
+        new("Interrupt vectors", 0x0_0000, 0x400, "ram"),
+        new("BIOS data", 0x0_0400, 0x100, "ram"),
+        .. VideoRegions,
+        new("BIOS", 0xF_0000, AtRoms.HalfSize * 2, "rom"),
+        .. _machine.Bus.ExtendedRam.IsEmpty
+            ? (ReadOnlySpan<DebugRegion>)[]
+            : [new("Extended memory", 0x10_0000, _machine.Bus.ExtendedRam.Length, "ram")]
+    ];
+
+    /// <inheritdoc/>
+    public override int? PointsTo(IsaRegister register, long value) => Context.PointsTo(register.Name, (ushort)value);
+
+    /// <inheritdoc/>
+    public override (uint Target, int Length)? CallAt(uint address) =>
+        I80286CallStack.CallAt(this, Context, _machine.Processor.InterruptDescriptorTable.Base, address);
+
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
+    public override IReadOnlyList<HardwareRow> Hardware() =>
+    [
+        new(
+            "model",
+            "IBM PC AT",
+            $"80286 at {_machine.ClockHertz / 1_000_000} MHz",
+            "IBM's Personal Computer AT, the 5170 (1984). The launch's processorMegahertz option: 6 or 8."),
+        new(
+            "rom",
+            "ROM",
+            $"BIOS {_bios}",
+            "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder."),
+        new(
+            "memory",
+            "Memory",
+            _machine.Bus.ExtendedRam.IsEmpty
+                ? $"{RamSize / 1024} KB of RAM"
+                : $"{RamSize / 1024} KB of RAM and {_machine.Bus.ExtendedRam.Length / 1024} KB above the first megabyte",
+            "On the system board and cards. The launch's ramKilobytes option: 256, 512 or 640, and extendedKilobytes: 0 to "
+                + "14848 in steps of 512."),
+        .. DeviceRows
+    ];
+
+    /// <inheritdoc/>
+    protected override string Name => "IBM PC AT";
+
+    /// <inheritdoc/>
+    protected override int RamSize => _machine.Bus.Ram.Length;
+
+    /// <inheritdoc/>
+    protected override IReadOnlyList<HardwareRow> HardDiskRows =>
+    [
+        .. _machine.Bus.FixedDisks.Drives.Select(static (disk, number) => new HardwareRow(
+            $"hardDisk{number}",
+            disk.Info.Name,
+            Path.GetFileName(disk.Media?.Label) ?? "none",
+            disk.Type == 0
+                ? "No drive is there without an image. The launch's hardDisks option, or an image inserted, connects one."
+                : $"Type {disk.Type}: {disk.Cylinders} cylinders, {disk.Heads} heads, 17 sectors a track. The BIOS uses "
+                    + "another drive's type from the next start.",
+            [disk.Id]))
+    ];
+
+    /// <inheritdoc/>
+    protected override void SetKey(PcKey key, bool isDown) => _machine.Bus.Keyboard.Keyboard.SetKey(key, isDown);
+
+    /// <inheritdoc/>
+    protected override void ReleaseAll() => _machine.Bus.Keyboard.Keyboard.ReleaseAll();
+
+    /// <inheritdoc/>
+    protected override bool IsKey(PcKey key) => key == AtKeyboardController.SystemRequest || base.IsKey(key);
+
+    private I80286Context Context => I80286Context.Of(_machine.Processor);
+}

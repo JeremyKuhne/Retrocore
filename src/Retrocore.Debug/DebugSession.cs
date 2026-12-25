@@ -1422,6 +1422,7 @@ internal sealed partial class DebugSession
             DebugMachines.Alto => AltoDebugTarget.Launch(args),
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             DebugMachines.Msx => LaunchMsx(args, loads),
+            DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => LaunchIbmPcAt(args, loads),
             DebugMachines.IbmPc => LaunchIbmPc(args, loads),
             DebugMachines.Tandy1000 => LaunchTandy1000(args, loads),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
@@ -1580,6 +1581,12 @@ internal sealed partial class DebugSession
             {
                 // A target with a segment, an 8088's, is assembled at the offsets in it.
                 ISegmentedProgramLoader? segmented = built?.Map?.Segment is null ? null : Target as ISegmentedProgramLoader;
+                if (built?.Map?.Segment is not null && segmented is null)
+                {
+                    // A machine file can be another model of the target's machine.
+                    throw new ArgumentException($"A project can't run its 8088 program on {Target.Processor.ThreadName} yet.");
+                }
+
                 segmented?.Settle();
                 int? first = null;
                 foreach ((int address, ReadOnlyMemory<byte> bytes) in SourceBuild.Emitted(result))
@@ -2032,6 +2039,14 @@ internal sealed partial class DebugSession
     private static PcDebugTarget LaunchIbmPc(JsonObject args, bool loads)
     {
         PcDebugTarget target = PcDebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? target.ReadySeconds : 0));
+        return target;
+    }
+
+    // As on the IBM PC.
+    private static AtDebugTarget LaunchIbmPcAt(JsonObject args, bool loads)
+    {
+        AtDebugTarget target = AtDebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? target.ReadySeconds : 0));
         return target;
     }

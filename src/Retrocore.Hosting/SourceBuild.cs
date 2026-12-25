@@ -44,18 +44,7 @@ internal static class SourceBuild
 
         int bankSize = AssemblyAddressRange.BankSize(set);
         // Explicit .org gaps can span banks. At the top of the bus, leave room to diagnose an actual wrap.
-        AssemblyOptions options = new(cpu, origin, Math.Max(top - origin, bankSize), allowPcWrap: bankSize != 0)
-        {
-            TrimDefaultSection = bankSize != 0,
-            Dialect = dialect ?? AssemblyDialect.Native,
-            SourceResolver = new OverlayBaseResolver(OverlayBaseResolver.SdkFallback),
-            SdkPaths = [SdkModules.SdkDirectory],
-            PredefinedSymbols = symbols is null ? [] : new Dictionary<string, long>(symbols),
-            LinkerConfiguration = linkerConfiguration is null
-                ? null
-                : new(File.ReadAllText(linkerConfiguration), Path.GetFullPath(linkerConfiguration))
-        };
-
+        AssemblyOptions options = Options(top);
         AssemblySource input = new(File.ReadAllText(path), path);
         AssemblyResult result;
         if (supportedCpus is null)
@@ -67,12 +56,37 @@ internal static class SourceBuild
             AssemblyParseResult parsed = Assembler.Assembler.Parse(input, options);
             if (!parsed.Success) { throw Errors(parsed.Diagnostics); }
             CheckCpus(parsed.Project, supportedCpus);
+
+            // Source for a narrower CPU that the machine runs too, the 8086 on an 80286, has that one's address space.
+            int named = bankSize == 0 ? AddressSpace(parsed.Project) : 0;
+            if (named > origin && named < top) { options = Options(named); }
             result = new Assembler.Assembler().Assemble(parsed.Project, options);
         }
 
         if (!result.Success) { throw Errors(result.Diagnostics); }
         return result;
+
+        AssemblyOptions Options(int end) => new(cpu, origin, Math.Max(end - origin, bankSize), allowPcWrap: bankSize != 0)
+        {
+            TrimDefaultSection = bankSize != 0,
+            Dialect = dialect ?? AssemblyDialect.Native,
+            SourceResolver = new OverlayBaseResolver(OverlayBaseResolver.SdkFallback),
+            SdkPaths = [SdkModules.SdkDirectory],
+            PredefinedSymbols = symbols is null ? [] : new Dictionary<string, long>(symbols),
+            LinkerConfiguration = linkerConfiguration is null
+                ? null
+                : new(File.ReadAllText(linkerConfiguration), Path.GetFullPath(linkerConfiguration))
+        };
     }
+
+    // The addresses of the widest CPU that a source names, or 0 when it names none.
+    private static int AddressSpace(AssemblyProject project) => project.Statements
+        .Where(statement => statement.Kind == AssemblyStatementKind.Cpu && statement.Label is null)
+        .Select(statement => CpuCatalog.InstructionSets.TryGetValue(statement.Operand.Text.Trim(), out InstructionSet? set)
+            ? (int)(set.AddressMask + 1L)
+            : 0)
+        .DefaultIfEmpty()
+        .Max();
 
     /// <summary>
     ///  Assembles machine-bound source without admitting a banked CPU from the tooling catalog.

@@ -34,6 +34,18 @@ public sealed class PcDebugTargetTests
         ReadOnlySpan<byte> jump = [0xEA, 0x00, 0xE0, 0x00, 0xF0];
         jump.CopyTo(bios.AsSpan(0x1FF0));
         Make("ibm5150", "1501476.u33", bios);
+
+        // The PC AT's: a jump at the reset's entry to one that stays there, in an even and an odd half.
+        byte[] at = new byte[AtRoms.HalfSize * 2];
+        at[0xE000] = 0xEB;
+        at[0xE001] = 0xFE;
+        jump.CopyTo(at.AsSpan(0xFFF0));
+        byte[] even = [.. at.Where(static (_, index) => index % 2 == 0)];
+        byte[] odd = [.. at.Where(static (_, index) => index % 2 == 1)];
+        Make("ibm5170", "6480090.u27", even);
+        Make("ibm5170", "6480091.u47", odd);
+        Make("ibm5170a", "62x0820.u27", even);
+        Make("ibm5170a", "62x0821.u47", odd);
         Make("cga", "5788005.u33", new byte[PcRoms.CharacterSize]);
         byte[] ega = new byte[PcRoms.EgaBiosSize];
         ega[0] = 0x55;
@@ -136,7 +148,7 @@ public sealed class PcDebugTargetTests
     [TestMethod]
     public void LaunchRefusesWhatThereIsNot()
     {
-        Refused(new() { ["model"] = "5160" }, "model must be 5150, not 5160.");
+        Refused(new() { ["model"] = "5160" }, "model must be 5150 or 5170, not 5160.");
         Refused(new() { ["ramKilobytes"] = 80 }, "ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not 80.");
         Refused(new() { ["displayAdapter"] = "vga" }, "displayAdapter must be cga or ega, not vga.");
         Refused(new() { ["egaKilobytes"] = 512 }, "egaKilobytes is 64, 128 or 256, not 512.");

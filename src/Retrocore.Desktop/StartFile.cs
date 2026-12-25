@@ -261,13 +261,14 @@ internal static class StartFile
             "MFS" or "HFS" => "macplus",
             "FAT12" when extension is "dmk" or "imd" or "hfe" => "atarist",
 
-            // An IBM PC's drives read disks up to 360K and a Tandy 1000's up to 720K. A Teledisk image's own length does
+            // An IBM PC's drives read disks up to 360K, a Tandy 1000's up to 720K and an AT's of 1.2 MB. A Teledisk image's own length does
             // not say, as it can be packed.
             "FAT12" when extension is "img" or "ima" or "td0" && volume?.Space is { } space =>
                 (space.Total * space.UnitBytes) switch
                 {
                     <= 368_640 => "ibmpc",
                     <= 737_280 => "tandy1000",
+                    <= 1_228_800 => "ibmpcat",
                     _ => null
                 },
             "MSX-DOS" => "msx",
@@ -307,6 +308,7 @@ internal static class StartFile
 
                 // MS-DOS 1's disks say nothing of themselves, and a game's may not either.
                 ("img" or "ima", 163_840 or 184_320 or 327_680 or 368_640) => "ibmpc",
+                ("img" or "ima", 1_228_800) => "ibmpcat",
                 _ => null,
             },
         };

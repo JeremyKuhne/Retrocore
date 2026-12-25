@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Chips;
-using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
 using System.Text.Json.Nodes;
 
@@ -11,19 +9,10 @@ namespace Retrocore.Hosting;
 
 internal sealed partial class PcDebugTarget
 {
-    // The machine's variable, and its folder in the cache, where the plans repository's ibmpc-roms assets go.
-    private const string RomVariable = "RETROCORE_IBMPC_ROMS";
-    private const string RomFolder = "ibmpc-roms/extract";
-
     // The dumps by MAME's names: the BIOS of October 27, 1982, the first that starts adapters with BIOSes of their own,
-    // Cassette BASIC C1.10, the color/graphics adapter's characters and the enhanced one's BIOS.
+    // and Cassette BASIC C1.10.
     private const string BoardSet = "ibm5150";
     private const string BiosName = "1501476.u33";
-    private const string CgaSet = "cga";
-    private const string CgaName = "5788005.u33";
-    private const string EgaSet = "ega";
-    private const string EgaName = "6277356.u44";
-
     private const string Model5150 = "5150";
     private const int MaximumDrives = 4;
 
@@ -63,15 +52,10 @@ internal sealed partial class PcDebugTarget
         {
             RamKilobytes = RamOf(args),
             DriveCount = DrivesOf(args.String("floppyDrives"), disks.Length),
-            Adapter = AdapterOf(args),
-            EgaKilobytes = args.Int("egaKilobytes") ?? 256,
-            EgaMonitor = MonitorOf(args)
+            Adapter = PcLaunch.AdapterOf(args),
+            EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
+            EgaMonitor = PcLaunch.MonitorOf(args)
         };
-
-        if (options.EgaKilobytes is not (64 or 128 or 256))
-        {
-            throw new ArgumentException($"egaKilobytes is 64, 128 or 256, not {options.EgaKilobytes}.");
-        }
 
         if (disks.Length > options.DriveCount)
         {
@@ -101,7 +85,7 @@ internal sealed partial class PcDebugTarget
     {
         try
         {
-            Roms(args, AdapterOf(args));
+            Roms(args, PcLaunch.AdapterOf(args));
             return null;
         }
         catch (MissingRomsException exception)
@@ -114,7 +98,7 @@ internal sealed partial class PcDebugTarget
     {
         if (args.String("model") is { Length: > 0 } model && model != Model5150)
         {
-            throw new ArgumentException($"model must be {Model5150}, not {model}.");
+            throw new ArgumentException($"model must be {Model5150} or {AtDebugTarget.Model}, not {model}.");
         }
     }
 
@@ -126,21 +110,6 @@ internal sealed partial class PcDebugTarget
             : throw new ArgumentException(
                 $"ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not {kilobytes}.");
     }
-
-    private static PcAdapter AdapterOf(JsonObject args) => args.String("displayAdapter") switch
-    {
-        null or "" or "cga" => PcAdapter.Cga,
-        "ega" => PcAdapter.Ega,
-        string other => throw new ArgumentException($"displayAdapter must be cga or ega, not {other}.")
-    };
-
-    private static EgaMonitor MonitorOf(JsonObject args) => args.String("monitor") switch
-    {
-        null or "" or "enhanced" => EgaMonitor.Enhanced,
-        "color" => EgaMonitor.Color,
-        "monochrome" => EgaMonitor.Monochrome,
-        string other => throw new ArgumentException($"monitor must be enhanced, color or monochrome, not {other}.")
-    };
 
     private static int DrivesOf(string? given, int disks)
     {
@@ -160,21 +129,21 @@ internal sealed partial class PcDebugTarget
     private static PcRoms Roms(JsonObject args, PcAdapter adapter)
     {
         bool isEga = adapter == PcAdapter.Ega;
-        (string cardSet, string cardName) = isEga ? (EgaSet, EgaName) : (CgaSet, CgaName);
+        (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
         (PcRoms roms, _) = LaunchRoms.Choose(
             args,
-            RomVariable,
-            RomFolder,
+            PcLaunch.RomVariable,
+            PcLaunch.RomFolder,
             directory => LaunchRoms.Load(
                 () => new PcRoms(
-                    File.ReadAllBytes(Chip(directory, BoardSet, BiosName)),
+                    File.ReadAllBytes(PcLaunch.Chip(directory, BoardSet, BiosName)),
                     Basic(directory),
-                    isEga ? [] : File.ReadAllBytes(Chip(directory, cardSet, cardName)),
-                    isEga ? File.ReadAllBytes(Chip(directory, cardSet, cardName)) : []),
+                    isEga ? [] : File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)),
+                    isEga ? File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)) : []),
                 $"MAME's {BoardSet} and {cardSet} sets unzipped, each in its folder or both alone"),
             () => throw new MissingRomsException(
                 $"The IBM PC needs its ROMs, MAME's {BoardSet} and {cardSet} sets, as the SDK has no build of them: set "
-                    + $"romDirectory or {RomVariable} to a folder with {BiosName} and {cardName}, or with folders "
+                    + $"romDirectory or {PcLaunch.RomVariable} to a folder with {BiosName} and {cardName}, or with folders "
                     + $"{BoardSet} and {cardSet} that have them."));
 
         return roms;
@@ -182,12 +151,9 @@ internal sealed partial class PcDebugTarget
         // The board starts without Cassette BASIC, but only with all four of its ROMs or none.
         static byte[] Basic(string directory)
         {
-            string[] files = [.. s_basicNames.Select(name => Chip(directory, BoardSet, name))];
+            string[] files = [.. s_basicNames.Select(name => PcLaunch.Chip(directory, BoardSet, name))];
             return files.Any(File.Exists) ? [.. files.SelectMany(File.ReadAllBytes)] : [];
         }
-
-        static string Chip(string directory, string set, string name) =>
-            Trs80Model3DebugTarget.Find(directory, [set], name) ?? Path.Join(directory, name);
     }
 
     /// <summary>
@@ -226,63 +192,4 @@ internal sealed partial class PcDebugTarget
         while (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted) { _machine.StepCycle(); }
         Stepper.Forget();
     }
-
-    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args)
-    {
-        switch (device, action)
-        {
-            case (FloppyDrive drive, "insert"):
-                string path = args.String("path") ?? throw new ArgumentException("path is required.");
-                FloppyMedia.Insert(drive, path, FloppyFamily.Pc);
-                break;
-            case (FloppyDrive drive, "eject"):
-                drive.Eject();
-                break;
-            case (FloppyDrive drive, "writeProtect"):
-                drive.SetWriteProtected(
-                    args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
-
-                break;
-            default:
-                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
-        }
-    }
-
-    // retro/media: inserts, ejects, saves, reverts and undoes the disk in a drive, 0 for A.
-    private JsonObject Media(JsonObject args)
-    {
-        string action = args.String("action") ?? throw new ArgumentException("action is required.");
-        if (args.String("device") != "disk")
-        {
-            throw new ArgumentException(
-                "device must be disk; actions include insert, eject, writeProtect, save, revert and undo.");
-        }
-
-        int number = args.Int("drive") ?? 0;
-        if (number < 0 || number >= _machine.Bus.Diskettes.Slots.Count)
-        {
-            throw new ArgumentException($"There is no drive {number}.");
-        }
-
-        // The host keeps a changed disk for Undo only after the machine has acted.
-        IDevice device = _machine.Bus.Diskettes.Slots[number];
-        JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with));
-        if (answer is null) { DeviceAction(device, action, args); }
-        else if (answer.String("outcome") != "discarded") { return answer; }
-
-        return MediaActions.WithAnswer(MediaState(), answer);
-    }
-
-    private JsonObject MediaState() => new()
-    {
-        ["disks"] = _machine.Bus.Diskettes.Slots.Select(drive => new JsonObject
-        {
-            ["drive"] = drive.Drive,
-            ["path"] = drive.Media?.Label,
-            ["mounted"] = drive.Disk is not null,
-            ["cylinder"] = drive.Head.Track,
-            ["selected"] = drive.Head.Selected
-        }).ToJsonArray()
-    };
 }

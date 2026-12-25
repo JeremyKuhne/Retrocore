@@ -1,0 +1,89 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Pc;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  The launch options that an IBM PC and a PC AT have in common, and where their ROMs' dumps are.
+/// </summary>
+internal static class PcLaunch
+{
+    /// <summary>
+    ///  The machines' variable.
+    /// </summary>
+    internal const string RomVariable = "RETROCORE_IBMPC_ROMS";
+
+    /// <summary>
+    ///  Their folder in the cache, where the plans repository's ibmpc-roms assets go.
+    /// </summary>
+    internal const string RomFolder = "ibmpc-roms/extract";
+
+    // MAME's names: the color/graphics adapter's characters and the enhanced one's BIOS.
+    private const string CgaSet = "cga";
+    private const string CgaName = "5788005.u33";
+    private const string EgaSet = "ega";
+    private const string EgaName = "6277356.u44";
+
+    /// <summary>
+    ///  Gets the display adapter that a launch asks for.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The adapter.</returns>
+    /// <exception cref="ArgumentException">There is no such adapter.</exception>
+    internal static PcAdapter AdapterOf(JsonObject args) => args.String("displayAdapter") switch
+    {
+        null or "" or "cga" => PcAdapter.Cga,
+        "ega" => PcAdapter.Ega,
+        string other => throw new ArgumentException($"displayAdapter must be cga or ega, not {other}.")
+    };
+
+    /// <summary>
+    ///  Gets the EGA's monitor that a launch asks for.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The monitor.</returns>
+    /// <exception cref="ArgumentException">There is no such monitor.</exception>
+    internal static EgaMonitor MonitorOf(JsonObject args) => args.String("monitor") switch
+    {
+        null or "" or "enhanced" => EgaMonitor.Enhanced,
+        "color" => EgaMonitor.Color,
+        "monochrome" => EgaMonitor.Monochrome,
+        string other => throw new ArgumentException($"monitor must be enhanced, color or monochrome, not {other}.")
+    };
+
+    /// <summary>
+    ///  Gets the EGA's memory that a launch asks for.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The kilobytes.</returns>
+    /// <exception cref="ArgumentException">An EGA can't have that much.</exception>
+    internal static int EgaKilobytesOf(JsonObject args)
+    {
+        int kilobytes = args.Int("egaKilobytes") ?? 256;
+        return kilobytes is 64 or 128 or 256
+            ? kilobytes
+            : throw new ArgumentException($"egaKilobytes is 64, 128 or 256, not {kilobytes}.");
+    }
+
+    /// <summary>
+    ///  Gets the set and the dump of an adapter's ROM: a CGA's characters or an EGA's BIOS.
+    /// </summary>
+    /// <param name="adapter">The adapter.</param>
+    /// <returns>MAME's names for them.</returns>
+    internal static (string Set, string Name) CardOf(PcAdapter adapter) =>
+        adapter == PcAdapter.Ega ? (EgaSet, EgaName) : (CgaSet, CgaName);
+
+    /// <summary>
+    ///  Finds a dump in a folder, or in its set's folder there.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <param name="set">The set.</param>
+    /// <param name="name">The dump.</param>
+    /// <returns>Its path, or where it would be.</returns>
+    internal static string Chip(string directory, string set, string name) =>
+        Trs80Model3DebugTarget.Find(directory, [set], name) ?? Path.Join(directory, name);
+}

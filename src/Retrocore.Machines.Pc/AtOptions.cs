@@ -10,6 +10,11 @@ namespace Retrocore.Machines.Pc;
 public sealed record AtOptions
 {
     /// <summary>
+    ///  The most RAM above the first megabyte, in kilobytes.
+    /// </summary>
+    public const int MostExtendedKilobytes = 14_848;
+
+    /// <summary>
     ///  Gets the processor's clock in hertz: 6 MHz, or 8 MHz for the last model.
     /// </summary>
     public int ClockHertz { get; init; } = 6_000_000;

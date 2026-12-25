@@ -82,6 +82,7 @@ internal static class MachineDirectory
             One("megaste", "Atari Mega STE", "68000, 1 to 4 MB", "")),
         .. Maker("Other makers",
             One("ibmpc", "IBM PC", "8088, 640 KB, running PC DOS", "5150\npersonal computer\ncga\nega"),
+            One("ibmpcat", "IBM PC AT", "80286, 640 KB, running PC DOS", "5170\npersonal computer at\ncga\nega"),
             One("bbcb", "BBC Micro Model B", "6502, 32 KB", "acorn\nbeeb\nbbc b\nbbc model b"),
             One("bbca", "BBC Micro Model A", "6502, 16 KB", "acorn\nbeeb\nbbc a\nbbc model a"),
             One("colecovision", "ColecoVision", "Z80, 1 KB", "coleco vision"),

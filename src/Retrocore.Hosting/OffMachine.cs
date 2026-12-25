@@ -779,6 +779,7 @@ internal static class OffMachine
             DebugMachines.Alto => AltoDebugTarget.Launch(args, connects: false),
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             DebugMachines.Msx => MsxDebugTarget.Launch(args),
+            DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => AtDebugTarget.Launch(args),
             DebugMachines.IbmPc => PcDebugTarget.Launch(args),
             DebugMachines.Tandy1000 => Tandy1000DebugTarget.Launch(args),
             _ => throw new ArgumentException($"A machine that is off cannot yet be a {machine}.")

@@ -104,6 +104,18 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         _state.Operation == I80286Operation.None && _state.ClockCount + 1 >= _state.ResumeClock;
 
     /// <summary>
+    ///  Gets whether the next clock starts an instruction, which has been decoded, or an interrupt's response, unless
+    ///  RESET comes. Between instructions the processor can wait some clocks for that.
+    /// </summary>
+    public bool IsInstructionNext =>
+        _state.ClockCount + 1 >= _state.ResumeClock
+            && (_state.Source != I80286InterruptSource.None
+                ? _state.Operation is not (I80286Operation.Instruction or I80286Operation.Interrupt)
+                : _state.Operation == I80286Operation.None
+                    && _state.DecodedCount != 0
+                    && _state.Decoded[0].ReadyClock <= _state.ClockCount + 1);
+
+    /// <summary>
     ///  Gets whether an instruction ended in the last clock.
     /// </summary>
     public bool IsInstructionEnd => _ended;

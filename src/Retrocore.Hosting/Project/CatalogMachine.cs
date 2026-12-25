@@ -181,6 +181,8 @@ internal sealed record CatalogMachine(
         Of("msx", "msx", "msx", ProjectCpu.Z80, 0xC000, ram: 64, screen: (40, 24)),
         Of("nms8250", "msx", "msx", ProjectCpu.Z80, 0xC000, model: "nms8250", ram: 128, screen: (40, 24)),
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), header: true),
+        // No project names the 80286 yet, so none targets this one.
+        Of("ibmpcat", "ibmpc", "ibmpc", cpu: null, 0x1_0000, model: "5170", ram: 640, screen: (80, 25)),
         Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), header: true),
         Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), header: true)
     ];

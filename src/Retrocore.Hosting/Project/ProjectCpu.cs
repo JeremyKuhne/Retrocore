@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.I80286;
+using Retrocore.Cpu.I8086;
 using Retrocore.Isa;
 
 namespace Retrocore.Hosting.Project;
@@ -143,6 +145,10 @@ internal sealed class ProjectCpu
         ProjectCpu? requested = Find(name);
         if (machineCpus.Any(machine =>
             string.Equals(machine, name, StringComparison.OrdinalIgnoreCase)
+
+                // No project names the 80286 yet, so it is not in the list. It has other instructions in place
+                // of the few that Intel didn't document for the 8086, such as POP CS.
+                || (machine == I80286Isa.Name && string.Equals(name, I8086Isa.Name, StringComparison.OrdinalIgnoreCase))
                 || (requested is not null && Find(machine)?.Runs(requested) == true)))
         {
             return true;

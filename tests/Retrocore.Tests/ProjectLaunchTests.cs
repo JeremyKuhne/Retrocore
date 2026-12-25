@@ -1756,6 +1756,35 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  An IBM PC target doesn't start on a machine file's PC AT, whose machine has the same name.
+    /// </summary>
+    [TestMethod]
+    public void An8088sTargetDoesntRunOnAnAt()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "pc", "cpu": "8088", "sources": ["main.s"],
+              "targets": { "t": { "machine": "ibmpc", "environment": "bare" } } }
+            """);
+
+        Write("main.s", "    ret\n");
+        string file = Write("AT" + MachineFile.Extension, """{ "format": 1, "id": "at", "name": "AT", "machine": "ibmpcat" }""");
+        string roms = PcDebugTargetTests.RomFolder();
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = Launch("t");
+            launch["romDirectory"] = roms;
+            launch["machineFile"] = file;
+            client.Fails("launch", launch).Should().Contain("can't run its 8088 program on IBM PC AT");
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  With the machine's own ROMs, an 8088 target's program calls the BIOS its headers name, reads its data, and gets
     ///  the timer's interrupt, which the BIOS before it left able to come.
     /// </summary>

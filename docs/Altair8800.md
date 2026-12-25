@@ -262,11 +262,11 @@ These 8-inch images, from deramp.com's Altair software archive, boot this way:
 | MITS Disk BASIC 4.0, 4.1, 5.0, 300-5-C and 300-5-F | Asks its start-up questions, then `OK`. |
 | Altair DOS 1.0, and the same with Fortran | Asks its start-up questions, then `.`. |
 
-Return takes the default for BASIC's and DOS's start-up questions, except that every BASIC but 4.0 needs an answer
-to `LINEPRINTER?`, such as `O`. The highest disk number is 0 unless you give more, and DOS needs disk files (`2`, say) to run its
-editor. Both then use a disk only once it is mounted: `MOUNT 0` and `FILES` in BASIC, `MNT 0` and `DIR 0` in DOS; before
-taking the disk out, `UNLOAD 0` or `DSM 0`. Altair DOS loses keys that come a few
-milliseconds apart, so text pasted into it in VS Code, whose keys come at once, loses characters.
+Return takes the default for BASIC's and DOS's start-up questions, except that every BASIC but 4.0 needs an answer to
+`LINEPRINTER?`, such as `O`. The highest disk number is 0 unless you give more, and DOS needs disk files (`2`, say) to
+run its editor. Both then use a disk only once it is mounted: `MOUNT 0` and `FILES` in BASIC, `MNT 0` and `DIR 0` in
+DOS; before taking the disk out, `UNLOAD 0` or `DSM 0`. Altair DOS loses keys that come a few milliseconds apart, so
+text pasted into it in VS Code, whose keys come at once, loses characters.
 
 The drives are `disk0`-`disk3` in the **Drives** view, where disks go in and come out, and a disk the machine has changed
 can be saved to its image, saved as another, reverted or undone, as for the other machines' disks. Drive 0 is A: to

@@ -40,7 +40,14 @@ internal sealed class LoadTyping(LoadScript script)
     internal string? Next(string screen)
     {
         if (Done) { return null; }
-        string[] lines = [.. screen.Split('\n').Select(line => line.Trim().TrimEnd(s_cursors)).Where(line => line.Length != 0)];
+        string[] lines =
+        [
+            .. screen.Split('\n')
+                .Select(line => line.Trim().TrimEnd(s_cursors))
+                .Where(line => line.Length != 0
+                    && (script.Footer is not { } footer || !line.StartsWith(footer, StringComparison.Ordinal)))
+        ];
+
         string last = lines.LastOrDefault() ?? "";
         LoadStep step = script.Steps[_next];
         bool waits = step.Waits(last);

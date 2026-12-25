@@ -1023,7 +1023,17 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's and 99/4QI's video standard, and theirs and the 99/4's choices: the expansion box with its 32K memory
+const msxSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The AY-3-8910's three tones and noise, and the key click", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
+// The TI-99/4A's and 99/4QI's video standard, which the MSX has too, and theirs and the 99/4's choices: the expansion box with its 32K memory
 // expansion, its disk controller, its RS232 card and its P-Code card, the Speech Synthesizer, and sound.
 const ti99Video: MachineChoice = {
     option: "video",
@@ -2545,6 +2555,19 @@ export const machines: readonly Machine[] = [
         dos: false,
         programs: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99ExtendedBasic, ti99Sound]
+    },
+    // The MSX: MAME's svi728 set, which the SDK can't build. Its tapes load at BASIC's prompt.
+    {
+        id: "msx",
+        label: "Spectravideo SVI-728 (MSX)",
+        detail: "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
+        configuration: { machine: "msx" },
+        diskFormats: [],
+        tapeFormats: ["cas", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        basicDialects: [],
+        dos: false,
+        choices: [ti99Video, ...printing, msxSound]
     }
 ];
 
@@ -2574,6 +2597,7 @@ const models: Record<string, Record<string, string>> = {
     osi400: { "": "6502" },
     mac512k: { "512k": "" },
     "ti99-4a": { "99-4a": "" },
+    msx: { svi728: "" },
     atarist: { st: "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     alto: { alto2: "" },

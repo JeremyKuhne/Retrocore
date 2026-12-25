@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Msx;
 using Retrocore.Media;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Trs80;
@@ -16,14 +17,19 @@ namespace Retrocore.Desktop;
 /// <remarks>
 ///  <para>
 ///   The commands are those the documents under <c>docs</c> give for each machine: C64.md, Coco.md, Dragon.md,
-///   Trs80ModelI.md, Trs80Model3And2.md, Trs80Model100.md, BbcMicro.md and Atari800.md. The first file on a tape tells
-///   which one it needs. A tape whose contents don't tell has none, so that nothing wrong is typed.
+///   Trs80ModelI.md, Trs80Model3And2.md, Trs80Model100.md, BbcMicro.md, Atari800.md and Msx.md. The first file on a
+///   tape tells which one it needs. A tape whose contents don't tell has none, so that nothing wrong is typed.
 ///  </para>
 /// </remarks>
 internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
 {
     private const string BasicType = "BASIC";
     private const string MachineType = "machine";
+
+    /// <summary>
+    ///  Gets the start of a line that stays at the foot of the screen, below the prompt, or null when there is none.
+    /// </summary>
+    internal string? Footer { get; init; }
 
     /// <summary>
     ///  Gets what to type for what a machine starts with.
@@ -45,6 +51,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
             ("coco", StartKind.Disk) => ColorDisk(StartFile.Files(path)),
             ("trs80-model1" or "trs80-model3", StartKind.Tape) => Trs80Tape(machine, path),
             ("trs80-model100", StartKind.Tape) => Model100Tape(path),
+            ("msx", StartKind.Tape) => MsxTape(path),
             ("bbc", StartKind.Tape) => new("CHAIN\"\"", [new(">", "CHAIN\"\"\n")]),
             ("atari800", StartKind.Tape) when AtariTapeKind(path) == false =>
                 // The OS beeps for the recorder's PLAY to be pressed, and waits for RETURN.
@@ -96,6 +103,21 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
         MachineType => Basic("OK", "CLOADM", "EXEC"),
         _ => null,
     };
+
+    // BASIC keeps what the function keys type on the screen's last line, F1's color first.
+    private static LoadScript? MsxTape(string path)
+    {
+        if (StartFile.Extension(path) != "cas") { return null; }
+        LoadScript? script = MsxTapeFiles.First(File.ReadAllBytes(path)) switch
+        {
+            MsxTapeFile.Basic => Basic("Ok", "CLOAD", "RUN"),
+            MsxTapeFile.Memory => new("BLOAD\"CAS:\",R", [new("Ok", "BLOAD\"CAS:\",R\n")]),
+            MsxTapeFile.Text => new("RUN\"CAS:\"", [new("Ok", "RUN\"CAS:\"\n")]),
+            _ => null,
+        };
+
+        return script is null ? null : script with { Footer = "color " };
+    }
 
     // A disk with one BASIC program, or no BASIC and one in machine code, leaves no doubt which to run.
     private static LoadScript? ColorDisk(IReadOnlyList<MediaFile> files)

@@ -188,6 +188,9 @@ public class MsxMachineTests
         MsxTyping.Key('C').Should().Be(((MsxKey, MsxKey?))(MsxKey.C, MsxKey.Shift));
         MsxTyping.Key('!').Should().Be(((MsxKey, MsxKey?))(MsxKey.D1, MsxKey.Shift));
         MsxTyping.Key('9').Should().Be(((MsxKey, MsxKey?))(MsxKey.D9, null));
+        MsxTyping.Key(11).Should().Be(((MsxKey, MsxKey?))(MsxKey.Home, null));
+        MsxTyping.Key(18).Should().Be(((MsxKey, MsxKey?))(MsxKey.Insert, null));
+        MsxTyping.Key(24).Should().Be(((MsxKey, MsxKey?))(MsxKey.Select, null));
         MsxTyping.Key(1).Should().Be(((MsxKey, MsxKey?))(MsxKey.A, MsxKey.Control));
         MsxTyping.Key(3).Should().Be(((MsxKey, MsxKey?))(MsxKey.Stop, MsxKey.Control));
         MsxTyping.Key(0x80).Should().BeNull();

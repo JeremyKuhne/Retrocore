@@ -318,6 +318,13 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_colecoSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
+    // The MSX's video standard and sound.
+    private static readonly MachineChoice s_msxVideo = new("video", "Video",
+        [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
+
+    private static readonly MachineChoice s_msxSound = new("sound", "Sound",
+        [new("On", "speaker", "The AY-3-8910's three tones and noise, and the key click"), new("Off", "off")], "speaker");
+
     // The Adam's memory expander in the right expansion slot, and its sound.
     private static readonly MachineChoice s_adamExpander = new("memoryExpander", "Memory expander",
     [
@@ -1041,6 +1048,9 @@ internal static class MachineCatalog
             "The first of 1979: a 40-key keyboard, the TMS9918 and Equation Calculator in its menu",
             Options(("machine", "ti99-4a"), ("model", "99-4")),
             [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99ExtendedBasic, s_ti99Sound]),
+        new("msx", "Spectravideo SVI-728 (MSX)",
+            "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
+            Options(("machine", "msx")), [s_msxVideo, .. s_printing, s_msxSound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
@@ -1153,6 +1163,7 @@ internal static class MachineCatalog
         ["ti99-4a"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4qi"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["msx"] = new([], ["cas", "wav"], ["rom", "bin"], []),
     };
 
     private static readonly string[] s_hardDisks = ["hda", "chd"];
@@ -1172,6 +1183,7 @@ internal static class MachineCatalog
         ["mac512k"] = new() { ["512k"] = "" },
         ["ti99-4a"] = new() { ["99-4a"] = "" },
         ["atarist"] = new() { ["st"] = "" },
+        ["msx"] = new() { ["svi728"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["alto"] = new() { ["alto2"] = "" },
         ["trs80-model3"] = new()
@@ -1277,6 +1289,7 @@ internal static class MachineCatalog
                 "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
                 "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
+                "msx" => "Plugs it into the cartridge slot, where the BIOS starts it; up to 64 KB, without bank switching",
                 "ti99-4a" => "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB",
                 _ => "Plugs it into the cartridge slot",
             };

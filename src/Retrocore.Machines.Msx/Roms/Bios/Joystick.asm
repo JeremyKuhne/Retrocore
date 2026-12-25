@@ -252,7 +252,7 @@ CursorDirections:
 ;; Exchanges a byte with a touch pad's converter, bit by bit: the last conversion comes while the next is asked for.
 ;; In: C = the lines that choose the channel to convert
 ;; Out: L = the byte; H = the port as last read; carry = set if the pad isn't touched
-;; Keeps: C, DE
+;; Keeps: C, E
 .proc ReadPadByte
     CALL SelectPadChannel
     LD B,8

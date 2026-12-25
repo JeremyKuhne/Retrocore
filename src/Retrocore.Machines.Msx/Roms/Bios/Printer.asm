@@ -17,6 +17,7 @@
     POP AF
 .endproc
 
+; retrocore: ignore=keeps:A -- the AND A at the end leaves it as it is
 ;; Sends a character to the printer, with a pulse of its strobe.
 ;; In: A = the character
 ;; Out: carry = clear

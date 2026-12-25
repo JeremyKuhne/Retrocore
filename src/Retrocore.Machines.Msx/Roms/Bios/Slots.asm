@@ -188,6 +188,7 @@
     JR SelectSlot
 .endproc
 
+; retrocore: ignore=keeps:A -- the AND A at the end leaves it as it is
 ;; Works out the bits of <SlotSelect> for a slot in a page.
 ;; Interrupts are off when it returns.
 ;; In: A = the slot, as <ReadSlot> takes it; HL = an address in the page

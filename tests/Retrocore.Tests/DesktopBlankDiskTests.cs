@@ -65,6 +65,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("msx", "diskController true", null, "msx msx-360")]
     [DataRow("nms8250", null, null, "msx msx-360")]
     [DataRow("fsa1wx", null, null, "msx msx-360")]
+    [DataRow("fsa1st", null, null, "msx msx-360")]
     [DataRow("ibmpc", null, null, "msdos msdos-160 msdos-180 msdos-320")]
     [DataRow("ibmpcat", null, null, "msdos msdos-1200 msdos-160 msdos-180 msdos-320")]
     [DataRow("tandy1000", null, null, "msdos msdos-160 msdos-180 msdos-320")]
@@ -177,12 +178,12 @@ public sealed class DesktopBlankDiskTests
             MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
 
         configuration["roms"] = "sdk";
-        if (id is "msx" or "nms8250" or "fsa1wx" or "ibmpc" or "ibmpcat" or "tandy1000" or "tandy1000sx")
+        if (id is "msx" or "nms8250" or "fsa1wx" or "fsa1st" or "ibmpc" or "ibmpcat" or "tandy1000" or "tandy1000sx")
         {
             // The SDK can't build their ROMs, so stand-ins are their dumps.
             string folder = id switch
             {
-                "msx" or "nms8250" or "fsa1wx" => MsxDebugTargetTests.RomFolder(),
+                "msx" or "nms8250" or "fsa1wx" or "fsa1st" => MsxDebugTargetTests.RomFolder(),
                 "ibmpc" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
                 _ => Tandy1000DebugTargetTests.RomFolder()
             };
@@ -190,6 +191,7 @@ public sealed class DesktopBlankDiskTests
             if (id == "msx") { MsxDebugTargetTests.WriteDiskRom(folder); }
             if (id == "nms8250") { MsxDebugTargetTests.WriteNmsRoms(folder); }
             if (id == "fsa1wx") { MsxDebugTargetTests.WriteWxRoms(folder); }
+            if (id == "fsa1st") { MsxDebugTargetTests.WriteStRoms(folder); }
             string roms = Path.Join(s_root, Path.GetFileName(folder));
             Directory.Move(folder, roms);
             configuration.Remove("roms");

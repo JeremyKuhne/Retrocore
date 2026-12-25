@@ -16,7 +16,7 @@ public static class CartridgeSlotIds
     public const string Cartridge = "cartridge";
 
     /// <summary>
-    ///  The second slot of an MSX that has two, as the NMS 8250 and the FS-A1WX have.
+    ///  The second slot of an MSX that has two, as the MSX2 and later models have.
     /// </summary>
     public const string SecondCartridge = "cartridge2";
 

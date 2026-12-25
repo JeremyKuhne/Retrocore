@@ -62,6 +62,8 @@ public sealed class DesktopKeyShortcutsTests
     [DataRow(Key.F12, true, MsxTyping.RomanKanaKey)]
     [DataRow(Key.PageDown, false, MsxTyping.ExecuteKey)]
     [DataRow(Key.PageUp, false, MsxTyping.CancelKey)]
+    [DataRow(Key.Pause, false, MsxTyping.StopKey)]
+    [DataRow(Key.Pause, true, MsxTyping.PauseKey)]
     public void MsxKeysTypeTheirCodes(Key key, bool shift, int code) =>
         KeyMap.Code("msx", key, shift ? KeyModifiers.Shift : KeyModifiers.None).Should().Be(code);
 
@@ -103,6 +105,9 @@ public sealed class DesktopKeyShortcutsTests
     [DataRow("ti99-4a", "TI-99/4", "F9", "BACK")]
     [DataRow("msx", "NMS 8250", "F12", null)]
     [DataRow("msx", "FS-A1WX", "F12", "Kana, by the keys they are on")]
+    [DataRow("msx", "FS-A1WX", "Shift+Pause", null)]
+    [DataRow("msx", "FS-A1ST", "F12", "Kana, by the keys they are on")]
+    [DataRow("msx", "FS-A1ST", "Shift+Pause", "PAUSE, and again to go on")]
     public void ModelsListTheirOwnKeys(string machine, string? model, string keys, string? does) =>
         KeyShortcuts.For(machine, model).Where(key => key.Keys == keys).Select(key => key.Does).SingleOrDefault().Should().Be(does);
 }

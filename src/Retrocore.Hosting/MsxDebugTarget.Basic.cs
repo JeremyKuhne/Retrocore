@@ -9,7 +9,8 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Hosting;
 
 // MSX BASIC: the BASIC thread, for the BASIC 1.0 in the SVI-728's ROM, whose routines are found by address, so that a
-// dump needs no source. The NMS 8250's BASIC 2.1 has them, and the work area, at the same addresses. The variables are the MSX2 Technical Handbook's work area, from its appendix.
+// dump needs no source. BASIC 2.1, 3.0 and 4.0 have them, and the work area, at the same addresses. The variables are the
+// MSX2 Technical Handbook's work area, from its appendix.
 internal sealed partial class MsxDebugTarget
 {
     private const ushort StatementStart = 0x4601;
@@ -94,11 +95,11 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Disk BASIC takes longer, and asks for the date unless a clock has it. The FS-A1WX starts more slowly
-    ///   without its drive too.
+    ///   Disk BASIC takes longer, and asks for the date unless a clock has it. The Panasonics start more slowly
+    ///   without their drive too.
     ///  </para>
     /// </remarks>
-    public override double BasicBootSeconds => _machine.Bus.DiskInterface is null && _machine.Bus.Model != MsxModel.FsA1wx
+    public override double BasicBootSeconds => _machine.Bus.DiskInterface is null && _machine.Bus.Firmware is null
         ? 15
         : 40;
 

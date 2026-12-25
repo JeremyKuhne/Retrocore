@@ -138,14 +138,18 @@ public sealed class MsxMachine
     ///  program switch off.
     /// </summary>
     /// <param name="roms">Its ROMs, from <see cref="MsxRoms.CreateFsA1st"/>.</param>
-    /// <returns>The machine, with its disk interface.</returns>
+    /// <param name="hasDisks">
+    ///  Whether it has its disk interface, whose ROM takes some of BASIC's memory. The machine was never sold without.
+    /// </param>
+    /// <returns>The machine.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="roms"/> are another machine's.</exception>
-    public static MsxMachine CreateFsA1st(MsxRoms roms)
+    public static MsxMachine CreateFsA1st(MsxRoms roms, bool hasDisks = true)
     {
         ArgumentNullException.ThrowIfNull(roms);
         if (roms.DiskRom.IsEmpty) { throw new ArgumentException("An FS-A1ST needs its own ROMs.", nameof(roms)); }
-        return new(new MsxBus(MsxModel.FsA1st, roms, pal: false, new MsxTc8566DiskInterface(roms.DiskRom.Span)));
+        MsxTc8566DiskInterface? disks = hasDisks ? new(roms.DiskRom.Span) : null;
+        return new(new MsxBus(MsxModel.FsA1st, roms, pal: false, disks));
     }
 
     /// <summary>
@@ -327,9 +331,9 @@ public sealed class MsxMachine
         return new() { Stop = StepStop.BudgetExhausted, Cycles = cycles };
     }
 
-    int IKeyboard.MaximumCode => MsxTyping.CancelKey;
+    int IKeyboard.MaximumCode => MsxTyping.PauseKey;
 
-    bool IKeyboard.Type(int code) => Bus.Typing.Type(code);
+    bool IKeyboard.Type(int code) => Type(code);
 
     int? IKeyboard.Pending => Bus.Typing.Pending;
 
@@ -338,6 +342,15 @@ public sealed class MsxMachine
 
     /// <inheritdoc/>
     void IKeyMatrix.Release(int key) => Hold(key, down: false);
+
+    // The FS-A1ST's PAUSE isn't in the matrix: the system IC changes at once.
+    private bool Type(int code)
+    {
+        if (code != MsxTyping.PauseKey) { return Bus.Typing.Type(code); }
+        if (Bus.SystemIc is not { } system) { return false; }
+        system.IsPaused = !system.IsPaused;
+        return true;
+    }
 
     private bool Hold(int key, bool down)
     {
@@ -363,7 +376,7 @@ public sealed class MsxMachine
     MemoryKind IMachine.AreaKind(int area) => Kind((MsxMemoryArea)area);
 
     /// <inheritdoc/>
-    void IMachine.QueueKey(byte code) => Bus.Typing.Type(code);
+    void IMachine.QueueKey(byte code) => Type(code);
 
     /// <inheritdoc/>
     /// <remarks>

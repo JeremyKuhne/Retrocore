@@ -525,8 +525,11 @@ internal static class KeyMap
             if (control is not null) { return control; }
         }
 
-        // The FS-A1WX's kana key with SHIFT, which spells kana in letters.
+        // The Japanese keyboard's kana key with SHIFT, which spells kana in letters.
         if (machine == "msx" && key == Key.F12 && modifiers == KeyModifiers.Shift) { return 0x8E; }
+
+        // The FS-A1ST's PAUSE key.
+        if (machine == "msx" && key == Key.Pause && modifiers == KeyModifiers.Shift) { return 0x91; }
 
         return s_maps.TryGetValue(machine, out Dictionary<Key, int>? map) && map.TryGetValue(key, out int code) ? code : null;
     }

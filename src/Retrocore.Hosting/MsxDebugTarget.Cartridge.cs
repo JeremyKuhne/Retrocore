@@ -71,7 +71,7 @@ internal sealed partial class MsxDebugTarget
             || args.String("cartridge2Ram") is not null)
         {
             throw new ArgumentException(
-                $"The {ModelName} has one cartridge slot: cartridge2 is for models {NmsSetName} and {WxSetName}.");
+                $"The {ModelName} has one cartridge slot: cartridge2 is for models {NmsSetName}, {WxSetName} and {StSetName}.");
         }
     }
 

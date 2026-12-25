@@ -12,8 +12,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an MSX, the Spectravideo SVI-728, the Philips NMS 8250 or the Panasonic FS-A1WX: its Z80, the memory its slots
-///  show, its screen, cartridge, disks, cassette, joysticks and printer.
+///  Debugs an MSX, the Spectravideo SVI-728, the Philips NMS 8250 or the Panasonic FS-A1WX or FS-A1ST: its Z80, or the
+///  FS-A1ST's processor that runs, the memory its slots show, its screen, cartridge, disks, cassette, joysticks and
+///  printer.
 /// </summary>
 internal sealed partial class MsxDebugTarget
     : MachineDebugTarget<Z80Stepper<MsxDebugTarget.Core>>, IRecordingTarget, IControllerTarget
@@ -81,7 +82,7 @@ internal sealed partial class MsxDebugTarget
     public void ReadControllers() => _joysticks.ReadControllers();
 
     /// <inheritdoc/>
-    public override string ThreadName => "MSX Z80";
+    public override string ThreadName => _machine.Bus.SystemIc is null ? "MSX Z80" : "MSX Z80 and R800";
 
     /// <inheritdoc/>
     public override string Cpu => "Z80";
@@ -347,6 +348,7 @@ internal sealed partial class MsxDebugTarget
     {
         MsxModel.Nms8250 => "NMS 8250",
         MsxModel.FsA1wx => "FS-A1WX",
+        MsxModel.FsA1st => "FS-A1ST",
         _ => IsPal ? "SVI-728 (PAL)" : "SVI-728"
     };
 

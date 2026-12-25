@@ -326,7 +326,7 @@ public class FsA1wxMachineTests
         }
 
         machine.Bus.Typing.Type(MsxTyping.CancelKey + 1).Should().BeFalse();
-        ((IKeyboard)machine).MaximumCode.Should().Be(MsxTyping.CancelKey, "the debug host refuses codes above it");
+        ((IKeyboard)machine).MaximumCode.Should().Be(MsxTyping.PauseKey, "the debug host refuses codes above it");
         (JoystickPort(machine.Bus) & 0x40).Should().Be(0x40);
         (JoystickPort(older.Bus) & 0x40).Should().Be(0);
 

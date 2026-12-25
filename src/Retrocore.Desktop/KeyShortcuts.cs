@@ -23,6 +23,8 @@ internal static class KeyShortcuts
         new("Page Down, Page Up", "Execute, Cancel")
     ];
 
+    private static readonly KeyShortcut[] s_pause = [new("Shift+Pause", "PAUSE, and again to go on")];
+
     /// <summary>
     ///  Gets the keys that work with every machine.
     /// </summary>
@@ -192,7 +194,8 @@ internal static class KeyShortcuts
         [
             new("F1 to F10", "F1 to F10"),
             new("F11", "CAPS LOCK"),
-            .. model == "FS-A1WX" ? s_japanese : [],
+            .. model is "FS-A1WX" or "FS-A1ST" ? s_japanese : [],
+            .. model == "FS-A1ST" ? s_pause : [],
             new("Pause", "STOP"),
             new("Ctrl+C", "CTRL+STOP, which breaks a program"),
             new("Insert, Delete, Home", "INS, DEL, HOME"),

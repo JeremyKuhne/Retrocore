@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.Z80;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Msx;
 
@@ -12,10 +13,12 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
-        new("model", ModelName, "Z80A at 3.58 MHz", _machine.Bus.Model switch
+        new("model", ModelName, ProcessorText(), _machine.Bus.Model switch
         {
             MsxModel.Nms8250 => "Philips's NMS 8250 (1986), a PAL MSX2.",
             MsxModel.FsA1wx => "Panasonic's FS-A1WX (1988), an NTSC MSX2+ for Japan.",
+            MsxModel.FsA1st => "Panasonic's FS-A1ST (1990), an NTSC MSX turbo R for Japan. Its BIOS's CHGCPU changes between "
+                + "its processors; the one that runs is shown.",
             _ => "Spectravideo's SVI-728 (1984), an MSX."
         }),
         RomRow(),
@@ -34,24 +37,20 @@ internal sealed partial class MsxDebugTarget
                     + "DMK, HFE or flux captures), with MAME's fscf351 ROM in romDirectory or its fscf351 folder. The "
                     + "machine starts the MSX-DOS disk in drive A, or else Disk BASIC.",
             [.. _machine.Bus.DiskInterface?.Drives.Select(drive => drive.Id) ?? []]),
-        new(
-            "cassette",
-            "Cassette",
-            Path.GetFileName(_machine.Bus.CassetteDrive.Media?.Label) ?? "empty",
-            "A .cas tape or a .wav recording. BASIC loads a program with CLOAD, RUN\"CAS:\" or BLOAD\"CAS:\",R.",
-            [_machine.Bus.CassetteDrive.Id]),
+        .. CassetteRows(),
         LaunchPrinter.Row(_machine.Bus.PrinterPort, "the printer port"),
         new("video", "Video", _machine.Bus.Model switch
         {
             MsxModel.Nms8250 => "V9938",
-            MsxModel.FsA1wx => "V9958",
+            MsxModel.FsA1wx or MsxModel.FsA1st => "V9958",
             _ => IsPal ? "TMS9929A" : "TMS9918A"
-        }, "Its interrupt is the Z80's INT."),
+        }, _machine.Bus.SystemIc is null ? "Its interrupt is the Z80's INT." : "Its interrupt is both processors' INT."),
         new(
             "sound",
             "Sound",
-            SoundMode == "off" ? "off" : HasMusic ? "AY-3-8910 and YM2413" : "AY-3-8910",
+            SoundMode == "off" ? "off" : SoundChips(),
             (HasMusic ? "Three tones and noise, nine FM channels, " : "Three tones and noise, ")
+                + (_machine.Bus.SystemIc is null ? "" : "PCM recordings, ")
                 + "the key click and a cartridge's SCC; the launch's sound option: speaker or off."),
         .. BatteryRows(),
         .. ProgramSwitchRows(),
@@ -62,6 +61,28 @@ internal sealed partial class MsxDebugTarget
             "The first game controller is joystick 1 and the second joystick 2, unless the launch's controllers "
                 + "option is false. The display's keys can move them too.")
     ];
+
+    private string ProcessorText() => _machine.Bus.SystemIc is not { } system
+        ? "Z80A at 3.58 MHz"
+        : _machine.Processor.Model == Z80Model.Z80
+            ? "Z80A at 3.58 MHz"
+            : system.IsRomInRam ? "R800 at 7.16 MHz, the ROMs in RAM" : "R800 at 7.16 MHz";
+
+    private string SoundChips() => !HasMusic
+        ? "AY-3-8910"
+        : _machine.Bus.SystemIc is null ? "AY-3-8910 and YM2413" : "AY-3-8910, YM2413 and PCM";
+
+    private IEnumerable<HardwareRow> CassetteRows() => !_machine.Bus.HasCassette
+        ? []
+        :
+        [
+            new(
+                "cassette",
+                "Cassette",
+                Path.GetFileName(_machine.Bus.CassetteDrive.Media?.Label) ?? "empty",
+                "A .cas tape or a .wav recording. BASIC loads a program with CLOAD, RUN\"CAS:\" or BLOAD\"CAS:\",R.",
+                [_machine.Bus.CassetteDrive.Id])
+        ];
 
     private bool HasMusic => _machine.Bus.Audio.Music is not null;
 
@@ -79,6 +100,12 @@ internal sealed partial class MsxDebugTarget
             "64 KB of RAM, 128 KB of video RAM",
             "Slot 3-0, four 16K segments; BASIC uses the two at $8000 and $C000. Each page shows segment "
                 + $"{SegmentsText()}."),
+        MsxModel.FsA1st => new(
+            "memory",
+            "Memory",
+            "256 KB of RAM, 128 KB of video RAM",
+            "Slot 3-0, sixteen 16K segments; BASIC uses the two at $8000 and $C000, and in the R800's RAM mode the last four "
+                + $"have copies of the ROMs. Each page shows segment {SegmentsText()}."),
         _ => new("memory", "Memory", "64 KB of RAM, 16 KB of video RAM", "Slot 1; BASIC uses the half from $8000.")
     };
 
@@ -96,6 +123,13 @@ internal sealed partial class MsxDebugTarget
             "BIOS and MSX BASIC 3.0 (48K), Kanji, FM music and 2 MB of programs",
             "MAME's fsa1wx set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. BASIC is in "
                 + "slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1 and the programs in 3-3."),
+        MsxModel.FsA1st => new(
+            "rom",
+            "ROM",
+            "BIOS and MSX BASIC 4.0 (48K), MSX-DOS2, Kanji, FM music and programs",
+            "MAME's fsa1st set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. BASIC is in "
+                + "slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1, MSX-DOS2's in 3-2 and the programs in "
+                + "3-3."),
         _ => new(
             "rom",
             "ROM",
@@ -118,17 +152,19 @@ internal sealed partial class MsxDebugTarget
                     + (_machine.Bus.Firmware is null ? "." : ", and with it the 16K of RAM that the built-in programs use."))
         ];
 
-    private IEnumerable<HardwareRow> ProgramSwitchRows() => _machine.Bus.PanasonicPorts is not { } ports
+    private IEnumerable<HardwareRow> ProgramSwitchRows() => ProgramSwitch is not { } isOn
         ? []
         :
         [
             new(
                 "programSwitch",
                 "Program switch",
-                ports.ProgramSwitch ? "on" : "off",
+                isOn ? "on" : "off",
                 "The launch's programSwitch option: the switch on the front. The machine starts Panasonic's built-in "
                     + "programs with it on, and MSX BASIC or a disk with it off.")
         ];
+
+    private bool? ProgramSwitch => _machine.Bus.PanasonicPorts?.ProgramSwitch ?? _machine.Bus.SystemIc?.ProgramSwitch;
 
     // The RAM's segment at $0000, $4000, $8000 and $C000.
     private string SegmentsText() => string.Join(

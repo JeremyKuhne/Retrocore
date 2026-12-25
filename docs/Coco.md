@@ -245,12 +245,12 @@ The references, downloaded on 2026-12-05 and not committed:
 The disk controller cartridge (`CocoDiskController`) holds Disk Extended Color BASIC 1.0 or 1.1 in its ROM, a WD1793 and
 four drives. `$FF40` selects the drive, side, motor and density, and lets the WD1793's INTRQ drive NMI and its DRQ
 release HALT, which Disk BASIC uses to move each sector's bytes. Disks are JVC images (`.dsk`, `.jvc`): 35 tracks of 18
-256-byte sectors, with an optional header for other geometries; the Dragon's `.vdk` images; or DMK images (`.dmk`, or a
-`.dsk` whose DMK header gives its length); or [flux captures](DiskImages.md#flux-captures), which are only read. A
-headerless image of an OS-9 disk has the two sides its identification sector gives ([OS-9](#os-9)). A changed disk saves
-to its image, keeping a JVC's header, or as `.dsk`, `.vdk`, `.jvc` or `.dmk`
-([Devices.md](Devices.md#the-debug-protocol)). The implementation is shared with the TRS-80's code, but the CoCo always
-uses the 179x command model, not the Model I's single-density FD1771.
+256-byte sectors, with an optional header for other geometries; the Dragon's `.vdk` images;
+[HFE](DiskImages.md#hfe-images) images; or DMK images (`.dmk`, or a `.dsk` whose DMK header gives its length); or [flux
+captures](DiskImages.md#flux-captures), which are only read. A headerless image of an OS-9 disk has the two sides its
+identification sector gives ([OS-9](#os-9)). A changed disk saves to its image, keeping a JVC's header, or as `.dsk`,
+`.vdk`, `.jvc`, `.dmk` or `.hfe` ([Devices.md](Devices.md#the-debug-protocol)). The implementation is shared with the
+TRS-80's code, but the CoCo always uses the 179x command model, not the Model I's single-density FD1771.
 
 The [26-3022 service manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Color%20Computer%20Disk%20Interface%20Service%20Manual%20(Cat.%2026-3022)%20(Tandy).pdf)
 specifies a WD1793 clocked at 1 MHz. Control bit 5 selects FM when clear and MFM when set (the chip's DDEN input
@@ -497,7 +497,7 @@ The options are:
 - `cartridge` and `autostart`: a `.ccc` or `.rom` ROM pack image; Start Machine offers both, and `autostart` defaults
   to true. It is fitted at launch; live hot-swap is not implemented here;
 - `diskController` (on by default when a non-null disk path is given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
-  dumps, built from the source) and `disks`, JVC, VDK or DMK images or flux captures for drives 0-3;
+  dumps, built from the source) and `disks`, JVC, VDK, DMK or HFE images or flux captures for drives 0-3;
 - `multiPak`: the [Multi-Pak](#the-cartridge-port-and-the-multi-pak), `{ "slots": [...], "switch": 1-4 }`, in place of
   `cartridge`, `diskController` and `rs232Pak`. Each of `slots`, slot 1 (the front) to 4, is `null` (empty),
   `"diskController"`, `"rs232Pak"`, or a ROM pack: its path, or `{ "path": ..., "autostart": false }` (`autostart` is

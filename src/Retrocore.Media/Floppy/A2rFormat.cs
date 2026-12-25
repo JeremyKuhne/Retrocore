@@ -38,7 +38,7 @@ public static class A2rFormat
     public static (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks) Decode(ReadOnlySpan<byte> image)
     {
         A2rImage a2r = A2rImage.Read(image);
-        (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks) = FluxDisk.Decode(
+        (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks, _) = FluxDisk.Decode(
             a2r.Captures
                 .Where(capture => !a2r.QuarterTracks || capture.Location % 4 == 0)
                 .Select(capture => Capture(a2r, capture)),

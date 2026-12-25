@@ -228,7 +228,7 @@ internal static class StartFile
             "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => "apple2-iie-enhanced",
             "HFS" when Is720KOrMore(image) => "macsefdhd",
             "MFS" or "HFS" => "macplus",
-            "FAT12" when extension is "dmk" or "imd" => "atarist",
+            "FAT12" when extension is "dmk" or "imd" or "hfe" => "atarist",
             "RS-DOS" => "coco2",
 
             // Level Two needs a Color Computer 3, which runs Level One too.

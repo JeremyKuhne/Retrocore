@@ -22,9 +22,9 @@ internal static class FloppyMedia
     /// <param name="drive">The drive.</param>
     /// <param name="path">The image's path.</param>
     /// <param name="family">
-    ///  Whose drive it is. Each reads the flux formats (<see cref="FluxImage"/>); a TRS-80's also reads JV1, JV3, DMK, IMD and Teledisk, a Color Computer's or a Dragon's JVC,
-    ///  VDK and DMK, a Kaypro's and an Adam's raw images, IMD and DMK, a TI-99/4A's sector dumps and DMK, and an Atari
-    ///  ST's ST, MSA, STX, IPF, IMD and DMK.
+    ///  Whose drive it is. Each reads HFE and the flux formats (<see cref="FluxImage"/>); a TRS-80's also reads JV1, JV3,
+    ///  DMK, IMD and Teledisk, a Color Computer's or a Dragon's JVC, VDK and DMK, a Kaypro's and an Adam's raw images, IMD
+    ///  and DMK, a TI-99/4A's sector dumps and DMK, and an Atari ST's ST, MSA, STX, IPF, IMD and DMK.
     /// </param>
     internal static void Insert(FloppyDrive drive, string path, FloppyFamily family)
     {

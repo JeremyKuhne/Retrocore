@@ -33,7 +33,7 @@ internal sealed record FormatTarget(
     private static readonly string[] s_containers =
     [
         "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MOOF", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "SCP", "STX", "IPF",
-        NibImage.Name, NibFormat.Name, NbzFormat.Name, KryoFluxImage.Name, ChdImage.Name, MediaRecognizer.ProFile, MediaRecognizer.ProFileDiskCopy
+        NibImage.Name, NibFormat.Name, NbzFormat.Name, KryoFluxImage.Name, ChdImage.Name, HfeFormat.Name, MediaRecognizer.ProFile, MediaRecognizer.ProFileDiskCopy
     ];
 
     /// <summary>
@@ -73,6 +73,7 @@ internal sealed record FormatTarget(
         ".jv3" => "JV3",
         ".imd" => "IMD",
         ".vdk" => VdkFormat.Name,
+        ".hfe" => HfeFormat.Name,
         ".2mg" => "2MG",
         ".woz" => "WOZ",
         ".moof" => "MOOF",

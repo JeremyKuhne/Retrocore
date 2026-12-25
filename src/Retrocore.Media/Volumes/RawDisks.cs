@@ -91,7 +91,7 @@ internal static class RawDisks
 
             case AdfsVolumes.HardDisk:
                 return Blocks(format, image, changed => changed, AdfsDiskFormat.SectorSize);
-            case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name:
+            case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name or HfeFormat.Name:
                 FloppyDisk disk = FloppyChanges.Read(image, format);
                 return Floppy(format, disk, change => FloppyChanges.Make(image, format, change, mends: true));
             case "TD0":

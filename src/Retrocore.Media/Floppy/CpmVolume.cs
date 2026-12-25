@@ -67,7 +67,7 @@ public sealed class CpmVolume
         }
 
         CpmVolume volume;
-        bool raw = kind is not (".jv1" or ".jv3" or ".dmk" or ".imd" or ".td0" or ".a2r" or ".scp") && !KryoFluxImage.IsKryoFlux(bytes);
+        bool raw = kind is not (".jv1" or ".jv3" or ".dmk" or ".imd" or ".td0" or ".a2r" or ".scp" or ".hfe") && !KryoFluxImage.IsKryoFlux(bytes);
         if (raw && bytes.Length == CpmSectorOrder.SoftCardBytes)
         {
             volume = new("SoftCard", CpmSectorOrder.SoftCard(bytes), CpmGeometry.SoftCard, records =>
@@ -185,7 +185,8 @@ public sealed class CpmVolume
                 {
                     "JV3" => Jv3Format.Patch(changed, image),
                     "DMK" => DmkFormat.Patch(changed, image),
-                    _ => throw new NotSupportedException($"A Model 4 CP/M disk is changed in a JV3 or DMK image, not {format}.")
+                    HfeFormat.Name => HfeFormat.Patch(changed, image),
+                    _ => throw new NotSupportedException($"A Model 4 CP/M disk is changed in a JV3, DMK or HFE image, not {format}.")
                 };
             });
         }

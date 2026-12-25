@@ -64,7 +64,9 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             "vic20" or "c64" => ["commodore"],
             "c128" => ["commodore-1571", "commodore", "cpm-c128-ds", "cpm-c128", "cpm-c128-1581"],
             "adam" => ["adam", "cpm-adam"],
-            "altair" => info.FloppySize == FloppySize.Inch525 ? [] : ["cpm-altair"],
+            // North Star's drives take only .nsi images, which none of these are saved as.
+            "altair" when info.Formats.Contains("nsi") => [],
+            "altair" => info.FloppySize == FloppySize.Inch525 ? ["cpm-altair-minidisk"] : ["cpm-altair"],
             "imsai" => ["cpm-8inch"],
             "trs80-model2" => ["trsdos-model2", "trsdos-model2-12", "cpm-8inch"],
             "kaypro2" => [info.Sides == 2 ? "cpm-kaypro4" : "cpm-kaypro2"],

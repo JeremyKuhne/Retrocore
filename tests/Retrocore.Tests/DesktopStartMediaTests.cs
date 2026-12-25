@@ -478,7 +478,7 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("Altair", northStar, altairDisk, "northStar").Should().BeNull();
         JsonObject eightInch = MachineCatalog.Configuration(Machine("altair"), StartKind.Disk, "/disks/cpm.dsk");
         MachineCatalog.Value(altairDisk, eightInch).Should().Be(expected: true);
-        MachineCatalog.Refusal("Altair", eightInch, altairDisk, "northStar").Should().Contain("keeps the 88-DCDD");
+        MachineCatalog.Refusal("Altair", eightInch, altairDisk, "northStar").Should().Contain("a disk of MITS's");
 
         // A Dragon's DOS brings its controller too, which false still takes out; a cartridge has the one port.
         JsonObject dragon = MachineCatalog.Configuration(Machine("dragon64"));

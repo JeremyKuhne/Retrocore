@@ -2,23 +2,22 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Media.Altair;
-
 namespace Retrocore.Machines.Altair;
 
 /// <summary>
-///  A Pertec FD-400 8-inch drive on the 88-DCDD: the track its head is on, and the disk in it.
+///  A drive on one of MITS's floppy controllers, an 8-inch Pertec FD-400 on the 88-DCDD or a 5.25-inch one on the 88-MDS:
+///  the track its head is on, and the disk in it.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The controller keeps the step, settle and head load times (<see cref="AltairDiskController"/>). The drive's track 0
-///   line reaches the status straight from its sensor; the head is taken to arrive, and the line to change, when the
-///   controller's first hold-off after a step, <see cref="AltairDiskTiming.StepCycles"/>, ends.
+///   The controller keeps the step, settle and head load times (<see cref="AltairFloppyController"/>). The drive's track 0
+///   line reaches the status straight from its sensor, some time after a step: on the 88-DCDD, the head is taken to
+///   arrive, and the line to change, when the controller's first hold-off after a step ends.
 ///  </para>
 /// </remarks>
 public sealed partial class AltairDiskDrive
 {
-    private readonly AltairDiskController _controller;
+    private readonly AltairFloppyController _controller;
     private ulong _arrivesAt;
     private bool _trackZeroBefore;
 
@@ -26,8 +25,8 @@ public sealed partial class AltairDiskDrive
     ///  Builds a drive.
     /// </summary>
     /// <param name="controller">The controller it is on.</param>
-    /// <param name="number">Its number, 0-15.</param>
-    internal AltairDiskDrive(AltairDiskController controller, int number)
+    /// <param name="number">Its number, from 0.</param>
+    internal AltairDiskDrive(AltairFloppyController controller, int number)
     {
         _controller = controller;
         Number = number;
@@ -40,7 +39,7 @@ public sealed partial class AltairDiskDrive
     public int Number { get; }
 
     /// <summary>
-    ///  Gets the track the head is on, 0-76.
+    ///  Gets the track the head is on, from 0.
     /// </summary>
     public int Track { get; private set; }
 
@@ -57,17 +56,18 @@ public sealed partial class AltairDiskDrive
     internal bool AtTrackZero(ulong cycle) => cycle < _arrivesAt ? _trackZeroBefore : Track == 0;
 
     /// <summary>
-    ///  Steps the head a track, as far as track 0 and track 76.
+    ///  Steps the head a track, as far as track 0 and the disk's last.
     /// </summary>
     /// <param name="cycle">The cycle count now.</param>
     /// <param name="inward">Whether to step in, toward the higher tracks.</param>
+    /// <param name="arrival">The cycles until the head arrives.</param>
     /// <returns>True when the head moved to another track.</returns>
-    internal bool Step(ulong cycle, bool inward)
+    internal bool Step(ulong cycle, bool inward, int arrival)
     {
         _trackZeroBefore = AtTrackZero(cycle);
-        _arrivesAt = cycle + AltairDiskTiming.StepCycles;
+        _arrivesAt = cycle + (ulong)arrival;
         int track = Track;
-        Track = Math.Clamp(track + (inward ? 1 : -1), 0, AltairDisk.Tracks - 1);
+        Track = Math.Clamp(track + (inward ? 1 : -1), 0, _controller.Layout.Tracks - 1);
         return Track != track;
     }
 }

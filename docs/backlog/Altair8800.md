@@ -8,7 +8,6 @@ Status: **built.** The machine, its front panel, its debugger, BASIC, tapes and 
 - **CP/M's sources**, the BIOS and boot sector, as SDK sources or documented disassemblies. The BIOS and boot sources of
   CP/M 2.2b and Burcon's CP/M (`BIOS.ASM`, `BOOT.ASM`) were downloaded with the images. Burcon's are Mike Douglas's
   disassemblies of a memory dump, not Burcon's own source.
-- **The 88-MDS Minidisk** (5.25-inch, 16 sectors of 137 bytes on 35 tracks), and the HDBL, MDBL and DBL 3.3 PROMs.
 
 ## Known gaps
 

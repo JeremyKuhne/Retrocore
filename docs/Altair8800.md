@@ -2,10 +2,10 @@
 
 Retrocore's Altair 8800 is [`AltairMachine`](../src/Retrocore.Machines.Altair/AltairMachine.cs): a state-exact 8080,
 RAM, the 88-2SIO serial board or the original 88-SIO with a terminal, the 88-ACR cassette interface, the 88-DCDD
-floppy controller with 8-inch drives, the 88-C700 printer interface, MITS's boot PROMs, and the front panel's
-switches. North Star's 5.25-inch disk controller goes in a slot in place of the 88-DCDD. It runs Altair BASIC, Disk
-BASIC, Altair DOS, North Star DOS and CP/M 2.2 from images you supply. This guide covers what it emulates and how to
-debug on it.
+floppy controller with 8-inch drives or the 88-MDS with Minidisk drives, the 88-C700 printer interface, MITS's boot
+PROMs, and the front panel's switches. North Star's 5.25-inch disk controller goes in a slot in place of MITS's. It runs
+Altair BASIC, Disk BASIC, Minidisk BASIC, Altair DOS, North Star DOS and CP/M 2.2 from images you supply. This guide
+covers what it emulates and how to debug on it.
 [The backlog](backlog/Altair8800.md) has what comes next, CP/M's sources first.
 
 ## The machine
@@ -18,9 +18,11 @@ debug on it.
 | 88-C700 | Ports `$02`-`$03` | The interface of MITS's C700 printer, for any parallel [printer](Printers.md) (`LinePrinter`, off by default). |
 | 88-ACR | Ports `$06`-`$07` | An 88-SIO at 300 baud with a cassette recorder (`CassetteInterface`, on by default). |
 | 88-DCDD | Ports `$08`-`$0A` | The floppy controller and its Pertec FD-400 8-inch drives (`DiskDrives`, 0 to 16; none by default). |
+| 88-MDS | Ports `$08`-`$0A` | The Minidisk controller and its 5.25-inch drives, 0 to 4, in the 88-DCDD's place (`Minidisk`). |
 | North Star MDS-A | `$E800`-`$EBFF` | North Star's single-density floppy controller and its three 5.25-inch drives, with its boot PROM at `$E900`, when it is in the slot. |
-| DBL PROM | `$FF00`-`$FFFF` | MITS's disk boot loader 4.1, from its dump or its SDK source, when fitted (`AltairRoms`). |
+| DBL, MDBL or DBL 3.3 PROM | `$FF00`-`$FFFF` | MITS's disk boot loader 4.1, its Minidisk boot loader, or its early disk boot loader, from its dump or its SDK source, when fitted (`AltairRoms`). |
 | MBL PROM | `$FE00`-`$FEFF` | MITS's multi-boot loader, which loads tapes, from its dump or its SDK source, when fitted. |
+| HDBL PROMs | `$FC00`-`$FDFF` | The Turnkey Module's hard disk loader and monitor, from their dump or their SDK source, when fitted. |
 | Sense switches | Port `$FF` | The front panel's high 8 switches (`HighSwitches`). |
 
 Every other port reads `$FF` and ignores writes.
@@ -115,15 +117,31 @@ Timing paper agrees on the byte timing that MITS's read loops rely on:
   sector's start, whether or not the head is loaded, until the 8080 acknowledges an interrupt. A jumper takes the
   request to the bus's INT line or to the vectored line VI7; here it is on INT.
 
-**Disk images** ([`AltairDisk`](../src/Retrocore.Media/Altair/AltairDisk.cs)) are SIMH's `.dsk` files: the
-sectors in order, track by track, 337,568 bytes. Many archive images have 96 more bytes, which are kept, so an image
-saves back byte for byte.
+**88-MDS.** MITS's Minidisk controller
+([`AltairMinidiskController`](../src/Retrocore.Machines.Altair/AltairMinidiskController.cs)) drives up to four 5.25-inch
+drives of hard-sectored disks: 35 tracks of 16 sectors of 137 bytes. It follows MITS's *88-MDS Minidisk* manual (July
+1977) and its schematics. It has the 88-DCDD's ports and most of its bits, so the two can't be in one machine, and
+differs in these ways:
 
-CP/M lays its records out on them this way, worked out from the "MITS Tapes" disk, where every record of its twelve
-tapes passes its checksum. Two system tracks come first, then 2 KB blocks, 16 records to a block and two blocks a track.
-Tracks 0-5 have the 128 data bytes at offset 3 of each sector, and tracks 6-76 at offset 7. A track's logical record r
-is in the sector numbered h, where k = r mod 16 and h = 8(k mod 4) + 2(k div 4), plus 1 for r of 16 or more. On tracks
-0-5 that is image sector h; from track 6 it is image sector 17h mod 32, as the sector headers' numbers show.
+- **The drives turn only while one is enabled.** Enabling a drive starts its motor and loads its head, and a second
+  later the status shows the head settled and the sectors go by, one every 12.5 ms. The manual doesn't say what a disk
+  gives before then; here it gives nothing. Enabling another drive turns the first off.
+- **The disable timer** turns the drive off when 512 sectors, 6.4 seconds, pass with no step. Command bit 2, the
+  88-DCDD's head load, restarts it, so software that keeps reading sends it.
+- **Bytes take 64 µs**, twice the 88-DCDD's time. A sector's first is ready 1.152 ms into it, and a write's first ENWD
+  comes 1 ms into it at the earliest.
+- **A step** holds off further steps, and the head's status, for 50 ms.
+- **Command bits 3 and 6**, the 88-DCDD's head unload and head current, do nothing.
+
+**Disk images** ([`AltairDisk`](../src/Retrocore.Media/Altair/AltairDisk.cs)) are SIMH's `.dsk` files: the
+sectors in order, track by track, 337,568 bytes, or 76,720 for a Minidisk. Many archive images have 96 more bytes, or a
+Minidisk's 80, which are kept, so an image saves back byte for byte. A controller's drives take only its own disks.
+
+CP/M lays its records out on 8-inch disks this way, worked out from the "MITS Tapes" disk, where every record of its
+twelve tapes passes its checksum. Two system tracks come first, then 2 KB blocks, 16 records to a block and two blocks a
+track. Tracks 0-5 have the 128 data bytes at offset 3 of each sector, and tracks 6-76 at offset 7. A track's logical
+record r is in the sector numbered h, where k = r mod 16 and h = 8(k mod 4) + 2(k div 4), plus 1 for r of 16 or more. On
+tracks 0-5 that is image sector h; from track 6 it is image sector 17h mod 32, as the sector headers' numbers show.
 
 **North Star MDS-A.** Many S-100 machines had North Star's Micro Disk System rather than their maker's drives. Its
 controller ([`NorthStarController`](../src/Retrocore.Machines.S100/NorthStarController.cs)) is a card that is not the
@@ -164,12 +182,24 @@ itself to `$2C00`, waits for drive 0, steps out to track 0, reads the disk from 
 bytes as its sectors say, and runs it. The names of Martin Eberhard's disassembly of it, and of Geoff Harrison's of
 MBL, are its and MBL's historical names ([conversion log](conversions/AltairProms.md)).
 [`Mbl.asm`](../src/Retrocore.Machines.Altair/Roms/Mbl.asm) is the multi-boot loader, which loads a MITS tape from the
-device that sense switches A11-A8 name, skipping its leader and checksum loader. Both are documented sources that
-assemble byte-identically to the PROMs.
+device that sense switches A11-A8 name, skipping its leader and checksum loader. The others are:
 
-**Interrupts.** The serial boards' interrupt requests drive the 8080's INT line: on the 88-2SIO, a full receiver
-with control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO, 88-ACR and 88-C700, as their
-control bits enable. So does the 88-DCDD's, at each sector's start. The Altair has no vectored interrupt board here, so
+- [`Mdbl.asm`](../src/Retrocore.Machines.Altair/Roms/Mdbl.asm), the Minidisk boot loader, which is DBL changed for the
+  88-MDS and runs at `$4C00`.
+- [`Dbl33.asm`](../src/Retrocore.Machines.Altair/Roms/Dbl33.asm), an early DBL, taken to be version 3.3. It doesn't wait
+  for a disk, so put one in drive 0 before starting it. It also has a loader for MITS's version 3.2 cassettes, at
+  `$FF13`.
+- [`Hdbl.asm`](../src/Retrocore.Machines.Altair/Roms/Hdbl.asm), the two PROMs of MITS's Turnkey Module for its 88-HDSK
+  hard disk: the disk's loader at `$FC00`, and at `$FD00` a monitor in hexadecimal for a terminal on the 88-2SIO. After
+  the monitor's period, `M` and an address of four digits show memory from there, taking a new byte or a space for each;
+  `J` and an address run a program. Retrocore has no 88-HDSK, so `L`, which boots it, shows
+  `LOAD ERROR:7F`.
+
+All are documented sources that assemble byte-identically to the PROMs.
+
+**Interrupts.** The serial boards' interrupt requests drive the 8080's INT line: on the 88-2SIO, a full receiver with
+control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO, 88-ACR and 88-C700, as their control
+bits enable. So does the disk controller's, at each sector's start. The Altair has no vectored interrupt board here, so
 the acknowledge reads the floating bus's `$FF`, `RST 7`, and the handler is at `$0038`.
 
 **Terminal.** An 80-by-24 glass teletype with the Lear Siegler ADM-3A's controls, the most common terminal on
@@ -190,9 +220,9 @@ debugger's run, stop, step and RESET stand apart from the panel's. PROTECT is no
 nothing, and the CPU runs at power-on, though a real panel's flip-flop comes up either way. RESET leaves a stopped CPU
 stopped, and CLR resets the interface boards alone. Of those here only the 88-2SIO takes either line.
 
-The panel is shown as [the IMSAI's](Imsai8080.md#the-front-panel) is, in VS Code and in Retrocore Desktop, with the layout
-that the drawing on the *Altair 8800 Assembly Manual*'s cover and its Display/Control Board give. Its WO light is the
-status byte's bit, which is on in every cycle but a write or an output.
+The panel is shown as [the IMSAI's](Imsai8080.md#the-front-panel) is, in VS Code and in Retrocore Desktop, with the
+layout that the drawing on the *Altair 8800 Assembly Manual*'s cover and its Display/Control Board give. Its WO light is
+the status byte's bit, which is on in every cycle but a write or an output.
 
 ## Altair BASIC
 
@@ -284,8 +314,8 @@ image, so patches that move nothing do no harm. Any other release runs with no B
 
 ### From MITS's tapes
 
-MITS sold BASIC on cassette and paper tape. A launch with only a tape, without a program or the disk controller, loads it with MITS's MBL PROM, which it fits and
-starts at:
+MITS sold BASIC on cassette and paper tape. A launch with only a tape, without a program or the disk controller, loads
+it with MITS's MBL PROM, which it fits and starts at:
 
 ```json
 {
@@ -299,15 +329,15 @@ starts at:
 ```
 
 The launch sets the switches as MBL's manual gives them for a tape in the 88-ACR (A9 and A8 up) and for the terminal's
-board, unless it gives `switches`. BASIC 4.0 and later find the terminal on either board. BASIC 3.2 reads the switches its
-own way, so give it `"console": "sio"`: with the 88-2SIO, it needs A11 up, which MBL reads as part of the device's
-number, so an operator changed the switches once the tape had loaded. The launch tells such a tape by its
-leader's `$AE` bytes, where BASIC 4.0's are `$C2`, and leaves A13 down for it.
+board, unless it gives `switches`. BASIC 4.0 and later find the terminal on either board. BASIC 3.2 reads the switches
+its own way, so give it `"console": "sio"`: with the 88-2SIO, it needs A11 up, which MBL reads as part of the device's
+number, so an operator changed the switches once the tape had loaded. The launch tells such a tape by its leader's `$AE`
+bytes, where BASIC 4.0's are `$C2`, and leaves A13 down for it.
 
 To load a tape that goes in later, start at MBL with `"startProm": "mbl"`; it waits for the tape. If MBL finds an error,
 it lights INTE and fills the terminal with its code: `C` for a bad checksum, `I` for a device number it does not have,
-`M` for bad memory, and `O` for a load over its own reading routine. In Retrocore Desktop, **Starts at** in the machine's
-settings chooses the PROM, and a new Altair can start with a tape.
+`M` for bad memory, and `O` for a load over its own reading routine. In Retrocore Desktop, **Starts at** in the
+machine's settings chooses the PROM, and a new Altair can start with a tape.
 
 ### With a bootstrap
 
@@ -368,9 +398,9 @@ the 4.x loaders take device 3, the 88-ACR, in A11-A8. With the terminal's switch
 
 A tape plays at 30 bytes a second, so 4K BASIC takes two and a half minutes and Extended BASIC nine; with
 `fastCassette`, on by default, the machine runs as fast as it can meanwhile. Extended BASIC 4.1 also asks
-`LINEPRINTER?`, where `C` is the C700 ([Printing](#printing)) and does no harm without one. The example gives 4K BASIC 3.2 32 KB, since
-its memory test runs past the top of 64 KB (below). The tapes come from altairclone.com's "MITS
-Tapes" CP/M disk; the `.TAP` files on it are the tapes' bytes.
+`LINEPRINTER?`, where `C` is the C700 ([Printing](#printing)) and does no harm without one. The example gives 4K BASIC
+3.2 32 KB, since its memory test runs past the top of 64 KB (below). The tapes come from altairclone.com's "MITS Tapes"
+CP/M disk; the `.TAP` files on it are the tapes' bytes.
 
 Things to know:
 
@@ -410,35 +440,51 @@ These 8-inch images, from deramp.com's Altair software archive, boot this way:
 | MITS Disk BASIC 4.0, 4.1, 5.0, 300-5-C and 300-5-F | Asks its start-up questions, then `OK`. |
 | Altair DOS 1.0, and the same with Fortran | Asks its start-up questions, then `.`. |
 
+A Minidisk boots the same way. When the first of the `disks` is one, by its image's size, the launch fits the 88-MDS and
+MDBL instead, so all the disks must be Minidisks. These, from the same archive, boot:
+
+| Minidisk | What it does |
+| --- | --- |
+| Mike Douglas's CP/M 2.2b, 56K | Boots to `A>`. |
+| MITS Minidisk BASIC 300-5-E and 300-5-F | Asks its start-up questions, then `OK`. |
+| Altair DOS 1.0 and 1.01 | Asks its start-up questions, then `.`. Its programs, such as the editor, are on a disk of their own. |
+
+Minidisk BASIC formats a blank disk with `DSKINI 1`, which takes nearly four minutes, as it waits two of the disk's
+turns for each sector.
+
 Return takes the default for BASIC's and DOS's start-up questions, except that every BASIC but 4.0 needs an answer to
 `LINEPRINTER?`, such as `O`. The highest disk number is 0 unless you give more, and DOS needs disk files (`2`, say) to
 run its editor. Both then use a disk only once it is mounted: `MOUNT 0` and `FILES` in BASIC, `MNT 0` and `DIR 0` in
 DOS; before taking the disk out, `UNLOAD 0` or `DSM 0`. Altair DOS loses keys that come a few milliseconds apart, so
 text pasted into it in VS Code, whose keys come at once, loses characters.
 
-The drives are `disk0`-`disk3` in the **Drives** view, where disks go in and come out, and a disk the machine has changed
-can be saved to its image, saved as another, reverted or undone, as for the other machines' disks. Drive 0 is A: to
-CP/M.
+The drives are `disk0`-`disk3` in the **Drives** view, where disks go in and come out, and a disk the machine has
+changed can be saved to its image, saved as another, reverted or undone, as for the other machines' disks. Drive 0 is A:
+to CP/M.
 
-A launch with `diskController` and no disks has the drives empty; DBL waits for a disk in drive 0, so inserting one
-boots it. `proms` chooses the PROMs: by default DBL with the 88-DCDD, or MBL for a cassette with no program and no
-disk controller; `["dbl", "mbl"]` fits both. They
-are MITS's dumps, `dbl.bin` and `mbl.bin` (from deramp.com's `DBL.HEX` and `MBL.HEX`), from `romDirectory` or
-`RETROCORE_ALTAIR_ROMS`, and without either, from the cache's `altair-disk` folder when every fitted PROM loads from
-it; otherwise they are assembled from the SDK's sources, or from `sdkRoms` when the launch gives it, which are
-byte-identical to the dumps. `roms` chooses, as on the other machines: `auto` (the default), `sdk` to build them
-whatever dumps there are, or `dumps` to refuse the launch without them. The PROMs' row says which. To run an edited
-`Dbl.asm` or `Mbl.asm` from `sdkRoms` while dumps are about, set `roms` to `sdk`: under `auto` the dumps run, and a
-PROM's source maps to it only while the source assembles to the dump's bytes. A folder with only one of the sources
-takes the other from the SDK.
+A launch with `diskController` and no disks has the drives empty: `true` fits the 88-DCDD and `"minidisk"` the 88-MDS.
+DBL and MDBL wait for a disk in drive 0, so inserting one boots it.
 
-`startProm` chooses the PROM to start at, `dbl` or `mbl`, and fits it. By default (`auto`) a launch with a cassette and
-no program or controller starts at MBL, unless `proms` leaves out MBL, and any other at the first PROM fitted, DBL before
-MBL. With neither, one with [North Star's controller](#north-stars-disks) starts at its PROM.
+`proms` chooses the PROMs, of `dbl`, `mdbl`, `dbl33`, `mbl` and `hdbl`: by default DBL with the 88-DCDD, MDBL with the
+88-MDS, or MBL for a cassette with no program and no controller. `["dbl", "mbl"]` fits both, but only one of DBL, MDBL
+and DBL 3.3 can be fitted, as all are at `$FF00`. They are MITS's dumps, `dbl.bin`, `mdbl.bin`, `dbl33.bin`, `mbl.bin`
+and `hdbl.bin` (from deramp.com's `DBL.HEX` and the others, with 0 for the 28 bytes from `$FCE4` that `HDBL.HEX` leaves
+out), from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, from the cache's `altair-disk` folder when
+every fitted PROM loads from it; otherwise they are assembled from the SDK's sources, or from `sdkRoms` when the launch
+gives it, which are byte-identical to the dumps. `roms` chooses, as on the other machines: `auto` (the default), `sdk`
+to build them whatever dumps there are, or `dumps` to refuse the launch without them. The PROMs' row says which. To run
+an edited `Dbl.asm` or another from `sdkRoms` while dumps are about, set `roms` to `sdk`: under `auto` the dumps run,
+and a PROM's source maps to it only while the source assembles to the dump's bytes. A folder with only some of the
+sources takes the others from the SDK.
+
+`startProm` chooses the PROM to start at, by the same names, and fits it: `"dbl33"` in place of DBL. HDBL starts at its
+monitor. By default (`auto`) a launch with a cassette and no program or controller starts at MBL, unless `proms` leaves
+out MBL, and any other at the first PROM fitted, in the order above. With none, one with [North Star's
+controller](#north-stars-disks) starts at its PROM.
 
 ### North Star's disks
 
-A launch whose first disk is an `.nsi` image fits North Star's controller in place of the 88-DCDD, and starts at its
+A launch whose first disk is an `.nsi` image fits North Star's controller in place of MITS's, and starts at its
 boot PROM, `$E900`, so the disk in the first drive boots:
 
 ```json
@@ -490,31 +536,31 @@ North Star sold its DOS without console routines, which the owner wrote for the 
   `LPRINT` and `LLIST` print. BASIC ends a line with a carriage return alone, since the C700 fed the paper by itself, so
   the printer feeds it here too. A C700 had 132 columns; the Okidata Microline 83A (`ml83a`) has the paper for them.
 - **CP/M.** Mike Douglas's CP/M 2.2b starts with its list device on the terminal: `STAT LST:=LPT:` puts it on the
-  printer. Burcon's always prints there. Then Ctrl-P prints what the terminal shows, and `PIP LST:=FILE.TXT` a file. CP/M
-  sends a line feed after each carriage return, so set `"printerLineFeeds": "computer"`, or its lines are twice as far
-  apart.
+  printer. Burcon's always prints there. Then Ctrl-P prints what the terminal shows, and `PIP LST:=FILE.TXT` a file.
+  CP/M sends a line feed after each carriage return, so set `"printerLineFeeds": "computer"`, or its lines are twice as
+  far apart.
 
 `"linePrinter": true` fits the board alone: what a program prints then goes to the file that **Record** names, as the
 characters came.
 
 ## Debugging
 
-`"machine": "altair"` debugs an Altair with source debugging, the 8080 call stack (`CALL`, the conditional calls,
-`RST` and interrupts), registers with the flags by name, cycle counts, `Keeps:` checks and I/O port watchpoints.
-The launch options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (110-9600, for the 88-2SIO and
-the 88-SIO), `console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a
-`.tap` tape that plays from the start), `fastCassette` (run as fast as possible while a tape plays or records,
-on by default), `disks` (up to four `.dsk` images, for drives 0-3, or three `.nsi` ones), `diskController` (the 88-DCDD,
-on with disks, or `northStar`),
-`linePrinter` and `printer` with its settings ([Printing](#printing)),
-`command` (typed at CP/M's first prompt, such as a program's name), `proms` (`dbl` and `mbl`), `startProm` (the one to
+`"machine": "altair"` debugs an Altair with source debugging, the 8080 call stack (`CALL`, the conditional calls, `RST`
+and interrupts), registers with the flags by name, cycle counts, `Keeps:` checks and I/O port watchpoints. The launch
+options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (110-9600, for the 88-2SIO and the 88-SIO),
+`console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a `.tap` tape that
+plays from the start), `fastCassette` (run as fast as possible while a tape plays or records, on by default), `disks`
+(up to four `.dsk` images, for drives 0-3, or three `.nsi` ones), `diskController` (the 88-DCDD, on with disks,
+`minidisk`, the 88-MDS, or `northStar`), `linePrinter` and `printer` with its settings ([Printing](#printing)),
+`command` (typed at CP/M's first prompt, such as a program's name), `proms` (the boot PROMs), `startProm` (the one to
 start at), and `roms` and `romDirectory` (where the PROMs come from).
 
 A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at a [boot
-PROM](#disks-and-cpm) when one is fitted, [North Star's](#north-stars-disks) among them, and otherwise at `$0000` in empty RAM, which executes `NOP`s. MBL and DBL map
+PROM](#disks-and-cpm) when one is fitted, [North Star's](#north-stars-disks) among them, and otherwise at `$0000` in
+empty RAM, which executes `NOP`s. MITS's PROMs map
 to source lines, whether built from the sources or MITS's dumps, which the sources assemble to; a PROM the sources do
-not assemble to has no source map. DBL's loader maps to them too once it runs from RAM at `$2C00`, for as long as the
-RAM holds it.
+not assemble to has no source map. DBL's loader maps to them too once it runs from RAM at `$2C00`, as MDBL's and DBL
+3.3's do at `$4C00`, for as long as the RAM holds it.
 
 ```asm
 .cpu I8080
@@ -562,23 +608,28 @@ Screen**.
   each are stored and listed as the dialect stores and lists them, `PRINT` shows what the debugger works out, variables
   go both ways, and launched programs stop at breakpoints, steps, errors and `STOP`, move to another statement, and are
   replaced while they wait at `INPUT`.
-- [`AltairPrinterTests`](../tests/Retrocore.Tests/AltairPrinterTests.cs) check the 88-C700's status, acknowledge latch and
-  interrupt with a slow printer, and with the disks' images print from Disk BASIC 5.0 and CP/M 2.2b.
-- [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting
-  drives, the status bits, the head's load and settle, the wait for the index, stepping's timing and track 0, each
-  byte's arrival and how long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit,
-  writing at ENWD's handshakes, a write enabled mid-sector, the trim erase, sector interrupts, RESET, and write
-  protection. They check the images' sizes and trailer, the drives' mounts, that DBL's and MBL's sources assemble to
-  the PROMs' digests, that DBL's loader maps to its source in RAM, which PROM each kind of launch starts at, and a
-  short tape loading through MBL. With the PROM dumps and disk images in the external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the
-  PROMs `RETROCORE_ALTAIR_ROMS`
-  when it is set), the sources match the dumps byte for byte,
-  and CP/M 2.2b lists its disk, saves a file, which changes the disk, lists it with STAT and erases it.
+- [`AltairPrinterTests`](../tests/Retrocore.Tests/AltairPrinterTests.cs) check the 88-C700's status, acknowledge latch
+  and interrupt with a slow printer, and with the disks' images print from Disk BASIC 5.0 and CP/M 2.2b.
+- [`AltairDiskTests`](../tests/Retrocore.Tests/AltairDiskTests.cs) check the 88-DCDD at exact cycles: selecting drives,
+  the status bits, the head's load and settle, the wait for the index, stepping's timing and track 0, each byte's
+  arrival and how long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit, writing
+  at ENWD's handshakes, a write enabled mid-sector, the trim erase, sector interrupts, RESET, and write protection. They
+  check the images' sizes and trailer, the drives' mounts, that DBL's and MBL's sources assemble to the PROMs' digests,
+  that DBL's loader maps to its source in RAM, which PROM each kind of launch starts at, and a short tape loading
+  through MBL. With the PROM dumps and disk images in the external test data's `altair-disk` folder (or
+  `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS` when it is set), the sources match the dumps byte
+  for byte, and CP/M 2.2b lists its disk, saves a file, which changes the disk, lists it with STAT and erases it.
 - [`AltairDiskSessionTests`](../tests/Retrocore.Tests/AltairDiskSessionTests.cs) boot all eleven disks above through DBL
-  and work them, as the same sessions on SIMH's `altairz80` (open-simh `87eb7d5`) did: each Disk BASIC saves a program and
-  loads it back, Disk BASIC 5.0 does so on two drives, Altair DOS writes a file with its editor, and CP/M copies a file
-  and erases another. The text matches SIMH's, and the disks end up byte for byte as SIMH leaves them. They need the
-  images in the same folder.
+  and work them, as the same sessions on SIMH's `altairz80` (open-simh `87eb7d5`) did: each Disk BASIC saves a program
+  and loads it back, Disk BASIC 5.0 does so on two drives, Altair DOS writes a file with its editor, and CP/M copies a
+  file and erases another. The text matches SIMH's, and the disks end up byte for byte as SIMH leaves them. They need
+  the images in the same folder.
+- [`AltairMinidiskTests`](../tests/Retrocore.Tests/AltairMinidiskTests.cs) check the 88-MDS at exact cycles, and which
+  controller and PROM a launch's disks bring. With the images in the same folder they boot the Minidisks above through
+  MDBL; Minidisk BASIC 300-5-F formats a disk and saves a program on it, Altair DOS 1.0 writes a file, and CP/M copies
+  and erases some, and the disks end up as SIMH leaves them.
+- [`AltairPromSourceTests`](../tests/Retrocore.Tests/AltairPromSourceTests.cs) check MDBL's, DBL 3.3's and HDBL's
+  sources by digest and against the dumps, and change memory and run a program with HDBL's monitor.
 - [`NorthStarTests`](../tests/Retrocore.Tests/NorthStarTests.cs) check North Star's controller by its manual: the
   window, sector and index holes, the motors' stop, stepping, reading and writing a sector byte by byte, write
   protection, the waits under the debugger's and the front panel's steps, and the launches. With the boot PROM and the

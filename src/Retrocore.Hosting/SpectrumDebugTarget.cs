@@ -95,6 +95,15 @@ internal sealed partial class SpectrumDebugTarget
     public override InstructionSet InstructionSet => Z80Isa.InstructionSet;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The ULA holds the Z80's clock for up to six of every eight T-states as it draws, and a held T-state is a step
+    ///   too. A block instruction in the RAM they share takes 64 steps, and more with a prefix before it.
+    ///  </para>
+    /// </remarks>
+    public override int InstructionSteps => 256;
+
+    /// <inheritdoc/>
     public override bool HasPorts => true;
 
     /// <inheritdoc/>

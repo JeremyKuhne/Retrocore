@@ -1,0 +1,10 @@
+# A name longer than the program's buffer: the line keeps what fits, 11 characters and the 0, and drops the rest.
+case: any
+input: keys
+Name?
+> Abcdefghijklmnop
+Hello, Abcdefghijk!
+Key?
+> 9
+9
+Bye.

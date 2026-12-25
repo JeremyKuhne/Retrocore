@@ -634,8 +634,9 @@ window.addEventListener('message',event=>{
     if(!off.hidden)letGoHeld();
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
-    const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard||lastFrame?.joysticks!==event.data?.joysticks
+    const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
         ||typeof lastFrame?.sound!==typeof event.data?.sound
+        ||(event.data?.machine==='spectrum'&&lastFrame?.joysticks!==event.data.joysticks)
         ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data))
         ||(event.data?.machine==='imsai'&&lastFrame?.video?.width!==event.data.video?.width);
     lastFrame=event.data;draw(lastFrame);

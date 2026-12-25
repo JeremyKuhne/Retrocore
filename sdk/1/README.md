@@ -93,20 +93,22 @@ for those codes.
 | `rc_exit` | ends the program as its environment ends one |
 
 Each keeps every register but A and the flags (`rc_putchar` keeps A too): X and Y on the 6502, BC, DE, HL, IX and IY on
-the Z80, and B, X, Y and U on the 6809. On the TMS 9900, which has no A, the character is in the high byte of R0, where
-`MOVB` puts one, and a line's count is the word in R0; the other registers, and the status, are kept. They are built for
-the 6502 machines, the Apple-1, the Apple II family, the Apple III under SOS, the PET, the 64, the VIC-20 and the BBC
-Micro, and for the Z80's: the TRS-80 under Level II, LDOS and TRSDOS 6, and CP/M on the Model 4, the Kaypro II and the
-SoftCard, and for the 6809's: the Color Computer 1, 2 and 3 under Color BASIC and Disk BASIC, and for the TI-99/4A with
-the 32K memory expansion. Elsewhere `<rc.inc>` stops the build with an error that says so.
-[`sample/portable`](../../sample/portable) builds one program for each 6502 target,
-[`sample/portable-z80`](../../sample/portable-z80) one for each Z80 target and
-[`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target, and
-[`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A and 99/4QI, and each plays its
-transcripts on them. Where the environment starts the program at its first byte, as `cpm` and `sos` do, the program
-puts a jump to its entry in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable`'s
-`src/platform/sos/start.s`), which comes before the routines in CODE. Each sample's `long.transcript` types a name
-longer than its buffer.
+the Z80, and B, X, Y and U on the 6809. On the 8088 the character is in AL and a line's count is AX, and the registers
+but AX and the flags are kept. On the TMS 9900, which has no A, the character is in the high byte of R0, where `MOVB`
+puts one, and a line's count is the word in R0; the other registers, and the status, are kept. They are built for the
+6502 machines, the Apple-1, the Apple II family, the Apple III under SOS, the PET, the 64, the VIC-20 and the BBC Micro,
+and for the Z80's: the TRS-80 under Level II, LDOS and TRSDOS 6, and CP/M on the Model 4, the Kaypro II and the
+SoftCard, for the 6809's: the Color Computer 1, 2 and 3 under Color BASIC and Disk BASIC, for the TI-99/4A with the 32K
+memory expansion, and for the 8088's: the IBM PC and the Tandy 1000 and 1000 SX, bare and under DOS. Elsewhere
+`<rc.inc>` stops the build with an error that says so. [`sample/portable`](../../sample/portable) builds one program for
+each 6502 target, [`sample/portable-z80`](../../sample/portable-z80) one for each Z80 target,
+[`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target,
+[`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A and 99/4QI, and
+[`sample/portable-8088`](../../sample/portable-8088) one for each 8088 target, and each plays its transcripts on them.
+Where the environment starts the program at its first byte, as `cpm`, `msdos` and `sos` do, the program puts a jump to
+its entry in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable-8088`'s `src/platform/msdos/start.s`,
+`portable`'s `src/platform/sos/start.s`), which comes before the routines in CODE. Each sample's `long.transcript` types
+a name longer than its buffer.
 
 | Machine | What differs |
 | --- | --- |
@@ -119,6 +121,7 @@ longer than its buffer.
 | Color Computer | Through Color BASIC's documented calls, POLCAT and CHROUT. The 32-column screen shows lowercase as inverse capitals, so `rc_putchar` writes capitals. A line is edited as Color BASIC's line input edits one: the left arrow rubs out, SHIFT-left arrow the whole line, and BREAK ends it empty. Color BASIC documents no clear, so `rc_cls` fills the text screen with spaces and sets the cursor address. `rc_exit` returns to the `EXEC` that started the program, so the stack must be as the entry found it. |
 | CP/M | Through the BDOS, on every Z80 CP/M machine: `RC_NEWLINE` writes a Return and a line feed, a key is read with function 6 and a line with function 10, which ends as soon as the line fills, so the keys past its room are dropped, unseen, until Return or a line feed. CP/M has no call that clears the screen, so `rc_cls` writes the Kaypro II's clear and on other machines a screen of new lines, which leaves the cursor at the bottom left. `rc_exit` warm boots. |
 | TI-99/4A | Its ROM gives a program no text screen, so the first macro that runs sets one up, black on cyan, with the characters the console has in GROM, whose lowercase letters are small capitals; a program with a screen of its own does not use the macros. A key is read by the console's keyboard scan, as TI BASIC reads one. A line is edited with FCTN-S, the left arrow, which rubs out, FCTN-3 (ERASE), which rubs out the whole line, and FCTN-4 (CLEAR), which ends it empty. Interrupts are off while a macro runs, which also moves the VDP's address and the GROMs'. |
+| IBM PC, Tandy 1000 | Under `msdos`, through DOS: a line is read with function 10, where Backspace rubs out, Escape starts it again, and keys past its room beep; it has at most 254 characters, DOS's most, though `size` gives 255. Ctrl+C ends the program. In `bare`, through the BIOS, which reads no line, so the routines edit one: Backspace rubs out, Escape rubs out the whole line, and keys past its room are dropped, unseen. `rc_getkey` passes over keys with no character, such as F1. `RC_NEWLINE` writes a Return and a line feed. DOS has no call that clears the screen, so `rc_cls` clears it through the BIOS in both. DS must be the program's segment, as it starts. |
 
 `rc_exit` waits for good in `bare`, as there is no system to go back to. Under `basic`, `dfs`, `colorbasic` and
 `diskbasic`, whose `SYS`, `*RUN` and `EXEC` call the program as a subroutine, it returns from that call, so it must be

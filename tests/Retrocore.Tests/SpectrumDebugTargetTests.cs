@@ -158,6 +158,33 @@ public sealed class SpectrumDebugTargetTests
     }
 
     /// <summary>
+    ///  A block instruction with a prefix that does nothing, in the RAM the ULA shares, is one the debugger can run: the
+    ///  ULA's holds make it longer than most CPUs' longest.
+    /// </summary>
+    [TestMethod]
+    public void HeldBlockInstructionFitsTheDebuggersSteps()
+    {
+        using SpectrumDebugTarget target = LaunchWith([]);
+
+        // LD HL,$4000; LD BC,3; a prefix and CPIR; JR to the start.
+        target.Load(0x6000, [0x21, 0x00, 0x40, 0x01, 0x03, 0x00, 0xDD, 0xED, 0xB1, 0x18, 0xF5]);
+        target.ProgramCounter = 0x6000;
+        int longest = 0;
+        for (int total = 0, steps = 0; total < 3 * 69888; total++)
+        {
+            target.StepCycle();
+            steps++;
+            if (target.IsInstructionBoundary)
+            {
+                longest = Math.Max(longest, steps);
+                steps = 0;
+            }
+        }
+
+        longest.Should().BeInRange(65, target.InstructionSteps);
+    }
+
+    /// <summary>
     ///  While the machine is off, its joysticks row names the interface, and says when there is none.
     /// </summary>
     /// <param name="option">The launch's <c>joystickInterface</c>.</param>

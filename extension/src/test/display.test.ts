@@ -1584,6 +1584,23 @@ test("the MSX types its BIOS's codes, F1 to F10 and STOP, and its key bar has th
     }
 });
 
+test("a held keypad direction stays down as a machine's frames arrive with its joysticks' state", () => {
+    const { posted, screen, byId, window } = loadPanel();
+    const frame = () => window.dispatch("message", { data: {
+        machine: "c64", rows: [""], cycles: 1, running: true, joysticks: { port1: 0 },
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    frame();
+    (byId.get("c64-joystick") as Element).dispatch("click");
+    screen.dispatch("keydown", { key: "8", code: "Numpad8" });
+    frame();
+    posted.splice(0);
+    screen.dispatch("keydown", { key: "5", code: "Numpad5" });
+    const { joystick } = posted.at(-1) as { joystick: Record<string, unknown> };
+    assert.equal(joystick.fire, true);
+    assert.equal(joystick.up, true, "the direction is still held");
+});
+
 test("the Spectrum types its keys that have no character, and its key bar has them", () => {
     const { posted, screen, byId, window, sharpSize } = loadPanel();
     window.dispatch("message", { data: {

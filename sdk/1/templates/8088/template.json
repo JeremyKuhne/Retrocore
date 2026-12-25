@@ -1,0 +1,28 @@
+{
+  "description": "8088 assembly: a hello world for the IBM PC and the Tandy 1000, started straight from RAM with the BIOS alone, or as a .COM program under PC DOS or MS-DOS",
+  "cpu": "8088",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "notes": [
+    "The console is the environment's on both machines: the BIOS's in `src/platform/bare/`, and DOS's in",
+    "  `src/platform/msdos/`, beside its `start.s`, as DOS starts a program at its first byte, `$0100`.",
+    "An 8088 program has one 64K segment for its code, its data and its stack, and its labels are offsets in it."
+  ],
+  "example": "\"tandy1000sx-dos\": { \"machine\": \"tandy1000sx\", \"environment\": \"msdos\" }",
+  "families": {
+    "ibmpc": {
+      "machine": "ibmpc",
+      "environments": [
+        { "environment": "bare", "suffix": "bare" },
+        { "environment": "msdos", "suffix": "dos" }
+      ]
+    },
+    "tandy1000": {
+      "machine": "tandy1000",
+      "environments": [
+        { "environment": "bare", "suffix": "bare" },
+        { "environment": "msdos", "suffix": "dos" }
+      ]
+    }
+  }
+}

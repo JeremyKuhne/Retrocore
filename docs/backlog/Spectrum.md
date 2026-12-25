@@ -55,6 +55,18 @@ instruction of the Z80 in and on the shared RAM, with the refresh address in it 
 same after the ROM starts, and with a border and attributes that change all through the frame. MAME times an
 instruction with a prefix that does nothing otherwise than the same one without it, so the program leaves those out.
 
+## Tapes, snapshots and joysticks
+
+- `SpectrumTape` is a `.tzx` tape's blocks, or a `.tap`'s as the same standard blocks. `SpectrumTapeSignal` plays them
+  as the *TZX Format* 1.20 says. A tape with a CSW recording in it (block `$18`) is refused.
+- The Spectrum can't start a recorder. `SpectrumCassette` starts itself when a program with interrupts off reads port
+  `$FE` 64 times in a tight loop, and stops 1.2 seconds after the last such read, or at a block that says to.
+- `SpectrumTapeListener` turns what the ROM's SAVE writes back into blocks. Other ways of writing are not kept.
+- Of 27 programs tried from MAME's `spectrum_cass` list, 25 load and reach their menu or first screen. *Castlevania*
+  needs a 128, and *Shadow of the Unicorn* needs the Mikro-Plus, which isn't modelled. All 18 of its cartridges start.
+- `SpectrumSnapshot` reads 48K `.sna` files, and versions 1 to 3 of `.z80` files of a 16K or 48K machine.
+- A Kempston interface answers ports with A5 to A7 at 0. Sinclair and cursor interfaces press number keys.
+
 ## Phases
 
 1. **The 16K and 48K.** Done: see above.

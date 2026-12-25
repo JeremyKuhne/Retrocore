@@ -1,0 +1,3 @@
+# What `dotnet retrocore test` plays on every target: the greeting shows. A line that starts "> " is typed; see
+# README.md's Testing.
+Hello, world!

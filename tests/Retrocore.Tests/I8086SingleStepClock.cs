@@ -1,0 +1,22 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.I8086;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  What the pins of a captured 8086 or 8088 showed in one clock.
+/// </summary>
+/// <param name="Signals">The input lines, which the next clock sees.</param>
+/// <param name="Address">The physical address the latches hold.</param>
+/// <param name="BusCycle">The kind of bus cycle, from S2 to S0.</param>
+/// <param name="BusState">The clock's place in the bus cycle.</param>
+/// <param name="QueueOperation">What QS1 and QS0 say the clock before did with the queue.</param>
+internal readonly record struct I8086SingleStepClock(
+    I8086Signals Signals,
+    uint Address,
+    I8086BusCycle BusCycle,
+    I8086BusState BusState,
+    I8086QueueOperation QueueOperation);

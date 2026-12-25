@@ -18,6 +18,15 @@ namespace Retrocore.Cpu.I8086;
 ///   The bus is called once for each bus cycle, in T3, with the byte or word it moves; its answer gives the wait
 ///   states. <see cref="I8086Signals.NotReady"/> also adds them.
 ///  </para>
+///  <para>
+///   Intel's 8086 Family User's Manual (9800722-03) gives the instructions, the bus and the queue. What it leaves
+///   out, the clocks in which the two units meet and the flags it calls undefined, comes from SingleStepTests' 8088
+///   and 8086 captures and documents (MIT; see <c>THIRD-PARTY-NOTICES</c>).
+///  </para>
+///  <para>
+///   Known limit: the undocumented encodings of <c>FE</c> that call or jump through a byte operand (<c>reg</c> 2 to 5)
+///   take the operand's other half from the bus lane the 8086 left undriven, which this core doesn't model.
+///  </para>
 /// </remarks>
 public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint, ushort, I8086BusAccess>
 {
@@ -235,6 +244,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.QueueOperation = I8086QueueOperation.None;
         _state.RequestIsNew = false;
         SampleSignals();
+        if ((_state.SampledSignals & I8086Signals.Reset) != 0) { return; }
         AdvanceBus();
         RunExecution();
         ScheduleBus();

@@ -23,6 +23,7 @@ public sealed partial class I8086Processor<TBus>
     // Gives the execution unit its clock.
     private void RunExecution()
     {
+        _state.AtBoundary = false;
         if (_state.WaitingForBus) { return; }
         if (_state.Delay != 0)
         {
@@ -30,7 +31,6 @@ public sealed partial class I8086Processor<TBus>
             return;
         }
 
-        _state.AtBoundary = false;
         switch (_state.Phase)
         {
             case I8086Phase.FirstByte:
@@ -81,7 +81,6 @@ public sealed partial class I8086Processor<TBus>
     private void Finish(int clocks)
     {
         _state.Phase = I8086Phase.FirstByte;
-        _state.HardwareInterrupt = false;
         if (clocks == 0)
         {
             TakeFirstByte();
@@ -170,6 +169,7 @@ public sealed partial class I8086Processor<TBus>
             _state.PendingTrap = (_state.Flags & I8086Flags.Trap) != 0;
             _state.InterruptsDelayed = false;
             _state.InhibitInterrupts = false;
+            _state.HardwareInterrupt = false;
             _state.AtBoundary = true;
         }
 

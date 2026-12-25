@@ -150,6 +150,11 @@ internal sealed class ScreenView : Control
     internal IReadOnlyDictionary<string, PictureMask> Masks { get; init; } = new Dictionary<string, PictureMask>();
 
     /// <summary>
+    ///  Gets how the pictures of machines, by key map name, linger, which the machine's host draws them with.
+    /// </summary>
+    internal Dictionary<string, PicturePersistence> Persistence { get; init; } = [];
+
+    /// <summary>
     ///  Gets whether the machine's picture is drawn by a beam, and so has scan lines to show.
     /// </summary>
     internal bool HasBeam => PictureShape.HasBeam(_host.KeyMapName, _host.Model, _bitmap?.PixelSize.Height ?? 0);
@@ -287,6 +292,7 @@ internal sealed class ScreenView : Control
     private void OnFrame(TimeSpan time)
     {
         if (!_animating) { return; }
+        _host.Persistence = HasBeam ? Persistence.GetValueOrDefault(_host.KeyMapName) : PicturePersistence.None;
         CrystalPanel? panel = CrystalMachines.Contains(_host.KeyMapName) ? Panel : null;
         bool onCrystal = panel is not null;
         if (panel is not null) { _crystal.Panel = panel; }

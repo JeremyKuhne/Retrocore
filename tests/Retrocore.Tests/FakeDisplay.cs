@@ -58,4 +58,7 @@ internal sealed class FakeDisplay(string id, DisplayKind kind, byte shade) : IDi
 
     /// <inheritdoc/>
     public int BeamLines => 0;
+
+    /// <inheritdoc/>
+    public double FramesPerSecond => 0;
 }

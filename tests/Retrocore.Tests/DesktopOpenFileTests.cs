@@ -183,13 +183,38 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
-    ///  An Altair's Minidisk goes to no machine by itself, as the Altair's drives take only 8-inch disks.
+    ///  An Altair's Minidisk goes to the Altair, which it gives the 88-MDS and keeps to it, as an 8-inch disk does the
+    ///  88-DCDD.
     /// </summary>
     [TestMethod]
-    public void AnAltairMinidiskGoesToNoMachine()
+    public void AnAltairsDiskKeepsItsController()
     {
         string path = Write("mini.dsk", NewImage.Create(NewImage.Kinds.First(each => each.Id == "cpm-altair-minidisk"), ".dsk"));
-        StartFile.Best(path).Should().BeNull();
+        CatalogMachine altair = Machine("altair");
+        StartFile.Best(path).Should().Be(new StartFileChoice(altair, StartKind.Disk));
+        StartFile.Best(Write("used.dsk", new byte[76_720]))?.Machine.Id.Should().Be("altair", "the size says so");
+
+        MachineChoice controller = altair.Choices.Single(choice => choice.Option == "diskController");
+        JsonObject mini = MachineCatalog.Configuration(altair, StartKind.Disk, path);
+        MachineCatalog.Value(controller, mini).Should().Be("minidisk");
+        MachineCatalog.Refusal("Altair", mini, controller, "minidisk").Should().BeNull();
+        MachineCatalog.Refusal("Altair", mini, controller, value: true)
+            .Should().Be("Altair starts with a Minidisk, so it keeps the 88-MDS.");
+
+        // An empty drive takes either controller.
+        JsonObject empty = MachineCatalog.Configuration(altair);
+        empty["disks"] = new JsonArray((JsonNode?)null);
+        MachineCatalog.Refusal("Altair", empty, controller, "minidisk").Should().BeNull();
+
+        // A first disk that is gone leaves the next to say.
+        JsonObject gone = MachineCatalog.Configuration(altair);
+        gone["disks"] = new JsonArray(path + ".gone", path);
+        MachineCatalog.WithoutGoneMedia(gone, [])["diskController"]?.GetValue<string>().Should().Be("minidisk");
+
+        JsonObject large = MachineCatalog.Configuration(altair, StartKind.Disk, Write("large.dsk", new byte[337_568]));
+        MachineCatalog.Value(controller, large).Should().Be(expected: true);
+        MachineCatalog.Refusal("Altair", large, controller, "minidisk")
+            .Should().Be("Altair starts with an 8-inch disk, so it keeps the 88-DCDD.");
     }
 
     /// <summary>

@@ -1357,6 +1357,53 @@ public sealed class RecoveryJournalTests
     }
 
     /// <summary>
+    ///  An Altair whose changed Minidisk's image is gone still gets the 88-MDS, by the size the journal has, and the
+    ///  kept disk goes back in its drive.
+    /// </summary>
+    [TestMethod]
+    public void AGoneMinidiskLeavesItsController()
+    {
+        string id = Id();
+        string dsk = Path.Join(s_root, $"gone-{Guid.NewGuid():N}.dsk");
+        File.WriteAllBytes(dsk, new byte[AltairDiskLayout.Minidisk.ImageBytes]);
+        JsonObject configuration = new()
+        {
+            ["machine"] = "altair",
+            ["disks"] = new JsonArray(null, dsk),
+            ["recoveryId"] = id,
+            ["roms"] = "sdk",
+        };
+
+        using (AltairDebugTarget running = AltairDebugTarget.Launch((JsonObject)configuration.DeepClone()))
+        {
+            AltairDiskDrive drive = (running.Machine.Bus.Disk ?? throw new InvalidOperationException("The 88-MDS is missing.")).Drives[1];
+            byte[] sector = new byte[AltairDisk.SectorBytes];
+            sector[0] = 0x85;
+            (drive.Disk ?? throw new InvalidOperationException("The drive is empty.")).WriteSector(5, 9, sector);
+            Stop(Open(id), drive);
+        }
+
+        File.Delete(dsk);
+        JsonObject without = OffMachine.WithoutGoneImages(configuration, [], out RecoveryJournal? looked);
+        without.String("diskController").Should().Be("minidisk");
+        RecoveryJournal journal = looked ?? throw new InvalidOperationException("The journal was not looked at.");
+        journal.Release();
+
+        // Another disk that is gone too, which the journal doesn't have, says nothing.
+        JsonObject both = (JsonObject)configuration.DeepClone();
+        both["disks"] = new JsonArray(dsk + ".other", dsk);
+        OffMachine.WithoutGoneImages(both, [], out looked).String("diskController").Should().Be("minidisk");
+        looked?.Release();
+
+        using AltairDebugTarget next = AltairDebugTarget.Launch(without);
+        AltairDiskDrive empty = (next.Machine.Bus.Disk ?? throw new InvalidOperationException("The 88-MDS is missing.")).Drives[1];
+        journal = Open(id);
+        MediaActions.Recover([empty], journal).Should().BeEmpty();
+        empty.Media?.Changed.Should().BeTrue();
+        Stop(journal, empty);
+    }
+
+    /// <summary>
     ///  An Alto's Diablo pack with a changed sector is kept, comes back into a new drive with its image's codec and its
     ///  write protection, and saves to its image with the write.
     /// </summary>

@@ -122,13 +122,32 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     const corComp = setupConfiguration({ ...tiDisk, options: { diskController: "corcomp" } });
     assert.equal(corComp.diskController, "corcomp", "another maker's card takes the disk");
     assert.equal(setupFromConfiguration(corComp)?.options.diskController, "corcomp");
+    const folder = mkdtempSync(path.join(tmpdir(), "retrocore-altair-"));
+    try {
+        const mini = path.join(folder, "mini.dsk");
+        const large = path.join(folder, "large.dsk");
+        writeFileSync(mini, new Uint8Array(76_720));
+        writeFileSync(large, new Uint8Array(337_568));
+        const minidisk: Setup = { machineId: "altair", kind: "disk", path: mini, options: {} };
+        assert.equal(optionValue(machine("altair"), minidisk, "diskController"), "minidisk", "a Minidisk brings its controller");
+        assert.equal(setupFromConfiguration({ machine: "altair", disks: [mini] })?.options.diskController, "minidisk");
+        assert.equal(setupFromConfiguration({ machine: "altair", disks: [large] })?.options.diskController, true);
+        assert.equal(setupFromConfiguration({ machine: "altair", disks: ["${gone}"] })?.options.diskController, undefined, "the host chooses");
+        assert.equal(setupFromConfiguration({ machine: "altair", disks: [`${mini}.gone`, mini] })?.options.diskController, "minidisk");
+        assert.equal(refusal(machine("altair"), minidisk, "diskController", "minidisk"), undefined);
+        assert.match(refusal(machine("altair"), minidisk, "diskController", true) ?? "", /keeps the 88-MDS/);
+        assert.match(refusal(machine("altair"), { ...minidisk, path: large }, "diskController", "minidisk") ?? "", /keeps the 88-DCDD/);
+    } finally {
+        rmSync(folder, { recursive: true });
+    }
+
     const northStar: Setup = { machineId: "altair", kind: "disk", path: "dos.nsi", options: {} };
     assert.equal(optionValue(machine("altair"), northStar, "diskController"), "northStar", "a North Star disk brings its controller");
     assert.equal(setupFromConfiguration({ machine: "altair", disks: ["dos.NSI"] })?.options.diskController, "northStar");
-    assert.equal(setupFromConfiguration({ machine: "altair", disks: ["cpm.dsk"] })?.options.diskController, true);
+    assert.equal(setupFromConfiguration({ machine: "altair", disks: ["cpm.dsk"] })?.options.diskController, undefined, "a disk that isn't there leaves the host to choose");
     assert.equal(refusal(machine("altair"), northStar, "diskController", "northStar"), undefined);
     assert.match(refusal(machine("altair"), northStar, "diskController", true) ?? "", /keeps the North Star MDS-A/);
-    assert.match(refusal(machine("altair"), { ...northStar, path: "cpm.dsk" }, "diskController", "northStar") ?? "", /keeps the 88-DCDD/);
+    assert.match(refusal(machine("altair"), { ...northStar, path: "cpm.dsk" }, "diskController", "northStar") ?? "", /a disk of MITS's/);
     const hard = { machine: "ti99-4a", hardDisks: ["a.img"], disks: ["b.dsk"] };
     assert.equal(setupFromConfiguration(hard)?.options.diskController, "myarc-hfdc", "hard disks bring their controller");
     assert.equal(setupFromConfiguration({ ...hard, diskController: "corcomp" })?.options.diskController, "corcomp", "a launch's own is kept, for the host to refuse");
@@ -275,7 +294,7 @@ test("the Altair's BASIC setup round trips with BASIC's memory image", () => {
     const disk: Setup = { machineId: "altair", kind: "basic", path: "a.altairdisk.bas", basicDisk: "basic.dsk", options: {} };
     assert.deepEqual(setupConfiguration(disk).disks, ["basic.dsk"], "Disk BASIC boots from its disk");
     assert.equal(setupConfiguration(disk).program, undefined);
-    assert.deepEqual(setupFromConfiguration(setupConfiguration(disk)), { ...disk, options: { diskController: true } }, "its disk brings the controller");
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(disk)), disk, "its disk, which isn't there, leaves the controller to the host");
     const program: Setup = { machineId: "altair", kind: "program", path: "8kbas.bin", options: {} };
     assert.deepEqual(setupFromConfiguration(setupConfiguration(program)), program, "the image alone is a program");
     assert.equal(setupFromConfiguration({ machine: "apple2", basic: "a.bas", program: "a.bin" })?.kind, "program", "elsewhere a program is itself");

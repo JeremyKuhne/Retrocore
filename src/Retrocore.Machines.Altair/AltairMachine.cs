@@ -45,6 +45,7 @@ public sealed class AltairMachine
         configuration.Validate();
         Configuration = configuration;
         Roms = roms ?? new();
+        Roms.Validate();
         Bus = new(configuration, Roms, card);
         _card = card;
         Processor = new(Bus, I8080Variant.I8080);
@@ -100,7 +101,7 @@ public sealed class AltairMachine
 
     /// <summary>
     ///  RESET, as the front panel's switch: the 8080 restarts at 0 and the 88-2SIO's ACIAs master reset. RAM keeps its
-    ///  contents, the 88-DCDD its selected drive and the card its state, and a stopped CPU stays stopped.
+    ///  contents, the floppy controller its selected drive and the card its state, and a stopped CPU stays stopped.
     /// </summary>
     public void Reset()
     {
@@ -122,7 +123,7 @@ public sealed class AltairMachine
 
     private void CompleteCycle()
     {
-        // The 88-DCDD's request is cleared by the acknowledge; the serial boards' last until their registers are read.
+        // A floppy controller's request is cleared by the acknowledge; the serial boards' last until their registers are read.
         if (Bus.Disk is { Interrupt: true } disk && Processor.LastCycle.Operation == BusOperation.InterruptAcknowledge)
         {
             disk.AcknowledgeInterrupt();
@@ -325,7 +326,7 @@ public sealed class AltairMachine
 
         AltairMemoryArea.CardIo => MemoryKind.Io,
 
-        // The disk and multi-boot loaders and a card's ROM: a write to them goes nowhere.
+        // The boot loaders and a card's ROM: a write to them goes nowhere.
         _ => MemoryKind.Rom
     };
 }

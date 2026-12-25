@@ -80,7 +80,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | IMSAI's Self-Contained System, SCS-1 (`src/Retrocore.Machines.Imsai/Roms/Scs1*.asm`) | Written in the style | [Scs1.md](Scs1.md) |
 | IMSAI's 4K BASIC, and its 8K BASIC with the switch for 9K (`src/Retrocore.Machines.Imsai/Roms/Basic4K*.asm`, `Basic8K*.asm`) | Written in the style | [ImsaiBasic.md](ImsaiBasic.md) |
 | BOOT and the BIOS of IMSAI's CP/M 1.31 (`src/Retrocore.Machines.Imsai/Roms/Cpm*.asm`) | Written in the style | [ImsaiCpm.md](ImsaiCpm.md) |
-| The Altair 8800's DBL and MBL boot PROMs (`src/Retrocore.Machines.Altair/Roms/Dbl.asm`, `Mbl.asm`) | Converted | [AltairProms.md](AltairProms.md) |
+| The Altair 8800's boot PROMs (`src/Retrocore.Machines.Altair/Roms/Dbl.asm`, `Mdbl.asm`, `Dbl33.asm`, `Mbl.asm`, `Hdbl.asm`) | Converted | [AltairProms.md](AltairProms.md) |
 | The Sol-20's SOLOS 1.3 ROM (`src/Retrocore.Machines.Sol/Roms/Solos.asm`) | Written in the style | [Solos.md](Solos.md) |
 | OS7, the ColecoVision's and the Adam's ROM (`src/Retrocore.Machines.Coleco/Roms/Os7.asm`), with Coleco's names | Named, not converted | [Os7.md](Os7.md) |
 | EOS 6, the Adam's operating system (`src/Retrocore.Machines.Coleco/Roms/Eos.asm`), with Coleco's names | Named, not converted | [Eos.md](Eos.md) |

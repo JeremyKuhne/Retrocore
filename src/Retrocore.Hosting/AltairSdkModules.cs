@@ -9,7 +9,8 @@ using Retrocore.Machines.Altair;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The Altair's boot PROMs as SDK sources: MITS's disk boot loader (DBL) and multi-boot loader (MBL).
+///  The Altair's boot PROMs as SDK sources: MITS's boot loaders for its disks (DBL, its early version, MDBL and HDBL) and
+///  multi-boot loader (MBL).
 /// </summary>
 internal static class AltairSdkModules
 {
@@ -22,6 +23,21 @@ internal static class AltairSdkModules
     ///  The MBL PROM's source.
     /// </summary>
     internal const string MblSource = "Mbl.asm";
+
+    /// <summary>
+    ///  The MDBL PROM's source.
+    /// </summary>
+    internal const string MdblSource = "Mdbl.asm";
+
+    /// <summary>
+    ///  The early DBL PROM's source.
+    /// </summary>
+    internal const string Dbl33Source = "Dbl33.asm";
+
+    /// <summary>
+    ///  The HDBL PROMs' source.
+    /// </summary>
+    internal const string HdblSource = "Hdbl.asm";
 
     /// <summary>
     ///  Gets the folder of the sources in the SDK.
@@ -44,12 +60,13 @@ internal static class AltairSdkModules
     /// </summary>
     /// <param name="path">The source.</param>
     /// <param name="origin">Where the PROM is.</param>
+    /// <param name="size">Its size.</param>
     /// <returns>The assembly.</returns>
     /// <exception cref="InvalidDataException">The source does not assemble.</exception>
-    internal static AssemblyResult Assemble(string path, int origin)
+    internal static AssemblyResult Assemble(string path, int origin, int size)
     {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new(I8080Isa.Name, origin, AltairRoms.PromSize)
+        AssemblyOptions options = new(I8080Isa.Name, origin, size)
         {
             SourceResolver = new FileAssemblySourceResolver()
         };

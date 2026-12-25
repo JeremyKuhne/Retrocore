@@ -189,7 +189,7 @@ internal sealed partial class AltairDebugTarget
     ///  </para>
     /// </remarks>
     public override bool InRom(uint address) =>
-        _machine.Bus.Area((ushort)address) is AltairMemoryArea.Dbl or AltairMemoryArea.Mbl
+        _machine.Bus.Area((ushort)address) is not (AltairMemoryArea.None or AltairMemoryArea.Ram)
             || (Release is { } release && address < Word(release.Dialect.Pointers.ProgramStart));
 
     // The release in memory, or null: the one found last while it is still there.

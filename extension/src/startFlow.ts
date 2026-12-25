@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, northStarController, settingValue, startsWithDisks, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
+import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -346,12 +346,18 @@ export function altairDiskRefusal(
     option: string,
     value: string | number | boolean
 ): string | undefined {
-    if (configuration.machine !== "altair" || option !== "diskController" || !startsWithDisks(configuration)) return undefined;
-    const northStar = startsWithNorthStarDisk(configuration);
-    if (value === (northStar ? northStarController : true)) return undefined;
-    return northStar
-        ? `${name} starts with a North Star disk, so it keeps the North Star MDS-A.`
-        : `${name} starts with an 88-DCDD's disk, so it keeps the 88-DCDD.`;
+    if (configuration.machine !== "altair" || option !== "diskController") return undefined;
+    const controller = altairDiskController(configuration);
+    if (controller === undefined) {
+        // A disk that isn't there doesn't say which of MITS's controllers it is for, but it isn't North Star's.
+        const named = Array.isArray(configuration.disks) && configuration.disks.some(disk => typeof disk === "string");
+        return named && value === northStarController ? `${name} starts with a disk of MITS's, which the North Star MDS-A doesn't take.` : undefined;
+    }
+    if (value === controller) return undefined;
+    if (controller === northStarController) return `${name} starts with a North Star disk, so it keeps the North Star MDS-A.`;
+    return controller === minidiskController
+        ? `${name} starts with a Minidisk, so it keeps the 88-MDS.`
+        : `${name} starts with an 8-inch disk, so it keeps the 88-DCDD.`;
 }
 
 /** Why a TI-99/4A keeps its memory expansion, if a change would take it out: its P-Code card works only with it. */
@@ -500,7 +506,11 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const controller = machine.choices.find(choice => choice.option === "diskController");
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     const implied = controller !== undefined ? controller.default === false : trs80;
-    if (implied && (disks.length !== 0 || namesDragonDos(configuration)) && configuration.diskController === undefined) options.diskController = startsWithNorthStarDisk(configuration) ? northStarController : true;
+    if (implied && (disks.length !== 0 || namesDragonDos(configuration)) && configuration.diskController === undefined) {
+        // An Altair's disk that can't be read here leaves the host to choose by its size.
+        const altair = altairDiskController(configuration);
+        if (configuration.machine !== "altair" || altair !== undefined) options.diskController = altair ?? true;
+    }
     if (controller !== undefined && bringsHardDiskController(controller, configuration) && configuration.diskController === undefined) options.diskController = impliedValue(controller, configuration);
 
     // A Macintosh's second disk brings its external drive likewise, and the SE's third its upper one; the setup's run is

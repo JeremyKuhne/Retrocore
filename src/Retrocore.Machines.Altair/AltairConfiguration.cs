@@ -50,9 +50,15 @@ public sealed class AltairConfiguration
     public bool UpperCase { get; set; }
 
     /// <summary>
-    ///  Gets or sets the 88-DCDD's drives, 0 to 16; with none, the controller is not there.
+    ///  Gets or sets the floppy controller's drives, 0 to 16, or 4 for the Minidisk's; with none, it is not there.
     /// </summary>
     public int DiskDrives { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the floppy controller is the 88-MDS, with 5.25-inch Minidisk drives, rather than the 88-DCDD
+    ///  with 8-inch ones. Both are at ports $08-$0A, so only one can be fitted.
+    /// </summary>
+    public bool Minidisk { get; set; }
 
     /// <summary>
     ///  Checks the settings.
@@ -61,9 +67,10 @@ public sealed class AltairConfiguration
     public void Validate()
     {
         if (!Enum.IsDefined(Console)) { throw new ArgumentException("The console must be the 88-2SIO or the 88-SIO."); }
-        if (DiskDrives is < 0 or > AltairDiskController.MaximumDrives)
+        int drives = Minidisk ? AltairMinidiskController.MaximumDrives : AltairDiskController.MaximumDrives;
+        if (DiskDrives < 0 || DiskDrives > drives)
         {
-            throw new ArgumentException("The 88-DCDD takes 0 to 16 drives.");
+            throw new ArgumentException($"The {(Minidisk ? "88-MDS" : "88-DCDD")} takes 0 to {drives} drives.");
         }
 
         if (RamKilobytes is < 1 or > 64) { throw new ArgumentException("RAM must be 1 to 64 KB."); }

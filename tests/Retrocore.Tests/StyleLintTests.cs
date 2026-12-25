@@ -268,8 +268,11 @@ public sealed class StyleLintTests
             .endproc
             """);
 
-        new DocumentationResolver(current, [other]).Lint()
-            .Select(diagnostic => $"{diagnostic.Rule} {diagnostic.Name}").Should().Equal("unlinked-name ReportKey");
+        List<DocumentationDiagnostic> expected = [.. new DocumentationResolver(current, [other]).Lint()];
+        expected.Select(diagnostic => $"{diagnostic.Rule} {diagnostic.Name}").Should().Equal("unlinked-name ReportKey");
+
+        DocumentationResolver indexed = new(current, [other]) { KnownNames = new([other]) };
+        indexed.Lint().Should().Equal(expected);
 
         static DocumentationSet Set(string path, string text) =>
             DocumentationSet.Create([DocumentationParser.Parse(text, path)], Assemble(text));

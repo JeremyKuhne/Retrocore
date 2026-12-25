@@ -698,8 +698,12 @@ internal sealed partial class LanguageWorkspace
         return all;
     }
 
-    // An analysis's diagnostics but the static analyses', by file.
-    private Dictionary<string, List<Diagnostic>> Diagnostics(SourceAnalysis analysis)
+    /// <summary>
+    ///  Gets an analysis's first diagnostics, before the static analyses run.
+    /// </summary>
+    /// <param name="analysis">The assembly and source analysis.</param>
+    /// <returns>The diagnostics by file.</returns>
+    internal Dictionary<string, List<Diagnostic>> Diagnostics(SourceAnalysis analysis)
     {
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string member in analysis.Members) { byFile[member] = []; }

@@ -137,19 +137,24 @@ internal sealed partial class LanguageWorkspace
     /// </remarks>
     /// <param name="analysis">The analysis.</param>
     /// <returns>The resolver.</returns>
-    internal DocumentationResolver ResolverFor(SourceAnalysis analysis) => new(
-        analysis.Documentation,
-        analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
-        isDirective: name => DirectiveDocs.Describe(name) is not null,
-        isInstruction: InstructionDocs.IsMnemonic,
-        readText: path => OpenText(path) ?? (File.Exists(path) ? File.ReadAllText(path) : null),
-        root: RepositoryRoot(analysis.Root))
+    internal DocumentationResolver ResolverFor(SourceAnalysis analysis)
     {
-        Bibliography = BibliographyFor(analysis),
-        IgnoreUnlinkedName = IgnoreUnlinkedName,
-        IsDirectiveAt = (path, name) => DirectiveDocs.DescribeWidthAssertion(name) is not null
-            && SourceText.SupportsWidthAssertions(path, analysis.LinesOf(path), analysis)
-    };
+        DocumentationNames? knownNames = _sdk.KnownNames;
+        return new(
+            analysis.Documentation,
+            analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
+            isDirective: name => DirectiveDocs.Describe(name) is not null,
+            isInstruction: InstructionDocs.IsMnemonic,
+            readText: path => OpenText(path) ?? (File.Exists(path) ? File.ReadAllText(path) : null),
+            root: RepositoryRoot(analysis.Root))
+        {
+            KnownNames = knownNames,
+            Bibliography = BibliographyFor(analysis),
+            IgnoreUnlinkedName = IgnoreUnlinkedName,
+            IsDirectiveAt = (path, name) => DirectiveDocs.DescribeWidthAssertion(name) is not null
+                && SourceText.SupportsWidthAssertions(path, analysis.LinesOf(path), analysis)
+        };
+    }
 
     /// <summary>
     ///  Finds the documentation of a definition.

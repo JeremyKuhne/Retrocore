@@ -10,14 +10,14 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 8088 and 8086 cores match SingleStepTests 8088 and 8086, captured from an AMD D8088 and an Intel P80C86A-2:
-///  registers and memory after each instruction, and in every clock the bus's state, cycle and address and the
-///  instruction queue's.
+///  registers and memory after each instruction, the state of the bus and the queue in every clock, and each bus
+///  cycle's kind, address, segment and LOCK.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The fixtures live outside the repository, in the external test cache under their pinned revisions, where
 ///   <c>tools/Fetch-I8086Tests.ps1</c> puts them and each file's Git blob hash is checked; without them the tests are
-///   inconclusive. They are the suites' <c>minimal</c> selections, which keep a test of each thing the full ones do.
+///   inconclusive. Most are the suites' <c>minimal</c> selections, which keep a test of each thing the full ones do.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -73,7 +73,36 @@ public class I8086ConformanceTests
     [DataRow("wait")]
     public void I8086Matches(string suite) => RunSuite(I8086Model.I8086, Pin8086, $"v2/minimal/{suite}/");
 
-    private static void RunSuite(I8086Model model, string pin, string folder)
+    /// <summary>
+    ///  The 8088 passes the captures that drive READY as the IBM PC's memory refresh does: the CPU test of the demo
+    ///  8088 MPH, run as one sequence, and Acid88's 623 cases, which also need the interrupt type 8 the PC's timer has.
+    /// </summary>
+    /// <param name="path">The file's path.</param>
+    /// <param name="count">The tests in it.</param>
+    [TestMethod]
+    [DataRow("v3/8088mph/8088mph.MOO.gz", 1)]
+    [DataRow("v3/acid88/acid88.MOO.gz", 623)]
+    public void I8088MatchesWithRefresh(string path, int count)
+    {
+        _ = ReadManifest(Pin8088);
+        List<I8086SingleStepTest> tests = I8086SingleStepFile.Read(ExternalTestData.Read(Pin8088, path));
+        tests.Should().HaveCount(count);
+        I8086TestBus bus = new() { InterruptType = 8 };
+        List<string> failures = [];
+        foreach (I8086SingleStepTest test in tests)
+        {
+            if (Run(I8086Model.I8088, bus, test, signalsFromStart: false, endsAtBoundary: false) is { } failure)
+            {
+                failures.Add($"{test.Name}: {failure}");
+            }
+
+            Clear(bus, test);
+        }
+
+        failures.Should().BeEmpty($"{failures.Count} of {count} failed");
+    }
+
+    private static string[] ReadManifest(string pin)
     {
         string manifestPath = Path.Join(ExternalTestData.Cache, pin, "manifest.json");
         if (!File.Exists(manifestPath))
@@ -82,8 +111,25 @@ public class I8086ConformanceTests
         }
 
         using JsonDocument manifest = JsonDocument.Parse(File.ReadAllBytes(manifestPath));
-        string[] files = [.. manifest.RootElement.EnumerateArray()
-            .Select(entry => entry.GetProperty("path").GetString() ?? "")
+        return [.. manifest.RootElement.EnumerateArray().Select(entry => entry.GetProperty("path").GetString() ?? "")];
+    }
+
+    // Empties the memory a test used.
+    private static void Clear(I8086TestBus bus, I8086SingleStepTest test)
+    {
+        foreach ((uint address, byte _) in test.Initial.Memory) { bus.Memory[address] = 0; }
+        foreach ((uint address, I8086BusAccess _, ushort _) in bus.Cycles)
+        {
+            bus.Memory[address] = 0;
+            bus.Memory[(address + 1) & 0xF_FFFF] = 0;
+        }
+
+        bus.Cycles.Clear();
+    }
+
+    private static void RunSuite(I8086Model model, string pin, string folder)
+    {
+        string[] files = [.. ReadManifest(pin)
             .Where(path => path.StartsWith(folder, StringComparison.Ordinal) && path.EndsWith(".MOO.gz", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)];
 
@@ -97,19 +143,12 @@ public class I8086ConformanceTests
             foreach (I8086SingleStepTest test in I8086SingleStepFile.Read(ExternalTestData.Read(pin, path)))
             {
                 Interlocked.Increment(ref count);
-                if (Run(model, bus, test, folder.EndsWith("tin_instruction/", StringComparison.Ordinal)) is { } failure)
+                if (Run(model, bus, test, folder.EndsWith("tin_instruction/", StringComparison.Ordinal), endsAtBoundary: true) is { } failure)
                 {
                     failures.Enqueue($"{file} {test.Name}: {failure}");
                 }
 
-                foreach ((uint address, byte _) in test.Initial.Memory) { bus.Memory[address] = 0; }
-                foreach ((uint address, I8086BusAccess _, ushort _) in bus.Cycles)
-                {
-                    bus.Memory[address] = 0;
-                    bus.Memory[(address + 1) & 0xF_FFFF] = 0;
-                }
-
-                bus.Cycles.Clear();
+                Clear(bus, test);
             }
 
             return bus;
@@ -124,7 +163,8 @@ public class I8086ConformanceTests
         I8086Model model,
         I8086TestBus bus,
         I8086SingleStepTest test,
-        bool signalsFromStart)
+        bool signalsFromStart,
+        bool endsAtBoundary)
     {
         foreach ((uint address, byte value) in test.Initial.Memory) { bus.Memory[address] = value; }
         I8086Processor<I8086TestBus> cpu = new(model, bus);
@@ -137,18 +177,21 @@ public class I8086ConformanceTests
             operation = cpu.QueueOperation;
         }
 
-        if (signalsFromStart) { cpu.Signals = test.Clocks[0].Signals; }
+        if (signalsFromStart) { cpu.Signals = test.Clocks[0].Signals & ~I8086Signals.NotReady; }
         string? failure = null;
         for (int index = 0; index < test.Clocks.Count && failure is null; index++)
         {
             I8086SingleStepClock expected = test.Clocks[index];
+
+            // READY acts on the clock that samples it, and the other lines on the clock after.
+            cpu.Signals |= expected.Signals & I8086Signals.NotReady;
             cpu.StepCycle();
             failure = Compare(expected, cpu, operation) is { } difference ? $"clock {index}, {difference}" : null;
             operation = cpu.QueueOperation;
-            cpu.Signals = expected.Signals;
+            cpu.Signals = expected.Signals & ~I8086Signals.NotReady;
         }
 
-        if (failure is null && operation != I8086QueueOperation.FirstByte)
+        if (endsAtBoundary && failure is null && operation != I8086QueueOperation.FirstByte)
         {
             failure = "the instruction didn't end with the capture";
         }
@@ -160,6 +203,14 @@ public class I8086ConformanceTests
     {
         if (expected.QueueOperation != operation) { return $"queue {operation}, expected {expected.QueueOperation}"; }
         if (expected.BusState != cpu.BusState) { return $"bus {cpu.BusState}, expected {expected.BusState}"; }
+        if (expected.BusState == I8086BusState.T3)
+        {
+            I8086BusAccess access = cpu.Bus.Cycles[^1].Access;
+            return access.Segment != expected.Segment
+                ? $"segment {access.Segment}, expected {expected.Segment}"
+                : access.IsLocked != expected.IsLocked ? $"locked {access.IsLocked}" : null;
+        }
+
         if (expected.BusState != I8086BusState.T1) { return null; }
         if (expected.BusCycle != cpu.BusCycle) { return $"cycle {cpu.BusCycle}, expected {expected.BusCycle}"; }
 

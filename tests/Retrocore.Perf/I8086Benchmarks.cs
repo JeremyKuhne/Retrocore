@@ -29,7 +29,7 @@ public class I8086Benchmarks
     [GlobalSetup]
     public void Setup()
     {
-        // MOV BX,$1200 / next: MOV AX,[BX+4] / ADD AX,BX / MOV [BX+6],AX / PUSH AX / CALL sub / POP AX / ADD BX,2 /
+        // start: MOV BX,$1200 / MOV AX,[BX+4] / ADD AX,BX / MOV [BX+6],AX / PUSH AX / CALL sub / POP AX / ADD BX,2 /
         // MOV SI,$1200 / MOV DI,$2200 / MOV CX,8 / REP MOVSB / JMP start; sub is INC DX / RET.
         byte[] program =
         [

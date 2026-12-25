@@ -13,6 +13,9 @@ public sealed partial class I8086Processor<TBus>
     // The step that leads to reading the vector.
     private const int InterruptEntry = 9;
 
+    // The step of a halted processor that an interrupt request has woken.
+    private const int HaltWake = 2;
+
     // Samples the input lines at the end of a clock, so the next one acts on them.
     private void SampleSignals()
     {
@@ -177,22 +180,20 @@ public sealed partial class I8086Processor<TBus>
         switch (_state.Step)
         {
             case First:
-                _state.Locked = true;
-                TrySuspend();
+                _state.Suspended = true;
 
                 // The 8088's two acknowledge cycles follow each other as a word's halves do; the 8086's stand apart.
-                Request(I8086BusCycle.InterruptAcknowledge, CS, 0, word: !_wide, 0);
+                RequestAbsolute(I8086BusCycle.InterruptAcknowledge, 0, word: !_wide);
                 if (!_wide) { _state.Step = Acknowledged; }
                 return;
             case Second:
-                Request(I8086BusCycle.InterruptAcknowledge, CS, 0, word: false, 0);
+                RequestAbsolute(I8086BusCycle.InterruptAcknowledge, 0, word: false);
                 return;
             case 0 or Between:
                 Next(1);
                 return;
             default:
                 // The type comes with the second.
-                _state.Locked = false;
                 _state.TemporaryA = _wide ? (byte)_state.Operand : (ushort)(_state.Operand >> 8);
                 Enter(I8086Phase.Interrupt, 0, _wide ? 3 : 5);
                 return;
@@ -247,11 +248,13 @@ public sealed partial class I8086Processor<TBus>
         _state.Phase = I8086Phase.Halted;
     }
 
+    // Whether a halted processor goes on by itself.
+    private bool IsWaking =>
+        _state.Step == HaltWake || _state.RisingNmi || _state.PendingTrap || InterruptReady();
+
     private void Halted()
     {
-        const int Wake = 2;
-
-        if (_state.Step == Wake)
+        if (_state.Step == HaltWake)
         {
             _state.Resuming = 2;
             AcceptInterruptRequest(1);
@@ -266,7 +269,7 @@ public sealed partial class I8086Processor<TBus>
         }
         else if (InterruptReady())
         {
-            _state.Step = Wake;
+            _state.Step = HaltWake;
         }
     }
 

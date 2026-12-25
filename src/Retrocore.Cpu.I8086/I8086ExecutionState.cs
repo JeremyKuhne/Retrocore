@@ -118,6 +118,11 @@ internal struct I8086ExecutionState
     internal byte WaitClocks;
 
     /// <summary>
+    ///  Whether T4 follows this T3 or Tw.
+    /// </summary>
+    internal bool IsLastDataClock;
+
+    /// <summary>
     ///  CS as it was two clocks before the next prefetch's T1, which that prefetch uses.
     /// </summary>
     internal ushort FetchSegment;
@@ -175,7 +180,7 @@ internal struct I8086ExecutionState
     internal I8086Segment RequestSegment;
 
     /// <summary>
-    ///  The segment the request's offset is in, zero for a port or a vector.
+    ///  The segment the request's offset is in, zero for a port, a vector or an acknowledge.
     /// </summary>
     internal ushort RequestBase;
 
@@ -242,7 +247,7 @@ internal struct I8086ExecutionState
     internal I8086Segment OperandSegment;
 
     /// <summary>
-    ///  The memory operand's offset.
+    ///  The memory operand's offset. Reading a pointer's second word advances it.
     /// </summary>
     internal ushort OperandOffset;
 
@@ -265,6 +270,11 @@ internal struct I8086ExecutionState
     ///  Whether a LOCK prefix applies.
     /// </summary>
     internal bool Locked;
+
+    /// <summary>
+    ///  Whether LOCK is asserted, a clock after <see cref="Locked"/>.
+    /// </summary>
+    internal bool LockLine;
 
     /// <summary>
     ///  Whether the last byte taken as an opcode was a prefix.

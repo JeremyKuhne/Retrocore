@@ -127,6 +127,13 @@ public sealed partial class I8086Processor<TBus>
         _state.Delay = (ushort)clocks;
     }
 
+    // Asks for a cycle outside any segment, at a port or a vector or to acknowledge an interrupt. S4 and S3 say CS.
+    private void RequestAbsolute(I8086BusCycle cycle, int address, bool word)
+    {
+        Request(cycle, CS, address, word, 0);
+        _state.RequestBase = 0;
+    }
+
     private void Push(int value, bool word = true)
     {
         _state.Registers[SP] -= 2;
@@ -211,6 +218,9 @@ public sealed partial class I8086Processor<TBus>
         _state.HasMemory = modRM < 0xC0;
         if (!_state.HasMemory)
         {
+            // The undefined register forms of the instructions that read a pointer read it at the offset the last
+            // memory operand left, in the data segment.
+            _state.OperandSegment = (I8086Segment)DataSegment;
             Enter(I8086Phase.Execute, 0, 1);
             Execute();
             return;

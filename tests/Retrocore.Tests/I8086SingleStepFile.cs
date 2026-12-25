@@ -133,8 +133,8 @@ internal static class I8086SingleStepFile
         return registers;
     }
 
-    // Byte 0 has the pins (READY in bit 2, INTR in 4, NMI in 5, TEST's inactive level in 6), then come four bytes of
-    // latched address, the segment, memory and I/O status, BHE, the data bus, the bus status, the T-state, and the
+    // Byte 0 has the pins (READY in bit 2, LOCK, low when it is asserted, in 3, INTR in 4, NMI in 5, TEST's inactive level in 6), then come four bytes of
+    // latched address, the segment status, memory and I/O status, BHE, the data bus, the bus status, the T-state, and the
     // queue's operation and byte.
     private static I8086SingleStepClock Clock(ReadOnlySpan<byte> bytes)
     {
@@ -157,7 +157,16 @@ internal static class I8086SingleStepFile
 
         return new(
             signals,
+            (pins & 0x08) == 0,
             BinaryPrimitives.ReadUInt32LittleEndian(bytes[1..]),
+            bytes[5] switch
+            {
+                0 => I8086Segment.Extra,
+                1 => I8086Segment.Stack,
+                2 => I8086Segment.Code,
+                3 => I8086Segment.Data,
+                _ => throw new InvalidDataException($"There is no segment status {bytes[5]}.")
+            },
             (I8086BusCycle)bytes[11],
             state,
             (I8086QueueOperation)bytes[13]);

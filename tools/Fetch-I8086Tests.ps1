@@ -1,6 +1,6 @@
 # Requires PowerShell 7, gh, and git. Downloads approximately 27 MiB into the external, pinned cache that
 # Fetch-ProcessorTests.ps1 also uses: the minimal suites of the MIT SingleStepTests 8088 and 8086, captured from real
-# processors. Nothing is copied into the workspace.
+# processors, and the 8088's Acid88 and 8088 MPH captures with an IBM PC's memory refresh. Nothing is copied into the workspace.
 # The cache follows the tests' precedence: RETROCORE_TEST_CACHE, then RETROCORE_CACHE\processor-tests, then the
 # user profile's Retrocore\processor-tests.
 param(
@@ -43,8 +43,8 @@ function Get-Pinned([string] $Repository, [string] $Pin, [scriptblock] $Select, 
 
 # I8086ConformanceTests.Pin8088 and Pin8086 name the same revisions; change them together.
 $i8088 = Get-Pinned 'SingleStepTests/8088' 'd9d99b76bad5457042fff1ac946c03901f2dc045' {
-    $_.path -match '^v3/minimal/.*\.MOO\.gz$' -or $_.path -eq 'LICENSE'
-} 991
+    $_.path -match '^v3/minimal/.*\.MOO\.gz$' -or $_.path -in @('v3/8088mph/8088mph.MOO.gz', 'v3/acid88/acid88.MOO.gz', 'LICENSE')
+} 993
 
 $i8086 = Get-Pinned 'SingleStepTests/8086' 'b5cf1e37482db4f185964bca7804ef3c9d7a4c1f' {
     $_.path -match '^v2/minimal/.*\.MOO\.gz$' -or $_.path -eq 'LICENSE'

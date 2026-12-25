@@ -53,7 +53,8 @@ public class I8086CoreTests
         cpu.StepInstruction();
         cpu.Signals = I8086Signals.Reset;
         cpu.Bus.Cycles.Clear();
-        cpu.Run(20);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
+        cpu.Run(20).Stop.Should().Be(StepStop.Waiting);
         cpu.Bus.Cycles.Should().BeEmpty();
         cpu.Signals = I8086Signals.None;
         cpu.Run(12);
@@ -121,8 +122,30 @@ public class I8086CoreTests
         cpu.BusState.Should().Be(I8086BusState.Wait);
         cpu.Bus.Cycles.Should().HaveCount(1);
         cpu.Signals = I8086Signals.None;
-        cpu.StepCycle();
+        cpu.Run(2);
         cpu.BusState.Should().Be(I8086BusState.T4);
+    }
+
+    /// <summary>
+    ///  A write that READY holds ends the instruction that waits for it, as many clocks later.
+    /// </summary>
+    /// <param name="model">The processor.</param>
+    [TestMethod]
+    [DataRow(I8086Model.I8088)]
+    [DataRow(I8086Model.I8086)]
+    public void NotReadyHoldsAWrite(I8086Model model)
+    {
+        // OUT DX,AL
+        I8086Processor<I8086TestBus> cpu = Create(model, 0xEE, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90);
+        ulong clocks = cpu.StepInstruction().Cycles;
+        cpu = Create(model, 0xEE, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90);
+        while (cpu.BusCycle != I8086BusCycle.IoWrite) { cpu.StepCycle(); }
+        cpu.Signals = I8086Signals.NotReady;
+        cpu.Run(12);
+        cpu.IsInstructionBoundary.Should().BeFalse();
+        cpu.Signals = I8086Signals.None;
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        cpu.ClockCount.Should().Be(clocks + 11, "the first of the twelve clocks was T2, and one more wait state sees READY");
     }
 
     /// <summary>
@@ -178,7 +201,7 @@ public class I8086CoreTests
         cpu.Bus.Cycles.Where(cycle => cycle.Access.Cycle != I8086BusCycle.Fetch).Should().Equal(
             (0x3_0010u, new I8086BusAccess(I8086BusCycle.MemoryRead, IsWord: false, I8086Segment.Extra, IsLocked: true), (ushort)0x55),
             (0x3_0010u, new I8086BusAccess(I8086BusCycle.MemoryWrite, IsWord: false, I8086Segment.Extra, IsLocked: true), (ushort)0x29),
-            (0x3D8u, new I8086BusAccess(I8086BusCycle.IoWrite, IsWord: false, I8086Segment.Data, IsLocked: false), (ushort)0x55));
+            (0x3D8u, new I8086BusAccess(I8086BusCycle.IoWrite, IsWord: false, I8086Segment.Code, IsLocked: false), (ushort)0x55));
     }
 
     /// <summary>
@@ -249,6 +272,52 @@ public class I8086CoreTests
     }
 
     /// <summary>
+    ///  Replacing registers between instructions keeps the queue, unless they move the program, and a latched NMI.
+    /// </summary>
+    /// <param name="moves">Whether IP changes.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ReplacedRegistersKeepAPendingNmi(bool moves)
+    {
+        // MOV SS,AX / INC CX / INC CX / INC CX
+        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0x8E, 0xD0, 0x41, 0x41, 0x41);
+        SetVector(cpu, 2, 0xF000, 0x0000);
+        cpu.Registers = cpu.Registers with { AX = 0x4000 };
+        do { cpu.StepCycle(); } while (!cpu.IsInstructionBoundary);
+        cpu.Signals = I8086Signals.NonMaskableInterrupt;
+        cpu.StepInstruction();
+        cpu.Registers.IP.Should().Be(2);
+        cpu.IsTakingInterrupt.Should().BeFalse("MOV SS holds it off");
+        int queued = cpu.QueueLength;
+        cpu.Registers = cpu.Registers with { CX = 0x100, IP = (ushort)(moves ? 3 : 2) };
+        cpu.QueueLength.Should().Be(moves ? 0 : queued);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        cpu.Registers.CX.Should().Be(0x101);
+        cpu.IsTakingInterrupt.Should().BeTrue();
+
+        // The interrupt chosen stays so, and returns to the new address.
+        cpu.Registers = cpu.Registers with { IP = 0x0050 };
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
+        cpu.Registers.CS.Should().Be(0xF000);
+        Stack(cpu, 0).Should().Be(0x0050);
+    }
+
+    /// <summary>
+    ///  A halted processor with TF set is not waiting: the trap after HLT wakes it.
+    /// </summary>
+    [TestMethod]
+    public void TrapWakesAHaltedProcessor()
+    {
+        I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8088, 0xF4, 0x90);
+        SetVector(cpu, 1, 0xF000, 0x0000);
+        cpu.Registers = cpu.Registers with { Flags = I8086Flags.Trap };
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
+        cpu.Registers.CS.Should().Be(0xF000);
+    }
+
+    /// <summary>
     ///  TF interrupts through vector 1 after an instruction, and the handler runs with it clear.
     /// </summary>
     [TestMethod]
@@ -300,7 +369,7 @@ public class I8086CoreTests
     }
 
     /// <summary>
-    ///  A quotient that doesn't fit takes vector 0, and returns to the instruction after the DIV, unlike the 80286.
+    ///  A division by zero takes vector 0, and returns to the instruction after the DIV, unlike the 80286.
     /// </summary>
     [TestMethod]
     public void DivideErrorReturnsAfterTheDivide()
@@ -394,6 +463,7 @@ public class I8086CoreTests
         cpu.Bus.Memory[0x2_0010].Should().Be(0x60);
         other.Bus.Memory[0x2_0010].Should().Be(0x60);
         Assert.ThrowsExactly<ArgumentException>(() => cpu.RestoreState(snapshot: default));
+        Assert.ThrowsExactly<ArgumentException>(() => Create(I8086Model.I8086).RestoreState(snapshot));
     }
 
     /// <summary>

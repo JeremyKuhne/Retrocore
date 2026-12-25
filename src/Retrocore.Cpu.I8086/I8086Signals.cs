@@ -16,7 +16,7 @@ public enum I8086Signals : byte
     None = 0,
 
     /// <summary>
-    ///  INTR, a maskable interrupt request, sampled as each instruction starts.
+    ///  INTR, a maskable interrupt request, sampled in the last clock of each instruction.
     /// </summary>
     InterruptRequest = 1,
 
@@ -26,7 +26,8 @@ public enum I8086Signals : byte
     NonMaskableInterrupt = 2,
 
     /// <summary>
-    ///  READY held low: the bus cycle in progress waits in Tw. It adds to the wait states the bus asks for.
+    ///  READY held low: the bus cycle in progress waits in Tw. The clock that is T3 or Tw samples it, and
+    ///  the wait states the bus asks for run out meanwhile.
     /// </summary>
     NotReady = 4,
 

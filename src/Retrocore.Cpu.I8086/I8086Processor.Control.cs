@@ -156,7 +156,8 @@ public sealed partial class I8086Processor<TBus>
                 Next(3);
                 return;
             case 1:
-                Read((int)_state.OperandSegment, _state.OperandOffset + 2, word: true);
+                _state.OperandOffset += 2;
+                Read((int)_state.OperandSegment, _state.OperandOffset, word: true);
                 return;
             default:
                 _state.Registers[RegisterField] = _state.TemporaryB;
@@ -226,7 +227,7 @@ public sealed partial class I8086Processor<TBus>
     }
 
     private void PortRequest(I8086BusCycle cycle, bool word) =>
-        Request(cycle, DS, _state.TemporaryB, word, 0);
+        RequestAbsolute(cycle, _state.TemporaryB, word);
 
     private bool Condition(int code)
     {
@@ -505,7 +506,8 @@ public sealed partial class I8086Processor<TBus>
                 Next(_state.HasMemory ? 2 : 3);
                 return;
             case 1:
-                Read((int)_state.OperandSegment, _state.OperandOffset + 2, word, 1);
+                _state.OperandOffset += 2;
+                Read((int)_state.OperandSegment, _state.OperandOffset, word, 1);
                 return;
             default:
                 if (!TrySuspend()) { return; }
@@ -526,7 +528,8 @@ public sealed partial class I8086Processor<TBus>
                 if (TrySuspend()) { Next(1); }
                 return;
             case 2:
-                Read((int)_state.OperandSegment, _state.OperandOffset + 2, word);
+                _state.OperandOffset += 2;
+                Read((int)_state.OperandSegment, _state.OperandOffset, word);
                 return;
             default:
                 _state.Segments[CS] = _state.Operand;
@@ -552,7 +555,7 @@ public sealed partial class I8086Processor<TBus>
                 GoTo(3, 2);
                 return;
             case 3:
-                TrySuspend();
+                _state.Suspended = true;
                 Pop(popsArguments ? 2 : 1);
                 return;
             default:
@@ -579,7 +582,7 @@ public sealed partial class I8086Processor<TBus>
                 GoTo(3, 2);
                 return;
             case 3:
-                TrySuspend();
+                _state.Suspended = true;
                 Pop(3);
                 return;
             case 4:
@@ -603,7 +606,7 @@ public sealed partial class I8086Processor<TBus>
                 Next(3);
                 return;
             case 1:
-                TrySuspend();
+                _state.Suspended = true;
                 Pop(3);
                 return;
             case 2:

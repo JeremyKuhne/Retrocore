@@ -19,16 +19,16 @@ public sealed partial class I8086Processor<TBus>
                 _state.BusState = I8086BusState.T3;
                 _state.FetchSegment = _state.Segments[CS];
                 Transfer();
-                EndWrite();
+                EndDataClock();
                 return;
             case I8086BusState.T3:
             case I8086BusState.Wait:
-                if (!IsLastDataClock)
+                if (!_state.IsLastDataClock)
                 {
                     if (_state.WaitClocks != 0) { _state.WaitClocks--; }
                     _state.BusState = I8086BusState.Wait;
                     _state.FetchSegment = _state.Segments[CS];
-                    EndWrite();
+                    EndDataClock();
                     return;
                 }
 
@@ -50,9 +50,6 @@ public sealed partial class I8086Processor<TBus>
                 return;
         }
     }
-
-    // Whether T4 follows this T3 or Tw.
-    private bool IsLastDataClock => _state.WaitClocks == 0 && (_state.SampledSignals & I8086Signals.NotReady) == 0;
 
     // Chooses the next bus cycle, once the execution unit has had its clock. The execution unit goes first, and a
     // prefetch it overtakes can cost it a clock.
@@ -76,8 +73,7 @@ public sealed partial class I8086Processor<TBus>
             case I8086BusState.T2:
                 return;
             case I8086BusState.T3:
-            case I8086BusState.Wait:
-                if (!IsLastDataClock) { return; }
+                // What follows T4 is chosen here, however many wait states come between.
                 if (_state.Request != I8086BusCycle.None)
                 {
                     _state.NextCycle = _state.Request;
@@ -93,6 +89,14 @@ public sealed partial class I8086Processor<TBus>
                         _state.NextCycle = I8086BusCycle.Fetch;
                         _state.NextDelay = 1;
                     }
+                }
+
+                return;
+            case I8086BusState.Wait:
+                if (_state.RequestIsNew)
+                {
+                    _state.NextCycle = _state.Request;
+                    _state.NextDelay = 3;
                 }
 
                 return;
@@ -172,13 +176,15 @@ public sealed partial class I8086Processor<TBus>
         }
 
         bool acknowledge = _state.Cycle == I8086BusCycle.InterruptAcknowledge;
-        bool port = _state.Cycle is I8086BusCycle.IoRead or I8086BusCycle.IoWrite;
-        _state.Address = port ? _state.RequestOffset : Physical(_state.RequestBase, _state.RequestOffset);
+        _state.Address = Physical(_state.RequestBase, _state.RequestOffset);
         _state.Access = new(
             _state.Cycle,
             _wide && !acknowledge && _state.RequestWord && !_state.RequestSecondByte && (_state.Address & 1) == 0,
             _state.RequestSegment,
-            _state.Locked);
+            IsLocked: false);
+
+        // LOCK holds the bus from the first acknowledge cycle's T2 to the second's.
+        if (acknowledge) { _state.Locked = !_state.Locked; }
 
         _state.CycleSecondByte = _state.RequestSecondByte;
         if (_state.RequestWord && !_state.Access.IsWord && !_state.RequestSecondByte)
@@ -198,6 +204,7 @@ public sealed partial class I8086Processor<TBus>
     // T3: asks the bus.
     private void Transfer()
     {
+        _state.Access = _state.Access with { IsLocked = _state.LockLine };
         BusResponse response;
         if (_state.Cycle is I8086BusCycle.MemoryWrite or I8086BusCycle.IoWrite)
         {
@@ -216,11 +223,14 @@ public sealed partial class I8086Processor<TBus>
         _state.WaitClocks = response.WaitClocks;
     }
 
-    private void EndWrite()
+    // T3 or Tw: T4 follows when the bus wants no more wait states and READY is high. That ends a write for the execution
+    // unit.
+    private void EndDataClock()
     {
-        if (_state.Cycle is I8086BusCycle.MemoryWrite or I8086BusCycle.IoWrite
-            && _state.CycleEndsRequest
-            && IsLastDataClock)
+        _state.IsLastDataClock = _state.WaitClocks == 0 && (_state.SampledSignals & I8086Signals.NotReady) == 0;
+        if (_state.IsLastDataClock
+            && _state.Cycle is (I8086BusCycle.MemoryWrite or I8086BusCycle.IoWrite)
+            && _state.CycleEndsRequest)
         {
             _state.WaitingForBus = false;
         }

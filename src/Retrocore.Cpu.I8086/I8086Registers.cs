@@ -75,7 +75,7 @@ public record struct I8086Registers
     public ushort IP { get; set; }
 
     /// <summary>
-    ///  Gets or sets the flags. Setting them keeps only the bits the processor has.
+    ///  Gets or sets the flags. The processor keeps only the bits it has.
     /// </summary>
     public I8086Flags Flags { get; set; }
 }

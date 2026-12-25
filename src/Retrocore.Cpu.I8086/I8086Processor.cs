@@ -16,7 +16,7 @@ namespace Retrocore.Cpu.I8086;
 ///  </para>
 ///  <para>
 ///   The bus is called once for each bus cycle, in T3, with the byte or word it moves; its answer gives the wait
-///   states. <see cref="I8086Signals.NotReady"/> also adds them.
+///   states, and <see cref="I8086Signals.NotReady"/> holds the cycle for as long as it is set.
 ///  </para>
 ///  <para>
 ///   Intel's 8086 Family User's Manual (9800722-03) gives the instructions, the bus and the queue. What it leaves
@@ -102,8 +102,9 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     public bool IsHalted => _state.Phase == I8086Phase.Halted;
 
     /// <summary>
-    ///  Gets or sets the registers at an instruction boundary. Setting them empties the instruction queue, so the next
-    ///  instruction is fetched anew.
+    ///  Gets or sets the registers at an instruction boundary. Setting CS or IP to another address empties the
+    ///  instruction queue and fetches from there; setting the others leaves the queue alone. An interrupt that is
+    ///  pending, or being taken, stays so.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -140,8 +141,23 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
                 throw new InvalidOperationException("Registers can only be replaced at an instruction boundary.");
             }
 
+            bool moves = value.CS != _state.Segments[CS] || value.IP != _state.InstructionStart;
             SetRegisters(value);
-            BeginAt(value.IP);
+            if (IsTakingInterrupt)
+            {
+                // The interrupt will push the new address, and flush the queue.
+                _state.InstructionPointer = value.IP;
+                _state.InstructionStart = value.IP;
+            }
+            else if (moves)
+            {
+                MoveTo(value.IP);
+            }
+            else if (_state.Phase == I8086Phase.Decode)
+            {
+                // The instruction whose opcode has been taken is trapped by the new flags.
+                _state.PendingTrap = (_state.Flags & I8086Flags.Trap) != 0;
+            }
         }
     }
 
@@ -208,17 +224,19 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     ///  is not in it.
     /// </summary>
     /// <returns>The state.</returns>
-    public I8086Snapshot CaptureState() => new(_state);
+    public I8086Snapshot CaptureState() => new(Model, _state);
 
     /// <summary>
     ///  Restores a captured state.
     /// </summary>
     /// <param name="snapshot">The state.</param>
-    /// <exception cref="ArgumentException">Thrown when the snapshot was not captured.</exception>
+    /// <exception cref="ArgumentException">
+    ///  Thrown when the snapshot was not captured, or was captured from the other model.
+    /// </exception>
     public void RestoreState(I8086Snapshot snapshot) =>
-        _state = snapshot.IsInitialized
+        _state = snapshot.IsInitialized && snapshot.Model == Model
             ? snapshot.State
-            : throw new ArgumentException("A captured snapshot is required.", nameof(snapshot));
+            : throw new ArgumentException("A snapshot captured from the same model is required.", nameof(snapshot));
 
     /// <summary>
     ///  Replaces a struct bus's state.
@@ -243,6 +261,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.ClockCount++;
         _state.QueueOperation = I8086QueueOperation.None;
         _state.RequestIsNew = false;
+        _state.LockLine = _state.Locked;
         SampleSignals();
         if ((_state.SampledSignals & I8086Signals.Reset) != 0) { return; }
         AdvanceBus();
@@ -251,7 +270,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     }
 
     /// <summary>
-    ///  Runs to the next instruction boundary.
+    ///  Runs to the next instruction boundary, or until the processor waits for its inputs: halted, or held by RESET.
     /// </summary>
     /// <param name="maximumCycles">
     ///  The most clocks to run. A long division or a repeated string instruction takes many.
@@ -268,6 +287,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         for (int index = 0; index < maximumCycles; index++)
         {
             StepCycle();
+            if (IsWaiting) { return new() { Stop = StepStop.Waiting, Cycles = _state.ClockCount - start }; }
             if (_state.AtBoundary)
             {
                 if (!fetching)
@@ -281,10 +301,6 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
 
                 fetching = false;
             }
-            else if (IsHalted && !InterruptReady())
-            {
-                return new() { Stop = StepStop.Waiting, Cycles = _state.ClockCount - start };
-            }
 
             tookInterrupt |= _state.HardwareInterrupt;
         }
@@ -296,11 +312,11 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     ///  Runs a number of clocks.
     /// </summary>
     /// <param name="cycleBudget">The clocks.</param>
-    /// <returns>Whether the processor ended halted, and the clocks it ran.</returns>
+    /// <returns>Whether the processor ended waiting, and the clocks it ran.</returns>
     public ProcessorExecutionResult Run(ulong cycleBudget)
     {
         for (ulong index = 0; index < cycleBudget; index++) { StepCycle(); }
-        return new() { Stop = IsHalted ? StepStop.Waiting : StepStop.BudgetExhausted, Cycles = cycleBudget };
+        return new() { Stop = IsWaiting ? StepStop.Waiting : StepStop.BudgetExhausted, Cycles = cycleBudget };
     }
 
     /// <summary>
@@ -355,6 +371,25 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         BeginAt(0);
     }
 
+    // Whether only a change of the inputs, or an interrupt already asked for, gets the processor going.
+    private bool IsWaiting =>
+        (_state.SampledSignals & I8086Signals.Reset) != 0 || (IsHalted && !IsWaking);
+
+    // Starts at another address between instructions, with what decides the next interrupt as it was. When the chip had
+    // already passed interrupts over for an instruction, the one at the new address takes its place.
+    private void MoveTo(ushort offset)
+    {
+        bool risingNmi = _state.RisingNmi;
+        bool pendingNmi = _state.PendingNmi;
+        bool delayed = _state.InterruptsDelayed;
+        bool inhibited = _state.InhibitInterrupts || _state.Phase == I8086Phase.Decode;
+        BeginAt(offset);
+        _state.RisingNmi = risingNmi;
+        _state.PendingNmi = pendingNmi;
+        _state.InterruptsDelayed = delayed;
+        _state.InhibitInterrupts = inhibited;
+    }
+
     // Abandons whatever was in progress and starts fetching at an offset in the code segment.
     private void BeginAt(ushort offset)
     {
@@ -382,6 +417,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.InterruptsDelayed = false;
         _state.InhibitInterrupts = false;
         _state.HardwareInterrupt = false;
+        _state.LockLine = false;
         _state.AfterPrefix = false;
         ClearPrefixes();
         _state.AtBoundary = true;

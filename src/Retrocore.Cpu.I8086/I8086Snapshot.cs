@@ -22,12 +22,19 @@ public readonly struct I8086Snapshot
     /// <summary>
     ///  Wraps a captured state.
     /// </summary>
+    /// <param name="model">The processor it came from.</param>
     /// <param name="state">The state.</param>
-    internal I8086Snapshot(I8086ExecutionState state)
+    internal I8086Snapshot(I8086Model model, I8086ExecutionState state)
     {
+        Model = model;
         State = state;
         IsInitialized = true;
     }
+
+    /// <summary>
+    ///  Gets whether an 8088 or an 8086 was captured.
+    /// </summary>
+    public I8086Model Model { get; }
 
     /// <summary>
     ///  Gets the elapsed clocks.

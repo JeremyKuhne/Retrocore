@@ -370,6 +370,25 @@ public class I80286CoreTests
     }
 
     /// <summary>
+    ///  WAIT tests the 80287's error only while EM is clear.
+    /// </summary>
+    /// <param name="emulates">Whether EM is set.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void WaitIgnoresTheErrorWhenEmulating(bool emulates)
+    {
+        // LMSW AX / WAIT / HLT
+        I80286Processor<I80286TestBus> cpu = Create(0x0F, 0x01, 0xF0, 0x9B, 0xF4);
+        SetVector(cpu, 16, 0xF000, 0x0000);
+        cpu.Bus.Memory[0xF_0000] = 0xF4;
+        cpu.Registers = cpu.Registers with { AX = (ushort)(emulates ? 4 : 0) };
+        cpu.Signals = I80286Signals.CoprocessorError;
+        while (!cpu.IsHalted) { cpu.StepCycle(); }
+        cpu.Registers.CS.Should().Be(emulates ? (ushort)0x1000 : (ushort)0xF000);
+    }
+
+    /// <summary>
     ///  The machine status word's MP, EM and TS bits have WAIT and ESC take interrupt 7.
     /// </summary>
     /// <param name="status">The machine status word.</param>
@@ -545,12 +564,13 @@ public class I80286CoreTests
     }
 
     /// <summary>
-    ///  A repeated instruction that has stopped for INTR gets its interrupt, and moves every element, whichever clock
-    ///  INTR is there for.
+    ///  A repeated instruction moves every element, whichever of its clocks INTR is there for, and one that has stopped for
+    ///  INTR gets its interrupt.
     /// </summary>
     [TestMethod]
     public void WithdrawnRequestLosesNoElements()
     {
+        int interrupts = 0;
         for (int clock = 20; clock < 60; clock++)
         {
             // REP MOVSB / HLT
@@ -565,7 +585,10 @@ public class I80286CoreTests
             while (!cpu.IsHalted) { cpu.StepCycle(); }
             cpu.Registers.CX.Should().Be(0);
             cpu.Registers.DI.Should().Be(20);
+            if (cpu.Bus.Cycles.Any(cycle => cycle.Access.Cycle == I80286BusCycle.InterruptAcknowledge)) { interrupts++; }
         }
+
+        interrupts.Should().BeInRange(1, 39, "only some clocks end an element");
     }
 
     /// <summary>
@@ -648,7 +671,7 @@ public class I80286CoreTests
         cpu.Registers = cpu.Registers with { AX = 0x1234, BX = 0x5678, CX = 5 };
         SetVector(cpu, 0x20, 0x5000, 0x0000);
         cpu.Bus.Memory[0x5_0000] = 0xF4;
-        List<(I80286Registers, I80286BusState, uint, int)> expected = [];
+        List<(I80286Registers, I80286BusState, uint, ushort, int)> expected = [];
         List<I80286Processor<I80286TestBus>> others = [];
         for (int clock = 0; clock < Clocks; clock++)
         {
@@ -679,8 +702,8 @@ public class I80286CoreTests
         cpu.Bus.GetWord(0x2_0011).Should().Be(0x0060);
         Assert.ThrowsExactly<ArgumentException>(() => cpu.RestoreState(snapshot: default));
 
-        static (I80286Registers, I80286BusState, uint, int) State(I80286Processor<I80286TestBus> cpu) =>
-            (cpu.Registers, cpu.BusState, cpu.BusAddress << 16 ^ cpu.BusData, cpu.QueueLength);
+        static (I80286Registers, I80286BusState, uint, ushort, int) State(I80286Processor<I80286TestBus> cpu) =>
+            (cpu.Registers, cpu.BusState, cpu.BusAddress, cpu.BusData, cpu.QueueLength);
     }
 
     /// <summary>

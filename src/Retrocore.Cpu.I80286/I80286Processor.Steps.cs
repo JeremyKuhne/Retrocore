@@ -195,6 +195,9 @@ public sealed partial class I80286Processor<TBus>
         bool waiting = _state.Operation is I80286Operation.Halted or I80286Operation.ShutDown;
         if (!waiting && !IsInstructionBoundary) { return; }
         _state.Source = PendingInterrupt();
+
+        // An instruction that repeats stops because of INTR a few clocks before this, and that decides it: a board that
+        // takes INTR away in between answers the acknowledge cycles as it can.
         if (_state.Source == I80286InterruptSource.None && _state.Interrupted)
         {
             _state.Source = I80286InterruptSource.Maskable;

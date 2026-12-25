@@ -416,8 +416,8 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
     private static I80286SegmentRegister RealSegment(ushort selector) =>
         new(selector, (uint)selector << 4, 0xFFFF, RealAccess);
 
-    // The registers RESET sets (80286 Programmer's Reference Manual, section 10.4; Hardware Reference Manual, table 3-6).
-    // The others keep what they held.
+    // The registers RESET sets (80286 Programmer's Reference Manual, section 10.4, which gives IDTR another limit than the
+    // Hardware Reference Manual's table 3-6). Neither manual names the others, which keep what they held.
     private void ResetState()
     {
         I80286RegisterFile old = _state.Registers;

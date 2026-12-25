@@ -243,12 +243,14 @@ internal static class MsxMameTraces
     /// <param name="cartridge">The cartridge's name in MAME's <c>msx1_cart</c> list, or null for none.</param>
     /// <param name="disk">The image of a disk for the drive, or null for none.</param>
     /// <param name="system">The machine.</param>
+    /// <param name="second">The second cartridge's name, or null for none.</param>
     /// <returns>The screen.</returns>
     public static PngImage Screen(
         double seconds,
         string? cartridge = null,
         byte[]? disk = null,
-        string system = "svi728")
+        string system = "svi728",
+        string? second = null)
     {
         return Run(
             system,
@@ -256,7 +258,8 @@ internal static class MsxMameTraces
             snapshot: true,
             cartridge,
             disk,
-            work => PngImage.Load(System.IO.Directory.GetFiles(work, "*.png", SearchOption.AllDirectories).Single()));
+            work => PngImage.Load(System.IO.Directory.GetFiles(work, "*.png", SearchOption.AllDirectories).Single()),
+            second);
     }
 
     /// <summary>
@@ -312,13 +315,14 @@ internal static class MsxMameTraces
         bool snapshot,
         string? cartridge,
         byte[]? disk,
-        Func<string, T> read)
+        Func<string, T> read,
+        string? second = null)
     {
         string roms = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS")
             ?? throw new InvalidOperationException("RETROCORE_MSX_ROMS is not set.");
 
         // A list's name for a cartridge says which board it is on; MAME finds its image on the same path.
-        if (cartridge is not null)
+        if (cartridge is not null || second is not null)
         {
             roms += ";" + Path.Join(Environment.GetEnvironmentVariable("RETROCORE_MSX_MEDIA"), "msx1_cart");
         }
@@ -343,12 +347,23 @@ internal static class MsxMameTraces
             ];
 
             foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
-            if (cartridge is not null)
+            if (cartridge is not null || second is not null)
             {
-                start.ArgumentList.Add("-cart");
-                start.ArgumentList.Add(cartridge);
                 start.ArgumentList.Add("-hashpath");
                 start.ArgumentList.Add(HashFolder());
+            }
+
+            // The option has a number on a machine with two slots.
+            if (cartridge is not null)
+            {
+                start.ArgumentList.Add(system == "svi728" ? "-cart" : "-cart1");
+                start.ArgumentList.Add(cartridge);
+            }
+
+            if (second is not null)
+            {
+                start.ArgumentList.Add("-cart2");
+                start.ArgumentList.Add(second);
             }
 
             if (disk is not null)

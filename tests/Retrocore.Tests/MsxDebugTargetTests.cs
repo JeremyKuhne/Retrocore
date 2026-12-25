@@ -119,6 +119,8 @@ public sealed class MsxDebugTargetTests
                     "memory",
                     "cartridge",
                     "cartridgeRam",
+                    "cartridge2",
+                    "cartridge2Ram",
                     "disks",
                     "cassette",
                     "printer",
@@ -583,6 +585,116 @@ public sealed class MsxDebugTargetTests
                 ["cartridge"] = path is null ? null : new JsonObject { ["path"] = path }
             }
         };
+    }
+
+    /// <summary>
+    ///  The NMS 8250's second slot has a cartridge, board and RAM file of its own, which a restored session keeps apart
+    ///  from the first's; the SVI-728 has no such slot.
+    /// </summary>
+    [TestMethod]
+    public void SecondCartridgeHasItsOwnOptions()
+    {
+        string folder = RomFolder();
+        try
+        {
+            WriteNmsRoms(folder);
+            string first = Path.Join(folder, "first.rom");
+            string second = Path.Join(folder, "second.rom");
+            string other = Path.Join(folder, "other.rom");
+            File.WriteAllBytes(first, new byte[0x20000]);
+            File.WriteAllBytes(second, [1, .. new byte[0x1FFFF]]);
+            File.WriteAllBytes(other, [2]);
+            string firstRam = Path.Join(folder, "first.ram");
+            string secondRam = Path.Join(folder, "second.ram");
+            (string, JsonNode)[] slot2 =
+                [("cartridge2", second), ("cartridge2Board", "ascii8-ram"), ("cartridge2Ram", secondRam)];
+
+            (string, JsonNode)[] options =
+            [
+                ("model", "nms8250"),
+                ("cartridge", first),
+                ("cartridgeBoard", "ascii16-ram"),
+                ("cartridgeRam", firstRam),
+                .. slot2
+            ];
+
+            using (MsxDebugTarget target = Launch(folder, options))
+            {
+                MsxBus bus = target.Machine.Bus;
+                Hardware(target, "cartridge").Should().StartWith("first.rom (ascii16-ram");
+                Hardware(target, "cartridge2").Should().StartWith("second.rom (ascii8-ram");
+                Hardware(target, "cartridge2Ram").Should().Be(secondRam);
+                bus.Cartridge?.Ram.Fill(0x11);
+                bus.SecondCartridge?.Ram.Fill(0x22);
+                ICartridgeSlot<MsxCartridge> slot = bus.SecondCartridgeSlot ?? throw new AssertFailedException("There is no slot 2.");
+                target.DeviceAction(slot, "eject", []);
+                File.ReadAllBytes(secondRam).Should().HaveCount(0x2000).And.OnlyContain(value => value == 0x22);
+                File.Exists(firstRam).Should().BeFalse("only slot 2's cartridge came out");
+                target.SaveRecordings();
+                File.ReadAllBytes(firstRam).Should().HaveCount(0x800).And.OnlyContain(value => value == 0x11);
+                target.DeviceAction(slot, "insert", new() { ["path"] = second });
+                slot.Board.Should().Be("ascii8-ram");
+                bus.SecondCartridge?.Ram[0].Should().Be(0x22);
+            }
+
+            JsonObject launch = new()
+            {
+                ["machine"] = "msx",
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false
+            };
+
+            foreach ((string option, JsonNode value) in options) { launch[option] = value.DeepClone(); }
+            JsonObject saved = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    ["cartridge"] = new JsonObject { ["path"] = first },
+                    ["cartridge2"] = new JsonObject { ["path"] = other }
+                }
+            };
+
+            JsonObject restored = LaunchMedia.WithSaved(launch, saved);
+            restored.ContainsKey(LaunchMedia.LaunchCartridge).Should().BeFalse();
+            ((string?)restored[LaunchMedia.SecondLaunchCartridge]).Should().Be(second);
+            using (MsxDebugTarget target = MsxDebugTarget.Launch(restored))
+            {
+                target.Machine.Bus.CartridgeSlot.Board.Should().Be("ascii16-ram");
+                ICartridgeSlot<MsxCartridge> slot = target.Machine.Bus.SecondCartridgeSlot
+                    ?? throw new AssertFailedException("There is no slot 2.");
+
+                slot.Board.Should().Be("standard");
+                target.DeviceAction(slot, "insert", new() { ["path"] = second });
+                slot.Board.Should().Be("ascii8-ram");
+                target.Machine.Bus.SecondCartridge?.Ram[0].Should().Be(0x22);
+            }
+
+            foreach (string option in (string[])["cartridgeRam", "batteryRam"])
+            {
+                Action shared = () => Launch(folder, [.. options.Where(it => it.Item1 != option), (option, secondRam)]);
+                shared.Should().Throw<ArgumentException>().WithMessage($"*{option}*need a file each*for both.");
+            }
+
+            File.Delete(second);
+            List<string> problems = [];
+            using (MsxDebugTarget target = MsxDebugTarget.Launch(MachineCatalog.WithoutGoneMedia(launch, problems)))
+            {
+                problems.Should().ContainSingle();
+                target.Machine.Bus.SecondCartridge.Should().BeNull();
+                target.Machine.Bus.Cartridge.Should().NotBeNull();
+            }
+
+            foreach ((string, JsonNode) option in (ReadOnlySpan<(string, JsonNode)>)[("cartridge2", first), ("cartridge2Board", "ascii8"), ("cartridge2Ram", firstRam)])
+            {
+                Action single = () => Launch(folder, option);
+                single.Should().Throw<ArgumentException>().WithMessage("The SVI-728 has one cartridge slot*nms8250.");
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     private static string Hardware(MsxDebugTarget target, string id) =>

@@ -32,6 +32,11 @@ internal static class LaunchMedia
     internal const string LaunchCartridge = "launchCartridge";
 
     /// <summary>
+    ///  The same for the second slot, for <c>cartridge2Board</c> and <c>cartridge2Ram</c>.
+    /// </summary>
+    internal const string SecondLaunchCartridge = "launchCartridge2";
+
+    /// <summary>
     ///  Gets how paths compare as files do on this system: without case on Windows and macOS, by case elsewhere.
     /// </summary>
     internal static StringComparison PathComparison { get; } = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
@@ -43,8 +48,8 @@ internal static class LaunchMedia
     /// </summary>
     internal static IReadOnlyList<string> StartOptions { get; } =
     [
-        "diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "cartridgeGroms",
-        "executable", "profile"
+        "diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "cartridge2",
+        "cartridgeGroms", "executable", "profile"
     ];
 
     /// <summary>
@@ -304,14 +309,7 @@ internal static class LaunchMedia
             {
                 // The MSX's board and RAM file are the launch's cartridge's, which may come back.
                 // A launch without one has no use for a board.
-                if (machine == "msx" && configuration[LaunchCartridge] is null)
-                {
-                    if (configuration.FullPath("cartridge") is not { } launched) { moved.Remove("cartridgeBoard"); }
-                    else if (!string.Equals((value as JsonObject)?.String("path"), launched, PathComparison))
-                    {
-                        moved[LaunchCartridge] = launched;
-                    }
-                }
+                if (machine == "msx") { KeepLaunched(configuration, moved, "cartridge", LaunchCartridge, value); }
 
                 if (value is null) { moved.Remove("cartridge"); }
                 else if (value is JsonObject pack)
@@ -325,9 +323,27 @@ internal static class LaunchMedia
 
                 changed = true;
             }
+
+            if (machine == "msx"
+                && media.ContainsKey(CartridgeSlotIds.SecondCartridge)
+                && Cartridge(media[CartridgeSlotIds.SecondCartridge], out JsonNode? second))
+            {
+                KeepLaunched(configuration, moved, "cartridge2", SecondLaunchCartridge, second);
+                if (second is null) { moved.Remove("cartridge2"); }
+                else if (second is JsonObject pack) { moved["cartridge2"] = pack["path"]?.DeepClone(); }
+                changed = true;
+            }
         }
 
         return changed ? moved : configuration;
+    }
+
+    // Names the launch's own cartridge of an MSX's slot when the slot has another now.
+    private static void KeepLaunched(JsonObject configuration, JsonObject moved, string option, string launched, JsonNode? now)
+    {
+        if (configuration[launched] is not null) { return; }
+        if (configuration.FullPath(option) is not { } path) { moved.Remove($"{option}Board"); }
+        else if (!string.Equals((now as JsonObject)?.String("path"), path, PathComparison)) { moved[launched] = path; }
     }
 
     private static string MultiPakId(int index) => index switch

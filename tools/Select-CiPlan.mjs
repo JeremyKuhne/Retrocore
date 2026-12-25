@@ -220,6 +220,11 @@ const DOMAIN_MAP = {
         dap: ["tools/Test-MsxDap.mjs"],
         samples: []
     },
+    "Retrocore.Machines.Spectrum": {
+        prefixes: ["Spectrum"],
+        dap: [],
+        samples: []
+    },
     "Retrocore.Machines.Tandy1000": {
         prefixes: ["Tandy1000"],
         dap: ["tools/Test-Tandy1000Dap.mjs"],

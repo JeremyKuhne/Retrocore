@@ -69,10 +69,10 @@ by an instruction.
    1. The V9938 video chip. Done: `V9938`, from Yamaha's data book. Its light pen and mouse inputs, digitizing and
       superimposing aren't modeled.
    2. The machine. Done: `MsxMachine.CreateNms8250`, with its expanded slot, memory mapper, RP5C01 clock chip and disk
-      interface, and MAME's screens in every mode. The second cartridge slot is empty.
+      interface, and MAME's screens in every mode.
    3. VS Code, the Desktop and the guide. Done: `"model": "nms8250"`, with BASIC's debugging, 80-column text, the
       clock's memory in a file, and projects; `docs/Msx.md`.
-   4. The second cartridge slot.
+   4. The second cartridge slot. Done: `cartridge2` and its board and RAM file; `docs/Msx.md`.
 8. **More models**: other makers' memory layouts, the MSX2+ and the turbo R.
 
 ## Documents

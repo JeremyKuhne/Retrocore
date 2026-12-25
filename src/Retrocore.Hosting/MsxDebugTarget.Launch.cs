@@ -36,8 +36,9 @@ internal sealed partial class MsxDebugTarget
 
     /// <summary>
     ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default) or <c>nms8250</c>, its ROMs,
-    ///  <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, which is all the NMS 8250 can be, a <c>cartridge</c> image, on the <c>cartridgeBoard</c>
-    ///  named or else the one its program tells, with its RAM kept in the file <c>cartridgeRam</c>, <c>disks</c> for the
+    ///  <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, which is all the NMS 8250 can be, a <c>cartridge</c> image,
+    ///  on the <c>cartridgeBoard</c> named or else the one its program tells, with its RAM kept in the file
+    ///  <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the NMS 8250's second slot, <c>disks</c> for the
     ///  two drives of a disk interface, which <c>diskController</c> true fits without them, and which the NMS 8250 has
     ///  unless that is false, its clock's <c>time</c> and the file <c>batteryRam</c> for its memory, a <c>cassette</c>,
     ///  <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
@@ -72,6 +73,7 @@ internal sealed partial class MsxDebugTarget
             string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
         };
 
+        RequireOwnFiles(args);
         string? clockMemory = args.FullPath("batteryRam");
         if (clockMemory is not null && !nms)
         {
@@ -97,7 +99,7 @@ internal sealed partial class MsxDebugTarget
             if (clockMemory is not null) { target.KeepClockMemory(clock, clockMemory); }
         }
 
-        target.InsertLaunchCartridge(args);
+        target.InsertLaunchCartridges(args);
         target.InsertLaunchDisks(disks);
 
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
@@ -189,13 +191,13 @@ internal sealed partial class MsxDebugTarget
                     args.String("sha256") ?? args.String("sourceHash"));
 
                 // The file is read before the slot changes, so one that can't be is not written over later.
-                SaveCartridgeRam(onlyChanged: false);
-                MsxCartridge cartridge = CartridgeOf(bytes, hash);
+                LaunchCartridgeOf(slot).SaveRam(onlyChanged: false);
+                MsxCartridge cartridge = LaunchCartridgeOf(slot).CartridgeOf(bytes, hash);
                 slot.Insert(cartridge, full, format, MsxCartridgeBoards.NameOf(cartridge.Board), full, hash);
                 break;
             case (ICartridgeSlot<MsxCartridge> slot, "eject"):
                 MediaActions.CartridgeGeneration(slot, args);
-                SaveCartridgeRam(onlyChanged: false);
+                LaunchCartridgeOf(slot).SaveRam(onlyChanged: false);
                 slot.Eject();
                 break;
             case (MsxCassetteDrive, "insert"):

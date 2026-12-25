@@ -716,9 +716,14 @@ internal sealed class MachineSession : DisposableBase
     {
         DeviceKind.TapeDrive => "Tapes",
         DeviceKind.Cartridge => "Cartridges",
-        null when Configuration["cartridge"] is JsonValue cartridge && cartridge.TryGetValue(out string? given) && DesktopMachines.PathComparer.Equals(given, path) => "Cartridges",
+        null when IsCartridge("cartridge", path) || IsCartridge("cartridge2", path) => "Cartridges",
         _ => "Disks",
     };
+
+    // Whether an option of the configuration names a file.
+    private bool IsCartridge(string option, string path) => Configuration[option] is JsonValue cartridge
+        && cartridge.TryGetValue(out string? given)
+        && DesktopMachines.PathComparer.Equals(given, path);
 
     // A file's path in a folder, which is made, with a number when its name is taken.
     private static string FreePath(string folder, string name)

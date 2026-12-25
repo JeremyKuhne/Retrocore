@@ -24,6 +24,9 @@ namespace Retrocore.Hosting;
 /// <typeparam name="TCore">The machine's core, which holds it.</typeparam>
 internal struct I8086Stepper<TCore> : IStepper where TCore : struct, II8086Core
 {
+    // The clocks for an instruction's first bytes, with every wait and all of the DMA that can come between: far fewer.
+    private const int LongestFetch = 10_000;
+
     private readonly TCore _core;
     private readonly IDebugMemory _memory;
     private I8086Registers _before;
@@ -114,10 +117,12 @@ internal struct I8086Stepper<TCore> : IStepper where TCore : struct, II8086Core
         _running = false;
     }
 
-    // Runs until the CPU has the first instruction after a reset or a move of the program.
+    // Runs until the CPU has the first instruction after a reset or a move of the program, unless a card holds the bus
+    // for good, as the monochrome adapter does while its clock is off.
     private readonly void Fetch()
     {
+        int most = LongestFetch;
         do { _core.StepCycle(); }
-        while (!_core.IsInstructionBoundary);
+        while (!_core.IsInstructionBoundary && --most > 0);
     }
 }

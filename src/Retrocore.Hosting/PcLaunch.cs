@@ -22,7 +22,7 @@ internal static class PcLaunch
     /// </summary>
     internal const string RomFolder = "ibmpc-roms/extract";
 
-    // MAME's names: the color/graphics adapter's characters and the enhanced one's BIOS.
+    // MAME's names: the color/graphics and the monochrome adapter's characters, and the enhanced one's BIOS.
     private const string CgaSet = "cga";
     private const string CgaName = "5788005.u33";
     private const string EgaSet = "ega";
@@ -38,7 +38,8 @@ internal static class PcLaunch
     {
         null or "" or "cga" => PcAdapter.Cga,
         "ega" => PcAdapter.Ega,
-        string other => throw new ArgumentException($"displayAdapter must be cga or ega, not {other}.")
+        "mda" => PcAdapter.Mda,
+        string other => throw new ArgumentException($"displayAdapter must be cga, ega or mda, not {other}.")
     };
 
     /// <summary>
@@ -70,7 +71,8 @@ internal static class PcLaunch
     }
 
     /// <summary>
-    ///  Gets the set and the dump of an adapter's ROM: a CGA's characters or an EGA's BIOS.
+    ///  Gets the set and the dump of an adapter's ROM: an EGA's BIOS, or the characters, which are the same part in a
+    ///  CGA and an MDA.
     /// </summary>
     /// <param name="adapter">The adapter.</param>
     /// <returns>MAME's names for them.</returns>

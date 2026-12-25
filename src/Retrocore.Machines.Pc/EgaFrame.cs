@@ -16,6 +16,7 @@ internal sealed class EgaFrame
     public const byte SixBits = 0x40;
 
     private readonly bool _isMonochrome;
+    private readonly int _left;
     private bool _isTall;
     private int _firstDot;
     private int _firstLine;
@@ -24,8 +25,10 @@ internal sealed class EgaFrame
     ///  Creates the frame, black.
     /// </summary>
     /// <param name="monitor">The monitor.</param>
-    public EgaFrame(EgaMonitor monitor)
+    /// <param name="left">The dots that the adapter's picture starts later than the EGA's, after the retrace.</param>
+    public EgaFrame(EgaMonitor monitor, int left = 0)
     {
+        _left = left;
         _isMonochrome = monitor == EgaMonitor.Monochrome;
         Width = _isMonochrome ? 752 : 704;
         Height = _isMonochrome ? 382 : 480;
@@ -113,5 +116,5 @@ internal sealed class EgaFrame
     private int Row(int line) => IsDoubled ? (line - _firstLine) * 2 : line - _firstLine;
 
     // Where the glass starts, counted from the retraces: the BIOS's pictures come up to 40 pixels from its left edge.
-    private void Place() => (_firstDot, _firstLine) = _isMonochrome ? (119, 4) : _isTall ? (56, -49) : (128, 17);
+    private void Place() => (_firstDot, _firstLine) = _isMonochrome ? (119 + _left, 4) : _isTall ? (56, -49) : (128, 17);
 }

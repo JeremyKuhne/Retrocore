@@ -56,6 +56,39 @@ public class AtMachineTests
     }
 
     /// <summary>
+    ///  A word to the monochrome adapter's 6845 is two cycles, its index's and its data's, and each waits for the
+    ///  adapter.
+    /// </summary>
+    [TestMethod]
+    public void AWordWaitsForTheAdapterTwice()
+    {
+        double single = Clocks(0x3B4, isWord: false) - Clocks(0x3A4, isWord: false);
+        double word = Clocks(0x3B4, isWord: true) - Clocks(0x3A4, isWord: true);
+        single.Should().BeInRange(2, 7);
+        (word - single).Should().BeInRange(2, 7);
+
+        // The clocks of a turn of the loop OUT DX,AX or AL; INC CX; JMP, after a MOV DX,port.
+        static double Clocks(int port, bool isWord)
+        {
+            byte[] rom = new byte[AtRoms.HalfSize * 2];
+            byte[] loop = [0xBA, (byte)port, (byte)(port >> 8), isWord ? (byte)0xEF : (byte)0xEE, 0x41, 0xEB, 0xFC];
+            loop.CopyTo(rom, 0);
+            new byte[] { 0xEA, 0x00, 0x00, 0x00, 0xF0 }.CopyTo(rom, 0xFFF0);
+            byte[] even = [.. rom.Where(static (_, index) => index % 2 == 0)];
+            byte[] odd = [.. rom.Where(static (_, index) => index % 2 == 1)];
+            AtMachine machine = new(
+                new(even, odd, new byte[PcRoms.CharacterSize]),
+                Options with { Adapter = PcAdapter.Mda });
+
+            machine.Run(1000);
+            machine.Mda?.WritePort(0x3B8, 0x01);
+            int before = machine.Processor.Registers.CX;
+            machine.Run(100_000);
+            return 100_000.0 / (machine.Processor.Registers.CX - before);
+        }
+    }
+
+    /// <summary>
     ///  With the keyboard controller holding address line 20, the second megabyte is the first, as on an 8088, but the
     ///  processor's reset still finds the ROM. The controller's self-test lets the line through again.
     /// </summary>
@@ -339,7 +372,7 @@ public class AtMachineTests
     }
 
     /// <summary>
-    ///  IBM's BIOSes pass their tests and start PC DOS 3.30, with either adapter, at the clock's date.
+    ///  IBM's BIOSes pass their tests and start PC DOS 3.30, with each adapter, at the clock's date.
     /// </summary>
     /// <param name="set">MAME's name for the ROM set.</param>
     /// <param name="even">The even addresses' ROM.</param>
@@ -351,6 +384,7 @@ public class AtMachineTests
     [DataRow("ibm5170", "6181028.u27", "6181029.u47", 6_000_000, PcAdapter.Ega)]
     [DataRow("ibm5170", "6480090.u27", "6480091.u47", 6_000_000, PcAdapter.Cga)]
     [DataRow("ibm5170a", "62x0820.u27", "62x0821.u47", 8_000_000, PcAdapter.Ega)]
+    [DataRow("ibm5170a", "62x0820.u27", "62x0821.u47", 8_000_000, PcAdapter.Mda)]
     public void DosStarts(string set, string even, string odd, int hertz, PcAdapter adapter)
     {
         AtMachine machine = new(Roms(set, even, odd), Options with { ClockHertz = hertz, Adapter = adapter });
@@ -469,7 +503,8 @@ public class AtMachineTests
     [
         .. Enumerable.Range(0, 25).Select(row => new string(
             [.. Enumerable.Range(0, 80).Select(column =>
-                (char)machine.Bus.Peek(0xB8000 + (uint)(((row * 80) + column) * 2)))]))
+                (char)machine.Bus.Peek(
+                    (machine.Mda is null ? 0xB8000u : 0xB0000u) + (uint)(((row * 80) + column) * 2)))]))
     ];
 
     private static void CheckSum(AtMachine machine)

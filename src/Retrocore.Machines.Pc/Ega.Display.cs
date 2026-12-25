@@ -26,7 +26,11 @@ public sealed partial class Ega
 
     private static readonly uint[] s_sixteenColors = MakeColors(static color => FromRgbi(color));
     private static readonly uint[] s_sixtyFourColors = MakeColors(static color => FromSixBits(color));
-    private static readonly uint[] s_monochromeColors = MakeColors(static color => FromMonochrome(color));
+
+    /// <summary>
+    ///  Gets what the 5151 shows for the outputs: bit 3 is its video line, and bit 4 its intensity.
+    /// </summary>
+    internal static uint[] MonochromeColors { get; } = MakeColors(static color => FromMonochrome(color));
 
     private readonly byte[] _palette = new byte[16];
     private readonly EgaFrame _scanned;
@@ -79,7 +83,7 @@ public sealed partial class Ega
         if (!scanned) { DrawWhole(); }
         ReadOnlySpan<byte> from = (scanned ? _scanned : _whole).Pixels;
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
-        uint[] fewColors = Monitor == EgaMonitor.Monochrome ? s_monochromeColors : s_sixteenColors;
+        uint[] fewColors = Monitor == EgaMonitor.Monochrome ? MonochromeColors : s_sixteenColors;
         uint[] manyColors = Monitor == EgaMonitor.Enhanced ? s_sixtyFourColors : fewColors;
         for (int index = 0; index < from.Length; index++)
         {
@@ -130,7 +134,7 @@ public sealed partial class Ega
         Array.Clear(_whole.Pixels);
         if (!IsRunning) { return; }
         EgaCrtc crtc = Crtc.Clone();
-        EgaBeam beam = default;
+        EgaBeam beam = new() { VerticalSync = crtc.VerticalSync };
         int width = CharacterDots;
         for (int dot = 0, frames = 0; dot < maximumDots && frames < 2; dot += width)
         {

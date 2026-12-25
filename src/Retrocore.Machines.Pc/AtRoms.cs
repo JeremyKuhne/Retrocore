@@ -22,7 +22,9 @@ public sealed class AtRoms
     ///  <c>6480090.u27</c>.
     /// </param>
     /// <param name="odd">The 32K ROM of the odd addresses, copied: <c>6181029.u47</c> or <c>6480091.u47</c>.</param>
-    /// <param name="characters">The 8K character generator of a color/graphics adapter, copied, or nothing.</param>
+    /// <param name="characters">
+    ///  The 8K character generator of a color/graphics or monochrome adapter, copied, or nothing.
+    /// </param>
     /// <param name="egaBios">The 16K BIOS of the Enhanced Graphics Adapter, copied, or nothing.</param>
     /// <exception cref="ArgumentException">A ROM has another size.</exception>
     public AtRoms(

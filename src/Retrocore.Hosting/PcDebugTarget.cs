@@ -32,7 +32,7 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal PcDebugTarget(PcMachine machine)
-        : base(machine, machine.Video, machine.Bus.Diskettes.Slots, hardDisks: [])
+        : base(machine, machine.Video, machine.Printer, machine.Bus.Diskettes.Slots, hardDisks: [])
     {
         _machine = machine;
         Stepper = new(new Core(machine), this);

@@ -269,7 +269,10 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     {
         int jumpers = 0x20;
         if (options.RamKilobytes > 256) { jumpers |= 0x10; }
-        if (options is { Adapter: PcAdapter.Ega, EgaMonitor: EgaMonitor.Monochrome }) { jumpers |= 0x40; }
+        bool isMonochrome = options.Adapter == PcAdapter.Mda
+            || options is { Adapter: PcAdapter.Ega, EgaMonitor: EgaMonitor.Monochrome };
+
+        if (isMonochrome) { jumpers |= 0x40; }
         return (byte)jumpers;
     }
 
@@ -291,6 +294,18 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     {
         bool isWide = !access.IsPort && (IsRam(address) || IsRom(address));
         return isWide ? WordWaits : access.IsWord ? SplitWaits : ByteWaits;
+    }
+
+    // The card that holds a cycle at one of its ports.
+    private IPcCard? PortCardAt(int port)
+    {
+        if (port < 0x100) { return null; }
+        foreach (IPcCard card in _cards)
+        {
+            if (card.HasPort(port) && card.SelectPort(port)) { return card; }
+        }
+
+        return null;
     }
 
     // Cards see 20 address lines, and the board tells them when the others are 0.

@@ -6,7 +6,7 @@ namespace Retrocore.Machines.Pc;
 
 /// <summary>
 ///  The ROMs of an IBM PC: the BIOS, Cassette BASIC, which an empty socket may stand for, and the display adapter's:
-///  the character generator of the color/graphics one, or the BIOS of the enhanced one.
+///  the character generator of the color/graphics or the monochrome one, or the BIOS of the enhanced one.
 /// </summary>
 public sealed class PcRoms
 {
@@ -36,8 +36,8 @@ public sealed class PcRoms
     /// <param name="bios">The 8K BIOS, copied: MAME's <c>ibm5150</c> set has the three IBM made.</param>
     /// <param name="basic">The 32K Cassette BASIC, copied, or nothing for a machine without it.</param>
     /// <param name="characters">
-    ///  The 8K character generator, copied: MAME's <c>cga</c> set's <c>5788005.u33</c>. Nothing for a machine without a
-    ///  color/graphics adapter.
+    ///  The 8K character generator, copied: MAME's <c>cga</c> set's <c>5788005.u33</c>. The monochrome
+    ///  adapter has the same part. Nothing for a machine with neither.
     /// </param>
     /// <param name="egaBios">
     ///  The 16K BIOS of the Enhanced Graphics Adapter, copied: MAME's <c>ega</c> set's <c>6277356.u44</c>, or nothing

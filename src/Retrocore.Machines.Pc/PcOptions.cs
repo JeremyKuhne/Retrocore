@@ -35,8 +35,13 @@ public sealed record PcOptions
     public EgaMonitor EgaMonitor { get; init; }
 
     /// <summary>
-    ///  Gets the display the switches name for a color/graphics adapter. With an Enhanced Graphics Adapter they say
-    ///  none, and it has switches of its own.
+    ///  Gets whether a slot has IBM's Printer Adapter. The monochrome adapter has a printer port of its own.
+    /// </summary>
+    public bool HasPrinterAdapter { get; init; }
+
+    /// <summary>
+    ///  Gets the display the switches name for a color/graphics adapter. With a monochrome adapter they name that, and
+    ///  with an Enhanced Graphics Adapter none, as it has switches of its own.
     /// </summary>
     public PcDisplay Display { get; init; } = PcDisplay.Color80;
 }

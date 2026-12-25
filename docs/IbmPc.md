@@ -1,7 +1,8 @@
 # The IBM PC
 
 The IBM Personal Computer, the 5150 of 1981: a 4.77 MHz 8088 with up to 640 KB of memory, Cassette BASIC in ROM, up to
-four diskette drives, and a color/graphics (CGA) or an enhanced graphics adapter (EGA).
+four diskette drives, a printer, and a color/graphics (CGA), an enhanced graphics (EGA) or a monochrome display and
+printer adapter (MDA).
 [`PcMachine`](../src/Retrocore.Machines.Pc/PcMachine.cs) runs it. It starts Cassette BASIC, and PC DOS 1.0 to 3.3 from
 a diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
 
@@ -14,7 +15,7 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 | --- | --- | --- |
 | BIOS of October 27, 1982 | `ibm5150` | `1501476.u33` |
 | Cassette BASIC C1.10, which can be left out | `ibm5150` | `5000019.u29`, `5000021.u30`, `5000022.u31`, `5000023.u32` |
-| The CGA's characters, for a CGA | `cga` | `5788005.u33` |
+| The characters, for a CGA or an MDA, which have the same part | `cga` | `5788005.u33` |
 | The EGA's BIOS, for an EGA | `ega` | `6277356.u44` |
 
 ## Launching
@@ -24,10 +25,11 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 | Option | What it does |
 | --- | --- |
 | `ramKilobytes` | 16, 32, 48, or 64 to 640 (the default) in steps of 32 |
-| `displayAdapter` | `cga` (the default) or `ega` |
+| `displayAdapter` | `cga` (the default), `ega` or `mda` |
 | `monitor` | The EGA's: `enhanced` (the default), IBM's 5154; `color`, the 5153; or `monochrome`, the 5151 |
 | `egaKilobytes` | The EGA's memory: 64, 128 or 256 (the default). With 64, 640×350 has 4 colors |
 | `screen` | With a CGA, `color` is an RGB monitor, `composite` a composite one and `tv` a television. Every display can be `white`, `green` or `amber` |
+| `printer` | [The printer](Printers.md) on the parallel port, such as `mx80`, or `none` (the default) |
 | `floppyDrives` | `none`, or one to four drives, such as `360,360`. `auto`, the default, is two, or as many as the disks |
 | `disks` | Images for drives A to D |
 | `fastDisk` | Runs as fast as it can while the diskette controller works; `false` runs it at its own speed |
@@ -124,20 +126,23 @@ From the schematics of the 64/256K board and of the adapters.
 | Memory | RAM from 0. Cassette BASIC is at `F6000h` and the BIOS at `FE000h` | `PcBus` |
 | 8237 | Channel 0 refreshes memory, 2 is the diskette's; 1 and 3 are free. Page registers at `81h` to `83h` | `Dma8237`, `PcBus` |
 | 8253 | At a quarter of the CPU's clock: counter 0 the tick on IRQ 0, 1 the refresh, 2 the speaker and the cassette | `Pit8253`, `PcBus` |
-| 8259 | IRQ 0 the timer, 1 the keyboard, 6 the diskette | `Pic8259` |
+| 8259 | IRQ 0 the timer, 1 the keyboard, 6 the diskette, 7 the printer | `Pic8259` |
 | 8255 | Port A the keyboard's code or the first switches, B the board's controls, C the second switches and inputs | `Ppi8255`, `PcBus`, `PcSwitches` |
 | Keyboard | 83 keys, with its own processor, buffer and repeat | `PcKeyboard`, `PcTyping` |
 | Speaker | Counter 2 and port B's bit 1 | `PcSpeaker` |
 | Diskettes | A µPD765 at `3F4h` and `3F5h` with its drive register at `3F2h` | `Upd765FloppyDrives`, `PcDisketteAdapter` |
 | CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |
 | EGA | Four planes of 16 to 64 KB, its BIOS at `C0000h`, ports `3C0h` to `3CFh` and `3B0h` or `3D0h`, IRQ 2 | `Ega`, `EgaMemory`, `EgaCrtc` |
+| MDA | A 6845, 4 KB at `B0000h`, ports `3B0h` to `3BFh`, `3BCh` to `3BEh` the printer's | `Mda`, `PcPrinterPort` |
+| Printer Adapter | A printer port at `378h`, in a PC without an MDA | `PcPrinterAdapter`, `PcPrinterPort` |
 
 ### Time
 
 The chips never touch the 8088's HOLD. Logic on the board waits for its status lines to go passive, answers the 8237
 itself, and stops the 8088 with READY meanwhile, so a refresh costs only the clocks in which the processor wanted the
-bus: up to six in every 72. Every port cycle has one wait state, and so does a DMA transfer of a byte. A
-port's chip takes a write as the command ends, in T4, and the 8253 loads a new count only on a whole pulse of its clock.
+bus: up to six in every 72. Every port cycle has one wait state, and a DMA transfer of a byte has one too. The
+monochrome adapter's 6845 adds its own. A port's chip takes a write as the command ends, in T4, and the 8253 loads a new
+count only on a whole pulse of its clock.
 
 `PcBoardTimingTests` runs the CPU test of the demo 8088 MPH and finds the same bus state and the same READY as
 SingleStepTests' capture in each of its 6,725 clocks. That is a capture of an 8088 whose READY was driven as an IBM
@@ -184,13 +189,31 @@ picture takes two or four: no document gives the sequencer's timing.
 The frame keeps one size for each display. A 350-line picture on the enhanced color display is one pixel to a line, with
 dark bands above and below; the 200-line modes have two.
 
+### The monochrome display and printer adapter
+
+It has one mode, 80 columns by 25 lines on the green 5151, with characters of 9 dots by 14 lines. Its ten sheets of
+schematics give all of it:
+
+- A crystal of 16.257 MHz is the dot clock. In the nine dots of a character the adapter reads its memory once for the
+  picture, and the rest is the processor's, so there is no snow. The processor waits for its turn, at the 6845's ports
+  too: three to five wait states in the memory.
+- The mode register's bit 0 gates the crystal. While it is 0, a cycle at the memory or the 6845 never ends, and the PC
+  hangs, as the manual warns.
+- An attribute is underlined when its lowest three bits are 001, nothing when both of its colors are 0, and reversed when
+  they are 0 on 7. Every other one is plain, and bits 3 and 7 are the intensity and the blinking.
+- The codes `C0h` to `DFh` repeat their eighth dot in the ninth, so that lines and blocks meet.
+- The memory is there eight times in the 32 KB from `B0000h`.
+
+Its printer port and the Printer Adapter's are the same circuit. A strobe is the control latch's bit 0 going to 1, and
+IRQ 7 is the printer's acknowledgment while bit 4 is 1.
+
 ## Documents
 
 In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where each came from.
 
 - *IBM Personal Computer Technical Reference*, April 1983 (1502234): the boards, the BIOS's listing and schematics
-- *IBM Options and Adapters Technical Reference*: the CGA, the diskette adapters and drives, and in volume 2 the EGA
-  with its schematics and its BIOS's listing
+- *IBM Options and Adapters Technical Reference*: the CGA, the MDA, the diskette adapters and drives, and in volume 2
+  the EGA with its schematics and its BIOS's listing
 - *IBM DOS Technical Reference*, February 1985 (6138536): DOS 2.10 to 3.10's functions, for `msdos` projects
 - Intel's *8086 Family User's Manual* (9800722-03) and *iAPX 86/88, 186/188 User's Manual* (210912-001), and the data
   sheets in `docs/pc-chips`

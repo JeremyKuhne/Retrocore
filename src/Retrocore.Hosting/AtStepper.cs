@@ -140,10 +140,16 @@ internal struct AtStepper : IStepper
         }
     }
 
-    // Runs until the processor has the first instruction after the power comes on or a move of the program.
+    // Runs until the processor has the first instruction after the power comes on or a move of the program, unless a
+    // card holds the bus for good, as the monochrome adapter does while its clock is off.
     private void Fetch()
     {
+        // Far more clocks than the waits and the DMA that can come between.
+        int most = 10_000;
         _starting = false;
-        while (!_machine.Processor.IsInstructionNext && !_machine.Processor.IsWaiting) { _machine.StepCycle(); }
+        while (!_machine.Processor.IsInstructionNext && !_machine.Processor.IsWaiting && most-- > 0)
+        {
+            _machine.StepCycle();
+        }
     }
 }

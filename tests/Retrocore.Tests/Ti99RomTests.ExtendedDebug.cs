@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 using Retrocore.Basic;
@@ -33,11 +32,7 @@ public partial class Ti99RomTests
     // Extended BASIC at its prompt with its console, as the debugger sees them.
     private static (Ti99Machine Machine, Ti99DebugTarget Target, BasicRom Rom) DebuggedExtended(bool expansion)
     {
-        RequireDumps(s_extendedCartridge);
-        Ti99DebugTarget target = Launch(new JsonObject { ["memoryExpansion"] = expansion });
-        byte[][] chips = [.. s_extendedCartridge.Select(dump => File.ReadAllBytes(Path.Join(RomRoot, dump)))];
-        target.Machine.Insert(new Ti99Cartridge(chips[0], chips[1], chips[2]));
-        target.Machine.PowerOn();
+        Ti99DebugTarget target = Launch(new JsonObject { ["memoryExpansion"] = expansion, ["tiExtendedBasic"] = true });
         target.AddSdkModules(new(), Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99"));
         target.HasBasicSource.Should().BeTrue();
         Go(target, 4 * Second);
@@ -417,14 +412,13 @@ public partial class Ti99RomTests
     [Timeout(300000)]
     public void LaunchedExtendedFileStopsInItsSubprogram(string model)
     {
-        RequireDumps(s_extendedCartridge);
         string folder = Directory.CreateTempSubdirectory("retrocore-tixb-").FullName;
         try
         {
             string program = Path.Join(folder, "program.bas");
             File.WriteAllText(program, SubprogramText + "\n");
             using DapTestClient client = new();
-            LaunchExtended(client, folder, program, stopOnEntry: false, model);
+            LaunchExtended(client, program, stopOnEntry: false, model);
 
             int column = SubprogramText.Split('\n')[7].IndexOf("K=J", StringComparison.Ordinal) + 1;
             JsonArray lines = [new JsonObject { ["line"] = 8, ["column"] = column }];
@@ -524,38 +518,20 @@ public partial class Ti99RomTests
         }
     }
 
-    // Launches a file with the cartridge, packed for it in the folder.
+    // Launches a file with the cartridge in.
     private static void LaunchExtended(
         DapTestClient client,
-        string folder,
         string program,
         bool stopOnEntry,
         string model = "99-4a")
     {
-        string cartridge = Path.Join(folder, "xb.rpk");
-        using (ZipArchive archive = new(File.Create(cartridge), ZipArchiveMode.Create))
-        {
-            foreach (string dump in s_extendedCartridge)
-            {
-                archive.CreateEntryFromFile(Path.Join(RomRoot, dump), Path.GetFileName(dump));
-            }
-
-            using StreamWriter layout = new(archive.CreateEntry("layout.xml").Open());
-            layout.Write("""
-                <romset version="1.0"><resources>
-                <rom id="c" file="TIEXTC.BIN"/><rom id="d" file="TIEXTD.BIN"/><rom id="g" file="TIEXTG.BIN"/>
-                </resources><configuration><pcb type="paged"><socket id="rom_socket" uses="c"/>
-                <socket id="rom2_socket" uses="d"/><socket id="grom_socket" uses="g"/></pcb></configuration></romset>
-                """);
-        }
-
         client.Request("initialize", []);
         client.Request("launch", new()
         {
             ["machine"] = "ti99-4a",
             ["model"] = model,
             ["roms"] = "sdk",
-            ["cartridge"] = cartridge,
+            ["tiExtendedBasic"] = true,
             ["memoryExpansion"] = true,
             ["basic"] = program,
             ["stopOnEntry"] = stopOnEntry,
@@ -572,7 +548,6 @@ public partial class Ti99RomTests
     [Timeout(300000)]
     public void SavingStopsTheRunningExtendedProgram()
     {
-        RequireDumps(s_extendedCartridge);
         string folder = Directory.CreateTempSubdirectory("retrocore-tixb-").FullName;
         try
         {
@@ -582,7 +557,7 @@ public partial class Ti99RomTests
                 string program = Path.Join(folder, "program.bas");
                 File.WriteAllText(program, running);
                 using DapTestClient client = new();
-                LaunchExtended(client, folder, program, stopOnEntry: true);
+                LaunchExtended(client, program, stopOnEntry: true);
                 client.Request("configurationDone", []);
                 client.Event("stopped", TimeSpan.FromMinutes(4)).String("reason").Should().Be("entry");
                 client.Request("continue", new() { ["threadId"] = 2 });
@@ -614,14 +589,13 @@ public partial class Ti99RomTests
     [Timeout(300000)]
     public void TiBasicFilesRunInTiBasicWithTheCartridgeIn()
     {
-        RequireDumps(s_extendedCartridge);
         string folder = Directory.CreateTempSubdirectory("retrocore-tixb-").FullName;
         try
         {
             string program = Path.Join(folder, "program.tibasic.bas");
             File.WriteAllText(program, "10 A=1\n");
             using DapTestClient client = new();
-            LaunchExtended(client, folder, program, stopOnEntry: true);
+            LaunchExtended(client, program, stopOnEntry: true);
             client.Request("configurationDone", []);
             client.Event("stopped", TimeSpan.FromMinutes(4)).String("reason").Should().Be("entry");
             client.Request("retro/basic/program", []).String("dialect").Should().Be("tibasic");

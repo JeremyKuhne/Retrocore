@@ -7,8 +7,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  Reads a TRS-80 disk image in whichever format it is: JV1, JV3, DMK, IMD, Teledisk (TD0) or an Applesauce A2R flux
-///  image; or a Color Computer's or a Dragon's, JVC, VDK or DMK.
+///  Reads a TRS-80 disk image in whichever format it is: JV1, JV3, DMK, IMD, Teledisk (TD0) or a flux image
+///  (<see cref="FluxImage"/>); or a Color Computer's or a Dragon's, JVC, VDK or DMK.
 /// </summary>
 public static class Trs80DiskImage
 {
@@ -21,6 +21,11 @@ public static class Trs80DiskImage
     /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
     public static (FloppyDisk Disk, string Format) Read(ReadOnlySpan<byte> image, string? extension)
     {
+        if (FluxImage.Find(image, extension) is { } flux)
+        {
+            return (FluxImage.Decode(image.ToArray(), flux).Disk, flux);
+        }
+
         string format = (extension ?? "").ToLowerInvariant() switch
         {
             ".jv3" => "JV3",
@@ -28,7 +33,6 @@ public static class Trs80DiskImage
             ".dmk" => "DMK",
             ".imd" => "IMD",
             ".td0" => "TD0",
-            ".a2r" => "A2R",
             _ => Detect(image)
         };
 
@@ -38,7 +42,6 @@ public static class Trs80DiskImage
             "DMK" => DmkFormat.Read(image),
             "IMD" => ImdFormat.Read(image),
             "TD0" => TelediskFormat.Read(image),
-            "A2R" => A2rFormat.Read(image),
             _ => Jv1Format.Read(image)
         };
 
@@ -168,14 +171,13 @@ public static class Trs80DiskImage
             _ => (Ibm3740Format.Read(image), Ibm3740Format.Name)
         };
 
-    // IMD and A2R have signatures, Teledisk one with a CRC, JV3 a table whose sectors fit the file, and DMK a header whose
+    // IMD has a signature, Teledisk one with a CRC, JV3 a table whose sectors fit the file, and DMK a header whose
     // tracks are the whole file. JV1 is any whole number of 256-byte sectors, a last track cut short included. A DMK
     // image with more after its tracks comes last, as JV1's sector data can pass for its loose header.
     private static string Detect(ReadOnlySpan<byte> image)
     {
         if (ImdFormat.IsImd(image)) { return "IMD"; }
         if (TelediskFormat.IsTeledisk(image)) { return "TD0"; }
-        if (A2rImage.IsA2r(image)) { return "A2R"; }
         if (Jv3Format.IsJv3(image)) { return "JV3"; }
         if (DmkFormat.IsDmk(image) && DmkFormat.ImageLength(image) == image.Length) { return "DMK"; }
         if (image.Length != 0 && image.Length % Jv1Format.SectorSize == 0) { return "JV1"; }

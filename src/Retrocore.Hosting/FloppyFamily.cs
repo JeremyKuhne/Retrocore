@@ -5,12 +5,12 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Whose drive a disk image goes in, which says which formats it reads.
+///  Whose drive a disk image goes in, which says which formats it reads besides those of flux, which every one does.
 /// </summary>
 internal enum FloppyFamily
 {
     /// <summary>
-    ///  A TRS-80's: JV1, JV3, DMK, IMD, Teledisk and A2R.
+    ///  A TRS-80's: JV1, JV3, DMK, IMD and Teledisk.
     /// </summary>
     Trs80,
 

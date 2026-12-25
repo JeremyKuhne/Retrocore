@@ -10,12 +10,10 @@ using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
-// The TI Extended BASIC dialect against the cartridge on the console.
+// The TI Extended BASIC dialect against the cartridge on the console, the SDK's build, which is the chips' bytes
+// (Ti99RomSourceTests).
 public partial class Ti99RomTests
 {
-    private static readonly string[] s_extendedCartridge =
-        ["cartridges/TIEXTC.BIN", "cartridges/TIEXTD.BIN", "cartridges/TIEXTG.BIN"];
-
     // Lines Extended BASIC takes: each part of its tokens, and what is odd in them.
     private static readonly string[] s_extendedLines =
     [
@@ -200,6 +198,9 @@ public partial class Ti99RomTests
         BasicDialect.TiExtendedBasic.InDirectMode(memory).Should().BeFalse();
     }
 
-    private static Ti99Machine StartExtendedBasic(JsonObject args) =>
-        Start(s_extendedCartridge, args, chips => new Ti99Cartridge(chips[0], chips[1], chips[2]));
+    private static Ti99Machine StartExtendedBasic(JsonObject args)
+    {
+        args["tiExtendedBasic"] = true;
+        return Start(args: args);
+    }
 }

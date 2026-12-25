@@ -310,22 +310,22 @@ internal static class MediaCommand
         : exception.Message;
 
     /// <summary>
-    ///  Finds a kind of disk by what the command line calls it.
+    ///  Finds a kind of disk or tape by what the command line calls it.
     /// </summary>
     /// <param name="id">Its <see cref="NewImageKind.Id"/>, in any case.</param>
     /// <returns>The kind.</returns>
     /// <exception cref="ArgumentException">There is none.</exception>
     internal static NewImageKind Kind(string id)
     {
-        NewImageKind[] kinds = [.. NewImage.Kinds, .. NewImage.Unformatted];
+        IReadOnlyList<NewImageKind> kinds = NewImage.All;
         return kinds.FirstOrDefault(kind => string.Equals(kind.Id, id, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ArgumentException($"'{id}' is no kind of disk. The kinds are {string.Join(", ", kinds.Select(kind => kind.Id))}.");
+            ?? throw new ArgumentException($"'{id}' is no kind of disk or tape. The kinds are {string.Join(", ", kinds.Select(kind => kind.Id))}.");
     }
 
-    // The disks that new makes, with the formats of each and what else it takes.
+    // The disks and tapes that new makes, with the formats of each and what else it takes.
     private static void ListKinds(TextWriter output)
     {
-        foreach (NewImageKind kind in NewImage.Kinds.Concat(NewImage.Unformatted))
+        foreach (NewImageKind kind in NewImage.All)
         {
             string sizes = kind.Kilobytes is { } range ? $", {range.Least}K to {range.Most}K" : "";
             string takes = $"{(kind.LongestName == 0 ? "" : ", a name")}{(kind.Boots ? ", --system" : "")}";
@@ -341,7 +341,7 @@ internal static class MediaCommand
         bool isBlank = NewImage.Unformatted.Contains(kind);
         output.WriteLine(isBlank
             ? $"Made {image}: {kind.System}."
-            : $"Made {image}, a {(system is null ? "new" : "startable")} {kind.System} disk.");
+            : $"Made {image}, a {(system is null ? "new" : "startable")} {kind.Title}.");
 
         return 0;
     }
@@ -491,7 +491,8 @@ internal static class MediaCommand
             if (!text && FilePreview.IsTi99(volume.FileSystem))
             {
                 TiFilesFile kept = TiFilesFile.FromLocal(Path.GetFileName(file), contents);
-                if (!given) { name = Ti99Name(volume, kept.Name); }
+                own = Ti99Name(volume, kept.Name);
+                if (!given) { name = own; }
                 contents = kept.Contents;
                 options = new(options.Type ?? kept.Type, options.Address, Locked: options.Locked || kept.IsLocked);
             }
@@ -525,10 +526,8 @@ internal static class MediaCommand
 
                 own = volume.KeepsCase ? converted.Name : converted.Name.ToUpperInvariant();
                 (contents, problem) = (converted.Contents, converted.Problem);
-                if (!given)
-                {
-                    name = FilePreview.IsTi99(volume.FileSystem) ? Ti99Name(volume, own) : own;
-                }
+                if (FilePreview.IsTi99(volume.FileSystem)) { own = Ti99Name(volume, own); }
+                if (!given) { name = own; }
 
                 (type, address) = (null, null);
                 options = new(options.Type ?? converted.Type, options.Address ?? converted.Address);

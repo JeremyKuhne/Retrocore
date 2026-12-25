@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
@@ -97,7 +98,8 @@ internal sealed partial class Ti99DebugTarget
     /// <summary>
     ///  Builds a TI-99/4A from a launch's arguments: <c>model</c> <c>99-4a</c> (the default), <c>99-4qi</c> or
     ///  <c>99-4</c>, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, the console ROM and GROMs, a cartridge from
-    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
+    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, or TI Extended BASIC's when <c>tiExtendedBasic</c> is true, as it is by
+    ///  default when <c>basic</c> names a program for it, a cartridge's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion when
     ///  <c>memoryExpansion</c> is true (or names another memory card, or <c>16-bit</c> for the 32K in the console) and
     ///  its disk controller when <c>diskController</c> is true (or names another maker's), as it is by default when
@@ -132,6 +134,11 @@ internal sealed partial class Ti99DebugTarget
     ///   (<see cref="Ti99CartridgePackage.FromImage"/>).
     ///  </para>
     ///  <para>
+    ///   <c>tiExtendedBasic</c> puts in the SDK's build of the TI Extended BASIC cartridge, version 110
+    ///   (<see cref="Ti99SdkModules.BuildExtendedBasic"/>), unless <c>cartridge</c> or <c>cartridgeGroms</c> gives
+    ///   another. Without one it is refused with <c>roms</c> as <c>dumps</c>, where a <c>basic</c> for it doesn't put it in.
+    ///  </para>
+    ///  <para>
     ///   <c>cartridgeRam</c> names a file that keeps the cartridge's RAM between sessions, as its battery does (Mini
     ///   Memory's 4 KB, SUPER SPACE II's 32 KB or an MBX cartridge's 1 KB): it loads at the launch when it exists, and
     ///   is written as the session ends and at the recovery journal's checkpoints: the first one when the file didn't
@@ -142,7 +149,7 @@ internal sealed partial class Ti99DebugTarget
     ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>, in
     ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder, else the SDK's build of it,
     ///   which <c>roms</c> <c>dumps</c> refuses. A disk is a sector dump (<c>.dsk</c>,
-    ///   <see cref="Ti99DiskFormat"/>) or DMK.
+    ///   <see cref="Ti99DiskFormat"/>), DMK, or an A2R or SCP flux capture.
     ///  </para>
     ///  <para>
     ///   <c>diskController</c> <c>corcomp</c> and <c>myarc</c> are double-density cards with four drives, DSK1-DSK4:
@@ -212,6 +219,10 @@ internal sealed partial class Ti99DebugTarget
         if (cartridge is not null || cartridgeGroms is not null)
         {
             machine.Insert(Cartridge(cartridge, cartridgeGroms));
+        }
+        else if (WantsExtendedBasic(args))
+        {
+            machine.Insert(Ti99SdkModules.BuildExtendedBasic(args.FullPath("sdkRoms")));
         }
 
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
@@ -757,6 +768,24 @@ internal sealed partial class Ti99DebugTarget
 
         saved.CopyTo(cartridge.Ram);
         _savedCartridgeRam = saved;
+    }
+
+    // Whether a launch without another cartridge has TI Extended BASIC's: as it says, else for a program that names it.
+    private static bool WantsExtendedBasic(JsonObject args)
+    {
+        bool dumps = args.String("roms") == "dumps";
+        if (args.Bool("tiExtendedBasic") is { } wanted)
+        {
+            return wanted && dumps
+                ? throw new ArgumentException(
+                    "tiExtendedBasic is the SDK's build of the cartridge, which roms dumps refuses: give a dump as cartridge.")
+                : wanted;
+        }
+
+        return !dumps
+            && args.FullPath("basic") is { } program
+            && File.Exists(program)
+            && BasicSource.Analyze(File.ReadAllText(program), path: program).Dialect is TiExtendedBasicDialect;
     }
 
     // The cartridge from a package, or from its ROM's and GROMs' images.

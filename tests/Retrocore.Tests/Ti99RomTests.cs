@@ -389,15 +389,11 @@ public partial class Ti99RomTests
     [DataRow("ams-1m")]
     public void ExtendedBasicSpeaksAndUsesTheMemoryExpansion(string expansion)
     {
-        string[] cartridge = ["cartridges/TIEXTC.BIN", "cartridges/TIEXTD.BIN", "cartridges/TIEXTG.BIN"];
-        Ti99Machine machine = Start(
-            cartridge,
-            new JsonObject
-            {
-                ["memoryExpansion"] = expansion,
-                ["speech"] = true
-            },
-            chips => new Ti99Cartridge(chips[0], chips[1], chips[2]));
+        Ti99Machine machine = StartExtendedBasic(new JsonObject
+        {
+            ["memoryExpansion"] = expansion,
+            ["speech"] = true
+        });
 
         Type(machine, "CALL INIT\rCALL LOAD(-24576,85)\rCALL PEEK(-24576,A)\rPRINT A\r");
         machine.Run(Second);
@@ -571,7 +567,7 @@ public partial class Ti99RomTests
         Screen(machine, offset: 0).Should().Contain("READY-PRESS ANY KEY TO BEGIN");
         Type(machine, " ");
         machine.Run(Second);
-        Type(machine, cartridge is null ? "1" : "2");
+        Type(machine, machine.Cartridge is null ? "1" : "2");
         machine.Run(4 * Second);
         return machine;
     }

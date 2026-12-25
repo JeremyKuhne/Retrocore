@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -126,6 +127,75 @@ public partial class Ti99RomTests
         Type(machine, "30 PRINT A$;B;C;D\r40 IF A$<>\"\" THEN 20\rRUN\r");
         machine.Run(6 * Second);
         Screen(machine).Should().Contain("TESTDISK 0  ").And.Contain("HELLO 5  ");
+    }
+
+    /// <summary>
+    ///  Myarc's controller finds what Retrocore put on a hard disk, a file in more pieces than one descriptor record has
+    ///  room for among it, and Retrocore reads what the controller then changes.
+    /// </summary>
+    /// <param name="kilobytes">What the disk holds, in allocation units of one sector or of two.</param>
+    [TestMethod]
+    [DataRow(1024)]
+    [DataRow(19680)]
+    public void HfdcReadsAHardDiskWrittenHere(int kilobytes)
+    {
+        const string Files = "GAMES/OLD";
+        Ti99HardVolume volume = Ti99HardVolumeTests.InPieces(kilobytes);
+        int unit = volume.Space?.UnitBytes ?? 0;
+        volume = Read(volume.MakeDirectory("GAMES"));
+        volume = Read(volume.MakeDirectory(Files));
+        ConvertedFile program = TextConversion.FromLocal(volume.FileSystem, "HELLO.bas", "10 PRINT \"FROM OUTSIDE\"\n"u8.ToArray())
+            ?? throw new AssertFailedException("The program does not convert.");
+
+        volume = Read(volume.Write($"{Files}/HELLO", program.Contents, new(program.Type)));
+        int records = 108 * unit / 128;
+        byte[] log = Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(0, records).Select(record => $"RECORD {record}".PadRight(128))));
+        volume = Read(volume.Write("GAMES/LOG", log, new("DIS/FIX 128")));
+        VolumeCheck.Check(volume).Should().BeEmpty();
+
+        Ti99HfdcController card = new(ControllerRom([HfdcRom]));
+        MemoryBlockDevice disk = new(volume.WriteSector(0, volume.ReadSector(0)), isReadOnly: false);
+        card.HardDrives[0].Insert(disk);
+        Ti99Machine machine = Launch([]).Machine;
+        machine.Attach(new Ti99ExpansionBox(new Ti99MemoryExpansion(), card));
+        machine.PowerOn();
+        machine.Run(4 * Second);
+        Type(machine, " ");
+        machine.Run(Second);
+        Type(machine, "1");
+        machine.Run(4 * Second);
+        Type(machine, "OLD WDS1.GAMES.OLD.HELLO\rRUN\r");
+        machine.Run(4 * Second);
+        Screen(machine).Should().Contain("FROM OUTSIDE");
+
+        // The last record is found by the second descriptor record, and then the first by the way back from it.
+        Type(machine, "NEW\r10 OPEN #1:\"WDS1.GAMES.LOG\",RELATIVE,UPDATE,FIXED 128\r");
+        Type(machine, $"20 INPUT #1,REC {records - 1}:A$\r30 INPUT #1,REC 0:B$\r40 PRINT A$:B$\r");
+        Type(machine, $"50 PRINT #1,REC {records}:\"ONE MORE\"\r60 CLOSE #1\rRUN\r");
+        machine.Run(6 * Second);
+        Screen(machine).Should().Contain($"RECORD {records - 1} ").And.Contain("RECORD 0 ").And.Contain("DONE");
+        Type(machine, "SAVE WDS1.GAMES.BYE\r");
+        machine.Run(4 * Second);
+        Type(machine, "DELETE \"WDS1.F001\"\r");
+        machine.Run(4 * Second);
+
+        byte[] image = new byte[kilobytes * 1024];
+        for (uint block = 0; block < image.Length / 512; block++)
+        {
+            disk.ReadBlock(block, image.AsSpan((int)block * 512, 512));
+        }
+
+        Ti99HardVolume changed = Read(image);
+        VolumeCheck.Check(changed).Should().BeEmpty();
+        changed.List("GAMES").Select(file => (file.Name, file.Type)).Should().Equal(("OLD", "DIR"), ("BYE", "PROGRAM"), ("LOG", "DIS/FIX 128"));
+        byte[] longer = changed.Read("GAMES/LOG");
+        longer.AsSpan(0, log.Length).SequenceEqual(log).Should().BeTrue();
+        Encoding.ASCII.GetString(longer, log.Length, 9).Should().Be("ONE MORE ");
+        changed.List().Should().NotContain(file => file.Name == "F001");
+        changed.Read("F003").Should().Equal(1);
+
+        static Ti99HardVolume Read(byte[] image) =>
+            MediaRecognizer.Read(image, ".img")[0].Volumes.Should().ContainSingle().Which.Should().BeOfType<Ti99HardVolume>().Subject;
     }
 
     /// <summary>

@@ -501,6 +501,8 @@ public class SdkDocumentationTests
             "Ti99Console.asm",
             "Ti99CorComp.asm",
             "Ti99Disk.asm",
+            "Ti99ExtendedBasic.asm",
+            "Ti99ExtendedBasicRom.asm",
             "Ti99Hfdc.asm",
             "Ti99Monitor.asm",
             "Ti99Myarc.asm",

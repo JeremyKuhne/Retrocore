@@ -113,6 +113,7 @@ public static class ImageConverter
         IReadOnlyList<ConversionTarget> targets = reading.Format switch
         {
             "WOZ" => DiskII(WozDisk.Load(image, writable: true), HasMeta(image) ? MetaNote : null),
+            NibImage.Name => DiskII(NibImage.Read(image)),
             "DOS order" => DiskII(Sectors(image, "DO")),
             "ProDOS order" => DiskII(Sectors(image, "PO")),
             "D13" => DiskII(Sectors(image, "D13")),
@@ -126,7 +127,7 @@ public static class ImageConverter
             StxFormat.Name => Floppy(StxFormat.Read(image), []),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
-            "A2R" => Flux(image),
+            "A2R" or ScpImage.Name => Flux(image, reading.Format),
             "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, [], RestNote(image, KayproLength(image))).Where(target => target.Format != "IMG")],
             MediaRecognizer.Ibm3740Sectors => [.. Floppy(Ibm3740Format.Read(image), []).Where(target => target.Format != "IMG")],
             StDiskFormat.Name when StDiskFormat.IsImage(image) => Floppy(StDiskFormat.Read(image), []),
@@ -135,8 +136,10 @@ public static class ImageConverter
             "ATR" or "ATX" or "XFD" => Atari(image),
             "DC42" or "IMAGE" => DiskCopy(image),
             "CAS" when reading.Volumes.Count != 0 => [new("WAV", "wav", () => Sound(image, reading))],
+            "WAV" when reading.Volumes is [CommodoreTapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
+            "TAP" or "T64" when reading.Volumes is [TapeFiles tape] => CommodoreTapeConverter.Targets(tape, image),
             "WAV" => Recording(image, reading),
-            "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or "ADAM" or "DDP" or "TI99" or FatVolumes.HardDisk => [],
+            "Altair 8-inch" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or "ADAM" or "DDP" or "TI99" or Ti99HardVolume.FileSystemName or FatVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)
         };
 
@@ -365,12 +368,12 @@ public static class ImageConverter
             : (NotMacintosh, single ? (byte)0x02 : (byte)0x24);
     }
 
-    private static List<ConversionTarget> Flux(byte[] image)
+    private static List<ConversionTarget> Flux(byte[] image, string format)
     {
-        (FloppyDisk disk, IReadOnlyList<A2rTrack> tracks) = A2rFormat.Decode(image);
+        (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks, IReadOnlyList<string> notes) = FluxImage.Decode(image, format);
         return disk.Tracks().Any(track => track.Sectors.Count != 0)
-            ? Floppy(disk, ["The recording itself: only the sectors that read from it are kept.", .. MediaRecognizer.LostSectors(tracks)])
-            : throw new InvalidDataException("No sectors read from the A2R recording, so it is not converted.");
+            ? Floppy(disk, ["The recording itself: only the sectors that read from it are kept.", .. notes, .. MediaRecognizer.LostSectors(tracks)])
+            : throw new InvalidDataException($"No sectors read from the {format} recording, so it is not converted.");
     }
 
     // A disk of sectors. JVC comes before JV1, so it is what the extension dsk makes.

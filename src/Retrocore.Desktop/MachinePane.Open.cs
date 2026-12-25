@@ -271,7 +271,7 @@ internal sealed partial class MachinePane
                 StartKind.HardDisk => "as a hard disk",
                 StartKind.Tape => "as a tape",
                 StartKind.Cartridge => "as a cartridge",
-                _ => "as a program",
+                _ => choice.Machine.Configuration["machine"] == "spectrum" ? "as a snapshot" : "as a program",
             },
             Detail = choice.Machine.Detail,
             Group = group,

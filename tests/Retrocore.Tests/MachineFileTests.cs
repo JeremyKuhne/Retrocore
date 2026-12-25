@@ -340,6 +340,8 @@ public sealed partial class MachineFileTests
     [DataRow("ibmpcat", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "ibmpc", "model": "5170", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("tandy1000sx", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "tandy1000", "model": "1000sx", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("msx", """{ "kind": "tape", "path": "a.cas" }""", """{ "machine": "msx", "stopOnEntry": false, "cassette": "a.cas" }""")]
+    [DataRow("spectrum", """{ "kind": "tape", "path": "a.tzx" }""", """{ "machine": "spectrum", "stopOnEntry": false, "cassette": "a.tzx" }""")]
+    [DataRow("spectrum16", """{ "kind": "executable", "path": "a.sna" }""", """{ "machine": "spectrum", "model": "16k", "stopOnEntry": false, "executable": "a.sna" }""")]
     [DataRow("adam", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "adam", "stopOnEntry": false, "cartridge": "a.col" }""")]
     [DataRow("atari400", """{ "kind": "executable", "path": "a.xex" }""", """{ "machine": "atari800", "model": "atari400", "stopOnEntry": false, "executable": "a.xex" }""")]
     [DataRow("atari1200xl", """{ "kind": "cartridge", "path": "a.rom" }""", """{ "machine": "atari800", "model": "atari1200xl", "stopOnEntry": false, "cartridge": "a.rom", "basicCartridge": "none" }""")]

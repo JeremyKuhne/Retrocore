@@ -108,7 +108,8 @@ represented row and row count, decoding, and cursor when known. Text does not re
   control effects or mosaics); bitmap text is a lossy guess from the MOS font where a character is eight scanlines
   high. The TI-99/4A's characters are known by their patterns, the console GROM's, or else by their codes as ASCII;
   its bitmap and multicolor modes have no text. The MSX's characters are their codes as ASCII, with spaces for the
-  others, and its bitmap and multicolor modes have no text either. The IBM PC's and the Tandy 1000's are their text modes' codes in the
+  others, and its bitmap and multicolor modes have no text either. The ZX Spectrum's are the squares whose shape is one of its
+  ROM's characters. The IBM PC's and the Tandy 1000's are their text modes' codes in the
   same way, and their graphics modes have none. Other machines whose display shows
   text rows (the TRS-80s and Model 100, the CoCo, the Kaypro, the Atari, the C64 and VIC-20, the Altair's, IMSAI's and
   OSI's terminals) give those rows as `visibleText`, decoded as `displayRows`, as the display panel shows them.

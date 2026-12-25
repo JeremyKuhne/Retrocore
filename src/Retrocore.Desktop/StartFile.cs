@@ -168,6 +168,9 @@ internal static class StartFile
     /// <returns>The extension, empty for none.</returns>
     internal static string Extension(string path) => Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
 
+    // How a Spectrum's .tap starts: the length of a block with a header, 19 bytes, and the header's flag, 0.
+    private static readonly byte[] s_spectrumHeader = [19, 0, 0];
+
     private static string? MachineFor(string extension, byte[] image)
     {
         switch (extension)
@@ -179,6 +182,10 @@ internal static class StartFile
             case "d64" or "g64" or "nbz" or "prg":
             case "nib" when image.Length != NibImage.Length:
                 return Commodore(extension, image);
+            case "tap" when image.AsSpan().StartsWith(s_spectrumHeader):
+                return "spectrum";
+            case "tzx" or "sna" or "z80":
+                return "spectrum";
             case "tap" when TapeVolume(image) is { } tape:
                 // MBL loads only a tape in MITS's loaders' format, not BASIC's CSAVE.
                 return tape.List().Any(file => file.ExecutionAddress is not null) ? "altair" : null;

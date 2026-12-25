@@ -636,7 +636,12 @@ internal sealed class MachineHost : DisposableBase
         List<int> codes = TypedText.Codes(
             text,
             out int skipped,
-            _target is BbcDebugTarget ? BbcDebugTarget.Pound : null,
+            _target switch
+            {
+                BbcDebugTarget => BbcDebugTarget.Pound,
+                SpectrumDebugTarget => SpectrumDebugTarget.Pound,
+                _ => null
+            },
             (_target as CocoDebugTarget)?.SpanishLetters,
             tabs: _target is not Ti99DebugTarget);
 
@@ -724,6 +729,7 @@ internal sealed class MachineHost : DisposableBase
         "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
         "c64" or "c128" => [2, 1],
         "atari800" or "atarist" or "ti99-4a" or "msx" or "tandy1000" or "coco" or "dragon" => [1, 2],
+        "spectrum" when _target is SpectrumDebugTarget { Joysticks: var count } => [.. Enumerable.Range(1, count)],
         "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => [1, 2],
         _ => []
     };

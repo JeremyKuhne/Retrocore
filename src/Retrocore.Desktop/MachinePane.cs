@@ -1615,7 +1615,7 @@ internal sealed partial class MachinePane : ScrollViewer
                     StartKind.HardDisk => "Hard disk images",
                     StartKind.Tape => "Tape images",
                     StartKind.Cartridge => "Cartridge images",
-                    _ => "Executables",
+                    _ => chosen.Configuration["machine"] == "spectrum" ? "Snapshots" : "Executables",
                 }, with.Formats),
             });
 

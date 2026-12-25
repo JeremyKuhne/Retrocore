@@ -1422,6 +1422,7 @@ internal sealed partial class DebugSession
             DebugMachines.Alto => AltoDebugTarget.Launch(args),
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             DebugMachines.Msx => LaunchMsx(args, loads),
+            DebugMachines.Spectrum => LaunchSpectrum(args, loads),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => LaunchIbmPcAt(args, loads),
             DebugMachines.IbmPc => LaunchIbmPc(args, loads),
             DebugMachines.Tandy1000 => LaunchTandy1000(args, loads),
@@ -2032,6 +2033,14 @@ internal sealed partial class DebugSession
     {
         MsxDebugTarget target = MsxDebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? target.StartupSeconds : 0));
+        return target;
+    }
+
+    // The ROM tests the RAM, under two seconds, and BASIC starts, before a program loads; a snapshot has BASIC started.
+    private static SpectrumDebugTarget LaunchSpectrum(JsonObject args, bool loads)
+    {
+        SpectrumDebugTarget target = SpectrumDebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads && args.String("executable") is null ? 3 : 0));
         return target;
     }
 

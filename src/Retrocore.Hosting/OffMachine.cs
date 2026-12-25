@@ -779,6 +779,7 @@ internal static class OffMachine
             DebugMachines.Alto => AltoDebugTarget.Launch(args, connects: false),
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             DebugMachines.Msx => MsxDebugTarget.Launch(args),
+            DebugMachines.Spectrum => SpectrumDebugTarget.Launch(args),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => AtDebugTarget.Launch(args),
             DebugMachines.IbmPc => PcDebugTarget.Launch(args),
             DebugMachines.Tandy1000 => Tandy1000DebugTarget.Launch(args),
@@ -788,8 +789,8 @@ internal static class OffMachine
 
     /// <summary>
     ///  Gets an off machine's hardware rows as the machine will have them when it runs: the game port, or the Apple
-    ///  III's, the 64's, the ColecoVision's, the TI-99/4A's, the MSX's, the Tandy 1000's or the Atari ST's joysticks, read
-    ///  controllers then, unless the launch turns them off, and an Alto's Ethernet without a <c>hostAddress</c> takes a random one each time.
+    ///  III's, the 64's, the ColecoVision's, the TI-99/4A's, the MSX's, the Spectrum's, the Tandy 1000's or the Atari ST's
+    ///  joysticks, read controllers then, unless the launch turns them off, and an Alto's Ethernet without a <c>hostAddress</c> takes a random one each time.
     /// </summary>
     /// <param name="rows">The rows of the machine built off.</param>
     /// <param name="configuration">The launch arguments.</param>
@@ -799,6 +800,11 @@ internal static class OffMachine
         {
             // The KoalaPad has the whole game port, and one of the 64's two.
             "gamePort" when row.Value == KoalaPad.Name => row,
+
+            // A Spectrum's joysticks need an interface, which the row names first.
+            "joysticks" when row.Value == SpectrumDebugTarget.NoInterface => row,
+            "joysticks" when configuration.String("machine") == DebugMachines.Spectrum && (configuration.Bool("controllers") ?? true) =>
+                row with { Value = row.Value[..row.Value.IndexOf(';')] + "; controllers, read while it runs" },
             "gamePort" or "joysticks" when configuration.Bool("controllers") ?? true =>
                 row with { Value = AtariControllerInput.OffText(row.Value) ?? "Controllers, read while it runs" },
             "ethernet" when row.Value != "None" && configuration.Int("hostAddress") is null =>

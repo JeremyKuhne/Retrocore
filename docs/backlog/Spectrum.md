@@ -1,7 +1,7 @@
 # Backlog: the ZX Spectrum computers
 
 Status: **started, 2026-12-25.** Jeremy asked for the Spectrum machines. The 16K and 48K machines run, in
-[`Retrocore.Machines.Spectrum`](../../src/Retrocore.Machines.Spectrum); nothing launches them yet. The
+[`Retrocore.Machines.Spectrum`](../../src/Retrocore.Machines.Spectrum), and [their guide](../Spectrum.md) says how to use them. The
 [decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
 
 Sinclair's Spectrum (1982) is a Z80, a ROM, RAM and one custom chip, the ULA, which makes the picture and shares the
@@ -70,9 +70,8 @@ instruction with a prefix that does nothing otherwise than the same one without 
 ## Phases
 
 1. **The 16K and 48K.** Done: see above.
-2. **Tapes and snapshots.** Done: see [Tapes, snapshots and joysticks](#tapes-snapshots-and-joysticks).
-3. **Launch and debug** in VS Code and the Desktop, and `docs/Spectrum.md`. Typing `LOAD ""` has to press the 48K
-   ROM's keyword keys.
+2. **Tapes and snapshots.** Done: see [the guide](../Spectrum.md#tapes).
+3. **Launch and debug** in VS Code and the Desktop. Done.
 4. **The 128 and +2**: RAM and ROM banks at port `$7FFD`, the AY-3-8912, and their timing.
 5. **The +2A and +3**: port `$1FFD`, the four ROMs, the printer port, and the +3's disk drive with the uPD765 (`Upd765`).
 6. **The ROM as source**, and Spectrum BASIC's language and debugging.

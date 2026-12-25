@@ -191,6 +191,17 @@ internal static class KeyShortcuts
             .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
+        "spectrum" =>
+        [
+            new("Esc", "BREAK"),
+            new("Home", "EDIT"),
+            new("Tab", "EXTEND MODE"),
+            new("Insert", "GRAPHICS"),
+            new("End", "CAPS LOCK"),
+            new("Backspace", "DELETE"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
+        ],
         "colecovision" =>
         [
             new("Arrows", "Joystick"),

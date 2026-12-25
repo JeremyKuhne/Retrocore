@@ -125,14 +125,16 @@ public static class PcDiskFormat
         (image.Length >= StGeometry.SectorSize && image[0] is 0xEB or 0xE9 && image[510] == 0x55 && image[511] == 0xAA)
             || PcDiskShape.OfTables(image) is not null;
 
-    // The disk that holds another's tracks: one that FORMAT makes, if they are its, or else the boot sector's own shape
-    // when that holds them.
+    // The disk that holds another's tracks: the boot sector's own shape when that holds them, but for a disk that has all
+    // the tracks it says, and is another that FORMAT makes.
     private static StGeometry GeometryFor(FloppyDisk disk)
     {
         StGeometry own = StGeometry.Of(disk);
-        if (PcDiskShape.All.Any(shape => shape.Disk == own)) { return own; }
         FloppySector? boot = disk.Track(0, 0).FirstOrDefault(sector => sector.Sector == 1);
-        if (boot is not null && StGeometry.InBootSector(boot.Data) is { } said && said.Holds(own)) { return said; }
+        if (boot is not null && StGeometry.InBootSector(boot.Data) is { } said && said.Holds(own))
+        {
+            return said.Cylinders == own.Cylinders && PcDiskShape.All.Any(shape => shape.Disk == own) ? own : said;
+        }
 
         // A copy-protected disk can have a track or two more than FORMAT makes, or a track with a sector more.
         int cylinders = own.Cylinders < PastFortyTracks && own.SectorsPerTrack <= StGeometry.MostSectors ? 40 : 80;

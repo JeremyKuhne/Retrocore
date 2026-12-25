@@ -74,6 +74,13 @@ public class PcDiskFormatTests
         Describe(smaller, 720, 9, 2);
         PcDiskFormat.Encode(PcDiskFormat.Read(smaller)).Bytes.Should().Equal(smaller);
 
+        // The last tracks that a disk lacks are zeros in its image.
+        byte[] half = Image(40, 2, 9);
+        Describe(half, 1440, 9, 2);
+        EncodedImage whole = PcDiskFormat.Encode(PcDiskFormat.Read(half));
+        whole.Bytes.Length.Should().Be(720 * 1024);
+        whole.IsLossless.Should().BeFalse();
+
         PcDiskFormat.IsImage(new byte[200 * 1024]).Should().BeFalse();
         Action read = () => PcDiskFormat.Read(new byte[200 * 1024]);
         read.Should().Throw<InvalidDataException>();

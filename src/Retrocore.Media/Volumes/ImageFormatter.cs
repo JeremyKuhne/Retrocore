@@ -144,7 +144,8 @@ public static class ImageFormatter
                 bool isOdd = capacity % 1024 > 0;
 
                 // Two sides of 40 tracks hold what one of 80 does. In sectors alone nothing else says which it is.
-                bool hasTracks = target.Container is "DMK" or "JV3" or "IMD" or HfeFormat.Name;
+                // A WOZ or MOOF says its size itself, and shows only the sides that read.
+                bool hasTracks = target.Container is not ("" or "WOZ" or "MOOF");
                 if (hasTracks && old.Sectors.Count != 0 && Sides(fresh) != Sides(old)) { continue; }
                 if (fresh.FullCapacity != capacity || (isOdd && Largest(fresh) != Largest(old))) { continue; }
             }

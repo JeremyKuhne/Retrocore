@@ -50,7 +50,7 @@ internal static class FluxDisk
     private const int FewestDoubleSteps = 3;
 
     // With cells of 2 microseconds in FM and 1 in MFM, most intervals are shorter than this, and with cells twice as long
-    // none are. The passes for the short cells need more of them than noise makes, and those for the long ones fewer than
+    // only noise is. The passes for the short cells need more of them than noise makes, and those for the long ones fewer than
     // short cells make.
     private const double ShortInterval = 3000;
     private const double MostNoise = 0.02;
@@ -234,12 +234,17 @@ internal static class FluxDisk
             if (interval < limit) { shorts++; }
         }
 
+        // Noise on part of a track is mostly short, so the passes left out get their turn when the others read nothing.
         double part = (double)shorts / Math.Max(1, intervals.Length);
-        return
+        List<FluxSector> sectors = Read(passes.Where(IsLikely));
+        return sectors.Any(sector => !sector.IdCrcError) ? sectors : Read(passes);
+
+        bool IsLikely((double Cell, bool DoubleDensity) pass) =>
+            pass.Cell < (pass.DoubleDensity ? 1500 : 3000) ? part > MostNoise : part < LeastOfShortCells;
+
+        List<FluxSector> Read(IEnumerable<(double Cell, bool DoubleDensity)> tried) =>
         [
-            .. from pass in passes
-               let isFast = pass.Cell < (pass.DoubleDensity ? 1500 : 3000)
-               where isFast ? part > MostNoise : part < LeastOfShortCells
+            .. from pass in tried
                group FluxDecoder.Decode(intervals, tick, pass.Cell, pass.DoubleDensity) by pass.DoubleDensity into density
                from sector in density.MaxBy(sectors => (sectors.Count(sector => !sector.IdCrcError), sectors.Count)) ?? []
                select sector

@@ -237,7 +237,7 @@ internal sealed class HfeImage
         return index;
     }
 
-    // "HFEv3": codes that start with four ones, which no cells do.
+    // "HFEv3": codes that start with four ones, which no cells of MFM do.
     private int Third(int[] places, List<byte> cells, List<int>? bits, out bool isRandom)
     {
         isRandom = false;

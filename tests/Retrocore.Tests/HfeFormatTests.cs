@@ -216,6 +216,48 @@ public class HfeFormatTests
     }
 
     /// <summary>
+    ///  A disk imaged in a faster drive, with cells that are no multiple of the image's, is written as a new image, not
+    ///  over at another rate.
+    /// </summary>
+    [TestMethod]
+    public void RemakesAnImageOfUnevenCells()
+    {
+        List<byte> cells = MfmTrack(Sectors(0, 0, 16));
+        List<byte> uneven = [.. new byte[(cells.Count * 5 / 3) + 1]];
+        for (int at = 0; at < cells.Count; at++)
+        {
+            if (cells[at] != 0) { uneven[at * 5 / 3] = 1; }
+        }
+
+        byte[] image = Image(1, uneven);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(RateAt), 500);
+        FloppyDisk disk = HfeFormat.Read(image);
+        disk.Track(0, 0).Should().HaveCount(16);
+        disk.Write(disk.Track(0, 0)[3], new byte[256], 0xFB);
+
+        byte[] remade = HfeFormat.Encode(disk, image).Bytes;
+
+        Read16(remade, RateAt).Should().Be(250);
+        Same(HfeFormat.Read(remade), disk);
+
+        disk.Format(0, 0, Enumerable.Range(1, 9).Select(number => Made(0, 0, number, 512, doubleDensity: true)));
+        byte[] formatted = HfeFormat.Encode(disk, image).Bytes;
+        Read16(formatted, RateAt).Should().Be(250);
+        Same(HfeFormat.Read(formatted), disk);
+    }
+
+    /// <summary>
+    ///  Sectors read from a track that is mostly noise, whose flux is as close as that of cells half as long.
+    /// </summary>
+    [TestMethod]
+    public void ReadsBesideNoise()
+    {
+        List<byte> cells = MfmTrack(Sectors(0, 0, 3));
+        for (int at = 0; at < 30_000; at++) { cells.Add((byte)(at % 7 is 0 or 1 or 3 or 4 ? 1 : 0)); }
+        HfeFormat.Read(Image(1, cells)).Track(0, 0).Should().HaveCount(3);
+    }
+
+    /// <summary>
     ///  FM whose cells are one each of the image's, as an 8-inch disk's are at 250 kilobits a second, is read, written and
     ///  formatted.
     /// </summary>

@@ -144,7 +144,7 @@ public static class HfeFormat
         ?? throw new InvalidDataException("The HFE image's tracks have no place for the change.");
 
     /// <summary>
-    ///  Makes an image of a double-density disk with nothing written on it but the byte that fills gaps.
+    ///  Makes an image of a double-density disk with no sectors, only an index mark and gaps.
     /// </summary>
     /// <param name="cylinders">Its cylinders.</param>
     /// <param name="sides">Its sides.</param>
@@ -181,7 +181,8 @@ public static class HfeFormat
             IReadOnlyList<FloppySector> now = disk.Track(track.Cylinder / steps, track.Side);
             if (Same(was, now)) { continue; }
             HfeTrack places = read.Track(track.Cylinder, track.Side, forWriting: true);
-            if (!Patch(changed, places, was, now) && !Lay(changed, places, now)) { return null; }
+            bool isWritten = IsSameLayout(was, now) ? Patch(changed, places, was, now) : Lay(changed, places, was, now);
+            if (!isWritten) { return null; }
             written.Add((track.Cylinder / steps, track.Side));
         }
 
@@ -200,14 +201,9 @@ public static class HfeFormat
         return changed;
     }
 
-    // Writes the sectors that differ over those the track has, or returns false when they are not the same ones.
+    // Writes the sectors that differ over those the track has, or returns false when one is not where it can be written.
     private static bool Patch(byte[] image, HfeTrack track, IReadOnlyList<FloppySector> was, IReadOnlyList<FloppySector> now)
     {
-        if (was.Count != now.Count || !was.Zip(now).All(pair => IsSameId(pair.First, pair.Second)))
-        {
-            return false;
-        }
-
         List<HfeField> fields = track.Fields();
         List<(HfeField Field, FloppySector Sector)> writes = [];
         for (int index = 0; index < was.Count; index++)
@@ -229,14 +225,16 @@ public static class HfeFormat
         return writes.All(write => track.Write(image, write.Field, write.Sector));
     }
 
-    // Lays out a track in as many cells as it has, or returns false when it doesn't fit, or has random ones.
-    private static bool Lay(byte[] image, HfeTrack track, IReadOnlyList<FloppySector> sectors)
+    // Lays out a track in as many cells as it has, or returns false when it doesn't fit, has random ones, or has sectors
+    // whose rate the image's cells are not a multiple of.
+    private static bool Lay(byte[] image, HfeTrack track, IReadOnlyList<FloppySector> was, IReadOnlyList<FloppySector> sectors)
     {
         if (track.Length == 0 || track.HasRandomCells) { return false; }
 
         // The rate that sectors have there, or else one cell of MFM in each of the image's. FM can have one in each too,
         // and MFM's are half of those, so that is laid out in twice as many, of which every other one is always 0.
         List<HfeField> fields = track.Fields();
+        if (fields.Count == 0 && was.Count != 0) { return false; }
         bool isFmAlone = fields is [{ DoubleDensity: false, Step: 1 }, ..];
         if (isFmAlone && (sectors.Count == 0 || sectors.Any(sector => sector.DoubleDensity))) { return false; }
         int step = isFmAlone || fields.Count == 0 ? 1 : fields[0].DoubleDensity ? fields[0].Step : fields[0].Step / 2;
@@ -324,6 +322,9 @@ public static class HfeFormat
 
     private static byte Encoding(FloppyDisk disk, int cylinder, int side) =>
         disk.Track(cylinder, side) is [{ DoubleDensity: false }, ..] ? IbmFm : IbmMfm;
+
+    private static bool IsSameLayout(IReadOnlyList<FloppySector> was, IReadOnlyList<FloppySector> now) =>
+        was.Count == now.Count && was.Zip(now).All(pair => IsSameId(pair.First, pair.Second));
 
     private static bool IsSameId(FloppySector left, FloppySector right) => left.Track == right.Track
         && left.Side == right.Side

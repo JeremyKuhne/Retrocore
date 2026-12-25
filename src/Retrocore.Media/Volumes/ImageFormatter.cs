@@ -30,7 +30,7 @@ public static class ImageFormatter
         ArgumentNullException.ThrowIfNull(image);
         FormatTarget target = FormatTarget.Of(image, extension);
         return [.. from kind in NewImage.Kinds
-                   let made = Make(target, kind, name: null, system: null)
+                   let made = Like(target, kind)
                    where made is not null
                    orderby !target.Systems.Contains(System(made.Value))
                    select kind];
@@ -64,17 +64,24 @@ public static class ImageFormatter
         CheckUnlocked(image, target);
         if (kind is null)
         {
-            kind = Kinds(image, extension) is [{ } first, ..]
-                && Make(target, first, name: null, system: null) is { } same
-                && target.Systems.Contains(System(same))
-                    ? first
-                    : throw new ArgumentException("The disk has no file system whose empty disk Retrocore makes in this size. Say what kind of disk to make it.");
+            kind = NewImage.Kinds.FirstOrDefault(each => Like(target, each) is { } same && target.Systems.Contains(System(same)))
+                ?? throw new ArgumentException("The disk has no file system whose empty disk Retrocore makes in this size. Say what kind of disk to make it.");
         }
 
         name ??= target.Names.FirstOrDefault(own => kind.LongestName != 0 && NewImage.NameProblem(kind, own) is null);
         return Make(target, kind, name, system)?.Image
             ?? throw new ArgumentException($"A {kind.System} disk does not have this image's format and size. Make a new image instead.", nameof(kind));
     }
+
+    // An empty disk of the image's size and format, or null when the kind has none. In place of HFE, whose cells take long to
+    // lay out and read, it is a DMK, which has the same sectors.
+    private static (byte[] Image, string Extension)? Like(FormatTarget target, NewImageKind kind) => Make(
+        target.Container == HfeFormat.Name && kind.Extensions.Contains(".hfe") && kind.Extensions.Contains(".dmk")
+            ? target with { Container = "DMK", Extension = ".dmk" }
+            : target,
+        kind,
+        name: null,
+        system: null);
 
     // The empty disk in the image's own format and size, or null when the kind has none.
     private static (byte[] Image, string Extension)? Make(FormatTarget target, NewImageKind kind, string? name, IMediaVolume? system)

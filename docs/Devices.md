@@ -419,23 +419,23 @@ everything, every ID, mark, density, CRC error and sector order, and a disk read
 layout: a track whose sectors are still the image's keeps its gaps, ID offsets and fields it could not read, each sector
 written where it was, and any other track, or one that no longer reads back as the disk has it once written in place or
 grown to a longer track length, is laid out afresh (all of them, for a single-density-only image given a double-density
-sector); HFE holds as much, and is written back in the same way; IMD holds a track of one density and sector size,
-writes `$F9` and `$FA` as deleted, and a disk read from IMD keeps its comment, each track's mode and maps, which sectors
-were compressed and the sectors with no data, so an unchanged disk saves byte for byte; a disk read from Teledisk
-(`.td0`) or a flux capture (`.a2r`, `.scp` or KryoFlux's `.raw`), which are read only, saves only as another format; JV1
-holds single-density tracks of sectors 0-9 on one side, with `$FA` on track 17 and `$FB` elsewhere; JV3 cannot hold a
-sector whose ID names another track or side, or a double-density mark other than `$FB` and `$F8`; JVC keeps the header
-it was read with, or none unless its sides then need one, and holds tracks of that geometry in double density with
-`$FB`. On a TRS-80 `.dsk` saves as JV1, and on the Color Computer as JVC. A disk saved as another format then comes from
-that image. A drive's `saveFormats` lists what it saves as. A recorder's `recordFormats`, when it records to fewer
-formats than it saves (the Model 100's records only to WAV), lists what Record offers; without it, Record offers what
-the drive saves as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2
-images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)); the Macintosh's drives save to DiskCopy 4.2 images and
-raw ones, and its hard disks, SCSI ones and Hard Disk 20s, to raw ones. Commodore's PET, VIC-20 and C64 floppy drives
-save G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro
-saves SSD/DSD/HFE, the Atari ATR/XFD, the Altair DSK, the IMSAI DSK (an 8-inch disk's sectors), IMD, DMK and HFE, and
-Kaypro IMG/IMD/DMK/HFE. The Model 100's TPDD saves a disk as its own PDD1 or PDD2 format. A drive that does not
-advertise `save` has no host save action.
+sector); HFE holds as much, but for sectors of more than 1024 bytes, and is written back in the same way; IMD holds a
+track of one density and sector size, writes `$F9` and `$FA` as deleted, and a disk read from IMD keeps its comment,
+each track's mode and maps, which sectors were compressed and the sectors with no data, so an unchanged disk saves byte
+for byte; a disk read from Teledisk (`.td0`) or a flux capture (`.a2r`, `.scp` or KryoFlux's `.raw`), which are read
+only, saves only as another format; JV1 holds single-density tracks of sectors 0-9 on one side, with `$FA` on track 17
+and `$FB` elsewhere; JV3 cannot hold a sector whose ID names another track or side, or a double-density mark other than
+`$FB` and `$F8`; JVC keeps the header it was read with, or none unless its sides then need one, and holds tracks of that
+geometry in double density with `$FB`. On a TRS-80 `.dsk` saves as JV1, and on the Color Computer as JVC. A disk saved
+as another format then comes from that image. A drive's `saveFormats` lists what it saves as. A recorder's
+`recordFormats`, when it records to fewer formats than it saves (the Model 100's records only to WAV), lists what Record
+offers; without it, Record offers what the drive saves as, or, for one that saves nothing, what it takes. The Lisa's
+floppy and ProFile save to DiskCopy 4.2 images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)); the Macintosh's
+drives save to DiskCopy 4.2 images and raw ones, and its hard disks, SCSI ones and Hard Disk 20s, to raw ones.
+Commodore's PET, VIC-20 and C64 floppy drives save G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET
+4040 or a serial 1540/1541); the BBC Micro saves SSD/DSD/HFE, the Atari ATR/XFD, the Altair DSK, the IMSAI DSK (an
+8-inch disk's sectors), IMD, DMK and HFE, and Kaypro IMG/IMD/DMK/HFE. The Model 100's TPDD saves a disk as its own PDD1
+or PDD2 format. A drive that does not advertise `save` has no host save action.
 
 A save is safe ([the media persistence plan](backlog/MediaPersistence.md#saving)): it writes a temporary file beside the
 image and replaces the image with it, follows the image's own link to its target, retries a file another program holds

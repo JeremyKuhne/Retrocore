@@ -13,6 +13,9 @@ public sealed partial class InstructionSet
     private List<(OpcodePattern Pattern, byte[]? Classes)>? _patterns;
     private int[]? _wordDecode;
 
+    // Whether some of the patterns are one byte and others two, the opcode and the byte after it.
+    private bool _mixedPatterns;
+
     /// <summary>
     ///  Gets the codec for the set's ext fields, or <see langword="null"/> when the set has none or its
     ///  description was parsed without one.
@@ -20,32 +23,47 @@ public sealed partial class InstructionSet
     public ExtensionWordCodec? Extensions { get; private init; }
 
     /// <summary>
-    ///  Gets whether the set's opcodes are 8- or 16-bit words given as bit patterns, with operand fields in their bits.
+    ///  Gets whether the set's opcodes are given as bit patterns of 8 or 16 bits, with operand fields in their bits.
     /// </summary>
     public bool HasOpcodePatterns => _patterns is not null;
 
     /// <summary>
-    ///  Gets the length in bytes of the opcode word of a set whose opcodes are bit patterns: 1 or 2, the same for
-    ///  every pattern of the set; 0 for a set without bit patterns.
+    ///  Gets the length in bytes of the opcode word of a set whose opcodes are bit patterns: 1 or 2, or 0 for a set
+    ///  without bit patterns.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A set may give some opcodes as one byte and others as two, as the 8086's have a second byte where it selects
+    ///   the instruction or its operands. Its opcode words are 2 bytes, the first the high one whatever the set's byte
+    ///   order, and a one-byte opcode leaves the low one unused: <see cref="IsaEncoding.OpcodeLength"/> says how many
+    ///   bytes an encoding has.
+    ///  </para>
+    /// </remarks>
     public int OpcodeWordSize { get; private set; }
 
     /// <summary>
-    ///  Reads an opcode word of <see cref="OpcodeWordSize"/> bytes in the set's byte order.
+    ///  Reads an opcode word of <see cref="OpcodeWordSize"/> bytes in the order the set has them.
     /// </summary>
     /// <param name="bytes">The bytes, opcode word first.</param>
     /// <param name="word">Receives the word.</param>
-    /// <returns>Whether the set has bit patterns and there are bytes enough.</returns>
+    /// <returns>
+    ///  Whether the set has bit patterns and there are bytes enough; one is enough, the other read as zero, in a set
+    ///  that has one-byte opcodes.
+    /// </returns>
     public bool TryReadOpcodeWord(ReadOnlySpan<byte> bytes, out uint word)
     {
         word = 0;
         int size = OpcodeWordSize;
-        if (size == 0 || bytes.Length < size)
+        if (size == 0 || bytes.Length < (_mixedPatterns ? 1 : size))
         {
             return false;
         }
 
-        if (size == 1)
+        if (_mixedPatterns)
+        {
+            word = (uint)(bytes[0] << 8 | (bytes.Length > 1 ? bytes[1] : 0));
+        }
+        else if (size == 1)
         {
             word = bytes[0];
         }
@@ -62,20 +80,24 @@ public sealed partial class InstructionSet
     }
 
     /// <summary>
-    ///  Writes an opcode word as <see cref="OpcodeWordSize"/> bytes in the set's byte order.
+    ///  Writes an encoding's opcode word as its one or two bytes, in the order the set has them.
     /// </summary>
+    /// <param name="encoding">The encoding ID, of an opcode given as a bit pattern.</param>
     /// <param name="destination">Where the word goes.</param>
     /// <param name="word">The word.</param>
     /// <exception cref="InvalidOperationException">The set's opcodes are not bit patterns.</exception>
-    public void WriteOpcodeWord(Span<byte> destination, uint word)
+    public void WriteOpcodeWord(int encoding, Span<byte> destination, uint word)
     {
-        switch (OpcodeWordSize)
+        switch (OpcodeWordSize == 0 ? 0 : _encodingArray[encoding].OpcodeLength)
         {
+            case 1 when _mixedPatterns:
+                destination[0] = (byte)(word >> 8);
+                break;
             case 1:
                 destination[0] = (byte)word;
                 break;
             case 2:
-                bool big = Endianness == Endianness.Big;
+                bool big = _mixedPatterns || Endianness == Endianness.Big;
                 destination[big ? 0 : 1] = (byte)(word >> 8);
                 destination[big ? 1 : 0] = (byte)word;
                 break;
@@ -226,7 +248,7 @@ public sealed partial class InstructionSet
         (OpcodePattern pattern, byte[]? classes) = entry;
         OperandForm form = _formArray[_encodingArray[encoding].Form];
         ExtensionWordCodec? codec = classes is null ? null : Extensions;
-        int position = OpcodeWordSize;
+        int position = pattern.Size;
         for (int index = 0; index < form.FieldCount; index++)
         {
             int field = form.EncodedFieldIndex(index);
@@ -271,12 +293,8 @@ public sealed partial class InstructionSet
             }
         }
 
-        if (OpcodeWordSize != 0 && OpcodeWordSize != pattern.Size)
-        {
-            throw new FormatException($"Instruction set '{Name}': its bit patterns must all be 8 or all be 16 bits.");
-        }
-
-        OpcodeWordSize = pattern.Size;
+        if (_mixedPatterns && pattern.Size == 1) { pattern = pattern.WithUnusedByte(); }
+        OpcodeWordSize = _mixedPatterns ? 2 : pattern.Size;
         (_patterns ??= []).Add((pattern, classes));
     }
 

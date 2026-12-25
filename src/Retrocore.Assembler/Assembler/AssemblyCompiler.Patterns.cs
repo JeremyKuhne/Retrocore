@@ -310,7 +310,7 @@ internal static partial class AssemblyCompiler
         Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
         PatternHoles(matcher, statement.EncodingOperand, form, holes);
         int line = statement.Line;
-        int position = codes.OpcodeWordSize;
+        int position = opcode.OpcodeLength;
         IReadOnlyList<int> order = form.ExtensionOrder;
         for (int index = 0; index < form.FieldCount; index++)
         {
@@ -369,7 +369,7 @@ internal static partial class AssemblyCompiler
             throw new AssemblyError(line, $"{codes.MnemonicName(statement.Mnemonic)} cannot take '{statement.EncodingOperand}'.");
         }
 
-        codes.WriteOpcodeWord(destination, word);
+        codes.WriteOpcodeWord(encoding, destination, word);
     }
 
     private static void PutPatternWord(Span<byte> destination, uint value, bool big)

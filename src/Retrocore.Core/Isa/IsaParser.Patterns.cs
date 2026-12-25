@@ -18,7 +18,9 @@ public static partial class IsaParser
     // order named, so $1=MR reads M's bits above R's wherever they are in the word. An ext field names its class
     // after a colon, such as $1=MR:alterable, which the set's ExtensionWordCodec knows. The options of an opcode
     // line follow as usual. A word that two lines match decodes as the line that fixes more bits; one where the
-    // two fix as many is an error, found when the set is built, as is a set whose patterns differ in length.
+    // two fix as many is an error, found when the set is built. A set may have patterns of both lengths, as the 8086's
+    // opcodes have a second byte only where it selects the instruction or its operands; its 16-bit patterns are the
+    // first byte and then the second, whatever the set's byte order.
     private const int PatternBits = 16;
 
     // A pattern token: eight or sixteen 0, 1 or letter characters, with underscores between groups.

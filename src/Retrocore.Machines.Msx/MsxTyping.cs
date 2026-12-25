@@ -17,8 +17,8 @@ namespace Retrocore.Machines.Msx;
 ///  </para>
 /// </remarks>
 /// <param name="keyboard">The keyboard.</param>
-/// <param name="cyclesPerFrame">The T-states of one of the display's frames.</param>
-public sealed class MsxTyping(MsxKeyboard keyboard, int cyclesPerFrame)
+/// <param name="video">The display, whose frame can change its length on an MSX2.</param>
+public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
 {
     /// <summary>
     ///  The frames a key is held, and then let go before the next.
@@ -83,14 +83,14 @@ public sealed class MsxTyping(MsxKeyboard keyboard, int cyclesPerFrame)
         {
             Set(down, down: false);
             _down = null;
-            _remaining = Frames * cyclesPerFrame;
+            _remaining = Frames * video.CyclesPerFrame;
             return;
         }
 
         if (!_keys.TryDequeue(out (MsxKey Key, MsxKey? With) next)) { return; }
         Set(next, down: true);
         _down = next;
-        _remaining = Frames * cyclesPerFrame;
+        _remaining = Frames * video.CyclesPerFrame;
     }
 
     /// <summary>

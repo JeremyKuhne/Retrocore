@@ -45,7 +45,7 @@ public sealed class MsxDebugTargetTests
             }))
             {
                 target.Peek(0x0000).Should().Be(0x18, "the ROM's first byte");
-                target.Machine.Bus.Video.Model.Should().Be(Tms9918Model.Tms9918A);
+                target.Machine.Bus.Tms9918?.Model.Should().Be(Tms9918Model.Tms9918A);
                 target.ThreadName.Should().Be("MSX Z80");
                 target.DefaultLoadAddress.Should().Be(0xC000);
                 IReadOnlyList<HardwareRow> hardware = target.Hardware();
@@ -64,7 +64,7 @@ public sealed class MsxDebugTargetTests
 
             using (MsxDebugTarget pal = Launch(folder, ("video", "pal"), ("model", "svi728"), ("sound", "off")))
             {
-                pal.Machine.Bus.Video.Model.Should().Be(Tms9918Model.Tms9929A);
+                pal.Machine.Bus.Tms9918?.Model.Should().Be(Tms9918Model.Tms9929A);
                 pal.Hardware()[0].Name.Should().Be("SVI-728 (PAL)");
                 ((string?)pal.DisplayState(running: false)["sound"]).Should().Be("off");
             }

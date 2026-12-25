@@ -152,6 +152,14 @@ internal static class MsxMameTraces
     }
 
     /// <summary>
+    ///  Gets the memory of a machine's video display processor.
+    /// </summary>
+    /// <param name="bus">The machine's bus.</param>
+    /// <returns>The memory.</returns>
+    public static Span<byte> VideoMemory(MsxBus bus) =>
+        bus.Tms9918 is { } video ? video.Memory : bus.V9938 is { } newer ? newer.Memory : [];
+
+    /// <summary>
     ///  Makes a machine whose Z80's registers, which come up undefined, are MAME's at power-on.
     /// </summary>
     /// <param name="roms">The ROM.</param>
@@ -159,7 +167,48 @@ internal static class MsxMameTraces
     /// <returns>The machine, a PAL one, as MAME's is.</returns>
     public static MsxMachine MameStart(MsxRoms roms, MsxDiskInterface? diskInterface = null)
     {
-        MsxMachine machine = new(roms, Tms9918Model.Tms9929A, diskInterface);
+        return PowerOn(new(roms, Tms9918Model.Tms9929A, diskInterface));
+    }
+
+    /// <summary>
+    ///  Loads the NMS 8250's ROMs, or ends the test inconclusive without them.
+    /// </summary>
+    /// <returns>The BIOS and BASIC with their extension, and the disk interface with its ROM and no disks.</returns>
+    public static (MsxRoms Roms, MsxDiskInterface Disks) LoadNmsOrSkip()
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? folder = directory is null ? null : Path.Join(directory, "nms8250");
+        if (folder is null || !Directory.Exists(folder))
+        {
+            Assert.Inconclusive("Set RETROCORE_MSX_ROMS to a folder with MAME's nms8250 set unzipped.");
+        }
+
+        byte[] Rom(string name) => File.ReadAllBytes(Path.Join(folder, name));
+        return (new(Rom("d23c256eac.ic119"), Rom("d23128ec.ic118")), new(Rom("v1.08.ic117"), MsxModel.Nms8250));
+    }
+
+    /// <summary>
+    ///  Makes an NMS 8250 that starts as MAME's does.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The registers of the Z80 and of the clock chip come up undefined, and so does where the V9938 is in its frame,
+    ///   whose reset pin the board leaves open: MAME's is 66 lines on.
+    ///  </para>
+    /// </remarks>
+    /// <param name="roms">The ROMs.</param>
+    /// <param name="disks">The disk interface.</param>
+    /// <returns>The machine.</returns>
+    public static MsxMachine MameStartNms(MsxRoms roms, MsxDiskInterface disks)
+    {
+        MsxMachine machine = PowerOn(MsxMachine.CreateNms8250(roms, disks));
+        machine.Bus.V9938?.Run(66 * V9938.ClocksPerLine);
+        machine.Bus.Clock?.Write(0xD, 0);
+        return machine;
+    }
+
+    private static MsxMachine PowerOn(MsxMachine machine)
+    {
         machine.Processor.Registers = machine.Processor.Registers with
         {
             A = 0x00,
@@ -173,12 +222,14 @@ internal static class MsxMameTraces
     }
 
     /// <summary>
-    ///  Runs MAME's SVI-728 from power-on and traces the Z80.
+    ///  Runs one of MAME's MSX machines from power-on and traces the Z80.
     /// </summary>
     /// <param name="seconds">The emulated seconds to trace.</param>
+    /// <param name="system">The machine.</param>
     /// <returns>Each instruction's T-state count before it, then its registers and address.</returns>
-    public static List<ColecoTraceRow> Trace(double seconds) =>
+    public static List<ColecoTraceRow> Trace(double seconds, string system = "svi728") =>
         Run(
+            system,
             seconds,
             snapshot: false,
             cartridge: null,
@@ -186,19 +237,27 @@ internal static class MsxMameTraces
             work => ColecoMameTraces.Parse(File.ReadLines(Path.Join(work, "trace.log"))));
 
     /// <summary>
-    ///  Runs MAME's SVI-728 from power-on and takes its screen.
+    ///  Runs one of MAME's MSX machines from power-on and takes its screen.
     /// </summary>
     /// <param name="seconds">The emulated seconds to run.</param>
     /// <param name="cartridge">The cartridge's name in MAME's <c>msx1_cart</c> list, or null for none.</param>
-    /// <param name="disk">The image of a disk for the cartridge's drive, or null for none.</param>
+    /// <param name="disk">The image of a disk for the drive, or null for none.</param>
+    /// <param name="system">The machine.</param>
     /// <returns>The screen.</returns>
-    public static PngImage Screen(double seconds, string? cartridge = null, byte[]? disk = null) =>
-        Run(
+    public static PngImage Screen(
+        double seconds,
+        string? cartridge = null,
+        byte[]? disk = null,
+        string system = "svi728")
+    {
+        return Run(
+            system,
             seconds,
             snapshot: true,
             cartridge,
             disk,
             work => PngImage.Load(System.IO.Directory.GetFiles(work, "*.png", SearchOption.AllDirectories).Single()));
+    }
 
     /// <summary>
     ///  Runs a machine and traces it as MAME's trace does, leaving out the instruction an interrupt response takes the
@@ -248,6 +307,7 @@ internal static class MsxMameTraces
 
     // Runs MAME in a folder of its own and reads what it left there.
     private static T Run<T>(
+        string system,
         double seconds,
         bool snapshot,
         string? cartridge,
@@ -275,7 +335,7 @@ internal static class MsxMameTraces
 
             string[] arguments =
             [
-                "svi728", "-rompath", roms, "-cfg_directory", work, "-nvram_directory", work,
+                system, "-rompath", roms, "-cfg_directory", work, "-nvram_directory", work,
                 "-snapshot_directory", work, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                 "-debug", "-debugger", "none",
                 "-seconds_to_run", ((int)seconds + 5).ToString(CultureInfo.InvariantCulture),

@@ -756,7 +756,7 @@ public sealed partial class InstructionSet
         }
 
         int encoding = _encodings.Count;
-        // A bit pattern's word becomes bytes in the description's byte order, as a hex opcode line gives them.
+        // A bit pattern's word becomes bytes in the order the set has them, as a hex opcode line gives them.
         uint bytes = entry.Pattern is { } word ? WordBytes(word.Value, word.Size) : entry.Opcode;
         _encodings.Add(new((ushort)id, form.Id, bytes, entry.Length, entry.Undocumented, entry.SplitAt)
         {
@@ -824,7 +824,7 @@ public sealed partial class InstructionSet
 
     // An opcode word as bytes, first byte lowest.
     private uint WordBytes(uint word, int size) =>
-        size == 2 && Description.Endianness == Endianness.Big ? (word >> 8) | ((word & 0xFF) << 8) : word;
+        size == 2 && (_mixedPatterns || Description.Endianness == Endianness.Big) ? (word >> 8) | ((word & 0xFF) << 8) : word;
 
     // Split opcodes after one prefix share an operand size, so decoding knows which bytes to skip.
     private void AddSplit(IsaEntry entry, OperandForm form)

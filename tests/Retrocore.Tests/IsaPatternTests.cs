@@ -428,32 +428,104 @@ public class IsaPatternTests
     }
 
     /// <summary>
-    ///  A set's patterns are all one length, and an 8-bit pattern never stands for a 16-bit one, even in a set
-    ///  derived from another.
+    ///  A set may give some opcodes as one byte and others as two, first byte first even in a little-endian set. A
+    ///  one-byte opcode leaves the byte after it to its operands, or to the next instruction.
     /// </summary>
     [TestMethod]
-    public void PatternsOfTwoLengthsAreAnError()
+    public void OneAndTwoByteOpcodesMixInOneSet()
     {
-        Action parse = () => IsaParser.Parse(
-            $"{Header}\n[Cpu]\n0100_1110_0111_0001 NOP Implied\n0000_0001 RTN Implied\n",
-            extensions: _ => PatternTestCodec.Instance);
+        InstructionSet set = ParseMixed();
+        set.OpcodeWordSize.Should().Be(2);
 
-        parse.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
+        set.TryDecode([0x01], out int rtn, out int size).Should().BeTrue();
+        Name(set, rtn).Should().Be("RTN");
+        size.Should().Be(1);
+        set.GetEncoding(rtn).OpcodeLength.Should().Be(1);
+        set.GetEncoding(rtn).Opcode.Should().Be(0x01u);
+        set.GetEncoding(rtn).OpcodeMask.Should().Be(0xFFu);
 
-        // vvvvvvvv_0000_0001 and 0000_0001 fix the same bits, but the 8-bit line adds a pattern rather than
-        // standing for the 16-bit one, in the same section or a derived set's.
-        Action same = () => IsaParser.Parse(
-            $"{Header}\n[Cpu]\nvvvvvvvv_0000_0001 TRAP Trap $1=v\n0000_0001 RTN Implied\n",
-            extensions: _ => PatternTestCodec.Instance);
+        // The word after a one-byte opcode is little-endian, and its fields come from its own byte.
+        Disassembler.TryDecode([0x02, 0x34, 0x12], 0x100, set, out DisassembledInstruction stop).Should().BeTrue();
+        stop.ToString().Should().Be("STOP #$1234");
+        Disassembler.TryDecode([0xA7, 0xFF], 0x100, set, out DisassembledInstruction trap).Should().BeTrue();
+        trap.Size.Should().Be(1);
+        trap.ToString().Should().Be("TRAP #7");
+        set.TryPutOpcodeField(trap.EncodingId, 0, 0xA7FF, 9, out uint word).Should().BeTrue();
+        word.Should().Be(0xA9FF);
 
-        same.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
+        // The second byte selects the instruction where the first doesn't, and holds a field.
+        Disassembler.TryDecode([0x80, 0x25], 0x100, set, out DisassembledInstruction low).Should().BeTrue();
+        low.Size.Should().Be(2);
+        low.ToString().Should().Be("LOW #5");
+        Disassembler.TryDecode([0x80, 0x35], 0x100, set, out DisassembledInstruction high).Should().BeTrue();
+        high.ToString().Should().Be("HIGH #5");
+        high.Encoding.Opcode.Should().Be(0x3080u);
+        high.Encoding.OpcodeMask.Should().Be(0xF0FFu);
+        set.TryDecode([0x80, 0x45], out _, out _).Should().BeFalse();
+        Disassembler.TryDecode([0x80], 0x100, set, out _).Should().BeFalse();
 
-        Action derived = () => IsaParser.Parse(
-            $"{Header}\n[Cpu]\nvvvvvvvv_0000_0001 TRAP Trap $1=v\n[Small : Cpu]\n0000_0001 RTN Implied\n",
-            extensions: _ => PatternTestCodec.Instance);
-
-        derived.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
+        // One byte is not enough where there are two, though the pattern takes a second byte of zero.
+        set.TryDecode([0x03], out _, out _).Should().BeFalse();
+        set.TryDecode([0x03, 0x00], out int zero, out size).Should().BeTrue();
+        Name(set, zero).Should().Be("ZERO");
+        size.Should().Be(2);
     }
+
+    /// <summary>
+    ///  The assembler writes each opcode at its own length.
+    /// </summary>
+    [TestMethod]
+    public void OneAndTwoByteOpcodesAssembleAtTheirOwnLengths()
+    {
+        Assembler.Assembler assembler = new(new Dictionary<string, InstructionSet>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Mixed"] = ParseMixed()
+        });
+
+        Assembler.AssemblyResult result = assembler.Assemble(
+            new Assembler.AssemblySource("rtn\ntrap #12\nstop #$1234\nhigh #6\nrtn"),
+            new("Mixed", origin: 0x100, imageSize: 8));
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Bytes.ToArray().Should().Equal(0x01, 0xAC, 0x02, 0x34, 0x12, 0x80, 0x36, 0x01);
+
+        // The operand's first byte would make this HALT.
+        result = assembler.Assemble(new Assembler.AssemblySource("stop #$5678"), new("Mixed", origin: 0, imageSize: 3));
+        result.Diagnostics.Should().ContainSingle();
+    }
+
+    /// <summary>
+    ///  An 8-bit pattern never stands for a 16-bit one that fixes the same bits, in the same section or a derived
+    ///  set's: the more specific of the two that match takes the opcode, and as many fixed bits are an error.
+    /// </summary>
+    [TestMethod]
+    public void PatternsOfTwoLengthsStayApart()
+    {
+        // vvvvvvvv_0000_0001 and 0000_0001 fix the same bits of their words.
+        Action same = () => IsaParser.Parse($"{Header}\n[Cpu]\nvvvvvvvv_0000_0001 TRAP Trap $1=v\n0000_0001 RTN Implied\n");
+        same.Should().Throw<FormatException>().WithMessage("*TRAP Trap and RTN Implied both decode $0101*");
+
+        InstructionSet derived = IsaParser.Parse(
+            $"{Header}\n[Cpu]\n0000_0001_0000_0001 NOP Implied\n[Small : Cpu]\n0000_0001 RTN Implied\n").InstructionSets["Small"];
+
+        derived.TryDecode([0x01, 0x01], out int nop).Should().BeTrue();
+        Name(derived, nop).Should().Be("NOP");
+        derived.TryDecode([0x01, 0x02], out int rtn).Should().BeTrue();
+        Name(derived, rtn).Should().Be("RTN");
+    }
+
+    private static InstructionSet ParseMixed() => IsaParser.Parse($"""
+        {Header.Replace("endian big", "endian little", StringComparison.Ordinal)}
+        [Mixed]
+        0000_0001            RTN   Implied
+        0000_0010            STOP  Immediate
+        1010_vvvv            TRAP  Trap $1=v
+        0000_0010_0111_1000  HALT  Implied
+        0000_0010_0000_0000  TWO   Implied
+        0000_0011_0000_0000  ZERO  Implied
+        1000_0000_0010_vvvv  LOW   Trap $1=v
+        1000_0000_0011_vvvv  HIGH  Trap $1=v
+        """).InstructionSets["Mixed"];
 
     private static InstructionSet ParseBytes() => IsaParser.Parse($"""
         {Header}

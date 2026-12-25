@@ -91,10 +91,15 @@ public sealed partial class InstructionSet
         // The :Form keys effects are looked up by, built once per form rather than once per encoding.
         string?[] formKeys = new string?[description.Forms.Count];
         int patterns = 0;
+        int bytePatterns = 0;
         foreach (IsaEntry entry in entries.Values)
         {
-            if (entry.Pattern is not null) { patterns++; }
+            if (entry.Pattern is not { } pattern) { continue; }
+            patterns++;
+            if (pattern.Size == 1) { bytePatterns++; }
         }
+
+        set._mixedPatterns = bytePatterns != 0 && bytePatterns != patterns;
 
         if (patterns != 0 && patterns != entries.Count)
         {

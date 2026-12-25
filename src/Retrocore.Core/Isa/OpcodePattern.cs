@@ -11,7 +11,7 @@ namespace Retrocore.Isa;
 /// <param name="Value">The fixed bits' values; the other bits are clear.</param>
 /// <param name="Mask">The fixed bits.</param>
 /// <param name="Bindings">The operand fields held in its letters, by field index.</param>
-/// <param name="Size">The word's length in bytes, 1 or 2.</param>
+/// <param name="Size">The opcode's length in bytes, 1 or 2.</param>
 internal sealed record OpcodePattern(ushort Value, ushort Mask, OpcodeFieldBinding[] Bindings, int Size)
 {
     /// <summary>
@@ -25,6 +25,22 @@ internal sealed record OpcodePattern(ushort Value, ushort Mask, OpcodeFieldBindi
             for (uint mask = Mask; mask != 0; mask &= mask - 1) { count++; }
             return count;
         }
+    }
+
+    /// <summary>
+    ///  Gets a one-byte pattern as the high byte of a word whose low byte it doesn't use.
+    /// </summary>
+    /// <returns>The pattern, still one byte long.</returns>
+    public OpcodePattern WithUnusedByte()
+    {
+        OpcodeFieldBinding[] bindings = new OpcodeFieldBinding[Bindings.Length];
+        for (int index = 0; index < bindings.Length; index++)
+        {
+            OpcodeFieldBinding binding = Bindings[index];
+            bindings[index] = binding with { Shifts = [.. binding.Shifts.Select(shift => (byte)(shift + 8))] };
+        }
+
+        return this with { Value = (ushort)(Value << 8), Mask = (ushort)(Mask << 8), Bindings = bindings };
     }
 
     /// <summary>

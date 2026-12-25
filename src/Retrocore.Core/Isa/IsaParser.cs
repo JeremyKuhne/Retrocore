@@ -26,10 +26,10 @@ namespace Retrocore.Isa;
 ///  <para>
 ///   A set whose opcodes are 16-bit words with operand fields in their bits gives each as a bit pattern instead,
 ///   such as <c>0111_DDD_0_iiiiiiii MOVEQ Quick $1=i $2=D</c>; one whose opcodes are bytes does the same with eight
-///   bits, and all of a set's patterns are one length. <c>0</c> and <c>1</c> are fixed bits, letters are field
-///   bits, and <c>$n=letters</c> binds the form's field <c>n</c> to them, with <c>:class</c> after an <c>ext</c>
-///   field's letters for the set's <see cref="ExtensionWordCodec"/>. A word two patterns match decodes as the one
-///   that fixes more bits.
+///   bits. A set with both reads the 16 bits as the opcode byte and the one after it. <c>0</c> and <c>1</c> are
+///   fixed bits, letters are field bits, and <c>$n=letters</c> binds the form's field <c>n</c> to them, with
+///   <c>:class</c> after an <c>ext</c> field's letters for the set's <see cref="ExtensionWordCodec"/>. A word two
+///   patterns match decodes as the one that fixes more bits.
 ///  </para>
 ///  <para>
 ///   <c>address-bits in Set n</c> overrides the family width for a set and its derivatives;

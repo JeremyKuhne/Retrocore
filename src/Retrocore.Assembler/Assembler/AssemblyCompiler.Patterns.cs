@@ -310,7 +310,7 @@ internal static partial class AssemblyCompiler
         Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
         PatternHoles(matcher, statement.EncodingOperand, form, holes);
         int line = statement.Line;
-        int position = codes.OpcodeWordSize;
+        int position = opcode.OpcodeLength;
         IReadOnlyList<int> order = form.ExtensionOrder;
         for (int index = 0; index < form.FieldCount; index++)
         {
@@ -363,13 +363,19 @@ internal static partial class AssemblyCompiler
             }
         }
 
-        // Another pattern that fixes more of these bits would read the word back as a different instruction.
-        if (!codes.TryDecodeOpcodeWord(word, out int decoded) || decoded != encoding)
+        // Another pattern that fixes more of these bits would read the word back as a different instruction, and one of
+        // two bytes could take a one-byte opcode with the operand after it. It is harmless where the name is the same,
+        // as with the 8086's AAM, whose usual base has an opcode of its own.
+        bool hasOperandByte = opcode.OpcodeLength < codes.OpcodeWordSize && destination.Length > 1;
+        uint readBack = hasOperandByte ? (word & 0xFF00) | destination[1] : word;
+
+        if (!codes.TryDecodeOpcodeWord(readBack, out int decoded)
+            || (decoded != encoding && (!hasOperandByte || codes.Encodings[decoded].Mnemonic != opcode.Mnemonic)))
         {
             throw new AssemblyError(line, $"{codes.MnemonicName(statement.Mnemonic)} cannot take '{statement.EncodingOperand}'.");
         }
 
-        codes.WriteOpcodeWord(destination, word);
+        codes.WriteOpcodeWord(encoding, destination, word);
     }
 
     private static void PutPatternWord(Span<byte> destination, uint value, bool big)

@@ -85,10 +85,10 @@ internal sealed partial class MsxDebugTarget
     public override string ThreadName => _machine.Bus.SystemIc is null ? "MSX Z80" : "MSX Z80 and R800";
 
     /// <inheritdoc/>
-    public override string Cpu => "Z80";
+    public override string Cpu => _machine.Bus.SystemIc is null ? Z80Isa.Name : Z80Isa.NameR800;
 
     /// <inheritdoc/>
-    public override InstructionSet InstructionSet => Z80Isa.InstructionSet;
+    public override InstructionSet InstructionSet => Z80Isa.Get(_machine.Processor.Model);
 
     /// <inheritdoc/>
     public override bool HasPorts => true;

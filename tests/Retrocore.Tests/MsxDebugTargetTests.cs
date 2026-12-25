@@ -324,6 +324,8 @@ public sealed class MsxDebugTargetTests
 
                 target.Hardware()[0].Name.Should().Be("FS-A1ST");
                 Hardware(target, "model").Should().Be("Z80A at 3.58 MHz");
+                target.Cpu.Should().Be("R800");
+                target.InstructionSet.Name.Should().Be("Z80");
                 Hardware(target, "video").Should().Be("V9958");
                 Hardware(target, "rom").Should().Contain("MSX-DOS2");
                 Hardware(target, "disks").Should().Be("A: empty");
@@ -338,6 +340,7 @@ public sealed class MsxDebugTargetTests
                 target.Boot(1);
                 target.CycleCount.Should().BeInRange(7_159_090, 7_159_200);
                 Hardware(target, "model").Should().Be("R800 at 7.16 MHz, the ROMs in RAM");
+                target.InstructionSet.Name.Should().Be("R800");
                 MsxS1990 system = target.Machine.Bus.SystemIc ?? throw new AssertFailedException("There is no system IC.");
                 IKeyboard keyboard = target.Machine;
                 keyboard.Type(MsxTyping.PauseKey).Should().BeTrue();

@@ -291,7 +291,7 @@
       }
     },
     "cpu": {
-      "enum": ["6502", "65c02", "r65c02", "w65c02", "w65c816", "8080", "8085", "z80", "6809", "6309", "6800", "68000", "tms9900", "8088"],
+      "enum": ["6502", "65c02", "r65c02", "w65c02", "w65c816", "8080", "8085", "z80", "r800", "6809", "6309", "6800", "68000", "tms9900", "8088"],
       "enumDescriptions": [
         "The NMOS 6502.",
         "The instructions every 65C02 has (the 65SC02's).",
@@ -301,6 +301,7 @@
         "The Intel 8080.",
         "The Intel 8085.",
         "The Zilog Z80, which also runs 8080 code.",
+        "The R800 of the MSX turbo R, which also runs z80 and 8080 code.",
         "The Motorola 6809.",
         "The Hitachi 6309, which also runs 6809 code. A Color Computer or Dragon target whose code is for it has it in the 6809's place.",
         "The Motorola 6800, whose code the 6809 does not run.",

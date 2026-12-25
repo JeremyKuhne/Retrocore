@@ -9,7 +9,7 @@ namespace Retrocore.Cpu.Z80;
 public sealed partial class Z80Processor<TBus> : ICpuDebugView
 {
     /// <inheritdoc/>
-    InstructionSet ICpuDebugView.InstructionSet => Z80Isa.InstructionSet;
+    InstructionSet ICpuDebugView.InstructionSet => Z80Isa.Get(Model);
 
     /// <inheritdoc/>
     uint ICpuDebugView.ProgramCounter => _state.Registers.PC;

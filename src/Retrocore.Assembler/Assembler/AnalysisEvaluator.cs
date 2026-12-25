@@ -96,8 +96,8 @@ internal sealed class AnalysisEvaluator
                 return M6502(bus, ProcessorVariant.Wdc65C02, set);
             case "ROCKWELL65C02":
                 return M6502(bus, ProcessorVariant.Rockwell65C02, set);
-            case "Z80":
-                Z80Processor<AnalysisEvaluationBus> z80 = new(bus);
+            case "Z80" or "R800":
+                Z80Processor<AnalysisEvaluationBus> z80 = new(bus, set.Name[0] is 'R' or 'r' ? Z80Model.R800 : Z80Model.Z80);
                 Z80Snapshot z80Start = z80.CaptureState();
                 return new(z80, () => z80.StepInstruction(), () => z80.RestoreState(z80Start), bus, set.Description);
             case "M6800":

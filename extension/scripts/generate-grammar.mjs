@@ -71,7 +71,7 @@ let z80Section = "";
 for (const original of z80Definitions.split(/\r\n|\r|\n/)) {
     const line = original.replace(/#.*/, "").trim();
     if (/^\[[^\]"]*\]$/.test(line)) {
-        z80Section = line.slice(1, -1).trim();
+        z80Section = line.slice(1, -1).split(":")[0].trim();
         continue;
     }
     if (z80Section === "isa" && /^flow\s/.test(line)) {
@@ -370,10 +370,10 @@ const grammar = {
                 }
             ]
         },
-        // From a .cpu Z80 line to the next .cpu of another CPU, statements use the Z80's mnemonics and registers.
+        // From a .cpu Z80 or R800 line to the next .cpu of another CPU, statements use the Z80's mnemonics and registers.
         z80: {
-            begin: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?i:Z80)${boundary})`,
-            end: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?!(?i:Z80)${boundary}))`,
+            begin: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?i:Z80|R800)${boundary})`,
+            end: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?!(?i:Z80|R800)${boundary}))`,
             patterns: [{ include: "#constant-definition" }, { include: "#z80-statement" }]
         },
         "z80-statement": {
@@ -470,7 +470,7 @@ const grammar = {
                     end: "$",
                     patterns: [
                         { include: "#comments" },
-                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "M6800", "M6801", "HD6301", "M6809", "HD6309", "M50740", "M68000", "TMS9900", "GPL", "I8080", "I8085", "I8086", "I80286"])}\\b`, name: "constant.language.processor.retrocore" },
+                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "R800", "M6800", "M6801", "HD6301", "M6809", "HD6309", "M50740", "M68000", "TMS9900", "GPL", "I8080", "I8085", "I8086", "I80286"])}\\b`, name: "constant.language.processor.retrocore" },
                         ...operands
                     ]
                 },

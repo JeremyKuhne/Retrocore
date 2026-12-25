@@ -16,6 +16,37 @@ namespace Retrocore.Tests;
 public class Z80AssemblerTests
 {
     /// <summary>
+    ///  The R800 has the Z80's instructions and MULUB and MULUW, with their encodings in the MSX turbo R Technical Handbook, which
+    ///  the Z80 lacks.
+    /// </summary>
+    /// <param name="source">The instruction.</param>
+    /// <param name="expected">The bytes.</param>
+    /// <param name="undocumented">Whether the handbook doesn't guarantee it.</param>
+    [TestMethod]
+    [DataRow("MULUB A,B", "EDC1", false)]
+    [DataRow("MULUB A,C", "EDC9", false)]
+    [DataRow("MULUB A,D", "EDD1", false)]
+    [DataRow("MULUB A,E", "EDD9", false)]
+    [DataRow("MULUB A,H", "EDE1", true)]
+    [DataRow("MULUW HL,BC", "EDC3", false)]
+    [DataRow("MULUW HL,SP", "EDF3", false)]
+    [DataRow("MULUW HL,DE", "EDD3", true)]
+    [DataRow("LDIR", "EDB0", false)]
+    public void TheR800Multiplies(string source, string expected, bool undocumented)
+    {
+        byte[] code = new NativeAssembler().Assemble(
+            new AssemblySource($".cpu R800\n{source}\n", "r800.asm"),
+            new AssemblyOptions(Z80Isa.NameR800, 0x1000, expected.Length / 2)).Sections[0].Bytes.ToArray();
+
+        Convert.ToHexString(code).Should().Be(expected);
+        Disassembler.TryDecode(code, 0x1000, Z80Isa.InstructionSetR800, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.ToString().Should().Contain(source);
+        instruction.IsUndocumented.Should().Be(undocumented);
+        Disassembler.TryDecode(code, 0x1000, Z80Isa.InstructionSet, out instruction).Should().BeTrue();
+        instruction.Mnemonic.Should().Be(source == "LDIR" ? "LDIR" : "NOP");
+    }
+
+    /// <summary>
     ///  Instructions encode as the Z80 CPU User Manual and the undocumented-instruction references give them.
     /// </summary>
     /// <param name="source">The instruction, assembled at <c>$1000</c>.</param>

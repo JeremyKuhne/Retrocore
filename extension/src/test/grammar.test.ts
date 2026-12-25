@@ -443,6 +443,16 @@ test("after .cpu Z80, Z80 mnemonics, registers and conditions are highlighted un
     assert.ok(!scopeAt(lines[7], result[7], "B").includes(scope.register), "6502 operands keep their own rules");
 });
 
+test("after .cpu R800, its multiplications are highlighted with the Z80's instructions", () => {
+    const lines = [".cpu R800", "        MULUB A,B", "        MULUW HL,SP", "        LDIR"];
+    const result = lineTokens(lines);
+    assert.ok(scopeAt(lines[0], result[0], "R800").includes("constant.language.processor.retrocore"));
+    assert.ok(scopeAt(lines[1], result[1], "MULUB").includes(scope.opcode));
+    assert.ok(scopeAt(lines[2], result[2], "MULUW").includes(scope.opcode));
+    assert.ok(scopeAt(lines[2], result[2], "SP").includes(scope.register));
+    assert.ok(scopeAt(lines[3], result[3], "LDIR").includes(scope.opcode));
+});
+
 test("after .cpu I8080 or I8085, Intel mnemonics and registers are highlighted until another .cpu", () => {
     const lines = [
         ".cpu I8080",

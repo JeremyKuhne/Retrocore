@@ -181,7 +181,7 @@ internal sealed record CatalogMachine(
         Of("msx", "msx", "msx", ProjectCpu.Z80, 0xC000, ram: 64, screen: (40, 24)),
         Of("nms8250", "msx", "msx", ProjectCpu.Z80, 0xC000, model: "nms8250", ram: 128, screen: (40, 24)),
         Of("fsa1wx", "msx", "msx", ProjectCpu.Z80, 0xC000, model: "fsa1wx", ram: 64, screen: (32, 24)),
-        Of("fsa1st", "msx", "msx", ProjectCpu.Z80, 0xC000, model: "fsa1st", ram: 256, screen: (32, 24)),
+        Of("fsa1st", "msx", "msx", ProjectCpu.R800, 0xC000, model: "fsa1st", ram: 256, screen: (32, 24)),
         Of("spectrum", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, ram: 48, screen: (32, 24)),
         Of("spectrum16", "spectrum", "spectrum", ProjectCpu.Z80, 0x6000, model: "16k", ram: 16, screen: (32, 24)),
         Of("spectrum128", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, model: "128k", ram: 128, screen: (32, 24)),

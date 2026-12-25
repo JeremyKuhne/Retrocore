@@ -288,7 +288,7 @@ REDSCT:
 ;; directory's track is tried at its copy's track instead.
 ;;
 ;; In:   B = the operation, as <DCOPC>, DCDRV, DCTRK, DSEC, DCBPT = its arguments
-;; Out:  B = 0 and zero and carry clear when it worked, else the error's code and carry set
+;; Out:  B = 0, zero set and carry clear when it worked, else the error's code and carry set
 DSKTRY:
     PSHS A
     LEAS -2,S
@@ -919,8 +919,8 @@ WRTTRK_OP_BYTE:
     BRA WRTTRK_OP_GROUP
 .endif
 
-;; Sets write precompensation past track 16. In SuperDOS it lasts only until the first byte is written, as `HALTED`'s
-;; value for the latch doesn't have it.
+;; Sets write precompensation past track 16. In SuperDOS it lasts only until an operation puts `HALTED`'s value, which
+;; doesn't have it, in the latch: after a sector's first byte, or before a track's.
 PRECMP:
     LDA FDCREG+1&$FF
     CMPA #$10
@@ -1668,8 +1668,8 @@ DIRSYN_WRITE_NEXT:
 DIRSYN_RETURN:
     RTS
 
-;; FIRQ, when no operation waits for a controller's DRQ: reads PIA 1's controls, which leaves the request's flag
-;; set, and returns.
+;; FIRQ: reads PIA 1's controls, which leaves the request's flag set, and returns. In DragonDOS the controller's DRQ
+;; comes here when no operation waits for it.
 DOSFRQ:
     TST PIA1+1
     TST PIA1+3
@@ -2899,7 +2899,7 @@ CREFIL_NAME:
     BNE CLSFIL_EXIT
 CREFIL_RENAME:
 .if SUPERDOS
-    JSR CLSFIL_CURRENT              ; the deleted file's
+    JSR CLSFIL_CURRENT              ; the BAK's, deleted or not there
     NOP
     LDA CRENUM
 .endif
@@ -4393,7 +4393,8 @@ CLSDSK_DONE:
     RTS
     .byte $FD
 
-;; Forgets what disks are in the drives, so that each one's next use reads its directory again.
+;; Forgets what disks are in the drives, so that each one's next use works out its disk's size again. A sector still in
+;; a buffer isn't read again.
 FORGET:
     CLRA
     CLRB
@@ -4401,7 +4402,7 @@ FORGET:
     STD DRVVAL+3
     RTS
 
-;; Clears the screen for DIR, which looks at the disk afresh.
+;; Forgets what disks are in the drives, and clears the screen, for DIR.
 DIR_CLEAR:
     BSR FORGET
     JMP CLRSCN

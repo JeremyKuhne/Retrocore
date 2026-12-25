@@ -191,7 +191,7 @@ DKINIT_PAGES:
 .else
     LDX #DKWMST
 .endif
-    STX RSTVEC                      ; RESET now warm starts here
+    STX RSTVEC                      ; where RESET now warm starts
 .if CLONE = CLONE_CP400
     JMP INIT80
 .elseif CLONE = CLONE_CD6809
@@ -200,8 +200,8 @@ DKINIT_PAGES:
     JMP COLDST_RSTFLG
 .endif
 
-;; Disk BASIC's warm start, where <RSTVEC> points: resets the disk controller, closes the files, and warm starts
-;; Extended BASIC.
+;; Disk BASIC's warm start, where <RSTVEC> points, in the CD-6809's by way of ADOS's own: resets the disk controller,
+;; clears up after a command that was stopped (<DRESET>), and warm starts Extended BASIC.
 DKWMST:
     NOP                             ; the warm start's mark: <WARMCK> looks for it
     BSR FDCINIT
@@ -467,7 +467,8 @@ DVEC22_DONE:
 ;; end. A record of exactly one sector goes straight between the disk and the record buffer.
 ;;
 ;; In:   VD8 = 0 for GET, nonzero for PUT
-;; Errors: ?BR ERROR for record 0 or a record past 612 sectors, ?IE ERROR to GET past the end of the file
+;; Errors: ?BR ERROR for a record past 612 sectors, or for record 0, which 1.0 lets through when records have one or
+;;       two bytes, ?IE ERROR to GET past the end of the file
 DGETPUT:
     LEAS 5,S                        ; drop the hook's return and what it saved
     JSR RANFCB
@@ -494,7 +495,7 @@ DGETPUT_RECNUM:
 .if VERSION = 11
 DGETPUT_CURRENT:
     LDD FCBREC,X
-    BEQ BRERR                       ; record 0, which 1.0 lets through
+    BEQ BRERR                       ; record 0, which 1.0 leaves to the check of its sector
 .else
 DGETPUT_CURRENT:
 .endif
@@ -1104,7 +1105,7 @@ DIRSRCH_FREE:
     BNE DVEC12
     STB NEWSEC
     STU NEWDIR
-;; The hooks Disk BASIC leaves doing nothing: <RVEC12> and <RVEC16>.
+;; The hooks Disk BASIC leaves doing nothing: <RVEC16>, and <RVEC12>, but in the CD-6809's only after DISABLE.
 DVEC12:
     RTS
 
@@ -1938,7 +1939,7 @@ DCLOSE_STRING:
 .if VERSION = 10
     CMPX 4,S                        ; 1.0 finds the buffer through the stack, two bytes off for an array
 .if CLONE = CLONE_CD6809
-    BLO DCLOSE_STRING_DONE          ;   but in ADOS keeps the strings below it
+    BLO DCLOSE_STRING_DONE          ;   but in ADOS keeps a variable's below it, not an array's
 .else
     BLO DCLOSE_STRING_CLEAR         ;   and lets go of strings below it too
 .endif
@@ -2699,7 +2700,8 @@ INWORD_BYTE:
 
 ;; Runs RENAME "old" TO "new": renames a file, on the same drive.
 ;;
-;; Errors: ?FC ERROR for two drives, ?NE ERROR when the file does not exist, ?AE ERROR when the new name does
+;; Errors: ?FC ERROR for two drives, ?NE ERROR when the file does not exist, ?AE ERROR when the new name does,
+;;       where ADOS asks whether to replace that file
 RENAME:
     LDX CHARAD
     PSHS X
@@ -2736,7 +2738,7 @@ RENAME_NAME:
     JMP GETFNAM
 .endif
 
-;; Raises ?AE ERROR when the file named in <DNAMBF> exists.
+;; Raises ?AE ERROR when the file named in <DNAMBF> exists, or in ADOS asks whether to replace it.
 NEWNAME:
     JSR DIRSRCH
     LDB #ERR_AE
@@ -3265,8 +3267,6 @@ POPNAM:
 
 ;; Runs COPY "from" [TO "to"]: copies a file, through as much free memory as there is, a part at a time. With no
 ;; destination, or the same drive twice, it asks for the disks to be swapped.
-;;
-;; The program is erased once it is done, since its memory held the file.
 ;;
 ;; Errors: ?NE ERROR when the file does not exist, ?OM ERROR for no room
 COPY:
@@ -3898,7 +3898,7 @@ DSKCON_DONE:
 
 ;; DSKCON's operation 0: restores the drive's head to track 0.
 ;;
-;; Out:  DCSTA = the seek error bit, or $80 when the drive is not ready; Z set when it worked
+;; Out:  DCSTA = the seek error bit; Z set when it is clear, as it also is after a time out
 DSKREST:
     LDX #DR0TRK
     LDB DCDRV

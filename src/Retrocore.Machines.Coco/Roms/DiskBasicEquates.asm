@@ -213,13 +213,13 @@ DBUF1 = $0700
 ;; drive's starts one byte on (<DRVFAT>).
 FATBL0 = $0800
 
-;; Drive 1's file allocation table.
+;; Drive 1's file allocation table, but not in the CD-6809's (<FATBL0>).
 FATBL1 = $084A
 
-;; Drive 2's file allocation table.
+;; Drive 2's file allocation table, but not in the CD-6809's (<FATBL0>).
 FATBL2 = $0894
 
-;; Drive 3's file allocation table.
+;; Drive 3's file allocation table, but not in the CD-6809's (<FATBL0>).
 FATBL3 = $08DE
 
 ;; Where each file control block is: sixteen addresses, for files 1 to 15 and then the system's own, which LOAD,
@@ -253,7 +253,7 @@ DEFDRV = $095A
 ;; The number of user file control blocks, which FILES sets.
 FCBACT = $095B
 
-;; Nonzero when a reset must do a NEW and close every file: set while a program is loading or merging.
+;; Nonzero when a reset must do a NEW and close every file: set while BACKUP or DSKINI has the program's memory.
 DRESFL = $095C
 
 ;; Nonzero while a load is under way, so an error in it does a NEW.
@@ -350,7 +350,7 @@ TK_BACKUP = $DD                     ;; BACKUP
 TK_COPY = $DE                       ;; COPY
 TK_DSKI = $DF                       ;; DSKI$
 TK_DSKO = $E0                       ;; DSKO$
-TK_DOS = $E1                        ;; DOS, in 1.1
+TK_DOS = $E1                        ;; DOS, in 1.1 and ADOS
 TK_SO08 = $E2                       ;; SO08, in the CP 450's
 TK_AUTO = $E2                       ;; AUTO, in ADOS, the CD-6809's
 TK_RAM = $E3                        ;; RAM, in ADOS

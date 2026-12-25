@@ -127,7 +127,7 @@ ADOS_HEAD_KNOWN:
     STB FDCREG+1
     PULS X,PC
 
-;; Selects a drive, and waits for its head to settle when another one was selected.
+;; Selects a drive, and waits for its head to settle when it wasn't the one selected.
 ;;
 ;; In:   A = what goes in <DSKREG>
 ;; Keeps: A
@@ -403,7 +403,7 @@ ADOS_CHRIN_ABBREVIATED:
 ;; <LINEIN> to take as a key.
 ;;
 ;; In:   A = the key, B = the line's length and one, X = where its next character goes
-;; Out:  A = the key, or the command's last character; B, X = moved on by the rest
+;; Out:  A = the key, a capital with the down arrow, or the command's last character; B, X = moved on by the rest
 ADOS_KEY:
     CMPB #240
     BHS ADOS_KEY_LONG               ; there may be no room
@@ -647,7 +647,7 @@ LINE_RETURN:
 
 ;; Keeps the line at <LINBUF>+1 in <CASBUF>.
 ;;
-;; In:   B = its length, with the zero at its end
+;; In:   B = how many of its bytes to keep
 KEEP_LINE:
     STB CASBUF
     LDX #LINBUF+1

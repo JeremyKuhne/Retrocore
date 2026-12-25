@@ -280,7 +280,8 @@ MOTCNT = $0605
 ;; controller has the side in <DSKREG>.
 SIDSEL = $0606
 
-;; What <DSKREG> is to have, but for write precompensation, which <PRECMP> adds without keeping it here.
+;; What <DSKREG> is to have, but for write precompensation, which <PRECMP> adds without keeping it here, and in SuperDOS
+;; bit 7, which halts the processor in an operation.
 DRGRAM = $0607
 
 ;; Nonzero when what is written is read back to check it, which VERIFY ON sets.

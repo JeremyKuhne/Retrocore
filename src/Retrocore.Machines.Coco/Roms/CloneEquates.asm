@@ -15,8 +15,8 @@ CLONE_CP400 = 1
 CLONE_MX1600 = 2
 ;; LZ's Color 64, from Brazil, whose ROM names Novo Tempo: Color BASIC 1.1 and Extended BASIC 1.0.
 CLONE_COLOR64 = 3
-;; Codimex's CD-6809, from Brazil, as its ROMs of 1984 are: Color BASIC 1.1 and Extended BASIC 1.0, and its
-;; controller's Disk BASIC, from 1.0, with Ados.asm.
+;; Codimex's CD-6809, from Brazil, as its ROMs of 1984 are: Color BASIC 1.1 and Extended BASIC 1.0. Its
+;; controller's Disk BASIC, of 1986, is from 1.0, with Ados.asm.
 CLONE_CD6809 = 4
 ;; The Micro-SEP Model 3, from Mexico: the CoCo 3's ROM.
 CLONE_MICROSEP3 = 5

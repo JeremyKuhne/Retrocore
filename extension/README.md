@@ -122,8 +122,8 @@ every chip from its source when no folder of MAME's dumps is named and the cache
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus, SE,
 SE FDHD and Classic run their ROMs from their sources in the same way, the Classic without the disk in its ROM
 ([the Macintosh guide](../docs/Macintosh.md)), the Atari ST MAME's `st` for TOS, `ste` for the STE or `megaste` for the Mega STE (without them each starts with the SDK's build of its TOS) ([its guide](../docs/AtariST.md)). The Dragons run
-their BASIC and DragonDOS from their sources when no folder of MAME's dumps is named and the cache has none; only
-SuperDOS, the Tano's DOS, needs MAME's `sdtandy_fdc` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
+their BASIC, DragonDOS and SuperDOS from their sources when no folder of MAME's dumps is named and the cache has none
+([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with

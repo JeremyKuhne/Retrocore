@@ -26,6 +26,9 @@ internal readonly struct Z80TestCore(Z80Processor<Z80TestBus> cpu) : IZ80Core
     public bool IsTakingInterrupt => cpu.IsTakingInterrupt;
 
     /// <inheritdoc/>
+    public bool ChangedProcessor => false;
+
+    /// <inheritdoc/>
     public bool FetchedOpcode => cpu.FetchedOpcode;
 
     /// <inheritdoc/>

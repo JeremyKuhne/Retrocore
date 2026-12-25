@@ -131,6 +131,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     public abstract ulong CycleCount { get; }
 
     /// <inheritdoc/>
+    public virtual int LineCycles => 1;
+
+    /// <inheritdoc/>
     public abstract IMachineClock Clock { get; }
 
     /// <inheritdoc/>

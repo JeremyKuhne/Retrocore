@@ -18,6 +18,8 @@ namespace Retrocore.Hosting;
 /// </remarks>
 internal struct Z80Instruction
 {
+    private bool _otherStack;
+
     /// <summary>
     ///  Gets the prefix before the opcode: <c>$DD</c>, <c>$FD</c> or <c>$ED</c>, or 0 for none.
     /// </summary>
@@ -57,14 +59,15 @@ internal struct Z80Instruction
 
     /// <summary>
     ///  Gets whether this loads SP: <c>LD SP,nn</c>, <c>LD SP,HL</c>, <c>LD SP,IX</c>, <c>LD SP,IY</c> or
-    ///  <c>LD SP,(nn)</c>.
+    ///  <c>LD SP,(nn)</c>, or one after which another processor runs, with its own.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   An index prefix before an opcode it does not change, as before <c>LD SP,nn</c>, is spent and the opcode runs.
     ///  </para>
     /// </remarks>
-    internal readonly bool LoadsStackPointer => HasOpcode && (Prefix == 0xED ? Opcode == 0x7B : Opcode is 0x31 or 0xF9);
+    internal readonly bool LoadsStackPointer =>
+        _otherStack || (HasOpcode && (Prefix == 0xED ? Opcode == 0x7B : Opcode is 0x31 or 0xF9));
 
     /// <summary>
     ///  Gets the length of a call this is, as <see cref="Z80CallStack.CallLength"/> with a byte for each index prefix
@@ -112,6 +115,12 @@ internal struct Z80Instruction
         instruction.Fetched(opcode);
         return instruction;
     }
+
+    /// <summary>
+    ///  Gets this instruction as one after which another processor runs: its stack pointer isn't where this one's moved.
+    /// </summary>
+    /// <returns>The instruction.</returns>
+    internal readonly Z80Instruction WithOtherStack() => this with { _otherStack = true };
 
     /// <summary>
     ///  Follows one T-state of the CPU.

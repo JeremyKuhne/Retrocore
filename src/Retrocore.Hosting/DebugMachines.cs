@@ -167,7 +167,7 @@ internal static class DebugMachines
 
     /// <summary>
     ///  An MSX; the launch's <c>model</c> says which, the Spectravideo SVI-728, whose <c>video</c> chooses NTSC or PAL,
-    ///  the Philips NMS 8250 or the Panasonic FS-A1WX.
+    ///  the Philips NMS 8250 or the Panasonic FS-A1WX or FS-A1ST.
     /// </summary>
     internal const string Msx = "msx";
 

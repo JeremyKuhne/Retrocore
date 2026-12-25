@@ -32,6 +32,9 @@ internal sealed partial class SpectrumDebugTarget
         public bool IsTakingInterrupt => machine.Processor.IsTakingInterrupt;
 
         /// <inheritdoc/>
+        public bool ChangedProcessor => false;
+
+        /// <inheritdoc/>
         public ProcessorCycle LastCycle => machine.Processor.LastCycle;
 
         /// <inheritdoc/>

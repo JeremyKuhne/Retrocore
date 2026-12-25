@@ -95,6 +95,12 @@ internal interface IDebugTarget
     ulong CycleCount { get; }
 
     /// <summary>
+    ///  Gets how many cycles the CPU's last step adds to the count of the source line it ran: one, except on a machine that
+    ///  changes to a processor of another speed.
+    /// </summary>
+    int LineCycles { get; }
+
+    /// <summary>
     ///  Gets the machine's clock, which <see cref="DebugTargetBase"/>'s clock members read by default.
     /// </summary>
     IMachineClock Clock { get; }

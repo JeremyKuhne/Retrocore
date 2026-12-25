@@ -20,32 +20,15 @@ internal sealed partial class MsxDebugTarget
     internal double StartupSeconds => _machine.Bus.Model switch
     {
         MsxModel.Nms8250 => 12,
-        MsxModel.FsA1wx => 20,
+        MsxModel.FsA1wx or MsxModel.FsA1st => 20,
         _ => _machine.Bus.DiskInterface is null ? 6 : 10
     };
 
-    // The disk interface that the launch's diskController or disks ask for, or null.
+    // The disk interface that the launch's diskController or disks ask for, or null, as on the FS-A1ST, whose other ROMs
+    // have its own.
     private static IMsxDiskInterface? DiskInterface(JsonObject args, MsxModel model, string?[] disks)
     {
-        bool given = disks.Any(disk => disk is not null);
-        bool fitted;
-        try
-        {
-            // A place with no disk in it, as a disk that is gone leaves, still has its drive.
-            fitted = args.Bool("diskController") ?? (model != MsxModel.Svi728 || disks.Length != 0);
-        }
-        catch (ArgumentException)
-        {
-            throw new ArgumentException("diskController is true or false on the MSX.");
-        }
-
-        if (!fitted)
-        {
-            return given
-                ? throw new ArgumentException("disks go in the disk interface's drives: leave diskController out or true.")
-                : null;
-        }
-
+        if (!HasDiskInterface(args, model, disks) || model == MsxModel.FsA1st) { return null; }
         foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
         {
             bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
@@ -69,6 +52,24 @@ internal sealed partial class MsxDebugTarget
         throw new MissingRomsException(
             $"The MSX's disk drives need a disk interface's ROM, MAME's {DiskSetName} set, as the SDK has no build of it: "
                 + $"put {DiskRomName}, or a folder {DiskSetName} that has it, in romDirectory's folder or {RomVariable}'s.");
+    }
+
+    private static bool HasDiskInterface(JsonObject args, MsxModel model, string?[] disks)
+    {
+        bool fitted;
+        try
+        {
+            // A place with no disk in it, as a disk that is gone leaves, still has its drive.
+            fitted = args.Bool("diskController") ?? (model != MsxModel.Svi728 || disks.Length != 0);
+        }
+        catch (ArgumentException)
+        {
+            throw new ArgumentException("diskController is true or false on the MSX.");
+        }
+
+        return fitted || !disks.Any(disk => disk is not null)
+            ? fitted
+            : throw new ArgumentException("disks go in the disk interface's drives: leave diskController out or true.");
     }
 
     private static IMsxDiskInterface? LoadDiskInterface(string folder, MsxModel model)

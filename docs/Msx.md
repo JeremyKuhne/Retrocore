@@ -1,15 +1,17 @@
-# MSX, MSX2 and MSX2+
+# MSX, MSX2, MSX2+ and MSX turbo R
 
 MSX is a standard that many makers built from 1983: a Z80, a TMS9918A, an AY-3-8910 and Microsoft's MSX BASIC, wired
 alike, so that a cartridge or tape runs on all of them. The MSX2 of 1985 adds screens, memory and a clock, and the MSX2+
-of 1988 more colors, sideways scrolling and often FM music; each still runs what came before. Retrocore has one of each,
-built from their makers' schematics:
+of 1988 more colors, sideways scrolling and often FM music. The MSX turbo R of 1990 adds a second processor, the R800,
+several times as fast as the Z80 beside it, and recorded sound. Each still runs what came before. Retrocore has one of
+each, built from their makers' schematics:
 
 | `model` | Machine | Has |
 | --- | --- | --- |
 | `svi728` | Spectravideo SVI-728 (1984), an MSX | MSX BASIC 1.0, 64 KB of RAM, a TMS9918A with 16 KB, and two [disk drives](#disks) if you like |
 | `nms8250` | Philips NMS 8250 (1986), an MSX2 | MSX BASIC 2.1, 128 KB of RAM, a V9938 with 128 KB, a clock that keeps its settings, and two disk drives |
 | `fsa1wx` | Panasonic FS-A1WX (1988), an MSX2+ for Japan | MSX BASIC 3.0, 64 KB of RAM, a V9958 with 128 KB, FM music, Kanji, a clock that keeps its settings, a disk drive and built-in programs |
+| `fsa1st` | Panasonic FS-A1ST (1990), an MSX turbo R for Japan | An R800 beside the Z80, MSX BASIC 4.0 and MSX-DOS2, 256 KB of RAM, PCM sound and what the FS-A1WX has, but no cassette port |
 
 [`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs them all. [The backlog](backlog/Msx.md) has what comes next:
 more models.
@@ -37,36 +39,39 @@ Nor have the FS-A1WX's, MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1
 `a1wxext.rom`, their extension, `a1wxkdr.rom`, the Kanji driver, `a1wxmusp.rom`, FM music's statements, `a1wxfirm.rom`, the
 built-in programs, `a1wxkfn.rom`, the Kanji's shapes, and `a1wxdisk.rom` for the drive.
 
+The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm.rom`, 4 MB with all of its programs, and
+`a1stkfn.rom`, the Kanji's shapes.
+
 ## Launching
 
-`"machine": "msx"` starts the SVI-728, with `"model": "nms8250"` the NMS 8250 and with `"model": "fsa1wx"` the FS-A1WX.
-Start Machine and the Desktop's machine list have all three.
+`"machine": "msx"` starts the SVI-728, with `"model": "nms8250"` the NMS 8250, with `"model": "fsa1wx"` the FS-A1WX
+and with `"model": "fsa1st"` the FS-A1ST. Start Machine and the Desktop's machine list have all four.
 
 | Option | What it does |
 | --- | --- |
-| `model` | `svi728` (the default), `nms8250` or `fsa1wx` |
+| `model` | `svi728` (the default), `nms8250`, `fsa1wx` or `fsa1st` |
 | `roms` | `auto` (the default), `sdk` or `dumps`: [where the ROM comes from](#the-rom) |
-| `video` | `ntsc` (the default), the TMS9918A at 60 Hz, or `pal`, the TMS9929A at 50 Hz. The NMS 8250 is always PAL and the FS-A1WX NTSC |
+| `video` | `ntsc` (the default), the TMS9918A at 60 Hz, or `pal`, the TMS9929A at 50 Hz. The NMS 8250 is always PAL and the FS-A1WX and FS-A1ST NTSC |
 | `cartridge` | A `.rom` or `.bin` image of a cartridge's ROM |
 | `cartridgeBoard` | The [board](#cartridges) the cartridge is on, when `auto` (the default) takes it for another |
 | `cartridgeRam` | A file that keeps the cartridge's RAM between sessions, as its battery does |
-| `cartridge2`, `cartridge2Board`, `cartridge2Ram` | The same three for the second slot of the NMS 8250 and the FS-A1WX |
-| `disks` | Images for drives A and B, which fit the [disk interface](#disks); the FS-A1WX has one drive |
-| `diskController` | `true` fits the disk interface with no disk in it, as the NMS 8250 and the FS-A1WX have it; `false` leaves it out and refuses `disks` |
-| `time` | The time an MSX2's or MSX2+'s clock starts at, such as `1986-09-15T09:30:00`; the PC's by default |
-| `batteryRam` | A file that keeps an MSX2's or MSX2+'s [clock's memory](#the-msx2) between sessions, as its battery does, and on the FS-A1WX the 16 KB of RAM that the built-in programs use |
-| `programSwitch` | `true` turns on the switch on the front of the FS-A1WX, which starts its [built-in programs](#the-msx2-1) |
-| `cassette` | A `.cas` tape or a `.wav` recording |
+| `cartridge2`, `cartridge2Board`, `cartridge2Ram` | The same three for the second slot of the others |
+| `disks` | Images for drives A and B, which fit the [disk interface](#disks); the FS-A1WX and FS-A1ST have one drive |
+| `diskController` | `true` fits the disk interface with no disk in it, as all but the SVI-728 have it; `false` leaves it out and refuses `disks` |
+| `time` | The time an MSX2's or later machine's clock starts at, such as `1986-09-15T09:30:00`; the PC's by default |
+| `batteryRam` | A file that keeps an MSX2's or later machine's [clock's memory](#the-msx2) between sessions, as its battery does, and on the FS-A1WX and FS-A1ST the 16 KB of RAM that the built-in programs use |
+| `programSwitch` | `true` turns on the switch on the front of the FS-A1WX or FS-A1ST, which starts its [built-in programs](#the-msx2-1) |
+| `cassette` | A `.cas` tape or a `.wav` recording; the FS-A1ST takes none |
 | `fastCassette` | Runs as fast as it can while the tape's motor is on; `false` plays it at its own speed |
 | `printer` | One of the [printers](Printers.md) on the parallel port |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `basic` | A [BASIC program](#msx-basic), such as `game.msx.bas`, to load and run |
-| `bootSeconds` | How long the ROM runs before a program loads: 6 seconds, which takes BASIC to its prompt, or 10 with the disk interface, to its question for the date, 12 on the NMS 8250 and 20 on the FS-A1WX; 0 with no program |
+| `bootSeconds` | How long the ROM runs before a program loads: 6 seconds, which takes BASIC to its prompt, or 10 with the disk interface, to its question for the date, 12 on the NMS 8250 and 20 on the FS-A1WX and FS-A1ST; 0 with no program |
 
 A program or source file goes in RAM at `$C000` unless it says otherwise. BASIC keeps the RAM at `$8000`-`$FFFF` in the
 memory map and its own work area above about `$F380`, so a program there can call the BIOS, whose ROM stays at
-`$0000`. A project targets them as `msx`, `nms8250` and `fsa1wx`, in the `bare` environment.
+`$0000`. A project targets them as `msx`, `nms8250`, `fsa1wx` and `fsa1st`, in the `bare` environment.
 
 ## MSX BASIC
 
@@ -94,8 +99,8 @@ prompt, **Retrocore: Open BASIC Program** edits the program in memory.
 On an [MSX-DOS disk](DiskImages.md#text-and-basic) a program that `SAVE` made opens as a listing, and a `.bas` file copied
 to one is a program there.
 
-The debugger finds BASIC by the statement loop's place in the ROM, which is the same in all three. Their
-reserved words are the same too: the new statements of BASIC 2.1 and 3.0, such as `SET PAGE`, `COLOR=` and `SET SCROLL`,
+The debugger finds BASIC by the statement loop's place in the ROM, which is the same in all four. Their
+reserved words are the same too: the new statements of the later BASICs, such as `SET PAGE`, `COLOR=` and `SET SCROLL`,
 start with words that 1.0 already had. A listing here always makes the same program again. Where the text that LIST writes would
 not, as with two numbers side by side, it has bytes in hexadecimal, such as `{$1D}`. The pointer over a word shows how it
 is written and what it does, with what the MSX2 adds.
@@ -107,7 +112,7 @@ it goes, so its header decides: `$8000` for one of up to 16 KB that starts there
 and none at its start, or of more than 48 KB, and `$4000` for the rest. A cartridge can go in or out while the machine
 runs; it starts at the next reset ([CartridgeSlots.md](CartridgeSlots.md)).
 
-The NMS 8250 and the FS-A1WX have two slots, `cartridge` and `cartridge2`. The BIOS starts the first slot's program before the second's,
+All but the SVI-728 have two slots, `cartridge` and `cartridge2`. The BIOS starts the first slot's program before the second's,
 so a cartridge that works with another, such as Konami's Game Master 2 with one of their games, goes in the first.
 
 An image of more than 64 KB is on a board that shows a part of it at `$4000`-`$BFFF` and switches the parts, the banks,
@@ -161,12 +166,12 @@ interface has.
 | 4, two sides, double track | 80, two | 720K |
 
 The Desktop makes new disks of the last two shapes, and so does [`media new`](DiskImages.md) as `msx` and `msx-360`.
-They start Disk BASIC. On the NMS 8250 the answers are 1, for 360K on one side, and 2, for 720K. The FS-A1WX asks for
-the drive first, A, and then the same two, and formats each side twice, so 720K takes over two minutes. For a disk that
+They start Disk BASIC. On the NMS 8250 the answers are 1, for 360K on one side, and 2, for 720K. The FS-A1WX and FS-A1ST ask for
+the drive first, A, and then the same two, and format each side twice, so 720K takes over two minutes. For a disk that
 starts MSX-DOS, format it on the machine and copy `MSXDOS.SYS` and `COMMAND.COM` to it.
 
 The interface takes some of BASIC's memory for its buffers. A program that needs all of it, as some tapes and cartridges
-do, wants the machine without drives: `diskController` `false` on the NMS 8250 and the FS-A1WX.
+do, wants the machine without drives: `diskController` `false` on all but the SVI-728.
 
 ## Tapes
 
@@ -197,7 +202,7 @@ Keys type their characters. The others are:
 | Ctrl+letter | CTRL with the letter; Ctrl+L is CLS. H, I, J, K, M, R and X have the codes of BS, TAB, RETURN, HOME, RETURN, INS and SELECT, and press those keys |
 
 Each key is held for three frames and let go for three, because the BIOS scans the keyboard at every third interrupt.
-GRAPH and CODE can't be typed yet; the FS-A1WX has [keys of its own](#the-msx2-1). The first game controller is joystick
+GRAPH and CODE can't be typed yet; the FS-A1WX and FS-A1ST have [keys of their own](#the-msx2-1). The first game controller is joystick
 1 and the second joystick 2, and the display's keys can be either.
 
 ## The MSX2
@@ -256,6 +261,31 @@ A number starts one of the menu's programs, and 1 is the word processor. It take
 start, and SELECT changes between that and the kana on the keys. `nn` is ん: type `nihonngo`, press Space until the kanji
 are right, and then Execute; Cancel brings back the kana. It keeps the words it learns in the battery's RAM.
 
+## The MSX turbo R
+
+The FS-A1ST has two processors, a Z80 and an R800, which take turns: one stops while the other runs. BASIC 4.0 starts on
+the R800, with the ROMs copied to RAM, where they are faster; a loop runs over six times as fast as on the Z80. A disk
+with MSX-DOS 1 starts on the Z80, and so does BASIC with `diskController` `false`.
+
+A program changes processors with the BIOS's `CHGCPU` at `$0180`: `A` is 0 for the Z80, 1 for the R800 with the ROMs
+where they are, and 2 for it with them in RAM, plus `$80` to change the front's light too. `GETCPU` at `$0183` tells which
+runs. The debugger has one thread, which follows the processor that runs through the change, so a step goes over a call to
+`CHGCPU`; the first of the machine's hardware rows says which it is. It counts the R800's clocks, two for each of the Z80's.
+The R800 runs the Z80's instructions, and `MULUB` and `MULUW` besides, which the disassembly shows as `NOP` so far.
+
+BASIC has what the FS-A1WX's has, and:
+
+| Statement | Does |
+| --- | --- |
+| `CALL PCMREC(@a,b,r)` | Records from `a` to `b`, at a rate from 0, 15.75 kHz, to 3, 3.94 kHz. There is no microphone here, so it records silence |
+| `CALL PCMPLAY(@a,b,r)` | Plays a recording, whose bytes are 128 for silence |
+| `CALL PAUSE(n)` | Waits `n` milliseconds, on either processor |
+
+Disk BASIC is MSX-DOS2's, with directories: `CALL MKDIR`, `CALL CHDIR`, `CALL RMDIR` and `CALL RAMDISK`.
+
+The PAUSE key stops a program until it is pressed again: Shift+Pause on the Desktop, and the **Pause** button in VS Code. The other
+keys, the built-in programs, which `programSwitch` starts, and their battery's RAM are as the FS-A1WX's.
+
 ## The SVI-728
 
 - **The Z80** runs at 3.579545 MHz. Each opcode fetch gets one wait clock.
@@ -299,6 +329,22 @@ What isn't here is as on the NMS 8250.
 - **The disk interface** is a TC8566AF, a µPD765 with a drive's register, at `$7FF8`-`$7FFB`, with one drive.
 - **Not here:** the faster Z80 clock, 5.37 MHz, and the slider that repeats the fire button.
 
+## The FS-A1ST
+
+What isn't here is as on the FS-A1WX, whose slots, video, music, Kanji and disk drive it has, but not Panasonic's ports.
+
+- **The R800** runs at 7.16 MHz. An access waits two clocks more in ROM, three in a cartridge or a port, and one in RAM
+  when it leaves the 256 bytes of the last; one to the V9958 waits until 8 µs after the last. The RAM's refresh takes two
+  clocks in every 31 µs.
+- **The RAM** is sixteen segments of 16 KB. With the ROMs in RAM, segments 12 to 15 hold the BIOS and BASIC, their
+  extension and the first half of the Kanji driver, and take no writes.
+- **The system IC**, an S1990, has the PCM converter at ports `$A4` and `$A5`, PAUSE and the lights at `$A7`, its own
+  registers at `$E4` and `$E5`, where bit 6 of 5 is the front switch and 6 chooses the processor and the ROMs' place, and
+  a timer that counts every 3.911 µs at `$E6` and `$E7`.
+- **The disk interface** has 64 KB of ROM in four banks, MSX-DOS2's three and MSX-DOS1's. `$7FF0` chooses the bank, `$7FF1`
+  tells if the disk was changed, and the TC8566AF is at `$7FF2`-`$7FF5`.
+- **Not here:** main RAM through the built-in programs' banks from `$180`, the PCM sound's filters and the microphone.
+
 ## How it is checked
 
 `MsxRomSourceTests` compare the source's build with the ROM: its hash, and with the dump at hand every byte. The tests that
@@ -316,6 +362,10 @@ do, and its pictures in every mode and of two cartridges. Four of SCREEN 8's spr
 `FsA1wxOracleTests` match `fsa1wx` for the first second, and its pictures of the built-in menu, BASIC's prompt, screens 5,
 8 and 10 to 12, scrolling and Kanji. MAME's needs a disk in the drive to reach BASIC, so those of BASIC have one.
 `FsA1wxRomTests` type the keyboard's characters, format and save a disk, and play FM music.
+
+MAME doesn't run the FS-A1ST well enough to compare with. `R800CoreTests` have the processor's clocks from the *MSX turbo R
+Technical Handbook*'s table, `FsA1stMachineTests` the rest of the machine from the documents, and `FsA1stRomTests` time
+BASIC on both processors, format and save a disk, record, play and pause.
 
 `MsxBasicDialectTests` have the ROM itself store and list about 4,000 made-up lines and those of the BASIC programs on
 MAME's tapes, and `MsxBasicEvaluatorTests` have it work out expressions; `MsxBasicDebuggingTests` run programs in the

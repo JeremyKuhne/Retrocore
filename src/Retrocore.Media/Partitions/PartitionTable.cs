@@ -168,11 +168,12 @@ internal abstract class PartitionTable
     internal abstract PartitionEntry Add(int? length, int? start, string kind, BlockRun? within);
 
     /// <summary>
-    ///  Gets the most blocks that a new partition with a kind of volume can have.
+    ///  Gets whether the table's own rules let a partition be in some free blocks.
     /// </summary>
-    /// <param name="kind">One of <see cref="Kinds"/>.</param>
-    /// <returns>The blocks.</returns>
-    internal abstract int MostOf(string kind);
+    /// <param name="entry">The partition.</param>
+    /// <param name="blocks">The blocks, those of its root sector among them.</param>
+    /// <returns>Whether they do.</returns>
+    internal virtual bool CanBeAt(PartitionEntry entry, BlockRun blocks) => true;
 
     /// <summary>
     ///  Puts a partition that was moved in its place in the table's order.

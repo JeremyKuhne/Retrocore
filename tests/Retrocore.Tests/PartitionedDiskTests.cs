@@ -169,9 +169,16 @@ public sealed class PartitionedDiskTests
             }
         }
 
+        // No ordinary one has room between the extended partition's.
+        BlockRun gap = disk.Partitions[4].Blocks;
+        PartitionedDisk holed = Open(disk.Delete(5));
+        holed.Room(1).Should().NotContain(run => run.Overlaps(gap));
+        holed.Room(5).Should().Contain(run => run.Contains(gap));
+
         // One in a free run follows a root sector when the extended partition is where it goes.
         BlockRun last = disk.Free[^1];
         Open(disk.Add(length: null, within: last)).Partitions[^1].Blocks.Start.Should().Be(last.Start + 1);
+        disk.MostIn("fat", last).Should().Be(last.Length - 1);
         disk.Invoking(disk => disk.Add(length: null, start: last.Start)).Should().Throw<IOException>();
         Throws<IOException>(() => disk.Add(1, within: new(1, 5)), "*");
 

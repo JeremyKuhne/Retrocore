@@ -361,8 +361,7 @@ internal sealed class ApplePartitionTable : PartitionTable
             : null;
     }
 
-    /// <inheritdoc/>
-    internal override int MostOf(string kind) => kind == ProDosKind ? ushort.MaxValue : int.MaxValue;
+    private static int MostOf(string kind) => kind == ProDosKind ? ushort.MaxValue : int.MaxValue;
 
     /// <inheritdoc/>
     internal override PartitionEntry Add(int? length, int? start, string kind, BlockRun? within)
@@ -420,7 +419,10 @@ internal sealed class ApplePartitionTable : PartitionTable
         Entries.RemoveAll(old.Contains);
         List<BlockRun> free = Free();
         int needed = (driver.Length + BlockSize - 1) / BlockSize;
-        BlockRun run = free.Find(run => run.Length >= Math.Max(needed, DriverLength));
+        BlockRun run = old.Find(entry => entry.Length >= needed && free.Exists(run => run.Contains(Whole(entry)))) is { } same
+            ? Whole(same)
+            : free.Find(run => run.Length >= Math.Max(needed, DriverLength));
+
         if (run.Length == 0) { run = free.Find(run => run.Length >= needed); }
         if (run.Length == 0)
         {
@@ -464,6 +466,8 @@ internal sealed class ApplePartitionTable : PartitionTable
             kept[next].CopyTo(disk[(DriversAt + ((next + 1) * DriverSize))..]);
         }
     }
+
+    private static BlockRun Whole(PartitionEntry entry) => new((int)entry.Start, (int)entry.Length);
 
     // Block 0's drivers that are another system's and not in the partitions to go.
     private static List<byte[]> OtherDrivers(ReadOnlySpan<byte> disk, List<PartitionEntry> old)

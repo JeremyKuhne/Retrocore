@@ -816,11 +816,11 @@ internal sealed partial class MediaWindow : Window
     /// <returns>When it is shown.</returns>
     internal async Task Undo(bool redo = false)
     {
-        if (ActiveImage is not { } path || ImageEdits.Find(path) is not { } edit)
-        {
-            return;
-        }
+        if (ActiveImage is { } path && ImageEdits.Find(path) is { } edit) { await Undo(edit, redo); }
+    }
 
+    private async Task Undo(ImageEdit edit, bool redo)
+    {
         if ((redo ? edit.NextUndone : edit.LastDone) is null) { return; }
         await Work(async () =>
         {

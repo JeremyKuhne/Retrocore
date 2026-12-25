@@ -138,21 +138,24 @@ internal sealed partial class MediaWindow
             return Task.CompletedTask;
         }
 
+        // The changes of the disk shown, which the active pane can have left meanwhile.
+        ImageEdit? Shown() => _partitioned?.Key is { } key ? ImageEdits.Find(key) : null;
+
         void Show(int block)
         {
-            ImageEdit? edit = _partitioned?.Key is { } key ? ImageEdits.Find(key) : null;
+            ImageEdit? edit = Shown();
             view.Show(_partitioned?.Name ?? "", disk, block, edit?.LastDone?.Name, edit?.IsChanged == true);
         }
 
         async Task Step(bool redo)
         {
-            await Undo(redo);
+            if (Shown() is { } edit) { await Undo(edit, redo); }
             await ReadNow(view.Selected.Blocks.Start);
         }
 
         async Task SaveNow()
         {
-            await Save();
+            if (Shown() is { IsChanged: true } edit) { _ = await Save(edit); }
             await ReadNow(view.Selected.Blocks.Start);
         }
 
@@ -193,7 +196,14 @@ internal sealed partial class MediaWindow
             const string Title = "Add a Partition";
             BlockRun run = view.Selected.Partition is null ? view.Selected.Blocks : disk.Free.MaxBy(run => run.Length);
             if (await PickKind(Title, disk) is not { } kind) { return; }
-            int most = Math.Min(run.Length, disk.MostOf(kind));
+            int most = 0;
+            await Work(() =>
+            {
+                most = disk.MostIn(kind, run);
+                return Task.CompletedTask;
+            });
+
+            if (most == 0) { return; }
             string? size = await InputBox.Show(
                 _overlay,
                 Title,

@@ -335,7 +335,21 @@ internal sealed class AhdiPartitionTable : PartitionTable
     }
 
     /// <inheritdoc/>
-    internal override int MostOf(string kind) => FatFormatter.MostPartition;
+    internal override bool CanBeAt(PartitionEntry entry, BlockRun blocks)
+    {
+        // No ordinary partition is between the extended one's.
+        (long First, long End, bool IsChained)[] places =
+        [
+            .. Entries.Select(each => each == entry
+                ? (blocks.Start, blocks.End, each.Root is not null)
+                : (each.First, each.End, each.Root is not null))
+        ];
+
+        if (!Array.Exists(places, place => place.IsChained)) { return true; }
+        long first = places.Where(place => place.IsChained).Min(place => place.First);
+        long end = places.Where(place => place.IsChained).Max(place => place.End);
+        return !Array.Exists(places, place => !place.IsChained && place.First < end && first < place.End);
+    }
 
     // Where a partition fits in a free run, when a sector before it is needed or not.
     private static BlockRun? Fit(BlockRun run, int? length, int? start, int before)

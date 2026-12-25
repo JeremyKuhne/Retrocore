@@ -258,15 +258,22 @@ public sealed class PartitionedDisk
     }
 
     /// <summary>
-    ///  Gets the most blocks that a new partition with a kind of volume can have.
+    ///  Gets the most blocks that a new partition can have in a free run.
     /// </summary>
     /// <param name="kind">One of <see cref="Kinds"/>.</param>
-    /// <returns>The blocks, of which a disk can have fewer.</returns>
+    /// <param name="within">One of <see cref="Free"/>.</param>
+    /// <returns>
+    ///  The blocks: fewer than the run's where the kind takes no more, or a root sector goes before them.
+    /// </returns>
     /// <exception cref="ArgumentException">There is no such kind.</exception>
-    public int MostOf(string kind)
+    /// <exception cref="InvalidDataException">The table is not edited.</exception>
+    /// <exception cref="IOException">There is no such run, or no place in the table.</exception>
+    public int MostIn(string kind, BlockRun within)
     {
         ArgumentNullException.ThrowIfNull(kind);
-        return _table.MostOf(Kind(kind));
+        return EditProblem is { } problem
+            ? throw new InvalidDataException(problem)
+            : (int)Table(_disk).Add(length: null, start: null, Kind(kind), within).Length;
     }
 
     /// <summary>
@@ -297,7 +304,11 @@ public sealed class PartitionedDisk
             }
         }
 
-        return [.. joined.Where(run => run.Length >= own.Length).Select(run => new BlockRun(run.Start + before, run.Length - before))];
+        return
+        [
+            .. joined.Where(run => run.Length >= own.Length && _table.CanBeAt(entry, new(run.Start, own.Length)))
+                .Select(run => new BlockRun(run.Start + before, run.Length - before))
+        ];
     }
 
     /// <summary>
@@ -680,8 +691,14 @@ public sealed class PartitionedDisk
     {
         if (EditProblem is { } problem) { throw new InvalidDataException(problem); }
         byte[] disk = [.. _disk];
+        return (disk, Table(disk));
+    }
+
+    // The table read again, to change.
+    private PartitionTable Table(byte[] disk)
+    {
         PartitionTable? table = Scheme == PartitionScheme.Atari ? AhdiPartitionTable.Read(disk) : ApplePartitionTable.Read(disk);
-        return (disk, table ?? throw new InvalidDataException("The disk has no partition table."));
+        return table ?? throw new InvalidDataException("The disk has no partition table.");
     }
 
     private (byte[] Disk, PartitionTable Table, PartitionEntry Entry) Work(int number, string done)

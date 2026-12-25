@@ -128,6 +128,7 @@ public static class ImageConverter
             VdkFormat.Name => Floppy(Whole(image, reading.Format), [], VdkFormat.HasName(image) ? NameNote : null),
             "DMK" => Floppy(Whole(image, reading.Format), [], RestNote(image, DmkFormat.ImageLength(image))),
             StxFormat.Name => Floppy(StxFormat.Read(image), []),
+            IpfFormat.Name => Protected(IpfFormat.Read(image)),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
             "A2R" or ScpImage.Name or KryoFluxImage.Name => Flux(image, reading.Format),
@@ -464,6 +465,10 @@ public static class ImageConverter
             ? Floppy(disk, ["The recording itself: only the sectors that read from it are kept.", .. notes, .. MediaRecognizer.LostSectors(tracks)])
             : throw new InvalidDataException($"No sectors read from the {format} recording, so it is not converted.");
     }
+
+    // A copy-protected Atari ST disk's, which an STX holds as it was read.
+    private static List<ConversionTarget> Protected(FloppyDisk disk) =>
+        [new(StxFormat.Name, "stx", () => StxFormat.Encode(disk)), .. Floppy(disk, [])];
 
     // A disk of sectors. JVC comes before JV1, so it is what the extension dsk makes.
     private static List<ConversionTarget> Floppy(FloppyDisk disk, IReadOnlyList<string> lost, string? extra = null)

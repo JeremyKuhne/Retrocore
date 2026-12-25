@@ -473,6 +473,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB |
+| A hard disk of any machine, from [CHD](#chd-images) | HDA, IMG, HDV |
 | TRS-80, Color Computer, Dragon, Kaypro and 8-inch CP/M | DMK, IMD, JV3, JVC (which is what `.dsk` means), VDK, JV1, a Kaypro's or single-density 8-inch CP/M disk's IMG; from Teledisk, A2R and SCP |
 | Acorn DFS | SSD, DSD, DMK, IMD, JV3, JVC, JV1; from A2R and SCP |
 | Acorn ADFS | ADF for one side, ADL for two; DMK, IMD, JV3, JVC; from A2R and SCP |
@@ -507,6 +508,21 @@ changed disk saves as a WOZ, or one of 16 sectors a track as a sector image. The
 synchronize the drive, or where a track ends, so Retrocore infers both: a run of three or more outside the sectors'
 fields synchronizes, and a track ends where its bytes begin to repeat. A disk whose protection depends on either may not
 start.
+
+### CHD images
+
+A `.chd` image is a hard disk that MAME has compressed. Every version of the format reads, 1 to 5, with each of the
+compressions that `chdman` gives a hard disk: LZMA, deflate, Huffman codes, FLAC and Zstandard. It is only read: `convert`
+writes the disk's blocks as an HDA, IMG or HDV image, which can be changed.
+
+The hard disk of an Apple II, IIgs, III, Macintosh, Atari ST or TI-99/4A takes a CHD as it is. What the machine writes is
+saved to a new image of its blocks, never to the CHD.
+
+- A CHD that has a parent holds only what differs from that other CHD. It is refused, and `chdman copy` with the parent
+  makes a whole one.
+- CHDs of CDs, DVDs, GD-ROMs and LaserDiscs are refused. So is a hard disk of more than 2 GB.
+- A damaged one is refused when it does not decompress or a checksum is wrong. Versions 1 and 2, and version 5 without
+  compression, have no checksums of their hunks, so damage there can pass.
 
 ## The media window
 
@@ -770,7 +786,7 @@ only first   NOTES  T, 600 bytes.
 | File system | Images |
 | --- | --- |
 | DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13; NIB, which is only read |
-| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images; NIB, which is only read |
+| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images; NIB and CHD, which are only read |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, and the Model I's TRSDOS 2 and NEWDOS/80, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R, SCP |
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, Teledisk, A2R, SCP |
@@ -779,17 +795,17 @@ only first   NOTES  T, 600 bytes.
 | Commodore DOS 2 (1541, 4040), and the 1571's, on one side or two | D64, G64; D71, G71 |
 | Commodore DOS 1 (2040) | D67, G64 |
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R, SCP |
-| Acorn ADFS of the BBC Micro, Master and Electron, with directories: 160K, 320K and 640K disks, and hard disks | ADF, ADL, DMK, IMD, Teledisk, A2R, SCP; a hard disk's sectors, whatever their extension |
+| Acorn ADFS of the BBC Micro, Master and Electron, with directories: 160K, 320K and 640K disks, and hard disks | ADF, ADL, DMK, IMD, Teledisk, A2R, SCP; a hard disk's sectors, whatever their extension; CHD, which is only read |
 | Atari DOS 2.0 and 2.5, and DOS 1, which is only read | ATR, XFD; ATX, which is only read |
 | Adam EOS | 160K DSK, DDP |
 | TI-99/4A | DSK, DMK, IMD, JV3, Teledisk, A2R, SCP |
-| TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors |
+| TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors; CHD, which is only read |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB, which is only read |
 | CP/M of the Altair's and the standard (IBM 3740) 8-inch disks, the Kaypro II and 4 and the TRS-80 Model 4 | The 8-inch disks' and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk, A2R and SCP |
-| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, hard disks' blocks; CHD, which is only read |
 | Portable Disk Drive, each bank a volume | PDD1, PDD2: images of the 100K and 200K drives' sectors, with their ID sections |
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`) |
-| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, A2R, SCP, a hard disk's blocks |
+| Atari ST (FAT12 and FAT16), with directories, each partition a volume | ST, MSA, STX, DMK, IMD, A2R, SCP, a hard disk's blocks; CHD, which is only read |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Commodore PET, VIC-20, C64 and C128 | TAP, T64, WAV |

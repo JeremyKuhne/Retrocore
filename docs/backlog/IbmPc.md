@@ -22,5 +22,5 @@ These go ahead as written unless Jeremy changes them.
 3. **Launch and debug**: a debug target with the 8086's call stacks, VS Code, the Desktop and the guide. Done.
 4. **The PC AT (5170)**, on the 80286, with its 1.2 MB drives and fixed disks. Done. Left out: the 80287 and the
    101-key keyboard. Its board has not been compared with MAME's `ibm5170` yet.
-5. **Cards and devices**: the monochrome adapter, the printer port, the joysticks and the serial port are done. Next are
-   the CGA's later version and the cassette recorder, then a serial mouse.
+5. **Cards and devices**: the monochrome adapter, the printer port, the joysticks, the serial port and the CGA's new
+   version are done. Next is the cassette recorder, then a serial mouse.

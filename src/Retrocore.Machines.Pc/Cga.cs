@@ -111,8 +111,9 @@ public sealed class Cga : IPcCard, IVideoSource
     ///  Creates the adapter.
     /// </summary>
     /// <param name="characters">The 8K character generator, IBM's part 5788005.</param>
+    /// <param name="version">Its version.</param>
     /// <exception cref="ArgumentException"><paramref name="characters"/> has another size.</exception>
-    public Cga(ReadOnlySpan<byte> characters)
+    public Cga(ReadOnlySpan<byte> characters, CgaVersion version = CgaVersion.Old)
     {
         if (characters.Length != PcRoms.CharacterSize)
         {
@@ -120,7 +121,13 @@ public sealed class Cga : IPcCard, IVideoSource
         }
 
         _font = characters[FontOffset..].ToArray();
+        Version = version;
     }
+
+    /// <summary>
+    ///  Gets the adapter's version, which only its composite output shows.
+    /// </summary>
+    public CgaVersion Version { get; }
 
     /// <summary>
     ///  Gets the memory.
@@ -260,7 +267,7 @@ public sealed class Cga : IPcCard, IVideoSource
         if (!scanned) { DrawWhole(); }
         CgaFrame frame = scanned ? _scanned : _whole;
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
-        CgaComposite? composite = Monitor == CgaMonitor.Rgb ? null : _composite ??= new(s_colors);
+        CgaComposite? composite = Monitor == CgaMonitor.Rgb ? null : _composite ??= new(s_colors, Version);
         for (int line = 0; line < CgaFrame.Lines; line++)
         {
             ReadOnlySpan<byte> from = frame.Dots.AsSpan(line * FrameWidth, FrameWidth);

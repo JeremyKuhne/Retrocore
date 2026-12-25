@@ -163,6 +163,7 @@ public sealed class PcDebugTargetTests
         Refused(new() { ["model"] = "5160" }, "model must be 5150 or 5170, not 5160.");
         Refused(new() { ["ramKilobytes"] = 80 }, "ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not 80.");
         Refused(new() { ["displayAdapter"] = "vga" }, "displayAdapter must be cga, ega or mda, not vga.");
+        Refused(new() { ["cgaVersion"] = "1984" }, "cgaVersion must be old or new, not 1984.");
         Refused(new() { ["egaKilobytes"] = 512 }, "egaKilobytes is 64, 128 or 256, not 512.");
         Refused(new() { ["monitor"] = "rgb" }, "monitor must be enhanced, color or monochrome, not rgb.");
         Refused(new() { ["floppyDrives"] = "720" }, "An IBM PC's floppy drive is 360, not \"720\".");
@@ -500,6 +501,7 @@ public sealed class PcDebugTargetTests
     public void EachAdapterHasItsScreens()
     {
         using PcDebugTarget cga = Launch([]);
+        (cga.Machine.Cga?.Version).Should().Be(CgaVersion.Old);
         cga.Screens.Should().Equal("color", "composite", "tv", "white", "green", "amber");
         cga.Screen = "tv";
         (cga.Machine.Cga?.Monitor).Should().Be(CgaMonitor.Television);
@@ -508,6 +510,9 @@ public sealed class PcDebugTargetTests
         cga.Screen = "amber";
         (cga.Machine.Cga?.Monitor).Should().Be(CgaMonitor.Rgb);
 
+        using PcDebugTarget fresh = Launch(new() { ["cgaVersion"] = "new" });
+        (fresh.Machine.Cga?.Version).Should().Be(CgaVersion.New);
+        fresh.Hardware().Single(row => row.Id == "video").Value.Should().EndWith("the new version");
         using PcDebugTarget enhanced = Launch(new() { ["displayAdapter"] = "ega" });
         enhanced.Screens.Should().Equal("color", "white", "green", "amber");
         using PcDebugTarget mono = Launch(new() { ["displayAdapter"] = "ega", ["monitor"] = "monochrome" });

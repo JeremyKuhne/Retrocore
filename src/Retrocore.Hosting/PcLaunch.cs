@@ -43,6 +43,19 @@ internal static class PcLaunch
     };
 
     /// <summary>
+    ///  Gets the CGA's version that a launch asks for.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The version.</returns>
+    /// <exception cref="ArgumentException">There is no such version.</exception>
+    internal static CgaVersion CgaVersionOf(JsonObject args) => args.String("cgaVersion") switch
+    {
+        null or "" or "old" => CgaVersion.Old,
+        "new" => CgaVersion.New,
+        string other => throw new ArgumentException($"cgaVersion must be old or new, not {other}.")
+    };
+
+    /// <summary>
     ///  Gets the EGA's monitor that a launch asks for.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>

@@ -166,7 +166,7 @@ The ZX Spectrum, 48K or by `model` `16k`, `128k` or `plus2`, needs MAME's `spect
 or `.sna` snapshot as its `executable`, a `cartridge`, game controllers as the joysticks of its `joystickInterface`, and a
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
-`ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), and for the EGA `monitor` and
+`ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, and for the EGA `monitor` and
 `egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, a `printer`, game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.

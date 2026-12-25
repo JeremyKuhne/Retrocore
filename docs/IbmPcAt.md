@@ -19,7 +19,7 @@ for the same files for the display adapter. The BIOS is in two chips:
 ## Launching
 
 `"machine": "ibmpc"` with `"model": "5170"` starts it, as Start Machine and the Desktop's machine list do.
-`displayAdapter`, `monitor`, `egaKilobytes`, `screen`, `printer`, `sound` and `controllers` are
+`displayAdapter`, `cgaVersion`, `monitor`, `egaKilobytes`, `screen`, `printer`, `sound` and `controllers` are
 [the PC's](IbmPc.md#launching), and these are its own:
 
 | Option | What it does |

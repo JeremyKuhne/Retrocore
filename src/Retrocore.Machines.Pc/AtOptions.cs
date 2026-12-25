@@ -45,6 +45,11 @@ public sealed record AtOptions
     public int EgaKilobytes { get; init; } = 256;
 
     /// <summary>
+    ///  Gets the color/graphics adapter's version.
+    /// </summary>
+    public CgaVersion CgaVersion { get; init; }
+
+    /// <summary>
     ///  Gets the monitor on an Enhanced Graphics Adapter.
     /// </summary>
     public EgaMonitor EgaMonitor { get; init; }

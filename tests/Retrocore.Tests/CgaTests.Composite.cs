@@ -82,6 +82,25 @@ public partial class CgaTests
     }
 
     /// <summary>
+    ///  What goes past U68 and U45 is 33.5 ns ahead of what they select, by their typical delays, which is 43 degrees.
+    ///  Dark gray's dots are only that. White's are what is selected, and on the new version both, so its hue differs.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    [TestMethod]
+    [DataRow(CgaVersion.Old)]
+    [DataRow(CgaVersion.New)]
+    public void DirectColorsAreAhead(CgaVersion version)
+    {
+        double red = Hue(Bars(s_text40, 0x28, CgaMonitor.Composite, version: version)[12]).Hue;
+        double gray = Hue(Patterns(0x1A, CgaMonitor.Composite, foreground: 8, version)[0xE]).Hue;
+        double white = Hue(Patterns(0x1A, CgaMonitor.Composite, foreground: 7, version)[0xE]).Hue;
+        (red - gray).Should().BeApproximately(37.1 - 43.2, 1);
+
+        // The new version's white is more than a screen can show, which turns it a little.
+        (white - gray).Should().BeApproximately(version == CgaVersion.New ? 25.2 - 43.2 : -43.2, 3);
+    }
+
+    /// <summary>
     ///  In black and white there is no burst, and all colors but black are as bright as each other but for the
     ///  intensity.
     /// </summary>
@@ -93,6 +112,49 @@ public partial class CgaTests
         colors[9..].Should().AllBeEquivalentTo(0xFFFFFFFF);
         IsGray(colors[1]).Should().BeTrue();
         IsGray(Patterns(0x1E, CgaMonitor.Television)[4]).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The new version adds blue, green, red and the intensity to the signal, by resistors of 3K, 1K, 2K and 680
+    ///  ohms to the signal's 750, so in black and white each color has a gray of its own.
+    /// </summary>
+    [TestMethod]
+    public void TheNewVersionHas16Grays()
+    {
+        uint[] colors = Bars(s_text40, 0x2C, CgaMonitor.Television, version: CgaVersion.New);
+        colors.Should().OnlyContain(color => IsGray(color));
+        colors.Should().OnlyHaveUniqueItems();
+        const double All = 1 + 0.25 + 0.75 + 0.375 + (0.75 / 0.68);
+        double[] parts = [0.25 / All, 0.75 / All, 0.375 / All, 0.75 / 0.68 / All];
+        for (int color = 0; color < 16; color++)
+        {
+            double level = (color & 7) == 0 ? 0 : 1 / All;
+            for (int bit = 0; bit < 4; bit++) { level += ((color >> bit) & 1) * parts[bit]; }
+            ((double)(colors[color] & 0xFF)).Should().BeApproximately(level * 255, 1, $"of color {color}");
+        }
+    }
+
+    /// <summary>
+    ///  The new version's colors have the old one's hues, from the same circuit, and green is brighter than red, and
+    ///  red than blue, as they are to the eye.
+    /// </summary>
+    [TestMethod]
+    public void TheNewVersionHasTheSameHues()
+    {
+        (float Y, double Hue)[] old = [.. Bars(s_text40, 0x28, CgaMonitor.Composite).Select(Hue)];
+        (float Y, double Hue)[] fresh =
+            [.. Bars(s_text40, 0x28, CgaMonitor.Composite, version: CgaVersion.New).Select(Hue)];
+
+        double turn = old[4].Hue - fresh[4].Hue;
+        for (int color = 1; color < 7; color++)
+        {
+            // Some are more than a screen can show, which turns them.
+            double difference = old[color].Hue - fresh[color].Hue - turn;
+            Math.Abs(Math.IEEERemainder(difference, 360)).Should().BeLessThan(25, $"of color {color}");
+        }
+
+        fresh[2].Y.Should().BeGreaterThan(fresh[4].Y + 0.05f);
+        fresh[4].Y.Should().BeGreaterThan(fresh[1].Y + 0.02f);
     }
 
     /// <summary>
@@ -152,9 +214,15 @@ public partial class CgaTests
     }
 
     // The 16 colors as the backgrounds of blanks, five to 80 columns, or two and a half to 40.
-    private static uint[] Bars(byte[] crtc, byte mode, CgaMonitor monitor, byte sync = 0x0A, byte border = 0)
+    private static uint[] Bars(
+        byte[] crtc,
+        byte mode,
+        CgaMonitor monitor,
+        byte sync = 0x0A,
+        byte border = 0,
+        CgaVersion version = CgaVersion.Old)
     {
-        Cga video = Create(crtc, (byte)(mode & ~0x20));
+        Cga video = Create(crtc, (byte)(mode & ~0x20), version: version);
         SetRegister(video, 3, sync);
         SetRegister(video, 10, 0x20);
         video.WritePort(0x3D9, border);
@@ -168,9 +236,9 @@ public partial class CgaTests
     }
 
     // The 640-dot mode's 16 patterns of four dots, 40 dots wide.
-    private static uint[] Patterns(byte mode, CgaMonitor monitor, byte foreground = 0x0F)
+    private static uint[] Patterns(byte mode, CgaMonitor monitor, byte foreground = 0x0F, CgaVersion version = CgaVersion.Old)
     {
-        Cga video = Create(s_graphics, mode);
+        Cga video = Create(s_graphics, mode, version: version);
         video.WritePort(0x3D9, foreground);
         for (int address = 0; address < Cga.MemorySize; address++)
         {

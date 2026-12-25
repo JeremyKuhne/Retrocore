@@ -7,6 +7,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
+using Retrocore.Media.Trs80;
 
 namespace Retrocore.Hosting;
 
@@ -303,7 +304,7 @@ internal sealed partial class BbcDebugTarget
     internal BbcFloppyDrive BootDrive =>
         _machine.Drives.Count != 0 ? _machine.Drives[0] : throw new InvalidOperationException("The machine has no disk interface.");
 
-    // An SSD, DSD or flux image; a DSD's second side is drive 2 or 3, the other side of drive 0 or 1.
+    // An SSD, DSD, HFE or flux image; a DSD's second side is drive 2 or 3, the other side of drive 0 or 1.
     private void InsertDisk(int drive, string path)
     {
         if (drive < 0 || drive >= _machine.Drives.Count)
@@ -319,7 +320,7 @@ internal sealed partial class BbcDebugTarget
 
         BbcFloppyDrive target = _machine.Drives[drive];
         target.Eject();
-        MediaActions.Register(disk, full, FluxImage.IsFormat(format) ? null : new AcornDiskCodec(format), own);
+        MediaActions.Register(disk, full, FluxImage.IsFormat(format) ? FloppyImageCodec.ForImage(format, bytes) : new AcornDiskCodec(format), own);
         target.Insert(disk, full, format);
     }
 

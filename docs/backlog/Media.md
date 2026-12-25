@@ -27,7 +27,7 @@ The debugger reads unadorned ProDOS-order (`.po`) images itself, as their 512-by
 
 Three layers, each usable without the ones above it:
 
-1. **Images.** A format reads and writes a container: WOZ, 2MG, DSK/DO/PO, NIB, JV1, JV3, DMK, IMD, CAS, WAV. Formats
+1. **Images.** A format reads and writes a container: WOZ, 2MG, DSK/DO/PO, NIB, JV1, JV3, DMK, IMD, HFE, CAS, WAV. Formats
    are found by content first and extension second, report what they could not represent, and keep unknown chunks so a
    round trip loses nothing. Teledisk (`.td0`) is read, not written (`TelediskFormat`): normal images and those packed
    with Teledisk 2's "advanced compression" (`td`, LZSS with adaptive Huffman coding, `TelediskLzhuf`), with every CRC

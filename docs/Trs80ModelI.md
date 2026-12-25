@@ -60,7 +60,7 @@ a Level II BASIC program or a Level II SYSTEM tape. A tape that is none of these
 
 **Disks.** The FD1771 runs Types I-IV commands with their step rates, verify, rotational sector search, byte-timed DRQ,
 lost data, record-not-found and record types. Read address, read and write track, force interrupt and the 3-second motor
-timeout are emulated too. Four drives take JV1, JV3, DMK, IMD, Teledisk (TD0) or A2R, SCP and KryoFlux flux images
+timeout are emulated too. Four drives take JV1, JV3, DMK, IMD, HFE, Teledisk (TD0) or A2R, SCP and KryoFlux flux images
 ([Disk images](Trs80Model3And2.md#disk-images)), and a disk the DOS changes saves back to its image in its own format,
 or as another, when the debugger is asked to save it ([Devices.md](Devices.md#the-debug-protocol)).
 

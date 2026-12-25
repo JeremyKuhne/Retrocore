@@ -149,7 +149,7 @@ internal sealed partial class Ti99DebugTarget
     ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>, in
     ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder, else the SDK's build of it,
     ///   which <c>roms</c> <c>dumps</c> refuses. A disk is a sector dump (<c>.dsk</c>,
-    ///   <see cref="Ti99DiskFormat"/>), DMK, or a flux capture.
+    ///   <see cref="Ti99DiskFormat"/>), DMK, HFE, or a flux capture.
     ///  </para>
     ///  <para>
     ///   <c>diskController</c> <c>corcomp</c> and <c>myarc</c> are double-density cards with four drives, DSK1-DSK4:

@@ -476,7 +476,7 @@ try {
     // The disk is changed: an eject is asked about, and a save writes it back to its JVC image, whose
     // directory then lists the program, and then saves it as DMK, which it comes from after.
     let drive = (await request("retro/devices")).devices.find(device => device.id === "disk0");
-    assert.deepEqual(drive.saveFormats, ["dsk", "jvc", "vdk", "dmk"]);
+    assert.deepEqual(drive.saveFormats, ["dsk", "jvc", "vdk", "dmk", "hfe"]);
     assert.equal(drive.media.format, "JVC");
     assert.equal(drive.media.changed, true);
     assert.equal((await request("retro/media", { device: "disk", action: "eject", drive: 0 })).outcome, "changed", "a changed medium is asked about, not lost");

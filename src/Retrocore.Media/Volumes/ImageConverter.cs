@@ -144,6 +144,7 @@ public static class ImageConverter
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
             "A2R" or ScpImage.Name or KryoFluxImage.Name => Flux(image, reading.Format),
+            HfeFormat.Name => Cells(image),
             "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, [], RestNote(image, KayproLength(image))).Where(target => target.Format != "IMG")],
             MediaRecognizer.Ibm3740Sectors => [.. Floppy(Ibm3740Format.Read(image), []).Where(target => target.Format != "IMG")],
             StDiskFormat.Name when StDiskFormat.IsImage(image) => Floppy(StDiskFormat.Read(image), []),
@@ -496,6 +497,14 @@ public static class ImageConverter
             : throw new InvalidDataException($"No sectors read from the {format} recording, so it is not converted.");
     }
 
+    // An image of a track's cells can have sectors that don't read, and weak bits.
+    private static List<ConversionTarget> Cells(byte[] image)
+    {
+        (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks, IReadOnlyList<string> notes) = HfeFormat.Decode(image);
+        string[] none = disk.Tracks().Any() ? [] : ["No FM or MFM sectors read from the image."];
+        return Floppy(disk, [.. none, .. notes, .. MediaRecognizer.LostSectors(tracks)]);
+    }
+
     // A copy-protected Atari ST disk's, which an STX holds as it was read.
     private static List<ConversionTarget> Protected(FloppyDisk disk) =>
         [new(StxFormat.Name, "stx", () => StxFormat.Encode(disk)), .. Floppy(disk, [])];
@@ -508,7 +517,8 @@ public static class ImageConverter
         List<ConversionTarget> targets =
         [
             new("DMK", "dmk", () => Encode("DMK")),
-            new("IMD", "imd", () => Encode("IMD"))
+            new("IMD", "imd", () => Encode("IMD")),
+            new(HfeFormat.Name, "hfe", () => Encode(HfeFormat.Name))
         ];
 
         // A 1581's sectors would be out of order in the formats that have the sides as other computers do.

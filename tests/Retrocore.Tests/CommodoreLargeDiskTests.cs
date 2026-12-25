@@ -240,11 +240,17 @@ public sealed class CommodoreLargeDiskTests
         byte[] image = Blank("commodore-1581", ".d81").Write("FILE", Bytes(20000));
         MediaReading reading = MediaRecognizer.Read(image, ".d81")[0];
         IReadOnlyList<ConvertedImage> others = ImageConverter.All(image, ".d81", reading);
-        others.Select(other => other.Format).Should().Equal("DMK", "IMD");
+        others.Select(other => other.Format).Should().Equal("DMK", "IMD", "HFE");
         foreach (ConvertedImage other in others)
         {
             other.Image.Losses.Should().BeEmpty();
-            FloppyDisk disk = other.Format == "DMK" ? DmkFormat.Read(other.Image.Bytes) : ImdFormat.Read(other.Image.Bytes);
+            FloppyDisk disk = other.Format switch
+            {
+                "DMK" => DmkFormat.Read(other.Image.Bytes),
+                "IMD" => ImdFormat.Read(other.Image.Bytes),
+                _ => HfeFormat.Read(other.Image.Bytes)
+            };
+
             disk.Track(39, 1).Select(sector => (sector.Track, sector.Side, sector.Sector))
                 .Should().Equal(Enumerable.Range(1, 10).Select(sector => ((byte)39, (byte)0, (byte)sector)));
 

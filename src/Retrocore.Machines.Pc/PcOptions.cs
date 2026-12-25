@@ -40,6 +40,11 @@ public sealed record PcOptions
     public bool HasPrinterAdapter { get; init; }
 
     /// <summary>
+    ///  Gets whether a slot has IBM's Game Control Adapter, for two joysticks.
+    /// </summary>
+    public bool HasGameAdapter { get; init; }
+
+    /// <summary>
     ///  Gets the display the switches name for a color/graphics adapter. With a monochrome adapter they name that, and
     ///  with an Enhanced Graphics Adapter none, as it has switches of its own.
     /// </summary>

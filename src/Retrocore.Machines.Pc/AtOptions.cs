@@ -55,6 +55,11 @@ public sealed record AtOptions
     public bool HasPrinterAdapter { get; init; }
 
     /// <summary>
+    ///  Gets whether a slot has IBM's Game Control Adapter, for two joysticks.
+    /// </summary>
+    public bool HasGameAdapter { get; init; }
+
+    /// <summary>
     ///  Gets the time that the battery's clock starts at, or null for the host's.
     /// </summary>
     public DateTime? StartTime { get; init; }

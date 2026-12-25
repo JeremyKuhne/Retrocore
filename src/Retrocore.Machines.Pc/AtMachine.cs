@@ -60,16 +60,21 @@ public sealed class AtMachine
                 break;
         }
 
+        List<IPcCard> cards = [display];
         if (options.HasPrinterAdapter)
         {
             PcPrinterAdapter adapter = new();
             Printer ??= adapter.Printer;
-            Bus = new(roms, options, display, adapter);
+            cards.Add(adapter);
         }
-        else
+
+        if (options.HasGameAdapter)
         {
-            Bus = new(roms, options, display);
+            Game = new();
+            cards.Add(Game);
         }
+
+        Bus = new(roms, options, [.. cards]);
 
         Processor = new(Bus);
     }
@@ -113,6 +118,11 @@ public sealed class AtMachine
     ///  Gets the printer port that the BIOS calls the first, or null when the machine has none.
     /// </summary>
     public PcPrinterPort? Printer { get; }
+
+    /// <summary>
+    ///  Gets the Game Control Adapter, or null when the machine has none.
+    /// </summary>
+    public PcGameAdapter? Game { get; }
 
     /// <summary>
     ///  Gets the diskette drives and the places for fixed disks.

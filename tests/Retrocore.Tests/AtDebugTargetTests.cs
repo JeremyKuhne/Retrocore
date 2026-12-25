@@ -29,7 +29,7 @@ public sealed class AtDebugTargetTests
     [TestMethod]
     public void LaunchBuildsTheMachineAsked()
     {
-        using (AtDebugTarget target = Launch([]))
+        using (AtDebugTarget target = Launch(new() { ["controllers"] = false }))
         {
             target.ProgramCounter.Should().Be(0xFF_FFF0);
             target.IsInstructionBoundary.Should().BeTrue();
@@ -44,7 +44,8 @@ public sealed class AtDebugTargetTests
                 ("hardDisk1", "none"),
                 ("printer", "none"),
                 ("video", "Color/Graphics Monitor Adapter"),
-                ("sound", "speaker"));
+                ("sound", "speaker"),
+                ("joysticks", "controllers off; first not plugged in, second not plugged in"));
 
             JsonObject state = target.DisplayState(running: false);
             ((string?)state["machine"]).Should().Be("ibmpc", "the clients send it the PC's keys");
@@ -68,7 +69,8 @@ public sealed class AtDebugTargetTests
                 ["hardDisks"] = new JsonArray(fixedDisk),
                 ["fastDisk"] = false,
                 ["printer"] = "mx80",
-                ["sound"] = "off"
+                ["sound"] = "off",
+                ["controllers"] = false
             });
 
         all.Hardware().Select(row => (row.Id, row.Value)).Should().Equal(
@@ -80,7 +82,8 @@ public sealed class AtDebugTargetTests
             ("hardDisk1", "none"),
             ("printer", "Epson MX-80"),
             ("video", "Enhanced Graphics Adapter, 256 KB, 5154 enhanced color display"),
-            ("sound", "off"));
+            ("sound", "off"),
+            ("joysticks", "controllers off; first not plugged in, second not plugged in"));
 
         all.Hardware().Single(row => row.Id == "hardDisk0").Description.Should().StartWith("Type 1: 306 cylinders, 4 heads");
         all.Regions.Should().Contain(new DebugRegion("Extended memory", 0x10_0000, 0x10_0000, "ram"));

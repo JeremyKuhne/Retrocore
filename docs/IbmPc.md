@@ -34,6 +34,7 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 | `disks` | Images for drives A to D |
 | `fastDisk` | Runs as fast as it can while the diskette controller works; `false` runs it at its own speed |
 | `sound` | `speaker` (the default) or `off` |
+| `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads: 5 seconds, 8 with an EGA, or 0 with no program |
 
 The BIOS tests all of the memory first. Cassette BASIC comes up 63 seconds after the power with 640 KB, and 19 seconds
@@ -95,7 +96,7 @@ disk's sectors in order. The drives read IMD, Teledisk, DMK, HFE and flux captur
 `msdos-160`, `msdos-180` and `msdos-320`. They hold files but don't start the machine: DOS's own `FORMAT /S` makes one
 that does.
 
-## The keyboard
+## The keyboard and joysticks
 
 The screen's keys are the PC's, held while they are down, by their place on a United States keyboard. The PC has the
 cursor keys, Home, End, Page Up, Page Down, Ins and Del only on its keypad, where Num Lock makes them digits.
@@ -109,6 +110,11 @@ cursor keys, Home, End, Page Up, Page Down, Ins and Del only on its keypad, wher
 
 Text that is pasted, or typed through the debugger, takes the key and shift that make each character, and waits
 while the BIOS's buffer of 15 characters is full.
+
+The first two game controllers are the two joysticks, and the numeric keypad can be either. Both are plugged in, and
+centered without a controller. With `controllers` `false`, neither is until the Joystick button or the keypad sets it.
+The PC knows of them only by how long they take: a program fires the adapter with a write to `201h` and counts until
+each axis's bit falls. In BASIC, `STICK(0)` to `STICK(3)` give the positions, and `STRIG` the buttons after `STRIG ON`.
 
 ## Debugging
 
@@ -134,6 +140,7 @@ From the schematics of the 64/256K board and of the adapters.
 | CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |
 | EGA | Four planes of 16 to 64 KB, its BIOS at `C0000h`, ports `3C0h` to `3CFh` and `3B0h` or `3D0h`, IRQ 2 | `Ega`, `EgaMemory`, `EgaCrtc` |
 | MDA | A 6845, 4 KB at `B0000h`, ports `3B0h` to `3BFh`, `3BCh` to `3BEh` the printer's | `Mda`, `PcPrinterPort` |
+| Game Control Adapter | Two joysticks at `201h`: four one-shots of 24 to 1,124 µs, and four buttons | `PcGameAdapter` |
 | Printer Adapter | A printer port at `378h`, in a PC without an MDA | `PcPrinterAdapter`, `PcPrinterPort` |
 
 ### Time

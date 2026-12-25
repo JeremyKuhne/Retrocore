@@ -429,6 +429,50 @@ public class AtMachineTests
         disk.Track(cylinders - 1, 1).Should().HaveCount(sectors);
     }
 
+    /// <summary>
+    ///  The BIOS's joystick service, INT 15h with AH 84h, reads the positions and the buttons.
+    /// </summary>
+    [TestMethod]
+    public void TheBiosReadsTheJoysticks()
+    {
+        AtMachine machine = new(
+            Roms("ibm5170", "6480090.u27", "6480091.u47"),
+            Options with { HasGameAdapter = true });
+
+        if (machine.Game is not { } game) { throw new AssertFailedException("There is no adapter."); }
+        game.Set(0, x: 0, y: 1, button1: true, button2: false);
+        game.Set(1, x: 0.5f, y: 0, button1: false, button2: true);
+
+        // The program is what the BIOS starts as a boot sector: MOV AX,8400h; MOV DX,1; INT 15h; the results to 600h;
+        // the buttons with DX 0; JMP $.
+        byte[] program =
+        [
+            0xFA, 0x31, 0xC0, 0x8E, 0xD8, 0xFB,
+            0xB8, 0x00, 0x84, 0xBA, 0x01, 0x00, 0xCD, 0x15,
+            0xA3, 0x00, 0x06, 0x89, 0x1E, 0x02, 0x06, 0x89, 0x0E, 0x04, 0x06, 0x89, 0x16, 0x06, 0x06,
+            0xB8, 0x00, 0x84, 0xBA, 0x00, 0x00, 0xCD, 0x15, 0xA2, 0x08, 0x06,
+            0xC6, 0x06, 0x09, 0x06, 0x5A, 0xEB, 0xFE
+        ];
+
+        byte[] image = new byte[360 * 1024];
+        program.CopyTo(image, 0);
+        image[510] = 0x55;
+        image[511] = 0xAA;
+        Insert(machine, image);
+        for (int step = 0; step < 300 && machine.Bus.Peek(0x609) != 0x5A; step++) { machine.Run(600_000); }
+        machine.Bus.Peek(0x609).Should().Be(0x5A, "the program ends");
+        int[] values = [.. Enumerable.Range(0, 4).Select(
+            index => machine.Bus.Peek((uint)(0x600 + (index * 2))) | (machine.Bus.Peek((uint)(0x601 + (index * 2))) << 8))];
+
+        // The timer's counter falls by two in each of its clocks, and the BIOS divides by 16: 164.1 for all of the
+        // potentiometer's 1100 µs, 3.6 for the rest of the one-shot's 24.2, and what its own reads of the timer take.
+        values[0].Should().BeInRange(3, 8);
+        (values[1] - values[0]).Should().BeInRange(162, 166);
+        (values[2] - values[0]).Should().BeInRange(80, 84);
+        values[3].Should().BeInRange(values[0] - 1, values[0] + 1);
+        machine.Bus.Peek(0x608).Should().Be(0x60, "the first joystick's button 1 and the second's button 2 are 0");
+    }
+
     private static AtOptions Options => new()
     {
         RamKilobytes = 256,
@@ -448,12 +492,17 @@ public class AtMachineTests
         byte[] Read(string from, string file) => File.ReadAllBytes(Path.Join(folder, from, file));
     }
 
-    // Puts PC DOS 3.30's first diskette in drive A, and has the BIOS leave its memory test out.
+    // Puts PC DOS 3.30's first diskette in drive A.
     private static void InsertDos(AtMachine machine)
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_MEDIA");
         if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_MEDIA isn't set."); }
-        byte[] image = File.ReadAllBytes(Path.Join(folder, "pcdos330-disk1.img"));
+        Insert(machine, File.ReadAllBytes(Path.Join(folder, "pcdos330-disk1.img")));
+    }
+
+    // Puts a 360K disk in drive A, and has the BIOS leave its memory test out.
+    private static void Insert(AtMachine machine, byte[] image)
+    {
         FloppyDisk disk = new();
         for (int index = 0; index < image.Length / 512; index++)
         {
@@ -463,7 +512,7 @@ public class AtMachineTests
             disk.Add(cylinder, side, new(cylinder, side, (byte)((index % 9) + 1), data, doubleDensity: true));
         }
 
-        machine.Bus.Diskettes.Slots[0].Insert(disk, "dos", "img");
+        machine.Bus.Diskettes.Slots[0].Insert(disk, "disk", "img");
         Poke(machine, 0x472, 0x34, 0x12);
     }
 

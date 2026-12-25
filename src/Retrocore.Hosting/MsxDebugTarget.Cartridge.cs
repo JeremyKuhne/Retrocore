@@ -23,17 +23,35 @@ internal sealed partial class MsxDebugTarget
     internal string? CartridgeRamPath => _cartridgeRam?.Path;
 
     /// <inheritdoc/>
-    public string RecordingName => "The cartridge RAM file";
+    public string RecordingName => IsNms ? "The cartridge's or the clock's memory file" : "The cartridge RAM file";
 
     // The RAM the file keeps: that of the launch's cartridge while it is in the slot.
     private MsxCartridge? KeptCartridge => _machine.Bus.CartridgeSlot is { Cartridge: { } cartridge } slot
         && slot.SourceHash == _launchCartridgeHash ? cartridge : null;
 
     /// <inheritdoc/>
-    public void SaveRecordings() => SaveCartridgeRam(onlyChanged: false);
+    public void SaveRecordings() => SaveFiles(onlyChanged: false);
 
     /// <inheritdoc/>
-    public void CheckpointRecordings() => SaveCartridgeRam(onlyChanged: true);
+    public void CheckpointRecordings() => SaveFiles(onlyChanged: true);
+
+    // A cartridge RAM file that can't be written doesn't keep the clock's from being.
+    private void SaveFiles(bool onlyChanged)
+    {
+        try
+        {
+            SaveCartridgeRam(onlyChanged);
+        }
+        finally
+        {
+            SaveClockMemory(onlyChanged);
+        }
+    }
+
+    private void SaveClockMemory(bool onlyChanged)
+    {
+        if (_clockMemory is { } file && _machine.Bus.Clock is { } clock) { file.Save(clock.Memory, onlyChanged); }
+    }
 
     private void SaveCartridgeRam(bool onlyChanged)
     {

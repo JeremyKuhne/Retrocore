@@ -37,7 +37,7 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
     /// <param name="name">Its name, such as <c>SCSI disk 0</c>.</param>
     /// <param name="description">What it is.</param>
     /// <param name="controller">The controller it is on.</param>
-    /// <param name="commonSize">What a blank 20 MB disk is, for a host's menu.</param>
+    /// <param name="blanks">The blank disks it makes, such as <see cref="Sizes"/>.</param>
     /// <param name="clocksPerSecond">The rate of <paramref name="now"/>'s clock.</param>
     /// <param name="now">Gets the machine's clock.</param>
     /// <param name="alsoNamed">
@@ -48,7 +48,7 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
         string name,
         string description,
         string controller,
-        string commonSize,
+        BlankMedium[] blanks,
         ulong clocksPerSecond,
         Func<ulong> now,
         params IEnumerable<string> alsoNamed)
@@ -68,9 +68,14 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
                 | MediaOperations.Eject
                 | MediaOperations.WriteProtect
                 | MediaOperations.Save,
-            Blanks = Sizes(commonSize)
+            Blanks = blanks
         };
     }
+
+    /// <summary>
+    ///  Gets the formats that a new image of a disk's blocks can have.
+    /// </summary>
+    protected static IReadOnlyList<string> BlockFormats => s_saveFormats;
 
     /// <summary>
     ///  Gets or sets the blocks that the drive reads and writes, or null for none.
@@ -175,7 +180,7 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
     ///   such as the Macintosh's HD SC Setup.
     ///  </para>
     /// </remarks>
-    public IMedium CreateBlank(string kind, int? size)
+    public virtual IMedium CreateBlank(string kind, int? size)
     {
         BlankMedium blank = Info.Blanks.FirstOrDefault(candidate => candidate.Id == kind)
             ?? throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind));
@@ -204,7 +209,12 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
         _lastTime = _now();
     }
 
-    private static BlankMedium[] Sizes(string commonSize) =>
+    /// <summary>
+    ///  Gets the blanks of a place that takes a disk of any size: 20 MB, and whole megabytes.
+    /// </summary>
+    /// <param name="commonSize">What a blank 20 MB disk is, for a host's menu.</param>
+    /// <returns>The blanks.</returns>
+    protected static BlankMedium[] Sizes(string commonSize) =>
     [
         new()
         {

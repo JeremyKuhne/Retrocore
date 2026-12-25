@@ -18,13 +18,12 @@ namespace Retrocore.Machines.Msx;
 ///   (PDF pages 128 to 136), and the <i>MSX Technical Data Book</i> for the standard's names.
 ///  </para>
 ///  <para>
-///   Slots: 0 is the 32K ROM, 1 the 64K of RAM, 2 the cartridge, and 3 the expansion bus, with a <see cref="MsxDiskInterface"/>
-///   or nothing. The
-///   ROM is four 2764s that A13 and A14 choose between (STM-728-006), so it repeats at <c>$8000</c>-<c>$FFFF</c>; the
-///   sheet also allows two 27128s in place of two of them, chosen with A15 too, which would leave that empty. The
-///   8255's port A selects the slots, two bits a page from page 0 in bits 0 and 1. From a reset until the 8255 is
-///   first written, every page shows slot 0, so the Z80 starts in the ROM. An address where nothing answers reads
-///   <c>$FF</c>: the bus floats, and that is the model's choice for it.
+///   Slots: 0 is the 32K ROM, 1 the 64K of RAM, 2 the cartridge, and 3 the expansion bus, with a
+///   <see cref="MsxDiskInterface"/> or nothing. The ROM is four 2764s that A13 and A14 choose between (STM-728-006), so it
+///   repeats at <c>$8000</c>-<c>$FFFF</c>; the sheet also allows two 27128s in place of two of them, chosen with A15
+///   too, which would leave that empty. The 8255's port A selects the slots, two bits a page from page 0 in bits 0
+///   and 1. From a reset until the 8255 is first written, every page shows slot 0, so the Z80 starts in the ROM. An
+///   address where nothing answers reads <c>$FF</c>: the bus floats, and that is the model's choice for it.
 ///  </para>
 ///  <para>
 ///   Ports, with only A7 to A3 decoded, so each repeats through its eight, and every other port empty:
@@ -100,14 +99,14 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     /// <param name="model">The MSX.</param>
     /// <param name="roms">The ROMs.</param>
-    /// <param name="pal">Whether an SVI-728 is a PAL one. The NMS 8250 is.</param>
+    /// <param name="pal">Whether an SVI-728 is a PAL one. The NMS 8250 is, and the FS-A1WX isn't.</param>
     /// <param name="diskInterface">The disk interface, or null for none.</param>
-    internal MsxBus(MsxModel model, MsxRoms roms, bool pal, MsxDiskInterface? diskInterface)
+    internal MsxBus(MsxModel model, MsxRoms roms, bool pal, IMsxDiskInterface? diskInterface)
     {
         Model = model;
         DiskInterface = diskInterface;
         Keyboard = new(model);
-        if (model == MsxModel.Nms8250)
+        if (model != MsxModel.Svi728)
         {
             _cartridgeSlot = new(NmsCartridgeSlot, CartridgeSlotIds.Cartridge, "Cartridge 1");
             _secondCartridgeSlot = new(NmsSecondCartridgeSlot, CartridgeSlotIds.SecondCartridge, "Cartridge 2");
@@ -123,6 +122,19 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         {
             _ram = new byte[NmsRamSize];
             _v9938 = new(palMonitor: true, MsxTiming.V9938ClocksPerCycle);
+            Clock = new();
+            Video = _v9938;
+        }
+        else if (model == MsxModel.FsA1wx)
+        {
+            _ram = new byte[WxRamSize];
+            _kanjiDriver = roms.KanjiDriver.ToArray();
+            _musicRom = roms.Music.ToArray();
+            Firmware = new(roms.Firmware.Span);
+            Kanji = new(roms.KanjiFont.Span);
+            PanasonicPorts = new();
+            Audio.Music = new();
+            _v9938 = new V9958(palMonitor: false, MsxTiming.V9938ClocksPerCycle);
             Clock = new();
             Video = _v9938;
         }
@@ -153,7 +165,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public Tms9918? Tms9918 => _tms9918;
 
     /// <summary>
-    ///  Gets the NMS 8250's video display processor, or null for another model.
+    ///  Gets an MSX2's video display processor, the FS-A1WX's <see cref="V9958"/> among them, or null on the SVI-728.
     /// </summary>
     public V9938? V9938 => _v9938;
 
@@ -193,7 +205,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ParallelPort PrinterPort { get; } = new(MsxTiming.ClockHertz, "ports $90 and $91");
 
     /// <summary>
-    ///  Gets or sets the cartridge, in the SVI-728's slot 2 or the NMS 8250's slot 1, or null for none.
+    ///  Gets or sets the cartridge, in the SVI-728's slot 2 or the other models' slot 1, or null for none.
     /// </summary>
     public MsxCartridge? Cartridge
     {
@@ -207,7 +219,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ICartridgeSlot<MsxCartridge> CartridgeSlot => _cartridgeSlot;
 
     /// <summary>
-    ///  Gets or sets the cartridge in the NMS 8250's slot 2, or null for none.
+    ///  Gets or sets the cartridge in the NMS 8250's or FS-A1WX's slot 2, or null for none.
     /// </summary>
     /// <exception cref="InvalidOperationException">The model has no second slot.</exception>
     public MsxCartridge? SecondCartridge
@@ -222,9 +234,10 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ICartridgeSlot<MsxCartridge>? SecondCartridgeSlot => _secondCartridgeSlot;
 
     /// <summary>
-    ///  Gets the disk interface, on the SVI-728's expansion bus or in the NMS 8250's slot 3-3, or null for none.
+    ///  Gets the disk interface, on the SVI-728's expansion bus, in the NMS 8250's slot 3-3 or the FS-A1WX's 3-2, or
+    ///  null for none.
     /// </summary>
-    public MsxDiskInterface? DiskInterface { get; }
+    public IMsxDiskInterface? DiskInterface { get; }
 
     /// <summary>
     ///  Gets the ROM.
@@ -299,9 +312,12 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
-    public MsxMemoryArea AreaAt(ushort address) => Model == MsxModel.Nms8250
-        ? NmsAreaAt(address)
-        : SviAreaAt(address);
+    public MsxMemoryArea AreaAt(ushort address) => Model switch
+    {
+        MsxModel.Nms8250 => NmsAreaAt(address),
+        MsxModel.FsA1wx => WxAreaAt(address),
+        _ => SviAreaAt(address)
+    };
 
     private MsxMemoryArea SviAreaAt(ushort address) => SlotAt(address) switch
     {
@@ -313,7 +329,12 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     };
 
     /// <inheritdoc/>
-    public byte Read(ushort address) => Model == MsxModel.Nms8250 ? NmsRead(address) : SviRead(address);
+    public byte Read(ushort address) => Model switch
+    {
+        MsxModel.Nms8250 => NmsRead(address),
+        MsxModel.FsA1wx => WxRead(address),
+        _ => SviRead(address)
+    };
 
     private byte SviRead(ushort address) => SlotAt(address) switch
     {
@@ -340,6 +361,12 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             return;
         }
 
+        if (Model == MsxModel.FsA1wx)
+        {
+            WxWrite(address, value);
+            return;
+        }
+
         switch (SlotAt(address))
         {
             case RamSlot:
@@ -359,6 +386,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         int low = port & 0xFF;
         if (Model == MsxModel.Nms8250) { return NmsIn(low); }
+        if (Model == MsxModel.FsA1wx) { return WxIn(low); }
         switch (low >> 3)
         {
             case 0x90 >> 3:
@@ -381,6 +409,12 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (Model == MsxModel.Nms8250)
         {
             NmsOut(low, value);
+            return;
+        }
+
+        if (Model == MsxModel.FsA1wx)
+        {
+            WxOut(low, value);
             return;
         }
 
@@ -448,7 +482,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         int portC = Ppi.PortC;
         Audio.Tick((portC & 0x80) != 0, Cartridge?.Scc, SecondCartridge?.Scc);
         PrinterPort.Advance(1);
-        DiskInterface?.Chip.Tick();
+        DiskInterface?.Tick();
         if (Typing.IsActive) { Typing.Tick(); }
         if ((portC & 0x10) == 0) { Cassette.Tick((portC & 0x20) != 0); }
         if (Clock is not null) { TickClock(Clock); }
@@ -466,7 +500,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Resets what the board's reset line reaches, the cartridges' banks among it; the RAM and the video display
     ///  processor's memory keep what they hold. The NMS 8250's line doesn't reach the V9938, whose own reset pin is
-    ///  open (its service manual, PDF page 14), nor the mapper's registers.
+    ///  open (its service manual, PDF page 14), nor the mapper's registers; the FS-A1WX's reaches its V9958.
     /// </summary>
     internal void Reset()
     {
@@ -480,6 +514,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Cartridge?.Reset();
         SecondCartridge?.Reset();
         DiskInterface?.Reset();
+        if (Model == MsxModel.FsA1wx) { ResetWx(); }
         _cartridgeSlot.AcknowledgeReset();
         _secondCartridgeSlot?.AcknowledgeReset();
     }

@@ -5,9 +5,13 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
+using System.Text;
 using Retrocore.Hosting;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Msx;
+using Retrocore.Media.Fat;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -207,6 +211,38 @@ internal static class MsxMameTraces
         return machine;
     }
 
+    /// <summary>
+    ///  Loads the FS-A1WX's ROMs, or ends the test inconclusive without them.
+    /// </summary>
+    /// <returns>Its ROMs, and the disk interface with its own and no disk.</returns>
+    public static (MsxRoms Roms, MsxTc8566DiskInterface Disks) LoadWxOrSkip()
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? folder = directory is null ? null : Path.Join(directory, "fsa1wx");
+        if (folder is null || !Directory.Exists(folder))
+        {
+            Assert.Inconclusive("Set RETROCORE_MSX_ROMS to a folder with MAME's fsa1wx set unzipped.");
+        }
+
+        byte[] Rom(string name) => File.ReadAllBytes(Path.Join(folder, $"a1wx{name}.rom"));
+        return (
+            new(Rom("bios"), Rom("ext"), Rom("kdr"), Rom("musp"), Rom("firm"), Rom("kfn")),
+            new(Rom("disk")));
+    }
+
+    /// <summary>
+    ///  Makes an FS-A1WX that starts as MAME's does.
+    /// </summary>
+    /// <param name="roms">The ROMs.</param>
+    /// <param name="disks">The disk interface.</param>
+    /// <returns>The machine.</returns>
+    public static MsxMachine MameStartWx(MsxRoms roms, MsxTc8566DiskInterface disks)
+    {
+        MsxMachine machine = PowerOn(MsxMachine.CreateFsA1wx(roms, disks));
+        machine.Bus.Clock?.Write(0xD, 0);
+        return machine;
+    }
+
     private static MsxMachine PowerOn(MsxMachine machine)
     {
         machine.Processor.Registers = machine.Processor.Registers with
@@ -244,13 +280,15 @@ internal static class MsxMameTraces
     /// <param name="disk">The image of a disk for the drive, or null for none.</param>
     /// <param name="system">The machine.</param>
     /// <param name="second">The second cartridge's name, or null for none.</param>
+    /// <param name="programs">Whether an FS-A1WX's program switch is on.</param>
     /// <returns>The screen.</returns>
     public static PngImage Screen(
         double seconds,
         string? cartridge = null,
         byte[]? disk = null,
         string system = "svi728",
-        string? second = null)
+        string? second = null,
+        bool programs = false)
     {
         return Run(
             system,
@@ -259,7 +297,8 @@ internal static class MsxMameTraces
             cartridge,
             disk,
             work => PngImage.Load(System.IO.Directory.GetFiles(work, "*.png", SearchOption.AllDirectories).Single()),
-            second);
+            second,
+            programs);
     }
 
     /// <summary>
@@ -294,6 +333,66 @@ internal static class MsxMameTraces
         return rows;
     }
 
+    /// <summary>
+    ///  Makes a disk whose program Disk BASIC runs as it starts.
+    /// </summary>
+    /// <param name="program">The program's text.</param>
+    /// <returns>The image.</returns>
+    public static byte[] ProgramDisk(string program)
+    {
+        byte[] blank = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx"), ".dsk");
+        FatVolume volume = FatVolume.Read(blank, FatMedium.Floppy) ?? throw new AssertFailedException();
+        return volume.Write("AUTOEXEC.BAS", Encoding.ASCII.GetBytes(program.Replace("\n", "\r\n") + "\x1A"));
+    }
+
+    /// <summary>
+    ///  Counts the dots that differ from MAME's picture, which has its lights at the left and less of the border.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The V9938's data book has the text modes' picture start 36 clocks, 18 of these dots, after the others', and MAME
+    ///   16.
+    ///  </para>
+    /// </remarks>
+    /// <param name="video">The V9938 or V9958.</param>
+    /// <param name="expected">MAME's picture.</param>
+    /// <param name="isText">Whether the screen is a text mode's.</param>
+    /// <param name="tolerance">How far a dot's red, green or blue may be from MAME's, of 255.</param>
+    /// <returns>The number.</returns>
+    public static int Differences(IVideoSource video, PngImage expected, bool isText, int tolerance = 0)
+    {
+        const int Lights = 40;
+        const int Top = 10;
+        int left = isText ? 14 : 12;
+        byte[] pixels = new byte[video.Width * video.Height * 4];
+        video.Render(pixels, scanned: true);
+        HashSet<int> colors = [];
+        int differences = 0;
+        for (int y = 0; y < expected.Height; y++)
+        {
+            for (int x = Lights; x < expected.Width; x++)
+            {
+                int offset = (((y + Top) * video.Width) + x - Lights + left) * 4;
+                int color = (pixels[offset] << 16) | (pixels[offset + 1] << 8) | pixels[offset + 2];
+                colors.Add(color);
+                if (!IsNear(color, expected[x, y], tolerance)) { differences++; }
+            }
+        }
+
+        colors.Count.Should().BeGreaterThan(1, "something shows");
+        return differences;
+    }
+
+    private static bool IsNear(int color, int expected, int tolerance)
+    {
+        for (int shift = 0; shift < 24; shift += 8)
+        {
+            if (Math.Abs(((color >> shift) & 0xFF) - ((expected >> shift) & 0xFF)) > tolerance) { return false; }
+        }
+
+        return true;
+    }
+
     // The folder with MAME's software lists: beside its program, or where Linux packages keep it.
     private static string HashFolder()
     {
@@ -308,6 +407,27 @@ internal static class MsxMameTraces
         return "";
     }
 
+    // Sets the FS-A1WX's program switch, which MAME has on, and gives its YM2413 a file of tones, which it asks for and
+    // which only the sound needs.
+    private static string PrepareWx(string work, bool programs)
+    {
+        File.WriteAllText(
+            Path.Join(work, "fsa1wx.cfg"),
+            $"""
+            <?xml version="1.0"?>
+            <mameconfig version="10"><system name="fsa1wx"><input>
+            <port tag=":matsushita:CONFIG" type="CONFIG" mask="128" defvalue="0" value="{(programs ? 0 : 128)}"/>
+            </input></system></mameconfig>
+            """);
+
+        string tones = Path.Join(work, "tones");
+        File.WriteAllBytes(
+            Path.Join(System.IO.Directory.CreateDirectory(Path.Join(tones, "ym2413")).FullName, "ym2413_instruments.bin"),
+            new byte[144]);
+
+        return tones;
+    }
+
     // Runs MAME in a folder of its own and reads what it left there.
     private static T Run<T>(
         string system,
@@ -316,7 +436,8 @@ internal static class MsxMameTraces
         string? cartridge,
         byte[]? disk,
         Func<string, T> read,
-        string? second = null)
+        string? second = null,
+        bool programs = false)
     {
         string roms = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS")
             ?? throw new InvalidOperationException("RETROCORE_MSX_ROMS is not set.");
@@ -330,6 +451,7 @@ internal static class MsxMameTraces
         string work = System.IO.Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
         {
+            if (system == "fsa1wx") { roms += ";" + PrepareWx(work, programs); }
             ProcessStartInfo start = new(ColecoMameTraces.Mame)
             {
                 WorkingDirectory = work,

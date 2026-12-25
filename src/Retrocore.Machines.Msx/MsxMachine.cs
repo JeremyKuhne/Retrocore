@@ -13,7 +13,8 @@ namespace Retrocore.Machines.Msx;
 ///  An MSX: a 3.58 MHz Z80A with 32K of BIOS and MSX BASIC, an AY-3-8910, a cartridge slot, two joystick ports, a cassette
 ///  and a printer port. The Spectravideo SVI-728 (1984) has 64K of RAM and a TMS9918A video display processor with 16K of
 ///  its own memory. The Philips NMS 8250 (1986), an MSX2, has 16K more of ROM, 128K of RAM, a V9938 with 128K, a second
-///  cartridge slot, a clock that a battery runs and a disk interface.
+///  cartridge slot, a clock that a battery runs and a disk interface. The Panasonic FS-A1WX (1988), an MSX2+, has a V9958,
+///  a YM2413, a Kanji ROM and built-in programs besides, and 64K of RAM.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -26,7 +27,7 @@ namespace Retrocore.Machines.Msx;
 ///  <para>
 ///   The SVI-728 has a TMS9118 or, for PAL, a TMS9129, which are a TMS9918A and a TMS9929A with another memory
 ///   interface. The NMS 8250 is a PAL machine. Its MSX engine makes the wait state, and what its manual doesn't show of
-///   that is taken to be the SVI-728's.
+///   that is taken to be the SVI-728's, and so for the FS-A1WX, an NTSC machine. Its 5.37 MHz clock isn't modeled.
 ///  </para>
 /// </remarks>
 public sealed class MsxMachine
@@ -85,6 +86,21 @@ public sealed class MsxMachine
         ArgumentNullException.ThrowIfNull(roms);
         if (roms.SubRom.IsEmpty) { throw new ArgumentException("An MSX2 needs its extension ROM.", nameof(roms)); }
         return new(new MsxBus(MsxModel.Nms8250, roms, pal: true, diskInterface));
+    }
+
+    /// <summary>
+    ///  Creates an FS-A1WX with its ROMs, empty slots and RAM cleared, and its program switch off.
+    /// </summary>
+    /// <param name="roms">All its ROMs but the disk interface's.</param>
+    /// <param name="diskInterface">Its disk interface, or null to leave it out.</param>
+    /// <returns>The machine.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="roms"/> lacks the FS-A1WX's own ROMs.</exception>
+    public static MsxMachine CreateFsA1wx(MsxRoms roms, MsxTc8566DiskInterface? diskInterface = null)
+    {
+        ArgumentNullException.ThrowIfNull(roms);
+        if (roms.Firmware.IsEmpty) { throw new ArgumentException("An FS-A1WX needs its own ROMs.", nameof(roms)); }
+        return new(new MsxBus(MsxModel.FsA1wx, roms, pal: false, diskInterface));
     }
 
     /// <summary>
@@ -152,8 +168,8 @@ public sealed class MsxMachine
 
     /// <summary>
     ///  Resets the Z80 and what the board's reset line reaches; the RAM and the video display processor's memory keep
-    ///  what they hold. The SVI-728 has no reset button: only power-on does this there. The NMS
-    ///  8250 has one.
+    ///  what they hold. The SVI-728 has no reset button: only power-on does this there. The others
+    ///  have one.
     /// </summary>
     public void Reset()
     {
@@ -161,7 +177,7 @@ public sealed class MsxMachine
         Bus.Reset();
 
         // The NMS 8250's goes on through a reset.
-        if (Bus.Tms9918 is not null) { StartVideo(); }
+        if (Bus.Model != MsxModel.Nms8250) { StartVideo(); }
         _fetchWaited = false;
     }
 
@@ -235,7 +251,7 @@ public sealed class MsxMachine
     private bool Hold(int key, bool down)
     {
         MsxKey matrix = (MsxKey)(key - FirstMatrixKey);
-        if (key < FirstMatrixKey || key > FirstMatrixKey + 0xFF || !Enum.IsDefined(matrix)) { return false; }
+        if (key < FirstMatrixKey || key > FirstMatrixKey + 0xFF || !Bus.Keyboard.Has(matrix)) { return false; }
         Bus.Keyboard.SetKey(matrix, down);
         return true;
     }

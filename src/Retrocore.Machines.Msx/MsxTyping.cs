@@ -12,7 +12,8 @@ namespace Retrocore.Machines.Msx;
 /// <remarks>
 ///  <para>
 ///   The SVI-728's BIOS scans the matrix in every third frame's interrupt, so three frames down and three up are the
-///   fewest that it always sees. The characters are the international keyboard's, which the key tops show. While CAPS
+///   fewest that it always sees. The characters are the international keyboard's, or the FS-A1WX's Japanese one's, which
+///   the key tops show. While CAPS
 ///   LOCK is on, letters are capitals with SHIFT or without, so a small one can't be typed.
 ///  </para>
 /// </remarks>
@@ -67,7 +68,7 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
         bool lineFeedAfterReturn = _lastReturn && code == '\n';
         _lastReturn = code == '\r';
         if (lineFeedAfterReturn) { return true; }
-        if (Key(code) is not { } key) { return false; }
+        if (Key(code, keyboard.IsJapanese) is not { } key) { return false; }
         _keys.Enqueue(key);
         return true;
     }
@@ -97,8 +98,38 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
     ///  Gets the key for a character, and the one that goes with it.
     /// </summary>
     /// <param name="code">The character.</param>
+    /// <param name="japanese">
+    ///  Whether the keyboard is the FS-A1WX's, whose matrix is on its schematic. Its yen sign has the backslash's code.
+    /// </param>
     /// <returns>The key and SHIFT, CTRL or null, or null for a character the keyboard has none for.</returns>
-    public static (MsxKey Key, MsxKey? With)? Key(int code) => code switch
+    public static (MsxKey Key, MsxKey? With)? Key(int code, bool japanese = false) =>
+        (japanese ? JapaneseKey(code) : null) ?? InternationalKey(code);
+
+    // The keys whose characters differ from the international keyboard's.
+    private static (MsxKey Key, MsxKey? With)? JapaneseKey(int code) => code switch
+    {
+        '"' => (MsxKey.D2, MsxKey.Shift),
+        '&' => (MsxKey.D6, MsxKey.Shift),
+        '\'' => (MsxKey.D7, MsxKey.Shift),
+        '(' => (MsxKey.D8, MsxKey.Shift),
+        ')' => (MsxKey.D9, MsxKey.Shift),
+        '=' => (MsxKey.Minus, MsxKey.Shift),
+        '^' => (MsxKey.Equals, null),
+        '~' => (MsxKey.Equals, MsxKey.Shift),
+        '@' => (MsxKey.OpenBracket, null),
+        '`' => (MsxKey.OpenBracket, MsxKey.Shift),
+        '[' => (MsxKey.CloseBracket, null),
+        '{' => (MsxKey.CloseBracket, MsxKey.Shift),
+        '+' => (MsxKey.Semicolon, MsxKey.Shift),
+        ':' => (MsxKey.Quote, null),
+        '*' => (MsxKey.Quote, MsxKey.Shift),
+        ']' => (MsxKey.Grave, null),
+        '}' => (MsxKey.Grave, MsxKey.Shift),
+        '_' => (MsxKey.DeadAccent, MsxKey.Shift),
+        _ => null
+    };
+
+    private static (MsxKey Key, MsxKey? With)? InternationalKey(int code) => code switch
     {
         3 => (MsxKey.Stop, MsxKey.Control),
         '\b' => (MsxKey.Backspace, null),

@@ -17,5 +17,11 @@ public enum MsxModel
     /// <summary>
     ///  Philips's NMS 8250 (1986), an MSX2 with 128K of RAM, 128K of video memory and a disk drive.
     /// </summary>
-    Nms8250
+    Nms8250,
+
+    /// <summary>
+    ///  Panasonic's FS-A1WX (1988), a Japanese MSX2+ with 64K of RAM, 128K of video memory, FM sound, a disk drive and
+    ///  a word processor in ROM.
+    /// </summary>
+    FsA1wx
 }

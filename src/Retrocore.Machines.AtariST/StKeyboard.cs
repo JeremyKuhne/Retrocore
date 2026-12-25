@@ -54,8 +54,10 @@ public sealed class StKeyboard
     /// </summary>
     internal const int CyclesPerSecond = 1_000_000;
 
-    // The cycles a typed key is held for, and after it until the next, and those between two steps of the mouse.
+    // The cycles a typed key is held for, and after it until the next.
     private const int HoldCycles = 40_000;
+
+    // The cycles between two steps of the mouse. The firmware counts all but a turn's first at 900, and misses some at 800.
     private const int CyclesPerStep = 1_000;
 
     // The firmware's scan codes, by column and row, 0 where it has no key.
@@ -258,12 +260,12 @@ public sealed class StKeyboard
     /// <summary>
     ///  Gets the steps to the right the mouse has yet to move, or to the left if negative.
     /// </summary>
-    internal int PendingRight => _mouseX;
+    public int PendingRight => _mouseX;
 
     /// <summary>
     ///  Gets the steps down the mouse has yet to move, or up if negative.
     /// </summary>
-    internal int PendingDown => _mouseY;
+    public int PendingDown => _mouseY;
 
     /// <summary>
     ///  Gets whether the mouse's left button is down, and its right.

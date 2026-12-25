@@ -103,8 +103,8 @@ In the editor, Help and Undo are on the key bar too. Shift+Insert pastes the cli
 
 In the editor, a click on the screen captures the mouse, and Esc lets it go. In the desktop app the pointer over the
 picture moves the ST's. The host's left and right buttons are the mouse's. A step of the mouse is a dot of the ST's
-screen. The keyboard's firmware drops a step when the mouse turns back, and a program can scale the steps, so in the
-desktop app the two pointers can drift apart; pushing against the screen's edge brings them together.
+screen. The desktop app reads where TOS has its pointer and steers it to yours, so they stay together. In a program that
+reads the mouse itself the two pointers can drift apart; pushing against the screen's edge brings them together.
 
 The key bar's **Joystick** makes the host's keypad a joystick, in port 1, which most games read, then in port 0, the
 mouse's, then off. 8, 2, 4 and 6 push it, 7, 9, 1 and 3 diagonally, and 0, 5 or Enter fires. In the desktop app the

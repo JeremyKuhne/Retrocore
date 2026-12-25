@@ -171,7 +171,14 @@ internal sealed class MainWindow : Window
     {
         _session = session;
         _settings = settings;
-        _screen = new ScreenView(session) { Scaling = settings.Scaling, ScanLineMachines = settings.ScanLines };
+        _screen = new ScreenView(session)
+        {
+            Scaling = settings.Scaling,
+            ScanLineMachines = settings.ScanLines,
+            CrystalMachines = settings.Crystals,
+            CrystalContrast = settings.CrystalContrast,
+        };
+
         Width = 1280;
         Height = 800;
         this.Themed(BackgroundProperty, Palette.Editor);

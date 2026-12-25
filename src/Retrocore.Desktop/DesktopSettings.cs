@@ -163,6 +163,16 @@ internal sealed class DesktopSettings
     internal HashSet<string> ScanLines { get; } = [];
 
     /// <summary>
+    ///  Gets the machines, by key map name, whose pictures look as their liquid crystals did.
+    /// </summary>
+    internal HashSet<string> Crystals { get; } = [];
+
+    /// <summary>
+    ///  Gets or sets the contrast of the pictures in <see cref="Crystals"/>, from 0 to 100.
+    /// </summary>
+    internal int CrystalContrast { get; set; } = LiquidCrystal.DefaultContrast;
+
+    /// <summary>
     ///  Reads a scaling's name, as the settings and the command line have it.
     /// </summary>
     /// <param name="name">The name: <c>sharp</c>, <c>fit</c> or <c>authentic</c>.</param>
@@ -195,6 +205,8 @@ internal sealed class DesktopSettings
         bool controllers = true;
         PictureScaling scaling = PictureScaling.Sharp;
         string[] scanLines = [];
+        string[] crystals = [];
+        int contrast = LiquidCrystal.DefaultContrast;
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
@@ -227,10 +239,13 @@ internal sealed class DesktopSettings
                 scaling = ReadScaling(scalingName) ?? scaling;
             }
 
-            if (desktop["scanLines"] is JsonArray machines)
+            if (desktop["scanLines"] is JsonArray machines) { scanLines = Names(machines); }
+            if (desktop["lcd"] is JsonArray panels) { crystals = Names(panels); }
+            if (desktop["lcdContrast"] is JsonValue contrastValue && contrastValue.TryGetValue(out int dial))
             {
-                scanLines = [.. machines.OfType<JsonValue>().Select(name => name.TryGetValue(out string? text) ? text : null).OfType<string>()];
+                contrast = dial;
             }
+
 
             if (desktop["fastDrives"] is JsonValue fastValue
                 && fastValue.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
@@ -260,11 +275,17 @@ internal sealed class DesktopSettings
             Volume = Math.Clamp(volume, 0, 100),
             Controllers = controllers,
             Scaling = scaling,
+            CrystalContrast = Math.Clamp(contrast, 0, 100),
         };
 
         settings.ScanLines.UnionWith(scanLines);
+        settings.Crystals.UnionWith(crystals);
         return settings;
     }
+
+    // The strings in a list, which are all it should have.
+    private static string[] Names(JsonArray list) =>
+        [.. list.OfType<JsonValue>().Select(name => name.TryGetValue(out string? text) ? text : null).OfType<string>()];
 
     /// <summary>
     ///  Writes the settings, keeping everything else in the file as it was.
@@ -310,6 +331,13 @@ internal sealed class DesktopSettings
             {
                 desktop["scanLines"] = new JsonArray([.. ScanLines.Order(StringComparer.Ordinal).Select(name => (JsonNode)name)]);
             }
+
+            if (Crystals.Count != 0)
+            {
+                desktop["lcd"] = new JsonArray([.. Crystals.Order(StringComparer.Ordinal).Select(name => (JsonNode)name)]);
+            }
+
+            if (CrystalContrast != LiquidCrystal.DefaultContrast) { desktop["lcdContrast"] = CrystalContrast; }
 
             root["desktop"] = desktop;
 

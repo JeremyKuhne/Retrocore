@@ -45,6 +45,7 @@ internal static class Program
         int? zoom = null;
         PictureScaling? scaling = null;
         bool scanLines = false;
+        bool lcd = false;
         double? benchmarkSeconds = null;
         double? speed = null;
         bool? fastDrives = null;
@@ -112,11 +113,14 @@ internal static class Program
                 case "--scanlines":
                     scanLines = true;
                     break;
+                case "--lcd":
+                    lcd = true;
+                    break;
                 case { } file when open is null && !file.StartsWith("--", StringComparison.Ordinal):
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
                     return 1;
             }
         }
@@ -161,6 +165,7 @@ internal static class Program
 
         // For the machine shown first; a game's file on the command line can start another once the window opens.
         if (scanLines) { settings.ScanLines.Add(session.Host.KeyMapName); }
+        if (lcd) { settings.Crystals.Add(session.Host.KeyMapName); }
 
         // A smoke run and a tour run the machine they are given; otherwise it waits, off, unless --start asks.
         PaneView first = open is null && !named ? PaneView.Library : PaneView.Machine;

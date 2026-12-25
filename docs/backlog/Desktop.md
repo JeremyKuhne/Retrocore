@@ -157,7 +157,11 @@ closing or dragging it never moves or resizes the machine's picture.
   by what the dark takes, as far as their color has room, so only bright colors look dimmer: white keeps about 89% of
   its light. Two bright colors within about 12% of each other's light can so change places. It is off unless chosen,
   for each kind of machine, needs two pixels to a line, and is left out where Skia does not take the shader;
-  `--scanlines` chooses it. How dark it gets is by eye, as no document gives it. The side pane overlays the picture,
+  `--scanlines` chooses it. How dark it gets is by eye, as no document gives it.
+  For the Model 100, the Tandy 102 and the STacy on its own panel, whose pictures have no scan lines, **Effect** has **LCD** instead (`LiquidCrystal`): the
+  gaps between the panel's dots, each kept to its dot's last pixel or two so the dots stay sharp, a **Contrast** slider
+  in place of the machine's dial, and dots that take 150 ms to darken or clear, or on the STacy, whose dots are blue on white, 80, so a moving cursor or scrolling text trails. The gaps need two pixels to a dot
+  and the shader; the rest shows without them. It is off unless chosen, and `--lcd` chooses it. The side pane overlays the picture,
   so opening or resizing it does not change any mode's sizing. The pane keeps its width, scrolling when its
   zoomed contents need more.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as

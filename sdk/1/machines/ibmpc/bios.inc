@@ -8,7 +8,7 @@
 
 ; The interrupts of the keyboard and the timer, whose vectors a program can point at routines of its own.
 
-;; The interrupt the BIOS makes itself when the Print Screen key is pressed, which prints the screen.
+;; The interrupt the BIOS makes itself when Shift and Print Screen are pressed, which prints the screen.
 INT_PRINT_SCREEN = $05
 
 ;; The timer's interrupt, 18.2 times a second. The BIOS counts it in <TimerTicks> and calls <INT_TIMER_TICK>.
@@ -104,7 +104,7 @@ VIDEO_READ_DOT = $0D
 
 ;; Writes the character in AL at the cursor and moves it on, scrolling at the bottom, in the color in BL in a graphics
 ;; mode. It takes the bell, a backspace, a line feed and a carriage return as what they do. It writes on the page
-;; shown, which the PC's first BIOS takes from BH.
+;; shown. The PC's first BIOS takes the cursor's place from the page in BH, so BH must be the page shown there.
 VIDEO_TELETYPE = $0E
 
 ;; Returns the video mode in AL, the columns in AH and the page shown in BH.

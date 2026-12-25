@@ -152,7 +152,7 @@ operation and schematics. It has no ports: it answers reads of 1 KB of memory, i
   reads nothing. All the motors start together and stop 16 revolutions, 3.2 s, after the last command with bit 7 on.
 - **Not modeled:** the motors' second of starting, which the software waits for, and the jumper that puts the sector
   flag on an interrupt line. A command acts as its read ends, so EXAMINE at the front panel, which on the real card
-  issues the command whose address it shows, does not here. RESET leaves the card as it is, since only the bus's power-on clear reaches it.
+  issues the command whose address it shows at once, does nothing here until the CPU goes on. RESET leaves the card as it is, since only the bus's power-on clear reaches it.
 
 Its disk images are `.nsi` files ([`NorthStarDisk`](../src/Retrocore.Media/NorthStar/NorthStarDisk.cs)): the sectors in
 order, 89,600 bytes. Images of the later double-density controller's disks, 179,200 or 358,400 bytes, are refused by

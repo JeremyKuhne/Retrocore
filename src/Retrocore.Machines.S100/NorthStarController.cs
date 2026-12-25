@@ -41,7 +41,7 @@ namespace Retrocore.Machines.S100;
 ///   <b>Not modeled:</b> a motor's start, which here is at full speed at once, though software waits a second; the
 ///   phase between two drives' disks, which here turn together; and the interrupt a sector hole can cause, whose jumper
 ///   is the owner's to fit. A command acts as its read ends, so the front panel's EXAMINE of a command's address, which
-///   the card would take as one, does nothing.
+///   the card would take as one at once, does nothing until the CPU goes on.
 ///  </para>
 /// </remarks>
 public sealed class NorthStarController : IS100Card

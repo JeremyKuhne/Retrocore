@@ -311,7 +311,7 @@ internal sealed partial class AltairDebugTarget
     /// <remarks>
     ///  <para>
     ///   North Star's software waits a second for the motors before it selects a drive, and those waits count as the
-    ///   first drive's.
+    ///   first drive's, when it has a disk.
     ///  </para>
     /// </remarks>
     internal IDevice? ActiveDisk

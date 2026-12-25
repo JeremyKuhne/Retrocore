@@ -1356,7 +1356,7 @@ conditional calls, `RST` and interrupts. The machine is configured by:
   three `.nsi` 5.25-inch ones for North Star's controller;
 - `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `.dsk` `disks` are given), or
   `northStar` for North Star's at `$E800` (the default when the first disk is an `.nsi`), which needs
-  its boot PROM's dump, `mds-a-boot.bin`, in `romDirectory`
+  its boot PROM's dump, `mds-a-boot.bin`, where the other PROMs' are looked for
   ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
 - `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings, and
   `printerLineFeeds`, `computer` for CP/M ([Printing](../docs/Altair8800.md#printing));

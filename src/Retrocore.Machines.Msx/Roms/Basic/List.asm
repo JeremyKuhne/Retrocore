@@ -63,7 +63,7 @@
     JP P,ExpandLine::NextCharacter      ; not a token
     LD A,[KeepText]
     RRA
-    JR C,KeepToken::KeepByte       ; inside quotes
+    JR C,KeepToken::KeepByte            ; inside quotes
     RRA
     RRA
     JR NC,CheckListFlags                ; not inside a remark
@@ -71,7 +71,7 @@
     CP TOKEN_APOSTROPHE
     PUSH HL
     PUSH BC
-    LD HL,KeepToken                ; a token inside a remark stays as it is
+    LD HL,KeepToken                     ; a token inside a remark stays as it is
     PUSH HL
     RET NZ                              ; to KeepToken
     DEC BC                              ; an apostrophe: look back for :REM
@@ -140,7 +140,7 @@
 ;; Copies a token inside DATA as it is; otherwise notes DATA and REM and expands it.
 .proc CheckListFlags
     RLA
-    JR C,KeepToken::KeepByte       ; inside DATA: copied as it is
+    JR C,KeepToken::KeepByte            ; inside DATA: copied as it is
     LD A,[HL]
     CP TOKEN_DATA
     CALL Z,SetDataFlag

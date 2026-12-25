@@ -70,7 +70,7 @@ is wrong or silent, the listing of the adapter's BIOS and the schematics decide:
 - The miscellaneous output register's page bit gives the even addresses when it is 1 (U29 and the inverting U53 on sheet
   4), which is what every mode of the BIOS uses.
 - A 1 in the color don't care register makes a compare look at that plane. The BIOS
-  reads characters back from the screen that way.
+  reads characters back that way in modes 0Dh to 10h.
 - Input status register 0's bit 7 is the interrupt line itself (sheets 3 and 9).
 - A frame has two lines more than the vertical total register says, where the manual has as many. That makes the 262
   lines and the 370 of IBM's displays.

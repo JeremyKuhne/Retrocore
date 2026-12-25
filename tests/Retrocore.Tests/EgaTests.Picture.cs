@@ -18,7 +18,7 @@ public partial class EgaTests
     private const uint BrightGreen = 0x00FF00;
 
     /// <summary>
-    ///  Every mode's picture has its size, inside the frame of its monitor.
+    ///  A mode's picture has its size, inside the frame of its monitor.
     /// </summary>
     /// <param name="mode">The mode.</param>
     /// <param name="monitor">The monitor.</param>
@@ -176,6 +176,32 @@ public partial class EgaTests
         }
 
         seen.Should().HaveCount(count == 0 ? 0 : 8);
+    }
+
+    /// <summary>
+    ///  The cursor's skew delays it by characters, and past the end of its row it doesn't show on the next.
+    /// </summary>
+    /// <param name="location">The cursor's character.</param>
+    /// <param name="shown">The character that shows it, or -1.</param>
+    [TestMethod]
+    [DataRow(81, 82)]
+    [DataRow(79, -1)]
+    public void CursorSkewStaysInItsRow(int location, int shown)
+    {
+        Ega video = Create("03*");
+        for (int i = 0; i < 240; i++) { SetText(video, i, ' ', 0x07); }
+        WriteIndexed(video, 0x3D4, 0x0A, 0);
+        WriteIndexed(video, 0x3D4, 0x0B, 0x20);
+        WriteIndexed(video, 0x3D4, 0x0F, (byte)location);
+        HashSet<int> seen = [];
+        for (int frame = 0; frame < 16; frame++)
+        {
+            uint[] pixels = Show(video);
+            seen.UnionWith(Enumerable.Range(0, 240).Where(cell =>
+                pixels[((65 + (cell / 80 * 14)) * video.Width) + 32 + (cell % 80 * 8)] != Black));
+        }
+
+        seen.Should().Equal(shown < 0 ? [] : [shown]);
     }
 
     /// <summary>

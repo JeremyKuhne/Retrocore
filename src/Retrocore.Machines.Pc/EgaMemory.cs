@@ -15,8 +15,8 @@ namespace Retrocore.Machines.Pc;
 ///  </para>
 ///  <para>
 ///   IBM's description says that a 1 in the color don't care register makes a compare ignore the plane. Its BIOS reads
-///   a character back from the screen with a compare, and has 0Fh there, or 5 or 0Ah where a byte is in two planes
-///   alone, so a 1 makes the plane count.
+///   a character back from the screen in modes 0Dh to 10h with a compare, and has 0Fh there, or 5 or 0Ah where a byte
+///   is in two planes alone, so a 1 makes the plane count.
 ///  </para>
 /// </remarks>
 public sealed class EgaMemory

@@ -21,7 +21,7 @@ namespace Retrocore.Machines.Pc;
 ///  <para>
 ///   The skew of the display enable signal is what lines the picture up with the time that its bytes take to come
 ///   through the adapter, so here it moves the picture as well. The horizontal retrace end register's bit 7, which
-///   makes a line's first address odd, and which the BIOS sets in its 64K graphics modes, isn't modeled.
+///   makes a line's first address odd, and which the BIOS sets in the 350-line graphics modes with 64K, isn't modeled.
 ///  </para>
 /// </remarks>
 public sealed class EgaCrtc
@@ -140,7 +140,9 @@ public sealed class EgaCrtc
     internal bool IsCursorAt(int cell)
     {
         int skew = (_registers[CursorEnd] >> 5) & 3;
-        return _isCursorLine && CounterAt(cell - skew) == ((_registers[0x0E] << 8) | _registers[0x0F]);
+        return _isCursorLine
+            && cell >= skew
+            && CounterAt(cell - skew) == ((_registers[0x0E] << 8) | _registers[0x0F]);
     }
 
     /// <summary>

@@ -18,7 +18,7 @@ public partial class EgaTests
     private const uint ColorText = 0xB8000;
 
     /// <summary>
-    ///  Each of the BIOS's modes has the frame that its monitor needs: 262 lines of 912 dots of the bus's clock, or 366
+    ///  The BIOS's modes have the frames that their monitors need: 262 lines of 912 dots of the bus's clock, or 366
     ///  of 744 or 370 of 882 of the adapter's own, or 370 of 784 of the bus's.
     /// </summary>
     /// <param name="name">The mode.</param>

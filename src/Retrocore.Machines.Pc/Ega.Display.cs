@@ -46,9 +46,8 @@ public sealed partial class Ega
     public int Height => _scanned.Height;
 
     /// <summary>
-    ///  Gets the processor's clocks in a frame of the monitor's text mode at 200 lines, 262 lines of 912 dots, or of
-    ///  the monochrome one, 370 of 882 of the faster clock. The 5154's 350 lines take 0.4% longer, and the 5151's
-    ///  graphics mode 1%.
+    ///  Gets the processor's clocks in a frame: 262 lines of 912 dots, or for the 5151 the 370 of 882 dots of the
+    ///  faster clock that its text has. Modes with other lines take up to 1.4% longer.
     /// </summary>
     public int CyclesPerFrame => Monitor == EgaMonitor.Monochrome
         ? (int)(882L * 370 * FastClocks / FastDots)

@@ -15,8 +15,8 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     private int _direction = 1;
 
-    // The state of a 32-bit xorshift generator, never 0.
-    private uint _noise = 0x1771_2793;
+    // The state of a weak sector's noise.
+    private uint _noise = SectorNoise.Seed;
 
     // The gap between an ID field and its data, and the bytes of a data field after the data (its CRC).
     private const int IdToDataBytes = 30;
@@ -373,7 +373,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         // Past the end of a field shorter than the command takes come its CRC and the gap; the gap's bytes stand for both.
         _buffer = new byte[Length(sector)];
         _buffer.AsSpan().Fill(_doubleDensity ? (byte)0x4E : (byte)0xFF);
-        ReadData(sector).AsSpan(0, Math.Min(_buffer.Length, sector.Data.Length)).CopyTo(_buffer);
+        SectorNoise.Read(sector, ref _noise).AsSpan(0, Math.Min(_buffer.Length, sector.Data.Length)).CopyTo(_buffer);
         _phase = Phase.Reading;
     }
 
@@ -407,29 +407,6 @@ public sealed partial class WesternDigitalFloppyDiskController
         }
 
         return offset < 0 || offset % spacing != 0 || offset / spacing >= sectors.Count ? null : sectors[(int)(offset / spacing)];
-    }
-
-    // A sector's data as it reads this time: any weakly recorded part of it, and its random bits, are noise.
-    private byte[] ReadData(FloppySector sector)
-    {
-        byte[] data = sector.Data.ToArray();
-        for (int index = sector.WeakOffset ?? data.Length; index < data.Length; index++) { data[index] = NextNoise(); }
-        ReadOnlySpan<byte> random = sector.RandomBits.Span;
-        for (int index = 0; index < random.Length; index++)
-        {
-            byte bits = random[index];
-            if (bits != 0) { data[index] = (byte)((data[index] & ~bits) | (NextNoise() & bits)); }
-        }
-
-        return data;
-    }
-
-    private byte NextNoise()
-    {
-        _noise ^= _noise << 13;
-        _noise ^= _noise >> 17;
-        _noise ^= _noise << 5;
-        return (byte)(_noise >> 24);
     }
 
     // The cycles until the byte after one of those read: as long as the image says that the sector's data took, or its

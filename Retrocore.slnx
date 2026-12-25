@@ -52,6 +52,7 @@
   <Project Path="src/Retrocore.Machines.Lisa/Retrocore.Machines.Lisa.csproj" />
   <Project Path="src/Retrocore.Machines.Macintosh/Retrocore.Machines.Macintosh.csproj" />
   <Project Path="src/Retrocore.Machines.Osi/Retrocore.Machines.Osi.csproj" />
+  <Project Path="src/Retrocore.Machines.Pc/Retrocore.Machines.Pc.csproj" />
   <Project Path="src/Retrocore.Machines.S100/Retrocore.Machines.S100.csproj" />
   <Project Path="src/Retrocore.Machines.Ti99/Retrocore.Machines.Ti99.csproj" />
   <Project Path="src/Retrocore.Machines.Trs80/Retrocore.Machines.Trs80.csproj" />

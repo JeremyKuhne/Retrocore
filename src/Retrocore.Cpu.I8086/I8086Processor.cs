@@ -15,8 +15,9 @@ namespace Retrocore.Cpu.I8086;
 ///   takes the time it takes on the chip, which depends on what the queue holds and what the bus is doing.
 ///  </para>
 ///  <para>
-///   The bus is called once for each bus cycle, in T3, with the byte or word it moves; its answer gives the wait
-///   states, and <see cref="I8086Signals.NotReady"/> holds the cycle for as long as it is set.
+///   The bus is called once for each bus cycle, with the byte or word it moves, in the first T3 or Tw that finds READY
+///   high. <see cref="I8086Signals.NotReady"/> holds the cycle for as long as it is set, and a bus that
+///   knows its wait states beforehand can give their number in its answer instead.
 ///  </para>
 ///  <para>
 ///   <see cref="I8086Signals.Hold"/> takes the bus once no bus cycle runs or is due, except within an instruction with a
@@ -121,6 +122,17 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     public bool IsHoldAcknowledged => _state.HoldAcknowledged;
 
     /// <summary>
+    ///  Gets whether the processor is waiting for its inputs: held by RESET, or halted with nothing there to wake it.
+    /// </summary>
+    public bool IsWaiting =>
+        (_state.SampledSignals & I8086Signals.Reset) != 0 || (IsHalted && !IsWaking);
+
+    /// <summary>
+    ///  Gets whether LOCK is asserted: in an instruction with the prefix, and between an interrupt's two acknowledges.
+    /// </summary>
+    public bool IsLocked => _state.LockLine;
+
+    /// <summary>
     ///  Gets or sets the registers at an instruction boundary. Setting CS or IP to another address empties the
     ///  instruction queue and fetches from there; setting the others leaves the queue alone. An interrupt that is
     ///  pending, or being taken, stays so.
@@ -209,6 +221,12 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     public I8086BusState BusState => _state.BusState;
 
     /// <summary>
+    ///  Gets whether the last clock was the bus cycle's last T3 or Tw, by whose end its data has moved.
+    /// </summary>
+    public bool IsLastDataClock =>
+        _state.IsLastDataClock && _state.BusState is (I8086BusState.T3 or I8086BusState.Wait);
+
+    /// <summary>
     ///  Gets what the bus cycle in progress is for, or <see cref="I8086BusCycle.None"/> when the bus is idle.
     /// </summary>
     public I8086BusCycle BusCycle => _state.BusState == I8086BusState.Idle ? I8086BusCycle.None : _state.Cycle;
@@ -219,7 +237,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     public uint BusAddress => _state.Address;
 
     /// <summary>
-    ///  Gets the data of the last bus cycle.
+    ///  Gets the data of the last bus cycle. A write drives its own from T2.
     /// </summary>
     public ushort BusData => _state.BusData;
 
@@ -416,10 +434,6 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.Held = true;
         _state.HoldDelay = 2;
     }
-
-    // Whether only a change of the inputs, or an interrupt already asked for, gets the processor going.
-    private bool IsWaiting =>
-        (_state.SampledSignals & I8086Signals.Reset) != 0 || (IsHalted && !IsWaking);
 
     // Starts at another address between instructions, with what decides the next interrupt as it was. When the chip had
     // already passed interrupts over for an instruction, the one at the new address takes its place.

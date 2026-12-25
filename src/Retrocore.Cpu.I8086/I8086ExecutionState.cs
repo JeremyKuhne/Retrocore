@@ -118,6 +118,11 @@ internal struct I8086ExecutionState
     internal byte WaitClocks;
 
     /// <summary>
+    ///  Whether the bus has been asked for the bus cycle's data.
+    /// </summary>
+    internal bool HasTransferred;
+
+    /// <summary>
     ///  Whether T4 follows this T3 or Tw.
     /// </summary>
     internal bool IsLastDataClock;

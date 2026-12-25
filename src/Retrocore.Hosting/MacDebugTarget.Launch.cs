@@ -330,12 +330,21 @@ internal sealed partial class MacDebugTarget
         }
     }
 
-    // Puts a DiskCopy or raw image in a drive, which saves back to its file. The image is read before the disk in it
+    // Puts a DiskCopy, raw or MOOF image in a drive, which saves back to its file. The image is read before the disk in it
     // comes out, so a file that cannot be read leaves that disk in.
     private static void InsertFloppy(MacFloppyDrive drive, string path)
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
+        if (RecordedDisk35.IsImage(bytes))
+        {
+            RecordedDisk35 recorded = RecordedDisk35.Load(bytes, writable: true);
+            RecordedDisk35Codec tracks = new(recorded.IsMoof);
+            drive.Insert(recorded, full, tracks.Format);
+            MediaActions.Register(recorded, full, tracks, bytes);
+            return;
+        }
+
         (IMedium disk, DiskCopyCodec codec) = DiskCopyCodec.LoadMacintosh(bytes, Path.GetExtension(full));
         drive.Mount(disk, full, codec.Format);
         MediaActions.Register(disk, full, codec, bytes);

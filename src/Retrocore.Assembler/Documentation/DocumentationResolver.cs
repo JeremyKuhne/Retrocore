@@ -251,6 +251,13 @@ public sealed partial class DocumentationResolver
             // another build's of the module; one only another build has it reaches only through that build's set.
             if (InBuild(found, ref otherBuild) is { } match)
             {
+                // Another module's macros aren't there to call without including their file, so one named after an
+                // instruction, such as an interpreter's LDA, doesn't take the instruction's place.
+                if (module is null && match.Topic?.Kind == DocumentationKind.Macro && _isInstruction(name))
+                {
+                    continue;
+                }
+
                 if (ReferenceEquals(set, Current)) { return match; }
                 matches.Add(match);
             }

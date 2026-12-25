@@ -14,7 +14,7 @@ namespace Retrocore.Machines.Macintosh;
 /// </summary>
 public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSource
 {
-    private static readonly string[] s_formats = ["dc42", "image", "img", "dsk"];
+    private static readonly string[] s_formats = ["dc42", "image", "img", "dsk", "moof"];
 
     private static readonly BlankMedium s_blank = new()
     {
@@ -98,12 +98,12 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     public DeviceInfo Info { get; }
 
     /// <summary>
-    ///  Gets the 400K or 800K disk in the drive, if any, as of the last write that ended.
+    ///  Gets the 400K or 800K disk of sectors in the drive, if any, as of the last write that ended.
     /// </summary>
     public DiskCopyImage? Disk => Drive.Medium as DiskCopyImage;
 
     /// <summary>
-    ///  Gets the 720K or 1.4 MB disk in the drive, if any, as of the last write that ended.
+    ///  Gets the 720K or 1.4 MB disk of sectors in the drive, if any, as of the last write that ended.
     /// </summary>
     public Disk35Disk? MfmDisk => Drive.Disk;
 
@@ -198,6 +198,30 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     }
 
     /// <summary>
+    ///  Inserts a disk of recorded tracks, from a MOOF or a WOZ image, in place of any in the drive.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="label">What the host calls it, such as its image's path.</param>
+    /// <param name="format">Its image format, such as <c>MOOF</c>.</param>
+    /// <exception cref="ArgumentException">
+    ///  The disk has two sides and the drive one head, or it is a 1.4 MB one and the drive is not.
+    /// </exception>
+    public void Insert(RecordedDisk35 disk, string label = "", string format = "")
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if ((disk.Sides != 1 && Drive.IsSingleSided) || (disk.IsMfm && !Drive.IsSuperDrive))
+        {
+            throw new ArgumentException(
+                $"{Info.Name} is {(Drive.IsSingleSided ? "a 400K" : "an 800K")} drive, and this is {(disk.IsMfm ? "a 1.4 MB" : "an 800K")} disk.",
+                nameof(disk));
+        }
+
+        _drives.Run();
+        Drive.Insert(disk);
+        Inserted(label, format);
+    }
+
+    /// <summary>
     ///  Takes the disk out, leaving any unsaved changes to the caller.
     /// </summary>
     /// <returns>The disk, or null for an empty drive.</returns>
@@ -241,6 +265,9 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
                 Insert(disk, label, format);
                 break;
             case Disk35Disk disk:
+                Insert(disk, label, format);
+                break;
+            case RecordedDisk35 disk:
                 Insert(disk, label, format);
                 break;
             default:

@@ -21,9 +21,10 @@ internal sealed partial class AtariDosDisk
     /// <summary>
     ///  Formats a disk with no files, which does not start the machine.
     /// </summary>
-    /// <param name="disk">The disk, all zeros: of 720 sectors, or of 1,040 for DOS 2.5.</param>
+    /// <param name="disk">The disk, all zeros: for Atari's DOS of 720 sectors, or of 1,040 for DOS 2.5.</param>
+    /// <param name="myDos">Whether it is MyDOS's, which has any size from 377 sectors to 65,535.</param>
     /// <returns>The disk.</returns>
-    internal static AtariDosDisk Format(AtariDisk disk)
+    internal static AtariDosDisk Format(AtariDisk disk, bool myDos = false)
     {
         // One sector at $0700 that says to the machine that it does not start: SEC and RTS.
         ReadOnlySpan<byte> boot = [0, 1, 0x00, 0x07, 0x07, 0x07, 0x38, 0x60];
@@ -31,12 +32,15 @@ internal sealed partial class AtariDosDisk
         boot.CopyTo(sector);
         disk.WriteSector(1, sector);
 
-        bool enhanced = disk.SectorCount >= SecondTableSector;
         byte[] table = new byte[disk.SectorSize];
-        table[0] = 2;
-        BinaryPrimitives.WriteUInt16LittleEndian(table.AsSpan(TotalField), (ushort)(enhanced ? EnhancedTotal : Dos2Total));
+        table[0] = (byte)(myDos ? KindOf(disk.SectorCount, disk.SectorSize) : 2);
+        int total = myDos
+            ? disk.SectorCount - BootSectors - DirectorySectors - TableSectorsOf(table[0], disk.SectorSize)
+            : disk.SectorCount >= SecondTableSector ? EnhancedTotal : Dos2Total;
+
+        BinaryPrimitives.WriteUInt16LittleEndian(table.AsSpan(TotalField), (ushort)total);
         disk.WriteSector(TableSector, table);
-        AtariDosDisk dos = new(disk);
+        AtariDosDisk dos = new(disk, myDos);
         for (int index = 1; index <= disk.SectorCount; index++)
         {
             if (dos.IsForFiles(index)) { dos.Set(index, free: true); }
@@ -89,11 +93,13 @@ internal sealed partial class AtariDosDisk
     /// <param name="locked">Whether to lock it.</param>
     /// <param name="contents">Its bytes.</param>
     /// <param name="there">The file it replaces, or null.</param>
+    /// <param name="parent">The directory that a new file goes in, or null for the disk's own.</param>
     /// <exception cref="IOException">The disk or its directory is full. The disk is then not one to keep.</exception>
-    internal void Write(byte[] name, bool locked, ReadOnlySpan<byte> contents, AtariDosFile? there)
+    internal void Write(byte[] name, bool locked, ReadOnlySpan<byte> contents, AtariDosFile? there, AtariDosFile? parent = null)
     {
         if (there is not null) { Free(there); }
-        int place = there?.Place ?? FreePlace();
+        int home = there?.Home ?? parent?.Start ?? FirstDirectorySector;
+        int place = there?.Place ?? FreePlace(home);
 
         // DOS gives an empty file a sector with nothing in it.
         int count = Math.Max(1, (contents.Length + DataSize - 1) / DataSize);
@@ -118,14 +124,14 @@ internal sealed partial class AtariDosDisk
             if (part.Length > DataSize) { part = part[..DataSize]; }
             part.CopyTo(data);
             int next = index + 1 < count ? chain[index + 1] : 0;
-            data[^LinkField] = (byte)((place << 2) | (next >> 8));
+            data[^LinkField] = (byte)(IsLarge ? next >> 8 : (place << 2) | (next >> 8));
             data[^(LinkField - 1)] = (byte)next;
             data[^CountField] = (byte)part.Length;
             _disk.WriteSector(chain[index], data);
             Set(chain[index], free: false);
         }
 
-        ChangeEntry(place, entry =>
+        ChangeEntry(home, place, entry =>
         {
             entry[0] = (byte)(FlagsFor(chain) | (locked ? AtariDosFile.Locked : 0));
             BinaryPrimitives.WriteUInt16LittleEndian(entry.AsSpan(1), (ushort)count);
@@ -134,7 +140,54 @@ internal sealed partial class AtariDosDisk
         });
 
         Save();
-        PointToSystem(there?.Name, Files.First(file => file.Place == place).Name);
+        PointToSystem(there?.Path, PathOf(home, place));
+    }
+
+    /// <summary>
+    ///  Makes an empty directory of MyDOS's, as it does: in the lowest eight sectors in a row that are free after the
+    ///  disk's own, or before it when there are none.
+    /// </summary>
+    /// <param name="name">Its name, as <see cref="EncodeName"/> gives it.</param>
+    /// <param name="parent">The directory it goes in, or null for the disk's own.</param>
+    /// <exception cref="IOException">The disk or the directory is full, or the directory is too deep.</exception>
+    internal void MakeDirectory(byte[] name, AtariDosFile? parent)
+    {
+        if (parent is not null && parent.Path.AsSpan().Count('/') + 1 >= MaximumDepth)
+        {
+            throw new IOException($"A directory is at most {MaximumDepth} deep here.");
+        }
+
+        int home = parent?.Start ?? FirstDirectorySector;
+        int place = FreePlace(home);
+        HashSet<int> others = Others(but: null);
+
+        // MyDOS does not use a DOS 2.5 disk's sectors past 719.
+        int last = IsEnhanced ? FirstHidden - 1 : LastSector;
+        int start = Enumerable.Range(FirstDirectorySector + DirectorySectors, Math.Max(0, last - FirstDirectorySector - (2 * DirectorySectors) + 2))
+            .Concat(Enumerable.Range(BootSectors + 1, FirstTableSector - BootSectors - DirectorySectors))
+            .FirstOrDefault(first => Enumerable.Range(first, DirectorySectors).All(sector => SaysFree(sector) && !others.Contains(sector)));
+
+        if (start == 0)
+        {
+            throw new IOException($"The disk has no {DirectorySectors} free sectors in a row, which a directory needs.");
+        }
+
+        byte[] empty = new byte[_disk.SectorSize];
+        for (int index = 0; index < DirectorySectors; index++)
+        {
+            _disk.WriteSector(start + index, empty);
+            Set(start + index, free: false);
+        }
+
+        ChangeEntry(home, place, entry =>
+        {
+            entry[0] = AtariDosFile.Directory;
+            BinaryPrimitives.WriteUInt16LittleEndian(entry.AsSpan(1), DirectorySectors);
+            BinaryPrimitives.WriteUInt16LittleEndian(entry.AsSpan(3), (ushort)start);
+            name.CopyTo(entry, EntrySize - NameLength);
+        });
+
+        Save();
     }
 
     /// <summary>
@@ -144,9 +197,9 @@ internal sealed partial class AtariDosDisk
     internal void Delete(AtariDosFile file)
     {
         Free(file);
-        ChangeEntry(file.Place, entry => entry[0] = AtariDosFile.Deleted);
+        ChangeEntry(file.Home, file.Place, entry => entry[0] = AtariDosFile.Deleted);
         Save();
-        PointToSystem(file.Name);
+        PointToSystem(file.Path);
     }
 
     /// <summary>
@@ -156,8 +209,8 @@ internal sealed partial class AtariDosDisk
     /// <param name="name">Its new name, as <see cref="EncodeName"/> gives it.</param>
     internal void Rename(AtariDosFile file, byte[] name)
     {
-        ChangeEntry(file.Place, entry => name.CopyTo(entry, EntrySize - NameLength));
-        PointToSystem(file.Name, Entries().First(entry => entry.Place == file.Place).Name);
+        ChangeEntry(file.Home, file.Place, entry => name.CopyTo(entry, EntrySize - NameLength));
+        PointToSystem(file.Path, PathOf(file.Home, file.Place));
     }
 
     /// <summary>
@@ -166,6 +219,7 @@ internal sealed partial class AtariDosDisk
     /// <param name="file">The file.</param>
     /// <param name="locked">Whether to lock it.</param>
     internal void SetLocked(AtariDosFile file, bool locked) => ChangeEntry(
+        file.Home,
         file.Place,
         entry => entry[0] = (byte)(locked ? entry[0] | AtariDosFile.Locked : entry[0] & ~AtariDosFile.Locked));
 
@@ -178,14 +232,14 @@ internal sealed partial class AtariDosDisk
     {
         IReadOnlyList<int> sectors = SectorsOf(file).Sectors;
         foreach (int sector in sectors) { Set(sector, free: false); }
-        ChangeEntry(file.Place, entry =>
+        ChangeEntry(file.Home, file.Place, entry =>
         {
             entry[0] = FlagsFor(sectors);
             name?.CopyTo(entry, EntrySize - NameLength);
         });
 
         Save();
-        PointToSystem(Files.First(each => each.Place == file.Place).Name);
+        PointToSystem(PathOf(file.Home, file.Place));
     }
 
     /// <summary>
@@ -238,7 +292,7 @@ internal sealed partial class AtariDosDisk
         if (!changed.Contains(SystemName) || !HasSystemBoot) { return; }
         byte[] boot = new byte[SmallSector];
         _disk.ReadSector(1, boot);
-        AtariDosFile? system = Files.FirstOrDefault(file => file.Name == SystemName);
+        AtariDosFile? system = Files.FirstOrDefault(file => file.Path == SystemName && !file.IsDirectory);
         boot[SystemField] = (byte)(system is null ? 0 : _disk.SectorSize == SmallSector ? 1 : 2);
         if (system is not null)
         {
@@ -252,19 +306,21 @@ internal sealed partial class AtariDosDisk
     // The flags of a file by its sectors: DOS 2.5 hides one from DOS 2.0 that has any that DOS 2.0 does not use.
     private byte FlagsFor(IReadOnlyList<int> sectors) => IsEnhanced && sectors.Any(sector => sector >= FirstHidden)
         ? (byte)(AtariDosFile.Dos2 | AtariDosFile.Open)
-        : (byte)(AtariDosFile.InUse | AtariDosFile.Dos2);
+        : (byte)(AtariDosFile.InUse | WrittenFlags);
 
-    // The first entry that is a deleted file's, or was never used.
-    private int FreePlace()
+    private string PathOf(int home, int place) => Entries().First(file => file.Home == home && file.Place == place).Path;
+
+    // The first entry of a directory that is a deleted file's, or was never used.
+    private int FreePlace(int home)
     {
         int next = 0;
-        foreach (AtariDosFile file in Entries())
+        foreach (AtariDosFile file in EntriesOf(home, ""))
         {
             if ((file.Flags & AtariDosFile.Deleted) != 0) { return file.Place; }
             next = file.Place + 1;
         }
 
-        return next < MaximumFiles ? next : throw new IOException($"The disk's directory is full: it has {MaximumFiles} files.");
+        return next < MaximumFiles ? next : throw new IOException($"The directory is full: it has {MaximumFiles} files.");
     }
 
     // Frees a file's sectors, but for any that another file has.
@@ -279,7 +335,7 @@ internal sealed partial class AtariDosDisk
 
     // The sectors that the files but one have.
     private HashSet<int> Others(AtariDosFile? but) =>
-        [.. Files.Where(file => file.Place != but?.Place).SelectMany(file => SectorsOf(file).Sectors)];
+        [.. Files.Where(file => file.Key != but?.Key).SelectMany(file => SectorsOf(file).Sectors)];
 
     private void Set(int sector, bool free)
     {
@@ -293,7 +349,11 @@ internal sealed partial class AtariDosDisk
     private void Save()
     {
         Count(_table, FreeField, 1, IsEnhanced ? FirstHidden : _disk.SectorCount + 1);
-        Store(TableSector, _table);
+        for (int index = 0; index < _tableSectors; index++)
+        {
+            Store(TableSector - index, _table.AsSpan(index * _tablePart, _tablePart));
+        }
+
         if (!IsEnhanced) { return; }
         byte[] second = SecondTable();
         _table.AsSpan(MapField + (FirstCopied / 8), CopiedLength).CopyTo(second);
@@ -305,7 +365,7 @@ internal sealed partial class AtariDosDisk
             (ushort)Enumerable.Range(first, end - first).Count(SaysFree));
     }
 
-    // Writes the first 128 bytes of a sector, and leaves any after them.
+    // Writes the bytes of a sector that a table has, and leaves any after them.
     private void Store(int sector, ReadOnlySpan<byte> table)
     {
         byte[] data = new byte[_disk.SectorSize];
@@ -314,9 +374,9 @@ internal sealed partial class AtariDosDisk
         _disk.WriteSector(sector, data);
     }
 
-    private void ChangeEntry(int place, Action<byte[]> change)
+    private void ChangeEntry(int home, int place, Action<byte[]> change)
     {
-        int sector = FirstDirectorySector + (place / EntriesPerSector);
+        int sector = home + (place / EntriesPerSector);
         byte[] data = new byte[_disk.SectorSize];
         _disk.ReadSector(sector, data);
         int offset = place % EntriesPerSector * EntrySize;

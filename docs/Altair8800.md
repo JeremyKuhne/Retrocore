@@ -261,9 +261,9 @@ Things to know:
 
 - **Type a line at a time.** BASIC reads the keyboard while it prints, to check for ^C, and drops what it reads
   there, as on a real Altair: keys typed while it is busy are lost.
-- **4K and 8K BASIC 3.2 with 64 KB.** Their memory test runs past `$FFFF` and overwrites BASIC, so answer the memory size,
-  or give it less RAM. SIMH avoids this only because its boot ROM sits at `$FF00`, and hangs the same way without
-  it.
+- **4K and 8K BASIC 3.2 with 64 KB.** Their memory test runs past `$FFFF` and overwrites BASIC, so answer the memory
+  size, or give it less RAM. SIMH avoids this only because its boot ROM sits at `$FF00`, and hangs the same way
+  without it.
 - **Tapes.** 8K BASIC's `CSAVE "P"` saves the program to the 88-ACR's tape, and `CLOAD "P"` reads it back. Record
   from the **Drives** view's cassette, or with `retro/media`. A recording is a changed tape
   ([Devices.md](Devices.md)): its TAP file is written blank as it starts, **Save** writes the recording there, an

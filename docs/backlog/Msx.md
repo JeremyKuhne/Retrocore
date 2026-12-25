@@ -63,7 +63,7 @@ by an instruction.
    R-Type's; `docs/Msx.md` has the table.
 4. **Disks.** Done: the SVI-707's interface with National's FS-CF351 ROM, Disk BASIC and MSX-DOS; `docs/Msx.md`. An
    SVI-707 ROM, or its CP/M ROM, would go in the same interface if a dump turns up.
-5. **MSX BASIC debugging.** Done: `docs/Msx.md`. The words have no hover help yet.
+5. **MSX BASIC debugging.** Done: `docs/Msx.md`, with help for every word.
 6. **The ROM as source.** Done: `Msx.asm`, with [its log](../conversions/Msx.md).
 7. **The MSX2**, the NMS 8250:
    1. The V9938 video chip. Done: `V9938`, from Yamaha's data book. Its light pen and mouse inputs, digitizing and

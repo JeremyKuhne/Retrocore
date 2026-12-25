@@ -1,4 +1,4 @@
-# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC, 4 = Altair 4K BASIC, 8 = Altair 8K BASIC, e = Altair Extended BASIC, k = Altair Disk Extended BASIC) | syntax | what it does.
+# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC, 4 = Altair 4K BASIC, 8 = Altair 8K BASIC, e = Altair Extended BASIC, k = Altair Disk Extended BASIC, x = MSX BASIC) | syntax | what it does.
 # Written for Retrocore from the interpreters' behavior; one line per word and dialect group.
 END|a2b8|END|Stops the program and returns to the prompt; CONT continues after it.
 FOR|a2b48|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
@@ -627,50 +627,50 @@ OSCLI|o|OSCLI string$|Passes a string to the operating system as a * command.
 
 # MBASIC, BASIC-80 5.21 for CP/M: % integers, ! single and # double precision, $ strings of up to 255 characters, names of up to 40 significant characters, true as -1, and reserved words set apart from names.
 END|m|END|Stops the program, closes all files and returns to Ok; CONT continues after it.
-FOR|mek|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
-NEXT|mek|NEXT [v [, v ...]]|Ends a FOR loop: adds the step and loops back while the variable has not passed the end.
-DATA|mek|DATA item [, item ...]|Holds constants for READ. Items are numbers or strings; quotes are needed only around commas, colons or leading spaces.
+FOR|mekx|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
+NEXT|mekx|NEXT [v [, v ...]]|Ends a FOR loop: adds the step and loops back while the variable has not passed the end.
+DATA|mekx|DATA item [, item ...]|Holds constants for READ. Items are numbers or strings; quotes are needed only around commas, colons or leading spaces.
 INPUT|m|INPUT [;] ["prompt";] v [, v ...] / INPUT #file, v [, v ...]|Reads values typed at the keyboard, asking again when they do not fit, or items from a sequential file. A comma after the prompt leaves out the question mark.
 DIM|m|DIM a(size [, size ...]) [, ...]|Makes arrays; each dimension runs from OPTION BASE (0 by default) to its size. An array used without DIM runs to 10.
-READ|mek|READ v [, v ...]|Takes the next items from DATA statements into variables.
-LET|mek|[LET] v = expression|Assigns a value; LET itself can be left out.
-GOTO|mek|GOTO line|Continues at a line. GO TO, with a space, is the same.
+READ|mekx|READ v [, v ...]|Takes the next items from DATA statements into variables.
+LET|mekx|[LET] v = expression|Assigns a value; LET itself can be left out.
+GOTO|mekx|GOTO line|Continues at a line. GO TO, with a space, is the same.
 RUN|m|RUN [line] / RUN "file" [, R]|Clears the variables and runs the program, from its first line or the line given; with a file, loads that program first, and R leaves files open.
-IF|mek|IF condition THEN statements [ELSE statements] / IF condition GOTO line [ELSE statements]|Runs what follows THEN or GOTO when the condition is not zero; otherwise what follows ELSE, or the next line. A line number alone jumps there.
+IF|mekx|IF condition THEN statements [ELSE statements] / IF condition GOTO line [ELSE statements]|Runs what follows THEN or GOTO when the condition is not zero; otherwise what follows ELSE, or the next line. A line number alone jumps there.
 RESTORE|m|RESTORE [line]|Makes READ start again at the program's first DATA item, or at the first on or after a line.
-GOSUB|mek|GOSUB line|Calls the subroutine at a line; RETURN comes back to the statement after the GOSUB.
+GOSUB|mekx|GOSUB line|Calls the subroutine at a line; RETURN comes back to the statement after the GOSUB.
 RETURN|mek|RETURN|Returns from a GOSUB to the statement after it.
-REM|mek|REM text|A remark: the rest of the line is ignored.
+REM|mekx|REM text|A remark: the rest of the line is ignored.
 STOP|m|STOP|Stops the program with Break in and its line, leaving files open; CONT continues after it.
 PRINT|m|PRINT [items] / PRINT #file, items / PRINT [#file,] USING "format"; items|Prints numbers and strings: a semicolon keeps the cursor where it is, a comma moves to the next 14-column zone, and no punctuation at the end starts a new line. ? is short for PRINT.
 CLEAR|m|CLEAR [, [top] [, stack]]|Closes files and clears every variable, array and string; a top sets the highest address BASIC uses, and a stack size the room for its stack.
-LIST|mek|LIST [first] [- [last]]|Lists the program, or the lines given; a period is the line last listed or edited.
+LIST|mekx|LIST [first] [- [last]]|Lists the program, or the lines given; a period is the line last listed or edited.
 NEW|m|NEW|Erases the program and its variables, and closes all files.
 ON|m|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...] / ON ERROR GOTO line|Jumps to, or calls, the nth line of the list, going on with the next statement when n is 0 or past the list. ON ERROR GOTO sends errors to a line, and ON ERROR GOTO 0 turns that off.
 NULL|m|NULL n|Sets how many null characters, 0-255, end each printed line, for slow terminals.
-WAIT|mek|WAIT port, mask [, flip]|Waits until the byte read from a port, exclusive-ored with flip and then anded with mask, is not zero.
-DEF|mek|DEF FNname [(parameter [, ...])] = expression / DEF USRn = address|Defines a one-line function, called as FNname(values), or where USRn's machine code is, n 0-9.
-POKE|mek|POKE address, value|Stores a byte in memory.
+WAIT|mekx|WAIT port, mask [, flip]|Waits until the byte read from a port, exclusive-ored with flip and then anded with mask, is not zero.
+DEF|mekx|DEF FNname [(parameter [, ...])] = expression / DEF USRn = address|Defines a one-line function, called as FNname(values), or where USRn's machine code is, n 0-9.
+POKE|mekx|POKE address, value|Stores a byte in memory.
 CONT|mek|CONT|Continues a program after STOP, END or Control-C, if it has not been changed.
 OUT|m|OUT port, value|Writes a byte to a Z80 port.
-LPRINT|mek|LPRINT [items] / LPRINT USING "format"; items|Prints to the printer, as PRINT does to the screen.
-LLIST|mek|LLIST [first] [- [last]]|Lists the program, or the lines given, on the printer.
+LPRINT|mekx|LPRINT [items] / LPRINT USING "format"; items|Prints to the printer, as PRINT does to the screen.
+LLIST|mekx|LLIST [first] [- [last]]|Lists the program, or the lines given, on the printer.
 WIDTH|m|WIDTH [LPRINT] n|Sets the width of a line on the terminal, or with LPRINT the printer, 15-255; 255 means lines never wrap.
-ELSE|mek|IF condition THEN statements ELSE statements|Gives what IF runs when its condition does not hold; a line number alone jumps there.
-TRON|mek|TRON|Prints each line number, in brackets, as it runs.
-TROFF|mek|TROFF|Turns TRON off.
-SWAP|mek|SWAP v1, v2|Exchanges the values of two variables, or array elements, of the same type.
-ERASE|mek|ERASE array [, array ...]|Removes arrays, freeing their memory so they can be dimensioned again.
+ELSE|mekx|IF condition THEN statements ELSE statements|Gives what IF runs when its condition does not hold; a line number alone jumps there.
+TRON|mekx|TRON|Prints each line number, in brackets, as it runs.
+TROFF|mekx|TROFF|Turns TRON off.
+SWAP|mekx|SWAP v1, v2|Exchanges the values of two variables, or array elements, of the same type.
+ERASE|mekx|ERASE array [, array ...]|Removes arrays, freeing their memory so they can be dimensioned again.
 EDIT|mek|EDIT line|Edits a line with the line editor's single-key commands; a period is the current line.
-ERROR|mek|ERROR code|Causes the error with that code, 1-255; a code BASIC does not use gives Unprintable error unless ON ERROR handles it.
-RESUME|mek|RESUME [0 / NEXT / line]|Ends an error handler: runs the failed statement again, the one after it, or a line.
-DELETE|mek|DELETE [first] [- last]|Deletes a line, or the lines from first to last.
+ERROR|mekx|ERROR code|Causes the error with that code, 1-255; a code BASIC does not use gives Unprintable error unless ON ERROR handles it.
+RESUME|mekx|RESUME [0 / NEXT / line]|Ends an error handler: runs the failed statement again, the one after it, or a line.
+DELETE|mekx|DELETE [first] [- last]|Deletes a line, or the lines from first to last.
 AUTO|mek|AUTO [start] [, increment]|Numbers lines as you type them, from 10 by 10 unless told otherwise, until Control-C. An asterisk marks a line that already exists.
-RENUM|mek|RENUM [new] [, old] [, increment]|Renumbers the lines from old on, beginning with new and counting by increment (10, the first line and 10 by default), and the references to them.
-DEFSTR|mek|DEFSTR letter [- letter] [, ...]|Makes variables starting with those letters strings, without a $.
-DEFINT|mek|DEFINT letter [- letter] [, ...]|Makes variables starting with those letters integers, without a %.
-DEFSNG|mek|DEFSNG letter [- letter] [, ...]|Makes variables starting with those letters single precision, without a !.
-DEFDBL|mek|DEFDBL letter [- letter] [, ...]|Makes variables starting with those letters double precision, without a #.
+RENUM|mekx|RENUM [new] [, old] [, increment]|Renumbers the lines from old on, beginning with new and counting by increment (10, the first line and 10 by default), and the references to them.
+DEFSTR|mekx|DEFSTR letter [- letter] [, ...]|Makes variables starting with those letters strings, without a $.
+DEFINT|mekx|DEFINT letter [- letter] [, ...]|Makes variables starting with those letters integers, without a %.
+DEFSNG|mekx|DEFSNG letter [- letter] [, ...]|Makes variables starting with those letters single precision, without a !.
+DEFDBL|mekx|DEFDBL letter [- letter] [, ...]|Makes variables starting with those letters double precision, without a #.
 LINE|m|LINE INPUT [;] ["prompt";] s$ / LINE INPUT #file, s$|Reads a whole line, commas and quotes included, from the keyboard or a sequential file into a string.
 WHILE|m|WHILE condition|Starts a loop that runs the statements up to WEND while the condition is not zero; it is tested before each pass.
 WEND|m|WEND|Ends a WHILE loop: goes back to its WHILE to test the condition again.
@@ -682,90 +682,90 @@ OPTION|m|OPTION BASE 0 / OPTION BASE 1|Makes arrays' subscripts start at 0 or 1;
 RANDOMIZE|m|RANDOMIZE [seed]|Seeds RND with a number from -32768 to 32767, asking for one when none is given.
 SYSTEM|m|SYSTEM|Closes all files and returns to CP/M.
 OPEN|m|OPEN "mode", [#]file, "name" [, length]|Opens a disk file as file n: for sequential input (I) or output (O), or random access (R) with records of length bytes (128 by default).
-FIELD|mk|FIELD [#]file, width AS s$ [, ...]|Divides a random file's buffer into string fields.
+FIELD|mkx|FIELD [#]file, width AS s$ [, ...]|Divides a random file's buffer into string fields.
 GET|mk|GET [#]file [, record]|Reads a record of a random file into its buffer, the next one when no number is given.
 PUT|mk|PUT [#]file [, record]|Writes a random file's buffer as a record, the next one when no number is given.
-CLOSE|mk|CLOSE [[#]file [, ...]]|Closes files, all when none are named.
+CLOSE|mkx|CLOSE [[#]file [, ...]]|Closes files, all when none are named.
 LOAD|m|LOAD "file" [, R]|Loads a program from disk, closing open files, and with R runs it with them left open.
 MERGE|m|MERGE "file"|Adds the lines of a program saved as text (with SAVE "file", A) to the one in memory.
 FILES|m|FILES ["name"]|Lists the files on the disk, or those a name with ? and * wildcards matches.
 NAME|m|NAME "old" AS "new"|Renames a disk file.
 KILL|m|KILL "file"|Deletes a disk file.
-LSET|m|LSET s$ = t$|Puts a string in a field, or any string variable, on the left, padded with spaces.
-RSET|m|RSET s$ = t$|Puts a string in a field, or any string variable, on the right, padded with spaces.
+LSET|mx|LSET s$ = t$|Puts a string in a field, or any string variable, on the left, padded with spaces.
+RSET|mx|RSET s$ = t$|Puts a string in a field, or any string variable, on the right, padded with spaces.
 SAVE|m|SAVE "file" [, A / , P]|Saves the program to disk: tokenized, as text with A, or protected, so it cannot be listed or edited, with P.
 RESET|m|RESET|Closes all files and resets CP/M's disks, after a disk is changed.
-TO|mek|FOR v = start TO end|Gives the end value of a FOR loop.
-THEN|mek|IF condition THEN statements / THEN line|Starts what IF runs when its condition holds; a line number alone jumps there.
+TO|mekx|FOR v = start TO end|Gives the end value of a FOR loop.
+THEN|mekx|IF condition THEN statements / THEN line|Starts what IF runs when its condition holds; a line number alone jumps there.
 TAB(|m|TAB(column)|In PRINT and LPRINT: moves to a column, 1 at the left.
-STEP|mek|FOR v = start TO end STEP increment|Gives a FOR loop's increment, which may be negative.
-USR|mek|USR[n](x)|Calls the machine code DEF USRn names, n 0-9, with x, and returns its result.
-FN|mek|FNname [(value [, ...])]|Calls a function DEF FN defined.
-SPC(|mek|SPC(count)|In PRINT and LPRINT: prints that many spaces.
-NOT|mek|NOT x|The bitwise complement of an integer, -32768 to 32767; NOT of true (-1) is false (0).
-ERL|mek|ERL|The line of the last error.
-ERR|me|ERR|The last error's code.
-STRING$|mek|STRING$(n, c)|A string of n copies of a character, given by its code or a string.
+STEP|mekx|FOR v = start TO end STEP increment|Gives a FOR loop's increment, which may be negative.
+USR|mekx|USR[n](x)|Calls the machine code DEF USRn names, n 0-9, with x, and returns its result.
+FN|mekx|FNname [(value [, ...])]|Calls a function DEF FN defined.
+SPC(|mekx|SPC(count)|In PRINT and LPRINT: prints that many spaces.
+NOT|mekx|NOT x|The bitwise complement of an integer, -32768 to 32767; NOT of true (-1) is false (0).
+ERL|mekx|ERL|The line of the last error.
+ERR|mex|ERR|The last error's code.
+STRING$|mekx|STRING$(n, c)|A string of n copies of a character, given by its code or a string.
 USING|m|PRINT USING "format"; items|Prints numbers and strings in a format: # digits, . and , in numbers, $$ and ** for money, ^^^^ for an exponent, !, & and \ \ for strings.
-INSTR|mek|INSTR([start,] s$, t$)|Where t$ first appears in s$, looking from position start (1 by default) on, or 0.
-'|mek|' text|A remark, like :REM: the rest of the line is ignored.
+INSTR|mekx|INSTR([start,] s$, t$)|Where t$ first appears in s$, looking from position start (1 by default) on, or 0.
+'|mekx|' text|A remark, like :REM: the rest of the line is ignored.
 VARPTR|m|VARPTR(v) / VARPTR(#file)|The address of a variable's value, or of a string's descriptor; with a file, the address of its file control block.
 INKEY$|m|INKEY$|The key being pressed, or an empty string; it does not wait or echo.
->|mek|a > b|Greater than: -1 when a is greater than b, else 0. Also part of >= and <>.
-=|mek|a = b|Assigns in LET; compares elsewhere.
-<|mek|a < b|Less than. Also part of <= and <>.
-+|mek|a + b|Adds numbers, or joins strings.
--|mek|a - b, -a|Subtracts, or negates.
-*|mek|a * b|Multiplies.
-/|mek|a / b|Divides.
-^|mek|a ^ b|Raises a to the power b.
-AND|mek|a AND b|The bitwise and of integers, -32768 to 32767; true is -1.
-OR|mek|a OR b|The bitwise or of integers, -32768 to 32767; true is -1.
-XOR|mek|a XOR b|The bitwise exclusive or of integers, -32768 to 32767.
-EQV|mek|a EQV b|Bitwise equivalence of integers: each bit is 1 where a's and b's are the same, NOT (a XOR b).
-IMP|mek|a IMP b|Bitwise implication of integers: each bit is 0 only where a's is 1 and b's is 0, (NOT a) OR b.
+>|mekx|a > b|Greater than: -1 when a is greater than b, else 0. Also part of >= and <>.
+=|mekx|a = b|Assigns in LET; compares elsewhere.
+<|mekx|a < b|Less than. Also part of <= and <>.
++|mekx|a + b|Adds numbers, or joins strings.
+-|mekx|a - b, -a|Subtracts, or negates.
+*|mekx|a * b|Multiplies.
+/|mekx|a / b|Divides.
+^|mekx|a ^ b|Raises a to the power b.
+AND|mekx|a AND b|The bitwise and of integers, -32768 to 32767; true is -1.
+OR|mekx|a OR b|The bitwise or of integers, -32768 to 32767; true is -1.
+XOR|mekx|a XOR b|The bitwise exclusive or of integers, -32768 to 32767.
+EQV|mekx|a EQV b|Bitwise equivalence of integers: each bit is 1 where a's and b's are the same, NOT (a XOR b).
+IMP|mekx|a IMP b|Bitwise implication of integers: each bit is 0 only where a's is 1 and b's is 0, (NOT a) OR b.
 MOD|m|a MOD b|The remainder of a divided by b, both rounded to integers, with the sign of a.
 \|m|a \ b|Integer division: a divided by b, both rounded to integers, the fraction dropped.
-LEFT$|mek|LEFT$(s$, n)|A string's first n characters.
-RIGHT$|mek|RIGHT$(s$, n)|A string's last n characters.
-MID$|mek|MID$(s$, start [, n])|Characters from a string, starting at position start (1 is the first). Assigning to MID$ replaces them.
-SGN|mek|SGN(x)|-1, 0 or 1 as x is negative, zero or positive.
+LEFT$|mekx|LEFT$(s$, n)|A string's first n characters.
+RIGHT$|mekx|RIGHT$(s$, n)|A string's last n characters.
+MID$|mekx|MID$(s$, start [, n])|Characters from a string, starting at position start (1 is the first). Assigning to MID$ replaces them.
+SGN|mekx|SGN(x)|-1, 0 or 1 as x is negative, zero or positive.
 INT|mek|INT(x)|The greatest whole number not greater than x.
-ABS|mek|ABS(x)|The absolute value of x.
-SQR|mek|SQR(x)|The square root of x.
+ABS|mekx|ABS(x)|The absolute value of x.
+SQR|mekx|SQR(x)|The square root of x.
 RND|m|RND[(x)]|A random number between 0 and 1: the next one, or with x 0 the last again, and with a negative x a new sequence.
-SIN|mek|SIN(x)|The sine of an angle in radians.
-LOG|mek|LOG(x)|The natural logarithm of x.
-EXP|mek|EXP(x)|e raised to the power x.
-COS|mek|COS(x)|The cosine of an angle in radians.
-TAN|mek|TAN(x)|The tangent of an angle in radians.
-ATN|mek|ATN(x)|The arctangent of x, in radians.
+SIN|mekx|SIN(x)|The sine of an angle in radians.
+LOG|mekx|LOG(x)|The natural logarithm of x.
+EXP|mekx|EXP(x)|e raised to the power x.
+COS|mekx|COS(x)|The cosine of an angle in radians.
+TAN|mekx|TAN(x)|The tangent of an angle in radians.
+ATN|mekx|ATN(x)|The arctangent of x, in radians.
 FRE|m|FRE(x)|The free memory in bytes; FRE of a string collects unused strings first.
 INP|m|INP(port)|Reads a byte from a Z80 port.
 POS|m|POS(x)|The cursor's column, 1 at the left; x is ignored.
-LEN|mek|LEN(s$)|The number of characters in a string.
-STR$|mek|STR$(x)|A number as a string, as PRINT would write it.
-VAL|mek|VAL(s$)|The number at the start of a string, or 0.
-ASC|mek|ASC(s$)|The code of a string's first character.
-CHR$|mek|CHR$(code)|A one-character string with that code.
-PEEK|mek|PEEK(address)|The byte in memory at an address.
-SPACE$|mek|SPACE$(n)|A string of n spaces.
+LEN|mekx|LEN(s$)|The number of characters in a string.
+STR$|mekx|STR$(x)|A number as a string, as PRINT would write it.
+VAL|mekx|VAL(s$)|The number at the start of a string, or 0.
+ASC|mekx|ASC(s$)|The code of a string's first character.
+CHR$|mekx|CHR$(code)|A one-character string with that code.
+PEEK|mekx|PEEK(address)|The byte in memory at an address.
+SPACE$|mekx|SPACE$(n)|A string of n spaces.
 OCT$|m|OCT$(n)|A number, rounded to an integer, in octal.
 HEX$|m|HEX$(n)|A number, rounded to an integer, in hexadecimal.
-LPOS|mek|LPOS(x)|The printer's column, as LPRINT has counted it; x is ignored.
+LPOS|mekx|LPOS(x)|The printer's column, as LPRINT has counted it; x is ignored.
 CINT|m|CINT(x)|x rounded to an integer, -32768 to 32767.
-CSNG|mek|CSNG(x)|x as single precision.
-CDBL|mek|CDBL(x)|x as double precision.
-FIX|mek|FIX(x)|x with its fraction dropped, toward zero.
-CVI|mk|CVI(s$)|The integer a two-character field holds.
-CVS|mk|CVS(s$)|The single-precision number a four-character field holds.
-CVD|mk|CVD(s$)|The double-precision number an eight-character field holds.
-EOF|mk|EOF(file)|-1 at the end of a sequential file being read, else 0.
+CSNG|mekx|CSNG(x)|x as single precision.
+CDBL|mekx|CDBL(x)|x as double precision.
+FIX|mekx|FIX(x)|x with its fraction dropped, toward zero.
+CVI|mkx|CVI(s$)|The integer a two-character field holds.
+CVS|mkx|CVS(s$)|The single-precision number a four-character field holds.
+CVD|mkx|CVD(s$)|The double-precision number an eight-character field holds.
+EOF|mkx|EOF(file)|-1 at the end of a sequential file being read, else 0.
 LOC|m|LOC(file)|The number of the last record read or written in a random file; for a sequential file, the 128-byte sectors read or written.
 LOF|m|LOF(file)|The length of a file in 128-byte records.
-MKI$|mk|MKI$(n)|An integer as a two-character field.
-MKS$|mk|MKS$(x)|A single-precision number as a four-character field.
-MKD$|mk|MKD$(x)|A double-precision number as an eight-character field.
+MKI$|mkx|MKI$(n)|An integer as a two-character field.
+MKS$|mkx|MKS$(x)|A single-precision number as a four-character field.
+MKD$|mkx|MKD$(x)|A double-precision number as an eight-character field.
 # Commodore PET BASIC 1 and 2: five-byte reals, % integers and $ strings, names read by their first two characters, true as -1, and files numbered 1-255 on devices: 0 the keyboard, 1 and 2 the cassettes, 3 the screen, 4 and up the IEEE-488 bus (a printer is usually 4, a disk drive 8).
 END|p7|END|Stops the program and returns to READY.; CONT continues after it.
 FOR|p7|FOR v = start TO end [STEP increment]|Starts a loop: sets v, a real variable, to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
@@ -1233,3 +1233,88 @@ LOC|k|LOC(file)|The record the next GET or PUT without a number takes; for a seq
 LOF|k|LOF(file)|The last record a random file has room for.
 LSET|k|LSET s$ = t$|Puts a string on the left of a field of a random file's buffer, padded with spaces. A string that is not a field's is an error.
 RSET|k|RSET s$ = t$|Puts a string on the right of a field of a random file's buffer, padded with spaces. A string that is not a field's is an error.
+END|x|END|Stops the program, closes all files and returns to Ok; CONT continues after it.
+INPUT|x|INPUT ["prompt";] v [, v ...] / INPUT #file, v [, v ...]|Reads values typed at the keyboard, asking again when they do not fit, or items from a file. INPUT$(n [, #file]) is a function: the next n characters typed, or read from a file.
+DIM|x|DIM a(size [, size ...]) [, ...]|Makes arrays; each dimension runs from 0 to its size. An array used without DIM runs to 10.
+RUN|x|RUN [line] / RUN "file" [, R]|Clears the variables and runs the program, from its first line or the line given; with a file, loads that program first, and R leaves files open.
+RESTORE|x|RESTORE [line]|Makes READ start again at the program's first DATA item, or at the first in the line given or after it; that line must exist.
+RETURN|x|RETURN [line]|Returns from a GOSUB to the statement after it, or to the line given.
+STOP|x|STOP / STOP ON / STOP OFF / STOP STOP|Stops the program with Break in and its line, leaving files open; CONT continues after it. STOP ON makes CTRL+STOP run the routine of ON STOP GOSUB, OFF ends that, and STOP STOP holds it until STOP ON.
+PRINT|x|PRINT [items] / PRINT #file, items / PRINT [#file,] USING "format"; items|Prints numbers and strings: a semicolon keeps the cursor where it is, a comma moves to the next 14-column zone, and no punctuation at the end starts a new line. ? is short for PRINT. Text gets onto a graphics screen through a file opened as "GRP:".
+CLEAR|x|CLEAR [string space [, top]]|Closes files and clears every variable, array and string; the first number sets the bytes kept for strings (200 at the start), and the second the first address BASIC leaves alone, for machine code.
+NEW|x|NEW|Erases the program and its variables, closes all files and turns TRON off.
+ON|x|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...] / ON ERROR GOTO line / ON event GOSUB line|Jumps to, or calls, the nth line of the list, going on with the next statement when n is 0 or past the list. ON ERROR GOTO sends errors to a line, and ON ERROR GOTO 0 turns that off. The events are KEY and STRIG, each with a list of lines, and STOP, SPRITE and INTERVAL=n, every n of the screen's interrupts; each is turned on by its own ON statement, such as KEY(1) ON.
+CONT|x|CONT|Continues a program after STOP, END or CTRL+STOP, if it has not been changed.
+CSAVE|x|CSAVE "name" [, speed]|Saves the program to cassette as it is in memory, at speed 1 (1200 baud) or 2 (2400 baud).
+CLOAD|x|CLOAD ["name"] / CLOAD? ["name"]|Loads a program that CSAVE saved, the first found when no name is given; CLOAD? compares it with the one in memory.
+OUT|x|OUT port, value|Writes a byte to a Z80 port.
+CLS|x|CLS|Clears the screen, a graphics screen to the background color.
+WIDTH|x|WIDTH n|Sets how many characters a line of the text screen has: up to 40 on SCREEN 0 (80 on an MSX2) and up to 32 on SCREEN 1.
+AUTO|x|AUTO [start] [, increment]|Numbers lines as you type them, from 10 by 10 unless told otherwise, until CTRL+STOP. An asterisk marks a line that already exists.
+LINE|x|LINE [(x1, y1)] - (x2, y2) [, color] [, B / , BF] / LINE INPUT ["prompt";] s$ / LINE INPUT #file, s$|Draws a line, a box with B, or a filled box with BF; without a first point it starts at the last one drawn, and STEP before a point counts from that. LINE INPUT reads a whole line, commas and quotes included, from the keyboard or a file into a string.
+OPEN|x|OPEN "name" [FOR INPUT / OUTPUT / APPEND] AS [#]file [LEN=length]|Opens a file: for reading, writing or adding at the end, or without FOR as a disk file for random access, with records of length bytes (256 by default). The name can be a device: CAS: (cassette), CRT: (text screen), GRP: (graphics screen) or LPT: (printer).
+GET|x|GET [#]file [, record]|Reads a record of a random file into its buffer, the next one when no number is given. On an MSX2, GET DATE s$ and GET TIME s$ read the clock, or with , A its alarm.
+PUT|x|PUT [#]file [, record] / PUT SPRITE plane [, (x, y)] [, color] [, pattern]|Writes a random file's buffer as a record, the next one when no number is given. PUT SPRITE shows a sprite, on one of the planes 0-31, with a pattern that SPRITE$ set; lower planes are in front.
+LOAD|x|LOAD "file" [, R]|Loads a program from disk, or one that SAVE saved to cassette, closing open files; R runs it with them left open.
+MERGE|x|MERGE "file"|Adds the lines of a program saved as text (with SAVE "file", A, or to cassette with SAVE) to the one in memory.
+FILES|x|FILES ["name"]|Lists the files on the disk, or those a name with ? and * wildcards matches. Disk BASIC only.
+SAVE|x|SAVE "file" [, A]|Saves the program to disk, tokenized, or as text with A; to cassette, always as text.
+LFILES|x|LFILES ["name"]|Prints on the printer what FILES shows on the screen. Disk BASIC only.
+CIRCLE|x|CIRCLE (x, y), radius [, color] [, start] [, end] [, aspect]|Draws a circle, or an arc from the start angle to the end one, in radians, counterclockwise from the right; a negative angle also draws a line to the center. The aspect, height over width, makes an ellipse.
+COLOR|x|COLOR [text] [, background] [, border]|Sets the colors, 0-15: at once on a text screen, and on a graphics screen for what is drawn next. On an MSX2, COLOR=(n, red, green, blue) sets a color of the palette, each part 0-7, COLOR=NEW puts the palette back, COLOR=RESTORE takes it from video memory, and COLOR SPRITE(n)= and COLOR SPRITE$(n)= color a sprite, whole or line by line.
+DRAW|x|DRAW s$|Draws lines on a graphics screen as a string says: U D L R up, down, left and right, E F G H the diagonals, M x,y to a point (+ or - counts from here), B before one moves without drawing, N comes back after it, A turns by 90 degrees, C sets the color, S the scale in quarters, and X runs another string.
+PAINT|x|PAINT (x, y) [, color] [, border]|Fills an area, from a point out to a border of the color given. On SCREEN 2 and 4 the border must be in the paint's own color.
+BEEP|x|BEEP|Sounds a short beep.
+PLAY|x|PLAY s$ [, s$ [, s$]] / PLAY(voice)|Plays up to three strings as music, one per voice, while the program goes on: A to G notes (# or + sharp, - flat), O octave, L length, R rest, T tempo, V volume, N a note by its number, S and M the envelope's shape and period, and X another string. As a function, -1 while a voice (1-3, or 0 for any) is playing, else 0.
+PSET|x|PSET (x, y) [, color]|Sets a point, to the text color when none is given. On an MSX2 a logical operation, such as XOR, can follow the color on SCREEN 5 to 8.
+PRESET|x|PRESET (x, y) [, color]|Sets a point to the background color, or to the one given.
+SOUND|x|SOUND register, value|Writes to a register of the sound chip, 0-13: 0-5 the pitches, 6 the noise, 7 what each voice mixes, 8-10 the volumes, and 11-13 the envelope.
+SCREEN|x|SCREEN [mode] [, sprites] [, click] [, speed] [, printer] [, interlace]|Sets the screen: 0 text, 1 text of 32 columns with colors, 2 graphics of 256 by 192, 3 blocks of 4 by 4, and on an MSX2 4 to 8. Sprites are 8 by 8 (0, or 1 magnified) or 16 by 16 (2, or 3 magnified); click turns the keys' sound on (1) or off (0), speed is the cassette's (1 or 2), printer is 0 for one with MSX's characters, and interlace is an MSX2's.
+VPOKE|x|VPOKE address, value|Stores a byte in video memory. On SCREEN 5 to 8 of an MSX2 the address counts from the start of the active page.
+SPRITE|x|SPRITE$(n) = s$ / SPRITE ON / SPRITE OFF / SPRITE STOP|SPRITE$ is a sprite's pattern: 8 bytes, one per row, or 32 for a sprite of 16 by 16, the left half first. SPRITE ON makes two sprites that touch run the routine of ON SPRITE GOSUB, OFF ends that, and STOP holds it until SPRITE ON.
+VDP|x|VDP(n)|What was last written to the video chip's register n, 0-7, or its status for 8; assigning to it writes to the register. An MSX2's registers 8 to 23 are 9 to 24, and its other statuses -1 to -9.
+BASE|x|BASE(n)|Where a table of the video chip starts; assigning to it moves the table. For each screen mode, n is 5 times the mode plus 0 for names, 1 colors, 2 patterns, 3 sprite positions or 4 sprite patterns.
+CALL|x|CALL name [(arguments)] / _name [(arguments)]|Runs a statement that a cartridge or a disk interface adds, such as CALL FORMAT, which formats a disk, or CALL SYSTEM, which goes to MSX-DOS.
+TIME|x|TIME|A count, 0-65535, that goes up at each of the screen's interrupts, 50 or 60 a second; assigning to it sets the count.
+KEY|x|KEY n, s$ / KEY LIST / KEY ON / KEY OFF / KEY(n) ON / KEY(n) OFF / KEY(n) STOP|Sets what function key 1-10 types, lists the keys, or shows or hides them on the bottom line. KEY(n) ON makes a key run its routine of ON KEY GOSUB, OFF ends that, and STOP holds it until KEY(n) ON.
+MAX|x|MAXFILES = n|Sets how many files can be open at once, 0-15 (1 at the start), clearing the variables.
+MOTOR|x|MOTOR [ON / OFF]|Turns the cassette's motor on or off, or without either to the other of the two.
+BLOAD|x|BLOAD "file" [, R] [, offset]|Loads memory that BSAVE saved, adding the offset to its address, and with R calls the program in it. In Disk BASIC, S in place of R loads video memory.
+BSAVE|x|BSAVE "file", start, end [, run]|Saves memory from start to end, with the address to run it at, which is start unless given. In Disk BASIC, S in place of that address saves video memory.
+DSKO$|x|DSKO$ drive, sector|Writes the 512 bytes that the address at &HF351 points to on a disk's sector: drive 0 is the current one, 1 is A:. Disk BASIC only.
+SET|x|SET ADJUST(x, y) / SET BEEP tone, volume / SET DATE s$ / SET TIME s$ / SET PAGE shown, active / SET SCREEN / SET PROMPT s$ / SET TITLE s$ / SET PASSWORD s$ / SET VIDEO ...|On an MSX2: moves the picture, picks the beep, sets the clock or its alarm (with , A), picks the pages of SCREEN 5 to 8, keeps SCREEN's settings for the next start, or sets the prompt, the start's title or a password. On other machines an Illegal function call.
+NAME|x|NAME "old" AS "new"|Renames a disk file. Disk BASIC only.
+KILL|x|KILL "file"|Deletes a disk file. Disk BASIC only.
+IPL|x|IPL|A word kept for later use: an Illegal function call.
+COPY|x|COPY "file" [TO "file"] / COPY (x1, y1) - (x2, y2) [, page] TO (x3, y3) [, page [, operation]]|Copies a disk file, in Disk BASIC. On SCREEN 5 to 8 of an MSX2 it copies a part of the screen, and either place can also be an array or a file.
+CMD|x|CMD|A word kept for programs that add a statement of their own: an Illegal function call without one.
+LOCATE|x|LOCATE [column] [, row] [, cursor]|Moves the text cursor, from 0, 0 at the top left, and shows it while the program runs (1) or hides it (0).
+TAB(|x|TAB(column)|In PRINT and LPRINT: moves to a column, 0 at the left; does nothing when the cursor is there or past it.
+USING|x|PRINT USING "format"; items|Prints numbers and strings in a format: # digits, . and , in numbers, + and - for signs, $$ and ** for money, ^^^^ for an exponent, ! for a string's first character, \ \ for as many as the backslashes and the spaces between, and & for all.
+VARPTR|x|VARPTR(v) / VARPTR(#file)|The address of a variable's value, or of a string's descriptor; with a file, the address of its control block.
+CSRLIN|x|CSRLIN|The cursor's row, 0 at the top.
+ATTR$|x|ATTR$|A word kept for later use: an Illegal function call.
+DSKI$|x|DSKI$(drive, sector)|Reads a disk's sector into the 512 bytes that the address at &HF351 points to, and gives an empty string: drive 0 is the current one, 1 is A:. Disk BASIC only.
+OFF|x|KEY OFF / MOTOR OFF / SPRITE OFF ...|Turns off what the word before it names.
+INKEY$|x|INKEY$|The next key typed, or an empty string when there is none; it does not wait or echo.
+POINT|x|POINT(x, y)|The color of a point on a graphics screen, or -1 for one that is off it.
+MOD|x|a MOD b|The remainder of a divided by b, both with their fractions dropped, with the sign of a.
+\|x|a \ b|Integer division: a divided by b, both with their fractions dropped, and the result's fraction dropped too.
+INT|x|INT(x) / INTERVAL ON / INTERVAL OFF / INTERVAL STOP|The greatest whole number not greater than x. INTERVAL ON starts the calls of ON INTERVAL=n GOSUB, OFF ends them, and STOP holds one until INTERVAL ON.
+RND|x|RND(x)|A random number from 0 to below 1: with a positive x the next one, with 0 the last again, and with a negative x the first of a sequence of its own. Each RUN gives the same numbers; RND(-TIME) once at the start changes them.
+FRE|x|FRE(x)|The free memory in bytes; FRE of a string, such as FRE(""), gives the free string space.
+INP|x|INP(port)|Reads a byte from a Z80 port.
+POS|x|POS(x)|The cursor's column, 0 at the left; x is ignored.
+VPEEK|x|VPEEK(address)|The byte in video memory at an address. On SCREEN 5 to 8 of an MSX2 the address counts from the start of the active page.
+OCT$|x|OCT$(n)|A number, its fraction dropped, in octal.
+HEX$|x|HEX$(n)|A number, its fraction dropped, in hexadecimal.
+BIN$|x|BIN$(n)|A number, its fraction dropped, in binary.
+CINT|x|CINT(x)|x as an integer, -32768 to 32767, with its fraction dropped, not rounded.
+STICK|x|STICK(n)|The direction of the cursor keys (0) or joystick 1 or 2: 0 for none, 1 up, and clockwise from there to 8, up and left.
+STRIG|x|STRIG(n) / STRIG(n) ON / STRIG(n) OFF / STRIG(n) STOP|-1 while the space bar (0) or a joystick's trigger is pressed, else 0: 1 and 3 are joystick 1's triggers, 2 and 4 joystick 2's. STRIG(n) ON makes it run its routine of ON STRIG GOSUB, OFF ends that, and STOP holds it until STRIG(n) ON.
+PDL|x|PDL(n)|The place of a paddle, 0-255: odd numbers up to 11 are on joystick port 1, even ones up to 12 on port 2.
+PAD|x|PAD(n)|A touch pad on joystick port 1: 0 whether it is touched (-1) or not, 1 its x, 2 its y, 3 whether its switch is pressed; 4-7 are the same on port 2. An MSX2 has more, for a light pen, mice and trackballs.
+DSKF|x|DSKF(drive)|A disk's free space in clusters; drive 0 is the current one, 1 is A:. Disk BASIC only.
+FPOS|x|FPOS(file)|A place in a disk file, of no use in Disk BASIC 1, which reports Internal error.
+LOC|x|LOC(file)|The number of the last record read or written in a random disk file.
+LOF|x|LOF(file)|The length of a disk file in bytes.

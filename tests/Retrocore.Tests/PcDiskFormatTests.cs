@@ -69,6 +69,11 @@ public class PcDiskFormatTests
         (disk.Cylinders, disk.Sides).Should().Be((80, 1));
         PcDiskFormat.Encode(disk).Bytes.Should().Equal(image);
 
+        // A boot sector copied from a larger disk isn't believed, and doesn't make the image one when it is saved.
+        byte[] smaller = Image(40, 2, 8);
+        Describe(smaller, 720, 9, 2);
+        PcDiskFormat.Encode(PcDiskFormat.Read(smaller)).Bytes.Should().Equal(smaller);
+
         PcDiskFormat.IsImage(new byte[200 * 1024]).Should().BeFalse();
         Action read = () => PcDiskFormat.Read(new byte[200 * 1024]);
         read.Should().Throw<InvalidDataException>();
@@ -223,6 +228,15 @@ public class PcDiskFormatTests
         (back.Format, back.Extension).Should().Be(("PC", "img"));
         back.Image.Bytes.Should().Equal(image);
         ImageConverter.Convert(dmk, ".dmk", MediaRecognizer.Read(dmk, ".dmk")[0], ".ima").Image.Bytes.Should().Equal(image);
+
+        // A track more than an IBM PC's is lost, and the rest is still written as one.
+        FloppyDisk longer = PcDiskFormat.Read(image);
+        longer.Add(40, 0, new(40, 0, 1, new byte[SectorSize], doubleDensity: true));
+        dmk = DmkFormat.Write(longer);
+        ConvertedImage cut = ImageConverter.Convert(dmk, ".dmk", MediaRecognizer.Read(dmk, ".dmk")[0], "img");
+        cut.Format.Should().Be("PC");
+        cut.Image.Bytes.Should().Equal(image);
+        cut.Image.Losses.Should().ContainSingle();
 
         byte[] kaypro = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "cpm-kaypro4"), ".dmk");
         ImageConverter.Convert(kaypro, ".dmk", MediaRecognizer.Read(kaypro, ".dmk")[0], "img").Format.Should().Be("IMG");

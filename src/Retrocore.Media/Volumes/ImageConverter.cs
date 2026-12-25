@@ -595,7 +595,7 @@ public static class ImageConverter
         if (sectors.Any(sector => sector.DoubleDensity && sector.Data.Length == 512))
         {
             // A Kaypro's image has the extension too, whose sectors have other numbers.
-            targets.Add(PcDiskFormat.Fits(disk)
+            targets.Add(PcDiskFormat.HasTracks(disk)
                 ? new(PcDiskFormat.Name, "img", () => Encode(PcDiskFormat.Name))
                 : new("IMG", "img", () => Encode("IMG")));
 

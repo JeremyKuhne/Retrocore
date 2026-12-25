@@ -98,18 +98,20 @@ public static class PcDiskFormat
     internal static bool IsPcExtension(string kind) => kind is "IMG" or "IMA";
 
     /// <summary>
-    ///  Gets whether a disk has the tracks of one of an IBM PC's, 8, 9, 15 or 18 sectors of 512 bytes, numbered from 1,
-    ///  on 40 or 80 tracks, or those that its boot sector says.
+    ///  Gets whether a disk's tracks are an IBM PC's more than a Kaypro's: 512-byte sectors from 1 to 8 or more, and none
+    ///  numbered 0.
     /// </summary>
     /// <param name="disk">The disk.</param>
-    /// <returns>Whether it does.</returns>
-    internal static bool Fits(FloppyDisk disk)
+    /// <returns>Whether they are.</returns>
+    internal static bool HasTracks(FloppyDisk disk)
     {
-        // A Kaypro's sectors are 0 to 9.
         bool isFromZero = disk.Tracks().Any(track => track.Sectors.Any(
             sector => sector.Sector == 0 && sector.Data.Length == StGeometry.SectorSize));
 
-        return !isFromZero && StGeometry.Of(disk) == GeometryFor(disk);
+        bool isFull = disk.Tracks().Any(track => Enumerable.Range(1, StGeometry.FewestSectors).All(
+            number => track.Sectors.Any(sector => sector.Sector == number && sector.Data.Length == StGeometry.SectorSize)));
+
+        return isFull && !isFromZero;
     }
 
     /// <summary>
@@ -123,10 +125,12 @@ public static class PcDiskFormat
         (image.Length >= StGeometry.SectorSize && image[0] is 0xEB or 0xE9 && image[510] == 0x55 && image[511] == 0xAA)
             || PcDiskShape.OfTables(image) is not null;
 
-    // The disk that holds another's tracks. The boot sector's own shape is used when it holds them.
+    // The disk that holds another's tracks: one that FORMAT makes, if they are its, or else the boot sector's own shape
+    // when that holds them.
     private static StGeometry GeometryFor(FloppyDisk disk)
     {
         StGeometry own = StGeometry.Of(disk);
+        if (PcDiskShape.All.Any(shape => shape.Disk == own)) { return own; }
         FloppySector? boot = disk.Track(0, 0).FirstOrDefault(sector => sector.Sector == 1);
         if (boot is not null && StGeometry.InBootSector(boot.Data) is { } said && said.Holds(own)) { return said; }
 

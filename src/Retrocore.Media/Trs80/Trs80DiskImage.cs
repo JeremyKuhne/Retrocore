@@ -156,12 +156,12 @@ public static class Trs80DiskImage
         };
 
     /// <summary>
-    ///  Reads an IBM PC's disk image: IMD or DMK by its extension, IMD by its signature, and the disk's sectors
-    ///  (<see cref="PcDiskFormat"/>) otherwise, as an <c>.img</c> file is.
+    ///  Reads an IBM PC's disk image: IMD or DMK by its extension, IMD or Teledisk by its signature, and the disk's
+    ///  sectors (<see cref="PcDiskFormat"/>) otherwise, as an <c>.img</c> file is.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <param name="extension">The file's extension, such as <c>.img</c>.</param>
-    /// <returns>The disk and its format's name, <c>PC</c>, <c>IMD</c> or <c>DMK</c>.</returns>
+    /// <returns>The disk and its format's name, <c>PC</c>, <c>IMD</c>, <c>TD0</c> or <c>DMK</c>.</returns>
     /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
     public static (FloppyDisk Disk, string Format) ReadPc(ReadOnlySpan<byte> image, string? extension) =>
         (extension ?? "").ToLowerInvariant() switch
@@ -169,6 +169,7 @@ public static class Trs80DiskImage
             ".imd" => (ImdFormat.Read(image), "IMD"),
             ".dmk" => (DmkFormat.Read(image), "DMK"),
             _ when ImdFormat.IsImd(image) => (ImdFormat.Read(image), "IMD"),
+            _ when TelediskFormat.IsTeledisk(image) && !PcDiskFormat.IsImage(image) => (TelediskFormat.Read(image), "TD0"),
             _ => (PcDiskFormat.Read(image), PcDiskFormat.Name)
         };
 

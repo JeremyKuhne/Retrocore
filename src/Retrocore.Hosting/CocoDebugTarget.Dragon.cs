@@ -31,7 +31,7 @@ internal sealed partial class CocoDebugTarget
     ///   <c>dragon-roms/extract</c>, or the folder named as the model's set in one of them, or the SDK's build, by
     ///   <see cref="LaunchRoms"/>' rule. The DOS of the disk controller that <c>disks</c> or <c>diskController</c> fits is
     ///   <c>dosRom</c>'s, or the dump of the one <c>dragonDos</c> names, from the same folders whatever <c>roms</c> says.
-    ///   Without its dump DragonDOS is built from its source; SuperDOS has none.
+    ///   Without its dump the DOS is built from its source.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -105,7 +105,7 @@ internal sealed partial class CocoDebugTarget
         }
     }
 
-    // The DOS a launch names: its dump, or DragonDOS's build. A dump that is the wrong size or cannot be read refuses the
+    // The DOS a launch names: its dump, or its build. A dump that is the wrong size or cannot be read refuses the
     // launch from a folder it names, and is passed over in the cache's, as a Color Computer's cartridges' are.
     private static byte[] DragonDos(JsonObject args, bool superDos)
     {
@@ -119,15 +119,8 @@ internal sealed partial class CocoDebugTarget
             "the Dragon's ROM dumps");
 
         if (dump is not null) { return dump; }
-        if (superDos)
-        {
-            throw new MissingRomsException(
-                $"The Dragon's SuperDOS has no SDK build: set romDirectory or {DragonRomVariable} to the folder of MAME's sdtandy_fdc "
-                    + $"set, put it in the cache's {DragonRomFolder}, or name a ROM with dosRom.");
-        }
-
         string sdk = CocoSdkModules.SdkDirectory(args.FullPath("sdkRoms"));
-        return CocoSdkModules.AssembleDragonDos(Path.Join(sdk, "Dragon", "DragonDos.asm")).Sections[0].Bytes.ToArray();
+        return CocoSdkModules.AssembleDragonDos(Path.Join(sdk, "Dragon", "DragonDos.asm"), superDos).Sections[0].Bytes.ToArray();
 
         byte[]? Dump(string folder)
         {
@@ -143,8 +136,8 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <summary>
-    ///  Says why a Dragon's launch would find no ROM: the dumps it asks for, or SuperDOS's. Another fault, such as one of
-    ///  the wrong size, is still an exception.
+    ///  Says why a Dragon's launch would find no ROM: the dumps it asks for. Another fault, such as one of the wrong size,
+    ///  is still an exception.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
@@ -202,7 +195,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     // A Dragon's BASIC debugs against DragonBasic.asm, its 64K mode's against that source's other build, wherever the
-    // memory map has its copy in RAM, and DragonDOS 1.0 against DragonDos.asm.
+    // memory map has its copy in RAM, and DragonDOS 1.0 and SuperDOS E7T against DragonDos.asm.
     private void AddDragonModules(DebugInfo debug, string sdk)
     {
         string source = Path.Join(sdk, "Dragon", "DragonBasic.asm");
@@ -218,9 +211,9 @@ internal sealed partial class CocoDebugTarget
 
         // Another DOS may be in the controller, as dosRom fits.
         source = Path.Join(sdk, "Dragon", "DragonDos.asm");
-        if (_machine.Bus.DiskController is DragonDiskController controller && File.Exists(source))
+        if (_machine.Bus.DiskController is { } controller && File.Exists(source))
         {
-            AssemblyResult dos = CocoSdkModules.AssembleDragonDos(source);
+            AssemblyResult dos = CocoSdkModules.AssembleDragonDos(source, superDos: controller is not DragonDiskController);
             if (dos.Sections[0].Bytes.Span.SequenceEqual(controller.Rom.Bytes))
             {
                 debug.Add(new SourceMapModule(dos, CocoMemoryArea.Cartridge));

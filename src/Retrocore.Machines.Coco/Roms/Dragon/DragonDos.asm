@@ -20,9 +20,19 @@
 ;; labels are our own, but for those of Disk Extended Color BASIC's routines that do the same, such as <DSKCON>. The
 ;; comments are our own.
 ;;
-;; Maintained by hand. DragonRomSourceTests check that it assembles byte-identically to the ROM.
+;; <SUPERDOS> 1 builds SuperDOS E7T instead, which is DragonDOS 1.0 for Tandy's disk controller, as on the Dragon 64
+;; that Tano made. Its commands, files and disks are the same. It halts the processor for each byte of a sector as Disk
+;; Extended Color BASIC does, corrects many of DragonDOS's mistakes, takes drive 0 for drive 1, and pauses DIR when the
+;; screen is full.
+;;
+;; Maintained by hand. DragonRomSourceTests check that it assembles byte-identically to the ROMs.
 
 .cpu M6809
+
+.ifndef SUPERDOS
+SUPERDOS = 0                        ;; 0 for DragonDOS 1.0, 1 for SuperDOS E7T
+.endif
+
 .include <ascii.inc>
 
 ; DragonDOS runs on every Dragon alike, so which one BASIC's equates are for does not matter.
@@ -38,11 +48,16 @@ SPANISH = 0
 
 ; What the controller is told to do.
 FDC_SEEK = $10                      ;; move the head to the track in the data register
-FDC_READ = $88                      ;; read a sector
-FDC_WRITE = $A8                     ;; write a sector
 FDC_ADDRESS = $C0                   ;; read the next sector's address
 FDC_STOP = $D0                      ;; stop
 FDC_FORMAT = $F4                    ;; write a track
+.if SUPERDOS
+FDC_READ = $80                      ;; read a sector
+FDC_WRITE = $A0                     ;; write a sector
+.else
+FDC_READ = $88                      ;; read a sector
+FDC_WRITE = $A8                     ;; write a sector
+.endif
 
 ; <BACKUP>'s 16 bytes on the stack: seven for the source disk, seven for the destination, and two more.
 BAKDRV = 0                          ;; a disk's drive
@@ -83,8 +98,13 @@ DOSVEC:
     .dbyt WRTFIL
     .dbyt FRECNT
     .dbyt DELFIL
-    .dbyt PROTEC
-    .dbyt RENAME
+.if SUPERDOS
+    .dbyt SETPRT
+    .dbyt RENFIL
+.else
+    .dbyt PROTEC                    ; a mistake for SETPRT: this runs the PROTECT command
+    .dbyt RENAME                    ; and for RENFIL
+.endif
     .dbyt GETDIR
     .dbyt GETSEC
     .dbyt DIRSYN
@@ -116,8 +136,12 @@ DKINIT_COPY:
     JSR MOVEXU
     BRA DKINIT_COPY
 DKINIT_COPIED:
+.if SUPERDOS
+    CLR DRGRAM                      ; no drive, and the motors off
+.else
     LDB #%00100000                  ; let INTRQ raise NMI
     STB DRGRAM
+.endif
     COM VERFLG                      ; VERIFY ON
     LDX #DOSUSR
     STX USRADR
@@ -138,16 +162,21 @@ DKINIT_HOOK:
     STU ,X++
     DECA
     BNE DKINIT_HOOK
+.if SUPERDOS = 0
     LDX #'E'<<8|'I'                 ; is there a second ROM?
     CMPX ROMEXT
     LBEQ ROMEXT+2
+.endif
     LDX #DOSWRM
     STX RSTVEC
+.if SUPERDOS = 0
     LDA #$55
     STA RSTFLG
+.endif
     ANDCC #$AF                      ; let interrupts in
     LDX #SIGNON-1
     JSR STROUT1
+.if SUPERDOS = 0
     INC DCDRV                       ; drive 1
     LDX #$8000                      ; about three quarters of a second, to read the sign-on
 DKINIT_WAIT:
@@ -156,10 +185,16 @@ DKINIT_WAIT_MORE:
     MUL
     LEAX -1,X
     BNE DKINIT_WAIT_MORE
+.endif
     JSR RESTOR
+.if SUPERDOS = 0
     JSR CLRSCN
+.endif
     LDX #DOSSGN-1
     JSR STROUT1
+.if SUPERDOS
+    JSR RSTSET                      ; now RESET comes to <DOSWRM>
+.endif
     JMP OKPRMT
 
 ;; Puts the disks back to their state at power on: stops the controller, and forgets the drives' directories, the
@@ -167,11 +202,18 @@ DKINIT_WAIT_MORE:
 DOSRST:
     LDA #FDC_STOP
     STA FDCREG
+.if SUPERDOS
+    LDX #DRVVAL+1
+    LDD ZERO
+    STD ,X
+    STD 2,X
+.else
     LDX #DRVVAL                     ; a mistake for +1: drive 4's stays, and USR9's address loses its low byte
     CLR ,X
     CLR 1,X
     CLR 2,X
     CLR 3,X
+.endif
     LDX #DRVTAB+DRVOPN
     CLR ,X
     CLR DRVLEN,X
@@ -195,6 +237,28 @@ DOSRST_BUFFER:
     DECB
     BNE DOSRST_BUFFER
     RTS
+.if SUPERDOS
+
+    .byte "* "                      ; not used
+
+;; Keeps the motors on, and waits about half a second for them to come up to speed if they were off.
+;;
+;; In:   A = the field sync interrupts to keep them on for
+;; Out:  MOTCNT = A
+SPIN_UP:
+    LDB MOTCNT
+    STA MOTCNT
+    TSTB
+    BNE SPIN_UP_RETURN
+    LDX #$D800                      ; 442,368 cycles
+SPIN_UP_WAIT:
+    LEAX -1,X
+    BNE SPIN_UP_WAIT
+SPIN_UP_RETURN:
+    RTS
+
+    .byte "          "              ; not used
+.endif
 
 ;; Reads the address of the next sector to pass the head, six bytes. Nothing here uses it.
 RDADDR:
@@ -237,7 +301,11 @@ DSKTRY_AGAIN:
     BCS DSKTRY_ERROR
     LDB 1,S
     STB DCOPC
+.if SUPERDOS
+    BSR DSKCON
+.else
     JSR DSKCON
+.endif
     BCC DSKTRY_DONE
 DSKTRY_ERROR:
     CMPB #DERR_WP
@@ -326,8 +394,27 @@ DSKCON_REFUSE:
     ORCC #$01
     ROL ,S                          ; return with the carry set
     STB DCSTA
+.if SUPERDOS
+    JMP DSKCON_DONE
+.else
     LBRA DSKCON_DONE
+.endif
 DSKCON_START:
+.if SUPERDOS
+    LDX #PIA0+1                     ; keep the PIAs' controls, and turn their interrupts off
+DSKCON_PIA:
+    LDA ,X
+    PSHS A
+    ANDA #$FC
+    STA ,X++
+    LDA ,X
+    PSHS A
+    ANDA #$FC
+    STA ,X
+    LEAX PIA1-PIA0-2,X              ; the other PIA's
+    CMPX #PIA1+3
+    BCS DSKCON_PIA
+.else
     LDX #PIA0+1                     ; keep the PIAs' controls, and turn their interrupts off
     LDB #$34
     LDU #SAVPIA
@@ -337,9 +424,24 @@ DSKCON_START:
     NOP
     LDB #$37                        ; but let CART, the controller's DRQ, raise FIRQ
     STB PIA1+3
+.endif
     LDA #$03                        ; the tries
     PSHS A
     LDA DSEC
+.if SUPERDOS
+    LDB DRGRAM
+    CMPA #SIDSEC
+    BLS DSKCON_SIDE1
+    SUBA #SIDSEC                    ; the second side's
+    ORB #%01000000
+    BRA DSKCON_SIDE
+DSKCON_SIDE1:
+    ANDB #%10111111
+DSKCON_SIDE:
+    STB DRGRAM
+    STB DSKREG
+    NOP
+.else
     CMPA #SIDSEC
     BLS DSKCON_SECTOR
     SUBA #SIDSEC                    ; the second side's
@@ -347,15 +449,27 @@ DSKCON_START:
     ORB SIDSEL
     STB SIDSEL
 DSKCON_SECTOR:
+.endif
     STA FDCREG+2
+.if SUPERDOS
+    STA SECWNT
+.endif
 DSKCON_TRY:
     LDY ZERO                        ; the longest wait
     LDX DCBPT
     LDB DCOPC
     LSLB
+.if SUPERDOS
+    LDU #DSKOPS
+    LDA SECWNT
+    CMPA FDCREG+2                   ; did the controller take the sector's number?
+    BNE DSKCON_SIDE1                ; no: again, but B is no longer the latch's value, a mistake
+.endif
     LDA #FDCDP
     TFR A,DP
+.if SUPERDOS = 0
     LDU #DSKOPS
+.endif
     JSR [B,U]
     STA DCSTA
     BCC DSKCON_STATUS
@@ -404,19 +518,35 @@ DSKCON_TRIED:
     ROL 4,S
 DSKCON_TRACK:
     STA ,X
+.if SUPERDOS
+    LDX #PIA1+3                     ; put the PIAs' controls back
+DSKCON_RESTORE:
+    PULS A
+    STA ,X
+    PULS A
+    STA ,--X
+    LEAX -(PIA1-PIA0-2),X
+    CMPX #PIA0+1
+    BHI DSKCON_RESTORE
+.else
     LDU #RSTPIA
 DSKCON_RESTORE:
     EXG U,PC
     LDU #RSTPIA_PIA                 ; PIA 0's
     EXG U,PC
     BRN DSKCON_RESTORE              ; never branches
+.endif
     CLR SIDSEL
 DSKCON_DONE:
     CLRB
     PULS CC,A,DP,X,Y,U
+.if SUPERDOS
+    BCC DSKCON_RETURN
+.else
     BCS DSKERR
 DSKCON_RETURN:
     RTS
+.endif
 
 ;; Turns <DCSTA> into an error's code: the highest of the controller's bits that <STAMSK> left picks one, from ?WP ERROR
 ;; for bit 6 to ?LD ERROR for bit 2. Bit 7, not ready, which only the mask of a checked write leaves, gives ?? ERROR.
@@ -459,6 +589,9 @@ DSKERR_UNKNOWN:
     LDB #DERR_UK
 DSKERR_RETURN:
     ORCC #$01
+.if SUPERDOS
+DSKCON_RETURN:
+.endif
     RTS
 
 ;; Selects <DCDRV>, turns the motors on, and tells the controller which track the drive's head is on.
@@ -468,7 +601,12 @@ SELDRV:
     LDA #FDC_STOP
     STA FDCREG
     LDA DCDRV
+.if SUPERDOS
+    BMI SELDRV_BAD
+    BEQ SELDRV_ZERO                 ; drive 0 is drive 1
+.else
     BEQ SELDRV_BAD
+.endif
     DECA
     CMPA #$03
     BLS SELDRV_LATCH
@@ -477,11 +615,25 @@ SELDRV_BAD:
 ;; Returns: the hooks DragonDOS does not use point here.
 DOSRTS:
     RTS
+.if SUPERDOS
+SELDRV_ZERO:
+    INC DCDRV
+.endif
 SELDRV_LATCH:
+.if SUPERDOS
+    LEAX DRVBIT,PCR
+    LDA A,X
+    ORA #%00101000                  ; double density, with INTRQ to NMI, and the motors on
+.else
     ORA #%00100100                  ; the motors on, and INTRQ to NMI
+.endif
     PSHS A
     LDA DRGRAM
+.if SUPERDOS
+    ANDA #%11111000
+.else
     ANDA #$FC
+.endif
     ORA ,S+
     STA DSKREG
     STA DRGRAM
@@ -490,7 +642,11 @@ SELDRV_LATCH:
     LDA A,X
     STA FDCREG+1
     LDA #$D2                        ; 210 fields: 4.2 seconds, or 3.5 on a Tano
+.if SUPERDOS
+    JSR SPIN_UP
+.else
     STA MOTCNT
+.endif
     CLRB
     RTS
 
@@ -529,6 +685,77 @@ SEEK_OP_WAIT:
     BNE SEEK_OP_WAIT
     BRA DSKOP_TIMEOUT
 
+.if SUPERDOS
+;; Reads a sector's address. See: <RESTOR_OP>
+RDADDR_OP:
+    LDB #FDC_ADDRESS
+    .byte $8C                       ; CMPX #: skips the LDB below
+
+;; Reads a sector. See: <RESTOR_OP>
+REDSCT_OP:
+    LDB #FDC_READ
+    ORB SIDSEL
+    LDA #$3F                        ; every bit but not ready and write protected
+    STA STAMSK
+    BSR HALTED
+    STB FDCREG&$FF
+    LDB #$02
+REDSCT_OP_WAIT:
+    BITB FDCREG&$FF                 ; the first byte?
+    BNE REDSCT_OP_BYTE
+    LEAY -1,Y
+    BNE REDSCT_OP_WAIT              ; no answer goes on below, a mistake, and waits for good
+REDSCT_OP_BYTE:
+    LDB FDCREG+3&$FF
+    STB ,X+
+    STA DSKREG&$FF                  ; halts the processor until the next byte, or <DOSNMI>
+    BRA REDSCT_OP_BYTE
+
+;; Reads a sector without keeping it, but for its first two bytes, which go in <FP0EXP> for <BOOT>. See:
+;; <RESTOR_OP>
+CHKSCT_OP:
+    LDX #FP0EXP
+    LDA #$3F
+    STA STAMSK
+    BSR HALTED
+    LDB #FDC_READ
+    ORB SIDSEL
+    STB FDCREG&$FF
+CHKSCT_OP_WAIT:
+    LDB #$02
+    BITB FDCREG&$FF
+    BNE CHKSCT_OP_READ
+    LEAY -1,Y
+    BNE CHKSCT_OP_WAIT
+;; Stops an operation the controller has not ended. See: <RESTOR_OP>
+DSKOP_TIMEOUT:
+    LDA #FDC_STOP
+    STA FDCREG&$FF
+    CLRA
+    TFR A,DP
+    LDA #$FE
+    ORCC #$01
+    RTS
+CHKSCT_OP_READ:
+    LDB FDCREG+3&$FF
+    STB ,X+
+    STA DSKREG&$FF
+    LDB FDCREG+3&$FF
+    STB ,X
+    STA DSKREG&$FF
+CHKSCT_OP_BYTE:
+    LDB FDCREG+3&$FF
+    STA DSKREG&$FF
+    BRA CHKSCT_OP_BYTE
+
+;; Gives the value for <DSKREG> that halts the processor until the controller has or wants a byte.
+;;
+;; Out:  A = <DRGRAM> with bit 7 set
+HALTED:
+    LDA DRGRAM
+    ORA #%10000000
+    RTS
+.else
 ;; Reads a sector's address. See: <RESTOR_OP>
 RDADDR_OP:
     LDA #FDC_ADDRESS
@@ -601,6 +828,7 @@ CHKSCT_OP_BYTE:
     LDA FDCREG+3&$FF
     TST PIA1+2&$FF
     BRA CHKSCT_OP_BYTE
+.endif
 
 ;; Writes a sector. See: <RESTOR_OP>
 WRTSCT_OP:
@@ -613,6 +841,24 @@ WRTCHK_OP:
 WRTSCT_OP_GO:
     STA STAMSK
     BSR PRECMP
+.if SUPERDOS
+    BSR HALTED
+    LDB #FDC_WRITE
+    ORB SIDSEL
+    STB FDCREG&$FF
+    LDB #$02
+WRTSCT_OP_WAIT:
+    BITB FDCREG&$FF                 ; is the first byte wanted?
+    BNE WRTSCT_OP_BYTE
+    LEAY -1,Y
+    BNE WRTSCT_OP_WAIT
+    BRA DSKOP_TIMEOUT
+WRTSCT_OP_BYTE:
+    LDB ,X+
+    STB FDCREG+3&$FF
+    STA DSKREG&$FF                  ; halts the processor until the next, or <DOSNMI>
+    BRA WRTSCT_OP_BYTE
+.else
     LDA #FDC_WRITE
     ORA SIDSEL
     STA FDCREG&$FF
@@ -630,6 +876,7 @@ WRTSCT_OP_WRITE:
     STA FDCREG+3&$FF
     LDA PIA1+2&$FF                  ; ends the request
     BRA WRTSCT_OP_BYTE
+.endif
 
 ;; Writes a track. The buffer has groups of three bytes: a count, a byte to write that many times, 0 for 256, and a
 ;; byte to write once. See: <RESTOR_OP>
@@ -637,6 +884,22 @@ WRTTRK_OP:
     LDA #$47
     STA STAMSK
     BSR PRECMP
+.if SUPERDOS
+    BSR HALTED
+    LDB #FDC_FORMAT
+    ORB SIDSEL
+    STB FDCREG&$FF
+    STA DSKREG&$FF
+WRTTRK_OP_GROUP:
+    LDD ,X++
+WRTTRK_OP_BYTE:
+    STB FDCREG+3&$FF                ; bit 7 of the latch still halts the processor until the next is wanted
+    DECA
+    BNE WRTTRK_OP_BYTE
+    LDB ,X+
+    STB FDCREG+3&$FF
+    BRA WRTTRK_OP_GROUP
+.else
     LDA #FDC_FORMAT
     ORA SIDSEL
     STA FDCREG&$FF
@@ -653,6 +916,7 @@ WRTTRK_OP_BYTE:
     STA FDCREG+3&$FF
     CMPA PIA1+2&$FF
     BRA WRTTRK_OP_GROUP
+.endif
 
 ;; Sets write precompensation past track 16.
 PRECMP:
@@ -666,7 +930,11 @@ PRECMP_OFF:
     LDA DRGRAM
     ANDA #$EF
 PRECMP_SET:
+.if SUPERDOS
+    STA DSKREG
+.else
     STA DSKREG&$FF
+.endif
     RTS
 
 ;; Runs DSKINIT [drive[,sides[,tracks]]]: formats a disk, 1 side and 40 tracks unless told, reads each sector back,
@@ -709,7 +977,11 @@ DSKINI_GO:
     LDX #SECBUF
     STX DCBPT
     JSR RESTOR
+.if SUPERDOS
+    BNE DSKINI_ERROR
+.else
     LBNE DSKINI_ERROR
+.endif
     LDA #$01
     STA DSEC
     JSR CHKSCT
@@ -820,6 +1092,14 @@ MAKMAP_DISK:
     STA SECBUF+MAPTRK+3
     LDA BUFPOS
     STA SECBUF+MAPTRK
+.if SUPERDOS
+    TST RECFLG
+    BNE DSKINI_COMPLEMENT
+    CMPA #80
+    BNE DSKINI_COMPLEMENT
+    ASLB                            ; one side of 80 tracks has the sectors of two sides of 40
+DSKINI_COMPLEMENT:
+.endif
     COMA
     STA SECBUF+MAPTRK+2
     LDX DCBPT
@@ -1045,7 +1325,11 @@ BAKXFR:
     STB SAVERR
     LDA 1,S
     CMPA #$02
+.if SUPERDOS
+    BRA BAKXFR_ERROR                ; so what follows is not used
+.else
     BNE BAKXFR_ERROR
+.endif
     PULS A,B,X
     JSR BAKFLS
 BAKXFR_ERROR:
@@ -1149,7 +1433,14 @@ GETDRV_DONE:
 GETDRV:
     JSR GETBYT
     TSTB
+.if SUPERDOS
+    BMI DNERR_DOS
+    BNE GETDRV_CHECK
+    INCB                            ; drive 0 is drive 1
+GETDRV_CHECK:
+.else
     BEQ DNERR_DOS
+.endif
     CMPB #$04
     BLS GETDRV_DONE
 ;; Raises ?DN ERROR.
@@ -1161,7 +1452,8 @@ DNERR_DOS:
 PRERR:
     LDB #DERR_PR
 ;; Handles every error, DragonDOS's own and BASIC's, which come by the <RVEC17> hook: notes its code and line, and
-;; goes to ERROR GOTO's line when there is one and a program is running, or prints it.
+;; goes to ERROR GOTO's line when there is one and a program is running, or prints it. SuperDOS goes to the line without
+;; starting a new one on the screen, and with the cassette's motor and the sound as they are.
 ;;
 ;; In:   B = the error's code
 DOSERR:
@@ -1170,16 +1462,25 @@ DOSERR:
     STX ERRLIN
     JSR RSTSTK
     CLR DSKBSY
+.if SUPERDOS = 0
     JSR MOTORSTOP
     JSR SNDOFF
+.endif
     CLR DEVNUM
+.if SUPERDOS = 0
     JSR PRNTCR
+.endif
     TST ERRFLG
     BPL DOSERR_SHOW
     LDX CURLIN
     LEAX 1,X
     BNE DOSERR_GOTO
 DOSERR_SHOW:
+.if SUPERDOS
+    JSR PRNTCR
+    JSR MOTORSTOP
+    JSR SNDOFF
+.endif
     JSR OUTQST
     LDX #ERRTAB
     LDB ERRCOD
@@ -1219,10 +1520,17 @@ DOSNMI:
     TSTA
 DOSNMI_RETURN:
     RTS
+.if SUPERDOS
+DOSIRQ:
+    CLRA
+    TFR A,DP
+.endif
 
 ;; The field sync interrupt: turns the motors off once <MOTCNT> runs out, after writing the buffers that changed,
 ;; then goes on to BASIC's handler.
+.if SUPERDOS = 0
 DOSIRQ:
+.endif
     TST DSKBSY
     BNE DOSIRQ_BASIC
     LDA MOTCNT
@@ -1233,9 +1541,16 @@ DOSIRQ:
     BSR DIRSYN
     BNE DOSIRQ_ERROR
     LDA DRGRAM
-    ANDA #$FB                       ; the motors
-    STA DSKREG
+.if SUPERDOS
+    ANDA #$F0
     STA DRGRAM
+.else
+    ANDA #$FB                       ; the motors
+.endif
+    STA DSKREG
+.if SUPERDOS = 0
+    STA DRGRAM
+.endif
 DOSIRQ_BASIC:
     JMP XIRQSV
 DOSIRQ_ERROR:
@@ -1294,7 +1609,11 @@ DIRSYN_SECTOR:
     LDB #DIRTRK
     STB DCTRK
     JSR REDSCT
+.if SUPERDOS
+    BNE DIRSYN_EXIT
+.else
     BNE DOSNMI_RETURN
+.endif
     INC DCBPT
     LDB 2,U
     CMPB #$04
@@ -1313,8 +1632,14 @@ DIRSYN_NEXT_DRIVE:
     BLS DIRSYN_DRIVE
     LDA 1,U
     STA DCDRV
-    LEAS 8,U
+.if SUPERDOS
     CLRB
+DIRSYN_EXIT:
+.endif
+    LEAS 8,U
+.if SUPERDOS = 0
+    CLRB
+.endif
     RTS
 
 ;; Writes the sectors <DIRSYN> has read to track 16.
@@ -1328,7 +1653,11 @@ DIRSYN_WRITE_ONE:
     STA DSEC
     JSR WRTCHK
     BEQ DIRSYN_WRITE_NEXT
+.if SUPERDOS
+    LEAS 8,U
+.else
     LEAS 2,S
+.endif
     RTS
 DIRSYN_WRITE_NEXT:
     DEC 2,U
@@ -1346,7 +1675,11 @@ DOSFRQ:
 ;; Reads a file's name and finds the file. See: <PRSNAM>, <OPNFIL>
 OPNNAM:
     BSR PRSNAM
+.if SUPERDOS
+    BNE PRSNAM_RETURN
+.else
     BNE DIRSYN_RETURN
+.endif
     JMP OPNFIL
 
 ;; Reads a file's name, [drive:]name[.extension] or name[.extension][:drive], into <NAMBUF>.
@@ -1356,7 +1689,7 @@ OPNNAM:
 ;;
 ;; In:   X = the name, B = its length, Y = the extension to use if there is none
 ;; Out:  B = 0 and zero set, or ?FS ERROR's code
-;; Errors: ?DN ERROR for a drive but 1 to 4
+;; Errors: ?DN ERROR for a drive but 1 to 4; SuperDOS gives ?LS ERROR's code instead
 PRSNAM:
     LDA DEFDRV
     STA NAMDRV
@@ -1375,6 +1708,10 @@ PRSNAM_CLEAR:
     STA NAMEXT
     CMPB #$0E                       ; 1:NAME5678.EXT
     BHI PRSNAM_FS
+.if SUPERDOS
+    TSTB
+    BEQ PRSNAM_FS                   ; no name
+.endif
     CMPB #$03
     BCS PRSNAM_CHAR
     SUBB #$02
@@ -1393,9 +1730,21 @@ PRSNAM_FIRST:
     LDA ,X++
 PRSNAM_DRIVE:
     SUBA #'0'
+.if SUPERDOS
+    BLS PRSNAM_DN
+.else
     LBLS DNERR_DOS
+.endif
     CMPA #$04
+.if SUPERDOS
+    BLS PRSNAM_DRIVE_GOOD
+PRSNAM_DN:
+    LDB #ERR_LS                     ; a mistake for <ERR_DN>, 40: this is 28
+    RTS
+PRSNAM_DRIVE_GOOD:
+.else
     LBHI DNERR_DOS
+.endif
     STA NAMDRV
     SUBB #$02
 PRSNAM_CHAR:
@@ -1413,6 +1762,9 @@ PRSNAM_DOT:
     BEQ PRSNAM_EXTENSION
 PRSNAM_FS:
     LDB #DERR_FS
+.if SUPERDOS
+PRSNAM_RETURN:
+.endif
     RTS
 PRSNAM_EXTENSION:
     INC SCNCNT
@@ -1484,7 +1836,11 @@ OPNFIL_OPEN_CHAR:
     BNE OPNFIL_OPEN_OTHER
     DECB
     BNE OPNFIL_OPEN_CHAR
+.if SUPERDOS
+    JMP OPNFIL_DONE
+.else
     LBRA OPNFIL_DONE
+.endif
 OPNFIL_OPEN_OTHER:
     LDD NAMBUF
 OPNFIL_OPEN_NEXT:
@@ -1711,9 +2067,11 @@ RDWFIL_PART:
     STA BUFSTA,X
     LDX BUFADR,X
     ABX
+.if SUPERDOS = 0
     TFR X,D
     DECB
     BCC RDWFIL_PUT                  ; always, as nothing since <GETSEC> cleared the carry changes it
+.endif
 RDWFIL_PUT:
     LDB 1,S
 RDWFIL_PUT_BYTE:
@@ -1861,8 +2219,12 @@ FNDEXT_EXTENT:
     JSR GETDIR
     TFR X,U
     PULS X
+.if SUPERDOS
+    BNE FNDEXT_RETURN
+.else
     BEQ FNDEXT_CONTINUED
     RTS
+.endif
 FNDEXT_CONTINUED:
     LEAY DIRCNX,U
     LDB #$07
@@ -1874,6 +2236,9 @@ FNDEXT_DONE:
 ;; Drops two bytes from the stack and returns.
 DROP2:
     LEAS 2,S
+.if SUPERDOS
+FNDEXT_RETURN:
+.endif
     RTS
 
 ;; Writes to a file, making it when there is none and longer when what is written goes past its end, and checks what
@@ -1901,7 +2266,11 @@ WRTFIL_RETURN:
 WRTFIL_CREATE:
     LDA CURFCB
     JSR CREFIL
+.if SUPERDOS
+    BNE FNDEXT_RETURN
+.else
     BNE WRTFIL_RETURN
+.endif
     BRA WRTFIL_LENGTH
 WRTFIL_CHECK:
     CMPU WRTPOS
@@ -1951,7 +2320,11 @@ WRTFIL_WRITE:
     LDX WRTADR
     LDY WRTCNT
     LDU WRTPOS
+.if SUPERDOS
+    JMP RDWFIL_CHECK
+.else
     LBRA RDWFIL_CHECK
+.endif
 WRTFIL_ERROR:
     LEAS 1,S
     RTS
@@ -2188,9 +2561,17 @@ ALCSEC_ABOVE_TRACK:
     BSR ALCSEC_FREE
     BEQ ALCSEC_ABOVE_TRACK
 ALCSEC_GOT:
+.if SUPERDOS
+    JMP ALCSEC_TAKE
+.else
     LBRA ALCSEC_TAKE
+.endif
 ALCSEC_FREE:
+.if SUPERDOS
+    JMP ALCBIT
+.else
     LBRA ALCBIT
+.endif
 ALCSEC_ANY:
     LDA #$FF
     STA 7,S
@@ -2397,7 +2778,11 @@ FCBADR:
 ;; In:   DCDRV = the drive
 ;; Out:  B = 0 and zero set, or an error's code
 CLSDRV:
+.if SUPERDOS
+    LDA #FCBCNT-1
+.else
     LDA #FCBCNT                     ; one more than the last there is
+.endif
     STA CURFCB
 CLSDRV_FILE:
     BSR FCBADR
@@ -2405,7 +2790,11 @@ CLSDRV_FILE:
     CMPA DCDRV
     BNE CLSDRV_NEXT
     BSR CLSFIL_CURRENT
+.if SUPERDOS
+    BNE FILLEN_RETURN
+.else
     BNE FILLEN_EXIT
+.endif
 CLSDRV_NEXT:
     DEC CURFCB
     BPL CLSDRV_FILE
@@ -2488,19 +2877,34 @@ CREFIL_NAME:
     STD -4,U
     LDA #'K'
     STA -2,U
+.if SUPERDOS
+    TST FCBATR-FCBPOS,X
+.else
     TST FCBATR,X                    ; X is past the name by now: FCBST2+1
+.endif
     BMI CREFIL_NEW
     JSR OPNFIL
     CMPB #DERR_NE
     BEQ CREFIL_RENAME
     TSTB
     BNE CLSFIL_EXIT
+.if SUPERDOS
+    BSR DELFIL
+.else
     JSR DELFIL
+.endif
     BNE CLSFIL_EXIT
 CREFIL_RENAME:
+.if SUPERDOS
+    JSR CLSFIL_CURRENT              ; the deleted file's
+    NOP
+    LDA CRENUM
+.endif
     TST [CREFCB]                    ; is the name's file open?
     BEQ CREFIL_NEW
+.if SUPERDOS = 0
     LDA CRENUM
+.endif
     JSR RENFIL
     BEQ CREFIL_CLOSE
     CMPB #DERR_FF
@@ -2562,7 +2966,11 @@ CREFIL_EXIT:
 ;; Errors: gives ?PT ERROR's code for a protected file and ?FF ERROR's when there is none
 DELFIL:
     JSR CHKFIL
+.if SUPERDOS
+    BNE CREFIL_RETURN
+.else
     BNE CREFIL_EXIT
+.endif
     PSHS X
     LDB FCBDIR,X
     JSR GETDRW
@@ -2600,7 +3008,11 @@ DELFIL_NEXT:
     JSR GETDRW
     TFR X,U
     PULS X
+.if SUPERDOS
+    BNE CREFIL_RETURN
+.else
     BNE CREFIL_EXIT
+.endif
     LEAY DIRCNX,U
     LDB #$07
     BRA DELFIL_ENTRY
@@ -2626,7 +3038,11 @@ FRESEC:
     LDD 2,S
     SUBD #MAPSEC
     BCS FRESEC_COUNT
+.if SUPERDOS
+    LEAY 1,Y
+.else
     LEAY -1,Y                       ; a mistake for 1,Y: the bits go to the sector before the map
+.endif
     STD 2,S
     ADDD ,S
     SUBD #MAPSEC
@@ -2690,10 +3106,15 @@ FRESEC_NEXT:
     LDX #MAPSEC
     LEAS 4,S
     LDB ,S+
+.if SUPERDOS
+    BEQ FRESEC_RETURN
+    JMP FRESEC
+.else
     BNE FRESEC_AGAIN
     RTS
 FRESEC_AGAIN:
     LBRA FRESEC
+.endif
 FRESEC_IV:
     LDB #DERR_IV
 FRESEC_ERROR:
@@ -2735,7 +3156,11 @@ CHKFIL:
     LDA FCBATR,X
     BMI CHKFIL_FF
     BITA #ATRPRT
+.if SUPERDOS
+    BEQ RENFIL_RETURN
+.else
     BEQ SETPRT_RETURN
+.endif
     LDB #DERR_PT
     RTS
 CHKFIL_FF:
@@ -2748,8 +3173,13 @@ CHKFIL_RETURN:
 ;; In:   A = the file control block's number
 ;; Out:  B = 0 and zero set, or an error's code
 RENFIL:
+.if SUPERDOS
+    BSR CHKFIL
+    BNE RENFIL_RETURN
+.else
     JSR CHKFIL
     BNE CHKFIL_RETURN
+.endif
     LDB #FCBDRV
     LDU #NAMBUF
 RENFIL_NAME:
@@ -2760,7 +3190,11 @@ RENFIL_NAME:
     LEAX -FCBDRV,X
     LDB FCBDIR,X
     JSR GETDRW
+.if SUPERDOS
+    BNE RENFIL_RETURN
+.else
     BNE CHKFIL_RETURN
+.endif
     LDU #NAMBUF
     LDB #FCBDRV
     LEAX DIRNAM,X
@@ -2776,16 +3210,22 @@ RENFIL_RETURN:
 
 ;; Finds a directory entry that is not in use, and marks its buffer changed.
 ;;
-;; Its count is also the flag to leave the first entry, a mistake: when it is 128 or more at a sector's start, it is
-;; negated, an entry is passed over and the number is wrong.
+;; DragonDOS's count is also the flag to leave the first entry, a mistake: when it is 128 or more at a sector's start,
+;; it is negated, an entry is passed over and the number is wrong. SuperDOS has the flag in <CRENUM>.
 ;;
 ;; In:   A = the entry to start at, 0 or 1
 ;; Out:  A = its number, U = where it is, X = its buffer's descriptor, B = 0 and zero set, or an error's code
 ;; Errors: gives ?FD ERROR's code when the directory is full
 FNDDIR:
+.if SUPERDOS
+    CLRB
+    STD CRENUM                      ; the flag, and no entries counted in <SCNFLG>
+    BSR DRVINF
+.else
     NEGA
     STA SCNFLG
     JSR DRVINF
+.endif
     BNE RENFIL_RETURN
     LDX ,X
     PSHS X
@@ -2797,19 +3237,33 @@ FNDDIR_SECTOR:
     BNE FNDDIR_RETURN
     LDU BUFADR,X
     LDB #DIRPER
+.if SUPERDOS
+    TST CRENUM
+    BEQ FNDDIR_ENTRY
+    CLR CRENUM
+    BRA FNDDIR_PASS
+.else
     TST SCNFLG
     BPL FNDDIR_ENTRY
     NEG SCNFLG                      ; 1: leave the first entry
     BRA FNDDIR_NEXT
+.endif
 FNDDIR_ENTRY:
     LDA ,U
     BMI FNDDIR_FOUND
+.if SUPERDOS
+FNDDIR_PASS:
+.endif
     INC SCNFLG
 FNDDIR_NEXT:
     LEAU DIRLEN,U
     DECB
     BNE FNDDIR_ENTRY
+.if SUPERDOS
+    JSR FREBUF
+.else
     LDX DIRSEC
+.endif
     LEAX 1,X
     TFR X,D
     SUBD ,S
@@ -2887,9 +3341,22 @@ DRVINF:
     LDY #DIRSC1                     ; with one side's sectors, which finds the same track on two
     LDA #SIDSEC
     STA DRVSEC-DRVVAL,U
+.if SUPERDOS
+    TST DRVTRK-DRVVAL,U
+    BNE DRVINF_READ
+    JSR RESTOR                      ; the drive's first use: the head may be anywhere
+    BCC DRVINF_READ
+    RTS
+DRVINF_READ:
+.endif
     PSHS X
     JSR GETSEC
+.if SUPERDOS
+    BNE FNDDIR_RETURN
+    CLR BUFSTA,X                    ; the buffer is free again
+.else
     LBNE DROP2
+.endif
     LDX BUFADR,X
     LDD MAPTRK+2,X
     COMA
@@ -2923,7 +3390,7 @@ DRVINF_RETURN:
 
 ;; Reads a directory entry.
 ;;
-;; The division is signed, a mistake: from entry 128 on it takes the first sector, and X is far past the buffer.
+;; DragonDOS's division is signed, a mistake: from entry 128 on it takes the first sector, and X is far past the buffer.
 ;;
 ;; In:   DCDRV = the drive, B = the entry's number
 ;; Out:  X = where it is, DIRBUF = its buffer's descriptor, B = 0 and zero set, or an error's code
@@ -2932,7 +3399,11 @@ GETDIR:
 GETDIR_SECTOR:
     INCA
     SUBB #DIRPER
+.if SUPERDOS
+    BCC GETDIR_SECTOR
+.else
     BGE GETDIR_SECTOR
+.endif
     ADDB #DIRPER
     PSHS A,B                        ; the sector, and the entry in it
     BSR DRVINF
@@ -2943,9 +3414,17 @@ GETDIR_SECTOR:
     ADCA #$00
     STD DIRSEC
     TFR D,Y
+.if SUPERDOS
+    BSR GETSEC
+.else
     JSR GETSEC
+.endif
     PULS A
+.if SUPERDOS
+    BNE GETDIR_RETURN
+.else
     BNE DRVINF_RETURN
+.endif
     TFR X,U
     LDB #DIRLEN
     MUL
@@ -2953,6 +3432,9 @@ GETDIR_SECTOR:
     LDX BUFADR,X
     LEAX D,X
     CLRB
+.if SUPERDOS
+GETDIR_RETURN:
+.endif
     RTS
 
 ;; Reads a directory entry to change it: its buffer is marked changed.
@@ -3009,13 +3491,21 @@ FNDBUF_RETURN:
 ;; Out:  X = the buffer's descriptor, B = 0 and zero set, or an error's code
 GETSEC:
     PSHS U
+.if SUPERDOS
+    BSR FNDBUF
+.else
     JSR FNDBUF
+.endif
     LBEQ DROP2
     LEAX ,U
     PULS U
     BNE GETSEC_READ
     BSR NEWBUF
+.if SUPERDOS
+    BNE GETSEC_RETURN
+.else
     BNE FNDBUF_RETURN
+.endif
 GETSEC_READ:
     CLR BUFSTA,X
     STY ,X
@@ -3025,17 +3515,25 @@ GETSEC_READ:
     LDX BUFADR,X
     JSR REDLSN
     PULS X
+.if SUPERDOS
+    BNE GETSEC_RETURN
+.else
     BNE FNDBUF_RETURN
+.endif
     LDA #$01
     STA BUFSTA,X
     CLRB
+.if SUPERDOS
+GETSEC_RETURN:
+.endif
     RTS
 
 ;; Takes the buffer used longest ago, writing it to its disk first if it has changed.
 ;;
-;; When the write fails it drops only four of the six bytes it saved, a mistake, so it returns to the address in U.
+;; When the write fails DragonDOS drops only four of the six bytes it saved, a mistake, so it returns to the address in
+;; U. SuperDOS returns the error.
 ;;
-;; Out:  X = its descriptor and zero set
+;; Out:  X = its descriptor and zero set, or in SuperDOS B = an error's code
 NEWBUF:
     PSHS A,B,Y,U
 NEWBUF_FIND:
@@ -3059,7 +3557,13 @@ NEWBUF_OLDEST:
     BRA NEWBUF_FIND
 NEWBUF_WRITE:
     BSR PUTBUF
+.if SUPERDOS
+    BEQ NEWBUF_DONE
+    STB 1,S                         ; the error, for the B saved
+NEWBUF_DONE:
+.else
     LBNE DROP4
+.endif
     PULS A,B,Y,U,PC
 
 ;; Makes a buffer the last used.
@@ -3104,7 +3608,11 @@ PUTBUF_CHANGED:
     STA DCDRV
     LDY ,X
     LDX BUFADR,X
+.if SUPERDOS
+    BSR WRTLSN
+.else
     JSR WRTLSN
+.endif
     PULS X
     BNE PUTBUF_RETURN
     LDA DCTRK
@@ -3209,13 +3717,23 @@ COPY:
     JSR OPNANY
     BEQ COPY_FILE
     CMPB #DERR_NE
+.if SUPERDOS
+    BNE COPY_ERROR
+.else
     BEQ COPY_FILE
 COPY_ERROR:
     JMP DOSERR
+.endif
 COPY_FILE:
     STA 1,S
     JSR CREFIL
+.if SUPERDOS
+    BEQ COPY_PART
+COPY_ERROR:
+    JMP DOSERR
+.else
     BNE COPY_ERROR
+.endif
 COPY_PART:
     LDA ,S
     STA CURFCB
@@ -3266,7 +3784,11 @@ COPY_READ:
     BRA COPY_PART
 COPY_DONE:
     JSR CLSDRV
+.if SUPERDOS
+    BNE COPY_ERROR
+.else
     LBNE COPY_ERROR
+.endif
     LEAS 7,S
     RTS
 
@@ -3274,9 +3796,15 @@ COPY_DONE:
 ;; of any with its number.
 MERGE:
     JSR OPNBAS
+.if SUPERDOS
+    BNE COPY_ERROR
+    BSR REDHDR
+    BNE COPY_ERROR
+.else
     BNE LODERR
     JSR REDHDR
     BNE LODERR
+.endif
     CMPA #$01
     BNE LODFM
     LDU VARTAB
@@ -3310,11 +3838,19 @@ MERGE_CHAR:
     BRA MERGE_LINE
 MERGE_DONE:
     CLR RUNFLG
+.if SUPERDOS
+    JMP LOAD_BASIC_END
+.else
     LBRA LOAD_BASIC_END
+.endif
 LODFM:
+.if SUPERDOS
+    JMP FMERR
+.else
     LDB #ERR_FM
 LODERR:
     JMP DOSERR
+.endif
 
 ;; Puts a line in the program, in place of the one with its number if there is one.
 ;;
@@ -3360,8 +3896,12 @@ REDHDR:
     CLRB
     LDA CURFCB
     JSR REDFIL
+.if SUPERDOS
+    BNE REDHDR_RETURN
+.else
     BEQ REDHDR_CHECK
     RTS
+.endif
 REDHDR_CHECK:
     LDA #$55
     LDX #NAMBUF
@@ -3372,6 +3912,9 @@ REDHDR_CHECK:
     BNE LODFM
     LDA HDRTYP,X
     CLRB
+.if SUPERDOS
+REDHDR_RETURN:
+.endif
     RTS
 
 ;; RUN's hook: turns ERROR GOTO off, forgets the last error, and loads and runs a disk file when a name in quotes
@@ -3398,8 +3941,16 @@ LOADFL:
     STB RUNFLG
     JSR OPNBAS
     BNE LODERR
+.if SUPERDOS
+    BSR REDHDR
+    BEQ LOADFL_TYPE
+LODERR:
+    JMP DOSERR
+LOADFL_TYPE:
+.else
     JSR REDHDR
     LBNE LODERR
+.endif
     CMPA #$01
     BNE LODBIN
     BSR LODBAS
@@ -3436,11 +3987,21 @@ LODBAS:
     JSR GETSTK
 LODBAS_READ:
     LDA CURFCB
+.if SUPERDOS
+    LDB #HDRLEN
+    LDX TXTTAB
+    LDU ZERO
+.else
     LDU ZERO
     LDB #HDRLEN
     LDX TXTTAB
+.endif
     JSR REDFIL
+.if SUPERDOS
+    BNE LODERR
+.else
     LBNE DOSERR
+.endif
     JSR LINKLN
     LEAX 2,X
     STX VARTAB
@@ -3469,13 +4030,21 @@ LODBIN_READ:
     LDU ZERO
     LDX HDRLOD,X
     JSR REDFIL
+.if SUPERDOS
+    BNE SAVE_ERROR
+.else
     LBNE DOSERR
+.endif
     TST RUNFLG
+.if SUPERDOS
+    BEQ SAVNEW_RETURN
+.else
     BEQ LODBAS_RETURN
+.endif
     JMP [EXECJP]
 
 ;; Runs SAVE name, for the BASIC program, or SAVE name,start,end,run, for the machine language from start up to end,
-;; which it leaves out.
+;; which DragonDOS leaves out and SuperDOS saves too.
 ;;
 ;; Errors: ?PR ERROR when end is before start, ?FC ERROR for 32K or more
 SAVE:
@@ -3493,6 +4062,9 @@ SAVE:
     LBCS PRERR
     SUBD NAMBUF+2
     LBMI FCERR
+.if SUPERDOS
+    ADDD #1
+.endif
     STD NAMBUF+4
     BSR COMADR
     STX NAMBUF+6
@@ -3504,10 +4076,19 @@ SAVNEW:
     JSR OPNSTR
     BEQ SAVNEW_CREATE
     CMPB #DERR_NE
+.if SUPERDOS
+    BEQ SAVNEW_CREATE
+SAVE_ERROR:
+    JMP DOSERR
+.else
     BNE SAVE_ERROR
+.endif
 SAVNEW_CREATE:
     JSR CREFIL
     BNE SAVE_ERROR
+.if SUPERDOS
+SAVNEW_RETURN:
+.endif
     RTS
 
 ;; Reads a comma and an address.
@@ -3539,9 +4120,13 @@ SAVE_FILE:
     LDY ZERO
     LDU #HDRLEN
     JSR WRTFIL
+.if SUPERDOS
+    BNE SAVE_ERROR
+.else
     BEQ SAVE_DATA
 SAVE_ERROR:
     JMP DOSERR
+.endif
 SAVE_DATA:
     LDA CURFCB
     LDB #HDRLEN
@@ -3556,24 +4141,62 @@ SAVE_DATA:
 ;; Runs CHAIN name[,line]: loads a BASIC program and runs it, from a line if one is given, with the variables of the
 ;; one before.
 ;;
-;; It leaves <STRTAB> at the top of string space, so the program's first new strings go over the old ones' text unless
-;; it uses FRE$ first, as the manual says to.
+;; DragonDOS leaves <STRTAB> at the top of string space, so the program's first new strings go over the old ones' text
+;; unless it uses FRE$ first, as the manual says to. SuperDOS does not clear the variables on the way, so <STRTAB> stays
+;; below the old strings.
 CHAIN:
+.if SUPERDOS
+    BSR KEPSTR
+.endif
     JSR OPNBAS
+.if SUPERDOS
+    BNE SAVE_ERROR
+.else
     LBNE OPNERR
+.endif
     JSR REDHDR
+.if SUPERDOS
+    BNE SAVE_ERROR
+.else
     LBNE DOSERR
+.endif
     CMPA #$01
     LBNE LODFM
+.if SUPERDOS
+    JSR GETCCH
+    BEQ CHAIN_START
+    JSR SYNCOM
+    JSR LINGET
+    BSR CHAIN_LOAD
+    LDD BINVAL
+    JSR GOTO_START
+    BRA CHAIN_RUN
+CHAIN_START:
+    BSR CHAIN_LOAD
+    LDU TXTTAB
+    LEAU -1,U
+    STU CHARAD
+CHAIN_RUN:
+    JMP LOAD_END
+
+;; Moves the variables to where the new program will end, and reads it in.
+CHAIN_LOAD:
+    LDD NAMBUF+HDRSIZ
+    TFR D,Y
+.else
     JSR KEPSTR
     LDD HDRSIZ,X
     STD NAMBUF+6
+.endif
     ADDD TXTTAB
     SUBD VARTAB
     PSHS A,B                        ; how far the variables move
     ADDD ARYEND
     STD ARYEND
     LDB #$40                        ; and 128 bytes of stack
+.if SUPERDOS
+    STB RUNFLG                      ; not zero: <LOAD_END> runs it
+.endif
     JSR GETSTK
     LDD ,S
     BPL CHAIN_UP
@@ -3601,6 +4224,12 @@ CHAIN_MOVED:
     PULS A,B
     ADDD ARYTAB
     STD ARYTAB
+.if SUPERDOS
+    JMP LODBAS_READ
+
+;; Copies each string that a variable has in the program to the string space, as CHAIN is about to load over it.
+KEPSTR:
+.else
     LDU ARYEND
     LDY ARYTAB
     JSR GETCCH
@@ -3633,6 +4262,7 @@ CHAIN_RUN:
 KEPSTR:
     LDU CHARAD
     PSHS X,U
+.endif
     LDX VARTAB
     LEAX 2,X
 KEPSTR_VARIABLE:
@@ -3660,7 +4290,11 @@ KEPSTR_ARRAY:
     LEAX D,U
     LEAX 5,X
 KEPSTR_ELEMENT:
+.if SUPERDOS
+    BSR KEPONE
+.else
     JSR KEPONE
+.endif
     LEAX 5,X
     CMPX ,S
     BCS KEPSTR_ELEMENT
@@ -3668,10 +4302,14 @@ KEPSTR_NEXT_ARRAY:
     PULS U
     BRA KEPSTR_ARRAY
 KEPSTR_DONE:
+.if SUPERDOS
+    JMP GARBAG
+.else
     JSR GARBAG
     PULS X,U
     STU CHARAD
     RTS
+.endif
 
 ;; Copies one string to the string space, unless it is empty. Its check for one that is there already compares the
 ;; descriptor's address instead of the text's, a mistake, so a variable's string is copied again.
@@ -3726,13 +4364,19 @@ OPNSTR:
     PULS A,B
     TSTB
     RTS
+.if SUPERDOS = 0
 OPNERR:
     JMP DOSERR
+.endif
 
 ;; <CLSONE>'s hook: closes every disk file. BASIC closes a device's file through it, so CLOSE closes them all whatever
 ;; drive it names, and so do RUN and the cassette commands.
 CLSDSK:
+.if SUPERDOS
+    LDA #FCBCNT-1
+.else
     LDA #FCBCNT                     ; one more than the last there is
+.endif
     STA CURFCB
 CLSDSK_FILE:
     JSR CLSFIL_CURRENT
@@ -3741,6 +4385,25 @@ CLSDSK_FILE:
     BPL CLSDSK_FILE
 CLSDSK_DONE:
     CLR DSKBSY
+.if SUPERDOS
+    .byte $8C                       ; CMPX #: skips the two bytes below, DragonDOS's RTS and the next
+    RTS
+    .byte $FD
+
+;; Forgets what disks are in the drives, so that each one's next use reads its directory again.
+FORGET:
+    CLRA
+    CLRB
+    STD DRVVAL+1
+    STD DRVVAL+3
+    RTS
+
+;; Clears the screen for DIR, which looks at the disk afresh.
+DIR_CLEAR:
+    BSR FORGET
+    JMP CLRSCN
+CLSDSK_END:
+.else
 CLSDSK_RETURN:
     RTS
 
@@ -3754,18 +4417,31 @@ CLSNUM:
     LEAS 2,S
     STB DCDRV
     JSR CLSDRV
+.endif
     BEQ CLSDSK_DONE
 CLSERR:
     JMP DOSERR
+.if SUPERDOS
+
+;; Closes the file in use, at the end of KILL, PROTECT and RENAME.
+CLSCUR:
+    JSR CLSFIL_CURRENT
+    BRA CLSDSK_END
+.else
 
 ;; <LINEIN>'s hook: closes every disk file, then prints AUTO's next line number if there is one.
 LINDSK:
     BSR CLSDSK
     JMP AUTLIN
+.endif
 
 ;; Runs CREATE name[,length]: makes a data file, of zero bytes unless told, with whatever its sectors had.
 CREATE:
+.if SUPERDOS
+    BSR OPNDAT
+.else
     JSR OPNDAT
+.endif
     BEQ CREATE_FILE
     CMPB #DERR_FE
     BEQ CREATE_FILE
@@ -3802,6 +4478,9 @@ CREATE_REST:
 CREATE_EXTEND:
     JSR EXTFIL
     BNE CLSERR
+.if SUPERDOS
+CLSDSK_RETURN:
+.endif
 CREATE_DONE:
     RTS
 
@@ -3810,7 +4489,12 @@ KILL:
     JSR OPNANY
     BNE KILL_ERROR
     JSR DELFIL
+.if SUPERDOS
+KILL_CLOSE:                         ; PROTECT and RENAME end here too
+    BEQ CLSCUR
+.else
     BEQ CLSDSK_DONE
+.endif
 KILL_ERROR:
     JMP DOSERR
 
@@ -3828,8 +4512,12 @@ PROTEC_ON:
     LDB #$01
 PROTEC_SET:
     JSR SETPRT
+.if SUPERDOS
+    BRA KILL_CLOSE
+.else
     BNE KILL_ERROR
     RTS
+.endif
 PROTEC_NAME:
     JSR GETNCH
     JSR OPNANY
@@ -3853,8 +4541,12 @@ RENAME:
     BNE RENAME_ERROR
     PULS A
     JSR RENFIL
+.if SUPERDOS
+    BRA KILL_CLOSE
+.else
     BNE RENAME_ERROR
     RTS
+.endif
 RENAME_FE:
     LDB #DERR_FE
 RENAME_ERROR:
@@ -3873,7 +4565,11 @@ FLREAD:
 REDSET:
     JSR OPNDAT
     BNE REDEND_ERROR
+.if SUPERDOS
+    BSR FILOPT
+.else
     JSR FILOPT
+.endif
     JSR FCBADR
     TST SCNFLG
     BEQ REDSET_READ
@@ -3885,8 +4581,12 @@ REDSET_READ:
     JSR REDBLK
     LDX #LINBUF
     CLR ,X
+.if SUPERDOS
+    JMP GETNCH
+.else
     JSR GETNCH
     RTS
+.endif
 
 ;; Runs FREAD name[,FROM position][,FOR length];variables: reads values from a file, as INPUT does from the keyboard.
 FREAD:
@@ -3941,7 +4641,11 @@ FILOPT:
 FILOPT_NEXT:
     JSR GETCCH
     CMPA #';'
+.if SUPERDOS
+    BEQ GETPOS_RETURN
+.else
     BEQ REDEND_RETURN
+.endif
     JSR SYNCOM
     CMPA #TK_FROM
     BNE FILOPT_FOR
@@ -3991,9 +4695,14 @@ GETPOS_BIT:
 GETPOS_DONE:
     LDU FPA0+1
     LDA FPA0+3
+.if SUPERDOS
+GETPOS_RETURN:
+.endif
     RTS
+.if SUPERDOS = 0
 WRTERR:
     JMP DOSERR
+.endif
 
 ;; Runs FWRITE name[,FROM position][,FOR length];values: writes values to a file as PRINT shows them, with spaces up to
 ;; FOR's length. PRINT does the work, and <PUTDSK> takes its characters.
@@ -4060,7 +4769,13 @@ OPNDSK:
     TSTB
     LBLE OPEN_NAME
 DEVDSK_DN:
+.if SUPERDOS
+    LDB #ERR_DN
+WRTERR:
+    JMP DOSERR
+.else
     JMP DNERR
+.endif
 
 ;; <PUTCHR>'s hook: adds a character to FWRITE's buffer, and writes the buffer when it is full.
 ;;
@@ -4106,7 +4821,11 @@ PUTDSK_DONE:
 ;; <INPRD>'s hook, when INPUT's line has no more values: reads FREAD's next item instead of asking for a line.
 INPDSK:
     TST DEVNUM
+.if SUPERDOS
+    BLE REDITM_RETURN
+.else
     BLE DEVDSK_RETURN
+.endif
     LDX #INPRD_ITEM
     STX ,S
 ;; Ends FREAD's next item in <LINBUF> with a zero, reading more of the file when it goes past what was read. A comma, a
@@ -4167,6 +4886,9 @@ REDITM_END:
     CLR -1,X
     LDX #LINBUF
     ABX
+.if SUPERDOS
+REDITM_RETURN:
+.endif
     RTS
 
 ;; Reads the file again from the start of FREAD's item, as the item goes past what was read.
@@ -4174,7 +4896,9 @@ REDMOR:
     JSR FCBADR
     CLRA
     LDB RUNFLG
+.if SUPERDOS = 0
     NOP
+.endif
     PSHS A,B
     LDD FCBPOS+1,X
     SUBD ,S++
@@ -4197,10 +4921,12 @@ REDBLK:
     LDX #LINBUF+1
     CLR -1,X
     PULS Y,U,PC
+.if SUPERDOS = 0
 REDBLK_PE:
     LDB #DERR_PE
 REDBLK_ERROR:
     JMP DOSERR
+.endif
 
 ;; Works out how many bytes FREAD can read: as many as it asks for, or up to the file's end.
 ;;
@@ -4232,6 +4958,12 @@ REDLEN_DONE:
     CLR SAVERR
     CLR BUFPOS
     PULS Y,PC
+.if SUPERDOS
+REDBLK_PE:
+    LDB #DERR_PE
+REDBLK_ERROR:
+    JMP DOSERR
+.endif
 
 ;; Runs DIR [drive]: lists the drive's files with their lengths, a P in reverse after a protected one, and the bytes
 ;; free.
@@ -4244,11 +4976,18 @@ DIR_DEFAULT:
 DIR_DRIVE:
     STB DCDRV
     CLR ,-S                         ; the entry's number
+.if SUPERDOS
+    JSR DIR_CLEAR
+.endif
     CLRB
 DIR_ENTRY:
     JSR ISCNTC
     JSR GETDIR
+.if SUPERDOS
+    BNE REDBLK_ERROR
+.else
     LBNE DOSERR
+.endif
     LDA ,X
     BITA #ATREND
     BNE DIR_END
@@ -4257,10 +4996,16 @@ DIR_ENTRY:
     LEAX DIRNAM,X
     LDB #$08
     BSR PRTNAM
+.if SUPERDOS
+    LDB #$04                        ; the dot, and three characters after it
+    LDA #'.'
+    BSR PRTNAM_CHAR
+.else
     LDA #'.'
     JSR PUTCHR
     LDB #$03
     BSR PRTNAM
+.endif
     LDA -12,X
     BITA #ATRPRT
     BEQ DIR_NOT_PROTECTED
@@ -4275,14 +5020,35 @@ DIR_NOT_PROTECTED:
     LDB ,S
     STB FCBDIR,X                    ; the first file control block's
     JSR FNDEXT
+.if SUPERDOS
+    BNE REDBLK_ERROR
+.else
     LBNE DOSERR
+.endif
     JSR FILLEN_COUNT
     BSR PRTLEN
+.if SUPERDOS
+    LDD CURPOS
+    CMPD #VIDRAM+13*32
+    BLS DIR_CR
+    PSHS A,B,X,Y,U                  ; the screen is full
+    LDX #MSGMORE-1
+    JSR STROUT1
+    JSR ISCNTC_PAUSE                ; wait for a key
+    JSR CLRSCN
+    PULS A,B,X,Y,U
+    .byte $86                       ; LDA #: skips the JSR below, with the SUBA that its address makes
+DIR_CR:
+.endif
     JSR PRNTCR
 DIR_NEXT:
     INC ,S
     LDB ,S
+.if SUPERDOS
+    CMPB #16*DIRPER
+.else
     CMPB #16*DIRPER+20              ; 180, past the directory's 160 entries
+.endif
     BCS DIR_ENTRY
 DIR_END:
     PULS A
@@ -4306,6 +5072,22 @@ PRTNAM_CHAR:
 
 ;; Prints the number in U and A, without the space <FOUT> puts before it.
 PRTLEN:
+.if SUPERDOS
+    JSR SETPOS
+    JMP LINPRT_FOUT
+
+;; <LINEIN>'s hook: when BASIC reads a line for the direct-mode loop, closes every disk file, then prints AUTO's next
+;; line number if there is one. DragonDOS does so for a program's INPUT too.
+LINDSK:
+    PSHS A,B,X,U
+    LDX #MAINLP_LINE
+    CMPX 8,S                        ; who called <LINEIN>?
+    BNE LINDSK_RETURN
+    JSR CLSDSK
+    BRA AUTLIN_SAVED
+LINDSK_RETURN:
+    PULS A,B,X,U,PC
+.else
     STU FPA0+1
     STA FPA0+3
     CLR FP0SGN
@@ -4316,15 +5098,30 @@ PRTLEN:
     JSR NORMAL
     JSR FOUT
     JMP STROUT1
+.endif
 
 ;; What DIR prints after the count of free bytes.
 MSGFRE:
+.if SUPERDOS
+    .byte " BYTES FREE", Ascii::CR, 0
+    .res 3, 0                       ; not used
+.else
     .byte " FREE BYTES", Ascii::CR, Ascii::CR, 0
+.endif
 
-;; Runs AUTO [line[,increment]]: numbers the lines typed, from 100 in tens unless told, until one is empty.
+;; Runs AUTO [line[,increment]]: numbers the lines typed, from 100 in tens unless told, or from 10 in SuperDOS, until
+;; one is empty.
 ;;
 ;; Errors: ?FC ERROR in a program
 AUTO:
+.if SUPERDOS
+    LDX CURLIN
+    LEAX 1,X
+    LBNE FCERR
+    LDX #10
+    TFR X,D
+    PSHS A,B,X
+.else
     LDD CURLIN
     CMPD #$FFFF
     BEQ AUTO_DIRECT
@@ -4334,6 +5131,7 @@ AUTO_DIRECT:
     PSHS A,B
     LDB #10
     PSHS A,B
+.endif
     JSR GETCCH
     BEQ AUTO_START
     JSR GETADR
@@ -4365,6 +5163,9 @@ AUTO_START:
 ;; <LINEIN>, unless ENTER or BREAK is typed first, which ends AUTO.
 AUTLIN:
     PSHS A,B,X,U
+.if SUPERDOS
+AUTLIN_SAVED:
+.endif
     TST AUTFLG
     BNE AUTLIN_NEXT
 AUTLIN_OFF:
@@ -4382,7 +5183,11 @@ AUTLIN_NEXT:
     LDD ,S
     STD AUTNUM
     LDX #LINBUF+1
+.if SUPERDOS
+    CLRB
+.else
     LDB #$00
+.endif
 AUTLIN_DIGIT:
     LDA ,U+
     BEQ AUTLIN_SPACE
@@ -4441,7 +5246,11 @@ BEEP_COUNT:
     CLRB                            ; the DAC
     JSR AUDIO_SELECT
 BEEP_NEXT:
+.if SUPERDOS
+    BSR BLEEP
+.else
     JSR BLEEP
+.endif
     JSR ISCNTC
     DEC ,S
     BEQ BEEP_DONE
@@ -4455,7 +5264,11 @@ BEEP_DONE:
 
 ;; Runs WAIT n: waits for n milliseconds, or until BREAK.
 WAIT:
+.if SUPERDOS
+    BEQ WAIT_RETURN
+.else
     BEQ BLEEP_RETURN
+.endif
     JSR GETADR
     LDX FPA0+2
 WAIT_ONE:
@@ -4466,6 +5279,9 @@ WAIT_LOOP:
     BNE WAIT_LOOP
     LEAX -1,X
     BNE WAIT_ONE
+.if SUPERDOS
+WAIT_RETURN:
+.endif
     RTS
 
 ;; Runs SWAP variable,variable: exchanges two variables' values.
@@ -4494,7 +5310,19 @@ SWAP_BYTE:
 BOOT_BT:
     LDB #DERR_BT
 BOOT_ERROR:
+.if SUPERDOS
+    TST RSTFLG                      ; to no effect
+    NOP
+    LBRA DOSERR
+
+;; Has RESET come to <DOSWRM>, once the sign-on shows: until then BASIC starts from cold.
+RSTSET:
+    LDA #$55
+    STA RSTFLG
+    RTS
+.else
     JMP DOSERR
+.endif
 
 ;; Runs BOOT [drive]: loads sectors 3 to 18 of track 0 at <BOOTAD> and starts the system they have.
 ;;
@@ -4509,9 +5337,17 @@ BOOT_DRIVE:
     LDA #$03
     STA DSEC
     STB DCDRV
+.if SUPERDOS
+    JSR RESTOR
+.else
     LBSR RESTOR
+.endif
     BCS BOOT_ERROR
+.if SUPERDOS
+    JSR CHKSCT
+.else
     LBSR CHKSCT
+.endif
     BCS BOOT_ERROR
     LDD #'O'<<8|'S'
     CMPD FP0EXP                     ; <CHKSCT_OP> leaves the sector's first bytes here
@@ -4530,13 +5366,17 @@ BOOT_SECTOR:
 
 ;; Runs DRIVE n: sets the drive that a command without one uses.
 ;;
-;; It skips the character after the number, so in a program it takes a colon more: `DRIVE 2:` at the end of a line, or
-;; `DRIVE 2::` before another statement.
+;; DragonDOS skips the character after the number, so in a program it takes a colon more: `DRIVE 2:` at the end of a
+;; line, or `DRIVE 2::` before another statement.
 DRIVE:
     BEQ DRIVE_SN
     JSR GETDRV
     STB DEFDRV
+.if SUPERDOS
+    RTS
+.else
     JMP GETNCH
+.endif
 DRIVE_SN:
     JMP SNERR
 
@@ -4571,7 +5411,11 @@ GETSTV:
 
 ;; Runs SREAD drive,track,sector,variable,variable: reads a sector's two halves into string variables.
 SREAD:
+.if SUPERDOS
+    JSR GETSCT
+.else
     LBSR GETSCT
+.endif
     BSR GETSTV
     PSHS X
     BSR GETSTV
@@ -4653,7 +5497,11 @@ SWRITE_FIRST:
     JSR MOVEXU
 SWRITE_WRITE:
     JSR WRTCHK
+.if SUPERDOS
+    BCS SREAD_ERROR
+.else
     LBCS DOSERR
+.endif
     CLR DSKBSY
     RTS
 
@@ -4746,12 +5594,23 @@ LOF:
 ;; In:   U = the number's high 16 bits, A = its low 8
 GIVPOS:
     CLR VALTYP
+.if SUPERDOS
+SETPOS:
+    CLRB
+    STU FPA0+1
+    STD FPA0+3                      ; and <FP0SGN>: positive
+.else
     STA FPA0+3
     STU FPA0+1
     CLR FPA0
+.endif
     CLR FPSBYT
     LDA #$A0                        ; the binary point after 32 bits
+.if SUPERDOS
+    STD FP0EXP                      ; and <FPA0>
+.else
     STA FP0EXP
+.endif
     JMP NORMAL
 
 ;; Runs the FREE function: the free bytes on a drive.
@@ -4950,11 +5809,23 @@ DCMWRD:
 
 ;; What BACKUP asks for when both disks are in one drive.
 MSGSRC:
+.if SUPERDOS
+    .byte "INSERT SOURCE    ", Ascii::CR, 0
+.else
     .byte "INSERT SOURCE", Ascii::CR, 0
+.endif
 MSGDST:
+.if SUPERDOS
+    .byte "INSERT DESTINATION     ", Ascii::CR, 0
+.else
     .byte "INSERT DESTINATION", Ascii::CR, 0
+.endif
 MSGKEY:
+.if SUPERDOS
+    .byte "PRESS ANY KEY        ", Ascii::CR, 0
+.else
     .byte "PRESS ANY KEY", Ascii::CR, 0
+.endif
 
 ;; The extensions for a name without one: a BASIC program's.
 EXTBAS:
@@ -4976,6 +5847,35 @@ DERRTAB:
 
 ;; The sign-on.
 DOSSGN:
+.if SUPERDOS
+    .byte "SUPERDOS E7T", Ascii::CR, 0
+    .res 1, 0                       ; not used
+
+;; What DIR shows when the screen is full.
+MSGMORE:
+    .byte "   MORE:", 0
+    .byte 0, "    "                 ; not used
+
+;; The bit in <DSKREG> that selects each drive. Drive 4 has drive 3's, as Tandy's controller has the last one's bit for
+;; the second side.
+DRVBIT:
+    .byte %00000001, %00000010, %00000100, %00000100
+
+;; Frees a buffer that has nothing to write back, for <FNDDIR>, which is done with its sector.
+;;
+;; In:   X = its descriptor
+;; Out:  X = <DIRSEC>
+FREBUF:
+    LDA BUFSTA,X
+    DECA                            ; 1: the sector as it is on the disk
+    BNE FREBUF_DONE
+    STA BUFSTA,X
+FREBUF_DONE:
+    LDX DIRSEC
+    RTS
+
+    .byte $61, $34                  ; not used
+.else
     .byte "DRAGONDOS 1.0", Ascii::CR, Ascii::CR, 0
     .res 7, 0
 
@@ -5009,3 +5909,4 @@ RSTPIA_PIA:
 
 ; The rest of the ROM is empty.
     .res DOSBAS+$2000-*, 0
+.endif

@@ -141,10 +141,16 @@ the rest are BASIC's, and `BOOT` starts a disk with its own system.
 | `dragondos` | Dragon Data's, [`DragonDiskController`](../src/Retrocore.Machines.Coco/DragonDiskController.cs) | DragonDOS 1.0, `ddos10.rom` of MAME's `dragon_fdc` set |
 | `superdos` | Tandy's, [`CocoDiskController`](../src/Retrocore.Machines.Coco/CocoDiskController.cs), as the [Color Computer's](Coco.md) | SuperDOS E7T, `sdtandy.rom` of `sdtandy_fdc`, which TOSEC's set calls the Tano's DOS ROM |
 
-The ROMs come from the machine's ROM folder or the set's own folder in it. Without its dump DragonDOS 1.0 is built from
-its source; SuperDOS has none, so the Tano's disks need its dump or `"dragonDos": "dragondos"`. DragonDOS 4.0, SuperDOS E6 and other DOSes
+The ROMs come from the machine's ROM folder or the set's own folder in it. Without its dump a DOS is built from its source,
+[`DragonDos.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonDos.asm) for both. DragonDOS 4.0, SuperDOS E6 and other DOSes
 for Dragon Data's controller run with `dosRom`, on the Tano with `"dragonDos": "dragondos"` too, since `dosRom` replaces
 only the ROM.
+
+**SuperDOS E7T** is DragonDOS 1.0 changed for Tandy's controller, with many of its mistakes corrected. `CHAIN` keeps the
+strings that the first program's variables have, a file's sectors go back to the right part of the map, a directory can have
+more than 128 entries in use, `SAVE` with addresses saves the end address's byte too, an `INPUT` in a program leaves the
+disk files open, and `DRIVE` no longer skips a character. It takes drive 0 for drive 1, and `DIR` waits for a key when the
+screen is full. A drive number that is not one in a file's name gives `?LS ERROR`, a mistake of its own.
 
 **Dragon Data's controller.** Its WD2797's command and status, track, sector and data registers are `$FF40-$FF43`, and
 a write to `$FF48` sets a latch: bits 0-1 the drive, bit 2 the motors, without which no drive is selected, bit 3 single
@@ -174,11 +180,12 @@ The Dragons' ROMs are SDK sources, maintained by hand and byte-identical to the 
   200-E's version 1.4 of both.
 - [`CharacterGenerator.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/CharacterGenerator.asm) is the 200-E's
   character ROM, drawn dot by dot.
-- [`DragonDos.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonDos.asm) is DragonDOS 1.0. It calls BASIC at the addresses in
+- [`DragonDos.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonDos.asm) is DragonDOS 1.0, and SuperDOS
+  E7T with `SUPERDOS` 1. It calls BASIC at the addresses in
   [`DragonBasicEntries.asm`](../src/Retrocore.Machines.Coco/Roms/Dragon/DragonBasicEntries.asm), which every Dragon's ROM
   shares, but for the sign-on message's in the 200-E.
 
-The debugger shows BASIC's and DragonDOS's, the 64K mode's in the RAM it runs from. BASIC shares its RAM and hardware names with the Color
+The debugger shows BASIC's and the DOS's, the 64K mode's in the RAM it runs from. BASIC shares its RAM and hardware names with the Color
 Computer's sources, and its labels follow the *Unravelled* books where the code is the Color Computer's. No listing or
 list of names of DragonDOS was found, so most of its labels are our own.
 
@@ -226,7 +233,6 @@ and Donkey King's first menu show (2026-12-22, by eye).
 
 - The crystal of a Dragon 32: its drawing says 14.32 MHz, and the machine here has the Dragon 64's 14.218 MHz.
 - What a PAL Dragon shows for 256-dot graphics, whose artifact colors depend on NTSC. It shows none here.
-- SuperDOS has no SDK source, and neither has the CD-6809's disk ROM.
 - Two other disk controllers are not built. Delta DOS has the chip's registers at `$FF40-$FF43` and its latch at `$FF44`;
   Cumana's drawing is in hand, and its ROM has not been looked at.
 - OS-9 for the Dragon 64 has not been tried, and FLEX was not found. The Dragon Professional, a Dragon 64 with drives and

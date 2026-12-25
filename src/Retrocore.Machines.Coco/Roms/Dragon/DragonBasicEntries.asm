@@ -25,6 +25,8 @@ ERROR_SHOW = $835E                  ;; prints the error whose name is at X+B, an
 ;; Inherit: <DragonBasic:OKPRMT>
 OKPRMT = $8371
 
+MAINLP_LINE = $837D                 ;; where <LINEIN> returns to in the direct-mode loop
+
 ;; Inherit: <DragonBasic:LINKLN>
 LINKLN = $83ED
 
@@ -51,6 +53,8 @@ RESTORE = $8514
 
 ;; Inherit: <DragonBasic:ISCNTC>
 ISCNTC = $851B
+
+ISCNTC_PAUSE = $852B                ;; <ISCNTC>'s wait for a key, after SHIFT-@
 
 ;; Inherit: <DragonBasic:RUN>
 RUN = $85A5
@@ -146,6 +150,8 @@ NORMAL = $9165
 ;; Inherit: <DragonBasic:LINPRT>
 LINPRT = $957A
 
+LINPRT_FOUT = $9582                ;; prints the number in <FP0EXP> and the bytes after it, as PRINT shows it
+
 ;; Inherit: <DragonBasic:FOUT>
 FOUT = $9587
 
@@ -203,6 +209,9 @@ EOF = $B800
 OPEN = $B828
 
 OPEN_NAME = $B835                   ;; OPEN from its file's name on, with the mode on the stack
+
+;; Inherit: <DragonBasic:FMERR>
+FMERR = $B848
 
 ;; Inherit: <DragonBasic:DNERR>
 DNERR = $B851

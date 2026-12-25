@@ -996,15 +996,11 @@ MON:
 ;; Reads an address and shows it.
 MON_FIRST:
     BSR MON_ADDRESS
-;; Shows the address <MONADR> and its byte, and gets ready for a new byte.
-;;
-;; Out:  as <MON_START>
+;; Shows the address <MONADR> and its byte, and gets ready for a new byte. It returns as <MON_START> does.
 MON_SHOW:
     LDD MONADR
     JSR PRINT_HEX
-;; Shows the byte at <MONADR>, after its address.
-;;
-;; Out:  as <MON_START>
+;; Shows the byte at <MONADR>, after its address. It returns as <MON_START> does.
 MON_BYTE:
     LDA #'/'
     BSR MON_PRINT

@@ -314,7 +314,7 @@ DCOMWRD:
 .endif
 
 .if CLONE != CLONE_CD6809
-;; The commands' routines, in token order from <TK_DIR>. ADOS's are at <ADOS_COMDSP>.
+;; The commands' routines, in token order from <TK_DIR>. ADOS's are at `ADOS_COMDSP`.
 DCOMDSP:
     .dbyt DIR
     .dbyt DRIVE

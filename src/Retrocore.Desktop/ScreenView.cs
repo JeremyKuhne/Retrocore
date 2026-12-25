@@ -1066,6 +1066,10 @@ internal sealed class ScreenView : Control
                 // The BBC Micro's £ is its own key, SHIFT with _, whose code its character set shows as £.
                 _host.Key(Retrocore.Hosting.BbcDebugTarget.Pound);
             }
+            else if (character == '£' && _host.KeyMapName == "spectrum")
+            {
+                _host.Key(Retrocore.Hosting.SpectrumDebugTarget.Pound);
+            }
             else if (character is >= '¡' and <= 'ÿ' && _host.KeyMapName == "dragon")
             {
                 // The Dragon 200-E's Spanish letters, by their Latin-1 codes. The other Dragons have no key for them.

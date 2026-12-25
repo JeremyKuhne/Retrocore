@@ -1535,6 +1535,7 @@ internal sealed class MainWindow : Window
                 Code("Edit", 27, "EDIT, which brings a line down to change");
                 Code("Extend Mode", 0x8B, "EXTEND MODE, for the words above and below the keys");
                 Code("Graphics", 0x88, "GRAPHICS, for the shapes on the digits, on and off");
+                Code("Caps Lock", 0x81, "CAPS LOCK, on and off");
                 break;
         }
 

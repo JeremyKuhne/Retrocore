@@ -8,6 +8,11 @@ namespace Retrocore.Hosting;
 
 internal sealed partial class SpectrumDebugTarget
 {
+    /// <summary>
+    ///  The joysticks row's value with no interface for one.
+    /// </summary>
+    internal const string NoInterface = "no interface";
+
     // The launch's snapshot, or null.
     private string? _snapshot;
 
@@ -54,12 +59,12 @@ internal sealed partial class SpectrumDebugTarget
             "Joysticks",
             JoysticksText(),
             "The launch's joystickInterface option: kempston, sinclair, which has two, cursor or none. The first game "
-                + "controller is joystick 1 and the second joystick 2, unless the controllers option is false.")
+                + "controller is joystick 1 and a second, on sinclair, joystick 2, unless the controllers option is false.")
     ];
 
     private string JoysticksText() => _machine.Bus.JoystickInterface switch
     {
-        SpectrumJoystickInterface.None => "no interface",
+        SpectrumJoystickInterface.None => NoInterface,
         SpectrumJoystickInterface.Sinclair =>
             $"Sinclair; {_joysticks.ControllersText}; joystick 1 {Held(0)}, joystick 2 {Held(1)}",
         var one => $"{one}; {_joysticks.ControllersText}; joystick {Held(0)}"

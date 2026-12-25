@@ -117,6 +117,12 @@ public sealed class SpectrumDebugTargetTests
             target.Machine.Processor.Registers.PC.Should().Be(0x9234);
             target.Machine.Bus.Ula.Border.Should().Be(5);
             Hardware(target, "snapshot").Should().Be("game.sna");
+
+            string game = Path.Join(folder, "game.rom");
+            File.WriteAllBytes(game, [1, .. new byte[0x3FFF]]);
+            using SpectrumDebugTarget both = Launch(folder, ("executable", snapshot), ("cartridge", game));
+            both.Peek(0).Should().Be(0xF3, "the snapshot goes on with the Spectrum's ROM");
+            both.Machine.Bus.CartridgeSlot.ResetRequired.Should().BeTrue();
         }
         finally
         {
@@ -149,6 +155,30 @@ public sealed class SpectrumDebugTargetTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  While the machine is off, its joysticks row names the interface, and says when there is none.
+    /// </summary>
+    /// <param name="option">The launch's <c>joystickInterface</c>.</param>
+    /// <param name="value">The row's value.</param>
+    /// <param name="count">How many joysticks the interface has.</param>
+    [TestMethod]
+    [DataRow("none", "no interface", 0)]
+    [DataRow("cursor", "Cursor; controllers, read while it runs", 1)]
+    [DataRow("sinclair", "Sinclair; controllers, read while it runs", 2)]
+    public void OffMachineNamesItsJoystickInterface(string option, string value, int count)
+    {
+        JsonObject args = new()
+        {
+            ["controllers"] = false,
+            ["joystickInterface"] = option
+        };
+
+        using SpectrumDebugTarget target = LaunchWith(args);
+        target.Joysticks.Should().Be(count);
+        OffMachine.Off(target.Hardware(), new() { ["machine"] = "spectrum" })
+            .Single(row => row.Id == "joysticks").Value.Should().Be(value);
     }
 
     /// <summary>

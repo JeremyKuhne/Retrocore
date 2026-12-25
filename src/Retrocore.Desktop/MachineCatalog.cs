@@ -1175,7 +1175,7 @@ internal static class MachineCatalog
             "Z80 at 3.5 MHz, Sinclair BASIC, 48 KB and a 256x192 screen in 8 colors, bright or not",
             Options(("machine", "spectrum")), [s_spectrumJoystick, s_spectrumSound]),
         new("spectrum16", "ZX Spectrum 16K",
-            "The first one's smaller model, with 16 KB",
+            "The smaller model, with 16 KB",
             Options(("machine", "spectrum"), ("model", "16k")), [s_spectrumJoystick, s_spectrumSound]),
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
@@ -1529,11 +1529,11 @@ internal static class MachineCatalog
     {
         if (kind == StartKind.Machine) { return Configuration(machine); }
         StartChoice choice = StartChoices(machine).FirstOrDefault(candidate => candidate.Kind == kind)
-            ?? throw new ArgumentException($"{machine.Label} does not start with {Article(kind)}.", nameof(kind));
+            ?? throw new ArgumentException($"{machine.Label} does not start with {Article(machine, kind)}.", nameof(kind));
 
         if (string.IsNullOrEmpty(path))
         {
-            throw new ArgumentException($"Choose {Article(kind)} for {machine.Label}.", nameof(path));
+            throw new ArgumentException($"Choose {Article(machine, kind)} for {machine.Label}.", nameof(path));
         }
 
         // The file chooser's filter is a suggestion on some systems, so the file's extension is checked here.
@@ -1541,7 +1541,7 @@ internal static class MachineCatalog
         if (!choice.Formats.Contains(extension, StringComparer.OrdinalIgnoreCase))
         {
             throw new ArgumentException(
-                $"{machine.Label} does not take {Path.GetFileName(path)} as {Article(kind)}; it takes {string.Join(", ", choice.Formats.Select(format => "." + format))}.",
+                $"{machine.Label} does not take {Path.GetFileName(path)} as {Article(machine, kind)}; it takes {string.Join(", ", choice.Formats.Select(format => "." + format))}.",
                 nameof(path));
         }
 
@@ -1783,13 +1783,13 @@ internal static class MachineCatalog
     }
 
     // A kind of file as a sentence names it.
-    private static string Article(StartKind kind) => kind switch
+    private static string Article(CatalogMachine machine, StartKind kind) => kind switch
     {
         StartKind.Disk => "a disk image",
         StartKind.HardDisk => "a hard disk image",
         StartKind.Tape => "a tape",
         StartKind.Cartridge => "a cartridge",
-        StartKind.Executable => "an executable",
+        StartKind.Executable => machine.Configuration["machine"] == "spectrum" ? "a snapshot" : "an executable",
         _ => "nothing",
     };
 

@@ -45,13 +45,18 @@ internal sealed partial class SpectrumDebugTarget
         SpectrumMachine machine = new(model, Roms(args));
         machine.Bus.JoystickInterface = joystickInterface;
         SpectrumDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
-        if (args.String("cartridge") is { Length: > 0 } cartridge) { target.InsertCartridge(cartridge, hash: null); }
-        machine.Reset();
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
         if (args.FullPath("executable") is { } snapshot)
         {
             machine.Load(SpectrumSnapshot.Read(File.ReadAllBytes(snapshot)));
             target._snapshot = snapshot;
+        }
+
+        // A snapshot goes on with the ROM it was saved with, so a cartridge beside it waits for a reset.
+        if (args.String("cartridge") is { Length: > 0 } cartridge)
+        {
+            target.InsertCartridge(cartridge, hash: null);
+            if (target._snapshot is null) { machine.Reset(); }
         }
 
         target.SetSound(args.String("sound") ?? "speaker");

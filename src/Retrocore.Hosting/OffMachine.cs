@@ -800,6 +800,11 @@ internal static class OffMachine
         {
             // The KoalaPad has the whole game port, and one of the 64's two.
             "gamePort" when row.Value == KoalaPad.Name => row,
+
+            // A Spectrum's joysticks need an interface, which the row names first.
+            "joysticks" when row.Value == SpectrumDebugTarget.NoInterface => row,
+            "joysticks" when configuration.String("machine") == DebugMachines.Spectrum && (configuration.Bool("controllers") ?? true) =>
+                row with { Value = row.Value[..row.Value.IndexOf(';')] + "; controllers, read while it runs" },
             "gamePort" or "joysticks" when configuration.Bool("controllers") ?? true =>
                 row with { Value = AtariControllerInput.OffText(row.Value) ?? "Controllers, read while it runs" },
             "ethernet" when row.Value != "None" && configuration.Int("hostAddress") is null =>

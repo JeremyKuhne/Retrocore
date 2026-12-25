@@ -162,7 +162,7 @@ first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryR
 The ZX Spectrum, 48K or with `model` `16k` the 16K, needs MAME's `spectrum` set, from `romDirectory`,
 `RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
 or `.sna` snapshot as its `executable`, a `cartridge`, game controllers as the joysticks of its `joystickInterface`, and a
-program or source file, at `$8000` unless it says otherwise ([the guide](../docs/Spectrum.md)).
+program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA or the EGA, and for the EGA `monitor` and
 `egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, and a program or an 8086 source file,

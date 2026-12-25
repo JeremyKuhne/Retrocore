@@ -634,7 +634,7 @@ window.addEventListener('message',event=>{
     if(!off.hidden)letGoHeld();
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
-    const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
+    const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard||lastFrame?.joysticks!==event.data?.joysticks
         ||typeof lastFrame?.sound!==typeof event.data?.sound
         ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data))
         ||(event.data?.machine==='imsai'&&lastFrame?.video?.width!==event.data.video?.width);
@@ -924,8 +924,8 @@ const keys={
     'msx':{Enter:13,Tab:9,Escape:27,Backspace:8,Delete:127,Insert:18,Home:11,End:24,Pause:139,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
         ArrowDown:31},
     // The Spectrum's are its typing's, whose keys without a character start at 128: Tab EXTEND MODE, Insert GRAPHICS
-    // and End CAPS LOCK; Esc is BREAK and Home EDIT.
-    'spectrum':{Enter:13,Backspace:8,Delete:8,Escape:3,Home:27,Tab:139,Insert:136,End:129,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
+    // and End CAPS LOCK; Esc is BREAK, Home EDIT, and £ the ROM's code for it.
+    'spectrum':{'£':96,Enter:13,Backspace:8,Delete:8,Escape:3,Home:27,Tab:139,Insert:136,End:129,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
         ArrowDown:31},
     // The Apple-1's back arrow is the underscore, which the Monitor takes as a backspace.
     'apple1':{Enter:13,Backspace:95,ArrowLeft:95,Escape:27},
@@ -1075,7 +1075,10 @@ function showKeys(){
     document.getElementById('atari-help').hidden=!xl;
     document.getElementById('atari-functions').hidden=!(xl&&lastFrame.model==='Atari 1200XL');
     const hint=board()?boardHint:machine()==='ti99-4a'&&lastFrame?.model==='TI-99/4'?ti994Hint:(hints[machine()]??'');
-    document.getElementById('hint').textContent=hint+' · Right-click or Shift+Insert: Paste · F1–F11 and Ctrl+Shift+P stay with VS Code';
+    // A Spectrum's interface has one joystick, two or none.
+    document.getElementById('spectrum-joystick').hidden=lastFrame?.joysticks===0;
+    if(joystickPort>lastFrame?.joysticks){joystickPort=0;nameJoysticks();}
+    document.getElementById('hint').textContent=(lastFrame?.joysticks===0?hint.replace(' · Numpad: joystick',''):hint)+' · Right-click or Shift+Insert: Paste · F1–F11 and Ctrl+Shift+P stay with VS Code';
     // The Apple keys' buttons name what they are on this model: the Apple III's second is Solid Apple, and its
     // CONTROL-RESET has no Open Apple variant, nor its sound a Mockingboard.
     const three=machine()==='apple3';
@@ -1234,16 +1237,19 @@ for(const button of document.querySelectorAll('[data-tap]'))button.addEventListe
 // The 64's, the Ataris', the TI's, the MSX's and the Spectrum's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the
 // others, then the other, which the ST names 0. Changing port lets go of the old one's switches.
 const joystickButtons=[['joystick',2],['atari-joystick',1],['atarist-joystick',1],['ti99-joystick',1],['msx-joystick',1],['spectrum-joystick',1],['tandy-joystick',1]].map(([id,first])=>({id,button:document.getElementById(id),first}));
+function nameJoysticks(){
+    for(const {id,button} of joystickButtons){
+        button.textContent='Joystick: '+(joystickPort===0?'off':'port '+(joystickPort===2&&id==='atarist-joystick'?0:joystickPort));
+        button.setAttribute('aria-pressed',String(joystickPort!==0));
+    }
+}
 for(const {button,first} of joystickButtons)button.addEventListener('click',()=>{
     const old=joystickPort;
     stickHeld.clear();
     if(old!==0)api.postMessage({joystick:{port:old}});
-    // A KoalaPad has port 1 to itself.
-    joystickPort=koalaPad()?old===2?0:2:old===0?first:old===first?3-first:0;
-    for(const {id,button:each} of joystickButtons){
-        each.textContent='Joystick: '+(joystickPort===0?'off':'port '+(joystickPort===2&&id==='atarist-joystick'?0:joystickPort));
-        each.setAttribute('aria-pressed',String(joystickPort!==0));
-    }
+    // A KoalaPad has port 1 to itself, and most of the Spectrum's interfaces have one joystick.
+    joystickPort=koalaPad()?old===2?0:2:old===0?first:old===first&&lastFrame?.joysticks!==1?3-first:0;
+    nameJoysticks();
     screen.focus();
 });
 for(const button of document.querySelectorAll('[data-button]')){

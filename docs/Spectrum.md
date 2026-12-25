@@ -40,7 +40,8 @@ after the screen, from `$5B00`. The ROM stays at `$0000` for it to call. A proje
 
 ## The keyboard
 
-A PC's letters, digits and signs type the Spectrum's, with the shift each needs. The ROM decides what a key means by its
+A PC's letters, digits and signs type the Spectrum's, with the shift each needs, and `` ` `` types £ as £ does. `[`, `]`,
+`{`, `}`, `\`, `|` and `~` take EXTEND MODE on a Spectrum, and type nothing here. The ROM decides what a key means by its
 cursor: at **K**, where a line starts, a letter is a whole word, so `j` is `LOAD`, `p` is `PRINT` and `r` is `RUN`, and
 at **L** it is the letter. `LOAD ""` is typed `j""`.
 
@@ -54,7 +55,7 @@ at **L** it is the letter. `LOAD ""` is typed `j""`.
 | Backspace | DELETE |
 | Arrows | The cursor keys |
 
-The display's buttons have these too, and TRUE VIDEO and INV VIDEO in VS Code.
+The display has buttons for the first five, and in VS Code for TRUE VIDEO and INV VIDEO too.
 
 ## Tapes
 
@@ -91,7 +92,7 @@ twice. A cartridge can go in or out while the machine runs, and takes effect at 
 | `sinclair` | Two, on the Interface 2 | As the keys 6 to 0, and 1 to 5 |
 | `cursor` | One | As the keys 5 to 8 and 0 |
 
-The first game controller is joystick 1 and the second joystick 2. The **Joystick** button puts one on the numeric
+The first game controller is joystick 1, and on `sinclair` a second is joystick 2. The **Joystick** button puts one on the numeric
 keypad.
 
 ## The picture

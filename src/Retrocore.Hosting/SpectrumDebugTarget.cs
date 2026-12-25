@@ -20,6 +20,22 @@ internal sealed partial class SpectrumDebugTarget
     // Where a program may load: after the screen, in the RAM that BASIC uses.
     private const int RamStart = 0x5B00;
 
+    /// <summary>
+    ///  The code that types the pound sign, SYMBOL SHIFT with X, which the ROM's character set has in the backquote's
+    ///  place.
+    /// </summary>
+    internal const int Pound = 0x60;
+
+    /// <summary>
+    ///  Gets how many joysticks the machine's interface has.
+    /// </summary>
+    internal int Joysticks => _machine.Bus.JoystickInterface switch
+    {
+        SpectrumJoystickInterface.None => 0,
+        SpectrumJoystickInterface.Sinclair => 2,
+        _ => 1
+    };
+
     // The characters' patterns in the ROM, from the space's.
     private const int Characters = 0x3D00;
 
@@ -212,7 +228,8 @@ internal sealed partial class SpectrumDebugTarget
     {
         ["video"] = VideoObject(),
         ["screen"] = _screen,
-        ["screens"] = Screens.ToJsonArray()
+        ["screens"] = Screens.ToJsonArray(),
+        ["joysticks"] = Joysticks
     };
 
     /// <inheritdoc/>

@@ -1591,17 +1591,35 @@ test("the Spectrum types its keys that have no character, and its key bar has th
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
     } });
     posted.splice(0);
-    for (const key of ["Enter", "a", "Escape", "Home", "Tab", "Backspace", "Insert", "End", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
+    for (const key of ["£", "Enter", "a", "Escape", "Home", "Tab", "Backspace", "Insert", "End", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
         screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false });
     }
     assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code),
-        [13, 97, 3, 27, 139, 8, 136, 129, 28, 29, 30, 31]);
+        [96, 13, 97, 3, 27, 139, 8, 136, 129, 28, 29, 30, 31]);
     assert.match((byId.get("hint") as Element).textContent, /Esc: BREAK/);
     (byId.get("spectrum-joystick") as Element).dispatch("click");
     screen.dispatch("keydown", { key: "5", code: "Numpad5" });
     assert.deepEqual(posted.splice(0), [{ joystick: { port: 1, fire: true } }]);
     byId.get("spectrum-reset")?.dispatch("click", { shiftKey: false });
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
+    // An interface with one joystick has no port 2, and the button goes with the last interface.
+    const joystick = byId.get("spectrum-joystick") as Element;
+    const plug = (joysticks: number) => window.dispatch("message", { data: {
+        machine: "spectrum", rows: [""], cycles: 2, running: true, joysticks,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    plug(1);
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: off");
+    plug(2);
+    joystick.dispatch("click");
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 2");
+    plug(0);
+    assert.equal(joystick.hidden, true);
+    assert.equal(joystick.textContent, "Joystick: off", "its port is gone");
+    assert.doesNotMatch((byId.get("hint") as Element).textContent, /joystick/);
+    posted.splice(0);
     assert.deepEqual({ ...sharpSize("spectrum", 1000, 700, 1) as object }, { width: 704, height: 592, scale: 1 }, "square dots, doubled");
 
     const html = webviewHtml("NONCE");

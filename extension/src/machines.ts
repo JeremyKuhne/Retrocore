@@ -2802,7 +2802,7 @@ export const machines: readonly Machine[] = [
     {
         id: "spectrum16",
         label: "ZX Spectrum 16K",
-        detail: "The first one's smaller model, with 16 KB",
+        detail: "The smaller model, with 16 KB",
         configuration: { machine: "spectrum", model: "16k" },
         diskFormats: [],
         tapeFormats: ["tzx", "tap", "wav"],

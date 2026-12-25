@@ -19,8 +19,8 @@ internal static partial class MediaActions
     private static Action<string>? s_outputBackupDeleting;
 
     // A printer's or serial port's file: record sends what is held, and from then on what the machine sends, to the
-    // file at path, replacing it, as recording a tape does; eject closes it, and what comes after is held. The answer
-    // has no outcome, so the machine's own DeviceAction is not asked.
+    // file at path, replacing it, as recording a tape does; eject closes it, and what comes after is held.
+    // nextPage moves a dot matrix printer's paper to the start of the next page. The answer has no outcome, so the machine's own DeviceAction is not asked.
     private static JsonObject Output(
         OutputDevice device,
         string action,
@@ -230,6 +230,9 @@ internal static partial class MediaActions
                 break;
             case "eject":
                 if (device.Detach()) { device.Job?.End(); }
+                break;
+            case "nextPage" when device.Job is { } job:
+                job.StartNextPage();
                 break;
             case "send" when device.Input is { } input:
                 return Send(device, input, args);

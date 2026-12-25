@@ -26,7 +26,7 @@ namespace Retrocore.Hosting;
 ///   launch says otherwise, and its boards': <c>memoryProtection</c>,
 ///   <c>priorityInterrupts</c> with <c>interruptLevels</c> and <c>clockIntervals</c>, <c>mio</c> with <c>cassette</c>,
 ///   <c>cassetteBitRate</c> and <c>fastCassette</c>, <c>linePrinter</c>, and
-///   <c>printer</c>, <c>printerSpeed</c>, <c>printerLayout</c> and <c>printerDensity</c>.
+///   <c>printer</c>, <c>printerSpeed</c>, <c>printerLayout</c>, <c>printerPaper</c> and <c>printerDensity</c>.
 ///  </para>
 ///  <para>
 ///   <c>vio</c> fits the VIO-C, whose screen then takes the terminal's place, with the terminal as its keyboard. Its

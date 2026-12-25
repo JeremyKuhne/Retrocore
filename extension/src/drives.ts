@@ -101,7 +101,7 @@ export interface Device {
     /** A writable drive's or cartridge slot's mount generation, including when it is empty. */
     mountGeneration?: number;
     /** What can be done with its media; keys, that a tape deck has PLAY, STOP and REWIND to press on its tape. */
-    operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send" | "folder")[];
+    operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send" | "folder" | "nextPage")[];
     /** A floppy drive's disks; null for another device, or a drive that doesn't say. */
     floppySize?: "inch35" | "inch525" | "inch8" | null;
     tracks: number;
@@ -477,6 +477,7 @@ export function contextWords(device: Device, running: boolean): string[] {
     const keys = hasTapeKeys(device);
     if (running && device.operations.includes("record")) words.push(keys ? "recordKey" : "record");
     if (running && keys && device.media) words.push("play", "stop", "rewind");
+    if (running && device.operations.includes("nextPage")) words.push("nextPage");
     // A serial port the host sends into, while the machine runs and the port can take characters.
     if (running && device.operations.includes("send") && !device.input?.refusal) words.push("send");
     if (running && device.input && device.input.pending > 0) words.push("stopSending");

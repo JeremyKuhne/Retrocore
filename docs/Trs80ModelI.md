@@ -222,7 +222,7 @@ The other options are:
   `gemini10x` a Star Gemini-10X, `ml80`, `ml82a` or `ml83a` an Okidata Microline, `centronics779` the first
   TRS-80 Line Printer, and `dmp100` Radio Shack's DMP-100. `printerDensity` is how many characters the
   Centronics prints to the inch. `printerSpeed` is `real` (the default) or `full`; `printerLayout` is for its
-  Word documents ([Printers.md](Printers.md));
+  Word documents, and `printerPaper` for where its pages start ([Printers.md](Printers.md));
 - `speed`: `1` (the default) runs at 1.774 MHz, `2`, `4` or `8` that many times as fast, and `"max"` as fast as
   possible. The display panel's **Speed** changes it while debugging.
 

@@ -268,6 +268,30 @@ internal static class Tour
                 Expect(paper?.View is { HasInk: true, SheetCount: 1 }, "what is printed is on the first sheet");
                 if (paper is not null) { SavePicture(paper, Path.Join(folder, "10r4-paper-window.png")); }
             }),
+            ("10r5-paper-next-page", () =>
+            {
+                PaperWindow? paper = window.ShowPaper();
+                if (paper is not null) { session.Device(paper.Printer.Id, "nextPage"); }
+                Until(() => paper?.View is { SheetCount: 2 }, "the paper goes to the next page");
+                if (paper is not null)
+                {
+                    paper.Refresh();
+                    paper.UpdateLayout();
+                    paper.Follow();
+                    Expect(paper.Status.StartsWith("Page 2 of 2 · ", StringComparison.Ordinal), $"the paper's status bar says where the head is: {paper.Status}");
+                    SavePicture(paper, Path.Join(folder, "10r5-paper-window.png"));
+                    double height = paper.View.Bounds.Height;
+                    paper.ShowTractorEdges(show: true);
+                    Expect(paper.View.Bounds.Height < height, "with its tractor feed edges the paper is wider for its height");
+                    SavePicture(paper, Path.Join(folder, "10r5-paper-tractor.png"));
+                }
+
+                Expect(window.Drives.Printers.Count == 1, "the printer has an icon below the drives");
+                window.ShowView(PaneView.Machine);
+                window.Pane.ExpansionTree.SelectRow("printer");
+            }),
+            ("10r6-paper-taller", () => window.ShowPaper()?.Height += 160),
+            ("10r7-paper-holes", () => Expect(window.ShowPaper()?.View.HasHolesInSight == true, "the paper that comes in sight has its tractor feed holes")),
             ("11-trs80", () =>
             {
                 window.CloseOverlays();

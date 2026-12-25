@@ -12,9 +12,9 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface or
-///  its own port: its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c> and <c>printerDensity</c>.
-///  The Macintosh and the Apple IIgs also take the ImageWriters, and the VIC-20, 64 and 128 take Commodore's on their
-///  serial bus, with <c>printerUnit</c>.
+///  its own port: its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c>, <c>printerPaper</c> and
+///  <c>printerDensity</c>. The Macintosh and the Apple IIgs also take the ImageWriters, and the VIC-20, 64 and 128 take
+///  Commodore's on their serial bus, with <c>printerUnit</c>.
 /// </summary>
 internal static class LaunchPrinter
 {
@@ -56,6 +56,21 @@ internal static class LaunchPrinter
     };
 
     /// <summary>
+    ///  Reads where a printer's pages start.
+    /// </summary>
+    /// <param name="paper">
+    ///  <c>margin</c>, for where the printer's paper is loaded, below the perforation, <c>perforation</c>, or null for
+    ///  the usual one.
+    /// </param>
+    /// <returns>Whether they start at the perforation, or null for another name.</returns>
+    internal static bool? StartsAtPerforation(string? paper) => paper switch
+    {
+        null or "margin" => false,
+        "perforation" => true,
+        _ => null
+    };
+
+    /// <summary>
     ///  Checks how many characters to the inch the knob of a Centronics 779 is set to.
     /// </summary>
     /// <param name="density">The characters to the inch, or null for the usual ten.</param>
@@ -88,10 +103,13 @@ internal static class LaunchPrinter
         bool keepsLines = KeepsLines(args.String("printerLayout"))
             ?? throw new ArgumentException("printerLayout must be flowing or printed.");
 
+        bool startsAtPerforation = StartsAtPerforation(args.String("printerPaper"))
+            ?? throw new ArgumentException("printerPaper must be margin or perforation.");
+
         double density = Density(args.Double("printerDensity"))
             ?? throw new ArgumentException("printerDensity must be from 10 to 16.5.");
 
-        return new(feedsAfterReturn, isInstant, keepsLines, density);
+        return new(feedsAfterReturn, isInstant, keepsLines, density, startsAtPerforation);
     }
 
     /// <summary>

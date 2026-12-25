@@ -396,6 +396,16 @@ const printerSettings: MachineChoice[] = [
         needs: "printer"
     },
     {
+        option: "printerPaper",
+        label: "Pages start",
+        values: [
+            { label: "Below the perforation", detail: "With a margin above the first line, as the printer's paper is usually loaded", value: "margin" },
+            { label: "At the perforation", detail: "For programs that leave the margin themselves, such as The Print Shop", value: "perforation" }
+        ],
+        default: "margin",
+        needs: "printer"
+    },
+    {
         option: "printerDensity",
         label: "Print density",
         values: [

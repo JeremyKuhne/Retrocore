@@ -30,7 +30,7 @@ internal sealed class TextForm : IPageForm
         int usual = sheet.Format.RowsPerInch / 6;
         if (pitch % usual == 0) { pitch = usual; }
 
-        int row = page.Lines.Count == 0 ? 0 : Math.Min(page.Lines[0].Row, sheet.Format.FirstRow) - pitch;
+        int row = page.Lines.Count == 0 ? 0 : Math.Min(page.Lines[0].Row, sheet.FirstRow) - pitch;
         foreach (PrintedLine line in page.Lines)
         {
             _added.Append('\n', Math.Max(0, ((line.Row - row + (pitch / 2)) / pitch) - 1));

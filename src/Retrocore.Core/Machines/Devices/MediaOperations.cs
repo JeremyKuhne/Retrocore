@@ -50,5 +50,10 @@ public enum MediaOperations : byte
     ///  A folder on the host can be inserted as the medium, its files the medium's, as a disk drive served by a host
     ///  serves one.
     /// </summary>
-    Folder = 64
+    Folder = 64,
+
+    /// <summary>
+    ///  The paper can be moved to the start of the next page, as with a printer's knob.
+    /// </summary>
+    NextPage = 128
 }

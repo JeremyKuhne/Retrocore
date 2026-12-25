@@ -15,4 +15,12 @@ namespace Retrocore.Hosting;
 /// <param name="Density">
 ///  How many characters it prints to the inch, for a printer that has a knob for it (<see cref="LaunchPrinter.Density"/>).
 /// </param>
-internal readonly record struct PrinterSwitches(bool FeedsAfterReturn, bool IsInstant, bool KeepsLines, double Density);
+/// <param name="StartsAtPerforation">
+///  Whether pages start with the head at the perforation, and not at the margin below it.
+/// </param>
+internal readonly record struct PrinterSwitches(
+    bool FeedsAfterReturn,
+    bool IsInstant,
+    bool KeepsLines,
+    double Density,
+    bool StartsAtPerforation);

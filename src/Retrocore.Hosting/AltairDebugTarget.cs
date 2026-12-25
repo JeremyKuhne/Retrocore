@@ -32,7 +32,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   <c>linePrinter</c> fits the 88-C700 printer interface, which <c>printer</c> brings. <c>printerSpeed</c>,
-///   <c>printerLayout</c>, <c>printerDensity</c> and <c>printerLineFeeds</c> set the printer up.
+///   <c>printerLayout</c>, <c>printerPaper</c>, <c>printerDensity</c> and <c>printerLineFeeds</c> set the printer up.
 ///  </para>
 ///  <para>
 ///   The boot PROMs, each an <see cref="AltairProm"/>, are MITS's dumps or the SDK's build of the same PROMs, by

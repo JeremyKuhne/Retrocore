@@ -18,6 +18,7 @@ public sealed partial class I80286Processor<TBus>
 
     // What the code that runs an operation keeps only while it runs: every clock starts it afresh.
     private int _step;
+    private bool _ended;
     private bool _suspended;
     private bool _faulted;
     private bool _locked;
@@ -135,6 +136,7 @@ public sealed partial class I80286Processor<TBus>
 
     private void EndOperation()
     {
+        _ended = true;
         if (_state.Operation == I80286Operation.Interrupt) { _state.Source = I80286InterruptSource.None; }
         _state.Operation = _halts ? I80286Operation.Halted : I80286Operation.None;
         _state.ResumeClock = _state.ClockCount + (ulong)_finishClocks;

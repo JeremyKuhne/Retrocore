@@ -16,30 +16,44 @@ public sealed partial class I80286Processor<TBus>
     private const byte GeneralProtection = 13;
 
     // The clocks that make the manual's totals.
-    private const int SegmentClocks = 0;
-    private const int JumpClocks = 0;
-    private const int CallClocks = 0;
-    private const int JumpGateClocks = 0;
-    private const int CallGateClocks = 0;
-    private const int InnerGateClocks = 0;
-    private const int InnerCopyClocks = 0;
-    private const int ReturnClocks = 0;
-    private const int OuterReturnClocks = 0;
-    private const int InterruptReturnClocks = 0;
-    private const int OuterInterruptReturnClocks = 0;
-    private const int InterruptClocks = 0;
-    private const int InnerInterruptClocks = 0;
-    private const int JumpTaskClocks = 0;
-    private const int CallTaskClocks = 0;
-    private const int JumpTaskGateClocks = 0;
-    private const int CallTaskGateClocks = 0;
-    private const int InterruptTaskClocks = 0;
-    private const int ReturnTaskClocks = 0;
+    private const int JumpClocks = 8;
+    private const int CallClocks = 7;
+    private const int JumpGateClocks = 15;
+    private const int CallGateClocks = 14;
+    private const int InnerGateClocks = 37;
+    private const int InnerCopyClocks = 39;
+    private const int ReturnClocks = 4;
+    private const int OuterReturnClocks = 20;
+    private const int InterruptReturnClocks = 7;
+    private const int OuterInterruptReturnClocks = 17;
+    private const int InterruptClocks = 11;
+    private const int InnerInterruptClocks = 31;
+    private const int JumpTaskClocks = 64;
+    private const int CallTaskClocks = 66;
+    private const int JumpTaskGateClocks = 61;
+    private const int CallTaskGateClocks = 63;
+    private const int InterruptTaskClocks = 48;
+    private const int ReturnTaskClocks = 49;
 
     // Set in the error codes of faults met while entering the handler of an interrupt the program didn't cause.
     private int _external;
 
     private static bool IsNull(int selector) => (selector & 0xFFFC) == 0;
+
+    // The pause of a far JMP or CALL, which is shorter when the target comes from memory.
+    private bool PauseTransfer(int clocks) => Pause(_state.Instruction.Opcode == 0xFF ? clocks - 3 : clocks);
+
+    // The pause of a CALL to a more privileged level. The first parameter overlaps more of it than the others.
+    private bool PauseInner(int parameters)
+    {
+        bool fromMemory = _state.Instruction.Opcode == 0xFF;
+        return Pause(parameters switch
+        {
+            0 => fromMemory ? InnerGateClocks - 5 : InnerGateClocks,
+            1 => fromMemory ? InnerCopyClocks - 2 : InnerCopyClocks,
+            _ => fromMemory ? InnerCopyClocks : InnerCopyClocks + 2
+        });
+    }
 
     private bool FaultSelector(byte vector, int selector) => Fault(vector, (selector & 0xFFFC) | _external);
 
@@ -108,7 +122,7 @@ public sealed partial class I80286Processor<TBus>
             return false;
         }
 
-        return Pause(SegmentClocks);
+        return Pause(OperandIsRegister ? 7 : 6);
     }
 
     // Loads DS or ES. A null selector is no fault until something uses it.
@@ -170,7 +184,7 @@ public sealed partial class I80286Processor<TBus>
             {
                 FaultSelector(NotPresent, selector);
             }
-            else if (Pause(calls ? CallClocks : JumpClocks))
+            else if (PauseTransfer(calls ? CallClocks : JumpClocks))
             {
                 EnterCode(target, offset, calls);
             }
@@ -195,11 +209,11 @@ public sealed partial class I80286Processor<TBus>
         switch (target.Type)
         {
             case I80286Descriptor.AvailableTask:
-                if (Pause(calls ? CallTaskClocks : JumpTaskClocks)) { SwitchTask(target, stage); }
+                if (PauseTransfer(calls ? CallTaskClocks : JumpTaskClocks)) { SwitchTask(target, stage); }
                 return;
             case I80286Descriptor.TaskGate:
                 if (ReadTask(target.GateSelector, out I80286Descriptor task)
-                    && Pause(calls ? CallTaskGateClocks : JumpTaskGateClocks))
+                    && PauseTransfer(calls ? CallTaskGateClocks : JumpTaskGateClocks))
                 {
                     SwitchTask(task, stage);
                 }
@@ -231,7 +245,7 @@ public sealed partial class I80286Processor<TBus>
 
         if (!changesLevel)
         {
-            if (Pause(calls ? CallGateClocks : JumpGateClocks)) { EnterCode(code, gate.GateOffset, calls); }
+            if (PauseTransfer(calls ? CallGateClocks : JumpGateClocks)) { EnterCode(code, gate.GateOffset, calls); }
             return;
         }
 
@@ -242,22 +256,27 @@ public sealed partial class I80286Processor<TBus>
         ushort next = _state.Registers.IP;
         if (!SwitchStack(code.Level, 4 + count)
             || !CheckTarget(code, gate.GateOffset)
-            || !Pause(count == 0 ? InnerGateClocks : InnerCopyClocks)
+            || !PauseInner(count)
             || !Push(outer.Selector)
             || !Push(outerPointer))
         {
             return;
         }
 
-        for (int index = count - 1; index >= 0; index--)
+        // The bus unit takes the next read while the last word waits to be written.
+        int step = 0;
+        for (int index = count - 1; index >= -1; index--)
         {
+            int last = step;
             ushort offset = (ushort)(outerPointer + 2 * index);
-            if (!CheckAccess(outer, isStack: true, offset, word: true, writes: false)
-                || !ReadPhysical(outer.Base + offset, word: true, out ushort parameter)
-                || !Push(parameter))
+            if (index >= 0
+                && (!CheckAccess(outer, isStack: true, offset, word: true, writes: false)
+                    || !PostRead(outer.Base + offset & AddressMask, word: true, out step)))
             {
                 return;
             }
+
+            if (index < count - 1 && (!Take(last, out ushort parameter) || !Push(parameter))) { return; }
         }
 
         if (!Push(oldCode) || !Push(next)) { return; }

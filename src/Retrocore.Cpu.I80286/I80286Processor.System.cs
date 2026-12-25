@@ -10,13 +10,6 @@ public sealed partial class I80286Processor<TBus>
     // SMSW gives the bits that mean nothing as ones.
     private const ushort FixedStatus = 0xFFF0;
 
-    // The clocks from an instruction's last step to its end that make the manual's totals.
-    private const int VerifyClocks = 1;
-    private const int LoadTableClocks = 1;
-    private const int LoadTaskClocks = 1;
-    private const int StoreRegisterClocks = 1;
-    private const int AdjustClocks = 1;
-
     private void ExecuteExtended()
     {
         switch (_state.Instruction.Opcode)
@@ -73,7 +66,7 @@ public sealed partial class I80286Processor<TBus>
             default:
                 if (!ReadVisible(selector, out I80286Descriptor descriptor, out bool visible)) { return; }
                 SetZero(visible && (operation == 4 ? descriptor.IsReadable : descriptor.IsWritable));
-                Finish(VerifyClocks);
+                Finish(OperandIsRegister ? 6 : 4);
                 return;
         }
     }
@@ -83,7 +76,7 @@ public sealed partial class I80286Processor<TBus>
         I80286SegmentRegister table = new(selector, 0, 0, 0);
         if (!IsNull(selector) && !ReadLocalTable(selector, GeneralProtection, NotPresent, out table)) { return; }
         _state.Registers.LocalTable = table;
-        Finish(LoadTableClocks);
+        Finish(OperandIsRegister ? 9 : 7);
     }
 
     private void LoadTaskRegister(ushort selector)
@@ -96,7 +89,7 @@ public sealed partial class I80286Processor<TBus>
 
         if (!ReadTask(selector, out I80286Descriptor task) || !WriteAccess(task.Address, task.Access | 2)) { return; }
         _state.Registers.Task = new(selector, task.Base, task.Limit, (byte)(task.Access | 2));
-        Finish(LoadTaskClocks);
+        Finish(OperandIsRegister ? 9 : 7);
     }
 
     // SGDT, SIDT, LGDT, LIDT, SMSW and LMSW.
@@ -144,7 +137,7 @@ public sealed partial class I80286Processor<TBus>
                 && WriteSegment(_segment, second, word: true, (ushort)table.Base)
                 && WriteSegment(_segment, third, word: true, (ushort)(table.Base >> 16 | 0xFF00)))
             {
-                Finish(StoreRegisterClocks + (isInterrupt ? 1 : 0));
+                Finish(isInterrupt ? 9 : 8);
             }
 
             return;
@@ -158,7 +151,7 @@ public sealed partial class I80286Processor<TBus>
             && Take(highStep, out ushort high))
         {
             table = new((uint)(high & 0xFF) << 16 | low, limit);
-            Finish(isInterrupt ? 2 : 1);
+            Finish(isInterrupt ? 4 : 3);
         }
     }
 
@@ -179,7 +172,7 @@ public sealed partial class I80286Processor<TBus>
             _state.Registers.Words[RegisterField] = isLimit ? descriptor.Limit : (ushort)(descriptor.Access << 8);
         }
 
-        Finish(VerifyClocks);
+        Finish(OperandIsRegister ? 6 : 4);
     }
 
     // Reads a descriptor, and finds whether the program and its selector may see it.
@@ -207,7 +200,7 @@ public sealed partial class I80286Processor<TBus>
         bool changes = (selector & 3) < level;
         SetZero(changes);
         if (changes && !WriteBack(word: true, (ushort)(selector & 0xFFFC | level))) { return; }
-        Finish(AdjustClocks);
+        Finish(OperandIsRegister ? 10 : 7);
     }
 
     private void SetZero(bool isSet) => SetFlags(I80286Flags.Zero, When(isSet, I80286Flags.Zero));

@@ -320,6 +320,7 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
 
         // Prefetching stops a clock after decoding does, and starts again a clock after it.
         _state.FetchStopped = _state.DecodeStopped;
+        _ended = false;
         AdvanceBus();
         RunExecution();
         RunDecoder();
@@ -332,6 +333,11 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
     ///  Runs to the next instruction boundary, or until the processor waits for its inputs: halted, shut down, or held by
     ///  RESET.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The bus unit may still have the instruction's last write to do.
+    ///  </para>
+    /// </remarks>
     /// <param name="maximumCycles">
     ///  The most clocks to run. A task switch or a repeated string instruction takes many.
     /// </param>
@@ -341,12 +347,12 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = _state.ClockCount;
         bool tookInterrupt = false;
-        bool started = _state.Operation != I80286Operation.None;
+        bool started = !IsInstructionBoundary;
         for (int index = 0; index < maximumCycles; index++)
         {
             StepCycle();
             if (IsWaiting) { return new() { Stop = StepStop.Waiting, Cycles = _state.ClockCount - start }; }
-            started |= _state.Operation != I80286Operation.None || _state.ClockCount + 1 < _state.ResumeClock;
+            started |= _ended || _state.Operation != I80286Operation.None;
             tookInterrupt |= _state.Operation == I80286Operation.Interrupt;
             if (started && IsInstructionBoundary)
             {

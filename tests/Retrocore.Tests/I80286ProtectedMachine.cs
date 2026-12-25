@@ -325,11 +325,24 @@ internal sealed class I80286ProtectedMachine
     }
 
     /// <summary>
+    ///  Runs an instruction or an interrupt's entry, and puts its last writes, which the bus unit may still hold, in
+    ///  memory.
+    /// </summary>
+    public void Step()
+    {
+        Cpu.StepInstruction();
+        I80286Snapshot boundary = Cpu.CaptureState();
+        Cpu.Run(12);
+        Cpu.RestoreState(boundary);
+    }
+
+    /// <summary>
     ///  Runs until the processor halts or shuts down.
     /// </summary>
     public void RunToHalt()
     {
         for (int count = 0; count < 1000 && !Cpu.IsHalted && !Cpu.IsShutDown; count++) { Cpu.StepInstruction(); }
+        Cpu.Run(12);
         (Cpu.IsHalted || Cpu.IsShutDown).Should().BeTrue("the program ends");
     }
 

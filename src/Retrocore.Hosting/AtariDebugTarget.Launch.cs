@@ -48,8 +48,8 @@ internal sealed partial class AtariDebugTarget
     ///   An <c>executable</c> (an <c>.xex</c>) goes in drive 1 on a disk that boots it, as does a disk image.
     ///  </para>
     ///  <para>
-    ///   <c>controllerType</c> is what is in the controller ports: joysticks unless it says paddles or a light pen. Game
-    ///   controllers drive them unless <c>controllers</c> is false.
+    ///   <c>controllerType</c> is what is in the controller ports: joysticks unless it says paddles, a light pen or a
+    ///   KoalaPad. Game controllers drive them unless <c>controllers</c> is false.
     ///  </para>
     ///  <para>
     ///   <c>serialPorts</c> puts the 850's serial ports on the bus, off by default as their handler, which the OS then

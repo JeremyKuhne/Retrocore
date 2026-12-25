@@ -178,9 +178,14 @@ public sealed class AltairBus : IS100Bus
     public S100FrontPanel FrontPanel { get; } = new(running: true);
 
     /// <summary>
-    ///  Gets whether a serial board requests an interrupt on the bus's INT line.
+    ///  Gets whether a serial board or the 88-DCDD requests an interrupt on the bus's INT line.
     /// </summary>
-    public bool Interrupt => SerialA.Interrupt || SerialB.Interrupt || Sio?.Interrupt == true || Acr?.Interrupt == true;
+    public bool Interrupt =>
+        SerialA.Interrupt
+            || SerialB.Interrupt
+            || Sio?.Interrupt == true
+            || Acr?.Interrupt == true
+            || Disk?.Interrupt == true;
 
     /// <inheritdoc/>
     public byte Read(ushort address)
@@ -283,7 +288,7 @@ public sealed class AltairBus : IS100Bus
     }
 
     /// <summary>
-    ///  RESET: resets the boards and the front panel.
+    ///  RESET: resets the boards other than the 88-DCDD, and the front panel.
     /// </summary>
     internal void Reset()
     {
@@ -294,6 +299,12 @@ public sealed class AltairBus : IS100Bus
     /// <summary>
     ///  EXTERNAL CLEAR, the bus's line for the interface boards alone.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The 88-DCDD takes neither this line nor RESET: only the bus's power-on clear resets it, so its drive stays
+    ///   selected through both.
+    ///  </para>
+    /// </remarks>
     internal void ExternalClear()
     {
         SerialA.Reset();
@@ -301,7 +312,6 @@ public sealed class AltairBus : IS100Bus
         Sio?.Reset();
         Acr?.Reset();
         Terminal.Reset();
-        Disk?.Reset();
     }
 
     // The 88-SIO or 88-ACR that answers a port, if either does.

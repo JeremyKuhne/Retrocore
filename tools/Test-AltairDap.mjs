@@ -204,7 +204,8 @@ try {
     await assert.rejects(assembled("RST $08,$10"));
     await request("retro/memory/mark", { memoryReference: "0x0000", address: 8, name: "" });
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-    assert.deepEqual(Object.keys(hardware), ["model", "memory", "serial", "cassette", "disk", "proms", "terminal", "panel"]);
+    assert.deepEqual(Object.keys(hardware), ["model", "memory", "serial", "cassette", "printer", "disk", "proms", "terminal", "panel"]);
+    assert.equal(hardware.printer.value, "none", "no 88-C700 without a printer or linePrinter");
     assert.equal(hardware.disk.value, "none", "no disks, so no 88-DCDD");
     assert.equal(hardware.cassette.value, "Cassette interface at ports $06 and $07, 300 baud");
     assert.equal(hardware.memory.value, "64 KB at $0000");

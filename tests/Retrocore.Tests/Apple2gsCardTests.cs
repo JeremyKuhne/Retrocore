@@ -234,6 +234,33 @@ public sealed class Apple2gsCardTests
             target.Hardware().Single(row => row.Id == "slot1").Value.Should().Be("Grappler+ for an Epson");
         }
 
+        args["grapplerCards"] = null;
+        string folder = args["romDirectory"]?.GetValue<string>() ?? "";
+        string rom = Path.Join(folder, "scsi.bin");
+        string disk = Path.Join(folder, "scsi.hda");
+        File.WriteAllBytes(rom, Apple2ScsiTests.MarkedRom());
+        File.WriteAllBytes(disk, new byte[1024]);
+        args["scsiCards"] = new JsonArray(new JsonObject
+        {
+            ["slot"] = 7,
+            ["rom"] = rom,
+            ["disks"] = new JsonArray(disk)
+        });
+
+        using (Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args))
+        {
+            target.Cards()?.ToJsonString().Should().Contain("\"7\":\"scsi\"");
+            target.Hardware().Single(row => row.Id == "slot7").Devices.Should().Equal("slot7scsi6", "slot7scsi5");
+            IDevice place = target.InstalledDevices.Single(device => device.Id == "slot7scsi6");
+            place.Media?.Label.Should().Be(disk);
+            target.DeviceAction(place, "eject", []);
+            target.DeviceAction(place, "insert", new JsonObject { ["path"] = disk });
+            place.Media?.Label.Should().Be(disk);
+            target.HardwareAction("slot7", Removed, []);
+            JsonObject saved = new() { ["7"] = "scsi" };
+            target.RestoreCards(saved).Should().ContainSingle().Which.Should().Contain("341-0437-A");
+        }
+
         args["proFiles"] = new JsonArray(new JsonObject { ["slot"] = 4 });
         ((Action)(() => Apple2gsDebugTarget.Launch(args))).Should().Throw<ArgumentException>().WithMessage("*slot4*addProFile*");
     });

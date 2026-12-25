@@ -150,6 +150,7 @@ public partial class LaunchPrinterTests
     [DataRow("ti99-4a")]
     [DataRow("apple2gs")]
     [DataRow("imsai")]
+    [DataRow("altair")]
     public void EveryMachineTakesAPrinter(string machine)
     {
         Value([]).Should().Be("none");
@@ -184,6 +185,7 @@ public partial class LaunchPrinterTests
                 "bbc" => BbcDebugTarget.Launch(args),
                 "ti99-4a" => Ti99DebugTarget.Launch(args),
                 "apple2gs" => Apple2gsDebugTarget.Launch(args),
+                "altair" => AltairDebugTarget.Launch(args),
                 _ => ImsaiDebugTarget.Launch(args)
             };
 
@@ -267,7 +269,11 @@ public partial class LaunchPrinterTests
     {
         Refuses(BbcDebugTarget.Launch, new() { ["model"] = "bbca" }, "A printer needs a Model B*");
         Refuses(ImsaiDebugTarget.Launch, new() { ["linePrinter"] = false }, "A printer needs linePrinter*");
+        Refuses(Altair, new() { ["linePrinter"] = false }, "A printer needs linePrinter*");
+        Refuses(Altair, new() { ["printerLineFeeds"] = "both" }, "printerLineFeeds must be*");
         Refuses(Ti99DebugTarget.Launch, new() { ["rs232Card"] = false }, "A printer needs rs232Card*");
+
+        static DebugTargetBase Altair(JsonObject args) => AltairDebugTarget.Launch(args);
 
         static void Refuses(Func<JsonObject, DebugTargetBase> launch, JsonObject args, string message)
         {

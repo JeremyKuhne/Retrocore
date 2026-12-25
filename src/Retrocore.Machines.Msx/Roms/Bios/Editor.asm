@@ -557,7 +557,7 @@ EditorCodes:
     RET
 .endproc
 
-;; Goes to <BasicStart>.
+;; Goes to <InitializeBasic>.
 .proc StartBasic
     JP InitializeBasic
 .endproc

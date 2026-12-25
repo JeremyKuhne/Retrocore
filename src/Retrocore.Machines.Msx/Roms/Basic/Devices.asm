@@ -108,8 +108,9 @@ DeviceTables:
 ;;
 ;; The routine gets HL and DE as they are here, and takes AF and what else it needs from the stack or BC.
 ;;
+;; What the routine gives comes back unchanged.
+;;
 ;; In: A = what to do, such as <CALL_OPEN>, HL = the file's block
-;; Out: as the routine's
 ;; Errors: Illegal function call or Sequential I/O only for what the device can't do
 .proc CallDevice
     CALL HookDeviceCall
@@ -169,7 +170,9 @@ DeviceTables:
 
 ;; Saves memory to the cassette for BSAVE: its start, its end and its entry, and the bytes.
 ;;
-;; In: the stack = the start, then the text pointer, SaveEnd = the end, SaveEntry = the entry
+;; <BsaveStatement> jumps here with the start on the stack, and the text pointer under it.
+;;
+;; In: SaveEnd = the end, SaveEntry = the entry
 ;; Out: HL = the text pointer
 .proc SaveMemoryToTape
     LD A,TAPE_BINARY
@@ -220,7 +223,9 @@ DeviceTables:
 
 ;; Loads memory from the cassette for BLOAD.
 ;;
-;; In: the stack = the offset, then the text pointer
+;; <BloadStatement> jumps here with the offset on the stack, and the text pointer under it, for <FinishBload>.
+;;
+;; Errors: Device I/O error
 .proc LoadMemoryFromTape
     LD C,TAPE_BINARY
     CALL FindTapeFile
@@ -332,7 +337,7 @@ DeviceTables:
     DJNZ CopyCharacter
     LD B,C
     PadName:
-    LD [HL],$20
+    LD [HL],' '
     INC HL
     DJNZ PadName
     Finish:
@@ -340,14 +345,13 @@ DeviceTables:
     RET
 .endproc
 
-;; Finds a file on the cassette, showing the names of those it passes, in direct mode.
+;; Finds a file on the cassette, showing the names of those it passes, in direct mode. The tape is left after the name.
 ;;
 ;; In: C = the byte that starts the kind of file, such as <TAPE_PROGRAM>, FileName = the name, or spaces for any
-;; Out: the tape is after the name
 ;; Errors: Device I/O error
 .proc FindTapeFile
     CALL StartCassetteRead
-    LD B,$0A
+    LD B,10
     CheckHeader:
     CALL ReadTapeByte
     CP C
@@ -426,7 +430,7 @@ SkipMessage:
 ;; Errors: Device I/O error
 .proc WriteTapeHeader
     CALL StartCassetteWrite
-    LD B,$0A
+    LD B,10
     NextByte:
     CALL WriteTapeByte
     DJNZ NextByte
@@ -468,7 +472,7 @@ SkipMessage:
 ;; Reads a program from the cassette, or compares it with memory. Ten zeros end it.
 ;;
 ;; In: HL = the program's start, carry = set to load, clear to compare
-;; Out: HL = the end of the program, zero = clear if a byte differs, HL = its address
+;; Out: zero = clear if a byte differs, HL = the address of that byte, or the end of the program
 ;; Errors: Device I/O error, Out of memory
 .proc ReadTapeProgram
     CALL StartCassetteRead
@@ -476,7 +480,7 @@ SkipMessage:
     CPL
     LD D,A
     CountZeros:
-    LD B,$0A
+    LD B,10
     NextByte:
     CALL ReadTapeByte
     LD E,A
@@ -918,9 +922,9 @@ PrinterDevice:
 ;; Keeps: BC, DE, HL
 ;; Errors: Device I/O error
 .proc PrinterNewLine
-    LD A,$0D
+    LD A,CHAR_RETURN
     CALL PrintByte
-    LD A,$0A
+    LD A,CHAR_LINE_FEED
     CALL PrintByte
     XOR A
     LD [PrinterColumn],A
@@ -947,9 +951,9 @@ PrinterDevice:
 ;; Out: A = 0
 .proc PrintNewLine
     CALL HookNewLine
-    LD A,$0D
+    LD A,CHAR_RETURN
     RST $18                             ; PrintCharacter
-    LD A,$0A
+    LD A,CHAR_LINE_FEED
     RST $18                             ; PrintCharacter
 .endproc
 
@@ -1004,12 +1008,12 @@ PrinterDevice:
 ;; Out: A = the character
 .proc PrintListCharacter
     RST $18                             ; PrintCharacter
-    CP $0A
+    CP CHAR_LINE_FEED
     RET NZ
-    LD A,$0D
+    LD A,CHAR_RETURN
     RST $18                             ; PrintCharacter
     CALL ResetColumn
-    LD A,$0A
+    LD A,CHAR_LINE_FEED
     RET
 .endproc
 
@@ -1027,9 +1031,9 @@ PrinterDevice:
     CALL ReadFromFile                   ; A = the next character, carry at the end
     JR C,AtEnd
     LD [HL],A                           ; store it
-    CP $0D                              ; a carriage return ends the line
+    CP CHAR_RETURN                      ; a carriage return ends the line
     JR Z,Finish
-    CP 9                                ; tabs are kept
+    CP CHAR_TAB                         ; tabs are kept
     JR Z,Keep
     CP CHAR_LINE_FEED
     JR Z,NextCharacter                  ; leave line feeds out

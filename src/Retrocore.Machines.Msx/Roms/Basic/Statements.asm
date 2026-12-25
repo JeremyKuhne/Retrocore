@@ -91,7 +91,7 @@
 
 ;; Fetches the next character of the program text, skipping blanks and reading embedded constants.
 ;;
-;; An embedded constant comes back as its token, with HL at <ClassifyCharacter::ConstantStandIn>, a stand-in text
+;; An embedded constant comes back as its token, with HL at <ConstantStandIn>, a stand-in text
 ;; whose next fetch returns to the text after the constant (<ConstantText>); the constant itself is in <ConstantValue>,
 ;; and <LoadConstant> moves it into the <Accumulator>.
 ;;
@@ -99,7 +99,6 @@
 ;; Out: HL = the text at the character, A = the character, carry = set for a digit,
 ;;   zero = set for the end of a statement (a colon or zero)
 ;; Entry: CurrentCharacter = fetches the character at HL
-;; Also: CHRGTR (GWBAS)
 .proc GetNextCharacter
     CALL HookNextCharacter
     INC HL
@@ -515,8 +514,8 @@ ConstantStandIn:
     JR GotoLine
 .endproc
 
-;; Makes the GOSUB of an event: stacks an entry with the event's trap (<KeyTraps>) in place of GOSUB's zero word, and runs
-;; the routine's line.
+;; Makes the GOSUB of an event: stacks an entry with the event's trap (<KeyTraps>) in place of GOSUB's zero word, and
+;; runs the routine's line.
 ;;
 ;; RETURN turns the trap back on from the word (<TrapResume>).
 ;;
@@ -1595,7 +1594,8 @@ RedoMessage:
     CALL ScanString::UntilBOrD          ; make the string
 .endproc
 
-;; Assigns the value in the <Accumulator> to the variable on the stack, through LET's code, then goes on at <AfterValue>.
+;; Assigns the value in the <Accumulator> to the variable on the stack, through LET's code, then goes on at
+;; <AfterValue>.
 ;;
 ;; In: HL = the data after the value, <TestValueType>'s flags and the variable on the stack
 ;; Also: DOASIG (GWBAS)

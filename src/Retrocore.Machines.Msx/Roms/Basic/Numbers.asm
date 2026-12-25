@@ -156,10 +156,9 @@
     RET
 .endproc
 
-;; Rounds a double that <FinishNumber> has read.
+;; Rounds a double that <FinishNumber> has read, and pops the text pointer that is on the stack.
 ;;
-;; In: the stack = the text after the number
-;; Out: HL = the text
+;; Out: HL = the text after the number
 .proc RoundDouble
     CALL RoundNumber
     POP HL
@@ -516,7 +515,7 @@
 ;; Formats the double-precision <Accumulator> in free format: fixed notation from 0.01 to below 10^14, else E notation
 ;; with one digit before the point.
 ;;
-;; Out: HL = NumberBuffer, DE = the end of the text
+;; Out: HL = <NumberBuffer>, DE = the end of the text
 .proc FormatFree
     PUSH HL
     CALL GetMantissaLength              ; B = 14 digits
@@ -558,9 +557,9 @@
 ;; Writes an E exponent with its sign and two digits at HL, then ends the text.
 ;;
 ;; In: A = the power of ten, the flags set by it, HL = where it goes
-;; Out: HL = NumberBuffer, DE = the end of the text
+;; Out: HL = <NumberBuffer>, DE = the end of the text
 .proc FormatFreeExponent
-    LD [HL],$45                         ; E
+    LD [HL],'E'
     INC HL
     LD [HL],'+'                         ; assume a positive exponent
     JP P,SplitDigits
@@ -1216,7 +1215,7 @@ PowersOfTen:
 ;; number's sign, at <NumberBuffer>+1.
 ;;
 ;; In: A = the format flags
-;; Out: HL = NumberBuffer, Scratch3 = the flags
+;; Out: HL = <NumberBuffer>, Scratch3 = the flags
 ;; Errors: Type mismatch for a string
 ;; Keeps: A, BC, DE
 .proc StartNumberText
@@ -1279,7 +1278,6 @@ PowersOfTen:
 
 ;; Makes the <Accumulator>'s exponent byte the power of ten that its digits, taken as a whole number, need.
 ;;
-
 ;; In: Accumulator = a positive number
 ;; Out: A = the exponent less $40 and the digits, the flags set by it
 ;; Keeps: BC, HL
@@ -1335,8 +1333,8 @@ PowersOfTen:
 ;; Raises the double-precision <Accumulator> to the power in <Argument>, for the ^ operator.
 ;;
 ;; A power of zero gives 1. A whole power from -32768 to 32767 is done by squaring and multiplying
-;; (<PowerIntegers>), as integers while both are whole numbers and the result fits, else in double precision with the base in
-;; <NumberBuffer>; a negative one takes the reciprocal at the end. Any other power is EXP(power * LOG(base)).
+;; (<PowerIntegers>), as integers while both are whole numbers and the result fits, else in double precision with the
+;; base in <NumberBuffer>; a negative one takes the reciprocal at the end. Any other power is EXP(power * LOG(base)).
 ;; <Scratch8> holds the power.
 ;;
 ;; In: Accumulator = the base, Argument = the power
@@ -1557,7 +1555,7 @@ PowersOfTen:
     CALL PushArgument
     CALL IntFunction                    ; its whole part
     CALL PopArgument
-    CALL CompareWithArgument::CompareArgument ; the same?
+    CALL CompareWithArgument        ; the same?
     SCF
     RET NZ                              ; no
     JP ConvertFloatToInteger            ; yes: does it fit?

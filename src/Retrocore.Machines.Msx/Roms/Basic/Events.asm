@@ -109,7 +109,7 @@
 ;; STRIG(n) ON, STRIG(n) OFF and STRIG(n) STOP, after the token of STRIG.
 ;;
 ;; In: HL = the text
-;; Entry: SetAndGoOn = for the other traps, with HL = the trap, A = the token of ON, OFF or STOP, and the text on the
+;; Entry: SetAndGoOn = for the other traps, with the trap in HL, the token of ON, OFF or STOP in A and the text on the
 ;;   stack
 ;; Errors: Illegal function call for a trigger over 4
 .proc TriggerStatement
@@ -138,7 +138,7 @@
     DEC A
     CP 10
     JP NC,IllegalFunctionCall
-    LD A,[HL]                           ; A = the ON, OFF or StopStatement token
+    LD A,[HL]                           ; the token of ON, OFF or STOP
     PUSH HL
     CALL SetKeyTrap                     ; key E's trap
 

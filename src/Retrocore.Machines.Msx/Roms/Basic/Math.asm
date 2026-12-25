@@ -225,8 +225,8 @@
 
 ;; Subtracts <Argument>'s mantissa from the <Accumulator>'s, guard bytes included, leaving the difference's magnitude.
 ;;
-;; An <Argument> guard byte of exactly $50 is made $51 first. If the subtraction borrows, <Argument> was the larger, and the difference is complemented and the
-;; <Accumulator>'s sign flipped.
+;; An <Argument> guard byte of exactly $50 is made $51 first. If the subtraction borrows, <Argument> was the larger, and
+;; the difference is complemented and the <Accumulator>'s sign flipped.
 ;;
 ;; Out: Accumulator = the difference, unnormalized: its mantissa from <Accumulator>+1 to the guard byte
 .proc SubtractMantissas
@@ -1132,7 +1132,7 @@
 ;;   smaller, zero set for equal; Argument = the number
 .proc CompareDoubleAt
     CALL LoadArgument
-    JP CompareWithArgument::CompareArgument
+    JP CompareWithArgument
 .endproc
 
 ;; Copies the double-precision <Accumulator> into <Argument>.
@@ -1719,7 +1719,7 @@ AtnCoefficients:
 ;; Copies the number at HL into <Argument>, sized by <ValueType>.
 ;;
 ;; In: HL = the number, ValueType = the type, which is the size
-;; Out: HL = the byte after the copy in Argument, DE = the byte after the number, B = 0
+;; Out: HL = the byte after the copy in <Argument>, DE = the byte after the number, B = 0
 ;; Keeps: C
 ;; Also: VMOVAM (MSX2TH)
 .proc LoadArgumentByType
@@ -1815,8 +1815,8 @@ AtnCoefficients:
     LD DE,Accumulator
     LD A,[ValueType]
     CP 4
-    RET NC
-    LD DE,Accumulator+2                 ; a double precision number starts here
+    RET NC                              ; a single or a double
+    LD DE,Accumulator+2                 ; an integer or a string's descriptor starts here
     RET
 .endproc
 
@@ -1897,9 +1897,6 @@ AtnCoefficients:
 ;; Out: A = 1, 0 or $FF (-1) as the <Accumulator> is larger, equal or smaller, with the flags to match
 ;; Also: XDCOMP (MSX2TH)
 .proc CompareWithArgument
-
-    ;; Also: XDCOMP (MSX2TH)
-    CompareArgument:
     LD DE,Argument                      ; Argument's exponent
     LD A,[DE]
     OR A
@@ -1937,7 +1934,7 @@ AtnCoefficients:
 ;; Out: A = 1, 0 or $FF (-1) as the accumulator is smaller, equal or larger, with the flags to match
 ;; Also: DCOMP (GWBAS)
 .proc CompareDouble
-    CALL CompareWithArgument::CompareArgument
+    CALL CompareWithArgument
     JP NZ,GetFloatSign::Opposite
     RET
 .endproc

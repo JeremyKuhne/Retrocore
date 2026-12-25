@@ -83,7 +83,8 @@
 ;; The name goes to <StatementName>, and each cartridge that <SlotAttributes> says has devices is asked at its DEVICE
 ;; routine, with A = $FF, until one knows the name and gives the number of the device, 0 to 3.
 ;;
-;; In: DE = <StatementName>, B = the characters in the name, on the stack, from the top = the name and HL and DE to restore
+;; In: DE = <StatementName>, B = the characters in the name, on the stack, from the top = the name and HL and DE to
+;;   restore
 ;; Out: A = the device's code: 4 times its page, 0 for the last, plus its number
 ;; Errors: Bad file name
 .proc FindExpansionDevice
@@ -149,9 +150,10 @@
 
 ;; Calls a cartridge's DEVICE routine to do something with one of its devices.
 ;;
-;; In: A = the device's code, from <FindExpansionDevice>, BC, on the stack, under the return address = AF, DE and HL for
-;;   the routine
-;; Out: as the cartridge's routine
+;; The stack has the return address, and under it AF, DE and HL for the cartridge's routine, which gets BC as it is
+;; here. What that gives comes back unchanged.
+;;
+;; In: A = the device's code, from <FindExpansionDevice>
 .proc CallExpansionDevice
     PUSH BC
     PUSH AF

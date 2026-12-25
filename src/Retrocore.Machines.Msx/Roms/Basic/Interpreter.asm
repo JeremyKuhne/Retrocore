@@ -310,7 +310,9 @@
 
     ;; Also: UPERR (GWBAS)
     Unprintable:
-    LD A,ERROR_UNPRINTABLE+ERROR_FIELD_OVERFLOW-ERROR_LINE_BUFFER_OVERFLOW-1 ; 23, Unprintable error, once less the 24 below
+
+    ; Add what is taken off below.
+    LD A,ERROR_UNPRINTABLE+ERROR_FIELD_OVERFLOW-ERROR_LINE_BUFFER_OVERFLOW-1
 
     ;; Also: NTDER2 (GWBAS)
     DiskMessage:
@@ -912,7 +914,6 @@
 
 ;; Stores the token in A for <Tokenize>, setting <NumberKind> by whether a line number may follow it.
 ;;
-
 ;; In: A = the token, HL = the text after the word; the room left and <CrunchBuffer>'s pointer are on the stack
 ;; Entry: CheckLineToken = HL at the word's last character, StoreWithMode = with A = <NumberKind>'s new value and the
 ;;   character pushed

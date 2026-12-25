@@ -518,8 +518,11 @@ KeyCharacters:
 ;; What the keys from row 6 on type, 0 for nothing.
 PlainKeyCodes:
     .byte 0, 0, 0, 0, 0, 0, 0, 0                          ; row 6: SHIFT, CTRL, GRAPH, CAPS LOCK, CODE, F1 to F3
-    .byte 0, 0, CHAR_ESCAPE, CHAR_TAB, 0, CHAR_BACKSPACE, $18, CHAR_RETURN    ; row 7: F4, F5, ESC, TAB, STOP, BS, SELECT, RETURN
-    .byte " ", CHAR_CLEAR_SCREEN, CHAR_INSERT, CHAR_RUBOUT, CHAR_LEFT, CHAR_UP, CHAR_DOWN, CHAR_RIGHT ; row 8: the space bar, HOME, INS, DEL, the cursor keys
+
+    ; Row 7: F4, F5, ESC, TAB, STOP, BS, SELECT, RETURN. Row 8: the space bar, HOME, INS, DEL and the cursor keys.
+    .byte 0, 0, CHAR_ESCAPE, CHAR_TAB, 0, CHAR_BACKSPACE, CHAR_SELECT, CHAR_RETURN
+    .byte " ", CHAR_CLEAR_SCREEN, CHAR_INSERT, CHAR_RUBOUT, CHAR_LEFT, CHAR_UP, CHAR_DOWN, CHAR_RIGHT
+
     .byte "+-*/", 0, 0, 0, 0                              ; row 9: the keypad's four
     .byte 0, 0, 0, 0, 0, 0, 0, 0                          ; row 10
 

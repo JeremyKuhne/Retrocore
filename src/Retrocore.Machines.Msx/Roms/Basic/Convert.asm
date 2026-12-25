@@ -759,9 +759,10 @@ NegatedPowersOfTen:
     JP MultiplyDouble
 .endproc
 
-;; Pops a single-precision number and divides it by the <Accumulator>, for <DivideIntegers>, which jumps here.
+;; Divides a single-precision number on the stack by the <Accumulator>, for <DivideIntegers>, which jumps here.
 ;;
-;; In: the stack = the dividend, then the return address
+;; The number is on top, and the return address is under it.
+;;
 ;; Out: Accumulator = the quotient, double precision
 ;; Errors: Division by zero, Overflow
 .proc DividePushedSingle

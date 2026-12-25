@@ -12,7 +12,11 @@
 ;; Parameters: dots = its eight pixels, # for one that is set and . for one that isn't
 .macro ROW dots
     .assert .strlen(dots) = 8, "A ROW has eight dots."
-    .byte ((.strat(dots, 0) = '#') << 7) | ((.strat(dots, 1) = '#') << 6) | ((.strat(dots, 2) = '#') << 5) | ((.strat(dots, 3) = '#') << 4) | ((.strat(dots, 4) = '#') << 3) | ((.strat(dots, 5) = '#') << 2) | ((.strat(dots, 6) = '#') << 1) | (.strat(dots, 7) = '#')
+    RowBits: .set 0
+    .repeat 8, dot
+        RowBits: .set (RowBits << 1) | (.strat(dots, dot) = '#')
+    .endrepeat
+    .byte RowBits
 .endmacro
 
 ;; The character font: 256 characters of 8 bytes, a line each from the top. Text shows the 6 pixels at the left on

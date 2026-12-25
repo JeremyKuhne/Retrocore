@@ -476,7 +476,7 @@
 
 ;; Stops the program, remembering the line and statement for CONT unless in direct mode, and goes to Ready.
 ;;
-;; In: CurrentLine = the line, StatementText = the statement, zero = clear to print Break in the line
+;; In: CurrentLine = the line, SavedText = the statement, zero = clear to print Break in the line
 ;; Also: ENDCON (GWBAS)
 .proc FinishStop
     LD HL,[CurrentLine]
@@ -747,9 +747,9 @@
 
 ;; The NEXT statement: steps the loop variable, and loops back to the FOR unless it has passed its limit.
 ;;
-;; Each variable of a list is stepped in turn. Without a variable, the innermost FOR is stepped. A FOR keeps on the stack
-;; its token, the variable's address, the sign of the STEP, a byte for the type, padding (8 bytes for a single, 12 for an
-;; integer, none for a double), the STEP and the limit, the FOR's line and its text pointer.
+;; Each variable of a list is stepped in turn. Without a variable, the innermost FOR is stepped. A FOR keeps on the
+;; stack its token, the variable's address, the sign of the STEP, a byte for the type, padding (8 bytes for a single, 12
+;; for an integer, none for a double), the STEP and the limit, the FOR's line and its text pointer.
 ;;
 ;; In: HL = the text after NEXT, zero = set if no variable follows
 ;; Errors: NEXT without FOR, Overflow for a variable that leaves its type's range, and <FindVariable>'s errors
@@ -870,7 +870,7 @@
     POP HL                              ; the entry, at the limit
     CALL LoadArgumentByType             ; Argument = the limit
     PUSH DE                             ; the entry past the limit
-    CALL CompareWithArgument::CompareArgument ; A = the sign of the variable less the limit
+    CALL CompareWithArgument        ; A = the sign of the variable less the limit
     JR EndOrRepeatLoop
 .endproc
 

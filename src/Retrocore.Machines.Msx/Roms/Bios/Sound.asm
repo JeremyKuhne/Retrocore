@@ -71,9 +71,9 @@
 ;; Counts a voice's note down, and starts its next.
 ;;
 ;; The queue has packets: two bytes with the length of the rest in the first's top three bits and the ticks to the next
-;; packet in the others, and then the rest. That is a tone's period in two bytes, with bits 7 and 6 of the first clear; a
-;; volume, with bit 7 set, and bit 4 for the envelope's shape in its place; and an envelope's period, two bytes after one
-;; with bit 6 set. 255 ends the music.
+;; packet in the others, and then the rest. That is a tone's period in two bytes, with bits 7 and 6 of the first clear;
+;; a volume, with bit 7 set, and bit 4 for the envelope's shape in its place; and an envelope's period, two bytes after
+;; one with bit 6 set. 255 ends the music.
 ;; In: A = the voice, 0 to 2
 .proc PlayVoiceTick
     LD B,A

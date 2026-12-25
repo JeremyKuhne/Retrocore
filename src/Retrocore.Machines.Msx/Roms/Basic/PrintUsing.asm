@@ -273,7 +273,7 @@
     LD A,B
     ADD A,C                             ; the digits in all
     CP 25
-    JP NC,IllegalFunctionCall           ; more than 24 is an FC error
+    JP NC,IllegalFunctionCall           ; more than 24
     LD A,D
     OR $80                              ; bit 7 asks FormatWithFlags for formatted output
     CALL FormatWithFlags                ; format the number into a string

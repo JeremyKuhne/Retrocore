@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; SOUND and PLAY.
-
+;;
 ;; PLAY's music is played by the BIOS from a queue for each of the three voices. A note goes there as a packet: 2 bytes
 ;; with its length in the lower 13 bits and the number of bytes that follow in the upper 3; then the volume with bit 7
 ;; set, the envelope's period if it has bit 6, and the tone's period if it is a note.
@@ -33,8 +33,8 @@ BlankMusic:
 
 ;; The PLAY statement: turns up to three strings of commands into notes for the voices.
 ;;
-;; The voices take turns. A voice's string runs until its queue has no room for another packet; the stack with its place in
-;; the strings is then kept in the voice's control block, and the next voice goes on from its own.
+;; The voices take turns. A voice's string runs until its queue has no room for another packet; the stack with its place
+;; in the strings is then kept in the voice's control block, and the next voice goes on from its own.
 ;;
 ;; In: HL = the text after PLAY
 ;; Entry: LeaveVoice = from the note commands when the queue is full, EndString = from <RunMacro> at the end of the
@@ -323,7 +323,8 @@ PlayCommands:
     .word RunMacroVariable
     .byte 0
 
-;; Where each note is in <NotePeriods>, from A flat, by twice the letter's number, less one, and one less again for a flat.
+;; Where each note is in <NotePeriods>, from A flat, by twice the letter's number, less one, and one less again for a
+;; flat.
 NoteOffsets:
     .byte 16, 18, 20 ; A flat, A, A sharp
     .byte 22, 0 ; B, B sharp
@@ -472,7 +473,6 @@ NotePeriods:
 ;; The command R: a rest, a quarter if no length is given.
 ;;
 ;; In: DE = the length, carry = set if one is given
-;; Entry: DefaultLength = with the length in E
 ;; Errors: Illegal function call for 0 or more than 64
 .proc PlayRest
     JR C,HaveLength

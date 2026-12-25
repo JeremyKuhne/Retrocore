@@ -21,7 +21,7 @@
 ;; Parameters: rest = the letters after the first, token = the token
 .macro ReservedWord rest, token
     .repeat .strlen(rest) - 1, index
-    .byte .strat(rest, index)
+        .byte .strat(rest, index)
     .endrepeat
     .byte .strat(rest, .strlen(rest) - 1) | $80, token
 .endmacro

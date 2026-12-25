@@ -2,7 +2,8 @@
 
 ;; BASIC's start: the work area, the title, the cartridges, and MAXFILES.
 
-;; Starts BASIC, from the BIOS's start: sets the work area up, shows the title, starts the cartridges and goes to the prompt.
+;; Starts BASIC, from the BIOS's start: sets the work area up, shows the title, starts the cartridges and goes to the
+;; prompt.
 .proc InitializeBasic
     LD SP,$F376                         ; below the work area
     LD BC,HOOK_BYTES-1
@@ -143,8 +144,8 @@
 
 ;; Looks for cartridges in all slots, starts them, and runs a cartridge's BASIC program if there is one.
 ;;
-;; A cartridge has a header at $4000 or $8000: "AB", and the addresses of its start, its STATEMENT and DEVICE routines and
-;; its BASIC program, or 0. <SlotAttributes> gets the three last.
+;; A cartridge has a header at $4000 or $8000: "AB", and the addresses of its start, its STATEMENT and DEVICE routines
+;; and its BASIC program, or 0. <SlotAttributes> gets the three last.
 .proc StartCartridges
     DI
     LD C,0
@@ -346,7 +347,8 @@
 ;; Makes room for the files' blocks below the top of BASIC's memory, and moves the strings and the stack below them.
 ;;
 ;; In: A = the last file's number
-;; Out: LastFile = the number, FileTable, File0Buffer, MemoryTop, StackTop = their addresses
+;; Out: LastFile = the number, FileTable = the table, File0Buffer = file 0's buffer, MemoryTop = the end of the strings,
+;;   StackTop = the top of the stack
 ;; Errors: Out of memory
 .proc MakeFileBlocks
     PUSH AF
@@ -510,9 +512,8 @@ WorkAreaDefaults:
     RET NZ
     INC B
     RET
-    .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-    .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-    .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-    .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-    .byte $00, $00
 .endproc
+
+;; The rest of the ROM, which isn't used.
+UnusedBytes:
+    .res 66, $00

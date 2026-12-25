@@ -726,8 +726,9 @@ LeftMasks:
     POP HL
 .endproc
 
-;; Draws some pixels of a byte on screen 2 in <DrawColor>. A byte has only two colors: if neither is the one drawn in, all
-;; the byte's other set bits change color too, or, if every bit is set or drawn, the drawn ones become the background.
+;; Draws some pixels of a byte on screen 2 in <DrawColor>. A byte has only two colors: if neither is the one drawn in,
+;; all the byte's other set bits change color too, or, if every bit is set or drawn, the drawn ones become the
+;; background.
 ;; In: HL = the byte's address in the pattern table; A = the pixels' mask
 .proc SetByteBits
     LD B,A

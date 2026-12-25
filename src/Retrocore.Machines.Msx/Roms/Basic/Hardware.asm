@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-;; The statements and functions for the MSX's hardware: time, joysticks, the screen, sprites and video memory. After them are
-;; those that only a disk's ROM has.
+;; The statements and functions for the MSX's hardware: time, joysticks, the screen, sprites and video memory. After
+;; them are those that only a disk's ROM has.
 
 ;; The TIME function: gives the count of the screen's interrupts.
 ;;
@@ -193,7 +193,8 @@
     RET
 .endproc
 
-;; The SCREEN statement: sets the mode, the sprites' size, the keys' click, the cassette's speed and the kind of printer.
+;; The SCREEN statement: sets the mode, the sprites' size, the keys' click, the cassette's speed and the kind of
+;; printer.
 ;;
 ;; In: HL = the text after SCREEN, A = its character
 ;; Errors: Syntax error, Illegal function call
@@ -559,8 +560,9 @@
 
 ;; Sets the video chip up again for the screen's mode, after a change of its tables.
 ;;
-;; In: A = the mode, and for mode 1 also with A = 1
-;; Out: as the BIOS's
+;; The BIOS's routine is one too far for modes 1 and 2: mode 1 is set up as mode 2, and mode 2 as mode 3.
+;;
+;; In: A = the mode
 .proc SetScreenAgain
     DEC A
     JP M,Bios::SetScreen0
@@ -568,8 +570,8 @@
     JP Bios::SetScreen3
 .endproc
 
-;; For each of the four modes, the bits that must be 0 in the addresses of the names, colors, patterns, sprites and sprites'
-;; patterns.
+;; For each of the four modes, the bits that must be 0 in the addresses of the names, colors, patterns, sprites and
+;; sprites' patterns.
 BaseMasks:
     .word $03FF, $003F, $07FF, $007F, $07FF ; screen 0
     .word $03FF, $003F, $07FF, $007F, $07FF ; screen 1

@@ -231,9 +231,9 @@
 
 ;; Expands an embedded constant into <LineBuffer> as text, during <ExpandLine>.
 ;;
-;; <LoadConstant> loads the constant into the <Accumulator>, which <FormatNumber> prints as decimal, <FormatOctal> as octal and
-;; <FormatHex> as hex, returning to <CopyConstant> with the text in <NumberBuffer>. A number's type marker (! or #) is
-;; added when its text does not show it, and octal and hex constants get &O and &H.
+;; <LoadConstant> loads the constant into the <Accumulator>, which <FormatNumber> prints as decimal, <FormatOctal> as
+;; octal and <FormatHex> as hex, returning to <CopyConstant> with the text in <NumberBuffer>. A number's type marker (!
+;; or #) is added when its text does not show it, and octal and hex constants get &O and &H.
 ;;
 ;; In: A = the constant's token, HL = the text at it, BC = the place in <LineBuffer>, D = the room left
 ;; Out: BC = the place in <LineBuffer> after the constant, D = the room left, HL = the line after it

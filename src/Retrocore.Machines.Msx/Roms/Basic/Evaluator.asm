@@ -1,9 +1,8 @@
 ; retrocore: style=strict
 
-;; Evaluates an expression after an opening parenthesis, which it checks for.
+;; Checks for an opening parenthesis and goes on into <EvaluateExpression>, with its results.
 ;;
 ;; In: HL = the text
-;; Out: as <EvaluateExpression>'s
 .proc EvaluateAfterParenthesis
     RST $08                             ; CheckNextCharacter
     .byte '('
@@ -1604,7 +1603,6 @@
 
 ;; Prints the zero-terminated text at HL, as a line from <ExpandLine>.
 ;;
-
 ;; In: HL = the text
 ;; Out: HL = the zero at its end
 ;; Also: LISPRT (GWBAS)

@@ -87,14 +87,15 @@ public sealed partial class PcBus
         Interrupts.SetRequest(1, Keyboard.Interrupt);
         Typing.Clock();
         Speaker.Clock();
-        bool isRequest = false;
+        int requests = 0;
         foreach (IPcCard card in _cards)
         {
             card.Clock();
-            isRequest |= card.InterruptRequest;
+            requests |= card.InterruptRequests;
         }
 
-        Interrupts.SetRequest(2, isRequest);
+        Interrupts.SetRequest(2, (requests & 0x04) != 0);
+        Interrupts.SetRequest(7, (requests & 0x80) != 0);
     }
 
     /// <summary>
@@ -126,6 +127,7 @@ public sealed partial class PcBus
             if (cycle is I8086BusCycle.IoRead or I8086BusCycle.IoWrite)
             {
                 _wait = true;
+                _selected = PortCardAt((int)address & 0x3FF);
             }
             else
             {

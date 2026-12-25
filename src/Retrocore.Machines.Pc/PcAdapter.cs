@@ -17,5 +17,10 @@ public enum PcAdapter
     /// <summary>
     ///  IBM's Enhanced Graphics Adapter.
     /// </summary>
-    Ega
+    Ega,
+
+    /// <summary>
+    ///  IBM's Monochrome Display and Printer Adapter.
+    /// </summary>
+    Mda
 }

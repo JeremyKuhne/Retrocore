@@ -367,6 +367,7 @@ internal static class MachineCatalog
     [
         new("CGA", "cga", "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output"),
         new("EGA", "ega", "Enhanced Graphics Adapter: 16 colors at 640x350"),
+        new("MDA", "mda", "Monochrome Display and Printer Adapter: sharp green text"),
     ], "cga");
 
     private static readonly MachineChoice s_pcEgaMonitor = new("monitor", "EGA's monitor",
@@ -1178,12 +1179,12 @@ internal static class MachineCatalog
             "The smaller model, with 16 KB",
             Options(("machine", "spectrum"), ("model", "16k")), [s_spectrumJoystick, s_spectrumSound]),
         new("ibmpc", "IBM PC",
-            "8088 at 4.77 MHz, 640 KB, a CGA or an EGA, Cassette BASIC and PC DOS",
-            Options(("machine", "ibmpc")), [s_pcRam, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, s_pcSound]),
+            "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
+            Options(("machine", "ibmpc")), [s_pcRam, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, .. s_printing, s_pcSound]),
         new("ibmpcat", "IBM PC AT",
-            "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA or an EGA, 1.2 MB diskettes, fixed disks and PC DOS",
+            "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
-            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_atDrives, s_pcSound]),
+            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcEgaMonitor, s_pcEgaMemory, s_atDrives, .. s_printing, s_pcSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
             Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),

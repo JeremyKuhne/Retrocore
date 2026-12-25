@@ -27,18 +27,23 @@ internal sealed partial class PcDebugTarget
     /// <summary>
     ///  Builds an IBM PC from a launch's arguments: the <c>model</c>, <c>5150</c>, its ROMs, the memory in
     ///  <c>ramKilobytes</c>, <c>16</c>, <c>32</c>, <c>48</c>, or <c>64</c> to <c>640</c> (the default) in steps of 32,
-    ///  the <c>displayAdapter</c>, <c>cga</c> (the default) or <c>ega</c>, with the EGA's memory in <c>egaKilobytes</c>,
-    ///  <c>64</c>, <c>128</c> or <c>256</c> (the default), and its <c>monitor</c>, <c>enhanced</c> (the default),
-    ///  <c>color</c> or <c>monochrome</c>, the <c>floppyDrives</c>, <c>none</c> or one to four of <c>360</c> with commas
-    ///  between, or <c>auto</c> (the default), two, or as many as the disks, the disks in <c>disks</c>, for drives A to
-    ///  D, with <c>fastDisk</c> false to run them at their own speed, and the <c>sound</c>, <c>speaker</c> (the default)
-    ///  or <c>off</c>.
+    ///  the <c>displayAdapter</c>, <c>cga</c> (the default), <c>ega</c> or <c>mda</c>, with the EGA's memory in
+    ///  <c>egaKilobytes</c>, <c>64</c>, <c>128</c> or <c>256</c> (the default), and its <c>monitor</c>, <c>enhanced</c>
+    ///  (the default), <c>color</c> or <c>monochrome</c>, the <c>floppyDrives</c>, <c>none</c> or one to four of
+    ///  <c>360</c> with commas between, or <c>auto</c> (the default), two, or as many as the disks, the disks in
+    ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>printer</c>,
+    ///  and the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The ROMs are MAME's <c>ibm5150</c> set's BIOS and Cassette BASIC, which can be missing, and its <c>cga</c>
-    ///   set's character generator or its <c>ega</c> set's BIOS, in <c>romDirectory</c>, <c>RETROCORE_IBMPC_ROMS</c> or
-    ///   the cache's <c>ibmpc-roms/extract</c> folder, or in the sets' folders of it. The SDK has no source for them.
+    ///   set's character generator, for an MDA too, or its <c>ega</c> set's BIOS, in <c>romDirectory</c>,
+    ///   <c>RETROCORE_IBMPC_ROMS</c> or the cache's <c>ibmpc-roms/extract</c> folder, or in the sets' folders of it.
+    ///   The SDK has no source for them.
+    ///  </para>
+    ///  <para>
+    ///   The printer is on the monochrome adapter's port, or on a Printer Adapter in a machine with another display
+    ///   adapter.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -53,6 +58,7 @@ internal sealed partial class PcDebugTarget
             RamKilobytes = RamOf(args),
             DriveCount = DrivesOf(args.String("floppyDrives"), disks.Length),
             Adapter = PcLaunch.AdapterOf(args),
+            HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
             EgaMonitor = PcLaunch.MonitorOf(args)
         };
@@ -63,6 +69,7 @@ internal sealed partial class PcDebugTarget
         }
 
         PcMachine machine = new(Roms(args, options.Adapter), options);
+        if (machine.Printer is { } printer) { LaunchPrinter.Connect(args, printer.Port); }
         PcDebugTarget target = new(machine) { FastDisk = args.Bool("fastDisk") ?? true };
         for (int index = 0; index < disks.Length; index++)
         {
@@ -171,14 +178,24 @@ internal sealed partial class PcDebugTarget
     ///  </para>
     /// </remarks>
     /// <param name="seconds">The emulated seconds.</param>
+    /// <exception cref="ArgumentException">A card holds the processor's bus cycle for good.</exception>
     internal void Boot(double seconds)
     {
         if (seconds <= 0) { return; }
         ulong end = CycleCount + (ulong)(seconds * PcTiming.ClockHertz);
         PassMemoryTest(end);
         while (CycleCount < end) { _machine.StepCycle(); }
-        while (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted) { _machine.StepCycle(); }
+        int most = PcTiming.ClockHertz;
+        while (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted && most-- > 0)
+        {
+            _machine.StepCycle();
+        }
+
         Stepper.Forget();
+        if (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted)
+        {
+            throw new ArgumentException("The BIOS stopped the 8088 before the program was loaded.");
+        }
     }
 
     /// <summary>

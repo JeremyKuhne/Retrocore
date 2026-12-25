@@ -31,7 +31,12 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
     /// <param name="machine">The machine.</param>
     /// <param name="bios">The date of its BIOS.</param>
     internal AtDebugTarget(AtMachine machine, string bios)
-        : base(machine, machine.Video, machine.Bus.Diskettes.Slots, machine.Bus.FixedDisks.Drives)
+        : base(
+            machine,
+            machine.Video,
+            machine.Printer,
+            machine.Bus.Diskettes.Slots,
+            machine.Bus.FixedDisks.Drives)
     {
         _machine = machine;
         _bios = bios;

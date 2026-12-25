@@ -6,6 +6,7 @@ using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Isa;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
 using System.Text.Json.Nodes;
 
@@ -82,13 +83,14 @@ public sealed class PcDebugTargetTests
             target.FramesPerSecond.Should().BeApproximately(59.92, 0.01);
             IReadOnlyList<HardwareRow> hardware = target.Hardware();
             hardware.Select(row => row.Id).Should().Equal(
-                "model", "rom", "memory", "drive0", "drive1", "video", "sound");
+                "model", "rom", "memory", "drive0", "drive1", "printer", "video", "sound");
 
             hardware[1].Value.Should().Be("BIOS 10/27/82");
             hardware[2].Value.Should().Be("640 KB of RAM");
             hardware[3].Value.Should().Be("empty");
             hardware[4].Value.Should().Be("dos.img");
-            hardware[5].Value.Should().Be("Color/Graphics Monitor Adapter");
+            hardware[5].Value.Should().Be("none");
+            hardware[6].Value.Should().Be("Color/Graphics Monitor Adapter");
             target.Accelerated.Should().BeFalse("no disk turns");
             JsonObject state = target.DisplayState(running: false);
             ((string?)state["machine"]).Should().Be("ibmpc");
@@ -115,10 +117,10 @@ public sealed class PcDebugTargetTests
             });
 
         IReadOnlyList<HardwareRow> rows = ega.Hardware();
-        rows.Select(row => row.Id).Should().Equal("model", "rom", "memory", "video", "sound");
+        rows.Select(row => row.Id).Should().Equal("model", "rom", "memory", "printer", "video", "sound");
         rows[1].Value.Should().Be("BIOS 10/27/82 and Cassette BASIC");
         rows[2].Value.Should().Be("64 KB of RAM");
-        rows[3].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
+        rows[4].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
         ega.ContractModel.Should().Be("IBM PC with EGA");
     }
 
@@ -150,7 +152,7 @@ public sealed class PcDebugTargetTests
     {
         Refused(new() { ["model"] = "5160" }, "model must be 5150 or 5170, not 5160.");
         Refused(new() { ["ramKilobytes"] = 80 }, "ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not 80.");
-        Refused(new() { ["displayAdapter"] = "vga" }, "displayAdapter must be cga or ega, not vga.");
+        Refused(new() { ["displayAdapter"] = "vga" }, "displayAdapter must be cga, ega or mda, not vga.");
         Refused(new() { ["egaKilobytes"] = 512 }, "egaKilobytes is 64, 128 or 256, not 512.");
         Refused(new() { ["monitor"] = "rgb" }, "monitor must be enhanced, color or monochrome, not rgb.");
         Refused(new() { ["floppyDrives"] = "720" }, "An IBM PC's floppy drive is 360, not \"720\".");
@@ -357,6 +359,77 @@ public sealed class PcDebugTargetTests
     }
 
     /// <summary>
+    ///  With the monochrome adapter the text is the page its 6845 shows, and the machine is named for the adapter.
+    /// </summary>
+    [TestMethod]
+    public void TheMonochromeAdaptersTextIsTheShownPage()
+    {
+        using PcDebugTarget target = Launch(new() { ["displayAdapter"] = "mda" });
+        target.ContractModel.Should().Be("IBM PC with MDA");
+        target.Hardware().Single(row => row.Id == "video").Value
+            .Should().Be("Monochrome Display and Printer Adapter, 5151 monochrome display");
+
+        target.Regions.Should().Contain(new DebugRegion("MDA memory", 0xB_0000, 0x1000, "ram"));
+        Mda mda = target.Machine.Mda ?? throw new AssertFailedException("There is no MDA.");
+        target.Poke(0xB_00A0, (byte)'O');
+        target.Poke(0xB_00A2, (byte)'k');
+        mda.WritePort(0x3B4, 0x0D);
+        mda.WritePort(0x3B5, 80);
+        (target.ReadTextSurface("visibleText")?.Rows).Should().BeEmpty("the picture is off");
+        mda.WritePort(0x3B8, 0x28);
+        (target.ReadTextSurface("visibleText")?.Rows).Should().BeEmpty("the clock is off");
+        mda.WritePort(0x3B8, 0x29);
+        DebugTextSurface? text = target.ReadTextSurface("visibleText");
+        (text?.Rows).Should().HaveCount(25).And.HaveElementAt(0, "Ok".PadRight(80));
+    }
+
+    /// <summary>
+    ///  A program in the monochrome adapter's memory while its clock is off hangs the PC, and not the debugger.
+    /// </summary>
+    [TestMethod]
+    public void AHungFetchEnds()
+    {
+        using PcDebugTarget target = Launch(new() { ["displayAdapter"] = "mda" });
+        target.ProgramCounter = 0xB_0000;
+        ulong start = target.CycleCount;
+        for (int step = 0; step < 100; step++) { target.StepCycle(); }
+        target.CycleCount.Should().BeInRange(start + 100, start + 20_000);
+        target.IsInstructionBoundary.Should().BeFalse();
+        Action boot = () => target.Boot(0.001);
+        boot.Should().Throw<ArgumentException>().WithMessage("The BIOS stopped the 8088*");
+    }
+
+    /// <summary>
+    ///  The printer is on the monochrome adapter's port, or on a card of its own beside another display adapter.
+    /// </summary>
+    /// <param name="adapter">The display adapter.</param>
+    /// <param name="port">The port of the printer's data.</param>
+    [TestMethod]
+    [DataRow("cga", 0x378)]
+    [DataRow("ega", 0x378)]
+    [DataRow("mda", 0x3BC)]
+    public void ThePrinterHasAPort(string adapter, int port)
+    {
+        using PcDebugTarget target = Launch(new() { ["displayAdapter"] = adapter, ["printer"] = "mx80" });
+        target.Hardware().Single(row => row.Id == "printer").Value.Should().StartWith("Epson MX-80");
+        OutputDevice printer = target.Devices.Installed.OfType<OutputDevice>().Single();
+        printer.Id.Should().Be("printer");
+
+        // MOV DX,port; MOV AL,'A'; OUT DX,AL; ADD DX,2; MOV AL,1; OUT DX,AL; NOP; JMP $.
+        target.Load(
+            0x1_0000,
+            [
+                0xBA, (byte)port, (byte)(port >> 8), 0xB0, 0x41, 0xEE, 0x83, 0xC2, 0x02, 0xB0, 0x01, 0xEE, 0x90, 0xEB, 0xFE
+            ]);
+
+        target.Boot(0.001);
+        target.ProgramCounter = 0x1_0000;
+        while (target.ProgramCounter != 0x1_000D || !target.IsInstructionBoundary) { target.StepCycle(); }
+        target.RunCycles(target.ClockHertz / 10);
+        printer.Held.ToArray().Should().Equal((byte)'A');
+    }
+
+    /// <summary>
     ///  A CGA's color monitor is an RGB one, and it has composite output too; an EGA's monitors have what they show.
     /// </summary>
     [TestMethod]
@@ -382,6 +455,10 @@ public sealed class PcDebugTargetTests
         enhanced.RunCycles(enhanced.Machine.Video.CyclesPerFrame * 2);
         enhanced.ScanLines.Should().Be(480, "the frame has 350 lines, each a row");
         mono.ScanLines.Should().Be(382);
+        using PcDebugTarget mda = Launch(new() { ["displayAdapter"] = "mda" });
+        mda.Screens.Should().Equal("green", "white", "amber");
+        mda.ScanLines.Should().Be(382);
+        mda.VideoSize.Should().Be(mono.VideoSize);
     }
 
     /// <summary>
@@ -461,6 +538,25 @@ public sealed class PcDebugTargetTests
     }
 
     /// <summary>
+    ///  Launches the machine on ROMs that only loop.
+    /// </summary>
+    /// <param name="args">The launch's other arguments.</param>
+    /// <returns>The target.</returns>
+    internal static PcDebugTarget LaunchWith(JsonObject args)
+    {
+        string folder = RomFolder();
+        try
+        {
+            args["romDirectory"] = folder;
+            return PcDebugTarget.Launch(args);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Before a program loads, IBM's BIOS gets past its tests, but for the memory's, to a screen and interrupts that work.
     /// </summary>
     /// <param name="adapter">The display adapter.</param>
@@ -468,6 +564,7 @@ public sealed class PcDebugTargetTests
     /// <param name="mode">The BIOS's video mode.</param>
     [TestMethod]
     [DataRow("cga", null, 3)]
+    [DataRow("mda", null, 7)]
     [DataRow("ega", "enhanced", 3)]
     [DataRow("ega", "monochrome", 7)]
     public void TheBiosIsReadyForAProgram(string adapter, string? monitor, int mode)

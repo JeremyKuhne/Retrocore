@@ -42,6 +42,7 @@ public sealed class AtDebugTargetTests
                 ("drive1", "empty"),
                 ("hardDisk0", "none"),
                 ("hardDisk1", "none"),
+                ("printer", "none"),
                 ("video", "Color/Graphics Monitor Adapter"),
                 ("sound", "speaker"));
 
@@ -66,6 +67,7 @@ public sealed class AtDebugTargetTests
                 ["disks"] = new JsonArray(diskette),
                 ["hardDisks"] = new JsonArray(fixedDisk),
                 ["fastDisk"] = false,
+                ["printer"] = "mx80",
                 ["sound"] = "off"
             });
 
@@ -76,6 +78,7 @@ public sealed class AtDebugTargetTests
             ("drive0", "dos.img"),
             ("hardDisk0", "c.img"),
             ("hardDisk1", "none"),
+            ("printer", "Epson MX-80"),
             ("video", "Enhanced Graphics Adapter, 256 KB, 5154 enhanced color display"),
             ("sound", "off"));
 
@@ -83,7 +86,7 @@ public sealed class AtDebugTargetTests
         all.Regions.Should().Contain(new DebugRegion("Extended memory", 0x10_0000, 0x10_0000, "ram"));
         all.FastDisk.Should().BeFalse();
         all.Machine.ClockHertz.Should().Be(8_000_000);
-        all.InstalledDevices.Select(device => device.Info.Name).Should().Equal("Drive A", "Fixed disk 0", "Fixed disk 1");
+        all.InstalledDevices.Select(device => device.Info.Name).Should().Equal("Drive A", "Fixed disk 0", "Fixed disk 1", "Epson MX-80");
     }
 
     /// <summary>
@@ -550,6 +553,20 @@ public sealed class AtDebugTargetTests
     }
 
     /// <summary>
+    ///  A program in the monochrome adapter's memory while its clock is off hangs the AT, and not the debugger.
+    /// </summary>
+    [TestMethod]
+    public void AHungFetchEnds()
+    {
+        using AtDebugTarget target = Launch(new() { ["displayAdapter"] = "mda" });
+        target.ProgramCounter = 0xB_0000;
+        ulong start = target.CycleCount;
+        for (int step = 0; step < 100; step++) { target.StepCycle(); }
+        target.CycleCount.Should().BeInRange(start + 100, start + 20_000);
+        target.IsInstructionBoundary.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Before a program loads, IBM's BIOSes get past their tests, but for the memory's, to a screen and interrupts that
     ///  work.
     /// </summary>
@@ -558,8 +575,10 @@ public sealed class AtDebugTargetTests
     [TestMethod]
     [DataRow(6, "cga")]
     [DataRow(6, "ega")]
+    [DataRow(6, "mda")]
     [DataRow(8, "cga")]
     [DataRow(8, "ega")]
+    [DataRow(8, "mda")]
     public void TheBiosIsReadyForAProgram(int megahertz, string adapter)
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
@@ -575,7 +594,7 @@ public sealed class AtDebugTargetTests
 
         target.Boot(target.ReadySeconds);
         target.IsWaiting.Should().BeFalse();
-        target.Peek(0x449).Should().Be(3);
+        target.Peek(0x449).Should().Be((byte)(adapter == "mda" ? 7 : 3));
         int ticks = Ticks();
         target.RunCycles(target.Machine.ClockHertz / 2);
         Ticks().Should().BeInRange(ticks + 8, ticks + 10, "the timer's interrupt works");

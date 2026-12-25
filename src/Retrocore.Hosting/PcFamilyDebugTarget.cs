@@ -27,6 +27,9 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     private readonly IVideoSource _video;
     private readonly Cga? _cga;
     private readonly Ega? _ega;
+    private readonly Mda? _mda;
+    private readonly PcPrinterPort? _printer;
+    private readonly bool _isMonochrome;
     private readonly IReadOnlyList<FloppyDrive> _diskettes;
     private readonly IReadOnlyList<IDevice> _hardDisks;
     private readonly byte[] _pixels;
@@ -37,11 +40,13 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="video">Its display adapter.</param>
+    /// <param name="printer">Its printer port, or null for none.</param>
     /// <param name="diskettes">Its diskette drives.</param>
     /// <param name="hardDisks">Its places for fixed disks.</param>
     protected PcFamilyDebugTarget(
         IMachine machine,
         IVideoSource video,
+        PcPrinterPort? printer,
         IReadOnlyList<FloppyDrive> diskettes,
         IReadOnlyList<IDevice> hardDisks)
         : base(machine)
@@ -49,15 +54,18 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         _video = video;
         _cga = video as Cga;
         _ega = video as Ega;
+        _mda = video as Mda;
+        _printer = printer;
+        _isMonochrome = _mda is not null || _ega is { Monitor: EgaMonitor.Monochrome };
         _diskettes = diskettes;
         _hardDisks = hardDisks;
-        InstalledDevices = [.. diskettes, .. hardDisks];
+        InstalledDevices = [.. diskettes, .. hardDisks, .. printer is null ? (IDevice[])[] : [printer.Port.Device]];
         _pixels = new byte[video.Width * video.Height * 4];
-        Screens = _ega switch
+        Screens = video switch
         {
-            null => DebugScreens.WithComposite,
-            { Monitor: EgaMonitor.Monochrome } => DebugScreens.Monochrome,
-            _ => DebugScreens.WithColor
+            _ when _isMonochrome => DebugScreens.Monochrome,
+            Ega => DebugScreens.WithColor,
+            _ => DebugScreens.WithComposite
         };
 
         _screen = Screens[0];
@@ -95,16 +103,19 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <summary>
     ///  Gets the display adapter's memory and ROM.
     /// </summary>
-    protected IReadOnlyList<DebugRegion> VideoRegions => _ega is null
-        ? [new("CGA memory", (int)Cga.MemoryAddress, Cga.MemorySize, "ram")]
-        :
+    protected IReadOnlyList<DebugRegion> VideoRegions => _video switch
+    {
+        Ega =>
         [
             new("EGA memory", 0xA_0000, 0x2_0000, "ram"),
             new("EGA BIOS", (int)Ega.BiosAddress, PcRoms.EgaBiosSize, "rom")
-        ];
+        ],
+        Mda => [new("MDA memory", (int)Mda.MemoryAddress, Mda.MemorySize, "ram")],
+        _ => [new("CGA memory", (int)Cga.MemoryAddress, Cga.MemorySize, "ram")]
+    };
 
     /// <summary>
-    ///  Gets the hardware rows of the diskette drives, the display adapter and the speaker.
+    ///  Gets the hardware rows of the drives, the printer port, the display adapter and the speaker.
     /// </summary>
     protected IReadOnlyList<HardwareRow> DeviceRows =>
     [
@@ -115,25 +126,36 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             $"{drive.Info.Description}. The launch's floppyDrives option says how many there are.",
             [drive.Id])),
         .. HardDiskRows,
-        _ega is { } ega
-            ? new(
-                "video",
-                "Video",
-                $"Enhanced Graphics Adapter, {ega.Memory.PlaneSize * 4 / 1024} KB, {MonitorText(ega.Monitor)}",
-                "Text, and 640×350 with 16 colors of 64 on the 5154, or 4 with 64 KB. The launch's displayAdapter, egaKilobytes and monitor "
-                    + "options.")
-            : new(
-                "video",
-                "Video",
-                "Color/Graphics Monitor Adapter",
-                "Text, 320×200 with 4 colors and 640×200 with 2. The screen menu's composite monitor and television show "
-                    + "its composite output. The launch's displayAdapter option: cga or ega."),
+        .. _printer is { } printer ? (HardwareRow[])[LaunchPrinter.Row(printer.Port)] : [],
+        VideoRow,
         new(
             "sound",
             "Sound",
             SoundMode == "off" ? "off" : "speaker",
             "The timer's tones and what a program sends to port 61h; the launch's sound option: speaker or off.")
     ];
+
+    private HardwareRow VideoRow => _video switch
+    {
+        Ega ega => new(
+            "video",
+            "Video",
+            $"Enhanced Graphics Adapter, {ega.Memory.PlaneSize * 4 / 1024} KB, {MonitorText(ega.Monitor)}",
+            "Text, and 640×350 with 16 colors of 64 on the 5154, or 4 with 64 KB. The launch's displayAdapter, "
+                + "egaKilobytes and monitor options."),
+        Mda => new(
+            "video",
+            "Video",
+            "Monochrome Display and Printer Adapter, 5151 monochrome display",
+            "Text of 80 columns and 25 lines, with underlined, bright, blinking and reversed characters. The launch's "
+                + "displayAdapter option: cga, ega or mda."),
+        _ => new(
+            "video",
+            "Video",
+            "Color/Graphics Monitor Adapter",
+            "Text, 320×200 with 4 colors and 640×200 with 2. The screen menu's composite monitor and television show "
+                + "its composite output. The launch's displayAdapter option: cga, ega or mda.")
+    };
 
     /// <summary>
     ///  Gets the hardware rows of the fixed disks.
@@ -277,6 +299,12 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
                     ega.IsPictureOn);
         }
 
+        if (_mda is { } mda)
+        {
+            // The mode register's bits: the picture on, and the dot clock.
+            return (Mda.MemoryAddress, Mda.MemorySize, mda.Crtc.StartAddress, 80, 80, 25, (mda.Mode & 0x09) == 0x09);
+        }
+
         // The mode register's bits: 80 columns, graphics, and the picture on.
         if (_cga is not { } cga || (cga.Mode & 0x02) != 0) { return null; }
         int columns = (cga.Mode & 0x01) != 0 ? 80 : 40;
@@ -356,9 +384,14 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     public override (int Width, int Height) VideoSize => (_video.Width, _video.Height);
 
     /// <inheritdoc cref="IDisplay.ScanLines"/>
-    public override int ScanLines => _ega?.ScanLines ?? _video.Height / 2;
+    public override int ScanLines => _ega?.ScanLines ?? (_isMonochrome ? _video.Height : _video.Height / 2);
 
-    private string ModelName => _ega is null ? Name : $"{Name} with EGA";
+    private string ModelName => _video switch
+    {
+        Ega => $"{Name} with EGA",
+        Mda => $"{Name} with MDA",
+        _ => Name
+    };
 
     private static string MonitorText(EgaMonitor monitor) => monitor switch
     {
@@ -386,7 +419,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     private void Render(bool scanned)
     {
         _video.Render(_pixels, scanned);
-        if (_ega is { Monitor: EgaMonitor.Monochrome })
+        if (_isMonochrome)
         {
             // The 5151's picture is green alone, and its brightness is what another phosphor shows.
             for (int index = 0; index < _pixels.Length; index += 4)

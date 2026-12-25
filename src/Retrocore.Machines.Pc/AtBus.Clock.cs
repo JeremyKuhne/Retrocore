@@ -27,6 +27,7 @@ public sealed partial class AtBus
     // The bus cycle on the channel: its card, the wait states left, and the byte that is still to come, or null.
     private IPcCard? _selected;
     private int _waits;
+    private bool _isSecondPort;
     private uint? _secondAddress;
     private byte? _secondValue;
 
@@ -120,10 +121,11 @@ public sealed partial class AtBus
     private BusResponse Start(int waits, bool isPort, uint address, ushort? word, bool isWord = false)
     {
         _waits = waits;
-        _selected = isPort ? null : CardAt(address);
-        if (_selected is null) { return BusResponse.AcknowledgedAfter(1); }
-        _selected.SelectMemory(address, (byte?)word);
-        _secondAddress = isWord ? address + 1 : null;
+        _selected = isPort ? PortCardAt((int)address & 0x3FF) : CardAt(address);
+        _secondAddress = isWord && (isPort || _selected is not null) ? address + 1 : null;
+        _isSecondPort = isPort;
+        if (isPort) { return BusResponse.AcknowledgedAfter(1); }
+        _selected?.SelectMemory(address, (byte?)word);
         _secondValue = (byte?)(word >> 8);
         return BusResponse.AcknowledgedAfter(1);
     }
@@ -136,8 +138,15 @@ public sealed partial class AtBus
         _waits--;
         if (_secondAddress is { } second && _waits == ByteWaits)
         {
-            _selected?.SelectMemory(second, _secondValue);
             _secondAddress = null;
+            if (_isSecondPort)
+            {
+                _selected = PortCardAt((int)second & 0x3FF);
+            }
+            else
+            {
+                _selected?.SelectMemory(second, _secondValue);
+            }
         }
     }
 
@@ -228,15 +237,16 @@ public sealed partial class AtBus
 
     private void ClockChannel()
     {
-        bool isRequest = false;
+        int requests = 0;
         foreach (IPcCard card in _cards)
         {
             card.Clock();
-            isRequest |= card.InterruptRequest;
+            requests |= card.InterruptRequests;
         }
 
         // The channel's IRQ 2 is interrupt 9 here.
-        SecondInterrupts.SetRequest(1, isRequest);
+        SecondInterrupts.SetRequest(1, (requests & 0x04) != 0);
+        Interrupts.SetRequest(7, (requests & 0x80) != 0);
         Speaker.Clock();
         if (++_timerPhase < PcTiming.ClocksPerTimerClock) { return; }
         _timerPhase = 0;

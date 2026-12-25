@@ -152,6 +152,7 @@ public partial class LaunchPrinterTests
     [DataRow("imsai")]
     [DataRow("altair")]
     [DataRow("msx")]
+    [DataRow("ibmpc")]
     [DataRow("tandy1000")]
     public void EveryMachineTakesAPrinter(string machine)
     {
@@ -189,6 +190,7 @@ public partial class LaunchPrinterTests
                 "apple2gs" => Apple2gsDebugTarget.Launch(args),
                 "altair" => AltairDebugTarget.Launch(args),
                 "msx" => MsxDebugTargetTests.LaunchWith(args),
+                "ibmpc" => PcDebugTargetTests.LaunchWith(args),
                 "tandy1000" => Tandy1000DebugTargetTests.LaunchWith(args),
                 _ => ImsaiDebugTarget.Launch(args)
             };

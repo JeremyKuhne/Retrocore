@@ -10,7 +10,8 @@ namespace Retrocore.Machines.Spectrum;
 
 /// <summary>
 ///  A Sinclair ZX Spectrum: a 3.5 MHz Z80A, 16K of ROM with Sinclair BASIC, 16K or 48K of RAM, and the ULA, which makes
-///  the picture and reads the keyboard and the tape.
+///  the picture and reads the keyboard and the tape; or a Spectrum 128 or +2, with 128K of RAM, 32K of ROM and a sound
+///  chip.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -33,14 +34,26 @@ public sealed class SpectrumMachine
     ///  Creates the machine with its ROM and RAM cleared.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="roms">Its ROM.</param>
+    /// <param name="roms">Its ROM or ROMs.</param>
+    /// <exception cref="ArgumentException"><paramref name="roms"/> has too many or too few ROMs.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="model"/> isn't a model.</exception>
     public SpectrumMachine(SpectrumModel model, SpectrumRoms roms)
+        : this(model, roms, model >= SpectrumModel.Spectrum128 ? SpectrumTiming.Spectrum128 : SpectrumTiming.Spectrum48K)
+    {
+    }
+
+    /// <summary>
+    ///  Creates the machine with another timing than its model's.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="roms">Its ROM or ROMs.</param>
+    /// <param name="timing">The timing.</param>
+    internal SpectrumMachine(SpectrumModel model, SpectrumRoms roms, SpectrumTiming timing)
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = Enum.IsDefined(model) ? model : throw new ArgumentOutOfRangeException(nameof(model));
-        Bus = new(model, roms, SpectrumTiming.Spectrum48K);
+        Bus = new(model, roms, timing);
         Processor = new(Bus);
     }
 
@@ -119,6 +132,7 @@ public sealed class SpectrumMachine
     /// </summary>
     public void Reset()
     {
+        Bus.Reset();
         Bus.MapCartridge();
         Processor.Reset();
         IsHeld = false;
@@ -126,7 +140,7 @@ public sealed class SpectrumMachine
 
     /// <summary>
     ///  Puts the machine in the state a snapshot has, with its own ROM in place until the next reset if a cartridge is
-    ///  in.
+    ///  in. A 128 runs a 48K machine's with 48K BASIC's ROM and its bank register locked.
     /// </summary>
     /// <param name="snapshot">The snapshot.</param>
     /// <exception cref="ArgumentException">It is of a machine with more RAM.</exception>
@@ -138,12 +152,30 @@ public sealed class SpectrumMachine
             throw new ArgumentException("The snapshot is of a 48K Spectrum.", nameof(snapshot));
         }
 
+        if (!Bus.Is128 && snapshot.BankRegister is not null)
+        {
+            throw new ArgumentException("The snapshot is of a Spectrum 128.", nameof(snapshot));
+        }
+
         Processor.Reset();
         IsHeld = false;
+        Bus.Reset();
         Bus.MapRom();
-        ReadOnlySpan<byte> ram = snapshot.Ram.Span;
-        for (int i = 0; i < ram.Length; i++) { Bus.Write((ushort)(SpectrumBus.PageSize + i), ram[i]); }
-        Bus.Out(0xFE, snapshot.Border);
+        for (int page = 0; page < 8; page++) { snapshot.Page(page).Span.CopyTo(Bus.Page(page)); }
+        if (Bus.Is128) { Bus.SetBank(snapshot.BankRegister ?? SpectrumBus.BasicBank); }
+        if (Bus.Audio.Chip is { } chip && !snapshot.ChipRegisters.IsEmpty)
+        {
+            for (byte register = 0; register < snapshot.ChipRegisters.Length; register++)
+            {
+                chip.LatchAddress(register);
+                chip.Write(snapshot.ChipRegisters.Span[register]);
+            }
+
+            chip.LatchAddress(snapshot.ChipAddress);
+        }
+
+        // $00FE is no other device's port.
+        Bus.Out(0x00FE, snapshot.Border);
         if (snapshot.FrameCycle is { } cycle) { Bus.Ula.MoveTo(cycle); }
         Processor.Registers = snapshot.Registers;
     }
@@ -293,7 +325,7 @@ public sealed class SpectrumMachine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(uint address) => Bus.AreaAt((ushort)address) == SpectrumMemoryArea.Ram;
+    bool IMemoryInspection.CanPoke(uint address) => Kind(Bus.AreaAt((ushort)address)) == MemoryKind.Ram;
 
     /// <inheritdoc/>
     void IMemoryInspection.Poke(uint address, byte value)
@@ -308,7 +340,7 @@ public sealed class SpectrumMachine
 
     private static MemoryKind Kind(SpectrumMemoryArea area) => area switch
     {
-        SpectrumMemoryArea.Ram => MemoryKind.Ram,
+        SpectrumMemoryArea.Ram or (>= SpectrumMemoryArea.Page1 and <= SpectrumMemoryArea.Page7) => MemoryKind.Ram,
         SpectrumMemoryArea.Empty => MemoryKind.None,
         _ => MemoryKind.Rom
     };

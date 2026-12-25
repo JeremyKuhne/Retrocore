@@ -352,7 +352,7 @@ public class SpectrumMachineTests
         return string.Concat(Enumerable.Range(0, 32).Select(column => (char)Enumerable.Range(' ', 96).FirstOrDefault(code =>
             Enumerable.Range(0, 8).All(line =>
                 bus.Read((ushort)(0x4000 + SpectrumUla.BitmapAddress((row * 8) + line, column)))
-                    == bus.Read((ushort)(0x3C00 + (code * 8) + line))), '?'))).TrimEnd();
+                    == bus.BasicRom[0x3C00 + (code * 8) + line]), '?'))).TrimEnd();
     }
 
     private static int Dot(SpectrumUla ula, int x, int y)

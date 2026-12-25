@@ -27,8 +27,10 @@ namespace Retrocore.Machines.Spectrum;
 ///  </para>
 /// </remarks>
 /// <param name="tape">The tape.</param>
-/// <param name="is48K">Whether the machine is one at which a "stop the tape if in 48K mode" block stops.</param>
-internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
+/// <param name="is48K">
+///  Whether the machine is in the 48K mode, in which a "stop the tape if in 48K mode" block stops; null for always.
+/// </param>
+internal sealed class SpectrumTapeSignal(SpectrumTape tape, Func<bool>? is48K = null)
 {
     /// <summary>
     ///  The units of time a second has: the T-states of the 48K machine.
@@ -112,7 +114,7 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
 
                     break;
 
-                case 0x2A when is48K:
+                case 0x2A when is48K?.Invoke() ?? true:
                     silent = 0;
                     yield return (_level, Millisecond);
                     yield return (_level, 0);

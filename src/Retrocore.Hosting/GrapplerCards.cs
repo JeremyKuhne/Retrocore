@@ -245,8 +245,8 @@ internal static class GrapplerCards
                             "Start pages at the perforation",
                             printer.StartsAtPerforation,
                             "On, a page starts with the head at its sheet's top edge, for programs that leave the margin there "
-                                + "themselves, such as The Print Shop. A line of text there is cut off by the edge. Off, it starts below it, with a margin. A sheet with nothing "
-                                + "on it moves at once.")
+                                + "themselves, such as The Print Shop. A line of text there is cut off by the edge. Off, it starts below it, with a margin. Paper at the "
+                                + "start of a sheet with nothing on it moves at once; otherwise the setting counts from Form Feed.")
                     ]
             ]);
     }

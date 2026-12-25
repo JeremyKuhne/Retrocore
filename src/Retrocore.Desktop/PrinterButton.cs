@@ -12,7 +12,7 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  A printer's icon in the activity bar, below the drives': a click shows its paper, and a right-click opens its menu.
-///  It is colored as it prints, and faint while the machine is off.
+///  It is faint while the machine is off.
 /// </summary>
 internal sealed class PrinterButton : Button
 {
@@ -38,7 +38,13 @@ internal sealed class PrinterButton : Button
         Background = Brushes.Transparent;
         BorderThickness = new Thickness(0);
         CornerRadius = new CornerRadius(0);
-        Click += (_, _) => pane.ShowPaper(host, Printer.Id);
+        Click += (_, _) =>
+        {
+            // The keyboard is the machine's again when the paper's window is left.
+            pane.BackToScreen();
+            pane.ShowPaper(host, Printer.Id);
+        };
+
         ContextRequested += (_, e) =>
         {
             // The keyboard goes back to where it was as the menu closes, so to a running machine, not to this.
@@ -65,7 +71,7 @@ internal sealed class PrinterButton : Button
     internal void Show(DeviceState printer, bool running)
     {
         Printer = printer;
-        string color = running ? Palette.OfDrive(printer, Palette.ActivityInactive, Palette.ActivityInactive) : Palette.ActivityEmpty;
+        string color = running ? Palette.ActivityInactive : Palette.ActivityEmpty;
         if (_color != color)
         {
             _color = color;

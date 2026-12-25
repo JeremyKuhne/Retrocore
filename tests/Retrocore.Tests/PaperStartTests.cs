@@ -168,6 +168,73 @@ public class PaperStartTests
     }
 
     /// <summary>
+    ///  A line whose dots are all at the bottom of one sheet is that sheet's text too, though the next one is near.
+    /// </summary>
+    [TestMethod]
+    public void TextIsOnTheSheetThatHasItsDots()
+    {
+        List<PrintedSheet> sheets = [];
+        IPagePrinter printer = FxPrinter.Create(FxPrinterModel.Jx80, feedsAfterReturn: true, sheets.Add);
+        printer.StartsAtPerforation = true;
+
+        // Lines of 10/72 inch, of which the last is 6/216 inch above the next sheet.
+        printer.Print([0x1B, (byte)'A', 10]);
+        for (int line = 0; line < 80; line++) { printer.Print("A\r"u8); }
+        printer.TakePaper();
+        sheets.Should().ContainSingle().Which.Text.Should().HaveCount(80);
+    }
+
+    /// <summary>
+    ///  A line that reaches back over the edge isn't on a sheet that had come out, in a file that is named later too.
+    /// </summary>
+    [TestMethod]
+    public void AFileNamedLaterHasNothingOnASheetThatWasOut()
+    {
+        FxPrinter printer = new(FxPrinterModel.Jx80, TicksPerSecond, "a test")
+        {
+            IsInstant = true,
+            StartsAtPerforation = true
+        };
+
+        PrinterJob job = (PrinterJob)(printer.Device.Job ?? throw new AssertFailedException());
+        PaperWatch early = job.Watch();
+        Send("A\r\n\f");
+        printer.Advance(3 * TicksPerSecond);
+        Send("B\r\n");
+        PaperWatch late = job.Watch();
+        int strikes = early.Sheets[0]?.Strikes.Count ?? 0;
+        strikes.Should().BePositive();
+        (late.Sheets[0]?.Strikes.Count).Should().Be(strikes);
+
+        void Send(string text)
+        {
+            foreach (char character in text)
+            {
+                printer.Strobe((byte)character);
+                while ((printer.Lines & PrinterLines.Busy) != 0) { printer.Advance(1); }
+            }
+        }
+    }
+
+    /// <summary>
+    ///  A sheet that the head reached with none of the pins that struck is blank, and a page starts on it.
+    /// </summary>
+    [TestMethod]
+    public void ASheetOnlyTheHeadReachedIsBlank()
+    {
+        PaperFormat format = FxPrinter.Create(FxPrinterModel.Jx80, feedsAfterReturn: true, static _ => { }).Paper;
+        PrinterPaper paper = new(format, format.StepsPerInch / 2, pins: 9, static _ => { });
+        paper.Feed((int)format.SheetSteps - (format.StepsPerInch / 2) - (8 * format.StepsPerInch / 72));
+        paper.Strike(0, 0x01);
+        paper.Feed(30);
+        paper.FeedToNextSheet();
+        paper.Position.Should().Be(format.SheetSteps + (format.StepsPerInch / 2));
+        paper.Strike(0, 0x01);
+        paper.FeedToNextSheet();
+        paper.Position.Should().Be((2 * format.SheetSteps) + (format.StepsPerInch / 2));
+    }
+
+    /// <summary>
     ///  Only a dot matrix printer has paper to move, and says so.
     /// </summary>
     [TestMethod]

@@ -201,7 +201,7 @@ internal sealed class PaperView : Control
 
         if (HasTractorEdges) { DrawEdges(context, edge); }
 
-        // Where the head's top pin is.
+        // Where the head is.
         double head = HeadAt;
         StreamGeometry mark = new();
         using (StreamGeometryContext points = mark.Open())

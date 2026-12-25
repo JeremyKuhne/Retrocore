@@ -189,7 +189,7 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
         }
         else if (_paper.HasFinishedSheet && _now - Math.Max(_busyUntil, _worksUntil) >= _ticksPerSecond)
         {
-            _paper.TearOff();
+            TearOff();
         }
     }
 
@@ -216,6 +216,14 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
         StartPage();
         if ((_lines & ~PrinterLines.Selected) == 0) { Lines = Selection; }
         _job?.AddMove(static printer => printer.StartNextPage());
+    }
+
+    /// <inheritdoc/>
+    public void TearOff()
+    {
+        // What is printed next can reach back over the edge, where a sheet that is torn off isn't.
+        _job?.AddMove(static printer => printer.TearOff());
+        _paper.TearOff();
     }
 
     /// <summary>

@@ -290,6 +290,14 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
     }
 
     /// <inheritdoc/>
+    public void TearOff()
+    {
+        // What is printed next can reach back over the edge, where a sheet that is torn off isn't.
+        _job?.AddMove(static printer => printer.TearOff());
+        _paper.TearOff();
+    }
+
+    /// <inheritdoc/>
     public void Advance(long ticks)
     {
         _now += ticks;
@@ -297,7 +305,7 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
         {
             if (_paper.HasFinishedSheet && _now - _busyUntil >= _ticksPerSecond)
             {
-                _paper.TearOff();
+                TearOff();
             }
 
             return;

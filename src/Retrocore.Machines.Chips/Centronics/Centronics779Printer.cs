@@ -275,7 +275,7 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
         }
         else if (_paper.HasFinishedSheet && _now - _busyUntil >= _ticksPerSecond)
         {
-            _paper.TearOff();
+            TearOff();
         }
     }
 
@@ -298,6 +298,14 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
         PrintLine();
         _paper.FeedToNextSheet();
         _job?.AddMove(static printer => printer.StartNextPage());
+    }
+
+    /// <inheritdoc/>
+    public void TearOff()
+    {
+        // What is printed next can reach back over the edge, where a sheet that is torn off isn't.
+        _job?.AddMove(static printer => printer.TearOff());
+        _paper.TearOff();
     }
 
     // The grid that the dots of a density are on, with a dot as round as its columns allow.

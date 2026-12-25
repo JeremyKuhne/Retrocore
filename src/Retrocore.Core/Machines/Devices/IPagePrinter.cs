@@ -59,4 +59,9 @@ public interface IPagePrinter
     ///  for the printer too.
     /// </summary>
     void StartNextPage();
+
+    /// <summary>
+    ///  Tears off the sheets that have passed the head, as the printer does by itself when nothing has come for a second.
+    /// </summary>
+    void TearOff();
 }

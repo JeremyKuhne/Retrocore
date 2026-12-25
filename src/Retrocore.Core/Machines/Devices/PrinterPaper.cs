@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
 using System.Text;
 
 namespace Retrocore.Machines.Devices;
@@ -99,7 +100,8 @@ public sealed class PrinterPaper
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The pin at the perforation is the last of the eight that a byte of graphics strikes, so the top one is above it. The
+    ///   The pin at the perforation, to the nearest step above it, is the last of the eight that a byte of graphics strikes, or the
+    ///   head's last when it has fewer, so the top one is above it. The
     ///   Print Shop's manual (Test Paper Position) has the paper set so that the line of dots it prints runs over the
     ///   perforation, and it prints that line with this pin. Its pages then have even margins.
     ///  </para>
@@ -208,9 +210,8 @@ public sealed class PrinterPaper
         PrinterInk ink = PrinterInk.Black)
     {
         // Over the edge between two sheets, it is text of the one that has its middle, or that the head's place is on.
-        long row = Position * _rowsPerStep;
-        long number = (row + (_strikeRows / 2)) / _format.Height;
-        if (row >= 0 && number >= _tornOff)
+        long number = Math.Max((TopPinRow + (_strikeRows / 2)) / _format.Height, Position / _format.SheetSteps);
+        if (Position >= 0 && number >= _tornOff)
         {
             int top = (int)(TopPinRow - (number * _format.Height));
             Sheet(number).Add(new PrintedText(_format.LeftEdge + column, top, width, character, styles)
@@ -250,7 +251,14 @@ public sealed class PrinterPaper
         Position = _start;
     }
 
-    private bool IsPrintedOn(long number) => _sheets.TryGetValue(number, out PrintedSheet? sheet) && sheet.Strikes.Count != 0;
+    // A strike is on each sheet that the head reaches, also where none of its pins that struck do. A line that the edge cuts
+    // off can have no dots on the sheet, whose text it is all the same.
+    private bool IsPrintedOn(long number) => _sheets.TryGetValue(number, out PrintedSheet? sheet)
+        && (sheet.Strikes.Any(IsOnSheet) || sheet.Text.Any(text => !Rune.IsWhiteSpace(text.Character)));
+
+    private bool IsOnSheet(PrinterStrike strike) => strike.Pins != 0
+        && strike.Row + (BitOperations.TrailingZeroCount(strike.Pins) * _format.PinRows) < _format.Height
+        && strike.Row + (BitOperations.Log2(strike.Pins) * _format.PinRows) + _format.Dot.Count > 0;
 
     private PrintedSheet Sheet(long number)
     {

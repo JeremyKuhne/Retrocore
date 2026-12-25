@@ -44,11 +44,13 @@ A disk fresh from there has to be told of the ribbon once. Choose **SETUP**:
 | How many disk drives? | `2` |
 
 It then prints a line in color as a test, which moves the paper: choose **Form Feed** on the printer's row. Save
-the disk from its drive in Retrocore, which keeps the answers in its file.
+the disk from its drive in Retrocore, which keeps the answers in its file. A copy of that file named `The Print Shop Color side A,
+set up for the JX-80.woz`, beside the script's download in `Retrocore\print-shop-color\disks`, is what `-Reset` starts from, so
+the answers are kept then too.
 
 ## A color sign
 
-1. Choose **Record** on the printer, and a `.pdf` file. What was printed before is in it too.
+1. Choose **Send to File...** on the printer's row, and a `.pdf` file. What was printed before is in it too.
 2. **SIGN**, **DESIGN YOUR OWN**, and a border, such as **STARS**.
 3. **BY PICTURE**, **XMAS TREE**, **MEDIUM**, **CUSTOM LAYOUT**: Return on 1, 2, 4 and 5, then on **DONE**.
 4. The font **BLOCK**. Return to the sixth line, Control-S for large letters, `HAPPY`, Return, Control-S, `HOLIDAYS`, and

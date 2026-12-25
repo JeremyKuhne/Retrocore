@@ -19,7 +19,7 @@
 .PARAMETER RealSpeed
     Prints as fast as a JX-80 did. A page then takes minutes.
 .PARAMETER Reset
-    Makes the machine and its disk again, without what you saved on it. Close the machine in Retrocore first.
+    Makes the machine and its disk again, without what you saved on it. README.md says how to keep SETUP's answers. Close the machine in Retrocore first.
 .PARAMETER NoStart
     Sets the machine up, and doesn't start it.
 .EXAMPLE
@@ -48,6 +48,7 @@ $setUp = Join-Path $originals 'The Print Shop Color side A, set up for the JX-80
 $machine = Join-Path $data "Machines\$name"
 $machineFile = Join-Path $machine "$name.machine.retrocore"
 $disk = Join-Path $machine 'Disks\The Print Shop Color.woz'
+$needsSetup = $false
 
 function Invoke-Build([string] $project) {
     dotnet build (Join-Path $root "src\$project\$project.csproj") -c Release -v quiet -nologo
@@ -81,7 +82,8 @@ New-Item -ItemType Directory -Path (Join-Path $machine 'Disks') -Force | Out-Nul
 
 # The disk to print with is a copy, as The Print Shop saves its setup on it.
 if ($Reset -or -not (Test-Path -LiteralPath $disk)) {
-    Copy-Item -LiteralPath ((Test-Path -LiteralPath $setUp) ? $setUp : $original) -Destination $disk
+    $needsSetup = -not (Test-Path -LiteralPath $setUp)
+    Copy-Item -LiteralPath ($needsSetup ? $original : $setUp) -Destination $disk
 }
 
 # An existing machine keeps its id, which its unsaved disks are kept under, and any changes made to it.
@@ -103,15 +105,12 @@ if ($Reset -or -not (Test-Path -LiteralPath $machineFile)) {
         }
     } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $machineFile
 }
-elseif ((Get-Content -Raw -LiteralPath $machineFile) -match 'Paper alignment\.dsk') {
-    throw 'This machine is from before its printer could start pages at the perforation. Run the script with -Reset.'
-}
 elseif ($PSBoundParameters.ContainsKey('RealSpeed')) {
-    Write-Warning "The machine exists already: change Full speed on the Grappler+'s row, or add -Reset."
+    Write-Warning "The machine exists already: change Print at full speed on the Grappler+'s row, or add -Reset."
 }
 
 Write-Host "The machine is $machineFile"
-if (-not (Test-Path -LiteralPath $setUp)) {
+if ($needsSetup) {
     Write-Host "In The Print Shop, choose SETUP once: README.md has its answers."
 }
 

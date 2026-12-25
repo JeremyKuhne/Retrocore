@@ -239,7 +239,7 @@ ${frontPanelStyle}</style></head>
 <button data-code="24" title="SELECT (End)">Select</button>
 <button data-code="12" title="CLS, which clears the screen">Cls</button>
 <button data-code="140" title="CAPS LOCK, which stays on until it is pressed again">Caps</button>
-<span id="msx-japanese" hidden><button data-code="141" title="The kana key, which stays on until it is pressed again: keys type the kana on them">Kana</button>
+<span id="msx-japanese" hidden><button data-code="141" title="The kana key, which stays on until it is pressed again: keys type the kana on them. In the word processor, it changes between hiragana and katakana">Kana</button>
 <button data-code="142" title="SHIFT and the kana key: letters spell kana, until it is pressed again">Romaji</button>
 <button data-code="143" title="Execute, of the built-in programs (Page Down)">Execute</button>
 <button data-code="144" title="Cancel, of the built-in programs (Page Up)">Cancel</button></span>

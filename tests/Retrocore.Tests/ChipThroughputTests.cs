@@ -402,9 +402,15 @@ public sealed class ChipThroughputTests : IAudioSink
         sid.Read(0x1B).Should().NotBe(0, "pure noise register taps remain active and non-zero");
         sid.Read(0x1C).Should().Be(0xFF, "Voice 3 attack reached peak and sustains at $FF");
 
-        // Combined noise + pulse pulls the noise register down to zero via ClearNoise + SetNoise.
+        // Combined noise + pulse pulls the noise register down to zero via ClearNoise + SetNoise. The accumulator never
+        // passes a pulse width of $FFF, so the pulse is low every cycle and the register's state here, which depends on
+        // how many times Allocations ran the ticks, makes no difference. Noise alone then shows the register.
         sid.Write(24, 0x1F);
+        sid.Write(16, 0xFF);
+        sid.Write(17, 0x0F);
         sid.Write(18, 0xC1);
+        RunSidTicks();
+        sid.Write(18, 0x81);
         RunSidTicks();
         sid.Read(0x1B).Should().Be(0, "combined noise and pulse pull the noise register to zero");
     }

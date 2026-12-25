@@ -247,14 +247,14 @@ code. Its other keys are on buttons in VS Code and on these keys:
 
 | Desktop | VS Code | FS-A1WX |
 | --- | --- | --- |
-| F12 | **Kana** | かな: the keys type the kana on them, in JIS order, until it is pressed again |
+| F12 | **Kana** | かな: the keys type the kana on them, in JIS order, until it is pressed again. In the word processor, it changes between hiragana and katakana |
 | Shift+F12 | **Romaji** | SHIFT+かな: letters spell kana, until it is pressed again |
 | Page Down | Page Down, **Execute** | 実行, Execute |
 | Page Up | Page Up, **Cancel** | 取消, Cancel |
 
-A number starts one of the menu's programs, and 1 is the word processor. It takes kana spelled in letters from the start,
-and SELECT turns that off and on. `nn` is ん: type `nihonngo`, press Space until the kanji are right, and then Execute;
-Cancel brings back the kana. It keeps the words it learns in the battery's RAM.
+A number starts one of the menu's programs, and 1 is the word processor. It takes kana spelled in letters from the
+start, and SELECT changes between that and the kana on the keys. `nn` is ん: type `nihonngo`, press Space until the kanji
+are right, and then Execute; Cancel brings back the kana. It keeps the words it learns in the battery's RAM.
 
 ## The SVI-728
 

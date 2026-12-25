@@ -56,9 +56,10 @@ namespace Retrocore.Machines.Msx;
 ///  </list>
 ///  <para>
 ///   The sound chip's port A reads the joystick that port B's bit 6 selects, in the bits of <see cref="MsxJoystick"/>
-///   (0 is closed), bit 6 tied low and the tape in bit 7. Port B's bits 0 and 1 drive the first joystick's pins 6 and 7
-///   through open collector gates and bits 2 and 3 the second's, so a 0 there reads as a closed trigger; bits 4 and 5
-///   drive their pins 8, which is the common side of a joystick's switches, so they read closed only while it is 0.
+///   (0 is closed), bit 6 tied low, but high on the FS-A1WX, and the tape in bit 7. Port B's bits 0 and 1 drive the
+///   first joystick's pins 6 and 7 through open collector gates and bits 2 and 3 the second's, so a 0 there reads as a
+///   closed trigger; bits 4 and 5 drive their pins 8, which is the common side of a joystick's switches, so they read
+///   closed only while it is 0.
 ///  </para>
 /// </remarks>
 public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>

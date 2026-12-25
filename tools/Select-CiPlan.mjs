@@ -229,6 +229,11 @@ const DOMAIN_MAP = {
         dap: ["tools/Test-Osi400Dap.mjs"],
         samples: []
     },
+    "Retrocore.Machines.Pc": {
+        prefixes: ["Pc", "Cga"],
+        dap: [],
+        samples: []
+    },
     "Retrocore.Machines.S100": {
         prefixes: ["S100", "Altair", "Imsai", "Solos"],
         dap: ["tools/Test-AltairDap.mjs", "tools/Test-ImsaiDap.mjs"],

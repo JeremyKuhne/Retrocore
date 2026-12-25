@@ -179,7 +179,7 @@ internal sealed record CatalogMachine(
         Of("ti99-4", "ti99-4a", "ti99", cpu: null, 0x8300, model: "99-4", ram: 1, screen: (32, 24)),
         Of("msx", "msx", "msx", ProjectCpu.Z80, 0xC000, ram: 64, screen: (40, 24)),
         // A project cannot name the 8088 yet, so none targets these.
-        Of("tandy1000", "tandy1000", "tandy1000", cpu: null, 0x1_0000, model: "1000", ram: 640, screen: (80, 25)),
+        Of("tandy1000", "tandy1000", "tandy1000", cpu: null, 0x1_0000, ram: 640, screen: (80, 25)),
         Of("tandy1000sx", "tandy1000", "tandy1000", cpu: null, 0x1_0000, model: "1000sx", ram: 640, screen: (80, 25))
     ];
 

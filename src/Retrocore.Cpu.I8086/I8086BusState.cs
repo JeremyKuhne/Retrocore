@@ -25,12 +25,12 @@ public enum I8086BusState : byte
     T2,
 
     /// <summary>
-    ///  T3, in which the bus is asked for the data and READY is sampled.
+    ///  T3, in which READY is sampled, and the bus is asked for the data if it is high.
     /// </summary>
     T3,
 
     /// <summary>
-    ///  Tw, a wait state.
+    ///  Tw, a wait state, which samples READY again.
     /// </summary>
     Wait,
 

@@ -112,7 +112,7 @@ public class I8086CoreTests
     }
 
     /// <summary>
-    ///  READY low holds the bus cycle until it goes high.
+    ///  READY low holds the bus cycle, and its data, until it goes high.
     /// </summary>
     [TestMethod]
     public void NotReadyHoldsTheCycle()
@@ -121,10 +121,15 @@ public class I8086CoreTests
         cpu.Signals = I8086Signals.NotReady;
         cpu.Run(50);
         cpu.BusState.Should().Be(I8086BusState.Wait);
-        cpu.Bus.Cycles.Should().HaveCount(1);
+        cpu.IsLastDataClock.Should().BeFalse();
+        cpu.Bus.Cycles.Should().BeEmpty("the data moves at the end");
         cpu.Signals = I8086Signals.None;
-        cpu.Run(2);
+        cpu.StepCycle();
+        cpu.IsLastDataClock.Should().BeTrue();
+        cpu.Bus.Cycles.Should().HaveCount(1);
+        cpu.StepCycle();
         cpu.BusState.Should().Be(I8086BusState.T4);
+        cpu.IsLastDataClock.Should().BeFalse();
     }
 
     /// <summary>

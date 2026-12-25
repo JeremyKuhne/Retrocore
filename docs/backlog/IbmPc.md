@@ -1,0 +1,71 @@
+# Backlog: the IBM PC and PC AT
+
+Status: **started, 2026-12-25.** Jeremy asked for the 8088 and 8086 and the original IBM PC and AT with the CGA and EGA
+cards. The PC (5150) with a color/graphics adapter runs in
+[`Retrocore.Machines.Pc`](../../src/Retrocore.Machines.Pc): it starts Cassette BASIC and PC DOS 1.0 to 3.3. It can't be
+launched from VS Code or the Desktop yet.
+
+## Decisions
+
+These go ahead as written unless Jeremy changes them.
+
+1. **The 64/256K system board of 1983**, whose schematics are in the April 1983 technical reference, with the BIOS of
+   10/27/82. The older BIOSes run too; they don't look for an adapter's ROM, which the EGA has.
+2. **640 KB, two 360 KB drives and an 80-column color display** when nothing else is asked for. More than 256 KB is
+   memory cards, which are as fast as the board's own.
+3. **The CGA is IBM's own first card**, with its waits and its snow.
+
+## The hardware
+
+From the schematics of the 64/256K board and of the adapters.
+
+| Part | What it does | In Retrocore |
+| --- | --- | --- |
+| CPU | An 8088 in maximum mode at 4.772727 MHz, a third of the 14.31818 MHz crystal | `Retrocore.Cpu.I8086`, `PcMachine` |
+| Memory | RAM from 0. Cassette BASIC is at `F6000h` and the BIOS at `FE000h` | `PcBus` |
+| 8237 | Channel 0 refreshes memory, 2 is the diskette's; 1 and 3 are free. Page registers at `81h` to `83h` | `Dma8237`, `PcBus` |
+| 8253 | At a quarter of the CPU's clock: counter 0 the tick on IRQ 0, 1 the refresh, 2 the speaker and the cassette | `Pit8253`, `PcBus` |
+| 8259 | IRQ 0 the timer, 1 the keyboard, 6 the diskette | `Pic8259` |
+| 8255 | Port A the keyboard's code or the first switches, B the board's controls, C the second switches and inputs | `Ppi8255`, `PcBus`, `PcSwitches` |
+| Keyboard | 83 keys, with its own processor, buffer and repeat | `PcKeyboard`, `PcTyping` |
+| Speaker | Counter 2 and port B's bit 1 | `PcSpeaker` |
+| Diskettes | A µPD765 at `3F4h` and `3F5h` with its drive register at `3F2h` | `Upd765FloppyDrives`, `PcDisketteAdapter` |
+| CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |
+
+### Time
+
+The chips never touch the 8088's HOLD. Logic on the board waits for its status lines to go passive, answers the 8237
+itself, and stops the 8088 with READY meanwhile, so a refresh costs only the clocks in which the processor wanted the
+bus: up to six in every 72. Every port cycle has one wait state, and so does a DMA transfer of a byte. A
+port's chip takes a write as the command ends, in T4, and the 8253 loads a new count only on a whole pulse of its clock.
+
+`PcBoardTimingTests` runs the CPU test of the demo 8088 MPH and finds the same bus state and the same READY as
+SingleStepTests' capture in each of its 6,725 clocks. That is a capture of an 8088 whose READY was driven as an IBM
+XT's board does, and it takes as long as a trace of an XT.
+
+The CGA gives the processor one turn at its memory in every 16 dots, for four to nine wait states. That number is read
+from the gates' delays in the schematics, and no capture has checked it. 8088 MPH's own test of a machine's speed, which
+called a first version without all of the above 2% off, passes: "4.77 MHz 8088: TRUE".
+
+## Phases
+
+1. **The PC with the CGA's RGB output.** Done: see above.
+2. **Launch and debug**: a debug target with the 8086's call stacks, VS Code, the Desktop, the `.img` disk formats, and
+   `docs/IbmPc.md`.
+3. **The CGA's composite output**, with its artifact colors, which many games and 8088 MPH are made for.
+4. **The EGA**, with its BIOS in ROM, 64 to 256 KB of memory and the enhanced color display.
+5. **The PC AT (5170)**: two 8237s and two 8259s, the 8254, the clock with its CMOS memory, the 8042 keyboard
+   controller, the 1.2 MB drives and the hard disk, on the 80286 (`Retrocore.Cpu.I80286`, which has its own thread).
+6. **Cards and devices**: the monochrome adapter and printer port, serial port, joysticks, and the cassette recorder.
+
+## Documents
+
+In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where each came from.
+
+- *IBM Personal Computer Technical Reference*, April 1983 (1502234): the boards, the BIOS's listing and schematics
+- *IBM Personal Computer AT Technical Reference*, March 1984 (1502494)
+- *IBM Options and Adapters Technical Reference*: the CGA, the EGA, the diskette adapters and drives
+- Intel's *8086 Family User's Manual* (9800722-03) and *iAPX 86/88, 186/188 User's Manual* (210912-001), and the data
+  sheets in `docs/pc-chips`
+
+The ROMs are in `RetroCore/assets/ibmpc-roms/extract` (`RETROCORE_IBMPC_ROMS`).

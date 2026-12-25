@@ -86,7 +86,7 @@ public sealed class Pic8259
     /// <summary>
     ///  Gets the level of the INT output.
     /// </summary>
-    public bool Interrupt => _ready && (_pulse != 0 || Highest(Requests) >= 0);
+    public bool Interrupt => _ready && (_pulse != 0 || ((Requests & ~_mask) != 0 && Highest(Requests) >= 0));
 
     /// <summary>
     ///  Gets the interrupt request register, a bit for each line.

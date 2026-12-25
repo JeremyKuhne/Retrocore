@@ -211,7 +211,7 @@ public class I8086ConformanceTests
         }
 
         if (expected.BusState != cpu.BusState) { return $"bus {cpu.BusState}, expected {expected.BusState}"; }
-        if (expected.BusState == I8086BusState.T3)
+        if (cpu.IsLastDataClock)
         {
             I8086BusAccess access = cpu.Bus.Cycles[^1].Access;
             return access.Segment != expected.Segment

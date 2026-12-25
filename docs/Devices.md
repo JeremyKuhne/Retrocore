@@ -676,7 +676,10 @@ disks for its machines, so it has no such notice.
 Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the last
 month and of each week before that; then, while the history is larger than its target (1 GB, or the `size` setting
 in megabytes), it drops the oldest it may. It never drops a pinned version, a medium's newest, or the newest that is its
-image as loaded or saved; what must be kept past the target is reported as `over`.
+image as loaded or saved; what must be kept past the target is reported as `over`. Stop waits for version writes, not
+for a queued cleanup pass. The first history write of a session checks whether cleanup is due, so short sessions
+do not leave it until Stop. The shared store records the last completed pass so hosts do not repeat a scan within
+ten minutes.
 
 The settings are Retrocore's roaming `settings.json`'s `media.history` (`enabled` and `size`), which owns them; VS Code
 has no settings of its own for them. Every host reads the file itself: a debug session as it launches and with each

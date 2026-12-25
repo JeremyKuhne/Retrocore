@@ -11,6 +11,27 @@ namespace Retrocore.Hosting;
 // chunks no version names once the grace window has passed.
 internal sealed partial class MediaHistory
 {
+    private string ThinStamp => Path.Join(Root, "thinned");
+
+    /// <summary>
+    ///  Checks without taking the store lock whether a thinning pass is due.
+    /// </summary>
+    /// <param name="interval">The minimum time between completed passes.</param>
+    /// <returns>Whether enough time has passed.</returns>
+    internal bool ThinDue(TimeSpan interval) => Now - File.GetLastWriteTimeUtc(ThinStamp) >= interval;
+
+    /// <summary>
+    ///  Thins the store only when another host has not already done so within the interval.
+    /// </summary>
+    /// <param name="target">The size the history aims to stay within, in bytes.</param>
+    /// <param name="protectedVersions">Versions that accepted recovery work still needs.</param>
+    /// <param name="interval">The minimum time between completed passes.</param>
+    internal void ThinIfDue(long target, IReadOnlyCollection<(Guid Medium, string Id)> protectedVersions, TimeSpan interval)
+    {
+        using FileStream held = TakeLock();
+        if (ThinDue(interval)) { ThinHeld(held, target, protectedVersions); }
+    }
+
     /// <summary>
     ///  Thins every medium's history: it keeps every version from the last hour, the newest of each hour for the last
     ///  day, of each day for the last month and of each week before that; then, while the history is over its target,
@@ -25,11 +46,19 @@ internal sealed partial class MediaHistory
         IReadOnlyCollection<(Guid Medium, string Id)>? protectedVersions = null)
     {
         using FileStream held = TakeLock();
+        return ThinHeld(held, target, protectedVersions);
+    }
+
+    private HistorySize ThinHeld(FileStream held, long target, IReadOnlyCollection<(Guid Medium, string Id)>? protectedVersions)
+    {
         DateTime now = Now;
         List<HistoryVersion> all = [];
+        List<string> damagedFiles = [];
         foreach (Guid medium in Media(strict: true))
         {
-            all.AddRange(Versions(medium, strict: true));
+            List<(string Id, string Reason)> damaged = [];
+            all.AddRange(Versions(medium, damaged: damaged, strict: true));
+            foreach ((string id, _) in damaged) { damagedFiles.Add(Path.Join(MediumFolder(medium), id + Manifest)); }
         }
 
         HashSet<HistoryVersion> kept = [];
@@ -78,7 +107,9 @@ internal sealed partial class MediaHistory
             File.Delete(Path.Join(MediumFolder(version.Medium), version.Id + Manifest));
         }
 
-        Collect(held);
+        Collect(held, [.. chunks.Keys], damagedFiles);
+        if (!File.Exists(ThinStamp)) { File.WriteAllBytes(ThinStamp, []); }
+        File.SetLastWriteTimeUtc(ThinStamp, Now);
         return new(size, target, Math.Max(0, size - target), all.Count - kept.Count);
 
         void Use(HistoryVersion version, int by)
@@ -169,18 +200,24 @@ internal sealed partial class MediaHistory
     // is larger than any the store writes, or has a name that cannot be read or is given twice. Any other keeps each
     // chunk its chunks name that can be read, however damaged its other values, so what a repair could still read back
     // stays.
-    private void Collect(FileStream held)
+    private void Collect(FileStream held, HashSet<string>? named = null, List<string>? damagedFiles = null)
     {
         _ = held;
         CollectionStaged?.Invoke();
-        HashSet<string> named = [];
-        foreach (Guid medium in Media(strict: true))
+        named ??= [];
+        if (damagedFiles is not null)
         {
-            foreach (string file in Directory.EnumerateFiles(MediumFolder(medium), "*" + Manifest))
+            foreach (string file in damagedFiles) { ReadNamed(file); }
+        }
+        else
+        {
+            foreach (Guid medium in Media(strict: true))
             {
-                if (!HistoryVersion.IsId(Path.GetFileNameWithoutExtension(file))) { continue; }
-                ManifestRead?.Invoke(file);
-                foreach (string hash in Named(file)) { named.Add(hash); }
+                foreach (string file in Directory.EnumerateFiles(MediumFolder(medium), "*" + Manifest))
+                {
+                    if (!HistoryVersion.IsId(Path.GetFileNameWithoutExtension(file))) { continue; }
+                    ReadNamed(file);
+                }
             }
         }
 
@@ -211,6 +248,12 @@ internal sealed partial class MediaHistory
             {
                 if (File.GetLastWriteTimeUtc(file) < before) { File.Delete(file); }
             }
+        }
+
+        void ReadNamed(string file)
+        {
+            ManifestRead?.Invoke(file);
+            foreach (string hash in Named(file)) { named.Add(hash); }
         }
     }
 

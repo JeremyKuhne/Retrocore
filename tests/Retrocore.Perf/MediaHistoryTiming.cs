@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Retrocore.Hosting;
+using Retrocore.Machines.Apple2;
 using Retrocore.Media;
 
 namespace Retrocore.Perf;
@@ -43,12 +44,16 @@ internal static class MediaHistoryTiming
                 foreach (int versions in new[] { 100, 1000, 5000 }) { WithStore(234 * 1024, versions, 8); }
                 WithStore(32 * 1024 * 1024, 100, 8);
                 break;
+            case ["stop-overlap"]:
+                WithStore(234 * 1024, 5000, 8, overlap: true);
+                WithStore(234 * 1024, 5000, 8, overlap: true, finalWrite: true);
+                break;
             default:
-                throw new ArgumentException("Use --media-history checkpoint [workers] or --media-history stop.");
+                throw new ArgumentException("Use --media-history checkpoint [workers], stop, or stop-overlap.");
         }
     }
 
-    private static void WithStore(int length, int versions, int workers)
+    private static void WithStore(int length, int versions, int workers, bool overlap = false, bool finalWrite = false)
     {
         string root = Path.GetFullPath($"media-history-timing-{Guid.NewGuid():N}");
         try
@@ -56,7 +61,22 @@ internal static class MediaHistoryTiming
             byte[] bytes = new byte[length];
             new Random(42).NextBytes(bytes);
             Guid medium = Guid.NewGuid();
-            MediaHistory store = new(root) { ChunkWriteParallelism = workers };
+            using ManualResetEventSlim scanning = new();
+            using ManualResetEventSlim resume = new(initialState: !overlap);
+            int pause = 0;
+            MediaHistory store = new(root)
+            {
+                ChunkWriteParallelism = workers,
+                VersionsRead = id =>
+                {
+                    if (id == medium && Interlocked.Exchange(ref pause, 0) == 1)
+                    {
+                        scanning.Set();
+                        resume.Wait();
+                    }
+                },
+            };
+
             MediumSnapshot snapshot = new("raw", 1, WriteProtected: false, bytes);
             long allocated;
             TimeSpan elapsed;
@@ -91,23 +111,72 @@ internal static class MediaHistoryTiming
                 }
 
                 using HistoryKeeper keeper = new(recoveryId: null, machine: null, store) { ThinTarget = length };
-                allocated = GC.GetTotalAllocatedBytes(precise: true);
-                long start = Stopwatch.GetTimestamp();
-                bool completed = keeper.Finish(TimeSpan.FromSeconds(10));
-                elapsed = Stopwatch.GetElapsedTime(start);
-                allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
-                if (!completed || keeper.FinishOutcome?.Failure is not null)
+                Guid? writeHistory = null;
+                ReadOnlyMemory<byte> finalImage = default;
+                try
                 {
-                    throw new InvalidOperationException($"Finish failed: {keeper.FinishOutcome}.");
+                    if (overlap)
+                    {
+                        Apple2Bus bus = new(new Apple2Roms(new byte[16384], new byte[4096]));
+                        bus.InstallDisk35(5);
+                        Apple2Disk35Drive drive = bus.Disk35.Drives[0];
+                        Disk35Disk disk = Disk35Disk.Load(new byte[1600 * 512]);
+                        drive.Mount(disk, "timing", "PO");
+                        Volatile.Write(ref pause, 1);
+                        keeper.Look([drive]);
+                        if (!scanning.Wait(TimeSpan.FromSeconds(10)))
+                        {
+                            throw new InvalidOperationException("The thinning pass did not reach the store scan.");
+                        }
+
+                        if (finalWrite)
+                        {
+                            byte[] block = new byte[512];
+                            block[0] = 42;
+                            disk.WriteBlock(7, block);
+                            keeper.Look([drive], why: "stopped");
+                            writeHistory = MediaActions.HistoryId(disk, drive, recoveryId: null);
+                            finalImage = disk.Snapshot().Image;
+                        }
+                    }
+
+                    allocated = GC.GetTotalAllocatedBytes(precise: true);
+                    long start = Stopwatch.GetTimestamp();
+                    resume.Set();
+                    bool completed = keeper.Finish(TimeSpan.FromSeconds(10));
+                    elapsed = Stopwatch.GetElapsedTime(start);
+                    allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
+                    if (!completed || keeper.FinishOutcome?.Failure is not null)
+                    {
+                        throw new InvalidOperationException($"Finish failed: {keeper.FinishOutcome}.");
+                    }
+                }
+                finally
+                {
+                    resume.Set();
+                    keeper.Flush();
+                }
+
+                if (keeper.Failure is { } failure)
+                {
+                    throw new InvalidOperationException($"Background thinning failed: {failure}.");
+                }
+
+                if (writeHistory is { } history
+                    && (store.Versions(history).FirstOrDefault() is not { Why: "stopped" } stopped
+                        || !store.Read(stopped).Image.Span.SequenceEqual(finalImage.Span)))
+                {
+                    throw new InvalidOperationException("The final overlapping checkpoint did not round-trip.");
                 }
             }
 
+            string operation = versions == 0 ? "checkpoint" : overlap ? (finalWrite ? "stop-overlap-write" : "stop-overlap") : "stop";
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"{(versions == 0 ? "checkpoint" : "stop")},{length},{versions},{elapsed.TotalMilliseconds:F3},{allocated}"));
+                $"{operation},{length},{versions},{elapsed.TotalMilliseconds:F3},{allocated}"));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            if (Directory.Exists(root)) { Directory.Delete(root, recursive: true); }
         }
     }
 }

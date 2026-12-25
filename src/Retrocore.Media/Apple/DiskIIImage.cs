@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Media.Chd;
 
 namespace Retrocore.Media;
 
@@ -41,6 +42,12 @@ public static class DiskIIImage
     /// <exception cref="InvalidDataException">The image is not a disk of its format.</exception>
     public static LoadedDisk Load(ReadOnlySpan<byte> image, string extension, bool writable = false)
     {
+        // Its length can be that of a disk's sectors.
+        if (ChdImage.IsChd(image))
+        {
+            throw new InvalidDataException("A CHD is of a hard disk, which this drive has no place for.");
+        }
+
         string format = Normalize(extension);
         switch (format)
         {

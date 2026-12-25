@@ -1088,7 +1088,7 @@ internal static class MachineCatalog
         ["ti99-4"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
-    private static readonly string[] s_hardDisks = ["hda"];
+    private static readonly string[] s_hardDisks = ["hda", "chd"];
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
     private static readonly Dictionary<string, Dictionary<string, string>> s_models = new()
@@ -1232,7 +1232,9 @@ internal static class MachineCatalog
                 _ => "Boots it from the first drive",
             };
 
-            choices.Add(new(StartKind.Disk, "A disk image", detail, media.Disks));
+            // Slot 7's controller takes a compressed hard disk too.
+            IReadOnlyList<string> formats = kind is "apple2" or "apple2gs" ? [.. media.Disks, "chd"] : media.Disks;
+            choices.Add(new(StartKind.Disk, "A disk image", detail, formats));
         }
 
         // Their hard disk ports (docs/Macintosh.md and docs/AtariST.md). An .img is a floppy's more often, and goes in

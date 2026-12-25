@@ -18,8 +18,8 @@ internal static class Apple2Loader
     /// <param name="model">The IIe model.</param>
     /// <param name="roms">The system and video ROMs.</param>
     /// <param name="diskPath">
-    ///  An optional ProDOS-order image for the Retrocore Block Controller (<c>.po</c>, <c>.hdv</c> or <c>.2mg</c>), or
-    ///  a Disk II image with <paramref name="diskFirmware"/>.
+    ///  An optional ProDOS-order image for the Retrocore Block Controller (<c>.po</c>, <c>.hdv</c>, <c>.2mg</c> or
+    ///  <c>.chd</c>), or a Disk II image with <paramref name="diskFirmware"/>.
     /// </param>
     /// <param name="diskFirmware">
     ///  External P5/P6 firmware to select native Disk II rather than the Retrocore Block Controller.
@@ -36,13 +36,13 @@ internal static class Apple2Loader
         DiskIIFirmware? diskFirmware = null,
         bool blockController = false)
     {
-        if (diskPath is not null && diskFirmware is null && Path.GetExtension(diskPath).ToLowerInvariant() is not (".po" or ".hdv" or ".2mg"))
+        if (diskPath is not null && diskFirmware is null && !ProFileMedia.IsBlockImage(diskPath))
         {
             throw new ArgumentException("Native floppy images require externally supplied Disk II boot and sequencer ROMs.");
         }
 
         string? blockPath = diskPath is null || diskFirmware is not null ? null : Path.GetFullPath(diskPath);
-        (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes)? block = blockPath is null ? null : ReadBlockImage(blockPath);
+        (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes)? block = blockPath is null ? null : ProFileMedia.Read(blockPath);
         Apple2Machine machine = new(model, roms, blockController: block is not null || (blockController && diskFirmware is null));
 
         if (diskFirmware is not null)
@@ -97,7 +97,7 @@ internal static class Apple2Loader
     }
 
     /// <summary>
-    ///  Inserts a ProDOS-order image (<c>.po</c>, <c>.hdv</c>, or a <c>.2mg</c> of them) in the Retrocore Block
+    ///  Inserts a ProDOS-order image (<c>.po</c>, <c>.hdv</c>, or a <c>.2mg</c> or <c>.chd</c> of them) in the Retrocore Block
     ///  Controller, in place of any disk there, while the machine runs or before it starts; as for a Disk II, the image
     ///  is read and checked before that disk comes out. It loads with its default lock: locked from a read-only image,
     ///  else with a 2MG's locked flag, else unlocked.
@@ -108,17 +108,9 @@ internal static class Apple2Loader
     internal static void Insert(RetrocoreBlockController storage, string path)
     {
         path = Path.GetFullPath(path);
-        (MemoryBlockDevice, BlockImageCodec?, byte[]) image = ReadBlockImage(path);
+        (MemoryBlockDevice, BlockImageCodec?, byte[]) image = ProFileMedia.Read(path);
         storage.Eject();
         Mount(storage, path, image);
-    }
-
-    // Reads a ProDOS-order image for slot 7: its 512-byte blocks in order with no header, or a 2MG of them, at most
-    // 65535 blocks, as the ProFile's.
-    private static (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes) ReadBlockImage(string path)
-    {
-        byte[] bytes = ProFileMedia.ReadImage(path);
-        return (MemoryBlockDevice.Load(bytes), BlockImageCodec.ForImage(bytes, Path.GetExtension(path)), bytes);
     }
 
     private static void Mount(RetrocoreBlockController storage, string path, (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes) image)

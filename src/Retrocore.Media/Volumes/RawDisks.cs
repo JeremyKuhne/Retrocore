@@ -8,6 +8,7 @@ using Retrocore.Media.Adam;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Alto;
 using Retrocore.Media.Atari;
+using Retrocore.Media.Chd;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Tpdd;
@@ -45,6 +46,8 @@ internal static class RawDisks
                 return Woz(format, NibImage.Read(image), save: null);
             case "2MG":
                 return TwoMg(image);
+            case ChdImage.Name:
+                return Blocks(format, ChdImage.Read(image), save: null);
             case "DiskCopy 4.2":
                 return Blocks(format, image[DiskCopyImage.HeaderSize..(DiskCopyImage.HeaderSize + DataLength(image))], changed => DiskCopyImage.Replace(image, changed));
             case "D64":
@@ -225,7 +228,12 @@ internal static class RawDisks
         }
     }
 
-    private static RawDisk Blocks(string format, byte[] data, Func<byte[], byte[]> save, int size = BlockSize, string unit = "block") => Flat(
+    private static RawDisk Blocks(
+        string format,
+        byte[] data,
+        Func<byte[], byte[]>? save,
+        int size = BlockSize,
+        string unit = "block") => Flat(
         format,
         data,
         Enumerable.Range(0, data.Length / size).Select(block => (new RawSector(Track: null, Side: null, block, size), block * size)),

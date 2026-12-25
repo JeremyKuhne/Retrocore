@@ -530,7 +530,7 @@ internal static class OffMachine
             }
 
             if (name == "executable" || !Gone(node, out string gonePath)) { continue; }
-            bool block = Path.GetExtension(gonePath).ToLowerInvariant() is ".po" or ".hdv" or ".2mg";
+            bool block = ProFileMedia.IsBlockImage(gonePath);
             if (apple2 && name == "diskImage")
             {
                 // The image's card stays, empty: the Retrocore Block Controller for a block image, the Disk II for a

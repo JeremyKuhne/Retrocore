@@ -163,7 +163,7 @@ internal static class LaunchMedia
             || slot["path"] is not JsonValue value
             || !value.TryGetValue(out string? path)
             || !Path.IsPathFullyQualified(path)
-            || !(iigs || BlockImage(path))
+            || !(iigs || ProFileMedia.IsBlockImage(path))
             || !File.Exists(path))
         {
             return moved;
@@ -174,7 +174,7 @@ internal static class LaunchMedia
         // An Apple IIgs's floppy image is a drive's of the disk port, unless the launch names the controller.
         string? controller = Text(configuration, "diskController");
         if (Text(configuration, "diskImage") is not { } launched
-            || !(iigs ? controller is not null || Apple2gsDebugTarget.MayBeHardDisk(launched) : BlockImage(launched))
+            || !(iigs ? controller is not null || Apple2gsDebugTarget.MayBeHardDisk(launched) : ProFileMedia.IsBlockImage(launched))
             || controller == "diskII"
             || (controller is null && configuration["diskBootRom"] is not null)
             || (iigs && controller is null && Apple2gsDebugTarget.IsFloppy(launched))
@@ -388,8 +388,6 @@ internal static class LaunchMedia
         media[id] is JsonObject slot && Text(slot, "path") is { } path && Path.IsPathFullyQualified(path) && File.Exists(path)
             ? path
             : null;
-
-    private static bool BlockImage(string path) => Path.GetExtension(path).ToLowerInvariant() is ".po" or ".hdv" or ".2mg";
 
     private static string? Text(JsonObject configuration, string name) =>
         configuration[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;

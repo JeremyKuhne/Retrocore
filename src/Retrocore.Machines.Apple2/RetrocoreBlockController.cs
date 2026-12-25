@@ -55,7 +55,7 @@ public sealed partial class RetrocoreBlockController : IBlockStorage, IMediumSlo
             Name = "Retrocore Block Controller",
             Description = "ProDOS block device",
             Controller = "Retrocore Block Controller",
-            Formats = ["po", "hdv", "2mg"],
+            Formats = ["po", "hdv", "2mg", "chd"],
             SaveFormats = media ? ["po", "hdv", "2mg"] : [],
             Operations = media
                 ? MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save

@@ -192,7 +192,14 @@ public static class MediaRecognizer
     // An image whose format its first bytes give, or null.
     private static List<MediaReading>? Signed(byte[] image, string kind)
     {
-        if (RecordedDisk35.IsImage(image)) { return Recorded(image); }
+        if (RecordedDisk35.IsImage(image))
+        {
+            string format = image[0] == (byte)'M' ? "MOOF" : "WOZ";
+            return Attempt(() => RecordedDisk35.Load(image, writable: true)) is { } recorded
+                ? Recorded(recorded, format, (before, changed, tags) => RecordedSectors35.Replace(image, before, changed, tags))
+                : Or(format, []);
+        }
+
         if (image.AsSpan().StartsWith("WOZ1"u8) || image.AsSpan().StartsWith("WOZ2"u8))
         {
             // A copy-protected disk has no sectors to read.
@@ -257,6 +264,20 @@ public static class MediaRecognizer
 
         if (FluxImage.Find(image) is { } fluxFormat)
         {
+            string onlyRead = $"A {fluxFormat} image is only read. Convert it to another format to change it.";
+            (WozDisk? diskII, RecordedDisk35? disk35) = Attempt<(WozDisk?, RecordedDisk35?)>(() => AppleFlux.Read(image, fluxFormat));
+            List<MediaReading>? apple = diskII is not null
+                ? DiskII(fluxFormat, () => diskII, (_, _) => throw new InvalidDataException(onlyRead), onlyRead)
+                : disk35 is not null
+                    ? Recorded(disk35, fluxFormat, (_, _, _) => throw new InvalidDataException(onlyRead))
+                    : null;
+
+            if (apple is not null)
+            {
+                IReadOnlyList<string> notes = FluxImage.Notes(image, fluxFormat);
+                return apple.ConvertAll(reading => new MediaReading(fluxFormat, reading.Volumes, [.. notes, .. reading.Notes]));
+            }
+
             (FloppyDisk Disk, IReadOnlyList<FluxTrack> Tracks, IReadOnlyList<string> Notes)? flux =
                 Attempt<(FloppyDisk, IReadOnlyList<FluxTrack>, IReadOnlyList<string>)?>(() => FluxImage.Decode(image, fluxFormat));
 
@@ -346,11 +367,8 @@ public static class MediaRecognizer
     }
 
     // The readings of a 3.5-inch disk's tracks, by the sectors that read from them.
-    private static List<MediaReading> Recorded(byte[] image)
+    private static List<MediaReading> Recorded(RecordedDisk35 disk, string format, Func<byte[], byte[], byte[], byte[]> replace)
     {
-        string format = image[0] == (byte)'M' ? "MOOF" : "WOZ";
-        RecordedDisk35? disk = Attempt(() => RecordedDisk35.Load(image, writable: true));
-        if (disk is null) { return Or(format, []); }
         RecordedSectors35 sectors = RecordedSectors35.Read(disk);
         IReadOnlyList<string> unread = sectors.Unread();
         MediaReading? reading = MacDisk(sectors.Data, format, disk.IsMfm ? Replace : ReplaceTagged, sectors.Tags);
@@ -364,14 +382,14 @@ public static class MediaRecognizer
         byte[] Replace(byte[] changed)
         {
             CheckWhole();
-            return RecordedSectors35.Replace(image, sectors.Data, changed);
+            return replace(sectors.Data, changed, []);
         }
 
         byte[] ReplaceTagged(byte[] changed)
         {
             CheckWhole();
             DiskCopyImage tagged = DiskCopyImage.Load(MacTags.Replace(sectors.ToDiskCopy().ToImage(), changed));
-            return RecordedSectors35.Replace(image, sectors.Data, changed, tagged.Tags);
+            return replace(sectors.Data, changed, tagged.Tags.ToArray());
         }
 
         // A sector that did not read is zeros here, which could say that a directory ends or a block is free.

@@ -7,6 +7,7 @@ using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Lisa;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -285,11 +286,26 @@ internal sealed partial class LisaDebugTarget
         return File.ReadAllBytes(path);
     }
 
-    // Puts a DiskCopy image in the floppy drive, which saves back to its file. The image is read before the disk in the
-    // drive comes out, so a file that cannot be read leaves it in.
+    // Puts a DiskCopy image in the floppy drive, which saves back to its file, or a flux image's sectors, which do not. The
+    // image is read before the disk in the drive comes out, so a file that cannot be read leaves it in.
     private static void InsertFloppy(LisaSonyDrive drive, string path)
     {
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
+        if (AppleFlux.LoadDisk35(bytes, Path.GetExtension(path)) is { } flux)
+        {
+            RecordedSectors35 sectors = RecordedSectors35.Read(flux.Disk);
+            if (sectors.Unread() is [string lost, ..])
+            {
+                throw new InvalidDataException($"Not all of the disk reads from the {flux.Format} image. {lost}");
+            }
+
+            DiskCopyImage read = sectors.ToDiskCopy();
+            read.IsWriteProtected = flux.Disk.IsWriteProtected;
+            drive.Insert(read, path, flux.Format);
+            MediaActions.Register(read, path, codec: null, own);
+            return;
+        }
+
         (DiskCopyImage disk, DiskCopyCodec codec) = DiskCopyCodec.Load(bytes, Path.GetExtension(path));
         drive.Insert(disk, path, codec.Format);
         MediaActions.Register(disk, path, codec, bytes);

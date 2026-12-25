@@ -99,7 +99,8 @@ public class LisaMachineInterfaceTests
         devices[2].Kind.Should().Be(DeviceKind.SerialPort);
         devices[3].Kind.Should().Be(DeviceKind.SerialPort);
         IDevice[] disks = [devices[0], devices[1]];
-        disks.Should().AllSatisfy(device => device.Info.Formats.Should().Equal("image", "dc42"));
+        devices[0].Info.Formats.Should().Equal("image", "dc42", "a2r", "scp", "raw");
+        devices[1].Info.Formats.Should().Equal("image", "dc42");
         disks.Should().AllSatisfy(device => device.Info.SaveFormats.Should().Equal("image", "dc42"));
         disks.Should().AllSatisfy(device => device.Info.Operations.HasFlag(MediaOperations.Save).Should().BeTrue());
 

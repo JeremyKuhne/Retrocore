@@ -7,6 +7,7 @@ using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips;
 using Retrocore.Media;
 using Retrocore.Media.Chd;
+using Retrocore.Media.Floppy;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -265,9 +266,14 @@ internal sealed partial class Apple2gsDebugTarget
     /// </summary>
     /// <param name="path">The image, which may be gone.</param>
     /// <returns>Whether it may have been in the block controller.</returns>
-    internal static bool MayBeHardDisk(string path) => Path.GetExtension(path).ToLowerInvariant() is not (".woz" or ".moof" or ".do" or ".nib");
+    internal static bool MayBeHardDisk(string path) => Path.GetExtension(path).ToLowerInvariant() is not (".woz" or ".moof" or ".do" or ".nib")
+        && !IsFlux(path);
+
+    // A file named as one of flux. A KryoFlux track's name says that it is one, as .raw does not.
+    private static bool IsFlux(string path) => Path.GetExtension(path).ToLowerInvariant() is ".a2r" or ".scp" || KryoFluxImage.IsTrack(path);
 
     // A sector image of a 5.25-inch disk is 35 to 40 tracks of 4 KB. A WOZ is of either size, and says which.
+    // So is a flux image, whose first tracks do.
     private static bool Is525(string path)
     {
         if (IsRecorded35(path)) { return false; }
@@ -286,6 +292,19 @@ internal sealed partial class Apple2gsDebugTarget
 
     private static bool IsRecorded35(string path)
     {
+        if (IsFlux(path))
+        {
+            try
+            {
+                return File.Exists(path) && AppleFlux.IsDisk35(KryoFluxImage.ReadFile(path), Path.GetExtension(path));
+            }
+            catch (InvalidDataException)
+            {
+                // The drive that it goes in says what is wrong with it.
+                return false;
+            }
+        }
+
         bool isNamed = Path.GetExtension(path).ToLowerInvariant() is ".woz" or ".moof";
         if (!isNamed || !File.Exists(path)) { return false; }
         byte[] start = new byte[22];

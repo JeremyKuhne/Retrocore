@@ -121,7 +121,7 @@ public static class ImageConverter
         ArgumentNullException.ThrowIfNull(reading);
         IReadOnlyList<ConversionTarget> targets = reading.Format switch
         {
-            "WOZ" or "MOOF" when RecordedDisk35.IsImage(image) => Recorded(image),
+            "WOZ" or "MOOF" when RecordedDisk35.IsImage(image) => Recorded(RecordedDisk35.Load(image, writable: true)),
             "WOZ" => DiskII(WozDisk.Load(image, writable: true), HasMeta(image) ? MetaNote : null),
             NibImage.Name => DiskII(NibImage.Read(image)),
             "DOS order" => DiskII(Sectors(image, "DO")),
@@ -389,9 +389,8 @@ public static class ImageConverter
     }
 
     // A 3.5-inch disk's tracks, whose sectors alone the other formats have.
-    private static List<ConversionTarget> Recorded(byte[] image)
+    private static List<ConversionTarget> Recorded(RecordedDisk35 disk)
     {
-        RecordedDisk35 disk = RecordedDisk35.Load(image, writable: true);
         MediumSnapshot snapshot = disk.Snapshot();
         List<ConversionTarget> targets =
         [
@@ -487,6 +486,25 @@ public static class ImageConverter
 
     private static List<ConversionTarget> Flux(byte[] image, string format)
     {
+        List<string> leftOut = [];
+        (WozDisk? diskII, RecordedDisk35? disk35) = AppleFlux.Read(image, format, leftOut);
+        if ((diskII is not null ? DiskII(diskII) : disk35 is not null ? Recorded(disk35) : null) is { } apple)
+        {
+            string[] lost =
+            [
+                "The recording itself: only one turn of each track is kept, as the bits that read from it.",
+                .. FluxImage.Notes(image, format),
+                .. leftOut
+            ];
+
+            return [.. apple.Select(target => new ConversionTarget(target.Format, target.Extension, () => Turn(target.Write())))];
+
+            EncodedImage Turn(EncodedImage encoded) => new(encoded.Bytes, [.. lost, .. encoded.Losses])
+            {
+                Notes = encoded.Notes
+            };
+        }
+
         (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks, IReadOnlyList<string> notes) = FluxImage.Decode(image, format);
         return disk.Tracks().Any(track => track.Sectors.Count != 0)
             ? Floppy(disk, ["The recording itself: only the sectors that read from it are kept.", .. notes, .. MediaRecognizer.LostSectors(tracks)])

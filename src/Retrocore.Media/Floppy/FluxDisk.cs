@@ -209,9 +209,14 @@ internal static class FluxDisk
         return sectors;
     }
 
-    // A revolution's intervals twice over. The time from the last transition to the revolution's end goes before the first
-    // transition of the second, which is measured from its start.
-    private static int[] Loop(int[] intervals, double? revolution)
+    /// <summary>
+    ///  Gets a revolution's intervals twice over. The time from the last transition to the revolution's end goes before the
+    ///  first transition of the second, which is measured from its start.
+    /// </summary>
+    /// <param name="intervals">The intervals.</param>
+    /// <param name="revolution">The ticks of the revolution.</param>
+    /// <returns>The intervals of two.</returns>
+    internal static int[] Loop(int[] intervals, double? revolution)
     {
         int[] twice = [.. intervals, .. intervals];
         double rest = revolution ?? 0;

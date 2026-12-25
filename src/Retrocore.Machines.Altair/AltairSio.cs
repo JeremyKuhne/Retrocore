@@ -12,15 +12,26 @@ namespace Retrocore.Machines.Altair;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The board takes two ports: status and control at the even one, data at the odd one. Status bit 0 is low while a
-///   received character waits, bit 7 is low while the transmitter can take a character, and bit 4 is high once a
-///   character arrived before the last was read, and was lost; the other bits read 0. Reading the data takes the
-///   character and clears bits 0 and 4.
+///   This is the revision 1 board, and the first one with the change that MITS gave for devices without a handshake, from
+///   its <i>Serial I/O Board</i> documentation (1975) with the errata, and the revision 1 schematic. The 88-ACR's manual
+///   describes the same board. It takes two ports: status and control at the even one, data at the odd one.
+///  </para>
+///  <para>
+///   Status bit 0 is low while a received character waits, and bit 7 is low while the transmitter can take one. Bits 4, 3
+///   and 2 are the UART's overrun, framing and parity errors of the last character that arrived, high for an error. The
+///   line here garbles nothing, so only the overrun happens: the character replaced one that had not been read. Bits 6,
+///   5 and 1 are not used. The schematic gives their TTL buffers nothing to read in a status read, as the UART's data
+///   outputs are off, and such an input reads 1.
+///  </para>
+///  <para>
+///   Reading the data makes bit 0 high. The UART, a COM2502, keeps bit 4 until the next character arrives, as those with
+///   its pins do: the overrun tells of the last character that went into the receive register.
 ///  </para>
 ///  <para>
 ///   Control bit 0 enables the input interrupt, which requests while a received character waits, and bit 1 the output
-///   interrupt, which requests while the transmitter can take a character. RESET clears both. Unlike the 88-2SIO's
-///   ACIAs, the UART needs no setting up: its format and baud rate are jumpers.
+///   interrupt, which requests while the transmitter can take a character. Only the bus's power-on clear reaches the
+///   board, and only its UART, so RESET and CLR change nothing. Unlike the 88-2SIO's ACIAs, the UART needs no setting up:
+///   its format and baud rate are jumpers.
 ///  </para>
 /// </remarks>
 public sealed class AltairSio : ISerialLine
@@ -31,10 +42,15 @@ public sealed class AltairSio : ISerialLine
     public const byte InputNotReady = 0x01;
 
     /// <summary>
-    ///  Status bit 4, set when a character was lost because the last was not read; unlike the ready bits, it is high
-    ///  when it means something.
+    ///  Status bit 4, set when the last character that arrived replaced one that was not read; unlike the ready bits, it
+    ///  is high when it means something.
     /// </summary>
     public const byte Overflow = 0x10;
+
+    /// <summary>
+    ///  Status bits 6, 5 and 1, which are not used and read 1.
+    /// </summary>
+    public const byte Unused = 0x62;
 
     /// <summary>
     ///  Status bit 7, set while the transmitter cannot take a character: it is low while it can.
@@ -83,7 +99,7 @@ public sealed class AltairSio : ISerialLine
     ///  Gets the status register as a read would return it.
     /// </summary>
     public byte Status =>
-        (byte)((_received ? 0 : InputNotReady) | (_overflow ? Overflow : 0) | (_holding ? OutputNotReady : 0));
+        (byte)(Unused | (_received ? 0 : InputNotReady) | (_overflow ? Overflow : 0) | (_holding ? OutputNotReady : 0));
 
     /// <summary>
     ///  Gets whether the board requests an interrupt.
@@ -101,7 +117,7 @@ public sealed class AltairSio : ISerialLine
     public bool Answers(byte port) => (byte)(port & 0xFE) == Port;
 
     /// <summary>
-    ///  Reads a register: the status, or the received character, which clears its ready and overflow bits.
+    ///  Reads a register: the status, or the received character, which is then no longer waiting.
     /// </summary>
     /// <param name="register">0 status, 1 data.</param>
     /// <returns>The value.</returns>
@@ -109,7 +125,6 @@ public sealed class AltairSio : ISerialLine
     {
         if ((register & 1) == 0) { return Status; }
         _received = false;
-        _overflow = false;
         return _receiveData;
     }
 
@@ -139,15 +154,14 @@ public sealed class AltairSio : ISerialLine
     }
 
     /// <inheritdoc/>
-    /// <remarks>A character that arrives before the last was read is lost, and sets the overflow bit.</remarks>
+    /// <remarks>
+    ///  <para>
+    ///   A character that arrives before the last was read replaces it, and sets the overflow bit; any other clears it.
+    ///  </para>
+    /// </remarks>
     public void Receive(byte value)
     {
-        if (_received)
-        {
-            _overflow = true;
-            return;
-        }
-
+        _overflow = _received;
         _receiveData = value;
         _received = true;
     }
@@ -171,9 +185,4 @@ public sealed class AltairSio : ISerialLine
             _holding = false;
         }
     }
-
-    /// <summary>
-    ///  RESET: the interrupt enables clear. The UART keeps its registers, and a character shifting out still leaves.
-    /// </summary>
-    internal void Reset() => _control = 0;
 }

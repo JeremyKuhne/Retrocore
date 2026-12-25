@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using System.Numerics;
 
 namespace Retrocore.Media.Sinclair;
 
@@ -28,6 +29,9 @@ public static class TzxFormat
     /// </summary>
     public const byte StandardData = 0x10;
 
+    private const byte GeneralizedData = 0x19;
+    private const byte SetLevel = 0x2B;
+
     /// <summary>
     ///  Gets what every file starts with.
     /// </summary>
@@ -45,7 +49,9 @@ public static class TzxFormat
     /// </summary>
     /// <param name="image">The file.</param>
     /// <returns>The blocks, each from its ID.</returns>
-    /// <exception cref="InvalidDataException">The file isn't a TZX image, or a block goes past its end.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The file isn't a TZX image, a block goes past its end, or a block is too short for what it says it has.
+    /// </exception>
     public static IReadOnlyList<ReadOnlyMemory<byte>> Read(ReadOnlySpan<byte> image)
     {
         if (!IsTzx(image)) { throw new InvalidDataException("The file has no TZX signature."); }
@@ -64,7 +70,15 @@ public static class TzxFormat
                     $"The TZX image's block {blocks.Count + 1}, ID ${image[offset]:X2}, goes past the end of the file.");
             }
 
-            blocks.Add(image.Slice(offset, (int)length).ToArray());
+            ReadOnlySpan<byte> block = image.Slice(offset, (int)length);
+            if ((block[0] == SetLevel && block.Length < 1 + 5)
+                || (block[0] == GeneralizedData && !IsGeneralizedData(block[1..])))
+            {
+                throw new InvalidDataException(
+                    $"The TZX image's block {blocks.Count + 1}, ID ${block[0]:X2}, is damaged.");
+            }
+
+            blocks.Add(block.ToArray());
             offset += (int)length;
         }
 
@@ -91,6 +105,46 @@ public static class TzxFormat
         }
 
         return image;
+    }
+
+    // Whether a generalized data block has the tables and data it says, and pulses in each symbol that it repeats.
+    private static bool IsGeneralizedData(ReadOnlySpan<byte> body)
+    {
+        const int Tables = 0x12;
+        if (body.Length < Tables) { return false; }
+        long runs = BinaryPrimitives.ReadUInt32LittleEndian(body[6..]);
+        long count = BinaryPrimitives.ReadUInt32LittleEndian(body[0x0C..]);
+        if (runs > int.MaxValue || count > int.MaxValue) { return false; }
+
+        long offset = Tables;
+        if (runs > 0)
+        {
+            int symbols = body[0x0B] == 0 ? 0x100 : body[0x0B];
+            int size = (2 * body[0x0A]) + 1;
+            long stream = offset + (size * symbols);
+            offset = stream + (runs * 3);
+            if (offset > body.Length) { return false; }
+            for (int run = 0; run < runs; run++)
+            {
+                int symbol = body[(int)stream + (run * 3)];
+                if (symbol >= symbols || !HasPulse(body.Slice(Tables + (symbol * size), size))) { return false; }
+            }
+        }
+
+        if (count > 0)
+        {
+            int symbols = body[0x11] == 0 ? 0x100 : body[0x11];
+            int size = (2 * body[0x10]) + 1;
+            int bits = symbols == 1 ? 0 : BitOperations.Log2((uint)(symbols - 1)) + 1;
+            if (offset + (size * symbols) + (((bits * count) + 7) / 8) > body.Length) { return false; }
+
+            // One symbol alone takes no data, so nothing but its pulses would end a long run of it.
+            if (symbols == 1 && !HasPulse(body.Slice((int)offset, size))) { return false; }
+        }
+
+        return true;
+
+        static bool HasPulse(ReadOnlySpan<byte> symbol) => symbol.Length > 1 && (symbol[1] | symbol[2]) != 0;
     }
 
     // A block's whole length, its ID included, or -1 when the file ends before its length.

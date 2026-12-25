@@ -29,7 +29,7 @@ internal sealed class SpectrumTapeListener(SpectrumTape tape)
     private const int LongestSync = 1000;
     private const int LongestData = 2600;
 
-    // Half a 0 and half a 1 together: the two pulses of a bit take more for a 1 and less for a 0.
+    // Halfway between a 0's two pulses and a 1's.
     private const int BitLimit = 855 + 1710;
 
     private readonly List<byte> _bytes = [];
@@ -51,14 +51,14 @@ internal sealed class SpectrumTapeListener(SpectrumTape tape)
     /// <param name="level">Its level.</param>
     public void Tick(bool level)
     {
-        _time++;
+        if (_time <= LongestData) { _time++; }
         if (level != _level)
         {
             _level = level;
             Pulse(_time);
             _time = 0;
         }
-        else if (_time == LongestData && _syncs == 2)
+        else if (_time == LongestData && _pilot > 0)
         {
             End();
         }
@@ -71,8 +71,9 @@ internal sealed class SpectrumTapeListener(SpectrumTape tape)
     {
         // The last pulse has no edge after it when the signal then rests.
         if (_firstPulse > 0) { Bit(_firstPulse * 2); }
-        if (_bytes.Count > 0) { tape.Append([.. _bytes.Take(ushort.MaxValue)]); }
+        byte[] block = [.. _bytes.Take(ushort.MaxValue)];
         _bytes.Clear();
+        if (block.Length > 0 && !tape.IsWriteProtected) { tape.Append(block); }
         _pilot = 0;
         _syncs = 0;
         _firstPulse = 0;

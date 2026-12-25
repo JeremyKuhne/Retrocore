@@ -64,7 +64,7 @@ instruction with a prefix that does nothing otherwise than the same one without 
 - `SpectrumTapeListener` turns what the ROM's SAVE writes back into blocks. Other ways of writing are not kept.
 - Of 27 programs tried from MAME's `spectrum_cass` list, 25 load and reach their menu or first screen. *Castlevania*
   needs a 128, and *Shadow of the Unicorn* needs the Mikro-Plus, which isn't modelled. All 18 of its cartridges start.
-- `SpectrumSnapshot` reads `.sna` files and versions 1 to 3 of `.z80` files, of a 16K or 48K machine.
+- `SpectrumSnapshot` reads 48K `.sna` files, and versions 1 to 3 of `.z80` files of a 16K or 48K machine.
 - A Kempston interface answers ports with A5 to A7 at 0. Sinclair and cursor interfaces press number keys.
 
 ## Phases

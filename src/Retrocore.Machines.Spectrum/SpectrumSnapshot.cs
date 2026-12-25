@@ -12,7 +12,7 @@ namespace Retrocore.Machines.Spectrum;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A <c>.sna</c> file is 27 bytes of registers and the RAM from <c>$4000</c>, with the program counter on the stack
+///   A <c>.sna</c> file, always of a 48K machine here, is 27 bytes of registers and the RAM from <c>$4000</c>, with the program counter on the stack
 ///   (<i>SNA format</i>, Sinclair Wiki). A <c>.z80</c> file has 30 bytes of registers and then, in version 1, the RAM,
 ///   or in versions 2 and 3 more of the machine's state and the RAM in 16K blocks, most of it with runs shortened
 ///   (<i>Z80 File Format</i>, comp.sys.sinclair FAQ).
@@ -23,6 +23,9 @@ public sealed class SpectrumSnapshot
     private const int RamSize = 0xC000;
     private const int SnaHeader = 27;
     private const int Z80Header = 30;
+
+    // The least a .z80 file has: its registers, and the length of what version 2 adds or some RAM.
+    private const int SmallestZ80 = Z80Header + 2;
 
     private SpectrumSnapshot(Z80Registers registers, byte[] ram, byte border, int? frameCycle, bool is16K)
     {
@@ -70,7 +73,7 @@ public sealed class SpectrumSnapshot
     {
         SnaHeader + RamSize => ReadSna(file),
         131_103 or 147_487 => throw new InvalidDataException("The snapshot is of a Spectrum 128, not a 48K one."),
-        <= Z80Header => throw new InvalidDataException("The file is too short for a snapshot."),
+        < SmallestZ80 => throw new InvalidDataException("The file is too short for a snapshot."),
         _ => ReadZ80(file)
     };
 
@@ -187,6 +190,7 @@ public sealed class SpectrumSnapshot
             if (low < Quarter) { cycle = (((file[57] + 1) & 3) * Quarter) + (Quarter - 1 - low); }
         }
 
+        int found = 0;
         while (offset < file.Length)
         {
             int length = file.Length - offset < 3 ? int.MaxValue : Word(file, offset);
@@ -207,6 +211,7 @@ public sealed class SpectrumSnapshot
 
             if (start >= 0)
             {
+                found |= 1 << (start / SpectrumBus.PageSize);
                 ReadOnlySpan<byte> data = file.Slice(offset + 3, length);
                 Span<byte> page = ram.AsSpan(start, SpectrumBus.PageSize);
                 if (whole) { data.CopyTo(page); }
@@ -216,7 +221,10 @@ public sealed class SpectrumSnapshot
             offset += 3 + length;
         }
 
-        return new(registers, ram, border, cycle, is16K: (file[37] & 0x80) != 0);
+        bool is16K = (file[37] & 0x80) != 0;
+        int needed = is16K ? 0b001 : 0b111;
+        if ((found & needed) != needed) { throw new InvalidDataException("The snapshot lacks some of its RAM."); }
+        return new(registers, ram, border, cycle, is16K);
     }
 
     // ED ED n b is n of the byte b.

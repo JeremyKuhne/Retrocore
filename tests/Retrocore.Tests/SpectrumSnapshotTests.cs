@@ -61,10 +61,12 @@ public class SpectrumSnapshotTests
         snapshot.Ram.ToArray().Should().Equal(file[27..]);
 
         SpectrumMachine machine = new(SpectrumModel.Spectrum48K, new(new byte[SpectrumRoms.RomSize]));
+        machine.Bus.CartridgeSlot.Insert(new(new byte[0x4000]), "a.rom", "ROM");
         machine.Run(1000);
         machine.Load(snapshot);
         machine.Processor.Registers.Should().Be(s_registers);
         machine.Bus.Ula.Border.Should().Be(5);
+        machine.Bus.AreaAt(0).Should().Be(SpectrumMemoryArea.Rom);
         machine.Bus.Read(0x4001).Should().Be(file[28]);
         machine.Bus.Read(0xFFFF).Should().Be(file[^1]);
         SpectrumMachine small = new(SpectrumModel.Spectrum16K, new(new byte[SpectrumRoms.RomSize]));
@@ -135,6 +137,13 @@ public class SpectrumSnapshotTests
         SpectrumMachine machine = new(SpectrumModel.Spectrum48K, new(new byte[SpectrumRoms.RomSize]));
         machine.Load(snapshot);
         if (cycle >= 0) { machine.Bus.Ula.Cycle.Should().Be(cycle); }
+
+        // Without its last page it is damaged, and so is no more than the start of a header.
+        ((Action)(() => SpectrumSnapshot.Read(file.AsSpan(0, file.Length - 0x4003)))).Should()
+            .Throw<InvalidDataException>();
+
+        ((Action)(() => SpectrumSnapshot.Read(Z80Header(0)))).Should().Throw<InvalidDataException>();
+        ((Action)(() => SpectrumSnapshot.Read(new byte[31]))).Should().Throw<InvalidDataException>();
 
         // Hardware 3 is a 128 in version 2, and a 48K with an interface in version 3; 4 is a 128 in version 3.
         file[34] = (byte)(extra == 23 ? 3 : 4);

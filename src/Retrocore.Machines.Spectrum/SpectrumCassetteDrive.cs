@@ -126,6 +126,7 @@ public sealed class SpectrumCassetteDrive : ITapeDrive, IMediumSlot
     /// <param name="tape">The tape, which recording appends to.</param>
     /// <param name="label">Its name, for display.</param>
     /// <param name="format">The format of its image, <c>TZX</c> or <c>TAP</c>.</param>
+    /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
     public void Record(SpectrumTape tape, string label, string format = SpectrumTapeCodec.Tzx)
     {
         Cassette.Record(tape);

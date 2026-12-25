@@ -119,6 +119,7 @@ public sealed class SpectrumTape : IMedium
     ///  Records a block, as the ROM does, after what is on the tape.
     /// </summary>
     /// <param name="data">The flag, the data and the checksum.</param>
+    /// <exception cref="ArgumentOutOfRangeException">There are more than 65535 bytes.</exception>
     /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
     public void Append(ReadOnlySpan<byte> data)
     {

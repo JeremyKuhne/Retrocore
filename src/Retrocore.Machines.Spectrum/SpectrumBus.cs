@@ -19,8 +19,9 @@ namespace Retrocore.Machines.Spectrum;
 ///  <para>
 ///   The ULA answers every port whose address has A0 clear (5.4.2). Written: bits 0 to 2 are the border's colour, bit 3
 ///   the tape output and bit 4 the loudspeaker. Read: bits 0 to 4 are the keys of the half-rows that A8 to A15 select
-///   and bit 6 the tape input (<i>ZX Spectrum BASIC Programming</i>, chapter 23); bits 5 and 7 are 1. Any other port
-///   has what the ULA's reads leave on the bus (<see cref="SpectrumUla.ReadFloatingBus"/>).
+///   and bit 6 the tape input (<i>ZX Spectrum BASIC Programming</i>, chapter 23); bits 5 and 7 are 1. A Kempston
+///   interface answers reads of the ports with A5 to A7 clear, the ULA's too. A port nothing answers has what the
+///   ULA's reads leave on the bus (<see cref="SpectrumUla.ReadFloatingBus"/>).
 ///  </para>
 /// </remarks>
 public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
@@ -214,8 +215,8 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <inheritdoc/>
     public byte In(ushort port)
     {
-        // A Kempston interface is there while A5 to A7 are 0, and wins over the ULA (48K ZX Spectrum Technical
-        // Information, comp.sys.sinclair FAQ, "Port 0xFE").
+        // A Kempston interface is there while A5 to A7 are 0 (comp.sys.sinclair FAQ, "Hardware Ports"), and wins over
+        // the ULA (the same, "48K ZX Spectrum Technical Information").
         if (JoystickInterface == SpectrumJoystickInterface.Kempston && (port & 0xE0) == 0)
         {
             return (byte)_joysticks[0];
@@ -247,6 +248,11 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         _map[0] = CartridgeSlot.Cartridge?.Rom ?? _rom;
         CartridgeSlot.AcknowledgeReset();
     }
+
+    /// <summary>
+    ///  Puts the ROM in the Z80's space, whatever cartridge is in.
+    /// </summary>
+    internal void MapRom() => _map[0] = _rom;
 
     /// <summary>
     ///  Runs one T-state of everything but the Z80.

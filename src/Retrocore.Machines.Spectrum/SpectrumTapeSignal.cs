@@ -21,6 +21,10 @@ namespace Retrocore.Machines.Spectrum;
 ///   A tape without a choice made plays on through a Select block. Blocks that only describe the tape are passed over,
 ///   as are those for the Commodore 64 and snapshots. A CSW recording can't be played.
 ///  </para>
+///  <para>
+///   Where the tape stops, the level first stays as it is for a millisecond, so that the last pulse ends with an edge.
+///   A tape whose jumps go back to a block with sound never ends.
+///  </para>
 /// </remarks>
 /// <param name="tape">The tape.</param>
 /// <param name="is48K">Whether the machine is one at which a "stop the tape if in 48K mode" block stops.</param>
@@ -160,7 +164,7 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
         0x14 => Data(body[0x0A..], 0, 0, [], (Word(body, 0), Word(body, 2)), body.Span[4], Word(body, 5)),
         0x15 => Samples(body),
         0x19 => Symbols(body),
-        0x20 => Word(body, 0) == 0 ? [.. Pause(milliseconds: 1), (_level, 0)] : Pause(Word(body, 0)),
+        0x20 => Word(body, 0) == 0 ? [(_level, Millisecond), (_level, 0)] : Pause(Word(body, 0)),
         _ => []
     };
 
@@ -258,6 +262,7 @@ internal sealed class SpectrumTapeSignal(SpectrumTape tape, bool is48K = true)
                     symbol = (symbol << 1) | (Bit(data, (index * bits) + bit) ? 1 : 0);
                 }
 
+                if (symbol >= dataSymbols) { continue; }
                 foreach ((bool, int) pulse in Symbol(alphabet, symbol, dataPulses)) { yield return pulse; }
             }
         }

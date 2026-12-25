@@ -146,9 +146,11 @@ public sealed class SpectrumCassette
     ///  Puts a tape in to record onto the end of.
     /// </summary>
     /// <param name="tape">The tape.</param>
+    /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
     internal void Record(SpectrumTape tape)
     {
         ArgumentNullException.ThrowIfNull(tape);
+        if (tape.IsWriteProtected) { throw new InvalidOperationException("The tape is write protected."); }
         Stop();
         _tape = tape;
         _listener = new(tape);

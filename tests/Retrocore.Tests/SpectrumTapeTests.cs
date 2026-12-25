@@ -92,8 +92,8 @@ public class SpectrumTapeTests
     }
 
     /// <summary>
-    ///  Samples are levels, a level can be set, and a pause of nothing stops the tape once the pulse
-    ///  before it has ended.
+    ///  Samples are levels, a level can be set, and a pause of nothing stops the tape after a
+    ///  millisecond.
     /// </summary>
     [TestMethod]
     public void Levels()
@@ -102,7 +102,7 @@ public class SpectrumTapeTests
             .Should().Equal((true, 79), (false, 79), (true, 79), (true, 9), (false, Millisecond));
 
         Play([0x2B, 1, 0, 0, 0, 1], [0x20, 0, 0], [0x12, 9, 0, 1, 0])
-            .Should().Equal((true, Millisecond), (false, 0), (false, 9), (true, Millisecond));
+            .Should().Equal((true, Millisecond), (true, 0), (true, 9), (false, Millisecond));
 
         Play([0x2A, 0, 0, 0, 0]).Should().Equal((false, Millisecond), (false, 0), (false, Millisecond));
     }
@@ -149,6 +149,56 @@ public class SpectrumTapeTests
         ];
 
         Play(block).Should().Equal(pulses);
+    }
+
+    /// <summary>
+    ///  Blocks too short for what they say they have, or that would repeat no pulse, are refused as the file is read.
+    /// </summary>
+    [TestMethod]
+    public void DamagedBlocksAreRefused()
+    {
+        byte[][] blocks =
+        [
+            [0x2B, 0, 0, 0, 0],
+            [0x19, 0, 0, 0, 0],
+            [0x19, 14, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0],
+            [0x19, 18, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255],
+            [0x19, 20, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 9, 0, 1, 2, 0],
+            [0x19, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 127, 0, 1, 0],
+            [0x19, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 1, 2, 0, 9, 0, 0, 9, 0]
+        ];
+
+        foreach (byte[] block in blocks) { ((Action)(() => Tape(block))).Should().Throw<InvalidDataException>(); }
+    }
+
+    /// <summary>
+    ///  A write-protected tape isn't recorded on, nor one locked while it is in, and a tone that breaks off is let go.
+    /// </summary>
+    [TestMethod]
+    public void RecordingEnds()
+    {
+        SpectrumMachine machine = new(SpectrumModel.Spectrum48K, new(new byte[SpectrumRoms.RomSize]));
+        SpectrumCassetteDrive drive = machine.Bus.CassetteDrive;
+        SpectrumTape tape = new() { IsWriteProtected = true };
+        ((Action)(() => drive.Record(tape, "a.tzx"))).Should().Throw<InvalidOperationException>();
+        tape.IsWriteProtected = false;
+        drive.Record(tape, "a.tzx");
+        List<(bool Level, int Length)> pulses = Play([0x10, 0, 0, 2, 0, 0xFF, 0xFF]);
+        foreach ((bool level, int length) in pulses.Take(1000)) { Hear(level, length); }
+        drive.Activity.Should().Be(DeviceActivity.Writing);
+        Hear(level: false, 3000);
+        drive.Activity.Should().Be(DeviceActivity.Idle);
+
+        foreach ((bool level, int length) in pulses.SkipLast(1)) { Hear(level, length); }
+        tape.IsWriteProtected = true;
+        Hear(level: true, 3000);
+        drive.Eject().Should().BeSameAs(tape);
+        tape.Blocks.Should().BeEmpty();
+
+        void Hear(bool level, int length)
+        {
+            for (int i = 0; i < length; i++) { machine.Bus.Cassette.Tick(level); }
+        }
     }
 
     /// <summary>

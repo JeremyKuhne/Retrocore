@@ -125,7 +125,8 @@ public sealed class SpectrumMachine
     }
 
     /// <summary>
-    ///  Puts the machine in the state a snapshot has.
+    ///  Puts the machine in the state a snapshot has, with its own ROM in place until the next reset if a cartridge is
+    ///  in.
     /// </summary>
     /// <param name="snapshot">The snapshot.</param>
     /// <exception cref="ArgumentException">It is of a machine with more RAM.</exception>
@@ -138,6 +139,7 @@ public sealed class SpectrumMachine
         }
 
         Reset();
+        Bus.MapRom();
         ReadOnlySpan<byte> ram = snapshot.Ram.Span;
         for (int i = 0; i < ram.Length; i++) { Bus.Write((ushort)(SpectrumBus.PageSize + i), ram[i]); }
         Bus.Out(0xFE, snapshot.Border);

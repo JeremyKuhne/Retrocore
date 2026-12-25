@@ -267,7 +267,7 @@ internal abstract class TapeFiles : ITapeVolume
         int index = Unlocked(path);
         List<byte[]> parts = Pieces();
         parts.RemoveAt(index);
-        return !CanBeEmpty && Reads([.. parts.SelectMany(part => part)]).Count == 0
+        return (!CanBeEmpty || parts.Count != 0) && Reads([.. parts.SelectMany(part => part)]).Count == 0
             ? throw new IOException("Nothing left on the tape would say which machine it is for, so its last file is not deleted.")
             : Joined(parts);
     }

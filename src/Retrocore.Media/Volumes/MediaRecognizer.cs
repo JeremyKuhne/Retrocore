@@ -59,6 +59,14 @@ public static class MediaRecognizer
         if (Signed(image, kind) is { } signed) { return signed; }
         if (kind == "CAS" && Tape(image) is { } tape) { return [tape]; }
 
+        // These have no signature, so their extension has to say what they are.
+        if (kind == "CAS" && ((TapeFiles?)CocoTapeFiles.OpenBlank(image) ?? Trs80TapeFiles.OpenBlank(image)) is { } blank)
+        {
+            return [new("CAS", [blank], [])];
+        }
+
+        if (kind == "TAP" && AltairTapeFiles.Open(image) is { } altair) { return [new("TAP", [altair], [])]; }
+
         List<MediaReading> readings = [];
         if (image.Length % AppleTrack == 0 && image.Length / AppleTrack is >= 35 and <= 40)
         {
@@ -278,6 +286,8 @@ public static class MediaRecognizer
             recording ??= Attempt(() => Trs80WaveFiles.OpenWave(image));
             recording ??= Attempt(() => CommodoreWaveFiles.Open(image));
             recording ??= Attempt(() => AtariTapeFiles.OpenWave(image));
+            recording ??= Attempt(() => Ti99TapeFiles.Open(image));
+            recording ??= Attempt(() => Apple1TapeFiles.Open(image));
             return Or("WAV", recording is not null ? [new("WAV", [recording], [])] : []);
         }
 

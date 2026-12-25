@@ -259,13 +259,15 @@ A CAS image of a TRS-80 Model I, III or 4 tape or of a Color Computer tape lists
 on it. They are added, replaced, renamed, deleted and moved as a disk's are, and every file that is not changed keeps
 its bytes, leader and all. What follows a file up to the next one's leader goes with it.
 
-A Model 100's tape is a WAV recording, and a Color Computer's can be one. A recording is changed in the same way: the
-sound of every file that is not changed stays as it was recorded, with the recording's other chunks, and a new file's is
+A Model 100's, a TI-99/4A's and an Apple-1's tape is a WAV recording, and a Color Computer's can be one. A recording is
+changed in the same way: the sound of every file that is not changed stays as it was recorded, with the recording's other chunks, and a new file's is
 made as the machine makes it, in the recording's own sample rate and format.
 
 A TAP image of a Commodore PET, VIC-20, C64 or C128 tape and a WAV recording of one are changed so too, and so is a T64
 image, which holds only programs. So are a UEF image of a BBC Micro's or an Electron's tape, and a CAS image or a WAV
-recording of an Atari 8-bit computer's. The whole of an Atari's recording is made again when it is changed. A [new](#a-new-image) TAP, T64 or UEF image or Atari CAS image is a blank tape.
+recording of an Atari 8-bit computer's. The whole of an Atari's recording is made again when it is changed. A TAP image
+of an Altair's tape has the bytes that its cassette board carried, and is changed so as well. A [new](#a-new-image)
+tape is blank.
 
 A WAV recording of a TRS-80's tape lists its files and copies them out, but is only read. [Convert](#another-format) it
 to CAS to change it, or to play it in a machine, and convert a CAS image to WAV for a real machine to load.
@@ -288,6 +290,11 @@ file copied from a tape gets the extension that a disk needs:
 | | `TEXT`, such as from `LIST "C:"` | The text | `.TXT` |
 | | `BOOT`, which starts with START held | The whole of its records, from its six-byte header | `.BIN` |
 | | `DATA`, any other | The bytes, which can be a program's of either kind that this does not know | `.DAT` |
+| TI-99/4A | `PROGRAM`, from `SAVE CS1` | The tokenized program or one in machine code, as a disk's `PROGRAM` file has it | |
+| | `data`, any other, such as a record from `PRINT #` | The bytes, 64 or a multiple of it | |
+| Altair | `BASIC`, from `CSAVE` | The tokenized program, as it is in memory | `.BAS` |
+| | `machine`, a tape for MITS's loaders | The whole tape: its leader, its checksum loader, its records and its start | `.TAP` |
+| Apple-1 | Every recording | The bytes. Nothing on the tape says where they go | `.BIN` |
 | Model 100 | `BASIC` | The tokenized program, as a Portable Disk Drive has it, without the zero link at its end | `.BA` |
 | | `text` | The text, without its `$1A` | `.DO` |
 | | `machine` | Its load address, length and start, low bytes first, and its bytes | `.CO` |
@@ -310,8 +317,8 @@ file copied from a tape gets the extension that a disk needs:
   loud as the recording, and is made upside down too when it is.
 - A Model 100 tape takes no file of more than 64K, twice the machine's memory, and a Color Computer recording none of
   more than 256K.
-- Nothing on a tape without files would say which machine it is for, so the last one is not deleted, except from a TAP,
-  T64 or UEF image or an Atari CAS image.
+- The last file on a tape can be deleted, which leaves a blank one, except where nothing left would say which machine it
+  is for: a Level I tape, and a Commodore's or an Atari's recording.
 - A Commodore file's name has up to 16 characters. Every block is on the tape twice, and a byte that does not read from
   one copy is the other's. What a fast loader reads is not listed. It is moved, replaced and deleted with the program
   before it, and a warning says so. A header that ends the tape stays at its end.
@@ -335,12 +342,19 @@ file copied from a tape gets the extension that a disk needs:
 - An Atari recording with sound beside its data, or with more than files, such as a turbo loader's data, is only read, as
   a change could lose them. Convert it to CAS to change it, which keeps all but the sound.
 - A TAP image of a C16 or Plus/4, version 2, is not read.
+- A TI-99/4A's and an Apple-1's files have no names on the tape either. A TI-99/4A's has at most 255 records of 64 bytes,
+  each on the tape twice. One that reads from neither copy is zeros here, and the file says so. The tape takes no file of
+  records from a disk, and it fills the last record of data with zeros, which are then in the file. What a file is
+  comes from its contents, whatever type it is given, and a program with more after it than its header says is refused.
+- An Apple-1's recording has no checksum, so nothing says when a byte is wrong. A new one starts with as long a tone as
+  the cassette card's own. The card's `R` command wants the range that the bytes are for, such as `E000.EFFFR`.
+- A program's name on an Altair's tape is one character, the first of the name given. A `.tap` image that is none of a
+  Commodore's lists files only when it has programs from `CSAVE` or a tape for MITS's loaders.
 - A copy of a Level I file has its address in its name, as in `LEVEL1#064200`, and goes back to a Level I tape so.
 - A TRS-80 recording can run up to a tenth fast or slow, have noise, or have its waves upside down, and hold files of
   more than one speed. Only what follows a leader is read from it. A file that is cut short there can take the start
   of the next one for its own once the recording is a CAS image, which the conversion says. BASIC's programs have no
   checksum, so one whose sound drops out for just a byte or more can read as whole.
-- Tapes of machines that are not named here list no files yet.
 
 In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects
 it. Under them a WAV recording's sound is drawn, also of one that no files read from. **Move Earlier on the Tape** and
@@ -447,6 +461,16 @@ A blank tape has no files. It has no name of its own, and `--system` is refused:
 | `tape-vic20`, `tape-pet` | Commodore VIC-20, or PET | TAP |
 | `tape-bbc` | BBC Micro and Electron | UEF |
 | `tape-atari` | Atari 8-bit | CAS |
+| `tape-ti99` | TI-99/4A | WAV |
+| `tape-altair` | Altair | TAP, with no bytes |
+| `tape-apple1` | Apple-1 | WAV |
+| `tape-trs80` | TRS-80 Model I, III and 4, for Level II | CAS |
+| `tape-coco` | Color Computer | CAS, WAV |
+| `tape-model100` | Model 100 and 102 | WAV |
+
+A blank CAS image of a TRS-80 or a Color Computer has only the leader that its files start with. A blank WAV file has a
+comment that says which machine it is for. Nothing says that a CAS or a TAP is a tape but its extension, so a blank one
+keeps it.
 
 Four more kinds have no file system, for a machine to format as it would a disk from the box:
 
@@ -521,7 +545,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
   which of them a format does not keep.
 - A tape's WAV is what the machine would record, of 44,100 samples a second, with a second of silence between a TRS-80's
   recordings. A tape that plays for more than 45 minutes is not written as one.
-- A Model 100's tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, and an Atari ST's,
+- A Model 100's, a BBC Micro's, an Altair's, a TI-99/4A's, an Apple-1's and a blank TRS-80 or Color Computer tape, the Altair's, Alto's, Adam's, TI-99/4A's and Portable Disk Drive's disks, and an Atari ST's,
   an Acorn ADFS's and a TI-99/4A's hard disks have no other format here.
 
 ### Apple NIB images
@@ -596,8 +620,9 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
   - A locked disk is not changed, nor one in a drive that takes a disk only as the machine starts.
   - Changes that are not in the drive yet are not offered again when Retrocore stops. Nor is the other image's part of a
     move to or from the drive's disk, and what was changed on it after that.
-  - The tape in the recorder of a TRS-80, a Color Computer, a Commodore, an Acorn, an Atari 8-bit or a Model 100 is
-    changed the same way, but not a Color Computer's from a `.wav` file, an Atari's with sound beside its files, nor another machine's. It is at its start once it is saved to the drive, so a program
+  - The tape in a machine's recorder is changed the same way, but not a Color Computer's from a `.wav` file, nor an
+    Atari's with sound beside its files. A TI-99/4A's from a `.wav` file is only read there, and a blank recording lists
+    nothing there: change its file instead. It is at its start once it is saved to the drive, so a program
     that stopped it to read more of a file later loses its place. It is not replaced while the machine plays or records
     it: a recording is changed once it is saved to its file and inserted.
   - A Commodore's tape that came from a T64 image or a `.prg` file opens as a TAP, and is saved as a TAP or a WAV.
@@ -835,6 +860,9 @@ only first   NOTES  T, 600 bytes.
 | [Tapes](#tapes) of the Commodore PET, VIC-20, C64 and C128 | TAP, T64, WAV |
 | [Tapes](#tapes) of the BBC Micro and Electron | UEF |
 | [Tapes](#tapes) of the Atari 8-bit computers | CAS, WAV |
+| [Tapes](#tapes) of the TI-99/4A | WAV |
+| [Tapes](#tapes) of the Altair | TAP |
+| [Tapes](#tapes) of the Apple-1 | WAV |
 | [Tapes](#tapes) of the Model 100 and 102 | WAV |
 
 The Model I's TRSDOS 2 and NEWDOS/80 have one form of disk, so theirs list as `TRSDOS 2 or NEWDOS/80`, whatever tracks,

@@ -73,7 +73,7 @@ public static class ImageConverter
     /// <param name="reading">How it reads, one of what <see cref="MediaRecognizer.Read"/> gives for it.</param>
     /// <param name="format">
     ///  The format's name or extension, with or without a dot, in any case. For a TRS-80's or Color Computer's disk
-    ///  <c>dsk</c> is JVC.
+    ///  <c>dsk</c> is JVC, and for an MSX's its sectors.
     /// </param>
     /// <returns>The image in that format.</returns>
     /// <exception cref="InvalidDataException">
@@ -175,6 +175,17 @@ public static class ImageConverter
             Ti99HardVolume.FileSystemName or FatVolumes.HardDisk or AdfsVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)
         };
+
+        // An MSX's .dsk is its sectors alone: its drives refuse a JVC image's header.
+        if (reading.Volumes.Any(volume => volume.FileSystem == "MSX-DOS"))
+        {
+            targets =
+            [
+                .. targets
+                    .Where(target => target.Format != "JVC")
+                    .Select(target => target.Format == StDiskFormat.Name ? target with { Extension = "dsk" } : target)
+            ];
+        }
 
         return [.. targets.Where(target => target.Format != reading.Format)];
     }

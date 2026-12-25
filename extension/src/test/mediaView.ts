@@ -170,6 +170,7 @@ async function testChanges(folder: string): Promise<void> {
     await run("close", (await image("second.dsk")).node, undefined, "Don't Save");
     await run("undo", (await image()).node);
     await testTools(folder, () => image(), names);
+    await testPartitions(folder, image);
     await run("close", (await image()).node, undefined, "Don't Save");
 }
 
@@ -219,4 +220,40 @@ async function testTools(folder: string, image: () => Promise<Row>, names: (name
     assert.deepEqual(await names(), [""]);
     await run("undo", (await image()).node);
     assert.deepEqual(await names(), ["NOTES.TXT"]);
+}
+
+/** Gives a blank hard disk a table and partitions, whose volumes are rows, and does not change one while a file of it has changes. */
+async function testPartitions(folder: string, image: (name?: string) => Promise<Row>): Promise<void> {
+    const name = "hard.hda";
+    fs.writeFileSync(path.join(folder, name), Buffer.alloc(8 * 1024 * 1024));
+    await run("open", path.join(folder, name));
+    assert.match((await image(name)).contextValue, /\bpartitioned\b/);
+    const change = async (given: object): Promise<unknown> => run("partitions", (await image(name)).node, undefined, given);
+    await change({ action: "create", machine: "AppleII" });
+    await change({ action: "add", start: 64, blocks: 4096, kind: "prodos", name: "ONE" });
+    await change({ action: "add", start: 64 + 4096, kind: "prodos", name: "TWO" });
+    const volumes = async (): Promise<string[]> => (await rows((await image(name)).node)).map(row => row.label);
+    assert.equal((await volumes()).length, 2);
+    await change({ action: "delete", number: 2, start: 64 });
+    assert.match((await image(name)).description ?? "", /ProDOS/);
+    await run("undo", (await image(name)).node);
+    assert.equal((await volumes()).length, 2);
+
+    // Its text would be saved to another volume if a partition before it went.
+    const [first] = await rows((await image(name)).node);
+    fs.writeFileSync(path.join(folder, "note.txt"), "HELLO\n");
+    await run("add", first.node, undefined, [path.join(folder, "note.txt")]);
+    await run("openFile", (await rows((await rows((await image(name)).node))[0].node))[0].node);
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor);
+    assert.ok(await editor.edit(edit => edit.insert(new vscode.Position(0, 0), "J")));
+    await change({ action: "delete", number: 2, start: 64 });
+    assert.equal((await volumes()).length, 2, "nothing is deleted while the text is not saved");
+    await run("undo", (await image(name)).node);
+    assert.equal((await rows((await rows((await image(name)).node))[0].node)).length, 1, "nor is a change undone");
+    assert.ok(await editor.document.save());
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await change({ action: "delete", number: 3, start: 64 + 4096 });
+    assert.match((await image(name)).description ?? "", /ProDOS/);
+    await run("close", (await image(name)).node, undefined, "Don't Save");
 }

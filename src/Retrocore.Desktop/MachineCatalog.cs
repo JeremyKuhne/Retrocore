@@ -318,9 +318,15 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_colecoSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The MSX's video standard and sound.
+    // The MSX's video standard, disk drives and sound.
     private static readonly MachineChoice s_msxVideo = new("video", "Video",
         [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
+
+    private static readonly MachineChoice s_msxDisk = new("diskController", "Disk drives",
+    [
+        new("None", Value: false, "Tapes and cartridges"),
+        new("Two 3.5-inch drives", Value: true, "A disk interface with Disk BASIC, which starts MSX-DOS"),
+    ], Default: false);
 
     private static readonly MachineChoice s_msxSound = new("sound", "Sound",
         [new("On", "speaker", "The AY-3-8910's three tones and noise, and the key click"), new("Off", "off")], "speaker");
@@ -1051,7 +1057,7 @@ internal static class MachineCatalog
             [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, .. s_cardPrinting, s_ti99Pcode, s_ti99Speech, s_ti99ExtendedBasic, s_ti99Sound]),
         new("msx", "Spectravideo SVI-728 (MSX)",
             "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
-            Options(("machine", "msx")), [s_msxVideo, .. s_printing, s_msxSound]),
+            Options(("machine", "msx")), [s_msxVideo, s_msxDisk, .. s_printing, s_msxSound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
@@ -1061,6 +1067,7 @@ internal static class MachineCatalog
     private static readonly string[] s_petDisks = ["d64", "d67", "g64", "a2r", "scp", "raw"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
+    private static readonly string[] s_msxDisks = ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stDisks = ["st", "msa", "stx", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
     private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
@@ -1164,7 +1171,7 @@ internal static class MachineCatalog
         ["ti99-4a"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4qi"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
-        ["msx"] = new([], ["cas", "wav"], ["rom", "bin"], []),
+        ["msx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
     };
 
     private static readonly string[] s_hardDisks = ["hda", "chd"];

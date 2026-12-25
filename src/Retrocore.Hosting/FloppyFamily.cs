@@ -37,5 +37,10 @@ internal enum FloppyFamily
     /// <summary>
     ///  An Atari ST's: ST, MSA, STX, IPF, IMD and DMK.
     /// </summary>
-    AtariSt
+    AtariSt,
+
+    /// <summary>
+    ///  An MSX's: raw <c>.dsk</c> images, IMD and DMK.
+    /// </summary>
+    Msx
 }

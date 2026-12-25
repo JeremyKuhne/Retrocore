@@ -392,6 +392,10 @@ public sealed class DesktopOpenFileTests
         StartFile.Best(Write("game.rom", [.. "AB"u8, .. new byte[0x1FFE]]))?.Machine.Id.Should().Be("msx");
         byte[] second = [.. new byte[0x4000], .. "AB"u8, .. new byte[0x3FFE]];
         StartFile.Best(Write("second.rom", second))?.Machine.Id.Should().Be("msx");
+        byte[] disk = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx"), ".dsk");
+        StartFile.Best(Write("dos.dsk", disk))?.Machine.Id.Should().Be("msx");
+        byte[] track = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx-360"), ".dmk");
+        StartFile.Best(Write("dos.dmk", track))?.Machine.Id.Should().Be("msx");
         LoadScript.For(Machine("msx"), StartKind.Tape, Write("other.cas", tape)).Should().BeNull("the tape doesn't tell");
     }
 

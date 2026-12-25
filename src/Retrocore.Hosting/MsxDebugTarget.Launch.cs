@@ -24,7 +24,8 @@ internal sealed partial class MsxDebugTarget
     /// <summary>
     ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default, and the only one), its ROM,
     ///  <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, a <c>cartridge</c> image, on the <c>cartridgeBoard</c>
-    ///  named or else the one its program tells, with its RAM kept in the file <c>cartridgeRam</c>, a <c>cassette</c>,
+    ///  named or else the one its program tells, with its RAM kept in the file <c>cartridgeRam</c>, <c>disks</c> for the
+    ///  two drives of a disk interface, which <c>diskController</c> true fits without them, a <c>cassette</c>,
     ///  <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
     ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
     ///  out.
@@ -32,7 +33,8 @@ internal sealed partial class MsxDebugTarget
     /// <remarks>
     ///  <para>
     ///   The ROM is MAME's dump, <c>728bios.rom</c>, in <c>romDirectory</c>, <c>RETROCORE_MSX_ROMS</c> or the cache's
-    ///   <c>msx-roms/extract</c> folder, or in the <c>svi728</c> folder of it. The SDK has no source for it.
+    ///   <c>msx-roms/extract</c> folder, or in the <c>svi728</c> folder of it. The disk interface's is
+    ///   <c>fs_cf351.rom</c>, there or in its <c>fscf351</c> folder. The SDK has no source for either.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -53,9 +55,12 @@ internal sealed partial class MsxDebugTarget
         };
 
         MsxRoms roms = Roms(args);
-        MsxMachine machine = new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A);
+        string?[] disks = args.ImagePaths("disks", "disk.dsk");
+        MsxDiskInterface? diskInterface = DiskInterface(args, disks);
+        MsxMachine machine = new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A, diskInterface);
         MsxDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
         target.InsertLaunchCartridge(args);
+        target.InsertLaunchDisks(disks);
 
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort);
@@ -65,7 +70,7 @@ internal sealed partial class MsxDebugTarget
     }
 
     /// <summary>
-    ///  What a launch's ROM lacks, or <see langword="null"/> when it is there.
+    ///  Says which of a launch's ROMs is missing, or gives <see langword="null"/> when they are there.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The message, without its full stop.</returns>
@@ -74,6 +79,7 @@ internal sealed partial class MsxDebugTarget
         try
         {
             Roms(args);
+            DiskInterface(args, args.ImagePaths("disks", "disk.dsk"));
             return null;
         }
         catch (MissingRomsException exception)
@@ -146,6 +152,17 @@ internal sealed partial class MsxDebugTarget
                 break;
             case (MsxCassetteDrive cassette, "eject"):
                 cassette.Eject();
+                break;
+            case (FloppyDrive drive, "insert"):
+                // The image is read before the disk in the drive comes out, so one that cannot be read leaves it.
+                FloppyMedia.Insert(drive, path ?? throw new ArgumentException("path is required."), FloppyFamily.Msx);
+                break;
+            case (FloppyDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (FloppyDrive drive, "writeProtect"):
+                bool locked = args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required.");
+                drive.SetWriteProtected(locked);
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");

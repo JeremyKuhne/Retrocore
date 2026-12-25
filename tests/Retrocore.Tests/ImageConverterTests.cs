@@ -8,6 +8,7 @@ using Retrocore.Media.Acorn;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
@@ -288,6 +289,19 @@ public sealed class ImageConverterTests
         ConvertedImage jvc = Convert(disk, ".dmk", ".dsk");
         jvc.Format.Should().Be("JVC");
         jvc.Image.Bytes.Should().Equal(NewImage.Create(Kind("rsdos"), ".dsk", name: null));
+    }
+
+    /// <summary>
+    ///  The extension <c>dsk</c> is the sectors alone for an MSX's disk, as its drives take it.
+    /// </summary>
+    [TestMethod]
+    public void DskIsTheSectorsForAnMsx()
+    {
+        byte[] disk = NewImage.Create(Kind("msx"), ".dmk", name: null);
+        ConvertedImage sectors = Convert(disk, ".dmk", ".dsk");
+        sectors.Extension.Should().Be("dsk");
+        sectors.Image.Bytes.Should().Equal(NewImage.Create(Kind("msx"), ".dsk", name: null));
+        Trs80DiskImage.ReadMsx(sectors.Image.Bytes, ".dsk").Format.Should().Be("ST");
     }
 
     /// <summary>

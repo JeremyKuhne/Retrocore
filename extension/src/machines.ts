@@ -1025,6 +1025,16 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
+const msxDisk: MachineChoice = {
+    option: "diskController",
+    label: "Disk drives",
+    values: [
+        { label: "None", detail: "Tapes and cartridges", value: false },
+        { label: "Two 3.5-inch drives", detail: "A disk interface with Disk BASIC, which starts MSX-DOS", value: true }
+    ],
+    default: false
+};
+
 const msxSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -2569,12 +2579,12 @@ export const machines: readonly Machine[] = [
         label: "Spectravideo SVI-728 (MSX)",
         detail: "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
         configuration: { machine: "msx" },
-        diskFormats: [],
+        diskFormats: ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
         tapeFormats: ["cas", "wav"],
         cartridgeFormats: ["rom", "bin"],
         basicDialects: [],
         dos: false,
-        choices: [ti99Video, ...printing, msxSound]
+        choices: [ti99Video, msxDisk, ...printing, msxSound]
     }
 ];
 

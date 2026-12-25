@@ -44,9 +44,13 @@ public sealed class MsxMachine
     /// </summary>
     /// <param name="roms">The BIOS and BASIC.</param>
     /// <param name="video">The video display processor: the 9918A (NTSC), or the 9929A for a PAL machine.</param>
+    /// <param name="diskInterface">The disk interface on the expansion bus, or null for none.</param>
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="video"/> is another model.</exception>
-    public MsxMachine(MsxRoms roms, Tms9918Model video = Tms9918Model.Tms9918A)
+    public MsxMachine(
+        MsxRoms roms,
+        Tms9918Model video = Tms9918Model.Tms9918A,
+        MsxDiskInterface? diskInterface = null)
     {
         ArgumentNullException.ThrowIfNull(roms);
         if (video is not (Tms9918Model.Tms9918A or Tms9918Model.Tms9929A))
@@ -54,7 +58,7 @@ public sealed class MsxMachine
             throw new ArgumentException("An SVI-728 has a TMS9918A or a TMS9929A.", nameof(video));
         }
 
-        Bus = new(roms, video);
+        Bus = new(roms, video, diskInterface);
         Processor = new(Bus);
         StartVideo();
     }
@@ -70,9 +74,10 @@ public sealed class MsxMachine
     public Z80Processor<MsxBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the cartridge slot, the cassette recorder and the printer.
+    ///  Gets the cartridge slot, the cassette recorder, the disk interface's drives and the printer.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices => [Bus.CartridgeSlot, Bus.CassetteDrive, Bus.PrinterPort.Device];
+    public IReadOnlyList<IDevice> Devices =>
+        [Bus.CartridgeSlot, Bus.CassetteDrive, .. Bus.DiskInterface?.Drives ?? [], Bus.PrinterPort.Device];
 
     /// <summary>
     ///  Runs one T-state.

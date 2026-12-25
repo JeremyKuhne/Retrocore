@@ -116,8 +116,21 @@ internal sealed class FatVolume : IDirectoryVolume, ISectorVolume, IResizableVol
         return new(image.ToArray(), shape, medium, container ?? (changed => changed), clock ?? TimeProvider.System, within);
     }
 
+    /// <summary>
+    ///  The name of the file system of an MSX's disk, which MSX-DOS and Disk BASIC format.
+    /// </summary>
+    internal const string Msx = "MSX-DOS";
+
     /// <inheritdoc/>
-    public string FileSystem => _shape.IsWide ? "FAT16" : "FAT12";
+    /// <remarks>
+    ///  <para>
+    ///   An MSX's disks have the 12-bit tables of an Atari ST's, and are told by the jump to itself, <c>$EB $FE $90</c>, that
+    ///   the MSX's ROM starts a boot sector with.
+    ///  </para>
+    /// </remarks>
+    public string FileSystem => _shape.IsWide
+        ? "FAT16"
+        : _image is [0xEB, 0xFE, 0x90, ..] ? Msx : "FAT12";
 
     /// <inheritdoc/>
     public string Name { get; }

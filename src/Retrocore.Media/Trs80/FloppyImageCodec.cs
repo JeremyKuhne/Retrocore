@@ -7,10 +7,11 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST, IBM PC or IMSAI floppy disk as an image: JV1,
-///  JV3, JVC, VDK, DMK, IMD, HFE, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a TI sector dump
-///  (TI99, a <c>.dsk</c> file), an Atari ST's sectors (ST), an IBM PC's (PC, an <c>.img</c> or <c>.ima</c> file), packed tracks (MSA)
-///  or protected disk (STX), or an 8-inch single-density disk's sectors (3740, a <c>.dsk</c> file).
+///  Writes a TRS-80, Color Computer, Dragon, Kaypro, Coleco Adam, TI-99/4A, Atari ST, MSX, IBM PC or IMSAI floppy disk as
+///  an image: JV1, JV3, JVC, VDK, DMK, IMD, HFE, a raw Kaypro image (IMG), a raw Adam image (ADAM, a <c>.dsk</c> file), a
+///  TI sector dump (TI99, a <c>.dsk</c> file), an Atari ST's or an MSX's sectors (ST), an IBM PC's (PC, an <c>.img</c> or
+///  <c>.ima</c> file), an Atari ST's packed tracks (MSA) or protected disk (STX), or an 8-inch single-density disk's
+///  sectors (3740, a <c>.dsk</c> file).
 /// </summary>
 /// <remarks>
 ///  <para>

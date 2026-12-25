@@ -9,8 +9,8 @@ using Retrocore.Media.Partitions;
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  The volumes with file allocation tables that an image holds: an Atari ST's or IBM PC's floppy disk, or an Atari ST's hard
-///  disk.
+///  The volumes with file allocation tables that an image holds: an Atari ST's, MSX's or IBM PC's floppy disk, or an Atari
+///  ST's hard disk.
 /// </summary>
 internal static class FatVolumes
 {

@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Msx;
+using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -49,11 +50,11 @@ public sealed class MsxDebugTargetTests
                 target.DefaultLoadAddress.Should().Be(0xC000);
                 IReadOnlyList<HardwareRow> hardware = target.Hardware();
                 hardware.Select(row => row.Id).Should().Equal(
-                    "model", "rom", "memory", "cartridge", "cartridgeRam", "cassette", "printer", "video", "sound", "joysticks");
+                    "model", "rom", "memory", "cartridge", "cartridgeRam", "disks", "cassette", "printer", "video", "sound", "joysticks");
 
                 hardware[0].Name.Should().Be("SVI-728");
                 hardware[3].Value.Should().Be("game.rom ($4000)");
-                hardware[5].Value.Should().Be("game.cas");
+                hardware[6].Value.Should().Be("game.cas");
                 target.Accelerated.Should().BeFalse("the motor is off");
                 JsonObject state = target.DisplayState(running: false);
                 ((string?)state["machine"]).Should().Be("msx");
@@ -166,6 +167,76 @@ public sealed class MsxDebugTargetTests
     }
 
     /// <summary>
+    ///  <c>disks</c> fits the disk interface with its ROM and puts an image in each drive, <c>diskController</c> fits it
+    ///  empty, a drive's disk is protected, taken out and changed, and what doesn't fit is refused.
+    /// </summary>
+    [TestMethod]
+    public void DisksGoInTheInterfacesDrives()
+    {
+        string folder = RomFolder();
+        try
+        {
+            string first = Path.Join(folder, "first.dsk");
+            File.WriteAllBytes(first, NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx-360"), ".dsk"));
+            string second = Path.Join(folder, "second.dmk");
+            File.WriteAllBytes(second, NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx"), ".dmk"));
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["disks"] = new JsonArray(first, second),
+                ["controllers"] = false
+            };
+
+            MsxDebugTarget.MissingRoms(args).Should().Contain("fs_cf351.rom");
+            Action missing = () => MsxDebugTarget.Launch(args);
+            missing.Should().Throw<MissingRomsException>().WithMessage("The MSX's disk drives need a disk interface's ROM*");
+
+            string set = Directory.CreateDirectory(Path.Join(folder, "fscf351")).FullName;
+            File.WriteAllBytes(Path.Join(set, "fs_cf351.rom"), new byte[100]);
+            missing.Should().Throw<ArgumentException>().WithMessage("The disk interface's ROM * cannot be read: *16K*");
+            WriteDiskRom(folder);
+            MsxDebugTarget.MissingRoms(args).Should().BeNull();
+            using (MsxDebugTarget target = MsxDebugTarget.Launch(args))
+            {
+                target.Hardware().Single(row => row.Id == "disks").Value.Should().Be("A: first.dsk, B: second.dmk");
+                FloppyDrive drive = target.Machine.Devices.OfType<FloppyDrive>().First();
+                string bad = Path.Join(folder, "bad.dsk");
+                File.WriteAllBytes(bad, new byte[100]);
+                Action unreadable = () => target.DeviceAction(drive, "insert", new() { ["path"] = bad });
+                unreadable.Should().Throw<InvalidDataException>().WithMessage("An MSX disk image holds*");
+                drive.Media?.Label.Should().Be(first, "a disk that can't be read leaves the one that is in");
+                target.DeviceAction(drive, "writeProtect", new() { ["writeProtected"] = true });
+                drive.Media?.WriteProtected.Should().BeTrue();
+                target.DeviceAction(drive, "eject", []);
+                drive.Media.Should().BeNull();
+                target.DeviceAction(drive, "insert", new() { ["path"] = second });
+                drive.Media?.Format.Should().Be("DMK");
+            }
+
+            using (MsxDebugTarget empty = Launch(folder, ("diskController", true)))
+            {
+                empty.Hardware().Single(row => row.Id == "disks").Value.Should().Be("A: empty, B: empty");
+            }
+
+            using (MsxDebugTarget gone = Launch(folder, ("disks", new JsonArray((JsonNode?)null))))
+            {
+                gone.Machine.Bus.DiskInterface.Should().NotBeNull("a place whose disk is gone keeps its drive");
+            }
+
+            Action refused = () => Launch(folder, ("disks", new JsonArray(first)), ("diskController", false));
+            refused.Should().Throw<ArgumentException>().WithMessage("disks go in the disk interface's drives*");
+            Action named = () => Launch(folder, ("diskController", "diskII"));
+            named.Should().Throw<ArgumentException>().WithMessage("diskController is true or false on the MSX.");
+            Action third = () => Launch(folder, ("disks", new JsonArray(first, null, second)));
+            third.Should().Throw<ArgumentException>().WithMessage("The disk interface has 2 drives.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A tape says what BASIC wrote on it, and a file that isn't an MSX's tape says nothing.
     /// </summary>
     [TestMethod]
@@ -235,7 +306,7 @@ public sealed class MsxDebugTargetTests
             string other = Path.Join(folder, "other.rom");
             File.WriteAllBytes(other, [1, .. new byte[0x1FFFF]]);
             string ram = Path.Join(folder, "game.ram");
-            (string, string)[] options =
+            (string, JsonNode)[] options =
                 [("cartridge", game), ("cartridgeBoard", "ascii8-ram"), ("cartridgeRam", ram)];
 
             using (MsxDebugTarget target = Launch(folder, options))
@@ -371,6 +442,16 @@ public sealed class MsxDebugTargetTests
         return folder;
     }
 
+    /// <summary>
+    ///  Puts a stand-in for the disk interface's ROM where MAME's is looked for.
+    /// </summary>
+    /// <param name="folder">The folder that holds the machine's ROM.</param>
+    internal static void WriteDiskRom(string folder)
+    {
+        string set = Directory.CreateDirectory(Path.Join(folder, "fscf351")).FullName;
+        File.WriteAllBytes(Path.Join(set, "fs_cf351.rom"), new byte[MsxDiskInterface.RomSize]);
+    }
+
     private static MsxDebugTarget Launch() => LaunchWith(new() { ["controllers"] = false });
 
     /// <summary>
@@ -392,10 +473,10 @@ public sealed class MsxDebugTargetTests
         }
     }
 
-    private static MsxDebugTarget Launch(string folder, params (string Name, string Value)[] options)
+    private static MsxDebugTarget Launch(string folder, params (string Name, JsonNode Value)[] options)
     {
         JsonObject args = new() { ["romDirectory"] = folder, ["controllers"] = false };
-        foreach ((string name, string value) in options) { args[name] = value; }
+        foreach ((string name, JsonNode value) in options) { args[name] = value.DeepClone(); }
         return MsxDebugTarget.Launch(args);
     }
 

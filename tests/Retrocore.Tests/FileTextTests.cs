@@ -35,6 +35,9 @@ public class FileTextTests
     [DataRow("Commodore DOS 2", "SEQ", 1, "AB\\\r\u0093THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789\r", "AB£\n\\x93THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789\n", "XB\\\r\u0093THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789\r")]
     [DataRow("Commodore DOS 2", "SEQ", 1, "\u00C1B^\rC", "Ab↑\nc", "\u00D8B^\rC")]
     [DataRow("Commodore DOS 2", "SEQ", 1, "\u00C1\u00C2_\r", "AB←\n", "\u00D8\u00C2_\r")]
+    [DataRow("MSX-DOS", "", 0, "AB\r\nC\r\n\u001A", "AB\nC\n", "XB\r\nC\r\n\u001A")]
+    [DataRow("MSX-DOS", "", 0, "A\u001A", "A", "X\u001A")]
+    [DataRow("MSX-DOS", "", 0, "AB\r\nC", "AB\nC", "XB\r\nC")]
     [DataRow("SOS", "TXT", 4, "A\r\u0009B\r\0\0", "A\n\tB\n", "X\r\u0009B\r\0\0")]
     public void EveryByteIsThere(string system, string type, int code, string stored, string text, string changed)
     {
@@ -59,6 +62,10 @@ public class FileTextTests
         open.Text.Should().Be("One\nTwo\n");
         open.ToContents("1\n", out _).Should().Equal([.. "1\r\n"u8, .. Enumerable.Repeat((byte)0x1A, 125)]);
         open.ToContents(new string('A', 128), out _).Should().HaveCount(128);
+
+        // Text without a line's end takes the system's own.
+        open = FileText.Open("MSX-DOS", new("A.TXT", "A.TXT", ""), [(byte)'A', 0x1A]);
+        open.ToContents("A\nB", out _).Should().Equal([.. "A\r\nB"u8, 0x1A]);
 
         byte[] pages = PascalTextFile.Write("  begin\nend\n");
         pages[3] = 0x42;

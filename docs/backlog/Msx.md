@@ -31,7 +31,7 @@ From the service manual's schematics, STM-728-001 to 009.
 | Slot 0 | 32 KB of ROM. The board does not decode A15, so the ROM repeats at `$8000` | `MsxRoms` |
 | Slot 1 | 64 KB of RAM | `MsxBus` |
 | Slot 2 | The cartridge slot | `MsxCartridgeSlot`, `MsxCartridge` |
-| Slot 3 | The expansion bus, empty | Reads `$FF` |
+| Slot 3 | The expansion bus, with a disk interface if the launch has one | `MsxDiskInterface`, or reads `$FF` |
 | Video | A TMS9118 or TMS9129 (a TMS9918A or TMS9929A with other memory chips) at ports `$98` and `$99`, with its interrupt on INT | `Tms9918` |
 | Sound | An AY-3-8910 at half the CPU's clock, at ports `$A0` to `$A2`; also the 8255's sound bit and the cartridge's sound input | `Ay38910`, `MsxAudio` |
 | Keyboard | Ten rows of eight keys, a row chosen by the 8255's port C and read at port B | `MsxKeyboard` |
@@ -57,8 +57,8 @@ by an instruction.
    a printer, joysticks from game controllers, typing, and `bare` projects; `docs/Msx.md`.
 3. **Cartridges over 64 KB.** Done: Konami's boards, the SCC's sound, ASCII's 8 KB and 16 KB ones, battery RAM and
    R-Type's; `docs/Msx.md` has the table.
-4. **Disks.** A drive on the expansion bus, Disk BASIC and MSX-DOS. The service manual covers the SVI-707 drive, but
-   no dump of its ROM was found, so this starts with another maker's interface whose ROM is in hand.
+4. **Disks.** Done: the SVI-707's interface with National's FS-CF351 ROM, Disk BASIC and MSX-DOS; `docs/Msx.md`. An
+   SVI-707 ROM, or its CP/M ROM, would go in the same interface if a dump turns up.
 5. **MSX-BASIC debugging**, and then the ROM as source.
 6. **More models**: expanded slots, other makers' memory layouts, and the MSX2 with its V9938.
 
@@ -70,4 +70,5 @@ the machine follows.
 - *Spectravideo SVI-728 Service and Technical Manual*, which also covers the SVI-707 disk drive
 - The *MSX Technical Data Book* and *MSX2 Technical Handbook*, for what every MSX has in common
 
-The ROM is in `RetroCore/assets/msx-roms`, and MAME's cartridge and cassette lists in `RetroCore/assets/msx-media`.
+The ROM is in `RetroCore/assets/msx-roms`, and MAME's cartridges, cassettes and MSX-DOS disks in
+`RetroCore/assets/msx-media`.

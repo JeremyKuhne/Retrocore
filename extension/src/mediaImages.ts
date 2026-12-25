@@ -60,6 +60,8 @@ export interface MediaImage {
     /** Why it cannot be saved. */
     readOnly?: string;
     readings: { format: string; notes: string[]; volumes: MediaVolume[] }[];
+    /** Whether it is a hard disk with partitions, or a blank one that can have them. */
+    partitions: boolean;
 }
 
 /** A file or directory in a volume, as `retrocore/media/list` gives it. */
@@ -170,6 +172,8 @@ export interface ImageKind {
     longestName: number;
     /** Whether one that starts its machine can be made, with the system of a disk that does. */
     boots: boolean;
+    /** Whether the sizes of its partitions can be chosen. */
+    partitions: boolean;
     /** What one of any size can hold, in K. */
     kilobytes?: { least: number; most: number; usual: number };
 }
@@ -324,4 +328,106 @@ export function copiedMessage(result: CopyResult, folder: string): { text: strin
     const first = problems[0];
     const more = problems.length > 1 ? ` (and ${problems.length - 1} more)` : "";
     return { text: `${parts.join(", ")}.${first === undefined ? "" : ` ${first.path}: ${first.problem}${more}`}`, failed: problems.length !== 0 };
+}
+
+/** A hard disk's partition, or free space, as `retrocore/media/partitions` gives it, in blocks of 512 bytes. */
+export type PartitionRow = PartitionOfDisk | FreeSpace;
+
+/** A partition of a hard disk. */
+export interface PartitionOfDisk {
+    number: number;
+    /** What it is called: its volume's name, or its own, or its type, after its drive's letter. */
+    name: string;
+    /** Its name in the table. */
+    label: string;
+    type: string;
+    role: "volume" | "table" | "driver";
+    start: number;
+    blocks: number;
+    holds: string;
+    /** Whether the machine starts from it. */
+    starts: boolean;
+    /** The lengths it can have, and the blocks it can start at. */
+    least: number;
+    most: number;
+    places: { first: number; last: number }[];
+}
+
+/** Free space on a hard disk, with the most blocks that each kind of volume can have there. */
+export interface FreeSpace {
+    start: number;
+    blocks: number;
+    most: Record<string, number>;
+}
+
+/** A hard disk with partitions, as `retrocore/media/partitions` gives it. */
+export interface PartitionedDisk {
+    table: string;
+    /** Whether the table names its partitions. */
+    names: boolean;
+    /** Whether the disk takes the Macintosh's driver. */
+    driver: boolean;
+    blocks: number;
+    /** Whether the disk's size can be changed. */
+    resizes: boolean;
+    problems: string[];
+    /** Whether some of the problems can be repaired. */
+    repaired: boolean;
+    advice: string[];
+    /** Why it cannot be changed. */
+    readOnly?: string;
+    kinds: { id: string; system: string; longestName: number }[];
+    rows: PartitionRow[];
+}
+
+/** A blank disk, as `retrocore/media/partitions` gives it, and the machines it can have a table for. */
+export interface BlankDisk {
+    machines: { id: string; name: string; table: string }[];
+}
+
+/** Whether a row is a partition, and not free space. */
+export function isPartition(row: PartitionRow): row is PartitionOfDisk {
+    return "number" in row;
+}
+
+const blocksInMegabyte = 2048;
+
+/** Blocks as a size to show, such as `10 MB` or `31.5K`. */
+export function sizeText(blocks: number): string {
+    return blocks % blocksInMegabyte === 0
+        ? `${(blocks / blocksInMegabyte).toLocaleString("en-US")} MB`
+        : `${Math.floor(blocks / 2).toLocaleString("en-US")}${blocks % 2 === 0 ? "" : ".5"}K`;
+}
+
+/** Blocks as a size to type, such as `10M` or `63B`. */
+export function typedSize(blocks: number): string {
+    return blocks % blocksInMegabyte === 0 ? `${blocks / blocksInMegabyte}M` : blocks % 2 === 0 ? `${blocks / 2}K` : `${blocks}B`;
+}
+
+/** The blocks that a typed size is, `"rest"` for all there is, or none when it is no size. */
+export function blocksOf(text: string): number | "rest" | undefined {
+    const size = text.trim().toLowerCase();
+    if (size === "rest") return "rest";
+    const [, digits, unit] = /^(\d{1,10})([mkb]?)$/.exec(size) ?? [];
+    if (digits === undefined) return undefined;
+    const blocks = Number(digits) * (unit === "m" ? blocksInMegabyte : unit === "b" ? 1 : 2);
+    return blocks > 0 && blocks <= 0x7fffffff ? blocks : undefined;
+}
+
+/** Why a typed size will not do, or nothing when it will; `rest` says whether that word is a size there. */
+export function sizeProblem(text: string, least: number, most: number, rest = true): string | undefined {
+    const blocks = blocksOf(text);
+    if (blocks === undefined || (blocks === "rest" && !rest)) return "Enter a number of K, or of MB with an M after it, such as 5M.";
+    if (blocks === "rest") return undefined;
+    return blocks < least ? `It needs ${sizeText(least)} or more.` : blocks > most ? `There is room for ${sizeText(most)}.` : undefined;
+}
+
+/** Whether a list of sizes with commas between them can be a new disk's partitions, or is empty. */
+export function areSizes(text: string): boolean {
+    return text.trim().length === 0 || text.split(",").every(size => blocksOf(size) !== undefined);
+}
+
+/** What a partition or free space has, for beside its name. */
+export function describePartition(row: PartitionRow): string {
+    return isPartition(row) ? `${sizeText(row.blocks)}, ${row.holds}${row.starts ? ", starts the machine" : ""}` : sizeText(row.blocks);
 }

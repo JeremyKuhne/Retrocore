@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Spectrum;
 ///  </para>
 ///  <para>
 ///   A 128 has an AY-3-8912, an AY-3-8910 with one port. The ULA's pin reaches its television sound through 68K and
-///   the chip through 39K (<i>Servicing Manual for Spectrum 128</i>, 5.3.5 and table 5.2), taken here as if both
+///   the chip through 39K (<i>Servicing Manual for Spectrum 128</i>, 5.3.4 and table 5.2), taken here as if both
 ///   swung as far. The ULA gives the chip its clock (5.6); half the Z80's is what makes the notes of BASIC's PLAY
 ///   right.
 ///  </para>

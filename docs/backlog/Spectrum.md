@@ -55,7 +55,7 @@ From the *Spectrum 128 Service Manual*, by its section numbers, and the *comp.sy
   the 48K's pattern. The interrupt's 36 T-states are in neither document: MAME's traces show them.
 - A write to a port with A1 and A15 at 0, such as `$7FFD`, sets the bank register: the page at `$C000`, the screen's
   page (5 or 7), the ROM, and the lock that keeps it all until a reset. The manual's logic clocks it on a read too, so
-  a read writes what is on the bus (4.12.12). The FAQ says that a read does nothing special.
+  a read writes what is on the bus (4.12.11). The FAQ says that a read does nothing special.
 - The odd pages are the ULA's, by the FAQ and by MAME. The manual says pages 4 to 7. A port's address counts as shared
   when an odd page is at `$C000`.
 - The AY-3-8912 answers ports with A15 at 1 and A1 at 0: `$FFFD` chooses and reads a register, `$BFFD` writes it. The
@@ -69,8 +69,8 @@ instruction of the Z80 in and on the shared RAM, with the refresh address in it 
 same after the ROM starts, and with a border and attributes that change all through the frame. MAME times an
 instruction with a prefix that does nothing otherwise than the same one without it, so the program leaves those out.
 
-The 128 and the +2 match `spec128` and `specpls2` in the same way, but for three things in which this machine follows the
-documents. The tests allow for the first two, and leave the border out of the changing picture's comparison.
+The 128 matches `spec128` in the same way, and the +2 `specpls2` as its ROM starts, but for three things in which this
+machine follows the documents. The tests allow for the first two, and leave the border out of the changing picture's comparison.
 
 - MAME's picture starts 2 T-states later after the interrupt.
 - MAME ends a write to the bank register up to 6 T-states sooner while the picture is drawn.

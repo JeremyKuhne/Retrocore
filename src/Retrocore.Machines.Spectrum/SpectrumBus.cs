@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Spectrum;
 ///   with A14 clear a write writes it (<i>Servicing Manual for Spectrum 128</i>, 4 and 5.6).
 ///  </para>
 ///  <para>
-///   The manual has pages 4 to 7 as those the ULA shares (4.4). On the machine they are the odd ones
+///   The manual has pages 4 to 7 as those the ULA shares (4.2). On the machine they are the odd ones
 ///   (<i>128K ZX Spectrum Technical Information</i>, comp.sys.sinclair FAQ).
 ///  </para>
 ///  <para>

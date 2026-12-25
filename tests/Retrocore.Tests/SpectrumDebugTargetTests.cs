@@ -178,23 +178,30 @@ public sealed class SpectrumDebugTargetTests
 
     /// <summary>
     ///  A program loads on a 128 as BASIC's USR would find it, not with the menu's ROM, page and stack in place, and
-    ///  the frame's interrupt goes on.
+    ///  the frame's interrupt goes on. The menu may be in the middle of an interrupt, which runs in the other ROM.
     /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="interrupted">Whether the menu is stopped in its interrupt.</param>
     [TestMethod]
-    public void AProgramLeavesThe128sMenu()
+    [DataRow(SpectrumModel.Spectrum128, false)]
+    [DataRow(SpectrumModel.Spectrum128, true)]
+    [DataRow(SpectrumModel.Plus2, false)]
+    [DataRow(SpectrumModel.Plus2, true)]
+    public void AProgramLeavesThe128sMenu(SpectrumModel model, bool interrupted)
     {
-        using SpectrumDebugTarget target = new(
-            new(SpectrumModel.Spectrum128, SpectrumMameTraces.LoadRomsOrSkip(SpectrumModel.Spectrum128)));
+        using SpectrumDebugTarget target = new(new(model, SpectrumMameTraces.LoadRomsOrSkip(model)));
 
         target.LeaveMenu();
         target.Machine.Bus.BankRegister.Should().Be(0, "the ROM hasn't run");
         target.Boot(3);
         (target.ReadTextSurface("visibleText")?.Rows[8]).Should().Contain("Tape Loader");
-        target.LeaveMenu();
         SpectrumMachine machine = target.Machine;
+        while (interrupted && machine.Bus.AreaAt(0) != SpectrumMemoryArea.Rom1) { target.StepCycle(); }
+        target.LeaveMenu();
         machine.Bus.AreaAt(0).Should().Be(SpectrumMemoryArea.Rom1);
         machine.Bus.AreaAt(0xC000).Should().Be(SpectrumMemoryArea.Ram);
         machine.Processor.Registers.SP.Should().Be(0xFF58);
+        machine.Processor.Registers.Iff1.Should().BeTrue();
 
         // LD A,2; CALL $1601, which opens the screen; LD A,"A"; RST $10; JR $.
         target.Load(0x8000, [0x3E, 0x02, 0xCD, 0x01, 0x16, 0x3E, 0x41, 0xD7, 0x18, 0xFE]);

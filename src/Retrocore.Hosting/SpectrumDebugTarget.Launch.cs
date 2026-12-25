@@ -24,6 +24,9 @@ internal sealed partial class SpectrumDebugTarget
     private const ushort SavedBank = 0x5B5C;
     private const ushort SavedStack = 0x5B81;
 
+    // Where BASIC's variables start, after the editor's work area, which ends in its stack.
+    private const ushort SystemVariables = 0x5C00;
+
     /// <summary>
     ///  Builds a Spectrum from a launch's arguments: <c>model</c> <c>48k</c> (the default), <c>16k</c>, <c>128k</c> or
     ///  <c>plus2</c>, its ROM, a <c>cartridge</c> image in the ZX Interface 2, a <c>cassette</c>, <c>.tap</c>, <c>.tzx</c> or <c>.wav</c>, with
@@ -112,14 +115,26 @@ internal sealed partial class SpectrumDebugTarget
     internal void LeaveMenu()
     {
         SpectrumBus bus = _machine.Bus;
-        if (!bus.Is128 || bus.AreaAt(0) != SpectrumMemoryArea.Rom) { return; }
+        if (!bus.Is128 || bus.AreaAt(0) == SpectrumMemoryArea.Cartridge) { return; }
 
-        // Without the ROM's work there is nothing to leave.
+        // The menu's interrupts and calls go through the other ROM, with BASIC's stack or with interrupts off, so it
+        // runs until it is on its own again. Before the ROM has set it up, it isn't, and there is nothing to leave.
+        for (int limit = 2 * bus.Ula.CyclesPerFrame; !InMenu(); limit--)
+        {
+            if (limit == 0) { return; }
+            _machine.StepCycle();
+        }
+
         int stack = bus.Read(SavedStack) | (bus.Read(SavedStack + 1) << 8);
-        if (stack < RamStart) { return; }
         bus.Out(BankPort, BasicBank);
         bus.Write(SavedBank, BasicBank);
         _machine.Processor.Registers = _machine.Processor.Registers with { SP = (ushort)stack };
+
+        bool InMenu() => _machine.Processor.IsInstructionBoundary
+            && _machine.Processor.Registers.Iff1
+            && bus.AreaAt(0) == SpectrumMemoryArea.Rom
+            && _machine.Processor.Registers.SP is > SavedStack and < SystemVariables
+            && bus.Read(SavedStack + 1) >= SystemVariables >> 8;
     }
 
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>

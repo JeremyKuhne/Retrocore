@@ -8,7 +8,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 8086 and 8088 cores' reset, queue, wait states, interrupts, HLT, WAIT, snapshots and 8086-only behavior, from
-///  Intel's 8086 Family User's Manual (9800722-03).
+///  Intel's 8086 Family User's Manual (9800722-03) and, where it is silent, SingleStepTests' 8088 documents.
 /// </summary>
 [TestClass]
 public class I8086CoreTests
@@ -32,6 +32,7 @@ public class I8086CoreTests
         I8086Processor<I8086TestBus> cpu = new(model, bus);
         cpu.Registers.CS.Should().Be(0xFFFF);
         cpu.Registers.IP.Should().Be(0);
+        cpu.StepCycle();
         cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
         bus.Cycles[0].Address.Should().Be(0xF_FFF0);
         bus.Cycles[0].Access.Should().Be(new I8086BusAccess(I8086BusCycle.Fetch, model == I8086Model.I8086, I8086Segment.Code, IsLocked: false));
@@ -221,7 +222,7 @@ public class I8086CoreTests
         cpu.IsTakingInterrupt.Should().BeTrue();
         cpu.Signals = I8086Signals.None;
         cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
-        cpu.Bus.Cycles.Count(cycle => cycle.Access.Cycle == I8086BusCycle.InterruptAcknowledge).Should().Be(2);
+        cpu.Bus.Cycles.Count(cycle => cycle.Access.Cycle == I8086BusCycle.InterruptAcknowledge && cycle.Address == 0).Should().Be(2);
         I8086Registers registers = cpu.Registers;
         registers.CS.Should().Be(0xF000);
         registers.IP.Should().Be(0xFEA5);
@@ -253,7 +254,7 @@ public class I8086CoreTests
     }
 
     /// <summary>
-    ///  NMI takes vector 2 whatever IF is, once for each rise.
+    ///  NMI takes vector 2 though IF is clear, and once however long it stays high.
     /// </summary>
     [TestMethod]
     public void NmiIsTakenOncePerEdge()
@@ -296,11 +297,12 @@ public class I8086CoreTests
         cpu.Registers.CX.Should().Be(0x101);
         cpu.IsTakingInterrupt.Should().BeTrue();
 
-        // The interrupt chosen stays so, and returns to the new address.
-        cpu.Registers = cpu.Registers with { IP = 0x0050 };
+        // The interrupt chosen stays so, returns to the new address, and is trapped by the new flags.
+        cpu.Registers = cpu.Registers with { IP = 0x0050, Flags = I8086Flags.Trap };
         cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
         cpu.Registers.CS.Should().Be(0xF000);
         Stack(cpu, 0).Should().Be(0x0050);
+        cpu.IsTakingInterrupt.Should().BeTrue("the trap comes at the handler's first instruction");
     }
 
     /// <summary>
@@ -426,13 +428,13 @@ public class I8086CoreTests
     {
         // SHL AX,CL
         I8086Processor<I8086TestBus> cpu = Create(I8086Model.I8086, 0xD3, 0xE0);
-        cpu.Registers = cpu.Registers with { AX = 0xFFFF, CX = 0x20 };
+        cpu.Registers = cpu.Registers with { AX = 0xFFFF, CX = 0x80 };
         I8086Snapshot start = cpu.CaptureState();
         ulong clocks = cpu.StepInstruction().Cycles;
         cpu.Registers.AX.Should().Be(0);
 
         cpu.RestoreState(start);
-        cpu.Registers = cpu.Registers with { CX = 0x21 };
+        cpu.Registers = cpu.Registers with { CX = 0x81 };
         cpu.StepInstruction().Cycles.Should().Be(clocks + 4);
     }
 
@@ -447,6 +449,7 @@ public class I8086CoreTests
         cpu.Registers = cpu.Registers with { AX = 0x1234, BX = 0x5678 };
         cpu.Run(141);
         cpu.IsInstructionBoundary.Should().BeFalse();
+        cpu.BusState.Should().NotBe(I8086BusState.Idle);
         I8086Snapshot snapshot = cpu.CaptureState();
         I8086Processor<I8086TestBus> other = Create(I8086Model.I8088);
         cpu.Bus.Memory.CopyTo(other.Bus.Memory, 0);

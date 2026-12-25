@@ -416,7 +416,7 @@ public sealed partial class I8086Processor<TBus>
     }
 
     // The group FE and FF: INC, DEC, CALL, JMP and PUSH. FE has only the first two; its others run as FF's do, but move
-    // bytes on the bus. A far CALL or JMP that names a register takes IP from the last word read instead.
+    // bytes on the bus. A far CALL or JMP that names a register takes IP from the last word read or written instead.
     private void RunControlGroup(bool word)
     {
         int operation = RegisterField;

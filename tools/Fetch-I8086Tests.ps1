@@ -1,6 +1,6 @@
 # Requires PowerShell 7, gh, and git. Downloads approximately 27 MiB into the external, pinned cache that
 # Fetch-ProcessorTests.ps1 also uses: the minimal suites of the MIT SingleStepTests 8088 and 8086, captured from real
-# processors, and the 8088's Acid88 and 8088 MPH captures with an IBM PC's memory refresh. Nothing is copied into the workspace.
+# processors, and the 8088's Acid88 and 8088 MPH captures with an IBM PC's wait states. Nothing is copied into the workspace.
 # The cache follows the tests' precedence: RETROCORE_TEST_CACHE, then RETROCORE_CACHE\processor-tests, then the
 # user profile's Retrocore\processor-tests.
 param(

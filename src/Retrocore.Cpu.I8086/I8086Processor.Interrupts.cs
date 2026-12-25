@@ -13,10 +13,13 @@ public sealed partial class I8086Processor<TBus>
     // The step that leads to reading the vector.
     private const int InterruptEntry = 9;
 
+    // The type of the interrupt TF makes.
+    private const int TrapType = 1;
+
     // The step of a halted processor that an interrupt request has woken.
     private const int HaltWake = 2;
 
-    // Samples the input lines at the end of a clock, so the next one acts on them.
+    // Samples the input lines at the start of a clock, which acts on them.
     private void SampleSignals()
     {
         if (_state.RisingNmi)
@@ -44,7 +47,7 @@ public sealed partial class I8086Processor<TBus>
         SetFlag(I8086Flags.InterruptEnable, value);
     }
 
-    // An instruction that sets IF does so too late for an interrupt to be taken after it.
+    // STI and POPF set IF too late for an interrupt to be taken after it.
     private void DelayInterrupts(bool enable) =>
         _state.InterruptsDelayed = enable && (_state.Flags & I8086Flags.InterruptEnable) == 0;
 
@@ -69,7 +72,7 @@ public sealed partial class I8086Processor<TBus>
         }
 
         if (!_state.PendingTrap) { return false; }
-        BeginInterrupt(1);
+        BeginInterrupt(TrapType);
         _state.PendingTrap = false;
         return true;
     }
@@ -92,6 +95,7 @@ public sealed partial class I8086Processor<TBus>
     {
         _state.InstructionStart = _state.InstructionPointer;
         _state.HardwareInterrupt = true;
+        _state.IsStarting = false;
         _state.AtBoundary = true;
         ClearPrefixes();
     }

@@ -13,6 +13,8 @@ internal sealed class I8086TestBus : ISignaledBus<uint, ushort, I8086BusAccess>
 {
     private const uint AddressMask = 0xF_FFFF;
 
+    private bool _acknowledging;
+
     /// <summary>
     ///  Gets the memory.
     /// </summary>
@@ -24,7 +26,7 @@ internal sealed class I8086TestBus : ISignaledBus<uint, ushort, I8086BusAccess>
     public List<(uint Address, I8086BusAccess Access, ushort Value)> Cycles { get; } = [];
 
     /// <summary>
-    ///  Gets or sets the type an interrupt acknowledge reads.
+    ///  Gets or sets the type the second of an interrupt's two acknowledge cycles reads. The first reads all ones.
     /// </summary>
     public byte InterruptType { get; set; } = 0x20;
 
@@ -38,7 +40,8 @@ internal sealed class I8086TestBus : ISignaledBus<uint, ushort, I8086BusAccess>
     {
         if (access.Cycle == I8086BusCycle.InterruptAcknowledge)
         {
-            value = InterruptType;
+            value = _acknowledging ? InterruptType : (ushort)0xFF;
+            _acknowledging = !_acknowledging;
         }
         else if (access.IsPort)
         {

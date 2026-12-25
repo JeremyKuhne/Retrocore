@@ -169,7 +169,8 @@ internal static class I8086SingleStepFile
             },
             (I8086BusCycle)bytes[11],
             state,
-            (I8086QueueOperation)bytes[13]);
+            (I8086QueueOperation)bytes[13],
+            bytes[14]);
     }
 
     private static List<(string Name, byte[] Content)> Chunks(ReadOnlySpan<byte> bytes)

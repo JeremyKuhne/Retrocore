@@ -5,7 +5,7 @@
 namespace Retrocore.Tests;
 
 /// <summary>
-///  One test of a SingleStepTests 8086 or 8088 file: an instruction captured from a real processor.
+///  One test of a SingleStepTests 8086 or 8088 file: an instruction, or a few, captured from a real processor.
 /// </summary>
 /// <param name="Name">The test's number in its file, and the instruction.</param>
 /// <param name="Initial">The state before the instruction.</param>

@@ -87,7 +87,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
     /// <summary>
     ///  Gets whether an instruction, or a hardware interrupt, has been chosen and none of it has run. The chip takes
     ///  the next opcode from the queue in the last clock of the instruction before it, so its first byte has left the
-    ///  queue.
+    ///  queue. After RESET, or once new registers move the program, it is also so until the next clock.
     /// </summary>
     public bool IsInstructionBoundary => _state.AtBoundary;
 
@@ -148,6 +148,10 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
                 // The interrupt will push the new address, and flush the queue.
                 _state.InstructionPointer = value.IP;
                 _state.InstructionStart = value.IP;
+
+                // The new flags are the ones it pushes, so they say whether a trap follows, unless this is the trap.
+                bool trapping = _state.Phase == I8086Phase.Interrupt && _state.TemporaryA == TrapType;
+                _state.PendingTrap = !trapping && (_state.Flags & I8086Flags.Trap) != 0;
             }
             else if (moves)
             {
@@ -281,8 +285,8 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = _state.ClockCount;
 
-        // New registers leave the instruction still to be fetched, and taking it is no instruction's end.
-        bool fetching = _state.AtBoundary && _state.Phase == I8086Phase.FirstByte;
+        // After RESET or a move the instruction is still to be fetched, and taking it is no instruction's end.
+        bool fetching = _state.IsStarting;
         bool tookInterrupt = _state.HardwareInterrupt;
         for (int index = 0; index < maximumCycles; index++)
         {
@@ -420,6 +424,7 @@ public sealed partial class I8086Processor<TBus> where TBus : ISignaledBus<uint,
         _state.LockLine = false;
         _state.AfterPrefix = false;
         ClearPrefixes();
+        _state.IsStarting = true;
         _state.AtBoundary = true;
     }
 }

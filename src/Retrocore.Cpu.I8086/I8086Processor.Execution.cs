@@ -177,6 +177,7 @@ public sealed partial class I8086Processor<TBus>
             _state.InterruptsDelayed = false;
             _state.InhibitInterrupts = false;
             _state.HardwareInterrupt = false;
+            _state.IsStarting = false;
             _state.AtBoundary = true;
         }
 

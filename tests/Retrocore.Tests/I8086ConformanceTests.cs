@@ -10,14 +10,14 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 8088 and 8086 cores match SingleStepTests 8088 and 8086, captured from an AMD D8088 and an Intel P80C86A-2:
-///  registers and memory after each instruction, the state of the bus and the queue in every clock, and each bus
-///  cycle's kind, address, segment and LOCK.
+///  registers and memory after each instruction, the bus's state and what leaves the queue in every clock, and
+///  each bus cycle's kind, address, segment and LOCK. Four undefined encodings are left out for the 8086.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The fixtures live outside the repository, in the external test cache under their pinned revisions, where
 ///   <c>tools/Fetch-I8086Tests.ps1</c> puts them and each file's Git blob hash is checked; without them the tests are
-///   inconclusive. Most are the suites' <c>minimal</c> selections, which keep a test of each thing the full ones do.
+///   inconclusive. Most are the suites' <c>minimal</c> selections.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -58,7 +58,7 @@ public class I8086ConformanceTests
     public void I8088Matches(string suite) => RunSuite(I8086Model.I8088, Pin8088, $"v3/minimal/{suite}/");
 
     /// <summary>
-    ///  The 8086 passes every test of a suite.
+    ///  The 8086 passes every test of a suite, but for those of four undefined encodings.
     /// </summary>
     /// <param name="suite">The suite's folder.</param>
     [TestMethod]
@@ -74,15 +74,15 @@ public class I8086ConformanceTests
     public void I8086Matches(string suite) => RunSuite(I8086Model.I8086, Pin8086, $"v2/minimal/{suite}/");
 
     /// <summary>
-    ///  The 8088 passes the captures that drive READY as the IBM PC's memory refresh does: the CPU test of the demo
-    ///  8088 MPH, run as one sequence, and Acid88's 623 cases, which also need the interrupt type 8 the PC's timer has.
+    ///  The 8088 passes the captures with an IBM PC's wait states, some of them for memory refresh: the CPU test of the
+    ///  demo 8088 MPH, run as one sequence, and Acid88's 623 cases, some of which take the PC's timer interrupt, type 8.
     /// </summary>
     /// <param name="path">The file's path.</param>
     /// <param name="count">The tests in it.</param>
     [TestMethod]
     [DataRow("v3/8088mph/8088mph.MOO.gz", 1)]
     [DataRow("v3/acid88/acid88.MOO.gz", 623)]
-    public void I8088MatchesWithRefresh(string path, int count)
+    public void I8088MatchesWithWaitStates(string path, int count)
     {
         _ = ReadManifest(Pin8088);
         List<I8086SingleStepTest> tests = I8086SingleStepFile.Read(ExternalTestData.Read(Pin8088, path));
@@ -170,11 +170,13 @@ public class I8086ConformanceTests
         I8086Processor<I8086TestBus> cpu = new(model, bus);
         cpu.LoadState(test.Initial.Registers, test.Initial.Queue);
         I8086QueueOperation operation = I8086QueueOperation.None;
+        byte taken = 0;
         if (test.Initial.Queue.Length != 0 && test.Clocks[0].QueueOperation == I8086QueueOperation.FirstByte)
         {
             // The queue's lines say in the first clock that the opcode was taken in the one before.
             cpu.StepCycle();
             operation = cpu.QueueOperation;
+            taken = cpu.QueueByte;
         }
 
         if (signalsFromStart) { cpu.Signals = test.Clocks[0].Signals & ~I8086Signals.NotReady; }
@@ -186,8 +188,9 @@ public class I8086ConformanceTests
             // READY acts on the clock that samples it, and the other lines on the clock after.
             cpu.Signals |= expected.Signals & I8086Signals.NotReady;
             cpu.StepCycle();
-            failure = Compare(expected, cpu, operation) is { } difference ? $"clock {index}, {difference}" : null;
+            failure = Compare(expected, cpu, operation, taken) is { } difference ? $"clock {index}, {difference}" : null;
             operation = cpu.QueueOperation;
+            taken = cpu.QueueByte;
             cpu.Signals = expected.Signals & ~I8086Signals.NotReady;
         }
 
@@ -199,9 +202,14 @@ public class I8086ConformanceTests
         return failure ?? CompareState(test.Final, cpu);
     }
 
-    private static string? Compare(I8086SingleStepClock expected, I8086Processor<I8086TestBus> cpu, I8086QueueOperation operation)
+    private static string? Compare(I8086SingleStepClock expected, I8086Processor<I8086TestBus> cpu, I8086QueueOperation operation, byte taken)
     {
         if (expected.QueueOperation != operation) { return $"queue {operation}, expected {expected.QueueOperation}"; }
+        if (operation is (I8086QueueOperation.FirstByte or I8086QueueOperation.SubsequentByte) && taken != expected.QueueByte)
+        {
+            return $"took ${taken:X2}, expected ${expected.QueueByte:X2}";
+        }
+
         if (expected.BusState != cpu.BusState) { return $"bus {cpu.BusState}, expected {expected.BusState}"; }
         if (expected.BusState == I8086BusState.T3)
         {

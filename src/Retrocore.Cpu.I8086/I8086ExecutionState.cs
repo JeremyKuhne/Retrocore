@@ -282,9 +282,15 @@ internal struct I8086ExecutionState
     internal bool AfterPrefix;
 
     /// <summary>
-    ///  Whether an instruction or a hardware interrupt has been chosen and none of it has run.
+    ///  Whether an instruction or a hardware interrupt has been chosen and none of it has run, or RESET or a move has just
+    ///  put the program at an address.
     /// </summary>
     internal bool AtBoundary;
+
+    /// <summary>
+    ///  Whether the first instruction after RESET or a move is still to be fetched.
+    /// </summary>
+    internal bool IsStarting;
 
     /// <summary>
     ///  The offset of the running instruction's first byte, prefixes included.

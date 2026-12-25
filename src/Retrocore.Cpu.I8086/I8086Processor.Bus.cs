@@ -191,7 +191,7 @@ public sealed partial class I8086Processor<TBus>
         {
             // The other half of the word is the next bus cycle.
             _state.RequestSecondByte = true;
-            _state.RequestOffset++;
+            if (!acknowledge) { _state.RequestOffset++; }
             _state.CycleEndsRequest = false;
             return;
         }

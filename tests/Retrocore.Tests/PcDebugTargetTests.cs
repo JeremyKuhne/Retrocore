@@ -8,6 +8,7 @@ using Retrocore.Isa;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -83,15 +84,16 @@ public sealed class PcDebugTargetTests
             target.FramesPerSecond.Should().BeApproximately(59.92, 0.01);
             IReadOnlyList<HardwareRow> hardware = target.Hardware();
             hardware.Select(row => row.Id).Should().Equal(
-                "model", "rom", "memory", "drive0", "drive1", "printer", "serial", "video", "sound", "joysticks");
+                "model", "rom", "memory", "drive0", "drive1", "cassette", "printer", "serial", "video", "sound", "joysticks");
 
             hardware[1].Value.Should().Be("BIOS 10/27/82");
             hardware[2].Value.Should().Be("640 KB of RAM");
             hardware[3].Value.Should().Be("empty");
             hardware[4].Value.Should().Be("dos.img");
-            hardware[5].Value.Should().Be("none");
-            hardware[6].Value.Should().Be("COM1, to a ready device");
-            hardware[7].Value.Should().Be("Color/Graphics Monitor Adapter");
+            hardware[5].Value.Should().Be("empty");
+            hardware[6].Value.Should().Be("none");
+            hardware[7].Value.Should().Be("COM1, to a ready device");
+            hardware[8].Value.Should().Be("Color/Graphics Monitor Adapter");
             target.Accelerated.Should().BeFalse("no disk turns");
             JsonObject state = target.DisplayState(running: false);
             ((string?)state["machine"]).Should().Be("ibmpc");
@@ -122,6 +124,7 @@ public sealed class PcDebugTargetTests
             "model",
             "rom",
             "memory",
+            "cassette",
             "printer",
             "serial",
             "video",
@@ -130,7 +133,7 @@ public sealed class PcDebugTargetTests
 
         rows[1].Value.Should().Be("BIOS 10/27/82 and Cassette BASIC");
         rows[2].Value.Should().Be("64 KB of RAM");
-        rows[5].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
+        rows[6].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
         ega.ContractModel.Should().Be("IBM PC with EGA");
     }
 
@@ -300,6 +303,106 @@ public sealed class PcDebugTargetTests
         none.Should().Throw<ArgumentException>().WithMessage("There is no drive 2.");
         Action other = () => target.DeviceAction(drive, "play", []);
         other.Should().Throw<ArgumentException>().WithMessage("Drive A does not support play.");
+    }
+
+    /// <summary>
+    ///  The cassette plays a recording from the launch or later, records to a file that is there from the start, and
+    ///  keeps its tape when the next one can't be read.
+    /// </summary>
+    [TestMethod]
+    public void TapesChange()
+    {
+        string tape = Path.Join(_folder, "program.wav");
+        LevelTape levels = new();
+        levels.Append(1000, high: true);
+        File.WriteAllBytes(tape, levels.ToWave());
+        using PcDebugTarget target = Launch(new() { ["cassette"] = tape, ["fastCassette"] = false });
+        PcCassetteDrive drive = target.Machine.CassetteDrive;
+        target.InstalledDevices.Should().Contain(drive);
+        target.Hardware().Single(row => row.Id == "cassette").Value.Should().Be("program.wav");
+        drive.Transport.Should().Be(new TapeTransport(Motor: false, TapeMode.Playing, Position: 0, Length: 1000));
+        target.Accelerated.Should().BeFalse("the motor is off");
+        drive.Cassette.Motor = true;
+        target.Accelerated.Should().BeFalse("the launch asked for the tape's own speed");
+        target.FastCassette = true;
+        target.Accelerated.Should().BeTrue();
+
+        Func<JsonObject, JsonObject> media = target.Requests["retro/media"];
+        string text = Path.Join(_folder, "program.txt");
+        File.WriteAllText(text, "10 PRINT");
+        Action wrong = () => media(new() { ["action"] = "insert", ["device"] = "cassette", ["path"] = text });
+        wrong.Should().Throw<ArgumentException>().WithMessage("*is not a .wav recording*");
+        Action format = () => media(new() { ["action"] = "record", ["device"] = "cassette", ["path"] = text + "2" });
+        format.Should().Throw<ArgumentException>().WithMessage("Cassette records to a .wav file*");
+        (drive.Media?.Label).Should().Be(tape);
+        string second = Path.Join(_folder, "second.wav");
+        levels.Append(500, high: false);
+        File.WriteAllBytes(second, levels.ToWave());
+        JsonObject inserted = media(new() { ["action"] = "insert", ["device"] = "cassette", ["path"] = second });
+        ((string?)inserted["cassette"]?["path"]).Should().Be(second);
+        ((long?)inserted["cassette"]?["length"]).Should().Be(1500);
+
+        string recording = Path.Join(_folder, "new.wav");
+        JsonObject state = media(new() { ["action"] = "record", ["device"] = "cassette", ["path"] = recording });
+        ((bool?)state["cassette"]?["recording"]).Should().BeTrue();
+        File.Exists(recording).Should().BeTrue();
+        target.RunCycles(PcTiming.ClockHertz / 100);
+        (drive.Cassette.Tape?.Frames).Should().BeInRange(440, 442);
+        state = media(new() { ["action"] = "save", ["device"] = "cassette" });
+        (drive.Cassette.Tape?.IsDirty).Should().BeFalse(state.ToJsonString());
+        LevelTape.FromWave(File.ReadAllBytes(recording)).Frames.Should().Be(drive.Cassette.Tape?.Frames);
+        media(new() { ["action"] = "eject", ["device"] = "cassette" });
+        drive.Media.Should().BeNull();
+        target.Accelerated.Should().BeFalse("there is no tape");
+
+        Action missing = () => Launch(new() { ["cassette"] = Path.Join(_folder, "gone.wav") });
+        missing.Should().Throw<ArgumentException>().WithMessage("*doesn't exist*");
+    }
+
+    /// <summary>
+    ///  Without a disk, IBM's BIOS starts Cassette BASIC, and what the Desktop types there loads and runs the program on
+    ///  the tape.
+    /// </summary>
+    [TestMethod]
+    public void TheDesktopLoadsATape()
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
+        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        string path = Path.Join(_folder, "hello.wav");
+        using PcDebugTarget target = PcDebugTarget.Launch(
+            new() { ["romDirectory"] = folder, ["ramKilobytes"] = 64, ["floppyDrives"] = "none" });
+
+        target.Boot(target.ReadySeconds);
+        PcCassetteDrive drive = target.Machine.CassetteDrive;
+        target.DeviceAction(drive, "record", new() { ["path"] = path });
+        LoadStep[] save = [new("Ok", "10 PRINT \"HEL\";\"LO\"\nSAVE\"HELLO\"\n"), new("Ok", "NEW\nCLS\n")];
+        LoadScript saving = new("SAVE", save) { Footer = "1LIST" };
+        Do(saving);
+        LevelTape tape = drive.Eject() ?? throw new AssertFailedException("The recording is gone.");
+        File.WriteAllBytes(path, tape.ToWave());
+        target.DeviceAction(drive, "insert", new() { ["path"] = path });
+        CatalogMachine machine = MachineCatalog.Machines.Single(machine => machine.Id == "ibmpc");
+        Do(LoadScript.For(machine, StartKind.Tape, path) ?? throw new AssertFailedException("No script."));
+        for (int tenth = 0; tenth < 300 && !IsRun(); tenth++) { target.RunCycles(target.ClockHertz / 10); }
+        IsRun().Should().BeTrue(Screen());
+
+        bool IsRun() => Screen().Split('\n').Contains("HELLO");
+
+        string Screen() =>
+            string.Join('\n', target.ReadTextSurface("visibleText")?.Rows.Select(line => line.TrimEnd()) ?? []);
+
+        void Do(LoadScript script)
+        {
+            LoadTyping typing = new(script);
+            for (int tenth = 0; tenth < 600 && !typing.Done; tenth++)
+            {
+                target.RunCycles(target.ClockHertz / 10);
+                if (typing.Next(Screen()) is not { } typed) { continue; }
+                foreach (char character in typed) { target.Key(character).Should().BeTrue(); }
+            }
+
+            typing.Done.Should().BeTrue(Screen());
+        }
     }
 
     /// <summary>

@@ -1356,7 +1356,7 @@ internal static class MachineCatalog
         ["spectrum16"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrum128"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrumplus2"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
-        ["ibmpc"] = new(s_pcDisks, [], [], []),
+        ["ibmpc"] = new(s_pcDisks, ["wav"], [], []),
         ["ibmpcat"] = new(s_pcDisks, [], [], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),
         ["tandy1000sx"] = new(s_pcDisks, [], [], []),

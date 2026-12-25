@@ -100,6 +100,11 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
     public PcSpeaker Speaker { get; } = new();
 
     /// <summary>
+    ///  Gets the recorder on the cassette port.
+    /// </summary>
+    public PcCassette Cassette { get; } = new();
+
+    /// <summary>
     ///  Gets the diskette drive adapter.
     /// </summary>
     public PcDisketteAdapter Diskettes { get; }
@@ -287,7 +292,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
     }
 
     // Port B bit 2 chooses between the second block's first four switches and its fifth. The cassette's input follows
-    // the timer's output, inverted, while its motor is off, and with no recorder there it is low.
+    // the timer's output, inverted, while its motor is off, and the recorder's while it is on.
     private byte PortC
     {
         get
@@ -295,7 +300,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
             byte portB = Parallel.PortB;
             bool timer = Timer.Output(2);
             int switches = (portB & 0x04) != 0 ? _switches.Second & 0x0F : (_switches.Second >> 4) | 0x0E;
-            bool cassette = (portB & 0x08) != 0 && !timer;
+            bool cassette = Cassette.Motor ? Cassette.Input : !timer;
             return (byte)(switches | (cassette ? 0x10 : 0) | (timer ? 0x20 : 0));
         }
     }
@@ -305,6 +310,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         byte portB = Parallel.PortB;
         Timer.SetGate(2, (portB & 0x01) != 0);
         Speaker.IsDriven = (portB & 0x02) != 0 && Timer.Output(2);
+        Cassette.Motor = (portB & 0x08) == 0;
         Keyboard.HoldClock = (portB & 0x40) == 0;
         Keyboard.Clear = (portB & 0x80) != 0;
     }

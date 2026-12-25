@@ -49,7 +49,7 @@ public class Ti99CassetteTests
     {
         Tms9901 psi = new();
         Ti99Cassette cassette = new();
-        Ti99Tape recording = new();
+        LevelTape recording = new();
         cassette.Cs1.Record(recording);
         psi.WriteBit(PortBit + Ti99Cassette.Cs1MotorPort, value: true);
 
@@ -73,8 +73,8 @@ public class Ti99CassetteTests
         recording.IsDirty.Should().BeTrue();
 
         // Played back from the .wav file it saves as, through the comparator.
-        Ti99Tape tape = Ti99Tape.FromWave(recording.ToWave());
-        tape.SampleRate.Should().Be(Ti99Tape.RecordingRate);
+        LevelTape tape = LevelTape.FromWave(recording.ToWave());
+        tape.SampleRate.Should().Be(LevelTape.RecordingRate);
         tape.Frames.Should().Be(recorded);
         cassette.Cs2.Play(tape);
         cassette.Cs2.Mode.Should().Be(TapeMode.Playing);
@@ -133,35 +133,35 @@ public class Ti99CassetteTests
     [TestMethod]
     public void TapesComeBackFromTheirSnapshots()
     {
-        Ti99Tape recorded = new();
+        LevelTape recorded = new();
         recorded.Append(70, high: true);
         recorded.Append(3, high: false);
         recorded.IsExact.Should().BeTrue();
         byte[] image = recorded.Snapshot().Image.ToArray();
         image.Length.Should().Be(16 + 16, "a 16-byte header, then two words for 73 samples");
 
-        Ti99Tape back = Ti99Tape.FromSnapshot(image);
+        LevelTape back = LevelTape.FromSnapshot(image);
         back.Frames.Should().Be(73);
-        back.SampleRate.Should().Be(Ti99Tape.RecordingRate);
+        back.SampleRate.Should().Be(LevelTape.RecordingRate);
         back.IsExact.Should().BeTrue();
         Enumerable.Range(0, 73).Select(frame => back.Level(frame)).Should().Equal(
             Enumerable.Range(0, 73).Select(frame => frame < 70));
 
         // A stray bit past the end is dropped, so recording on adds only its own samples.
         image[16 + 8 + 1] |= 0xFE;
-        Ti99Tape stray = Ti99Tape.FromSnapshot(image);
+        LevelTape stray = LevelTape.FromSnapshot(image);
         stray.Append(1, high: false);
         stray.Level(73).Should().BeFalse();
 
-        Ti99Tape played = Ti99Tape.FromWave(WaveFile.Create(samples: 10, rate: 22_050));
+        LevelTape played = LevelTape.FromWave(WaveFile.Create(samples: 10, rate: 22_050));
         played.IsExact.Should().BeFalse("its levels stand for the recording's samples");
-        Ti99Tape.FromSnapshot(played.Snapshot().Image.Span).IsExact.Should().BeFalse();
-        new Ti99TapeCodec().Encode(played.Snapshot()).IsLossless.Should().BeFalse();
-        new Ti99TapeCodec().Encode(recorded.Snapshot()).IsLossless.Should().BeTrue();
+        LevelTape.FromSnapshot(played.Snapshot().Image.Span).IsExact.Should().BeFalse();
+        new LevelTapeCodec().Encode(played.Snapshot()).IsLossless.Should().BeFalse();
+        new LevelTapeCodec().Encode(recorded.Snapshot()).IsLossless.Should().BeTrue();
 
-        Action shortImage = () => Ti99Tape.FromSnapshot(image.AsSpan(0, 20));
+        Action shortImage = () => LevelTape.FromSnapshot(image.AsSpan(0, 20));
         shortImage.Should().Throw<InvalidDataException>();
-        Action header = () => Ti99Tape.FromSnapshot(image.AsSpan(0, 10));
+        Action header = () => LevelTape.FromSnapshot(image.AsSpan(0, 10));
         header.Should().Throw<InvalidDataException>();
     }
 
@@ -179,7 +179,7 @@ public class Ti99CassetteTests
         rom[4] = 0x10;
         rom[5] = 0xFF;
         Ti99Console console = new(rom, []);
-        console.Cassette.Cs1.Play(Ti99Tape.FromWave(WaveFile.Create(samples: 10, rate: 44_100)));
+        console.Cassette.Cs1.Play(LevelTape.FromWave(WaveFile.Create(samples: 10, rate: 44_100)));
         console.Step();
 
         console.Bus.ReadCru(Ti99Cassette.InputBit);

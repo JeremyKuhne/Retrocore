@@ -5,7 +5,9 @@
 using Retrocore.Cpu.I8086;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Pc;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
@@ -45,7 +47,7 @@ public class PcMachineTests
         int low = Read(machine, 0x62) & 0x0F;
         Write(machine, 0x61, 0x80);
         ((Read(machine, 0x62) & 1) << 4 | low).Should().Be(second);
-        machine.Devices.Should().HaveCount(drives);
+        machine.Devices.OfType<FloppyDrive>().Should().HaveCount(drives);
     }
 
     /// <summary>
@@ -477,6 +479,54 @@ public class PcMachineTests
         serial.Uart.Divisor.Should().Be(12);
         serial.Sender.Send("AS IT SAYS,THE FAR END ANSWERS \r"u8);
         RunUntil(machine, "GOT THE FAR END ANSWERS AS IT SAYS");
+    }
+
+    /// <summary>
+    ///  Cassette BASIC saves a program on a tape and loads it back, also from the tape's <c>.wav</c> file, and runs the
+    ///  motor only meanwhile.
+    /// </summary>
+    [TestMethod]
+    public void BasicUsesTheCassette()
+    {
+        PcMachine machine = Start(Roms(), new PcOptions() { RamKilobytes = 64, DriveCount = 0 });
+        machine.Devices.Should().Contain(machine.CassetteDrive);
+        RunUntil(machine, "Ok");
+        LevelTape tape = new();
+        PcCassette recorder = machine.Bus.Cassette;
+        machine.CassetteDrive.Record(tape, "tape");
+        Type(machine, "10 PRINT \"FROM THE TAPE\"\r");
+        tape.Frames.Should().Be(0, "the motor is off");
+        Type(machine, "SAVE\"PROG\"\r");
+        machine.Run(PcTiming.ClockHertz);
+        machine.CassetteDrive.Activity.Should().Be(DeviceActivity.Writing);
+        RunMotor(machine);
+
+        // A leader of 256 bytes of 1 bits, two seconds each, before the header and before the program.
+        ((double)tape.Frames / tape.SampleRate).Should().BeInRange(5, 15);
+        Type(machine, "NEW\r");
+        machine.CassetteDrive.Play(LevelTape.FromWave(tape.ToWave()), "copy");
+        Type(machine, "CLS:LOAD\"PROG\"\r");
+        RunUntil(machine, "PROG    .B Found.");
+        RunMotor(machine);
+        recorder.AtEnd.Should().BeFalse("the BIOS stops the motor once it has the program");
+        long position = recorder.Position;
+        Type(machine, "RUN\r");
+        RunUntil(machine, "FROM THE TAPE");
+        recorder.Position.Should().Be(position);
+    }
+
+    // Runs until the motor has been off for a while, as it stops between a file's header and its blocks.
+    private static void RunMotor(PcMachine machine)
+    {
+        int off = 0;
+        for (int step = 0; step < 600; step++)
+        {
+            machine.Run(PcTiming.ClockHertz / 10);
+            off = machine.Bus.Cassette.Motor ? 0 : off + 1;
+            if (off == 10) { return; }
+        }
+
+        Assert.Fail($"The motor still runs:\n{string.Join('\n', Screen(machine))}");
     }
 
     // Puts a raw image in a drive: 8 or 9 sectors on each of 40 tracks, on one side or two.

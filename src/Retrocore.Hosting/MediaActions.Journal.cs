@@ -7,7 +7,6 @@ using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Devices;
-using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
@@ -300,11 +299,14 @@ internal static partial class MediaActions
     /// <returns>Whether it is a tape.</returns>
     internal static bool IsTape(string? type) => type is not null && s_tapes.Contains(type);
 
+    // What a journal from before the class had its name calls a LevelTape.
+    private const string OldLevelTape = "Ti99Tape";
+
     private static readonly HashSet<string> s_tapes =
     [
         nameof(CassetteImage), nameof(AltairTape), nameof(Apple1Tape), nameof(Trs80Model100Tape),
-        nameof(AcornTape), nameof(CommodoreTape), nameof(AtariTape), nameof(WaveTape), nameof(Ti99Tape),
-        nameof(SpectrumTape)
+        nameof(AcornTape), nameof(CommodoreTape), nameof(AtariTape), nameof(WaveTape), nameof(LevelTape),
+        OldLevelTape, nameof(SpectrumTape)
     ];
 
     // Reads a kept disk's snapshot as the medium it was.
@@ -333,7 +335,7 @@ internal static partial class MediaActions
             (nameof(SpectrumTape), SpectrumTape.SnapshotKind) => SpectrumTape.FromTzx(image),
             (nameof(AltairTape), AltairTape.SnapshotKind) => new AltairTape(image),
             (nameof(Apple1Tape), Apple1Tape.SnapshotKind) => Apple1Tape.FromSnapshot(image),
-            (nameof(Ti99Tape), Ti99Tape.SnapshotKind) => Ti99Tape.FromSnapshot(image),
+            (nameof(LevelTape) or OldLevelTape, LevelTape.SnapshotKind) => LevelTape.FromSnapshot(image),
             (nameof(Trs80Model100Tape), Trs80Model100Tape.SnapshotKind) => Trs80Model100Tape.FromSnapshot(image),
             (nameof(WaveTape), WaveTape.SnapshotKind) => new WaveTape(image),
             (nameof(DiskCopyImage), DiskCopyImage.SnapshotKind) => DiskCopyImage.Load(image),
@@ -392,7 +394,7 @@ internal static partial class MediaActions
         AltairTapeCodec => new() { ["kind"] = "altairTape" },
         SpectrumTapeCodec spectrum => new() { ["kind"] = "spectrumTape", ["format"] = spectrum.Format },
         Apple1TapeCodec => new() { ["kind"] = "apple1Tape" },
-        Ti99TapeCodec => new() { ["kind"] = "ti99Tape" },
+        LevelTapeCodec => new() { ["kind"] = "ti99Tape" },
         Trs80Model100TapeCodec => new() { ["kind"] = "model100Tape" },
         Trs80Model100FileTapeCodec file => new() { ["kind"] = "model100TapeFile", ["format"] = file.Format },
         WaveTapeCodec => new() { ["kind"] = "waveTape" },
@@ -441,7 +443,7 @@ internal static partial class MediaActions
             "altairTape" => new AltairTapeCodec(),
             "spectrumTape" => new SpectrumTapeCodec(format == SpectrumTapeCodec.Tap ? format : SpectrumTapeCodec.Tzx),
             "apple1Tape" => new Apple1TapeCodec(),
-            "ti99Tape" => new Ti99TapeCodec(),
+            "ti99Tape" => new LevelTapeCodec(),
             "model100Tape" => new Trs80Model100TapeCodec(),
             "model100TapeFile" when Trs80Model100FileTapeCodec.IsFileFormat(format) => new Trs80Model100FileTapeCodec(format),
             "waveTape" => new WaveTapeCodec(),

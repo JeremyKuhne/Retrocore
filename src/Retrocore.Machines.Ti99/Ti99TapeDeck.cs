@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Media;
 
 namespace Retrocore.Machines.Ti99;
 
@@ -12,9 +13,9 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A tape (<see cref="Ti99Tape"/>) holds the levels the console's comparator reads, a bit a sample, so the
+///   A tape (<see cref="LevelTape"/>) holds the levels the console's comparator reads, a bit a sample, so the
 ///   console's own routine times the signal, as it would a real tape's. Recording adds the tape output's level to the
-///   end of the tape at its <see cref="Ti99Tape.SampleRate"/>.
+///   end of the tape at its <see cref="LevelTape.SampleRate"/>.
 ///  </para>
 /// </remarks>
 public sealed class Ti99TapeDeck
@@ -34,7 +35,7 @@ public sealed class Ti99TapeDeck
     /// <summary>
     ///  Gets the tape in the deck, or null.
     /// </summary>
-    public Ti99Tape? Tape { get; private set; }
+    public LevelTape? Tape { get; private set; }
 
     /// <summary>
     ///  Gets whether PLAY is down: a tape put in to play waits with it up, not moving, until <see cref="PressPlay"/>.
@@ -75,7 +76,7 @@ public sealed class Ti99TapeDeck
     ///  Puts in a tape to play from its start, with PLAY up.
     /// </summary>
     /// <param name="tape">The tape.</param>
-    public void Play(Ti99Tape tape)
+    public void Play(LevelTape tape)
     {
         ArgumentNullException.ThrowIfNull(tape);
         Stop();
@@ -99,7 +100,7 @@ public sealed class Ti99TapeDeck
     /// <param name="tape">
     ///  The tape, a blank one to make a recording; one with samples keeps them before what is added.
     /// </param>
-    public void Record(Ti99Tape tape)
+    public void Record(LevelTape tape)
     {
         ArgumentNullException.ThrowIfNull(tape);
         Stop();

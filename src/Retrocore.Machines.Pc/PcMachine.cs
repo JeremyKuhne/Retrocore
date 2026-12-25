@@ -84,6 +84,7 @@ public sealed class PcMachine
         }
 
         Bus = new(roms, options, [.. cards]);
+        CassetteDrive = new(Bus.Cassette);
 
         Processor = new(I8086Model.I8088, Bus);
     }
@@ -134,11 +135,17 @@ public sealed class PcMachine
     public PcSerialAdapter? Serial { get; }
 
     /// <summary>
-    ///  Gets the diskette drives, and the printer and serial ports.
+    ///  Gets the cassette recorder as a device.
+    /// </summary>
+    public PcCassetteDrive CassetteDrive { get; }
+
+    /// <summary>
+    ///  Gets the diskette drives, the cassette recorder, and the printer and serial ports.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
         .. Bus.Diskettes.Slots,
+        CassetteDrive,
         .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : [],
         .. Serial is { } serial ? (IDevice[])[serial.Device] : []
     ];

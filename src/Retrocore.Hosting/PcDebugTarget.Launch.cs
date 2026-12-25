@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Pc;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -32,7 +33,8 @@ internal sealed partial class PcDebugTarget
     ///  <c>egaKilobytes</c>, <c>64</c>, <c>128</c> or <c>256</c> (the default), and its <c>monitor</c>, <c>enhanced</c>
     ///  (the default), <c>color</c> or <c>monochrome</c>, the <c>floppyDrives</c>, <c>none</c> or one to four of
     ///  <c>360</c> with commas between, or <c>auto</c> (the default), two, or as many as the disks, the disks in
-    ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>printer</c>,
+    ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>cassette</c>,
+    ///  <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
     ///  the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game
     ///  controllers out.
     /// </summary>
@@ -76,13 +78,24 @@ internal sealed partial class PcDebugTarget
 
         PcMachine machine = new(Roms(args, options.Adapter), options);
         if (machine.Printer is { } printer) { LaunchPrinter.Connect(args, printer.Port); }
-        PcDebugTarget target = new(machine) { FastDisk = args.Bool("fastDisk") ?? true };
+        PcDebugTarget target = new(machine)
+        {
+            FastDisk = args.Bool("fastDisk") ?? true,
+            FastCassette = args.Bool("fastCassette") ?? true
+        };
+
         for (int index = 0; index < disks.Length; index++)
         {
             if (disks[index] is { } disk)
             {
                 FloppyMedia.Insert(machine.Bus.Diskettes.Slots[index], disk, FloppyFamily.Pc);
             }
+        }
+
+        if (args.String("cassette") is { } path)
+        {
+            (LevelTape tape, string full) = TapeMedia.LoadLevels(path);
+            machine.CassetteDrive.Play(tape, full);
         }
 
         target.SetSound(args.String("sound") ?? "speaker");

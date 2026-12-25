@@ -21,7 +21,7 @@ public partial class Ti99RomTests
     {
         Ti99Machine machine = Start();
         Type(machine, "10 PRINT \"SAVED HERE\"\r20 FOR I=1 TO 3\r30 PRINT I*I\r40 NEXT I\r");
-        Ti99Tape recording = new();
+        LevelTape recording = new();
         machine.Console.Cassette.Cs1.Record(recording);
         Type(machine, "SAVE CS1\r");
         Answer(machine, "REWIND", "\r");
@@ -54,7 +54,7 @@ public partial class Ti99RomTests
         byte[] second = tape.Delete(tape.List()[0].Path);
         foreach ((byte[] played, string expected) in ((byte[], string)[])[(both, "MADE OUTSIDE"), (second, "SAVED HERE")])
         {
-            machine.Console.Cassette.Cs1.Play(Ti99Tape.FromWave(played));
+            machine.Console.Cassette.Cs1.Play(LevelTape.FromWave(played));
             Type(machine, "NEW\r");
             Type(machine, "OLD CS1\r");
             Answer(machine, "REWIND", "\r");

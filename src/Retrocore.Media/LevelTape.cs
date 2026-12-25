@@ -3,21 +3,20 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
-using Retrocore.Media;
 
-namespace Retrocore.Machines.Ti99;
+namespace Retrocore.Media;
 
 /// <summary>
-///  A TI-99/4A cassette tape: the levels the console's comparator reads from it, or that its tape output records
-///  onto it, a bit a sample.
+///  A cassette tape of a machine whose software times the signal itself, the TI-99/4A or the IBM PC: the levels that the
+///  machine's comparator reads from it, or that its tape output records onto it, a bit a sample.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   A tape read from a <c>.wav</c> recording holds the levels a cassette input's coupling and comparator give its
 ///   samples (<see cref="WaveTape.Levels"/>, the shared model, documented against the Color Computer's tones and not
-///   checked against the TI's circuit), so the console's own routine times the signal, as it would a real tape's. A
+///   checked against these machines' circuits), so the machine's own routine times the signal, as it would a real tape's. A
 ///   blank tape records at <see cref="RecordingRate"/> samples a second and writes back
-///   (<see cref="ToWave"/>, <see cref="Ti99TapeCodec"/>) as a square wave of about half scale either way. Read again,
+///   (<see cref="ToWave"/>, <see cref="LevelTapeCodec"/>) as a square wave of about half scale either way. Read again,
 ///   that file gives the same levels once the comparator has settled to the signal, after its first cycle or so: the
 ///   comparator starts low, and its coupling and hysteresis follow the signal from there.
 ///  </para>
@@ -26,10 +25,10 @@ namespace Retrocore.Machines.Ti99;
 ///   the lock is kept only for the host.
 ///  </para>
 /// </remarks>
-public sealed class Ti99Tape : IMedium
+public sealed class LevelTape : IMedium
 {
     /// <summary>
-    ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot: its samples a second (4 bytes), samples (8) and
+    ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot, named for the first machine that had one: its samples a second (4 bytes), samples (8) and
     ///  whether it is <see cref="IsExact"/> (4, not 0 when it is), little-endian, then its levels, 8 bytes for each 64
     ///  samples.
     /// </summary>
@@ -52,14 +51,14 @@ public sealed class Ti99Tape : IMedium
     /// <summary>
     ///  Creates a blank tape to record onto.
     /// </summary>
-    public Ti99Tape()
+    public LevelTape()
     {
         _levels = [];
         SampleRate = RecordingRate;
         IsExact = true;
     }
 
-    private Ti99Tape(ulong[] levels, long frames, int rate, bool exact)
+    private LevelTape(ulong[] levels, long frames, int rate, bool exact)
     {
         _levels = [.. levels];
         Frames = frames;
@@ -107,21 +106,21 @@ public sealed class Ti99Tape : IMedium
     /// <param name="wave">The file's bytes.</param>
     /// <returns>The tape.</returns>
     /// <exception cref="InvalidDataException">The file is not a WAV recording <see cref="WaveTape"/> reads.</exception>
-    public static Ti99Tape FromWave(ReadOnlySpan<byte> wave) => FromRecording(new WaveTape(wave));
+    public static LevelTape FromWave(ReadOnlySpan<byte> wave) => FromRecording(new WaveTape(wave));
 
     /// <summary>
     ///  Makes a tape of a recording's levels.
     /// </summary>
     /// <param name="recording">The recording.</param>
     /// <returns>The tape.</returns>
-    public static Ti99Tape FromRecording(WaveTape recording)
+    public static LevelTape FromRecording(WaveTape recording)
     {
         ArgumentNullException.ThrowIfNull(recording);
         return new(recording.Levels(), recording.Frames, recording.SampleRate, exact: false);
     }
 
     /// <summary>
-    ///  Gets the level of a sample: set where it is high, and high outside the tape, as with none.
+    ///  Gets the level of a sample: set where it is high, and high outside the tape.
     /// </summary>
     /// <param name="frame">The sample.</param>
     /// <returns>Whether it is high.</returns>
@@ -166,7 +165,7 @@ public sealed class Ti99Tape : IMedium
     /// <param name="image">The image (<see cref="SnapshotKind"/>).</param>
     /// <returns>The tape.</returns>
     /// <exception cref="InvalidDataException">The image is not a tape's snapshot.</exception>
-    public static Ti99Tape FromSnapshot(ReadOnlySpan<byte> image)
+    public static LevelTape FromSnapshot(ReadOnlySpan<byte> image)
     {
         if (image.Length < HeaderSize) { throw new InvalidDataException("A tape's snapshot starts with 16 bytes."); }
         int rate = BinaryPrimitives.ReadInt32LittleEndian(image);
@@ -201,7 +200,7 @@ public sealed class Ti99Tape : IMedium
     /// </summary>
     /// <param name="frames">The samples.</param>
     /// <param name="high">Whether they are high.</param>
-    internal void Append(long frames, bool high)
+    public void Append(long frames, bool high)
     {
         if (frames <= 0) { return; }
         for (long frame = Frames; frame < Frames + frames; frame++)

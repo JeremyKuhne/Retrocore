@@ -2907,14 +2907,15 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [plus2Joystick, spectrum128Sound]
     },
-    // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk.
+    // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk,
+    // and Cassette BASIC without one, which loads from a tape.
     {
         id: "ibmpc",
         label: "IBM PC",
         detail: "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
         configuration: { machine: "ibmpc" },
         diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
-        tapeFormats: [],
+        tapeFormats: ["wav"],
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,

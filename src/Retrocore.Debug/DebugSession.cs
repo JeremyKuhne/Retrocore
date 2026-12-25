@@ -1556,6 +1556,7 @@ internal sealed partial class DebugSession
             // A coprocessor is picked only with a loader; the machine's CPU always has one, its target's Program.
             IDebugProcessor runner = taker ?? Target.Processor;
             IProgramLoader loader = runner.Loader ?? Target.Program;
+            int programBase = built?.Map?.Base ?? 0;
             AssemblyResult result = built?.Result ?? SourceBuild.Assemble(
                 sourceFile ?? "",
                 dialect,
@@ -1577,15 +1578,26 @@ internal sealed partial class DebugSession
             }
             else
             {
+                // A target with a segment, an 8088's, is assembled at the offsets in it.
+                ISegmentedProgramLoader? segmented = built?.Map?.Segment is null ? null : Target as ISegmentedProgramLoader;
+                segmented?.Settle();
                 int? first = null;
                 foreach ((int address, ReadOnlyMemory<byte> bytes) in SourceBuild.Emitted(result))
                 {
-                    loader.Load(address, bytes.Span);
+                    loader.Load(programBase + address, bytes.Span);
                     first ??= address;
                 }
 
                 takesBus?.TakeBus();
-                runner.ProgramCounter = CheckedAddress(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.DefaultLoadAddress);
+                if (segmented is not null && built?.Map?.Segment is { } segment)
+                {
+                    segmented.Enter((ushort)segment, (ushort)built.Entry);
+                }
+                else
+                {
+                    runner.ProgramCounter = CheckedAddress(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.DefaultLoadAddress);
+                }
+
                 takesBus?.Begin();
             }
 
@@ -1593,7 +1605,7 @@ internal sealed partial class DebugSession
             // booted image's program is mapped once the machine is at its entry (BootImage), in the memory it runs in.
             if (!booted)
             {
-                _debug.Add(new SourceMapModule(result, loader.ProgramArea, loader.CollapsesMacros(dialect)));
+                _debug.Add(new SourceMapModule(result, loader.ProgramArea, loader.CollapsesMacros(dialect), relocation: programBase));
             }
         }
         else if (program is not null)
@@ -1835,7 +1847,7 @@ internal sealed partial class DebugSession
                 ["model"] = built.Target.Machine.Model,
                 ["rom"] = built.Target.Machine.Rom,
                 ["binary"] = built.Binary,
-                ["entry"] = built.Entry
+                ["entry"] = (built.Map?.Base ?? 0) + built.Entry
             };
 
             // A BASIC entry is what the environment starts; the program starts when BASIC calls it.
@@ -2028,7 +2040,7 @@ internal sealed partial class DebugSession
     private static Tandy1000DebugTarget LaunchTandy1000(JsonObject args, bool loads)
     {
         Tandy1000DebugTarget target = Tandy1000DebugTarget.Launch(args);
-        target.Boot(args.Double("bootSeconds") ?? (loads ? 2 : 0));
+        target.Boot(args.Double("bootSeconds") ?? (loads ? Tandy1000DebugTarget.ReadySeconds : 0));
         return target;
     }
 
@@ -2418,9 +2430,11 @@ internal sealed partial class DebugSession
         // The modules that spell the name as it is given come first, as in DebugInfo.Resolve.
         foreach (IDebugModule module in _debug.Modules.OrderByDescending(module => module.Spells(name)))
         {
-            if (module.TryResolve(name, out long address) && address is >= 0 and <= 0xFFFF)
+            if (module.TryResolve(name, out long address)
+                && address >= 0
+                && address <= processor.InstructionSet.AddressMask)
             {
-                return $"${processor.Peek((ushort)address):X2}";
+                return $"${processor.Peek((uint)address):X2}";
             }
         }
 

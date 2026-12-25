@@ -19,7 +19,7 @@ namespace Retrocore.Hosting;
 ///   the stack pointer is <c>SP</c> alone, an offset in the stack segment.
 ///  </para>
 /// </remarks>
-internal sealed partial class PcDebugTarget : MachineDebugTarget<I8086Stepper<PcDebugTarget.Core>>
+internal sealed partial class PcDebugTarget : MachineDebugTarget<I8086Stepper<PcDebugTarget.Core>>, ISegmentedProgramLoader
 {
     // Where a program loads unless the launch or the source says.
     private const int DefaultAddress = 0x1_0000;
@@ -202,6 +202,20 @@ internal sealed partial class PcDebugTarget : MachineDebugTarget<I8086Stepper<Pc
         }
 
         for (int index = 0; index < bytes.Length; index++) { Poke((uint)(address + index), bytes[index]); }
+    }
+
+    /// <inheritdoc/>
+    public void Settle()
+    {
+        I8086ProgramStart.Settle(new Core(_machine), _machine.Bus.Interrupts);
+        Stepper.Forget();
+    }
+
+    /// <inheritdoc/>
+    public void Enter(ushort segment, ushort entry)
+    {
+        _machine.Processor.Registers = I8086ProgramStart.Registers(_machine.Bus.Ram.Length / 1024, segment, entry);
+        Stepper.Forget();
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>

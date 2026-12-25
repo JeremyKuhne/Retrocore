@@ -157,13 +157,44 @@ internal sealed partial class Tandy1000DebugTarget
     }
 
     /// <summary>
+    ///  The seconds that <see cref="Boot"/> takes to get past the BIOS's tests, to where the timer interrupts and it looks
+    ///  for a disk: eight and a half on the 1000 SX with 640 KB, the longest.
+    /// </summary>
+    internal const double ReadySeconds = 9;
+
+    /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the BIOS sets up its vectors and the screen.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   It leaves the memory test out, which takes 15 seconds with 640 KB: the program goes on from the test's start to
+    ///   the code after it, which clears the memory. The 1000 SX's BIOS goes there itself after Ctrl+Alt+Del, and the
+    ///   1000's always tests.
+    ///  </para>
+    /// </remarks>
     /// <param name="seconds">The emulated seconds.</param>
     internal void Boot(double seconds)
     {
         if (seconds <= 0) { return; }
-        _machine.RunTo(_machine.Bus.Dots + (ulong)(seconds * MachineHertz));
+        ulong end = _machine.Bus.Dots + (ulong)(seconds * MachineHertz);
+        (uint test, uint after) = IsSx ? (0xF_CA02u, 0xF_CABCu) : (0xF_CAAAu, 0xF_CB19u);
+
+        // MOV CX,5A5Ah, the test's pattern.
+        if (Peek(test) == 0xB9 && Peek(test + 1) == 0x5A && Peek(test + 2) == 0x5A)
+        {
+            while (_machine.Bus.Dots < end)
+            {
+                if (IsInstructionBoundary && ProgramCounter == test)
+                {
+                    ProgramCounter = after;
+                    break;
+                }
+
+                _machine.StepCycle();
+            }
+        }
+
+        _machine.RunTo(end);
         while (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted) { _machine.StepCycle(); }
         Stepper.Forget();
     }

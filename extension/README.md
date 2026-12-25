@@ -161,11 +161,13 @@ empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)). With `model`
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA or the EGA, and for the EGA `monitor` and
 `egaKilobytes` its display and memory. It takes up to four `disks`, `ramKilobytes`, and a program or an 8086 source file,
-at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)).
+at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
+[project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment.
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
 `RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, which they need, as the SDK has no source for them.
 They take up to two `disks`, whose drives `floppyDrives` can name, `ramKilobytes`, a `printer`, game controllers as the two
-joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](../docs/Tandy1000.md)).
+joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](../docs/Tandy1000.md)). A
+[project](#projects) targets them as `tandy1000` and `tandy1000sx`.
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
 from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.

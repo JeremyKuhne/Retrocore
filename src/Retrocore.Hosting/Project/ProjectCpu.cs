@@ -96,10 +96,15 @@ internal sealed class ProjectCpu
     internal static ProjectCpu Tms9900 { get; } = new("tms9900", "TMS9900");
 
     /// <summary>
+    ///  Gets the Intel 8088, whose instructions are the 8086's.
+    /// </summary>
+    internal static ProjectCpu I8088 { get; } = new("8088", "I8086");
+
+    /// <summary>
     ///  Gets every CPU a project can name.
     /// </summary>
     internal static IReadOnlyList<ProjectCpu> All { get; } =
-        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, W65C816, I8080, I8085, Z80, M6809, HD6309, M6800, M68000, Tms9900];
+        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, W65C816, I8080, I8085, Z80, M6809, HD6309, M6800, M68000, Tms9900, I8088];
 
     /// <summary>
     ///  Gets the name a project gives it, such as <c>6502</c> or <c>z80</c>.

@@ -129,7 +129,22 @@ internal sealed class ProjectTarget
                 $"{Project.File}: target {Name}: its CPU has no zero page, so its 'memoryMap' cannot give 'zeroPage'.");
         }
 
+        if (map is { Segment: null } && MemoryMapOverride?["segment"] is not null)
+        {
+            throw new ProjectException(
+                $"{Project.File}: target {Name}: its CPU has no segments, so its 'memoryMap' cannot give 'segment'.");
+        }
+
         map = map?.With(this);
+        if (map is { Segment: { } segment })
+        {
+            int kilobytes = TargetDefines.RamKilobytes(this) - Machine.VideoKilobytes;
+            if (map.Base + 0x10000 > kilobytes * 1024)
+            {
+                throw new ProjectException(
+                    $"{Project.File}: target {Name}: its program has the 64K from ${map.Base:X5}, segment ${segment:X4}, which ends past the {kilobytes}K of RAM that {Machine.Id} has for programs with its ramKilobytes; give it more RAM, or a lower 'segment' in 'memoryMap'.");
+            }
+        }
 
         // The 6502 family has a zero page, so its maps give the bytes of it a program may use; a map leaves it out only
         // for a CPU that has none.

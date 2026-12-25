@@ -144,6 +144,12 @@ internal static partial class ProjectBuild
                         $"{target.Project.File}: target {target.Name}: the entry '{label}' is a file, but not one of the target's basic sources.")
                     : throw new ProjectException(
                         $"{target.Project.File}: target {target.Name}: the entry '{label}' is not an address the sources define.");
+
+            if (map?.Segment is not null && entry > 0xFFFF)
+            {
+                throw new ProjectException(
+                    $"{target.Project.File}: target {target.Name}: the entry '{label}', ${entry:X}, is past the program's 64K segment.");
+            }
         }
 
         string output = Path.Join(target.Project.Output, target.Name);
@@ -276,6 +282,7 @@ internal static partial class ProjectBuild
         map.WriteFormatted($"; {target.Project.Name}, target {target.Name}: ");
         map.WriteFormatted($"{target.Machine.Id}, {target.Environment}, {target.Cpu}\n");
         map.WriteFormatted($"load ${start:X4}-${start + bytes.Length - 1:X4} ({bytes.Length} {(bytes.Length == 1 ? "byte" : "bytes")})\n");
+        if (build.Map?.Segment is { } segment) { map.WriteFormatted($"segment ${segment:X4}\n"); }
         map.WriteFormatted($"entry ${build.Entry:X4}\n\nsections\n");
         foreach ((string name, int origin, int length) in Sections(build.Result))
         {

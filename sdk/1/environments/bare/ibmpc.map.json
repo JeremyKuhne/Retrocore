@@ -1,0 +1,12 @@
+{
+  "description": "An IBM PC with 128K or more, its program's 64K segment on the second 64K.",
+  "segment": "$1000",
+  "load": "$0100",
+  "free": [
+    { "start": "$0100", "end": "$FDFF" }
+  ],
+  "reserved": [
+    { "start": "$0000", "end": "$00FF", "writable": true, "why": "room for what MS-DOS puts below a .COM program, so one source builds for both" },
+    { "start": "$FE00", "end": "$FFFF", "writable": true, "why": "the program's stack, which starts at the segment's end" }
+  ]
+}

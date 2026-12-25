@@ -3,7 +3,7 @@
 What changes in the SDK's major version 1: its `RC_` defines, its headers, the names they bring in from the ROM sources
 they include, and its memory maps. Within a major version the SDK only adds ([Versions of the
 SDK](../../docs/backlog/Sdk.md#versions-of-the-sdk)): a name keeps its value, a macro its parameters, and a map keeps
-its load and high addresses and frees at least the memory and zero page it did. `SdkCompatibilityTests.SdkOneOnlyAdds`
+its load and high addresses and its segment and frees at least the memory and zero page it did. `SdkCompatibilityTests.SdkOneOnlyAdds`
 checks that against [`Baselines/Sdk1.txt`](../../tests/Retrocore.Tests/Baselines/Sdk1.txt): each value name a target's
 build defines but the linker's `__BSS_` names, with its historical names, each macro a target's `.inc` headers define,
 with its parameters, and each map's addresses, free memory and zero page. A change that adds updates the baseline; a fix
@@ -52,6 +52,11 @@ recorded on 2026-12-18 with:
   and 32 with the expansion. Its `cpu.inc` names the TMS 9900's vectors, and its `machine.inc` the scratchpad, the
   chips' ports and the console's keyboard scan. The maps were first named `ti99-4a` and `ti99-4a-32k`, and have the
   family's name since the 99/4QI shares them.
+- **The IBM PC and the Tandy 1000:** the `8088` CPU (`RC_CPU_8088`) and `bare` targets for `ibmpc`, `tandy1000` and
+  `tandy1000sx`. Their maps, `ibmpc`, `tandy1000` and `tandy1000-128k`, give a `segment`, a new field: the program is
+  assembled at offsets in it, from `$0100`, and has its 64K. A target's `memoryMap` may give another. `cpu.inc` names the
+  8088's vectors, and both `machine.inc` headers the BIOS's services and data and the graphics adapter, the Tandy's with
+  its own video modes and sound chip.
 - **The Apple IIgs:** the `w65c816` CPU (`RC_CPU_W65C816`), whose code can be 6502 or 65C02 code too, and `bare` targets
   for `apple2gs` (ROM 01) and `apple2gs-rom03`, with a map of bank `$00`, `apple2gs`, whose programs load at `$2000`.
   `cpu.inc` names the 65C816's own vectors for it, and its `machine.inc` the locations it shares with the IIe, its

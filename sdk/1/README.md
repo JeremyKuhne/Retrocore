@@ -39,6 +39,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `cpus/6502/cpu.inc` | every 6502, 65C02 and 65C816 target | the stack's page and the three vectors, and the 65C816's own |
 | `cpus/6809/cpu.inc` | every 6809 and 6309 target | the seven vectors at the top of memory, and the 6309's trap vector |
 | `cpus/tms9900/cpu.inc` | every TMS 9900 target | the vectors for reset, the interrupt levels, `XOP` and LOAD |
+| `cpus/8088/cpu.inc` | every 8088 target | where the 8088 starts at reset, its interrupt vectors, and the interrupts it makes itself |
 | `cpus/z80/cpu.inc` | every Z80 target | where the Z80 starts at reset, where RST `$38` and interrupt mode 1 go, and where the NMI goes |
 | `environments/bare/environment.inc` | `bare` | nothing yet: a bare program calls its ROM |
 | `environments/wozmon/environment.inc` | `wozmon` | nothing yet: the program calls the Woz Monitor, as the Apple-1's `<machine.inc>` names it |
@@ -63,6 +64,8 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/ti99/machine.inc` | `ti99-4a`, `ti99-4qi` | the scratchpad, with the bytes the keyboard scan uses and the console's workspace, the sound, VDP, speech and GROM ports, the screen's size, and the console ROM's keyboard scan, written here |
 | `machines/coco/machine.inc` | every Color Computer | the text screen and its size, and Color BASIC's documented calls: the table of vectors at `$A000` (POLCAT, CHROUT, CSRDON, BLKIN, BLKOUT, JOYIN, WRTLDR) |
 | `machines/trs80/machine.inc` | the TRS-80s whose ROM is Level II: the Model I with Level II, the Model III and the Model 4 (not the 4P, whose boot ROM loads it from a disk), but not in `cpm`, whose Model 4 system pages the ROM out | the keyboard's matrix, the video RAM and the screen's size, and Level II's documented calls: the keyboard scan, display, printer, line input, key wait and delay |
+| `machines/ibmpc/machine.inc` | `ibmpc` | `machines/ibmpc/bios.inc`: the BIOS's services, their functions, its data by address from 0, the CGA, and the ports of the interrupts, the timer, the keyboard and the speaker |
+| `machines/tandy1000/machine.inc` | `tandy1000`, `tandy1000sx` | the same, and the modes with 16 colors, the sound chip and the video array |
 
 Each `machine.inc` and `environment.inc` is assembled once a build however many sources include it (`<rc.inc>`
 may include them too), and each header asserts the define of the targets it is for, so a header included for another
@@ -158,14 +161,17 @@ an error.
 ```
 
 - **`load`** is where the program loads, in free RAM: the launch's own load address at a machine's default RAM, so a
-  bare build loads where a `source` launch would.
+  bare build loads where a `source` launch would. On the 8088 it is an offset in the map's `segment`.
 - **`free`** and **`reserved`** account for every address from `$0100` once. Each reserved area says why, as a phrase
   that follows "overlaps". One a program may write, as it writes the stack, the screen, colour RAM and the I/O chips,
   is marked `"writable": true`; the build still keeps the program's sections out of it. An area that mixes them with the
   system's workspace stays kept, as SOS's low pages and the CP/M BIOS areas that hold a screen do.
 - **`zeroPage`** gives the bytes a program may use, at least one; the rest of the zero page is the machine's. Runs
-  that touch count as one. A map for a CPU with no zero page, the Z80's, the TMS 9900's and the 6809's (whose direct
+  that touch count as one. A map for a CPU with no zero page, the Z80's, the TMS 9900's, the 8088's and the 6809's (whose direct
   page is wherever DP puts it), leaves it out, and its `free` and `reserved` account for every address from `$0000`, so a section in the first page is checked as any other is.
+- **`segment`**, on the 8088 alone, is the segment the program runs in: the other addresses are offsets in it, and its
+  64K holds the code, the data and the stack. All of it must be RAM that the target has, below the 16K that the Tandy
+  1000's screen starts with. Its two modes of 32K need the 16K below that too, which nothing checks.
 
 **The build.** With no `linkerConfiguration`, a target links by one made from its map, which `retrocore build` and a
 `project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the map's
@@ -186,8 +192,8 @@ The program does not fit: from $0300 its sections take 10658 bytes (CODE 4247, R
 ```
 
 **A target's `memoryMap`** changes its map: its `free` areas leave the reserved areas they overlap (a game that draws
-on hi-res page 1 frees it this way), its `reserved` areas leave free RAM, and its `load` and `zeroPage` replace the
-map's. A map whose `high` gives an address places a program as high as it fits ending at or below it: the build links
+on hi-res page 1 frees it this way), its `reserved` areas leave free RAM, and its `load`, `segment` and `zeroPage`
+replace the map's. A map whose `high` gives an address places a program as high as it fits ending at or below it: the build links
 it at `load` to take its size, sections from `STARTUP` to `BSS`, then links it again on the page boundary that far
 below. A program too large for that, or that grows linked there, stays at `load`. A target's `memoryMap` gives its own
 `high`, turns it off with `high` false, or gives `load` without `high`, a fixed address; a map's `high` that the
@@ -207,13 +213,14 @@ The zero page is not watched, as a program sets the system's parameters there (t
 and text window, say), which the maps leave the system's. Writes from 16 bytes below the stack pointer to 8 above it
 count as the stack's, wherever the stack is (on the 6502, and on the 65C816 in emulation mode, only in page 1). On the
 Apple IIgs it watches the writes into bank `$00` that the program's code in that bank makes. The TMS 9900 has no stack,
-so all of a TI-99/4A program's writes count, its workspace registers' too, which are in memory. A `cpm` program on the
-Apple II runs on the SoftCard's Z80, which the guard does not watch. The launch option `memoryGuard` is `warn` (the
+so all of a TI-99/4A program's writes count, its workspace registers' too, which are in memory. The guard does
+not watch an 8088's program, nor a `cpm` program on the Apple II, which runs on the SoftCard's Z80. The launch option `memoryGuard` is `warn` (the
 default), `stop`, which also stops once the instruction ends, or `off`. A target's `memoryMap` that frees an area lets
 the program write it; a `reserved` area it adds may say `"writable": true`.
 
 The bare maps, from the ROM sources and the emulator (a test checks names from each `<machine.inc>` against them), the
-Apple IIgs's from Apple's *Firmware Reference* and the emulator, and the TI-99/4A's from TI's *Editor/Assembler* manual:
+Apple IIgs's from Apple's *Firmware Reference* and the emulator, the TI-99/4A's from TI's *Editor/Assembler* manual,
+and the 8088 machines' from IBM's *Technical Reference* and the emulator:
 
 | Map | Loads at | Free RAM | Zero page |
 | --- | --- | --- | --- |
@@ -225,6 +232,8 @@ Apple IIgs's from Apple's *Firmware Reference* and the emulator, and the TI-99/4
 | `ti99-32k` | `$A000` | the same, and `$2000-$3FFF` and `$A000-$FFFB` | none |
 | `pet-4k` to `-32k` | `$0800` | `$0400` to the top of RAM | `$00-$8C`, BASIC's, while it isn't running |
 | `bbc-32k` (model B), `bbc-16k` (model A) | `$2000` | from PAGE (`$1900` with the DFS, `$0E00`) to MODE 7's screen | `$70-$8F` |
+| `ibmpc` | `$0100` in segment `$1000` | `$0100-$FDFF` of the segment | none |
+| `tandy1000`, `tandy1000-128k` | `$0100` in segment `$1000`; `$0800` at 128K | the same | none |
 
 With the memory expansion, a TI-99/4A launch loads a program's bytes only at `$A000` and up: its other free RAM, at
 `$2000` and in the scratchpad, is for uninitialized data (`BSS`) and for code or data the program copies there, and a

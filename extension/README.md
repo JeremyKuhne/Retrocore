@@ -2402,7 +2402,7 @@ Images can be changed, unless Retrocore only reads their format or file system:
   the files' menus.
 - **Move Earlier on the Tape** and **Move Later on the Tape** put a tape's files in another order.
 - **New Disk Image...**, in the view's `...` menu, makes an empty disk or tape, formatted or not, of the size you say where the
-  system has several, and with the system of another disk to start from where that can be copied.
+  system has several, with the partitions you say on a hard disk, and with the system of another disk to start from where that can be copied.
 
 On macOS these keys are Command's, with Return to rename, Command+Backspace to delete and Shift+Command+Z to redo.
 
@@ -2421,6 +2421,10 @@ four are in each volume's menu:
   with no file system that Retrocore reads. **List Sectors** says which there are.
 - **Convert to Another Format...** saves the disk as a new image, and says of each format what it would lose.
 - **Format...** empties the disk for the system you choose. Undo Last Change brings the files back.
+- **Partitions...**, of a hard disk, lists its [partitions](../docs/DiskImages.md#a-hard-disks-partitions) and free space.
+  Choose free space to add a partition, or a partition to resize, move, format, delete or rename it, change its type,
+  start the machine from it, or copy its volume out to an image or in from one. The list also changes the disk's size,
+  puts the Macintosh's driver on it and repairs its table. Of a blank disk it asks what machine the table is for.
 
 No change reaches the image's file until you **Save Image**, the button on its row, which says *not saved* until then.
 **Undo Last Change** (Ctrl+Z in the view) takes changes back one at a time, also after a save, and **Redo Change** (Ctrl+Y)

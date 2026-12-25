@@ -594,6 +594,8 @@ Apple partition map, 40,960 blocks, 20 MB
 The disk has no driver, and a Macintosh shows no volume of a disk without one.
 ```
 
+The [window](#the-media-window)'s and [VS Code](../extension/README.md#disk-images)'s **Partitions…** make the same changes.
+
 `media partitions <image>` lists them where they are on the disk, with the free space between, and `--json` gives the
 same to a program. It reads two tables: Apple's partition map, of a Macintosh's SCSI disk and an Apple II's, and that of
 an Atari ST's hard disk, with its extended partitions. Each edit ends with the list as it now is, as a partition's

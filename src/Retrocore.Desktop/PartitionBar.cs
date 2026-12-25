@@ -110,23 +110,6 @@ internal sealed class PartitionBar : Control
     }
 
     /// <summary>
-    ///  Gets what a partition is called: its volume's name, or its own, or its type; after its drive's letter.
-    /// </summary>
-    /// <param name="partition">The partition.</param>
-    /// <returns>The name.</returns>
-    internal static string NameOf(Partition partition)
-    {
-        string name = partition.Volume is { Name.Length: > 0 } volume ? volume.Name : partition.Name;
-        return (partition.Drive, name) switch
-        {
-            (null, "") => partition.Type,
-            (null, _) => name,
-            ({ } drive, "") => $"{drive}:",
-            ({ } drive, _) => $"{drive}: {name}"
-        };
-    }
-
-    /// <summary>
     ///  Gets where the selected one's end is.
     /// </summary>
     /// <returns>The place, from the bar's left, or null when none is selected.</returns>
@@ -151,7 +134,7 @@ internal sealed class PartitionBar : Control
             Pen pen = new(isSelected ? Selection : Line, thickness: isSelected ? 2 : 1, partition is null ? DashStyle.Dash : null);
             context.DrawRectangle(pen, place);
             if (place.Width < LeastTextWidth) { continue; }
-            string name = partition is null ? "Free" : NameOf(partition);
+            string name = partition is null ? "Free" : PartitionTables.NameOf(partition);
             Write(name, partition is null ? Dim : Text, FontWeight.SemiBold, 13, (place.Height / 2) - 18);
             int length = isSelected && _dragged is { } drag ? drag.Length : blocks.Length;
             Write(PartitionSize.Text(length), Dim, FontWeight.Normal, 11.5, (place.Height / 2) + 1);

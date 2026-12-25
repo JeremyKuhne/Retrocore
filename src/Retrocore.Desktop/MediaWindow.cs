@@ -1169,7 +1169,7 @@ internal sealed partial class MediaWindow : Window
         }
 
         string? partitions = null;
-        if (kind.Id is "mac-hd" or "atarist-hd")
+        if (PartitionTables.HasPartitions(kind))
         {
             partitions = await InputBox.Show(
                 _overlay,
@@ -1997,7 +1997,7 @@ internal sealed partial class MediaWindow : Window
         if (disk is not null && disk.Volume is not ITapeVolume && (disk.Volume is not null || !disk.Image.IsRecording))
         {
             List<TreeAction> actions = [new(Icon: null, "Show the Disk's Sectors", ShowSectors), new(Icon: null, "Format Disk…", () => _ = FormatDisk())];
-            if (TakesPartitions(disk.Image))
+            if (PartitionTables.Takes(disk.Image.Bytes, disk.Image.Extension, disk.Image.Readings))
             {
                 actions.Add(new(Icon: null, "Partitions…", () => _ = ShowPartitions()));
             }

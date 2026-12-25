@@ -54,7 +54,7 @@ public sealed class AtMachine
                 Printer = Mda.Printer;
                 break;
             default:
-                Cga = new(roms.Characters.Span);
+                Cga = new(roms.Characters.Span, options.CgaVersion);
                 Video = Cga;
                 display = Cga;
                 break;

@@ -3135,6 +3135,19 @@
                 "default": "cga",
                 "description": "IBM PC and PC AT: its display adapter."
               },
+              "cgaVersion": {
+                "type": "string",
+                "enum": [
+                  "old",
+                  "new"
+                ],
+                "enumDescriptions": [
+                  "The one of IBM's 1983 manual: its six composite hues are equally bright, and in black and white only the intensity tells colors apart.",
+                  "The one of IBM's 1984 manual: red, green and blue each add a brightness of their own."
+                ],
+                "default": "old",
+                "description": "IBM PC and PC AT with displayAdapter cga: the adapter's version, which the screens composite and tv show."
+              },
               "processorMegahertz": {
                 "type": "integer",
                 "enum": [

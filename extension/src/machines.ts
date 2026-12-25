@@ -1147,6 +1147,16 @@ const pcAdapter: MachineChoice = {
     default: "cga"
 };
 
+const pcCgaVersion: MachineChoice = {
+    option: "cgaVersion",
+    label: "CGA's version",
+    values: [
+        { label: "Old", detail: "Its six composite hues are equally bright", value: "old" },
+        { label: "New", detail: "A composite monitor shows each color with a brightness of its own", value: "new" }
+    ],
+    default: "old"
+};
+
 const pcEgaMonitor: MachineChoice = {
     option: "monitor",
     label: "EGA's monitor",
@@ -2908,7 +2918,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSound]
+        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, which the SDK can't build.
     {
@@ -2921,7 +2931,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSound]
     },
     // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
     {

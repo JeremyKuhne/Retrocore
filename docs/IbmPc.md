@@ -26,6 +26,7 @@ The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `
 | --- | --- |
 | `ramKilobytes` | 16, 32, 48, or 64 to 640 (the default) in steps of 32 |
 | `displayAdapter` | `cga` (the default), `ega` or `mda` |
+| `cgaVersion` | The CGA's: `old` (the default) or `new`, which only the screens `composite` and `tv` tell apart ([composite color](#composite-color)) |
 | `monitor` | The EGA's: `enhanced` (the default), IBM's 5154; `color`, the 5153; or `monochrome`, the 5151 |
 | `egaKilobytes` | The EGA's memory: 64, 128 or 256 (the default). With 64, 640×350 has 4 colors |
 | `screen` | With a CGA, `color` is an RGB monitor, `composite` a composite one and `tv` a television. Every display can be `white`, `green` or `amber` |
@@ -175,8 +176,13 @@ called a first version without all of the above 2% off, passes: "4.77 MHz 8088: 
 The CGA drives an RGB monitor and a composite one at once, and `Cga.Monitor` chooses which is shown. On the composite
 output each color is a phase of the color subcarrier, so fine patterns of dots turn into other colors, which many games
 draw with. `CgaMonitor.Television` shows all of them, and `CgaMonitor.Composite` only those that go on for three cycles
-of the subcarrier, outside the text modes. `CgaComposite` works both out from the adapter's gates and resistors, for the
-first version of the adapter.
+of the subcarrier, outside the text modes. `CgaComposite` works both out from the adapter's gates and resistors.
+
+IBM changed those resistors. On the old version, in the manual of April 1983, the six hues are equally bright, and in
+black and white only the intensity tells colors apart. The new one, in the manual of April 1984, adds red, green and blue
+to the output too, so that each color has its own brightness and its own gray. A solid color's hue is the same on
+both. That of a pattern of white dots is 19 to 25° apart, because red, green and blue get there before the signal, which
+goes through two more gates.
 
 With 80 columns the BIOS's horizontal sync ends before the adapter's burst would start, so the picture has no color. 8088
 MPH's calibration screen is for this: it makes the sync longer or colors the border until the monitor finds a burst.

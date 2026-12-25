@@ -241,7 +241,7 @@ test("saved media for drives a machine lacks, as Level I lacks disks, is left ou
 
 test("a changed display adapter or drives of an IBM PC start its saved machine afresh", () => {
     const pc = { machine: "ibmpc" };
-    for (const change of [{ displayAdapter: "ega" }, { egaKilobytes: 64 }, { model: "5170" }, { processorMegahertz: 8 }, { extendedKilobytes: 512 }, { floppyDrives: "360" }]) {
+    for (const change of [{ displayAdapter: "ega" }, { cgaVersion: "new" }, { egaKilobytes: 64 }, { model: "5170" }, { processorMegahertz: 8 }, { extendedKilobytes: 512 }, { floppyDrives: "360" }]) {
         assert.notEqual(fingerprint({ ...pc, ...change }), fingerprint(pc), JSON.stringify(change));
     }
 });

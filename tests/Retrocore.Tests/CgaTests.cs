@@ -322,9 +322,9 @@ public partial class CgaTests
         }
     }
 
-    private static Cga Create(byte[] crtc, byte mode, byte[]? characters = null)
+    private static Cga Create(byte[] crtc, byte mode, byte[]? characters = null, CgaVersion version = CgaVersion.Old)
     {
-        Cga video = new(characters ?? new byte[PcRoms.CharacterSize]);
+        Cga video = new(characters ?? new byte[PcRoms.CharacterSize], version);
         for (int register = 0; register < crtc.Length; register++) { SetRegister(video, register, crtc[register]); }
         video.WritePort(0x3D8, mode);
         video.Crtc.Reset();

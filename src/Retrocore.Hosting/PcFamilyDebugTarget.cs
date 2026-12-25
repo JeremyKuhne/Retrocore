@@ -214,9 +214,12 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         _ => new(
             "video",
             "Video",
-            "Color/Graphics Monitor Adapter",
+            _cga is { Version: CgaVersion.New }
+                ? "Color/Graphics Monitor Adapter, the new version"
+                : "Color/Graphics Monitor Adapter",
             "Text, 320×200 with 4 colors and 640×200 with 2. The screen menu's composite monitor and television show "
-                + "its composite output. The launch's displayAdapter option: cga, ega or mda.")
+                + "its composite output. The launch's displayAdapter option, cga, ega or mda, and cgaVersion, old or "
+                + "new.")
     };
 
     /// <summary>

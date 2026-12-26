@@ -103,7 +103,7 @@ export interface Device {
     /** What can be done with its media; keys, that a tape deck has PLAY, STOP and REWIND to press on its tape. */
     operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send" | "folder" | "nextPage")[];
     /** A floppy drive's disks; null for another device, or a drive that doesn't say. */
-    floppySize?: "inch35" | "inch525" | "inch8" | null;
+    floppySize?: "inch35" | "inch525" | "inch8" | "inch3" | null;
     tracks: number;
     sides: number;
     media: Media | null;
@@ -204,7 +204,7 @@ export function form(device: Device): Form {
     if (device.kind === "serialPort") return "serial";
     if (device.kind === "cartridge") return "cartridge";
     if (device.floppySize === "inch8") return "floppy8";
-    if (device.floppySize === "inch35") return "floppy35";
+    if (device.floppySize === "inch35" || device.floppySize === "inch3") return "floppy35";
     if (device.floppySize === "inch525") return "floppy525";
     return device.formats.includes("2mg") || device.formats.includes("hdv") ? "floppy35" : "floppy525";
 }

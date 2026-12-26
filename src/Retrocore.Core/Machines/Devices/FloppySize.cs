@@ -27,5 +27,10 @@ public enum FloppySize : byte
     /// <summary>
     ///  An 8-inch disk.
     /// </summary>
-    Inch8
+    Inch8,
+
+    /// <summary>
+    ///  A 3-inch disk, in a hard case.
+    /// </summary>
+    Inch3
 }

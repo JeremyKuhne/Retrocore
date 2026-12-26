@@ -103,6 +103,21 @@ public static class StxFormat
     private const byte NormalMark = 0xFB;
     private const byte DeletedMark = 0xF8;
 
+    private const string LongSectorLoss = "What a µPD765 reads of sectors longer than the track";
+
+    // What comes after a snapshot's tracks when it has more than an STX, and the parts of each record there.
+    private static ReadOnlySpan<byte> SnapshotMark => "MORE"u8;
+    private const byte LongRecord = 0;
+    private const byte SectorRecord = 1;
+    private const int SnapshotLengthOffset = 9;
+    private const int SnapshotRecordHeaderSize = SnapshotLengthOffset + 4;
+
+    // The flags of a whole sector's record.
+    private const byte DoubleDensityFlag = 1;
+    private const byte CrcErrorFlag = 2;
+    private const byte IdCrcErrorFlag = 4;
+    private const byte HasDataFlag = 8;
+
     // The times of Speedlock's sector, by its quarters.
     private static ReadOnlySpan<byte> SpeedlockTimes => [127, 133, 121, 127];
 
@@ -137,6 +152,146 @@ public static class StxFormat
         FloppyDisk disk = new() { IsWriteProtected = writeProtected };
         foreach (Range record in Records(image).Values) { ReadTrack(disk, image[record]); }
         return disk;
+    }
+
+    /// <summary>
+    ///  Reads a disk's snapshot, as <see cref="WriteSnapshot"/> writes it.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    /// <param name="writeProtected">Whether the disk is write-protected.</param>
+    /// <returns>The disk.</returns>
+    /// <exception cref="InvalidDataException">The snapshot isn't one, or is damaged.</exception>
+    public static FloppyDisk ReadSnapshot(ReadOnlySpan<byte> snapshot, bool writeProtected)
+    {
+        FloppyDisk disk = Read(snapshot, writeProtected);
+        foreach (Range record in SnapshotRecords(snapshot).Select(record => record.Record))
+        {
+            ReadRecord(disk, snapshot[record]);
+        }
+
+        return disk;
+    }
+
+    /// <summary>
+    ///  Finds what a snapshot has after its STX image, as <see cref="WriteSnapshot"/> writes it.
+    /// </summary>
+    /// <param name="snapshot">The snapshot, which starts as an STX does.</param>
+    /// <returns>Where each record is, with its cylinder and side.</returns>
+    /// <exception cref="InvalidDataException">The snapshot is damaged.</exception>
+    public static IReadOnlyList<(int Cylinder, int Side, Range Record)> SnapshotRecords(ReadOnlySpan<byte> snapshot)
+    {
+        List<(int, int, Range)> records = [];
+        int position = Records(snapshot).Values.Select(record => record.End.Value).DefaultIfEmpty(HeaderSize).Max();
+        if (!snapshot[position..].StartsWith(SnapshotMark)) { return records; }
+
+        position += SnapshotMark.Length;
+        while (position < snapshot.Length)
+        {
+            ReadOnlySpan<byte> rest = snapshot[position..];
+            if (rest.Length < SnapshotRecordHeaderSize) { throw Damaged("its records after the tracks end too soon"); }
+            uint length = BinaryPrimitives.ReadUInt32LittleEndian(rest[SnapshotLengthOffset..]);
+            if (length > rest.Length - SnapshotRecordHeaderSize) { throw Damaged("its last record is cut short"); }
+
+            int end = position + SnapshotRecordHeaderSize + (int)length;
+            records.Add((rest[1], rest[2], position..end));
+            position = end;
+        }
+
+        return records;
+    }
+
+    private static void ReadRecord(FloppyDisk disk, ReadOnlySpan<byte> record)
+    {
+        byte[] data = [.. record[SnapshotRecordHeaderSize..]];
+        int cylinder = record[1];
+        int side = record[2];
+        ReadOnlySpan<byte> fields = record[3..];
+        if (record[0] == LongRecord)
+        {
+            IReadOnlyList<FloppySector> sectors = disk.Track(cylinder, side);
+            int index = Word(fields, 0);
+            if (index >= sectors.Count) { throw Damaged("a long sector isn't in it"); }
+            sectors[index].RestoreLongData(data, crcError: fields[2] != 0);
+            return;
+        }
+
+        try
+        {
+            byte flags = fields[5];
+            disk.Add(
+                cylinder,
+                side,
+                new(fields[0], fields[1], fields[2], data, (flags & DoubleDensityFlag) != 0, fields[4])
+                {
+                    SizeCode = fields[3],
+                    CrcError = (flags & CrcErrorFlag) != 0,
+                    IdCrcError = (flags & IdCrcErrorFlag) != 0,
+                    HasData = (flags & HasDataFlag) != 0
+                });
+        }
+        catch (ArgumentException exception)
+        {
+            throw new InvalidDataException("The snapshot is damaged: a sector in it can't be one.", exception);
+        }
+    }
+
+    /// <summary>
+    ///  Writes a disk's snapshot: its STX image, and after it what no STX has, the sectors'
+    ///  <see cref="FloppySector.LongData"/>, and the sectors of single density or more than 1024 bytes that a machine
+    ///  other than an Atari ST can format on a disk.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Each record is a header and its data. The header is the record's kind, the cylinder and the side; then of long
+    ///   data the sector's place on the track (a word) and whether its CRC fails, or of a whole sector its ID's four
+    ///   bytes, its data mark and its flags; and last the length of the data (four bytes).
+    ///  </para>
+    /// </remarks>
+    /// <param name="disk">The disk.</param>
+    /// <returns>The snapshot.</returns>
+    internal static byte[] WriteSnapshot(FloppyDisk disk)
+    {
+        List<byte> records = [];
+        foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in disk.Tracks())
+        {
+            if (cylinder >= MaximumCylinders) { continue; }
+
+            int index = 0;
+            foreach (FloppySector sector in sectors)
+            {
+                if (!IsWritable(sector))
+                {
+                    int flags = (sector.DoubleDensity ? DoubleDensityFlag : 0)
+                        | (sector.CrcError ? CrcErrorFlag : 0)
+                        | (sector.IdCrcError ? IdCrcErrorFlag : 0)
+                        | (sector.HasData ? HasDataFlag : 0);
+
+                    records.AddRange([SectorRecord, (byte)cylinder, (byte)side]);
+                    records.AddRange([sector.Track, sector.Side, sector.Sector, sector.SizeCode]);
+                    records.AddRange([sector.DataAddressMark, (byte)flags]);
+                    AddData(sector.Data);
+                    continue;
+                }
+
+                if (!sector.LongData.IsEmpty)
+                {
+                    records.AddRange([LongRecord, (byte)cylinder, (byte)side, (byte)index, (byte)(index >> 8)]);
+                    records.AddRange([(byte)(sector.LongCrcError ? 1 : 0), 0, 0, 0]);
+                    AddData(sector.LongData.Span);
+                }
+
+                index++;
+            }
+        }
+
+        byte[] image = Write(disk);
+        return records.Count == 0 ? image : [.. image, .. SnapshotMark, .. records];
+
+        void AddData(ReadOnlySpan<byte> data)
+        {
+            records.AddRange([.. Bytes(data.Length), .. Bytes(data.Length >> 16)]);
+            records.AddRange(data);
+        }
     }
 
     /// <summary>
@@ -308,6 +463,7 @@ public static class StxFormat
             || sector.IdCrcError
             || sector.ReadTime is not null
             || !sector.RandomBits.IsEmpty
+            || !sector.LongData.IsEmpty
             || !sector.BlockTimes.IsEmpty);
 
     /// <summary>
@@ -336,6 +492,7 @@ public static class StxFormat
                     losses.Add("The data of sectors whose IDs don't read", cylinder);
                 }
 
+                if (!sector.LongData.IsEmpty) { losses.Add(LongSectorLoss, cylinder); }
                 if (sector.Data.Length > 1024) { losses.Add("Sectors of more than 1024 bytes", cylinder); }
                 if (sector.DataAddressMark is not (NormalMark or DeletedMark))
                 {
@@ -373,13 +530,12 @@ public static class StxFormat
         return bytes;
     }
 
+    // Whether an STX can hold a sector.
+    private static bool IsWritable(FloppySector sector) => sector.DoubleDensity && sector.Data.Length <= 1024;
+
     private static byte[] WriteTrack(FloppyDisk disk, int cylinder, int side)
     {
-        List<FloppySector> sectors =
-        [
-            .. disk.Track(cylinder, side).Where(sector => sector.DoubleDensity && sector.Data.Length <= 1024)
-        ];
-
+        List<FloppySector> sectors = [.. disk.Track(cylinder, side).Where(IsWritable)];
         ReadOnlySpan<byte> trackImage = disk.TrackImage(cylinder, side);
         bool plain = trackImage.IsEmpty && sectors.Select((sector, index) => IsPlain(sector, cylinder, side, index)).All(fits => fits);
         List<byte> masks = [];
@@ -480,6 +636,7 @@ public static class StxFormat
                     losses.Add("The time that sectors take to read", cylinder);
                 }
 
+                if (!sector.LongData.IsEmpty) { losses.Add(LongSectorLoss, cylinder); }
                 FloppySector copy = new(
                     sector.Track,
                     sector.Side,

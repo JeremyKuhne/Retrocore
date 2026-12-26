@@ -12,7 +12,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a ZX Spectrum, 16K, 48K, 128 or +2: its Z80, memory, screen, cassette, cartridge and joysticks.
+///  Debugs a ZX Spectrum, 16K, 48K, 128, +2, +2A or +3: its Z80, memory, screen, cassette, cartridge, disks, printer and
+///  joysticks.
 /// </summary>
 internal sealed partial class SpectrumDebugTarget
     : MachineDebugTarget<Z80Stepper<SpectrumDebugTarget.Core>>, IControllerTarget
@@ -97,8 +98,9 @@ internal sealed partial class SpectrumDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The ULA holds the Z80's clock for up to six of every eight T-states as it draws, and a held T-state is a step
-    ///   too. A block instruction in the RAM they share takes up to 64 steps, and more with a prefix before it.
+    ///   The ULA holds the Z80's clock for up to six of every eight T-states as it draws, a gate array for seven, and a
+    ///   held T-state is a step too. A block instruction in the RAM they share takes up to 64 steps, and more with a
+    ///   prefix before it.
     ///  </para>
     /// </remarks>
     public override int InstructionSteps => 256;
@@ -190,7 +192,8 @@ internal sealed partial class SpectrumDebugTarget
     /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>
     ///  <para>
-    ///   A program goes in RAM after the screen; one for the ROM's place belongs in a cartridge.
+    ///   A program goes in RAM after the screen; one for the ROM's place belongs in a cartridge, which a +2A
+    ///   or +3 doesn't take.
     ///  </para>
     /// </remarks>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
@@ -200,8 +203,8 @@ internal sealed partial class SpectrumDebugTarget
         if (address < RamStart || end > MemoryEnd)
         {
             throw new ArgumentException(
-                $"A program goes in RAM, ${RamStart:X4}-${MemoryEnd - 1:X4}; it is at ${address:X4}-${end - 1:X4}. "
-                    + "Launch a cartridge's image with the cartridge option.");
+                $"A program goes in RAM, ${RamStart:X4}-${MemoryEnd - 1:X4}; it is at ${address:X4}-${end - 1:X4}."
+                    + (_machine.Bus.TakesCartridges ? " Launch a cartridge's image with the cartridge option." : ""));
         }
 
         for (int index = 0; index < bytes.Length; index++)
@@ -336,6 +339,8 @@ internal sealed partial class SpectrumDebugTarget
         SpectrumModel.Spectrum16K => "ZX Spectrum 16K",
         SpectrumModel.Spectrum128 => "ZX Spectrum 128",
         SpectrumModel.Plus2 => "ZX Spectrum +2",
+        SpectrumModel.Plus2A => "ZX Spectrum +2A",
+        SpectrumModel.Plus3 => "ZX Spectrum +3",
         _ => "ZX Spectrum 48K"
     };
 

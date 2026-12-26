@@ -22,6 +22,8 @@ public class SpectrumOracleTests
     [DataRow(SpectrumModel.Spectrum48K)]
     [DataRow(SpectrumModel.Spectrum128)]
     [DataRow(SpectrumModel.Plus2)]
+    [DataRow(SpectrumModel.Plus2A)]
+    [DataRow(SpectrumModel.Plus3)]
     public void RomMatchesMame(SpectrumModel model)
     {
         SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);
@@ -39,6 +41,11 @@ public class SpectrumOracleTests
     ///  Every instruction takes as long as MAME's wherever in the picture it comes, in the RAM that the ULA shares and
     ///  with ports of every kind, and reads what MAME's reads from a port that nothing answers.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The +3's run has no ports: MAME makes its Z80 wait for them, where the FAQ says that it doesn't.
+    ///  </para>
+    /// </remarks>
     /// <param name="model">The model.</param>
     /// <param name="interruptPage">The I register, out of the shared RAM and in it.</param>
     [TestMethod]
@@ -46,19 +53,24 @@ public class SpectrumOracleTests
     [DataRow(SpectrumModel.Spectrum48K, (byte)0x40)]
     [DataRow(SpectrumModel.Spectrum128, (byte)0x3F)]
     [DataRow(SpectrumModel.Spectrum128, (byte)0x40)]
+    [DataRow(SpectrumModel.Plus3, (byte)0x3F)]
+    [DataRow(SpectrumModel.Plus3, (byte)0x40)]
     public void InstructionsMatchMame(SpectrumModel model, byte interruptPage)
     {
         SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);
         ColecoMameTraces.SkipWithoutMame();
-        byte[] snapshot = SpectrumInstructionProgram.CreateSnapshot(interruptPage);
-        if (model == SpectrumModel.Spectrum128) { snapshot = SpectrumInstructionProgram.To128(snapshot, bank: 0x10); }
+        byte[] snapshot = SpectrumInstructionProgram.CreateSnapshot(interruptPage, ports: model != SpectrumModel.Plus3);
+        if (model >= SpectrumModel.Spectrum128) { snapshot = SpectrumInstructionProgram.To128(snapshot, bank: 0x10); }
         List<ColecoTraceRow> expected = SpectrumMameTraces.Trace(
             1.2,
             SpectrumMameTraces.MameSystem(model),
             ("instructions.sna", snapshot));
 
         SpectrumMachine machine = SpectrumMameTraces.MameStart(roms, snapshot);
-        List<ColecoTraceRow> actual = SpectrumMameTraces.Trace(machine, expected.Count);
+        List<ColecoTraceRow> actual = model == SpectrumModel.Plus3
+            ? SpectrumMameTraces.TraceAsMame(machine, expected)
+            : SpectrumMameTraces.Trace(machine, expected.Count);
+
         ColecoMameTraces.ShouldMatch(
             [.. expected.Select(SpectrumInstructionProgram.WithoutSlotClocks)],
             [.. actual.Select(SpectrumInstructionProgram.WithoutSlotClocks)]);
@@ -67,11 +79,18 @@ public class SpectrumOracleTests
     /// <summary>
     ///  The ROM's first screen, its copyright message or a 128's menu, is MAME's.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   MAME's +3 finds no drive B, so its menu's last line is another and isn't compared; <see cref="SpectrumPlus3Tests"/>
+    ///   checks this one's line.
+    ///  </para>
+    /// </remarks>
     /// <param name="model">The model.</param>
     [TestMethod]
     [DataRow(SpectrumModel.Spectrum48K)]
     [DataRow(SpectrumModel.Spectrum128)]
     [DataRow(SpectrumModel.Plus2)]
+    [DataRow(SpectrumModel.Plus2A)]
     public void FirstScreenMatchesMame(SpectrumModel model)
     {
         SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);
@@ -95,12 +114,13 @@ public class SpectrumOracleTests
     [TestMethod]
     [DataRow(SpectrumModel.Spectrum48K)]
     [DataRow(SpectrumModel.Spectrum128)]
+    [DataRow(SpectrumModel.Plus3)]
     public void ChangingPictureMatchesMame(SpectrumModel model)
     {
         SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);
         ColecoMameTraces.SkipWithoutMame();
         byte[] snapshot = SpectrumInstructionProgram.CreatePictureSnapshot();
-        if (model == SpectrumModel.Spectrum128) { snapshot = SpectrumInstructionProgram.To128(snapshot, bank: 0x10); }
+        if (model >= SpectrumModel.Spectrum128) { snapshot = SpectrumInstructionProgram.To128(snapshot, bank: 0x10); }
         string system = SpectrumMameTraces.MameSystem(model);
         PngImage picture = SpectrumMameTraces.Screen(1, system, ("picture.sna", snapshot));
         ShouldShow(SpectrumMameTraces.MameStart(roms, snapshot), picture, frames: 40, border: model == SpectrumModel.Spectrum48K);

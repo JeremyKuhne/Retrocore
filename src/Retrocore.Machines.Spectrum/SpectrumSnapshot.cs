@@ -8,16 +8,16 @@ using Retrocore.Cpu.Z80;
 namespace Retrocore.Machines.Spectrum;
 
 /// <summary>
-///  A Spectrum's state from a <c>.sna</c> or <c>.z80</c> file: its registers, RAM and border, and a 128's bank register
-///  and, from a <c>.z80</c> file, sound chip.
+///  A Spectrum's state from a <c>.sna</c> or <c>.z80</c> file: its registers, RAM and border, a 128's bank register and,
+///  from a <c>.z80</c> file, its sound chip and a +2A's or +3's second bank register.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   A <c>.sna</c> file is 27 bytes of registers and the RAM from <c>$4000</c>. A 48K machine's has the program counter
 ///   on the stack; a 128's has after the RAM the program counter, the bank register, a byte for a disk interface and
-///   then, in order, the pages that weren't in the Z80's space (<i>SNA format</i>, Sinclair Wiki). A <c>.z80</c> file has 30 bytes of registers and then, in version 1, the RAM,
-///   or in versions 2 and 3 more of the machine's state and the RAM in 16K blocks, most of it with runs shortened
-///   (<i>Z80 File Format</i>, comp.sys.sinclair FAQ).
+///   then, in order, the pages that weren't in the Z80's space (<i>SNA format</i>, Sinclair Wiki). A <c>.z80</c> file
+///   has 30 bytes of registers and then, in version 1, the RAM, or in versions 2 and 3 more of the machine's state and
+///   the RAM in 16K blocks, most of it with runs shortened (<i>Z80 File Format</i>, comp.sys.sinclair FAQ).
 ///  </para>
 /// </remarks>
 public sealed class SpectrumSnapshot
@@ -76,6 +76,11 @@ public sealed class SpectrumSnapshot
     public byte? BankRegister { get; private init; }
 
     /// <summary>
+    ///  Gets a +2A's or +3's second bank register, or null for another machine.
+    /// </summary>
+    public byte? SecondBankRegister { get; private init; }
+
+    /// <summary>
     ///  Gets the sound chip's 16 registers, or nothing when the file hasn't them.
     /// </summary>
     public ReadOnlyMemory<byte> ChipRegisters { get; private init; }
@@ -91,7 +96,7 @@ public sealed class SpectrumSnapshot
     /// <param name="file">The file.</param>
     /// <returns>The snapshot.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The file is damaged, or of another machine than a 16K, 48K or 128K one.
+    ///  The file is damaged, or of another machine than Sinclair's and Amstrad's.
     /// </exception>
     public static SpectrumSnapshot Read(ReadOnlySpan<byte> file) => file.Length switch
     {
@@ -102,19 +107,23 @@ public sealed class SpectrumSnapshot
     };
 
     /// <summary>
-    ///  Gets whether a file is a snapshot of a 128.
+    ///  Gets the first model that a snapshot runs on as it is.
     /// </summary>
     /// <param name="file">The file.</param>
-    /// <returns>Whether it is; not when it can't be read.</returns>
-    public static bool IsOf128(ReadOnlySpan<byte> file)
+    /// <returns>
+    ///  The +3 for a +2A or +3 one, the 128, or the 48K for any other, one that can't be read included.
+    /// </returns>
+    public static SpectrumModel ModelOf(ReadOnlySpan<byte> file)
     {
         try
         {
-            return Read(file).BankRegister is not null;
+            SpectrumSnapshot snapshot = Read(file);
+            if (snapshot.SecondBankRegister is not null) { return SpectrumModel.Plus3; }
+            return snapshot.BankRegister is null ? SpectrumModel.Spectrum48K : SpectrumModel.Spectrum128;
         }
         catch (InvalidDataException)
         {
-            return false;
+            return SpectrumModel.Spectrum48K;
         }
     }
 
@@ -242,12 +251,13 @@ public sealed class SpectrumSnapshot
         }
 
         // Version 2's machine 3 is the 128; version 3's is a 48K machine with a disk interface. 12 is another
-        // program's number for the +2.
+        // program's number for the +2, 13 for the +2A, and 7 and 8 for the +3.
         byte hardware = file[34];
-        bool is128 = hardware is 4 or 12 || (extra == 23 ? hardware == 3 : hardware is 5 or 6);
+        bool isPlus3 = hardware is 7 or 8 or 13;
+        bool is128 = isPlus3 || hardware is 4 or 12 || (extra == 23 ? hardware == 3 : hardware is 5 or 6);
         if (!is128 && hardware is not (0 or 1) && (hardware != 3 || extra == 23))
         {
-            throw new InvalidDataException("The snapshot is of another machine than a 16K, 48K or 128K Spectrum.");
+            throw new InvalidDataException("The snapshot is of another machine than Sinclair's and Amstrad's Spectrums.");
         }
 
         registers.PC = Word(file, 32);
@@ -292,7 +302,8 @@ public sealed class SpectrumSnapshot
             offset += 3 + length;
         }
 
-        // The flag means a 16K machine in a 48K file. In a 128 file it means a +2, which reads the same.
+        // The flag means a 16K machine in a 48K file. In a 128 or +3 file it means a +2 or +2A,
+        // which reads the same.
         bool is16K = !is128 && (file[37] & 0x80) != 0;
         ReadOnlySpan<int> needed = is16K ? [5] : is128 ? [0, 1, 2, 3, 4, 5, 6, 7] : [5, 2, 0];
         foreach (int number in needed)
@@ -306,6 +317,7 @@ public sealed class SpectrumSnapshot
             Border = border,
             FrameCycle = cycle,
             BankRegister = is128 ? file[35] : null,
+            SecondBankRegister = isPlus3 ? (extra >= 55 ? file[86] : SpectrumBus.BasicSecondBank) : null,
             ChipRegisters = is128 ? file.Slice(39, 16).ToArray() : default,
             ChipAddress = file[38]
         };

@@ -1233,6 +1233,12 @@ internal static class MachineCatalog
         new("spectrumplus2", "ZX Spectrum +2",
             "Amstrad's grey one: the 128 with two joystick ports",
             Options(("machine", "spectrum"), ("model", "plus2")), [s_plus2Joystick, s_spectrum128Sound]),
+        new("spectrumplus2a", "ZX Spectrum +2A",
+            "Amstrad's black one: +3 BASIC, more ways to page the RAM and a printer port",
+            Options(("machine", "spectrum"), ("model", "plus2a")), [s_plus2Joystick, .. s_printing, s_spectrum128Sound]),
+        new("spectrumplus3", "ZX Spectrum +3",
+            "The +2A with +3DOS and 3-inch disk drives",
+            Options(("machine", "spectrum"), ("model", "plus3")), [s_plus2Joystick, .. s_printing, s_spectrum128Sound]),
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")),
@@ -1261,6 +1267,7 @@ internal static class MachineCatalog
     private static readonly string[] s_pcDisks = ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
     private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
+    private static readonly string[] s_spectrumDisks = ["ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_spectrumTapes = ["tzx", "tap", "wav"];
     private static readonly string[] s_spectrumCartridges = ["rom", "bin"];
     private static readonly string[] s_spectrumSnapshots = ["z80", "sna"];
@@ -1372,6 +1379,8 @@ internal static class MachineCatalog
         ["spectrum16"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrum128"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrumplus2"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
+        ["spectrumplus2a"] = new([], s_spectrumTapes, [], s_spectrumSnapshots),
+        ["spectrumplus3"] = new(s_spectrumDisks, s_spectrumTapes, [], s_spectrumSnapshots),
         ["ibmpc"] = new(s_pcDisks, ["wav"], [], []),
         ["ibmpcat"] = new(s_pcDisks, [], [], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),
@@ -1526,6 +1535,7 @@ internal static class MachineCatalog
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",
+                "spectrum" => "Puts it in drive A, and starts it with the menu's Loader",
                 "apple2gs" => "Boots it from the first drive of its size, or a hard disk from a controller in slot 7",
                 _ => "Boots it from the first drive",
             };

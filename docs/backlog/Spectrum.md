@@ -1,6 +1,6 @@
 # Backlog: the ZX Spectrum computers
 
-Status: **started, 2026-12-25.** Jeremy asked for the Spectrum machines. The 16K, 48K, 128 and +2 run, in
+Status: **started, 2026-12-25.** Jeremy asked for the Spectrum machines. The 16K, 48K, 128, +2, +2A and +3 run, in
 [`Retrocore.Machines.Spectrum`](../../src/Retrocore.Machines.Spectrum), and [their guide](../Spectrum.md) says how to use them. The
 [decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
 
@@ -61,6 +61,28 @@ From the *Spectrum 128 Service Manual*, by its section numbers, and the *comp.sy
 - The AY-3-8912 answers ports with A15 at 1 and A1 at 0: `$FFFD` chooses and reads a register, `$BFFD` writes it. The
   loudspeaker's pin and the chip are mixed through 68K and 39K resistors (table 5.2).
 
+## The +2A and +3
+
+From the *+3 Service Manual* and its schematics, the +3's own manual, and the FAQ's reference.
+
+- Amstrad's gate array takes the ULA's place. The clock, the lines and the frame are the 128's. Pages 4 to 7 are its own,
+  and the RAM's waits start at T-state 14365, of 1, 0, 7, 6, 5, 4, 3 and 2 T-states by the place in each eight. Only
+  memory cycles wait, not ports or internal T-states. A port that nothing answers reads `$FF`.
+- `$7FFD` needs A15 at 0, A14 at 1 and A1 at 0. A second register, at a port with A15 to A13 and A1 at 0 and A12 at 1,
+  `$1FFD`, has the ROM number's high bit, and a bit that puts four pages of RAM in all of the Z80's space, in one of four ways.
+  The first register's lock keeps those three bits too, but not the drives' motors or the printer's strobe.
+- The ROMs are the editor, the rest of +3 BASIC, +3DOS and 48K BASIC.
+- `$0FFD` is the printer's data written and its BUSY line read. The printer takes a character as its strobe, bit 4 of
+  `$1FFD`, goes high again: +3 BASIC writes the second of two characters while it is low.
+- The +3's uPD765 is at `$2FFD` and `$3FFD`. Its terminal count is grounded and its interrupt goes nowhere, so the ROM
+  polls it and each transfer ends by itself. US0 chooses the drive and US1 goes nowhere. The pin that is write protection or
+  two sides has only the first, so the ROM sees two sides on a disk that is protected, and in an
+  empty drive, which says it is: that is how the ROM finds drive B.
+- Many copy-protected disks have tracks of one 8K sector, longer than the track. `FloppySector.LongData` has what the
+  controller reads of one, past the track's start again.
+- Read ID on a track with nothing on it ends with Missing Address Mark alone. The ROM formats a new disk only then, while
+  the uPD765's data sheet can be read as saying that No Data comes with it, as MAME has it.
+
 ## Checked against MAME
 
 `SpectrumOracleTests` runs MAME's `spectrum` next to this machine. They take the same instructions at the same
@@ -76,6 +98,15 @@ machine follows the documents. The tests allow for the first two, and leave the 
 - MAME ends a write to the bank register up to 6 T-states sooner while the picture is drawn.
 - MAME's border changes about a T-state away from this machine's.
 
+The +2A and +3 match `specpl2a` and `specpls3` in the same way, in their ROMs' first three seconds, the instructions and the
+changing picture, but for three more things in which this machine follows the documents:
+
+- MAME makes the Z80 wait for ports as a 48K's does. The FAQ says that they don't, so the program for these two leaves ports
+  out.
+- MAME has no wait that starts after the picture's 128 T-states of a line, where the FAQ's pattern has one of a T-state.
+- MAME's drives with no disk say that they have two sides but not that they are protected, so its ROM finds no drive B. This
+  machine has one.
+
 ## Tapes, snapshots and joysticks
 
 - `SpectrumTape` is a `.tzx` tape's blocks, or a `.tap`'s as the same standard blocks. `SpectrumTapeSignal` plays them
@@ -85,7 +116,7 @@ machine follows the documents. The tests allow for the first two, and leave the 
 - `SpectrumTapeListener` turns what the ROM's SAVE writes back into blocks. Other ways of writing are not kept.
 - Of 27 programs tried from MAME's `spectrum_cass` list, 25 load on the 48K and reach their menu or first screen.
   *Castlevania* loads on the 128, which it needs, and *Shadow of the Unicorn* needs the Mikro-Plus, which isn't modelled. All 18 of its cartridges start.
-- `SpectrumSnapshot` reads `.sna` files, and versions 1 to 3 of `.z80` files, of a 16K, 48K, 128 or +2.
+- `SpectrumSnapshot` reads `.sna` files of a 48K, 128 or +2, and versions 1 to 3 of `.z80` files, of all the models.
 - A Kempston interface answers ports with A5 to A7 at 0. Sinclair and cursor interfaces press number keys.
 
 ## Phases
@@ -94,7 +125,8 @@ machine follows the documents. The tests allow for the first two, and leave the 
 2. **Tapes and snapshots.** Done: see [the guide](../Spectrum.md#tapes).
 3. **Launch and debug** in VS Code and the Desktop. Done.
 4. **The 128 and +2**: RAM and ROM banks at port `$7FFD`, the AY-3-8912, and their timing. Done.
-5. **The +2A and +3**: port `$1FFD`, the four ROMs, the printer port, and the +3's disk drive with the uPD765 (`Upd765`).
+5. **The +2A and +3**: port `$1FFD`, the four ROMs, the printer port, and the +3's disk drives with the uPD765 (`Upd765`). Done,
+   but for reading and writing `.dsk` images.
 6. **The ROM as source**, and Spectrum BASIC's language and debugging.
 
 The Interface 1 and its Microdrives are not planned: Amstrad's permission for the ROMs doesn't cover its ROM.

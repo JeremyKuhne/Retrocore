@@ -781,8 +781,8 @@ WOZ for Apple's, G64 for Commodore's or ATX for an Atari's.
 
 An `.hfe` image holds each track as the bits that the drive's head reads, marks and gaps included. It is the format of
 the HxC floppy emulators, and a Gotek with FlashFloppy takes it too. These machines read and save it: the TRS-80s, Color
-Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A, MSX, IBM PC, Tandy 1000s and Atari STs. HFE images of Commodore and
-Amiga disks, which are recorded otherwise, show no sectors.
+Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A, MSX, ZX Spectrum +3, IBM PC, Tandy 1000s and Atari STs. HFE
+images of Commodore and Amiga disks, which are recorded otherwise, show no sectors.
 
 - All three versions of the format read. Versions 2 and 3 can have weak bits, which here read the same each time.
 - A changed disk saves to its image with only the changed sectors' bits written. The rest stays, the special codes of
@@ -813,7 +813,7 @@ saved to a new image of its blocks, never to the CHD.
 
 An `.ipf` image is the Software Preservation Society's copy of a disk with its copy protection: what was written on each
 track, rather than what a drive reads. Retrocore reads one of a disk that a PC or an Atari ST formats or could read, and
-an [Atari ST's drive](AtariST.md) takes it. It is only read: `convert` writes it as an STX, which keeps the protection,
+an [Atari ST's drive](AtariST.md) and a [Spectrum +3's](Spectrum.md#disks) take it. It is only read: `convert` writes it as an STX, which keeps the protection,
 or as the formats that hold its sectors alone.
 
 - Most Amiga disks have no sectors of this kind. Such an image is refused, with the computers that it says it is for.

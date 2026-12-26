@@ -60,6 +60,9 @@ public sealed partial class Upd765
 
     private uint _noise = SectorNoise.Seed;
 
+    // Whether what passes is the sector's data at the length that all of its size code's bits give.
+    private bool _isLong;
+
     // The bytes from the first of an ID field to the first of its data: the ID and its CRC, gap 2, the sync and the mark.
     private int IdToData => IsMfm ? 4 + CrcBytes + 22 + 12 + 4 : 4 + CrcBytes + 11 + 6 + 1;
 
@@ -179,7 +182,9 @@ public sealed partial class Upd765
         double? before = _position;
         if (Turn() && ++_indexPulses == 2)
         {
-            Fail(_markSeen ? NoData : _operation == Operation.ReadId ? (byte)(NoData | MissingAddressMark) : MissingAddressMark);
+            // The data sheet has Read ID set No Data too "if no data is found", which is taken to be for IDs that can't be
+            // read: the Spectrum +3's ROM formats a blank disk, as its manual says, only when this is all it is told.
+            Fail(_markSeen ? NoData : MissingAddressMark);
             return;
         }
 
@@ -272,7 +277,8 @@ public sealed partial class Upd765
         // Past the end of a field shorter than the ID says come its CRC and the gap, for which the gap's bytes stand.
         _buffer = new byte[Length];
         _buffer.AsSpan().Fill(IsMfm ? (byte)0x4E : (byte)0xFF);
-        ReadOnlySpan<byte> data = SectorNoise.Read(sector, ref _noise);
+        _isLong = !sector.LongData.IsEmpty && _buffer.Length == sector.LongData.Length;
+        ReadOnlySpan<byte> data = _isLong ? sector.LongData.Span : SectorNoise.Read(sector, ref _noise);
         data[..Math.Min(data.Length, _buffer.Length)].CopyTo(_buffer);
         _moved = MovedLength;
         if (IsScan)
@@ -452,7 +458,11 @@ public sealed partial class Upd765
         }
 
         // Noise has no CRC, and neither has a part of a field.
-        if (sector.CrcError || sector.WeakOffset is not null || _buffer.Length != sector.Data.Length)
+        bool isBad = _isLong
+            ? sector.LongCrcError
+            : sector.CrcError || sector.WeakOffset is not null || _buffer.Length != sector.Data.Length;
+
+        if (isBad)
         {
             _status2 |= DataErrorInData;
             if (_operation != Operation.ReadTrack)

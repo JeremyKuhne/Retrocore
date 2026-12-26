@@ -64,6 +64,9 @@ public static class IpfFormat
     private static readonly string[] s_platforms =
         ["", "Amiga", "Atari ST", "PC", "Amstrad CPC", "Spectrum", "SAM Coupé", "Archimedes", "Commodore 64", "Atari 8-bit"];
 
+    // The Spectrum's number in that list.
+    private const uint SpectrumPlatform = 5;
+
     /// <summary>
     ///  Gets whether an image starts as an IPF does.
     /// </summary>
@@ -185,6 +188,25 @@ public static class IpfFormat
         byte[] bytes = record.ToArray();
         bytes.AsSpan(CrcOffset, sizeof(uint)).Clear();
         if (ChdImage.Crc32(bytes) != Field(record, CrcOffset)) { throw Damaged("a record's checksum doesn't match"); }
+    }
+
+    /// <summary>
+    ///  Gets whether an image is an IPF that says its disk is for the Spectrum, which is the +3.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsForSpectrum(ReadOnlySpan<byte> image)
+    {
+        // The information record is the first after the header.
+        if (!IsIpf(image) || image.Length < HeaderSize + PlatformsOffset + (PlatformCount * 4)) { return false; }
+        ReadOnlySpan<byte> record = image[HeaderSize..];
+        if (!record.StartsWith("INFO"u8)) { return false; }
+        for (int index = 0; index < PlatformCount; index++)
+        {
+            if (Field(record, PlatformsOffset + (index * 4)) == SpectrumPlatform) { return true; }
+        }
+
+        return false;
     }
 
     private static string Platforms(ReadOnlySpan<byte> record)

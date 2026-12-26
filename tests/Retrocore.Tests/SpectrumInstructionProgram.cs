@@ -41,8 +41,9 @@ internal static class SpectrumInstructionProgram
     /// <param name="interruptPage">
     ///  The Z80's I register, which is on the address bus's upper half while it refreshes the RAM.
     /// </param>
+    /// <param name="ports">Whether to use ports besides the one write of the ULA's before each instruction.</param>
     /// <returns>The file: 27 bytes of registers, then the 48K of RAM.</returns>
-    public static byte[] CreateSnapshot(byte interruptPage)
+    public static byte[] CreateSnapshot(byte interruptPage, bool ports = true)
     {
         byte[] file = new byte[27 + 0xC000];
         Span<byte> ram = file.AsSpan(27);
@@ -52,7 +53,7 @@ internal static class SpectrumInstructionProgram
         }
 
         Program(interruptPage).CopyTo(ram[(Entry - 0x4000)..]);
-        CreateTable().CopyTo(ram[(Table - 0x4000)..]);
+        CreateTable(ports).CopyTo(ram[(Table - 0x4000)..]);
         BinaryPrimitives.WriteUInt16LittleEndian(ram[(Stack - 0x4000)..], Wait);
 
         // Where the first frame starts is MAME's own affair, so let it pass, out of the shared RAM.
@@ -195,14 +196,14 @@ internal static class SpectrumInstructionProgram
         return [.. code];
     }
 
-    private static byte[] CreateTable()
+    private static byte[] CreateTable(bool ports)
     {
         List<byte> table = [];
-        AddUnprefixed(table);
+        AddUnprefixed(table, ports);
         for (int opcode = 0; opcode < 0x100; opcode++) { Add(table, Counter, 0xCB, (byte)opcode); }
-        AddExtended(table);
-        AddUnprefixed(table, 0xDD);
-        AddUnprefixed(table, 0xFD);
+        AddExtended(table, ports);
+        AddUnprefixed(table, ports, 0xDD);
+        AddUnprefixed(table, ports, 0xFD);
         for (int opcode = 0; opcode < 0x100; opcode++) { Add(table, Counter, 0xDD, 0xCB, 3, (byte)opcode); }
 
         // BC of 0 ends it.
@@ -210,7 +211,7 @@ internal static class SpectrumInstructionProgram
         return [.. table];
     }
 
-    private static void AddUnprefixed(List<byte> table, params byte[] prefix)
+    private static void AddUnprefixed(List<byte> table, bool ports, params byte[] prefix)
     {
         for (int value = 0; value < 0x100; value++)
         {
@@ -229,7 +230,7 @@ internal static class SpectrumInstructionProgram
                     break;
 
                 case 0xD3 or 0xDB:
-                    foreach (ushort port in s_ports) { Add(table, port, [.. prefix, opcode, Low(port)]); }
+                    foreach (ushort port in ports ? s_ports : []) { Add(table, port, [.. prefix, opcode, Low(port)]); }
                     break;
 
                 case 0x01 or 0x11 or 0x21 or 0x31 or 0x22 or 0x2A or 0x32 or 0x3A:
@@ -272,7 +273,7 @@ internal static class SpectrumInstructionProgram
         _ => false
     };
 
-    private static void AddExtended(List<byte> table)
+    private static void AddExtended(List<byte> table, bool ports)
     {
         for (int value = 0x40; value < 0x80; value++)
         {
@@ -280,7 +281,7 @@ internal static class SpectrumInstructionProgram
             switch (opcode & 7)
             {
                 case 0 or 1:
-                    foreach (ushort port in s_ports) { Add(table, port, 0xED, opcode); }
+                    foreach (ushort port in ports ? s_ports : []) { Add(table, port, 0xED, opcode); }
                     break;
 
                 case 3:
@@ -299,6 +300,7 @@ internal static class SpectrumInstructionProgram
             Add(table, 4, 0xED, opcode);
         }
 
+        if (!ports) { return; }
         foreach (byte opcode in (ReadOnlySpan<byte>)[0xA2, 0xA3, 0xAA, 0xAB, 0xB2, 0xB3, 0xBA, 0xBB])
         {
             foreach (ushort port in (ReadOnlySpan<ushort>)[0x42FE, 0x42FF, 0x02FE, 0x02FF])

@@ -13,9 +13,9 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   The board selects the drive and runs the motors from a register of its own, and leaves the controller's unit
-///   select outputs unconnected; READY is tied active, unless <see cref="IsReadyWired"/>. So every unit the
-///   controller names is the drive the board has selected, and with no disk turning a command waits for an index
-///   pulse until the board resets the controller.
+///   select outputs unconnected, unless <see cref="UnitSelectMask"/> says which are; READY is tied active, unless
+///   <see cref="IsReadyWired"/>. So without those two, every unit the controller names is the drive the board has
+///   selected, and with no disk turning a command waits for an index pulse until the board resets the controller.
 ///  </para>
 ///  <para>
 ///   A sector passes the head at the place its image gives, or else at its place among the track's sectors, spread
@@ -57,7 +57,7 @@ public sealed partial class Upd765FloppyDrives : IFloppyController, IUpd765Board
     public bool MotorOn => _drives.Any(drive => drive.Motor);
 
     /// <inheritdoc/>
-    public int SelectedDrive => _selected;
+    public int SelectedDrive => UnitSelectMask == 0 ? _selected : DriveOf(Controller.Unit);
 
     /// <inheritdoc/>
     public int Side => Controller.Head;
@@ -111,7 +111,7 @@ public sealed partial class Upd765FloppyDrives : IFloppyController, IUpd765Board
     public int Cylinder(int drive) => _drives[drive].Cylinder;
 
     /// <inheritdoc/>
-    public DeviceActivity Activity(int drive) => drive == _selected ? Controller.Activity : DeviceActivity.Idle;
+    public DeviceActivity Activity(int drive) => drive == SelectedDrive ? Controller.Activity : DeviceActivity.Idle;
 
     /// <summary>
     ///  Gets or sets whether the controller's READY is the selected drive's own line, which is active while a disk turns
@@ -119,10 +119,30 @@ public sealed partial class Upd765FloppyDrives : IFloppyController, IUpd765Board
     /// </summary>
     public bool IsReadyWired { get; set; }
 
-    /// <inheritdoc/>
-    bool IUpd765Board.IsReady(int unit) =>
-        !IsReadyWired || (_selected >= 0 && _drives[_selected].Position is not null);
+    /// <summary>
+    ///  Gets or sets the controller's unit select outputs that select the drives, 1 for US0 alone and 3 for both, or 0
+    ///  when the board does with <see cref="Select"/>.
+    /// </summary>
+    public int UnitSelectMask { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the controller's input for two sides and write protection has only the drive's write
+    ///  protection on it, so that a protected disk's drive reads as one with two sides, and another as one with one.
+    /// </summary>
+    public bool IsTwoSideProtection { get; set; }
 
     /// <inheritdoc/>
-    IUpd765Drive? IUpd765Board.Drive(int unit) => _selected >= 0 ? _drives[_selected] : null;
+    bool IUpd765Board.IsReady(int unit) =>
+        !IsReadyWired || (DriveOf(unit) is >= 0 and int drive && _drives[drive].Position is not null);
+
+    /// <inheritdoc/>
+    IUpd765Drive? IUpd765Board.Drive(int unit) => DriveOf(unit) is >= 0 and int drive ? _drives[drive] : null;
+
+    // The drive that answers while the controller selects a unit, or -1.
+    private int DriveOf(int unit)
+    {
+        if (UnitSelectMask == 0) { return _selected; }
+        int drive = unit & UnitSelectMask;
+        return drive < _drives.Length ? drive : -1;
+    }
 }

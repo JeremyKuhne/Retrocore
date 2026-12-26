@@ -185,9 +185,15 @@ internal static class StartFile
                 return Commodore(extension, image);
             case "tap" when image.AsSpan().StartsWith(s_spectrumHeader):
                 return "spectrum";
-            case "sna" or "z80" when SpectrumSnapshot.IsOf128(image):
-                return "spectrum128";
-            case "tzx" or "sna" or "z80":
+            case "sna" or "z80":
+                return SpectrumSnapshot.ModelOf(image) switch
+                {
+                    SpectrumModel.Plus3 => "spectrumplus3",
+                    SpectrumModel.Spectrum128 => "spectrum128",
+                    _ => "spectrum"
+                };
+
+            case "tzx":
                 return "spectrum";
             case "tap" when TapeVolume(image) is { } tape:
                 // MBL loads only a tape in MITS's loaders' format, not BASIC's CSAVE.
@@ -236,6 +242,8 @@ internal static class StartFile
                 return "coco2";
             case "dgn" or "vdk":
                 return "dragon64";
+            case "ipf" when IpfFormat.IsForSpectrum(image):
+                return "spectrumplus3";
             case "st" or "msa" or "stx" or "ipf" or "app" or "tos" or "ttp":
                 return "atarist";
             case "col":

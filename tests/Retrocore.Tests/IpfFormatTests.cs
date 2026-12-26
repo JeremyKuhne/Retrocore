@@ -4,6 +4,8 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using Retrocore.Hosting;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 
@@ -128,6 +130,87 @@ public class IpfFormatTests
         IpfTestTrack track = new(0, 0, [block, Sector(0, 0, 2)]) { Start = total - 3000 };
         FloppySector sector = IpfFormat.Read(Ipf(track)).Track(0, 0).Single(sector => sector.Sector == 1);
         sector.RandomBits.ToArray()[65..].Should().OnlyContain(bits => bits == 0xFF);
+    }
+
+    /// <summary>
+    ///  A sector whose ID says 8K, longer than the track, has what a WD1772 reads, by the size code's low two bits, and what a
+    ///  µPD765 does, which goes on over the track's start.
+    /// </summary>
+    [TestMethod]
+    public void ASectorLongerThanTheTrackReadsPastItsStart()
+    {
+        byte[] id = Field(0xFE, 0, 0, 0xC1, 6);
+        byte[] data = [.. Enumerable.Range(0, 5000).Select(index => (byte)(index * 7))];
+        IpfTestBlock block = Sector(0, 0, 1) with
+        {
+            Elements = [(1, Syncs), (2, id), (3, [.. Enumerable.Repeat((byte)0x4E, 22)]), (1, Syncs), (2, [0xFB, .. data])]
+        };
+
+        FloppyDisk disk = IpfFormat.Read(Ipf(new IpfTestTrack(0, 0, [block])));
+        FloppySector sector = disk.Track(0, 0).Should().ContainSingle().Subject;
+        sector.SizeCode.Should().Be(6);
+        sector.Data.ToArray().Should().Equal(data[..512]);
+        byte[] whole = sector.LongData.ToArray();
+        whole.Length.Should().Be(8192);
+        whole[..5000].Should().Equal(data);
+        whole.AsSpan(5000).IndexOf(id).Should().BeGreaterThan(0, "the track comes around");
+        sector.LongCrcError.Should().BeTrue();
+
+        MediumSnapshot snapshot = disk.Snapshot();
+        StxFormat.IsStx(snapshot.Image.Span).Should().BeTrue();
+        FloppyDisk kept = FloppyDisk.FromSnapshot(snapshot) ?? throw new InvalidOperationException("It isn't a floppy disk's.");
+        FloppySector keptSector = kept.Track(0, 0).Should().ContainSingle().Subject;
+        keptSector.LongData.ToArray().Should().Equal(whole);
+        keptSector.LongCrcError.Should().BeTrue();
+        StxFormat.Encode(disk).Losses.Should().ContainSingle(loss => loss.Contains("longer than the track"));
+        StxFormat.Plain(disk).Losses.Should().ContainSingle(loss => loss.Contains("longer than the track"));
+        snapshot = snapshot with { Image = snapshot.Image[..^1] };
+        FluentActions.Invoking(() => FloppyDisk.FromSnapshot(snapshot)).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  A track that a µPD765 formats on a protected disk, in single density or with sectors that no STX holds, stays in
+    ///  the disk's snapshot.
+    /// </summary>
+    /// <param name="doubleDensity">Whether it formats in double density.</param>
+    /// <param name="length">The sectors' length.</param>
+    [TestMethod]
+    [DataRow(false, 256)]
+    [DataRow(true, 2048)]
+    public void AReformattedTrackStaysInTheSnapshot(bool doubleDensity, int length)
+    {
+        FloppyDisk disk = IpfFormat.Read(Ipf(new IpfTestTrack(0, 0, [Sector(0, 0, 1)])));
+        byte[] data = [.. Enumerable.Range(0, length).Select(index => (byte)(index * 3))];
+        disk.Format(
+            1,
+            0,
+            [
+                new(9, 8, 7, data, doubleDensity, dataAddressMark: 0xF8) { SizeCode = 5, CrcError = true },
+                new(1, 0, 2, new byte[length], doubleDensity)
+            ]);
+
+        MediumSnapshot snapshot = disk.Snapshot();
+        StxFormat.IsStx(snapshot.Image.Span).Should().BeTrue();
+        FloppyDisk kept = FloppyDisk.FromSnapshot(snapshot) ?? throw new InvalidOperationException("It isn't a floppy disk's.");
+        kept.Track(0, 0).Should().ContainSingle();
+        kept.Track(1, 0).Select(Fields).Should().Equal(disk.Track(1, 0).Select(Fields));
+        kept.Track(1, 0)[0].Data.ToArray().Should().Equal(data);
+
+        // Two versions of the disk differ by what a program writes there.
+        disk.Write(disk.Track(1, 0)[1], data, dataAddressMark: 0xFB);
+        HistoryDifferences
+            .Compare(snapshot.Kind, snapshot.Image.Span, disk.Snapshot().Image.Span)
+            .Changed.Should().Equal("1 side 0");
+
+        static (byte, byte, byte, byte, byte, bool, bool, int) Fields(FloppySector sector) => (
+            sector.Track,
+            sector.Side,
+            sector.Sector,
+            sector.SizeCode,
+            sector.DataAddressMark,
+            sector.DoubleDensity,
+            sector.CrcError,
+            sector.Data.Length);
     }
 
     /// <summary>
@@ -435,9 +518,10 @@ public class IpfFormatTests
     /// <summary>
     ///  Makes the image of an Atari ST disk of nine sectors on one track.
     /// </summary>
+    /// <param name="platform">Whose disk the image says it is, the Atari ST's unless given.</param>
     /// <returns>The image.</returns>
-    internal static byte[] Disk() =>
-        Ipf(new IpfTestTrack(0, 0, [.. Enumerable.Range(1, 9).Select(number => Sector(0, 0, number))]));
+    internal static byte[] Disk(uint platform = 2) =>
+        Ipf(encoder: 2, platform, new IpfTestTrack(0, 0, [.. Enumerable.Range(1, 9).Select(number => Sector(0, 0, number))]));
 
     private static byte[] Ipf(params IpfTestTrack[] tracks) => Ipf(2, 2, tracks);
 

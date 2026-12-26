@@ -186,6 +186,8 @@ internal sealed record CatalogMachine(
         Of("spectrum16", "spectrum", "spectrum", ProjectCpu.Z80, 0x6000, model: "16k", ram: 16, screen: (32, 24)),
         Of("spectrum128", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, model: "128k", ram: 128, screen: (32, 24)),
         Of("spectrumplus2", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, model: "plus2", ram: 128, screen: (32, 24)),
+        Of("spectrumplus2a", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, model: "plus2a", ram: 128, screen: (32, 24)),
+        Of("spectrumplus3", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, model: "plus3", ram: 128, screen: (32, 24)),
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         // No project names the 80286 yet, so none targets this one.
         Of("ibmpcat", "ibmpc", "ibmpc", cpu: null, 0x1_0000, model: "5170", ram: 640, screen: (80, 25)),

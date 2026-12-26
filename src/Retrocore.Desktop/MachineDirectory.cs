@@ -96,6 +96,8 @@ internal static class MachineDirectory
             One("spectrum16", "ZX Spectrum 16K", "Z80, 16 KB", "sinclair\nzx\nspeccy"),
             One("spectrum128", "ZX Spectrum 128", "Z80, 128 KB", "sinclair\nzx\nspeccy\n128k\ntoastrack"),
             One("spectrumplus2", "ZX Spectrum +2", "Z80, 128 KB", "sinclair\namstrad\nzx\nspeccy\nplus 2"),
+            One("spectrumplus2a", "ZX Spectrum +2A", "Z80, 128 KB", "sinclair\namstrad\nzx\nspeccy\nplus 2a"),
+            One("spectrumplus3", "ZX Spectrum +3", "Z80, 128 KB and disk drives", "sinclair\namstrad\nzx\nspeccy\nplus 3"),
             One("kaypro2", "Kaypro II", "Z80, 64 KB, running CP/M", "kaypro 2"),
             One("kaypro4", "Kaypro 4", "Z80, 64 KB, running CP/M", "kaypro iv"),
             One("altair", "MITS Altair 8800", "8080, 64 KB", ""),

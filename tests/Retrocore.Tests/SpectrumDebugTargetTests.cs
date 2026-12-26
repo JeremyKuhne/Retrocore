@@ -4,6 +4,7 @@
 
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Spectrum;
 using System.Text.Json.Nodes;
@@ -62,7 +63,7 @@ public sealed class SpectrumDebugTargetTests
             }
 
             Action model = () => Launch(folder, ("model", "ql"));
-            model.Should().Throw<ArgumentException>().WithMessage("model must be 48k, 16k, 128k or plus2, not ql.");
+            model.Should().Throw<ArgumentException>().WithMessage("model must be 48k, 16k, 128k, plus2, plus2a or plus3, not ql.");
             Action joystick = () => Launch(folder, ("joystickInterface", "atari"));
             joystick.Should().Throw<ArgumentException>().WithMessage("joystickInterface must be * not atari.");
 
@@ -168,11 +169,88 @@ public sealed class SpectrumDebugTargetTests
             }
 
             Action small = () => Launch(folder, ("executable", snapshot));
-            small.Should().Throw<ArgumentException>().WithMessage("*launch it with model 128k or plus2.");
+            small.Should().Throw<ArgumentException>().WithMessage("*launch it with model 128k or a later one.");
         }
         finally
         {
             Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A +2A and a +3 have four ROMs and a printer port, and the +3 its drives; neither takes a cartridge, and their
+    ///  snapshot is no other model's.
+    /// </summary>
+    [TestMethod]
+    public void ThePlus2AAndPlus3Launch()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using (SpectrumDebugTarget target = Launch(folder, ("model", "plus2a"), ("printer", "mx80")))
+            {
+                target.Hardware().Select(row => row.Id).Should().Equal(
+                    "model", "rom", "memory", "cassette", "snapshot", "video", "sound", "joysticks", "printer");
+
+                target.Hardware()[0].Name.Should().Be("ZX Spectrum +2A");
+                Hardware(target, "rom").Should().Be("+3 BASIC, +3DOS and 48 BASIC (64K)");
+                Hardware(target, "joysticks").Should().StartWith("Sinclair");
+                Hardware(target, "printer").Should().Contain("MX-80");
+                SpectrumBus bus = target.Machine.Bus;
+                for (int rom = 0; rom < 4; rom++)
+                {
+                    bus.Out(0x7FFD, (byte)((rom & 1) << 4));
+                    bus.Out(0x1FFD, (byte)((rom & 2) << 1));
+                    target.Peek(3).Should().Be((byte)rom, "each half of a chip is a ROM");
+                    Hardware(target, "memory").Should().Contain($"ROM {rom}, the screen in page 5");
+                }
+
+                bus.Out(0x1FFD, 0x07);
+                Hardware(target, "memory").Should().Be("128 KB of RAM; pages 4, 7, 6, 3 from $0000, the screen in page 5");
+            }
+
+            string disk = Path.Join(folder, "game.ipf");
+            File.WriteAllBytes(disk, IpfFormatTests.Disk(platform: 5));
+            StartFile.Best(disk)?.Machine.Id.Should().Be("spectrumplus3");
+            using (SpectrumDebugTarget target = Launch(folder, ("model", "plus3"), ("disks", new JsonArray(null, disk))))
+            {
+                target.Hardware()[0].Name.Should().Be("ZX Spectrum +3");
+                Hardware(target, "disks").Should().Be("A: empty, B: game.ipf");
+                FloppyDrive drive = target.Machine.Bus.Drives[0];
+                target.DeviceAction(drive, "insert", new() { ["path"] = disk });
+                drive.Media?.Format.Should().Be("IPF");
+                target.DeviceAction(drive, "writeProtect", new() { ["writeProtected"] = true });
+                (drive.Media?.WriteProtected).Should().BeTrue();
+                target.DeviceAction(drive, "eject", []);
+                Hardware(target, "disks").Should().StartWith("A: empty");
+            }
+
+            string game = Path.Join(folder, "game.rom");
+            File.WriteAllBytes(game, new byte[0x4000]);
+            Refused("*don't work on a Spectrum +2A or +3.", ("model", "plus3"), ("cartridge", game));
+            Refused("*set model to plus3.", ("model", "plus2a"), ("disks", new JsonArray(disk)));
+            Refused("*has 2 drives.", ("model", "plus3"), ("disks", new JsonArray(disk, disk, disk)));
+            Refused("*cannot be loaded: *", ("model", "plus3"), ("disks", new JsonArray(game)));
+            Refused("*set model to plus2a or plus3.", ("model", "plus2"), ("printer", "mx80"));
+
+            string snapshot = Path.Join(folder, "game.z80");
+            File.WriteAllBytes(snapshot, SpectrumPlus3Tests.SnapshotFile(hardware: 7, extra: 55, second: 0x04));
+            StartFile.Best(snapshot)?.Machine.Id.Should().Be("spectrumplus3");
+            Refused("*launch it with model plus2a or plus3.", ("model", "128k"), ("executable", snapshot));
+            using (SpectrumDebugTarget target = Launch(folder, ("model", "plus2a"), ("executable", snapshot)))
+            {
+                target.Machine.Bus.SecondBankRegister.Should().Be(0x04);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        void Refused(string message, params (string Option, JsonNode Value)[] options)
+        {
+            Action launch = () => Launch(folder, options);
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
         }
     }
 
@@ -187,6 +265,9 @@ public sealed class SpectrumDebugTargetTests
     [DataRow(SpectrumModel.Spectrum128, true)]
     [DataRow(SpectrumModel.Plus2, false)]
     [DataRow(SpectrumModel.Plus2, true)]
+    [DataRow(SpectrumModel.Plus2A, false)]
+    [DataRow(SpectrumModel.Plus3, false)]
+    [DataRow(SpectrumModel.Plus3, true)]
     public void AProgramLeavesThe128sMenu(SpectrumModel model, bool interrupted)
     {
         using SpectrumDebugTarget target = new(new(model, SpectrumMameTraces.LoadRomsOrSkip(model)));
@@ -204,11 +285,12 @@ public sealed class SpectrumDebugTargetTests
 
         target.Machine.Reset();
         target.Boot(3);
-        (target.ReadTextSurface("visibleText")?.Rows[8]).Should().Contain("Tape Loader");
+        (target.ReadTextSurface("visibleText")?.Rows).Should().Contain(row => row.Contains("Loader"));
         SpectrumMachine machine = target.Machine;
-        while (interrupted && machine.Bus.AreaAt(0) != SpectrumMemoryArea.Rom1) { target.StepCycle(); }
+        SpectrumMemoryArea basic = model >= SpectrumModel.Plus2A ? SpectrumMemoryArea.Rom3 : SpectrumMemoryArea.Rom1;
+        while (interrupted && machine.Bus.AreaAt(0) != basic) { target.StepCycle(); }
         target.LeaveMenu();
-        machine.Bus.AreaAt(0).Should().Be(SpectrumMemoryArea.Rom1);
+        machine.Bus.AreaAt(0).Should().Be(basic);
         machine.Bus.AreaAt(0xC000).Should().Be(SpectrumMemoryArea.Ram);
         machine.Processor.Registers.SP.Should().Be(0xFF58);
         machine.Processor.Registers.Iff1.Should().BeTrue();
@@ -217,6 +299,7 @@ public sealed class SpectrumDebugTargetTests
         target.Load(0x8000, [0x3E, 0x02, 0xCD, 0x01, 0x16, 0x3E, 0x41, 0xD7, 0x18, 0xFE]);
         target.ProgramCounter = 0x8000;
         machine.Run(1_000_000);
+        machine.Bus.AreaAt(0).Should().Be(basic);
         target.ProgramCounter.Should().BeInRange(0x8008, 0x800A, "the program ends in JR $");
         (target.ReadTextSurface("visibleText")?.Rows).Should().Contain(row => row.Trim() == "A", "it prints after the menu");
     }
@@ -355,6 +438,7 @@ public sealed class SpectrumDebugTargetTests
     /// <summary>
     ///  The Desktop types <c>LOAD ""</c> once the ROM's copyright line shows, or on a 128 chooses the menu's Tape Loader,
     ///  and BASIC loads the tape, whose program starts itself; the machine runs as fast as it can while the tape moves.
+    ///  A +3 with no disk in it tries the drive first, and its report still says so, as MAME's does.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="machine">Its name in the list, or null for the one that the tape's file goes to.</param>
@@ -363,6 +447,8 @@ public sealed class SpectrumDebugTargetTests
     [DataRow(SpectrumModel.Spectrum48K, null, "0 OK, 10:1")]
     [DataRow(SpectrumModel.Spectrum128, "spectrum128", "0 OK, 10:1")]
     [DataRow(SpectrumModel.Plus2, "spectrumplus2", "0 OK, 10:1")]
+    [DataRow(SpectrumModel.Plus2A, "spectrumplus2a", "0 OK, 10:1")]
+    [DataRow(SpectrumModel.Plus3, "spectrumplus3", "Drive not ready, 10:1")]
     public void TheDesktopTypesATapesCommand(SpectrumModel model, string? machine, string end)
     {
         SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);
@@ -437,6 +523,13 @@ public sealed class SpectrumDebugTargetTests
             File.WriteAllBytes(Path.Join(pair, $"{prefix}_1.rom"), Rom());
         }
 
+        foreach (string other in (ReadOnlySpan<string>)["specpl2a", "specpls3"])
+        {
+            string chips = Directory.CreateDirectory(Path.Join(folder, other)).FullName;
+            File.WriteAllBytes(Path.Join(chips, "40092.ic7"), [.. Rom(0), .. Rom(1)]);
+            File.WriteAllBytes(Path.Join(chips, "40093.ic8"), [.. Rom(2), .. Rom(3)]);
+        }
+
         return folder;
     }
 
@@ -457,8 +550,8 @@ public sealed class SpectrumDebugTargetTests
         }
     }
 
-    // DI, then JR to itself.
-    private static byte[] Rom() => [0xF3, 0x18, 0xFE, .. new byte[SpectrumBus.PageSize - 3]];
+    // DI, then JR to itself, and the ROM's number.
+    private static byte[] Rom(byte number = 0) => [0xF3, 0x18, 0xFE, number, .. new byte[SpectrumBus.PageSize - 4]];
 
     private static string Hardware(SpectrumDebugTarget target, string id) =>
         target.Hardware().Single(row => row.Id == id).Value;

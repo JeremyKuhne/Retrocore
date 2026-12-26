@@ -27,5 +27,16 @@ public enum SpectrumModel
     /// <summary>
     ///  Amstrad's grey ZX Spectrum +2 of 1986: a 128 with its own ROMs, a cassette recorder and two joystick ports.
     /// </summary>
-    Plus2
+    Plus2,
+
+    /// <summary>
+    ///  Amstrad's black ZX Spectrum +2A of 1987: a +3 with a cassette recorder in place of its disk drive.
+    /// </summary>
+    Plus2A,
+
+    /// <summary>
+    ///  Amstrad's ZX Spectrum +3 of 1987: 128K of RAM, four ROMs, a printer port and a 3-inch disk drive, with a
+    ///  connector for another.
+    /// </summary>
+    Plus3
 }

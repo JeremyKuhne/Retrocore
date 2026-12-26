@@ -26,6 +26,8 @@ public sealed class FloppySector
     private bool _hasData = true;
     private int? _weakOffset;
     private ReadOnlyMemory<byte> _randomBits;
+    private ReadOnlyMemory<byte> _longData;
+    private bool _longCrcError;
     private ReadOnlyMemory<ushort> _blockTimes;
     private int? _readTime;
 
@@ -179,6 +181,37 @@ public sealed class FloppySector
     }
 
     /// <summary>
+    ///  Gets the data as a µPD765 reads it, which goes by all three low bits of <see cref="SizeCode"/>, or an empty list
+    ///  when that is <see cref="Data"/>. A WD1772 goes by two, so <see cref="Data"/> has up to 1024 bytes. A field said to be
+    ///  longer than the track goes on over the track's start.
+    /// </summary>
+    public ReadOnlyMemory<byte> LongData
+    {
+        get => _longData;
+        init => _longData = value;
+    }
+
+    /// <summary>
+    ///  Gets whether reading <see cref="LongData"/> reports a CRC error.
+    /// </summary>
+    public bool LongCrcError
+    {
+        get => _longCrcError;
+        init => _longCrcError = value;
+    }
+
+    /// <summary>
+    ///  Puts back what a snapshot kept of the sector's <see cref="LongData"/>.
+    /// </summary>
+    /// <param name="data">The data.</param>
+    /// <param name="crcError">Whether reading it reports a CRC error.</param>
+    internal void RestoreLongData(ReadOnlyMemory<byte> data, bool crcError)
+    {
+        _longData = data;
+        _longCrcError = crcError;
+    }
+
+    /// <summary>
     ///  Writes the data field: new data and mark, recorded with a good CRC unless the write was cut short.
     /// </summary>
     /// <param name="data">The data, the sector's size.</param>
@@ -198,6 +231,8 @@ public sealed class FloppySector
         _hasData = true;
         _weakOffset = null;
         _randomBits = default;
+        _longData = default;
+        _longCrcError = false;
         _blockTimes = default;
         _readTime = null;
     }

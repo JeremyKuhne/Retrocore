@@ -22,7 +22,9 @@ namespace Retrocore.Machines.Spectrum;
 ///   In each line of the picture the ULA reads the RAM for the first four of every eight T-states: a byte of bitmap,
 ///   its attribute, the next byte of bitmap and its attribute. The Z80 can't use that RAM then, so if it is about to,
 ///   the ULA stops its clock until its reads are done (<i>Servicing Manual for ZX Spectrum</i>, 3.8 and 4.5.6).
-///   Its data bus and the Z80's are joined through resistors (4.5.7).
+///   Its data bus and the Z80's are joined through resistors (4.5.7). The gate array of the +2A and +3 holds the Z80
+///   with WAIT instead, as an access to that RAM starts, for seven of every eight T-states
+///   (<see cref="SpectrumTiming.HasGateArray"/>).
 ///  </para>
 ///  <para>
 ///   The border's colour is taken for eight dots at a time. The documents don't say so, nor that squares flash every 16
@@ -145,6 +147,20 @@ public sealed class SpectrumUla : IVideoSource
         };
 
         return wanted && IsReading(_column);
+    }
+
+    /// <summary>
+    ///  Gets whether a +2A's or +3's gate array makes a memory cycle in its RAM wait if the cycle's T1 runs next: in
+    ///  seven of every eight T-states of a line of the picture, from the one after its first two dots.
+    /// </summary>
+    /// <param name="waits">Whether the cycle waits already, which it then does until the eighth.</param>
+    /// <returns>Whether it waits.</returns>
+    internal bool HoldsMemory(bool waits)
+    {
+        int column = _column - (SideBorder / 2) - 1;
+        return (uint)(_line - TopBorder) < PictureHeight
+            && (waits || (uint)column < Timing.WaitLength)
+            && (column & 7) != 1;
     }
 
     /// <summary>

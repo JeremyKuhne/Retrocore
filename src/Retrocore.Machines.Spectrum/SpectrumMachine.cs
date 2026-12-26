@@ -11,13 +11,14 @@ namespace Retrocore.Machines.Spectrum;
 /// <summary>
 ///  A Sinclair ZX Spectrum: a 3.5 MHz Z80A, 16K of ROM with Sinclair BASIC, 16K or 48K of RAM, and the ULA, which makes
 ///  the picture and reads the keyboard and the tape; or a Spectrum 128 or +2, with 128K of RAM, 32K of ROM and a sound
-///  chip.
+///  chip; or a +2A or +3, with 64K of ROM, a printer port and, in the +3, a disk drive besides.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Each <see cref="StepCycle"/> is one T-state of the clock that the ULA makes. The ULA stops the Z80's clock while
 ///   it reads the RAM that the Z80 is about to use (<see cref="SpectrumUla"/>), so the Z80 can have run fewer
-///   (<see cref="Z80Processor{TBus}.CycleCount"/>) than have passed (<see cref="Clock"/>).
+///   (<see cref="Z80Processor{TBus}.CycleCount"/>) than have passed (<see cref="Clock"/>). The +2A's and +3's gate
+///   array makes the Z80 wait instead.
 ///  </para>
 /// </remarks>
 public sealed class SpectrumMachine
@@ -39,9 +40,16 @@ public sealed class SpectrumMachine
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="model"/> isn't a model.</exception>
     public SpectrumMachine(SpectrumModel model, SpectrumRoms roms)
-        : this(model, roms, model >= SpectrumModel.Spectrum128 ? SpectrumTiming.Spectrum128 : SpectrumTiming.Spectrum48K)
+        : this(model, roms, TimingOf(model))
     {
     }
+
+    private static SpectrumTiming TimingOf(SpectrumModel model) => model switch
+    {
+        SpectrumModel.Plus2A or SpectrumModel.Plus3 => SpectrumTiming.Plus3,
+        SpectrumModel.Spectrum128 or SpectrumModel.Plus2 => SpectrumTiming.Spectrum128,
+        _ => SpectrumTiming.Spectrum48K
+    };
 
     /// <summary>
     ///  Creates the machine with another timing than its model's.
@@ -78,14 +86,20 @@ public sealed class SpectrumMachine
     public ulong Clock { get; private set; }
 
     /// <summary>
-    ///  Gets whether the ULA stopped the Z80's clock in the last T-state.
+    ///  Gets whether the ULA stopped the Z80's clock, or the gate array made it wait, in the last T-state.
     /// </summary>
     public bool IsHeld { get; private set; }
 
     /// <summary>
-    ///  Gets the cassette recorder and the cartridge slot.
+    ///  Gets the cassette recorder, the cartridge slot, and in its place a +2A's and +3's printer port, after a +3's drives.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices => [Bus.CassetteDrive, Bus.CartridgeSlot];
+    public IReadOnlyList<IDevice> Devices =>
+    [
+        Bus.CassetteDrive,
+        .. Bus.TakesCartridges ? [Bus.CartridgeSlot] : Array.Empty<IDevice>(),
+        .. Bus.Drives,
+        .. Bus.PrinterPort is { } printer ? [printer.Device] : Array.Empty<IDevice>()
+    ];
 
     /// <summary>
     ///  Runs one T-state.
@@ -93,7 +107,10 @@ public sealed class SpectrumMachine
     public void StepCycle()
     {
         ushort address = Processor.NextAddress;
-        IsHeld = Bus.Ula.HoldsClock(Processor.NextPhase, Bus.IsShared(address), (address & 1) == 0);
+        IsHeld = Bus.Ula.Timing.HasGateArray
+            ? Processor.StartsMemoryCycle && Bus.IsShared(address) && Bus.Ula.HoldsMemory(IsHeld)
+            : Bus.Ula.HoldsClock(Processor.NextPhase, Bus.IsShared(address), (address & 1) == 0);
+
         if (!IsHeld)
         {
             UpdateSignals();
@@ -127,9 +144,9 @@ public sealed class SpectrumMachine
         : Processor.LastCycle with { Number = Clock };
 
     /// <summary>
-    ///  Resets the Z80 and a 128's bank register and sound chip, as power-on does; the RAM keeps what it holds, and the
-    ///  ULA, which has no reset, goes on. The first Spectrums have no reset button, but their expansion port has the
-    ///  line, and the Spectrum+, the 128 and the +2 a button on it.
+    ///  Resets the Z80, a 128's bank registers and sound chip, and a +3's disk controller, as power-on does; the RAM keeps
+    ///  what it holds, and the ULA, which has no reset, goes on. The first Spectrums have no reset button, but their
+    ///  expansion port has the line, and the others a button on it.
     /// </summary>
     public void Reset()
     {
@@ -141,13 +158,19 @@ public sealed class SpectrumMachine
 
     /// <summary>
     ///  Puts the machine in the state a snapshot has, with its own ROM in place until the next reset if a cartridge is
-    ///  in. A 128 runs a 48K machine's with 48K BASIC's ROM and its bank register locked.
+    ///  in. A 128 runs a 48K machine's with 48K BASIC's ROM and its bank register locked, and a +2A or +3 a 128's with
+    ///  its own +3DOS and 48K BASIC in place of the 128's two ROMs.
     /// </summary>
     /// <param name="snapshot">The snapshot.</param>
-    /// <exception cref="ArgumentException">It is of a machine with more RAM.</exception>
+    /// <exception cref="ArgumentException">It is of a machine with more RAM or another gate array.</exception>
     public void Load(SpectrumSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (!Bus.Ula.Timing.HasGateArray && snapshot.SecondBankRegister is not null)
+        {
+            throw new ArgumentException("The snapshot is of a Spectrum +2A or +3.", nameof(snapshot));
+        }
+
         if (!Bus.Is128 && snapshot.BankRegister is not null)
         {
             throw new ArgumentException("The snapshot is of a Spectrum 128.", nameof(snapshot));
@@ -163,6 +186,11 @@ public sealed class SpectrumMachine
         Bus.Reset();
         Bus.MapRom();
         for (int page = 0; page < 8; page++) { snapshot.Page(page).Span.CopyTo(Bus.Page(page)); }
+        if (Bus.Ula.Timing.HasGateArray)
+        {
+            Bus.SetSecondBank(snapshot.SecondBankRegister ?? SpectrumBus.BasicSecondBank, isWritten: false);
+        }
+
         if (Bus.Is128) { Bus.SetBank(snapshot.BankRegister ?? SpectrumBus.BasicBank); }
         if (Bus.Audio.Chip is { } chip && !snapshot.ChipRegisters.IsEmpty)
         {
@@ -341,7 +369,7 @@ public sealed class SpectrumMachine
 
     private static MemoryKind Kind(SpectrumMemoryArea area) => area switch
     {
-        SpectrumMemoryArea.Ram or (>= SpectrumMemoryArea.Page1 and <= SpectrumMemoryArea.Page7) => MemoryKind.Ram,
+        SpectrumMemoryArea.Ram or (>= SpectrumMemoryArea.Page1 and <= SpectrumMemoryArea.Page0) => MemoryKind.Ram,
         SpectrumMemoryArea.Empty => MemoryKind.None,
         _ => MemoryKind.Rom
     };

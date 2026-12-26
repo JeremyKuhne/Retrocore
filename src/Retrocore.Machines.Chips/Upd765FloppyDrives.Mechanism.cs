@@ -81,10 +81,10 @@ public sealed partial class Upd765FloppyDrives
         public bool IsTrackZero => Cylinder == 0;
 
         /// <inheritdoc/>
-        public bool IsWriteProtected => Disk?.IsWriteProtected == true;
+        public bool IsWriteProtected => Disk?.IsWriteProtected ?? kind.IsProtectedWhenEmpty;
 
         /// <inheritdoc/>
-        public bool IsTwoSided => kind.Sides == 2;
+        public bool IsTwoSided => drives.IsTwoSideProtection ? IsWriteProtected : kind.Sides == 2;
 
         /// <inheritdoc/>
         public bool HasFault => false;
@@ -170,7 +170,7 @@ public sealed partial class Upd765FloppyDrives
                 length += sector.DoubleDensity ? sector.Data.Length : 2 * sector.Data.Length;
             }
 
-            return length > DoubleDensityTurn ? HighDensity : 250_000 * kind.RotationsPerMinute / 300;
+            return kind.HasHighDensity && length > DoubleDensityTurn ? HighDensity : 250_000 * kind.RotationsPerMinute / 300;
         }
     }
 }

@@ -115,7 +115,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         {
             if (disk is not null || blockController)
             {
-                throw new ArgumentException("The Apple IIc has no slot for the Retrocore Block Controller.", nameof(blockController));
+                throw new ArgumentException($"The {model.DisplayName()} has no slot for the Retrocore Block Controller.", nameof(blockController));
             }
 
             if (model == Apple2Model.IIcPlus && !roms.HasSecondBank)
@@ -127,7 +127,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
         else if (roms.HasSecondBank)
         {
-            throw new ArgumentException("Only the Apple IIc has a 32 KiB system ROM.", nameof(roms));
+            throw new ArgumentException("Only the Apple IIc and IIc Plus have a 32 KiB system ROM.", nameof(roms));
         }
 
         Video = new(this, roms);
@@ -207,7 +207,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
-    ///  Puts a memory expansion card in an Apple IIc, in place of any there.
+    ///  Puts a memory expansion card in an Apple IIc or IIc Plus, in place of any there.
     /// </summary>
     /// <param name="card">The card, or null for none.</param>
     /// <exception cref="InvalidOperationException">The machine is not a IIc whose ROM knows the card.</exception>
@@ -216,7 +216,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         // Version 3 is the first for the boards with the connector, whose numbers go up from there.
         if (Ports is null || Roms.Version is < 3 or 0xFF)
         {
-            throw new InvalidOperationException("Only an Apple IIc with a ROM of version 3 or 4 takes a memory expansion card.");
+            throw new InvalidOperationException("Only an Apple IIc with a ROM of version 3 or later, or a IIc Plus, takes a memory expansion card.");
         }
 
         Ports.MemoryCard = card;

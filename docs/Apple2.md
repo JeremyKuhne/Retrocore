@@ -126,14 +126,14 @@ drives as on the IIc, and `disks` names the 5.25-inch disks in two external driv
 its size.
 
 The ROM starts from the built-in drive, or else from the first external 3.5-inch drive, or else from the first 5.25-inch one, and
-goes to BASIC when it finds no disk. The built-in drive is slot 5's drive 1. The external ones follow it there, and the 5.25-inch
-drives are in slot 6.
+goes to BASIC when it finds no disk. The built-in drive is slot 5's drive 1. The first external one is its drive 2, and the
+second, for ProDOS, slot 2's drive 1. The 5.25-inch drives are in slot 6.
 
 **The accelerator** keeps what the processor reads in an 8 KB cache, and runs it at 4 MHz from there. For everything
 else the processor waits for the machine's 1 MHz clock. After a program uses the disk or serial ports it runs at 1 MHz for 50 milliseconds, and
 after the speaker or the paddles for 5, so that those work as they do on the others. A program can change which parts slow it, through the
 firmware. A game that is too fast can be run with `"accelerator": false`, which starts the machine as Escape held down does, at 1 MHz.
-**Reset** turns the accelerator on again, unless Escape was the last key pressed.
+**Reset** turns the accelerator on again.
 
 ## Slots and cards
 

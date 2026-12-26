@@ -502,6 +502,39 @@ public sealed class Apple2cDebugTargetTests
     });
 
     /// <summary>
+    ///  The IIc Plus's beam breaks each frame, though its processor's cycles can pass the place, and running for a time counts
+    ///  the machine's cycles.
+    /// </summary>
+    [TestMethod]
+    public void ThePlusKeepsTheMachinesTime() => WithRoms((args, _) =>
+    {
+        const int Frames = 20;
+        args["model"] = "iic-plus";
+        using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
+        target.HasOwnMachineClock.Should().BeTrue();
+
+        // A loop that reads a switch, which waits for the machine's clock, between cycles from the cache.
+        byte[] loop = [0xAD, 0x00, 0xC0, 0xEA, 0x4C, 0x00, 0x03];
+        for (int i = 0; i < loop.Length; i++) { target.Poke((uint)(0x300 + i), loop[i]); }
+        target.ProgramCounter = 0x300;
+        int[] places = [100, 1001, 2002, 3003, 5005, 8008, 13000, 13001];
+        target.SetBeamBreaks(places);
+        List<int> breaks = [];
+        ulong start = target.CycleCount;
+        ulong end = start + (Frames * 65 * 262);
+        int steps = 0;
+        while (target.CycleCount < end)
+        {
+            target.StepCycle();
+            steps++;
+            if (target.CycleBreak() is { } place) { breaks.Add(place); }
+        }
+
+        steps.Should().BeGreaterThan((int)(target.CycleCount - start));
+        breaks.Should().Equal(Enumerable.Repeat(places, Frames).SelectMany(all => all));
+    });
+
+    /// <summary>
     ///  With Apple's ROM the launch's <c>accelerator</c> false starts the IIc Plus at 1 MHz, and Control-Reset turns the
     ///  accelerator on.
     /// </summary>

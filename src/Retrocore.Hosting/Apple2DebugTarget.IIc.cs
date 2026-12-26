@@ -298,6 +298,10 @@ internal sealed partial class Apple2DebugTarget
         }
     }
 
+    // The disk port's drives that the IWM runs itself, unlike the UniDisk 3.5 drives.
+    private IEnumerable<IDiskDrive> PortFloppies =>
+        (_machine.Bus.Ports?.Disks.Devices ?? []).Where(drive => drive is not UniDisk35Drive).OfType<IDiskDrive>();
+
     // The disk port's 5.25-inch drives, an IIc's built-in one first.
     private DiskPort525Drive[] PortDrives => [.. (_machine.Bus.Ports?.Disks.Devices ?? []).OfType<DiskPort525Drive>()];
 
@@ -515,8 +519,8 @@ internal sealed partial class Apple2DebugTarget
                 "Accelerator",
                 accelerator.IsEnabled ? "4 MHz from an 8 KB cache" : "off, 1 MHz",
                 "The processor waits for the machine's 1 MHz clock when the cache has not what it reads, and for a while after it uses "
-                    + "the disk or serial ports, the speaker or the paddles. The launch's accelerator option false, or Escape pressed "
-                    + "before Control-Reset, turns it off until the next reset.")
+                    + "the disk or serial ports, the speaker or the paddles. The launch's accelerator option false turns it "
+                    + "off until the next reset, as Escape held at the start does.")
         ]
         : [];
 
@@ -636,12 +640,13 @@ internal sealed partial class Apple2DebugTarget
     private JsonObject PortDiskState() => new()
     {
         ["installed"] = true,
-        ["drives"] = PortDrives.Select(drive => new JsonObject
+        ["drives"] = PortFloppies.Select((drive, index) => new JsonObject
         {
-            ["drive"] = drive.Drive,
+            ["drive"] = index + 1,
+            ["id"] = drive.Id,
             ["track"] = drive.Head.Track,
             ["motor"] = drive.Head.Motor,
-            ["mounted"] = drive.Disk is not null,
+            ["mounted"] = drive.Media is not null,
             ["writeProtected"] = drive.Media?.WriteProtected ?? false,
             ["dirty"] = drive.Media?.Changed ?? false
         }).ToJsonArray()

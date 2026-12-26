@@ -107,13 +107,19 @@ internal static class Benchmark
                 ulong end = run.CycleCount;
                 if (end <= before) { return "NO, RunCycles did not advance the clock"; }
 
-                // Targets can interpret a batch as CPU steps or machine cycles. Follow its actual endpoint.
+                // Targets can interpret a batch as CPU steps or machine cycles. Follow its actual endpoint. An accelerated
+                // processor's step can take less than one of the machine's cycles.
+                int idle = 0;
                 while (stepped.CycleCount < end)
                 {
                     ulong previous = stepped.CycleCount;
                     stepped.Processor.StepCycle();
                     again.Processor.StepCycle();
-                    if (stepped.CycleCount <= previous) { return "NO, stepping did not advance the clock"; }
+                    idle = stepped.CycleCount == previous ? idle + 1 : 0;
+                    if (stepped.CycleCount < previous || idle == 16)
+                    {
+                        return "NO, stepping did not advance the clock";
+                    }
                 }
 
                 if (end != stepped.CycleCount)

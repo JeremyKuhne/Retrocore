@@ -804,6 +804,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   An Apple IIc Plus's processor has up to four cycles in one of the machine's.
+    ///  </para>
+    /// </remarks>
+    public override bool HasOwnMachineClock => _machine.Bus.Ports?.Accelerator is not null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
     ///   With fast disk on, while any slot's Disk II or the IIc's disk port has a drive motor turning: reading or writing,
     ///   and the second or so the drive takes to stop. Only the pacing changes; the machine runs the same cycles.
     ///  </para>
@@ -1054,30 +1062,33 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     public override void SetBeamBreaks(IReadOnlyCollection<int> positions)
     {
         _beamBreaks = [.. positions.Distinct().Order()];
-        _nextBeamCycle = NextBeamBreak();
+        _nextBeamCycle = NextBeamBreak(CycleCount);
     }
 
     /// <inheritdoc/>
     public override int? CycleBreak()
     {
-        if (_nextBeamCycle != CycleCount) { return null; }
-        int position = (int)(CycleCount % Apple2Video.CyclesPerFrame);
-        _nextBeamCycle = NextBeamBreak();
-        return position;
+        if (_nextBeamCycle is not { } due || CycleCount < due) { return null; }
+
+        // One of an Apple IIc Plus's cycles can take two of the machine's, and so pass the place, and
+        // another place just after it waits for the next. Further on, a restored state is what put the machine there.
+        bool isPassed = CycleCount - due < 4;
+        _nextBeamCycle = NextBeamBreak(isPassed ? due : CycleCount);
+        return isPassed ? (int)(due % Apple2Video.CyclesPerFrame) : null;
     }
 
-    // The cycle the beam next reaches one of the positions, after this one.
-    private ulong? NextBeamBreak()
+    // The cycle the beam next reaches one of the positions, after the one given.
+    private ulong? NextBeamBreak(ulong cycle)
     {
         if (_beamBreaks.Length == 0) { return null; }
-        int now = _machine.Bus.Video.Beam.CycleInFrame;
+        int now = (int)(cycle % Apple2Video.CyclesPerFrame);
         int distance = int.MaxValue;
         foreach (int position in _beamBreaks)
         {
             distance = Math.Min(distance, position > now ? position - now : position - now + Apple2Video.CyclesPerFrame);
         }
 
-        return CycleCount + (ulong)distance;
+        return cycle + (ulong)distance;
     }
 
     /// <inheritdoc/>

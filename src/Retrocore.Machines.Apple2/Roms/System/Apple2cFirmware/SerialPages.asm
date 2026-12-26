@@ -743,7 +743,7 @@ PascalTable:
 ;;
 ;; Characters from the port get bit 7, and XONs, $FF and line feeds are left out. Control-R and Control-T from the port
 ;; end and start terminal mode. With no <Serial::CommandCharacter> they all come as they are, but the later ROMs' second
-;; bank leaves out the line feeds first, unless a command turned that off.
+;; bank leaves out the line feeds first, unless a command turned that off, and with XON and XOFF turned on those too.
 ;; In: X = the port, and on the stack Y and X
 ;; Out: A = the character or key, X, Y = as they were pushed
 ;; Entry:

@@ -21,7 +21,7 @@
 ;;   scrolling and clearing, the cursor, the escape sequences and control characters, 40 and 80 columns, and Pascal's
 ;;   screen.
 ;;
-;; The first ROM's others:
+;; The first ROM's other files:
 ;;
 ;; - Apple2cFirmware/MouseEntries.asm, MouseRoutines.asm and MouseInterrupts.asm, $C400-$C5FF: port 4, the mouse.
 ;; - Apple2cFirmware/SelfTestPage.asm, $C740-$C7FF: the memory exercise that a reset with both Apple keys held starts,

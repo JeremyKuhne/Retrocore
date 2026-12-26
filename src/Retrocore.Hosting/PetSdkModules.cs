@@ -105,7 +105,7 @@ internal static class PetSdkModules
             PredefinedSymbols = symbols
         };
 
-        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(path), path), options));
+        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(path), path), options, cacheImage: true, symbols: true));
     }
 
     /// <summary>
@@ -241,7 +241,7 @@ internal static class PetSdkModules
             PredefinedSymbols = symbols
         };
 
-        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options));
+        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options, cacheImage: true));
     }
 
     private static AssemblyResult Checked(AssemblyResult result) => result.Success

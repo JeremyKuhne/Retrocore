@@ -93,6 +93,37 @@ public sealed class Apple2LaunchRomSourcesTests
     }
 
     /// <summary>
+    ///  Cache hits reuse the sections but cannot hide source edits or replace a full debugger assembly.
+    /// </summary>
+    [TestMethod]
+    public void CachedRomImagesFollowContentAndOptions()
+    {
+        InSdk((folder, path, include) =>
+        {
+            File.WriteAllText(include, ".if ENHNCD\n.byte $10\n.else\n.byte $20\n.endif\n");
+            DateTime stamp = File.GetLastWriteTimeUtc(include);
+            AssemblyResult first = Build(Model);
+            AssemblyResult hit = Build(Model);
+            Assert.AreSame(first.Sections, hit.Sections);
+            Assert.IsEmpty(hit.SourceMap);
+            Assert.AreEqual((byte)0x20, SdkModules.AppleSoftImage(Build(Apple2Model.IIe)).Span[0]);
+
+            File.WriteAllText(include, File.ReadAllText(include).Replace("$10", "$11", StringComparison.Ordinal));
+            File.SetLastWriteTimeUtc(include, stamp);
+            Assert.AreEqual((byte)0x11, SdkModules.AppleSoftImage(Build(Model)).Span[0]);
+            Assert.AreEqual((byte)0x11, SdkModules.AppleSoftImage(Build(Model)).Span[0]);
+
+            Assert.IsNotEmpty(SdkModules.AssembleAppleSoft(path, Model).SourceMap);
+
+            AssemblyResult Build(Apple2Model model)
+            {
+                using SdkRomImageScope images = new();
+                return SdkModules.AssembleAppleSoft(path, model);
+            }
+        });
+    }
+
+    /// <summary>
     ///  The same successful assembly describes ROM, but not identical opcodes in language-card RAM.
     /// </summary>
     [TestMethod]

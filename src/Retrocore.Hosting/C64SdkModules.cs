@@ -71,7 +71,8 @@ internal static class C64SdkModules
         Path.Join(directory, "Basic.asm"),
         BasicOrigin,
         0x10000 - BasicOrigin,
-        new Dictionary<string, long> { ["REVISION"] = revision });
+        new Dictionary<string, long> { ["REVISION"] = revision },
+        keepSymbols: true);
 
     /// <summary>
     ///  Builds BASIC's ROM bytes: the BASIC chip and BASIC's part of the kernal chip.
@@ -163,9 +164,10 @@ internal static class C64SdkModules
     /// <param name="origin">The first address of the build.</param>
     /// <param name="size">The build's size.</param>
     /// <param name="symbols">The switches.</param>
+    /// <param name="keepSymbols">Whether the off machine also needs BASIC symbols.</param>
     /// <returns>The assembly.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult Assemble(string path, int origin, int size, Dictionary<string, long> symbols)
+    internal static AssemblyResult Assemble(string path, int origin, int size, Dictionary<string, long> symbols, bool keepSymbols = false)
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
@@ -175,7 +177,12 @@ internal static class C64SdkModules
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(
+            new AssemblySource(File.ReadAllText(full), full),
+            options,
+            cacheImage: true,
+            symbols: keepSymbols);
+
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

@@ -201,7 +201,7 @@ internal static class Cbm4040SdkModules
         };
 
         AssemblySource source = new(File.ReadAllText(full), full);
-        AssemblyResult result = SourceBuild.AssembleForMachine(source, options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(source, options, cacheImage: true);
         return result.Success
             ? result
             : throw new InvalidDataException(

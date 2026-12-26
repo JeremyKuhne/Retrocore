@@ -218,7 +218,8 @@ internal static class C128SdkModules
         BasicOrigin,
         BasicSize,
         Revision(revision, 2, 4, "BASIC"),
-        "BASIC");
+        "BASIC",
+        keepSymbols: true);
 
     // Checks a chip's revision, one of two.
     private static int Revision(int revision, int earlier, int later, string part) =>
@@ -236,10 +237,11 @@ internal static class C128SdkModules
         int origin,
         int size,
         int? revision,
-        string part)
+        string part,
+        bool keepSymbols = false)
     {
         Dictionary<string, long> symbols = revision is { } value ? new() { ["REVISION"] = value } : [];
-        AssemblyResult result = C64SdkModules.Assemble(Path.Join(directory, file), origin, size, symbols);
+        AssemblyResult result = C64SdkModules.Assemble(Path.Join(directory, file), origin, size, symbols, keepSymbols);
         return result.Sections is [AssemblySection section] && section.Origin == origin && section.Size == size
             ? result
             : throw new InvalidDataException($"{part}'s source must fill ${origin:X4}-${origin + size - 1:X4}.");

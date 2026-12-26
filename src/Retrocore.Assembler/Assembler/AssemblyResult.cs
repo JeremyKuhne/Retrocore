@@ -82,6 +82,21 @@ public sealed class AssemblyResult
     }
 
     /// <summary>
+    ///  Copies the output consumed by a machine builder without retaining a debugger assembly.
+    /// </summary>
+    /// <param name="result">The successful native assembly.</param>
+    /// <param name="symbols">Whether BASIC needs resolved names.</param>
+    internal AssemblyResult(AssemblyResult result, bool symbols) : this([])
+    {
+        Sections = result.Sections;
+        if (symbols)
+        {
+            Symbols = result.Symbols;
+            _symbolsWithHistoricalNames = result.SymbolsWithHistoricalNames;
+        }
+    }
+
+    /// <summary>
     ///  Gets the lines conditional assembly skipped in each file the assembly opened, also when it failed; null for a
     ///  project not made by parsing.
     /// </summary>

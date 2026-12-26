@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Machines.Commodore.C128;
 
@@ -50,6 +51,25 @@ public sealed class C128RomSourceTests
     private static string DriveSources => Path.Join(BasicNames.Inputs, "Pet", "Serial");
 
     private static string SixtyFourSources => Path.Join(BasicNames.Inputs, "Pet", "C64");
+
+    /// <summary>
+    ///  The SDK ROM and its cached image both let the off machine recognize BASIC 7.0.
+    /// </summary>
+    [TestMethod]
+    public void OffMachineRebuildKeepsBasic7Symbols()
+    {
+        JsonObject configuration = new()
+        {
+            ["machine"] = "c128",
+            ["roms"] = "sdk"
+        };
+
+        for (int build = 0; build < 2; build++)
+        {
+            using C128DebugTarget target = (C128DebugTarget)OffMachine.Build(configuration);
+            Assert.IsTrue(target.HasBasicSource, $"BASIC 7.0 symbols for build {build + 1}");
+        }
+    }
 
     /// <summary>
     ///  The character ROM builds byte-identically to 390059-01.

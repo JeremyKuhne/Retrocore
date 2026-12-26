@@ -47,7 +47,7 @@ internal static class SpectrumSdkModules
             SourceResolver = new FileAssemblySourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options, cacheImage: true);
         return result.Success
             ? result
             : throw new InvalidDataException(

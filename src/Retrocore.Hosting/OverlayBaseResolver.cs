@@ -32,6 +32,11 @@ internal sealed class OverlayBaseResolver(string fallback) : IAssemblySourceReso
     private readonly FileAssemblySourceResolver _files = new();
 
     /// <summary>
+    ///  Gets the fallback directory used by this resolver.
+    /// </summary>
+    internal string FallbackDirectory => fallback;
+
+    /// <summary>
     ///  Gets the folder of the SDK the host ships that holds the base.
     /// </summary>
     internal static string SdkFallback => Path.Join(SdkModules.SdkDirectory, "Roms", "Microsoft6502Basic");

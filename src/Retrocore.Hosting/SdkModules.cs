@@ -837,7 +837,7 @@ internal static class SdkModules
             SourceResolver = new FileAssemblySourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options, cacheImage: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -1275,7 +1275,12 @@ internal static class SdkModules
         };
 
         // Assembled directly, as SourceBuild.AssembleForMachine is for machines without the W65C816 it names.
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SdkRomImageScope.Assemble(
+            new AssemblySource(File.ReadAllText(full), full),
+            options,
+            static (source, settings) => new Assembler.Assembler().Assemble(source, settings),
+            allowsBanked: true);
+
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -1371,7 +1376,7 @@ internal static class SdkModules
                 PredefinedSymbols = predefined
             };
 
-            return SourceBuild.AssembleForMachine(source, options);
+            return SourceBuild.AssembleForMachine(source, options, cacheImage: true);
         }
 
         AssemblyResult result = launchAssembly is null ? Assemble(resolver) : launchAssembly.Assemble(source, Assemble);

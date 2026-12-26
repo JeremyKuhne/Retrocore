@@ -18,6 +18,8 @@ public sealed class AssemblyOptions
     private IReadOnlyList<string> _sdkPaths = [];
     private IReadOnlyDictionary<string, long> _predefined = new Dictionary<string, long>(StringComparer.Ordinal);
     private IReadOnlyDictionary<string, string> _predefinedTexts = new Dictionary<string, string>(StringComparer.Ordinal);
+    private IAssemblySourceResolver? _sourceResolver;
+    private Action<AssemblyDialect>? _sourceDialectSelected;
     private int _maximumIncludeDepth = 32;
     private int _maximumMacroDepth = 64;
     private int _maximumRepeatCount = 1_000_000;
@@ -166,12 +168,30 @@ public sealed class AssemblyOptions
     /// <summary>
     ///  Gets the explicit include resolver. No filesystem reads occur without a resolver.
     /// </summary>
-    public IAssemblySourceResolver? SourceResolver { get; init; }
+    public IAssemblySourceResolver? SourceResolver { get => _sourceResolver; init => _sourceResolver = value; }
 
     /// <summary>
     ///  Observes the effective dialect of a preprocessed source after include overrides and source pragmas are applied.
     /// </summary>
-    internal Action<AssemblyDialect>? SourceDialectSelected { get; init; }
+    internal Action<AssemblyDialect>? SourceDialectSelected
+    {
+        get => _sourceDialectSelected;
+        init => _sourceDialectSelected = value;
+    }
+
+    /// <summary>
+    ///  Copies the options with a different include resolver and dialect observer.
+    /// </summary>
+    /// <param name="resolver">The include resolver.</param>
+    /// <param name="selectDialect">The effective-dialect observer.</param>
+    /// <returns>The options to use for the recorded build.</returns>
+    internal AssemblyOptions WithSourceResolver(IAssemblySourceResolver resolver, Action<AssemblyDialect> selectDialect)
+    {
+        AssemblyOptions options = (AssemblyOptions)MemberwiseClone();
+        options._sourceResolver = resolver;
+        options._sourceDialectSelected = selectDialect;
+        return options;
+    }
 
     /// <summary>
     ///  Gets quoted-include search paths, tried after the including document's directory.

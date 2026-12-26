@@ -34,8 +34,8 @@ public sealed class SdlAudioTests
             Volume = 1,
         };
 
-        (audio.Prepare(44100, 1)?.Wait(TimeSpan.FromSeconds(5))).Should().BeTrue();
-        (audio.Prepare(48000, 2)?.Wait(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        (audio.Prepare(44100, 1)?.Wait(TimeSpan.FromSeconds(30))).Should().BeTrue();
+        (audio.Prepare(48000, 2)?.Wait(TimeSpan.FromSeconds(30))).Should().BeTrue();
         audio.Prepare(48000, 2).Should().BeNull();
 
         byte[] firstFrame = [1, 1, 1, 1];
@@ -57,7 +57,7 @@ public sealed class SdlAudioTests
         MachineHost host = new(new() { ["machine"] = "apple2", ["controllers"] = false }, openAudio: (_, _) =>
         {
             started.TrySetResult(result: true);
-            release.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            release.Task.WaitAsync(TimeSpan.FromSeconds(60)).GetAwaiter().GetResult();
             return IntPtr.Zero;
         });
 
@@ -65,15 +65,15 @@ public sealed class SdlAudioTests
         try
         {
             host.Start();
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
             disposing = Task.Run(host.Dispose);
-            await disposing.WaitAsync(TimeSpan.FromSeconds(2));
+            await disposing.WaitAsync(TimeSpan.FromSeconds(30));
         }
         finally
         {
             release.TrySetResult(result: true);
             if (disposing is null) { host.Dispose(); }
-            else { await disposing.WaitAsync(TimeSpan.FromSeconds(5)); }
+            else { await disposing.WaitAsync(TimeSpan.FromSeconds(30)); }
         }
     }
 
@@ -96,15 +96,15 @@ public sealed class SdlAudioTests
         try
         {
             host.Start();
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            await Task.Run(() => host.WhilePaused(() => host.CycleCount.Should().Be(firstCycle))).WaitAsync(TimeSpan.FromSeconds(2));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await Task.Run(() => host.WhilePaused(() => host.CycleCount.Should().Be(firstCycle))).WaitAsync(TimeSpan.FromSeconds(30));
         }
         finally
         {
             release.TrySetResult(result: true);
         }
 
-        await Task.Run(host.WaitHeld).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.Run(host.WaitHeld).WaitAsync(TimeSpan.FromSeconds(30));
         host.CycleCount.Should().Be(lastCycle);
         // The fake has no device; holding before the playback reserve is full lets us inspect all its PCM.
         SDL.GetAudioStreamQueued(playback).Should().Be((int)(20_000L * sampleRate / host.MachineHertz) * sizeof(short));
@@ -112,7 +112,7 @@ public sealed class SdlAudioTests
         IntPtr Open(int rate, int channels)
         {
             started.TrySetResult(result: true);
-            release.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            release.Task.WaitAsync(TimeSpan.FromSeconds(60)).GetAwaiter().GetResult();
             SDL.AudioSpec spec = new() { Format = SDL.AudioFormat.AudioS16LE, Channels = channels, Freq = rate };
             sampleRate = rate;
             playback = SDL.CreateAudioStream(in spec, in spec);

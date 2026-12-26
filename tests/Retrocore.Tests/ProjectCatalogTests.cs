@@ -30,6 +30,8 @@ public sealed partial class ProjectCatalogTests
     [DataRow("spectrum16", false)]
     [DataRow("spectrum128", true)]
     [DataRow("spectrumplus3", true)]
+    [DataRow("cpc464", true)]
+    [DataRow("cpc6128", true)]
     [DataRow("msx", false)]
     [DataRow("nms8250", true)]
     [DataRow("ibmpc", true)]

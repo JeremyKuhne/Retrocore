@@ -1222,6 +1222,27 @@ const spectrum128Sound: MachineChoice = {
     default: "speaker"
 };
 
+// The CPC 464's disk drives, and every CPC's sound.
+const cpcDisks: MachineChoice = {
+    option: "diskInterface",
+    label: "Disk drives",
+    values: [
+        { label: "None", detail: "Tapes, in the computer's own recorder", value: false },
+        { label: "Two 3-inch drives", detail: "The DDI-1 disk interface, with AMSDOS and CP/M 2.2", value: true }
+    ],
+    default: false
+};
+
+const cpcSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The AY-3-8912's three tones and noise, in stereo", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The IBM PC's memory, display adapter, diskette drives and sound.
 const pcRam: MachineChoice = {
     option: "ramKilobytes",
@@ -3113,6 +3134,40 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [plus2Joystick, ...printing, spectrum128Sound]
     },
+    // The Amstrad CPC: MAME's cpc464, cpc664 and cpc6128 sets, which the SDK can't build.
+    {
+        id: "cpc464",
+        label: "Amstrad CPC 464",
+        detail: "Z80 at 4 MHz, Locomotive BASIC 1.0, 64 KB, 27 colors, the AY-3-8912 and a cassette recorder",
+        configuration: { machine: "cpc", model: "464" },
+        diskFormats: ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["cdt", "tzx", "wav"],
+        basicDialects: [],
+        dos: false,
+        choices: [cpcDisks, ...printing, cpcSound]
+    },
+    {
+        id: "cpc664",
+        label: "Amstrad CPC 664",
+        detail: "The 464 with a 3-inch disk drive in place of the recorder, and Locomotive BASIC 1.1",
+        configuration: { machine: "cpc", model: "664" },
+        diskFormats: ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["cdt", "tzx", "wav"],
+        basicDialects: [],
+        dos: false,
+        choices: [...printing, cpcSound]
+    },
+    {
+        id: "cpc6128",
+        label: "Amstrad CPC 6128",
+        detail: "The 664 with 128 KB, which runs CP/M Plus",
+        configuration: { machine: "cpc" },
+        diskFormats: ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["cdt", "tzx", "wav"],
+        basicDialects: [],
+        dos: false,
+        choices: [...printing, cpcSound]
+    },
     // The IBM PC: MAME's ibm5150, cga and ega sets, which the SDK can't build. It starts PC DOS from a disk,
     // and Cassette BASIC without one, which loads from a tape.
     {
@@ -3208,6 +3263,7 @@ const models: Record<string, Record<string, string>> = {
     "ti99-4a": { "99-4a": "" },
     msx: { svi728: "" },
     spectrum: { "48k": "" },
+    cpc: { "6128": "" },
     ibmpc: { "5150": "" },
     tandy1000: { "1000": "" },
     atarist: { st: "" },
@@ -3415,6 +3471,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     const altair = choice.option === "diskController" ? altairDiskController(configuration) : undefined;
     if (altair !== undefined) return altair;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
+    // An Amstrad CPC 464's disks bring its disk interface.
+    if (choice.option === "diskInterface" && startsWithDisks(configuration)) return true;
     // A TI-99/4A's P-Code card works only with the memory expansion and brings it.
     if (choice.option === "memoryExpansion" && configuration.pcodeCard === true) return true;
     // A Macintosh's second entry in disks plugs its external drive in, and the SE's third puts in its upper internal one.

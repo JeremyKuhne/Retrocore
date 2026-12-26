@@ -106,6 +106,9 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("spectrum"), ["machine", "source", "program", "basic", "executable", "cartridge", "tape"], "the Spectrum takes BASIC files, snapshots, cartridges and tapes");
     assert.equal(runChoices(machine("spectrum")).find(choice => choice.kind === "executable")?.label, "A snapshot");
     assert.match(runChoices(machine("spectrum")).find(choice => choice.kind === "cartridge")?.detail ?? "", /ZX Interface 2/);
+    assert.deepEqual(kinds("cpc464"), ["machine", "source", "program", "disk", "tape"], "the CPC takes disks and tapes");
+    assert.match(runChoices(machine("cpc6128")).find(choice => choice.kind === "disk")?.detail ?? "", /CAT lists its programs/);
+    assert.equal(setupConfiguration({ machineId: "cpc464", kind: "tape", path: "a.cdt", options: {} }).cassette, "a.cdt");
     assert.deepEqual(kinds("ibmpc"), ["machine", "source", "program", "disk", "tape"], "the IBM PC starts from floppies, and has a cassette port");
     assert.match(runChoices(machine("ibmpc")).find(choice => choice.kind === "tape")?.detail ?? "", /Cassette BASIC/);
     assert.equal(setupConfiguration({ machineId: "ibmpc", kind: "tape", path: "a.wav", options: {} }).cassette, "a.wav");
@@ -129,6 +132,9 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(optionValue(machine("ti99-4a"), tiDisk, "diskController"), true, "a disk brings the disk controller");
     assert.match(refusal(machine("ti99-4a"), tiDisk, "diskController", false) ?? "", /keeps its disk controller/);
     assert.equal(setupFromConfiguration({ machine: "ti99-4a", disks: ["volume.dsk"] })?.options.diskController, true);
+    assert.equal(setupFromConfiguration({ machine: "cpc", model: "464", disks: ["game.dsk"] })?.options.diskInterface, true);
+    assert.equal(setupFromConfiguration({ machine: "cpc", model: "464" })?.options.diskInterface, undefined);
+    assert.equal(setupFromConfiguration({ machine: "cpc", disks: ["game.dsk"] })?.options.diskInterface, undefined, "a 6128 always has its own");
     const corComp = setupConfiguration({ ...tiDisk, options: { diskController: "corcomp" } });
     assert.equal(corComp.diskController, "corcomp", "another maker's card takes the disk");
     assert.equal(setupFromConfiguration(corComp)?.options.diskController, "corcomp");
@@ -364,7 +370,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 93);
+    assert.equal(machines.length, 96);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {

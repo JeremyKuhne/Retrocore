@@ -295,7 +295,7 @@ internal static partial class MediaActions
 
             // RECORD to a file puts a new tape in, so the one there leaves: the BBC's and the Atari's, and every
             // recorder without keys, the TRS-80's, the Color Computer's, the Apple-1's, the Altair's, the Model 100's,
-            // the TI-99/4A's, the MSX's, the Spectrum's and the IBM PC's. The PET's, and the BBC's and Atari's with no
+            // the TI-99/4A's, the MSX's, the Spectrum's, the CPC's and the IBM PC's. The PET's, and the BBC's and Atari's with no
             // file, record onto the tape in place, when it is not write-protected.
             case "record" when device.Media is not null && args.String("path") is not null && RecordsANewTape(device):
                 JsonObject? held = Detach([device], args);

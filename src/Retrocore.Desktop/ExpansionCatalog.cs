@@ -57,6 +57,8 @@ internal static partial class ExpansionCatalog
         new("msx", "fmUnit", "Side slot", "FM unit", "fmUnit"),
         new("msx", "printer", ParallelPort, Name: null, "printer"),
         new("spectrum", "printer", PrinterPort, Name: null, "printer"),
+        new("cpc", "diskInterface", "Expansion port", "Disk drives", "disks"),
+        new("cpc", "printer", PrinterPort, Name: null, "printer"),
         new("ibmpc", "printer", ParallelPort, Name: null, "printer"),
         new("pcjr", "printer", ParallelPort, Name: null, "printer"),
         new("tandy1000", "printer", ParallelPort, Name: null, "printer"),

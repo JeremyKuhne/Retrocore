@@ -28,8 +28,8 @@ public sealed class CpcCassetteDrive : SpectrumTapeDrive
                 : "External cassette recorder, whose motor the computer runs",
             Controller = "the 8255: port C's bits 4 and 5 run and write the tape and port B's bit 7 reads it",
             Formats = ["cdt", "tzx", "wav"],
-            SaveFormats = ["cdt"],
-            Blanks = [BlankMedium.RecordingTape("cdt")],
+            SaveFormats = ["cdt", "tzx"],
+            Blanks = [BlankMedium.RecordingTape("cdt", "tzx")],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save
         },
         SpectrumTapeCodec.Cdt)

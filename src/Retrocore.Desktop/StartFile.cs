@@ -130,6 +130,9 @@ internal static class StartFile
         // The disk interface takes memory that most tapes' programs need, and makes the disk the filing system.
         if (choice is { Kind: StartKind.Tape, Machine.Id: "bbcb" }) { configuration["diskInterface"] = false; }
 
+        // Likewise on a CPC 464, whose BASIC then loads from the tape without being told to.
+        if (choice is { Kind: StartKind.Tape, Machine.Id: "cpc464" }) { configuration["diskInterface"] = false; }
+
         // With 8 KB or more added, a VIC-20's BASIC starts at $1201 instead of $1001.
         if (choice.Machine.Id == "vic20"
             && choice.Kind is StartKind.Disk or StartKind.Tape
@@ -195,6 +198,8 @@ internal static class StartFile
 
             case "tzx":
                 return "spectrum";
+            case "cdt":
+                return "cpc464";
             case "tap" when TapeVolume(image) is { } tape:
                 // MBL loads only a tape in MITS's loaders' format, not BASIC's CSAVE.
                 return tape.List().Any(file => file.ExecutionAddress is not null) ? "altair" : null;
@@ -245,6 +250,9 @@ internal static class StartFile
             case "dsk" when IsPlus3Disk(image):
             case "ipf" when IpfFormat.IsForSpectrum(image):
                 return "spectrumplus3";
+            case "dsk" when CpcDskFormat.IsImage(image):
+            case "ipf" when IpfFormat.IsForCpc(image):
+                return "cpc6128";
             case "st" or "msa" or "stx" or "ipf" or "app" or "tos" or "ttp":
                 return "atarist";
             case "col":
@@ -367,13 +375,15 @@ internal static class StartFile
     }
 
     // Whether a CPC emulator's .dsk is a Spectrum +3's disk: its first track has a sector 1, which the +3's Loader reads to
-    // start it. The sectors of a CPC's own formats have higher numbers, from $41 or $C1.
+    // start it. The sectors of the CPC's system and data formats have higher numbers, from $41 and $C1, and its IBM format has
+    // just 1 to 8 (SOFT 968, 9.4), where the +3's ROM formats a disk with 1 to 9.
     private static bool IsPlus3Disk(byte[] image)
     {
         if (!CpcDskFormat.IsImage(image)) { return false; }
         try
         {
-            return CpcDskFormat.Read(image).Track(0, 0).Any(sector => sector.Sector == 1);
+            int[] sectors = [.. CpcDskFormat.Read(image).Track(0, 0).Select(sector => (int)sector.Sector).Order()];
+            return sectors.Contains(1) && !sectors.SequenceEqual(Enumerable.Range(1, 8));
         }
         catch (InvalidDataException)
         {

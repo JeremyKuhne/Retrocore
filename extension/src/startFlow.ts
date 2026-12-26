@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
+import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, startsWithDisks, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -136,6 +136,7 @@ export function runChoices(machine: Machine): RunChoice[] {
             : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does"
             : machine.configuration.machine === "ti99-4a" ? "Puts it in DSK1 of the disk controller in the expansion box"
             : machine.configuration.machine === "spectrum" ? "Puts it in drive A, where the menu's Loader starts it"
+            : machine.configuration.machine === "cpc" ? "Puts it in drive A, where CAT lists its programs and RUN\" with a name starts one"
             : machine.configuration.machine === "apple2gs"
                 ? "Boots it from the first drive of its size, or a hard disk from a controller in slot 7"
             : machine.diskOption === "tpdd" ? "Puts it in the Portable Disk Drive on the RS-232 port" : "Boots it from the first drive";
@@ -523,6 +524,10 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         if (configuration.machine !== "altair" || altair !== undefined) options.diskController = altair ?? true;
     }
     if (controller !== undefined && bringsHardDiskController(controller, configuration) && configuration.diskController === undefined) options.diskController = impliedValue(controller, configuration);
+
+    // An Amstrad CPC 464's disks bring its disk interface likewise.
+    const diskInterface = machine.choices.find(choice => choice.option === "diskInterface");
+    if (diskInterface?.default === false && startsWithDisks(configuration) && configuration.diskInterface === undefined) options.diskInterface = true;
 
     // A Macintosh's second disk brings its external drive likewise, and the SE's third its upper one; the setup's run is
     // the first disk alone.

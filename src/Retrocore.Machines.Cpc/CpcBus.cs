@@ -204,6 +204,11 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public Span<byte> Ram => _ram;
 
     /// <summary>
+    ///  Gets the firmware's ROM, whether or not the Z80 sees it.
+    /// </summary>
+    public ReadOnlySpan<byte> FirmwareRom => _firmware;
+
+    /// <summary>
     ///  Gets the upper ROM's number as last written.
     /// </summary>
     public byte UpperRomNumber { get; private set; }
@@ -373,7 +378,8 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Resets what the reset line reaches; the RAM keeps what it holds.
+    ///  Resets what the reset line reaches; the RAM keeps what it holds, and the drives' motors go on as they were (SOFT
+    ///  968, Appendix XII, "Motor Control").
     /// </summary>
     internal void Reset()
     {
@@ -387,7 +393,6 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Arrangement = 0;
         _blocks = s_arrangements[0];
         if (Disks is not { } disks) { return; }
-        RunMotors(on: false);
         disks.Controller.ResetLine = true;
         disks.Controller.ResetLine = false;
     }

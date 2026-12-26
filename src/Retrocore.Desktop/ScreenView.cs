@@ -566,7 +566,7 @@ internal sealed class ScreenView : Control
     // 640x200 shows each line twice; the Lisa's dots are 2 wide by 3 tall, as
     // its screen's dots are two-thirds as wide as tall; the ColecoVision's, Adam's and TI-99/4A's 280x216 frame
     // doubles; the Macintosh's 512x342 and the Alto's 606x808 dots are square; the Apple IIgs's 704x240 shows each
-    // line twice; the Spectrum's 352 dots by 296 lines double, square; the MSX2's 284 dots by 294 lines are a PAL TV's, 3 wide by 2 tall as the VIC-20's are, and its frame has
+    // line twice; the Spectrum's 352 dots by 296 lines double, square; the CPC's 768 dots by 272 lines show each line twice; the MSX2's 284 dots by 294 lines are a PAL TV's, 3 wide by 2 tall as the VIC-20's are, and its frame has
     // each twice, for the screens with 512 dots and interlace, and an NTSC one's 243 lines are square, as the MSX's are; the dots of the IBM PC's monochrome display, 752 by 382, are 2 wide by 3 tall on its 4:3 screen; the Atari
     // ST's frame, which has every dot and line in full already, is as it is.
     private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
@@ -591,6 +591,7 @@ internal sealed class ScreenView : Control
         "mac128k" or "mac512k" or "macplus" or "macse" => (512, 342),
         "msx" when width == 568 => height == 588 ? (852, 588) : (width, height),
         "spectrum" => (704, 592),
+        "cpc" => (768, 544),
         "colecovision" or "adam" or "ti99-4a" or "msx" => (560, 432),
         "ibmpc" when width == 752 => (1504, 1146),
         "ibmpc" or "pcjr" or "tandy1000" => (704, 480),
@@ -607,6 +608,7 @@ internal sealed class ScreenView : Control
         "c128" => other ? 4.0 / 3.0 : 384.0 / height,
         "bbc" => 704.0 / 576.0,
         "spectrum" => 352.0 / 296.0,
+        "cpc" => 768.0 / 544.0,
         "trs80-model100" => 240.0 / 64.0,
         "trs80-model1"
             or "trs80-model3"
@@ -1080,6 +1082,10 @@ internal sealed class ScreenView : Control
             else if (character == '£' && _host.KeyMapName == "spectrum")
             {
                 _host.Key(Retrocore.Hosting.SpectrumDebugTarget.Pound);
+            }
+            else if (character == '£' && _host.KeyMapName == "cpc")
+            {
+                _host.Key(Retrocore.Hosting.CpcDebugTarget.Pound);
             }
             else if (character is >= '¡' and <= 'ÿ' && _host.KeyMapName == "dragon")
             {

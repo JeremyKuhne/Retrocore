@@ -348,6 +348,7 @@ internal sealed partial class DebugSession
             {
                 BbcDebugTarget => BbcDebugTarget.Pound,
                 SpectrumDebugTarget => SpectrumDebugTarget.Pound,
+                CpcDebugTarget => CpcDebugTarget.Pound,
                 _ => null
             },
             (Target as CocoDebugTarget)?.SpanishLetters,

@@ -498,6 +498,25 @@ public sealed class SpectrumDebugTargetTests
     }
 
     /// <summary>
+    ///  The Desktop, which types a tape's command when the screen asks for it, reads the text of a machine that has
+    ///  only a bitmap.
+    /// </summary>
+    [TestMethod]
+    public void TheDesktopReadsTheScreensText()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using MachineHost host = new(new() { ["machine"] = "spectrum", ["romDirectory"] = folder });
+            host.ScreenText().Split('\n').Should().HaveCount(24);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Launches the machine on a ROM that loops.
     /// </summary>
     /// <param name="args">The launch's arguments, to which the ROM's folder is added.</param>

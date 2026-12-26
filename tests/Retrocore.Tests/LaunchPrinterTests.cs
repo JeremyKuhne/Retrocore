@@ -152,6 +152,7 @@ public partial class LaunchPrinterTests
     [DataRow("imsai")]
     [DataRow("altair")]
     [DataRow("msx")]
+    [DataRow("cpc")]
     [DataRow("ibmpc")]
     [DataRow("pcjr")]
     [DataRow("tandy1000")]
@@ -191,6 +192,7 @@ public partial class LaunchPrinterTests
                 "apple2gs" => Apple2gsDebugTarget.Launch(args),
                 "altair" => AltairDebugTarget.Launch(args),
                 "msx" => MsxDebugTargetTests.LaunchWith(args),
+                "cpc" => CpcDebugTargetTests.LaunchWith(args),
                 "ibmpc" => PcDebugTargetTests.LaunchWith(args),
                 "pcjr" => PcjrDebugTargetTests.LaunchWith(args),
                 "tandy1000" => Tandy1000DebugTargetTests.LaunchWith(args),

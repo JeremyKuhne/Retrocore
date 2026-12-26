@@ -193,8 +193,8 @@ public static class Trs80DiskImage
         };
 
     /// <summary>
-    ///  Reads a Spectrum +3's disk image: IMD or DMK by its extension, or else a CPC emulator's (<see cref="CpcDskFormat"/>),
-    ///  as a <c>.dsk</c> file is, IPF or IMD by its signature.
+    ///  Reads a Spectrum +3's or an Amstrad CPC's disk image: IMD or DMK by its extension, or else a CPC emulator's
+    ///  (<see cref="CpcDskFormat"/>), as a <c>.dsk</c> file is, IPF or IMD by its signature.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <param name="extension">The file's extension, such as <c>.dsk</c>.</param>
@@ -208,7 +208,7 @@ public static class Trs80DiskImage
             _ when CpcDskFormat.IsImage(image) => (CpcDskFormat.Read(image), CpcDskFormat.Name),
             _ when IpfFormat.IsIpf(image) => (IpfFormat.Read(image), IpfFormat.Name),
             _ when ImdFormat.IsImd(image) => (ImdFormat.Read(image), "IMD"),
-            _ => throw new InvalidDataException("A Spectrum +3's disk image is a CPC .dsk, IPF, IMD, DMK, HFE or flux file.")
+            _ => throw new InvalidDataException("A Spectrum +3's or an Amstrad CPC's disk image is a CPC .dsk, IPF, IMD, DMK, HFE or flux file.")
         };
 
     /// <summary>

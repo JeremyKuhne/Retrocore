@@ -17,8 +17,8 @@ namespace Retrocore.Desktop;
 /// <remarks>
 ///  <para>
 ///   The commands are those the documents under <c>docs</c> give for each machine: C64.md, Coco.md, Dragon.md,
-///   Trs80ModelI.md, Trs80Model3And2.md, Trs80Model100.md, BbcMicro.md, Atari800.md, Msx.md and
-///   IbmPc.md. Where a machine loads each kind of program with its own command, the first file on the tape tells which
+///   Trs80ModelI.md, Trs80Model3And2.md, Trs80Model100.md, BbcMicro.md, Atari800.md, Msx.md,
+///   IbmPc.md and AmstradCpc.md. Where a machine loads each kind of program with its own command, the first file on the tape tells which
 ///   one it needs, and a tape whose contents don't tell has none, so that nothing wrong is typed.
 ///  </para>
 /// </remarks>
@@ -67,6 +67,9 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
             // J is LOAD at the K cursor, which the first key brings in place of the copyright line; the program starts
             // itself, or stays for RUN.
             ("spectrum", StartKind.Tape) => new("LOAD \"\"", [new("\u00A9 1982 Sinclair Research Ltd", "j\"\"\n")]),
+
+            // Any key starts the tape once it is asked for. A computer with disk drives loads from them until |TAPE.
+            ("cpc", StartKind.Tape) => CpcTape(hasDisks: machine.Id != "cpc464"),
 
             // Cassette BASIC, which a PC without a disk starts, looks for the first program, whatever its name, and has
             // what the function keys type on the last line.
@@ -125,6 +128,13 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
         MachineType => Basic("OK", "CLOADM", "EXEC"),
         _ => null,
     };
+
+    private static LoadScript CpcTape(bool hasDisks) => new("RUN\"",
+    [
+        .. hasDisks ? [new("Ready", "|TAPE\n")] : (IEnumerable<LoadStep>)[],
+        new("Ready", "RUN\"\n"),
+        new("Press PLAY then any key:", " ")
+    ]);
 
     // BASIC keeps what the function keys type on the screen's last line, F1's color first.
     private static LoadScript? MsxTape(string path)

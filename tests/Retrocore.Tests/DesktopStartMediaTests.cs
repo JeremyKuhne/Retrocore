@@ -562,6 +562,7 @@ public sealed partial class DesktopStartMediaTests
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
                 "msx" => MsxDebugTargetTests.RomFolder(),
                 "spectrum" => SpectrumDebugTargetTests.RomFolder(),
+                "cpc" => CpcDebugTargetTests.RomFolder(),
                 "ibmpc" => PcDebugTargetTests.RomFolder(),
                 "pcjr" => PcjrDebugTargetTests.RomFolder(),
                 "tandy1000" => Tandy1000DebugTargetTests.RomFolder(),

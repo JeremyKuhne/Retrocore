@@ -78,6 +78,8 @@ public sealed class DesktopPictureScalingTests
         PictureShape.Lines("msx", 588).Should().Be(294);
         PictureShape.Lines("msx", 486).Should().Be(243);
         PictureShape.Lines("msx", 216).Should().Be(216);
+        PictureShape.Lines("cpc", 544).Should().Be(272);
+        PictureShape.Lines("spectrum", 296).Should().Be(296);
         PictureShape.Lines("c64", 235).Should().Be(235);
     }
 

@@ -19,7 +19,7 @@ public sealed partial class BasicVariables
     private const byte LocomotiveIntegerLoop = 0x10;
     private const byte LocomotiveRealLoop = 0x16;
 
-    // Before a string is its length, in a word.
+    // Before a string is its length, in a word, in BASIC 1.1.
     private const int LocomotiveStringHeader = 2;
 
     private const int LocomotiveStackSize = 0x200;
@@ -237,8 +237,7 @@ public sealed partial class BasicVariables
         }
     }
 
-    // Puts a string under the others, as the ROM does. The one it replaces stays until BASIC next collects the strings,
-    // which it finds by the lengths before them.
+    // Puts a string under the others, as the ROM does. The one it replaces stays until BASIC next collects the strings.
     private void LocomotiveWriteString(int address, byte[] text)
     {
         if (text.Length > byte.MaxValue)
@@ -252,14 +251,16 @@ public sealed partial class BasicVariables
             return;
         }
 
-        int bottom = Word(LocomotiveLayout.StringBottom) - text.Length - LocomotiveStringHeader;
+        int header = _dialect == LocomotiveBasicDialect.Version10 ? 0 : LocomotiveStringHeader;
+        int bottom = Word(LocomotiveLayout.StringBottom) - text.Length - header;
         if (bottom < Word(LocomotiveLayout.FreeStart))
         {
             throw new InvalidOperationException("String space full: there is no room for the string.");
         }
 
-        int place = bottom + 1 + LocomotiveStringHeader;
-        BasicProgram.WriteWord(_memory, bottom + 1, text.Length);
+        int place = bottom + 1 + header;
+        if (header != 0) { BasicProgram.WriteWord(_memory, bottom + 1, text.Length); }
+
         Store(place, text);
         BasicProgram.WriteWord(_memory, LocomotiveLayout.StringBottom, bottom);
         Store(address, [(byte)text.Length, (byte)place, (byte)(place >> 8)]);

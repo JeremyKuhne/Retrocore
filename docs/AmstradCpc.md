@@ -78,8 +78,8 @@ words.
 The BASIC thread has breakpoints on lines and statements, steps, GOSUBs on the call stack, FOR loops, and the variables
 and arrays, which can be changed. What `AFTER`, `EVERY`, `ON SQ` and `ON BREAK` call is on the call stack too, with what called it.
 Set Next Statement moves to another statement, and the BASIC filters stop at errors, STOP, END, a break and the program's
-end. An error that `ON ERROR GOTO` takes counts as handled. BASIC only prints a message for a division by zero or an
-overflow, and goes on, so the debugger doesn't stop there unless `ON ERROR GOTO` is on. A statement after `THEN` or `ELSE`
+end. An error that `ON ERROR GOTO` takes counts as handled. For a real number's overflow or division
+by zero BASIC only prints a message and goes on, so the debugger doesn't stop there unless `ON ERROR GOTO` is on. A statement after `THEN` or `ELSE`
 runs as a part of its `IF`, so a step goes past both.
 
 Names are shown in capitals with their type's sign, as `N$` and `TOTAL%`, and a real's `!` only after a `DEFINT` or

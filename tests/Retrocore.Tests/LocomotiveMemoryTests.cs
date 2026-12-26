@@ -186,7 +186,7 @@ public class LocomotiveMemoryTests
             10 DATA a,b:GOTO 20:'c
             20 Total%=1:x.1=2:n$(1)=FNq(x):RENUM 10,30:LIST 20-40
             30 ::PRINT 1: :IF a THEN 40 ELSE STOP
-            40 |DISC:a!=1:PRINT "b":DEFINT z
+            40 |DISC:a!=1:PRINT "b":DEFINT z:ERASE c,d$
             """,
             BasicDialect.Locomotive);
 
@@ -195,7 +195,9 @@ public class LocomotiveMemoryTests
             .Should().Equal(20, 30, 20, 40, 40);
 
         source.Sites.Where(site => site.Kind == BasicSiteKind.Variable).Select(site => site.Text)
-            .Should().Equal("Total%", "x.1", "n$", "x", "a", "a!");
+            .Should().Equal("Total%", "x.1", "n$", "x", "a", "a!", "c", "d$");
+
+        source.Sites.Where(site => site.Subscripted).Select(site => site.Text).Should().Equal("n$", "c", "d$");
 
         source.Sites.Where(site => site.Kind == BasicSiteKind.Function).Select(site => site.Text).Should().Equal("q");
         source.NumberedLines[2].Statements.Select(statement => statement.Column).Should().Equal(5, 15);

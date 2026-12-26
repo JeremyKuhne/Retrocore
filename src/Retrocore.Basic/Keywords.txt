@@ -1506,7 +1506,7 @@ NEW|l|NEW|Erases the program and its variables.
 NEXT|l|NEXT [v [, v ...]]|Ends a FOR loop: adds the increment and goes back while the variable hasn't passed the end.
 NOT|l|NOT x|The bitwise complement of an integer, which makes true (-1) false (0).
 ON|l|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...] / ON ERROR GOTO line|Jumps to, or calls, the nth line of the list, or goes on when there is none. ON ERROR sets where errors go.
-ON BREAK|l|ON BREAK GOSUB line / ON BREAK STOP / ON BREAK CONT|Sets what ESC pressed twice does: calls a subroutine, stops the program, or nothing.
+ON BREAK|l|ON BREAK GOSUB line / ON BREAK STOP / ON BREAK CONT|Sets what ESC pressed twice does: calls a subroutine, stops the program, or, in BASIC 1.1, nothing.
 ON ERROR GOTO 0|l|ON ERROR GOTO 0|Makes errors stop the program again; in the routine that handles an error, it reports that error.
 ON SQ|l|ON SQ(channel) GOSUB line|Calls the subroutine once, when there is room in a sound channel's queue: 1, 2 or 4 for A, B or C.
 OPENIN|l|OPENIN file$|Opens a file to read as stream 9.

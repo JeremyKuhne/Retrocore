@@ -41,10 +41,13 @@ internal sealed partial class CpcDebugTarget
     private const byte CallInstruction = 0xCD;
     private static readonly byte[] s_untilKey = [0x30, 0xFB, 0xC9];
 
+    // BASIC 1.0's errors end here.
+    private const int FirstErrors = 30;
+
     // The errors from 1, as ERR has them and as the 6128's manual lists them (User Instructions, chapter 7, part 6).
     private static readonly string[] s_basicErrors =
     [
-        "Unexpected NEXT", "Syntax Error", "Unexpected RETURN", "DATA exhausted", "Improper argument", "Overflow",
+        "Unexpected NEXT", "Syntax error", "Unexpected RETURN", "DATA exhausted", "Improper argument", "Overflow",
         "Memory full", "Line does not exist", "Subscript out of range", "Array already dimensioned", "Division by zero",
         "Invalid direct command", "Type mismatch", "String space full", "String too long", "String expression too complex",
         "Cannot CONTinue", "Unknown user function", "RESUME missing", "Unexpected RESUME", "Direct command found",
@@ -67,6 +70,7 @@ internal sealed partial class CpcDebugTarget
                 [0xCB66] = "END",
                 [0xCB76] = "ENDCON"
             }),
+        PromptStart: 0xC056,
         PromptEnd: 0xC0CC,
         UpperRom: 0xB1A8,
         Timers: 0xAC5C,
@@ -89,6 +93,7 @@ internal sealed partial class CpcDebugTarget
                 [0xCC32] = "END",
                 [0xCC49] = "ENDCON"
             }),
+        PromptStart: 0xC04A,
         PromptEnd: 0xC0D7,
         UpperRom: 0xB8D6,
         Timers: 0xAC42,
@@ -111,6 +116,7 @@ internal sealed partial class CpcDebugTarget
                 [0xCC35] = "END",
                 [0xCC4C] = "ENDCON"
             }),
+        PromptStart: 0xC04A,
         PromptEnd: 0xC0D7,
         UpperRom: 0xB8D5,
         Timers: 0xAC42,
@@ -168,7 +174,8 @@ internal sealed partial class CpcDebugTarget
     /// <remarks>
     ///  <para>
     ///   The line that ran last stays the current one until the next is typed. The prompt's code is running then, or has
-    ///   called what does: it starts with an empty stack, and goes on to a program without leaving anything there.
+    ///   called what does: it starts with an empty stack, and goes on to a program without leaving anything there. After a
+    ///   syntax error in a program the same code has the line edited first.
     ///  </para>
     /// </remarks>
     public override bool BasicInDirectMode
@@ -263,7 +270,8 @@ internal sealed partial class CpcDebugTarget
         LocomotiveLayout layout = Locomotive.Layout;
         Z80Registers registers = _machine.Processor.Registers;
         int code = _machine.Model == CpcModel.Cpc464 ? registers.E : registers.A;
-        string message = code >= 1 && code <= s_basicErrors.Length ? s_basicErrors[code - 1] : "Unknown error";
+        int errors = _machine.Model == CpcModel.Cpc464 ? FirstErrors : s_basicErrors.Length;
+        string message = code >= 1 && code <= errors ? s_basicErrors[code - 1] : "Unknown error";
         bool handled = BasicWord(layout.ErrorHandler) != 0
             && BasicPeek((ushort)layout.InErrorHandler) == 0
             && BasicWord(layout.CurrentLine) != 0;
@@ -342,7 +350,7 @@ internal sealed partial class CpcDebugTarget
     }
 
     private bool IsPrompt(int address) =>
-        address >= LocomotiveRom.Places.Prompt && address < LocomotiveRom.PromptEnd;
+        address >= LocomotiveRom.PromptStart && address < LocomotiveRom.PromptEnd;
 
     // Whether a statement that runs is at an address, after any spaces.
     private bool IsStatement(int address)

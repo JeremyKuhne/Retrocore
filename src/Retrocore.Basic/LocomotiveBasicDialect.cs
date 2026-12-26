@@ -194,7 +194,7 @@ internal sealed partial class LocomotiveBasicDialect : BasicDialect
         ("=", 0xEF), ("<", 0xF1), ("/", 0xF7), (":", Separator), ("*", 0xF6), ("-", 0xF5), ("+", 0xF4), ("'", Apostrophe)
     ];
 
-    // The operator that BASIC 1.1 added, though 1.0 has the other way around of it.
+    // The operator that BASIC 1.0 never finds, as its table has = before it.
     private const string AddedOperator = "= <";
 
     // The words that BASIC 1.1 added.

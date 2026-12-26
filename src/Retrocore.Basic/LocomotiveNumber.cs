@@ -19,7 +19,7 @@ namespace Retrocore.Basic;
 ///  </para>
 ///  <para>
 ///   How the results are rounded, and which digits are shown, is the firmware's: the routines that its jump block has
-///   from <c>$BD5E</c> in the 6128, and from <c>$BD3D</c> in the 464, whose arithmetic is the same.
+///   from <c>$BD61</c> in the 6128, and from <c>$BD3D</c> in the 464, whose arithmetic is the same.
 ///  </para>
 /// </remarks>
 /// <param name="Mantissa">The mantissa, with the sign in place of its first bit.</param>

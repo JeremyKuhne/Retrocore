@@ -40,7 +40,8 @@ internal sealed partial class BasicLineScanner
                     sites.Add(LocomotiveSite(BasicSiteKind.LineReference, element) with { Number = number, Via = via });
                     break;
                 case LocomotiveElementKind.Variable when !label:
-                    sites.Add(LocomotiveName(element, afterFunction, at + 1 < elements.Count ? element.End : -1));
+                    int next = at + 1 < elements.Count ? element.End : -1;
+                    sites.Add(LocomotiveName(element, afterFunction, next, erased: via == "ERASE"));
                     break;
                 case LocomotiveElementKind.Character when value == ',':
                     comma++;
@@ -54,12 +55,13 @@ internal sealed partial class BasicLineScanner
         static bool Names(string? word, int comma) => word != "AUTO" && (word != "RENUM" || comma == 1);
     }
 
-    // A variable, or after FN a function. All of a name counts, in either case. A name with an exclamation mark is
+    // A variable, or after FN a function. ERASE's arrays have no bracket. All of a name counts, in either case. A name with an exclamation mark is
     // taken for the one without it, though after a DEFINT or DEFSTR for its letter they are two.
-    private BasicSite LocomotiveName(LocomotiveElement element, bool function, int next)
+    private BasicSite LocomotiveName(LocomotiveElement element, bool function, int next, bool erased)
     {
         while (next > 0 && next < _bytes.Length && _bytes[next] == ' ') { next++; }
-        bool array = !function && next > 0 && next < _bytes.Length && _bytes[next] is (byte)'(' or (byte)'[';
+        bool bracket = next > 0 && next < _bytes.Length && _bytes[next] is (byte)'(' or (byte)'[';
+        bool array = !function && (bracket || erased);
         string name = LocomotiveBasicDialect.NameOf(_bytes, element).ToUpperInvariant();
         string sign = LocomotiveBasicDialect.TypeSign(_bytes[element.Start]);
         return LocomotiveSite(function ? BasicSiteKind.Function : BasicSiteKind.Variable, element) with

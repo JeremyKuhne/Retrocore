@@ -148,7 +148,7 @@ public sealed class LocomotiveBasicDebuggingTests
         Frames(client).Should().Equal("20: IF a=1 THEN STOP");
         Continue(client);
         WaitFor(client, "Break in 20");
-        Frames(client).Should().Equal("BASIC: ready");
+        WaitForPrompt(client);
 
         Type(client, "CONT\r");
         Stop(client, "breakpoint").String("description").Should().Contain("CONT resumes");
@@ -349,6 +349,37 @@ public sealed class LocomotiveBasicDebuggingTests
     }
 
     /// <summary>
+    ///  After a syntax error BASIC has the line edited, which is its prompt's work and not the program's; and a number
+    ///  without a message is an unknown error, which 31 is only on the 464.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="message">What error 31 is.</param>
+    [TestMethod]
+    [DataRow("464", "Unknown error")]
+    [DataRow("664", "File not open")]
+    [DataRow("6128", "File not open")]
+    public void AfterASyntaxErrorBasicIsAtItsPrompt(string model, string message)
+    {
+        using DapTestClient client = Launch(
+            "10 ON ERROR GOTO 20:ERROR 31\n20 RESUME 30\n30 ON ERROR GOTO 0\n40 PRINT )\n",
+            stopOnEntry: false,
+            options: new() { ["model"] = model });
+
+        client.Request("setExceptionBreakpoints", new()
+        {
+            ["filters"] = new JsonArray("basicErrors", "basicHandledErrors")
+        });
+
+        client.Request("configurationDone", []);
+        Stop(client, "exception").String("description").Should().Contain($"{message} in 10 (code 31)");
+        Continue(client);
+        Stop(client, "exception").String("description").Should().Be("Syntax error in 40 (code 2).");
+        Continue(client);
+        WaitFor(client, "40 PRINT )");
+        WaitForPrompt(client);
+    }
+
+    /// <summary>
     ///  A step into CALL is in the machine code, and one over it is not.
     /// </summary>
     [TestMethod]
@@ -483,6 +514,17 @@ public sealed class LocomotiveBasicDebuggingTests
         while (!client.Request("retro/text", []).ToJsonString().Contains(text, StringComparison.Ordinal))
         {
             elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the screen shows {0}", text);
+            Thread.Sleep(20);
+        }
+    }
+
+    // BASIC prints that a program stopped just before it is at its prompt.
+    private static void WaitForPrompt(DapTestClient client)
+    {
+        Stopwatch elapsed = Stopwatch.StartNew();
+        while (Frames(client) is not ["BASIC: ready"])
+        {
+            elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "BASIC is at its prompt");
             Thread.Sleep(20);
         }
     }

@@ -82,11 +82,15 @@ GetValueType:
     JP ::GetValueType
 
 ;; What kind of MSX this is. The first byte has the character set in bits 0 to 3 (1 is the international one), the
-;; order of a date in bits 4 to 6 (1 is month, day, year), and bit 7 set for a frame of 50 Hz. The second has the
-;; keyboard in bits 0 to 3 (1 is the international one) and BASIC's version in the rest. The third is the MSX's
-;; generation, 0 for the first.
+;; order of a date in bits 4 to 6 (1 is month, day, year, and 2 day, month, year), and bit 7 set for a frame of 50 Hz.
+;; The second has the keyboard in bits 0 to 3 (1 is the international one, and 3 the British) and BASIC's version in the
+;; rest. The third is the MSX's generation, 0 for the first.
 Version:
+    .if MODEL = MODEL_CX5M
+    .byte $A1, $13
+    .else
     .byte $11, $11
+    .endif
     .byte 0, 0, 0
 
 ;; Calls a routine in any slot, both named after the `RST`: <::CallSlotInline>.

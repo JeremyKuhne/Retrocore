@@ -60,6 +60,22 @@ The SDK's Apple Pascal sources follow [PascalStyle.md](docs/PascalStyle.md): eac
 fits every version's Editor, and keeps historical names in `(** *)` comments' `Also:` sections. Read it before
 writing or converting one; `PascalSourceTests.SdkSourcesPassTheLint` checks the style.
 
+## Performance regressions
+
+Tests check that machines are right, not that they're fast, so a slowdown merges unnoticed. Consider it whenever a change
+touches code that runs every clock, instruction or memory access: processors, shared chips, buses, machine and debug
+target stepping, video and sound.
+
+- **Think about the machines the change isn't for.** A feature for one model often sits on a path that others share. The
+  Apple IIc Plus slowed every Apple IIe by 11%, and the R800 slowed several Z80 machines by 4-7%.
+- **Keep rare cases off the common path:** choose once at construction, use a rare branch that's already there, or move the
+  work to its own method. Let idle devices sleep until something wakes them, rather than asking them every clock.
+- **Measure when the risk is real:** compare the machines that share the code, before and after, and give the numbers in the
+  change summary. If you didn't measure, say so.
+
+From time to time, assess the baselines of all the machines too, as
+[Assessing baselines](.claude/skills/performance-testing/overlay.md#assessing-baselines) says.
+
 ## Native AOT PGO maintenance
 
 Windows x64 Release Desktop publishing uses a bundled application PGO profile. Before changing 6502

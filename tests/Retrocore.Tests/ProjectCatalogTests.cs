@@ -33,6 +33,7 @@ public sealed partial class ProjectCatalogTests
     [DataRow("cpc464", true)]
     [DataRow("cpc6128", true)]
     [DataRow("msx", false)]
+    [DataRow("cx5m", false)]
     [DataRow("nms8250", true)]
     [DataRow("ibmpc", true)]
     [DataRow("apple2-iic", false)]

@@ -31,7 +31,7 @@ public class Cx5mRomTests
     [TestMethod]
     public void DiskBasicStarts()
     {
-        (MsxRoms roms, MsxFmUnit unit) = MsxMameTraces.LoadCx5mOrSkip();
+        (MsxRoms roms, MsxFmUnit unit) = MsxMameTraces.LoadCx5m();
         MsxMachine machine = MsxMachine.CreateCx5m(roms, unit, diskInterface: MsxMameTraces.LoadDiskInterfaceOrSkip());
         machine.Run(12UL * MsxTiming.ClockHertz);
         Type(machine, "\r", seconds: 3);
@@ -67,7 +67,7 @@ public class Cx5mRomTests
 
     private static MsxMachine Start()
     {
-        (MsxRoms roms, MsxFmUnit unit) = MsxMameTraces.LoadCx5mOrSkip();
+        (MsxRoms roms, MsxFmUnit unit) = MsxMameTraces.LoadCx5m();
         MsxMachine machine = MsxMachine.CreateCx5m(roms, unit);
         machine.Run(6UL * MsxTiming.ClockHertz);
         Screen(machine).Should().Contain("MSX BASIC version 1.0").And.Contain("28815 Bytes free\nOk");

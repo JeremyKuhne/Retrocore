@@ -9,7 +9,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native source for the MSX BIOS and MSX BASIC 1.0, byte-identical to the ROMs of the Spectravideo SVI-728 and
-///  the Yamaha CX5M and CX5MU.
+///  the Yamaha CX5M and CX5MU, and for the program of the CX5M's FM unit, the SFG-05's.
 /// </summary>
 internal static class MsxSdkModules
 {
@@ -17,6 +17,11 @@ internal static class MsxSdkModules
     ///  Gets the source file name, which includes the others.
     /// </summary>
     internal const string Source = "Msx.asm";
+
+    /// <summary>
+    ///  Gets the FM unit's source file name, which includes the others.
+    /// </summary>
+    internal const string FmUnitSource = "FmUnit.asm";
 
     // The BIOS's byte whose bit 7 is set for 50 Hz.
     private const int VersionByte = 0x2B;
@@ -47,11 +52,26 @@ internal static class MsxSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult Assemble(string path, MsxModel model = MsxModel.Svi728, bool pal = false)
     {
+        Dictionary<string, long> symbols = new() { ["MODEL"] = ModelNumber(model, pal) };
+        return AssembleRom(path, MsxRoms.BiosSize, symbols);
+    }
+
+    /// <summary>
+    ///  Assembles the FM unit's program.
+    /// </summary>
+    /// <param name="path">The <c>FmUnit.asm</c> source.</param>
+    /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to the SFG-05's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleFmUnit(string path) =>
+        AssembleRom(path, MsxFmUnit.LargeRomSize, symbols: []);
+
+    private static AssemblyResult AssembleRom(string path, int size, Dictionary<string, long> symbols)
+    {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new("Z80", origin: 0, MsxRoms.BiosSize)
+        AssemblyOptions options = new("Z80", origin: 0, size)
         {
             SourceResolver = new FileAssemblySourceResolver(),
-            PredefinedSymbols = new Dictionary<string, long> { ["MODEL"] = ModelNumber(model, pal) }
+            PredefinedSymbols = symbols
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);
@@ -80,6 +100,15 @@ internal static class MsxSdkModules
         new(Assemble(Path.Join(SourceDirectory(directory), Source), model, pal).Sections[0].Bytes.Span);
 
     /// <summary>
+    ///  Builds the CX5M's FM unit with the ROM from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <returns>The unit.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static MsxFmUnit BuildFmUnit(string? directory) =>
+        new(AssembleFmUnit(Path.Join(SourceDirectory(directory), FmUnitSource)).Sections[0].Bytes.Span);
+
+    /// <summary>
     ///  Adds the source to a session's debug information when the machine runs the ROM it assembles to.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
@@ -95,6 +124,23 @@ internal static class MsxSdkModules
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
         {
             debug.Add(new SourceMapModule(result, MsxMemoryArea.Rom));
+        }
+    }
+
+    /// <summary>
+    ///  Adds the FM unit's source to a session's debug information when the unit has the ROM it assembles to.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="unit">The machine's FM unit.</param>
+    internal static void AddFmUnit(DebugInfo debug, string? directory, MsxFmUnit unit)
+    {
+        string source = Path.Join(SourceDirectory(directory), FmUnitSource);
+        if (!File.Exists(source)) { return; }
+        AssemblyResult result = AssembleFmUnit(source);
+        if (result.Sections[0].Bytes.Span.SequenceEqual(unit.Rom))
+        {
+            debug.Add(new SourceMapModule(result, MsxMemoryArea.FmRom));
         }
     }
 

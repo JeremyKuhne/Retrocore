@@ -74,6 +74,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
+| MBIOSM | SFG-05 Music BIOS Reference Manual, version 2.0 | 1985 | Nippon Gakki (Yamaha) | <https://archive.org/details/yamahasfg05biosmanual> |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS | April 1983 | IBM | |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
@@ -349,3 +350,6 @@ where the check found that the document gives that name for that thing:
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
   handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
   ROM lacks and which aren't cited.
+- **MBIOSM:** the tables of the entries, the calls, the events and the work area's structures, in the archive's text,
+  which was read from a scan. An entry or a field was named by it only where the ROM's code uses that address or offset as
+  the manual says.

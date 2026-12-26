@@ -112,7 +112,6 @@ public sealed class MsxBasicDebuggingTests
     [DataRow("pal", true)]
     public void TheCx5msBasicDebugs(string video, bool drives)
     {
-        MsxMameTraces.LoadCx5mOrSkip(pal: video == "pal");
         if (drives) { MsxMameTraces.LoadDiskInterfaceOrSkip(); }
         using DapTestClient client = Launch(
             """

@@ -81,6 +81,11 @@ internal sealed partial class MsxDebugTarget
     /// </summary>
     internal bool SdkRoms { get; init; }
 
+    /// <summary>
+    ///  Gets whether the ROM of the CX5M's FM unit is the SDK's build rather than a dump.
+    /// </summary>
+    internal bool SdkFmUnit { get; init; }
+
     /// <inheritdoc/>
     public void ReadControllers() => _joysticks.ReadControllers();
 
@@ -229,12 +234,13 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the SVI-728's and the CX5M's BIOS and BASIC alone.
+    ///   The SDK has the SVI-728's and the CX5M's BIOS and BASIC, and the program of the CX5M's FM unit.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         MsxSdkModules.Add(debug, directory, _machine.Bus.Model, _machine.Bus.Bios);
+        if (_machine.Bus.FmUnit is { } unit) { MsxSdkModules.AddFmUnit(debug, directory, unit); }
     }
 
     /// <inheritdoc/>

@@ -300,8 +300,12 @@ public sealed class MsxDebugTargetTests
             (string, JsonNode) model = ("model", "cx5m");
             Action missing = () => Launch(folder, model);
             missing.Should().Throw<MissingRomsException>().WithMessage("*romDirectory needs MAME's yis503f set*");
-            Action sdk = () => Launch(folder, model, ("roms", "sdk"));
-            sdk.Should().Throw<MissingRomsException>().WithMessage("The CX5M's FM unit needs its ROM*sfg05a.rom*");
+            using (MsxDebugTarget sdk = Launch(folder, model, ("roms", "sdk")))
+            {
+                Hardware(sdk, "fmUnit").Should().Be("YM2151, music keyboard and MIDI, on the SDK's build");
+                sdk.Machine.Bus.FmUnit?.Rom[..4].ToArray().Should().Equal(0x16, 0x00, 0x19, 0x5E);
+            }
+
             WriteCx5mRoms(folder);
             using (MsxDebugTarget target = Launch(folder, model))
             {
@@ -369,7 +373,7 @@ public sealed class MsxDebugTargetTests
             Refused("batteryRam keeps*", model, ("batteryRam", "a.ram"));
             Refused("programSwitch is*", model, ("programSwitch", true));
             File.Delete(Path.Join(folder, "msx_cart_sfg05", "sfg05a.rom"));
-            Refused("The CX5M's FM unit needs its ROM, sfg05a.rom*fmUnit false leaves the unit out.", model);
+            Refused("sfg05a.rom is missing; romDirectory needs MAME's msx_cart_sfg05 set*fmUnit false leaves the unit out*", model);
             JsonObject args = new() { ["romDirectory"] = folder, ["model"] = "cx5m" };
             MsxDebugTarget.MissingRoms(args).Should().Contain("sfg05a.rom");
             args["fmUnit"] = false;

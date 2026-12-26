@@ -29,8 +29,8 @@ namespace Retrocore.Machines.Cpc;
 ///   which 16K blocks the Z80 sees where.
 ///  </para>
 ///  <para>
-///   The 8255's port A is the sound chip's data bus, and bits 6 and 7 of port C are its BC1 and BDIR. Port C's bits 0 to
-///   3 are the keyboard's row, which the sound chip's port A reads, bit 4 is the cassette's motor and bit 5 what it
+///   The 8255's port A is the sound chip's data bus, and bits 6 and 7 of port C are its BC1 and BDIR. Port C's bits 0
+///   to 3 are the keyboard's row, which the sound chip's port A reads, bit 4 is the cassette's motor and bit 5 what it
 ///   records. Port B reads the vertical sync in bit 0, the links in bits 1 to 4, <c>/EXP</c> in bit 5, the printer's
 ///   <c>BUSY</c> in bit 6 and the cassette in bit 7.
 ///  </para>
@@ -73,7 +73,7 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const byte TapeWrite = 0x20;
 
     // What port C reads before the firmware makes it an output: nothing drives it, and the transistor that switches the
-    // cassette's motor has no pull-up, so it is off.
+    // cassette's motor has no pull-up on the CPC464 Service Manual's diagram, so it is off.
     private const byte UndrivenPortC = 0xFF & ~(TapeMotor | TapeWrite);
 
     // What BDIR and BC1 tell the sound chip, BC2 being high.
@@ -124,8 +124,8 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (roms.Disk.Length == 0) { return; }
         _disk = roms.Disk.ToArray();
 
-        // The controller's US0 output selects one of two drives and US1 goes nowhere, READY is the drive's, and WP/TS has
-        // only its write protection. The diagrams have TC joined to the reset line, and INT and DRQ to nothing.
+        // The controller's US0 output selects one of two drives and US1 goes nowhere, READY is the drive's, and WP/TS
+        // has only its write protection. The diagrams have TC joined to the reset line, and INT and DRQ to nothing.
         Disks = new(ClockHertz, s_driveKind, s_driveKind)
         {
             UnitSelectMask = 1,

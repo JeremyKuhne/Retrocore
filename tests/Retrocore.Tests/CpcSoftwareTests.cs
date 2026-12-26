@@ -89,8 +89,8 @@ public class CpcSoftwareTests
         machine.Run((ulong)seconds * Second);
     }
 
-    // Reads the screen's 25 lines by the shapes of the firmware's characters, which are 8 by 8 pixels in every mode, from
-    // the address the 6845 has. What it doesn't know is a question mark.
+    // Reads the screen's 25 lines by the shapes of the firmware's characters, which are 8 by 8 pixels in every mode,
+    // from the address the 6845 has. What it doesn't know is a question mark.
     private static string[] Screen(CpcMachine machine)
     {
         const int Shapes = 0x3800;

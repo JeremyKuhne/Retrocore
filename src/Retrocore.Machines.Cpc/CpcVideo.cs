@@ -16,8 +16,8 @@ namespace Retrocore.Machines.Cpc;
 ///   All from the <i>CPC 464/664/6128 Firmware</i> manual (SOFT 968), Appendix XII, and the circuit diagram in the
 ///   <i>CPC464 Service Manual</i>. The gate array has one write-only port, where bits 6 and 7 of the byte say what it
 ///   is: 0 chooses a pen, bits 0 to 3, or with bit 4 set the border; 1 gives it a colour of 32, five of which are
-///   others again; 2 is the mode, bits 0 and 1, which changes at the next horizontal sync, with the ROMs to leave out in
-///   bits 2 and 3, and bit 4 to put off the interrupt.
+///   others again; 2 is the mode, bits 0 and 1, which changes at the next horizontal sync, with the ROMs to leave out
+///   in bits 2 and 3, and bit 4 to put off the interrupt.
 ///  </para>
 ///  <para>
 ///   The interrupt comes from a counter of horizontal syncs, at every 52nd, and the Z80's acknowledge clears the
@@ -33,8 +33,8 @@ namespace Retrocore.Machines.Cpc;
 ///  <para>
 ///   The frame is what a monitor shows of the firmware's: 48 of a line's 64 microseconds, from 15 after the horizontal
 ///   sync starts, at 16 dots each, and 272 lines from the 36th after the vertical sync starts, each two pixels high.
-///   The firmware's picture is 40 microseconds by 200 lines in the middle. The gate array sends out the dots of two bytes
-///   as it reads the next two, which is the model's choice: the documents don't say, but it can't be sooner.
+///   The firmware's picture is 40 microseconds by 200 lines in the middle. The gate array sends out the dots of two
+///   bytes as it reads the next two, which is the model's choice: the documents don't say, but it can't be sooner.
 ///  </para>
 /// </remarks>
 public sealed class CpcVideo : IVideoSource
@@ -181,7 +181,9 @@ public sealed class CpcVideo : IVideoSource
         uint[] frame = new uint[FrameWidth * Lines];
         frame.AsSpan().Fill(s_palette[BlackColour]);
         Crtc6845 crtc = Crtc.Clone();
-        CpcBeam beam = default;
+
+        // The beam as it is, so that a sync that has started already isn't taken for the next.
+        CpcBeam beam = _beam;
         int syncs = 0;
         for (int period = 0; period < FramePeriods * 3 && syncs < 2; period++)
         {

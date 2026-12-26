@@ -54,8 +54,8 @@ internal static class CpcTestPrograms
 
     /// <summary>
     ///  Makes a program that runs nearly every instruction in turn, over and over, as
-    ///  <see cref="SpectrumInstructionProgram"/> does, from RAM and with interrupts off, so what its
-    ///  port writes reach doesn't matter.
+    ///  <see cref="SpectrumInstructionProgram"/> does, from RAM and with interrupts off, so its
+    ///  times don't depend on what its port writes reach.
     /// </summary>
     /// <returns>The ROM.</returns>
     public static byte[] CreateInstructions()
@@ -80,8 +80,8 @@ internal static class CpcTestPrograms
         entries.AddRange([0x01, 0xFF, 0xDB, 0xFF, 0, 0, 0x01, 0xFF, 0xD3, 0xFF, 0, 0]);
         foreach (byte opcode in (ReadOnlySpan<byte>)[0xA2, 0xA3, 0xAA, 0xAB, 0xB2, 0xB3, 0xBA, 0xBB])
         {
-            // The repeated ones repeat once, but for OTIR and OTDR: MAME's take a microsecond more for it than the Z80's
-            // T-states and one access a microsecond come to.
+            // The repeated ones repeat once, but for OTIR and OTDR: MAME's take a microsecond more for it than the
+            // Z80's T-states and one access a microsecond come to.
             byte count = (byte)(opcode is 0xB3 or 0xBB ? 1 : 2);
             entries.AddRange([0xFF, count, 0xED, opcode, 0, 0]);
         }
@@ -103,8 +103,8 @@ internal static class CpcTestPrograms
 
     /// <summary>
     ///  Makes a program that halts for each interrupt and then, after a wait of up to 120 lines with interrupts off,
-    ///  writes a port: a mode byte that clears the interrupt's counter or doesn't, or the 6845's R4 or R7, which move the
-    ///  vertical sync.
+    ///  writes a port: a mode byte that clears the interrupt's counter or doesn't, or the 6845's R4 or R7, which move
+    ///  the vertical sync.
     /// </summary>
     /// <returns>The ROM.</returns>
     public static byte[] CreateInterrupts()
@@ -160,8 +160,9 @@ internal static class CpcTestPrograms
     }
 
     /// <summary>
-    ///  Makes a program that, from the interrupt 54 lines after each vertical sync starts, changes the border's colour,
-    ///  one of four pens' and the mode in each of 240 lines, each always at the same place in the line.
+    ///  Makes a program that, from the interrupt 54 lines after each vertical sync starts, changes the border's colour
+    ///  and one of four pens' in each of 240 lines, and the mode in every eighth, each always at the same place in the
+    ///  line.
     /// </summary>
     /// <param name="wait">The microseconds to wait after the interrupt.</param>
     /// <returns>The ROM.</returns>
@@ -182,8 +183,8 @@ internal static class CpcTestPrograms
         code.AddRange([0x31, 0x00, 0x80, 0xED, 0x56]);
         ushort frame = (ushort)(Start + code.Count);
 
-        // The wait for a vertical sync, and LD BC,$7F99; OUT (C),C; EI; HALT for the interrupt 54 lines on, which has none
-        // before it that is still waiting.
+        // The wait for a vertical sync, and LD BC,$7F99; OUT (C),C; EI; HALT for the interrupt 54 lines on, which has
+        // none before it that is still waiting.
         code.Add(0xF3);
         code.AddRange(s_waitForSync);
         code.AddRange([0x01, 0x99, 0x7F, 0xED, 0x49, 0xFB, 0x76]);

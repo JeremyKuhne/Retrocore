@@ -39,9 +39,14 @@ public sealed class CpcTyping(CpcKeyboard keyboard)
     public const int EnterKey = 0x8B;
 
     /// <summary>
-    ///  The code of CAPS LOCK, the last.
+    ///  The code of CAPS LOCK, the last key without a character.
     /// </summary>
     public const int CapsLockKey = 0x8C;
+
+    /// <summary>
+    ///  The code of the pound sign, the largest that <see cref="Type"/> takes.
+    /// </summary>
+    public const int PoundSign = 0xA3;
 
     private readonly Queue<(CpcKey Key, CpcKey? With)> _keys = new();
     private (CpcKey Key, CpcKey? With)? _down;

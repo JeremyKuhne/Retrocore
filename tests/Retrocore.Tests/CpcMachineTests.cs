@@ -353,6 +353,12 @@ public class CpcMachineTests
         bus.Video.Render(drawn, scanned: false);
         drawn.AsSpan().SequenceEqual(pixels).Should().BeTrue();
 
+        // So is one drawn while the vertical sync is on.
+        WaitForSync(machine);
+        machine.Run(3 * Line);
+        bus.Video.Render(drawn, scanned: false);
+        drawn.AsSpan().SequenceEqual(pixels).Should().BeTrue();
+
         for (int dot = 0; dot < 8; dot++)
         {
             int pen = Convert.ToInt32(pens[dot].ToString(), 16);
@@ -417,6 +423,8 @@ public class CpcMachineTests
 
         CpcMachine machine = Machine();
         IKeyboard keyboard = machine;
+        CpcTyping.Key(keyboard.MaximumCode).Should().NotBeNull();
+        Enumerable.Range(keyboard.MaximumCode + 1, 0x100).Any(code => CpcTyping.Key(code) is not null).Should().BeFalse();
         keyboard.Type('A').Should().BeTrue();
         keyboard.Type('~').Should().BeFalse();
         keyboard.Type('\r').Should().BeTrue();

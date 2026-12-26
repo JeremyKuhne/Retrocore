@@ -9,9 +9,9 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Cpc;
 
 /// <summary>
-///  An Amstrad CPC: a 4 MHz Z80A, 32K of ROM with the firmware and Locomotive BASIC, 64K of RAM, or a 6128's 128K, a gate
-///  array and an HD6845S that make the picture, an AY-3-8912, and on the 664 and 6128 a 3-inch disk drive and a second,
-///  external one.
+///  An Amstrad CPC: a 4 MHz Z80A, 32K of ROM with the firmware and Locomotive BASIC, 64K of RAM, or a 6128's 128K, a
+///  gate array and an HD6845S that make the picture, an AY-3-8912, and on the 664 and 6128 a 3-inch disk drive and a
+///  second, external one.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -109,8 +109,8 @@ public sealed class CpcMachine
     public ProcessorCycle LastCycle => Processor.LastCycle with { Number = Clock };
 
     /// <summary>
-    ///  Resets the Z80 and what the reset line reaches; the RAM keeps what it holds. The CPC has no reset button, but its
-    ///  expansion port has the line; its firmware starts afresh by itself with CTRL, SHIFT and ESC.
+    ///  Resets the Z80 and what the reset line reaches; the RAM keeps what it holds. The CPC has no reset button, but
+    ///  its expansion port has the line; its firmware starts afresh by itself with CTRL, SHIFT and ESC.
     /// </summary>
     public void Reset()
     {
@@ -169,7 +169,7 @@ public sealed class CpcMachine
         return new() { Stop = StepStop.BudgetExhausted, Cycles = Clock - start };
     }
 
-    int IKeyboard.MaximumCode => CpcTyping.CapsLockKey;
+    int IKeyboard.MaximumCode => CpcTyping.PoundSign;
 
     bool IKeyboard.Type(int code) => Bus.Typing.Type(code);
 

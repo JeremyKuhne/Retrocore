@@ -63,13 +63,13 @@ public class CpcOracleTests
     }
 
     /// <summary>
-    ///  The interrupts come as many lines apart as MAME's, while a program puts them off, clears their counter and moves
-    ///  the vertical sync.
+    ///  The interrupts come as many lines apart as MAME's, while a program puts them off, clears their counter and
+    ///  moves the vertical sync.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   MAME's Z80 takes a microsecond less to answer an interrupt than its seven T-states and three of a write come
-    ///   to with one access in each microsecond, so an interrupt that has waited comes a little sooner.
+    ///   MAME's Z80 takes a microsecond less to answer an interrupt than its seven T-states and two writes of
+    ///   three come to with one access in each microsecond, so an interrupt that has waited comes a little sooner.
     ///  </para>
     /// </remarks>
     [TestMethod]
@@ -139,7 +139,8 @@ public class CpcOracleTests
         ShouldShow(machine, expected, firstDot: Border);
     }
 
-    // Compares every dot but a pixel's from the one given, where that isn't 0. MAME's screen starts a line sooner, and its half levels are $60.
+    // Compares every dot but a pixel's from the one given, where that isn't 0. MAME's line y + 1 is this machine's
+    // line y, and its half levels are $60.
     private static void ShouldShow(CpcMachine machine, PngImage expected, int firstDot)
     {
         const int Pixel = 4;

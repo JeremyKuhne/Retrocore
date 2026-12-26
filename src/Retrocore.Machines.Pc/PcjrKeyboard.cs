@@ -207,7 +207,7 @@ public sealed class PcjrKeyboard
         {
             _codes.Enqueue(code);
         }
-        else if (_codes.Count == BufferSize)
+        else if (!_codes.Contains(BufferFull))
         {
             _codes.Enqueue(BufferFull);
         }

@@ -322,7 +322,7 @@ public class PcjrMachineTests
     }
 
     /// <summary>
-    ///  What Shift and Ctrl make of the PC's PrtSc and Num Lock are other combinations.
+    ///  What Shift and Ctrl make of some of the PC's keys are other combinations.
     /// </summary>
     /// <param name="held">Shift or Ctrl.</param>
     /// <param name="key">The PC's key.</param>
@@ -380,6 +380,11 @@ public class PcjrMachineTests
 
         // The one being sent, sixteen, and the code that says there were more.
         keyboard.Pending.Should().Be(PcjrKeyboard.BufferSize + 2);
+
+        // Not again while that code waits.
+        for (int clock = 0; clock < PcjrKeyboard.HalfCellClocks * 44; clock++) { keyboard.Clock(); }
+        keyboard.SetKey(PcKey.C, down: true);
+        keyboard.Pending.Should().Be(PcjrKeyboard.BufferSize + 1);
     }
 
     /// <summary>

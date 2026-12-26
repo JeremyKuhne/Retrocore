@@ -43,7 +43,7 @@ namespace Retrocore.Machines.Chips;
 ///    <description>
 ///     The sheets' table of the sector a command's result names is for a command that Terminal Count ends. One that runs
 ///     past its last sector without Terminal Count names that last sector: the PCjr's BIOS, whose board has no Terminal
-///     Count, counts the sectors it moved from it, and takes another cylinder for the end of a whole track.
+///     Count, counts the sectors it moved from it while the cylinder is still the one it asked for.
 ///    </description>
 ///   </item>
 ///   <item>

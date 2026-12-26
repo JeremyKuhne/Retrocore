@@ -152,7 +152,7 @@ internal static class InstructionCycles
             Z80Processor<FlatBus<ushort, byte>> processor = new(Holding(bytes, address), Z80Model.R800);
             processor.Registers = new() { PC = address, SP = (ushort)(address + 0x8000), F = flags };
             ProcessorExecutionResult result = processor.StepInstruction(MostCycles);
-            if (result.Stop != StepStop.InstructionRetired ) { return null; }
+            if (result.Stop != StepStop.InstructionRetired) { return null; }
             fewest = Math.Min(fewest, (int)result.Cycles);
             most = Math.Max(most, (int)result.Cycles);
         }

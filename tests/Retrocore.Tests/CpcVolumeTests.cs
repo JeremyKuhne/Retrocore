@@ -157,16 +157,17 @@ public sealed class CpcVolumeTests
             patch.Should().Throw<InvalidDataException>().WithMessage($"{message} is a copy protection's*");
         }
 
-        // A directory in such a sector is only read, and its files aren't damaged.
+        // A directory in such a sector is only read, and a file in one isn't damaged when it reads.
+        FloppyDisk whole = CpcDskFormat.Read(Changing(Volumes(CpcDskFormat.Encode(Blank(0xC1, 9)).Bytes)[0]).Write("GAME.BIN", [1, 2, 3]));
         disk = new();
-        foreach ((int track, int side, IReadOnlyList<FloppySector> sectors) in Blank(0xC1, 9).Tracks())
+        foreach ((int track, int side, IReadOnlyList<FloppySector> sectors) in whole.Tracks())
         {
             foreach (FloppySector sector in sectors)
             {
                 byte[] data = sector.Data.ToArray();
                 disk.Add(track, side, new(sector.Track, sector.Side, sector.Sector, data, doubleDensity: true, 0xFB)
                 {
-                    RandomBits = (track, sector.Sector) == (0, 0xC1) ? data : []
+                    RandomBits = (track, sector.Sector) is (0, 0xC1 or 0xC5) ? data : []
                 });
             }
         }
@@ -174,6 +175,7 @@ public sealed class CpcVolumeTests
         volume = Volumes(CpcDskFormat.Encode(disk).Bytes)[0];
         volume.Should().NotBeAssignableTo<IEditableVolume>();
         volume.Problems.Should().BeEmpty();
+        volume.List().Should().ContainSingle().Which.Problem.Should().BeNull();
     }
 
     /// <summary>

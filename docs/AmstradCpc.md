@@ -17,7 +17,7 @@ and aren't here. [The hardware](#the-hardware) and [how it is checked](#how-it-i
 
 ## The ROMs
 
-The machines need their ROMs' dumps, as the SDK has no source for them, and they don't take snapshots. They are in `romDirectory`, else
+The machines need their ROMs' dumps, as the SDK has no source for them. They are in `romDirectory`, else
 `RETROCORE_CPC_ROMS`, else the cache's `cpc-roms/extract`, there or in the folder of MAME's set.
 
 | Model | MAME's set | Files |
@@ -204,13 +204,13 @@ follow a document here:
 
 `CpcSoftwareTests` runs BASIC on each model, saves, lists and runs a program with AMSDOS, and starts CP/M 2.2 on a 664
 and CP/M Plus on a 6128. Of 19 other disks tried on a 6128, 17 start their programs. One is the second side of a game,
-with nothing to start, and one, *Bubble Bobble*, stops at an empty screen on MAME's 6128 too. It also reads and changes the files of MAME's `cpc_flop` list,
-and has AMSDOS run a file written here and the other way around; `CpcVolumeTests` makes disks of the three formats. The
-Desktop knows what to type for 192 of that list's 235 disks. `CpcTapeTests` saves a
-program and loads it back at both of BASIC's speeds, `LocomotiveBasicTests` and `LocomotiveMemoryTests` have the 464's and
-6128's ROMs store and list lines, work out over 400 expressions and make variables beside the debugger's own code,
-`LocomotiveBasicDebuggingTests` run programs on all three, and `CpcDebugTargetTests` launches the machines and has the Desktop
-load a tape.
+with nothing to start, and one, *Bubble Bobble*, stops at an empty screen on MAME's 6128 too. It also reads and changes
+the files of MAME's `cpc_flop` list, and has AMSDOS run a file written here and the other way around; `CpcVolumeTests`
+makes disks of the three formats. The Desktop knows what to type for 192 of that list's 235 disks. `CpcTapeTests` saves
+a program and loads it back at both of BASIC's speeds, `LocomotiveBasicTests` and `LocomotiveMemoryTests` have the 464's
+and 6128's ROMs store and list lines, work out over 400 expressions and make variables beside the debugger's own code,
+`LocomotiveBasicDebuggingTests` run programs on all three, and `CpcDebugTargetTests` launches the machines and has the
+Desktop load a tape.
 
 ## Documents
 

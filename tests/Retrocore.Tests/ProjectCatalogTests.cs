@@ -35,6 +35,8 @@ public sealed partial class ProjectCatalogTests
     [DataRow("msx", false)]
     [DataRow("nms8250", true)]
     [DataRow("ibmpc", true)]
+    [DataRow("apple2-iic", false)]
+    [DataRow("apple2-iic-plus", false)]
     [DataRow("macplus", false)]
     public void OnlyMachinesWithoutAnSdkBuildRunOnDumpsAlone(string id, bool expected) =>
         CatalogMachine.All.Single(machine => machine.Id == id).RunsOnlyOnDumps.Should().Be(expected);

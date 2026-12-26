@@ -1006,6 +1006,62 @@ internal static class SdkModules
             launchAssembly: null);
 
     /// <summary>
+    ///  Builds an Apple IIc's ROMs, or the IIc Plus's, from the SDK's sources.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Everything a program can read is as the chips have it. The first bank's <c>$C000-$C0FF</c>, whose addresses are the
+    ///   switches', is zero, though the IIc's chips have Apple's copyright there. The character generator is the Enhanced
+    ///   IIe's.
+    ///  </para>
+    /// </remarks>
+    /// <param name="romVersion">The ROM's version byte, as <see cref="Apple2Roms.Version"/> gives it.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The ROMs, with a second bank but for the first ROM's.</returns>
+    /// <exception cref="InvalidDataException">A source has errors, or there is no such ROM.</exception>
+    /// <exception cref="FileNotFoundException">A source is missing.</exception>
+    internal static Apple2Roms BuildApple2cRoms(byte romVersion, string? directory = null)
+    {
+        (AssemblyResult firmware, AssemblyResult appleSoft, AssemblyResult monitor, AssemblyResult? second) =
+            AssembleApple2c(romVersion, directory);
+
+        AssemblyResult characters = AssembleCharacterGenerator(CharacterGeneratorPath(directory), Apple2Model.IIeEnhanced);
+        byte[] system = new byte[second is null ? SystemRomSize : 2 * SystemRomSize];
+        Place(system, firmware);
+        Place(system, monitor);
+        AppleSoftImage(appleSoft).Span.CopyTo(system.AsSpan(AppleSoftOrigin - SystemRomOrigin));
+        second?.Sections[0].Bytes.Span.CopyTo(system.AsSpan(SystemRomSize + FirmwareOrigin - SystemRomOrigin));
+        return new(system, characters.Sections[0].Bytes.Span);
+    }
+
+    /// <summary>
+    ///  Assembles the parts of an Apple IIc's system ROM, or the IIc Plus's.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version byte, as <see cref="Apple2Roms.Version"/> gives it.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The first bank's three parts, and the second bank, or null for the first ROM, which has one.</returns>
+    /// <exception cref="InvalidDataException">A source has errors, or there is no such ROM.</exception>
+    /// <exception cref="FileNotFoundException">A source is missing.</exception>
+    internal static (AssemblyResult Firmware, AssemblyResult AppleSoft, AssemblyResult Monitor, AssemblyResult? SecondBank) AssembleApple2c(
+        byte romVersion,
+        string? directory = null)
+    {
+        Func<AssemblyResult>[] first =
+        [
+            () => AssembleApple2cFirmware(Apple2cFirmwarePath(directory), romVersion),
+            () => AssembleApple2cAppleSoft(AppleSoftPath(directory), romVersion),
+            () => AssembleApple2cMonitor(Path.Join(directory ?? RomDirectory, "System", "Monitor.asm"), romVersion)
+        ];
+
+        // The first ROM alone has one bank.
+        AssemblyResult[] built = romVersion == 0xFF
+            ? ParallelRomBuild.InOrder(first)
+            : ParallelRomBuild.InOrder([.. first, () => AssembleApple2cSecondBank(Apple2cSecondBankPath(directory), romVersion)]);
+
+        return (built[0], built[1], built[2], built.Length > first.Length ? built[^1] : null);
+    }
+
+    /// <summary>
     ///  The size of the later Apple IIc ROMs' second bank, $C100-$FFFF.
     /// </summary>
     internal const int Apple2cSecondBankSize = 0x3F00;

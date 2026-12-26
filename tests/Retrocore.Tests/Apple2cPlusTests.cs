@@ -9,8 +9,8 @@ using Retrocore.Media;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Apple IIc Plus: its accelerator, the MIG that shares the IWM among its drives, and Apple's ROM and a disk for it
-///  where they are set (<see cref="Apple2cRoms"/>).
+///  The Apple IIc Plus: its accelerator, the MIG that shares the IWM among its drives, its ROM, and Apple's disk for
+///  it where it is set (<see cref="Apple2cRoms"/>).
 /// </summary>
 [TestClass]
 public class Apple2cPlusTests
@@ -23,7 +23,7 @@ public class Apple2cPlusTests
     [TestMethod]
     public void StartsWithoutADisk()
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2cp");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2cp");
         RunUntil(machine, "UNABLE TO FIND A BOOTABLE DISK ONLINE.", seconds: 30);
     }
 
@@ -33,7 +33,7 @@ public class Apple2cPlusTests
     [TestMethod]
     public void StartsFromItsOwnDrive()
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2cp");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2cp");
         byte[] image = Apple2cRoms.LoadDiskOrSkip("your-tour-of-the-apple-iic-plus-disk-1.po");
         Ports(machine).Disks.Drive35(1).Insert(Disk35Disk.Load(image));
         machine.Run(CyclesPerSecond * 45L);
@@ -51,7 +51,7 @@ public class Apple2cPlusTests
     [DataRow("UniDisk")]
     public void StartsFromA35InchDrive(string drive)
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2cp");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2cp");
         DiskPort port = Ports(machine).Disks;
         Disk35Disk disk = Marked();
         if (drive == "UniDisk")
@@ -75,7 +75,7 @@ public class Apple2cPlusTests
     [TestMethod]
     public void StartsFromA525InchDrive()
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2cp");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2cp");
         DiskPort port = Ports(machine).Disks;
         port.AddDrives35(2);
         port.AddUniDisks(1);
@@ -97,7 +97,7 @@ public class Apple2cPlusTests
     [TestMethod]
     public void WritesBlocks()
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2cp");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2cp");
         DiskPort port = Ports(machine).Disks;
         port.AddDrives35(2);
         ToBasic(machine);
@@ -138,7 +138,7 @@ public class Apple2cPlusTests
     [TestMethod]
     public void EscapeAtAResetTurnsTheAcceleratorOff()
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2cp");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2cp");
         ToBasic(machine);
         Speed(machine).Should().BeInRange(3.8, 3.93);
 
@@ -159,7 +159,7 @@ public class Apple2cPlusTests
     [TestMethod]
     public void TheFirmwareSetsThePartsThatAreSlow()
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2cp");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2cp");
         ToBasic(machine);
         Speed(machine, port: 0xC09A).Should().BeLessThan(2);
         Call(0x61);
@@ -184,7 +184,7 @@ public class Apple2cPlusTests
     [TestMethod]
     public void TheMemoryCardIsADisk()
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2cp");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2cp");
         Apple2cMemoryCard card = new(1024);
         machine.Bus.InstallMemoryCard(card);
         ToBasic(machine);

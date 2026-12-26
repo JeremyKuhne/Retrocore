@@ -57,7 +57,7 @@ namespace Retrocore.Machines.Chips;
 ///   </item>
 ///  </list>
 ///  <para>
-///   The envelopes' times are the manual's figure 2.11's. What the manual leaves out is from Aaron Giles's ymfm
+///   The envelopes' times are the manual's figure 2.11's, but that the two fastest attacks take none. What the manual leaves out is from Aaron Giles's ymfm
 ///   (BSD-3-Clause), which THIRD-PARTY-NOTICES lists. Some things differ from the manual, and are the chip's as ymfm
 ///   has them: the strongest vibrato is 800 cents rather than 700; the first detune stops growing in octave 7's last
 ///   notes, where figure 2.6 goes on; a higher noise frequency register is a higher frequency, where the manual
@@ -166,8 +166,7 @@ public sealed partial class Ym2151
     /// </summary>
     public Ym2151() => Reset();
 
-    // DT1 1 to 3 by the key code's top 5 bits, in the phase's steps of 0.0533 Hz: figure 2.6, but for the last three
-    // of 1 and 2.
+    // DT1 1 to 3 by the key code's top 5 bits, in the phase's steps of 0.0533 Hz: figure 2.6, but for 1's last two.
     private static ReadOnlySpan<byte> Detune1 =>
     [
         0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 8, 8,

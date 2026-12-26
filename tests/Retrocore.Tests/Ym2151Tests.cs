@@ -62,6 +62,17 @@ public class Ym2151Tests
     }
 
     /// <summary>
+    ///  The chip's G sharp is a little below 100 cents under its A, which a step more than its own would not be.
+    /// </summary>
+    [TestMethod]
+    public void GSharpHasTheChipsStep()
+    {
+        Ym2151 chip = new();
+        Play(chip, 0x49);
+        Hertz(chip, seconds: 2).Should().BeApproximately(SampleRate * (1946 * 4) / (1 << 20), 0.08);
+    }
+
+    /// <summary>
     ///  Figure 2.6: the first detune, which its bit 2 turns the other way, moves a note by some 0.0533 Hz steps that
     ///  depend on the note. In octave 7's last notes the chip's differences stop growing, as the figure's don't.
     /// </summary>
@@ -150,7 +161,7 @@ public class Ym2151Tests
         int fall = SamplesUntil(chip, envelope => envelope >= 992);
 
         // The figure's attack is worked out, and the chip's is a few steps shorter.
-        (rise / 56.25).Should().BeApproximately(attack, (attack * 0.06) + 0.2);
+        (rise / 56.25).Should().BeApproximately(attack, (attack * 0.05) + 0.2);
 
         // The first decay ends at 93 dB, and the figure's time is for about 94.5.
         (fall / 56.25 * 1008 / 992).Should().BeApproximately(decay, (decay * 0.01) + 0.2);
@@ -189,6 +200,27 @@ public class Ym2151Tests
         PlayNoise(chip, 0x00);
         Samples(chip, 60000);
         (Envelope(chip) * 0.09375).Should().BeApproximately(decibels, 0.2);
+    }
+
+    /// <summary>
+    ///  The second decay goes on at its own rate, which can be 0.
+    /// </summary>
+    [TestMethod]
+    public void SecondDecayHasItsRate()
+    {
+        Ym2151 chip = new();
+        Set(chip, 0x80 + C2 + 7, 0x1F);
+        Set(chip, 0xA0 + C2 + 7, 0x1F);
+        Set(chip, 0xE0 + C2 + 7, 0x10);
+        PlayNoise(chip, 0x00);
+        Samples(chip, 2000);
+        Envelope(chip).Should().BeInRange(31, 41);
+        int start = Envelope(chip);
+        Set(chip, 0xC0 + C2 + 7, 0x10);
+        int fall = SamplesUntil(chip, envelope => envelope >= 992);
+
+        // The register's 16 makes rate 32, the figure's 8 0.
+        (fall / 56.25 * 1008 / (992 - start)).Should().BeApproximately(861.02, 10);
     }
 
     /// <summary>
@@ -305,6 +337,7 @@ public class Ym2151Tests
     [DataRow(2, M1, C2, true)]
     [DataRow(2, C1, M2, true)]
     [DataRow(2, C1, C2, false)]
+    [DataRow(3, M1, C1, true)]
     [DataRow(3, C1, C2, true)]
     [DataRow(3, M2, C2, true)]
     [DataRow(3, M1, C2, false)]
@@ -315,6 +348,7 @@ public class Ym2151Tests
     [DataRow(5, M1, M2, true)]
     [DataRow(5, M1, C2, true)]
     [DataRow(6, M1, C1, true)]
+    [DataRow(6, M1, M2, false)]
     [DataRow(6, M1, C2, false)]
     [DataRow(7, M1, C2, false)]
     public void ConnectionsSayWhatBends(int connection, int modulator, int carrier, bool bends)
@@ -475,20 +509,22 @@ public class Ym2151Tests
     }
 
     /// <summary>
-    ///  Figure 2.15: how far the oscillator lowers a level at its most.
+    ///  Figure 2.15: how far the oscillator lowers a level at its most, where the slot's bit lets it.
     /// </summary>
+    /// <param name="isOn">AMS-EN.</param>
     /// <param name="sensitivity">AMS.</param>
     /// <param name="decibels">The figure's level.</param>
     [TestMethod]
-    [DataRow(0, 0.0)]
-    [DataRow(1, 23.90625)]
-    [DataRow(2, 47.8125)]
-    [DataRow(3, 95.625)]
-    public void OscillatorLowersTheLevel(int sensitivity, double decibels)
+    [DataRow(true, 0, 0.0)]
+    [DataRow(true, 1, 23.90625)]
+    [DataRow(true, 2, 47.8125)]
+    [DataRow(true, 3, 95.625)]
+    [DataRow(false, 3, 0.0)]
+    public void OscillatorLowersTheLevel(bool isOn, int sensitivity, double decibels)
     {
         Ym2151 chip = new();
         Set(chip, 0x80 + C2 + 7, 0x1F);
-        Set(chip, 0xA0 + C2 + 7, 0x80);
+        Set(chip, 0xA0 + C2 + 7, isOn ? 0x80 : 0);
         Set(chip, 0x18, 0xFF);
         Set(chip, 0x19, 0x7F);
         Set(chip, 0x1B, 2);
@@ -526,6 +562,33 @@ public class Ym2151Tests
         Set(chip, 0x38, sensitivity << 4);
         Play(chip, 0x4A);
         CentsOf(Hertz(chip, seconds: 2) / 440).Should().BeApproximately(cents, (cents * 0.02) + 3.5);
+    }
+
+    /// <summary>
+    ///  The triangle bends the pitch up from the middle, then down.
+    /// </summary>
+    /// <param name="eighth">Where in its turn, in eighths.</param>
+    /// <param name="cents">How far.</param>
+    [TestMethod]
+    [DataRow(1, 400)]
+    [DataRow(2, 780)]
+    [DataRow(3, 400)]
+    [DataRow(5, -400)]
+    [DataRow(6, -780)]
+    [DataRow(7, -400)]
+    public void TriangleBendsThePitchBothWays(int eighth, int cents)
+    {
+        // At this speed a turn takes 16,384 samples.
+        Ym2151 chip = new();
+        Set(chip, 0x18, 0xC0);
+        Set(chip, 0x19, 0xFF);
+        Set(chip, 0x1B, 2);
+        Set(chip, 0x38, 0x70);
+        Play(chip, 0x6A);
+        const int Window = 400;
+        Samples(chip, (eighth * 2048) - (Window / 2));
+        double hertz = Cycles(Samples(chip, Window)) * SampleRate / Window;
+        CentsOf(hertz / 1760).Should().BeApproximately(cents, 25);
     }
 
     /// <summary>
@@ -581,6 +644,22 @@ public class Ym2151Tests
     }
 
     /// <summary>
+    ///  Timer B counts every sixteenth sample of the chip's, whenever it starts.
+    /// </summary>
+    [TestMethod]
+    public void TimerBCountsTheChipsOwnTurns()
+    {
+        Ym2151 chip = new();
+        Set(chip, 0x12, 254);
+        Samples(chip, 5);
+        Set(chip, 0x14, 0x0A);
+        Samples(chip, 26);
+        chip.Interrupt.Should().BeFalse();
+        Samples(chip, 1);
+        chip.Interrupt.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  Timer A can press every key for a moment.
     /// </summary>
     [TestMethod]
@@ -592,11 +671,14 @@ public class Ym2151Tests
         Set(chip, 0x80 + C2, 0x1F);
         Set(chip, 0xE0 + C2, 0x0F);
         Set(chip, 0x28, 0x4A);
-        Set(chip, 0x10, 0x80);
         Set(chip, 0x14, 0x01);
         Peak(chip).Should().Be(0);
         Set(chip, 0x14, 0x81);
-        Peak(chip).Should().BeGreaterThan(0.1);
+
+        // The release takes some 390 of the timer's 1,024 samples, and then it is silent.
+        float[] samples = Samples(chip, 4096);
+        samples.Max().Should().BeGreaterThan(0.1f);
+        samples.Count(s => s == 0).Should().BeGreaterThan(2000);
     }
 
     /// <summary>
@@ -733,10 +815,11 @@ public class Ym2151Tests
 
     private static double Peak(Ym2151 chip) => Samples(chip, 2000).Max(Math.Abs);
 
-    // The waves in some seconds, with the part of the last one.
-    private static double Cycles(Ym2151 chip, int seconds)
+    // The waves in some time, with the part of the last one.
+    private static double Cycles(Ym2151 chip, int seconds) => Cycles(Samples(chip, (int)(SampleRate * seconds)));
+
+    private static double Cycles(float[] samples)
     {
-        float[] samples = Samples(chip, (int)(SampleRate * seconds));
         int rises = 0;
         double first = 0;
         double last = 0;

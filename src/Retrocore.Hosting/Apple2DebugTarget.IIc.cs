@@ -37,6 +37,10 @@ internal sealed partial class Apple2DebugTarget
     // The IIc Plus's own 3.5-inch drive and the two that can be outside.
     private const int MaximumDrives35 = 3;
 
+    // The versions of the IIc's newest ROM and of the IIc Plus's.
+    private const byte NewestVersion = 4;
+    private const byte PlusVersion = 5;
+
     private const byte Escape = 0x1B;
     private const uint FirmwareStart = 0xC100;
 
@@ -70,10 +74,10 @@ internal sealed partial class Apple2DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are dumps, as MAME names them, as the SDK has no build of them yet: in <c>romDirectory</c>,
-    ///   <c>RETROCORE_IIC_ROMS</c> or the cache's <c>apple2c-roms/extract</c> folder. <c>romVersion</c> chooses one of the
-    ///   IIc's four by the number that Apple gives it, or else the newest there is. <c>memoryCard</c> is the memory
-    ///   expansion card's kilobytes.
+    ///   The ROMs are dumps, as MAME names them, in <c>romDirectory</c>, <c>RETROCORE_IIC_ROMS</c> or the cache's
+    ///   <c>apple2c-roms/extract</c> folder, or the SDK's build, as <see cref="LaunchRoms"/> chooses. <c>romVersion</c>
+    ///   chooses one of the IIc's four by the number that Apple gives it, or else the newest there is. <c>memoryCard</c> is
+    ///   the memory expansion card's kilobytes.
     ///  </para>
     ///  <para>
     ///   <c>disks</c> are the 5.25-inch disks in the built-in drive and the external one, <c>diskImage</c> the built-in
@@ -152,7 +156,7 @@ internal sealed partial class Apple2DebugTarget
             throw new ArgumentException("accelerator is the Apple IIc Plus's.");
         }
 
-        (Apple2Roms roms, string? dumps) = RomsIIc(args, model);
+        (Apple2Roms roms, string? dumps) = RomsIIc(args, model, version => SdkModules.BuildApple2cRoms(version, sdk));
         Apple2Machine machine = new(model, roms);
         Apple2cPorts ports = machine.Bus.Ports ?? throw new InvalidOperationException($"The {name} has no ports.");
         InstallMemoryCard(machine, args);
@@ -236,8 +240,12 @@ internal sealed partial class Apple2DebugTarget
         machine.Bus.InstallMemoryCard(new(kilobytes));
     }
 
-    // The IIc's or IIc Plus's ROM and character generator, always dumps.
-    private static (Apple2Roms Roms, string? Dumps) RomsIIc(JsonObject args, Apple2Model model)
+    // The IIc's or IIc Plus's ROM and character generator: the dumps, or the SDK's build of the ROM that the launch names, the
+    // newest unless it does.
+    private static (Apple2Roms Roms, string? Dumps) RomsIIc(
+        JsonObject args,
+        Apple2Model model,
+        Func<byte, Apple2Roms> build)
     {
         if (model == Apple2Model.IIcPlus)
         {
@@ -253,10 +261,7 @@ internal sealed partial class Apple2DebugTarget
                 folder => LaunchRoms.Load(
                     () => Apple2Roms.LoadIIcPlus(folder),
                     "MAME's apple2cp set unzipped, in its folder or alone"),
-                () => throw new MissingRomsException(
-                    "The Apple IIc Plus needs its ROMs, MAME's apple2cp set, as the SDK has no build of them: set romDirectory or "
-                        + "RETROCORE_IIC_ROMS to a folder with 341-0265-a.chr and 341-0625-a.256, or with a folder named "
-                        + "apple2cp that has them."));
+                () => build(PlusVersion));
         }
 
         byte? version = args.String("romVersion") switch
@@ -276,10 +281,7 @@ internal sealed partial class Apple2DebugTarget
             folder => LaunchRoms.Load(
                 () => Apple2Roms.LoadIIc(folder, version),
                 "MAME's apple2c, apple2c0, apple2c3 or apple2c4 set unzipped, in its folder or alone"),
-            () => throw new MissingRomsException(
-                "The Apple IIc needs its ROMs, one of MAME's apple2c, apple2c0, apple2c3 and apple2c4 sets, as the SDK has no "
-                    + "build of them: set romDirectory or RETROCORE_IIC_ROMS to a folder with 341-0265-a.chr and a2c.128, "
-                    + "3420033a.256, 342-0445-a.256 or 3410445b.256, or with a folder named for the set that has them."));
+            () => build(version ?? NewestVersion));
     }
 
     /// <summary>
@@ -292,7 +294,8 @@ internal sealed partial class Apple2DebugTarget
     {
         try
         {
-            RomsIIc(args, Model(args.String("model")));
+            // The SDK's build is never missing, so blank chips, of 16 KB and 4 KB, stand for it.
+            RomsIIc(args, Model(args.String("model")), static _ => new(new byte[0x4000], new byte[0x1000]));
             return null;
         }
         catch (MissingRomsException exception)
@@ -468,14 +471,38 @@ internal sealed partial class Apple2DebugTarget
         _appleSoft.Forget();
     }
 
-    // The AppleSoft of the machine's ROM, which the debugger steps through and finds BASIC's places in, and the DOS and
-    // Integer BASIC a disk loads into RAM.
+    // The machine's ROM, whose AppleSoft the debugger also finds BASIC's places in, and the DOS and Integer BASIC a disk
+    // loads into RAM.
     private void AddModulesIIc(DebugInfo debug, string? directory)
     {
+        byte version = _machine.Bus.Roms.Version;
         string path = SdkModules.AppleSoftPath(directory);
-        if (File.Exists(path))
+        bool hasSource = version is 0xFF or 0 or 3 or NewestVersion or PlusVersion;
+        if (hasSource && File.Exists(path) && File.Exists(SdkModules.Apple2cFirmwarePath(directory)))
         {
-            AssemblyResult basic = SdkModules.AssembleApple2cAppleSoft(path, _machine.Bus.Roms.Version);
+            (AssemblyResult firmware, AssemblyResult basic, AssemblyResult monitor, AssemblyResult? second) =
+                SdkModules.AssembleApple2c(version, directory);
+
+            // Some code is in both banks at the same addresses, so the bytes of a statement don't tell the bank.
+            int mark = second is null ? 0 : BankMark(firmware, second);
+            Func<IDebugMemory, uint, bool>? isFirst = second is null ? null : (memory, _) => !IsSecond(memory);
+            debug.Add(new SourceMapModule(firmware, Apple2MemoryArea.SystemRom, condition: isFirst));
+            debug.Add(new SourceMapModule(basic, Apple2MemoryArea.SystemRom, collapseSingleStatementMacros: true, condition: isFirst));
+            debug.Add(new SourceMapModule(monitor, Apple2MemoryArea.SystemRom, condition: isFirst));
+            if (second is not null)
+            {
+                debug.Add(new SourceMapModule(second, Apple2MemoryArea.SystemRom, condition: (memory, _) => IsSecond(memory)));
+            }
+
+            _appleSoft.SetSource(basic.SymbolsWithHistoricalNames);
+
+            bool IsSecond(IDebugMemory memory) =>
+                memory.Peek((uint)(SdkModules.FirmwareOrigin + mark)) == second.Sections[0].Bytes.Span[mark];
+        }
+        else if (File.Exists(path))
+        {
+            // A changed ROM with a version of its own still has AppleSoft.
+            AssemblyResult basic = SdkModules.AssembleApple2cAppleSoft(path, version);
             debug.Add(new SourceMapModule(basic, Apple2MemoryArea.SystemRom, collapseSingleStatementMacros: true));
             _appleSoft.SetSource(basic.SymbolsWithHistoricalNames);
         }
@@ -483,6 +510,11 @@ internal sealed partial class Apple2DebugTarget
         AssemblyResult? integer = SdkModules.AddLoadedTo(debug, directory);
         _integerRom = IntegerBasicRom(integer?.SymbolsWithHistoricalNames);
     }
+
+    // The first place where the banks differ below $CC00, which always reads the ROM: above are the IIc Plus's MIG, and the
+    // language card. A look at it tells which bank a memory shows, the processor's or a bank's own.
+    private static int BankMark(AssemblyResult first, AssemblyResult second) =>
+        first.Sections[0].Bytes.Span[..0xB00].CommonPrefixLength(second.Sections[0].Bytes.Span);
 
     private string RomNameIIc => _machine.Bus.Roms.Version switch
     {
@@ -506,9 +538,9 @@ internal sealed partial class Apple2DebugTarget
             "ROMs",
             RomNameIIc,
             ports.Accelerator is null
-                ? "MAME's apple2c, apple2c0, apple2c3 or apple2c4 set, from romDirectory, RETROCORE_IIC_ROMS or the cache's "
-                    + "apple2c-roms/extract folder. The launch's romVersion chooses one, or else it is the newest there is."
-                : "MAME's apple2cp set, from romDirectory, RETROCORE_IIC_ROMS or the cache's apple2c-roms/extract folder."),
+                ? "The launch's roms option chooses the chips' dumps, MAME's apple2c, apple2c0, apple2c3 or apple2c4 set, or the "
+                    + "SDK's build of them. Its romVersion chooses the version, or else it is the newest there is."
+                : "The launch's roms option chooses the chips' dumps, MAME's apple2cp set, or the SDK's build of them."),
         .. AcceleratorRow(ports),
         new("memory", "Memory", "128 KB", "Built in: 64 KB of main memory and 64 KB of auxiliary memory."),
         new(

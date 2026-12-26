@@ -1004,10 +1004,10 @@ three Integer BASIC chips (341-0001 to 341-0003) and its original Monitor (341-0
 with the character generator and Autostart Monitor taken from an `APPLE II+` folder
 beside them when they are not there.
 
-- **IIc:** a IIe with a disk drive, serial ports and a mouse in place of slots. It needs
-  [its ROM dumps](../docs/Apple2.md#the-apple-iic), and AppleSoft debugs on its BASIC thread.
-- **IIc Plus:** a IIc with a 3.5-inch drive and a 65C02 that runs at 4 MHz from a cache. It
-  needs [its ROM dump](../docs/Apple2.md#the-apple-iic-plus) too.
+- **IIc:** a IIe with a disk drive, serial ports and a mouse in place of slots, with
+  [each of its four ROMs](../docs/Apple2.md#the-apple-iic). AppleSoft debugs on its BASIC thread.
+- **IIc Plus:** a IIc with a 3.5-inch drive and a 65C02 that runs at 4 MHz from a cache
+  ([guide](../docs/Apple2.md#the-apple-iic-plus)).
 - **II Plus:** AppleSoft and the Autostart Monitor. Its AppleSoft is the original IIe's but
   for its last byte, so AppleSoft debugs on its BASIC thread and the SDK's AppleSoft and
   Monitor sources apply.

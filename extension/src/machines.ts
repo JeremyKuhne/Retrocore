@@ -1778,8 +1778,6 @@ export const machines: readonly Machine[] = [
         dos: true,
         choices: [gamePort, sound]
     },
-    // The Apple IIc and IIc Plus run MAME's dumps of their ROMs, from romDirectory, RETROCORE_IIC_ROMS or the cache's
-    // apple2c-roms/extract, as the SDK has no build of them.
     {
         id: "apple2-iic",
         label: "Apple IIc",

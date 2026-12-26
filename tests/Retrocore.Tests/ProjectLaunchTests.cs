@@ -490,7 +490,6 @@ public sealed class ProjectLaunchTests
     [DataRow("apple2-iic-plus", "START")]
     public void Dos33LaunchBootsItsDisk(string machine, string entry)
     {
-        SkipWithoutRoms(machine);
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "{{entry}}",
               "targets": { "dos": { "machine": "{{machine}}", "environment": "dos33", "files": [{ "path": "data.bin", "name": "DATA.BIN", "address": "$4000" }] } } }
@@ -501,7 +500,7 @@ public sealed class ProjectLaunchTests
 
         using DapTestClient client = new();
         client.Request("initialize", []);
-        JsonObject launched = client.Request("launch", Launch("dos"));
+        JsonObject launched = client.Request("launch", WithIIcRoms(Launch("dos"), machine));
         int address = entry == "DATA" ? 0x6000 : 0x6001;
         launched["project"]?["entry"]?.GetValue<int>().Should().Be(address);
         client.Request("evaluate", new JsonObject
@@ -532,7 +531,6 @@ public sealed class ProjectLaunchTests
     [DataRow("apple2-iic-plus")]
     public void ProdosLaunchBootsItsDisk(string machine)
     {
-        SkipWithoutRoms(machine);
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "START",
               "targets": { "prodos": { "machine": "{{machine}}", "environment": "prodos", "files": [{ "path": "data.bin", "name": "DATA.BIN", "address": "$4000" }] } } }
@@ -543,7 +541,7 @@ public sealed class ProjectLaunchTests
 
         using DapTestClient client = new();
         client.Request("initialize", []);
-        JsonObject launch = Launch("prodos");
+        JsonObject launch = WithIIcRoms(Launch("prodos"), machine);
         launch["checkContracts"] = "stop";
         JsonObject? launched = client.TryRequest("launch", launch, out string? failure);
         if (launched is null)
@@ -3279,12 +3277,13 @@ public sealed class ProjectLaunchTests
             "a dos33 target boots its disk as the machine powers on, which the Apple II's original Monitor does not do; leave out 'monitor', or give 'autostart'.");
     }
 
-    // Ends a test of a machine whose ROMs are always dumps, as the SDK builds none, inconclusive without them.
-    private static void SkipWithoutRoms(string machine)
+    // Makes a IIc's launch run the SDK's ROM where the dumps' folder lacks the machine's.
+    private static JsonObject WithIIcRoms(JsonObject launch, string machine) => machine switch
     {
-        if (machine == "apple2-iic") { Apple2cRoms.FolderOrSkip(); }
-        else if (machine == "apple2-iic-plus") { Apple2cRoms.FolderOrSkip("apple2cp"); }
-    }
+        "apple2-iic" => Apple2cRoms.WithRoms(launch, "apple2c4"),
+        "apple2-iic-plus" => Apple2cRoms.WithRoms(launch, "apple2cp"),
+        _ => launch
+    };
 
     private JsonObject Launch(string target) => new()
     {

@@ -97,7 +97,7 @@ FIRST_DISK_ENTRY = $EC00 - .sizeof(DiskEntry)
 DISK_SIZE = 4*PAGE_SIZE + FIRST_DISK_ENTRY - PAGED_MEMORY
 ;; How many bytes of a file go through <PartBuffer> at a time.
 PART_BUFFER_SIZE = 32
-;; The entry in which <CopyDiskFile> keeps the file's places.
+;; The entry in which <EraseDiskFile> keeps the places that it copies.
 CopyEntry = $5B6A
 
 ; The RS232 port, in <SoundRegister::PORT>.
@@ -272,8 +272,8 @@ STATE_REM = 4
 
 ;; Bit of <ReadAndClassify>'s answer for a character that can't be in a word: not a letter, `#`, `$`.
 ENDS_WORD = 1
-;; Its bit for a space, which may be between two words that are one token. The letters, `#` and `$` have it too, so it is
-;; of use only with <ENDS_WORD>.
+;; Its bit for a space, which may be between two words that are one token. The letters, `#` and `$` have it too, so it
+;; is of use only with <ENDS_WORD>.
 IS_SPACE = 2
 ;; Its bit for a letter.
 IS_LETTER = 4

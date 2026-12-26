@@ -163,7 +163,7 @@ WantedProgramLength = $5B7F
 ;; Also: OLDSP (SPECP2)
 OtherStack = $5B81
 
-;; The RAM disk's first free <DiskEntry>, in page 4.
+;; The RAM disk's first free <DiskEntry>, in page 7.
 ;; Also: SFNEXT (SPECP2)
 NextDiskEntry = $5B83
 
@@ -196,8 +196,8 @@ FirstNewNumber = $5B94
 ;; Also: RNSTEP (SPECP2)
 NewNumberStep = $5B96
 
-;; A part of a file on its way to or from the RAM disk, in <PART_BUFFER_SIZE> bytes, or the two characters for the colored
-;; stripes.
+;; A part of a file on its way to or from the RAM disk, in <PART_BUFFER_SIZE> bytes, or the two characters for the
+;; colored stripes.
 ;; Also: STRIP1 (SPECP2)
 PartBuffer = $5B98
 
@@ -205,7 +205,7 @@ PartBuffer = $5B98
 ;; Also: TSTACK (SPECP2)
 EditorStack = $5BFF
 
-; <RenumberProgram> has its variables where those of files are.
+; <Renumber> has its variables where those of files are.
 
 ;; Where the line after the one that is being renumbered is.
 RenumberNext = $5B6B
@@ -224,7 +224,82 @@ RenumberPlace = $5B79
 ;; Also: BANK678 (SPECP3)
 PlusSwitch = $5B67
 
-;; The time until the disk drives' motor stops, in two interrupts, or 0 while it is off or on for longer. It is in page 7.
+;; Bit 0 of <MachineFlags>. The keypad gives digits and signs, not the editor's keys: these machines have no keypad.
+KEYPAD_DIGITS = 0
+;; Bit 1 of <MachineFlags>. A program was loaded that starts by itself.
+STARTS_ITSELF = 1
+;; Bit 2 of <MachineFlags>. The printer gets the words of tokens, not their bytes.
+PRINT_WORDS = 2
+;; Bit 3 of <MachineFlags>. The printer is on the RS232 port, not on the parallel one.
+PRINT_SERIAL = 3
+;; Bit 4 of <MachineFlags>. There is a disk drive: the machine is a +3.
+HAS_DISK = 4
+;; Bit 5 of <MachineFlags>. There is a drive B.
+HAS_DRIVE_B = 5
+
+;; While COPY prints the screen: the column.
+;; Also: XLOC (SPECP3)
+PrintedColumn = $5B68
+;; While COPY prints the screen: the line.
+;; Also: YLOC (SPECP3)
+PrintedLine = $5B69
+
+;; BASIC's stack pointer while <EditorStack> is in use, or the editor's while it isn't.
+;; Also: OLDSP (SPECP3)
+OtherStack = $5B6A
+
+;; The address in ROM 1 that an error goes to, or a routine's return.
+;; Also: SYNRET (SPECP3)
+ErrorRoutine = $5B6C
+
+;; The value that an expression typed without a statement gave last, in five bytes.
+;; Also: LASTV (SPECP3)
+LastValue = $5B6E
+
+;; The line's length while the line is renumbered.
+;; Also: RCLINE (SPECP3)
+RenumberedLine = $5B73
+;; The first of the new numbers.
+;; Also: RCSTART (SPECP3)
+FirstNewNumber = $5B75
+;; The distance between the new numbers.
+;; Also: RCSTEP (SPECP3)
+NewNumberStep = $5B77
+
+;; The drive for LOAD, VERIFY and MERGE without one: `A`, `B`, `M`, or `T` for the tape.
+;; Also: LODDRV (SPECP3)
+LoadDrive = $5B79
+;; The drive for SAVE without one.
+;; Also: SAVDRV (SPECP3)
+SaveDrive = $5B7A
+
+;; How far the printer's paper goes for a line of the screen that COPY EXP prints, in 216ths of an inch.
+;; Also: DUMPLF (SPECP3)
+CopyLineFeed = $5B7B
+
+;; The two characters for the colored stripes. The disk routines have names here.
+;; Also: STRIP1 (SPECP3), STRIP2 (SPECP3)
+PartBuffer = $5B7C
+
+;; The stack of the editor and the disk routines, which grows down from here.
+;; Also: TSTACK (SPECP3)
+EditorStack = $5BFF
+
+; <Renumber>'s other variables.
+
+;; The characters of a line's number before, and then what the line grows by.
+RenumberGrowth = $5B6C
+;; The digits of the line's new number.
+RenumberDigits = $5B6E
+;; The line that <CountLines> counts to.
+RenumberTarget = $5B91
+;; Where the line's number is in the statement.
+RenumberPlace = $5B93
+;; Where the line after the one that is being renumbered is.
+RenumberNext = $5B95
+
+;; The time until the disk drives' motor stops, in two interrupts, or 0 while it is off or on for longer. It is in page
+;; 7.
 MotorTimer = $E600
 
 .endif

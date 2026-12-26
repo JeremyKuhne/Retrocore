@@ -364,7 +364,7 @@
     RST $20
     CallBasic Basic48::LookUpVariable
     JR NC,ArrayFound
-    LD HL,Reset                         ; no old array
+    LD HL,0                         ; no old array
     BIT IS_NUMBER,[IY+Flags-ErrorNumber]
     JR Z,NoVariable
     SET 7,C                             ; the name of an array that there isn't

@@ -456,7 +456,7 @@
 
 ;; Goes to the character before.
 ;; In: C = the row; B = the column
-;; Out: the same for the new place; A = the column; carry = clear if there is none
+;; Out: C, B = the same for the new place; A = the column; carry = clear if there is none
 .proc GoLeft
     LD D,A
     DEC B
@@ -482,7 +482,7 @@
 
 ;; Goes to the character after. While the line is typed, and the row is full, it goes on in a new one.
 ;; In: C = the row; B = the column
-;; Out: the same for the new place; A = the column; carry = clear if there is none
+;; Out: C, B = the same for the new place; A = the column; carry = clear if there is none
 .proc GoRight
     LD D,A
     INC B
@@ -572,7 +572,7 @@
 
 ;; Goes to the start of this word or the one before.
 ;; In: C = the row; B = the column
-;; Out: the same for the new place; carry = clear if there is none
+;; Out: C, B = the same for the new place; carry = clear if there is none
 ;; Keeps: DE, HL
 .proc GoToPreviousWord
     PUSH DE
@@ -596,7 +596,7 @@
 
 ;; Goes to the start of the next word.
 ;; In: C = the row; B = the column
-;; Out: the same for the new place; carry = clear if there is none
+;; Out: C, B = the same for the new place; carry = clear if there is none
 ;; Keeps: DE, HL
 .proc GoToNextWord
     PUSH DE
@@ -737,13 +737,18 @@
     LD A,C
     LD [HL],A
     LD [DE],A
-    LD HL,Reset
+    LD HL,0
     LD [CharactersToCursor],HL
     CALL ResetProgramText
     CALL EnterRows
     PUSH IX
     CALL UseBasicStack
+    .if MODEL = MODEL_PLUS3
+    CallSyntax SyntaxRom::RunEditedLine
+    EI
+    .else
     CALL RunEditedLine
+    .endif
     CALL UseEditorStack
     POP IX
     LD A,[ErrorNumber]
@@ -810,7 +815,7 @@
     RES ROWS_FIXED,[HL]
     POP HL
     EX DE,HL
-    LD HL,Reset
+    LD HL,0
     OR A
     SBC HL,DE
     RightAgain:

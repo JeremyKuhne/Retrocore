@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; The menu's Renumber: gives the program's lines new numbers, <FirstNewNumber> and on by <NewNumberStep>.
+;; The menu's `Renumber`: gives the program's lines new numbers, <FirstNewNumber> and on by <NewNumberStep>.
 
 ;; Renumbers the program: first the numbers in its statements, then the lines' own.
 ;; Out: carry = clear if the last number would be more than 9999, or there is no program, or no room
@@ -49,7 +49,7 @@
     CALL CountLines
     LD B,D
     LD C,E
-    LD DE,Reset
+    LD DE,0
     LD HL,[ProgramStart]
     NextNumber:
     PUSH BC

@@ -75,7 +75,7 @@
 ;; Finds how many bytes are free.
 ;; Out: HL = the bytes from the calculator's stack to the machine's
 .proc GetFreeBytes
-    LD HL,Reset
+    LD HL,0
     ADD HL,SP
     LD DE,[CalculatorTop]
     OR A
@@ -240,7 +240,7 @@
     RET
 .endproc
 
-;; Puts the other ROM in place, for its font. With <CopyDots> and the end of this it is copied to <OldDotsInRam>.
+;; Puts the other ROM in place, for its font. <OldDotsInRam> has the copy that runs.
 .proc SwapForDots
     PUSH BC
     DI

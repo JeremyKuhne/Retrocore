@@ -47,9 +47,21 @@
 ;; In: A = the word's number, from <Token::RND> on
 .proc CopyWord
     DI
+    .if MODEL = MODEL_PLUS3
+    PUSH AF
+    LD BC,BankPort
+    LD A,ROM_LOW|EDITOR_PAGE            ; ROM 3
+    OUT [C],A
+    LD BC,PlusPort
+    LD A,[PlusSwitch]
+    SET 2,A
+    OUT [C],A
+    POP AF
+    .else
     LD BC,BankPort
     LD D,ROM_LOW|EDITOR_PAGE            ; the other ROM
     OUT [C],D
+    .endif
 
     ; Starts near the word: every 16th one's address is here.
     CP 80
@@ -123,9 +135,18 @@
     INC DE
     LD A,' '|LAST_CHARACTER
     LD [DE],A
+    .if MODEL = MODEL_PLUS3
+    LD BC,BankPort
+    LD A,[BankSwitch]                   ; this ROM again
+    OUT [C],A
+    LD BC,PlusPort
+    LD A,[PlusSwitch]
+    OUT [C],A
+    .else
     LD A,EDITOR_PAGE                    ; this ROM again
     LD BC,BankPort
     OUT [C],A
+    .endif
     EI
     RET
 .endproc
@@ -134,9 +155,21 @@
 ;; Out: carry = set, A = the token; or carry = clear for none
 .proc FindWord
     DI
+    .if MODEL = MODEL_PLUS3
+    PUSH AF
+    LD BC,BankPort
+    LD A,ROM_LOW|EDITOR_PAGE            ; ROM 3
+    OUT [C],A
+    LD BC,PlusPort
+    LD A,[PlusSwitch]
+    SET 2,A
+    OUT [C],A
+    POP AF
+    .else
     LD BC,BankPort
     LD D,ROM_LOW|EDITOR_PAGE            ; the other ROM
     OUT [C],D
+    .endif
     LD HL,BASIC_WORDS
     LD B,Token::RND
     ;; Finds a word in a table, up to 256 less the first number words. <FindOtherWordInRam> is the copy.
@@ -172,9 +205,20 @@
     OR A
     Done:
     LD A,B
+    .if MODEL = MODEL_PLUS3
+    LD D,A
+    LD BC,BankPort
+    LD A,[BankSwitch]                   ; this ROM again
+    OUT [C],A
+    LD BC,PlusPort
+    LD A,[PlusSwitch]
+    OUT [C],A
+    LD A,D
+    .else
     LD D,EDITOR_PAGE                    ; this ROM again
     LD BC,BankPort
     OUT [C],D
+    .endif
     EI
     RET
 .endproc

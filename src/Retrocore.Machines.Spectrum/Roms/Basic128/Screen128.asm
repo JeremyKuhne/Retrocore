@@ -103,14 +103,24 @@
     RET
 .endproc
 
-;; Sets the keyboard for the editor: no extended mode, and quick repeats.
+;; Sets the keyboard for the editor: no extended mode, quick repeats, and what <SetKeyModes> does.
 .proc ResetKeys
     LD A,0
     LD [KeyboardMode],A
     LD A,2
     LD [RepeatInterval],A
-    ;; Sets L mode, and what the keypad gives.
-    SetModes:
+    .if MODEL = MODEL_PLUS3
+    CALL SetKeyModes
+    RET
+    .endif
+.endproc
+
+.if MODEL = MODEL_PLUS3
+.include "../Plus3/HiddenText.asm"
+.endif
+
+;; Sets L mode, and what the keypad gives.
+.proc SetKeyModes
     LD HL,Flags
     LD A,[HL]
     OR 1<<KEY_L_MODE|1<<PRINT_L_MODE
@@ -266,7 +276,7 @@
     RET
 .endproc
 
-;; Prints characters up to <TEXT_END>.
+;; Prints characters up to <TEXT_END>. A machine without a disk drive is a +2A: there `+3` is printed as `+2A`.
 ;; In: HL = the characters
 ;; Out: HL = after the end
 .proc PrintUntilEnd
@@ -274,8 +284,33 @@
     INC HL
     CP TEXT_END
     RET Z
+    .if MODEL = MODEL_PLUS3
+    CP '+'
+    JR Z,Plus
+    Print:
+    .endif
     RST $10
     JR PrintUntilEnd
+    .if MODEL = MODEL_PLUS3
+    Plus:
+    LD A,[HL]
+    CP '3'
+    LD A,'+'
+    JR NZ,Print
+    PUSH HL
+    LD HL,MachineFlags
+    BIT HAS_DISK,[HL]
+    POP HL
+    JR NZ,Print
+    INC HL
+    INC HL                              ; the character after it, too: it is a space
+    LD A,'+'
+    RST $10
+    LD A,'2'
+    RST $10
+    LD A,'A'
+    JR Print
+    .endif
 .endproc
 
 ;; Keeps what is where the menu goes.
@@ -332,8 +367,8 @@
     RET
 .endproc
 
-;; Copies 14 characters of a line, with their colors.
-;; In: carry' = the way; HL = the screen's address; DE = that in <UnderMenu>
+;; Copies 14 characters of a line, with their colors. The other carry has the way: set to keep them.
+;; In: HL = the screen's address; DE = that in <UnderMenu>
 ;; Out: DE = after them
 .proc CopyMenuLine
     LD BC,8<<8|14
@@ -528,12 +563,12 @@ Stripes:
 ;; Shows the tape loader's banner.
 .proc ShowTapeLoaderBanner
     LD HL,TapeLoaderText
-    .if MODEL != MODEL_PLUS2
+    .if MODEL = MODEL_128K
     JR ShowBanner
     .endif
 .endproc
 
-.if MODEL != MODEL_PLUS2
+.if MODEL = MODEL_128K
 
 ;; Shows the tape tester's banner.
 .proc ShowTapeTesterBanner

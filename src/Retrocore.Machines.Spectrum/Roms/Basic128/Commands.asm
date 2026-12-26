@@ -116,7 +116,7 @@
     ;; Shows the report A, which is one more than its error's code.
     WithCode:
     PUSH AF
-    LD HL,Reset
+    LD HL,0
     LD [IY+AssignmentFlags-ErrorNumber],H
     LD [IY+ErrorPosition+1-ErrorNumber],H
     LD [FunctionArguments],HL
@@ -201,7 +201,7 @@
 ;; Reports the error No room for line: the return address while a line goes into the program.
 .proc NoRoomForLine
     LD A,ErrorCode::NO_ROOM_FOR_LINE+1
-    LD BC,Reset
+    LD BC,0
     JP Report::WithCode
 .endproc
 
@@ -355,84 +355,3 @@ CopyrightText:
     .byte $7F                           ; the copyright sign
     Word " 1986 Sinclair Research Ltd"
     .endif
-
-;; Prints a text whose last character has bit 7 set.
-;; In: DE = the text
-;; Out: DE = the byte after it
-.proc PrintText
-    LD A,[DE]
-    AND $7F
-    PUSH DE
-    RST $10
-    POP DE
-    LD A,[DE]
-    INC DE
-    ADD A,A
-    JR NC,PrintText
-    RET
-.endproc
-
-;; The four channels, as <ChannelsStart> has them at first: each the output routine, the input routine, and a letter.
-;; The routines are in the other ROM, or in the RAM.
-InitialChannels128:
-    .word BASIC_PRINT, BASIC_READ_KEY
-    .byte 'K'                           ; the keyboard and the lower part of the screen
-    .word BASIC_PRINT, BASIC_INVALID_DEVICE
-    .byte 'S'                           ; the upper part of the screen
-    .word BASIC_INSERT, BASIC_INVALID_DEVICE
-    .byte 'R'                           ; the workspace
-    .word SerialOutput, SerialInput
-    .byte 'P'                           ; the printer, on the RS232 port
-    .byte CHANNELS_END
-
-;; The streams from -3 to 3, as <Streams> has them at first: each the distance of its channel from <ChannelsStart>, plus
-;; 1.
-InitialStreams128:
-    .word 1                             ; LOWER_STREAM: K
-    .word 6                             ; UPPER_STREAM: S
-    .word 11                            ; WORKSPACE_STREAM: R
-    .word 1, 1                          ; 0 and 1: K
-    .word 6                             ; 2: S
-    .word 16                            ; 3: P
-
-;; Makes an error, whose code follows the call. It doesn't come back there, but goes to the address at <ErrorStack>.
-;; Errors: the <ErrorCode> or <EditorError>
-.proc RaiseError
-    POP HL
-    LD BC,BankPort
-    XOR A                               ; page 0, and this ROM
-    DI
-    LD [BankSwitch],A
-    OUT [C],A
-    EI
-    LD SP,[ErrorStack]
-    LD A,[HL]
-    LD [PassedError],A
-    INC A
-    CP EditorError::MERGE+2
-    JR NC,OnlyHere                      ; the other ROM doesn't have it
-    CallBasic Basic48::ErrorRestart     ; doesn't come back
-    OnlyHere:
-    DEC A
-    LD [IY],A
-    LD HL,[TextPointer]
-    LD [ErrorPosition],HL
-    CallBasic Basic48::ClearCalculator  ; it clears the calculator's stack
-    RET                                 ; to the address at <ErrorStack>
-.endproc
-
-;; Tests for BREAK: SPACE with CAPS SHIFT.
-;; Out: carry = set
-;; Errors: BREAK into program
-.proc TestBreak
-    LD A,SPACE_ROW
-    IN A,[UlaPort]
-    RRA
-    RET C
-    LD A,CAPS_SHIFT_ROW
-    IN A,[UlaPort]
-    RRA
-    RET C
-    CALL RaiseError
-    .byte ErrorCode::BREAK_INTO_PROGRAM
-.endproc

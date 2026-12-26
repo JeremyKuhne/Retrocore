@@ -105,7 +105,7 @@
 ;; The statement RUN.
 .proc RunStatement
     CallBasic Basic48::GoToStatement
-    LD BC,Reset                         ; RESTORE 0
+    LD BC,0                         ; RESTORE 0
     CallBasic Basic48::RestoreStatementToLine
     JR ClearStatement::WithTop          ; CLEAR 0
 .endproc
@@ -306,7 +306,7 @@
 
 ;; The menu's 48 BASIC: starts the other ROM as a 48K Spectrum does.
 .proc Start48
-    LD HL,Reset
+    LD HL,0
     PUSH HL
     LD A,PAGING_OFF
     LD [BankSwitch],A
@@ -322,7 +322,7 @@
     EX DE,HL
     ADD HL,DE
     EX DE,HL
-    LD BC,Reset::Wait
+    LD BC,4
     LDIR
     RES CAPS_LOCK,[IY+MoreFlags-ErrorNumber]
     RES IN_128_BASIC,[IY+Flags-ErrorNumber]

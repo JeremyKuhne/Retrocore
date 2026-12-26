@@ -531,7 +531,7 @@
 
 ;; Tests whether there is room for more bytes, with 130 to spare.
 ;; In: BC = how many
-;; Errors: Out of memory, through <EndRun>
+;; Errors: Out of memory, through <RaiseError>
 .proc TestRoomForLine
     LD HL,[CalculatorTop]
     ADD HL,BC
@@ -545,12 +545,19 @@
     NoRoom:
     LD A,ErrorCode::OUT_OF_MEMORY
     LD [ErrorNumber],A
+    .if MODEL = MODEL_PLUS3
+    CallSyntax SyntaxRom::Report
+    .else
     JP Report
+    .endif
 .endproc
 
 ;; Finds the token of the word in <LetterBuffer>.
 ;; Out: A = the token; carry = clear if there is none
 .proc FindToken
+    .if MODEL = MODEL_PLUS3
+    CALL ResetProgramText
+    .endif
     CALL FindWordInRam
     RET C
     LD B,FIRST_OWN_WORD
@@ -660,6 +667,8 @@
     JP [HL]
 .endproc
 
+.if MODEL != MODEL_PLUS3
+
 ;; The ROM's last bytes.
 Initials:
     .byte 0,"MB"
@@ -669,3 +678,5 @@ Initials:
     .byte 0,"KM"
     .res $3FFF-*
     .byte 1
+
+.endif

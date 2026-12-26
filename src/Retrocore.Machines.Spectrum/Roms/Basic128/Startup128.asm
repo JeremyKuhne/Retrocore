@@ -42,12 +42,12 @@
 
     .byte 0                             ; not used
 
-;; The way into this ROM for the other one. Its BASIC uses <EndReport>, <EndStatement> and <NextStatement>; the others
-;; are for machine code, or not used.
+;; The way into this ROM for the other one. Its BASIC uses those that end a report or a statement, and the next. The
+;; others are for machine code, or not used.
 EditorEntries:
     JP CheckSyntax                      ; checks and runs the edited line
     JP RunLine                          ; runs it
-    JP CopyToPage7                      ; copies from the memory to the RAM disk's pages
+    JP CopyToPage7                      ; copies from the memory to page 7
     JP CopyFromPage7                    ; copies back
     JP EndWithoutError                  ; ends with the report OK
     JP Report::EndReport                ; ends a report
@@ -61,7 +61,7 @@ EditorEntries:
     JP SendSerialByte                   ; sends a byte through it
     JP PrintScreen                      ; prints the screen
 
-;; Was to scan the keypad: it calls the middle of <ReadKeypad> in the other ROM. It isn't used.
+;; Was to scan the keypad: it calls the middle of <Basic48::ReadKeypadMore> in the other ROM. It isn't used.
 .proc ScanKeypadStale
     CallBasic Basic48::ReadKeypadMore
     RET

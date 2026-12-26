@@ -298,7 +298,7 @@ LowerWindow:
 .endproc
 
 ;; Exchanges the colors of the program and those of the editor.
-;; Keeps: AF, BC, DE, HL
+;; Keeps: AF, DE, HL
 .proc SwapColors
     PUSH AF
     PUSH HL

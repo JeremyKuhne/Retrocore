@@ -38,11 +38,11 @@ MenuKeyRoutines:
 ;; Sets up the editor's variables, once.
 .proc StartEditor
     CALL SetUpperScreen
-    LD HL,Reset
+    LD HL,0
     LD [LineAbove],HL
     LD A,1<<ROWS_FIXED|1<<MENU_SHOWN
     LD [EditorFlags],A
-    LD HL,Reset
+    LD HL,0
     LD [EditedLine],HL
     CALL SetRowStart
     CALL ResetKeys
@@ -68,6 +68,9 @@ MenuKeyRoutines:
     DEC HL                              ; HL = <MenuItem>
     LD [HL],0
     POP HL
+    .if MODEL = MODEL_PLUS3
+    XOR A
+    .endif
     CALL DrawMenu
     JP ContinueEditor::MainLoop
 .endproc
@@ -80,7 +83,7 @@ MenuKeyRoutines:
     CALL UseEditorStack
     LD A,SCREEN_STREAM
     CallBasic Basic48::OpenChannel
-    CALL ResetKeys::SetModes
+    CALL SetKeyModes
     LD HL,Flags
     WaitForKey:
     BIT NEW_KEY,[HL]
@@ -116,7 +119,7 @@ MenuKeyRoutines:
     AND A
     SBC HL,BC
     JR NZ,UseLast                       ; there is a program
-    LD HL,Reset
+    LD HL,0
     LD [LastEnteredLine],HL
     UseLast:
     LD HL,[LastEnteredLine]
@@ -129,7 +132,7 @@ MenuKeyRoutines:
     LD HL,EditorFlags
     BIT CALCULATING,[HL]
     JR NZ,MainLoop
-    LD HL,Reset
+    LD HL,0
     LD [CharactersToCursor],HL
     CALL ListAroundLine
     CALL ShowOldCursor
@@ -137,7 +140,9 @@ MenuKeyRoutines:
     ;; Gets keys and does what they say, for ever.
     MainLoop:
     LD SP,EditorStack
-    CALL ResetKeys::SetModes
+    .if MODEL != MODEL_PLUS3
+    CALL SetKeyModes
+    .endif
     CALL GetKey
     PUSH AF
     LD A,[KeyClickLength]
@@ -265,6 +270,9 @@ MenuKeyRoutines:
     LD [HL],0
     Show:
     LD HL,[MenuText]
+    .if MODEL = MODEL_PLUS3
+    XOR A
+    .endif
     CALL DrawMenu
     SCF
     RET
@@ -311,44 +319,56 @@ MenuKeyRoutines:
 
 ;; The items of <MainMenu>, for <FindKeyRoutine>.
 MainMenuRoutines:
-    .if MODEL = MODEL_PLUS2
-    .byte 4
-    .else
+    .if MODEL = MODEL_128K
     .byte 5
+    .else
+    .byte 4
     .endif
     KeyRoutine 0, TapeLoaderItem
     KeyRoutine 1, BasicItem
     KeyRoutine 2, CalculatorItem
     KeyRoutine 3, Start48
-    .if MODEL != MODEL_PLUS2
+    .if MODEL = MODEL_128K
     KeyRoutine 4, TapeTesterItem
     .endif
 
 ;; The first menu: the count of its lines, its title, and its items. The texts are also those of the banners.
 MainMenu:
-    .if MODEL = MODEL_PLUS2
-    .byte 5
-    .else
+    .if MODEL = MODEL_128K
     .byte 6
+    .else
+    .byte 5
     .endif
+    .if MODEL = MODEL_PLUS3
+    .byte "128 +3  ", TEXT_END
+    .else
     .byte "128     ", TEXT_END
+    .endif
 
 ;; The first item.
 TapeLoaderText:
+    .if MODEL = MODEL_PLUS3
+    Word "Loader"
+    .else
     Word "Tape Loader"
+    .endif
 
 ;; The second item.
 BasicText:
+    .if MODEL = MODEL_PLUS3
+    Word "+3 BASIC"
+    .else
     Word "128 BASIC"
+    .endif
 
 ;; The third and fourth items.
 CalculatorText:
     Word "Calculator"
     Word "48 BASIC"
 
-.if MODEL != MODEL_PLUS2
+.if MODEL = MODEL_128K
 
-;; The last item, which the +2 doesn't have.
+;; The last item, which only the 128 has.
 TapeTesterText:
     Word "Tape Tester"
 
@@ -370,7 +390,11 @@ EditMenuRoutines:
 EditMenu:
     .byte 6
     .byte "Options ", TEXT_END
+    .if MODEL = MODEL_PLUS3
+    Word "+3 BASIC"
+    .else
     Word "128 BASIC"
+    .endif
     Word "Renumber"
     Word "Screen"
     Word "Print"
@@ -393,26 +417,26 @@ CalculatorMenu:
 
 ;; What the lower screen says while a tape is loaded.
 CancelText:
-    .if MODEL = MODEL_PLUS2
-    .byte Control::AT, 0, 0
-    .else
+    .if MODEL = MODEL_128K
     .byte Control::AT, 1, 0
+    .else
+    .byte Control::AT, 0, 0
     .endif
     .byte Control::INK, 0
     .byte Control::PAPER, 7
     .byte Control::BRIGHT, 0
-    .if MODEL = MODEL_PLUS2
+    .if MODEL != MODEL_128K
     .byte "Insert tape and press PLAY", Control::ENTER
     .endif
     Word "To cancel - press BREAK twice"
 
-;; The item Screen: goes to the other screen.
+;; The item `Screen`: goes to the other screen.
 .proc ScreenItem
     CALL UseOtherScreen
     JR BasicItem::EditProgram
 .endproc
 
-.if MODEL != MODEL_PLUS2
+.if MODEL = MODEL_128K
 
 ;; The item Tape Tester.
 .proc TapeTesterItem
@@ -434,27 +458,53 @@ CancelText:
     JP ShowMainMenu
 .endproc
 
-;; The item Tape Loader.
+.if MODEL = MODEL_PLUS3
+
+;; The item 48 BASIC: runs the statement SPECTRUM.
+.proc Start48
+    CALL UseBasicStack
+    CallSyntax SyntaxRom::SpectrumStatement
+    RET
+.endproc
+
+.endif
+
+;; The item Tape Loader, or on the +3 Loader, which takes a program from a disk first. A machine without a drive gets the
+;; message for a tape.
 .proc TapeLoaderItem
     CALL ShowTapeLoaderBanner
     LD HL,ScreenFlags
     SET LOWER_SCREEN,[HL]
     LD DE,CancelText
+    .if MODEL = MODEL_PLUS3
+    PUSH HL
+    LD HL,MachineFlags
+    BIT HAS_DISK,[HL]
+    POP HL
+    JR NZ,TextShown
+    .endif
     CALL PrintText
+    TextShown:
     RES LOWER_SCREEN,[HL]
     SET KEEP_LOWER,[HL]
     LD A,TAPE_ITEM_MODE
     LD [EditorMode],A
-    LD BC,Reset
+    LD BC,0
     CALL MoveTo
+    .if MODEL = MODEL_PLUS3
+    CALL UseBasicStack
+    CallSyntax SyntaxRom::RunTapeLoader
+    RET
+    .else
     JP RunTapeLoader
+    .endif
 .endproc
 
-;; The item Renumber.
+;; The item `Renumber`.
 .proc RenumberItem
     CALL Renumber
     CALL NC,SoundError                  ; there are too many lines, or too little room
-    LD HL,Reset
+    LD HL,0
     LD [EditedLine],HL
     LD [LastEnteredLine],HL
     JR PrintItem::InSameScreen
@@ -462,7 +512,12 @@ CancelText:
 
 ;; The item Print: lists the program on the printer.
 .proc PrintItem
+    .if MODEL = MODEL_PLUS3
+    CALL UseBasicStack
+    CallSyntax SyntaxRom::RunListOnPrinter
+    .else
     CALL RunTapeLoader::RunListOnPrinter
+    .endif
     InSameScreen:
     LD HL,EditorFlags
     BIT EDIT_LOWER,[HL]
@@ -495,10 +550,10 @@ CancelText:
     CALL ShowCalculatorBanner
     LD A,CALCULATOR_MODE
     LD [EditorMode],A
-    LD HL,Reset
+    LD HL,0
     LD [EditedLine],HL
     CALL ListAroundLine
-    LD BC,Reset
+    LD BC,0
     LD A,B
     CALL ShowNewCursor
     LD A,CALCULATOR_MODE

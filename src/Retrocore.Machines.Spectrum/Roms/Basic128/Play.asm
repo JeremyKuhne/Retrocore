@@ -290,7 +290,7 @@ CommandLetters:
     PUSH DE
     LD L,[IX+PlayChannel::TEXT]
     LD H,[IX+PlayChannel::TEXT+1]
-    LD DE,Reset
+    LD DE,0
     Next:
     LD A,[HL]
     CP '0'
@@ -325,7 +325,7 @@ CommandLetters:
 ;; Out: DE = 10 times it; HL = the number
 ;; Errors: Number too big
 .proc MultiplyBy10
-    LD HL,Reset
+    LD HL,0
     LD B,10
     Next:
     ADD HL,DE
@@ -859,9 +859,8 @@ NoteLengths:
     RET
 .endproc
 
-;; Sets the sound chip to a note, without its volume. The first channel's note sets the noise too.
+;; Sets the sound chip to a note, without its volume, and puts it in <PlayChannel::NOTE>. The first channel's note sets the noise too.
 ;; In: A = the semitones from the octave's C; IX = the channel
-;; Out: IX's <PlayChannel::NOTE> = the note
 ;; Errors: Note out of range
 .proc SetPitch
     LD C,A
@@ -1132,7 +1131,7 @@ NoteLengths:
 .endproc
 
 ;; Finds how long it is to the end of the first note that ends.
-;; Out: DE, <PlayArea::SHORTEST> = the time
+;; Out: DE = the time, which is in <PlayArea::SHORTEST> too
 .proc FindShortestLength
     LD DE,$FFFF
     CALL StartAtLengths

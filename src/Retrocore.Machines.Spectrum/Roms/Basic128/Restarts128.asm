@@ -64,7 +64,7 @@
 ;; The interrupt: lets the other ROM do its work.
 ;;
 ;; Three returns wait on the stack: <SwapRom> goes to the interrupt's routine in the other ROM, that goes back to
-;; <SwapRom>, and that goes to <Done>.
+;; <SwapRom>, and that goes to <Restart38::Done>.
 ;; Keeps: AF, BC, DE, HL, IX, IY
 .proc Restart38
     PUSH HL

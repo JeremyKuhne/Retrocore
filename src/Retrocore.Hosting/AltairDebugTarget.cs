@@ -374,7 +374,7 @@ internal sealed partial class AltairDebugTarget
 
             if (_machine.Bus.Card is not NorthStarController card || !card.IsBusy || !card.MotorOn) { return null; }
 
-            // The PROM asks an empty drive for its sector without end, which is no I/O.
+            // The PROM tries an empty drive, which is no I/O.
             NorthStarDrive drive = card.Selected ?? card.Drives[0];
             return drive.Disk is null ? null : drive;
         }

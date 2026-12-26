@@ -396,7 +396,7 @@ public sealed class NorthStarTests
             second.Media.Should().NotBeNull();
             target.Hardware().Should().Contain(row => row.Name == "North Star MDS-A");
 
-            // Reading a full drive is I/O, and the PROM's wait for a disk in an empty one is not.
+            // Reading a full drive is I/O, and the PROM's tries of an empty one are not.
             NorthStarController card = Fitted(target.Machine);
             SelectDrive(card, 2);
             target.ActiveDisk.Should().BeSameAs(second);

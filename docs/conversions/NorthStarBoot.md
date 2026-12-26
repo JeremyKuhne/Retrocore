@@ -31,5 +31,5 @@ controller, the MDS-A (`$E900`), which assembles byte-identically to the PROM (S
 ## Checks
 
 - `NorthStarBootSourceTests` pins the digest, compares with the dump when it is there, boots a sector, reads from
-  other tracks, and checks the errors and what the DOS's routines are given.
+  other tracks, and checks a wrong check character and what the DOS's routines are given.
 - `NorthStarTests` boots North Star DOS and CP/M through it, when their disks are there.

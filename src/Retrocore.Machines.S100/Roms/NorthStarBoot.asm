@@ -14,8 +14,8 @@
 ;; card's status or a byte from the disk. Reading a byte from the disk stops the CPU until the card has one.
 ;;
 ;; The PROM times its waits for the drives by counting the starts of sectors. The drives turn 5 times a second and a
-;; disk has 10 sectors to a track, so one comes every 20 milliseconds. With no drive selected, or no disk in it, the
-;; card makes a start of its own about every 33.
+;; disk has 10 sectors to a track, so one comes every 20 milliseconds. With no drive selected, the card makes
+;; a start of its own about every 33.
 ;;
 ;; No listing of the PROM is known, so the names are the SDK's.
 

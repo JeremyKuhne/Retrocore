@@ -4,6 +4,7 @@
 
 using Retrocore.Media;
 using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -135,9 +136,19 @@ internal sealed partial class MediaHistory
 
     /// <summary>
     ///  Gets or initializes what is called with a chunk's temporary file once it is written, before it is moved to its
-    ///  name; for the tests, to put another host's work between the two.
+    ///  name; for the tests, to put another host's work between the two. It may run concurrently for different chunks.
     /// </summary>
     internal Action<string>? ChunkStaged { get; init; }
+
+    /// <summary>
+    ///  Gets the maximum number of concurrent chunk writers for a snapshot.
+    /// </summary>
+    internal int ChunkWriteParallelism { get; init; } = 8;
+
+    /// <summary>
+    ///  Gets the test hook that can decline a native flush, requiring a per-file fallback.
+    /// </summary>
+    internal Func<bool, bool>? NativeChunkFlush { get; init; }
 
     /// <summary>
     ///  Gets or initializes what is called with an atomic file's temporary path before it is published; for tests.
@@ -311,75 +322,86 @@ internal sealed partial class MediaHistory
         bool allowPredecessorDedup,
         long association)
     {
-        ReadOnlySpan<byte> image = snapshot.Image.Span;
-        List<string> chunks = [with((image.Length + ChunkSize - 1) / ChunkSize)];
-        for (int offset = 0; offset < image.Length; offset += ChunkSize)
+        ReadOnlyMemory<byte> image = snapshot.Image;
+        string[] chunks = new string[(int)(((long)image.Length + ChunkSize - 1) / ChunkSize)];
+        if (image.Length > 1024 * 1024 && ChunkWriteParallelism > 1)
         {
-            chunks.Add(Convert.ToHexStringLower(SHA256.HashData(image.Slice(offset, Math.Min(ChunkSize, image.Length - offset)))));
+            ParallelOptions options = new() { MaxDegreeOfParallelism = ChunkWriteParallelism };
+            Parallel.For(0, chunks.Length, options, index => chunks[index] = HashChunk(image.Span, index));
+        }
+        else
+        {
+            for (int index = 0; index < chunks.Length; index++) { chunks[index] = HashChunk(image.Span, index); }
         }
 
-        List<HistoryVersion> versions = Versions(medium, strict: true);
-        HistoryVersion? newest = versions.FirstOrDefault();
+        using IEnumerator<HistoryVersion> versions = ReadVersions(medium, strict: true, ordered: true).GetEnumerator();
+        HistoryVersion? newest = versions.MoveNext() ? versions.Current : null;
         DateTime now = captured ?? Now;
         HistoryVersion? matching = null;
-        if (newest is not null
-            && newest.Type == type
-            && newest.Kind == snapshot.Kind
-            && newest.WriteProtected == snapshot.WriteProtected
-            && newest.Chunks.SequenceEqual(chunks)
-            && (facts?.Image is null || newest.Image == facts.Image))
+        HistoryVersion? previous = newest;
+        if (captured is null)
         {
-            matching = newest;
+            if (newest is not null && Matches(newest)) { matching = newest; }
         }
-
-        if (captured is not null)
+        else
         {
-            matching = versions.FirstOrDefault(version => version.When == captured);
-            if (matching is not null && !Matches(matching)) { matching = null; }
-            if (matching is null)
+            bool exactCaptureSeen = false;
+            previous = null;
+            for (HistoryVersion? candidate = newest; candidate is not null; candidate = versions.MoveNext() ? versions.Current : null)
             {
-                HistoryVersion? predecessor = versions.FirstOrDefault(version => version.When < captured);
-                if (allowPredecessorDedup && predecessor is not null && Matches(predecessor))
+                if (candidate.When == now && !exactCaptureSeen)
                 {
-                    matching = predecessor;
+                    exactCaptureSeen = true;
+                    if (Matches(candidate))
+                    {
+                        matching = candidate;
+                        break;
+                    }
+                }
+
+                if (candidate.When < now)
+                {
+                    previous ??= candidate;
+                    // Within one millisecond the id suffix, not the sub-millisecond capture time, orders the rows.
+                    if (HistoryVersion.CompareIdTimes(candidate.Id, now) < 0) { break; }
                 }
             }
 
-            bool Matches(HistoryVersion version)
+            if (matching is null && allowPredecessorDedup && previous is not null && Matches(previous))
             {
-                if (version.Type != type || version.Kind != snapshot.Kind) { return false; }
-                if (version.WriteProtected != snapshot.WriteProtected) { return false; }
-                if (!version.Chunks.SequenceEqual(chunks)) { return false; }
-                return facts?.Image is null || version.Image == facts.Image;
+                matching = previous;
             }
         }
 
-        bool same = matching is not null;
+        bool Matches(HistoryVersion version) => version.Type == type
+            && version.Kind == snapshot.Kind
+            && version.WriteProtected == snapshot.WriteProtected
+            && version.Chunks.SequenceEqual(chunks)
+            && (facts?.Image is null || version.Image == facts.Image);
 
         // The chunks, outside the lock: one already there is touched, so thinning's grace keeps it for this version; one
         // a thinning deleted as it was touched is written again as the version publishes.
-        WriteChunks(chunks, image);
+        WriteChunks(chunks, image, touch: true);
 
         // The same snapshot again needs no version, unless it now matches an image the newest did not.
-        if (same && (facts?.Image is null || facts.Image == matching?.Image))
+        if (matching is not null)
         {
             if (facts?.Image is { } imageFacts)
             {
                 TryClaimImage(medium, imageFacts.Path, now, association);
             }
 
-            if (matching is not null) { RepairSuccessors(versions, matching); }
+            RepairSuccessors(matching);
             return null;
         }
 
         JsonObject? differences = null;
-        HistoryVersion? previous = captured is null ? newest : versions.FirstOrDefault(version => version.When < now);
         if (previous is not null && !previous.Chunks.SequenceEqual(chunks))
         {
             try
             {
-                byte[] older = Assemble(previous, chunks, image);
-                differences = HistoryDifferences.Summary(HistoryDifferences.Compare(snapshot.Kind, older, image));
+                byte[] older = Assemble(previous, chunks, image.Span);
+                differences = HistoryDifferences.Summary(HistoryDifferences.Compare(snapshot.Kind, older, image.Span));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -412,7 +434,7 @@ internal sealed partial class MediaHistory
 
         using (FileStream held = TakeLock())
         {
-            WriteMissing(chunks, image);
+            WriteChunks(chunks, image, touch: false);
             string folder = MediumFolder(medium);
             Directory.CreateDirectory(folder);
             WriteAtomically(Path.Join(folder, version.Id + Manifest), Utf8(version.ToManifest()));
@@ -425,7 +447,7 @@ internal sealed partial class MediaHistory
         }
 
         VersionPublished?.Invoke(version);
-        RepairSuccessors(versions, version);
+        RepairSuccessors(version);
 
         return version;
     }
@@ -489,28 +511,41 @@ internal sealed partial class MediaHistory
         List<(string Id, string Reason)>? damaged = null,
         bool strict = false)
     {
+        List<HistoryVersion> versions = [.. ReadVersions(medium, strict, unreadable: unreadable, damaged: damaged)];
+        damaged?.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
+        versions.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
+        return versions;
+    }
+
+    private IEnumerable<HistoryVersion> ReadVersions(
+        Guid medium,
+        bool strict,
+        bool ordered = false,
+        Func<string, bool>? include = null,
+        List<string>? unreadable = null,
+        List<(string Id, string Reason)>? damaged = null)
+    {
         VersionsRead?.Invoke(medium);
         string folder = MediumFolder(medium);
-        List<HistoryVersion> versions = [];
-        if (!Directory.Exists(folder)) { return versions; }
+        if (!Directory.Exists(folder)) { yield break; }
         IEnumerable<string> files = strict
             ? Directory.EnumerateFiles(folder, "*" + Manifest)
             : SafeEnumerate(() => Directory.EnumerateFiles(folder, "*" + Manifest));
 
+        if (ordered) { files = files.OrderDescending(StringComparer.Ordinal); }
         foreach (string file in files)
         {
             string name = Path.GetFileNameWithoutExtension(file);
-            if (!HistoryVersion.IsId(name)) { continue; }
+            if (!HistoryVersion.IsId(name) || include?.Invoke(name) == false) { continue; }
+            HistoryVersion version;
             try
             {
                 ManifestRead?.Invoke(file);
-                HistoryVersion version = HistoryVersion.FromManifest(ReadJson(file) ?? throw new InvalidDataException("It is not a manifest."));
+                version = HistoryVersion.FromManifest(ReadJson(file) ?? throw new InvalidDataException("It is not a manifest."));
                 if (version.Id != name || version.Medium != medium)
                 {
                     throw new InvalidDataException("It names another version.");
                 }
-
-                versions.Add(version);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {
@@ -520,12 +555,11 @@ internal sealed partial class MediaHistory
                 if (!File.Exists(file)) { continue; }
                 unreadable?.Add($"{name}: {exception.Message}");
                 damaged?.Add((name, exception.Message));
+                continue;
             }
-        }
 
-        damaged?.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
-        versions.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
-        return versions;
+            yield return version;
+        }
     }
 
     /// <summary>
@@ -536,7 +570,7 @@ internal sealed partial class MediaHistory
     internal DateTime? NewestCaptured(Guid medium)
     {
         CaptureRead?.Invoke(medium);
-        return Versions(medium, strict: true).FirstOrDefault()?.When;
+        return ReadVersions(medium, strict: true, ordered: true).FirstOrDefault()?.When;
     }
 
     /// <summary>
@@ -706,18 +740,29 @@ internal sealed partial class MediaHistory
 
     // Writes each chunk not in the store yet, and touches each that is, so thinning's grace window keeps it until the
     // version's manifest names it; WriteMissing covers one a thinning already under way deletes.
-    private void WriteChunks(List<string> chunks, ReadOnlySpan<byte> image)
+    private static ReadOnlySpan<byte> ChunkAt(ReadOnlySpan<byte> image, int index)
+    {
+        int offset = index * ChunkSize;
+        return image.Slice(offset, Math.Min(ChunkSize, image.Length - offset));
+    }
+
+    private static string HashChunk(ReadOnlySpan<byte> image, int index) =>
+        Convert.ToHexStringLower(SHA256.HashData(ChunkAt(image, index)));
+
+    // Under the store lock (touch: false), repair any chunks a thinning already in progress took.
+    private void WriteChunks(string[] chunks, ReadOnlyMemory<byte> image, bool touch)
     {
         HashSet<string> done = [];
-        for (int index = 0; index < chunks.Count; index++)
+        HashSet<string> folders = [];
+        List<(string Path, int Index)> missing = [];
+        for (int index = 0; index < chunks.Length; index++)
         {
             string chunk = chunks[index];
             if (!done.Add(chunk)) { continue; }
             string path = ChunkPath(chunk);
-            int offset = index * ChunkSize;
-            ReadOnlySpan<byte> bytes = image.Slice(offset, Math.Min(ChunkSize, image.Length - offset));
-            if (IsChunkFile(path, bytes.Length))
+            if (IsChunkFile(path, ChunkAt(image.Span, index).Length))
             {
+                if (!touch) { continue; }
                 try
                 {
                     File.SetLastWriteTimeUtc(path, Now);
@@ -729,31 +774,121 @@ internal sealed partial class MediaHistory
                 }
             }
 
-            WriteChunk(chunk, bytes);
+            string folder = Path.Join(Root, ChunksFolder, chunk[..2]);
+            if (folders.Add(folder)) { Directory.CreateDirectory(folder); }
+            missing.Add((path, index));
+        }
+
+        if (missing.Count > 1 && NtfsChunkFlush.CanBatch(folders))
+        {
+            WriteChunkBatch(missing, image);
+        }
+        else
+        {
+            RunChunkWrites(missing.Count, Write);
+        }
+
+        void Write(int entry)
+        {
+            (string path, int index) = missing[entry];
+            WriteChunk(path, ChunkAt(image.Span, index));
         }
     }
 
-    // Under the store lock, as a version publishes: writes each of its chunks that is gone now, as one thinning was
-    // deleting as the version touched it. Nothing can take one here, and a failure is the store's and is thrown.
-    private void WriteMissing(List<string> chunks, ReadOnlySpan<byte> image)
+    private void WriteChunkBatch(List<(string Path, int Index)> missing, ReadOnlyMemory<byte> image)
     {
-        HashSet<string> done = [];
-        for (int index = 0; index < chunks.Count; index++)
+        string?[] staged = new string[missing.Count];
+        int last = staged.Length - 1;
+        bool[] needsSync = new bool[last];
+        try
         {
-            string chunk = chunks[index];
-            if (!done.Add(chunk)) { continue; }
-            int offset = index * ChunkSize;
-            ReadOnlySpan<byte> bytes = image.Slice(offset, Math.Min(ChunkSize, image.Length - offset));
-            if (!IsChunkFile(ChunkPath(chunk), bytes.Length)) { WriteChunk(chunk, bytes); }
+            RunChunkWrites(last, entry => needsSync[entry] = Stage(entry, syncDevice: false));
+            // NO_SYNC writes each file's data and metadata. The final normal flush synchronizes the same device
+            // cache (not just the last file): see Microsoft Learn, NtFlushBuffersFileEx and IRP_MJ_FLUSH_BUFFERS.
+            if (!Stage(last, syncDevice: true)) { RunChunkWrites(last, FlushStaged); }
+            RunChunkWrites(staged.Length, Publish);
         }
+        finally
+        {
+            foreach (string? temporary in staged)
+            {
+                if (temporary is not null && File.Exists(temporary)) { TryDelete(temporary); }
+            }
+        }
+
+        bool Stage(int entry, bool syncDevice)
+        {
+            (string path, int index) = missing[entry];
+            string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+            int length = ChunkAt(image.Span, index).Length;
+            staged[entry] = temporary;
+            try
+            {
+                using FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                stream.Write(ChunkAt(image.Span, index));
+                stream.Flush();
+                bool flushed = NativeChunkFlush?.Invoke(syncDevice) != false
+                    && NtfsChunkFlush.TryFlush(stream.SafeFileHandle, syncDevice);
+
+                if (!flushed) { stream.Flush(flushToDisk: true); }
+                return flushed;
+            }
+            catch (Exception exception) when (OtherWriterWon(exception, path, length))
+            {
+                TryDelete(temporary);
+                staged[entry] = null;
+                return false;
+            }
+        }
+
+        void FlushStaged(int entry)
+        {
+            if (!needsSync[entry] || staged[entry] is not { } temporary) { return; }
+            using FileStream stream = new(temporary, FileMode.Open, FileAccess.Write, FileShare.None);
+            stream.Flush(flushToDisk: true);
+        }
+
+        void Publish(int entry)
+        {
+            if (staged[entry] is not { } temporary) { return; }
+            (string path, int index) = missing[entry];
+            try
+            {
+                PublishChunk(temporary, path);
+            }
+            catch (Exception exception) when (OtherWriterWon(exception, path, ChunkAt(image.Span, index).Length))
+            {
+            }
+        }
+    }
+
+    private void RunChunkWrites(int count, Action<int> write)
+    {
+        if (count < 2 || ChunkWriteParallelism == 1)
+        {
+            for (int index = 0; index < count; index++) { write(index); }
+            return;
+        }
+
+        try
+        {
+            ParallelOptions options = new() { MaxDegreeOfParallelism = ChunkWriteParallelism };
+            Parallel.For(0, count, options, write);
+        }
+        catch (AggregateException failure) when (failure.InnerExceptions.All(IsChunkWriteFailure))
+        {
+            // The keeper retries store errors, not an AggregateException from the parallel loop.
+            ExceptionDispatchInfo.Throw(failure.InnerExceptions[0]);
+        }
+
+        static bool IsChunkWriteFailure(Exception exception) =>
+            exception is IOException or UnauthorizedAccessException or InvalidDataException;
     }
 
     // Writes one chunk to a file of its own and moves it to its name, so a chunk is never seen half written. What is
     // there, a file of the wrong length or the same chunk another host has just written, is replaced.
-    private void WriteChunk(string chunk, ReadOnlySpan<byte> bytes)
+    private void WriteChunk(string path, ReadOnlySpan<byte> bytes)
     {
-        string path = ChunkPath(chunk);
-        Directory.CreateDirectory(Path.Join(Root, ChunksFolder, chunk[..2]));
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
@@ -763,10 +898,9 @@ internal sealed partial class MediaHistory
                 stream.Flush(flushToDisk: true);
             }
 
-            ChunkStaged?.Invoke(temporary);
-            File.Move(temporary, path, overwrite: true);
+            PublishChunk(temporary, path);
         }
-        catch (Exception exception) when ((exception is IOException or UnauthorizedAccessException) && IsChunkFile(path, bytes.Length))
+        catch (Exception exception) when (OtherWriterWon(exception, path, bytes.Length))
         {
             // Another process wrote the same chunk first, or was writing it as this one moved: the chunk is there.
         }
@@ -776,6 +910,15 @@ internal sealed partial class MediaHistory
             if (File.Exists(temporary)) { TryDelete(temporary); }
         }
     }
+
+    private void PublishChunk(string temporary, string path)
+    {
+        ChunkStaged?.Invoke(temporary);
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    private static bool OtherWriterWon(Exception exception, string path, int length) =>
+        (exception is IOException or UnauthorizedAccessException) && IsChunkFile(path, length);
 
     /// <summary>
     ///  Reserves accepted association order before later fallible history I/O.
@@ -849,7 +992,7 @@ internal sealed partial class MediaHistory
 
     // A version's snapshot from its chunks: those it shares, at the same place, with an image in memory are taken from
     // there, and the rest read from the store.
-    private byte[] Assemble(HistoryVersion version, List<string>? known, ReadOnlySpan<byte> image)
+    private byte[] Assemble(HistoryVersion version, string[]? known, ReadOnlySpan<byte> image)
     {
         if (version.Length > int.MaxValue) { throw new InvalidDataException("The version is too large to read."); }
         byte[] bytes = new byte[version.Length];
@@ -860,7 +1003,7 @@ internal sealed partial class MediaHistory
             int length = (int)Math.Min(ChunkSize, version.Length - offset);
             if (length <= 0) { throw new InvalidDataException("The version names more chunks than its length holds."); }
             string chunk = version.Chunks[index];
-            if (known is not null && index < known.Count && known[index] == chunk && offset + length <= image.Length)
+            if (known is not null && index < known.Length && known[index] == chunk && offset + length <= image.Length)
             {
                 image.Slice(offset, length).CopyTo(bytes.AsSpan(offset));
                 continue;
@@ -1160,14 +1303,15 @@ internal sealed partial class MediaHistory
             && _associations.Paths.GetValueOrDefault(path) == association;
     }
 
-    private void RepairSuccessors(List<HistoryVersion> earlier, HistoryVersion inserted)
+    private void RepairSuccessors(HistoryVersion inserted)
     {
         using FileStream held = TakeLock();
         string insertedManifest = Path.Join(MediumFolder(inserted.Medium), inserted.Id + Manifest);
         if (!File.Exists(insertedManifest)) { return; }
-        List<HistoryVersion> currentVersions = Versions(inserted.Medium, strict: true);
-        HistoryVersion? successor = currentVersions.Where(Later).MinBy(version => version.When);
+        HistoryVersion? successor = ReadVersions(inserted.Medium, strict: true, ordered: true, include: Candidate)
+            .Where(Later).MinBy(version => version.When);
 
+        bool Candidate(string id) => id != inserted.Id && HistoryVersion.CompareIdTimes(id, inserted.Id) >= 0;
         bool Later(HistoryVersion version) => version.When > inserted.When;
         if (successor is null) { return; }
         string manifest = Path.Join(MediumFolder(inserted.Medium), successor.Id + Manifest);

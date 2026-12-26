@@ -48,8 +48,9 @@ namespace Retrocore.Machines.Chips;
 ///   <item>
 ///    <description>
 ///     After a reset the controller takes every drive as not ready before, so a drive that is ready interrupts once the
-///     first scan of the four is over. Any command but Sense Interrupt Status forgets the changes not yet read, as
-///     IBM's BIOS, which reads one and goes on to a seek, needs.
+///     first scan of the four is over. A command that comes in the middle of a scan doesn't start it again: the
+///     PCjr's BIOS sends Sense Interrupt Status over and over until it reads a drive's change. Any other command forgets
+///     the changes not yet read, as IBM's PC BIOS, which reads one and goes on to a seek, needs.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -68,6 +69,13 @@ namespace Retrocore.Machines.Chips;
 ///    <description>
 ///     READY is looked at as a command starts, at each step of a seek and between commands, but not while data moves,
 ///     where the sheets end the command when it changes. IBM's boards tie it active.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     The sheets' table of the sector a command's result names is for a command that Terminal Count ends. One that runs
+///     past its last sector without Terminal Count names that last sector: the PCjr's BIOS, whose board has no Terminal
+///     Count, counts the sectors it moved that way.
 ///    </description>
 ///   </item>
 ///  </list>
@@ -136,6 +144,7 @@ public sealed partial class Upd765
     private long _due;
     private long _phaseDue;
     private long _scanDue;
+    private bool _isScanLate;
 
     // When the main status register asks for the program again.
     private long _requestDue;
@@ -422,14 +431,17 @@ public sealed partial class Upd765
         Array.Clear(_wasReady);
         Array.Clear(_changes);
         _scanDue = Time + Microseconds(ScanTime);
+        _isScanLate = false;
         Schedule();
     }
 
-    // Looks at the units' READY lines, which it does only between commands.
+    // Looks at the units' READY lines, which it does only between commands: a scan that a command keeps from its end
+    // ends right after the command.
     private void Scan()
     {
-        _scanDue = _resetLine ? long.MaxValue : Time + Microseconds(ScanTime);
-        if (_resetLine || _phase != Phase.Command || _commandCount > 0) { return; }
+        _isScanLate = !_resetLine && (_phase != Phase.Command || _commandCount > 0);
+        _scanDue = _resetLine || _isScanLate ? long.MaxValue : Time + Microseconds(ScanTime);
+        if (_resetLine || _isScanLate) { return; }
         for (int unit = 0; unit < UnitCount; unit++)
         {
             bool ready = _board.IsReady(unit);
@@ -447,6 +459,12 @@ public sealed partial class Upd765
 
         // Another drive's seek may have ended behind the one just read.
         _attention |= _operation == Operation.SenseInterrupt && _seeks.Any(seek => seek.IsEnded);
+        if (_isScanLate)
+        {
+            _isScanLate = false;
+            _scanDue = Time;
+            Schedule();
+        }
     }
 
     private long Microseconds(long time) => time * _clockHertz / 2 / _dataRate;

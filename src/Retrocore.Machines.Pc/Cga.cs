@@ -376,11 +376,7 @@ public sealed class Cga : IPcCard, IVideoSource
 
         byte on = (byte)(kind | (attribute & 0x0F));
         byte off = (byte)(kind | background);
-        int shift = dots.Length >> 4;
-        for (int dot = 0; dot < dots.Length; dot++)
-        {
-            dots[dot] = (shape & (0x80 >> (dot >> shift))) != 0 ? on : off;
-        }
+        CgaFrame.DrawTextDots(dots, shape, on, off);
     }
 
     private void DrawPixels(Span<byte> dots, int data, int kind)

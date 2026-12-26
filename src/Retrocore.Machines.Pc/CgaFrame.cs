@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Pc;
@@ -11,6 +12,49 @@ namespace Retrocore.Machines.Pc;
 /// </summary>
 internal sealed class CgaFrame
 {
+    private static readonly ulong[] s_textMasks = MakeTextMasks(8);
+    private static readonly ulong[] s_wideTextMasks = MakeTextMasks(4);
+
+    /// <summary>
+    ///  Writes a glyph row, most significant bit first, doubling the dots at the low clock.
+    /// </summary>
+    /// <param name="dots">The eight or sixteen dots to draw.</param>
+    /// <param name="shape">The eight bits of the glyph row.</param>
+    /// <param name="on">The foreground dot.</param>
+    /// <param name="off">The background dot.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void DrawTextDots(Span<byte> dots, int shape, byte on, byte off)
+    {
+        const ulong repeat = 0x0101010101010101UL;
+        ulong background = off * repeat;
+        ulong change = (uint)(on ^ off) * repeat;
+        if (dots.Length == 8)
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(dots, background ^ (change & s_textMasks[shape]));
+        }
+        else
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(dots, background ^ (change & s_wideTextMasks[shape >> 4]));
+            BinaryPrimitives.WriteUInt64LittleEndian(dots[8..], background ^ (change & s_wideTextMasks[shape & 0x0F]));
+        }
+    }
+
+    private static ulong[] MakeTextMasks(int bits)
+    {
+        ulong[] masks = new ulong[1 << bits];
+        int width = 64 / bits;
+        ulong selected = (1UL << width) - 1;
+        for (int shape = 0; shape < masks.Length; shape++)
+        {
+            for (int bit = 0; bit < bits; bit++)
+            {
+                if ((shape & (1 << (bits - 1 - bit))) != 0) { masks[shape] |= selected << (bit * width); }
+            }
+        }
+
+        return masks;
+    }
+
     /// <summary>
     ///  The lines, each two pixel rows of the picture.
     /// </summary>

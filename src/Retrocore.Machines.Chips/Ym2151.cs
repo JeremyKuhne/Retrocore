@@ -8,7 +8,7 @@ namespace Retrocore.Machines.Chips;
 
 /// <summary>
 ///  Yamaha's YM2151, the OPM: eight channels of four-slot FM sound in stereo, with noise, a low frequency oscillator
-///  and two timers, and the YM3012 converter it feeds. It is the sound chip of Yamaha's FM units for the MSX.
+///  and two timers, and the YM3012 converter it feeds. It is the sound chip of the FM unit of Yamaha's CX5M.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -57,14 +57,15 @@ namespace Retrocore.Machines.Chips;
 ///   </item>
 ///  </list>
 ///  <para>
-///   The envelopes' curves match the manual's figure 2.11, and the detunes are its figure 2.6's. What the manual leaves
-///   out is from Aaron Giles's ymfm (BSD-3-Clause), which THIRD-PARTY-NOTICES lists. Two things there differ from the
-///   manual, and are the chip's as ymfm has it: the strongest vibrato is 800 cents rather than 700, and the noise runs
-///   at one speed and is only looked at as often as <c>$0F</c> says.
+///   The envelopes' times are the manual's figure 2.11's. What the manual leaves out is from Aaron Giles's ymfm
+///   (BSD-3-Clause), which THIRD-PARTY-NOTICES lists. Some things differ from the manual, and are the chip's as ymfm
+///   has them: the strongest vibrato is 800 cents rather than 700; the first detune stops growing in octave 7's last
+///   notes, where figure 2.6 goes on; a higher noise frequency register is a higher frequency, where the manual
+///   divides by it; and the noise itself runs at one speed and is only looked at as often as that register says.
 ///  </para>
 ///  <para>
-///   The other test bits aren't modeled, and a write takes at once, though the busy flag shows for the 68 clocks the chip
-///   needs.
+///   The other test bits aren't modeled, and a write takes at once, though the busy flag shows for the 68 clocks the
+///   chip needs.
 ///  </para>
 /// </remarks>
 public sealed partial class Ym2151
@@ -113,8 +114,11 @@ public sealed partial class Ym2151
     private const int C1 = 16;
     private const int C2 = 24;
 
-    // How much each part of an octave adds to the next one's step, a note to a line. The chip works out the parts between two
-    // notes roughly, up to 3 cents from the tuning.
+    // How far a phase moves in a sample for each note of octave 2, from C sharp. Key code $2A, A, is 110 Hz.
+    private static readonly int[] s_notes = [1299, 1376, 1458, 1545, 1637, 1734, 1837, 1946, 2062, 2185, 2315, 2452];
+
+    // How much each part of an octave adds to the next one's step, a note to a line. The chip works out the parts
+    // between two notes roughly, up to 3 cents from the tuning.
     private static readonly string[] s_rises =
     [
         "1111111211121112111111121112111211111112111211121112111211121112",
@@ -151,6 +155,7 @@ public sealed partial class Ym2151
     private int _noiseSteps;
     private bool _noiseIsHigh;
     private int _phaseDepth;
+    private int _samples;
     private int _timerA;
     private int _timerB;
     private int _flags;
@@ -161,11 +166,12 @@ public sealed partial class Ym2151
     /// </summary>
     public Ym2151() => Reset();
 
-    // Figure 2.6 for DT1 1 to 3, by the key code's top 5 bits, in the phase's steps of 0.0533 Hz.
+    // DT1 1 to 3 by the key code's top 5 bits, in the phase's steps of 0.0533 Hz: figure 2.6, but for the last three
+    // of 1 and 2.
     private static ReadOnlySpan<byte> Detune1 =>
     [
-        0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10,
-        1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 20,
+        0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 8, 8,
+        1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10, 11, 12, 13, 14, 16, 16, 16, 16,
         2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 20, 22, 22, 22, 22
     ];
 
@@ -189,7 +195,7 @@ public sealed partial class Ym2151
     public float Right { get; private set; }
 
     /// <summary>
-    ///  Gets whether the chip asks for an interrupt: a timer that may has run out.
+    ///  Gets whether the chip asks for an interrupt: a timer whose interrupt is on has run out.
     /// </summary>
     public bool Interrupt => _flags != 0;
 
@@ -271,6 +277,7 @@ public sealed partial class Ym2151
         _noiseSteps = 0;
         _noiseIsHigh = false;
         _phaseDepth = 0;
+        _samples = 0;
         _timerA = 0;
         _timerB = 0;
         _flags = 0;
@@ -279,15 +286,13 @@ public sealed partial class Ym2151
         Right = 0;
     }
 
-    // Key code $4A is 440 Hz. The lowest part of octave 7 is C sharp, 8 notes below its A. The table has 11 or 12 bits, as
-    // octave 2 needs, so octave 7's steps are 32 times those.
+    // The table has octave 2's steps, so octave 7's are 32 times those.
     private static int[] MakeSteps()
     {
         int[] steps = new int[OctaveParts];
         for (int note = 0; note < 12; note++)
         {
-            double hertz = 110 * Math.Pow(2, (note - 8) / 12.0);
-            int step = (int)Math.Round(hertz * (1 << 20) * ClocksPerSample / 3579545);
+            int step = s_notes[note];
             for (int part = 0; part < NoteParts; part++)
             {
                 steps[(note * NoteParts) + part] = 32 * step;
@@ -300,30 +305,32 @@ public sealed partial class Ym2151
 
     private static int ToConverter(int sum)
     {
-        // The YM3012 has 10 bits, with the sign, and a shift of up to 6.
+        // The chip sends the YM3012 10 bits, with the sign, and 3 bits of shift (section 2.1.8), here up to 6.
         int limited = Math.Clamp(sum, short.MinValue, short.MaxValue);
         int shift = Math.Max(23 - BitOperations.LeadingZeroCount((uint)(limited ^ (limited >> 31))), 0);
         return limited >> shift << shift;
     }
 
-    // Timer A counts samples, and B sixteens of them. A timer starts from its value when its bit becomes 1.
+    // Timer A counts samples, and B every sixteenth sample, whenever it starts. A timer starts from its value when its
+    // bit becomes 1.
     private void SetTimers(byte value)
     {
         int old = _registers[TimerRegister];
         _flags &= ~(value >> 4);
         if ((value & ~old & 1) != 0) { _timerA = TimerASamples(); }
-        if ((value & ~old & 2) != 0) { _timerB = TimerBSamples(); }
+        if ((value & ~old & 2) != 0) { _timerB = TimerBTurns(); }
     }
 
     private int TimerASamples() =>
         1024 - ((_registers[TimerARegister] << 2) | (_registers[TimerARegister + 1] & 3));
 
-    private int TimerBSamples() => 16 * (256 - _registers[TimerBRegister]);
+    private int TimerBTurns() => 256 - _registers[TimerBRegister];
 
     private void RunTimers()
     {
         int control = _registers[TimerRegister];
         _keysByTimer = false;
+        _samples = (_samples + 1) & 15;
         if ((control & 1) != 0 && --_timerA <= 0)
         {
             _timerA = TimerASamples();
@@ -331,9 +338,9 @@ public sealed partial class Ym2151
             _keysByTimer = (control & 0x80) != 0;
         }
 
-        if ((control & 2) != 0 && --_timerB <= 0)
+        if ((control & 2) != 0 && _samples == 0 && --_timerB <= 0)
         {
-            _timerB = TimerBSamples();
+            _timerB = TimerBTurns();
             _flags |= (control >> 2) & 2;
         }
     }
@@ -353,8 +360,9 @@ public sealed partial class Ym2151
         }
     }
 
-    // The low frequency oscillator's wave has 256 steps, (16 + low 4 bits) x 2^high 4 bits / 2^22 of one a sample. Returns
-    // how far it lowers a level, 0 to 254, and how far it moves a phase, -127 to 126.
+    // The low frequency oscillator's wave has 256 steps. A sample moves it by (16 + the speed's low 4 bits) x 2^its high
+    // 4 bits, and 2^22 make a step. Returns how far it lowers a level, 0 to 253, and how far it moves a phase, -127 to
+    // 126.
     private (int Amplitude, int Phase) RunOscillator()
     {
         int speed = _registers[SpeedRegister];
@@ -372,12 +380,21 @@ public sealed partial class Ym2151
             1 => isSecondHalf ? (0, -128) : (255, 127),
             2 => (
                 2 * (isSecondHalf ? place - 128 : 127 - place),
-                place < 64 ? 2 * place : place < 192 ? 254 - (2 * place) : (2 * place) - 512),
+                TrianglePhase(place)),
             _ => (_oscillatorNoise, (sbyte)_oscillatorNoise)
         };
 
         return ((amplitude * (_registers[DepthRegister] & 0x7F)) >> 7, (phase * _phaseDepth) >> 7);
     }
+
+    // The triangle that bends the pitch starts from the middle.
+    private static int TrianglePhase(int place) => (place >> 6) switch
+    {
+        0 => (2 * place) + 1,
+        1 => 254 - (2 * place),
+        2 => 255 - (2 * place),
+        _ => (2 * place) - 512
+    };
 
     private void Sample()
     {

@@ -181,7 +181,8 @@ public sealed class ProjectBuildTests
     }
 
     /// <summary>
-    ///  An MSX turbo R target whose CPU is the R800 builds its multiplications, finds the Z80's header and defines both CPUs.
+    ///  An MSX turbo R target whose CPU is the R800 builds its multiplications, finds the Z80's header and defines
+    ///  both CPUs.
     /// </summary>
     [TestMethod]
     public void MsxTurboRTargetFindsTheZ80sHeader()

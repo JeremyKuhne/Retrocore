@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  The sine wave of Yamaha's FM chips. A chip keeps it as attenuation, adds what lowers the slot, and turns the sum into
-///  a level, so no multiplier is needed.
+///  The sine wave of Yamaha's FM chips. A chip keeps it as attenuation, adds what lowers the slot, and turns the sum
+///  into a level, so no multiplier is needed.
 /// </summary>
 internal static class FmWave
 {

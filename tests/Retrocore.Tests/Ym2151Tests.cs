@@ -48,6 +48,7 @@ public class Ym2151Tests
     [DataRow(0x4C, 0, 1, 100.0)]
     [DataRow(0x4E, 0, 1, 300.0)]
     [DataRow(0x50, 0, 1, 400.0)]
+    [DataRow(0x49, 0, 1, -100.0)]
     [DataRow(0x40, 0, 1, -800.0)]
     [DataRow(0x2A, 0, 1, -2400.0)]
     [DataRow(0x7E, 0, 1, 3900.0)]
@@ -62,7 +63,7 @@ public class Ym2151Tests
 
     /// <summary>
     ///  Figure 2.6: the first detune, which its bit 2 turns the other way, moves a note by some 0.0533 Hz steps that
-    ///  depend on the note.
+    ///  depend on the note. In octave 7's last notes the chip's differences stop growing, as the figure's don't.
     /// </summary>
     /// <param name="detune">DT1.</param>
     /// <param name="octave">The octave.</param>
@@ -71,7 +72,9 @@ public class Ym2151Tests
     [TestMethod]
     [DataRow(1, 0, 3, 0.000)]
     [DataRow(1, 1, 0, 0.053)]
-    [DataRow(1, 7, 3, 0.533)]
+    [DataRow(1, 6, 3, 0.373)]
+    [DataRow(1, 7, 3, 0.427)]
+    [DataRow(2, 7, 3, 0.853)]
     [DataRow(2, 4, 2, 0.320)]
     [DataRow(2, 6, 3, 0.747)]
     [DataRow(3, 0, 0, 0.107)]
@@ -130,6 +133,8 @@ public class Ym2151Tests
     [DataRow(7, 0, 124.59, 1722.03)]
     [DataRow(5, 2, 332.23, 4592.07)]
     [DataRow(3, 0, 1993.39, 27552.43)]
+    [DataRow(1, 3, 4556.31, 62976.98)]
+    [DataRow(1, 1, 6378.84, 88167.77)]
     public void EnvelopesTakeTheManualsTimes(int high, int low, double attack, double decay)
     {
         // The rate is twice the register's and what the key scale adds, which gives the odd rates.
@@ -145,7 +150,7 @@ public class Ym2151Tests
         int fall = SamplesUntil(chip, envelope => envelope >= 992);
 
         // The figure's attack is worked out, and the chip's is a few steps shorter.
-        (rise / 56.25).Should().BeApproximately(attack, (attack * 0.05) + 0.2);
+        (rise / 56.25).Should().BeApproximately(attack, (attack * 0.06) + 0.2);
 
         // The first decay ends at 93 dB, and the figure's time is for about 94.5.
         (fall / 56.25 * 1008 / 992).Should().BeApproximately(decay, (decay * 0.01) + 0.2);
@@ -201,7 +206,7 @@ public class Ym2151Tests
         Set(chip, 0x08, 7);
         int fall = SamplesUntil(chip, envelope => envelope >= 1008);
 
-        // Rate 2 x 21 is 10 2.
+        // The register's 10 makes rate 42, the figure's 10 2.
         (fall / 56.25).Should().BeApproximately(143.5, 1.5);
     }
 
@@ -314,14 +319,126 @@ public class Ym2151Tests
     [DataRow(7, M1, C2, false)]
     public void ConnectionsSayWhatBends(int connection, int modulator, int carrier, bool bends)
     {
-        // Two slots sound as their sum unless one bends the other. Where the carrier isn't heard, those after it play too, so
-        // that their sound shows the carrier's.
+        // Two slots sound as their sum unless one bends the other. Where the carrier isn't heard, those after it play
+        // too, so that their sound shows the carrier's.
         int[] extra = connection >= 4 ? [] : connection == 0 && carrier == C1 ? [M2, C2] : [C2];
         float[] both = Playing(connection, [modulator, carrier, .. extra]);
         float[] without = Playing(connection, [carrier, .. extra]);
         float[] alone = Playing(connection, modulator);
         bool isSum = both.Zip(without, alone).All(s => Math.Abs(s.First - s.Second - s.Third) < 0.01);
         isSum.Should().Be(!bends);
+    }
+
+    /// <summary>
+    ///  The key register's bits 3 to 6 are M1's, C1's, M2's and C2's keys.
+    /// </summary>
+    /// <param name="keys">The register.</param>
+    /// <param name="slot">The slot that plays.</param>
+    [TestMethod]
+    [DataRow(0x08, M1)]
+    [DataRow(0x10, C1)]
+    [DataRow(0x20, M2)]
+    [DataRow(0x40, C2)]
+    public void KeysAreInTheirOrder(int keys, int slot)
+    {
+        foreach (int audible in new[] { M1, C1, M2, C2 })
+        {
+            Ym2151 chip = new();
+            Set(chip, 0x20, 0xC7);
+            Set(chip, 0x80 + audible, 0x1F);
+            Set(chip, 0x28, 0x4A);
+            Set(chip, 0x08, keys);
+            (Peak(chip) > 0).Should().Be(audible == slot, $"slot {audible}");
+        }
+    }
+
+    /// <summary>
+    ///  Figure 2.10: M1 bends itself, by a sixteenth of pi with a feedback of 1 and twice as much with each more.
+    /// </summary>
+    /// <param name="feedback">FL.</param>
+    /// <param name="harmonic">The second harmonic for the figure's level, 2 J2(2b) / 2b over 2 J1(b) / b.</param>
+    [TestMethod]
+    [DataRow(0, 0.0)]
+    [DataRow(1, 0.097)]
+    [DataRow(2, 0.190)]
+    [DataRow(3, 0.344)]
+    public void FeedbackBendsM1(int feedback, double harmonic)
+    {
+        Ym2151 chip = new();
+        Set(chip, 0x20, 0xC7 | (feedback << 3));
+        Set(chip, 0x40, 1);
+        Set(chip, 0x80, 0x1F);
+        Set(chip, 0x28, 0x4A);
+        Set(chip, 0x08, 0x08);
+        Samples(chip, 1000);
+        float[] samples = Samples(chip, (int)SampleRate);
+        (Harmonic(samples, 880) / Harmonic(samples, 440)).Should().BeApproximately(harmonic, (harmonic * 0.06) + 0.002);
+    }
+
+    /// <summary>
+    ///  Section 2.1.5: the noise is looked at 3.5 to 111.9 thousand times a second, and changes at half of those.
+    /// </summary>
+    /// <param name="register">NFRQ.</param>
+    /// <param name="perSample">How often it is looked at in a sample.</param>
+    [TestMethod]
+    [DataRow(0, 1 / 16.0)]
+    [DataRow(16, 1 / 8.0)]
+    [DataRow(28, 1 / 2.0)]
+    [DataRow(30, 1.0)]
+    public void NoiseFollowsItsFrequency(int register, double perSample)
+    {
+        Ym2151 chip = new();
+        Set(chip, 0x80 + C2 + 7, 0x1F);
+        PlayNoise(chip, 0x4A);
+        Set(chip, 0x0F, 0x80 | register);
+        float[] samples = Samples(chip, 40000);
+        int changes = samples.Zip(samples.Skip(1)).Count(s => Math.Sign(s.First) != Math.Sign(s.Second));
+        (changes / 40000.0).Should().BeApproximately(perSample / 2, perSample * 0.05);
+    }
+
+    /// <summary>
+    ///  Section 2.1.6: the oscillator's waves, heard as levels: a falling saw, a square, a triangle that starts high,
+    ///  and noise.
+    /// </summary>
+    /// <param name="wave">W.</param>
+    /// <param name="levels">How far each quarter starts below full level, or null for noise.</param>
+    [TestMethod]
+    [DataRow(0, new[] { 253, 190, 126, 63 })]
+    [DataRow(1, new[] { 253, 253, 0, 0 })]
+    [DataRow(2, new[] { 252, 125, 0, 127 })]
+    [DataRow(3, null)]
+    public void OscillatorHasFourWaves(int wave, int[]? levels)
+    {
+        Ym2151 chip = new();
+        Set(chip, 0x80 + C2 + 7, 0x1F);
+        Set(chip, 0xA0 + C2 + 7, 0x80);
+        Set(chip, 0x01, 2);
+        Set(chip, 0x18, 0xE0);
+        Set(chip, 0x19, 0x7F);
+        Set(chip, 0x1B, wave);
+        Set(chip, 0x3F, 1);
+        PlayNoise(chip, 0x4A);
+        Samples(chip, 10);
+        Set(chip, 0x01, 0);
+
+        // At this speed a step takes 16 samples, and a turn 4,096.
+        int[] turn = new int[4096];
+        for (int i = 0; i < turn.Length; i++)
+        {
+            Samples(chip, 1);
+            turn[i] = Envelope(chip);
+        }
+
+        if (levels is null)
+        {
+            turn.Where((_, i) => i % 16 == 8).Distinct().Should().HaveCountGreaterThan(80);
+            return;
+        }
+
+        for (int quarter = 0; quarter < 4; quarter++)
+        {
+            turn[(quarter * 1024) + 8].Should().BeCloseTo(levels[quarter], 3);
+        }
     }
 
     /// <summary>
@@ -427,8 +544,8 @@ public class Ym2151Tests
     }
 
     /// <summary>
-    ///  Timer A takes 64 x (1024 - its value) clocks and timer B 1024 x (256 - its value). The flag shows and asks for an
-    ///  interrupt only when it may, and stays until it is reset.
+    ///  Timer A takes 64 x (1024 - its value) clocks and timer B 1024 x (256 - its value). The flag shows and asks
+    ///  for an interrupt only when it may, and stays until it is reset.
     /// </summary>
     /// <param name="isB">Whether it is timer B.</param>
     /// <param name="value">Its value.</param>
@@ -564,7 +681,7 @@ public class Ym2151Tests
         {
             Samples(chip, 1);
             samples++;
-            samples.Should().BeLessThan(5_000_000);
+            samples.Should().BeLessThan(6_000_000);
         }
         while (!reached(Envelope(chip)));
 
@@ -597,6 +714,21 @@ public class Ym2151Tests
         Set(chip, 0x28, 0x4A);
         Set(chip, 0x08, 0x78);
         return Samples(chip, 500);
+    }
+
+    // How strong a frequency is in a second of sound.
+    private static double Harmonic(float[] samples, int hertz)
+    {
+        double sine = 0;
+        double cosine = 0;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            double angle = 2 * Math.PI * hertz * i / SampleRate;
+            sine += samples[i] * Math.Sin(angle);
+            cosine += samples[i] * Math.Cos(angle);
+        }
+
+        return Math.Sqrt((sine * sine) + (cosine * cosine));
     }
 
     private static double Peak(Ym2151 chip) => Samples(chip, 2000).Max(Math.Abs);

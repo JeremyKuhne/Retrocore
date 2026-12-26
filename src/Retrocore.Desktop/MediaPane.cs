@@ -769,6 +769,18 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
+    ///  Filters the tab shown, as typing in its filter does.
+    /// </summary>
+    /// <param name="text">The words.</param>
+    internal void FilterBy(string text)
+    {
+        // The box says that its text changed later, and a list read meanwhile would put the tab's own back.
+        if (Tab is not { } tab) { return; }
+        tab.Filter = text;
+        Fill();
+    }
+
+    /// <summary>
     ///  Starts the title or release selected. A title with several releases opens, to choose one of them.
     /// </summary>
     /// <param name="start">Which of its starts, by name, or null for its first.</param>

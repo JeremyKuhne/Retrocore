@@ -15,7 +15,8 @@ namespace Retrocore.Hosting;
 /// <param name="Screen">The text on the screen, a row a line; empty when it has none that can be read.</param>
 /// <param name="Picture">The screen as a PNG file, or null when the machine shows no picture.</param>
 /// <param name="Seconds">How long it ran, in the machine's own time.</param>
-internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Picture, double Seconds)
+/// <param name="Typed">What was typed, in order.</param>
+internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Picture, double Seconds, IReadOnlyList<string> Typed)
 {
     // Between looks at the clock and the typing, short enough for the fastest pace of keys.
     private const int BatchCycles = 4096;
@@ -38,6 +39,9 @@ internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Pictu
     {
         IDebugTarget target = OffMachine.Build(configuration);
         using IDisposable? held = target as IDisposable;
+        MediaSpeedPolicy media = new(target);
+        media.Set(tape: true, MediaSpeedPolicy.LaunchMode(configuration, tape: true) ?? MediaSpeed.Fast);
+        List<string> typed = [];
         IDisplay display = target.StartDisplay;
         StartupRun? startup = script is null ? null : new(script);
         Queue<int> keys = new();
@@ -56,6 +60,7 @@ internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Pictu
                     look = now + StartupRun.Pace;
                     if (startup.Next(target, display, typing: keys.Count != 0) is { } text)
                     {
+                        typed.Add(text);
                         foreach (int code in TypedText.Codes(target, text, out _)) { keys.Enqueue(code); }
                     }
 
@@ -74,7 +79,7 @@ internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Pictu
 
                 if (keys.Count != 0 && target.MachineTicks >= due) { due = Type(target, keys.Dequeue()); }
                 if (startup is null && keys.Count == 0 && end == double.MaxValue) { end = now + after; }
-                target.RunWithinMachineTicks((ulong)(target.MachineHertz * StartupRun.Pace), BatchCycles);
+                media.RunWithinMachineTicks((ulong)(target.MachineHertz * StartupRun.Pace), BatchCycles, allowSkip: keys.Count == 0);
 
                 // Added up, as a machine such as the Model 4 changes its clock.
                 now += (target.MachineTicks - last) / target.MachineHertz;
@@ -93,7 +98,8 @@ internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Pictu
             problem,
             StartupRun.ScreenText(display),
             width > 0 && height > 0 && pixels.Length >= width * height * 4 ? PngImage.WriteColors(pixels, width, height) : null,
-            now);
+            now,
+            typed);
     }
 
     // Types a key, and gets when the next can be, as Desktop paces those it pastes: at the machine's own pace, or 30 keys

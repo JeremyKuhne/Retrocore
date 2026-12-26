@@ -70,14 +70,15 @@ many disks and tapes need. A release's **starts** say only what it would get wro
 | Option | What it gives | When left out |
 | --- | --- | --- |
 | `--name` | The start's name. One of that name in the release is changed | The release's first start, or a new one named Start |
-| `--machine` | A machine that `machines` lists | The first of the release's `machines` that takes the image, or the likeliest |
-| `--image` | An image of the release for each drive, in order | The one whose `use` is `startup`, or the first |
+| `--machine` | A machine that `machines` lists | The likeliest for the image, or the first of the release's `machines` that takes it when that is none of them |
+| `--image` | An image of the release for each drive, in order, by its file's name, label or id. Apple II models start with one | The one whose `use` is `startup`, or the first |
 | `--setting` | A setting that `machines <machine>` lists, such as `video=pal` or `diskSpeed=normal`. No value takes it out | What a new machine has |
 | `--type` | A line to type at the machine's prompt, with RETURN after it | The load command the image is known to need |
 | `--steps` | A JSON file with a [startup script](Devices.md#startup-scripts)'s steps | |
 
-A title's name is enough while it has one release. Settings are only those `machines` lists, and never a file on the PC,
-so another person's library can start only its own images.
+A title's name is enough while it has one release. A start is refused when the machine does not
+take its image or has no such setting. Settings are only those `machines` lists, and never a file on the PC or a network,
+so another person's library can start only its own images, which can't be links to other files.
 
 ## Testing a start
 

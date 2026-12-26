@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Debug;
 
@@ -138,7 +139,8 @@ internal static class LibraryCommand
             or InvalidOperationException
             or ArgumentException)
         {
-            error.WriteLine(exception.Message);
+            // It can quote a library that someone else made.
+            error.WriteLine(MediaCommand.Printable(exception.Message));
             return 1;
         }
     }
@@ -309,7 +311,9 @@ internal static class LibraryCommand
         if (details.Count == 0) { throw new ArgumentException("Give a detail to set, such as year=1983."); }
         JsonObject now = new LibraryEditor(library).Set(entry, details, options.GetValueOrDefault("--from"));
         now.Remove("releases");
-        now.Remove("images");
+
+        // A release's are entries of their own; a start's say which it has.
+        if ((now["images"] as JsonArray)?.FirstOrDefault() is JsonObject) { now.Remove("images"); }
         output.WriteLine(now.ToJsonString(s_json));
         return 0;
 
@@ -348,7 +352,7 @@ internal static class LibraryCommand
             options.GetValueOrDefault("--image")?.Split('\n'),
             settings,
             startup,
-            options.GetValueOrDefault("--from")));
+            options.GetValueOrDefault("--from")), RetrocorePlaces.Current.LocalData);
 
         output.WriteLine(start.ToJsonString(s_json));
         return 0;
@@ -381,6 +385,12 @@ internal static class LibraryCommand
             throw new ArgumentException($"--seconds is a number up to {LongestTest}.");
         }
 
+        string? picture = options.GetValueOrDefault("--picture");
+        if (picture is not null && MediaLibraries.WritesIntoReadOnly(Path.GetFullPath(picture)))
+        {
+            throw new InvalidOperationException($"{picture} is in a read-only library.");
+        }
+
         // A machine can write a hard disk as it runs, so the test has copies.
         string copies = Directory.CreateTempSubdirectory("retrocore-library-test-").FullName;
         try
@@ -388,10 +398,13 @@ internal static class LibraryCommand
             LibraryStart start = new LibraryEditor(library).Starting(entry, options.GetValueOrDefault("--name"), RetrocorePlaces.Current.LocalData, original =>
             {
                 string folder = Directory.CreateDirectory(Path.Join(copies, Guid.NewGuid().ToString("N"))).FullName;
-                string copy = Path.Join(folder, Path.GetFileName(original));
-                File.Copy(original, copy);
-                File.SetAttributes(copy, FileAttributes.Normal);
-                return copy;
+                foreach (FileInfo file in KryoFluxImage.Files(original))
+                {
+                    string copy = file.CopyTo(Path.Join(folder, file.Name)).FullName;
+                    File.SetAttributes(copy, FileAttributes.Normal);
+                }
+
+                return Path.Join(folder, Path.GetFileName(original));
             });
 
             if (options.TryGetValue("--roms", out string? roms))
@@ -400,7 +413,6 @@ internal static class LibraryCommand
             }
 
             HeadlessRun run = HeadlessRun.Run(start.Configuration, start.Script, seconds, LongestTest);
-            string? picture = options.GetValueOrDefault("--picture");
             if (picture is not null && run.Picture is { } png) { File.WriteAllBytes(picture, png); }
             string[] rows = [.. run.Screen.Split('\n').Select(row => row.TrimEnd())];
             if (options.ContainsKey("--json"))
@@ -408,7 +420,7 @@ internal static class LibraryCommand
                 output.WriteLine(new JsonObject
                 {
                     ["machine"] = start.Machine.Id,
-                    ["typed"] = start.Script?.Steps.Select(step => step.Text).OfType<string>().ToJsonArray(),
+                    ["typed"] = run.Typed.ToJsonArray(),
                     ["seconds"] = Math.Round(run.Seconds, 1),
                     ["problem"] = run.Problem,
                     ["screen"] = rows.ToJsonArray(),
@@ -419,7 +431,7 @@ internal static class LibraryCommand
             {
                 output.WriteLine($"{start.Machine.Label}, after {run.Seconds:0} seconds of its own time:");
                 foreach (string row in rows.AsSpan().TrimEnd("")) { output.WriteLine(MediaCommand.Printable(row)); }
-                if (run.Problem is not null) { error.WriteLine(run.Problem); }
+                if (run.Problem is not null) { error.WriteLine(MediaCommand.Printable(run.Problem)); }
             }
 
             return run.Problem is null ? 0 : 1;

@@ -63,8 +63,8 @@ have not said, and mention what `rights` you found.
   and put the other in `notes`.
 - A test that fails on a missing ROM is not the image's fault: say which ROM the message names, and try `--roms` with
   the person's folder.
-- Try `diskSpeed=fast`, the default, first. Set `normal` only for software that fails without it, and say why in the
-  start's `notes`.
+- `diskSpeed` and `speed` change only how fast the machine runs against the clock, which `test` can't show. Set them only
+  when the person or a source says that the software needs it, and say why in the start's `notes`.
 - Work on what the person asked for. Don't change other titles in the library, and don't `remove` what you did not add.
 
 ## When done

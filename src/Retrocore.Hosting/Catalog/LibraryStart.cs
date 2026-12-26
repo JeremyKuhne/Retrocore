@@ -27,13 +27,13 @@ namespace Retrocore.Hosting.Catalog;
 ///   ]
 ///  </code>
 ///  <para>
-///   Without a machine it is the first of the release's machines that takes the image, or the one the image is most
-///   likely for. Without images it is the one whose use is <c>startup</c>, or the first; the others named go in the
+///   Without a machine it is the one the image is most likely for; or when the release names machines and that is none
+///   of them, the first of those that takes the image. Without images it is the one whose use is <c>startup</c>, or the first; the others named go in the
 ///   drives after. Without a script it is the load command that the image is known to need.
 ///  </para>
 ///  <para>
-///   The settings are only those that <see cref="Settings"/> gives, never a file, so what someone else's library starts
-///   reaches nothing outside the machine but the library's own images.
+///   The settings are only those that <see cref="Settings"/> gives, never a file or a network, so what someone else's
+///   library starts reaches nothing outside the machine but the library's own images.
 ///  </para>
 /// </remarks>
 internal sealed record LibraryStart(CatalogMachine Machine, JsonObject Configuration, StartupScript? Script)
@@ -50,8 +50,12 @@ internal sealed record LibraryStart(CatalogMachine Machine, JsonObject Configura
     ///  Gets the settings a start can have for a machine.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <returns>The machine's own settings, and its speeds.</returns>
-    internal static IEnumerable<MachineChoice> Settings(CatalogMachine machine) => machine.Choices.Concat(s_speeds);
+    /// <returns>
+    ///  The machine's own settings, without those that connect it to the local network, and its speeds.
+    /// </returns>
+    internal static IEnumerable<MachineChoice> Settings(CatalogMachine machine) => machine.Choices
+        .Where(choice => choice.Values.All(value => value.Value is not "network"))
+        .Concat(s_speeds);
 
     /// <summary>
     ///  Finds a catalog machine.
@@ -129,12 +133,31 @@ internal sealed record LibraryStart(CatalogMachine Machine, JsonObject Configura
             foreach (string file in files[1..]) { disks.Add((JsonNode)file); }
         }
 
+        (configuration, StartupScript? script) = Configure(choice.Machine, configuration, start);
+        return new(choice.Machine, configuration, script ?? LoadScript.For(choice.Machine, choice.Kind, path));
+    }
+
+    /// <summary>
+    ///  Gives a machine a start's settings and script.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="configuration">Its launch configuration.</param>
+    /// <param name="start">The start, or null for none.</param>
+    /// <returns>The configuration with them, and the script, or null when the start has none.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The machine has no such setting or value, or the script cannot be understood.
+    /// </exception>
+    internal static (JsonObject Configuration, StartupScript? Script) Configure(
+        CatalogMachine machine,
+        JsonObject configuration,
+        JsonObject? start)
+    {
         if (start?["settings"] is JsonObject settings)
         {
             foreach ((string option, JsonNode? value) in settings)
             {
-                (MachineChoice setting, object wanted) = Setting(choice.Machine, option, value);
-                if (MachineCatalog.Refusal(configuration["name"]?.ToString() ?? choice.Machine.Label, configuration, setting, wanted) is { } refusal)
+                (MachineChoice setting, object wanted) = Setting(machine, option, value);
+                if (MachineCatalog.Refusal(machine.Label, configuration, setting, wanted) is { } refusal)
                 {
                     throw new ArgumentException(refusal);
                 }
@@ -143,14 +166,9 @@ internal sealed record LibraryStart(CatalogMachine Machine, JsonObject Configura
             }
         }
 
-        StartupScript? script = LoadScript.For(choice.Machine, choice.Kind, path);
-        if (start?[StartupScript.Option] is { } startup)
-        {
-            configuration[StartupScript.Option] = startup.DeepClone();
-            script = StartupScript.Read(configuration);
-        }
-
-        return new(choice.Machine, configuration, script);
+        if (start?[StartupScript.Option] is not { } startup) { return (configuration, null); }
+        configuration[StartupScript.Option] = startup.DeepClone();
+        return (configuration, StartupScript.Read(configuration));
     }
 
     // The machine and what the image is to it. An extension can be a cartridge's as well as a tape's or a disk's, which it

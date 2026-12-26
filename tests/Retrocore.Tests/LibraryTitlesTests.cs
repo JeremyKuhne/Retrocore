@@ -582,16 +582,73 @@ public sealed class LibraryTitlesTests
     [DataRow("no machine c65", "--machine", "c65")]
     [DataRow("no setting romDirectory", "--machine", "c64", "--setting", "romDirectory=/etc")]
     [DataRow("one of", "--machine", "c64", "--setting", "video=secam")]
-    [DataRow("which machine", "--type", "RUN")]
+    [DataRow("does not start with hello.d64", "--machine", "apple2-iie")]
+    [DataRow("not an image of the release", "--image", "other.d64")]
+    [DataRow("nothing to wait for", "--steps", "bad.json")]
     [DataRow("either --type or --steps", "--machine", "c64", "--type", "RUN", "--steps", "x.json")]
     public void ABadStartIsRefused(string why, params string[] args)
     {
         AddGame();
         byte[] before = File.ReadAllBytes(FilePath);
+        args = [.. args.Select(arg => arg == "bad.json" ? Path.Join(_root, arg) : arg)];
+        File.WriteAllText(Path.Join(_root, "bad.json"), "[{}]");
 
         Fail(["start", Library, "Hello", .. args]).Should().Contain(why);
 
         File.ReadAllBytes(FilePath).Should().Equal(before);
+    }
+
+    /// <summary>
+    ///  An image that is named is the one that starts, not the image of the release's first start.
+    /// </summary>
+    [TestMethod]
+    public void ANamedImageIsTheOneThatStarts()
+    {
+        AddGame();
+        File.WriteAllBytes(Path.Join(_root, "second.d64"), CbmDosDisk.Format("SECOND", "SE").ToD64());
+        Run("add", Library, Path.Join(_root, "second.d64"), "--title", "Hello", "--label", "Side 2");
+        Run("start", Library, "Hello", "--name", "Both", "--image", "hello.d64", "--image", "side 2", "--type", "RUN");
+        LibraryEditor editor = new(Read());
+
+        Disks("Hello").Should().Equal("hello.d64", "second.d64");
+        Disks("Hello/hello.d64").Should().Equal("hello.d64", "second.d64");
+        Disks("Hello/second.d64").Should().Equal("second.d64");
+        Fail("start", Library, "Hello/second.d64", "--type", "RUN").Should().Contain("Name its release");
+
+        IEnumerable<string> Disks(string what) => LibraryTitles
+            .Texts(editor.Starting(what, name: null, Path.Join(_root, "Local"), file => file).Configuration["disks"])
+            .Select(path => Path.GetFileName(path));
+    }
+
+    /// <summary>
+    ///  What a start had for one machine must suit the machine it is changed to.
+    /// </summary>
+    [TestMethod]
+    public void AnotherMachineTakesTheSettings()
+    {
+        AddGame();
+        Run("start", Library, "Hello", "--machine", "c64", "--setting", "sid=8580");
+
+        Fail("start", Library, "Hello", "--machine", "vic20").Should().Contain("no setting sid");
+        Run("start", Library, "Hello", "--machine", "vic20", "--setting", "sid=");
+
+        Run("show", Library).Should().Contain("Start on Commodore VIC-20");
+    }
+
+    /// <summary>
+    ///  An image that is a link could be any file of the user's, so it does not start.
+    /// </summary>
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void ALinkedImageDoesNotStart()
+    {
+        AddGame();
+        string image = Path.Join(Library, "Hello", "hello.d64");
+        File.Delete(image);
+        File.CreateSymbolicLink(image, Path.Join(_root, "hello.d64"));
+        MediaLibraries.LookAgain();
+
+        Fail("test", Library, "Hello").Should().Contain("is a link");
     }
 
     /// <summary>
@@ -620,6 +677,7 @@ public sealed class LibraryTitlesTests
         Run("machines").Should().Contain("c64  Commodore 64");
         Run("machines", "c64").Should().Contain("video:").And.Contain("diskSpeed: normal, fast, skip");
         At(JsonNode.Parse(Run("machines", "c64", "--json")), "settings").AsArray().Should().NotBeEmpty();
+        Run("machines", "macplus").Should().NotContain("network");
         Fail("machines", "c65").Should().Contain("no machine c65");
     }
 

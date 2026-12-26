@@ -1539,6 +1539,12 @@ internal sealed class MainWindow : Window
                 Code("Graphics", 0x88, "GRAPHICS, for the shapes on the digits, on and off");
                 Code("Caps Lock", 0x81, "CAPS LOCK, on and off");
                 break;
+            case "cpc":
+                Code("Esc", 27, "ESC, which pauses a BASIC program, and breaks it when pressed again");
+                Code("Copy", 0x8A, "COPY, which copies the character at the copy cursor");
+                Code("Enter", 0x8B, "The small ENTER key");
+                Code("Caps Lock", 0x8C, "CAPS LOCK, on and off");
+                break;
         }
 
         if (host.HasKeyJoystick) { _keys.Children.Add(JoystickItem(host.KeyJoystickPorts)); }

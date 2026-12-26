@@ -497,6 +497,33 @@ internal static class KeyMap
             [Key.Up] = 30,
             [Key.Down] = 31
         },
+
+        // The CPC's are CpcTyping's, whose keys without a character start at $80, function key 0.
+        ["cpc"] = new()
+        {
+            [Key.F1] = 0x81,
+            [Key.F2] = 0x82,
+            [Key.F3] = 0x83,
+            [Key.F4] = 0x84,
+            [Key.F5] = 0x85,
+            [Key.F6] = 0x86,
+            [Key.F7] = 0x87,
+            [Key.F8] = 0x88,
+            [Key.F9] = 0x89,
+            [Key.F10] = 0x80,
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Delete] = 127,
+            [Key.Insert] = 0x8A,
+            [Key.Home] = 0x8B,
+            [Key.End] = 0x8C,
+            [Key.Right] = 28,
+            [Key.Left] = 29,
+            [Key.Up] = 30,
+            [Key.Down] = 31
+        },
     };
 
     /// <summary>

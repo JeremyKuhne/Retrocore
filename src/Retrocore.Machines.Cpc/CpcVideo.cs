@@ -160,6 +160,15 @@ public sealed class CpcVideo : IVideoSource
     public static int ScreenAddress(int address, int line) =>
         ((address & 0x3000) << 2) | ((line & 7) << 11) | ((address & 0x3FF) << 1);
 
+    /// <summary>
+    ///  Gets the pen of one of a byte's eight dots.
+    /// </summary>
+    /// <param name="mode">The mode, 0 to 3.</param>
+    /// <param name="value">The byte.</param>
+    /// <param name="dot">The dot, 0 for the leftmost, half a mode 1's pixel or a quarter of a mode 0's.</param>
+    /// <returns>The pen.</returns>
+    public static int Pen(int mode, byte value, int dot) => (int)(s_pens[mode][value] >> (dot * 8)) & 0x0F;
+
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {

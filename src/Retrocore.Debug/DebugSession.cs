@@ -1446,6 +1446,7 @@ internal sealed partial class DebugSession
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             DebugMachines.Msx => LaunchMsx(args, loads),
             DebugMachines.Spectrum => LaunchSpectrum(args, loads),
+            DebugMachines.Cpc => LaunchCpc(args, loads),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => LaunchIbmPcAt(args, loads),
             DebugMachines.IbmPc => LaunchIbmPc(args, loads),
             DebugMachines.Pcjr => LaunchPcjr(args, loads),
@@ -2069,6 +2070,16 @@ internal sealed partial class DebugSession
         bool starts = loads && args.String("executable") is null;
         target.Boot(args.Double("bootSeconds") ?? (starts ? 3 : 0));
         if (starts) { target.LeaveMenu(); }
+        return target;
+    }
+
+    // Before a program loads the machine runs for 1.5 seconds, in which the firmware and BASIC start, and then the
+    // firmware leaves BASIC for it.
+    private static CpcDebugTarget LaunchCpc(JsonObject args, bool loads)
+    {
+        CpcDebugTarget target = CpcDebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 1.5 : 0));
+        if (loads) { target.LeaveBasic(); }
         return target;
     }
 

@@ -117,7 +117,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
+        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -407,6 +407,15 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(plus3?.diskFormats, ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"]);
     assert.equal(plus3?.cartridgeFormats, undefined, "the ZX Interface 2 doesn't work on it");
     assert.equal(machineById("spectrumplus2")?.choices[0].default, "sinclair", "its joystick ports are built in");
+    const cpc = machineById("cpc464");
+    assert.deepEqual([cpc?.diskFormats, cpc?.tapeFormats], [plus3?.diskFormats, ["cdt", "tzx", "wav"]]);
+    assert.deepEqual(cpc?.choices.map(choice => [choice.option, choice.default]), [["diskInterface", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+    assert.equal(settingValue(cpc!.choices[0], { machine: "cpc", model: "464", disks: ["game.dsk"] }), true, "a disk brings the drives");
+    assert.equal(settingValue(cpc!.choices[0], { machine: "cpc", model: "464" }), false);
+    assert.equal(catalogMachine({ machine: "cpc" })?.id, "cpc6128", "the 6128 without a model");
+    assert.equal(catalogMachine({ machine: "cpc", model: "6128" })?.id, "cpc6128", "or named");
+    assert.equal(catalogMachine({ machine: "cpc", model: "464" })?.id, "cpc464");
+    assert.equal(catalogMachine({ machine: "cpc", model: "664" })?.id, "cpc664");
     const pc = machineById("ibmpc");
     assert.deepEqual(pc?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
     assert.deepEqual(pc?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["sound", "speaker"]], "as the launch defaults them");

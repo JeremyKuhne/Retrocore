@@ -44,6 +44,7 @@ internal static class MachineIcon
         ["ti99-4a"] = ("#3FB23F", "#0B2A0B", false),
         ["msx"] = ("#3FB23F", "#0B2A0B", false),
         ["spectrum"] = ("#3FB23F", "#0B2A0B", false),
+        ["cpc"] = ("#1B1BB0", "#F0F028", false),
         ["ibmpc"] = ("#3FB23F", "#0B2A0B", false),
         ["pcjr"] = ("#3FB23F", "#0B2A0B", false),
         ["tandy1000"] = ("#3FB23F", "#0B2A0B", false),

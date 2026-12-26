@@ -681,7 +681,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides; D81, DMK, IMD and HFE for the 1581's; from a 1541's [NIB and NBZ](#1541-nib-and-nbz-images), and from [flux](#flux-captures) |
 | Atari 8-bit | ATR, XFD; from ATX; from [flux](#flux-captures) to those and ATX |
 | Atari ST and MSX, floppy | ST (which is what `.dsk` means for an MSX's), MSA, DMK, IMD, HFE, and STX from an IPF; from STX, IPF and [flux](#flux-captures) |
-| ZX Spectrum +3 | [EDSK](#cpc-and-spectrum-3-dsk-images) (which is what `.dsk` means for an IPF of one), DMK, IMD, HFE, and STX from an IPF; from EDSK, IPF and [flux](#flux-captures) |
+| ZX Spectrum +3 and Amstrad CPC | [EDSK](#cpc-and-spectrum-3-dsk-images) (which is what `.dsk` means for an IPF of one), DMK, IMD, HFE, and STX from an IPF; from EDSK, IPF and [flux](#flux-captures) |
 | IBM PC and PCjr, floppy | IMG or IMA, DMK, IMD, HFE, ST, MSA; from Teledisk and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 | Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
@@ -782,7 +782,7 @@ WOZ for Apple's, G64 for Commodore's or ATX for an Atari's.
 
 An `.hfe` image holds each track as the bits that the drive's head reads, marks and gaps included. It is the format of
 the HxC floppy emulators, and a Gotek with FlashFloppy takes it too. These machines read and save it: the TRS-80s, Color
-Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A, MSX, ZX Spectrum +3, IBM PC, PCjr, Tandy 1000s and Atari STs. HFE
+Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A, MSX, ZX Spectrum +3, Amstrad CPC, IBM PC, PCjr, Tandy 1000s and Atari STs. HFE
 images of Commodore and Amiga disks, which are recorded otherwise, show no sectors.
 
 - All three versions of the format read. Versions 2 and 3 can have weak bits, which here read the same each time.
@@ -814,16 +814,16 @@ the machine writes is saved to a new image of its blocks, never to the CHD.
 
 An `.ipf` image is the Software Preservation Society's copy of a disk with its copy protection: what was written on each
 track, rather than what a drive reads. Retrocore reads one of a disk that a PC or an Atari ST formats or could read, and
-an [Atari ST's drive](AtariST.md) and a [Spectrum +3's](Spectrum.md#disks) take it. It is only read: `convert` writes it as an STX, or a
-Spectrum's as an [EDSK](#cpc-and-spectrum-3-dsk-images), which keep most of the protection, or as the formats that hold its sectors alone.
+an [Atari ST's drive](AtariST.md), a [Spectrum +3's](Spectrum.md#disks) and an [Amstrad CPC's](AmstradCpc.md#disks) take it. It is
+only read: `convert` writes it as an STX, or a Spectrum's or CPC's as an [EDSK](#cpc-and-spectrum-3-dsk-images), which keep most of the protection, or as the formats that hold its sectors alone.
 
 - Most Amiga disks have no sectors of this kind. Such an image is refused, with the computers that it says it is for.
 - An image is refused when a checksum of its tracks or their descriptions is wrong, or a track it lists has no data.
 
 ### CPC and Spectrum +3 .dsk images
 
-The `.dsk` images of Amstrad CPC emulators are also what most [Spectrum +3](Spectrum.md#disks) disks come as. Their format
-is EDSK here, as other `.dsk` files are nothing like them. The +3 takes both kinds: the standard ones, which start with
+The `.dsk` images of [Amstrad CPC](AmstradCpc.md#disks) disks are also what most [Spectrum +3](Spectrum.md#disks) disks come as. Their format
+is EDSK here, as other `.dsk` files are nothing like them. The +3 and the CPC take both kinds: the standard ones, which start with
 `MV - CPC`, and the extended ones, which hold copy-protected disks too. A changed disk saves as an extended one.
 
 - An extended image has each sector's ID, data mark and errors, sectors longer than the track, and several readings of a

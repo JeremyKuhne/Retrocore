@@ -64,7 +64,8 @@ public static class IpfFormat
     private static readonly string[] s_platforms =
         ["", "Amiga", "Atari ST", "PC", "Amstrad CPC", "Spectrum", "SAM Coupé", "Archimedes", "Commodore 64", "Atari 8-bit"];
 
-    // The Spectrum's number in that list.
+    // The CPC's and the Spectrum's numbers in that list.
+    private const uint CpcPlatform = 4;
     private const uint SpectrumPlatform = 5;
 
     /// <summary>
@@ -195,7 +196,16 @@ public static class IpfFormat
     /// </summary>
     /// <param name="image">The image.</param>
     /// <returns>Whether it is.</returns>
-    public static bool IsForSpectrum(ReadOnlySpan<byte> image)
+    public static bool IsForSpectrum(ReadOnlySpan<byte> image) => IsFor(image, SpectrumPlatform);
+
+    /// <summary>
+    ///  Gets whether an image is an IPF that says its disk is for the Amstrad CPC.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsForCpc(ReadOnlySpan<byte> image) => IsFor(image, CpcPlatform);
+
+    private static bool IsFor(ReadOnlySpan<byte> image, uint platform)
     {
         // The information record is the first after the header.
         if (!IsIpf(image) || image.Length < HeaderSize + PlatformsOffset + (PlatformCount * 4)) { return false; }
@@ -203,7 +213,7 @@ public static class IpfFormat
         if (!record.StartsWith("INFO"u8)) { return false; }
         for (int index = 0; index < PlatformCount; index++)
         {
-            if (Field(record, PlatformsOffset + (index * 4)) == SpectrumPlatform) { return true; }
+            if (Field(record, PlatformsOffset + (index * 4)) == platform) { return true; }
         }
 
         return false;

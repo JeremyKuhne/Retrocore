@@ -446,6 +446,16 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_spectrum128Sound = new("sound", "Sound",
         [new("On", "speaker", "The loudspeaker and the AY-3-8912's three tones and noise"), new("Off", "off")], "speaker");
 
+    // The CPC 464's disk drives, and every CPC's sound.
+    private static readonly MachineChoice s_cpcDisks = new("diskInterface", "Disk drives",
+    [
+        new("None", Value: false, "Tapes, in the computer's own recorder"),
+        new("Two 3-inch drives", Value: true, "The DDI-1 disk interface, with AMSDOS and CP/M 2.2"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_cpcSound = new("sound", "Sound",
+        [new("On", "speaker", "The AY-3-8912's three tones and noise, in stereo"), new("Off", "off")], "speaker");
+
     // The IBM PC's memory, display adapter, diskette drives and sound.
     private static readonly MachineChoice s_pcRam = new("ramKilobytes", "Memory",
     [
@@ -1341,6 +1351,15 @@ internal static class MachineCatalog
         new("spectrumplus3", "ZX Spectrum +3",
             "The +2A with +3DOS and 3-inch disk drives",
             Options(("machine", "spectrum"), ("model", "plus3")), [s_plus2Joystick, .. s_printing, s_spectrum128Sound]),
+        new("cpc464", "Amstrad CPC 464",
+            "Z80 at 4 MHz, Locomotive BASIC 1.0, 64 KB, 27 colors, the AY-3-8912 and a cassette recorder",
+            Options(("machine", "cpc"), ("model", "464")), [s_cpcDisks, .. s_printing, s_cpcSound]),
+        new("cpc664", "Amstrad CPC 664",
+            "The 464 with a 3-inch disk drive in place of the recorder, and Locomotive BASIC 1.1",
+            Options(("machine", "cpc"), ("model", "664")), [.. s_printing, s_cpcSound]),
+        new("cpc6128", "Amstrad CPC 6128",
+            "The 664 with 128 KB, which runs CP/M Plus",
+            Options(("machine", "cpc")), [.. s_printing, s_cpcSound]),
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")),
@@ -1373,7 +1392,8 @@ internal static class MachineCatalog
     private static readonly string[] s_pcDisks = ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
     private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
-    private static readonly string[] s_spectrumDisks = ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"];
+    private static readonly string[] s_threeInchDisks = ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"];
+    private static readonly string[] s_cpcTapes = ["cdt", "tzx", "wav"];
     private static readonly string[] s_spectrumTapes = ["tzx", "tap", "wav"];
     private static readonly string[] s_spectrumCartridges = ["rom", "bin"];
     private static readonly string[] s_spectrumSnapshots = ["z80", "sna"];
@@ -1488,7 +1508,10 @@ internal static class MachineCatalog
         ["spectrum128"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrumplus2"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrumplus2a"] = new([], s_spectrumTapes, [], s_spectrumSnapshots),
-        ["spectrumplus3"] = new(s_spectrumDisks, s_spectrumTapes, [], s_spectrumSnapshots),
+        ["spectrumplus3"] = new(s_threeInchDisks, s_spectrumTapes, [], s_spectrumSnapshots),
+        ["cpc464"] = new(s_threeInchDisks, s_cpcTapes, [], []),
+        ["cpc664"] = new(s_threeInchDisks, s_cpcTapes, [], []),
+        ["cpc6128"] = new(s_threeInchDisks, s_cpcTapes, [], []),
         ["ibmpc"] = new(s_pcDisks, ["wav"], [], []),
         ["ibmpcat"] = new(s_pcDisks, [], [], []),
         ["pcjr"] = new(s_pcDisks, ["wav"], ["rom", "bin"], []),
@@ -1515,6 +1538,7 @@ internal static class MachineCatalog
         ["atarist"] = new() { ["st"] = "" },
         ["msx"] = new() { ["svi728"] = "" },
         ["spectrum"] = new() { ["48k"] = "" },
+        ["cpc"] = new() { ["6128"] = "" },
         ["ibmpc"] = new() { ["5150"] = "" },
         ["tandy1000"] = new() { ["1000"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
@@ -1647,6 +1671,7 @@ internal static class MachineCatalog
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",
                 "spectrum" => "Puts it in drive A, and starts it with the menu's Loader",
+                "cpc" => "Puts it in drive A, where CAT lists its programs and RUN\" with a name starts one",
                 "apple2gs" => "Boots it from the first drive of its size, or a hard disk from a controller in slot 7",
                 _ => "Boots it from the first drive",
             };
@@ -2176,7 +2201,7 @@ internal static class MachineCatalog
             return AltairDebugTarget.NorthStar;
         }
 
-        if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
+        if (choice.Option is "diskController" or "diskInterface" && StartsWithDisks(configuration)) { return true; }
         if (choice.Option == "diskController" && NamesDragonDos(configuration)) { return true; }
         if (choice.Option == "memoryExpansion" && HasPcodeCard(configuration)) { return true; }
         if (choice.Option == "printer" && HasFormerImageWriter(configuration)) { return "imagewriter"; }

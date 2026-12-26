@@ -680,6 +680,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 BbcDebugTarget => BbcDebugTarget.Pound,
                 SpectrumDebugTarget => SpectrumDebugTarget.Pound,
+                CpcDebugTarget => CpcDebugTarget.Pound,
                 _ => null
             },
             (_target as CocoDebugTarget)?.SpanishLetters,
@@ -770,7 +771,7 @@ internal sealed class MachineHost : DisposableBase
         "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
         "c64" or "c128" when HasSteppingMouse => [2],
         "c64" or "c128" => [2, 1],
-        "atari800" or "atarist" or "ti99-4a" or "msx" or "ibmpc" or "pcjr" or "tandy1000" or "coco" or "dragon" => [1, 2],
+        "atari800" or "atarist" or "ti99-4a" or "msx" or "cpc" or "ibmpc" or "pcjr" or "tandy1000" or "coco" or "dragon" => [1, 2],
         "spectrum" when _target is SpectrumDebugTarget { Joysticks: var count } => [.. Enumerable.Range(1, count)],
         "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => [1, 2],
         _ => []
@@ -1970,16 +1971,18 @@ internal sealed class MachineHost : DisposableBase
         : [.. OffMachine.Off(_target.Devices.Hardware(), Configuration)];
 
     /// <summary>
-    ///  Gets the text on the machine's screen, as the display panel's text rows give it.
+    ///  Gets the text on the machine's screen, as the display panel's text rows give it, or on a machine that has only a
+    ///  bitmap, such as a Spectrum or a CPC, as it can be read from that.
     /// </summary>
     /// <returns>The rows, one a line.</returns>
     internal string ScreenText()
     {
         using (Gate())
         {
-            return _target.Displays[_shown].State()["rows"] is JsonArray rows
+            IDisplay display = _target.Displays[_shown];
+            return display.State()["rows"] is JsonArray rows
                 ? string.Join('\n', rows.Select(row => row?.GetValue<string>() ?? ""))
-                : "";
+                : string.Join('\n', display.ReadTextSurface("visibleText")?.Rows ?? []);
         }
     }
 

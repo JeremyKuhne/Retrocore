@@ -11,7 +11,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The tapes of the drives that record to a file named first, the TRS-80's, the Color Computer's, the Apple-1's,
-///  the Altair's, the Model 100's, the TI-99/4A's, the IBM PC's, the MSX's and the Spectrum's: read from their images, and recordings started.
+///  the Altair's, the Model 100's, the TI-99/4A's, the IBM PC's, the MSX's, the Spectrum's and the CPC's: read from
+///  their images, and recordings started.
 /// </summary>
 /// <remarks>
 ///  <para>

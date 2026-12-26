@@ -54,6 +54,7 @@ public sealed class Mouse1351Tests
         Commodore1351Mouse mouse = new(isJoystick: false, NtscHertz);
         byte[] paddles = new byte[4];
         mouse.Move(500, -500);
+        // A PAL frame holds the most readings, so it lets the most counts through.
         const int PalFrame = 312 * 63 / Commodore1351Mouse.ReadingCycles;
         (int across, int away) = (0, 0);
         (int right, int up) = (0, 0);

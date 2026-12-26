@@ -1357,7 +1357,7 @@ screen.addEventListener('contextmenu',event=>{if(koalaPad()||mouseLocked()&&hasB
 screen.addEventListener('mousemove',event=>{
     if(!mouseLocked()||!mouseCard()||!screen.clientWidth||!screen.clientHeight)return;
     const [across,down]=altoMouse()?[606,808]:lisaMouse()?[480,364]:macMouse()?[512,342]:iigsMouse()?[704,240]
-        :stMouse()||pcMouse()||cbmMouse()?[lastFrame.video.width,lastFrame.video.height]:[280,192];
+        :stMouse()||pcMouse()||cbmMouse()?[screen.width,screen.height]:[280,192];
     mouseX+=event.movementX*across/screen.clientWidth;
     mouseY+=event.movementY*down/screen.clientHeight;
     if(!mouseQueued){mouseQueued=true;requestAnimationFrame(sendMouse);}

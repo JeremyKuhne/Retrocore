@@ -28,7 +28,7 @@ namespace Retrocore.Machines.Commodore;
 ///  </para>
 ///  <para>
 ///   A program that looks once a frame can't tell a movement of 32 or more from one the other way, so a host's leap of
-///   the pointer is spread out: a count at every second reading of the SID's, about 16 a frame.
+///   the pointer is spread out: a count at every second reading of the SID's, 16 to 20 a frame.
 ///  </para>
 /// </remarks>
 /// <param name="isJoystick">Whether it is in joystick mode.</param>

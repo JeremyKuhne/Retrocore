@@ -113,6 +113,11 @@ public sealed class Ins8250 : ISerialLine
     /// <inheritdoc/>
     public bool CanReceive => !HasData && Divisor != 0 && !IsLoop;
 
+    /// <summary>
+    ///  Gets whether a crystal clock can move or shift a transmit byte.
+    /// </summary>
+    public bool IsTransmitting => Divisor != 0 && (_shiftClocks != 0 || _isHoldingFull);
+
     /// <inheritdoc/>
     public Action<byte>? Transmitted { get; set; }
 

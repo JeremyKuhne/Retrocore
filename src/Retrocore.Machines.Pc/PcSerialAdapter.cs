@@ -218,8 +218,12 @@ public sealed class PcSerialAdapter : IPcCard
     /// </param>
     internal void Advance(int ticks)
     {
-        _isLow = _hasEnded;
-        _hasEnded = false;
+        if (_hasEnded || _isLow)
+        {
+            _isLow = _hasEnded;
+            _hasEnded = false;
+        }
+
         _phase += _crystalStep * ticks;
         if (_phase < _clockStep) { return; }
         _phase -= _clockStep;
@@ -227,17 +231,17 @@ public sealed class PcSerialAdapter : IPcCard
         {
             // The mouse sends whether or not the last character was read. A port at another rate would get errors, and
             // here it gets nothing. Where the port expects an eighth bit it finds the stop bit.
-            if (mouse.Clock(out byte character) && Uart.Divisor == PcSerialMouse.BaudDivisor)
+            if (mouse.IsPowered && mouse.Clock(out byte character) && Uart.Divisor == PcSerialMouse.BaudDivisor)
             {
                 Uart.Receive((byte)(character | 0x80));
             }
         }
-        else
+        else if (!Sender.IsIdle)
         {
             Sender.Advance(1);
         }
 
-        Uart.Clock();
+        if (Uart.IsTransmitting) { Uart.Clock(); }
     }
 
     /// <inheritdoc/>

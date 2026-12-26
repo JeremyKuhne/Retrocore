@@ -368,12 +368,12 @@ public sealed class RamExpansionTests
         using C128DebugTarget c128 = C128DebugTarget.Launch(Unit("1700"));
         target.Hardware().Single(row => row.Id == "ramExpansion").Value.Should().Be("1764, 256 KB");
         c128.Hardware().Single(row => row.Id == "ramExpansion").Value.Should().Be("1700, 128 KB");
-        DebugMemoryBank bank = target.Banks.Single(bank => bank.Name == "reu");
-        bank.AddressBits.Should().Be(18);
-        bank.PokeByte(0x3_FFFF, 0x42).Should().BeTrue();
+        DebugMemoryBank bank = target.Banks.Single(bank => bank.Name == "reu3");
+        bank.PokeByte(0xFFFF, 0x42).Should().BeTrue();
         (target.Machine.RamExpansion?.Ram[0x3_FFFF]).Should().Be(0x42);
-        bank.PeekByte(0x3_FFFF).Should().Be(0x42);
-        c128.Banks.Single(bank => bank.Name == "reu").AddressBits.Should().Be(17);
+        bank.PeekByte(0xFFFF).Should().Be(0x42);
+        target.Banks.Count(bank => bank.IsOffTheBus).Should().Be(4);
+        c128.Banks.Count(bank => bank.IsOffTheBus).Should().Be(2);
         target.KindOf(C64MemoryArea.ExpansionRam).Should().Be("ram");
         c128.KindOf(C128MemoryArea.ExpansionRam).Should().Be("ram");
 
@@ -397,7 +397,7 @@ public sealed class RamExpansionTests
         c128.Chips.Should().Contain(chip => chip.Name == "RAM expansion controller");
         using C64DebugTarget none = C64DebugTarget.Launch(Unit("none"));
         none.Hardware().Single(row => row.Id == "ramExpansion").Value.Should().Be("none");
-        none.Banks.Should().NotContain(bank => bank.Name == "reu");
+        none.Banks.Should().NotContain(bank => bank.IsOffTheBus);
 
         Action unknown = () => C128DebugTarget.Launch(Unit("8k"));
         unknown.Should().Throw<ArgumentException>().WithMessage("ramExpansion must be none, 1700, 1764 or 1750.");
@@ -435,13 +435,12 @@ public sealed class RamExpansionTests
         client.Request("configurationDone", []);
         client.Event("stopped");
         JsonArray banks = client.Request("retro/memoryBanks", []).Array("banks") ?? [];
-        JsonNode? bank = banks.Single(bank => bank.String("name") == RamExpansionUnit.BankName);
+        JsonNode? bank = banks.Single(bank => bank.String("name") == "reu1");
         bank.String("reads").Should().Be("nowhere");
         bank.String("writes").Should().Be("nowhere");
-        bank.Int("addressDigits").Should().Be(5);
         JsonObject arguments = new()
         {
-            ["memoryReference"] = "reu:0x10000",
+            ["memoryReference"] = bank.String("memoryReference"),
             ["address"] = 0xA000
         };
 

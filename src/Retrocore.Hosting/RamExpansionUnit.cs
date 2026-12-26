@@ -13,7 +13,7 @@ namespace Retrocore.Hosting;
 internal static class RamExpansionUnit
 {
     /// <summary>
-    ///  The bank that shows its RAM.
+    ///  What the names of the banks that show its RAM start with, before the bank's number.
     /// </summary>
     internal const string BankName = "reu";
 
@@ -45,35 +45,33 @@ internal static class RamExpansionUnit
             + "1750 (512 KB), whose controller moves blocks between its RAM and the computer's.");
 
     /// <summary>
-    ///  Gets the bank that shows the unit's RAM, 64K after 64K, at no address of the processor's.
+    ///  Gets the banks that show the unit's RAM, one for each 64K as its bank register numbers them, at no address of the
+    ///  processor's.
     /// </summary>
     /// <param name="unit">The unit, or null for none.</param>
     /// <param name="area">The machine's memory area for it.</param>
-    /// <returns>The bank, or none without a unit.</returns>
+    /// <returns>The banks, or none without a unit.</returns>
     internal static IEnumerable<DebugMemoryBank> Banks(CommodoreRamExpansion? unit, Enum area)
     {
         if (unit is null) { return []; }
-        DebugMemoryBank bank = new(
-            BankName,
-            $"The {unit.Model}'s RAM",
+        return Enumerable.Range(0, unit.Ram.Length >> 16).Select(Bank);
+
+        DebugMemoryBank Bank(int number) => new(
+            BankName + number,
+            $"The {unit.Model}'s RAM, bank {number}",
             [area],
-            [(0x0000, unit.Ram.Length)],
-            address => unit.Ram[address],
-            Poke: (address, value) => Poke(address, value),
+            [(0x0000, 0x10000)],
+            address => unit.Ram[(number << 16) | address],
+            Poke: (address, value) =>
+            {
+                unit.Ram[(number << 16) | address] = value;
+                return true;
+            },
             ReadsHere: _ => false,
             WritesHere: _ => false)
         {
-            IsOffTheBus = true,
-            Wide = new(int.Log2(unit.Ram.Length), address => unit.Ram[(int)address], Poke, _ => true)
+            IsOffTheBus = true
         };
-
-        return [bank];
-
-        bool Poke(uint address, byte value)
-        {
-            unit.Ram[(int)address] = value;
-            return true;
-        }
     }
 
     /// <summary>

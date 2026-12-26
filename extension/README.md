@@ -1806,7 +1806,7 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   over the picture, or `mouse1351` for Commodore's mouse there (`mouse1351Joystick` in its joystick
   mode); the first game controller is then port 2's, whatever `joystickPort` says;
 - `ramExpansion`: `1700`, `1764` or `1750`, one of Commodore's RAM expansion units (128, 256 or
-  512 KB) in the expansion port in place of a cartridge; the bank `reu:` shows its RAM;
+  512 KB) in the expansion port in place of a cartridge; the banks `reu0:` on show its RAM, 64 KB each;
 - `screen`: `color` (the default), `tv` on NTSC (a color television), `white`, `green` or `amber`.
 
 Each address reads what the PLA maps there now, as the 6510's port at `$01` chooses,

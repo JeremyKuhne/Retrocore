@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  A frame of the color/graphics adapter's or the PCjr's as its signals, which <see cref="Render"/> makes pixels of.
+///  A frame of the color/graphics adapter's, the PCjr's or the Tandy 1000's as its signals, which <see cref="Render"/> makes pixels of.
 /// </summary>
 internal sealed class CgaFrame
 {

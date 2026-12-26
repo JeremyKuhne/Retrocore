@@ -3523,7 +3523,7 @@
                 ],
                 "enumDescriptions": [
                   "A color monitor or television (the default on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari, the Atari ST with its color monitor, the ColecoVision, the TI-99/4A, the MSX, the ZX Spectrum, the IBM PC with a color display, the PCjr, the Tandy 1000 and the Apple IIgs).",
-                  "Apple II family, Color Computer, NTSC Atari 400, 800, XL and XE, the IBM PC's CGA and the PCjr: a composite monitor that shows patterns of fine dots as the model's false (artifact) colors and leaves text sharp.",
+                  "Apple II family, Color Computer, NTSC Atari 400, 800, XL and XE, the IBM PC's CGA, the PCjr and the Tandy 1000: a composite monitor that shows patterns of fine dots as the model's false (artifact) colors and leaves text sharp.",
                   "The same machines and the NTSC VIC-20, 64 and 128: a color television of the time, which takes all fine detail for color, so text is softer, with colored fringes or colors that run into their neighbors.",
                   "Apple IIe: an RGB card and color monitor, without the composite signal's fringing: white runs stay white to their edges, colored areas are solid, and text is white.",
                   "A black and white monochrome monitor: on an Apple II, every dot sharp, as double hi-res desktops need.",

@@ -383,13 +383,17 @@ internal sealed partial class Tandy1000DebugTarget
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithComposite;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
-        set => _screen = DebugScreens.Require(value, Screens);
+        set
+        {
+            _screen = DebugScreens.Require(value, Screens);
+            _machine.Bus.Video.Monitor = DebugScreens.PcMonitor(_screen);
+        }
     }
 
     /// <inheritdoc cref="IDisplay.Render"/>

@@ -3,8 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Pc;
 using System.Buffers.Binary;
-using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Tandy1000;
 
@@ -35,6 +35,10 @@ namespace Retrocore.Machines.Tandy1000;
 ///   the background is plain black, so here a blinking mode's background is never intense. The cursor blinks every 8
 ///   frames and characters every 16, as on IBM's color adapter. The secondary 640 by 200 layout (mode control bit 5)
 ///   and the 1000 SX's 350-line monochrome monitor aren't modeled.
+///  </para>
+///  <para>
+///   The composite output is <see cref="CgaComposite"/>'s. The manuals don't say when the
+///   array gives a burst: here each line has one, unless the mode register's bit 2 makes the picture black and white.
 ///  </para>
 ///  <para>
 ///   The frame is 704 by 480: 704 dots of each line from 160 dots after the horizontal sync starts, and 240 lines from
@@ -87,7 +91,9 @@ public sealed class Tandy1000Video : IVideoSource
     private readonly byte[] _characters;
     private readonly bool _extended;
     private readonly byte[] _palette = new byte[16];
-    private readonly uint[] _scanned = new uint[FrameWidth * FrameHeight];
+    private readonly CgaFrame _scanned = new();
+    private readonly CgaFrame _whole = new();
+    private CgaComposite? _composite;
     private int _arrayAddress;
     private byte _extendedPages;
     private int _dots;
@@ -111,7 +117,6 @@ public sealed class Tandy1000Video : IVideoSource
 
         _characters = characters[..CharacterSize].ToArray();
         _extended = extended;
-        _scanned.AsSpan().Fill(s_colors[0]);
         for (int index = 0; index < _palette.Length; index++) { _palette[index] = (byte)index; }
     }
 
@@ -124,6 +129,11 @@ public sealed class Tandy1000Video : IVideoSource
     ///  Gets the 6845, at ports <c>3D4h</c> and <c>3D5h</c>.
     /// </summary>
     public Crtc6845 Crtc { get; } = new();
+
+    /// <summary>
+    ///  Gets or sets the monitor that <see cref="Render"/> shows the picture on.
+    /// </summary>
+    public CgaMonitor Monitor { get; set; }
 
     /// <summary>
     ///  Gets the mode register, port <c>3D8h</c>.
@@ -222,15 +232,18 @@ public sealed class Tandy1000Video : IVideoSource
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
-        if (scanned)
-        {
-            MemoryMarshal.AsBytes(_scanned.AsSpan()).CopyTo(pixels);
-            return;
-        }
+        if (!scanned) { DrawWhole(); }
+        CgaComposite? composite = Monitor == CgaMonitor.Rgb
+            ? null
+            : _composite ??= new(s_colors, _extended ? CgaCompositeOutput.Tandy1000Sx : CgaCompositeOutput.Pcjr);
 
-        // Draw from a copy of the 6845 until a whole frame has gone by; a stopped or odd one gives up after three.
-        Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
-        output.Fill(s_colors[0]);
+        (scanned ? _scanned : _whole).Render(pixels, s_colors, Monitor, composite);
+    }
+
+    // Draws from a copy of the 6845 until a whole frame has gone by; a stopped or odd one gives up after three.
+    private void DrawWhole()
+    {
+        _whole.Clear();
         Crtc6845 crtc = Crtc.Clone();
         Tandy1000Beam beam = default;
         int frames = 0;
@@ -240,7 +253,7 @@ public sealed class Tandy1000Video : IVideoSource
         for (int dot = 0; dot < dots && frames < 2; dot += width)
         {
             crtc.Tick();
-            Draw(ref beam, output, crtc);
+            Draw(ref beam, _whole, crtc);
             if (crtc.VerticalSync && !sync) { frames++; }
             sync = crtc.VerticalSync;
         }
@@ -371,17 +384,16 @@ public sealed class Tandy1000Video : IVideoSource
     }
 
     // A 4-bit color through the mask and the palette.
-    private uint Color(int color) =>
-        s_colors[_palette[_arrayAddress >= 0x10 ? _arrayAddress & 0x0F : color & PaletteMask]];
+    private byte Color(int color) =>
+        _palette[_arrayAddress >= 0x10 ? _arrayAddress & 0x0F : color & PaletteMask];
 
-    private void Draw(ref Tandy1000Beam beam, Span<uint> frame, Crtc6845 crtc)
+    private void Draw(ref Tandy1000Beam beam, CgaFrame frame, Crtc6845 crtc)
     {
         int width = CharacterDots;
         beam.Dot += width;
         bool horizontal = crtc.HorizontalSync;
         if (horizontal && !beam.HorizontalSync)
         {
-            beam.EndLine(frame);
             beam.Dot = 0;
             beam.Line++;
         }
@@ -391,14 +403,28 @@ public sealed class Tandy1000Video : IVideoSource
         if (vertical && !beam.VerticalSync) { beam.Line = -Tandy1000Beam.FirstLine; }
         beam.VerticalSync = vertical;
 
-        Span<uint> dots = beam.Dots(frame, width);
+        const byte yellow = 6;
+        bool isColor = (Mode & BlackAndWhite) == 0;
+        if (beam.Dot == 0 && beam.IsInFrame) { frame.Bursts[beam.Line] = isColor ? yellow : (byte)0; }
+        Span<byte> dots = beam.Dots(frame, width);
         if (dots.IsEmpty) { return; }
         if (!crtc.DisplayEnable || (Mode & Enable) == 0)
         {
-            dots.Fill((ModeControl & BorderEnable) != 0 ? s_colors[Border] : Color(OutsideColor));
-            return;
+            dots.Fill((ModeControl & BorderEnable) != 0 ? Border : Color(OutsideColor));
+        }
+        else
+        {
+            DrawPicture(dots, crtc);
         }
 
+        // The composite output tells black and white from color, and text from graphics.
+        int kind = (isColor ? 0 : CgaComposite.Monochrome) | ((Mode & Graphics) != 0 ? 0 : CgaComposite.Text);
+        if (kind == 0) { return; }
+        for (int dot = 0; dot < dots.Length; dot++) { dots[dot] |= (byte)kind; }
+    }
+
+    private void DrawPicture(Span<byte> dots, Crtc6845 crtc)
+    {
         int address = FetchAddress(crtc.Address, crtc.RowAddress);
         int first = Memory[address];
         int second = Memory[address + 1];
@@ -412,7 +438,7 @@ public sealed class Tandy1000Video : IVideoSource
         }
     }
 
-    private void DrawCharacter(Span<uint> dots, int character, int attribute, int line, bool cursor)
+    private void DrawCharacter(Span<byte> dots, int character, int attribute, int line, bool cursor)
     {
         int shape = _characters[((line & 0x0F) << 8) | character];
         int background = attribute >> 4;
@@ -423,8 +449,8 @@ public sealed class Tandy1000Video : IVideoSource
         }
 
         if (cursor && (Crtc.Fields & 8) == 0) { shape = 0xFF; }
-        uint on = Color(attribute & 0x0F);
-        uint off = Color(background);
+        byte on = Color(attribute & 0x0F);
+        byte off = Color(background);
         int shift = dots.Length >> 4;
         for (int dot = 0; dot < dots.Length; dot++)
         {
@@ -432,7 +458,7 @@ public sealed class Tandy1000Video : IVideoSource
         }
     }
 
-    private void DrawPixels(Span<uint> dots, int first, int second)
+    private void DrawPixels(Span<byte> dots, int first, int second)
     {
         int data = (first << 8) | second;
         if ((ModeControl & SixteenColor) != 0)
@@ -463,8 +489,8 @@ public sealed class Tandy1000Video : IVideoSource
         {
             // At the fast clock a dot is half a pixel's time, so the first of each two shows.
             int step = 16 / dots.Length;
-            uint on = Color(ColorSelect & 0x0F);
-            uint off = Color(0);
+            byte on = Color(ColorSelect & 0x0F);
+            byte off = Color(0);
             for (int dot = 0; dot < dots.Length; dot++)
             {
                 dots[dot] = (data & (0x8000 >> (dot * step))) != 0 ? on : off;

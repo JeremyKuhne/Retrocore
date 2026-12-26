@@ -534,13 +534,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         set
         {
             _screen = DebugScreens.Require(value, Screens);
-            CgaMonitor monitor = _screen switch
-            {
-                DebugScreens.Composite => CgaMonitor.Composite,
-                DebugScreens.Television => CgaMonitor.Television,
-                _ => CgaMonitor.Rgb
-            };
-
+            CgaMonitor monitor = DebugScreens.PcMonitor(_screen);
             if (_cga is { } cga) { cga.Monitor = monitor; }
             else if (_video is PcjrVideo pcjr) { pcjr.Monitor = monitor; }
         }

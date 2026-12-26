@@ -328,7 +328,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   None, unless the machine has some: the SDK has no source for a PC AT's ROMs.
+    ///   None, unless the machine has some.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)

@@ -19,7 +19,8 @@
     .byte RowBits
 .endmacro
 
-;; Characters 0 to 127, with 8 bytes each, a row each from the top. The diamond of April 1981 has a stray dot below it.
+;; Characters 0 to 127, with 8 bytes each, a row each from the top. The diamond of April 1981, for which
+;; `FIRST_FONT` is defined, has a stray dot below it.
 ;; Also: CRT_CHAR_GEN (PCTR83)
 Font:
     GLYPH 0                             ; the blank
@@ -70,7 +71,7 @@ Font:
     ROW ".#####.."
     ROW "..###..."
     ROW "...#...."
-.if VERSION = 1
+.ifdef FIRST_FONT
     ROW "....#..."
 .else
     ROW "........"

@@ -11,7 +11,7 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's IBM PC sources assemble to its ROMs, and the debugger shows the BIOS's where the machine runs it.
+///  The SDK's IBM PC and PC AT sources assemble to their ROMs, and the debugger shows a BIOS's where the machine runs it.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -40,6 +40,30 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
+    ///  Each version of the PC AT's BIOS assembles to its ROM's 64K, but for Cassette BASIC's 32K.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <param name="hash">The SHA-256 of the ROM's first 24K and last 8K.</param>
+    [TestMethod]
+    [DataRow(1, "8B8D60A531ECF12BF40E385D4623613C6B4A351B997003BB89CC9603869AED82")]
+    [DataRow(2, "FEE93C9BFD12D84848BC934B0CC7D67446EFCEFB82C58DD8068995257AD26613")]
+    [DataRow(3, "19382D0A4929901BD90536B65D5D3FF42B44D7D281D7934FEDF170FF02A795AA")]
+    public void TheAtsBiosMatchesItsRom(int version, string hash)
+    {
+        AssemblySection section = PcSdkModules.AssembleAtBios(Inputs, version).Sections[0];
+        section.Origin.Should().Be(0xF_0000);
+        section.Bytes.Length.Should().Be(AtRoms.HalfSize * 2);
+        Convert.ToHexString(SHA256.HashData(WithoutBasic(section.Bytes.Span))).Should().Be(hash);
+
+        // The build that a machine runs differs in what its startup test adds up, and in that alone.
+        ReadOnlySpan<byte> built = PcSdkModules.BuildAt(Inputs, version).System.Span;
+        WithoutBasic(built)[..^1].Should().Equal(WithoutBasic(section.Bytes.Span)[..^1]);
+        byte sum = 0;
+        foreach (byte value in built) { sum += value; }
+        sum.Should().Be(0);
+    }
+
+    /// <summary>
     ///  The characters assemble to their ROM's 8K.
     /// </summary>
     [TestMethod]
@@ -65,6 +89,55 @@ public sealed class PcRomSourceTests
         byte[] dump = File.ReadAllBytes(Path.Join(folder, name));
         AssemblyResult built = version == 0 ? PcSdkModules.AssembleCharacters(Inputs) : PcSdkModules.AssembleBios(Inputs, version);
         built.Sections[0].Bytes.Span.CommonPrefixLength(dump).Should().Be(dump.Length, "the source is the ROM's");
+    }
+
+    /// <summary>
+    ///  With the dumps present, each PC AT source is byte for byte its ROM, but for Cassette BASIC's place.
+    /// </summary>
+    /// <param name="version">The BIOS's version.</param>
+    /// <param name="even">The dump of the even addresses.</param>
+    /// <param name="odd">The dump of the odd addresses.</param>
+    [TestMethod]
+    [DataRow(1, "ibm5170/6181028.u27", "ibm5170/6181029.u47")]
+    [DataRow(2, "ibm5170/6480090.u27", "ibm5170/6480091.u47")]
+    [DataRow(3, "ibm5170a/62x0820.u27", "ibm5170a/62x0821.u47")]
+    public void TheAtsSourceMatchesTheDumps(int version, string even, string odd)
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
+        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        AtRoms roms = new(File.ReadAllBytes(Path.Join(folder, even)), File.ReadAllBytes(Path.Join(folder, odd)), []);
+        byte[] dump = WithoutBasic(roms.System.Span);
+        byte[] built = WithoutBasic(PcSdkModules.AssembleAtBios(Inputs, version).Sections[0].Bytes.Span);
+        built.AsSpan().CommonPrefixLength(dump).Should().Be(dump.Length, "the source is the ROM's");
+    }
+
+    /// <summary>
+    ///  A PC AT's launch with <c>roms: sdk</c> runs the version of its clock, whose lines the debugger maps.
+    /// </summary>
+    /// <param name="megahertz">The processor's clock.</param>
+    /// <param name="date">The BIOS's date.</param>
+    /// <param name="address">Where the keyboard's services are.</param>
+    /// <param name="file">The file that has them.</param>
+    [TestMethod]
+    [DataRow(6, "06/10/85", 0xF_3172, "KeyboardEarly.asm")]
+    [DataRow(8, "11/15/85", 0xF_3366, "Keyboard.asm")]
+    public void TheDebuggerShowsTheAtsSource(int megahertz, string date, int address, string file)
+    {
+        using AtDebugTarget target = AtDebugTarget.Launch(new()
+        {
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs,
+            ["processorMegahertz"] = megahertz,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        target.Hardware().Single(row => row.Id == "rom").Value.Should().Be($"BIOS {date}");
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().ContainSingle();
+        DebugPosition? statement = debug.Modules[0].Position(target, (uint)address);
+        Path.GetFileName(statement?.Chain[0].Path).Should().Be(file);
     }
 
     /// <summary>
@@ -110,6 +183,8 @@ public sealed class PcRomSourceTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    private static byte[] WithoutBasic(ReadOnlySpan<byte> system) => [.. system[..0x6000], .. system[0xE000..]];
 
     private static void Check(AssemblySection section, int size, string hash)
     {

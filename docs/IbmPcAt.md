@@ -7,8 +7,12 @@ from a diskette or from a fixed disk.
 
 ## The ROMs
 
-The SDK has no source for the AT's BIOS. The launch looks for its dumps where it looks for
-[the PC's](IbmPc.md#the-roms), and for the same files for the display adapter. The BIOS is in two chips:
+With a CGA or an MDA, the AT starts on the SDK's build of the BIOS and the adapter's characters
+([`AtBios.asm`](../src/Retrocore.Machines.Pc/Roms/AtBios/AtBios.asm), which matches IBM's byte for byte), when there are no
+dumps or `roms` is `sdk`: that of June 10, 1985 at 6 MHz, and of November 15, 1985 at 8. The debugger shows the BIOS's
+source, for a dump of any of its three versions too. The SDK has no source for Cassette BASIC yet, so on its build the
+machine waits when there is no disk to start, nor for the EGA's BIOS, which needs the dumps. The launch looks for them where
+it looks for [the PC's](IbmPc.md#the-roms), and for the same files for the display adapter. The BIOS is in two chips:
 
 | BIOS | Clock | MAME's set | Files |
 | --- | --- | --- | --- |

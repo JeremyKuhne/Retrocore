@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.I80286;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Pc;
 using Retrocore.Media.Floppy;
@@ -387,7 +388,7 @@ public class AtMachineTests
     [DataRow("ibm5170a", "62x0820.u27", "62x0821.u47", 8_000_000, PcAdapter.Mda)]
     public void DosStarts(string set, string even, string odd, int hertz, PcAdapter adapter)
     {
-        AtMachine machine = new(Roms(set, even, odd), Options with { ClockHertz = hertz, Adapter = adapter });
+        AtMachine machine = new(Roms(set, even, odd, adapter), Options with { ClockHertz = hertz, Adapter = adapter });
         InsertDos(machine);
         RunUntil(machine, "Enter new date");
         Screen(machine).Should().Contain(line => line.StartsWith("Current date is Tue  3-04-1986", StringComparison.Ordinal));
@@ -427,6 +428,48 @@ public class AtMachineTests
         RunUntil(machine, "        1 File(s) copied");
         disk.Cylinders.Should().Be(cylinders);
         disk.Track(cylinders - 1, 1).Should().HaveCount(sectors);
+    }
+
+    /// <summary>
+    ///  Each of the SDK's BIOSes passes its tests, the memory's among them, without Cassette BASIC, and starts a disk.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <param name="hertz">The processor's clock.</param>
+    /// <param name="adapter">The display adapter.</param>
+    [TestMethod]
+    [DataRow(1, 6_000_000, PcAdapter.Cga)]
+    [DataRow(2, 6_000_000, PcAdapter.Cga)]
+    [DataRow(3, 8_000_000, PcAdapter.Mda)]
+    public void TheSdksBiosStartsADisk(int version, int hertz, PcAdapter adapter)
+    {
+        AtMachine machine = new(
+            SdkRoms(version),
+            Options with { ClockHertz = hertz, Adapter = adapter, RamKilobytes = 512, ExtendedKilobytes = 512 });
+
+        // The version of 1984 takes the memory above the first megabyte for the next after 512K or 640K, and finds an error
+        // where there is less. The boot sector writes the memory above the first megabyte, from INT 15h with AH 88h, to 600h: MOV AH,88h;
+        // INT 15h; MOV [600h],AX; MOV BYTE PTR [609h],5Ah; JMP $.
+        byte[] image = new byte[360 * 1024];
+        ReadOnlySpan<byte> program =
+        [
+            0x31, 0xC0, 0x8E, 0xD8, 0xB4, 0x88, 0xCD, 0x15, 0xA3, 0x00, 0x06, 0xC6, 0x06, 0x09, 0x06, 0x5A, 0xEB, 0xFE
+        ];
+
+        program.CopyTo(image);
+        image[510] = 0x55;
+        image[511] = 0xAA;
+        Insert(machine, image);
+        Poke(machine, 0x472, 0, 0);
+        bool hasCounted = false;
+        for (int step = 0; step < 900 && machine.Bus.Peek(0x609) != 0x5A; step++)
+        {
+            machine.Run((ulong)hertz / 10);
+            hasCounted |= Screen(machine).Any(line => line.Contains("01024 KB OK", StringComparison.Ordinal));
+        }
+
+        machine.Bus.Peek(0x609).Should().Be(0x5A, string.Join('\n', Screen(machine)));
+        (machine.Bus.Peek(0x600) | (machine.Bus.Peek(0x601) << 8)).Should().Be(512);
+        hasCounted.Should().BeTrue("the memory's test shows how far it is");
     }
 
     /// <summary>
@@ -503,10 +546,19 @@ public class AtMachineTests
     private static AtRoms EmptyRoms =>
         new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], new byte[PcRoms.CharacterSize]);
 
-    private static AtRoms Roms(string set, string even, string odd)
+    private static AtRoms SdkRoms(int version) =>
+        PcSdkModules.BuildAt(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), version);
+
+    // The dumps, or without them the SDK's build, which has no EGA's BIOS.
+    private static AtRoms Roms(string set, string even, string odd, PcAdapter adapter = PcAdapter.Cga)
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
-        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        if (string.IsNullOrEmpty(folder))
+        {
+            if (adapter == PcAdapter.Ega) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+            return SdkRoms(even switch { "6181028.u27" => 1, "6480090.u27" => 2, _ => 3 });
+        }
+
         return new(Read(set, even), Read(set, odd), Read("cga", "5788005.u33"), Read("ega", "6277356.u44"));
 
         byte[] Read(string from, string file) => File.ReadAllBytes(Path.Join(folder, from, file));

@@ -20,6 +20,8 @@ namespace Retrocore.Hosting;
 /// </remarks>
 internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
 {
+    private const int SystemRomAddress = 0xF_0000;
+
     private static readonly DebugRegisters s_registers = new(I80286Isa.Description);
 
     private readonly AtMachine _machine;
@@ -136,7 +138,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
         new("Interrupt vectors", 0x0_0000, 0x400, "ram"),
         new("BIOS data", 0x0_0400, 0x100, "ram"),
         .. VideoRegions,
-        new("BIOS", 0xF_0000, AtRoms.HalfSize * 2, "rom"),
+        new("BIOS", SystemRomAddress, AtRoms.HalfSize * 2, "rom"),
         .. _machine.Bus.ExtendedRam.IsEmpty
             ? (ReadOnlySpan<DebugRegion>)[]
             : [new("Extended memory", 0x10_0000, _machine.Bus.ExtendedRam.Length, "ram")]
@@ -148,6 +150,19 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address) =>
         I80286CallStack.CallAt(this, Context, _machine.Processor.InterruptDescriptorTable.Base, address);
+
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
+    /// <remarks>
+    ///  <para>
+    ///   The BIOS's source, whichever of its three versions the machine runs.
+    ///  </para>
+    /// </remarks>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        byte[] system = new byte[AtRoms.HalfSize * 2];
+        for (int index = 0; index < system.Length; index++) { system[index] = Peek((uint)(SystemRomAddress + index)); }
+        PcSdkModules.AddAt(debug, directory, system);
+    }
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
@@ -161,7 +176,8 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
             "rom",
             "ROM",
             $"BIOS {_bios}",
-            "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder."),
+            "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
+                + "build of the same BIOS, without Cassette BASIC."),
         new(
             "memory",
             "Memory",

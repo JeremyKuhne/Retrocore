@@ -8,8 +8,8 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the IBM PC's ROMs, byte-identical to them: the BIOS, in its three versions, and the
-///  display adapters' characters.
+///  The SDK's native sources for the IBM PC's and the PC AT's ROMs, byte-identical to them: each machine's BIOS, in its
+///  three versions, and the display adapters' characters.
 /// </summary>
 internal static class PcSdkModules
 {
@@ -29,7 +29,24 @@ internal static class PcSdkModules
     /// </summary>
     internal const int NewestBios = 3;
 
+    /// <summary>
+    ///  Gets the PC AT's BIOS's source, which includes the others in its folder and the PC's <c>Font.asm</c>.
+    /// </summary>
+    internal static string AtBiosSource { get; } = Path.Join("AtBios", "AtBios.asm");
+
+    /// <summary>
+    ///  The newest version of the PC AT's BIOS, of November 15, 1985, for 8 MHz. Version 1 is the one of January 10,
+    ///  1984, and 2 that of June 10, 1985, both for 6 MHz.
+    /// </summary>
+    internal const int NewestAtBios = 3;
+
     private const int BiosAddress = 0xF_E000;
+    private const int AtBiosAddress = 0xF_0000;
+    private const int AtBiosSize = AtRoms.HalfSize * 2;
+
+    // Where Cassette BASIC is in the PC AT's ROM.
+    private const int AtBasicStart = 0x6000;
+    private const int AtBasicEnd = 0xE000;
 
     /// <summary>
     ///  Gets the SDK's IBM PC ROM source directory beside the host.
@@ -55,7 +72,27 @@ internal static class PcSdkModules
     /// <returns>The 8K assembly at <c>$FE000</c>, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBios(string directory, int version = NewestBios) =>
-        Assemble(Path.Join(directory, BiosSource), BiosAddress, PcRoms.BiosSize, new() { ["VERSION"] = version });
+        Assemble(
+            Path.Join(directory, BiosSource),
+            "I8086",
+            BiosAddress,
+            PcRoms.BiosSize,
+            new() { ["VERSION"] = version });
+
+    /// <summary>
+    ///  Assembles the PC AT's BIOS.
+    /// </summary>
+    /// <param name="directory">The sources' directory, as <see cref="SourceDirectory"/> gives it.</param>
+    /// <param name="version">The version, 1 to 3.</param>
+    /// <returns>The 64K assembly at <c>$F0000</c>, the ROM's but for the 32K of Cassette BASIC.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleAtBios(string directory, int version = NewestAtBios) =>
+        Assemble(
+            Path.Join(directory, AtBiosSource),
+            "I80286",
+            AtBiosAddress,
+            AtBiosSize,
+            new() { ["VERSION"] = version });
 
     /// <summary>
     ///  Assembles the character generator of the color/graphics and the monochrome adapter.
@@ -64,7 +101,7 @@ internal static class PcSdkModules
     /// <returns>The 8K assembly, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleCharacters(string directory) =>
-        Assemble(Path.Join(directory, CharacterSource), 0, PcRoms.CharacterSize, []);
+        Assemble(Path.Join(directory, CharacterSource), "I8086", 0, PcRoms.CharacterSize, []);
 
     /// <summary>
     ///  Builds the ROMs of an IBM PC without Cassette BASIC, with the characters of a color/graphics or a monochrome
@@ -80,6 +117,71 @@ internal static class PcSdkModules
             AssembleBios(sources).Sections[0].Bytes.Span,
             [],
             AssembleCharacters(sources).Sections[0].Bytes.Span);
+    }
+
+    /// <summary>
+    ///  Builds the ROMs of a PC AT without Cassette BASIC, with the characters of a color/graphics or a monochrome adapter,
+    ///  from the SDK's sources.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   In Cassette BASIC's place, where the BIOS goes when there is no disk to start, are <c>STI</c> and a loop of
+    ///   <c>HLT</c>, so that the machine waits with its interrupts at work, and then <c>FFh</c>. The last byte is another one
+    ///   than IBM's, as the BIOS halts unless all 64K add up to 0.
+    ///  </para>
+    /// </remarks>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="version">The BIOS's version, 1 to 3.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static AtRoms BuildAt(string? directory, int version)
+    {
+        string sources = SourceDirectory(directory);
+        byte[] system = AssembleAtBios(sources, version).Sections[0].Bytes.ToArray();
+        system.AsSpan(AtBasicStart..AtBasicEnd).Fill(0xFF);
+        ReadOnlySpan<byte> wait = [0xFB, 0xF4, 0xEB, 0xFD];
+        wait.CopyTo(system.AsSpan(AtBasicStart));
+        byte sum = 0;
+        foreach (byte value in system) { sum += value; }
+        system[^1] -= sum;
+
+        byte[] even = new byte[AtRoms.HalfSize];
+        byte[] odd = new byte[AtRoms.HalfSize];
+        for (int index = 0; index < AtRoms.HalfSize; index++)
+        {
+            even[index] = system[index * 2];
+            odd[index] = system[(index * 2) + 1];
+        }
+
+        return new(even, odd, AssembleCharacters(sources).Sections[0].Bytes.Span);
+    }
+
+    /// <summary>
+    ///  Adds the PC AT's BIOS's source to a session's debug information when the machine runs a version that it assembles
+    ///  to, with Cassette BASIC or without.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="system">The 64K of ROM that the machine runs.</param>
+    internal static void AddAt(DebugInfo debug, string? directory, ReadOnlySpan<byte> system)
+    {
+        string sources = SourceDirectory(directory);
+        if (!File.Exists(Path.Join(sources, AtBiosSource))) { return; }
+        for (int version = NewestAtBios; version > 0; version--)
+        {
+            AssemblyResult result = AssembleAtBios(sources, version);
+            ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+
+            // The last byte only makes the sum right, with what Cassette BASIC's place has.
+            if (!built[..AtBasicStart].SequenceEqual(system[..AtBasicStart])
+                || !built[AtBasicEnd..^1].SequenceEqual(system[AtBasicEnd..^1]))
+            {
+                continue;
+            }
+
+            debug.Add(new SourceMapModule(result, PcMemoryArea.Rom));
+            return;
+        }
     }
 
     /// <summary>
@@ -101,10 +203,15 @@ internal static class PcSdkModules
         }
     }
 
-    private static AssemblyResult Assemble(string path, int origin, int size, Dictionary<string, long> symbols)
+    private static AssemblyResult Assemble(
+        string path,
+        string cpu,
+        int origin,
+        int size,
+        Dictionary<string, long> symbols)
     {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new("I8086", origin, size)
+        AssemblyOptions options = new(cpu, origin, size)
         {
             SourceResolver = new FileAssemblySourceResolver(),
             PredefinedSymbols = symbols

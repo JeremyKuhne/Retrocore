@@ -63,7 +63,7 @@ SerialBufferOwner = $04FC
 .else
 SerialBufferOwner = $04FF
 .endif
-.if ROM_VERSION = 5
+.if ROM_VERSION != $FF
 
 ;; Swaps the two ROM banks: any access to $C028.
 ;; Also: ROMBANK (IICTRM89)

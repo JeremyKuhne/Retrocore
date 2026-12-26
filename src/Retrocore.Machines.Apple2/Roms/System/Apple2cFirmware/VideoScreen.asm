@@ -386,6 +386,8 @@ SCROLL_UP = 1
 ;;
 ;; It counts <RandomSeed> up, and changes the character at the cursor with <EightyColumns::NextCursorCharacter> each
 ;; time bit 4 of <RandomSeedHigh> changes. The cursor that is the character in inverse does not blink.
+;;
+;; From the second ROM ($00) on it keeps Y too.
 ;; In: A = the character under the cursor
 ;; Out: negative = set when there is a key, A = the key, or the character
 ;; Keeps: X
@@ -401,11 +403,17 @@ SCROLL_UP = 1
     beq CheckKey
     lda EightyColumns::CursorCharacter
     beq CheckKey
+    .if ROM_VERSION != $FF
+    phy
+    .endif
     jsr ReadUnderCursor
     ldy EightyColumns::NextCursorCharacter
     sta EightyColumns::NextCursorCharacter
     tya
     jsr StoreAtCursorDirect
+    .if ROM_VERSION != $FF
+    ply
+    .endif
 
     ;; Also: UD2 (IICREF84)
     CheckKey:
@@ -419,13 +427,22 @@ SCROLL_UP = 1
 BLINK_BIT = %00010000
 
 ;; Puts the character back that the cursor covered, and takes the key.
+;;
+;; From the second ROM ($00) on it keeps Y too, for which it had to move (`RestoreAndReadKey`).
 ;; In: A = the character
 ;; Out: negative = set, A = the key
 ;; Keeps: X
 ;; Also: CLRKBD (IICREF84)
 .proc TakeKeyAtCursor
+    .if ROM_VERSION = $FF
     jsr StoreAtCursorDirect
     jmp ReadKeyIfAny
+    .else
+    jmp RestoreAndReadKey
+
+    ; Unused.
+    nop
+    .endif
 .endproc
 
 ;; Loads the cursor's column into Y, for 40 or 80 columns, after a program may have changed it.

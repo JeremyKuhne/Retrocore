@@ -3,37 +3,6 @@
 ;; keyboard's interrupts with their buffers, and the routines that read a character or a key from a buffer or the port.
 ;; Pascal 1.0's three entries are among them, at the addresses it calls in an interface card's expansion ROM.
 
-; The memory state that HandleInterrupt pushes, a bit for each switch it changes. For a BRK it goes to
-; SavedMachineState.
-
-;; The auxiliary zero page and stack were in.
-STATE_AUX_ZERO_PAGE = %10000000
-
-;; 80STORE and PAGE2 were both on, so auxiliary memory's text page was in.
-STATE_PAGE2 = %01000000
-
-;; Reads came from auxiliary memory.
-STATE_AUX_READ = %00100000
-
-;; Writes went to auxiliary memory.
-STATE_AUX_WRITE = %00010000
-
-;; The language card's RAM was read, in bank 1: two writes to <LanguageCardBank1ReadWrite> bring it back.
-STATE_BANK1 = %00001100
-
-;; The language card's RAM was read, in bank 2: a write to each bank's switch brings it back, bank 2's last.
-STATE_BANK2 = %00001010
-
-;; The status register's bit that an interrupt pushes as 1 for a BRK.
-BREAK_FLAG = %00010000
-
-;; The 6502's stack page. While the auxiliary one is in, its first byte has main's stack pointer, by the IIe's
-;; convention.
-MainStackPointer = $0100
-
-;; Where <HandleInterrupt> keeps the auxiliary stack's pointer, in that page, while it runs on main's.
-AuxStackPointer = $0101
-
 ;; The entries that the first Pascal system, 1.0, calls in an interface card's expansion ROM. The other one, for
 ;; writing, is further on.
 .scope Pascal10
@@ -168,9 +137,6 @@ AuxStackPointer = $0101
     jmp (UserIrqVector)
 .endproc
 
-;; The status register with only its interrupt mask set.
-INTERRUPTS_OFF = %00000100
-
 ;; Puts the memory state and the registers back, and returns from the interrupt.
 ;;
 ;; The stack has the state, and under it, or on the auxiliary stack if that was in, Y, X, A, and what the interrupt
@@ -214,32 +180,7 @@ INTERRUPTS_OFF = %00000100
     jmp BreakFromFirmware
 .endproc
 
-;; Copies the interrupt vector from ROM to the language card's RAM, of main and of auxiliary memory, so that an
-;; interrupt reaches the firmware while a program reads that RAM.
-;; Keeps: X
-;; Also: MOVEIRQ (IICREF84)
-.proc CopyInterruptVector
-    jsr SwitchRomIn
-    lda AuxZeroPageState
-    asl a
-    ldy #1
-
-    ;; Also: MIRQLP (IICREF84)
-    Next:
-    lda IrqVector,y
-    sta AuxZeroPageOn
-    sta IrqVector,y
-    sta AuxZeroPageOff
-    sta IrqVector,y
-    dey
-    bpl Next
-    bcc Done
-    sta AuxZeroPageOn
-
-    ;; Also: MIRQSTD (IICREF84)
-    Done:
-    jmp RestoreLanguageCard
-.endproc
+.include "CopyInterruptVector.asm"
 
 .scope Serial continued
 

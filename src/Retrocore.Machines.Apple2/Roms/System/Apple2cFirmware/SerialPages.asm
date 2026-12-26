@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; The IIc's serial ports' ROM pages, $C100-$C2FF: `BASIC`'s and Pascal's entries of both ports, the characters sent
 ;; with the printer's line kept in step with `BASIC`'s tabs, the input with terminal mode, and the ports' settings at
-;; the first call.
+;; the first call. From the second ROM on the work with the chips and the buffers is in the second ROM bank.
 
 ;; $Cn0C of the serial ports: a serial or parallel card.
 PASCAL_SERIAL_CARD = $31
@@ -19,7 +19,11 @@ PASCAL_SERIAL_CARD = $31
 ;; Also: SERSLOT (IICREF84)
 .proc FirstEntry
     .assert * = $C100, "Port1::FirstEntry must stay at $C100."
+    .if ROM_VERSION = $FF
     bit SaveRegisters::Return
+    .else
+    bit Serial::SendDone
+    .endif
     bvs Enter
 .endproc
 
@@ -79,9 +83,14 @@ PascalTable:
 .proc PrintForBasic
     bcc Print
 
+    .if ROM_VERSION = $FF
     ; Input: gives up the hooks, so BASIC goes back to the keyboard and the screen.
     jsr ResetHooks
     bra Done
+    .else
+    ; Input: types the names, and gives up the hooks.
+    jmp TypeNames
+    .endif
 
     ;; Puts the echo flag in the carry and the character, which the first ply takes from the stack, in Y.
     ;; Also: SERISOUT (IICREF84)
@@ -223,11 +232,13 @@ NEAR_COLUMNS = 8
     ; Falls into SendDirect.
 .endproc
 
+.if ROM_VERSION = $FF
+
 ;; Waits until the serial chip can take a character and the other end is ready, and sends it. After a Return it sends
 ;; the line feed, when the port has <Serial::FLAG_LINE_FEED>, and starts the line's count again.
 ;;
 ;; Reading the chip's status ends its interrupt, so with one waiting it does the interrupt handler's work first, with
-;; interrupts off (<Serial::ServicePort>).
+;; interrupts off (`Serial::ServicePort`).
 ;; In: A = the character, X = the port
 ;; Keeps: A, X
 ;; Also: SEROUT3 (IICREF84)
@@ -292,11 +303,23 @@ NEAR_COLUMNS = 8
     pla
     rts
 .endproc
+.else
+
+;; Waits until the serial chip can take a character and the other end is ready, and sends it (`Serial::SendToChip`).
+;; In: A = the character, X = the port
+;; Keeps: A, X
+;; Also: SEROUT3 (IICREF84)
+.proc SendDirect
+    jmp SendToChip
+.endproc
+.endif
 
 .endscope
 
 ; Port 1's Pascal entries, which port 2's go on to.
 .scope Port1 continued
+
+.if ROM_VERSION = $FF
 
 ;; Pascal's entry that starts the port, with its settings but without its flags: no echo, no line feeds, and no
 ;; terminal mode.
@@ -350,6 +373,121 @@ NEAR_COLUMNS = 8
     ; Unused.
     .byte $00, $00, $00
 .endproc
+.else
+
+;; Pascal's entry that starts the port, with its settings but without its flags: no echo, no line feeds, and no
+;; terminal mode.
+;;
+;; <Pascal10::Initialize> comes here too.
+;; In: X = the port
+;; Out: X = 0
+;; Keeps: A, Y
+;; Also: P1INIT (IICREF84), PLINIT (IICREF84)
+.proc PascalInitialize
+    phy
+    pha
+    jsr Serial::LoadSettings
+    stz Serial::Flags,x
+    bra PascalRead::NoError
+.endproc
+
+;; Pascal's entry that waits for a character.
+;; In: X = the port
+;; Out: A = the character, X = 0
+;; Keeps: Y
+;; Entry:
+;;   NoError = pulls A and Y, and returns X = 0
+;; Also: P1READ (IICREF84), PLREAD (IICREF84)
+.proc PascalRead
+    phy
+
+    ;; Looks for a character until there is one.
+    Wait:
+    jsr Serial::Receive
+    .if ROM_VERSION = 5
+    bcc Wait
+    .else
+    ; The branch goes one byte too far back, so each time around pushes Y once more. Only when the first look finds a
+    ; character does the ply get the caller's Y, and the rts the caller's address.
+    bcc PascalRead
+    .endif
+
+    ; Skips the pla: the carry is set, and the bcc takes it as its operand.
+    .byte OPCODE_BCC
+
+    ;; Pulls A and Y, and returns X = 0, for no error.
+    ;; Keeps: carry
+    NoError:
+    pla
+    ply
+    ldx #0
+    rts
+.endproc
+
+;; Pascal's entry that sends a character.
+;; In: A = the character, X = the port
+;; Out: X = 0
+;; Keeps: A, Y
+;; Also: P1WRITE (IICREF84), PLWRITE (IICREF84)
+.proc PascalWrite
+    phy
+    pha
+    jsr Serial::Send
+    bra PascalRead::NoError
+.endproc
+
+;; Pascal's entry that says whether the port can send, or has a character, for both ports.
+;;
+;; It is only ready to send while the other end is ready too. A character that waits is not reported while the other end
+;; is not ready either.
+;; In: A = 0 to send, 1 to receive, X = the port
+;; Out: carry = set for yes, X = 0, or <PASCAL_BAD_STATUS> for another A
+;; Keeps: A, Y
+;; Also: P1STATUS (IICREF84), PLSTATUS (IICREF84)
+.proc PascalStatus
+    phy
+    pha
+    lsr a
+    bne BadRequest
+    php
+    jsr Serial::ReadStatus
+    plp
+    bcc Send
+    and #Serial::STATUS_RECEIVED | Serial::STATUS_NOT_READY
+
+    ; The bit for a character goes where the other's is.
+    asl a
+    bra Test
+
+    ;; Whether the port can send.
+    Send:
+    and #Serial::STATUS_CAN_SEND | Serial::STATUS_NOT_READY
+
+    ;; Equal, the carry is set.
+    Test:
+    cmp #Serial::STATUS_CAN_SEND
+    beq PascalRead::NoError
+    clc
+    bra PascalRead::NoError
+
+    ;; Any other request.
+    BadRequest:
+    ldx #PASCAL_BAD_STATUS
+    pla
+    ply
+    clc
+    rts
+.endproc
+.if ROM_VERSION >= 3 && ROM_VERSION <= 5
+
+;; What the memory card's page shows when the card has no program to start (<MemoryCard::Start>).
+MemoryCardMessage:
+    .byte "UNABLE TO START FROM MEMORY CARD", 0
+.endif
+
+    ; Unused.
+    .res $C200 - *
+.endif
 
 .endscope
 
@@ -363,7 +501,11 @@ NEAR_COLUMNS = 8
 ;; Also: COMSLOT (IICREF84)
 .proc FirstEntry
     .assert * = $C200, "Port2::FirstEntry must stay at $C200."
+    .if ROM_VERSION = $FF
     bit SaveRegisters::Return
+    .else
+    bit Serial::SendDone
+    .endif
     bvs Enter
 .endproc
 
@@ -420,6 +562,8 @@ PascalTable:
     bra Port1::PascalWrite
 .endproc
 
+.if ROM_VERSION = $FF
+
 ;; Pascal's entry that says whether a port can send, or has a character.
 ;;
 ;; It also looks at whether the other end is ready, but that never changes the answer.
@@ -453,9 +597,14 @@ PascalTable:
     Yes:
     rts
 .endproc
+.else
 
-;; The serial ports' error for a status request other than 0 and 1.
-PASCAL_BAD_STATUS = $40
+;; Pascal's entry that says whether a port can send, or has a character: <Port1::PascalStatus>.
+;; Also: P2STATUS (IICREF84)
+.proc PascalStatus
+    bra Port1::PascalStatus
+.endproc
+.endif
 
 ;; Goes on for `BASIC` with X = port 2.
 ;; Also: ENTR (IICREF84)
@@ -592,8 +741,8 @@ PASCAL_BAD_STATUS = $40
 ;; Reads a character for `BASIC` from the port, or from the keyboard when a key comes first. In terminal mode it stays
 ;; here: what comes from the port goes to the screen, and keys go to the port, until a command ends it.
 ;;
-;; Characters from the port get bit 7, and line feeds, XONs and $FF are left out. Control-R and Control-T from the port
-;; end and start terminal mode. With no <Serial::CommandCharacter> they all come as they are.
+;; Characters from the port get bit 7, and XONs, $FF and, by the first ROM, line feeds are left out. Control-R and
+;; Control-T from the port end and start terminal mode. With no <Serial::CommandCharacter> they all come as they are.
 ;; In: X = the port, and on the stack Y and X
 ;; Out: A = the character or key, X, Y = as they were pushed
 ;; Entry:
@@ -606,10 +755,23 @@ PASCAL_BAD_STATUS = $40
     ;; Also: SERIN (IICREF84)
     CheckPort:
     pha
+    .if ROM_VERSION = $FF
     jsr Receive
     bcc CheckKeyboard
+    .else
 
-    ; Takes the cursor off the screen.
+    ;; Looks for a character again.
+    CheckAgain:
+    jsr Receive
+    bcs GotCharacter
+    lda Flags,x
+    and #FLAG_NO_KEYBOARD
+    beq CheckKeyboard
+    bra CheckAgain
+    .endif
+
+    ;; Takes the cursor off the screen.
+    GotCharacter:
     tay
     pla
     phy
@@ -618,8 +780,10 @@ PASCAL_BAD_STATUS = $40
     ldy CommandCharacter,x
     beq Take
     ora #NORMAL_BIT
+    .if ROM_VERSION = $FF
     cmp #KEY_LINE_FEED
     beq Read
+    .endif
     cmp #KEY_XON
     beq Read
     cmp #$FF
@@ -696,7 +860,40 @@ SETTINGS_PER_PORT = 4
 LastSetting:
     .byte SETTINGS_PER_PORT - 1, 2 * SETTINGS_PER_PORT - 1
 
+    .if ROM_VERSION = $FF
+
     ; Unused.
     .byte $00, $00
+.else
+
+;; Y for each port's chip, indexed by the port: $A0 for port 1's and $B0 for port 2's.
+;; Also: DEVNO (IICREF84)
+ChipIndex = * - PORT1
+    .byte CHIP_BASE, CHIP_BASE + $10
+.endif
 
 .endscope
+.if ROM_VERSION = 5
+
+;; The Monitor's <Monitor:Delay> on the IIc Plus: has the second ROM bank count, at the speed of the other models.
+;;
+;; At $C2EE. The Monitor's code at `$FCAC` swaps the banks, and the second bank's goes on from there and comes back.
+;; In: A = the delay
+;; Out: A = 0
+;; Keeps: X, Y
+.proc DelayAtNormalSpeed
+    .assert * = $C2EE, "DelayAtNormalSpeed must stay at $C2EE."
+    phx
+    jsr SwitchRomInOnly
+    jsr DelayInSecondBank
+    inc Keyboard,x
+    plx
+    lda #0
+    rts
+.endproc
+.endif
+.if ROM_VERSION != $FF
+
+    ; Unused.
+    .res $C300 - *
+.endif

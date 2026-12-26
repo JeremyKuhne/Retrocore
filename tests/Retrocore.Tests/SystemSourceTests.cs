@@ -96,27 +96,39 @@ public sealed class SystemSourceTests
     }
 
     /// <summary>
-    ///  The first Apple IIc ROM's firmware builds byte-identically to its $C100-$CFFF, pinned by digest so no ROM is
-    ///  needed.
+    ///  The firmware builds byte-identically to $C100-$CFFF of each Apple IIc ROM and the IIc Plus's, of its first bank
+    ///  from the second ROM on, pinned by digest so no ROM is needed.
     /// </summary>
+    /// <param name="romVersion">The ROM's version byte.</param>
+    /// <param name="expectedHash">The SHA-256 of that part of the ROM.</param>
     [TestMethod]
-    public void FirmwareMatchesTheFirstApple2cRom()
+    [DataRow((byte)0xFF, "9B80A9814BE3F2C49C28F47A4097FB12240005BA0D65D063CB9DF8388B56659B")]
+    [DataRow((byte)0x00, "8783A371730F2B1E5A3E290624E4F3F565A698CBF76303A12F48311B148ADEE8")]
+    [DataRow((byte)0x03, "9CD394075801343E92E0A2A2A6FF6BA1508B5993D0108FAD0D4D9FC82CEBD253")]
+    [DataRow((byte)0x04, "4EDD7860C40D89E2EAA16DB7BFCBE141824D8FB8EFBB30E50DD61D6DF82BD6D0")]
+    [DataRow((byte)0x05, "D907D32D3872D182DD96581CA20475C161C4F202BFE61586C1163BFE8E5ED50F")]
+    public void FirmwareMatchesTheApple2cRoms(byte romVersion, string expectedHash)
     {
-        AssemblyResult result = SdkModules.AssembleApple2cFirmware(s_apple2cFirmware, 0xFF);
+        AssemblyResult result = SdkModules.AssembleApple2cFirmware(s_apple2cFirmware, romVersion);
 
         result.Diagnostics.Should().BeEmpty();
-        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span))
-            .Should().Be("9B80A9814BE3F2C49C28F47A4097FB12240005BA0D65D063CB9DF8388B56659B");
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(expectedHash);
     }
 
     /// <summary>
-    ///  With the user's ROM dump, the first Apple IIc ROM's firmware also compares byte for byte, which names the first
+    ///  With the user's ROM dumps, the Apple IIc's firmware also compares byte for byte, which names the first
     ///  difference.
     /// </summary>
+    /// <param name="set">The ROM's folder in the dumps.</param>
     [TestMethod]
-    public void FirmwareMatchesTheFirstApple2cDump()
+    [DataRow("apple2c")]
+    [DataRow("apple2c0")]
+    [DataRow("apple2c3")]
+    [DataRow("apple2c4")]
+    [DataRow("apple2cp")]
+    public void FirmwareMatchesTheApple2cDumps(string set)
     {
-        Apple2Roms roms = Apple2cRoms.LoadOrSkip("apple2c");
+        Apple2Roms roms = Apple2cRoms.LoadOrSkip(set);
         ReadOnlySpan<byte> expected = roms.System.Slice(SdkModules.FirmwareOrigin - SystemRomOrigin, SdkModules.FirmwareSize);
         AssemblyResult result = SdkModules.AssembleApple2cFirmware(s_apple2cFirmware, roms.Version);
         int first = result.Sections[0].Bytes.Span.CommonPrefixLength(expected);
@@ -124,14 +136,14 @@ public sealed class SystemSourceTests
     }
 
     /// <summary>
-    ///  The firmware refuses a ROM whose firmware is not written yet.
+    ///  The firmware refuses a version that no ROM has.
     /// </summary>
     [TestMethod]
-    public void UnwrittenApple2cFirmwareIsRefused()
+    public void UnknownApple2cFirmwareIsRefused()
     {
-        Action assemble = () => SdkModules.AssembleApple2cFirmware(s_apple2cFirmware, 0x03);
+        Action assemble = () => SdkModules.AssembleApple2cFirmware(s_apple2cFirmware, 0x01);
 
-        assemble.Should().Throw<InvalidDataException>().WithMessage("*first IIc ROM's firmware*");
+        assemble.Should().Throw<InvalidDataException>().WithMessage("*no such IIc ROM*");
     }
 
     /// <summary>

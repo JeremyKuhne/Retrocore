@@ -143,13 +143,19 @@ MenuKeyRoutines:
     .if MODEL != MODEL_PLUS3
     CALL SetKeyModes
     .endif
+    ;; Gets one key and does what it says.
+    NextKey:
     CALL GetKey
     PUSH AF
     LD A,[KeyClickLength]
     CALL SoundKey
     POP AF
     CALL DoKey
+    .if MODEL = MODEL_PLUS3
+    JR NextKey
+    .else
     JR MainLoop
+    .endif
 .endproc
 
 ;; Does what a key says.
@@ -181,7 +187,11 @@ MenuKeyRoutines:
     RET
     HasRoom:
     CP Token::SPECTRUM                  ; words aren't typed here
+    .if MODEL = MODEL_PLUS3
+    JR NC,ContinueEditor::NextKey
+    .else
     JR NC,ContinueEditor::MainLoop
+    .endif
     JP TypeKey
 .endproc
 
@@ -463,7 +473,7 @@ CancelText:
 ;; The item 48 BASIC: runs the statement SPECTRUM.
 .proc Start48
     CALL UseBasicStack
-    CallSyntax SyntaxRom::SpectrumStatement
+    CallSyntax SyntaxRom::Start48Basic
     RET
 .endproc
 

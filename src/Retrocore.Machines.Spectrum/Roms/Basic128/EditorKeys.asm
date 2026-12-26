@@ -745,11 +745,12 @@
     CALL UseBasicStack
     .if MODEL = MODEL_PLUS3
     CallSyntax SyntaxRom::RunEditedLine
+    CALL UseEditorStack
     EI
     .else
     CALL RunEditedLine
-    .endif
     CALL UseEditorStack
+    .endif
     POP IX
     LD A,[ErrorNumber]
     INC A

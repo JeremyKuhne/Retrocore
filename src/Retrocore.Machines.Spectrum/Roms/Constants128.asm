@@ -26,6 +26,8 @@ PlusPort = $1FFD
 RAM_ONLY = $01
 ;; The high bit of the ROM's number.
 ROM_HIGH = $04
+;; <ROM_HIGH>'s number.
+ROM_HIGH_BIT = 2
 ;; Turns the disk drives' motors.
 MOTOR_ON = $08
 ;; The printer's strobe: the printer takes a character when it goes back to 1.

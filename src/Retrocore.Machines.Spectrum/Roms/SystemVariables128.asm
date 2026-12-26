@@ -4,8 +4,8 @@
 ;;
 ;; The routines go from one ROM to another, so they have to be in RAM. The editor's ROM copies them there at the start.
 
-;; Exchanges the ROM with 48 BASIC in it and the one that called it: ROM 1 and ROM 0 of the 128 and +2, and ROM 3 and
-;; ROM 0 or 1 of the +3. It returns in the new one.
+;; Exchanges the ROM with 48 BASIC in it and the editor's: ROM 1 and ROM 0 of the 128 and +2, and ROM 3 and ROM 0 of the
+;; +2A and +3. It returns in the new one.
 ;; Keeps: AF, BC, DE, HL
 ;; Also: SWAP (SPECP2, SPECP3)
 SwapRom = $5B00
@@ -35,17 +35,19 @@ SerialDone = $5B4A
 
 .else
 
-;; The second half of <SwapRom>, with interrupts off, and AF and BC on the stack.
+;; Exchanges ROM 3 and ROM 1, as the second half of <SwapRom>, with interrupts off, and AF and BC on the stack. It returns
+;; in the new one, with interrupts on.
+;; Keeps: DE, HL
 ;; Also: STOO (SPECP3)
-SwapRomHere = $5B10
-;; Comes back to ROM 0 or 1 from a routine of ROM 3, to <ReturnAddress>.
+SwapSyntaxRom = $5B10
+;; Comes back to ROM 0 from a routine of ROM 3, to <ReturnAddress>.
 ;; Keeps: AF, BC, DE, HL
 ;; Also: YOUNGER (SPECP3)
 ReturnFromBasicRom = $5B21
-;; Does the same with interrupts off already.
+;; Comes back to ROM 1 from a routine of ROM 3, to <ReturnAddress>.
 ;; Keeps: AF, BC, DE, HL
 ;; Also: REGNUOY (SPECP3)
-ReturnWithoutInterrupts = $5B2A
+ReturnToSyntaxRom = $5B2A
 ;; Puts ROM 1 in place after an error, and goes to its error routine.
 ;; Also: ONERR (SPECP3)
 HandleError = $5B3A
@@ -236,6 +238,8 @@ PRINT_SERIAL = 3
 HAS_DISK = 4
 ;; Bit 5 of <MachineFlags>. There is a drive B.
 HAS_DRIVE_B = 5
+;; Bit 7 of <MachineFlags>. +3DOS is set up.
+DOS_STARTED = 7
 
 ;; While COPY prints the screen: the column.
 ;; Also: XLOC (SPECP3)
@@ -288,9 +292,9 @@ EditorStack = $5BFF
 ; <Renumber>'s other variables.
 
 ;; The characters of a line's number before, and then what the line grows by.
-RenumberGrowth = $5B6C
+RenumberGrowth = $5B8B
 ;; The digits of the line's new number.
-RenumberDigits = $5B6E
+RenumberDigits = $5B8D
 ;; The line that <CountLines> counts to.
 RenumberTarget = $5B91
 ;; Where the line's number is in the statement.

@@ -19,6 +19,8 @@ MODEL = 1
 .include "Basic128/Basic48.asm"
 .include "Basic128/EditorConstants.asm"
 .include "Basic128/EditorVariables.asm"
+.include "Basic128/Reset128.asm"
+.include "Basic128/CallRestarts.asm"
 .include "Basic128/Restarts128.asm"
 .include "Basic128/Startup128.asm"
 .include "Basic128/Commands.asm"

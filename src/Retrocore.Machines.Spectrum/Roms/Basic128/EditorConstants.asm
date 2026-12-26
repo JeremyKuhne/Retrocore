@@ -44,6 +44,12 @@ BASIC_READ_KEY = $10A8
 BASIC_INSERT = $0F81
 ;; Reports `Invalid I/O device`.
 BASIC_INVALID_DEVICE = $15C4
+.if MODEL = MODEL_PLUS3
+;; Prints a character on the printer: channel P. It is <PrinterChannelOutput>.
+BASIC_PRINTER_OUTPUT = $3A05
+;; Reads a character from the RS232 port: channel P. It is <PrinterChannelInput>.
+BASIC_PRINTER_INPUT = $3A00
+.endif
 ;; The words of BASIC, from `RND` on.
 BASIC_WORDS = $0096
 ;; The dots of the characters from the space on.
@@ -63,6 +69,8 @@ ROOM_LEFT = 130
 FIRST_OWN_WORD = $F9
 ;; The first character code that needs page 0 at $C000: the user's graphics.
 FIRST_USER_CHARACTER = $90
+
+.if MODEL != MODEL_PLUS3
 
 ; The RAM disk.
 
@@ -100,6 +108,8 @@ PART_BUFFER_SIZE = 32
 ;; The entry in which <EraseDiskFile> keeps the places that it copies.
 CopyEntry = $5B6A
 
+.endif
+
 ; The RS232 port, in <SoundRegister::PORT>.
 
 ;; Tells the other machine to wait, for 1: the port's CTS line.
@@ -111,12 +121,14 @@ SERIAL_NOT_READY = $40
 ;; The port's input.
 SERIAL_IN = $80
 
+.if MODEL != MODEL_PLUS3
 ;; The rate that FORMAT gives.
 FormatRate = $5B71
 ;; While COPY prints the screen: the column.
 PrintedColumn = $5B71
 ;; While COPY prints the screen: the line.
 PrintedLine = $5B72
+.endif
 ;; The printer's line feed.
 LINE_FEED = 10
 ;; The printer's ESC, for a command.

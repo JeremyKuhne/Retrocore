@@ -129,7 +129,8 @@ internal static class CpcVolumes
             geometry,
             make is null || isFixed ? null : changed => make(target => Write(target, changed)),
             outside: null,
-            IsBad);
+            IsBad,
+            block => SectorsOf(block).Any(IsFixed));
 
         FloppySector? Find(FloppyDisk from, int fromSide, int index)
         {
@@ -139,10 +140,11 @@ internal static class CpcVolumes
                 && sector is { DoubleDensity: true, HasData: true, IdCrcError: false, Data.Length: SectorSize });
         }
 
-        // A protected disk lacks sectors, or has ones that don't read or can't be written.
-        bool IsBad(int block) => Enumerable
-            .Range((start + (block * geometry.BlockSize)) / SectorSize, geometry.BlockSize / SectorSize)
-            .Any(index => sectors[index] is not { CrcError: false } || IsFixed(index));
+        IEnumerable<int> SectorsOf(int block) =>
+            Enumerable.Range((start + (block * geometry.BlockSize)) / SectorSize, geometry.BlockSize / SectorSize);
+
+        // A protected disk lacks sectors, or has ones that don't read.
+        bool IsBad(int block) => SectorsOf(block).Any(index => sectors[index] is not { CrcError: false });
 
         bool IsFixed(int index)
         {

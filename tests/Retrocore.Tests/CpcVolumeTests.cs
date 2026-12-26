@@ -157,7 +157,7 @@ public sealed class CpcVolumeTests
             patch.Should().Throw<InvalidDataException>().WithMessage($"{message} is a copy protection's*");
         }
 
-        // A directory in such a sector is only read.
+        // A directory in such a sector is only read, and its files aren't damaged.
         disk = new();
         foreach ((int track, int side, IReadOnlyList<FloppySector> sectors) in Blank(0xC1, 9).Tracks())
         {
@@ -171,7 +171,9 @@ public sealed class CpcVolumeTests
             }
         }
 
-        Volumes(CpcDskFormat.Encode(disk).Bytes)[0].Should().NotBeAssignableTo<IEditableVolume>();
+        volume = Volumes(CpcDskFormat.Encode(disk).Bytes)[0];
+        volume.Should().NotBeAssignableTo<IEditableVolume>();
+        volume.Problems.Should().BeEmpty();
     }
 
     /// <summary>

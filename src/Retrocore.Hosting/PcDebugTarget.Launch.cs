@@ -43,9 +43,8 @@ internal sealed partial class PcDebugTarget
     ///   The ROMs are MAME's <c>ibm5150</c> set's BIOS and Cassette BASIC, which can be missing, and its <c>cga</c>
     ///   set's character generator, for an MDA too, or its <c>ega</c> set's BIOS, in <c>romDirectory</c>,
     ///   <c>RETROCORE_IBMPC_ROMS</c> or the cache's <c>ibmpc-roms/extract</c> folder, or in the sets' folders of it.
-    ///   Without them, or with <c>roms: sdk</c>, a machine with a CGA or an MDA runs the SDK's build of the same BIOS and
-    ///   characters, from <c>sdkRoms</c>, else beside the host, without Cassette BASIC. The SDK has no source for the
-    ///   <c>ega</c> set's BIOS.
+    ///   Without them, or with <c>roms: sdk</c>, a machine with a CGA or an MDA runs the SDK's build of the same, from
+    ///   <c>sdkRoms</c>, else beside the host. The SDK has no source for the <c>ega</c> set's BIOS.
     ///  </para>
     ///  <para>
     ///   The printer is on the monochrome adapter's port, or on a Printer Adapter in a machine with another display

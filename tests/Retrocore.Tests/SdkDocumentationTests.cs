@@ -539,30 +539,40 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The IBM PC's sources, its BIOS and its adapters' characters, pass the lint as the editor runs it, and the BIOS does
-    ///  as each of its versions.
+    ///  The IBM PC's sources, its BIOS, Cassette BASIC and its adapters' characters, pass the lint as the editor runs it,
+    ///  and the first two do as each of their versions.
     /// </summary>
     [TestMethod]
     public void PcDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Pc");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["PcBios.asm", "CharacterRom.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo([
+            "PcBios.asm",
+            "CassetteBasic.asm",
+            "CharacterRom.asm"
+        ]);
+
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
-        // The editor takes the version that the source has as its usual one, so the others get theirs in its place.
-        const string Usual = "VERSION = 3\n";
-        string bios = Path.Join(folder, "Bios", "PcBios.asm");
-        string text = File.ReadAllText(bios).ReplaceLineEndings("\n");
-        text.Should().Contain(Usual);
-        foreach (int version in new[] { 1, 2 })
-        {
-            string other = text.Replace(Usual, $"VERSION = {version}\n", StringComparison.Ordinal);
-            SourceAnalysis analysis = SourceAnalysis.Assemble(bios, path => path == bios ? other : null);
-            problems.AddRange(Problems(analysis, [analysis], $"BIOS {version}").Order());
-        }
-
+        // The editor takes the version that a source has as its usual one, so the others get theirs in its place.
+        Check(Path.Join(folder, "Bios", "PcBios.asm"), usual: 3);
+        Check(Path.Join(folder, "Basic", "CassetteBasic.asm"), usual: 2);
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+
+        void Check(string path, int usual)
+        {
+            string text = File.ReadAllText(path).ReplaceLineEndings("\n");
+            string line = $"VERSION = {usual}\n";
+            text.Should().Contain(line);
+            for (int version = 1; version <= 3; version++)
+            {
+                if (version == usual) { continue; }
+                string other = text.Replace(line, $"VERSION = {version}\n", StringComparison.Ordinal);
+                SourceAnalysis analysis = SourceAnalysis.Assemble(path, file => file == path ? other : null);
+                problems.AddRange(Problems(analysis, [analysis], $"{Path.GetFileName(path)} {version}").Order());
+            }
+        }
     }
 
     /// <summary>

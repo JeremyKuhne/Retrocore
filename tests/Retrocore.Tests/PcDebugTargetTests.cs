@@ -464,11 +464,14 @@ public sealed class PcDebugTargetTests
     [TestMethod]
     public void TheDesktopLoadsATape()
     {
-        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
-        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
         string path = Path.Join(_folder, "hello.wav");
-        using PcDebugTarget target = PcDebugTarget.Launch(
-            new() { ["romDirectory"] = folder, ["ramKilobytes"] = 64, ["floppyDrives"] = "none" });
+        using PcDebugTarget target = PcDebugTarget.Launch(new()
+        {
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"),
+            ["ramKilobytes"] = 64,
+            ["floppyDrives"] = "none"
+        });
 
         target.Boot(target.ReadySeconds);
         PcCassetteDrive drive = target.Machine.CassetteDrive;

@@ -357,17 +357,22 @@ public class PcMachineTests
     /// <summary>
     ///  IBM's BIOS starts Cassette BASIC, which runs a typed program.
     /// </summary>
-    /// <param name="bios">The BIOS's file.</param>
-    /// <param name="basic">BASIC's four files.</param>
-    /// <param name="version">BASIC's version.</param>
+    /// <param name="bios">The BIOS's version in the SDK's source.</param>
+    /// <param name="basic">BASIC's version there.</param>
+    /// <param name="shown">BASIC's version, as it says it.</param>
     [TestMethod]
-    [DataRow("5700051.u33", new[] { "5700019.u29", "5700027.u30", "5700035.u31", "5700043.u32" }, "Version C1.00")]
-    [DataRow("1501476.u33", new[] { "5000019.u29", "5000021.u30", "5000022.u31", "5000023.u32" }, "Version C1.10")]
-    public void BiosStartsBasic(string bios, string[] basic, string version)
+    [DataRow(1, 1, "Version C1.00")]
+    [DataRow(3, 2, "Version C1.10")]
+    public void BiosStartsBasic(int bios, int basic, string shown)
     {
-        PcMachine machine = Start(Roms(bios, basic));
+        // The sources are byte for byte the ROMs, as PcRomSourceTests checks.
+        PcMachine machine = Start(new(
+            PcSdkModules.AssembleBios(Inputs, bios).Sections[0].Bytes.Span,
+            PcSdkModules.AssembleBasic(Inputs, basic).Sections[0].Bytes.Span,
+            PcSdkModules.AssembleCharacters(Inputs).Sections[0].Bytes.Span));
+
         RunUntil(machine, "Ok");
-        Screen(machine).Should().Contain(line => line.StartsWith(version, StringComparison.Ordinal));
+        Screen(machine).Should().Contain(line => line.StartsWith(shown, StringComparison.Ordinal));
         Type(machine, "10 PRINT \"HELLO, WORLD\";2^10\rRUN\r");
         RunUntil(machine, "HELLO, WORLD 1024");
     }
@@ -644,7 +649,7 @@ public class PcMachineTests
     [TestMethod]
     public void BasicUsesTheCassette()
     {
-        PcMachine machine = Start(Roms(), new PcOptions() { RamKilobytes = 64, DriveCount = 0 });
+        PcMachine machine = Start(SdkRoms(), new PcOptions() { RamKilobytes = 64, DriveCount = 0 });
         machine.Devices.Should().Contain(machine.CassetteDrive);
         RunUntil(machine, "Ok");
         LevelTape tape = new();
@@ -706,20 +711,21 @@ public class PcMachineTests
         ((FloppyDrive)machine.Devices[drive]).Insert(disk, file, "img");
     }
 
-    private static PcRoms SdkRoms() => PcSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"));
+    private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Pc");
 
-    // The dumps, or without them the SDK's build, which is enough for a disk.
+    private static PcRoms SdkRoms() => PcSdkModules.Build(Inputs);
+
+    // The dumps, or without them the SDK's build.
     private static PcRoms DiskRoms() =>
         string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS")) ? SdkRoms() : Roms();
 
-    private static PcRoms Roms() => Roms("1501476.u33", ["5000019.u29", "5000021.u30", "5000022.u31", "5000023.u32"]);
-
-    private static PcRoms Roms(string bios, string[] basic)
+    private static PcRoms Roms()
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
         if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        string[] basic = ["5000019.u29", "5000021.u30", "5000022.u31", "5000023.u32"];
         return new(
-            Read(bios),
+            Read("1501476.u33"),
             basic.SelectMany(Read).ToArray(),
             File.ReadAllBytes(Path.Join(folder, "cga", "5788005.u33")),
             File.ReadAllBytes(Path.Join(folder, "ega", "6277356.u44")));

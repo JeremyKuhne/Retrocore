@@ -160,14 +160,23 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source, whichever of its three versions the machine runs.
+    ///   The BIOS's source and Cassette BASIC's, whichever of their three versions the machine runs.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        byte[] bios = new byte[PcRoms.BiosSize];
-        for (int index = 0; index < bios.Length; index++) { bios[index] = Peek((uint)(BiosAddress + index)); }
-        PcSdkModules.Add(debug, directory, bios);
+        PcSdkModules.Add(
+            debug,
+            directory,
+            Read(BiosAddress, PcRoms.BiosSize),
+            _hasBasic ? Read(BasicAddress, PcRoms.BasicSize) : []);
+
+        byte[] Read(uint address, int size)
+        {
+            byte[] bytes = new byte[size];
+            for (int index = 0; index < size; index++) { bytes[index] = Peek((uint)(address + index)); }
+            return bytes;
+        }
     }
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
@@ -179,7 +188,7 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
             "ROM",
             _hasBasic ? "BIOS 10/27/82 and Cassette BASIC" : "BIOS 10/27/82",
             "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
-                + "build of the same BIOS, without Cassette BASIC."),
+                + "build of the same."),
         new(
             "memory",
             "Memory",

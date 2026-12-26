@@ -47,7 +47,8 @@ in this repository.
 
    Routine and variable names in src/Retrocore.Machines.Kaypro/Roms/Mbasic/ (MBASIC 5.21 for CP/M) and
    src/Retrocore.Machines.Msx/Roms/Basic/ (MSX BASIC 1.0) follow Microsoft's GW-BASIC source where GW-BASIC or
-   Level2.asm gives them.
+   Level2.asm gives them, as the historical names in src/Retrocore.Machines.Pc/Roms/Basic/ (the IBM PC's Cassette
+   BASIC) do. GW-BASIC's source also helped to understand that program's code.
 
    MIT License
 

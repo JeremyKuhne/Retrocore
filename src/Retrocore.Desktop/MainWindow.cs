@@ -1558,7 +1558,7 @@ internal sealed class MainWindow : Window
             machine is "ibmpc" or "tandy1000" ? "Ctrl+F12" : "Ctrl+F12 or Ctrl+Break",
             host.Reset);
 
-        _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model), keys);
+        _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model, host.HoldsKeys), keys);
     }
 
     // The joystick on the keys: off, the port most games read, then the other.

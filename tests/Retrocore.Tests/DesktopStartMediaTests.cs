@@ -576,6 +576,7 @@ public sealed partial class DesktopStartMediaTests
             if (family == "msx" && romFolder is not null)
             {
                 MsxDebugTargetTests.WriteDiskRom(romFolder);
+                MsxDebugTargetTests.WriteCx5mRoms(romFolder);
                 MsxDebugTargetTests.WriteNmsRoms(romFolder);
                 MsxDebugTargetTests.WriteWxRoms(romFolder);
                 MsxDebugTargetTests.WriteStRoms(romFolder);

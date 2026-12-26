@@ -329,6 +329,22 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_msxVideo = new("video", "Video",
         [new("NTSC", "ntsc", "The TMS9918A at 60 Hz"), new("PAL", "pal", "The TMS9929A at 50 Hz")], "ntsc");
 
+    // The CX5M's video standard, FM unit and sound.
+    private static readonly MachineChoice s_cx5mVideo = new("video", "Video",
+        [new("PAL", "pal", "The CX5M, a TMS9929A at 50 Hz"), new("NTSC", "ntsc", "The CX5MU, a TMS9918A at 60 Hz")], "pal");
+
+    private static readonly MachineChoice s_cx5mFmUnit = new("fmUnit", "FM unit",
+    [
+        new("Fitted", Value: true, "The FM synthesizer, which CALL MUSIC starts, with a music keyboard and MIDI"),
+        new("None", Value: false, "As the YIS503F was sold")
+    ], Default: true);
+
+    private static readonly MachineChoice s_cx5mSound = new("sound", "Sound",
+    [
+        new("On", "speaker", "The YM2149's three tones and noise, the YM2151's FM music and the key click"),
+        new("Off", "off")
+    ], "speaker");
+
     private static readonly MachineChoice s_msxDisk = new("diskController", "Disk drives",
     [
         new("None", Value: false, "Tapes and cartridges"),
@@ -1212,6 +1228,9 @@ internal static class MachineCatalog
         new("msx", "Spectravideo SVI-728 (MSX)",
             "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
             Options(("machine", "msx")), [s_msxVideo, s_msxDisk, .. s_printing, s_msxSound]),
+        new("cx5m", "Yamaha CX5M (MSX)",
+            "Z80 at 3.58 MHz, MSX BASIC 1.0, 32 KB, a 256x192 screen and an FM synthesizer with a music keyboard and MIDI",
+            Options(("machine", "msx"), ("model", "cx5m")), [s_cx5mVideo, s_cx5mFmUnit, s_msxDisk, .. s_printing, s_cx5mSound]),
         new("nms8250", "Philips NMS 8250 (MSX2)",
             "Z80 at 3.58 MHz, MSX BASIC 2.1, 128 KB, the V9938's 512x212 and 256-color screens and two disk drives",
             Options(("machine", "msx"), ("model", "nms8250")), [.. s_printing, s_msxSound]),
@@ -1372,6 +1391,7 @@ internal static class MachineCatalog
         ["ti99-4qi"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["ti99-4"] = new(["dsk", "dmk", "hfe", "a2r", "scp", "raw"], ["wav"], ["rpk", "bin"], [], "cassette1"),
         ["msx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
+        ["cx5m"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["nms8250"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["fsa1wx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["fsa1st"] = new(s_msxDisks, [], ["rom", "bin"], []),

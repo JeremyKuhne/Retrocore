@@ -45,6 +45,12 @@ namespace Retrocore.Desktop;
 ///   panel's <c>altoKeys</c> have them: Home and the left, up, right and down arrows, from the left. In Maze War they turn
 ///   around, turn left, go forward, turn right and back up.
 ///  </para>
+///  <para>
+///   The MSX's keyboard is typed too. The CX5M's music keyboard is played by the host's while
+///   <see cref="PlaysMusic"/> is on: Z to the slash are the white keys from the C below middle C, and Q to the right
+///   bracket those from middle C, with the black ones in the rows above them, as the display panel's <c>musicKeys</c>
+///   have them.
+///  </para>
 /// </remarks>
 /// <param name="send">Presses or lets go of a key, by the code <see cref="MachineHost.HoldKey"/> takes.</param>
 internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
@@ -455,21 +461,103 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.ArrowDown] = 4
     };
 
+    // The keys of the CX5M's music keyboard, 24 of which is middle C.
+    private static readonly Dictionary<PhysicalKey, byte> s_music = new()
+    {
+        [PhysicalKey.Z] = 12,
+        [PhysicalKey.S] = 13,
+        [PhysicalKey.X] = 14,
+        [PhysicalKey.D] = 15,
+        [PhysicalKey.C] = 16,
+        [PhysicalKey.V] = 17,
+        [PhysicalKey.G] = 18,
+        [PhysicalKey.B] = 19,
+        [PhysicalKey.H] = 20,
+        [PhysicalKey.N] = 21,
+        [PhysicalKey.J] = 22,
+        [PhysicalKey.M] = 23,
+        [PhysicalKey.Comma] = 24,
+        [PhysicalKey.L] = 25,
+        [PhysicalKey.Period] = 26,
+        [PhysicalKey.Semicolon] = 27,
+        [PhysicalKey.Slash] = 28,
+        [PhysicalKey.Q] = 24,
+        [PhysicalKey.Digit2] = 25,
+        [PhysicalKey.W] = 26,
+        [PhysicalKey.Digit3] = 27,
+        [PhysicalKey.E] = 28,
+        [PhysicalKey.R] = 29,
+        [PhysicalKey.Digit5] = 30,
+        [PhysicalKey.T] = 31,
+        [PhysicalKey.Digit6] = 32,
+        [PhysicalKey.Y] = 33,
+        [PhysicalKey.Digit7] = 34,
+        [PhysicalKey.U] = 35,
+        [PhysicalKey.I] = 36,
+        [PhysicalKey.Digit9] = 37,
+        [PhysicalKey.O] = 38,
+        [PhysicalKey.Digit0] = 39,
+        [PhysicalKey.P] = 40,
+        [PhysicalKey.BracketLeft] = 41,
+        [PhysicalKey.Equal] = 42,
+        [PhysicalKey.BracketRight] = 43
+    };
+
     private readonly Dictionary<PhysicalKey, byte> _down = [];
     private readonly HashSet<byte> _latched = [];
     private bool _capsLockDown;
+
+    // F12 while it is down, whose repeats don't turn the music keys on and off.
+    private bool _musicKeyDown;
+
+    /// <summary>
+    ///  Gets whether the host's keys play the CX5M's music keyboard, rather than type.
+    /// </summary>
+    internal bool PlaysMusic { get; private set; }
+
+    /// <summary>
+    ///  Turns playing the CX5M's music keyboard on or off, letting go of what is held.
+    /// </summary>
+    private void ToggleMusic()
+    {
+        ReleaseAll();
+        PlaysMusic = !PlaysMusic;
+    }
+
+    /// <summary>
+    ///  Presses a key of the host's keyboard on a CX5M, whose music keyboard the keys play between one F12 and the next.
+    /// </summary>
+    /// <param name="key">The host's key.</param>
+    /// <param name="modifiers">
+    ///  The modifiers down with it. With Ctrl or Alt a key is the computer's, such as Ctrl+C, CTRL+STOP.
+    /// </param>
+    /// <returns>Whether the key was for the music keyboard, rather than typed.</returns>
+    internal bool PressMusic(PhysicalKey key, KeyModifiers modifiers)
+    {
+        if (key == PhysicalKey.F12 && modifiers == KeyModifiers.None)
+        {
+            if (!_musicKeyDown) { ToggleMusic(); }
+            _musicKeyDown = true;
+            return true;
+        }
+
+        // A note's repeats stay its own when Ctrl or Alt joins it.
+        return _down.ContainsKey(key)
+            || ((modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == KeyModifiers.None && Press(key, "msx"));
+    }
 
     /// <summary>
     ///  Holds a key the host's keyboard has pressed; its repeats hold nothing more.
     /// </summary>
     /// <param name="key">The host's key.</param>
     /// <param name="machine">
-    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>ibmpc</c>, <c>tandy1000</c>, <c>alto</c> or a Macintosh's such as <c>mac128k</c>.
+    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>ibmpc</c>, <c>tandy1000</c>, <c>alto</c>,
+    ///  <c>msx</c> or a Macintosh's such as <c>mac128k</c>.
     /// </param>
     /// <returns>Whether the machine has the key.</returns>
     internal bool Press(PhysicalKey key, string machine)
     {
-        if (key == PhysicalKey.CapsLock && machine is not ("atarist" or "ibmpc" or "tandy1000" or "alto"))
+        if (key == PhysicalKey.CapsLock && machine is not ("atarist" or "ibmpc" or "tandy1000" or "alto" or "msx"))
         {
             if (_capsLockDown) { return true; }
             _capsLockDown = true;
@@ -477,6 +565,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
             return true;
         }
 
+        if (machine == "msx" && !PlaysMusic) { return false; }
         if (_down.ContainsKey(key)) { return true; }
         if (Code(key, machine) is not { } code) { return false; }
         bool was = IsDown(code);
@@ -488,6 +577,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     private static byte? Code(PhysicalKey key, string machine)
     {
         if (machine == "alto") { return s_altoKeyset.TryGetValue(key, out byte keyset) ? keyset : null; }
+        if (machine == "msx") { return s_music.TryGetValue(key, out byte note) ? note : null; }
         if (machine == "atarist") { return s_atariSt.TryGetValue(key, out StKey st) ? (byte)st : null; }
         if (machine == "ibmpc") { return s_ibmPc.TryGetValue(key, out PcKey pc) ? (byte)pc : null; }
         if (machine == "tandy1000")
@@ -515,6 +605,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// <returns>Whether the key was held.</returns>
     internal bool Release(PhysicalKey key)
     {
+        if (key == PhysicalKey.F12) { _musicKeyDown = false; }
         if (key == PhysicalKey.CapsLock && !_down.ContainsKey(key))
         {
             bool was = _capsLockDown;
@@ -548,6 +639,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// </summary>
     internal void ReleaseAll()
     {
+        _musicKeyDown = false;
         _capsLockDown = false;
         foreach (PhysicalKey key in _down.Keys.ToArray()) { Release(key); }
     }
@@ -557,6 +649,8 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// </summary>
     internal void Clear()
     {
+        PlaysMusic = false;
+        _musicKeyDown = false;
         _down.Clear();
         _capsLockDown = false;
         _latched.Clear();

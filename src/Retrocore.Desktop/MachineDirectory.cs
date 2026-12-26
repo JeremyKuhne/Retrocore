@@ -89,6 +89,7 @@ internal static class MachineDirectory
             One("adam", "Coleco Adam", "Z80, 64 or 128 KB", "colecovision adam"),
             Several("TI-99/4A", "TMS 9900, 256 bytes", "texas instruments", ("TI-99/4A", "ti99-4a", ""), ("TI-99/4QI", "ti99-4qi", ""), ("TI-99/4", "ti99-4", "")),
             One("msx", "Spectravideo SVI-728", "MSX, Z80, 64 KB", "msx\nmsx1\nsvi 728"),
+            One("cx5m", "Yamaha CX5M", "MSX, Z80, 32 KB, FM synthesizer", "msx\nmsx1\nyis503f\ncx5mu\nmusic computer\nfm\nmidi"),
             One("nms8250", "Philips NMS 8250", "MSX2, Z80, 128 KB", "msx2\nmsx 2\nnms8250"),
             One("fsa1wx", "Panasonic FS-A1WX", "MSX2+, Z80, 64 KB", "msx2+\nmsx 2+\nfs a1wx\nmatsushita\nnational"),
             One("fsa1st", "Panasonic FS-A1ST", "MSX turbo R, R800 and Z80, 256 KB", "msx turbo r\nturbor\nfs a1st\nr800\nmatsushita\nnational"),

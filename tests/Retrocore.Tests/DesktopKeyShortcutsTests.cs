@@ -108,6 +108,7 @@ public sealed class DesktopKeyShortcutsTests
     [DataRow("msx", "NMS 8250", "F12", null)]
     [DataRow("msx", "FS-A1WX", "F12", "Kana, by the keys they are on")]
     [DataRow("msx", "FS-A1WX", "Shift+Pause", null)]
+    [DataRow("msx", "CX5M", "F12", "Play the music keyboard with the keys, and again to type")]
     [DataRow("msx", "FS-A1ST", "F12", "Kana, by the keys they are on")]
     [DataRow("msx", "FS-A1ST", "Shift+Pause", "PAUSE, and again to go on")]
     public void ModelsListTheirOwnKeys(string machine, string? model, string keys, string? does) =>

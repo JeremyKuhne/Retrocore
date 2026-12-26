@@ -166,8 +166,8 @@ internal static class DebugMachines
     internal const string Ti99 = "ti99-4a";
 
     /// <summary>
-    ///  An MSX; the launch's <c>model</c> says which, the Spectravideo SVI-728, whose <c>video</c> chooses NTSC or PAL,
-    ///  the Philips NMS 8250 or the Panasonic FS-A1WX or FS-A1ST.
+    ///  An MSX; the launch's <c>model</c> says which, the Spectravideo SVI-728 or the Yamaha CX5M, whose
+    ///  <c>video</c> chooses NTSC or PAL, the Philips NMS 8250 or the Panasonic FS-A1WX or FS-A1ST.
     /// </summary>
     internal const string Msx = "msx";
 

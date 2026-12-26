@@ -156,7 +156,8 @@ The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `
 `msx-roms/extract`, or, when no folder is named and the cache has none, on the SDK's build of the same ROM. `video` `pal` gives it the TMS9929A at 50 Hz. It
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
 a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
-empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)). With `model` `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
+empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)). With `model` `cx5m` it is Yamaha's CX5M music
+computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out, which needs MAME's `yis503f` or `cx5mu` set and `msx_cart_sfg05`; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
 `nms8250` set from the same places; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
 first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.
 With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive built in, which needs MAME's `fsa1wx` set and
@@ -250,8 +251,8 @@ A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE 
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
-(MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the IBM PC and PC AT, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums, the IBM PC and PC AT and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
+and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the IBM PC and PC AT, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
+CX5M, the NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums, the IBM PC and PC AT and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:

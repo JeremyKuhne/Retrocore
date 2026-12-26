@@ -82,6 +82,7 @@ test("each machine whose keys are held has its own request", () => {
     assert.deepEqual(heldKeyRequest("tandy1000", { key: "59", pressed: true }), { command: "tandy1000/key", args: { code: 59, pressed: true } });
     assert.deepEqual(heldKeyRequest("atarist", { key: "98", pressed: true }), { command: "atarist/key", args: { code: 98, pressed: true } });
     assert.deepEqual(heldKeyRequest("alto", { key: "2", pressed: true }), { command: "alto/keyset", args: { code: 2, pressed: true } });
+    assert.deepEqual(heldKeyRequest("msx", { key: "24", pressed: true }), { command: "msx/music", args: { code: 24, pressed: true } });
     assert.deepEqual(heldKeyRequest("alto"), { command: "alto/keyset", args: { releaseAll: true } });
     assert.deepEqual(heldKeyRequest("macse"), { command: "mac/key", args: { releaseAll: true } });
     assert.equal(heldKeyRequest("c64"), undefined);

@@ -102,7 +102,8 @@ by an instruction.
     2. The machine. Done: `MsxMachine.CreateCx5m`, with the FM unit (`MsxFmUnit`), the YM2148 for its music keyboard and
        MIDI, and `CALL MUSIC`'s screen as MAME draws it. The YM2164 of some units and the right channel's filter aren't
        modeled.
-    3. VS Code, the Desktop and the guide.
+    3. VS Code, the Desktop and the guide. Done: `"model": "cx5m"`, with BASIC's debugging, projects, and the PC's keys
+       and MIDI bytes to play it; `docs/Msx.md`.
 
 ## Documents
 

@@ -691,10 +691,11 @@ internal sealed class MachineHost : DisposableBase
 
     /// <summary>
     ///  Presses or lets go of a key of the Apple IIgs's, the Macintosh's, the Atari ST's, the IBM PC's or the Tandy 1000's
-    ///  keyboard, or of the Alto's keyset; nothing on another machine.
+    ///  keyboard, of the Alto's keyset or of the CX5M's music keyboard; nothing on another machine.
     /// </summary>
     /// <param name="code">
-    ///  The key's Apple Desktop Bus code, the ST's, the PC's or the Tandy's scan code, or the keyset key's place, 0 for the left-most.
+    ///  The key's Apple Desktop Bus code, the ST's, the PC's or the Tandy's scan code, or the keyset or music
+    ///  key's place, 0 for the left-most.
     /// </param>
     /// <param name="down">Whether it is down.</param>
     internal void HoldKey(byte code, bool down)
@@ -1990,8 +1991,11 @@ internal sealed class MachineHost : DisposableBase
     // The Alto's keyset, whose keys are held; its keyboard's are typed.
     private const string AltoKeysetRequest = "alto/keyset";
 
+    // The CX5M's music keyboard, whose keys are held; its computer's are typed.
+    private const string MsxMusicRequest = "msx/music";
+
     private static readonly string[] s_keyRequests =
-        [IigsKeyRequest, MacKeyRequest, StKeyRequest, IbmPcKeyRequest, Tandy1000KeyRequest, AltoKeysetRequest];
+        [IigsKeyRequest, MacKeyRequest, StKeyRequest, IbmPcKeyRequest, Tandy1000KeyRequest, AltoKeysetRequest, MsxMusicRequest];
 
     // The machine's request that holds a key down, or null for one without any.
     private string? KeyRequest() => s_keyRequests.FirstOrDefault(_target.Devices.Requests.ContainsKey);

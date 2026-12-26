@@ -51,6 +51,7 @@ internal static partial class ExpansionCatalog
         new("altair", "printer", "88-C700", Name: null, "printer"),
         new("ti99-4a", "printer", "RS232 card", Name: null, "printer"),
         new("msx", "diskController", "Expansion bus", "Disk drives", "disks"),
+        new("msx", "fmUnit", "Side slot", "FM unit", "fmUnit"),
         new("msx", "printer", ParallelPort, Name: null, "printer"),
         new("spectrum", "printer", PrinterPort, Name: null, "printer"),
         new("ibmpc", "printer", ParallelPort, Name: null, "printer"),
@@ -135,7 +136,13 @@ internal static partial class ExpansionCatalog
         from choice in choices
         from option in s_options
         where option.Machine == machine && option.Option == choice.Option
-        select (option, choice);
+        select (InItsPlace(option, choices), choice);
+
+    // The CX5M has no expansion bus: its disk interface takes the second cartridge slot.
+    private static ExpansionOption InItsPlace(ExpansionOption option, IReadOnlyList<MachineChoice> choices) =>
+        option is { Machine: "msx", Option: "diskController" } && choices.Any(choice => choice.Option == "fmUnit")
+            ? option with { Connector = "Rear cartridge slot" }
+            : option;
 
     /// <summary>
     ///  Gets whether a setting's value adds nothing.

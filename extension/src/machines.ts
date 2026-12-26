@@ -1045,6 +1045,36 @@ const msxDisk: MachineChoice = {
     default: false
 };
 
+const cx5mVideo: MachineChoice = {
+    option: "video",
+    label: "Video",
+    values: [
+        { label: "PAL", detail: "The CX5M, a TMS9929A at 50 Hz", value: "pal" },
+        { label: "NTSC", detail: "The CX5MU, a TMS9918A at 60 Hz", value: "ntsc" }
+    ],
+    default: "pal"
+};
+
+const cx5mFmUnit: MachineChoice = {
+    option: "fmUnit",
+    label: "FM unit",
+    values: [
+        { label: "Fitted", detail: "The FM synthesizer, which CALL MUSIC starts, with a music keyboard and MIDI", value: true },
+        { label: "None", detail: "As the YIS503F was sold", value: false }
+    ],
+    default: true
+};
+
+const cx5mSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The YM2149's three tones and noise, the YM2151's FM music and the key click", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 const msxSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -2846,6 +2876,19 @@ export const machines: readonly Machine[] = [
         basicDialects: ["msx"],
         dos: false,
         choices: [ti99Video, msxDisk, ...printing, msxSound]
+    },
+    // Yamaha's music computer: MAME's yis503f set and msx_cart_sfg05's sfg05a.rom, which the SDK can't build.
+    {
+        id: "cx5m",
+        label: "Yamaha CX5M (MSX)",
+        detail: "Z80 at 3.58 MHz, MSX BASIC 1.0, 32 KB, a 256x192 screen and an FM synthesizer with a music keyboard and MIDI",
+        configuration: { machine: "msx", model: "cx5m" },
+        diskFormats: ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["cas", "wav"],
+        cartridgeFormats: ["rom", "bin"],
+        basicDialects: ["msx"],
+        dos: false,
+        choices: [cx5mVideo, cx5mFmUnit, msxDisk, ...printing, cx5mSound]
     },
     // The first MSX2: MAME's nms8250 set, which the SDK can't build.
     {

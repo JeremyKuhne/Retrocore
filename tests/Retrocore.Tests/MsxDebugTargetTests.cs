@@ -73,7 +73,7 @@ public sealed class MsxDebugTargetTests
             Action video = () => Launch(folder, ("video", "secam"));
             video.Should().Throw<ArgumentException>().WithMessage("video is ntsc or pal, not secam.");
             Action model = () => Launch(folder, ("model", "hb10"));
-            model.Should().Throw<ArgumentException>().WithMessage("model must be svi728, nms8250, fsa1wx or fsa1st, not hb10.");
+            model.Should().Throw<ArgumentException>().WithMessage("model must be svi728, cx5m, nms8250, fsa1wx or fsa1st, not hb10.");
             using (MsxDebugTarget sdk = Launch(folder, ("roms", "sdk")))
             {
                 sdk.Hardware()[1].Value.Should().Contain("SDK");
@@ -274,6 +274,106 @@ public sealed class MsxDebugTargetTests
             Refused("*a1wxdisk.rom of MAME's fsa1wx set*", model);
             using MsxDebugTarget driveless = Launch(folder, model, ("diskController", false), ("video", "ntsc"));
             driveless.Machine.Bus.DiskInterface.Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        void Refused(string message, params (string, JsonNode)[] options)
+        {
+            Action launch = () => Launch(folder, options);
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
+    }
+
+    /// <summary>
+    ///  <c>model</c> <c>cx5m</c> launches Yamaha's MSX from its set and the FM unit's, or the CX5MU from its own, with
+    ///  the music keyboard played by its request. The unit can be left out, and drives take the second cartridge slot.
+    /// </summary>
+    [TestMethod]
+    public void TheCx5mLaunchesFromItsSets()
+    {
+        string folder = RomFolder();
+        try
+        {
+            (string, JsonNode) model = ("model", "cx5m");
+            Action missing = () => Launch(folder, model);
+            missing.Should().Throw<MissingRomsException>().WithMessage("*romDirectory needs MAME's yis503f set*");
+            Action sdk = () => Launch(folder, model, ("roms", "sdk"));
+            sdk.Should().Throw<MissingRomsException>().WithMessage("The CX5M needs its ROM*yis503f.rom*");
+            WriteCx5mRoms(folder);
+            using (MsxDebugTarget target = Launch(folder, model))
+            {
+                target.Hardware().Select(row => row.Id).Should().Equal(
+                    "model",
+                    "rom",
+                    "memory",
+                    "cartridge",
+                    "cartridgeRam",
+                    "cartridge2",
+                    "cartridge2Ram",
+                    "disks",
+                    "cassette",
+                    "printer",
+                    "video",
+                    "sound",
+                    "fmUnit",
+                    "joysticks");
+
+                target.Hardware()[0].Name.Should().Be("CX5M");
+                Hardware(target, "memory").Should().Be("32 KB of RAM, 16 KB of video RAM");
+                Hardware(target, "video").Should().Be("TMS9929A");
+                Hardware(target, "sound").Should().Be("YM2149 and YM2151");
+                Hardware(target, "fmUnit").Should().Be("YM2151, music keyboard and MIDI");
+                target.Hardware().Single(row => row.Id == "fmUnit").Devices.Should().Equal("midi");
+                target.ScreenState()["musicKeyboard"]?.GetValue<bool>().Should().BeTrue();
+                target.Load(0xC000, [0x55]);
+                target.Machine.Bus.Ram[0x4000].Should().Be(0x55);
+
+                MsxMusicKeyboard keys = target.Machine.Bus.FmUnit?.Keyboard ?? throw new AssertFailedException("No unit.");
+                Func<JsonObject, JsonObject> music = target.Requests["msx/music"];
+                music(new() { ["code"] = 48, ["pressed"] = true });
+                music(new() { ["code"] = 24, ["pressed"] = true });
+                music(new() { ["code"] = 24, ["pressed"] = false });
+                keys.IsDown(48).Should().BeTrue();
+                keys.IsDown(24).Should().BeFalse();
+                music(new() { ["releaseAll"] = true });
+                keys.IsDown(48).Should().BeFalse();
+                Action high = () => music(new() { ["code"] = 49, ["pressed"] = true });
+                high.Should().Throw<ArgumentException>().WithMessage("code must be 0 (the lowest key) to 48.");
+            }
+
+            using (MsxDebugTarget american = Launch(folder, model, ("video", "ntsc"), ("fmUnit", false)))
+            {
+                american.Hardware()[0].Name.Should().Be("CX5MU");
+                american.Machine.Bus.Bios[2].Should().Be(1, "it has a ROM of its own");
+                Hardware(american, "video").Should().Be("TMS9918A");
+                Hardware(american, "sound").Should().Be("YM2149");
+                Hardware(american, "fmUnit").Should().Be("none");
+                american.Requests.Should().NotContainKey("msx/music");
+                american.ScreenState()["musicKeyboard"]?.GetValue<bool>().Should().BeFalse();
+            }
+
+            Refused("The MSX's disk drives need*", model, ("diskController", true));
+            WriteDiskRom(folder);
+            using (MsxDebugTarget drives = Launch(folder, model, ("diskController", true)))
+            {
+                Hardware(drives, "disks").Should().Be("A: empty, B: empty");
+                drives.Hardware().Select(row => row.Id).Should().NotContain("cartridge2");
+                drives.PressesReturnForPrompt.Should().BeTrue();
+            }
+
+            Refused("The CX5M's disk interface is in its*", model, ("diskController", true), ("cartridge2Board", "ascii8"));
+            Refused("fmUnit is the FM synthesizer of model cx5m.", ("fmUnit", true));
+            Refused("batteryRam keeps*", model, ("batteryRam", "a.ram"));
+            Refused("programSwitch is*", model, ("programSwitch", true));
+            File.Delete(Path.Join(folder, "msx_cart_sfg05", "sfg05a.rom"));
+            Refused("The CX5M's FM unit needs its ROM, sfg05a.rom*fmUnit false leaves the unit out.", model);
+            JsonObject args = new() { ["romDirectory"] = folder, ["model"] = "cx5m" };
+            MsxDebugTarget.MissingRoms(args).Should().Contain("sfg05a.rom");
+            args["fmUnit"] = false;
+            MsxDebugTarget.MissingRoms(args).Should().BeNull();
         }
         finally
         {
@@ -994,7 +1094,7 @@ public sealed class MsxDebugTargetTests
             foreach ((string, JsonNode) option in (ReadOnlySpan<(string, JsonNode)>)[("cartridge2", first), ("cartridge2Board", "ascii8"), ("cartridge2Ram", firstRam)])
             {
                 Action single = () => Launch(folder, option);
-                single.Should().Throw<ArgumentException>().WithMessage("The SVI-728 has one cartridge slot*nms8250, fsa1wx and fsa1st.");
+                single.Should().Throw<ArgumentException>().WithMessage("The SVI-728 has one cartridge slot*cx5m, nms8250, fsa1wx and fsa1st.");
             }
         }
         finally
@@ -1064,6 +1164,25 @@ public sealed class MsxDebugTargetTests
     {
         string set = Directory.CreateDirectory(Path.Join(folder, "fscf351")).FullName;
         File.WriteAllBytes(Path.Join(set, "fs_cf351.rom"), new byte[MsxDiskInterface.RomSize]);
+    }
+
+    /// <summary>
+    ///  Puts stand-ins for the CX5M's, the CX5MU's and the FM unit's ROMs where MAME's are looked for: BIOSes that only
+    ///  loop, of which the CX5MU's has a 1 after that.
+    /// </summary>
+    /// <param name="folder">The folder, which can have the others' too.</param>
+    internal static void WriteCx5mRoms(string folder)
+    {
+        byte[] bios = new byte[MsxRoms.BiosSize];
+        bios[0] = 0x18;
+        bios[1] = 0xFE;
+        Write("yis503f", "yis503f.rom", bios);
+        bios[2] = 1;
+        Write("cx5mu", "ym2301-23907.tmm23256p-2011", bios);
+        Write("msx_cart_sfg05", "sfg05a.rom", new byte[MsxFmUnit.LargeRomSize]);
+
+        void Write(string set, string name, byte[] rom) =>
+            File.WriteAllBytes(Path.Join(Directory.CreateDirectory(Path.Join(folder, set)).FullName, name), rom);
     }
 
     /// <summary>

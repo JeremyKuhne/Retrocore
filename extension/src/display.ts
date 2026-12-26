@@ -243,6 +243,7 @@ ${frontPanelStyle}</style></head>
 <button data-code="142" title="SHIFT and the kana key: letters spell kana, until it is pressed again">Romaji</button>
 <button data-code="143" title="Execute, of the built-in programs (Page Down)">Execute</button>
 <button data-code="144" title="Cancel, of the built-in programs (Page Up)">Cancel</button></span>
+<button id="msx-piano" aria-pressed="false" title="Play the music keyboard with the keys, until it is pressed again: Z to / are the white keys from the C below middle C, and Q to ] from middle C, with the black ones in the rows above" hidden>Piano</button>
 <button id="msx-pause" data-code="145" title="The PAUSE key, which stops the machine until it is pressed again" hidden>Pause</button>
 <button data-code="129" title="F1">F1</button><button data-code="130" title="F2">F2</button>
 <button data-code="131" title="F3">F3</button><button data-code="132" title="F4">F4</button>
@@ -642,7 +643,7 @@ window.addEventListener('message',event=>{
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
     const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
-        ||typeof lastFrame?.sound!==typeof event.data?.sound
+        ||typeof lastFrame?.sound!==typeof event.data?.sound||lastFrame?.musicKeyboard!==event.data?.musicKeyboard
         ||(event.data?.machine==='spectrum'&&lastFrame?.joysticks!==event.data.joysticks)
         ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data))
         ||(event.data?.machine==='imsai'&&lastFrame?.video?.width!==event.data.video?.width);
@@ -848,15 +849,26 @@ for(const code of Object.keys(tandyKeys))if(/^(Key|Digit|Numpad[0-9])/.test(code
 // The Alto's keyset, five keys under the left hand, by place from the left, on keys that type nothing on the Alto: Home and
 // the arrows, which in Maze War turn around, turn left, go forward, turn right and back up. The keyboard's own are typed.
 const altoKeys={Home:'0',ArrowLeft:'1',ArrowUp:'2',ArrowRight:'3',ArrowDown:'4'};
+// The CX5M's music keyboard, played while its Piano button is on: Z to the slash are the white keys from the C below middle
+// C, 24, and Q to the right bracket those from middle C, with the black ones in the rows above them.
+const musicKeys={};
+['KeyZ','KeyS','KeyX','KeyD','KeyC','KeyV','KeyG','KeyB','KeyH','KeyN','KeyJ','KeyM','Comma','KeyL','Period','Semicolon','Slash']
+    .forEach((code,i)=>{musicKeys[code]=String(12+i);});
+['KeyQ','Digit2','KeyW','Digit3','KeyE','KeyR','Digit5','KeyT','Digit6','KeyY','Digit7','KeyU','KeyI','Digit9','KeyO','Digit0','KeyP',
+    'BracketLeft','Equal','BracketRight'].forEach((code,i)=>{musicKeys[code]=String(24+i);});
 // The machines with keys that are held while they are down, rather than typed.
 const heldKeys={'trs80-model2':model2Keys,'apple2gs':iigsKeys,'mac128k':macKeys,'mac512k':macKeys,'macplus':macPlusKeys,
-    'macse':macSEKeys,'atarist':stKeys,'ibmpc':pcKeys,'tandy1000':tandyKeys,'alto':altoKeys};
+    'macse':macSEKeys,'atarist':stKeys,'ibmpc':pcKeys,'tandy1000':tandyKeys,'alto':altoKeys,'msx':musicKeys};
 // The machines whose Caps Lock is a switch at that code.
 const locksCaps=()=>machine()==='apple2gs'||isMac(machine());
 // The names of the keys held down now, by key code, and of those the buttons latch.
 const held=new Map();
 const latched=new Set();
-const heldKey=event=>machine() in heldKeys&&ctrl.getAttribute('aria-pressed')!=='true'&&event.code in heldKeys[machine()];
+const piano=document.getElementById('msx-piano');
+const playsMusic=()=>piano.getAttribute('aria-pressed')==='true';
+// With Ctrl or Alt an MSX's key is the computer's, but not the repeats of a note that was down before them.
+const heldKey=event=>machine() in heldKeys&&event.code in heldKeys[machine()]&&((machine()==='msx'&&held.has(event.code))
+    ||((machine()!=='msx'||(playsMusic()&&!event.ctrlKey&&!event.altKey))&&ctrl.getAttribute('aria-pressed')!=='true'));
 function hold(name,pressed){api.postMessage({matrix:{key:name,pressed}});}
 const isHeld=name=>latched.has(name)||[...held.values()].includes(name);
 function pressHeld(code){
@@ -890,6 +902,7 @@ function letGoHeld(){
     for(const name of new Set([...held.values(),...latched,...(iigsCaps?[iigsCapsLock]:[])]))hold(name,false);
     forgetHeld();
 }
+piano.addEventListener('click',()=>{releaseAllHeld();piano.setAttribute('aria-pressed',String(!playsMusic()));screen.focus();});
 // Each machine's codes for its special keys: the Model I and Color Computer have arrows, CLEAR (Home) and BREAK
 // (Escape).
 const keys={
@@ -1086,6 +1099,9 @@ function showKeys(){
     // Only the Panasonics' keyboards are Japanese.
     document.getElementById('msx-japanese').hidden=lastFrame?.model!=='FS-A1WX'&&lastFrame?.model!=='FS-A1ST';
     document.getElementById('msx-pause').hidden=lastFrame?.model!=='FS-A1ST';
+    // Only the CX5M has a music keyboard, on its FM unit.
+    piano.hidden=!(machine()==='msx'&&lastFrame?.musicKeyboard===true);
+    if(piano.hidden&&playsMusic()){releaseAllHeld();piano.setAttribute('aria-pressed','false');}
     const hint=board()?boardHint:machine()==='ti99-4a'&&lastFrame?.model==='TI-99/4'?ti994Hint:(hints[machine()]??'');
     // A Spectrum's interface has one joystick, two or none.
     document.getElementById('spectrum-joystick').hidden=lastFrame?.joysticks===0;
@@ -1108,7 +1124,7 @@ function showKeys(){
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
-        :machine()==='msx'?'Audio output (AY-3-8910'+(lastFrame?.model==='FS-A1WX'?' and YM2413':lastFrame?.model==='FS-A1ST'?', YM2413 and PCM':'')+' sound and key click)'
+        :machine()==='msx'?'Audio output ('+(/^CX5M/.test(lastFrame?.model??'')?'YM2149'+(lastFrame.musicKeyboard?' and YM2151':''):'AY-3-8910')+(lastFrame?.model==='FS-A1WX'?' and YM2413':lastFrame?.model==='FS-A1ST'?', YM2413 and PCM':'')+' sound and key click)'
         :machine()==='spectrum'?'Audio output (loudspeaker, and from the 128 on the AY-3-8912)'
         :machine()==='ibmpc'?'Audio output (speaker)'
         :machine()==='tandy1000'?'Audio output (SN76489 and timer sound)'

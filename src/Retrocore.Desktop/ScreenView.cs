@@ -1013,7 +1013,10 @@ internal sealed class ScreenView : Control
             return;
         }
 
-        if (_host.HoldsKeys && _heldKeys.Press(e.PhysicalKey, _host.KeyMapName))
+        // The CX5M's music keyboard is played by the host's keys between one F12 and the next.
+        if (_host.HoldsKeys && (_host.KeyMapName == "msx"
+            ? _heldKeys.PressMusic(e.PhysicalKey, e.KeyModifiers)
+            : _heldKeys.Press(e.PhysicalKey, _host.KeyMapName)))
         {
             e.Handled = true;
             return;

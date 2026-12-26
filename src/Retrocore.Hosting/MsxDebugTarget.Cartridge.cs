@@ -70,8 +70,16 @@ internal sealed partial class MsxDebugTarget
             || args.String("cartridge2Board") is not null
             || args.String("cartridge2Ram") is not null)
         {
+            if (bus.Model == MsxModel.Cx5m)
+            {
+                throw new ArgumentException(
+                    $"The {ModelName}'s disk interface is in its second cartridge slot: leave out cartridge2, or the disks and "
+                        + "diskController.");
+            }
+
             throw new ArgumentException(
-                $"The {ModelName} has one cartridge slot: cartridge2 is for models {NmsSetName}, {WxSetName} and {StSetName}.");
+                $"The {ModelName} has one cartridge slot: cartridge2 is for models {Cx5mModel}, "
+                    + $"{NmsSetName}, {WxSetName} and {StSetName}.");
         }
     }
 

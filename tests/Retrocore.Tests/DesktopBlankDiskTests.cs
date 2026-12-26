@@ -63,6 +63,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("atari800", "diskDrives 1", null, "atari mydos")]
     [DataRow("atarist", null, null, "atarist atarist-360")]
     [DataRow("msx", "diskController true", null, "msx msx-360")]
+    [DataRow("cx5m", "diskController true", null, "msx msx-360")]
     [DataRow("nms8250", null, null, "msx msx-360")]
     [DataRow("fsa1wx", null, null, "msx msx-360")]
     [DataRow("fsa1st", null, null, "msx msx-360")]
@@ -178,17 +179,18 @@ public sealed class DesktopBlankDiskTests
             MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
 
         configuration["roms"] = "sdk";
-        if (id is "msx" or "nms8250" or "fsa1wx" or "fsa1st" or "ibmpc" or "ibmpcat" or "tandy1000" or "tandy1000sx")
+        if (id is "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" or "ibmpc" or "ibmpcat" or "tandy1000" or "tandy1000sx")
         {
             // The SDK can't build their ROMs, so stand-ins are their dumps.
             string folder = id switch
             {
-                "msx" or "nms8250" or "fsa1wx" or "fsa1st" => MsxDebugTargetTests.RomFolder(),
+                "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" => MsxDebugTargetTests.RomFolder(),
                 "ibmpc" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
                 _ => Tandy1000DebugTargetTests.RomFolder()
             };
 
-            if (id == "msx") { MsxDebugTargetTests.WriteDiskRom(folder); }
+            if (id is "msx" or "cx5m") { MsxDebugTargetTests.WriteDiskRom(folder); }
+            if (id == "cx5m") { MsxDebugTargetTests.WriteCx5mRoms(folder); }
             if (id == "nms8250") { MsxDebugTargetTests.WriteNmsRoms(folder); }
             if (id == "fsa1wx") { MsxDebugTargetTests.WriteWxRoms(folder); }
             if (id == "fsa1st") { MsxDebugTargetTests.WriteStRoms(folder); }

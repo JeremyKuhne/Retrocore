@@ -179,6 +179,7 @@ internal sealed record CatalogMachine(
         // The TI-99/4's ROMs aren't those that the sources of a project's headers know.
         Of("ti99-4", "ti99-4a", "ti99", cpu: null, 0x8300, model: "99-4", ram: 1, screen: (32, 24)),
         Of("msx", "msx", "msx", ProjectCpu.Z80, 0xC000, ram: 64, screen: (40, 24)),
+        Of("cx5m", "msx", "msx", ProjectCpu.Z80, 0xC000, model: "cx5m", ram: 32, screen: (40, 24)),
         Of("nms8250", "msx", "msx", ProjectCpu.Z80, 0xC000, model: "nms8250", ram: 128, screen: (40, 24)),
         Of("fsa1wx", "msx", "msx", ProjectCpu.Z80, 0xC000, model: "fsa1wx", ram: 64, screen: (32, 24)),
         Of("fsa1st", "msx", "msx", ProjectCpu.R800, 0xC000, model: "fsa1st", ram: 256, screen: (32, 24)),
@@ -197,8 +198,8 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari
-    ///  ST and the MSX do when the launch asks for them, and the MSX's disk drives, the NMS 8250, the FS-A1WX, the
-    ///  FS-A1ST, the ZX Spectrum, the IBM PC and the Tandy 1000 always.
+    ///  ST and the MSX do when the launch asks for them, and the MSX's disk drives, the CX5M, the NMS 8250, the
+    ///  FS-A1WX, the FS-A1ST, the ZX Spectrum, the IBM PC and the Tandy 1000 always.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

@@ -18,7 +18,7 @@ internal sealed partial class DebugSession
     /// <param name="Writes">Whether writes hit it.</param>
     /// <param name="Breakpoint">The breakpoint.</param>
     /// <param name="Bank">
-    ///  The memory bank it watches, matching an access only when the memory map sends it there; null for any access
+    ///  The memory bank it watches, matching an access only when it reaches the bank's byte; null for any access
     ///  to the addresses.
     /// </param>
     /// <param name="Own">

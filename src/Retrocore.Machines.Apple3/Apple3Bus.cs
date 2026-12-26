@@ -110,6 +110,10 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
     private int _bankBase;
     private byte _extendedBank;
     private bool _sync;
+
+    // Whether a VIA took the last write at $FFD0-$FFEF without extended addressing: that write can have hidden the VIAs, so
+    // the map now doesn't tell.
+    private bool _viaTookWrite;
     private bool _fastTyping;
 
     private int _viaTime;
@@ -705,8 +709,10 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
             case >= 0xFFD0 and < 0xFFF0 when (BankRegister & ViasVisible) != 0:
                 (address < 0xFFE0 ? Via0 : Via1).Write((byte)address, value);
                 UpdateRegisters();
+                _viaTookWrite = true;
                 return;
             default:
+                _viaTookWrite = false;
                 if ((Environment & WriteProtect) == 0)
                 {
                     _ram[_system + address - 0x8000] = value;
@@ -840,6 +846,60 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
     }
 
     private int ExtendedOffset(ushort address) => ExtendedOffset(_extendedBank, address);
+
+    /// <summary>
+    ///  Gets the address where an X-byte reaches an offset in <see cref="Ram"/>: the inverse of
+    ///  <see cref="ExtendedOffset(byte, ushort)"/>.
+    /// </summary>
+    /// <param name="xByte">The X-byte, <c>$80-$8F</c>.</param>
+    /// <param name="offset">The offset.</param>
+    /// <returns>The address, or null when the X-byte doesn't reach it at <c>$0100</c> or above.</returns>
+    public ushort? ExtendedAddress(byte xByte, int offset)
+    {
+        // Where the offset's 32K half can be: each view has it in one place, but for the system bank, which is in two parts.
+        int within = offset & 0x7FFF;
+        ReadOnlySpan<int> places = [within, within + 0x2000, within + 0x8000];
+        foreach (int place in places)
+        {
+            if (place is >= 0x100 and <= 0xFFFF && ExtendedOffset(xByte, (ushort)place) == offset)
+            {
+                return (ushort)place;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///  Gets the offset in <see cref="Ram"/> that the CPU's last access used, by extended addressing or without.
+    /// </summary>
+    /// <param name="address">The CPU address.</param>
+    /// <param name="write">Whether it wrote.</param>
+    /// <param name="isDma">Whether a card's DMA made it, which has no extended addressing.</param>
+    /// <returns>The offset, or null when it reached no RAM, such as a read that a card answered.</returns>
+    public int? AccessedOffset(ushort address, bool write, bool isDma)
+    {
+        if (!isDma && ExtendedBank != 0 && address >= 0x100) { return ExtendedOffset(address); }
+        if (write) { return address is >= 0xFFD0 and < 0xFFF0 && _viaTookWrite ? null : WriteOffset(address); }
+        return ReadArea(address) is (Apple3MemoryArea.SystemBank or >= Apple3MemoryArea.Bank0) && !CardAnswers(address)
+            ? RamOffset(address)
+            : null;
+    }
+
+    /// <summary>
+    ///  Gets whether the CPU's last access read the boot ROM.
+    /// </summary>
+    /// <param name="address">The CPU address.</param>
+    /// <param name="write">Whether it wrote.</param>
+    /// <param name="isDma">Whether a card's DMA made it, which has no extended addressing.</param>
+    /// <returns>True when it did.</returns>
+    public bool AccessedRom(ushort address, bool write, bool isDma) => !write
+        && (isDma || ExtendedBank == 0)
+        && ReadArea(address) == Apple3MemoryArea.Rom
+        && !CardAnswers(address);
+
+    // Whether a card answers a read in place of the memory there.
+    private bool CardAnswers(ushort address) => address >= 0xF000 && Inhibitor(address) is not null;
 
     /// <summary>
     ///  Gets the memory area a bank register value switches in at <c>$2000-$9FFF</c>.

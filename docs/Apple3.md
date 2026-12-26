@@ -202,7 +202,8 @@ Memory references can name a bank:
 - `rom:$F000` reads the boot ROM, even when RAM is mapped over it;
 - `x81:$3000` reads through X-byte `$81`, as SOS writes an extended address.
 
-A breakpoint on `bank2:$2000` stops only while bank 2 is switched in. **Retrocore: Open Memory** lists the banks.
+A breakpoint on `bank2:$2000` stops only while bank 2 is switched in. A data breakpoint there stops for each access that
+reaches that byte, through the bank register or an X-byte. **Retrocore: Open Memory** lists the banks.
 
 A program calls SOS with `BRK`, a call number and its parameters' address:
 

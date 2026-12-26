@@ -291,7 +291,8 @@ internal sealed partial class Apple2DebugTarget
         if (File.Exists(path) && ProFileMedia.IsBlockImage(path) && !Apple2gsDebugTarget.Is525(path))
         {
             throw new ArgumentException(
-                $"{Path.GetFileName(path)} is not a 5.25-inch disk, the only kind the Apple IIc's drives take besides its UniDisks (uniDiskImages).");
+                $"{Path.GetFileName(path)} is not a 5.25-inch disk, the only kind the Apple IIc's own drives take. "
+                + "A UniDisk 3.5 takes 800K disks (uniDiskImages).");
         }
 
         Apple2Loader.Insert(drive, path);

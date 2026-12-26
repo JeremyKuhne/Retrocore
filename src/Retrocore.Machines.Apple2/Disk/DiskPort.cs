@@ -65,8 +65,8 @@ public sealed class DiskPort : IIwmDrives
     private const int BusRequest = 0b0001;
 
     /// <summary>
-    ///  The most UniDisk 3.5 drives there can be, as the port takes six devices, and the IIgs's two 3.5-inch drives are
-    ///  always there (<em>Apple IIgs Firmware Reference</em>, ch. 6).
+    ///  The most UniDisk 3.5 drives there can be. With the IIgs's two 3.5-inch drives they make the six devices that the
+    ///  <em>Apple IIgs Firmware Reference</em> (ch. 6) allows on the port, not counting the 5.25-inch drives.
     /// </summary>
     public const int MaximumUniDisks = 4;
 

@@ -13,7 +13,8 @@ namespace Retrocore.Machines.Apple2;
 ///   From the card's manual [1 ch. 2]. The address is 20 bits, at <c>$C0C0</c> to <c>$C0C2</c>, low byte first, and each
 ///   access of the data register at <c>$C0C3</c> goes on to the next byte. The upper half of <c>$C0C2</c> reads as ones: the
 ///   card's test in the ROMs of versions 3 and 4 compares it so, and their driver takes any one there to mean that the
-///   card is present. What an address without RAM reads as is not documented. Here it is <c>$FF</c>, as MAME's machine showed when run,
+///   card is present. What an address without RAM reads as is not documented. Here it is <c>$FF</c>, as MAME's machine showed
+///   when run,
 ///   and the firmware finds the size by writing.
 ///  </para>
 ///  <para>

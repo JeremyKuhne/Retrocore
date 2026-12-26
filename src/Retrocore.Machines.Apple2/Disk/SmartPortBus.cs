@@ -142,7 +142,7 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
     /// <param name="transition">Whether the computer's data line changes at their end.</param>
     internal void Write(int clocks, bool transition)
     {
-        // A computer that was reset doesn't want the answer to the call before, and sends another.
+        // What the computer sends takes the place of an answer that it didn't read, as after a reset in a call.
         if (transition && _state == SmartPortBusState.Sending) { Receive(); }
 
         if (_state != SmartPortBusState.Receiving)

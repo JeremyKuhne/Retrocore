@@ -600,7 +600,7 @@ public sealed class C64DebugTargetTests
     {
         C64DebugTarget pal = Launch(new() { ["video"] = "pal", ["sid"] = "8580", ["cia"] = "8521", ["kernal"] = 2 });
         Dictionary<string, string> rows = pal.Hardware().ToDictionary(row => row.Id, row => row.Value);
-        string[] serial = ["printer", "serial8", "serial9", "serial10", "serial11"];
+        string[] serial = ["ramExpansion", "printer", "serial8", "serial9", "serial10", "serial11"];
         string[] media = ["cassette", "cartridge"];
         rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cia", "joysticks", .. media, .. serial]);
         rows["video"].Should().Be("PAL, the 6569");

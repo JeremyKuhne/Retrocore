@@ -701,6 +701,8 @@ internal sealed partial class DebugSession
     // Where the memory map reads or writes a bank now, such as "$0000-$01FF, $0400-$07FF", or "nowhere".
     private string Mapped(DebugMemoryBank bank, bool write)
     {
+        if (bank.IsOffTheBus) { return "nowhere"; }
+
         // Wide banks are the memory of a processor of their own, which reads and writes all of it.
         if (bank.Wide is not null) { return $"${HexIn(bank, 0)}-${HexIn(bank, bank.AddressMask)}"; }
         List<string> runs = [];

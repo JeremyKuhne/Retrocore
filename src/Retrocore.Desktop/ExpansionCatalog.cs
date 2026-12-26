@@ -30,6 +30,8 @@ internal static partial class ExpansionCatalog
         new("ti99-4a", "speech", "Side port", Name: null, "speech"),
         new("ti99-4a", "tiExtendedBasic", CartridgePort, Name: null, "cartridge"),
         new("vic20", "ramExpansion", "Expansion port", Name: null),
+        new("c64", "ramExpansion", "Expansion port", Name: null, "ramExpansion"),
+        new("c128", "ramExpansion", "Expansion port", Name: null, "ramExpansion"),
         new("coco", "diskController", CartridgePort, Name: null, "disk"),
         new("dragon", "diskController", CartridgePort, Name: null, "disk"),
         new("altair", "diskController", Bus, Name: null, "disk", "northStar"),

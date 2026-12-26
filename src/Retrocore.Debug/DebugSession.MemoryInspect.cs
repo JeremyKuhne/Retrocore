@@ -470,6 +470,7 @@ internal sealed partial class DebugSession
         }
 
         if (bank.AreaOf(address) is null) { return $"{bank.Label} has no byte here"; }
+        if (bank.IsOffTheBus) { return "The CPU reaches it only through a chip's registers"; }
         bool reads = bank.ReadBy(Target.Processor, address), writes = bank.WrittenBy(Target.Processor, address);
         // A read-only or protected bank's writes go nowhere, though a target that names no write area of its own
         // gives the bank's own area, so that is no write destination to name.

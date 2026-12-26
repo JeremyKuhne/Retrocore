@@ -311,7 +311,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
-SID and sound, the Apple IIc's ROM and what is on its mouse and joystick port, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, a 1351 mouse on the 64 and the 128, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
+SID and sound, the Apple IIc's ROM and what is on its mouse and joystick port, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, a 1351 mouse and a RAM expansion unit on the 64 and the 128, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
 memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s and MSX turbo R's program switch and sound, the ZX Spectrum's joystick interface, sound and printer, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the PCjr's memory, diskette drive, printer and sound, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
@@ -1808,6 +1808,8 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
 - `controllerType`: `koalaPad` for a KoalaPad in control port 1, whose stylus is the pointer
   over the picture, or `mouse1351` for Commodore's mouse there (`mouse1351Joystick` in its joystick
   mode); the first game controller is then port 2's, whatever `joystickPort` says;
+- `ramExpansion`: `1700`, `1764` or `1750`, one of Commodore's RAM expansion units (128, 256 or
+  512 KB) in the expansion port in place of a cartridge; the banks `reu0:` and up show its RAM, 64 KB each;
 - `screen`: `color` (the default), `tv` on NTSC (a color television), `white`, `green` or `amber`.
 
 Each address reads what the PLA maps there now, as the 6510's port at `$01` chooses,
@@ -1858,6 +1860,7 @@ configured by:
 - `controllerType`: `koalaPad` for a KoalaPad in control port 1, whose stylus is the pointer
   over the picture, or `mouse1351` for Commodore's mouse there (`mouse1351Joystick` in its joystick
   mode);
+- `ramExpansion`: a RAM expansion unit, as on the 64;
 - `sound`: `speaker` (the default; the SID) or `off`;
 - `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
   (the default) or 1541s, and `.d64`, `.g64`, `.d71` or `.g71` images for them, running MAME's
@@ -1869,8 +1872,8 @@ configured by:
 
 Each address reads what the MMU maps there now for the 8502. Memory references and
 breakpoints can name a bank: `ram0:`, `ram1:`, `basic:`, `kernal:`, `char:`, `function:`,
-`expansion:`, `basic64:`, `kernal64:`, `io:` and `vdc:` (the VDC's 16K) for the 8502, and `z80:`
-for the Z80's own map. The Variables view's **Chips** scope adds the MMU's and the VDC's
+`expansion:`, `basic64:`, `kernal64:`, `io:`, `vdc:` (the VDC's 16K) and `reu0:` and up (a RAM
+expansion unit's 64 KB banks) for the 8502, and `z80:` for the Z80's own map. The Variables view's **Chips** scope adds the MMU's and the VDC's
 registers to the 64's chips.
 
 A `program` that is a `.prg` loads as BASIC's LOAD does: one saved from `$1C01`, or `$4001`

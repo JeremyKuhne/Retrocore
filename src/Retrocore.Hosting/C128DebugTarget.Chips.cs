@@ -56,7 +56,8 @@ internal sealed partial class C128DebugTarget
                 () => views.CiaRegisters(_machine.Cia2, 0xDD00),
                 Io),
             new("MMU", MmuSummary, MmuRegisters, Io),
-            new("VDC", VdcSummary, VdcRegisters, Banks.Single(bank => bank.Name == "vdc"))
+            new("VDC", VdcSummary, VdcRegisters, Banks.Single(bank => bank.Name == "vdc")),
+            .. RamExpansionUnit.Chips(bus.RamExpansion, Io)
         ];
     }
 

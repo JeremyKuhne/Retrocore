@@ -129,7 +129,7 @@ try {
     const hardware = await rows();
     assert.deepEqual(Object.keys(hardware), [
         "video", "cpu", "rom", "memory", "sound", "cia", "joysticks", "cassette", "cartridge",
-        "printer", "serial8", "serial9", "serial10", "serial11"
+        "ramExpansion", "printer", "serial8", "serial9", "serial10", "serial11"
     ]);
     assert.equal(hardware.serial8.value, "empty", "no drive unless the launch asks for one");
     assert.equal(hardware.video.value, "NTSC, the 6567R8");

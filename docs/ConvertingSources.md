@@ -268,9 +268,9 @@ common ancestor follows these rules.
   rather than giving bytes nobody checked. [Monitor.asm](../src/Retrocore.Machines.Apple2/Roms/System/Monitor.asm):
 
   ```asm
-  ; Only the four builds the digest tests check (SystemSourceTests and Apple2SourceTests): the Apple II and Autostart
-  ; Monitors, and the original and Enhanced IIe's.
-  .assert MONITOR >= MONITOR_II && MONITOR <= MONITOR_IIE, "MONITOR is MONITOR_II, MONITOR_AUTOSTART or MONITOR_IIE."
+  ; Only the nine builds the digest tests check (SystemSourceTests and Apple2SourceTests): the Apple II and Autostart
+  ; Monitors, the original and Enhanced IIe's, and those of the IIc's four ROMs and the IIc Plus's.
+  .assert MONITOR >= MONITOR_II && MONITOR <= MONITOR_IIC, "MONITOR is 0, 1, 2 or 3, for the MONITOR_ names."
   .assert ENHANCED = 0 || ENHANCED = 1, "ENHANCED is 1 for the Enhanced IIe or 0 for the original."
   ```
 

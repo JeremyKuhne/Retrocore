@@ -17,7 +17,7 @@ FLASHING = %01000000
 ;; the input routine puts the character back; on the Enhanced IIe the internal firmware shows the cursor, for 40 or
 ;; 80 columns.
 ;; Out: A = the key, with its high bit set
-;; Also: RDKEY (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: RDKEY (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ReadKey
     .assert * = $FD0C, "ReadKey must stay at $FD0C."
     .if ENHANCED
@@ -59,7 +59,7 @@ FLASHING = %01000000
 ;; Entry:
 ;;   ToFirmware = goes to the firmware function in Y; on the Enhanced IIe, <ClearLineFrom> and
 ;;     <Escape::ReadEscapeKey> branch here too
-;; Also: KEYIN (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: KEYIN (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc KeyboardIn
     .assert * = $FD1B, "KeyboardIn must stay at $FD1B."
     ldy #FIRMWARE_KEYBOARD_IN
@@ -140,7 +140,7 @@ FLASHING = %01000000
 ;; In: A = the character under the cursor, Y = <CursorColumn>
 ;; Out: A = the key, with its high bit set
 ;; Keeps: X, Y
-;; Also: KEYIN (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: KEYIN (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc KeyboardIn
     .assert * = $FD1B, "KeyboardIn must stay at $FD1B."
     inc RandomSeed
@@ -192,7 +192,7 @@ FLASHING = %01000000
 ;; At $FD35. On the Enhanced IIe it reads with the 80-column firmware taking escape sequences
 ;; (`Escape::ReadKeyAllowEscape`).
 ;; Out: A = the character
-;; Also: RDCHAR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: RDCHAR (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ReadCharacter
     .assert * = $FD35, "ReadCharacter must stay at $FD35."
     .if ENHANCED

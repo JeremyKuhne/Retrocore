@@ -1,13 +1,30 @@
 ; retrocore: style=strict
 ;; The register display and the game paddle ($FAD7-$FB2E), with the data between them: the Apple II Monitor's
-;; third piece of `Stepper`, or in the other Monitors the power-up data of <Startup> and the first piece of
-;; <Escape>.
+;; third piece of `Stepper`, or in the Autostart and IIe Monitors the power-up data of <Startup> and the first piece of
+;; `Escape`. The IIc's are in Apple2cReset.asm.
 
 ; The registers the Monitor saves and shows.
 
 ;; The registers <ShowRegisters> shows and <RegisterNames> names: A, X, Y, P and S, saved at
-;; <SavedA>..<SavedStackPointer>.
+;; <SavedA>..<SavedStackPointer>, and in the IIc's later ROMs the machine's state before them.
+.if MONITOR = MONITOR_IIC && ROM_VERSION != $FF
+REGISTER_COUNT = 6
+.else
 REGISTER_COUNT = 5
+.endif
+.if MONITOR = MONITOR_IIC
+.if ROM_VERSION = $FF
+
+;; The first of the registers <ShowRegisters> shows: A.
+SavedRegisters = SavedA
+.else
+
+;; The first of the bytes <ShowRegisters> shows: the machine's state, before A.
+SavedRegisters = SavedMachineState
+.endif
+.endif
+
+.if MONITOR != MONITOR_IIC
 
 ;; Prints a carriage return, then the registers saved by <SaveRegisters> as "A=xx X=xx Y=xx P=xx S=xx".
 ;;
@@ -17,13 +34,13 @@ REGISTER_COUNT = 5
 ;; Uses: A, Address3/Address3High
 ;; Entry:
 ;;   NoReturn = prints the registers without the carriage return first, at $FADA; <ShowBreak> calls it
-;; Also: REGDSP (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: REGDSP (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ShowRegisters
     .assert * = $FAD7, "ShowRegisters must stay at $FAD7."
     jsr PrintReturn
 
     ;; Prints the registers without the carriage return first; <ShowBreak> calls it.
-    ;; Also: RGDSP1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RGDSP1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     NoReturn:
     .assert * = $FADA, "ShowRegisters::NoReturn must stay at $FADA."
     lda #<SavedA
@@ -36,7 +53,7 @@ REGISTER_COUNT = 5
 
     ;; Prints " r=xx" for one register; in page zero the saved byte's address wraps round to <SavedA>, <SavedX>,
     ;; <SavedY>, <SavedStatus> and <SavedStackPointer>.
-    ;; Also: RDSP1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RDSP1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Next:
     lda #' '
     jsr CharacterOut
@@ -105,7 +122,7 @@ Trailer:
 
 ;; The power-up defaults for $03F0-$03F4: <BreakVector> = <ShowBreak>, <SoftEntryVector> = BASIC's cold start
 ;; (<BasicColdStart>), and <SoftEntryCheck> to match.
-;; Also: PWRCON (A2RM79, IIEROM82, IIETRM85)
+;; Also: PWRCON (A2RM79, IIEROM82, IIETRM85, IICREF84)
 PowerUpVectors:
     .word ShowBreak
     .word BasicColdStart
@@ -122,7 +139,7 @@ DiskSignature:
 ;; The title <Startup::ShowTitle> shows: "Apple ][" on the original IIe, "APPLE ][" in the Autostart Monitor.
 ;;
 ;; The Enhanced IIe keeps it, but shows `Startup::TitleEnhanced` instead.
-;; Also: TITLE (A2RM79, IIEROM82, IIETRM85)
+;; Also: TITLE (A2RM79, IIEROM82, IIETRM85, IICREF84)
 Title:
 .if MONITOR = MONITOR_IIE
     .byte "Apple ]["
@@ -139,7 +156,7 @@ Title:
 ;;
 ;; In the IIe Monitors it is in five pieces: <Escape::CursorKeyCommands> here, the cursor-key loop (<Escape::Perform>,
 ;; <Escape::CursorKey>, <Escape::NextKey>), the commands (<Escape::Command>), the IIe's key reader
-;; (`Escape::ReadEscapeKey`), and the escape sequence's start (<Escape::Sequence>). The Autostart Monitor has the same
+;; (`Escape::ReadEscapeKey`), and the escape sequence's start (`Escape::Sequence`). The Autostart Monitor has the same
 ;; but the key reader. The Apple II Monitor has only the commands and the escape sequence's start.
 .scope Escape
 
@@ -157,7 +174,7 @@ CursorKeyCommands:
 ;; The register names <ShowRegisters> prints, "AXYPS", in the order it shows them.
 ;;
 ;; At $FB19. Apple's listing of the Apple II Monitor gives the table no name.
-;; Also: RTBL (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: RTBL (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 RegisterNames:
 .assert * = $FB19, "RegisterNames must stay at $FB19."
     .byte "AXYPS"
@@ -170,7 +187,7 @@ RegisterNames:
 ;; Out: Y = its position, 0-255
 ;; Uses: A
 ;; Keeps: X, carry
-;; Also: PREAD (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PREAD (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ReadPaddle
     .assert * = $FB1E, "ReadPaddle must stay at $FB1E."
 
@@ -181,7 +198,7 @@ RegisterNames:
     nop
 
     ;; Counts while the paddle's timer runs.
-    ;; Also: PREAD2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PREAD2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Count:
     lda Paddle0,x
     bpl Done
@@ -192,7 +209,8 @@ RegisterNames:
     dey
 
     ;; Returns.
-    ;; Also: RTS2D (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RTS2D (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Done:
     rts
 .endproc
+.endif

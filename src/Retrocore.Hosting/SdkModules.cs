@@ -927,6 +927,32 @@ internal static class SdkModules
     }
 
     /// <summary>
+    ///  Assembles an Apple IIc's Monitor, or the IIc Plus's, byte-identical to $F800-$FFFF of the ROM's first bank.
+    /// </summary>
+    /// <param name="path">The <c>Monitor.asm</c> source.</param>
+    /// <param name="romVersion">
+    ///  The ROM's version byte, as <see cref="Apple2Roms.Version"/> gives it, given to the source as <c>ROM_VERSION</c>.
+    /// </param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleApple2cMonitor(string path, byte romVersion)
+    {
+        Dictionary<string, long> predefined = new()
+        {
+            ["MONITOR"] = 3,
+            ["ROM_VERSION"] = romVersion
+        };
+
+        return AssembleRomText(
+            Path.GetFullPath(path),
+            MonitorOrigin,
+            MonitorSize,
+            new FileAssemblySourceResolver(),
+            predefined,
+            launchAssembly: null);
+    }
+
+    /// <summary>
     ///  Gets the root of the Apple IIgs Monitor's source.
     /// </summary>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>

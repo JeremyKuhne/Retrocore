@@ -10,7 +10,8 @@
 ;; <Disassembler::AddressingModes>, and the mode picks its operand format from <Disassembler::OperandFormats>; the
 ;; second picks its mnemonic from <MnemonicsLeft> and <MnemonicsRight>. <Disassembler::PrintInstruction> then
 ;; prints the instruction's address, bytes, mnemonic and operand. The tables hold the 6502's instructions in every
-;; build, the Enhanced IIe's included.
+;; build, the Enhanced IIe's included, but the IIc's, which holds the 65C02's: `FindNewOpcode` has the mnemonics of
+;; those that the hash does not reach.
 .scope Disassembler
 
 ; Decoding an opcode.
@@ -26,8 +27,13 @@ ODD_MARK = $80
 ;; mode.
 ODD_MODE_BITS = ODD_MARK | $07
 
-;; An opcode the 6502 does not have, whose mnemonic slot is "???": <Decode> decodes every invalid opcode as it.
+;; An opcode the processor does not have, whose mnemonic slot is "???": <Decode> decodes every invalid opcode as it.
+;; $FC, on the IIc, as the 65C02 has a BRA at $80.
+.if MONITOR = MONITOR_IIC
+INVALID_OPCODE = $FC
+.else
 INVALID_OPCODE = $80
+.endif
 
 ;; The bits of an operand format that hold the operand's length, 0-2 bytes.
 LENGTH_BITS = $03
@@ -35,8 +41,8 @@ LENGTH_BITS = $03
 ;; The bits of an opcode that tell the mnemonic hash an opcode of <TXA_GROUP>: bit 7 and bits 0-3.
 GROUP_BITS = $8F
 
-;; TXA, TXS, TAX, TSX, DEX and NOP, and the invalid $DA and $FA, as <GROUP_BITS> keeps them: they skip the
-;; mnemonic hash's first step, which puts them in slots 40-47.
+;; TXA, TXS, TAX, TSX, DEX and NOP, and $DA and $FA, invalid but on the IIc (PHX and PLX), as <GROUP_BITS> keeps them:
+;; they skip the mnemonic hash's first step, which puts them in slots 40-47.
 TXA_GROUP = $8A
 
 ;; The steps of the mnemonic hash, one for each of the opcode's bits 0-2.
@@ -86,7 +92,7 @@ MnemonicLow = VerticalLineEnd
 ;; At $F882. It prints a Return, the address as "AAAA-" and three blanks, then falls into <Decode>.
 ;; In: ProgramCounter/ProgramCounterHigh = the instruction
 ;; Inherit: <Decode> Out
-;; Also: INSDS1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: INSDS1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PrintPcAndDecode
     .assert * = $F882, "PrintPcAndDecode must stay at $F882."
     ldx ProgramCounter
@@ -100,9 +106,9 @@ MnemonicLow = VerticalLineEnd
 ;; its mnemonic.
 ;;
 ;; At $F88C, and $F88E with the opcode in A (<Decode::Opcode>). Every build looks up the mode and the format here.
-;; The Apple II's Monitors and the original IIe then compute the length and the mnemonic hash, leaving X = the
-;; opcode's <GROUP_BITS>; the Enhanced IIe hands the opcode to the internal firmware, whose function $10 computes
-;; them, which frees $F8B7-$F8CF for `CompareSlot3Rom`.
+;; The Apple II's Monitors, the original IIe's and the IIc's then compute the length and the mnemonic hash, leaving
+;; X = the opcode's <GROUP_BITS>, or for an opcode in the IIc's `NewOpcodes` its index there; the Enhanced IIe hands the
+;; opcode to the internal firmware, whose function $10 computes them, which frees $F8B7-$F8CF for `CompareSlot3Rom`.
 ;; In: X = 0, ProgramCounter/ProgramCounterHigh = the instruction
 ;; Out: A = the mnemonic's slot in <MnemonicsLeft> and <MnemonicsRight>, OperandLength = the operand's bytes (0-2),
 ;;   PlotMask = the operand format, Y = 0
@@ -119,7 +125,7 @@ MnemonicLow = VerticalLineEnd
     ;;
     ;; In: A = the opcode
     ;; Inherit: <Decode> Out
-    ;; Also: INSDS2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: INSDS2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Opcode:
     .assert * = $F88E, "Decode::Opcode must stay at $F88E, where programs call it."
 
@@ -128,17 +134,19 @@ MnemonicLow = VerticalLineEnd
     lsr a
     bcc LookUpMode
 
-    ; An odd one ending in binary 11 is invalid, and so is $89.
+    ; An odd one ending in binary 11 is invalid, and so is $89, but on the IIc, whose 65C02 has a BIT there.
     ror a
     bcs Invalid
+    .if MONITOR != MONITOR_IIC
     cmp #ODD_MARK | NO_STA_IMMEDIATE >> 2
     beq Invalid
+    .endif
 
     ; The rest are the ORA..SBC group, whose mode only bits 2-4 pick: the last four bytes of the table.
     and #ODD_MODE_BITS
 
     ;; Looks up the mode in <AddressingModes>, from opcode / 4 or the odd group's bits, with carry picking the nibble.
-    ;; Also: IEVEN (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: IEVEN (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     LookUpMode:
     lsr a
     tax
@@ -147,14 +155,14 @@ MnemonicLow = VerticalLineEnd
     bne Format
 
     ;; An invalid opcode: the invalid mode, and the mnemonic "???".
-    ;; Also: ERR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: ERR (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Invalid:
     ldy #INVALID_OPCODE
     lda #AddressMode::INVALID
 
     ;; Looks up the mode's operand format in <OperandFormats>, and, except on the Enhanced IIe, the operand's length
     ;; from it.
-    ;; Also: GETFMT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: GETFMT (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Format:
     tax
     lda OperandFormats,x
@@ -168,9 +176,16 @@ MnemonicLow = VerticalLineEnd
     .else
     and #LENGTH_BITS
     sta OperandLength
+    .if MONITOR = MONITOR_IIC
+
+    ; The 65C02's own instructions have their mnemonics' slots in a table.
+    jsr FindNewOpcode
+    beq Done
+    .else
+    tya
+    .endif
 
     ; The mnemonic's slot, from the opcode: TXA's group skips the first step.
-    tya
     and #GROUP_BITS
     tax
     tya
@@ -179,14 +194,14 @@ MnemonicLow = VerticalLineEnd
     beq HashNext
 
     ;; One step of the mnemonic hash: shifts out the next of the opcode's bits 0-2, until one is 1.
-    ;; Also: MNNDX1 (A2RM78, A2RM79, IIEROM82)
+    ;; Also: MNNDX1 (A2RM78, A2RM79, IIEROM82, IICREF84)
     HashStep:
     lsr a
     bcc HashNext
     lsr a
 
     ;; Shifts A right, setting <HASH_GROUP_BIT>, once for this step and each step left, then ends the hash.
-    ;; Also: MNNDX2 (A2RM78, A2RM79, IIEROM82)
+    ;; Also: MNNDX2 (A2RM78, A2RM79, IIEROM82, IICREF84)
     HashShift:
     lsr a
     ora #HASH_GROUP_BIT
@@ -195,10 +210,14 @@ MnemonicLow = VerticalLineEnd
     iny
 
     ;; Counts the steps down.
-    ;; Also: MNNDX3 (A2RM78, A2RM79, IIEROM82)
+    ;; Also: MNNDX3 (A2RM78, A2RM79, IIEROM82, IICREF84)
     HashNext:
     dey
     bne HashStep
+
+    ;; Returns.
+    ;; Also: GOTONE (IICREF84)
+    Done:
     rts
     .endif
 .endproc
@@ -260,21 +279,21 @@ MnemonicLow = VerticalLineEnd
 ;; Out: OperandLength = the operand's bytes (0-2)
 ;; Entry:
 ;;   Operand = prints the operand's bytes, the last first, or for a branch the address it goes to
-;; Also: INSTDSP (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: INSTDSP (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PrintInstruction
     .assert * = $F8D0, "PrintInstruction must stay at $F8D0."
     jsr PrintPcAndDecode
     pha
 
     ;; Prints one of the instruction's bytes, from Y = 0, and a blank.
-    ;; Also: PRNTOP (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRNTOP (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     NextByte:
     lda (ProgramCounter),y
     jsr PrintHexByte
     ldx #1
 
     ;; Prints the blanks after a byte, or for a byte the instruction does not have, so the mnemonics line up.
-    ;; Also: PRNTBL (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRNTBL (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     PadBytes:
     jsr PrintBlanks
     cpy OperandLength
@@ -293,13 +312,13 @@ MnemonicLow = VerticalLineEnd
     sta MnemonicLow
 
     ;; Prints the mnemonic's next letter.
-    ;; Also: PRMN1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRMN1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     NextLetter:
     lda #0
     ldy #LETTER_BITS
 
     ;; Shifts one bit of the packed mnemonic into A.
-    ;; Also: PRMN2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRMN2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     ShiftLetter:
     asl MnemonicLow
     rol MnemonicHigh
@@ -317,13 +336,13 @@ MnemonicLow = VerticalLineEnd
     ldx #FORMAT_POSITIONS
 
     ;; Goes on to the operand's bytes at their position, or to the format's next character bit.
-    ;; Also: PRADR1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRADR1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     NextFormatBit:
     cpx #OPERAND_POSITION
     beq Operand
 
     ;; Prints the characters of the format's next bit, when it is set, from <FormatCharacter1> and <FormatCharacter2>.
-    ;; Also: PRADR2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRADR2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     FormatCharacter:
     asl FormatBits
     bcc NextCharacter
@@ -334,7 +353,7 @@ MnemonicLow = VerticalLineEnd
     jsr CharacterOut
 
     ;; Goes on to the next format position, until the last.
-    ;; Also: PRADR3 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRADR3 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     NextCharacter:
     dex
     bne NextFormatBit
@@ -342,7 +361,7 @@ MnemonicLow = VerticalLineEnd
 
     ;; Steps down to the next operand byte and prints the one <PrintInstruction::Operand> loaded, or, when none is
     ;; left, goes on to the format's characters after the operand.
-    ;; Also: PRADR4 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRADR4 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     OperandByte:
     dey
     bmi FormatCharacter
@@ -352,7 +371,7 @@ MnemonicLow = VerticalLineEnd
     ;;
     ;; The format has shifted left once for each position above the operand's by now, and only the relative mode's
     ;; is then as high as <RELATIVE_FORMAT> shifted as far.
-    ;; Also: PRADR5 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRADR5 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Operand:
     lda FormatBits
     cmp #<(RELATIVE_FORMAT << (FORMAT_POSITIONS - OPERAND_POSITION))
@@ -360,7 +379,7 @@ MnemonicLow = VerticalLineEnd
     bcc OperandByte
 
     ;; Prints a branch's target: the address after the branch, plus the displacement in A, sign-extended.
-    ;; Also: RELADR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RELADR (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     BranchTarget:
     ; Carry is set, so this is the address plus one, plus the displacement; X and Y then have it plus two.
     jsr NextInstruction::AddA
@@ -378,7 +397,7 @@ MnemonicLow = VerticalLineEnd
 ;; At $F940.
 ;; In: Y = the high byte, X = the low byte
 ;; Keeps: X, Y
-;; Also: PRNTYX (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PRNTYX (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PrintYX
     .assert * = $F940, "PrintYX must stay at $F940."
     tya
@@ -390,7 +409,7 @@ MnemonicLow = VerticalLineEnd
 ;; At $F941.
 ;; In: A = the high byte, X = the low byte
 ;; Keeps: X, Y
-;; Also: PRNTAX (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PRNTAX (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PrintAX
     .assert * = $F941, "PrintAX must stay at $F941."
     jsr PrintHexByte
@@ -402,7 +421,7 @@ MnemonicLow = VerticalLineEnd
 ;; At $F944.
 ;; In: X = the byte
 ;; Keeps: X, Y
-;; Also: PRNTX (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PRNTX (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PrintX
     .assert * = $F944, "PrintX must stay at $F944."
     txa
@@ -414,7 +433,7 @@ MnemonicLow = VerticalLineEnd
 ;; At $F948.
 ;; Out: X = 0
 ;; Keeps: Y
-;; Also: PRBLNK (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PRBLNK (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PrintThreeBlanks
     .assert * = $F948, "PrintThreeBlanks must stay at $F948."
     ldx #3
@@ -425,15 +444,16 @@ MnemonicLow = VerticalLineEnd
 ;;
 ;; At $F94A.
 ;; In: X = the count (1-255, or 0 for 256)
-;; Out: X = 0, A = a blank as the output hook returns it (the screen's applies <InverseMask>)
+;; Out: X = 0, A = a blank as the output hook returns it (the screen's applies <InverseMask>, but on the IIc
+;;   with its video firmware on)
 ;; Keeps: Y
-;; Also: PRBL2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PRBL2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PrintBlanks
     .assert * = $F94A, "PrintBlanks must stay at $F94A."
     lda #' '
 
     ;; Prints a blank and counts it.
-    ;; Also: PRBL3 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRBL3 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Print:
     jsr CharacterOut
     dex
@@ -450,7 +470,7 @@ MnemonicLow = VerticalLineEnd
 ;;   AddLength = the same, adding the carry as given instead of one
 ;;   AddA = adds A, sign-extended, and the carry to <ProgramCounter>/<ProgramCounterHigh>, returning the sum without
 ;;     storing it
-;; Also: PCADJ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PCADJ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc NextInstruction
     .assert * = $F953, "NextInstruction must stay at $F953."
     sec
@@ -459,7 +479,7 @@ MnemonicLow = VerticalLineEnd
     ;;
     ;; In: OperandLength = the instruction's operand bytes, carry = set to add one more
     ;; Out: A = the address's low byte, Y = its high byte, X = OperandLength
-    ;; Also: PCADJ2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PCADJ2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     AddLength:
     lda OperandLength
 
@@ -468,7 +488,7 @@ MnemonicLow = VerticalLineEnd
     ;;
     ;; In: A = the signed amount to add, carry = set to add one more
     ;; Out: A = the sum's low byte, Y = its high byte, X = the amount
-    ;; Also: PCADJ3 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PCADJ3 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     AddA:
     ldy ProgramCounterHigh
     tax
@@ -476,14 +496,14 @@ MnemonicLow = VerticalLineEnd
     dey
 
     ;; Adds the low bytes, carrying into Y.
-    ;; Also: PCADJ4 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PCADJ4 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     AddLow:
     adc ProgramCounter
     bcc Done
     iny
 
     ;; Returns.
-    ;; Also: RTS2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RTS2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Done:
     rts
 .endproc

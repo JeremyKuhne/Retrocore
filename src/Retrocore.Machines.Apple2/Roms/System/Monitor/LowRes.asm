@@ -51,7 +51,7 @@ COLOR_STEP = 3
 ;; Keeps: X, Y
 ;; Entry:
 ;;   SameRow = plots a block in the row the last <Plot> set up, at another column
-;; Also: PLOT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PLOT (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84), F8ORG (IICREF84)
 .proc Plot
     .assert * = $F800, "Plot must stay at $F800."
 
@@ -67,7 +67,7 @@ COLOR_STEP = 3
     adc #HIGH_NIBBLE - LOW_NIBBLE - 1   ; carry is set
 
     ;; Stores the nibble mask for the row's half of each byte.
-    ;; Also: RTMASK (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RTMASK (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     SetMask:
     sta PlotMask
 
@@ -77,7 +77,7 @@ COLOR_STEP = 3
     ;; In: Y = the column (0-39), LowResBase/LowResBaseHigh = as <Plot> left them, PlotMask = as <Plot> left it,
     ;;   PlotColor = the color in both nibbles
     ;; Keeps: X, Y, carry
-    ;; Also: PLOT1 (A2RM78, A2RM79, IIEROM82)
+    ;; Also: PLOT1 (A2RM78, A2RM79, IIEROM82, IICREF84)
     SameRow:
     .assert * = $F80E, "Plot::SameRow must stay at $F80E."
 
@@ -97,13 +97,13 @@ COLOR_STEP = 3
 ;;     both nibbles
 ;; Out: Y = HorizontalLineEnd (when it is right of the start), carry = set
 ;; Keeps: X
-;; Also: HLINE (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: HLINE (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc HorizontalLine
     .assert * = $F819, "HorizontalLine must stay at $F819."
     jsr Plot
 
     ;; Plots the next column, until the rightmost.
-    ;; Also: HLINE1 (A2RM78, A2RM79, IIEROM82)
+    ;; Also: HLINE1 (A2RM78, A2RM79, IIEROM82, IICREF84)
     Loop:
     cpy HorizontalLineEnd
     bcs VerticalLine::Done
@@ -115,7 +115,7 @@ COLOR_STEP = 3
 ;; The next row of <VerticalLine>'s line, which goes on into it; two bytes before its entry.
 ;;
 ;; In: A = the row just plotted, carry = clear
-;; Also: VLINEZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: VLINEZ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 NextVerticalRow:
     adc #1
     ; Falls into VerticalLine.
@@ -128,7 +128,7 @@ NextVerticalRow:
 ;; Keeps: X, Y
 ;; Entry:
 ;;   Done = the return the lo-res lines share: <HorizontalLine> ends here too
-;; Also: VLINE (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: VLINE (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc VerticalLine
     .assert * = $F828, "VerticalLine must stay at $F828."
     pha
@@ -140,7 +140,7 @@ NextVerticalRow:
     bcc NextVerticalRow
 
     ;; The return the lo-res lines share: <HorizontalLine> ends here too.
-    ;; Also: RTS1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RTS1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Done:
     rts
 .endproc
@@ -150,7 +150,7 @@ NextVerticalRow:
 ;; At $F832.
 ;; Out: PlotColor = 0, VerticalLineEnd = 47, Y = $FF
 ;; Keeps: X
-;; Also: CLRSCR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: CLRSCR (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc Clear
     .assert * = $F832, "Clear must stay at $F832."
     ldy #ROWS - 1
@@ -164,7 +164,7 @@ NextVerticalRow:
 ;; Keeps: X
 ;; Entry:
 ;;   Rows = clears rows 0 to Y to black, a column at a time; <Clear> enters here
-;; Also: CLRTOP (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: CLRTOP (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ClearTop
     .assert * = $F836, "ClearTop must stay at $F836."
     ldy #MIXED_ROWS - 1
@@ -174,13 +174,13 @@ NextVerticalRow:
     ;; In: Y = the bottom row
     ;; Out: PlotColor = 0, VerticalLineEnd = the bottom row, Y = $FF
     ;; Keeps: X
-    ;; Also: CLRSC2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: CLRSC2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Rows:
     sty VerticalLineEnd
     ldy #COLUMNS - 1
 
     ;; Draws one column's line in black, from the right edge to the left.
-    ;; Also: CLRSC3 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: CLRSC3 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     NextColumn:
     lda #0
     sta PlotColor
@@ -197,7 +197,7 @@ NextVerticalRow:
 ;; In: A = the text line (0-23)
 ;; Out: LowResBase/LowResBaseHigh = the line's base address, A = <LowResBase>
 ;; Keeps: X, Y
-;; Also: GBASCALC (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: GBASCALC (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc RowAddress
     .assert * = $F847, "RowAddress must stay at $F847."
 
@@ -215,7 +215,7 @@ NextVerticalRow:
     adc #ODD_LINE_OFFSET - 1        ; carry is set
 
     ;; Adds four times the third, which makes it times $28 with the eight already there; the odd line's $80 shifts out.
-    ;; Also: GBCALC (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: GBCALC (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     StoreLow:
     sta LowResBase
     asl a
@@ -231,7 +231,7 @@ NextVerticalRow:
 ;; In: PlotColor = the color in both nibbles
 ;; Out: PlotColor = the next color in both nibbles, A = the same
 ;; Keeps: X, Y
-;; Also: NXTCOL (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: NXTCOL (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc NextColor
     .assert * = $F85F, "NextColor must stay at $F85F."
     lda PlotColor
@@ -246,7 +246,7 @@ NextVerticalRow:
 ;; In: A = the color number (0-15; the high nibble is ignored)
 ;; Out: PlotColor = the color in both nibbles, A = the same
 ;; Keeps: X, Y
-;; Also: SETCOL (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: SETCOL (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc SetColor
     .assert * = $F864, "SetColor must stay at $F864."
     and #LOW_NIBBLE
@@ -268,7 +268,7 @@ NextVerticalRow:
 ;; Keeps: X, Y
 ;; Entry:
 ;;   Nibble = takes the high or low nibble of a byte; Monitor.asm's <Monitor:Disassembler::Decode> uses it too
-;; Also: SCRN (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: SCRN (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ReadColor
     .assert * = $F871, "ReadColor must stay at $F871."
     lsr a
@@ -282,7 +282,7 @@ NextVerticalRow:
     ;; In: A = the byte, carry = set for the high nibble, clear for the low
     ;; Out: A = the nibble (0-15), zero = set when it is 0
     ;; Keeps: X, Y
-    ;; Also: SCRN2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: SCRN2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Nibble:
     bcc LowNibble
     lsr a
@@ -291,7 +291,7 @@ NextVerticalRow:
     lsr a
 
     ;; Keeps the low nibble.
-    ;; Also: RTMSKZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RTMSKZ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     LowNibble:
     and #LOW_NIBBLE
     rts

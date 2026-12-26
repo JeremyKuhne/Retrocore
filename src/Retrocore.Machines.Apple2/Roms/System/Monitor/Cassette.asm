@@ -1,13 +1,14 @@
 ; retrocore: style=strict
 ;; The delay and range-stepping routines and the cassette's bit-level code, $FCA8-$FD0B. The Enhanced IIe keeps
 ;; only a stub of the cassette code here, which calls the internal firmware's, and uses the rest of the space for
-;; its mini-assembler's entries and the command line's uppercase conversion.
+;; its mini-assembler's entries and the command line's uppercase conversion. The IIc has no cassette code: what it has
+;; in its place is in Apple2cPowerUp.asm.
 
 ; Text.
 
 ;; The mask that turns a lowercase letter into uppercase: it clears bit 5.
 UPPERCASE_MASK = %11011111
-.if .not ENHANCED
+.if .not ENHANCED && MONITOR != MONITOR_IIC
 
 ; Cassette timing: delay counts, each a loop of 5 cycles.
 
@@ -42,25 +43,48 @@ BITS_PER_BYTE = 8
 ;; In: A = the count, 1-255, or 0 for 256
 ;; Out: A = 0, carry = set
 ;; Keeps: X, Y
-;; Also: WAIT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: WAIT (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc Delay
     .assert * = $FCA8, "Delay must stay at $FCA8."
+    .if ROM_VERSION = 5
+
+    ; The count is made in the second ROM bank. DelayAtNormalSpeed calls RomBank to swap the banks and go on in the
+    ; other's code at the next address.
+    nop
+    jmp DelayAtNormalSpeed
+    .assert * = $FCAC, "Delay::RomBank must stay at $FCAC, where the firmware calls it."
+
+    ;; Swaps the ROM banks: the second one goes on at $FCAF, and comes back through the firmware.
+    RomBank:
+    sta RomBankToggle
+
+    ; The rest of the space.
+    nop
+    nop
+    nop
+    nop
+    rts
+    .else
     sec
 
     ;; Counts A down once for each time the inner loop runs.
-    ;; Also: WAIT2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: WAIT2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Outer:
     pha
 
     ;; Counts down from the outer count.
-    ;; Also: WAIT3 (A2RM78, IIEROM82, IIETRM85)
+    ;; Also: WAIT3 (A2RM78, IIEROM82, IIETRM85, IICREF84)
     Inner:
     sbc #1
     bne Inner
     pla
     sbc #1
     bne Outer
+
+    ;; Also: RTS6 (IICREF84)
+    Done:
     rts
+    .endif
 .endproc
 
 ;; Steps <Address4>/<Address4High> as well as A1, for the commands that copy or compare one range with another.
@@ -68,7 +92,7 @@ BITS_PER_BYTE = 8
 ;; At $FCB4.
 ;; Out: carry = set when A1 was at or past A2, the range finished
 ;; Keeps: X, Y
-;; Also: NXTA4 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: NXTA4 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc NextInRangeAndTarget
     .assert * = $FCB4, "NextInRangeAndTarget must stay at $FCB4."
     inc Address4
@@ -82,7 +106,7 @@ BITS_PER_BYTE = 8
 ;; At $FCBA.
 ;; Out: carry = set when A1 was at or past A2, the range finished
 ;; Keeps: X, Y
-;; Also: NXTA1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: NXTA1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc NextInRange
     .assert * = $FCBA, "NextInRange must stay at $FCBA."
     lda Address1
@@ -93,10 +117,11 @@ BITS_PER_BYTE = 8
     bne Done
     inc Address1High
 
-    ;; Also: RTS4B (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RTS4B (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Done:
     rts
 .endproc
+.if MONITOR != MONITOR_IIC
 .if ENHANCED
 
 ;; The cassette routines. The Enhanced IIe keeps them in its internal firmware, and only this stub here.
@@ -107,7 +132,7 @@ BITS_PER_BYTE = 8
 ;; At $FCC9.
 ;; In: A = the tone's length in rounds of 256 half cycles, as <WriteCassetteHeader> takes it: A + 1 rounds with carry
 ;;   set, A rounds with carry clear but one for A = 0 or 1, X = the first round's half cycles (0 for 256)
-;; Also: HEADR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: HEADR (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc WriteHeader
     .assert * = $FCC9, "Cassette::WriteHeader must stay at $FCC9."
     sta InternalCxRomOn
@@ -202,7 +227,7 @@ LastLevel = OperandLength
 ;; At $FCC9.
 ;; In: A = the tone's length in rounds of 256 half cycles: A + 1 rounds with carry set, A rounds with carry clear but
 ;;   one for A = 0 or 1, X = the first round's half cycles (0 for 256)
-;; Also: HEADR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: HEADR (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc WriteHeader
     .assert * = $FCC9, "Cassette::WriteHeader must stay at $FCC9."
     ; WriteHalfCycle counts X down: 256 half cycles a round.
@@ -326,4 +351,5 @@ LastLevel = OperandLength
 .endproc
 
 .endscope
+.endif
 .endif

@@ -55,8 +55,9 @@ public sealed class MsxMachine
     private readonly Z80Processor<MsxBus>? _r800;
     private readonly MsxR800Waits? _waits;
 
-    // The FM unit's two flip-flops need a falling clock edge each after an access before they can make another wait. An
-    // access that follows at once samples WAIT three T-states after the last one did, and gives them only one.
+    // After an access the FM unit's first flip-flop takes a falling clock edge to come back, and its second the next
+    // one, before they can make another wait. An access that follows at once samples WAIT three T-states after the last
+    // one did, and leaves time for only one edge.
     private const int FmRearmClocks = 3;
 
     private Z80Processor<MsxBus> _lastRan;

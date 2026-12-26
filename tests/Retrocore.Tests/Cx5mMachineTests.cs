@@ -207,11 +207,12 @@ public class Cx5mMachineTests
     ///  Two accesses in a row wait once, since the unit's flip-flops aren't ready for the second, unless the Z80 takes a
     ///  T-state between them.
     /// </summary>
-    /// <param name="opcode">The instruction's first byte, with <c>$3FF0</c> after it and in HL.</param>
+    /// <param name="opcode">The instruction's first byte, with <c>$3FF0</c> after it and in HL; SP is $3FF2.</param>
     /// <param name="clocks">Its clocks, the fetch's one and the registers' among them.</param>
     [TestMethod]
     [DataRow(0x22, 18, DisplayName = "LD [$3FF0],HL")]
     [DataRow(0x2A, 18, DisplayName = "LD HL,[$3FF0]")]
+    [DataRow(0xE5, 13, DisplayName = "PUSH HL")]
     [DataRow(0x34, 14, DisplayName = "INC [HL]")]
     public void RegistersInARowWaitOnce(int opcode, int clocks)
     {
@@ -220,7 +221,7 @@ public class Cx5mMachineTests
         new byte[] { (byte)opcode, 0xF0, 0x3F }.CopyTo(machine.Bus.Ram);
         for (int run = 0; run < 2; run++)
         {
-            machine.Processor.Registers = machine.Processor.Registers with { PC = 0x8000, HL = 0x3FF0 };
+            machine.Processor.Registers = machine.Processor.Registers with { PC = 0x8000, HL = 0x3FF0, SP = 0x3FF2 };
             machine.StepInstruction().Cycles.Should().Be((ulong)clocks);
         }
     }

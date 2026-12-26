@@ -152,8 +152,16 @@ internal static class StartFile
     /// <returns>The files, none when it has no file system Retrocore reads.</returns>
     /// <exception cref="IOException">The file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal static IReadOnlyList<MediaFile> Files(string path) =>
-        Volumes(Extension(path), Contents(path)).FirstOrDefault()?.List() ?? [];
+    internal static IReadOnlyList<MediaFile> Files(string path) => Volume(path)?.List() ?? [];
+
+    /// <summary>
+    ///  Gets an image's first volume that reads.
+    /// </summary>
+    /// <param name="path">The image.</param>
+    /// <returns>The volume, or null when it has no file system Retrocore reads.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static IMediaVolume? Volume(string path) => Volumes(Extension(path), Contents(path)).FirstOrDefault();
 
     // A hard disk's first blocks, which say whose it is however large it is.
     private static byte[] Start(string path)

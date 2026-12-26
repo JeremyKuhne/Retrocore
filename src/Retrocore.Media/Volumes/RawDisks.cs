@@ -91,7 +91,7 @@ internal static class RawDisks
 
             case AdfsVolumes.HardDisk:
                 return Blocks(format, image, changed => changed, AdfsDiskFormat.SectorSize);
-            case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name or HfeFormat.Name:
+            case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name or HfeFormat.Name or CpcDskFormat.Name:
                 FloppyDisk disk = FloppyChanges.Read(image, format);
                 return Floppy(format, disk, change => FloppyChanges.Make(image, format, change, mends: true));
             case "TD0":
@@ -113,8 +113,6 @@ internal static class RawDisks
                 return Floppy(format, StxFormat.Read(image), make: null);
             case IpfFormat.Name:
                 return Floppy(format, IpfFormat.Read(image), make: null);
-            case CpcDskFormat.Name:
-                return Floppy(format, CpcDskFormat.Read(image), make: null);
             case StDiskFormat.Name:
                 StGeometry geometry = StGeometry.Find(image) ?? throw new InvalidDataException("The image has no Atari ST disk's size.");
                 return Floppy(format, image, () => geometry.Read(image), disk => geometry.Write(disk, new()));

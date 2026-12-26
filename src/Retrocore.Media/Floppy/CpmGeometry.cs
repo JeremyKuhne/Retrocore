@@ -226,6 +226,36 @@ public sealed record CpmGeometry(int ReservedTracks, int TrackBytes, int BlockSi
     };
 
     /// <summary>
+    ///  Gets the Amstrad CPC's system format's: two reserved tracks of nine 512-byte sectors (SPT 36), numbered from
+    ///  <c>$41</c>, 171 1K blocks, and 64 entries in blocks 0 and 1 (<i>DDI-1 Firmware</i>, SOFT 158A, the extended disk
+    ///  parameter blocks).
+    /// </summary>
+    public static CpmGeometry CpcSystem { get; } = new(
+        ReservedTracks: 2,
+        TrackBytes: 9 * 512,
+        BlockSize: 1024,
+        Blocks: 171,
+        DirectoryEntries: 64,
+        DirectoryBlocks: 2);
+
+    /// <summary>
+    ///  Gets the Amstrad CPC's data only format's: the <see cref="CpcSystem">system format</see> without its reserved
+    ///  tracks, so with 180 blocks, and its sectors numbered from <c>$C1</c>.
+    /// </summary>
+    public static CpmGeometry CpcData { get; } = CpcSystem with { ReservedTracks = 0, Blocks = 180 };
+
+    /// <summary>
+    ///  Gets the Amstrad CPC's IBM format's, which CP/M-86 has on a PC: one reserved track of eight 512-byte sectors
+    ///  (SPT 32), numbered from 1, 156 1K blocks, and 64 entries in blocks 0 and 1.
+    /// </summary>
+    public static CpmGeometry CpcIbm { get; } = CpcSystem with
+    {
+        ReservedTracks = 1,
+        TrackBytes = 8 * 512,
+        Blocks = 156
+    };
+
+    /// <summary>
     ///  Gets the Adam's CP/M 2.2 disk's, as its BIOS gives it: 13K reserved, which are thirteen tracks to CP/M (SPT 8), 147
     ///  1K blocks, and 64 entries in blocks 0 and 1. The blocks are in the order EOS has its own.
     /// </summary>

@@ -569,7 +569,7 @@ public static class MediaRecognizer
         readings.AddRange(FloppyReadings(image, disk, format, notes));
     }
 
-    // Each volume is another way to read the disk, but for the two that an Acorn disk has on its sides, a 1581's partitions,
+    // Each volume is another way to read the disk, but for the two that an Acorn or CPC disk has on its sides, a 1581's partitions,
     // and the p-System's and TI's own on a TI-99/4A's disk.
     private static List<MediaReading> FloppyReadings(byte[] image, FloppyDisk disk, string format, List<string> notes)
     {
@@ -580,7 +580,7 @@ public static class MediaRecognizer
 
         List<IMediaVolume> volumes = FloppyVolumes(image, disk, format, notes);
         bool isTi = volumes.Exists(volume => volume.FileSystem == PascalFiles.PSystem);
-        return isTi || (volumes.Count > 1 && volumes.TrueForAll(volume => volume.FileSystem == "Acorn DFS"))
+        return isTi || (volumes.Count > 1 && volumes.TrueForAll(volume => volume.FileSystem == "Acorn DFS" || CpcVolumes.Is(volume)))
             ? [new(format, volumes, [.. notes, .. volumes.SelectMany(volume => AcornGaps(volume, disk)).Distinct()])]
             : volumes.ConvertAll(volume => new MediaReading(
                 format,
@@ -680,15 +680,17 @@ public static class MediaRecognizer
             ? change => FloppyChanges.Make(image, format, change)
             : null;
 
-        // An ADFS disk says what it is in several places.
+        // An ADFS disk says what it is in several places, and a CPC's in its sectors' numbers.
         if (AdfsVolumes.Read(disk, make) is { } adfs) { return [adfs]; }
+        List<IMediaVolume> found = [.. CpcVolumes.Read(disk, make)];
+        if (found.Count != 0) { return found; }
 
         // OS-9's, DragonDOS's and the Model II's disks say what they are, and what is on one can look like another's.
         IMediaVolume?[] volumes = (Os9Files.Read(disk, make) ?? DragonDosFiles.Read(disk, make) ?? Model2Files.Read(disk, make)) is { } own
             ? [own]
             : [Trs80Volumes.Ldos(disk, make), Trs80Volumes.Trsdos13(disk, make), Trs80Volumes.RsDos(disk, make)];
 
-        List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
+        found.AddRange(volumes.OfType<IMediaVolume>());
         if (found.Count == 0 && FatVolumes.Floppy(disk, make) is { } fat) { found.Add(fat); }
         if (found.Count == 0 && MacFloppy(disk, make, notes) is { } macintosh) { found.Add(macintosh); }
 
@@ -738,6 +740,8 @@ public static class MediaRecognizer
             found.Add(cpm);
         }
 
+        // PC DOS's disks of 160K have the same sectors, and are read as its own above.
+        if (found.Count == 0) { found.AddRange(CpcVolumes.ReadIbm(disk, make)); }
         return found;
     }
 

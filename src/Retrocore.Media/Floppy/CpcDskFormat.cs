@@ -154,6 +154,72 @@ public static class CpcDskFormat
         return disk;
     }
 
+    /// <summary>
+    ///  Puts the sectors of a disk that differ from an image's in it, and leaves the rest of the image as it is.
+    /// </summary>
+    /// <param name="disk">The disk, read from the image and changed.</param>
+    /// <param name="image">The image, which is not changed.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  A sector that differs is one the image has as a copy protection's: of another length than its own, or read more
+    ///  than once; or the disk has other sectors than the image.
+    /// </exception>
+    internal static byte[] Patch(FloppyDisk disk, ReadOnlySpan<byte> image)
+    {
+        FloppyDisk before = Read(image);
+        byte[] changed = image.ToArray();
+        bool isExtended = image.StartsWith(ExtendedMark);
+        int sides = image[SidesOffset];
+        int position = BlockSize;
+        for (int index = 0; index < image[TracksOffset] * sides; index++)
+        {
+            int length = isExtended ? image[TrackSizesOffset + index] * BlockSize : Word(image, TrackSizeOffset);
+            if (length == 0) { continue; }
+            IReadOnlyList<FloppySector> old = before.Track(index / sides, index % sides);
+            IReadOnlyList<FloppySector> sectors = disk.Track(index / sides, index % sides);
+            Span<byte> track = changed.AsSpan(position, length);
+            position += length;
+            if (sectors.Count != old.Count)
+            {
+                throw new InvalidDataException("The disk has other sectors than its .dsk image.");
+            }
+
+            int data = BlockSize;
+            for (int number = 0; number < sectors.Count; number++)
+            {
+                Span<byte> entry = track.Slice(SectorListOffset + (number * SectorEntrySize), SectorEntrySize);
+                int stored = isExtended ? Word(entry, 6) : Stored(track[SizeOffset]);
+                FloppySector sector = sectors[number];
+                if (!sector.Data.SequenceEqual(old[number].Data)
+                    || sector.CrcError != old[number].CrcError
+                    || sector.DataAddressMark != old[number].DataAddressMark)
+                {
+                    if (stored != sector.Data.Length || !old[number].LongData.IsEmpty)
+                    {
+                        throw new InvalidDataException(
+                            $"Sector {sector.Sector} of track {index / sides} is a copy protection's in the .dsk image, so it is not changed.");
+                    }
+
+                    sector.Data.CopyTo(track[data..]);
+                    if (!sector.CrcError)
+                    {
+                        entry[4] &= DataError ^ 0xFF;
+                        entry[5] &= DataErrorInData ^ 0xFF;
+                    }
+
+                    entry[5] = (byte)((entry[5] & ~ControlMark) | (sector.DataAddressMark == NormalMark ? 0 : ControlMark));
+                }
+
+                data += stored;
+            }
+        }
+
+        return changed;
+    }
+
+    // The bytes a standard image has of each sector of a track, by the track's size code.
+    private static int Stored(byte size) => (size & 7) == FirstLongSize ? StandardLongLength : Size(size);
+
     private static bool ReadTrack(FloppyDisk disk, int cylinder, int side, ReadOnlySpan<byte> track, bool isExtended)
     {
         int count = track[SectorCountOffset];
@@ -171,10 +237,7 @@ public static class CpcDskFormat
         for (int index = 0; index < count; index++)
         {
             ReadOnlySpan<byte> entry = track.Slice(SectorListOffset + (index * SectorEntrySize), SectorEntrySize);
-            int trackSize = track[SizeOffset] & 7;
-            int stored = isExtended
-                ? Word(entry, 6)
-                : trackSize == FirstLongSize ? StandardLongLength : Size(track[SizeOffset]);
+            int stored = isExtended ? Word(entry, 6) : Stored(track[SizeOffset]);
 
             if (stored > rest.Length) { return false; }
             double? angle = overlap ? (double)index / count : null;

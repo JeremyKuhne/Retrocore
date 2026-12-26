@@ -208,8 +208,8 @@ internal sealed partial class DebugSession
             // The Z80 has no break instruction.
             DebugMachines.Msx => [reset, .. checks, .. BasicFilters],
 
-            // The debugger doesn't read Sinclair BASIC's lines yet, and the Z80 has no break instruction.
-            DebugMachines.Spectrum => [reset, .. checks],
+            // The 16K's and 48K's BASIC; a 128's is another, which the debugger doesn't read.
+            DebugMachines.Spectrum => basic ? [reset, .. checks, .. BasicFilters] : [reset, .. checks],
 
             // The debugger reads neither BASICA's or GW-BASIC's lines nor INT 3 as a stop.
             DebugMachines.IbmPc or DebugMachines.Tandy1000 => [reset, .. checks],

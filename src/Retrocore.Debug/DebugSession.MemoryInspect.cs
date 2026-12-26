@@ -525,7 +525,9 @@ internal sealed partial class DebugSession
             values.Add((JsonNode)new JsonObject
             {
                 ["label"] = label,
-                ["value"] = BasicNumbers.Format(BasicNumbers.ReadFloat(bytes, exponentFirst), digits)
+                ["value"] = BasicRuntime?.Dialect is SpectrumBasicDialect
+                    ? SpectrumNumber.Read(bytes).ToString()
+                    : BasicNumbers.Format(BasicNumbers.ReadFloat(bytes, exponentFirst), digits)
             });
         }
 
@@ -535,7 +537,8 @@ internal sealed partial class DebugSession
     // The BASIC's floating point formats: AppleSoft's and Color BASIC's five bytes and Business BASIC's four,
     // exponent first; Level II's and MBASIC's single and double, and Altair BASIC's four bytes, exponent last. None for an integer
     // BASIC, nor for Level I, whose four bytes keep the sign over the exponent, nor for the Model 100 and MSX BASIC, whose
-    // numbers are BCD, which these readers do not decode.
+    // numbers are BCD, which these readers do not decode. The Spectrum's have an exponent first too, but for its whole
+    // numbers, which SpectrumNumber knows.
     private IEnumerable<(string Label, int Length, bool ExponentFirst, int Digits)> FloatFormats()
     {
         BasicDialect? basic = BasicRuntime?.Dialect;
@@ -588,7 +591,9 @@ internal sealed partial class DebugSession
             try
             {
                 // From the text, so Level II's double keeps the bits a double would lose.
-                bytes = BasicNumbers.WriteFloat(value, length, exponentFirst);
+                bytes = BasicRuntime?.Dialect is SpectrumBasicDialect
+                    ? SpectrumNumber.FromDouble(parsed).ToBytes()
+                    : BasicNumbers.WriteFloat(value, length, exponentFirst);
             }
             catch (OverflowException)
             {

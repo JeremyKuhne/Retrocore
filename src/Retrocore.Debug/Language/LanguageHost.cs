@@ -142,6 +142,11 @@ internal static partial class LanguageHost
     internal const string MsxBasicId = "retrocore-msx";
 
     /// <summary>
+    ///  The VS Code language of Spectrum BASIC documents.
+    /// </summary>
+    internal const string SpectrumBasicId = "retrocore-spectrum";
+
+    /// <summary>
     ///  The VS Code language of a BASIC document whose pragma or file name gives its dialect.
     /// </summary>
     internal const string BasicId = "retrocore-basic";
@@ -182,6 +187,7 @@ internal static partial class LanguageHost
         or AltairExtendedId
         or AltairDiskId
         or MsxBasicId
+        or SpectrumBasicId
         or BasicId;
 
     // Serves the requests about a machine that is off (LanguageHost.Machine.cs).

@@ -310,6 +310,7 @@ internal sealed partial class DebugSession
                 _ => "Ctrl-C"
             },
             BasicRom.StopOrBreak => StatementWord() == "STOP" ? "STOP" : "BREAK",
+            BasicRom.StopInInput => "STOP in INPUT",
             BasicRom.Breakpoint => StatementWord() == "BREAK" && _basicStatement?.Line == CurrentLine
                 ? "BREAK"
                 : "CLEAR or a breakpoint",
@@ -545,6 +546,12 @@ internal sealed partial class DebugSession
         if (dialect is AtariBasicDialect)
         {
             return AtariCallsMachine(TextMemory, statement.Address);
+        }
+
+        // Spectrum BASIC's is USR's, and the values of the statement's numbers can have any bytes.
+        if (dialect is SpectrumBasicDialect)
+        {
+            return SpectrumBasicDialect.CallsMachine(TextMemory, statement.Address);
         }
 
         bool inString = false;

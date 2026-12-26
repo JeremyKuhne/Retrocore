@@ -58,13 +58,26 @@ public sealed partial class BasicProgram
         ("TRACE", false, false)
     ];
 
+    // Spectrum BASIC's, each of which takes any expression. A THEN is always before a statement, and LINE is SAVE's.
+    private static readonly (string Word, bool List, bool Required)[] s_spectrumJumps =
+    [
+        ("GOSUB", false, false),
+        ("GOTO", false, false),
+        ("RESTORE", false, false),
+        ("LLIST", false, false),
+        ("LIST", false, false),
+        ("LINE", false, false),
+        ("RUN", false, false)
+    ];
+
     /// <summary>
     ///  Finds where a statement line names a label in place of a line number.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   A name after GOTO or GOSUB, and each in an ON list, is always a label, since BASIC takes only numbers there;
-    ///   Integer BASIC takes expressions there, so for it a name is a label only when one of that name is defined.
+    ///   Integer BASIC, Atari BASIC, BBC BASIC and Spectrum BASIC take expressions there, so for them a name is a label
+    ///   only when one of that name is defined.
     ///   After THEN, ELSE, RUN, LIST, RESUME and the like, a name is a label only when one of that name is defined
     ///   and nothing but the statement's end follows it, so <c>THEN A = 1</c> stays an assignment.
     ///  </para>
@@ -96,6 +109,12 @@ public sealed partial class BasicProgram
         if (dialect is TiBasicDialect)
         {
             TiReferences(text, dialect is TiExtendedBasicDialect, labels, references);
+            return references;
+        }
+
+        if (dialect is SpectrumBasicDialect)
+        {
+            SpectrumReferences(text, labels, references);
             return references;
         }
 
@@ -234,6 +253,39 @@ public sealed partial class BasicProgram
             }
 
             go = false;
+        }
+    }
+
+    // The label after each of Spectrum BASIC's jump words, which stand apart from names. DATA's values can hold none, and
+    // nor can what follows a REM.
+    private static void SpectrumReferences(
+        string text,
+        IReadOnlyDictionary<string, BasicLabel> labels,
+        List<(int, int, string, bool, string)> references)
+    {
+        bool inString = false;
+        for (int index = 0; index < text.Length; index++)
+        {
+            if (text[index] == '"') { inString = !inString; }
+            if (inString || !char.IsAsciiLetter(text[index])) { continue; }
+            if (SetApart(text, index, "REM")) { return; }
+            Match go = GoTo().Match(text, index);
+            int jump;
+            int length;
+            if (go.Success && go.Index == index && !(index > 0 && char.IsAsciiLetterOrDigit(text[index - 1])))
+            {
+                jump = go.Groups["word"].Value.Equals("SUB", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+                length = go.Length;
+                if (index + length < text.Length && char.IsAsciiLetterOrDigit(text[index + length])) { continue; }
+            }
+            else
+            {
+                jump = Array.FindIndex(s_spectrumJumps, candidate => SetApart(text, index, candidate.Word));
+                if (jump < 0) { continue; }
+                length = s_spectrumJumps[jump].Word.Length;
+            }
+
+            index = Targets(text, index + length, s_spectrumJumps[jump], labels, references) - 1;
         }
     }
 

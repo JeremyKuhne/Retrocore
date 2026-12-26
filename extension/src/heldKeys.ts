@@ -8,7 +8,7 @@ export interface HeldKeyRequest { command: string; args: Record<string, unknown>
 /**
  * The request a machine whose keys the screen holds takes for one of them, or for every key let go without one, or
  * undefined for a machine whose keys are typed: the Model II's keys go by name, the Apple IIgs's, the Macintosh's,
- * the Atari ST's, the IBM PC's and the Tandy 1000's by code, and those of the Alto's keyset and
+ * the Atari ST's, the IBM PC's, the PCjr's and the Tandy 1000's by code, and those of the Alto's keyset and
  * the CX5M's music keyboard, whose computers' keys are typed, by place.
  */
 export function heldKeyRequest(machine: unknown, key?: { key: string; pressed: boolean }): HeldKeyRequest | undefined {
@@ -16,7 +16,7 @@ export function heldKeyRequest(machine: unknown, key?: { key: string; pressed: b
     const command = machine === "apple2gs" ? "apple2gs/key"
         : machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "macse" ? "mac/key"
         : machine === "atarist" ? "atarist/key"
-        : machine === "ibmpc" ? "ibmpc/key"
+        : machine === "ibmpc" || machine === "pcjr" ? "ibmpc/key"
         : machine === "tandy1000" ? "tandy1000/key"
         : machine === "alto" ? "alto/keyset"
         : machine === "msx" ? "msx/music"

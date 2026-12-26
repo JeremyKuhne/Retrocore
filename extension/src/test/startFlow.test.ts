@@ -110,6 +110,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(runChoices(machine("ibmpc")).find(choice => choice.kind === "tape")?.detail ?? "", /Cassette BASIC/);
     assert.equal(setupConfiguration({ machineId: "ibmpc", kind: "tape", path: "a.wav", options: {} }).cassette, "a.wav");
     assert.deepEqual(kinds("ibmpcat"), ["machine", "source", "program", "disk"], "the PC AT starts from floppies");
+    assert.deepEqual(kinds("pcjr"), ["machine", "source", "program", "cartridge", "disk", "tape"], "the PCjr has cartridge slots too");
+    assert.equal(setupConfiguration({ machineId: "pcjr", kind: "cartridge", path: "a.rom", options: {} }).cartridge, "a.rom");
     assert.deepEqual(kinds("tandy1000"), ["machine", "source", "program", "disk"], "the Tandy 1000 starts from floppies");
     assert.deepEqual(kinds("ti99-4a"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"],
         "the TI-99/4A takes programs, BASIC files, cartridges, disks and tapes");
@@ -362,7 +364,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 92);
+    assert.equal(machines.length, 93);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {

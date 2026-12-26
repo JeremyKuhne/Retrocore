@@ -782,6 +782,7 @@ internal static class OffMachine
             DebugMachines.Spectrum => SpectrumDebugTarget.Launch(args),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => AtDebugTarget.Launch(args),
             DebugMachines.IbmPc => PcDebugTarget.Launch(args),
+            DebugMachines.Pcjr => PcjrDebugTarget.Launch(args),
             DebugMachines.Tandy1000 => Tandy1000DebugTarget.Launch(args),
             _ => throw new ArgumentException($"A machine that is off cannot yet be a {machine}.")
         };

@@ -587,7 +587,7 @@ internal sealed class ScreenView : Control
         "spectrum" => (704, 592),
         "colecovision" or "adam" or "ti99-4a" or "msx" => (560, 432),
         "ibmpc" when width == 752 => (1504, 1146),
-        "ibmpc" or "tandy1000" => (704, 480),
+        "ibmpc" or "pcjr" or "tandy1000" => (704, 480),
         "alto" => (606, 808),
         _ => (560, 384),
     };
@@ -619,6 +619,7 @@ internal sealed class ScreenView : Control
             or "ti99-4a"
             or "msx"
             or "ibmpc"
+            or "pcjr"
             or "tandy1000" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "atarist" => height == 400 ? 640.0 / 400.0 : 832.0 / 552.0,
@@ -992,8 +993,9 @@ internal sealed class ScreenView : Control
         }
 
         // Ctrl+F12 for keyboards without Break, which some laptops lack or hide behind Fn; with Shift, the BBC Micro's
-        // SHIFT-BREAK. The IBM PC's and the Tandy 1000's own keyboards have Ctrl+Break, which stops a program.
-        bool isBreak = _host.KeyMapName is not ("ibmpc" or "tandy1000")
+        // SHIFT-BREAK. The IBM PC's, the PCjr's and the Tandy 1000's own keyboards
+        // have Ctrl+Break, which stops a program.
+        bool isBreak = _host.KeyMapName is not ("ibmpc" or "pcjr" or "tandy1000")
             && (e.Key == Key.Cancel || (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key == Key.Pause));
 
         if (isBreak || (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key == Key.F12))

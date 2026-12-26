@@ -43,6 +43,17 @@ public sealed class PcjrMachine
         Bus = new(roms, options ?? new());
         CassetteDrive = new(Bus.Cassette);
         Processor = new(I8086Model.I8088, Bus);
+        CartridgeSlots =
+        [
+            new PcjrCartridgeSlot(CartridgeSlotIds.Cartridge, "Left cartridge", cartridge => Change(0, cartridge)),
+            new PcjrCartridgeSlot(CartridgeSlotIds.SecondCartridge, "Right cartridge", cartridge => Change(1, cartridge))
+        ];
+
+        void Change(int slot, PcjrCartridge? cartridge)
+        {
+            Bus.SetCartridge(slot, cartridge);
+            Reset();
+        }
     }
 
     /// <summary>
@@ -61,11 +72,17 @@ public sealed class PcjrMachine
     public PcCassetteDrive CassetteDrive { get; }
 
     /// <summary>
-    ///  Gets the diskette drive, the cassette recorder, and the printer and serial ports.
+    ///  Gets the left and the right cartridge slots as devices. A cartridge that goes in or comes out resets the machine.
+    /// </summary>
+    public IReadOnlyList<ICartridgeSlot<PcjrCartridge>> CartridgeSlots { get; }
+
+    /// <summary>
+    ///  Gets the diskette drive, the cartridge slots, the cassette recorder, and the printer and serial ports.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
         .. Bus.Diskette is { } diskette ? (IDevice[])[diskette.Slot] : [],
+        .. CartridgeSlots,
         CassetteDrive,
         .. Bus.Printer is { } printer ? (IDevice[])[printer.Port.Device] : [],
         Bus.Serial.Device
@@ -80,8 +97,8 @@ public sealed class PcjrMachine
     {
         ArgumentOutOfRangeException.ThrowIfNegative(slot);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(slot, 1);
-        Bus.SetCartridge(slot, cartridge);
-        Reset();
+        if (cartridge is null) { CartridgeSlots[slot].Eject(); }
+        else { CartridgeSlots[slot].Insert(cartridge, "Cartridge", "ROM"); }
     }
 
     /// <summary>

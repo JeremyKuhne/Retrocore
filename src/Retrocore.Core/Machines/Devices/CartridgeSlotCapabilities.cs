@@ -34,5 +34,10 @@ public enum CartridgeSlotCapabilities : byte
     ///  A change to the slot requires a machine reset. A slot can also report this only when selected, as a CoCo
     ///  Multi-Pak slot does.
     /// </summary>
-    ResetRequired = 8
+    ResetRequired = 8,
+
+    /// <summary>
+    ///  A change to the slot resets the machine itself, as the contacts of the PCjr's do.
+    /// </summary>
+    ResetsMachine = 16
 }

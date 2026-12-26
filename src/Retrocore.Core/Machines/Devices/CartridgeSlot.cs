@@ -52,7 +52,8 @@ public class CartridgeSlot<TCartridge> : ICartridgeSlot<TCartridge> where TCartr
         if ((capabilities & ~(CartridgeSlotCapabilities.Insert
                 | CartridgeSlotCapabilities.Eject
                 | CartridgeSlotCapabilities.LaunchOnly
-                | CartridgeSlotCapabilities.ResetRequired)) != 0)
+                | CartridgeSlotCapabilities.ResetRequired
+                | CartridgeSlotCapabilities.ResetsMachine)) != 0)
         {
             throw new ArgumentOutOfRangeException(nameof(capabilities), capabilities, "Unknown capability.");
         }
@@ -180,6 +181,8 @@ public class CartridgeSlot<TCartridge> : ICartridgeSlot<TCartridge> where TCartr
             _mountGeneration = generation;
             _resetPending |= reset;
         }
+
+        OnChanged(cartridge);
     }
 
     /// <inheritdoc/>
@@ -198,8 +201,18 @@ public class CartridgeSlot<TCartridge> : ICartridgeSlot<TCartridge> where TCartr
             _mount = null;
             _mountGeneration = generation;
             _resetPending |= reset;
-            return true;
         }
+
+        OnChanged(cartridge: null);
+        return true;
+    }
+
+    /// <summary>
+    ///  Applies a change to the machine, after the slot has it.
+    /// </summary>
+    /// <param name="cartridge">The cartridge now in the slot, or null for none.</param>
+    protected virtual void OnChanged(TCartridge? cartridge)
+    {
     }
 
     /// <inheritdoc/>

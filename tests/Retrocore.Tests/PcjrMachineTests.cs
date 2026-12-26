@@ -519,10 +519,10 @@ public class PcjrMachineTests
     [TestMethod]
     public void DevicesFollowTheOptions()
     {
-        Create().Devices.Should().HaveCount(3);
-        Create(new() { HasDisketteDrive = false }).Devices.Should().HaveCount(2);
+        Create().Devices.Should().HaveCount(5);
+        Create(new() { HasDisketteDrive = false }).Devices.Should().HaveCount(4);
         PcjrMachine full = Create(new() { HasPrinterAttachment = true });
-        full.Devices.Should().HaveCount(4);
+        full.Devices.Should().HaveCount(6);
         full.Bus.ReadPort(0x378).Should().Be(0);
         Create().Bus.ReadPort(0x378).Should().Be(0xFF);
     }

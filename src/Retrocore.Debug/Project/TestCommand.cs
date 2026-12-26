@@ -256,6 +256,7 @@ internal static class TestCommand
             DebugMachines.Spectrum => SpectrumDebugTarget.MissingRoms(options),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(options) => AtDebugTarget.MissingRoms(options),
             DebugMachines.IbmPc => PcDebugTarget.MissingRoms(options),
+            DebugMachines.Pcjr => PcjrDebugTarget.MissingRoms(options),
             DebugMachines.Tandy1000 => Tandy1000DebugTarget.MissingRoms(options),
             _ => MacDebugTarget.MissingRoms(machine, options)
         };

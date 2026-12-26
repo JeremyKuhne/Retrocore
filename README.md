@@ -156,7 +156,7 @@ Hardware details, system sources, media formats, and launch options are covered 
   [Commodore 128](docs/C128.md) ·
   [BBC Micro Model B and Model A](docs/BbcMicro.md) ·
   [Atari 400, 800, XL and XE](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
-- **Intel 8088:** [IBM PC](docs/IbmPc.md) · [Tandy 1000 and 1000 SX](docs/Tandy1000.md)
+- **Intel 8088:** [IBM PC](docs/IbmPc.md) · [IBM PCjr](docs/Pcjr.md) · [Tandy 1000 and 1000 SX](docs/Tandy1000.md)
 - **Intel 80286:** [IBM PC AT](docs/IbmPcAt.md)
 - **WDC 65C816:** [Apple IIgs](docs/AppleIIgs.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
@@ -181,7 +181,7 @@ So are the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, t
 and 99/4, which run on dumps or the SDK's build. The Xerox Alto II and I are in both, and always run the SDK's microcode.
 The MSX is in both too, and needs its disk interface's ROM for drives. The ZX Spectrum 48K and 16K are in both, on dumps
 or the SDK's build. The Yamaha CX5M, the Philips NMS 8250, the Panasonic FS-A1WX and FS-A1ST, the ZX Spectrum 128, +2,
-+2A and +3, the IBM PC, the PC AT and the Tandy 1000 and 1000 SX are in both, and need their ROMs' dumps.
++2A and +3, the IBM PC, the PC AT, the PCjr and the Tandy 1000 and 1000 SX are in both, and need their ROMs' dumps.
 
 ## Documentation
 

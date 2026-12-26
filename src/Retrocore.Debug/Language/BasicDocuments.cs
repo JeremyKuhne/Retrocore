@@ -51,6 +51,7 @@ internal sealed class BasicDocuments
         LanguageHost.AltairDiskId => BasicDialect.AltairDisk,
         LanguageHost.MsxBasicId => BasicDialect.Msx,
         LanguageHost.SpectrumBasicId => BasicDialect.Spectrum,
+        LanguageHost.LocomotiveBasicId => BasicDialect.Locomotive,
         LanguageHost.TiBasicId => TiBasicDialect.Instance,
         LanguageHost.TiExtendedBasicId => TiExtendedBasicDialect.Instance,
         _ => null

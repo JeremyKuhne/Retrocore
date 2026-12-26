@@ -554,6 +554,12 @@ internal sealed partial class DebugSession
             return SpectrumBasicDialect.CallsMachine(TextMemory, statement.Address);
         }
 
+        // Locomotive BASIC's is CALL's or a command's after a bar, and its numbers can have any bytes too.
+        if (dialect is LocomotiveBasicDialect)
+        {
+            return LocomotiveBasicDialect.CallsMachine(TextMemory, statement.Address);
+        }
+
         bool inString = false;
         IBasicMemory text = TextMemory;
         for (int at = statement.Address; at < statement.Address + 256; at++)

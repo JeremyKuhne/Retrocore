@@ -409,6 +409,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(plus3?.cartridgeFormats, undefined, "the ZX Interface 2 doesn't work on it");
     assert.equal(machineById("spectrumplus2")?.choices[0].default, "sinclair", "its joystick ports are built in");
     const cpc = machineById("cpc464");
+    for (const model of ["cpc464", "cpc664", "cpc6128"]) assert.deepEqual(machineById(model)?.basicDialects, ["locomotive"], model);
     assert.deepEqual([cpc?.diskFormats, cpc?.tapeFormats], [plus3?.diskFormats, ["cdt", "tzx", "wav"]]);
     assert.deepEqual(cpc?.choices.map(choice => [choice.option, choice.default]), [["diskInterface", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(settingValue(cpc!.choices[0], { machine: "cpc", model: "464", disks: ["game.dsk"] }), true, "a disk brings the drives");

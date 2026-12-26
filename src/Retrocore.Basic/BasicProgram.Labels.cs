@@ -118,6 +118,12 @@ public sealed partial class BasicProgram
             return references;
         }
 
+        if (dialect is LocomotiveBasicDialect)
+        {
+            LocomotiveReferences(dialect, text, labels, references);
+            return references;
+        }
+
         // The Micro-SEP 1600's jumps, remarks and data have Spanish words, and it has no GOTO or REM to look for.
         if (dialect == BasicDialect.MicrosepBasic) { return references; }
 
@@ -247,7 +253,11 @@ public sealed partial class BasicProgram
 
                 if (go && word is "TO" or "SUB") { word = word == "SUB" ? "GOSUB" : "GOTO"; }
                 int jump = Array.FindIndex(jumps, candidate => candidate.Word == word);
-                if (jump >= 0) { index = Targets(text, index, jumps[jump], labels, references, tail: extended); }
+                if (jump >= 0)
+                {
+                    index = Targets(text, index, jumps[jump], labels, references, tail: extended ? '!' : null);
+                }
+
                 go = word == "GO";
                 continue;
             }
@@ -286,6 +296,41 @@ public sealed partial class BasicProgram
             }
 
             index = Targets(text, index + length, s_spectrumJumps[jump], labels, references) - 1;
+        }
+    }
+
+    // The labels after each of Locomotive BASIC's jump words, found as its ROM finds them.
+    private static void LocomotiveReferences(
+        BasicDialect dialect,
+        string text,
+        IReadOnlyDictionary<string, BasicLabel> labels,
+        List<(int, int, string, bool, string)> references)
+    {
+        List<int> columns = [];
+        CrunchOutput output;
+        try
+        {
+            output = dialect.Crunch(BasicText.Parse(text, columns, zero: true));
+        }
+        catch (FormatException)
+        {
+            return;
+        }
+
+        byte[] bytes = output.ToArray();
+        int scanned = 0;
+        foreach (LocomotiveElement element in LocomotiveBasicDialect.Elements(bytes))
+        {
+            if (element.Kind != LocomotiveElementKind.Word || columns[output.Positions[element.Start]] < scanned)
+            {
+                continue;
+            }
+
+            string? word = dialect.Word(bytes[element.Start]);
+            int jump = Array.FindIndex(s_jumps, candidate => candidate.Word == word);
+            if (jump < 0) { continue; }
+            int after = element.End < bytes.Length ? columns[output.Positions[element.End]] : text.Length;
+            scanned = Targets(text, after, s_jumps[jump], labels, references, tail: '\'');
         }
     }
 
@@ -427,8 +472,8 @@ public sealed partial class BasicProgram
     private static bool InName(char character, bool periods) =>
         char.IsAsciiLetterOrDigit(character) || (periods && character == '.');
 
-    // Reads the line numbers and labels after a jump word: one, or a list after GOTO and GOSUB. With tail, a ! starts a
-    // remark, as in Extended BASIC.
+    // Reads the line numbers and labels after a jump word: one, or a list after GOTO and GOSUB. A remark can start
+    // with the character in tail, as with Extended BASIC's !.
     private static int Targets(
         string text,
         int at,
@@ -436,7 +481,7 @@ public sealed partial class BasicProgram
         IReadOnlyDictionary<string, BasicLabel> labels,
         List<(int, int, string, bool, string)> references,
         bool bbc = false,
-        bool tail = false)
+        char? tail = null)
     {
         while (true)
         {
@@ -449,7 +494,7 @@ public sealed partial class BasicProgram
                 int next = SkipSpaces(text, end);
                 bool alone = next >= text.Length
                     || text[next] == ':'
-                    || (tail && text[next] == '!')
+                    || text[next] == tail
                     || StartsWord(text, next, "ELSE")
                     || (bbc && BbcWordAt(text, next) is "ELSE" or "REM")
                     || (jump.List && text[next] == ',');

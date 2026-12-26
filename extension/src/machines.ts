@@ -3197,7 +3197,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "cpc", model: "464" },
         diskFormats: ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
         tapeFormats: ["cdt", "tzx", "wav"],
-        basicDialects: [],
+        basicDialects: ["locomotive"],
         dos: false,
         choices: [cpcDisks, ...printing, cpcSound]
     },
@@ -3208,7 +3208,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "cpc", model: "664" },
         diskFormats: ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
         tapeFormats: ["cdt", "tzx", "wav"],
-        basicDialects: [],
+        basicDialects: ["locomotive"],
         dos: false,
         choices: [...printing, cpcSound]
     },
@@ -3219,7 +3219,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "cpc" },
         diskFormats: ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
         tapeFormats: ["cdt", "tzx", "wav"],
-        basicDialects: [],
+        basicDialects: ["locomotive"],
         dos: false,
         choices: [...printing, cpcSound]
     },

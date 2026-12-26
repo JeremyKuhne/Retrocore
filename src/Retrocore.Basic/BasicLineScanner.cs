@@ -8,7 +8,7 @@ namespace Retrocore.Basic;
 ///  Finds the reserved words, line references, variables and functions in one tokenized line, with the columns of
 ///  the text they came from.
 /// </summary>
-internal sealed class BasicLineScanner
+internal sealed partial class BasicLineScanner
 {
     private readonly BasicDialect _dialect;
     private readonly int _line;
@@ -65,6 +65,12 @@ internal sealed class BasicLineScanner
     /// <param name="diagnostics">Receives warnings about names BASIC reads differently than they look.</param>
     internal void Run(List<BasicSite> sites, List<BasicDiagnostic> diagnostics)
     {
+        if (_dialect is LocomotiveBasicDialect)
+        {
+            RunLocomotive(sites);
+            return;
+        }
+
         _assembly = BbcAssemblyPart.Statement;
         BasicJump jump = BasicJump.None;
         bool afterNumber = false;
@@ -400,6 +406,7 @@ internal sealed class BasicLineScanner
     internal List<BasicStatement> Statements()
     {
         if (Spectrum) { return SpectrumStatements(); }
+        if (_dialect is LocomotiveBasicDialect) { return LocomotiveStatements(); }
         List<BasicStatement> statements = [new(0, _bytes.Length == 0 ? _text.Length : FirstColumn(0))];
         bool inString = false;
         bool statementStart = true;

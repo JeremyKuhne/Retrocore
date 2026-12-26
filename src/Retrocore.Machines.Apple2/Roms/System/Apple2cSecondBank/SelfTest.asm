@@ -1,7 +1,7 @@
 ; retrocore: style=strict
-;; The later IIc ROMs' self-test, $C3C6-$C57F, after its start (SelfTestStart.asm): the main and auxiliary RAM and the
-;; soft switches, with a message in the middle of the text screen when a test fails and when all pass. It is the
-;; Enhanced IIe's, with the IIc's switches.
+;; The later IIc ROMs' self-test, $C3C6-$C57F, or -$C571 in the IIc Plus, after its start (SelfTestStart.asm): the main
+;; and auxiliary RAM and the soft switches, with a message in the middle of the text screen when a test fails and when
+;; all pass. It is the Enhanced IIe's, with the IIc's switches.
 
 ;; The self-test, which never returns: <SelfTest::Run> starts it.
 .scope SelfTest
@@ -252,6 +252,9 @@ RerunSeed = $FF
 ;; It first selects main memory and 40 columns, text and page one, and clears the text page. A failure of the RAM shows
 ;; "RAM" (the start of <SelfTest::RamZeroPageText>), one of page zero "RAM ZP", after a "*" when auxiliary memory was
 ;; being tested, then the bits from 7 down to 0 as "0" or "1", 1 for a bad bit. A failure of a switch shows its chip.
+;;
+;; The IIc Plus only clears the page of the screen that has the messages. It doesn't hang but sends the result to the
+;; disk port, and both Apple keys run the test again.
 ;; In: A = the bad bits
 ;; Entry:
 ;;   ZeroPage = a failure of page zero: A = the bad bits, carry = clear
@@ -494,6 +497,9 @@ RerunSeed = $FF
 ;; Ends a self-test that passed: repeats <SelfTest::SwitchTest> while shifting <SelfTest::SwitchPasses> right leaves
 ;; bits, clears the text page, then waits: both Apple keys held run <SelfTest::Run> again, otherwise <SelfTest::ShowOk>
 ;; shows "System OK".
+;;
+;; The IIc Plus only clears the page of the screen that has the messages, and then tests the ROM. When that is wrong it
+;; shows "ROM" instead, and either way waits for both Apple keys after it.
 ;; Entry:
 ;;   CheckKeys = the key check, which <SelfTest::ShowOk> goes back to
 .proc Passed

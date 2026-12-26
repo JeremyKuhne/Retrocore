@@ -4,7 +4,8 @@
 .scope Disk35 continued
 
 ;; Finds the units: the drive inside, which is always unit 1, then up to two 3.5-inch drives outside, and then the
-;; devices on SmartPort's bus. Every disk in a 3.5-inch drive that has no address field to read is ejected.
+;; devices on SmartPort's bus. A disk in a 3.5-inch drive that has no address field to read is ejected, unless
+;; <Disk35::CheckDisk> finds that it is protected.
 ;; Out: carry = clear, Mig::UnitKinds = the units
 ;; Out: Mig::DriveCount = the number of 3.5-inch drives
 .proc FindDrives
@@ -16,7 +17,7 @@
     lda #16 - 1
     sta WaitsLeft
 
-    ;; Waits 0.4 seconds, 16 times 25 ms.
+    ;; Waits 0.4 seconds: 1.5 ms, and then 15 times 25.6 ms.
     WaitDrives:
     jsr Disk525::WaitTenths
     dec WaitsLeft
@@ -60,7 +61,7 @@
     ldy #5
     sty SmartPort::Port
 
-    ; This makes it ProDOS's call, for which the bus's code gives no list.
+    ; This makes it ProDOS's call.
     lda #$FF
     sta SmartPort::Port5CallKind
     sta Mig::SelectOutside
@@ -89,12 +90,12 @@
     dex
     bne NextDevice
 
-    ;; No more units. The last of them is the third from the end of what gets cleared.
+    ;; No more units. This skips the entry after the last device's, which stays as it was.
     EndUnits:
     iny
     lda #0
 
-    ;; Clears what follows them, up to <Mig::LastDrive525>.
+    ;; Clears what follows, up to the byte after <Mig::LastDrive525>.
     ClearUnits:
     sta Mig::UnitKinds,y
     iny
@@ -130,7 +131,7 @@
     dec SmartPort::CalledUnit
     bne NextDrive
 
-    ;; There are no drives. Not reached, as unit 1 is always there.
+    ;; All drives are done. The branch here is never taken, as unit 1 is always there.
     Done:
     clc
     rts
@@ -328,7 +329,7 @@
 
 ;; Formats a disk, with the interleave that `Init` has set, 4.
 ;; Out: A = the error or 0, carry = set for an error
-;; Out: X, Y = the number of blocks, low byte first, unless the disk is not there or protected
+;; Out: X, Y = the number of blocks, low byte first, without an error
 .proc Format
     lda #0
     sta SmartPort::Parameters
@@ -391,7 +392,7 @@
 
 .scope SmartPort continued
 
-;; `Status`, for unit 0 and both kinds of drives. Codes 0 and 3 are there: the status, and what the device is.
+;; `Status`, for unit 0 and both kinds of drives. Code 0 is the status, and a drive has code 3 too: what it is.
 ;; In: CalledUnit = the unit, Parameters = the code
 ;; Out: A = the error or 0, carry = set for an error
 ;; Out: X, Y = the count of bytes given, low byte first

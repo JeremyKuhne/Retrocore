@@ -144,7 +144,7 @@ DriveLines:
     rts
 .endproc
 
-;; Moves the head to the block's track, and has the head of its side read.
+;; Moves the head to the block's track, and selects its side.
 ;; In: Mig::Drive = the drive, Mig::FieldTrack = the track, Mig::FieldSide = the side
 ;; Out: Mig::HeadTracks = the track, for the drive
 .proc MoveHead
@@ -176,11 +176,11 @@ DriveLines:
     bit Iwm::Phase3On
     bit Iwm::Phase3Off
     lda #2
-
-    ; 25 ms at the end, twice, and the drive says when it is ready.
     jsr Disk525::WaitTenths
     inc StepsLeft
     bne NextStep
+
+    ; At the end it waits until the drive says that it is ready, and then 25 ms, twice.
     jsr SelectHead
     lda #0
     jsr Disk525::WaitTenths
@@ -233,7 +233,9 @@ DriveLines:
 ;; Finds the place of a block.
 ;;
 ;; A side has 16 tracks with 12 sectors, then 16 with 11, down to 8. A track's two sides follow each other. The tables
-;; take the block's number to pieces: the zone of 16 tracks, the 8 tracks, the track and side, and the sector.
+;; take the block's number to pieces: the zone of 16 tracks, the tracks of the zone's first 256 blocks, the track and
+;; side, and the sector.
+;;
 ;; The MIG's first page is in at the end.
 ;; In: SmartPort::Parameters = the block
 ;; Out: Mig::FieldTrack, Mig::FieldSector, Mig::FieldSide, Mig::FieldFormat = its address field
@@ -603,7 +605,7 @@ SideBlocks:
     ldx #0
     bit Iwm::DataLatch
 
-    ;; Looks for a nibble, 256 times.
+    ;; Looks for a nibble, 256 times at first.
     WaitNibble:
     lda Iwm::ReadMode
     bmi NextSector

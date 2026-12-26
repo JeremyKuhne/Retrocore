@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; The mouse's calls from the first bank in the IIc's ROMs from the third on, $C6C2-$C77F in ROMs 3 and 4.
+;; The mouse's calls from the first bank in the IIc's ROMs from the third on, up to $C77F: from $C6C2 in ROMs 3
+;; and 4, and from $C6CF in the IIc Plus's, whose space at the end has other code.
 
 ;; A call from the first bank to a mouse routine above $D000, with the ROM read in place of the language card's RAM.
 ;; Parameters:

@@ -84,7 +84,7 @@
 ;; Writes a sector's data field: sync bytes, D5 AA AD, 86 nibbles of low bits, 256 of the rest, the checksum, DE AA EB
 ;; and three bytes more.
 ;; In: MIG's RAM = the low bits, from <Disk525::EncodeLowBits>, SmartPort::Buffer = the sector
-;; Out: carry = clear, A = 0
+;; Out: carry = clear
 .proc WriteDataField
     jsr ReadProgramMemory
     lda Iwm::LoadLatch

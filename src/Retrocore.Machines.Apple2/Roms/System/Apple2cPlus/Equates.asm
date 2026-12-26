@@ -96,8 +96,8 @@ LastSector = Ram + $11
 ;; The address of the call's routine.
 Routine = Ram + $12
 
-;; What each unit is, for units 1 to 5: <Mig::KIND_35> and the unit's number, the number of a device on SmartPort's bus,
-;; or 0 for none.
+;; What each unit is, for units 1 to 4: <Mig::KIND_35> and the unit's number, the number of a device on SmartPort's bus,
+;; or 0 for none. <SmartPort::Perform> reads unit 5's too, which is the first byte of <Mig::HeadTracks525>.
 UnitKinds = Ram + $14
 
 ;; The bit of a <Mig::UnitKinds> entry for a 3.5-inch drive.
@@ -147,10 +147,11 @@ ReadTries525 = Ram + $0A
 ;; The tries left to find the sector.
 FindTries525 = Ram + $0B
 
-;; Bit 7 is set once the head has been moved to look for its track.
+;; 1 until the head is moved, 0 after a move from another track, and $FF after one because no field could be read, after
+;; which there is no other.
 SeeksLeft525 = Ram + $0C
 
-;; The low bits of the sector's bytes, two of the four bytes that each page has.
+;; The low bits of the sector's bytes: writing uses two bytes in each page, and reading four.
 LowBits525 = Ram + $1C
 
 ; The second page.
@@ -216,7 +217,8 @@ BOOT_BLOCK = $0800
 ;; The low byte of a port's ProDOS entry.
 PRODOS_ENTRY = $0A
 
-;; The units that <Mig::UnitKinds> has. A higher one goes to the bus as it is.
+;; The units that <SmartPort::Perform> looks up in <Mig::UnitKinds>. A higher one goes to the bus with a number one too
+;; low.
 KNOWN_UNITS = 5
 
 ;; The command, which only this firmware has, that reads a 5.25-inch disk's block to start from it.
@@ -431,7 +433,7 @@ DATA_MARK_TRIES = 32
 ;; The controller's mode for these drives: an asynchronous handshake, a delay for the motor and 4-microsecond bits.
 IWM_MODE_525 = $02
 
-;; The same without the delay for the motor, for the call that only finds out if there is a drive.
+;; The same without the delay for the motor, for <SmartPort::COMMAND_START>.
 IWM_MODE_FIND = $06
 
 ; Page zero in a call. The program's comes back at its end.
@@ -474,13 +476,13 @@ VOLUME = 254
 ;; The value of <Mig::Drive> for the first drive.
 FIRST_DRIVE = Mig::DISK_525 | 1
 
-;; The bytes for the low bits of a sector's 256, less the first pair.
+;; The bytes for the low bits of a sector's 256.
 LOW_BITS = 86
 
 ;; The tries to find a sector.
 FIND_TRIES = 32
 
-;; The nibbles that <Disk525::ReadDataField> looks at for the mark.
+;; One more than the nibbles that <Disk525::ReadDataField> looks at for the mark.
 DATA_MARK_TRIES = 32
 
 ;; The numbers of an address field.
@@ -488,9 +490,6 @@ ADDRESS_FIELD_SIZE = 4
 
 ;; The tries to read a block, less one.
 READ_TRIES = 4
-
-;; The last step with a wait of its own in <Disk525::OnTimes>.
-LAST_TIME = 9
 
 ;; The bits that are set in the two bytes of a number in an address field, which have four of its bits each.
 PAIR_FILL = %10101010

@@ -5,7 +5,8 @@
 .scope Disk525 continued
 
 ;; Finds the block's sector: its address field, up to 32 fields long. When the head is on another track, or after 32
-;; tries, the head is moved and the search goes on once. The caller's processor status is under the return address.
+;; tries, the head is moved and the search goes on: once for each, at most. The caller's processor status is under the
+;; return address.
 ;; In: Mig::Track525, Mig::Sector525 = the track and the sector; the head should be there
 ;; Out: carry = clear once the sector's data field comes next, with interrupts off
 ;; Out: carry = set, A = <SmartPort::ERROR_IO> when there is no such sector
@@ -280,8 +281,9 @@ OffTimes:
 
 ;; Gets a drive ready: gives it the disk controller, selects it, and looks for nibbles.
 ;; In: Mig::Drive = the drive
-;; Out: A = the error or 0, carry = set for an error: <SmartPort::ERROR_OFFLINE> without nibbles, and
-;;     <SmartPort::ERROR_NO_DRIVE> when the disk is protected too, as an absent drive's lines say
+;; Out: A = the error or 0, carry = set for <SmartPort::ERROR_OFFLINE>, without nibbles, and for
+;;     <SmartPort::ERROR_NO_DRIVE>, when the disk is protected too, as an absent drive's lines say; clear for
+;;     <SmartPort::ERROR_WRITE_PROTECTED>
 .proc StartDrive
     jsr Disk35::ClearPhases
     bit Iwm::LoadLatch
@@ -585,7 +587,7 @@ OffTimes:
     bcc Finish
     dec SmartPort::Buffer + 1
 
-    ;; The data field was wrong: tries again, unless the head has been moved to look for a track.
+    ;; The data field was wrong: tries again, unless the head has been moved because no field could be read.
     TryAgain:
     plp
     dec Mig::ReadTries525

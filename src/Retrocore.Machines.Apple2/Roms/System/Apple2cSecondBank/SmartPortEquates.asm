@@ -14,11 +14,11 @@ IWM_MODE_BUS = $06
 ;; The controller's mode for the bus: latched data, an asynchronous handshake, no delay for the motor and 4-microsecond
 ;; bits.
 IWM_MODE_BUS = $07
-.endif
 
 ;; The mode that is written before the mode 0 when a call ends: latched data, an asynchronous handshake, a delay for the
 ;; motor, 2-microsecond bits, and bit 5, the controller's test mode.
 IWM_MODE_RELEASE = $2B
+.endif
 
 ;; The bits of the status register that have the mode.
 IWM_MODE_BITS = %00011111
@@ -75,11 +75,11 @@ ERROR_BAD_PARAMETER_COUNT = $04
 ;; Also: BUSERR (IIGSFR87)
 ERROR_BUS = $06
 
-;; Unit 0 does not have the command.
+;; The unit does not have the command.
 ;; Also: BADUNIT (IIGSFR87)
 ERROR_BAD_UNIT = $11
 
-;; Unit 0 does not have the control or status code.
+;; The unit does not have the control or status code.
 ;; Also: BADCTL (IIGSFR87)
 ERROR_BAD_CONTROL = $21
 
@@ -308,10 +308,10 @@ TriesLeft = $04F3
 ;; The high byte of the tries that are left to send, and then the error that the caller gets.
 ReturnedError = $0573
 
-;; The return address, low byte, and then what the caller gets in X.
+;; What the caller gets in X. All but the IIc Plus first have the return address's low byte here.
 ReturnedX = $05F3
 
-;; The high byte of the return address, and then what the caller gets in Y.
+;; What the caller gets in Y, and before it in all but the IIc Plus the return address's high byte.
 ReturnedY = $0673
 
 ;; How many devices there are.

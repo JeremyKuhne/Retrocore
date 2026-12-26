@@ -5,8 +5,10 @@
 
 ;; Reads the data field that comes next, right into the buffer: 86 nibbles of low bits go to <Mig::LowBits525>, and each
 ;; of the 256 after them is put together with its low bits before the next one comes.
+;;
+;; An error is <SmartPort::ERROR_IO> in A, but not when no mark comes.
 ;; In: SmartPort::Buffer = the buffer
-;; Out: carry = set for an error, with A = <SmartPort::ERROR_IO>
+;; Out: carry = set for an error
 ;; Out: Y = 0, without an error
 .proc ReadDataField
     ldy #DATA_MARK_TRIES
@@ -175,7 +177,7 @@ LastLowBitValues:
 ;; DE AA. It looks at up to about 1,000 nibbles for the mark. Interrupts are off once the mark is there.
 ;; Out: carry = set for an error, with A = <SmartPort::ERROR_IO>
 ;; Out: Mig::FoundField525 = the field, last byte first
-;; Out: Y = $FF without an error, 0 for a wrong checksum
+;; Out: Y = 0, without an error
 .proc ReadAddressField
     ldx #$FC
 

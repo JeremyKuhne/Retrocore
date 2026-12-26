@@ -198,8 +198,8 @@ PARTS_END = $80
     .byte <(last - first + 1), >(last - first) + (last - first >= $100)
 .endmacro
 
-;; The parts of the ROM. $CFFF is left out, as reading it means something to an expansion ROM, and so are the pages of
-;; the MIG, the checksum, and $DD00-$DFFF.
+;; The parts of the ROM. $CFFF is left out, as reading it means something to an expansion ROM, and so are the second
+;; bank's pages of the MIG, its checksum, and its $DD00-$DFFF.
 RomParts:
     RomPart IN_FIRST_BANK, $C100, $CFFE
     RomPart IN_FIRST_BANK, $D000, $FFFF

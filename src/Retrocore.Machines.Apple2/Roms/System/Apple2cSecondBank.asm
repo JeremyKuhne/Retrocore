@@ -10,7 +10,8 @@
 ;; work of the serial ports, the mouse, the disk drives and the memory card. Below $C100 are the switches: no program
 ;; sees the bank's first 256 bytes, which are 0.
 ;;
-;; It assembles byte-identically from these files, in address order. Those that all four ROMs have:
+;; It assembles byte-identically from these files, in address order. Those that all four ROMs have, some with other
+;; parts for the IIc Plus:
 ;;
 ;; - Apple2cSecondBank/Interrupts.asm, $C100-$C34D: the interrupts of the mouse, the serial ports and the keyboard, and
 ;;   sending and receiving at the serial ports.

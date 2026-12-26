@@ -95,8 +95,10 @@ In the IIc Plus's second bank:
 
 - SmartPort's `Read` of a block with its tags fails on a protected 3.5-inch disk, as the check of the disk lets only
   `ReadBlock` have one (`Disk35::CheckDisk`).
-- Units 6 and up go to the bus with a number one too low; a device among the first five units has its own
-  (`SmartPort::Perform`).
+- Units 6 and up go to the bus with a number one too low; a device among the first four units has its own. What unit 5 is
+  comes from the byte that has the track of the first 5.25-inch drive's head (`SmartPort::Perform`).
+- When there are devices on the bus, the entry after the last one's in the table of units is not cleared, so what it had
+  stays (`Disk35::FindDrives`).
 - What `Status` says a 5.25-inch drive is has the name without the spaces that would make it 16 characters, so the type and
   the version are in the wrong place, and nine bytes of the code after it go with it (`SmartPort::GiveDevice`).
 - Resetting the drives writes to `$C840`, `$C880` and `$C8C0`, where nothing answers. The MIG's lines that these probably

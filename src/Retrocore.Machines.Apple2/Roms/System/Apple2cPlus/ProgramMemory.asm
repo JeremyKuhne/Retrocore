@@ -5,7 +5,7 @@
 
 ;; Reads the ROM at $D000 up, and writes the language card's RAM in the bank that the program had, if it had it in.
 ;; In: Mig::LanguageCardSwitch = the switch that puts the program's language card back
-;; Out: Y = the low byte of the switch, zero = clear
+;; Out: Y = the low byte of the switch that was read
 ;; Keeps: X, carry
 .proc ReadRom
     ; The switch without bit 1 reads the ROM and writes the RAM.

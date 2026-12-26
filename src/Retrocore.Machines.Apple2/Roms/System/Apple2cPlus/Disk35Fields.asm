@@ -82,7 +82,7 @@
     bpl WaitMark3
     stx Iwm::LoadLatch
 
-    ; X is one less than the place of the next nibble, after the sector's.
+    ; X counts the page's nibbles, up from -1.
     ldx #$FF
 
     ;; Waits until the controller can take the sector's nibble.
@@ -271,7 +271,6 @@
 ;; Reads the data field that comes next into the MIG's RAM, from the fourth page on.
 ;; In: WantedSector = the nibble of the sector; the MIG's first page is in
 ;; Out: carry = set for an error, with A = <SmartPort::ERROR_IO>
-;; Out: carry = clear, zero = clear when the field ended wrong
 .proc ReadDataField
     ldy #DATA_MARK_TRIES
     bit Mig::NextPage
@@ -385,7 +384,7 @@ ScrambledText:
     lda #$FF
     sta Iwm::WriteMode
 
-    ;; The next group of five sync bytes, which take the time of four nibbles.
+    ;; The next group of five bytes, which are four sync nibbles of ten bits.
     NextSync:
     lda #$3F
 

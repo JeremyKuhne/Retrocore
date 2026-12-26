@@ -271,14 +271,13 @@ PageLastBytes:
     OnePage:
     inc PacketPointer + 1
 
-    ;; The bytes after them. The first and the last are there twice, which takes them out again: the last because it is
-    ;; past the end.
+    ;; The bytes after them. The one past the end is there twice, which takes it out again.
     SumRest:
     ldy PacketSize
     beq CollectOdd
     eor (PacketPointer),y
 
-    ;; The next byte, twice until Y is right.
+    ;; The next byte, down to the second.
     NextByte:
     eor (PacketPointer),y
     dey

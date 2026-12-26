@@ -277,13 +277,15 @@ BootCode:
     lda #COMMAND_READ_BLOCK
     sta Command
 
-    ;; Reads the block of <SmartPort::CalledUnit>: the first bank calls this address for the port's second drive.
-    Unit:
-    .assert * = $0317, "x"
+    ; Where the block goes, and the port's entry.
     lda #>BOOT_BLOCK
     sta Buffer + 1
     lda #<PRODOS_ENTRY
     sta PortEntry
+
+    ;; Reads the block of <SmartPort::CalledUnit>: the first bank calls this address for the port's second drive.
+    Read:
+    .assert * = $0320, "The first bank calls the read of the block at $0320."
     jsr CallPort
     bcs Error
     lda BOOT_BLOCK
@@ -529,7 +531,7 @@ BitRemainders:
 ;; Its three low bits are a remainder already.
 ;; In: PacketPointer = the contents, PacketSize = their size, up to 767
 ;; Out: PacketGroups, OddBytes = the size divided by seven, PacketChecksum = the checksum of the contents
-;; Out: OddHighBits = the bits 7 of the odd bytes, GroupPointer = the second half of the whole pages
+;; Out: OddHighBits, GroupHighBits, GroupIndex, GroupPointer, NextGroupPointer = as from <SmartPort::PrepareContents>
 .proc PreparePacket
     ldx PacketSize + 1
     beq Divide
@@ -1111,7 +1113,7 @@ BitRemainders:
 DeviceStatus = Buffer + 1
 
 ;; Each command's count of parameters, from `Status`, with <SmartPort::COMMAND_SENDS> when it sends data. Only ProDOS's
-;; calls take the count from here.
+;; calls take the count from here, and they have only the first four commands: the 3 of `Read` and `Write` is wrong.
 CommandCounts:
     .byte 3, 3, 3 | COMMAND_SENDS, 1, 3 | COMMAND_SENDS, 1, 1, 1, 3, 3 | COMMAND_SENDS
 

@@ -10,7 +10,7 @@
 ;; goes to its driver, and others to SmartPort's bus. Port 6 only has the 5.25-inch drives.
 ;; In: A = $80 for ProDOS's call or 0 for SmartPort's, X = the switch that puts the program's language card back
 ;; In: ExpansionRomSlot = $C5 or $C6
-;; Out: Port5CallKind = the error or 0, FinalX = the caller's X, Y = the caller's Y
+;; Out: Port5CallKind = the error or 0, FinalX = what the program gets in X, Y = what it gets in Y
 .proc Perform
     php
     sei
@@ -137,7 +137,7 @@
 .endproc
 
 ;; Performs a call to a 3.5-inch drive.
-;; In: A = the unit's <Mig::UnitKinds>, or 0 for unit 0; Port5CallKind = $80 for ProDOS's call, 0 for SmartPort's; the
+;; In: A = the unit's <Mig::UnitKinds>, or 0 for unit 0; Port5CallKind = bit 7 set for ProDOS's call; the
 ;;     processor's status with carry the same is on the stack, and under it the caller's
 .proc Perform35
     and #<~Mig::KIND_35 & $47
@@ -337,7 +337,7 @@
 .endproc
 
 ;; Sets the disk controller's mode. A motor that is still on is stopped by resetting the controller. The MIG's first
-;; page is in afterwards, and has the second page's <Mig::Interleave>.
+;; page is in afterwards, and the second page has its <Mig::Interleave> too.
 ;; In: A = the mode
 ;; In: carry = clear to give the second drive line to the drive inside after a reset, set to leave it with the connector
 ;; Out: Mig::FieldFormat = the format of a disk with two sides and that interleave
@@ -519,7 +519,7 @@
     bpl NextNibble
     bmi NextPlace
 
-    ;; There is no such place: ends the pages. X is one more than the last place.
+    ;; There is no such place: ends the pages. X is one more than the number of this one.
     EndPages:
     bit Mig::NextPage
     dex

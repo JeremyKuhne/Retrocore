@@ -416,7 +416,7 @@ internal sealed class MachineLibrary
             return new JsonObject { ["path"] = path, ["problem"] = exception.Message };
         }
 
-        JsonObject entry = JsonNode.Parse(file.ToText()) as JsonObject ?? [];
+        JsonObject entry = file.ToJson();
         entry.Remove("format");
         entry["path"] = path;
         entry["starred"] = starred.Contains(file.Id);

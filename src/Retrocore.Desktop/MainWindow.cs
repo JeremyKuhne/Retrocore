@@ -110,7 +110,7 @@ internal sealed class MainWindow : Window
 
     private readonly Control _libraryView;
     private readonly Control _machineView;
-    private readonly Control _settingsView;
+    private Control? _settingsView;
     private readonly ActivityButton _libraryButton;
     private readonly ActivityButton _machineButton;
     private readonly ActivityButton _mediaButton;
@@ -188,7 +188,6 @@ internal sealed class MainWindow : Window
         _machinePane = new MachinePane(this, session, settings);
         _libraryView = SideView("Machine Library", _machinePane.Library);
         _machineView = SideView(title: null, _machinePane);
-        _settingsView = SideView("Settings", SettingsView());
         _view = first == PaneView.Library && !session.KeepsMachines ? PaneView.Machine : first;
         _paneZoom.Child = ViewOf(_view);
         _paneBackdrop.Opacity = settings.PaneOpacity / 100.0;
@@ -779,7 +778,7 @@ internal sealed class MainWindow : Window
     private Control ViewOf(PaneView view) => view switch
     {
         PaneView.Library => _libraryView,
-        PaneView.Settings => _settingsView,
+        PaneView.Settings => _settingsView ??= SideView("Settings", SettingsView()),
         _ => _machineView,
     };
 
@@ -1089,7 +1088,6 @@ internal sealed class MainWindow : Window
         list.MakeDefault = _session.PicksDefaultFolder ? folder => Change(library => library.SetDefaultDataFolder(folder.Path)) : null;
 
         StackPanel machines = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
-        Show();
         machines.AttachedToVisualTree += (_, _) => Show();
         return machines;
 

@@ -100,6 +100,35 @@ public sealed class DesktopHistoryTests
     }
 
     /// <summary>
+    ///  Paste (fast) unthrottles its own text with the setting at Normal, and the paste after it is at the machine's
+    ///  speed again.
+    /// </summary>
+    /// <param name="interrupted">Whether Ctrl+C drops the fast text before it is all typed.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PasteFastIsForThatPasteAlone(bool interrupted)
+    {
+        JsonObject configuration = new() { ["machine"] = "apple2", ["roms"] = "sdk", ["controllers"] = false };
+        using MachineHost host = new(configuration) { Speed = 0, SoundOn = false };
+        host.HoldAt(1_000_000);
+        host.Start();
+        host.WaitHeld();
+        host.Speed = 1;
+        host.FastPaste.Should().BeFalse();
+
+        host.Type(new string('A', interrupted ? 5_000 : 200), fast: true);
+        host.HoldAt(ulong.MaxValue);
+        SpinWait.SpinUntil(() => host.Accelerated, TimeSpan.FromSeconds(30)).Should().BeTrue();
+        if (interrupted) { host.Key(3); }
+        SpinWait.SpinUntil(() => !host.Accelerated, TimeSpan.FromSeconds(30)).Should().BeTrue();
+
+        host.Type(new string('B', 200));
+        SpinWait.SpinUntil(() => host.Accelerated, TimeSpan.FromMilliseconds(500)).Should().BeFalse();
+        host.FastPaste.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Dismissing the final warning does not change its retained failure state; only its explicit action allows close.
     /// </summary>
     [TestMethod]

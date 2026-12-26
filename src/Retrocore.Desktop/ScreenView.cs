@@ -132,9 +132,10 @@ internal sealed class ScreenView : Control
     }
 
     /// <summary>
-    ///  Raised when the screen asks for the clipboard's text to be typed, as Shift+Insert or Paste does.
+    ///  Raised when the screen asks for the clipboard's text to be typed, as Shift+Insert does, or typed fast, as
+    ///  Ctrl+Shift+Insert does.
     /// </summary>
-    internal event EventHandler? PasteRequested;
+    internal event Action<bool>? PasteRequested;
 
     /// <summary>
     ///  Gets or sets how the picture is sized and scaled.
@@ -1013,12 +1014,13 @@ internal sealed class ScreenView : Control
             return;
         }
 
-        // Shift+Insert pastes, as the screen's Paste does. Ctrl+V is CONTROL-V, like any other Ctrl letter.
-        if (e.Key == Key.Insert && e.KeyModifiers == KeyModifiers.Shift)
+        // Shift+Insert pastes, as the screen's Paste does, and with Ctrl it pastes fast. Ctrl+V is CONTROL-V, like any
+        // other Ctrl letter.
+        if (e.Key == Key.Insert && e.KeyModifiers is KeyModifiers.Shift or (KeyModifiers.Shift | KeyModifiers.Control))
         {
-            // The Shift held for it is not part of the text.
+            // The Shift and Ctrl held for it are not part of the text.
             _heldKeys.ReleaseAll();
-            PasteRequested?.Invoke(this, EventArgs.Empty);
+            PasteRequested?.Invoke(e.KeyModifiers.HasFlag(KeyModifiers.Control));
             e.Handled = true;
             return;
         }
@@ -1100,11 +1102,12 @@ internal sealed class ScreenView : Control
     /// <summary>
     ///  Types the clipboard's text, as the panel's Paste does.
     /// </summary>
+    /// <param name="fast">Whether to unthrottle the machine while it is typed, whatever the setting.</param>
     /// <returns>A task that completes once it is queued.</returns>
-    internal async Task PasteAsync()
+    internal async Task PasteAsync(bool fast = false)
     {
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) { return; }
         string? text = await clipboard.TryGetTextAsync();
-        if (!string.IsNullOrEmpty(text)) { _host.Type(text); }
+        if (!string.IsNullOrEmpty(text)) { _host.Type(text, fast); }
     }
 }

@@ -262,6 +262,7 @@ public class DisassemblerTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void EveryEncodingDecodesAndRoundTripsExactly(ProcessorVariant variant)
     {
         ReadOnlySpan<OpCode> table = OpcodeTable.Get(variant);
@@ -686,6 +687,7 @@ public class DisassemblerTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void ArbitraryByteStreamsRoundTripExactly(ProcessorVariant variant)
     {
         Random random = new(Seed: 6502);

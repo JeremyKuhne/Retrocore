@@ -72,7 +72,16 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
                 if (Variant != ProcessorVariant.Mos6502 && _state.Instruction.Instruction == Instruction.NOP)
                 {
                     Read((ushort)(_state.Registers.ProgramCounter - 1));
-                    Complete();
+                    if (Variant == ProcessorVariant.Ncr65C02 && _state.Instruction.Code == 0x5C)
+                    {
+                        // This one takes 8 cycles by NCR's data sheet, which doesn't give the addresses it reads.
+                        _state.Phase = 246;
+                        _state.Continuation = ProcessorContinuation.Data;
+                    }
+                    else
+                    {
+                        Complete();
+                    }
                 }
                 else if (_state.Instruction.AddressMode != AddressMode.Absolute && IndexedExtra)
                 {

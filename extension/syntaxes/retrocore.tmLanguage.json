@@ -1368,7 +1368,7 @@
               "include": "#comments"
             },
             {
-              "match": "\\b(?i:65SC02|GPL|HD6301|HD6309|I80286|I8080|I8085|I8086|M50740|M6800|M68000|M6801|M6809|Mos6502|R800|Rockwell65C02|TMS9900|Wdc65C02|Z80)\\b",
+              "match": "\\b(?i:65SC02|GPL|HD6301|HD6309|I80286|I8080|I8085|I8086|M50740|M6800|M68000|M6801|M6809|Mos6502|Ncr65C02|R800|Rockwell65C02|TMS9900|Wdc65C02|Z80)\\b",
               "name": "constant.language.processor.retrocore"
             },
             {

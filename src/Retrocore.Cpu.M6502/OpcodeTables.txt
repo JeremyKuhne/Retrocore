@@ -674,3 +674,41 @@ FF BBS ZeroPageRelative
 [Rockwell65C02 : Wdc65C02]
 CB NOP Implied
 DB NOP ZeroPageIndexedX
+
+# The NCR 65C02 of the Apple IIc and IIc Plus. Its data sheet, reprinted in the Apple IIc Reference Manual
+# (volume 2, appendix A), makes every op code that is no instruction a NOP: these take one byte and one cycle.
+[Ncr65C02 : Wdc65C02]
+07 NOP Implied
+0F NOP Implied
+17 NOP Implied
+1F NOP Implied
+27 NOP Implied
+2F NOP Implied
+37 NOP Implied
+3F NOP Implied
+47 NOP Implied
+4F NOP Implied
+57 NOP Implied
+5F NOP Implied
+67 NOP Implied
+6F NOP Implied
+77 NOP Implied
+7F NOP Implied
+87 NOP Implied
+8F NOP Implied
+97 NOP Implied
+9F NOP Implied
+A7 NOP Implied
+AF NOP Implied
+B7 NOP Implied
+BF NOP Implied
+C7 NOP Implied
+CB NOP Implied
+CF NOP Implied
+D7 NOP Implied
+DB NOP Implied
+DF NOP Implied
+E7 NOP Implied
+EF NOP Implied
+F7 NOP Implied
+FF NOP Implied

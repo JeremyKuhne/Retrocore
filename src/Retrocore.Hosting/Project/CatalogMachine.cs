@@ -89,8 +89,8 @@ internal sealed record CatalogMachine(
     [
         Of("apple2-iie-enhanced", "apple2", "apple2", ProjectCpu.Rockwell65C02, 0x6000, model: "iie-enhanced", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
         Of("apple2-iie", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iie", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
-        Of("apple2-iic", "apple2", "apple2", ProjectCpu.Rockwell65C02, 0x6000, model: "iic", ram: 48, screen: (40, 24), environments: ["dos33", "prodos"], header: true),
-        Of("apple2-iic-plus", "apple2", "apple2", ProjectCpu.Rockwell65C02, 0x6000, model: "iic-plus", ram: 48, screen: (40, 24), environments: ["dos33", "prodos"], header: true),
+        Of("apple2-iic", "apple2", "apple2", ProjectCpu.Cmos65C02, 0x6000, model: "iic", ram: 48, screen: (40, 24), environments: ["dos33", "prodos"], header: true),
+        Of("apple2-iic-plus", "apple2", "apple2", ProjectCpu.Cmos65C02, 0x6000, model: "iic-plus", ram: 48, screen: (40, 24), environments: ["dos33", "prodos"], header: true),
         Of("apple2-iiplus", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iiplus", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
         Of("apple2-ii", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "ii", ram: 48, screen: (40, 24), environments: ["dos33", "cpm"], header: true),
         Of("apple3", "apple3", "apple3", ProjectCpu.Mos6502, 0x2000, ram: 256, screen: (40, 24), environments: ["sos"], header: true),

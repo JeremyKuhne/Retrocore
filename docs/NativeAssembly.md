@@ -453,6 +453,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `Mos6502` | The NMOS 6502, with its undocumented opcodes (`LAX`, `SAX`, `DCP`, `ISC`, `SLO`, `RLA`, `SRE`, `RRA`, `ANC`, `ALR`, `ARR`, `AXS`, `XAA`, `LAS`, `TAS`, `AHX`, `SHX`, `SHY`, `JAM` and the extra `NOP`s). |
 | `Wdc65C02` | The WDC 65C02, with `BRA`, `PHX`/`PHY`/`PLX`/`PLY`, `STZ`, `TRB`, `TSB`, `WAI`, `STP`, and the bit instructions `BBR0`-`BBR7`, `BBS0`-`BBS7`, `RMB0`-`RMB7`, `SMB0`-`SMB7`. |
 | `Rockwell65C02` | The Rockwell 65C02: the WDC set without `WAI` and `STP`. |
+| `Ncr65C02` | The NCR 65C02 of the Apple IIc and IIc Plus: the instructions of `65SC02`. Every other opcode does nothing, and disassembles as `NOP`. |
 | `65SC02` | The 65SC02: the WDC set without `WAI`, `STP` and the bit instructions. |
 | `W65C816` | The WDC 65C816, with [explicit immediate widths](#w65c816-tooling), 24-bit addresses, and a 16-bit program counter within each bank. The [Apple IIgs](AppleIIgs.md) runs it, from a launch or a [project](AppleIIgs.md#projects). |
 | `Z80` | The Z80, documented and undocumented instructions alike. |
@@ -1097,7 +1098,7 @@ again:  dex
 | `.ifdef Name` / `.ifndef Name` | A symbol or macro of that name was defined earlier (or was not). |
 | `.ifblank text` / `.ifnblank text` | The text is empty (or is not), as for a macro argument. |
 | `.ifconst e` / `.ifnconst e` | `e` is a constant known at that point (or is not). |
-| `.ifp02`, `.ifpsc02`, `.ifpc02`, `.ifpwc02` | The CPU is `Mos6502`, `65SC02`, `Rockwell65C02` or `Wdc65C02`. |
+| `.ifp02`, `.ifpsc02`, `.ifpc02`, `.ifpwc02` | The CPU is `Mos6502`, `65SC02` (or `Ncr65C02`), `Rockwell65C02` or `Wdc65C02`. |
 
 The CPU tests follow the latest `.cpu` before them, or the host's CPU before the first `.cpu`. On the Z80, the
 6809, the 8080 and the 8085 none of them is true.

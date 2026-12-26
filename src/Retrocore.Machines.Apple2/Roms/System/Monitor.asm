@@ -107,7 +107,9 @@ ROM_VERSION = 0
 .if MONITOR != MONITOR_IIC && ROM_VERSION != 0
 .error "Only the IIc's Monitor has a ROM_VERSION."
 .endif
-.if ENHANCED || MONITOR = MONITOR_IIC
+.if MONITOR = MONITOR_IIC
+.cpu Ncr65C02
+.elseif ENHANCED
 .cpu Rockwell65C02
 .else
 .cpu Mos6502

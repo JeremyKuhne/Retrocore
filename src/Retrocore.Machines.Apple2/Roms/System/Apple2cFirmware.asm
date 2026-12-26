@@ -26,7 +26,7 @@
 ;;
 ;; Maintained by hand. The SystemSourceTests digests check that it assembles byte-identically.
 
-.cpu Rockwell65C02
+.cpu Ncr65C02
 
 ; Apple II text has bit 7 set, so this source's characters and strings assemble that way.
 .repeat 128, character

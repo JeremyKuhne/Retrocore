@@ -260,6 +260,23 @@ public sealed class ProjectFileTests
     }
 
     /// <summary>
+    ///  The NCR 65C02 of the IIc models is the 65SC02's code by another name: Rockwell's bit instructions are not for it.
+    /// </summary>
+    [TestMethod]
+    public void TheIIcRunsTheCommon65C02Code()
+    {
+        CatalogMachine.All.Where(machine => machine.Id.StartsWith("apple2-iic", StringComparison.Ordinal))
+            .Select(machine => machine.Cpu).Should().Equal(ProjectCpu.Cmos65C02, ProjectCpu.Cmos65C02);
+
+        ProjectCpu.Find("Ncr65C02").Should().BeSameAs(ProjectCpu.Cmos65C02);
+        ProjectCpu.Allows("65SC02", ["Ncr65C02"]).Should().BeTrue();
+        ProjectCpu.Allows("Mos6502", ["Ncr65C02"]).Should().BeTrue();
+        ProjectCpu.Allows("Rockwell65C02", ["Ncr65C02"]).Should().BeFalse();
+        ProjectCpu.Allows("Ncr65C02", ["Rockwell65C02"]).Should().BeTrue();
+        ProjectCpu.Allows("Ncr65C02", ["Mos6502"]).Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Under CP/M an Apple II's code runs on its SoftCard's Z80, so a Z80 or 8080 project can target it.
     /// </summary>
     [TestMethod]

@@ -81,9 +81,12 @@ that Apple gives it at `$FBBF`. Without it, the launch runs the newest one that 
 **Starting.** With no disk to start, the ROM stops at *Check Disk Drive.* **Reset** goes from there to BASIC. A launch of a BASIC program does this by itself.
 
 **Disks.** `disks` names the 5.25-inch disks in the built-in drive and the external one, and `diskImage` the built-in drive's
-alone. They are WOZ, NIB, `.dsk`, `.do`, `.po` and flux images, with 16 sectors to a track. `PR#7` is the first ROM's
-command for the external drive's disk, which doesn't work yet: Retrocore's 65C02 is Rockwell's, where the entry's first byte is
-an instruction that takes the next two.
+alone. They are WOZ, NIB, `.dsk`, `.do`, `.po` and flux images, with 16 sectors to a track. `PR#7` starts the
+external drive's disk with the first ROM.
+
+**The processor** is NCR's 65C02, without Rockwell's bit instructions (`BBR`, `BBS`, `RMB`, `SMB`), `WAI` and `STP`, whose op
+codes do nothing here. So source for a IIc is `.cpu 65SC02`, or ca65's `.setcpu "65SC02"`: a launch refuses ca65's `"65C02"`,
+which has the bit instructions.
 
 **The mouse** is connected unless `controllerType` puts a `joystick` or a [`koalaPad`](KoalaPad.md) on its connector. A click on the display
 captures the pointer, and Escape releases it. Programs reach it as they do the mouse card, in slot 4 with versions 255 and 0

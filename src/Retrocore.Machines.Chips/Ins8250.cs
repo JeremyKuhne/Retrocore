@@ -121,6 +121,11 @@ public sealed class Ins8250 : ISerialLine
     /// <inheritdoc/>
     public Action<byte>? Transmitted { get; set; }
 
+    /// <summary>
+    ///  Gets or sets the callback when an access can change the interrupt or start work.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
     private bool IsLoop => (ModemControl & 0x10) != 0;
 
     // Bit 0 is 0 while an interrupt waits, and bits 1 and 2 say which, the first of these.
@@ -156,6 +161,7 @@ public sealed class Ins8250 : ISerialLine
             | (carrier ? 0x80 : 0);
 
         NoteChanges(old);
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -172,6 +178,7 @@ public sealed class Ins8250 : ISerialLine
         _isHoldingFull = false;
         _shiftClocks = 0;
         HasData = false;
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -188,12 +195,18 @@ public sealed class Ins8250 : ISerialLine
                 return (byte)Divisor;
             case 0:
                 HasData = false;
+                Wake?.Invoke();
                 return ReceiverBuffer;
             case 1:
                 return isDivisor ? (byte)(Divisor >> 8) : (byte)_enabled;
             case 2:
                 byte identification = Identification;
-                if (identification == 0x02) { _transmitterInterrupt = false; }
+                if (identification == 0x02)
+                {
+                    _transmitterInterrupt = false;
+                    Wake?.Invoke();
+                }
+
                 return identification;
             case 3:
                 return LineControl;
@@ -206,10 +219,12 @@ public sealed class Ins8250 : ISerialLine
                     | (_shiftClocks == 0 ? ShiftEmpty : 0);
 
                 _errors = 0;
+                Wake?.Invoke();
                 return (byte)status;
             case 6:
                 int modem = ModemLines | _changes;
                 _changes = 0;
+                Wake?.Invoke();
                 return (byte)modem;
             default:
                 return 0xFF;
@@ -258,6 +273,8 @@ public sealed class Ins8250 : ISerialLine
                 _changes = value & 0x0F;
                 break;
         }
+
+        Wake?.Invoke();
     }
 
     /// <inheritdoc/>
@@ -268,7 +285,9 @@ public sealed class Ins8250 : ISerialLine
     /// </remarks>
     public void Receive(byte value)
     {
-        if (!IsLoop) { Take(Mask(value)); }
+        if (IsLoop) { return; }
+        Take(Mask(value));
+        Wake?.Invoke();
     }
 
     /// <summary>

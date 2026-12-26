@@ -216,6 +216,7 @@ option, empty ones included. Each row names the devices on it, by id:
 | --- | --- |
 | IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 the Retrocore Block Controller when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, a SCSI card or the Z80 SoftCard) |
 | II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
+| IIc | `model`, `rom`, `memory`, `builtIn` (with its 80/40 switch), `gamePort` (the mouse, or what the launch put in its place), `disk` (the disk port with its two drives), `serial` (the two serial ports), `printer` (the one on port 1) |
 | Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives), `serial` (the two serial ports), `printer` (the one on port 1), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, a 3.5 controller, a Super Serial Card, a Grappler+, a SCSI card, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
 | Apple III | `model`, `video` (the Plus only, with its interlace switch), `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `joysticks` (the game controllers driving the joystick ports), `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
 | Model I | `model`, `rom`, `memory`, `cassette`, `expansion`, `printer` (the port and what is on it, with the Expansion Interface), `disk` (the controller and its doubler, with its drives), `lowercase` |
@@ -254,7 +255,7 @@ S1-1 off, on by default), and `refresh`, the waiting 6502's read in each Z80 opc
 Serial Card has three: `communications`, its mode, `lineFeeds` and `interrupts` ([Apple2.md](Apple2.md)). A Grappler+ has
 its four switches, `switch1` to `switch4`, and with a printer on it `fullSpeed`, `keepsLines` (Word
 documents as printed) and `paperAtPerforation` (where its pages start). The SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, its
-[interlace switch](Apple3.md#the-apple-iii-plus).
+[interlace switch](Apple3.md#the-apple-iii-plus), and the IIc's `builtIn` row `fortyColumns`, its 80/40 switch down.
 
 `retro/hardware` changes the machine at once, running or stopped, and returns the new `retro/devices` body. A Disk II
 added to a slot answers at $C080 plus 16 times the slot and at its ROM page, $Cn00, with firmware built from the SDK's

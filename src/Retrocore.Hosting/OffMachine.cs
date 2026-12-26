@@ -497,7 +497,7 @@ internal static class OffMachine
     ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image, unless the launch names the Disk
     ///  II, or gives its ROM dumps with no controller named. An Apple IIgs's <c>diskImage</c> that may be a hard disk
     ///  leaves an empty Retrocore Block Controller, as the size that would say which drive it was in is gone with it.
-    ///  An Altair keeps the disk controller that its disks brought.
+    ///  An Apple IIc's drives are built in, and an Altair keeps the disk controller that its disks brought.
     /// </returns>
     /// <remarks>
     ///  <para>
@@ -542,7 +542,7 @@ internal static class OffMachine
             return configuration;
         }
 
-        bool apple2 = machine == DebugMachines.Apple2;
+        bool slotted = machine == DebugMachines.Apple2 && configuration.String("model") != "iic";
         JsonObject without = (JsonObject)configuration.DeepClone();
         foreach ((string name, JsonNode? node) in configuration)
         {
@@ -569,7 +569,7 @@ internal static class OffMachine
 
             if (name == "executable" || !Gone(node, out string gonePath)) { continue; }
             bool block = ProFileMedia.IsBlockImage(gonePath);
-            if (apple2 && name == "diskImage")
+            if (slotted && name == "diskImage")
             {
                 // The image's card stays, empty: the Retrocore Block Controller for a block image, the Disk II for a
                 // floppy or with the launch's ROM dumps. A controller the launch names is its own, so slot 7 with a
@@ -801,6 +801,9 @@ internal static class OffMachine
         {
             // The KoalaPad has the whole game port, and one of the 64's two.
             "gamePort" when row.Value == KoalaPad.Name => row,
+
+            // As the IIc's mouse has its connector.
+            "gamePort" when row.Value == Apple2DebugTarget.PortMouse => row,
 
             // A Spectrum's joysticks need an interface, which the row names first.
             "joysticks" when row.Value == SpectrumDebugTarget.NoInterface => row,

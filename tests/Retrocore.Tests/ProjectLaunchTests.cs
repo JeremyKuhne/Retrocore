@@ -474,9 +474,9 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  A <c>dos33</c> target's launch boots its disk in slot 6, from the SDK's Disk II firmware and DOS, on the II
-    ///  (with the Autostart ROM) with Integer BASIC's HELLO, and on the II Plus and both IIe models with AppleSoft's, and stops at its entry
-    ///  once HELLO has loaded the program: by BLOAD and CALL when the entry is past its first byte, by BRUN when it
-    ///  is there. The program's data file is on the disk.
+    ///  (with the Autostart ROM) with Integer BASIC's HELLO, and on the II Plus and both IIe models with AppleSoft's, or
+    ///  in the IIc's built-in drive, and stops at its entry once HELLO has loaded the program: by BLOAD and CALL when the
+    ///  entry is past its first byte, by BRUN when it is there. The program's data file is on the disk.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="entry">The project's entry label.</param>
@@ -486,8 +486,10 @@ public sealed class ProjectLaunchTests
     [DataRow("apple2-iiplus", "DATA")]
     [DataRow("apple2-iie", "START")]
     [DataRow("apple2-iie-enhanced", "START")]
+    [DataRow("apple2-iic", "START")]
     public void Dos33LaunchBootsItsDisk(string machine, string entry)
     {
+        SkipWithoutRoms(machine);
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "{{entry}}",
               "targets": { "dos": { "machine": "{{machine}}", "environment": "dos33", "files": [{ "path": "data.bin", "name": "DATA.BIN", "address": "$4000" }] } } }
@@ -516,7 +518,7 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  A <c>prodos</c> target's launch boots its disk in slot 6, ProDOS 2.4.3's boot blocks and PRODOS found by the
-    ///  disk's hash, on the II Plus with its language card and on both IIe models: ProDOS starts the system file at its
+    ///  disk's hash, on the II Plus with its language card, both IIe models and the IIc: ProDOS starts the system file at its
     ///  first byte, whose <c>JMP</c> goes on to the entry, where the launch stops, with the program's data file on the
     ///  disk. Without ProDOS 2.4.3 the launch fails naming it, so the test is inconclusive.
     /// </summary>
@@ -525,8 +527,10 @@ public sealed class ProjectLaunchTests
     [DataRow("apple2-iiplus")]
     [DataRow("apple2-iie")]
     [DataRow("apple2-iie-enhanced")]
+    [DataRow("apple2-iic")]
     public void ProdosLaunchBootsItsDisk(string machine)
     {
+        SkipWithoutRoms(machine);
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "START",
               "targets": { "prodos": { "machine": "{{machine}}", "environment": "prodos", "files": [{ "path": "data.bin", "name": "DATA.BIN", "address": "$4000" }] } } }
@@ -3173,6 +3177,12 @@ public sealed class ProjectLaunchTests
         client.Fails("launch", Launch("none")).Should().EndWith("the 'dos33' environment boots its image, so its image cannot be false to launch it.");
         client.Fails("launch", Launch("original")).Should().EndWith(
             "a dos33 target boots its disk as the machine powers on, which the Apple II's original Monitor does not do; leave out 'monitor', or give 'autostart'.");
+    }
+
+    // Ends a test of a machine whose ROMs are always dumps, as the SDK builds none, inconclusive without them.
+    private static void SkipWithoutRoms(string machine)
+    {
+        if (machine == "apple2-iic") { Apple2cRoms.FolderOrSkip(); }
     }
 
     private JsonObject Launch(string target) => new()

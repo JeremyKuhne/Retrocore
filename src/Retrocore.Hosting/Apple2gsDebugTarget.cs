@@ -219,7 +219,7 @@ internal sealed partial class Apple2gsDebugTarget
                 drive.SetWriteProtected(WriteProtected());
                 break;
             case (DiskPort525Drive drive, "insert"):
-                Insert(drive, ImagePath());
+                Apple2Loader.Insert(drive, ImagePath());
                 break;
             case (DiskPort525Drive drive, "writeProtect"):
                 drive.SetWriteProtected(WriteProtected());
@@ -463,14 +463,6 @@ internal sealed partial class Apple2gsDebugTarget
         BlockImageCodec? codec = BlockImageCodec.ForImage(bytes, Path.GetExtension(path));
         MediaActions.Register(disk, path, codec, bytes);
         drive.Insert(disk, path, codec?.Format ?? "PO");
-    }
-
-    private static void Insert(DiskPort525Drive drive, string path)
-    {
-        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
-        LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
-        MediaActions.Register(loaded.Disk, path, loaded.Codec, own);
-        drive.Insert(loaded.Disk, path, loaded.Format);
     }
 
     // The text page as characters: page 1's or 2's bytes, the odd columns' in bank $E0 and with 80 columns the even

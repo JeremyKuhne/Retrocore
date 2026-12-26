@@ -410,7 +410,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                 } else if (typeof input === "object" && input !== null && "mouse" in input
                     && typeof input.mouse === "object" && input.mouse !== null) {
                     // The mouse card's movement and button, or the Lisa's, the Alto's, the Macintosh's,
-                    // the Apple IIgs's, the Atari ST's or the IBM PC's mouse's steps, from the display's locked pointer.
+                    // the Apple IIc's or IIgs's, the Atari ST's or the IBM PC's mouse's steps, from the display's locked pointer.
                     const mouse = input.mouse as Record<string, unknown>;
                     const args: Record<string, unknown> = {};
                     for (const axis of ["dx", "dy"]) {

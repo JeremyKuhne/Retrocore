@@ -241,7 +241,7 @@ memory references name the GROMs, as `grom:0x2000`; what GPL works on is in the 
 `@$72` is the byte at `cpu:$8372`.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
-machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
+machine: Apple IIe (enhanced), Apple IIe, Apple IIc, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
 Color Computer 2 and Color Computer 3, the CP 400, MX-1600, Color 64, CD-6809, Micro-SEP 1600 and Micro-SEP Model 3,
@@ -306,7 +306,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
-SID and sound, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
+SID and sound, the Apple IIc's ROM and what is on its mouse and joystick port, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
 memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s and MSX turbo R's program switch and sound, the ZX Spectrum's joystick interface, sound and printer, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
@@ -882,11 +882,11 @@ switch with `IFNDEF NAME,<NAME==1>` that a build overrides.
 The SDK's default AppleSoft II (`src/Retrocore.Machines.Apple2/Roms/AppleSoft`) is a
 fully documented, modular listing in Retrocore's native assembly. It assembles
 byte-identically to the IIe ROM at $D000-$F7FF for both models: `ENHNCD` is 1 for the
-Enhanced IIe (the default) and 0 for the original, and `APPLE2GS` as 1 too gives the
-[Apple IIgs](../docs/AppleIIgs.md#applesoft)'s. Set `basicSource` to `macro10`
+Enhanced IIe (the default) and 0 for the original, `APPLE2GS` as 1 too gives the
+[Apple IIgs](../docs/AppleIIgs.md#applesoft)'s, and `APPLE2C` the IIc's (1 or 2) or the IIc Plus's (3). Set `basicSource` to `macro10`
 in an Apple II launch to assemble and debug Microsoft's `m6502.asm` (MIT, with its
 `LICENSE` in `Microsoft6502Basic`) plus `applesoft.mac`, Apple's changes as an overlay. `AppleSoftTests` pin
-the II Plus, both IIe and the Apple IIgs ROMs by digest, and compare against your dumps when
+the II Plus, both IIe, the IIc and the Apple IIgs ROMs by digest, and compare against your dumps when
 `RETROCORE_IIE_ROMS` or `RETROCORE_IIGS_ROMS` is set.
 
 The shared sources live in `src/Retrocore.Basic/Roms/Microsoft6502Basic` in the
@@ -975,7 +975,7 @@ SDK's sources of them.
 
 `"machine": "apple2"` debugs the Apple II family; `model` picks which: `iie-enhanced`
 (the default, with the 65C02 and MouseText), `iie` (the original IIe, with an NMOS
-6502), `iiplus` or `ii`. Launch configurations written for the IIe alone, with
+6502), `iic`, `iiplus` or `ii`. Launch configurations written for the IIe alone, with
 `"machine": "apple2e"` and `model` `enhanced` or `original`, still work.
 
 The II and II Plus have an NMOS 6502 and 48 KB, and no auxiliary memory, 80-column text
@@ -991,6 +991,8 @@ three Integer BASIC chips (341-0001 to 341-0003) and its original Monitor (341-0
 with the character generator and Autostart Monitor taken from an `APPLE II+` folder
 beside them when they are not there.
 
+- **IIc:** a IIe with a disk drive, serial ports and a mouse in place of slots. It needs
+  [its ROM dumps](../docs/Apple2.md#the-apple-iic), and AppleSoft debugs on its BASIC thread.
 - **II Plus:** AppleSoft and the Autostart Monitor. Its AppleSoft is the original IIe's but
   for its last byte, so AppleSoft debugs on its BASIC thread and the SDK's AppleSoft and
   Monitor sources apply.
@@ -1158,7 +1160,8 @@ a `screen` option and doesn't list them. The machines' own pages in `docs` say w
 With a mouse card in, a strip under the screen says so. Click the screen to capture
 your mouse for it: the strip and the screen's border light up and say **press Esc to
 release it**. The Lisa, the Apple IIgs, the Macintosh and the Atari ST always have their mice, which you capture the same
-way, as you do the IBM PC's, which `serialPort` `mouse` puts on its serial port.
+way, as you do the Apple IIc's unless `controllerType` puts something else on its connector, and the
+IBM PC's when `serialPort` `mouse` puts one on its serial port.
 
 **Speed** on the key bar runs the machine at 1x (its real speed), 2x, 4x or 8x its
 clock, or Max, as fast as the host can, from the moment you pick it; the `speed`
@@ -2051,7 +2054,7 @@ protocol.
 ## BASIC programs
 
 **Retrocore: Open BASIC Program** opens the BASIC program in the running machine as
-text: AppleSoft on the Apple II Plus, IIe and IIgs, Integer BASIC on the II, Level II on the
+text: AppleSoft on the Apple II Plus, IIe, IIc and IIgs, Integer BASIC on the II, Level II on the
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,

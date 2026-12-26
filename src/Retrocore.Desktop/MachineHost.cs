@@ -870,12 +870,12 @@ internal sealed class MachineHost : DisposableBase
 
     /// <summary>
     ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Alto's, the Macintosh's, the
-    ///  Apple IIgs's, the Atari ST's and the IBM PC's do, rather than a mouse card's.
+    ///  Apple IIc's and IIgs's, the Atari ST's and the IBM PC's do, rather than a mouse card's.
     /// </summary>
     internal bool HasSteppingMouse => SteppingMouseButtons != 0;
 
     /// <summary>
-    ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's, the Apple IIgs's and the
+    ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's, the Apple IIc's and IIgs's and the
     ///  Macintosh's one, the Atari ST's and the IBM PC's two, the Alto's three (red, yellow and blue, left to right), or
     ///  0 for a machine without one.
     /// </summary>
@@ -897,8 +897,8 @@ internal sealed class MachineHost : DisposableBase
     };
 
     /// <summary>
-    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIgs's, the Atari ST's or the IBM PC's mouse by steps, and
-    ///  presses or lets go of a button when given.
+    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIc's or IIgs's, the Atari ST's or the IBM PC's mouse by
+    ///  steps, and presses or lets go of a button when given.
     /// </summary>
     /// <param name="right">The steps to the right; negative to the left.</param>
     /// <param name="down">The steps down; negative up.</param>
@@ -919,6 +919,7 @@ internal sealed class MachineHost : DisposableBase
             if (mouse is null
                 && !_target.Devices.Requests.TryGetValue(LisaMouseRequest, out mouse)
                 && !_target.Devices.Requests.TryGetValue(IigsMouseRequest, out mouse)
+                && !_target.Devices.Requests.TryGetValue(IicMouseRequest, out mouse)
                 && !_target.Devices.Requests.TryGetValue(MacMouseRequest, out mouse))
             {
                 return;
@@ -1818,7 +1819,11 @@ internal sealed class MachineHost : DisposableBase
         string? named = model?.Name is { } label && label != "Model" ? label : null;
         string name = named ?? MachineCatalog.Find(Configuration)?.Label ?? Configuration["machine"]?.GetValue<string>() ?? "Machine";
         bool HasRequest(string request) => _target.Devices.Requests.ContainsKey(request);
-        bool oneButton = HasRequest(LisaMouseRequest) || HasRequest(MacMouseRequest) || HasRequest(IigsMouseRequest);
+        bool oneButton = HasRequest(LisaMouseRequest)
+            || HasRequest(MacMouseRequest)
+            || HasRequest(IigsMouseRequest)
+            || HasRequest(IicMouseRequest);
+
         int steppingButtons = oneButton ? 1 : 0;
         if (HasRequest(StMouseRequest) || HasRequest(IbmPcMouseRequest)) { steppingButtons = 2; }
         else if (HasRequest(AltoMouseRequest)) { steppingButtons = 3; }
@@ -1973,6 +1978,9 @@ internal sealed class MachineHost : DisposableBase
     // The Apple IIgs's mouse, which moves by steps, and its keys, held while they are down (Apple2gsDebugTarget).
     private const string IigsMouseRequest = "apple2gs/mouse";
     private const string IigsKeyRequest = "apple2gs/key";
+
+    // The Apple IIc's mouse, which moves by steps (Apple2DebugTarget).
+    private const string IicMouseRequest = "apple2c/mouse";
 
     // The Macintosh's keys, held as the Apple IIgs's are (MacDebugTarget's mac/key).
     private const string MacKeyRequest = "mac/key";

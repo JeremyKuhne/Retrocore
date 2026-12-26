@@ -228,6 +228,31 @@ test("on the Lisa, a click locks the pointer and the mouse moves the Lisa's mous
     assert.deepEqual(posted.splice(0), [{ mouse: { pressed: true } }]);
 });
 
+test("the Apple IIc's mouse is there unless its connector has a joystick, and moves by the picture's dots", () => {
+    const { posted, screen, window, document, frames, byId } = loadPanel();
+    screen.clientWidth = 1120;
+    screen.clientHeight = 768;
+    const frame = (mouse: boolean): Record<string, unknown> => ({
+        machine: "apple2", model: "Apple IIc", rows: [""], cycles: 1, running: true, mouse,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    });
+    window.dispatch("message", { data: frame(false) });
+    const state = byId.get("mouseState") as Element;
+    assert.equal(state.hidden, true);
+    window.dispatch("message", { data: frame(true) });
+    assert.match(byId.get("hint")?.textContent ?? "", /Open\/Closed Apple/, "it has the IIe's keys");
+    assert.match(state.textContent, /^Apple IIc mouse · click the screen to capture/);
+    screen.dispatch("mousedown", { button: 0 });
+    assert.equal(document.pointerLockElement, screen);
+    assert.match(state.textContent, /captured by the Apple IIc/);
+    posted.splice(0);
+
+    // 1120 by 768 pixels show 560 by 192 dots.
+    screen.dispatch("mousemove", { movementX: 7, movementY: -8 });
+    frames.splice(0).forEach(callback => callback());
+    assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }]);
+});
+
 test("the IBM PC's mouse is there when it is on the serial port, with two buttons", () => {
     const { posted, screen, window, document, frames, byId } = loadPanel();
     screen.clientWidth = 1408;

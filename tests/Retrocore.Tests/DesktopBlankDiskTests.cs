@@ -46,6 +46,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("apple2-iie", null, "slot6 addDiskII 16", "cpm-softcard dos33 pascal prodos")]
     [DataRow("apple2-iie", null, "slot5 addDisk35", "pascal-35 prodos")]
     [DataRow("apple2-iie", null, "slot7 addProFile", "prodos")]
+    [DataRow("apple2-iic", null, null, "dos33 pascal prodos")]
     [DataRow("apple2gs", null, null, "dos33 pascal pascal-35 prodos")]
     [DataRow("apple3", null, null, "pascal prodos")]
     [DataRow("trs80-model1-level2", "expansionInterface true", null, "")]
@@ -179,11 +180,12 @@ public sealed class DesktopBlankDiskTests
             MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
 
         configuration["roms"] = "sdk";
-        if (id is "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" or "ibmpc" or "ibmpcat" or "tandy1000" or "tandy1000sx")
+        if (id is "apple2-iic" or "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" or "ibmpc" or "ibmpcat" or "tandy1000" or "tandy1000sx")
         {
             // The SDK can't build their ROMs, so stand-ins are their dumps.
             string folder = id switch
             {
+                "apple2-iic" => Apple2cDebugTargetTests.RomFolder(),
                 "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" => MsxDebugTargetTests.RomFolder(),
                 "ibmpc" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
                 _ => Tandy1000DebugTargetTests.RomFolder()

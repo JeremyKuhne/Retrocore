@@ -288,7 +288,9 @@ internal static class KeyShortcuts
     };
 
     // The II and II Plus have the game port's buttons, and no Apple keys.
-    private static bool IsBoard(string? model) => model is not null && !model.Contains("IIe", StringComparison.Ordinal);
+    private static bool IsBoard(string? model) => model is not null
+        && !model.Contains("IIe", StringComparison.Ordinal)
+        && !model.Contains("IIc", StringComparison.Ordinal);
 
     // Whether an Atari has the XL's and XE's HELP key.
     private static bool HasHelp(string? model) => model is not null

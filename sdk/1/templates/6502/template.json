@@ -26,6 +26,7 @@
   "machineDefines": {
     "apple2-iie": { "LOWERCASE": 1 },
     "apple2-iie-enhanced": { "LOWERCASE": 1 },
+    "apple2-iic": { "LOWERCASE": 1 },
     "apple3": { "LOWERCASE": 1 },
     "bbcb": { "LOWERCASE": 1 },
     "bbca": { "LOWERCASE": 1 },

@@ -1,5 +1,5 @@
 {
-  "description": "The Apple II Plus with its language card and the IIe, prodos: a system file that ProDOS 2.4.3 loads at $2000 and starts, which calls the Monitor's routines and the MLI.",
+  "description": "The Apple II Plus with its language card, the IIe and the IIc, prodos: a system file that ProDOS 2.4.3 loads at $2000 and starts, which calls the Monitor's routines and the MLI.",
   "load": "$2000",
   "free": [
     { "start": "$0300", "end": "$03CF" },

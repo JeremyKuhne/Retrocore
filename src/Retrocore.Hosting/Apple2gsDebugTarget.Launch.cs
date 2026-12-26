@@ -201,7 +201,7 @@ internal sealed partial class Apple2gsDebugTarget
 
         for (int i = 0; i < disks525.Length; i++)
         {
-            if (disks525[i] is { } path) { Insert(drives525[i], Path.GetFullPath(path)); }
+            if (disks525[i] is { } path) { Apple2Loader.Insert(drives525[i], Path.GetFullPath(path)); }
         }
 
         string? image = args.FullPath("diskImage");
@@ -235,7 +235,7 @@ internal sealed partial class Apple2gsDebugTarget
         if (Is525(path))
         {
             RequireEmpty(drive525);
-            Insert(drive525, path);
+            Apple2Loader.Insert(drive525, path);
             return;
         }
 
@@ -273,9 +273,18 @@ internal sealed partial class Apple2gsDebugTarget
     // A file named as one of flux. A KryoFlux track's name says that it is one, as .raw does not.
     private static bool IsFlux(string path) => Path.GetExtension(path).ToLowerInvariant() is ".a2r" or ".scp" || KryoFluxImage.IsTrack(path);
 
-    // A sector image of a 5.25-inch disk is 35 to 40 tracks of 4 KB. A WOZ is of either size, and says which.
-    // So is a flux image, whose first tracks do.
-    private static bool Is525(string path)
+    /// <summary>
+    ///  Finds whether an image is of a 5.25-inch disk.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A sector image of one is 35 to 40 tracks of 4 KB. A WOZ is of either size, and says which. So is a flux image,
+    ///   whose first tracks do.
+    ///  </para>
+    /// </remarks>
+    /// <param name="path">The image.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool Is525(string path)
     {
         if (IsRecorded35(path)) { return false; }
         if (!MayBeHardDisk(path)) { return true; }

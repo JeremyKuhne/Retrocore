@@ -1,7 +1,8 @@
 # Backlog: the Apple IIc and IIc Plus
 
 Status: **started, 2026-12-26.** Jeremy asked for the Apple IIc and IIc Plus. The IIc runs, in
-[`Retrocore.Machines.Apple2`](../../src/Retrocore.Machines.Apple2/IIc), with each of its ROMs, but no launch starts one yet. The
+[`Retrocore.Machines.Apple2`](../../src/Retrocore.Machines.Apple2/IIc), with each of its ROMs, and starts from launches, VS Code
+and Desktop ([guide](../Apple2.md#the-apple-iic)). The
 [decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
 
 The IIc (1984) is an enhanced IIe with 128K, and with a 5.25-inch drive, two serial ports, a mouse port and 80 columns built in
@@ -78,7 +79,7 @@ character's time, which none of the data sheets at hand says.
 ## Phases
 
 1. **The IIc** (done): the hardware above.
-2. **Starting one**: the `iic` model in launches, VS Code and Desktop, with the mouse, ImageWriter, joystick and
+2. **Starting one** (done): the `iic` model in launches, VS Code and Desktop, with the mouse, ImageWriter, joystick and
    80/40 switch, the debugger's hardware rows, and the guide in [Apple2.md](../Apple2.md).
 3. **The later ROMs' hardware**: the memory card of 256K to 1M in port 4, and the UniDisk 3.5 on the disk port, through the
    firmware's SmartPort calls and packets.

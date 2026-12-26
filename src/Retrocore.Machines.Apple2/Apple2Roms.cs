@@ -50,8 +50,15 @@ public sealed class Apple2Roms
     /// </summary>
     public const string ProgrammersAidChip = "APPLE II - 341-0016 - PROGRAMMER'S  AID #1 - 2716.bin";
 
-    // The IIc's ROM, the first version's first, as MAME names the dumps.
-    private static readonly string[] s_iicSystems = ["a2c.128", "3420033a.256", "342-0445-a.256", "3410445b.256"];
+    // The IIc's system ROMs, the newest first: MAME's name for each dump, the set it is in, and its version.
+    private static readonly (string Name, string Set, byte Version)[] s_iicSystems =
+    [
+        ("3410445b.256", "apple2c4", 0x04),
+        ("342-0445-a.256", "apple2c3", 0x03),
+        ("3420033a.256", "apple2c0", 0x00),
+        ("a2c.128", "apple2c", 0xFF)
+    ];
+
     private const string IIcCharacters = "341-0265-a.chr";
 
     private readonly byte[] _system;
@@ -85,6 +92,12 @@ public sealed class Apple2Roms
     ///  Gets whether the system ROM has a later IIc's second 16 KiB.
     /// </summary>
     public bool HasSecondBank => _system.Length > BankSize;
+
+    /// <summary>
+    ///  Gets the byte at <c>$FBBF</c>, which tells an Apple IIc's ROMs apart: <c>$FF</c> the first, <c>$00</c> the UniDisk
+    ///  3.5's, <c>$03</c> the memory expansion's, <c>$04</c> its revision and <c>$05</c> the IIc Plus's.
+    /// </summary>
+    public byte Version => _system[0x3BBF];
 
     /// <summary>
     ///  Gets the system ROM bytes.
@@ -166,8 +179,7 @@ public sealed class Apple2Roms
     ///  (341-0011 to 341-0015), its Autostart Monitor (341-0020) and its 7341-0036 character generator; or the II's
     ///  three Integer BASIC chips (341-0001 to 341-0003) and original Monitor (341-0004). The II's board takes the
     ///  same character generator, and its Autostart Monitor is the II Plus's chip, so for the II those two are found
-    ///  in the directory or in an <c>APPLE II+</c> folder beside it. For the IIc, its one ROM and its character ROM, as
-    ///  MAME names them.
+    ///  in the directory or in an <c>APPLE II+</c> folder beside it. For the IIc, what <see cref="LoadIIc"/> takes.
     /// </param>
     /// <param name="autostart">
     ///  For the II, whether the Monitor is the Autostart ROM rather than the original, which resets into the
@@ -183,20 +195,7 @@ public sealed class Apple2Roms
             return LoadBoard(directory, s_iiChips, 0x1000, autostart ? AutostartMonitor : OriginalMonitor);
         }
 
-        if (model == Apple2Model.IIc)
-        {
-            string system = s_iicSystems.Select(name => Path.Join(directory, name)).FirstOrDefault(File.Exists)
-                ?? Path.Join(directory, s_iicSystems[0]);
-
-            byte[] bytes = File.ReadAllBytes(system);
-            if (bytes.Length is not (BankSize or 2 * BankSize))
-            {
-                throw new InvalidDataException("An Apple IIc's system ROM must be 16 KiB or 32 KiB.");
-            }
-
-            return new(bytes, File.ReadAllBytes(Path.Join(directory, IIcCharacters)));
-        }
-
+        if (model == Apple2Model.IIc) { return LoadIIc(directory); }
         if (!model.IsIIe())
         {
             throw new ArgumentOutOfRangeException(nameof(model), $"There are no ROM dumps to load for the {model}.");
@@ -215,6 +214,47 @@ public sealed class Apple2Roms
 
         byte[] characters = File.ReadAllBytes(Path.Join(directory, $"APPLE IIe - VIDEO {variant} - {video} - 2732.bin"));
         return new([.. low, .. high], characters);
+    }
+
+    /// <summary>
+    ///  Loads an Apple IIc's ROMs: MAME's <c>apple2c</c>, <c>apple2c0</c>, <c>apple2c3</c> or <c>apple2c4</c> set.
+    /// </summary>
+    /// <param name="directory">
+    ///  The directory holding the system ROM and the character ROM, as MAME names them, each there or in a folder with
+    ///  its set's name.
+    /// </param>
+    /// <param name="version">
+    ///  The system ROM's version, as <see cref="Version"/> gives it, or null for the newest there is.
+    /// </param>
+    /// <returns>The validated immutable firmware.</returns>
+    /// <exception cref="FileNotFoundException">A ROM is not there.</exception>
+    /// <exception cref="InvalidDataException">A ROM is not the size of the chip.</exception>
+    public static Apple2Roms LoadIIc(string directory, byte? version = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        var wanted = s_iicSystems.Where(rom => version is null || rom.Version == version).ToArray();
+        if (wanted.Length == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(version), $"No Apple IIc has a ROM of version {version}.");
+        }
+
+        string system = wanted.Select(rom => Find(rom.Name)).FirstOrDefault(path => path is not null)
+            ?? throw new FileNotFoundException(
+                $"{string.Join(", ", wanted.Select(rom => rom.Name))} is missing.",
+                Path.Join(directory, wanted[0].Name));
+
+        byte[] bytes = File.ReadAllBytes(system);
+        if (bytes.Length is not (BankSize or 2 * BankSize))
+        {
+            throw new InvalidDataException("An Apple IIc's system ROM must be 16 KiB or 32 KiB.");
+        }
+
+        return new(bytes, File.ReadAllBytes(Find(IIcCharacters) ?? Path.Join(directory, IIcCharacters)));
+
+        string? Find(string name) => s_iicSystems.Select(rom => Path.Join(directory, rom.Set))
+            .Prepend(directory)
+            .Select(folder => Path.Join(folder, name))
+            .FirstOrDefault(File.Exists);
     }
 
     /// <summary>

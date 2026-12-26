@@ -77,8 +77,9 @@ internal sealed class Dos33Environment : TargetEnvironment
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, and the machine boots it as it powers on. The Apple II
-    ///   does that with the Autostart ROM, which the launch gives it: its original Monitor stops at its prompt.
+    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, or the Apple IIc's built-in drive, and the machine boots
+    ///   it as it powers on. The Apple II does that with the Autostart ROM, which the launch gives it: its original
+    ///   Monitor stops at its prompt.
     ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
@@ -94,17 +95,34 @@ internal sealed class Dos33Environment : TargetEnvironment
             launch["monitor"] = "autostart";
         }
 
-        // The launch holds the target's options and the launch configuration's own attributes.
-        foreach (string option in (string[])["diskImage", "diskController", "diskBootRom", "diskSequencerRom", "sequencerLayout", "diskSectors"])
+        FitBootDrive(target, launch);
+    }
+
+    /// <summary>
+    ///  Has an Apple II's launch fit the drive that a target's own disk boots from: slot 6's Disk II, or the Apple IIc's
+    ///  built-in drive, which is always there.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <param name="launch">The launch: the target's options and the launch configuration's own attributes.</param>
+    /// <exception cref="ProjectException">The launch gives an option that chooses the drive or its disk.</exception>
+    internal static void FitBootDrive(ProjectTarget target, JsonObject launch)
+    {
+        bool isBuiltIn = target.Machine.Id == "apple2-iic";
+        string drive = isBuiltIn ? "the built-in drive" : "slot 6's 16-sector Disk II";
+        string[] options =
+            ["diskImage", "disks", "diskController", "diskBootRom", "diskSequencerRom", "sequencerLayout", "diskSectors"];
+
+        foreach (string option in options)
         {
             if (launch.ContainsKey(option))
             {
                 throw new ProjectException(
-                    $"{target.Project.File}: target {target.Name}: a dos33 target boots its own disk in slot 6's 16-sector Disk II, so its options and its launch cannot give '{option}'.");
+                    $"{target.Project.File}: target {target.Name}: a {target.Environment} target boots its own disk in {drive}, so its "
+                        + $"options and its launch cannot give '{option}'.");
             }
         }
 
-        launch["diskController"] = "diskII";
+        if (!isBuiltIn) { launch["diskController"] = "diskII"; }
     }
 
     /// <inheritdoc/>

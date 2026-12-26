@@ -158,9 +158,9 @@ public sealed class ProjectScaffoldTests
     {
         string[] machines =
         [
-            "apple1", "apple2", "apple2-ii", "apple2-iie", "apple2-iie-enhanced", "apple3", "apple3-plus",
+            "apple1", "apple2", "apple2-ii", "apple2-iie", "apple2-iie-enhanced", "apple2-iic", "apple3", "apple3-plus",
             "pet", "pet2001", "pet2001-basic2", "pet4032-business", "c64", "vic20", "bbc", "bbca",
-            "apple2:prodos", "apple2-iie:prodos", "apple2-iie-enhanced:prodos"
+            "apple2:prodos", "apple2-iie:prodos", "apple2-iie-enhanced:prodos", "apple2-iic:prodos"
         ];
 
         foreach (string machine in machines)
@@ -351,7 +351,7 @@ public sealed class ProjectScaffoldTests
         twice.Should().Contain("'apple2-iiplus' gives the target apple2-dos again");
         Refusal("6502", "game", "--machines", "apple2:sos", "--output", other).Should().Contain("The 6502 template's apple2 has no environment 'sos'; it has dos33, prodos.");
         Refusal("6502", "game", "--machines", "apple2-ii:prodos", "--output", other).Should().Contain(
-            "The 6502 template's apple2 environment prodos does not build for apple2-ii; it builds for apple2-iie-enhanced, apple2-iie, apple2-iiplus.");
+            "The 6502 template's apple2 environment prodos does not build for apple2-ii; it builds for apple2-iie-enhanced, apple2-iie, apple2-iic, apple2-iiplus.");
 
         Refusal("6502", "my game", "--output", other).Should().Contain("'my game' cannot name a project");
         Refusal("pdp11", "game", "--output", other).Should().Contain(
@@ -469,19 +469,19 @@ public sealed class ProjectScaffoldTests
         JsonNode apple2 = At(list, "templates", 0, "families", 1);
         Text(apple2, "name").Should().Be("apple2");
         Text(apple2, "target").Should().Be("apple2-dos");
-        Texts(apple2, "machines").Should().Equal("apple2-iie-enhanced", "apple2-iie", "apple2-iiplus", "apple2-ii");
+        Texts(apple2, "machines").Should().Equal("apple2-iie-enhanced", "apple2-iie", "apple2-iic", "apple2-iiplus", "apple2-ii");
         Text(apple2, "environments", 0, "environment").Should().Be("dos33");
         JsonNode prodos = At(apple2, "environments", 1);
         Text(prodos, "environment").Should().Be("prodos");
         Text(prodos, "machine").Should().Be("apple2-iiplus");
         Text(prodos, "target").Should().Be("apple2-prodos");
-        Texts(prodos, "machines").Should().Equal("apple2-iie-enhanced", "apple2-iie", "apple2-iiplus");
+        Texts(prodos, "machines").Should().Equal("apple2-iie-enhanced", "apple2-iie", "apple2-iic", "apple2-iiplus");
 
         (code, output, _) = Run(init: false, "--list");
         code.Should().Be(0);
         output.Should().Contain("6502: 6502 assembly");
         output.Should().Contain("  pet: pet-basic (pet4032, basic); machines pet2001-basic2, pet2001, pet4032, pet4032-business");
-        output.Should().Contain("  apple2:prodos: apple2-prodos (apple2-iiplus, prodos); machines apple2-iie-enhanced, apple2-iie, apple2-iiplus");
+        output.Should().Contain("  apple2:prodos: apple2-prodos (apple2-iiplus, prodos); machines apple2-iie-enhanced, apple2-iie, apple2-iic, apple2-iiplus");
     }
 
     /// <summary>

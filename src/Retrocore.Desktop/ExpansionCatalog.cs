@@ -46,6 +46,7 @@ internal static partial class ExpansionCatalog
         new("bbc", "printer", ParallelPort, Name: null, "printer"),
         new("atari800", "printer", "850 Interface Module", Name: null, "printer"),
         new("coco", "printer", "Serial I/O port", Name: null, "printer"),
+        new("apple2", "printer", "Serial port 1", Name: null, "printer"),
         new("apple2gs", "printer", PrinterPort, Name: null, "printer"),
         new("imsai", "printer", "LIF", Name: null, "printer"),
         new("altair", "printer", "88-C700", Name: null, "printer"),

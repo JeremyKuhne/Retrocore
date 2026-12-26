@@ -2,18 +2,18 @@
 ; APPLESOFT: APPLE II STATEMENTS AND LOW-RESOLUTION GRAPHICS ($F1D5-$F3D7)
 ;
 ; Machine calls, slot I/O, low-resolution graphics and display controls are followed by memory limits, error
-; trapping, program editing, display modes and cassette array transfer, in whose space the Apple IIgs has the plotting
-; of double low resolution. ReadLowResCoordinates is also used by SCRN in AppleSoft.Expressions.asm. This module
-; follows AppleSoft.Initialization.asm.
+; trapping, program editing, display modes and cassette array transfer, in whose space the IIc and the Apple IIgs have
+; the plotting of double low resolution. ReadLowResCoordinates is also used by SCRN in AppleSoft.Expressions.asm. This
+; module follows AppleSoft.Initialization.asm.
 
 ;; Low-resolution rows; a row must be below it.
 LOW_RES_ROWS = 48
 
-;; Low-resolution columns; a column must be below it, but in the Apple IIgs's double low resolution.
+;; Low-resolution columns; a column must be below it, but in double low resolution.
 LOW_RES_COLUMNS = 40
-.if APPLE2GS
+.if DOUBLE_LOW_RES
 
-;; Double low-resolution columns, on the Apple IIgs.
+;; Double low-resolution columns, on the IIc and the Apple IIgs.
 DOUBLE_LOW_RES_COLUMNS = 80
 
 ;; The rows of low-resolution blocks above the four text lines of the mixed graphics and text screen.
@@ -28,6 +28,14 @@ FIRST_COORDINATE_LIMIT = DOUBLE_LOW_RES_COLUMNS
 
 ;; What a first coordinate must be below: it may be a column or a row.
 FIRST_COORDINATE_LIMIT = LOW_RES_ROWS
+.endif
+
+;; What a second coordinate must be below. The IIc takes a column there too, the second end of an `HLIN`. `HLIN` and
+;; `VLIN` check their rows after that, but `PLOT` and `SCRN(` let the IIc's rows through up to 79.
+.if APPLE2C != 0
+SECOND_COORDINATE_LIMIT = DOUBLE_LOW_RES_COLUMNS
+.else
+SECOND_COORDINATE_LIMIT = LOW_RES_ROWS
 .endif
 
 ;; Text screen rows; VTAB's row less one must be below it.
@@ -77,10 +85,10 @@ FLASH_MASK_FLASH = $40
 .endscope
 
 ;; Reads two comma-separated low-resolution coordinates, the first below <FIRST_COORDINATE_LIMIT> and the second below
-;; <LOW_RES_ROWS>.
+;; <SECOND_COORDINATE_LIMIT>.
 ;; Out: LowResFirst = the first coordinate, X = the second, HorizontalLineEnd = VerticalLineEnd = the second
-;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more; on the Apple IIgs, for a first one of 80 or more or a
-;;   second one of 48 or more
+;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more; on the IIc for one of 80 or more; on the Apple IIgs for a
+;;   first one of 80 or more or a second one of 48 or more
 ;; Also: PLOTFN (UNKN), PLOTFNS (ASTIL)
 .proc ReadLowResCoordinates
     jsr EvaluateByte
@@ -90,7 +98,7 @@ FLASH_MASK_FLASH = $40
     lda #','
     jsr CheckCharacter
     jsr EvaluateByte
-    cpx #LOW_RES_ROWS
+    cpx #SECOND_COORDINATE_LIMIT
     bcs ToIllegalQuantity
     stx HorizontalLineEnd
     stx VerticalLineEnd
@@ -108,8 +116,8 @@ FLASH_MASK_FLASH = $40
 
 ;; Reads a low-resolution line's two endpoints, ordering them, then `AT` and its coordinate.
 ;; Out: LowResFirst = the lower endpoint, HorizontalLineEnd = VerticalLineEnd = the higher, X = the `AT` coordinate
-;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more; on the Apple IIgs, for a first endpoint or an `AT`
-;;   coordinate of 80 or more or a second endpoint of 48 or more
+;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more; on the IIc for one of 80 or more; on the Apple IIgs for a
+;;   first endpoint or an `AT` coordinate of 80 or more or a second endpoint of 48 or more
 ;; Entry:
 ;;   Order = orders two endpoints already read, X and <LowResFirst>; the Apple IIgs's Monitor jumps here
 ;; Also: LINFNS (UNKN)
@@ -136,9 +144,10 @@ FLASH_MASK_FLASH = $40
     rts
 .endproc
 
-.if APPLE2GS
+.if DOUBLE_LOW_RES
 ;; `PLOT`: reads the coordinates, checks the column against the mode's width, and plots through <PlotLowRes>.
-;; Errors: ILLEGAL QUANTITY for a column past the mode's last or a row of 48 or more
+;; Errors: ILLEGAL QUANTITY for a column past the mode's last or a row not below <SECOND_COORDINATE_LIMIT>: the IIc
+;;   takes rows 48 to 79, which the screen does not have
 ;; Also: PLOT (UNKN)
 .proc Plot
     jsr ReadLowResCoordinates
@@ -148,14 +157,23 @@ FLASH_MASK_FLASH = $40
     jmp PlotLowRes
 .endproc
 
-    .byte $00                       ; unused
+    ; An unused byte, 0 but in the IIc's first ROM.
+.if APPLE2C = 1
+    .byte $0D
+.else
+    .byte $00
+.endif
 
-;; `HLIN`: reads the line through the Monitor's <LowRes::ReadHorizontalLine>, checks its right end against the mode's
-;; width and its row, and draws it through <DrawHorizontalLine>.
+;; `HLIN`: reads the line, on the Apple IIgs through its Monitor's `LowRes::ReadHorizontalLine`, checks its right end
+;; against the mode's width and its row, and draws it through <DrawHorizontalLine>.
 ;; Errors: ILLEGAL QUANTITY for an endpoint past the mode's last column or a row of 48 or more
 ;; Also: HLIN (UNKN)
 .proc HLin
+    .if APPLE2GS
     jsr LowRes::ReadHorizontalLine
+    .else
+    jsr ReadLowResLine
+    .endif
     ldy HorizontalLineEnd
     jsr CheckLowResColumn
     cpx #LOW_RES_ROWS
@@ -526,12 +544,12 @@ FLASH_MASK_FLASH = $40
 ; Display modes, then cassette arrays or the plotting of double low resolution
 
 ;; `GR`: reads <HiResOff> and <MixedOn>, then the Monitor's <SetGraphics> shows and clears the low-resolution screen; on
-;; the Apple IIgs `ShowLowRes` does, for either width.
+;; the IIc and the Apple IIgs `ShowLowRes` does, for either width.
 ;; Also: GR (UNKN)
 .proc Gr
     lda HiResOff
     lda MixedOn
-    .if APPLE2GS
+    .if DOUBLE_LOW_RES
     jmp ShowLowRes
     .else
     jmp SetGraphics
@@ -545,7 +563,7 @@ FLASH_MASK_FLASH = $40
     jmp SetText
 .endproc
 
-.if .not APPLE2GS
+.if .not DOUBLE_LOW_RES
 ;; `STORE`: finds the array, writes its three-byte header (the length less one, from <LineNumber>, and the byte after
 ;; it) to cassette, then its data, both through the Monitor's <WriteCassette>. The enhanced IIe sets the data's range
 ;; through its `Statements::CallAppleSoftCassette`, the others through `Statements::SetArrayBlock`.
@@ -605,10 +623,11 @@ FLASH_MASK_FLASH = $40
 .endif
 
 .endscope
-.if APPLE2GS
+.if DOUBLE_LOW_RES
 
 ;; Plots one block in low or double low resolution, in the current color.
-;; In: A = the row (0-47), Y = the column, PlotColor = the color in both nibbles
+;; In: A = the row (0-47, though the IIc's <Statements::Plot> passes up to 79), Y = the column, PlotColor = the color in
+;;   both nibbles
 ;; Out: carry = clear, LowResBase/LowResBaseHigh = the base address of the row's text line, PlotMask = the row's nibble
 ;;   of a byte
 ;; Keeps: X, Y
@@ -658,11 +677,16 @@ FLASH_MASK_FLASH = $40
     rts
 .endproc
 
-;; Tests for double low resolution: annunciator 3 off, 80STORE on and 80 columns on.
+;; Tests for double low resolution: double high resolution on (annunciator 3 off, on the Apple IIgs), 80STORE on and
+;; 80 columns on.
 ;; Out: carry = set in double low resolution
 ;; Keeps: X, Y
 .proc TestDoubleLowRes
+    .if APPLE2GS
     jsr LowRes::ReadAnnunciator3
+    .else
+    lda DoubleHighResState
+    .endif
     eor #$80
     and Store80State
     and Columns80State

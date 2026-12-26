@@ -45,7 +45,7 @@ public sealed class Apple2cSerialPort
 
 
         Acia.Reset();
-        Connect(imageWriter: false);
+        Connect(printer: null);
     }
 
     /// <summary>
@@ -59,38 +59,37 @@ public sealed class Apple2cSerialPort
     public Acia6551 Acia { get; }
 
     /// <summary>
-    ///  Gets the ImageWriter on the port, or null when what it sends goes straight to the host's file.
+    ///  Gets the printer on the port, or null when what it sends goes straight to the host's file.
     /// </summary>
-    public ImageWriter? ImageWriter { get; private set; }
+    public ISerialPrinter? Printer { get; private set; }
 
     /// <summary>
-    ///  Gets what the port sends to: the ImageWriter, or a serial line, which also takes characters from the host.
+    ///  Gets what the port sends to: the printer, or a serial line, which also takes characters from the host.
     /// </summary>
     public OutputDevice Device { get; private set; }
 
     /// <summary>
-    ///  Puts an ImageWriter or a serial line on the port, in place of what is there.
+    ///  Puts a printer or a serial line on the port, in place of what is there.
     /// </summary>
-    /// <param name="imageWriter">Whether it is an ImageWriter.</param>
+    /// <param name="printer">
+    ///  The printer, or the serial interface of one, made for the machine's
+    ///  <see cref="IMachineClock.ReferenceHertz"/>, or null for a serial line.
+    /// </param>
     [MemberNotNull(nameof(Device))]
-    internal void Connect(bool imageWriter)
+    internal void Connect(ISerialPrinter? printer)
     {
         string controller = $"Serial port {Port}";
         Acia.DataCarrierDetect = false;
-        ImageWriter = null;
-        _sender = null;
-        if (imageWriter)
+        Printer = printer;
+        if (printer is not null)
         {
-            ImageWriter printer = new(
-                Apple2Machine.ReferenceHertz,
-                ImageWriterModel.ImageWriter,
-                $"serial{Port}printer",
-                $"ImageWriter (port {Port})",
-                controller);
-
             printer.ReadyChanged = () => Acia.DataCarrierDetect = !printer.IsReady;
+            Acia.DataCarrierDetect = !printer.IsReady;
             Acia.Transmitted = printer.Receive;
-            ImageWriter = printer;
+
+            // What a printer answers, such as an ImageWriter II what it is, comes at the line's speed.
+            _sender = new(Acia);
+            printer.AnswerTo(_sender.Send);
             Device = printer.Device;
             return;
         }
@@ -109,6 +108,6 @@ public sealed class Apple2cSerialPort
     {
         _sender?.Advance(1);
         Acia.Advance(1);
-        ImageWriter?.Advance(1);
+        Printer?.Advance(1);
     }
 }

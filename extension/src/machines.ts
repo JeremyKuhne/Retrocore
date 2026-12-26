@@ -80,6 +80,8 @@ export interface Machine {
 
 // The .2mg and .hdv images, and a .po larger than a floppy, go in the Retrocore Block Controller.
 const appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
+// The Apple IIc's drives take 5.25-inch disks alone, and its ROM starts those of 16 sectors.
+const iicDisks = ["dsk", "do", "po", "woz", "nib", "a2r", "scp", "raw"];
 // The Apple IIgs's 3.5-inch disks and hard disks, and its 5.25-inch disks.
 const iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz", "nib", "a2r", "scp", "raw"];
 
@@ -96,6 +98,38 @@ const controllerType = (label: string, joysticks: string, pad: string, detail: s
 
 const gamePort = controllerType("Game port", "Game controllers", "KoalaPad",
     "The pointer over the picture is the pad's stylus, and the left and right mouse buttons its own");
+
+// The Apple IIc has one connector for the mouse and a joystick.
+const iicPort: MachineChoice = {
+    option: "controllerType",
+    label: "Mouse and joystick port",
+    values: [
+        { label: "Mouse", detail: "The pointer moves it once a click captures it", value: "mouse" },
+        { label: "Joystick", detail: "Game controllers", value: "joystick" },
+        gamePort.values[1]
+    ],
+    default: "mouse"
+};
+
+const iicRom: MachineChoice = {
+    option: "romVersion",
+    label: "ROM",
+    values: [
+        { label: "Newest there is", value: "auto" },
+        { label: "Version 255", detail: "The first Apple IIc's, 16 KB", value: "255" },
+        { label: "Version 0", detail: "For the UniDisk 3.5", value: "0" },
+        { label: "Version 3", detail: "For the memory expansion card", value: "3" },
+        { label: "Version 4", detail: "The revised one for the memory expansion card", value: "4" }
+    ],
+    default: "auto"
+};
+
+const iicSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [{ label: "Speaker", value: "speaker" }, { label: "Off", value: "off" }],
+    default: "speaker"
+};
 
 const controlPort = (joysticks: string, port: string): MachineChoice => controllerType("Controllers", joysticks, "KoalaPad",
     `In ${port}: the pointer over the picture is the pad's stylus, and the left and right mouse buttons its own`);
@@ -1622,6 +1656,20 @@ export const machines: readonly Machine[] = [
         basicDialects: ["applesoft"],
         dos: true,
         choices: [gamePort, sound]
+    },
+    // The Apple IIc runs MAME's dumps of its ROMs, from romDirectory, RETROCORE_IIC_ROMS or the cache's
+    // apple2c-roms/extract, as the SDK has no build of them.
+    {
+        id: "apple2-iic",
+        label: "Apple IIc",
+        detail: "65C02, 128 KB, two serial ports, a mouse and the built-in drive",
+        configuration: { machine: "apple2", model: "iic" },
+        diskFormats: iicDisks,
+        diskOption: "diskImage",
+        tapeFormats: [],
+        basicDialects: ["applesoft"],
+        dos: true,
+        choices: [iicRom, iicPort, ...iigsPrinting, iicSound]
     },
     {
         id: "apple2-iiplus",

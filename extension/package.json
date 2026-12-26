@@ -3420,6 +3420,18 @@
               "startup": {
                 "type": "object",
                 "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "required": [
+                      "type"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "steps"
+                    ]
+                  }
+                ],
                 "description": "What to type as the machine starts, so that software loads and runs by itself. Typing yourself stops it.",
                 "properties": {
                   "type": {

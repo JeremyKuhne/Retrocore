@@ -20,9 +20,8 @@ internal sealed class StartupRun(StartupScript script)
 {
     // What a machine shows as its cursor, after its prompt.
     private static readonly char[] s_cursors = ['_', '\u2592', '\u2588', ' '];
-    private const string Commodore = "READY.";
 
-    // How many times the screen is looked at before a prompt that stays is answered again, a second or two in the window.
+    // How many times the screen is looked at before a prompt that stays is answered again, about five seconds in the window.
     private const int Patience = 20;
     private int _next;
     private bool _shown;
@@ -45,7 +44,7 @@ internal sealed class StartupRun(StartupScript script)
     internal string? Failure { get; private set; }
 
     /// <summary>
-    ///  Gets how long a host may leave between looks at the machine, in seconds of its own time.
+    ///  How long the debugger leaves between looks at the machine, in seconds of its own time.
     /// </summary>
     internal const double Pace = 1.0 / 30;
 
@@ -116,13 +115,16 @@ internal sealed class StartupRun(StartupScript script)
             // A Commodore keeps the command on its screen until the program takes it.
             bool shown = answered.Text is { } typed && lines.Contains(typed.TrimEnd());
             _shown |= shown;
-            if (step.Prompt == Commodore && _shown && !shown) { return Stop(); }
+            if (script.EndsWhenTaken && _shown && !shown) { return Stop(); }
+
+            // A step that waits for no prompt may be what answers an error.
+            bool prompted = step.Prompt is not null;
 
             // Atari BASIC says ERROR- and a number, and reads the next line without a READY (Roms/AtariBasic/Devices.asm).
-            if (last.StartsWith("ERROR-", StringComparison.Ordinal)) { return Stop(); }
+            if (prompted && last.StartsWith("ERROR-", StringComparison.Ordinal)) { return Stop(); }
 
             // The prompt that was answered shows, with nothing else new, until the answer does.
-            if (step.Prompt is not null && step.Prompt == answered.Prompt && lines.SequenceEqual(_answeredAt))
+            if (prompted && answered.Text is not null && step.Prompt == answered.Prompt && lines.SequenceEqual(_answeredAt))
             {
                 return null;
             }
@@ -133,7 +135,8 @@ internal sealed class StartupRun(StartupScript script)
             }
 
             // The error is above the prompt, and above READY where that is another line.
-            if (lines[^Math.Min(lines.Length, 3)..].Any(line => line.EndsWith("ERROR", StringComparison.OrdinalIgnoreCase)))
+            if (prompted && lines[^Math.Min(lines.Length, 3)..].Any(line =>
+                line.EndsWith("ERROR", StringComparison.OrdinalIgnoreCase)))
             {
                 return Stop();
             }

@@ -61,6 +61,49 @@ public sealed class StartupScriptTests
     }
 
     /// <summary>
+    ///  A step can wait on at the prompt that the one before only waited for, or for an error's own text; an error at a
+    ///  prompt ends the script.
+    /// </summary>
+    [TestMethod]
+    public void PromptsAndErrors()
+    {
+        StartupRun run = new(Script("c64", """
+            { "steps": [
+              { "prompt": "READY." },
+              { "prompt": "READY.", "seconds": 5, "type": "RUN\n" },
+              { "screen": "DISK ERROR", "type": "R" },
+              { "prompt": "READY.", "type": "LIST\n" }
+            ] }
+            """));
+
+        run.Next("READY.").Should().BeNull();
+        run.Next("READY.", now: 4).Should().BeNull();
+        run.Next("READY.", now: 5).Should().Be("RUN\n");
+        run.Next("READY.\nRUN\nDISK ERROR", now: 6).Should().Be("R");
+        run.Next("?SYNTAX  ERROR\nREADY.", now: 7).Should().BeNull();
+        run.Done.Should().BeTrue();
+
+        // A command that clears the screen is not a program that has taken it.
+        StartupRun clearing = new(Script("c64", """{ "type": ["PRINT CHR$(147)", "RUN"] }"""));
+        clearing.Next("READY.").Should().NotBeNull();
+        clearing.Next("READY.\nPRINT CHR$(147)").Should().BeNull();
+        clearing.Next("").Should().BeNull();
+        clearing.Next("\nREADY.").Should().Be("RUN\n");
+    }
+
+    /// <summary>
+    ///  A machine file's script is typed as it is: one from someone else cannot type this computer's variables.
+    /// </summary>
+    [TestMethod]
+    public void VariablesAreNotPutIn()
+    {
+        JsonNode options = JsonNode.Parse("""{ "disks": ["${env:X}/a.d64"], "startup": { "type": ["${env:X}"] } }""") ?? new JsonObject();
+        JsonNode read = MachineFile.WithVariables(options, PlaceFolders.System with { Variable = _ => "secret" }, workspaceFolder: null);
+        read["disks"]?[0]?.GetValue<string>().Should().Be("secret/a.d64");
+        read["startup"]?["type"]?[0]?.GetValue<string>().Should().Be("${env:X}");
+    }
+
+    /// <summary>
     ///  A step that waits too long ends the script, which says what it was waiting for.
     /// </summary>
     [TestMethod]

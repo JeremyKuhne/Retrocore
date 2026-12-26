@@ -222,9 +222,10 @@ A program that starts itself never comes back to the prompt, so no line that is 
 | `type` | Types this. `\n` is RETURN |
 | `limit` | Stops the script after waiting this long, and says which step waited. 600 seconds more than `seconds` when left out |
 
-Text on the screen matches in any case, and times are the machine's own. Typing, a reset in the debugger, an error at a
-prompt or a machine that is stopped ends the script. The Lisa, the Macintosh and the Atari ST have no text that can be read from their
-screens, so their steps can only wait for `seconds`.
+Text on the screen matches in any case, and times are the machine's own. Typing, a reset in the debugger or an error at a
+prompt ends the script. The Lisa, the Macintosh, the Atari ST, the Adam, the ColecoVision and the Alto have no text that
+can be read from their screens, so their steps can only wait for `seconds`. A machine file's script is typed as it is,
+without variables such as `${env:NAME}` put in.
 
 ## The debug protocol
 

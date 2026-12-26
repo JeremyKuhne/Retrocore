@@ -15,7 +15,7 @@ Retrocore carries out, never a program that runs on the user's computer.
 | --- | --- |
 | Copying files between images of one or more systems, with their types and addresses | [`VolumeImport`](../../src/Retrocore.Hosting/VolumeImport.cs) in [the media window](../DiskImages.md#the-media-window) and VS Code's Disk Images view |
 | Blank and formatted hard disks, and their partitions | [disk images](../DiskImages.md#a-hard-disks-partitions) |
-| Typing commands as the screen asks for them | [`StartupRun`](../../src/Retrocore.Desktop/StartupRun.cs), for the load and run commands Retrocore Desktop knows |
+| Typing commands as the screen asks for them | [`StartupRun`](../../src/Retrocore.Hosting/StartupRun.cs), for a machine's [startup script](../Devices.md#startup-scripts) and the load and run commands Retrocore Desktop knows |
 | Finding an image by its SHA-256 | [`MediaReferences`](../../src/Retrocore.Hosting/MediaReferences.cs) |
 
 Missing are a recipe that puts these together, scripts that also change disks, and anything that reads or applies a

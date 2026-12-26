@@ -114,7 +114,8 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
         }
     }
 
-    private static LoadScript Commodore(string command) => Basic("READY.", command, "RUN");
+    private static LoadScript Commodore(string command) =>
+        Basic("READY.", command, "RUN") with { EndsWhenTaken = true };
 
     // Loads at a prompt, then runs at it.
     private static LoadScript Basic(string prompt, string load, string run, params IEnumerable<StartupStep> before) =>

@@ -33,6 +33,11 @@ internal record StartupScript(IReadOnlyList<StartupStep> Steps)
     internal string? Footer { get; init; }
 
     /// <summary>
+    ///  Gets whether the script ends once a command it typed leaves the screen, as the program it loaded has then taken it.
+    /// </summary>
+    internal bool EndsWhenTaken { get; init; }
+
+    /// <summary>
     ///  Reads a machine's script.
     /// </summary>
     /// <param name="configuration">The machine's configuration: a debug launch, or a machine file's.</param>
@@ -111,10 +116,9 @@ internal record StartupScript(IReadOnlyList<StartupStep> Steps)
     {
         DebugMachines.Apple2 or DebugMachines.Apple2e or DebugMachines.Apple2gs => ("]|>|*|A>", null),
         DebugMachines.Apple3 => (")|A>", null),
-        DebugMachines.Adam => ("]", null),
         DebugMachines.C64 or DebugMachines.C128 or DebugMachines.Vic20 or DebugMachines.Pet => ("READY.", null),
         DebugMachines.Coco or DebugMachines.Dragon => ("OK", null),
-        DebugMachines.Trs80Model1 or DebugMachines.Trs80Model3 or DebugMachines.Trs80Model4 => (">", null),
+        DebugMachines.Trs80Model1 or DebugMachines.Trs80Model3 or DebugMachines.Trs80Model4 => (">|TRSDOS Ready|LDOS Ready|LS-DOS Ready", null),
         DebugMachines.Trs80Model100 => ("Ok", null),
         DebugMachines.Msx => ("Ok", "color "),
         DebugMachines.Cpc => ("Ready", null),

@@ -144,7 +144,7 @@ internal static class OffMachine
             MediaActions.UseCopy(device, action, arguments);
             JsonObject? answer = MediaActions.Device(device, action, arguments, (what, with) => target.Devices.DeviceAction(device, what, with));
             if (answer is null) { target.Devices.DeviceAction(device, action, arguments); }
-            MediaActions.ForgetCopy(device, action, arguments);
+            MediaActions.ForgetCopy(device, action, arguments, answer);
 
             // The machine is built for each request, so nothing it let go of can be put back with Undo.
             answer?.Remove("undo");

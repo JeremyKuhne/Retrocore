@@ -439,12 +439,14 @@ public sealed class ArchiveTests
         MediaActions.HomeOf(target.Devices.Installed, home);
         IDevice recorder = target.Devices.Installed.First(device => device.Kind == DeviceKind.TapeDrive);
         JsonObject args = new() { ["path"] = copy };
-        MediaActions.ForgetCopy(recorder, "record", args);
+        MediaActions.ForgetCopy(recorder, "record", args, answer: null);
         home.Copies?.Count.Should().Be(1, "nothing was recorded");
 
         target.Devices.DeviceAction(recorder, "record", args);
         File.Exists(copy).Should().BeTrue();
-        MediaActions.ForgetCopy(recorder, "record", args);
+        MediaActions.ForgetCopy(recorder, "record", args, new JsonObject { ["outcome"] = "conflict" });
+        home.CopyOf(original).Should().Be(copy, "the person was only asked");
+        MediaActions.ForgetCopy(recorder, "record", args, answer: null);
         home.CopyOf(original).Should().BeNull();
         (MachineConfiguration.Capture(target)["copies"]?.AsArray().Count).Should().Be(0, "an empty list replaces the file's");
     }

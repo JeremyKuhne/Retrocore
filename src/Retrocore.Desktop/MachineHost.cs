@@ -1596,7 +1596,7 @@ internal sealed class MachineHost : DisposableBase
                 MediaActions.UseCopy(device, action, args);
                 answer = MediaActions.Device(device, action, args, Act, _target.Devices.Installed);
                 if (answer is null) { _target.Devices.DeviceAction(device, action, args); }
-                MediaActions.ForgetCopy(device, action, args);
+                MediaActions.ForgetCopy(device, action, args, answer);
                 commit |= answer?.String("outcome") != "changed";
                 _checkpoints?.History.Look(_target.Devices.Installed);
             }

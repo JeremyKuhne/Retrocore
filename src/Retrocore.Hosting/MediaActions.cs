@@ -362,6 +362,7 @@ internal static partial class MediaActions
             JsonObject record = new() { ["path"] = path, ["new"] = true };
             if (Discard(device, "record", record, machine) is { } replaced) { return replaced; }
             machine("record", record);
+            HomeOf(device)?.Add(path, original: null, sha256: null);
             return Answer(device, "inserted", (device as IMediumSlot)?.Medium is { } recording ? Source(recording) : null);
         }
 
@@ -395,6 +396,8 @@ internal static partial class MediaActions
                 throw new UnauthorizedAccessException($"{file} could not be written: {written.Reason}.");
         }
 
+        // A copy that was at the path before is no more.
+        HomeOf(device)?.Add(path, original: null, sha256: null);
         JsonObject insert = new() { ["path"] = path };
         try
         {

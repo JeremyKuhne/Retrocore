@@ -533,7 +533,7 @@ internal sealed partial class DebugSession
             MediaActions.UseCopy(device, action, args);
             JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.Devices.DeviceAction(device, what, with), Target.Devices.Installed);
             if (answer is null) { Target.Devices.DeviceAction(device, action, args); }
-            MediaActions.ForgetCopy(device, action, args);
+            MediaActions.ForgetCopy(device, action, args, answer);
             ReportOutputNotices(Target.Devices.Installed, Say);
 
             // A disk or tape that went in is kept in the history as it went in.

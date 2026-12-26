@@ -111,15 +111,19 @@ internal static partial class MediaActions
     }
 
     /// <summary>
-    ///  Forgets that the file a recording or a blank image was just written to was the machine's copy of an archive's
-    ///  image. Each host calls it once it has acted on a request; one that wrote nothing changes nothing.
+    ///  Forgets that the file a recording was just begun in was the machine's copy of an archive's image. Each host
+    ///  calls it once it has acted on a request; one that wrote nothing changes nothing.
     /// </summary>
     /// <param name="device">The device.</param>
     /// <param name="action">The action.</param>
     /// <param name="args">Its arguments.</param>
-    internal static void ForgetCopy(IDevice device, string action, JsonObject args)
+    /// <param name="answer">
+    ///  The answer: null when the machine did it, or one that says what else was done or asks first.
+    /// </param>
+    internal static void ForgetCopy(IDevice device, string action, JsonObject args, JsonObject? answer)
     {
-        if (action is "record" or "createBlank"
+        if (action == "record"
+            && answer?.String("outcome") is null or "discarded"
             && args.FullPath("path") is { } path
             && (device as IMediumSlot)?.Medium is { } written
             && string.Equals(Source(written)?.Path, path, LaunchMedia.PathComparison))

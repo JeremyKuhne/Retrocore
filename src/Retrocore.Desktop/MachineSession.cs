@@ -1421,8 +1421,11 @@ internal sealed class MachineSession : DisposableBase
         // A file of a newer format is not written; its machine is reset here and set up from it as it is next time.
         if (_start is { Writes: true } start)
         {
-            JsonObject? state = start.Home?.Copies is { } copies ? new JsonObject { [MachineHome.Key] = copies } : null;
-            ChangeFile(start.Path, file => file.State = state);
+            ChangeFile(start.Path, file =>
+            {
+                JsonNode? copies = start.Home?.Copies ?? file.State?[MachineHome.Key]?.DeepClone();
+                file.State = copies is null ? null : new JsonObject { [MachineHome.Key] = copies };
+            });
         }
 
         Replace(MachineFile, Configuration, saved: null, forget: true);

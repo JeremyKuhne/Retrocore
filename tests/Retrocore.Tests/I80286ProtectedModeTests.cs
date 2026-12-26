@@ -9,7 +9,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 80286's protected mode does what Intel's 80286 Programmer's Reference Manual (210498-005) says: descriptors and
-///  their checks, gates, privilege levels, tasks, exceptions and the instructions that serve them.
+///  their checks, gates, privilege levels, tasks, exceptions and the instructions that serve them. Tests that follow a
+///  real 80286 instead say so.
 /// </summary>
 [TestClass]
 public class I80286ProtectedModeTests
@@ -485,7 +486,8 @@ public class I80286ProtectedModeTests
         // The stack is no place for the handler's words, so the handler is a task.
         machine.SetInterruptGate(StackFault, M.SecondTask, 0, 0x85);
 
-        // MOV AX,Free / MOV SS,AX / MOV SP,$0108 / MOV DI,$1111 / MOV SI,$2222 / MOV BP,$3333 / PUSHA
+        // MOV AX,Free / MOV SS,AX / MOV SP,$0108 / MOV DI,$1111 / MOV SI,$2222 / MOV BP,$3333 /
+        // MOV BX,$4444 / PUSHA
         machine.Run(
             0,
             0xB8, (byte)M.Free, 0x00,
@@ -494,6 +496,7 @@ public class I80286ProtectedModeTests
             0xBF, 0x11, 0x11,
             0xBE, 0x22, 0x22,
             0xBD, 0x33, 0x33,
+            0xBB, 0x44, 0x44,
             0x60);
 
         machine.Cpu.TaskRegister.Selector.Should().Be(M.SecondTask);

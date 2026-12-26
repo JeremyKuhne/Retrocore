@@ -255,7 +255,7 @@ internal static class ProjectScaffold
     private static string RomsText(IReadOnlyList<ScaffoldTarget> targets)
     {
         (string list, int count) = Named(targets.Where(target => target.Machine.RunsOnlyOnDumps));
-        return $"\n{list} {(count == 1 ? "needs ROMs of its machine" : "need ROMs of their machines")} to run that the SDK has no source for: "
+        return $"\n{list} {(count == 1 ? "needs its machine's ROMs" : "need their machines' ROMs")} to run, some or all of which the SDK has no source for: "
             + "a launch and `retrocore test` say which files they are and where they look. Without them the program builds, and "
             + "`--allow-missing-media` skips its play, as in the workflow, which has none.\n";
     }

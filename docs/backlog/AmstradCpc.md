@@ -33,7 +33,7 @@ From the *CPC 464/664/6128 Firmware* manual (SOFT 968), Appendix XII, and the se
 | Keyboard | Ten rows of eight keys, two joysticks among them, chosen by the 8255 and read through the sound chip | `CpcKeyboard` |
 | Printer | A latch of seven bits and the strobe, with `BUSY` read back | `CpcBus`, `ParallelPort` |
 | Disks | A µPD765A with no interrupt and no DMA, for two drives of one side | `Upd765FloppyDrives` |
-| Cassette | A level out, a level in and the motor, through the 8255 | `CpcBus`; no tapes yet |
+| Cassette | A level out, a level in and the motor, through the 8255, played from and recorded on `.cdt` tapes, and played from `.wav` | `CpcCassette`, `CpcTapeListener`, `SpectrumTapePlayer` |
 
 Two things about the interrupt's counter were measured with programs run on MAME, and are in `CpcVideo`'s remarks:
 
@@ -60,10 +60,16 @@ follow a document here:
 and CP/M Plus on a 6128. Of 19 other disks tried on a 6128, 17 start their programs. One is the second side of a game,
 with nothing to start, and one, *Bubble Bobble*, stops at an empty screen on MAME's 6128 too.
 
+Of the 39 tapes in the plans repository's part of MAME's `cpc_cass` list, 36 load on a 464 up to the program's title or
+its first question. The other three do no better on MAME's: two reset the computer (*Bomb Jack*, whose other copy loads, and
+an *Elite*), and one's first record can't be read (an *R-Type*).
+
 ## Phases
 
 1. **The three machines**, with their disk drives. Done: see above.
-2. **Tapes**: `.cdt`, which is `.tzx` by another name, and `.wav`, played and recorded.
+2. **Tapes**: `.cdt`, which is `.tzx` by another name, played and recorded, and `.wav`, played. Done. The signal's
+   player and the device are the Spectrum's (`SpectrumTapePlayer`, `SpectrumTapeDrive`). `CpcTapeTests` saves a program
+   and loads it back at both of BASIC's speeds.
 3. **Launch and debug** in VS Code and the Desktop, and `docs/AmstradCpc.md`. A `.dsk` file must start the machine
    whose disk it is, a CPC or a Spectrum +3.
 4. **Locomotive BASIC**: its language, 1.0 and 1.1, and debugging its programs.

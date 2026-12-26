@@ -121,6 +121,7 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Video = new(_ram);
         Typing = new(Keyboard);
         PrinterPort = new(ClockHertz, "port $EFxx");
+        CassetteDrive = new(Cassette, isBuiltIn: model == CpcModel.Cpc464);
         if (roms.Disk.Length == 0) { return; }
         _disk = roms.Disk.ToArray();
 
@@ -223,9 +224,14 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public bool TapeOutput => (Ppi.PortC & TapeWrite) != 0;
 
     /// <summary>
-    ///  Gets or sets the level the cassette plays.
+    ///  Gets the cassette recorder.
     /// </summary>
-    public bool TapeInput { get; set; }
+    public CpcCassette Cassette { get; } = new();
+
+    /// <summary>
+    ///  Gets the cassette recorder as a device.
+    /// </summary>
+    public CpcCassetteDrive CassetteDrive { get; }
 
     /// <summary>
     ///  Gets the block of RAM at an address, under a ROM if one is there.
@@ -331,7 +337,7 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (Video.Crtc.VerticalSync) { inputs |= VerticalSync; }
         if (Disks is null) { inputs |= NoExpansion; }
         if (PrinterPort.Lines.HasFlag(PrinterLines.Busy)) { inputs |= PrinterBusy; }
-        if (TapeInput) { inputs |= TapeRead; }
+        if (Cassette.Input) { inputs |= TapeRead; }
         Ppi.PortBInput = (byte)inputs;
         return Ppi.Read(register);
     }
@@ -401,9 +407,10 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         {
             _phase = 0;
             Video.Tick();
-            Audio.Tick(tape: TapeInput && IsTapeMotorOn);
+            Audio.Tick(tape: Cassette.IsMoving && Cassette.Input);
         }
 
+        if (Cassette.Mode != TapeMode.Stopped) { Cassette.Tick(IsTapeMotorOn, TapeOutput); }
         if (Typing.IsActive) { Typing.Tick(); }
         PrinterPort.Advance(1);
         Disks?.Controller.Advance(1);

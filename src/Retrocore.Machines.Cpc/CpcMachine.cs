@@ -73,9 +73,9 @@ public sealed class CpcMachine
     public ulong Clock { get; private set; }
 
     /// <summary>
-    ///  Gets the drives, if there are any, and the printer port.
+    ///  Gets the drives, if there are any, the cassette recorder and the printer port.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices => [.. Bus.Drives, Bus.PrinterPort.Device];
+    public IReadOnlyList<IDevice> Devices => [.. Bus.Drives, Bus.CassetteDrive, Bus.PrinterPort.Device];
 
     /// <summary>
     ///  Runs one T-state.

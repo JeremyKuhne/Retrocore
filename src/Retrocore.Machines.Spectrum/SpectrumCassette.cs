@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Sinclair;
@@ -18,12 +19,8 @@ namespace Retrocore.Machines.Spectrum;
 ///   loop, <see cref="PollsToStart"/> times without a break, until <see cref="MillisecondsToStop"/> ms after the last
 ///   such read. A program that waits for a key reads the port so too, but as a rule with interrupts on.
 ///  </para>
-///  <para>
-///   A <c>.wav</c> recording gives the levels that a coupling capacitor and a comparator make of its sound
-///   (<see cref="WaveTape.Levels"/>).
-///  </para>
 /// </remarks>
-public sealed class SpectrumCassette
+public sealed class SpectrumCassette : ISpectrumTapeRecorder
 {
     /// <summary>
     ///  The reads of the port, each soon after the last, that start the tape.
@@ -44,21 +41,11 @@ public sealed class SpectrumCassette
     // 400 comes before each pulse's first.
     private const int LoopCycles = 1000;
 
-    private readonly int _clockHertz;
     private readonly int _cyclesToStop;
-    private readonly Func<bool> _is48K;
+    private readonly SpectrumTapePlayer _player;
 
-    private SpectrumTape? _tape;
-    private SpectrumTapeSignal? _signal;
-    private IEnumerator<(bool Level, int Length)>? _pulses;
+    private SpectrumTape? _recorded;
     private SpectrumTapeListener? _listener;
-    private WaveTape? _wave;
-    private ulong[] _levels = [];
-    private long _frame;
-    private int _frameRemainder;
-
-    // The time left of the pulse being played, in the signal's units times the clock's hertz.
-    private long _left;
 
     // The T-states since the last read and since the last in a loop, and the reads in the loop so far.
     private int _sinceRead = LoopCycles;
@@ -72,9 +59,8 @@ public sealed class SpectrumCassette
     /// <param name="is48K">Whether the machine is a 16K or 48K one, or a 128 locked to be like one.</param>
     internal SpectrumCassette(SpectrumTiming timing, Func<bool> is48K)
     {
-        _clockHertz = timing.ClockHertz;
-        _cyclesToStop = (int)((long)MillisecondsToStop * _clockHertz / 1000);
-        _is48K = is48K;
+        _cyclesToStop = (int)((long)MillisecondsToStop * timing.ClockHertz / 1000);
+        _player = new(timing.ClockHertz, is48K);
     }
 
     /// <summary>
@@ -90,42 +76,32 @@ public sealed class SpectrumCassette
     /// <summary>
     ///  Gets the level the computer hears.
     /// </summary>
-    public bool Input { get; private set; }
+    public bool Input => _player.Level;
 
     /// <summary>
     ///  Gets whether the playing tape has run out.
     /// </summary>
-    public bool AtEnd { get; private set; }
+    public bool AtEnd => _player.AtEnd;
 
     /// <summary>
     ///  Gets the bytes of the blocks played or recorded so far, or the samples of a recording played so far.
     /// </summary>
-    public long Position => _wave is { } wave
-        ? Math.Min(_frame, wave.Frames)
-        : _tape?.Blocks.Take(_signal?.Block ?? int.MaxValue).Sum(block => (long)block.Length) ?? 0;
+    public long Position => _recorded?.Size ?? _player.Position;
 
     /// <summary>
     ///  Gets the bytes of the blocks on the tape, or the samples of a recording.
     /// </summary>
-    public long Length => _wave?.Frames ?? _tape?.Blocks.Sum(block => (long)block.Length) ?? 0;
+    public long Length => _recorded?.Size ?? _player.Length;
 
     /// <summary>
     ///  Puts a tape in to play from its start.
     /// </summary>
     /// <param name="tape">The tape.</param>
     /// <exception cref="InvalidDataException">It has a block that can't be played.</exception>
-    internal void Play(SpectrumTape tape)
+    public void Play(SpectrumTape tape)
     {
-        ArgumentNullException.ThrowIfNull(tape);
-        if (SpectrumTapeSignal.HasUnplayable(tape))
-        {
-            throw new InvalidDataException("The tape has a CSW recording in it, which can't be played.");
-        }
-
-        Stop();
-        _tape = tape;
-        _signal = new(tape, _is48K);
-        _pulses = _signal.Play().GetEnumerator();
+        _player.Load(tape);
+        EndRecording();
         Mode = TapeMode.Playing;
     }
 
@@ -133,12 +109,10 @@ public sealed class SpectrumCassette
     ///  Puts a recording in to play from its start.
     /// </summary>
     /// <param name="recording">The recording.</param>
-    internal void Play(WaveTape recording)
+    public void Play(WaveTape recording)
     {
-        ArgumentNullException.ThrowIfNull(recording);
-        Stop();
-        _wave = recording;
-        _levels = recording.Levels();
+        _player.Load(recording);
+        EndRecording();
         Mode = TapeMode.Playing;
     }
 
@@ -147,12 +121,12 @@ public sealed class SpectrumCassette
     /// </summary>
     /// <param name="tape">The tape.</param>
     /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
-    internal void Record(SpectrumTape tape)
+    public void Record(SpectrumTape tape)
     {
         ArgumentNullException.ThrowIfNull(tape);
         if (tape.IsWriteProtected) { throw new InvalidOperationException("The tape is write protected."); }
         Stop();
-        _tape = tape;
+        _recorded = tape;
         _listener = new(tape);
         Mode = TapeMode.Recording;
     }
@@ -160,23 +134,20 @@ public sealed class SpectrumCassette
     /// <summary>
     ///  Stops and takes the tape out.
     /// </summary>
-    internal void Stop()
+    public void Stop()
+    {
+        EndRecording();
+        _player.Unload();
+        Mode = TapeMode.Stopped;
+    }
+
+    private void EndRecording()
     {
         _listener?.End();
-        _tape = null;
-        _signal = null;
-        _pulses = null;
+        _recorded = null;
         _listener = null;
-        _wave = null;
-        _levels = [];
-        _frame = 0;
-        _frameRemainder = 0;
-        _left = 0;
         _polls = 0;
-        Mode = TapeMode.Stopped;
         IsMoving = false;
-        Input = false;
-        AtEnd = false;
     }
 
     /// <summary>
@@ -213,51 +184,8 @@ public sealed class SpectrumCassette
 
         if (_sinceRead < LoopCycles) { _sinceRead++; }
         if (!IsMoving) { return; }
-        if (++_sinceLoop > _cyclesToStop)
-        {
-            Halt();
-            return;
-        }
-
-        if (_wave is { } wave) { PlayWave(wave); }
-        else { PlayPulses(); }
-    }
-
-    private void PlayPulses()
-    {
-        _left -= SpectrumTapeSignal.UnitsPerSecond;
-        while (_left <= 0)
-        {
-            if (_pulses is not { } pulses || !pulses.MoveNext())
-            {
-                AtEnd = true;
-                Input = false;
-                Halt();
-                return;
-            }
-
-            (Input, int length) = pulses.Current;
-            if (length == 0)
-            {
-                // The tape stops itself; a program that is still listening starts it again.
-                _left = 0;
-                Halt();
-                return;
-            }
-
-            _left += (long)length * _clockHertz;
-        }
-    }
-
-    private void PlayWave(WaveTape wave)
-    {
-        _frameRemainder += wave.SampleRate;
-        if (_frameRemainder < _clockHertz) { return; }
-        _frameRemainder -= _clockHertz;
-        _frame++;
-        AtEnd = _frame >= wave.Frames;
-        Input = !AtEnd && (_levels[(int)(_frame >> 6)] & (1UL << (int)(_frame & 63))) != 0;
-        if (AtEnd) { Halt(); }
+        // A tape that stops itself is started again by a program that is still listening.
+        if (++_sinceLoop > _cyclesToStop || !_player.Tick()) { Halt(); }
     }
 
     private void Halt()

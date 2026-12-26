@@ -29,6 +29,16 @@ public static class TzxFormat
     /// </summary>
     public const byte StandardData = 0x10;
 
+    /// <summary>
+    ///  The ID of a block of data with its own timing.
+    /// </summary>
+    internal const byte TurboData = 0x11;
+
+    /// <summary>
+    ///  The ID of a silence.
+    /// </summary>
+    internal const byte Pause = 0x20;
+
     private const byte GeneralizedData = 0x19;
     private const byte SetLevel = 0x2B;
 

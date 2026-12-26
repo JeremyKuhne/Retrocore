@@ -75,23 +75,38 @@ public class CpcSoftwareTests
 
     private const ulong Second = CpcBus.ClockHertz;
 
-    private static CpcMachine Start(CpcModel model)
+    /// <summary>
+    ///  Makes a machine that has started BASIC, or ends the test inconclusive without its ROMs.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The machine.</returns>
+    internal static CpcMachine Start(CpcModel model)
     {
         CpcMachine machine = new(model, CpcMameTraces.LoadRomsOrSkip(model));
         machine.Run(3 * Second);
         return machine;
     }
 
-    private static void Type(CpcMachine machine, string text, int seconds)
+    /// <summary>
+    ///  Types, and runs the machine after the last key.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="text">What to type.</param>
+    /// <param name="seconds">How long to run it for.</param>
+    internal static void Type(CpcMachine machine, string text, int seconds)
     {
         foreach (char character in text) { machine.Bus.Typing.Type(character).Should().BeTrue(); }
         while (machine.Bus.Typing.IsActive) { machine.StepCycle(); }
         machine.Run((ulong)seconds * Second);
     }
 
-    // Reads the screen's 25 lines by the shapes of the firmware's characters, which are 8 by 8 pixels in every mode,
-    // from the address the 6845 has. What it doesn't know is a question mark.
-    private static string[] Screen(CpcMachine machine)
+    /// <summary>
+    ///  Reads the screen's 25 lines by the shapes of the firmware's characters, which are 8 by 8 pixels in every mode,
+    ///  from the address the 6845 has. What it doesn't know is a question mark.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The lines, without the spaces at their ends.</returns>
+    internal static string[] Screen(CpcMachine machine)
     {
         const int Shapes = 0x3800;
         CpcVideo video = machine.Bus.Video;

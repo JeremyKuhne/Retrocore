@@ -413,8 +413,8 @@
 ;;
 ;; In:
 ;;   A = the flags: bit 7 = a `PRINT USING` field, bit 6 = commas, bit 5 = leading asterisks, bit 4 = a
-;;     leading $, bit 3 = a + on positive numbers, bit 2 = the sign after the number, bit 0 = exponential
-;;     notation (^^^^)
+;;     leading <CURRENCY>, bit 3 = a + on positive numbers, bit 2 = the sign after the number, bit 0 =
+;;     exponential notation (^^^^)
 ;;   B = the field's digits before the decimal point
 ;;   C = the places after it, counting the point
 ;;   Accumulator = the number
@@ -461,7 +461,7 @@
     CALL WriteIntegerDigits
 .endproc
 
-;; Blanks (or star-fills) the leading zeros and commas, adding $ and the sign as the format asks.
+;; Blanks (or star-fills) the leading zeros and commas, adding <CURRENCY> and the sign as the format asks.
 ;;
 ;; In: NumberBuffer+1 = the formatted number, Scratch3 = the format flags
 ;; Out: HL = the number's first character, B = its sign character, zero = clear if the sign goes after
@@ -501,10 +501,10 @@
     LD [HL],'0'                         ; put a 0 there so the number is not empty
     AddDollar:
     LD A,E
-    AND $10                             ; bit 4 asks for a leading $
+    AND $10                             ; bit 4 asks for a leading <CURRENCY>
     JR Z,AddSign
     DEC HL
-    LD [HL],CURRENCY                    ; the sign goes just before the first digit
+    LD [HL],CURRENCY                    ; the currency sign goes just before the first digit
     AddSign:
     LD A,E
     AND $04                             ; bit 2 puts the sign after the number
@@ -633,7 +633,7 @@
 ;; Out: HL = the field's start
 .proc FinishField
     PUSH HL
-    CALL TidyLeadingCharacters          ; blank the leading zeros, add $ and the sign
+    CALL TidyLeadingCharacters          ; blank the leading zeros, add the currency sign and the sign
     POP HL
     JR Z,EndText
     LD [HL],B                           ; append the sign after the digits
@@ -662,10 +662,10 @@
     DEC HL                              ; HL = the start of the field
     PUSH HL
 
-    ;; Saves each character before the zero to be dropped: the first tagged NZ, then a sign or $ tagged Z.
+    ;; Saves each character before the zero to be dropped: the first tagged NZ, then a sign or <CURRENCY> tagged Z.
     SaveCharacter:
     PUSH AF
-    LD BC,SaveCharacter                 ; a sign or $ returns here, to be saved as well
+    LD BC,SaveCharacter                 ; a sign or <CURRENCY> returns here, to be saved as well
     PUSH BC
     RST $10                             ; GetNextCharacter
     CP '-'

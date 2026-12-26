@@ -9,7 +9,7 @@ Microsoft's MSX BASIC 1.0. It includes `Constants.asm`, `WorkArea.asm`, the BIOS
 | --- | --- | --- | --- |
 | 0 (`MODEL_SVI728`) | Spectravideo SVI-728 | `728bios.rom` | |
 | 1 (`MODEL_CX5MU`) | Yamaha CX5MU, NTSC | `ym2301-23907.tmm23256p-2011` | The keypad's keys, 16 bytes |
-| 2 (`MODEL_CX5M`) | Yamaha CX5M, PAL | `yis503f.rom` | Those; the £ on the keyboard, in `PRINT USING` and in what it prints; the version's bytes; the time of a note for 50 interrupts a second; and 37 characters to a line |
+| 2 (`MODEL_CX5M`) | Yamaha CX5M, PAL | `yis503f.rom` | Those; the £ on the keyboard, in `PRINT USING` and in what it prints; the version's bytes; the time of a note for 50 interrupts a second; and 37 characters to a line of screen 0 |
 
 ## Sources and citations
 

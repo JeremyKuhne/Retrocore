@@ -3056,7 +3056,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [ti99Video, msxDisk, ...printing, msxSound]
     },
-    // Yamaha's music computer: MAME's yis503f set and msx_cart_sfg05's sfg05a.rom, which the SDK can't build.
+    // Yamaha's music computer: MAME's yis503f set or the SDK's build of it, and msx_cart_sfg05's sfg05a.rom, which the SDK
+    // can't build.
     {
         id: "cx5m",
         label: "Yamaha CX5M (MSX)",

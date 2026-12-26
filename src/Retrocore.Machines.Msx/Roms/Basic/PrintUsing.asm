@@ -5,7 +5,7 @@
 ;; The USING part of PRINT: prints the values that follow by the format string.
 ;;
 ;; The format is scanned for fields; text between them is printed as it is. Each field's description is built in
-;; registers: D = the flags ($80 formatted, $40 commas, $20 asterisk fill, $10 dollar sign, $08 a + sign, $04 a
+;; registers: D = the flags ($80 formatted, $40 commas, $20 asterisk fill, $10 currency sign, $08 a + sign, $04 a
 ;; trailing sign, $01 exponential form), E = the digits before the point and C = those after it, with the point, B =
 ;; the format characters left. The stack holds the format's descriptor, whether values remain, and the text pointer.
 ;; <InputFlag> is whether a pass over the format printed a value.
@@ -124,27 +124,27 @@
     JR Z,ScanStringField
     CP [HL]                             ; the rest need a doubled character
     JR NZ,PrintFormatText
-    CP CURRENCY                         ; $$ is a floating dollar sign
+    CP CURRENCY                         ; <CURRENCY> twice is a floating sign
     JR Z,DollarSign
     CP '*'                              ; ** fills leading spaces with asterisks
     JR NZ,PrintFormatText
     INC HL
     LD A,B
-    CP 2                                ; room for a $ after the **?
+    CP 2                                ; room for a <CURRENCY> after the **?
     JR C,AfterAsterisks
-    LD A,[HL]                           ; **$ adds a dollar sign too
+    LD A,[HL]                           ; ** and <CURRENCY> add the sign too
     CP CURRENCY
 
     ;; Also: NOTSPC (GWBAS)
     AfterAsterisks:
     LD A,$20                            ; the asterisk fill flag
     JR NZ,SkipDoubled
-    DEC B                               ; count the $
+    DEC B                               ; count the currency sign
     INC E                               ; which takes a digit position
     .byte $FE                           ; CP n: skips the next byte
     DollarSign:
     XOR A
-    ADD A,$10                           ; add the dollar sign flag
+    ADD A,$10                           ; add the currency sign flag
     INC HL                              ; skip the doubled character
 
     ;; Also: SPCNUM (GWBAS)

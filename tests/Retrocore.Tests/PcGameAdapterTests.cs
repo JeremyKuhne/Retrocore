@@ -78,6 +78,26 @@ public sealed class PcGameAdapterTests
     }
 
     /// <summary>
+    ///  Disconnecting a joystick mid-pulse pauses its charging until the same axis is plugged in again.
+    /// </summary>
+    [TestMethod]
+    public void PluggingBackInKeepsTheElapsedCharge()
+    {
+        PcGameAdapter card = new();
+        card.Set(1, x: 0, y: 0, button1: false, button2: false);
+        card.WritePort(0x201, 0);
+        for (int clock = 0; clock < 17; clock++) { card.Clock(); }
+        card.Unplug(1);
+        for (int clock = 0; clock < Longest; clock++) { card.Clock(); }
+        card.ReadPort(0x201).Should().Be(0xFF);
+        card.Set(1, x: 0, y: 0, button1: false, button2: false);
+        for (int clock = 0; clock < Shortest - 18; clock++) { card.Clock(); }
+        card.ReadPort(0x201).Should().Be(0xFF);
+        card.Clock();
+        card.ReadPort(0x201).Should().Be(0xF3);
+    }
+
+    /// <summary>
     ///  A pressed button is a 0 in its bit.
     /// </summary>
     /// <param name="stick">The joystick.</param>

@@ -87,7 +87,7 @@ public sealed partial class PcBus
         Interrupts.SetRequest(1, Keyboard.Interrupt);
         if (Typing.Pending != 0) { Typing.Clock(); }
         Speaker.Clock();
-        Cassette.Clock(Timer.Output(2));
+        if (Cassette.Tape is not null) { Cassette.Clock(Timer.Output(2)); }
         int requests = _channel.Clock();
         Interrupts.SetRequest(2, (requests & 0x04) != 0);
         Interrupts.SetRequest(4, (requests & 0x10) != 0);

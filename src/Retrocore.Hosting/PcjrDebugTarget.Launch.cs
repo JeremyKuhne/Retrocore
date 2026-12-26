@@ -12,7 +12,7 @@ namespace Retrocore.Hosting;
 internal sealed partial class PcjrDebugTarget
 {
     /// <summary>
-    ///  The seconds that <see cref="Boot"/> takes to get past the BIOS's tests, to where it looks for a diskette.
+    ///  The most seconds that <see cref="BootForProgram"/> runs, more than the BIOS takes when the memory test is out.
     /// </summary>
     internal const double ReadySeconds = 4;
 
@@ -27,6 +27,12 @@ internal sealed partial class PcjrDebugTarget
     // The BIOS's RESET_FLAG and what Ctrl+Alt+Del puts there, with which the BIOS clears the memory and doesn't test it.
     private const uint ResetFlagAddress = 0x472;
     private const int WarmReset = 0x1234;
+
+    // The interrupts by which the BIOS starts the machine: INT 19h sets the 40-column screen, and then resets the diskette
+    // with INT 13h or, with no diskette drive, goes on to INT 18h, a cartridge or Cassette BASIC.
+    private const int DiskInterrupt = 0x13;
+    private const int BasicInterrupt = 0x18;
+    private const int BootstrapInterrupt = 0x19;
 
     /// <summary>
     ///  Builds a PCjr from a launch's arguments: its ROMs, the memory in <c>ramKilobytes</c>, <c>64</c> or <c>128</c>
@@ -159,6 +165,43 @@ internal sealed partial class PcjrDebugTarget
         if (seconds <= 0) { return; }
         PassMemoryTest();
         _machine.Run((ulong)(seconds * PcTiming.ClockHertz));
+        FinishInstruction();
+    }
+
+    /// <summary>
+    ///  Runs the machine as <see cref="Boot"/> does, to where the BIOS has done its tests, set the
+    ///  40-column screen and is about to start a diskette, a cartridge or Cassette BASIC, or for
+    ///  <see cref="ReadySeconds"/> when it doesn't get there.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Cassette BASIC puts a routine of its own on the keyboard's interrupt, which takes Esc as the first key for a
+    ///   call of the ROM's Keyboard Adventure and never comes back, so a program starts before it.
+    ///  </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">The processor waits for good.</exception>
+    internal void BootForProgram()
+    {
+        PassMemoryTest();
+        long most = (long)(ReadySeconds * PcTiming.ClockHertz);
+        while (most-- > 0 && !IsAtRoutine(BootstrapInterrupt)) { _machine.StepCycle(); }
+        while (most-- > 0 && !IsAtRoutine(DiskInterrupt) && !IsAtRoutine(BasicInterrupt)) { _machine.StepCycle(); }
+        FinishInstruction();
+    }
+
+    // Whether the next instruction is the first of the interrupt's routine.
+    private bool IsAtRoutine(int interrupt)
+    {
+        if (!_machine.Processor.IsInstructionBoundary) { return false; }
+        uint vector = (uint)interrupt * 4;
+        int offset = Peek(vector) | (Peek(vector + 1) << 8);
+        int segment = Peek(vector + 2) | (Peek(vector + 3) << 8);
+        return segment != 0 && CodeSegment == segment && _machine.Processor.Registers.IP == offset;
+    }
+
+    // Runs to the end of the instruction, or to a halt.
+    private void FinishInstruction()
+    {
         int most = PcTiming.ClockHertz;
         while (!_machine.Processor.IsInstructionBoundary && !_machine.Processor.IsHalted && most-- > 0)
         {

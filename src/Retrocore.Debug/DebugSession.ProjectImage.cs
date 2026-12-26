@@ -144,6 +144,9 @@ internal sealed partial class DebugSession
             case PcDebugTarget pc:
                 device = BootDos(build, pc.BootDrive, pc.PassMemoryTest, bytes, label);
                 break;
+            case PcjrDebugTarget pcjr:
+                device = BootDos(build, pcjr.BootDrive, pcjr.PassMemoryTest, bytes, label);
+                break;
             case Tandy1000DebugTarget tandy:
                 device = BootDos(build, tandy.BootDrive, tandy.PassMemoryTest, bytes, label);
                 break;

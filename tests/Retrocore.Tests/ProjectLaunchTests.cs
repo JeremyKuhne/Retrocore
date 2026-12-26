@@ -1647,6 +1647,7 @@ public sealed class ProjectLaunchTests
     /// <param name="segment">The segment it runs in.</param>
     [TestMethod]
     [DataRow("ibmpc", 640, 0x1000)]
+    [DataRow("pcjr", 128, 0x0800)]
     [DataRow("tandy1000", 128, 0x0800)]
     [DataRow("tandy1000sx", 640, 0x1000)]
     public void The8088sTargetsLaunchInTheirSegment(string machine, int kilobytes, int segment)
@@ -1672,7 +1673,7 @@ public sealed class ProjectLaunchTests
                 ret
             """);
 
-        string roms = machine == "ibmpc" ? PcDebugTargetTests.RomFolder() : Tandy1000DebugTargetTests.RomFolder();
+        string roms = PcRomFolder(machine);
         try
         {
             using DapTestClient client = new();
@@ -1722,6 +1723,14 @@ public sealed class ProjectLaunchTests
         }
     }
 
+    // A folder of synthetic ROMs for one of the PC's family.
+    private static string PcRomFolder(string machine) => machine switch
+    {
+        "ibmpc" => PcDebugTargetTests.RomFolder(),
+        "pcjr" => PcjrDebugTargetTests.RomFolder(),
+        _ => Tandy1000DebugTargetTests.RomFolder()
+    };
+
     /// <summary>
     ///  A launch that gives the machine less RAM than the target its build was checked for doesn't start a program whose
     ///  stack would have none.
@@ -1739,7 +1748,7 @@ public sealed class ProjectLaunchTests
             """);
 
         Write("main.s", "    ret\n");
-        string roms = machine == "ibmpc" ? PcDebugTargetTests.RomFolder() : Tandy1000DebugTargetTests.RomFolder();
+        string roms = PcRomFolder(machine);
         try
         {
             using DapTestClient client = new();
@@ -1790,8 +1799,8 @@ public sealed class ProjectLaunchTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   <c>RETROCORE_IBMPC_ROMS</c> and <c>RETROCORE_TANDY1000_ROMS</c> name folders with the ROMs; a row without them
-    ///   is skipped.
+    ///   <c>RETROCORE_IBMPC_ROMS</c>, <c>RETROCORE_PCJR_ROMS</c> and <c>RETROCORE_TANDY1000_ROMS</c> name folders with the
+    ///   ROMs; a row without them is skipped.
     ///  </para>
     /// </remarks>
     /// <param name="machine">The catalog machine.</param>
@@ -1801,6 +1810,7 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", 640, "RETROCORE_IBMPC_ROMS", "MODE_COLOR_40, MODE_GRAPHICS_320, MODE_GRAPHICS_640")]
     [DataRow("ibmpc", 128, "RETROCORE_IBMPC_ROMS", "MODE_MONO_40, MODE_MONO_80, MODE_GRAPHICS_320_MONO")]
+    [DataRow("pcjr", 128, "RETROCORE_PCJR_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
     [DataRow("tandy1000", 128, "RETROCORE_TANDY1000_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
     [DataRow("tandy1000sx", 640, "RETROCORE_TANDY1000_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
     public void The8088sProgramsCallTheBios(string machine, int kilobytes, string roms, string modes)
@@ -1909,6 +1919,84 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  With the PCjr's ROMs, a program finds by its header's names the 32K of the largest modes, the sound's source and
+    ///  all of the RAM.
+    /// </summary>
+    [TestMethod]
+    public void ThePcjrsHeaderIsItsBios()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RETROCORE_PCJR_ROMS")))
+        {
+            Assert.Inconclusive("RETROCORE_PCJR_ROMS isn't set.");
+        }
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "jr", "cpu": "8088", "sources": ["main.s"],
+              "targets": { "t": { "machine": "pcjr", "environment": "bare" } } }
+            """);
+
+        string main = Write("main.s", """
+            .include <machine.inc>
+            Start:
+                mov  ax,MODE_GRAPHICS_320_16
+                int  INT_VIDEO
+                mov  ax,VIDEO_SEGMENT_32K
+                mov  es,ax
+                mov  di,0
+                mov  al,$01
+                es
+                mov  [di],al
+                mov  ax,CGA_SEGMENT
+                mov  es,ax
+                es
+                mov  al,[di]
+                mov  [Seen],al
+                xor  ax,ax
+                mov  es,ax
+                mov  ax,(CLOCK_SET_SOUND_SOURCE << 8) + SOUND_FROM_CHIP
+                int  INT_CLOCK
+                in   al,SPEAKER_CONTROL
+                mov  [Source],al
+                es
+                mov  ax,[TotalKilobytes]
+                mov  [Total],ax
+                mov  ah,VIDEO_READ_DOT
+                xor  cx,cx
+                xor  dx,dx
+                int  INT_VIDEO
+                mov  [Dot],al
+            Done:
+                jmps Done
+            Seen: .byte 0
+            Source: .byte 0
+            Total: .word 0
+            Dot: .byte $FF
+            """);
+
+        int done = Array.IndexOf(File.ReadAllLines(main), "Done:") + 2;
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", Launch("t"));
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = done })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("breakpoint");
+        Evaluate("[Seen]").Should().Be("$1 (1)", "the BIOS shows the same 16K at both segments");
+        Evaluate("[Source] & $60").Should().Be("$60 (96)");
+        Evaluate("[Total]").Should().Be("$80 (128)");
+        Evaluate("[Dot]").Should().Be("$0 (0)", "the first dot is the high four bits");
+
+        string? Evaluate(string expression) =>
+            client.Request("evaluate", new JsonObject { ["expression"] = expression }).String("result");
+    }
+
+    /// <summary>
     ///  An <c>msdos</c> target boots its DOS, which runs its program: the launch stops at its entry in the segment the DOS
     ///  picked, with its lines and labels there, and the program calls the DOS, reads a file on its disk, and goes back to
     ///  the DOS's prompt.
@@ -1924,6 +2012,7 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", "", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpc", "\"displayAdapter\": \"ega\", \"ramKilobytes\": 128", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("pcjr", "", "RETROCORE_PCJR_ROMS")]
     [DataRow("tandy1000", "", "RETROCORE_TANDY1000_ROMS")]
     [DataRow("tandy1000sx", "\"ramKilobytes\": 256", "RETROCORE_TANDY1000_ROMS")]
     public void MsdosProgramsRunUnderTheirDos(string machine, string options, string roms)
@@ -2029,6 +2118,8 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", "bare", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpc", "msdos", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("pcjr", "bare", "RETROCORE_PCJR_ROMS")]
+    [DataRow("pcjr", "msdos", "RETROCORE_PCJR_ROMS")]
     [DataRow("tandy1000", "bare", "RETROCORE_TANDY1000_ROMS")]
     [DataRow("tandy1000sx", "msdos", "RETROCORE_TANDY1000_ROMS")]
     public void The8088sPortableMacrosEditLines(string machine, string environment, string roms)
@@ -2119,7 +2210,14 @@ public sealed class ProjectLaunchTests
         string wide = new('w', 85);
         Enter($"{(machine == "ibmpc" ? "\u001E" : "")}k{wide}{new string('\b', 10)}x", $"{wide[..75]}x");
         Evaluate("[Key]").Should().Be("$6B (107)");
-        if (environment == "bare") { Rows()[..3].Should().Equal("k", $">{wide[..75]}x", ""); }
+        if (environment == "bare")
+        {
+            // The PCjr's BIOS starts its screen in 40 columns.
+            string line = $">{wide[..75]}x";
+            string[] rows = machine == "pcjr" ? ["k", line[..40], line[40..]] : ["k", line, ""];
+            Rows()[..3].Should().Equal(rows);
+        }
+
         Enter("abc\u001Bq", "q");
         Enter("\b\b", "");
         Enter(new string('m', 105), new string('m', 100));

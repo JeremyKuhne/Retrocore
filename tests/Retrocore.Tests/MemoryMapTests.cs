@@ -217,6 +217,8 @@ public sealed class MemoryMapTests
     [DataRow("ibmpc", 96, "$0800", 0x0800)]
     [DataRow("ibmpc", 640, "$9000", 0x9000)]
     [DataRow("ibmpc", 640, "$9001", 0)]
+    [DataRow("pcjr", 128, null, 0x0800)]
+    [DataRow("pcjr", 64, null, 0)]
     [DataRow("tandy1000", 640, null, 0x1000)]
     [DataRow("tandy1000sx", 256, null, 0x1000)]
     [DataRow("tandy1000", 128, null, 0x0800)]
@@ -378,8 +380,8 @@ public sealed class MemoryMapTests
         {
             // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2,
             // the TI-99/4A without the memory expansion and with it, the Apple IIgs, the IBM PC,
-            // and the Tandy 1000 at 2 sizes.
-            ["bare"] = 20,
+            // the PCjr, and the Tandy 1000 at 2 sizes.
+            ["bare"] = 21,
 
             // The Apple-1 at 4 sizes.
             ["wozmon"] = 4,
@@ -415,8 +417,8 @@ public sealed class MemoryMapTests
             // The Kaypro II, the Model 4, the Altair and the IMSAI with 64K, and the Apple II with the SoftCard.
             ["cpm"] = 5,
 
-            // The IBM PC and the Tandy 1000.
-            ["msdos"] = 2
+            // The IBM PC, the PCjr and the Tandy 1000.
+            ["msdos"] = 3
         };
 
         string environments = Path.Join(SdkModules.SdkDirectory, "1", "environments");

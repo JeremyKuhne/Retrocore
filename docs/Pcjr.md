@@ -25,13 +25,20 @@ and Cassette BASIC, 64 KB) and `cga.chr` (the characters). The launch looks in `
 | `printer` | One of the [printers](Printers.md) on the Parallel Printer Attachment |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
-| `bootSeconds` | How long the BIOS runs before a program loads: 4 seconds, or 0 with no program |
+| `bootSeconds` | How long the BIOS runs before a program loads. Left out, it runs until it would start a disk, a cartridge or BASIC, and 4 seconds at most, or not at all with no program |
 
 The BIOS tests the memory first, which takes about 6 seconds at the machine's own speed with 64 KB and 9 with 128. Before
 a program loads, the launch leaves the test out, as the BIOS does after Ctrl+Alt+Del.
 
 A program or source file, with `.cpu I8086` in it, goes in RAM at `$10000` unless it says otherwise, or at `$2000` with
 64 KB, and starts there. The screen has the last 16 KB of the RAM, or the last 32 KB in modes 9 and A.
+
+A project's target can be `pcjr`, as [the PC's is](IbmPc.md#projects). In the `bare` environment
+it needs the 128 KB: its segment is `$0800`, below the 32 KB that modes 9 and A take from the end of the memory, and
+with 64 KB no whole segment fits. `<machine.inc>` adds
+the modes with more colors, the BIOS's functions for the palette, the sound source and the keyboard, the sound chip and
+the video gate array to the PC's names, without the CGA's mode and color ports. The screen starts with 40 columns. In the
+`msdos` environment the program runs under your own disk's PC DOS 2.10.
 
 ## Cartridges
 

@@ -290,7 +290,16 @@ public sealed class PcjrDebugTargetTests
         using PcjrDebugTarget target = PcjrDebugTarget.Launch(
             new() { ["romDirectory"] = folder, ["ramKilobytes"] = kilobytes, ["floppyDrives"] = "none" });
 
-        target.Boot(PcjrDebugTarget.ReadySeconds);
+        target.BootForProgram();
+
+        // With no drive it is at INT 18h's routine, before Cassette BASIC takes the keyboard's interrupt. INT 19h has
+        // set mode 0 and its page 0, all spaces, in place of the page 7 of the tests.
+        (target.Peek(0x60) | (target.Peek(0x61) << 8)).Should().Be(target.Machine.Processor.Registers.IP);
+        (target.Peek(0x62) | (target.Peek(0x63) << 8)).Should().Be(target.CodeSegment);
+        target.Peek(0x449).Should().Be(0, "CRT_MODE");
+        target.Peek(0x462).Should().Be(0, "ACTIVE_PAGE");
+        target.Peek(0xB_8000).Should().Be(0x20);
+        target.Peek(0xB_8001).Should().Be(0x0F);
         target.Settle();
 
         // A program's 64K segment fits only with the 128K, below the screen's 16K.
@@ -303,6 +312,18 @@ public sealed class PcjrDebugTargetTests
         {
             enter.Should().NotThrow();
             target.CodeSegment.Should().Be(0x0800);
+
+            // MOV AX,1002h; MOV DX,0200h; XOR BX,BX; MOV ES,BX; INT 10h; JMP to itself. The BIOS takes the palette from
+            // DS:DX, though the manual says ES:DX.
+            ReadOnlySpan<byte> palette =
+                [0xB8, 0x02, 0x10, 0xBA, 0x00, 0x02, 0x31, 0xDB, 0x8E, 0xC3, 0xCD, 0x10, 0xEB, 0xFE];
+
+            byte[] colors = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0];
+            target.Load(0x8100, palette);
+            target.Load(0x8200, colors);
+            target.RunCycles(PcTiming.ClockHertz / 10);
+            PcjrVideo video = target.Machine.Bus.Video;
+            Enumerable.Range(0, 16).Select(video.Palette).Should().Equal(colors[..16]);
         }
 
         // The BIOS's MEMORY_SIZE and TRUE_MEM, without the screen's 16K and with it.

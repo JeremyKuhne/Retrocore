@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The BIOS's console, on a bare IBM PC or Tandy 1000
+;; The BIOS's console, on a bare IBM PC, PCjr or Tandy 1000
 ;;
 ;; The BIOS has started before a bare program does, so its services write on the screen. `machine.inc` names them.
 

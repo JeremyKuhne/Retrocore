@@ -58,6 +58,7 @@ public sealed class SdkCompatibilityTests
         ("ti99-4a", "bare", "cpu machine"),
         ("apple2gs", "bare", "cpu machine"),
         ("ibmpc", "bare", "cpu machine"),
+        ("pcjr", "bare", "cpu machine"),
         ("tandy1000", "bare", "cpu machine"),
         ("apple1", "wozmon", "cpu machine"),
         ("apple2-ii", "dos33", "cpu machine"),
@@ -96,6 +97,7 @@ public sealed class SdkCompatibilityTests
         ("coco2", "diskbasic", "cpu machine"),
         ("coco3", "diskbasic", "cpu machine"),
         ("ibmpc", "msdos", "cpu machine"),
+        ("pcjr", "msdos", "cpu machine"),
         ("tandy1000", "msdos", "cpu machine"),
     ];
 

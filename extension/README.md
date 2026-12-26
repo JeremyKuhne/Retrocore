@@ -179,7 +179,7 @@ places. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
 which it needs too. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a
 `printer`, game controllers as its two joysticks, and a program or an 8086 source file, at `$10000`, or `$2000` with 64 KB, unless it says
-otherwise ([the guide](../docs/Pcjr.md)).
+otherwise ([the guide](../docs/Pcjr.md)). A [project](#projects) targets it as `pcjr`, in the `bare` or, with your own PC DOS 2.10 disk, `msdos` environment.
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
 `RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, which they need, as the SDK has no source for them.
 They take up to two `disks`, whose drives `floppyDrives` can name, `ramKilobytes`, a `printer`, game controllers as the two

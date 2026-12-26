@@ -35,7 +35,7 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
-///  address for the machine, such as <c>$6000</c> on the Apple II. On the IBM PC and the Tandy 1000 it is an offset in
+///  address for the machine, such as <c>$6000</c> on the Apple II. On the IBM PC, the PCjr and the Tandy 1000 it is an offset in
 ///  the segment that the memory map gives.
 /// </param>
 /// <param name="RamKilobytes">
@@ -192,8 +192,7 @@ internal sealed record CatalogMachine(
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         // No project names the 80286 yet, so none targets this one.
         Of("ibmpcat", "ibmpc", "ibmpc", cpu: null, 0x1_0000, model: "5170", ram: 640, screen: (80, 25)),
-        // The SDK has no header for the PCjr yet, so no project targets it.
-        Of("pcjr", "pcjr", "pcjr", cpu: null, 0x1_0000, ram: 128, screen: (40, 25)),
+        Of("pcjr", "pcjr", "pcjr", ProjectCpu.I8088, 0x0100, ram: 128, screen: (40, 25), environments: ["msdos"], header: true),
         Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), environments: ["msdos"], header: true)
     ];

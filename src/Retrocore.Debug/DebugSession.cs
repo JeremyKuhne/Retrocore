@@ -2080,7 +2080,15 @@ internal sealed partial class DebugSession
     private static PcjrDebugTarget LaunchPcjr(JsonObject args, bool loads)
     {
         PcjrDebugTarget target = PcjrDebugTarget.Launch(args);
-        target.Boot(args.Double("bootSeconds") ?? (loads ? PcjrDebugTarget.ReadySeconds : 0));
+        if (args.Double("bootSeconds") is { } seconds)
+        {
+            target.Boot(seconds);
+        }
+        else if (loads)
+        {
+            target.BootForProgram();
+        }
+
         return target;
     }
 

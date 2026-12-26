@@ -131,7 +131,7 @@
     {
       "id": "pcdos210",
       "title": "PC DOS 2.10's first disk",
-      "for": "an IBM PC msdos target's disk, which has that disk's DOS and the program",
+      "for": "an IBM PC or PCjr msdos target's disk, which has that disk's DOS and the program",
       "source": "MAME's ibm5150 software list, pcdos21's disk1.img, which the IBM PC's tests use as pcdos210-disk1.img in RETROCORE_IBMPC_MEDIA",
       "variable": "RETROCORE_IBMPC_MEDIA",
       "folder": "ibmpc-media",

@@ -17,7 +17,8 @@ namespace Retrocore.Basic;
 ///   Business BASIC's are a length byte, the number, the tokens and a zero (<see cref="BasicDialect.BusinessBasic"/>);
 ///   BBC BASIC's are the number high byte first, a length byte, the text and a carriage return
 ///   (<see cref="BasicDialect.BbcBasic"/>); Spectrum BASIC's are the number high byte first, a two-byte length, the
-///   text and a carriage return (<see cref="BasicDialect.Spectrum"/>).
+///   text and a carriage return (<see cref="BasicDialect.Spectrum"/>); and Locomotive BASIC's have their length in the
+///   link's place (<see cref="BasicDialect.Locomotive"/>).
 ///  </para>
 /// </remarks>
 public sealed partial class BasicProgram
@@ -77,6 +78,7 @@ public sealed partial class BasicProgram
         if (dialect is BbcBasicDialect bbc) { return bbc.FromImage(bytes); }
         if (dialect is Level1Dialect level1) { return level1.FromImage(bytes); }
         if (dialect is SpectrumBasicDialect) { return SpectrumBasicDialect.FromImage(bytes); }
+        if (dialect is LocomotiveBasicDialect locomotive) { return locomotive.FromImage(bytes); }
         if ((dialect == BasicDialect.Level2 || dialect is MbasicDialect) && bytes.Length > 0 && bytes[0] == 0xFF)
         {
             // A program at $42E9 can begin with $FF too, so the links decide.
@@ -111,6 +113,7 @@ public sealed partial class BasicProgram
         if (dialect is BbcBasicDialect bbc) { return bbc.Read(memory); }
         if (dialect is Level1Dialect level1) { return level1.Read(memory); }
         if (dialect is SpectrumBasicDialect) { return SpectrumBasicDialect.Read(memory); }
+        if (dialect is LocomotiveBasicDialect locomotive) { return locomotive.Read(memory); }
         int start = Word(memory, dialect.Pointers.ProgramStart);
         int end = dialect.VariablesFollowProgram ? Word(memory, dialect.Pointers.Variables) : dialect.ProgramBounds(memory).End;
         if (start == 0 || end < start + 2)
@@ -164,6 +167,7 @@ public sealed partial class BasicProgram
         if (Dialect is BbcBasicDialect) { return BbcBasicDialect.Image(this); }
         if (Dialect is Level1Dialect) { return Level1Dialect.Image(this); }
         if (Dialect is SpectrumBasicDialect) { return SpectrumBasicDialect.Image(this); }
+        if (Dialect is LocomotiveBasicDialect) { return LocomotiveBasicDialect.Image(this); }
         int at = address ?? Dialect.DefaultLoadAddress;
         List<byte> bytes = [];
         foreach (BasicLine line in Lines)
@@ -230,6 +234,12 @@ public sealed partial class BasicProgram
         if (Dialect is SpectrumBasicDialect)
         {
             SpectrumBasicDialect.Write(this, memory);
+            return;
+        }
+
+        if (Dialect is LocomotiveBasicDialect locomotive)
+        {
+            locomotive.Write(this, memory);
             return;
         }
 

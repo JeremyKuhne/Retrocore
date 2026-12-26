@@ -209,6 +209,16 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ReadOnlySpan<byte> FirmwareRom => _firmware;
 
     /// <summary>
+    ///  Gets BASIC's ROM, whether or not the Z80 sees it.
+    /// </summary>
+    public ReadOnlySpan<byte> BasicRom => _basic;
+
+    /// <summary>
+    ///  Gets whether BASIC's is the upper ROM that is selected, whether or not it is switched on.
+    /// </summary>
+    public bool IsBasicSelected => _upperRom == _basic;
+
+    /// <summary>
     ///  Gets the upper ROM's number as last written.
     /// </summary>
     public byte UpperRomNumber { get; private set; }
@@ -253,7 +263,7 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public CpcMemoryArea AreaAt(ushort address) => (address >> 14) switch
     {
         0 when Video.IsLowerRomOn => CpcMemoryArea.Firmware,
-        3 when Video.IsUpperRomOn => _upperRom == _basic ? CpcMemoryArea.Basic : CpcMemoryArea.DiskRom,
+        3 when Video.IsUpperRomOn => IsBasicSelected ? CpcMemoryArea.Basic : CpcMemoryArea.DiskRom,
         _ => RamAreaAt(address)
     };
 

@@ -106,7 +106,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("spectrum"), ["machine", "source", "program", "basic", "executable", "cartridge", "tape"], "the Spectrum takes BASIC files, snapshots, cartridges and tapes");
     assert.equal(runChoices(machine("spectrum")).find(choice => choice.kind === "executable")?.label, "A snapshot");
     assert.match(runChoices(machine("spectrum")).find(choice => choice.kind === "cartridge")?.detail ?? "", /ZX Interface 2/);
-    assert.deepEqual(kinds("cpc464"), ["machine", "source", "program", "disk", "tape"], "the CPC takes disks and tapes");
+    assert.deepEqual(kinds("cpc464"), ["machine", "source", "program", "basic", "disk", "tape"], "the CPC takes BASIC files, disks and tapes");
     assert.match(runChoices(machine("cpc6128")).find(choice => choice.kind === "disk")?.detail ?? "", /CAT lists its programs/);
     assert.equal(setupConfiguration({ machineId: "cpc464", kind: "tape", path: "a.cdt", options: {} }).cassette, "a.cdt");
     assert.deepEqual(kinds("ibmpc"), ["machine", "source", "program", "disk", "tape"], "the IBM PC starts from floppies, and has a cassette port");

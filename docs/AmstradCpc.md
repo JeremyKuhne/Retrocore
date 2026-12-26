@@ -37,6 +37,7 @@ all three.
 | `diskInterface` | `true` fits a 464 with the DDI-1 and two drives, as `disks` do |
 | `disks` | Up to two [disk](#disks) images for drives A and B |
 | `cassette` | A `.cdt` or `.tzx` [tape](#tapes) or a `.wav` recording |
+| `basic` | A [BASIC program](#locomotive-basic), such as `game.locomotive.bas`, to load and run |
 | `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `printer` | A [printer](Printers.md) on the printer port |
 | `sound` | `speaker` (the default) or `off` |
@@ -53,6 +54,41 @@ afresh, interrupts on and an empty stack. A `RET` from it restarts the computer.
 
 The debugger's hardware list says which arrangement a 6128's banks are in, and its memory view shows what the Z80 reads,
 ROM or RAM, at each address.
+
+## Locomotive BASIC
+
+A listing with a name such as `game.locomotive.bas`, or a first line of `REM retrocore locomotive`, is Locomotive BASIC. VS
+Code colors it and checks it as you type, and a launch's `basic` option loads it and types `RUN`:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "Squares",
+    "machine": "cpc",
+    "model": "6128",
+    "basic": "${workspaceFolder}/squares.locomotive.bas"
+}
+```
+
+A word is found where it stands alone, in either case, so `total` is a name, and so is `printa`. The 464's BASIC 1.0 lacks
+`COPYCHR$`, `CURSOR`, `DERR`, `FILL`, `FRAME`, `GRAPHICS` and `MASK`, which are names there; the editor takes them as 1.1's
+words.
+
+The BASIC thread has breakpoints on lines and statements, steps, GOSUBs on the call stack, FOR loops, and the variables
+and arrays, which can be changed. What `AFTER`, `EVERY`, `ON SQ` and `ON BREAK` call is on the call stack too, with what called it.
+Set Next Statement moves to another statement, and the BASIC filters stop at errors, STOP, END, a break and the program's
+end. An error that `ON ERROR GOTO` takes counts as handled. For a real number's overflow or division
+by zero BASIC only prints a message and goes on, so the debugger doesn't stop there unless `ON ERROR GOTO` is on. A statement after `THEN` or `ELSE`
+runs as a part of its `IF`, so a step goes past both.
+
+Names are shown in capitals with their type's sign, as `N$` and `TOTAL%`, and a real's `!` only after a `DEFINT` or
+`DEFSTR` for its letter. The Debug Console works out expressions with the ROM's own arithmetic, to the last bit but for
+functions such as `SIN` and `LOG`, which can differ in the last digit. `PEEK` reads the RAM, as BASIC's own does. Functions
+that read or change the machine, such as `RND`, `INKEY$`, `JOY` and `TEST`, aren't available there, nor is `DEC$`. While
+BASIC is at its prompt, **Retrocore: Open BASIC Program** edits the program in memory.
+
+The debugger knows the three models' own ROMs. With another in BASIC's place there is no BASIC thread.
 
 ## Disks
 
@@ -163,7 +199,9 @@ follow a document here:
 `CpcSoftwareTests` runs BASIC on each model, saves, lists and runs a program with AMSDOS, and starts CP/M 2.2 on a 664
 and CP/M Plus on a 6128. Of 19 other disks tried on a 6128, 17 start their programs. One is the second side of a game,
 with nothing to start, and one, *Bubble Bobble*, stops at an empty screen on MAME's 6128 too. `CpcTapeTests` saves a
-program and loads it back at both of BASIC's speeds, and `CpcDebugTargetTests` launches the machines and has the Desktop
+program and loads it back at both of BASIC's speeds, `LocomotiveBasicTests` and `LocomotiveMemoryTests` have the 464's and
+6128's ROMs store and list lines, work out over 400 expressions and make variables beside the debugger's own code,
+`LocomotiveBasicDebuggingTests` run programs on all three, and `CpcDebugTargetTests` launches the machines and has the Desktop
 load a tape.
 
 ## Documents

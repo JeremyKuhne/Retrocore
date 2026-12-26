@@ -1,4 +1,4 @@
-# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC, 4 = Altair 4K BASIC, 8 = Altair 8K BASIC, e = Altair Extended BASIC, k = Altair Disk Extended BASIC, x = MSX BASIC, z = Spectrum BASIC) | syntax | what it does.
+# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC, 4 = Altair 4K BASIC, 8 = Altair 8K BASIC, e = Altair Extended BASIC, k = Altair Disk Extended BASIC, x = MSX BASIC, z = Spectrum BASIC, l = Locomotive BASIC) | syntax | what it does.
 # Written for Retrocore from the interpreters' behavior; one line per word and dialect group.
 END|a2b8|END|Stops the program and returns to the prompt; CONT continues after it.
 FOR|a2b48|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
@@ -1412,3 +1412,182 @@ DRAW|z|DRAW [colors;] x, y [, angle]|Draws a line from the last point, x to the 
 CLEAR|z|CLEAR [address]|Clears the variables, the screen and the GO SUB calls; with an address, makes it RAMTOP, the last byte that BASIC uses.
 RETURN|z|RETURN|Goes back to the statement after the last GO SUB.
 COPY|z|COPY|Copies the screen to the printer.
+ABS|l|ABS(x)|The absolute value of x.
+AFTER|l|AFTER delay [, timer] GOSUB line|Calls the subroutine once, after a delay in fiftieths of a second. There are timers 0 to 3, and 3 comes before the others; without one it is 0.
+AND|l|a AND b|Bitwise and of integers, where true is -1.
+ASC|l|ASC(s$)|The code of the string's first character.
+ATN|l|ATN(x)|The angle whose tangent is x, in radians, or in degrees after DEG.
+AUTO|l|AUTO [line] [, increment]|Gives a number before each line typed, from the line given or 10, in steps of the increment or 10. ESC stops it.
+BIN$|l|BIN$(n [, width])|A whole number in binary, with zeros before it up to the width.
+BORDER|l|BORDER colour [, colour]|Sets the border's colour, 0 to 26. With two, it flashes between them at the rate SPEED INK gives.
+CALL|l|CALL address [, argument ...]|Calls machine code. IX points to the arguments, the last one first, A is how many there are, and DE is the last one.
+CAT|l|CAT|Lists the files on the tape or the disk.
+CHAIN|l|CHAIN file$ [, line] / CHAIN MERGE file$ [, line] [, DELETE lines]|Loads a program and runs it from its first line, or the one given, keeping the variables. With MERGE its lines go among the program's own, after DELETE's are taken out.
+CHR$|l|CHR$(n)|The character of a code, 0 to 255.
+CINT|l|CINT(x)|x rounded to an integer, -32768 to 32767.
+CLEAR|l|CLEAR / CLEAR INPUT|Clears the variables, arrays and strings, closes files and forgets loops and subroutines; in BASIC 1.1, CLEAR INPUT forgets the keys that wait.
+CLG|l|CLG [ink]|Clears the graphics window with its paper, or with an ink that becomes the paper.
+CLOSEIN|l|CLOSEIN|Closes the file that OPENIN opened.
+CLOSEOUT|l|CLOSEOUT|Closes the file that OPENOUT opened, after writing what is left of it.
+CLS|l|CLS [#stream]|Clears a text window with its paper.
+CONT|l|CONT|Goes on with a program after STOP, END or ESC pressed twice, if it hasn't been changed.
+COPYCHR$|l|COPYCHR$(#stream)|The character on the screen at a stream's cursor, or an empty string for none that BASIC knows.
+COS|l|COS(x)|The cosine of x, in radians, or in degrees after DEG.
+CREAL|l|CREAL(x)|x as a real number.
+CURSOR|l|CURSOR [system] [, user]|Shows (1) or hides (0) the text cursor. It is seen only if both of its switches are on; INPUT turns the first on and a running program's is off.
+DATA|l|DATA item [, item ...]|Holds constants for READ. Quotes are needed only around commas, colons and spaces at an end.
+DEC$|l|DEC$(x, format$)|A number as a string in the form that PRINT USING gives it.
+DEF|l|DEF FN name [(parameter [, ...])] = expression|Defines a function in one line, called as FN name(value).
+DEFINT|l|DEFINT letter [- letter] [, ...]|Makes the names that start with these letters integers, unless they have a type's sign.
+DEFREAL|l|DEFREAL letter [- letter] [, ...]|Makes the names that start with these letters reals, which they are at first.
+DEFSTR|l|DEFSTR letter [- letter] [, ...]|Makes the names that start with these letters strings, unless they have a type's sign.
+DEG|l|DEG|Makes SIN, COS, TAN and ATN work in degrees. RAD, NEW, CLEAR and a RUN without a file go back to radians.
+DELETE|l|DELETE [first] [- last]|Takes lines out of the program: one, or from the first to the last.
+DERR|l|DERR|The disk system's number for the last disk error.
+DI|l|DI|Holds back AFTER, EVERY and ON SQ until EI, or the RETURN of a subroutine that one of them called.
+DIM|l|DIM a(size [, size ...]) [, ...]|Makes arrays; each dimension runs from 0 to its size. An array used without DIM has 11 elements per dimension (0-10).
+DRAW|l|DRAW x, y [, [ink] [, mode]]|Draws a line from the graphics cursor to a place. The mode is 0 for plain, 1 for exclusive or, 2 for and, and 3 for or.
+DRAWR|l|DRAWR x, y [, [ink] [, mode]]|Draws a line from the graphics cursor to a place that far from it.
+EDIT|l|EDIT line|Shows a line to change it.
+EI|l|EI|Lets AFTER, EVERY and ON SQ call their subroutines again after DI.
+ELSE|l|IF condition THEN statements ELSE statements|Starts what IF runs when its condition is 0; a line's number alone jumps there.
+END|l|END|Ends the program and closes its files; CONT goes on after it.
+ENT|l|ENT number [, section ...]|Makes a tone envelope, 1 to 15, for SOUND, of up to five sections: a count of steps, each one's change in tone and its time in hundredths of a second, or =period, time. A negative number repeats it.
+ENV|l|ENV number [, section ...]|Makes a volume envelope, 1 to 15, for SOUND, of up to five sections: a count of steps, each one's change in volume and its time in hundredths of a second, or =shape, period for the chip's own.
+EOF|l|EOF|-1 at the end of the file that OPENIN opened, or with none open, and 0 before it.
+ERASE|l|ERASE array [, array ...]|Takes arrays out of memory; they are named without brackets.
+ERL|l|ERL|The line of the last error.
+ERR|l|ERR|The number of the last error.
+ERROR|l|ERROR n / ON ERROR GOTO line|Makes the error of that number, 1 to 255, happen. After ON it is part of ON ERROR GOTO.
+EVERY|l|EVERY period [, timer] GOSUB line|Calls the subroutine again and again, with a period in fiftieths of a second. There are timers 0 to 3, and 3 comes before the others; without one it is 0.
+EXP|l|EXP(x)|e to the power x.
+FILL|l|FILL ink|Fills an area of the screen from the graphics cursor, up to lines in the graphics pen or this ink.
+FIX|l|FIX(x)|x without its fraction, rounded towards 0.
+FN|l|FN name [(value [, ...])]|Calls a function that DEF FN defined.
+FOR|l|FOR v = start TO end [STEP increment]|Starts a loop: sets v to the start, and NEXT adds the increment, or 1, until v passes the end. The body doesn't run if the start is past the end already.
+FRAME|l|FRAME|Waits for the start of the picture's next frame, so that what moves doesn't flicker.
+FRE|l|FRE(x) / FRE("")|The free memory in bytes. With a string it first takes out strings that are no longer used.
+GOSUB|l|GOSUB line|Calls the subroutine at a line; RETURN comes back to the statement after the GOSUB.
+GOTO|l|GOTO line|Goes on at a line.
+GRAPHICS|l|GRAPHICS PAPER ink / GRAPHICS PEN [ink] [, mode]|Sets the ink behind graphics, or the one that draws them; the mode is 0 to draw the background too and 1 to leave it.
+HEX$|l|HEX$(n [, width])|A whole number in hexadecimal, with zeros before it up to the width.
+HIMEM|l|HIMEM|The last address that BASIC uses, which MEMORY sets.
+IF|l|IF condition THEN statements [ELSE statements] / IF condition GOTO line [ELSE statements]|Runs what is after THEN when the condition isn't 0, and otherwise what is after ELSE.
+INK|l|INK ink, colour [, colour]|Sets an ink's colour, 0 to 26. With two, it flashes between them at the rate SPEED INK gives.
+INKEY|l|INKEY(key)|Whether a key is down, by its number: -1 if not, and else 0, with 32 added for SHIFT and 128 for CONTROL.
+INKEY$|l|INKEY$|The next key that was typed as a string, or an empty one for none, without waiting.
+INP|l|INP(port)|Reads a byte from a port.
+INPUT|l|INPUT [#stream,] [;] ["prompt" ; or ,] v [, v ...]|Reads values into variables, from the keyboard or, as stream 9, a file. A semicolon first keeps the cursor on the line, and a comma after the prompt leaves out the question mark.
+INSTR|l|INSTR([start,] s$, find$)|Where one string is in another, from 1, or 0 for nowhere.
+INT|l|INT(x)|The greatest whole number not greater than x.
+JOY|l|JOY(n)|What joystick 0 or 1 does: 1 up, 2 down, 4 left, 8 right, 16 fire 2 and 32 fire 1, added.
+KEY|l|KEY n, s$ / KEY DEF key, repeat [, normal [, shifted [, control]]]|Gives a function key, 128 to 159 or 0 to 31, a string to type, or gives a key other characters and whether it repeats.
+LEFT$|l|LEFT$(s$, n)|The first n characters of a string.
+LEN|l|LEN(s$)|The length of a string.
+LET|l|[LET] v = expression|Assigns a value; LET itself can be left out.
+LINE|l|LINE INPUT [#stream,] [;] ["prompt" ; or ,] v$|Reads a whole line into a string, commas and all.
+LIST|l|LIST [first] [- last] [, #stream]|Lists the program or some of its lines, on the screen or, as stream 8, the printer.
+LOAD|l|LOAD file$ [, address]|Loads a program in place of the one in memory, or a binary file to its own address or another.
+LOCATE|l|LOCATE [#stream,] x, y|Moves the text cursor to a column and row of a window, from 1.
+LOG|l|LOG(x)|The natural logarithm of x.
+LOG10|l|LOG10(x)|The logarithm of x to base 10.
+LOWER$|l|LOWER$(s$)|A string with its capitals made small letters.
+MASK|l|MASK [mask] [, first]|Sets which dots of each eight DRAW draws, as a byte's bits, and with 0 leaves out the line's first one.
+MAX|l|MAX(x [, y ...])|The greatest of the values.
+MEMORY|l|MEMORY address|Sets the last address that BASIC uses, to keep the memory above it for something else.
+MERGE|l|MERGE file$|Adds a program's lines to the one in memory; a line with the same number is replaced.
+MID$|l|MID$(s$, start [, length]) / MID$(v$, start [, length]) = s$|Part of a string, from 1. Before = it puts characters in that part of a string variable.
+MIN|l|MIN(x [, y ...])|The least of the values.
+MOD|l|a MOD b|The remainder of dividing two integers.
+MODE|l|MODE n|Clears the screen and sets its mode: 0 for 20 columns with 16 inks, 1 for 40 with 4, or 2 for 80 with 2.
+MOVE|l|MOVE x, y [, [ink] [, mode]]|Moves the graphics cursor to a place.
+MOVER|l|MOVER x, y [, [ink] [, mode]]|Moves the graphics cursor that far from where it is.
+NEW|l|NEW|Erases the program and its variables.
+NEXT|l|NEXT [v [, v ...]]|Ends a FOR loop: adds the increment and goes back while the variable hasn't passed the end.
+NOT|l|NOT x|The bitwise complement of an integer, which makes true (-1) false (0).
+ON|l|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...] / ON ERROR GOTO line|Jumps to, or calls, the nth line of the list, or goes on when there is none. ON ERROR sets where errors go.
+ON BREAK|l|ON BREAK GOSUB line / ON BREAK STOP / ON BREAK CONT|Sets what ESC pressed twice does: calls a subroutine, stops the program, or, in BASIC 1.1, nothing.
+ON ERROR GOTO 0|l|ON ERROR GOTO 0|Makes errors stop the program again; in the routine that handles an error, it reports that error.
+ON SQ|l|ON SQ(channel) GOSUB line|Calls the subroutine once, when there is room in a sound channel's queue: 1, 2 or 4 for A, B or C.
+OPENIN|l|OPENIN file$|Opens a file to read as stream 9.
+OPENOUT|l|OPENOUT file$|Opens a file to write as stream 9.
+OR|l|a OR b|Bitwise or of integers, where true is -1.
+ORIGIN|l|ORIGIN x, y [, left, right, top, bottom]|Sets where the graphics' 0, 0 is, and the graphics window.
+OUT|l|OUT port, value|Writes a byte to a port.
+PAPER|l|PAPER [#stream,] ink|Sets the ink behind text.
+PEEK|l|PEEK(address)|Reads a byte of RAM.
+PEN|l|PEN [#stream,] [ink] [, mode]|Sets the ink of text; the mode is 0 to draw the background too and 1 to leave it.
+PI|l|PI|3.14159265.
+PLOT|l|PLOT x, y [, [ink] [, mode]]|Draws a dot at a place.
+PLOTR|l|PLOTR x, y [, [ink] [, mode]]|Draws a dot that far from the graphics cursor.
+POKE|l|POKE address, value|Stores a byte in memory.
+POS|l|POS(#stream)|The cursor's column in a window, from 1, or the printer's or the file's.
+PRINT|l|PRINT [#stream,] [items] [USING format$; items]|Writes numbers and strings: a semicolon keeps the cursor where it is, a comma moves to the next zone, and neither at the end starts a new line. ? is short for PRINT.
+RAD|l|RAD|Makes SIN, COS, TAN and ATN work in radians.
+RANDOMIZE|l|RANDOMIZE [n]|Starts RND's sequence from a number, or asks for one.
+READ|l|READ v [, v ...]|Takes the next items from DATA statements into variables.
+RELEASE|l|RELEASE channels|Lets go of sound channels that SOUND holds: 1, 2 and 4 for A, B and C, added.
+REM|l|REM text|A remark: the rest of the line is ignored.
+REMAIN|l|REMAIN(timer)|Stops a timer that AFTER or EVERY set, and gives what was left of its time.
+RENUM|l|RENUM [new] [, [old] [, increment]]|Gives the lines from the old one on new numbers, from the new one or 10, in steps of the increment or 10.
+RESTORE|l|RESTORE [line]|Makes READ start again at the program's first DATA, or at the first from a line on.
+RESUME|l|RESUME [line] / RESUME NEXT|Ends the handling of an error: does the statement again, goes on at a line, or after the statement.
+RETURN|l|RETURN|Goes back from a subroutine to the statement after its GOSUB, or to where AFTER or EVERY broke in.
+RIGHT$|l|RIGHT$(s$, n)|The last n characters of a string.
+RND|l|RND[(x)]|A random number from 0 up to 1. With 0 it is the last one again, and a negative number starts another sequence.
+ROUND|l|ROUND(x [, places])|x rounded to that many decimal places, or with a negative count to tens, hundreds and so on.
+RUN|l|RUN [line] / RUN file$|Clears the variables and runs the program from its first line or another, or loads one and runs it.
+SAVE|l|SAVE file$ [, type] [, start, length [, entry]]|Saves the program: as tokens, with type A as text, or with P protected. Type B saves memory from an address.
+SGN|l|SGN(x)|-1, 0 or 1 as x is negative, zero or positive.
+SIN|l|SIN(x)|The sine of x, in radians, or in degrees after DEG.
+SOUND|l|SOUND channels, period [, duration [, volume [, volume envelope [, tone envelope [, noise]]]]]|Puts a sound in the queue of channels A (1), B (2) or C (4), added. The tone is 125000 / period Hz, and the duration is in hundredths of a second.
+SPACE$|l|SPACE$(n)|A string of n spaces.
+SPC|l|SPC(n)|In PRINT: writes n spaces.
+SPEED|l|SPEED INK a, b / SPEED KEY delay, period / SPEED WRITE n|Sets the time of each colour that flashes, or when a key repeats, in fiftieths of a second; or the speed of the tape, 0 for 1000 baud and 1 for 2000.
+SQ|l|SQ(channel)|The state of a sound channel's queue, 1, 2 or 4 for A, B or C: its low three bits are the free places.
+SQR|l|SQR(x)|The square root of x.
+STEP|l|FOR v = start TO end STEP increment|Gives a FOR loop's increment, which may be negative.
+STOP|l|STOP|Stops the program with a message; CONT goes on after it.
+STR$|l|STR$(x)|A number as a string, as PRINT writes it.
+STRING$|l|STRING$(n, character)|A string of n of one character, given as a string or its code.
+SWAP|l|WINDOW SWAP stream [, stream]|Changes two text windows with each other.
+SYMBOL|l|SYMBOL character, row [, row ...] / SYMBOL AFTER character|Gives a character a new shape of eight bytes, from the top; AFTER sets which characters can have one, from that code up.
+TAB|l|TAB(column)|In PRINT: moves to a column.
+TAG|l|TAG [#stream]|Makes text of a stream go to the graphics cursor.
+TAGOFF|l|TAGOFF [#stream]|Makes text of a stream go to its own cursor again.
+TAN|l|TAN(x)|The tangent of x, in radians, or in degrees after DEG.
+TEST|l|TEST(x, y)|Moves the graphics cursor to a place and gives the ink there.
+TESTR|l|TESTR(x, y)|Moves the graphics cursor that far and gives the ink there.
+THEN|l|IF condition THEN statements / THEN line|Starts what IF runs when its condition isn't 0; a line's number alone jumps there.
+TIME|l|TIME|The time since the machine started, but for tape and disk, in three hundredths of a second.
+TO|l|FOR v = start TO end|Gives the end value of a FOR loop.
+TROFF|l|TROFF|Stops TRON's trace.
+TRON|l|TRON|Shows each line's number in brackets as it runs.
+UNT|l|UNT(address)|An address, 0 to 65535, as a signed integer with the same bits.
+UPPER$|l|UPPER$(s$)|A string with its small letters made capitals.
+USING|l|PRINT USING format$; items|Writes numbers or strings in a form, such as "###.##".
+VAL|l|VAL(s$)|The number that a string starts with, or 0.
+VPOS|l|VPOS(#stream)|The cursor's row in a window, from 1.
+WAIT|l|WAIT port, mask [, flip]|Waits until the byte from a port, exclusive-ored with flip and then anded with mask, isn't 0.
+WEND|l|WEND|Ends a WHILE loop: goes back to its condition.
+WHILE|l|WHILE condition|Runs what is up to WEND again and again while the condition isn't 0.
+WIDTH|l|WIDTH n|Sets how many characters the printer writes in a line.
+WINDOW|l|WINDOW [#stream,] left, right, top, bottom / WINDOW SWAP stream [, stream]|Sets a stream's text window in columns and rows, or changes two with each other.
+WRITE|l|WRITE [#stream,] [items]|Writes values with commas between them and strings in quotes, as INPUT reads them.
+XOR|l|a XOR b|Bitwise exclusive or of integers.
+XPOS|l|XPOS|The graphics cursor's x.
+YPOS|l|YPOS|The graphics cursor's y.
+ZONE|l|ZONE n|Sets the width of the zones that a comma in PRINT moves to, 13 at first.
++|l|a + b|Adds numbers, or joins strings.
+-|l|a - b, -a|Subtracts, or negates.
+*|l|a * b|Multiplies.
+/|l|a / b|Divides.
+\|l|a \ b|Divides two integers, without the remainder.
+^|l|a ^ b|Raises a to the power b.
+=|l|a = b|Assigns in LET; compares elsewhere.
+>|l|a > b|Greater than: -1 when it holds and 0 when not.
+<|l|a < b|Less than: -1 when it holds and 0 when not.
+>=|l|a >= b|Greater than or equal: -1 when it holds and 0 when not.
+<=|l|a <= b|Less than or equal: -1 when it holds and 0 when not.
+<>|l|a <> b|Not equal: -1 when it holds and 0 when not.
+'|l|' text|A remark: the rest of the line is ignored.

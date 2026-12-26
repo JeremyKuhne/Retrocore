@@ -110,6 +110,7 @@ public sealed partial class BasicSource
     // tokenizer refuses another BASIC's statements itself.
     private static HashSet<string> ForeignWords(BasicDialect dialect) =>
         dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect or TiBasicDialect or SpectrumBasicDialect
+            || dialect is LocomotiveBasicDialect
             || dialect == BasicDialect.BusinessBasic
                 ? s_noForeignWords
                 : s_foreignWords.GetValue(dialect, BuildForeignWords);

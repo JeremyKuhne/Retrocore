@@ -17,6 +17,11 @@ namespace Retrocore.Machines.Spectrum;
 ///   <see cref="EnterFrames"/>, as the ROM keeps one key only while it takes the line.
 ///  </para>
 ///  <para>
+///   A shift is down for <see cref="ShiftFrames"/> before its key, as it is under a person's fingers. The ROM reads CAPS
+///   SHIFT's half-row before the others, so if both closed between those reads it would take the key without the shift:
+///   a 0 for DELETE.
+///  </para>
+///  <para>
 ///   The keyboard has a character on each key that BASIC's mode chooses: this types the characters of its L and C
 ///   modes, and the 48K machine's keywords come from the keys that it shows them on, in K mode.
 ///  </para>
@@ -29,6 +34,11 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
     ///  The frames a key is held.
     /// </summary>
     public const int DownFrames = 3;
+
+    /// <summary>
+    ///  The frames a shift is down before its key.
+    /// </summary>
+    public const int ShiftFrames = 1;
 
     /// <summary>
     ///  The frames a key is up before the next.
@@ -53,6 +63,7 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
 
     private readonly Queue<(SpectrumKey Key, SpectrumKey? With)> _keys = new();
     private (SpectrumKey Key, SpectrumKey? With)? _down;
+    private bool _shifting;
     private bool _lastReturn;
     private int _remaining;
 
@@ -102,24 +113,40 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
     }
 
     /// <summary>
-    ///  Runs one T-state: lets go of the key held when its time is up, and presses the next when the last has been let
-    ///  go long enough.
+    ///  Runs one T-state: lets go of the key held when its time is up, and presses the next, its shift first, when the
+    ///  last has been let go long enough.
     /// </summary>
     public void Tick()
     {
         if (_remaining > 0 && --_remaining > 0) { return; }
         if (_down is { } down)
         {
-            Set(down, down: false);
+            if (_shifting)
+            {
+                PressKey(down.Key);
+                return;
+            }
+
+            if (down.With is { } with) { keyboard.Hold(with, down: false); }
+            keyboard.Hold(down.Key, down: false);
             _down = null;
             _remaining = (down.Key == SpectrumKey.Enter ? EnterFrames : UpFrames) * cyclesPerFrame;
             return;
         }
 
         if (!_keys.TryDequeue(out (SpectrumKey Key, SpectrumKey? With) next)) { return; }
-        Set(next, down: true);
         _down = next;
-        _remaining = DownFrames * cyclesPerFrame;
+        (SpectrumKey first, SpectrumKey? second) = SpectrumKeyboard.Contacts(next.Key);
+        if (next.With is null && second is null)
+        {
+            PressKey(next.Key);
+            return;
+        }
+
+        if (next.With is { } shift) { keyboard.Hold(shift, down: true); }
+        if (second is not null) { keyboard.Hold(first, down: true); }
+        _shifting = true;
+        _remaining = ShiftFrames * cyclesPerFrame;
     }
 
     /// <summary>
@@ -168,9 +195,12 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
 
     private static SpectrumKey Letter(int letter) => Enum.Parse<SpectrumKey>([(char)(letter & 0xDF)]);
 
-    private void Set((SpectrumKey Key, SpectrumKey? With) key, bool down)
+    // Closes a key's own contact, the second for a key that closes a shift's as well.
+    private void PressKey(SpectrumKey key)
     {
-        if (key.With is { } with) { keyboard.Hold(with, down); }
-        keyboard.Hold(key.Key, down);
+        (SpectrumKey first, SpectrumKey? second) = SpectrumKeyboard.Contacts(key);
+        keyboard.Hold(second ?? first, down: true);
+        _shifting = false;
+        _remaining = DownFrames * cyclesPerFrame;
     }
 }

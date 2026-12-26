@@ -300,6 +300,7 @@ public sealed class BasicSourceTests
     [DataRow("atari")]
     [DataRow("msx")]
     [DataRow("spectrum")]
+    [DataRow("locomotive")]
     public void EveryKeywordHasHelp(string name)
     {
         // Business BASIC keeps its lists' placeholders empty.

@@ -48,7 +48,8 @@ public readonly record struct BasicSite(BasicSiteKind Kind, int Line, int Start,
     public string Key { get; init; } = "";
 
     /// <summary>
-    ///  Gets whether a variable is followed by a parenthesis: an array element or, in Integer BASIC, a substring.
+    ///  Gets whether a variable is followed by a parenthesis: an array element or, in Integer BASIC, a substring;
+    ///  or is an array that Locomotive BASIC's <c>ERASE</c> names.
     /// </summary>
     public bool Subscripted { get; init; }
 

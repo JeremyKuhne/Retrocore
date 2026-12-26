@@ -1,0 +1,647 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Locomotive BASIC",
+  "scopeName": "source.retrocore-locomotive",
+  "patterns": [
+    {
+      "include": "#pragma"
+    },
+    {
+      "match": "^\\s*(?:@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*:)\\s*$",
+      "name": "entity.name.label.retrocore-locomotive"
+    },
+    {
+      "match": "^\\s*(\\d+)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.line-number.retrocore-locomotive"
+        }
+      }
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "pragma": {
+      "match": "^\\s*(?:REM|')\\s*retrocore\\s+\\S+.*$",
+      "name": "comment.line.pragma.retrocore-locomotive"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#remark"
+        },
+        {
+          "include": "#data"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        },
+        {
+          "match": "\\|[A-Za-z][A-Za-z0-9.]*",
+          "name": "entity.name.function.retrocore-locomotive"
+        },
+        {
+          "match": "&(?i:X[01]+|H?[0-9A-F]+)",
+          "name": "constant.numeric.hex.retrocore-locomotive"
+        },
+        {
+          "match": "@[A-Za-z_][A-Za-z0-9_]*",
+          "name": "entity.name.label.retrocore-locomotive"
+        },
+        {
+          "match": "(?i:((?<![A-Za-z.])AUTO(?![A-Za-z0-9.]))|((?<![A-Za-z.])ATN(?![A-Za-z0-9.]))|((?<![A-Za-z.])ASC(?![A-Za-z0-9.]))|((?<![A-Za-z.])AND(?![A-Za-z0-9.]))|((?<![A-Za-z.])AFTER(?![A-Za-z0-9.]))|((?<![A-Za-z.])ABS(?![A-Za-z0-9.]))|((?<![A-Za-z.])BORDER(?![A-Za-z0-9.]))|((?<![A-Za-z.])BIN\\$)|((?<![A-Za-z.])CURSOR(?![A-Za-z0-9.]))|((?<![A-Za-z.])CREAL(?![A-Za-z0-9.]))|((?<![A-Za-z.])COS(?![A-Za-z0-9.]))|((?<![A-Za-z.])COPYCHR\\$)|((?<![A-Za-z.])CONT(?![A-Za-z0-9.]))|((?<![A-Za-z.])CLS(?![A-Za-z0-9.]))|((?<![A-Za-z.])CLOSEOUT(?![A-Za-z0-9.]))|((?<![A-Za-z.])CLOSEIN(?![A-Za-z0-9.]))|((?<![A-Za-z.])CLG(?![A-Za-z0-9.]))|((?<![A-Za-z.])CLEAR(?![A-Za-z0-9.]))|((?<![A-Za-z.])CINT(?![A-Za-z0-9.]))|((?<![A-Za-z.])CHR\\$)|((?<![A-Za-z.])CHAIN(?![A-Za-z0-9.]))|((?<![A-Za-z.])CAT(?![A-Za-z0-9.]))|((?<![A-Za-z.])CALL(?![A-Za-z0-9.]))|((?<![A-Za-z.])DRAWR(?![A-Za-z0-9.]))|((?<![A-Za-z.])DRAW(?![A-Za-z0-9.]))|((?<![A-Za-z.])DIM(?![A-Za-z0-9.]))|((?<![A-Za-z.])DI(?![A-Za-z0-9.]))|((?<![A-Za-z.])DERR(?![A-Za-z0-9.]))|((?<![A-Za-z.])DELETE(?![A-Za-z0-9.]))|((?<![A-Za-z.])DEG(?![A-Za-z0-9.]))|((?<![A-Za-z.])DEFSTR(?![A-Za-z0-9.]))|((?<![A-Za-z.])DEFREAL(?![A-Za-z0-9.]))|((?<![A-Za-z.])DEFINT(?![A-Za-z0-9.]))|((?<![A-Za-z.])DEF(?![A-Za-z0-9.]))|((?<![A-Za-z.])DEC\\$)|((?<![A-Za-z.])EXP(?![A-Za-z0-9.]))|((?<![A-Za-z.])EVERY(?![A-Za-z0-9.]))|((?<![A-Za-z.])ERROR(?![A-Za-z0-9.]))|((?<![A-Za-z.])ERR(?![A-Za-z0-9.]))|((?<![A-Za-z.])ERL(?![A-Za-z0-9.]))|((?<![A-Za-z.])ERASE(?![A-Za-z0-9.]))|((?<![A-Za-z.])EOF(?![A-Za-z0-9.]))|((?<![A-Za-z.])ENV(?![A-Za-z0-9.]))|((?<![A-Za-z.])ENT(?![A-Za-z0-9.]))|((?<![A-Za-z.])END(?![A-Za-z0-9.]))|((?<![A-Za-z.])ELSE(?![A-Za-z0-9.]))|((?<![A-Za-z.])EI(?![A-Za-z0-9.]))|((?<![A-Za-z.])EDIT(?![A-Za-z0-9.]))|((?<![A-Za-z.])FRE(?![A-Za-z0-9.]))|((?<![A-Za-z.])FRAME(?![A-Za-z0-9.]))|((?<![A-Za-z.])FOR(?![A-Za-z0-9.]))|((?<![A-Za-z.])FN)|((?<![A-Za-z.])FIX(?![A-Za-z0-9.]))|((?<![A-Za-z.])FILL(?![A-Za-z0-9.]))|((?<![A-Za-z.])GRAPHICS(?![A-Za-z0-9.]))|((?<![A-Za-z.])GO\\s*TO(?![A-Za-z0-9.]))|((?<![A-Za-z.])GO\\s*SUB(?![A-Za-z0-9.]))|((?<![A-Za-z.])HIMEM(?![A-Za-z0-9.]))|((?<![A-Za-z.])HEX\\$)|((?<![A-Za-z.])INT(?![A-Za-z0-9.]))|((?<![A-Za-z.])INSTR(?![A-Za-z0-9.]))|((?<![A-Za-z.])INPUT(?![A-Za-z0-9.]))|((?<![A-Za-z.])INP(?![A-Za-z0-9.]))|((?<![A-Za-z.])INKEY\\$)|((?<![A-Za-z.])INKEY(?![A-Za-z0-9.]))|((?<![A-Za-z.])INK(?![A-Za-z0-9.]))|((?<![A-Za-z.])IF(?![A-Za-z0-9.]))|((?<![A-Za-z.])JOY(?![A-Za-z0-9.]))|((?<![A-Za-z.])KEY(?![A-Za-z0-9.]))|((?<![A-Za-z.])LOWER\\$)|((?<![A-Za-z.])LOG10(?![A-Za-z0-9.]))|((?<![A-Za-z.])LOG(?![A-Za-z0-9.]))|((?<![A-Za-z.])LOCATE(?![A-Za-z0-9.]))|((?<![A-Za-z.])LOAD(?![A-Za-z0-9.]))|((?<![A-Za-z.])LIST(?![A-Za-z0-9.]))|((?<![A-Za-z.])LINE(?![A-Za-z0-9.]))|((?<![A-Za-z.])LET(?![A-Za-z0-9.]))|((?<![A-Za-z.])LEN(?![A-Za-z0-9.]))|((?<![A-Za-z.])LEFT\\$)|((?<![A-Za-z.])MOVER(?![A-Za-z0-9.]))|((?<![A-Za-z.])MOVE(?![A-Za-z0-9.]))|((?<![A-Za-z.])MODE(?![A-Za-z0-9.]))|((?<![A-Za-z.])MOD(?![A-Za-z0-9.]))|((?<![A-Za-z.])MIN(?![A-Za-z0-9.]))|((?<![A-Za-z.])MID\\$)|((?<![A-Za-z.])MERGE(?![A-Za-z0-9.]))|((?<![A-Za-z.])MEMORY(?![A-Za-z0-9.]))|((?<![A-Za-z.])MAX(?![A-Za-z0-9.]))|((?<![A-Za-z.])MASK(?![A-Za-z0-9.]))|((?<![A-Za-z.])NOT(?![A-Za-z0-9.]))|((?<![A-Za-z.])NEW(?![A-Za-z0-9.]))|((?<![A-Za-z.])NEXT(?![A-Za-z0-9.]))|((?<![A-Za-z.])OUT(?![A-Za-z0-9.]))|((?<![A-Za-z.])ORIGIN(?![A-Za-z0-9.]))|((?<![A-Za-z.])OR(?![A-Za-z0-9.]))|((?<![A-Za-z.])OPENOUT(?![A-Za-z0-9.]))|((?<![A-Za-z.])OPENIN(?![A-Za-z0-9.]))|((?<![A-Za-z.])ON\\s*SQ(?![A-Za-z0-9.]))|((?<![A-Za-z.])ON\\s*ERROR\\s*GO\\s*TO\\s*0(?![A-Za-z0-9.]))|((?<![A-Za-z.])ON\\s*BREAK(?![A-Za-z0-9.]))|((?<![A-Za-z.])ON(?![A-Za-z0-9.]))|((?<![A-Za-z.])PRINT(?![A-Za-z0-9.]))|((?<![A-Za-z.])POS(?![A-Za-z0-9.]))|((?<![A-Za-z.])POKE(?![A-Za-z0-9.]))|((?<![A-Za-z.])PLOTR(?![A-Za-z0-9.]))|((?<![A-Za-z.])PLOT(?![A-Za-z0-9.]))|((?<![A-Za-z.])PI(?![A-Za-z0-9.]))|((?<![A-Za-z.])PEN(?![A-Za-z0-9.]))|((?<![A-Za-z.])PEEK(?![A-Za-z0-9.]))|((?<![A-Za-z.])PAPER(?![A-Za-z0-9.]))|((?<![A-Za-z.])RUN(?![A-Za-z0-9.]))|((?<![A-Za-z.])ROUND(?![A-Za-z0-9.]))|((?<![A-Za-z.])RND(?![A-Za-z0-9.]))|((?<![A-Za-z.])RIGHT\\$)|((?<![A-Za-z.])RETURN(?![A-Za-z0-9.]))|((?<![A-Za-z.])RESUME(?![A-Za-z0-9.]))|((?<![A-Za-z.])RESTORE(?![A-Za-z0-9.]))|((?<![A-Za-z.])RENUM(?![A-Za-z0-9.]))|((?<![A-Za-z.])REMAIN(?![A-Za-z0-9.]))|((?<![A-Za-z.])RELEASE(?![A-Za-z0-9.]))|((?<![A-Za-z.])READ(?![A-Za-z0-9.]))|((?<![A-Za-z.])RANDOMIZE(?![A-Za-z0-9.]))|((?<![A-Za-z.])RAD(?![A-Za-z0-9.]))|((?<![A-Za-z.])SYMBOL(?![A-Za-z0-9.]))|((?<![A-Za-z.])SWAP(?![A-Za-z0-9.]))|((?<![A-Za-z.])STRING\\$)|((?<![A-Za-z.])STR\\$)|((?<![A-Za-z.])STOP(?![A-Za-z0-9.]))|((?<![A-Za-z.])STEP(?![A-Za-z0-9.]))|((?<![A-Za-z.])SQR(?![A-Za-z0-9.]))|((?<![A-Za-z.])SQ(?![A-Za-z0-9.]))|((?<![A-Za-z.])SPEED(?![A-Za-z0-9.]))|((?<![A-Za-z.])SPC(?![A-Za-z0-9.]))|((?<![A-Za-z.])SPACE\\$)|((?<![A-Za-z.])SOUND(?![A-Za-z0-9.]))|((?<![A-Za-z.])SIN(?![A-Za-z0-9.]))|((?<![A-Za-z.])SGN(?![A-Za-z0-9.]))|((?<![A-Za-z.])SAVE(?![A-Za-z0-9.]))|((?<![A-Za-z.])TRON(?![A-Za-z0-9.]))|((?<![A-Za-z.])TROFF(?![A-Za-z0-9.]))|((?<![A-Za-z.])TO(?![A-Za-z0-9.]))|((?<![A-Za-z.])TIME(?![A-Za-z0-9.]))|((?<![A-Za-z.])THEN(?![A-Za-z0-9.]))|((?<![A-Za-z.])TESTR(?![A-Za-z0-9.]))|((?<![A-Za-z.])TEST(?![A-Za-z0-9.]))|((?<![A-Za-z.])TAN(?![A-Za-z0-9.]))|((?<![A-Za-z.])TAGOFF(?![A-Za-z0-9.]))|((?<![A-Za-z.])TAG(?![A-Za-z0-9.]))|((?<![A-Za-z.])TAB(?![A-Za-z0-9.]))|((?<![A-Za-z.])USING(?![A-Za-z0-9.]))|((?<![A-Za-z.])UPPER\\$)|((?<![A-Za-z.])UNT(?![A-Za-z0-9.]))|((?<![A-Za-z.])VPOS(?![A-Za-z0-9.]))|((?<![A-Za-z.])VAL(?![A-Za-z0-9.]))|((?<![A-Za-z.])WRITE(?![A-Za-z0-9.]))|((?<![A-Za-z.])WINDOW(?![A-Za-z0-9.]))|((?<![A-Za-z.])WIDTH(?![A-Za-z0-9.]))|((?<![A-Za-z.])WHILE(?![A-Za-z0-9.]))|((?<![A-Za-z.])WEND(?![A-Za-z0-9.]))|((?<![A-Za-z.])WAIT(?![A-Za-z0-9.]))|((?<![A-Za-z.])XPOS(?![A-Za-z0-9.]))|((?<![A-Za-z.])XOR(?![A-Za-z0-9.]))|((?<![A-Za-z.])YPOS(?![A-Za-z0-9.]))|((?<![A-Za-z.])ZONE(?![A-Za-z0-9.]))|(\\+)|(-)|(\\*)|(/)|(\\^)|(\\\\)|(>)|(=)|(<))",
+          "captures": {
+            "1": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "2": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "3": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "4": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "5": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "6": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "7": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "8": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "9": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "10": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "11": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "12": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "13": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "14": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "15": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "16": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "17": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "18": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "19": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "20": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "21": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "22": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "23": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "24": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "25": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "26": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "27": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "28": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "29": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "30": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "31": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "32": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "33": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "34": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "35": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "36": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "37": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "38": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "39": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "40": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "41": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "42": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "43": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "44": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "45": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "46": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "47": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "48": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "49": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "50": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "51": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "52": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "53": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "54": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "55": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "56": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "57": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "58": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "59": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "60": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "61": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "62": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "63": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "64": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "65": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "66": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "67": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "68": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "69": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "70": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "71": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "72": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "73": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "74": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "75": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "76": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "77": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "78": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "79": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "80": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "81": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "82": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "83": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "84": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "85": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "86": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "87": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "88": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "89": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "90": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "91": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "92": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "93": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "94": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "95": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "96": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "97": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "98": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "99": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "100": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "101": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "102": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "103": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "104": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "105": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "106": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "107": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "108": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "109": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "110": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "111": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "112": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "113": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "114": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "115": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "116": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "117": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "118": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "119": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "120": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "121": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "122": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "123": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "124": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "125": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "126": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "127": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "128": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "129": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "130": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "131": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "132": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "133": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "134": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "135": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "136": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "137": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "138": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "139": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "140": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "141": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "142": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "143": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "144": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "145": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "146": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "147": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "148": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "149": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "150": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "151": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "152": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "153": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "154": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "155": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "156": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "157": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "158": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "159": {
+              "name": "keyword.control.retrocore-locomotive"
+            },
+            "160": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "161": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "162": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "163": {
+              "name": "support.function.retrocore-locomotive"
+            },
+            "164": {
+              "name": "keyword.other.retrocore-locomotive"
+            },
+            "165": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "166": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "167": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "168": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "169": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "170": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "171": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "172": {
+              "name": "keyword.operator.retrocore-locomotive"
+            },
+            "173": {
+              "name": "keyword.operator.retrocore-locomotive"
+            }
+          }
+        },
+        {
+          "match": "\\?",
+          "name": "keyword.other.retrocore-locomotive"
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee][+-]?\\d+)?",
+          "name": "constant.numeric.retrocore-locomotive"
+        },
+        {
+          "match": "[A-Za-z][A-Za-z0-9.]*[$%!]?",
+          "name": "variable.other.retrocore-locomotive"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.statement.retrocore-locomotive"
+        },
+        {
+          "match": "[;,]",
+          "name": "punctuation.separator.retrocore-locomotive"
+        }
+      ]
+    },
+    "remark": {
+      "match": "(?i:(?<![A-Za-z.])(REM)(?![A-Za-z0-9.])|(')).*$",
+      "name": "comment.line.retrocore-locomotive",
+      "captures": {
+        "1": {
+          "name": "keyword.other.remark.retrocore-locomotive"
+        },
+        "2": {
+          "name": "keyword.other.remark.retrocore-locomotive"
+        }
+      }
+    },
+    "data": {
+      "begin": "(?i:(?<![A-Za-z.])(DATA)(?![A-Za-z0-9.]))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.retrocore-locomotive"
+        }
+      },
+      "end": "(?=:|$)",
+      "contentName": "string.unquoted.data.retrocore-locomotive",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.retrocore-locomotive",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\{(?:\\{|\\$[0-9A-Fa-f]{2}|CTRL-.)\\}",
+      "name": "constant.character.escape.retrocore-locomotive"
+    }
+  }
+}

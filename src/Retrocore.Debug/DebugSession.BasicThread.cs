@@ -310,6 +310,8 @@ internal sealed partial class DebugSession
                 _ => "Ctrl-C"
             },
             BasicRom.StopOrBreak => StatementWord() == "STOP" ? "STOP" : "BREAK",
+            BasicRom.StopStatement => "STOP",
+            BasicRom.BreakKey => "BREAK",
             BasicRom.StopInInput => "STOP in INPUT",
             BasicRom.Breakpoint => StatementWord() == "BREAK" && _basicStatement?.Line == CurrentLine
                 ? "BREAK"
@@ -552,6 +554,12 @@ internal sealed partial class DebugSession
         if (dialect is SpectrumBasicDialect)
         {
             return SpectrumBasicDialect.CallsMachine(TextMemory, statement.Address);
+        }
+
+        // Locomotive BASIC's is CALL's or a command's after a bar, and its numbers can have any bytes too.
+        if (dialect is LocomotiveBasicDialect)
+        {
+            return LocomotiveBasicDialect.CallsMachine(TextMemory, statement.Address);
         }
 
         bool inString = false;

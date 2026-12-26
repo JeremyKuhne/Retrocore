@@ -282,6 +282,11 @@ internal sealed partial class DebugSession
         if (Basic is Level1Dialect) { return Level1ProgramVariables(line, Span); }
         if (Basic is TiBasicDialect) { return TiProgramVariables(line, Span); }
         if (Basic is SpectrumBasicDialect) { return SpectrumProgramVariables(line, Span); }
+        if (Basic is LocomotiveBasicDialect locomotive)
+        {
+            return LocomotiveProgramVariables(locomotive.Layout, line, Span);
+        }
+
         BasicPointers pointers = Basic.Pointers;
         int start = Word(pointers.ProgramStart);
         int variables = Word(pointers.Variables);
@@ -418,6 +423,31 @@ internal sealed partial class DebugSession
             new JsonObject { ["name"] = "Workspace", ["value"] = span(typed, free), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Free", ["value"] = span(free, stack), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Stack", ["value"] = span(stack, top), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Next DATA", ["value"] = data, ["variablesReference"] = 0 }
+        ];
+    }
+
+    // Locomotive BASIC's memory, in its order: the program, the variables, the arrays, free space, then the strings up to
+    // HIMEM or to what SYMBOL AFTER and the files' buffers have taken below it. Its stack has a place of its own.
+    private List<JsonNode?> LocomotiveProgramVariables(LocomotiveLayout layout, string line, Func<int, int, string> span)
+    {
+        int start = Word(layout.ProgramBase) + 1;
+        int variables = Word(layout.Variables);
+        int arrays = Word(layout.Arrays);
+        int free = Word(layout.FreeStart);
+        int strings = Word(layout.StringBottom) + 1;
+        int top = Word(layout.StringTop) + 1;
+        string stack = span(layout.Stack, Interpreter.LiveStack);
+        string data = $"&{Word(layout.DataText) + 1:X4}";
+        return
+        [
+            new JsonObject { ["name"] = "Program", ["value"] = span(start, variables), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Variables", ["value"] = span(variables, arrays), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Arrays", ["value"] = span(arrays, free), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Free", ["value"] = span(free, strings), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Strings", ["value"] = span(strings, top), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Stack", ["value"] = stack, ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Next DATA", ["value"] = data, ["variablesReference"] = 0 }
         ];
@@ -576,11 +606,13 @@ internal sealed partial class DebugSession
         return Locate(view, line.Key, address);
     }
 
-    // A subscript as BASIC takes it: TI BASIC and Spectrum BASIC round it, a half up, and the others drop its fraction.
+    // A subscript as BASIC takes it: TI BASIC, Spectrum BASIC and Locomotive BASIC round it, a half up, and the
+    // others drop its fraction.
     private int Subscript(BasicValue value)
     {
         if (value.IsString) { throw new ArgumentException("A subscript is a number."); }
-        return (int)(Basic is TiBasicDialect or SpectrumBasicDialect ? Math.Floor(value.Number + 0.5) : Math.Truncate(value.Number));
+        bool rounds = Basic is TiBasicDialect or SpectrumBasicDialect or LocomotiveBasicDialect;
+        return (int)(rounds ? Math.Floor(value.Number + 0.5) : Math.Truncate(value.Number));
     }
 
     // Whether BASIC is at its prompt or a statement's start, so that what its memory holds can move.
@@ -858,7 +890,7 @@ internal sealed partial class DebugSession
     private static partial Regex MbasicAssignable();
 
     // A variable or array element that can be set: Business BASIC's names hold periods and may end in & for a long
-    // integer, MBASIC's hold periods, and BBC BASIC's hold _ and £ and may be @%.
+    // integer, MBASIC's and Locomotive BASIC's hold periods, and BBC BASIC's hold _ and £ and may be @%.
     private Regex Assignable
     {
         get
@@ -866,7 +898,7 @@ internal sealed partial class DebugSession
             if (BasicRuntime?.Dialect == BasicDialect.BusinessBasic) { return BusinessAssignable(); }
             if (BasicRuntime?.Dialect is BbcBasicDialect) { return BbcAssignable(); }
             if (BasicRuntime?.Dialect is TiBasicDialect) { return TiAssignable(); }
-            return BasicRuntime?.Dialect == BasicDialect.Mbasic ? MbasicAssignable() : MicrosoftAssignable();
+            return BasicRuntime?.Dialect is MbasicDialect or LocomotiveBasicDialect ? MbasicAssignable() : MicrosoftAssignable();
         }
     }
 }

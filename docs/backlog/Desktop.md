@@ -77,8 +77,8 @@ closing or dragging it never moves or resizes the machine's picture.
 └───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The activity bar** has, at the top, the library icon for the **Machine Library** and the machine icon (the same
-  small computer as the extension's) for the shown machine. Each opens its view in the side pane, as VS Code's
+- **The activity bar** has, at the top, the magnifying glass for [Go To](../Libraries.md#go-to), then the library icon for the **Machine Library** and the machine icon (the same
+  small computer as the extension's) for the shown machine. Those two open their views in the side pane, as VS Code's
   activity bar does; clicking the open view's icon collapses the pane. The files icon under them opens the
   [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
 - **The machine's drives** are in the activity bar too, under the files icon and a thin divider: a 5¼-inch, 3½-inch or
@@ -130,6 +130,8 @@ closing or dragging it never moves or resizes the machine's picture.
   Restore, and for reset. A click elsewhere or Esc closes it.
 - **The screen** takes the keyboard when clicked or when the pane is closed, and gives it back with Ctrl+Shift+E (to
   the pane, as in VS Code) or a click in the pane. Paste types text into the machine, as the panel's Paste does.
+- **Go To** (Ctrl+Shift+P, also while the screen has the keyboard) finds [machines, titles and
+  images](../Libraries.md#go-to).
 - **Light and dark.** The window follows the system's light or dark mode by default, and changes with it while open.
   **Settings → Appearance → Theme** picks Follow System, Light or Dark. The colours are VS Code's Light Modern and
   Dark Modern, so the window reads as the editor beside it does; Avalonia's own controls follow the same variant.
@@ -353,7 +355,8 @@ notification. It opens a `.d64` it makes as Open a Disk or Game does, and checks
 that the program's crash is explained, and that Restart as PAL loads it again. A failed check ends the tour with exit
 code 1. `--media-tour folder` walks the [media window](../DiskImages.md#the-media-window) the same way, and `--library-tour
 folder` the [libraries](../Devices.md#adding-a-library): a folder added as an archive, a disk inserted from it, saved as
-the machine's own copy and put in again. That tour keeps its data folder and settings in a new `places` folder in `folder`. The smoke run
+the machine's own copy and put in again, then a title made of the images, found in All Titles and started on a machine
+of its own, which Go To then finds. That tour keeps its data folder and settings in a new `places` folder in `folder`. The smoke run
 also lists the rows of the Machine view's sections.
 
 Not yet here, each needing more than these views:

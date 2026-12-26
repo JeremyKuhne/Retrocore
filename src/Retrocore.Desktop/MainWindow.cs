@@ -112,6 +112,7 @@ internal sealed class MainWindow : Window
     private readonly Control _libraryView;
     private readonly Control _machineView;
     private Control? _settingsView;
+    private readonly ActivityButton _goToButton;
     private readonly ActivityButton _libraryButton;
     private readonly ActivityButton _machineButton;
     private readonly ActivityButton _mediaButton;
@@ -230,6 +231,8 @@ internal sealed class MainWindow : Window
         BuildOff();
         BuildCrash();
 
+        _goToButton = new ActivityButton(Codicon.Create("search", Palette.ActivityInactive, 24), "Go To (Ctrl+Shift+P)");
+        _goToButton.Click += (_, _) => _ = GoToAsync();
         _libraryButton = new ActivityButton(Codicon.Create("library-computer", Palette.ActivityInactive, 24), "Machine Library")
         {
             IsVisible = session.KeepsMachines
@@ -629,6 +632,83 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
+    ///  Shows Go To, which finds a machine, a title, an image or a drive's disk, and goes to the one picked.
+    /// </summary>
+    /// <param name="over">The media window to show it over, or null for this one.</param>
+    /// <returns>A task that completes once it is done or dismissed.</returns>
+    internal async Task GoToAsync(MediaWindow? over = null)
+    {
+        Panel layer = over?.Overlay ?? _overlay;
+
+        // While closing asks about history that could not be kept, the window takes nothing else.
+        if (layer.Children.Count != 0 || !_root.IsEnabled) { return; }
+        _keysPanel.IsOpen = false;
+        _controls.ClosePanels();
+        List<QuickPickItem<GoToChoice>> drives = GoTo.Drives(_session.Host.DeviceStates(), _session.Name);
+        // A copy, as opening an image changes the list while this one is read.
+        IReadOnlyList<string> recent = [.. _session.RecentImages];
+        QuickPickAnswer answer = new();
+        QuickPickItem<GoToChoice>? picked = await QuickPick.Show(
+            layer,
+            [],
+            title: null,
+            "Go to a machine, title or image",
+            Task.Run(() => GoTo.Items(_session.ListMachines, drives, recent)),
+            answer,
+            "Enter opens it    Ctrl+Enter starts what can be started");
+
+        if (picked?.Value is not { } choice) { return; }
+        try
+        {
+            await Go(choice, answer);
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            string message = $"{picked.Label} can't start. {exception.Message}";
+            if (over is null) { Notify(message); }
+            else { over.Notify(message); }
+        }
+    }
+
+    private async Task Go(GoToChoice choice, QuickPickAnswer answer)
+    {
+        switch (choice)
+        {
+            case { Kind: GoToKind.Machine }:
+                ComeForward();
+                await _machinePane.OpenMachine(choice.Target, start: answer.WithControl);
+                break;
+            case { Entry: { Startable: not null } entry } when answer.WithControl:
+                LibraryStart start = await Task.Run(() => entry.Starting(start: null));
+                ComeForward();
+                await _machinePane.StartTitle(start, entry.Name);
+                break;
+            case { Entry: { } entry }:
+                ShowMedia().OpenTitle(entry);
+                break;
+            case { Kind: GoToKind.Image } when answer.WithControl:
+                ComeForward();
+                await _machinePane.OpenFile(choice.Target, ask: false);
+                break;
+            case { Kind: GoToKind.Image }:
+                ShowMedia().OpenPath(choice.Target);
+                break;
+            case { Kind: GoToKind.Drive }:
+                ShowMedia().OpenDrive(choice.Target);
+                break;
+            default:
+                await ShowMedia().FindTitles(answer.Text);
+                break;
+        }
+    }
+
+    private void ComeForward()
+    {
+        if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; }
+        Activate();
+    }
+
+    /// <summary>
     ///  Shows the media window, making it the first time and after it is closed.
     /// </summary>
     /// <returns>The window.</returns>
@@ -651,6 +731,13 @@ internal sealed class MainWindow : Window
         };
 
         media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
+        media.StartAsked += (_, asked) =>
+        {
+            ComeForward();
+            _ = _machinePane.StartTitle(asked.Start, asked.Title);
+        };
+
+        media.GoToAsked += (_, _) => _ = GoToAsync(media);
         media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
         media.Show();
         return media;
@@ -893,6 +980,14 @@ internal sealed class MainWindow : Window
             return;
         }
 
+        // Ctrl+P is a key of the machines', so Go To takes VS Code's other one, also while the screen has the keyboard.
+        if (e.Key == Key.P && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+        {
+            _ = GoToAsync();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)
         {
             ToggleFullScreen();
@@ -928,13 +1023,14 @@ internal sealed class MainWindow : Window
     private Border ActivityBar()
     {
         DockPanel bar = new() { Width = 48 };
+        DockPanel.SetDock(_goToButton, Dock.Top);
         DockPanel.SetDock(_libraryButton, Dock.Top);
         DockPanel.SetDock(_machineButton, Dock.Top);
         DockPanel.SetDock(_mediaButton, Dock.Top);
         DockPanel.SetDock(_settingsButton, Dock.Bottom);
         DockPanel.SetDock(_driveBar, Dock.Top);
         // Settings is placed before the drives, so a short window cuts off the drives, not it.
-        bar.Children.AddRange([_libraryButton, _machineButton, _mediaButton, _settingsButton, _driveBar, new Panel()]);
+        bar.Children.AddRange([_goToButton, _libraryButton, _machineButton, _mediaButton, _settingsButton, _driveBar, new Panel()]);
         _activityZoom.Child = bar;
         _activityZoom.VerticalAlignment = VerticalAlignment.Stretch;
         return new Border { Child = _activityZoom, BorderThickness = new Thickness(0, 0, 1, 0) }

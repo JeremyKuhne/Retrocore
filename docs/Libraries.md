@@ -80,6 +80,31 @@ A title's name is enough while it has one release. A start is refused when the m
 take its image or has no such setting. Settings are only those `machines` lists, and never a file on the PC or a network,
 so another person's library can start only its own images, which can't be links to other files.
 
+### In the media window
+
+In Retrocore Desktop's [media window](DiskImages.md#the-media-window), **All Titles** under **Libraries** lists the
+titles of every library with their publisher, year and platforms, and a library lists its own. A library with no titles
+opens as its folder, and **Show Folder** opens the folder of one that has them, with the images that no title has yet.
+**Filter** takes words in any order from what describes a title, such as its names, publisher, year, platforms and tags,
+as `retrocore library find` does: `infocom commodore`.
+
+A title opens to its releases, each with the machine it starts on, or a warning sign whose tip says why it cannot start.
+The preview shows how the library describes it and what is typed. **Start** (Ctrl+Enter) makes a machine named for the
+title, such as "Zork I on Commodore 64", which the Machines view lists like one that a disk was opened in. A row's menu
+names the starts when the release has more than one. A release opens to its images, and those open like any image.
+
+### Go To
+
+**Go To** (Ctrl+Shift+P, or the magnifying glass at the top) is one box, in Retrocore Desktop's main window and its media
+window, that finds your machines, the libraries' titles, and images: those in the libraries that no title has, in the
+machine's drives, and opened lately. Words can be in any order, so `infocom apple` lists Infocom's titles for the Apple
+II.
+
+- **Enter** shows a machine, a title's releases or an image.
+- **Ctrl+Enter** starts it: a machine, a title with one release, or an image in the machine it is most likely for. A
+  title with several releases opens to choose one, and a disk or tape in a drive opens.
+- **Show All Titles With**, the last row, lists the titles that have the words in the media window.
+
 ## Testing a start
 
 `test` starts a release, one of its images or one of its starts (`--name`) as fast as the PC can. It types the startup

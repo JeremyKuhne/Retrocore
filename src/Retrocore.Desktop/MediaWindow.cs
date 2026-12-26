@@ -15,6 +15,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -183,6 +184,8 @@ internal sealed partial class MediaWindow : Window
                 if (_panes.IsVisible) { TogglePreview(); }
             };
 
+            pane.StartAsked += (_, asked) => _ = StartEntry(asked.Entry, asked.Start);
+            pane.FolderAsked += (_, folder) => OpenPath(folder);
             pane.Menu = RowMenu;
             DragDrop.SetAllowDrop(pane, value: true);
             pane.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = !CanDrop(pane, e.DataTransfer)
@@ -375,7 +378,12 @@ internal sealed partial class MediaWindow : Window
         if (text.Length == 0) { return; }
         if (_active.Location?.SearchPath is not { } place)
         {
-            Notify("What is in a machine's drive cannot be searched. Save it as an image, and search that.", "info");
+            Notify(
+                _active.Location is { IsLibrary: true }
+                    ? "Search looks through one library's images. Open the library first, or type in Filter to find a title."
+                    : "What is in a machine's drive cannot be searched. Save it as an image, and search that.",
+                "info");
+
             return;
         }
 
@@ -940,6 +948,7 @@ internal sealed partial class MediaWindow : Window
 
     private DockPanel Layout()
     {
+        FlatButton find = FlatButton.Icon("search", "Go To… (Ctrl+Shift+P)");
         FlatButton open = FlatButton.Icon("folder-opened", "Open Image… (Ctrl+O)");
         FlatButton make = FlatButton.Icon("new-file", "New Image… (Ctrl+N)");
         FlatButton save = FlatButton.Icon("save", "Save Image (Ctrl+S)");
@@ -948,6 +957,7 @@ internal sealed partial class MediaWindow : Window
         FlatButton copy = FlatButton.Icon("files", "Copy to the Other Pane (F5)");
         FlatButton panes = FlatButton.Icon("split-horizontal", "One Pane or Two (F9)");
         FlatButton view = FlatButton.Icon("screen-full", "Large Preview (F3)");
+        find.Click += (_, _) => GoToAsked?.Invoke(this, EventArgs.Empty);
         open.Click += (_, _) => _ = PickImage();
         make.Click += (_, _) => _ = PickNewImage();
         save.Click += (_, _) => _ = Save();
@@ -969,7 +979,7 @@ internal sealed partial class MediaWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 4,
-            Children = { open, make, save, undo, redo, copy, panes, view }
+            Children = { find, open, make, save, undo, redo, copy, panes, view }
         };
 
         StackPanel right = new() { Orientation = Orientation.Horizontal, Children = { _contents, _search } };
@@ -1659,7 +1669,7 @@ internal sealed partial class MediaWindow : Window
             Id = "libraries",
             Label = "Libraries",
             State = TreeState.Expanded,
-            Children = Nodes("library", _libraries),
+            Children = LibraryNodes(),
             Inline = [new("add", "Add Library...", () => _ = AddLibraryFolder())],
             ShowsActions = true,
         });
@@ -1688,6 +1698,86 @@ internal sealed partial class MediaWindow : Window
 
     private List<TreeNode> Nodes(string kind, IReadOnlyList<(string Label, string Path, string Icon)> places) =>
         [.. places.Select(place => PathNode(kind, place.Label, place.Path, place.Icon))];
+
+    private List<TreeNode> LibraryNodes()
+    {
+        if (_libraries.Count == 0) { return []; }
+        return
+        [
+            new()
+            {
+                Id = "library/",
+                Label = TitlesLocation.All,
+                Icon = "extensions",
+                Command = ShowTitles
+            },
+            .. _libraries.Select(place => new TreeNode
+            {
+                Id = $"library/{place.Path}",
+                Label = place.Label,
+                Icon = place.Icon,
+                Tooltip = Tip.Escape(place.Path),
+                Command = () => OpenLibrary(place.Path)
+            })
+        ];
+    }
+
+    /// <summary>
+    ///  Shows every library's titles in the active pane.
+    /// </summary>
+    internal void ShowTitles() => _ = OpenAsync(() => new TitlesLocation(), path: null);
+
+    /// <summary>
+    ///  Shows the titles that have some words, in the active pane.
+    /// </summary>
+    /// <param name="words">The words, or none for every title.</param>
+    /// <returns>A task that completes once their tab is open, which may still be reading them.</returns>
+    internal async Task FindTitles(string words)
+    {
+        MediaPane pane = _active;
+        await OpenAsync(() => new TitlesLocation(), path: null, pane);
+        if (pane.Location is TitlesLocation) { pane.FilterBy(words); }
+    }
+
+    /// <summary>
+    ///  Shows a title's releases in the active pane.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    internal void OpenTitle(TitleEntry title) => _ = OpenAsync(title.Open, path: null);
+
+    /// <summary>
+    ///  Raised to show Go To over this window.
+    /// </summary>
+    internal event EventHandler? GoToAsked;
+
+    /// <summary>
+    ///  Gets the layer its dialogs show in.
+    /// </summary>
+    internal Panel Overlay => _overlay;
+
+    /// <summary>
+    ///  Shows a library in the active pane: its titles, or its folder when it has none.
+    /// </summary>
+    /// <param name="root">The library's folder.</param>
+    internal void OpenLibrary(string root) => _ = OpenAsync(() => TitlesLocation.Open(root), path: null);
+
+    /// <summary>
+    ///  Raised with how a title of a library starts, and its name, when it is to be started.
+    /// </summary>
+    internal event EventHandler<(LibraryStart Start, string Title)>? StartAsked;
+
+    private async Task StartEntry(TitleEntry entry, string? name)
+    {
+        try
+        {
+            LibraryStart start = await Task.Run(() => entry.Starting(name));
+            StartAsked?.Invoke(this, (start, entry.Name));
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            Notify($"{entry.Name} can't start. {exception.Message}");
+        }
+    }
 
     // An image with changes that are not saved: a file's path, or a drive.
     private TreeNode UnsavedNode(ImageEdit edit) => edit.Drive is not { } drive
@@ -1764,7 +1854,7 @@ internal sealed partial class MediaWindow : Window
     {
         if (await AddLibrary.Ask(this, _overlay, (message, icon) => Notify(message, icon)) is not { } added) { return; }
         LibraryAdded?.Invoke();
-        OpenPath(added.Root);
+        OpenLibrary(added.Root);
     }
 
     /// <summary>
@@ -1882,7 +1972,10 @@ internal sealed partial class MediaWindow : Window
         if (!TwoPanes) { ShowPlaces(); }
         if (_editor is not null) { return; }
         IReadOnlyList<MediaItem> selected = _active.Selected;
-        if (_isMap)
+
+        // What a library says of a title has one form only.
+        _formButtons.IsVisible = selected is not [{ Describe: not null }, ..];
+        if (_isMap && _formButtons.IsVisible)
         {
             await ShowMap(asked, selected);
             return;
@@ -1906,7 +1999,7 @@ internal sealed partial class MediaWindow : Window
             if (asked != _previews) { return; }
             string text = preview?.Text ?? "";
             string dialect = preview?.Dialect is { } basic ? $"  ·  {basic}" : "";
-            string size = item.Size is { } length ? $"  ·  {length:N0} bytes" : "";
+            string size = item.Describe is null && item.Size is { } length ? $"  ·  {length:N0} bytes" : "";
             string cut = text.Length > LongestPreview ? "  ·  the start only" : "";
             Show($"{title}{dialect}{size}{cut}", cut.Length == 0 ? text : text[..LongestPreview]);
         }
@@ -2007,6 +2100,20 @@ internal sealed partial class MediaWindow : Window
         if (selected is [{ Open: not null } item])
         {
             menu.Add([new(Icon: null, "Open", () => _active.Open(item), new(Key.Enter))]);
+        }
+
+        // The row's problem is with its first start, and another can work.
+        if (selected is [
+        {
+            Entry:
+            {
+                Startable: not null
+            } entry
+        } title] && (title.Problem is null || entry.Starts.Count != 0))
+        {
+            menu.Add(entry.Starts.Count == 0
+                ? [new(Icon: null, "Start", () => _active.StartSelected(), new(Key.Enter, KeyModifiers.Control))]
+                : [.. entry.Starts.Select(start => new TreeAction(Icon: null, $"Start: {start}", () => _active.StartSelected(start)))]);
         }
 
         if (selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])
@@ -2627,7 +2734,7 @@ internal sealed partial class MediaWindow : Window
     // Whether a key pressed in the editor is the window's own.
     private static bool IsEditorKey(KeyEventArgs e, FileEditor editor) => (e.Key, e.KeyModifiers) switch
     {
-        (Key.S, KeyModifiers.Control) or (Key.F4, KeyModifiers.None) => true,
+        (Key.S, KeyModifiers.Control) or (Key.F4, KeyModifiers.None) or (Key.P, KeyModifiers.Control | KeyModifiers.Shift) => true,
 
         // While the editor's own box finds text, F3 finds the next and Escape closes it.
         (Key.F3 or Key.Escape, KeyModifiers.None) => !editor.IsSearching,
@@ -2709,6 +2816,9 @@ internal sealed partial class MediaWindow : Window
                 break;
             case (Key.F, KeyModifiers.Control):
                 _active.FocusFilter();
+                break;
+            case (Key.P, KeyModifiers.Control | KeyModifiers.Shift):
+                GoToAsked?.Invoke(this, EventArgs.Empty);
                 break;
             case (Key.F, KeyModifiers.Control | KeyModifiers.Shift):
                 _search.Focus();

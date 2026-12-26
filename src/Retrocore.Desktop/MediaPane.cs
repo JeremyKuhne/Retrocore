@@ -71,6 +71,12 @@ internal sealed class MediaPane : Border
         Padding = new Thickness(0),
     };
 
+    // What a library or a title is, over its list.
+    private readonly StackPanel _header = new()
+    {
+        Margin = new Thickness(12, 8, 12, 12), Spacing = 6, IsVisible = false
+    };
+
     private CancellationTokenSource? _reading;
 
     // While rows are put in the list, which drops the selection to make it again.
@@ -176,11 +182,12 @@ internal sealed class MediaPane : Border
         Grid headings = Headings();
         DockPanel.SetDock(strip, Dock.Top);
         DockPanel.SetDock(bar, Dock.Top);
+        DockPanel.SetDock(_header, Dock.Top);
         DockPanel.SetDock(headings, Dock.Top);
         DockPanel.SetDock(under, Dock.Bottom);
         Child = new DockPanel
         {
-            Children = { strip, bar, headings, under, new Panel { Children = { _list, _empty } } }
+            Children = { strip, bar, _header, headings, under, new Panel { Children = { _list, _empty } } }
         };
 
         this.Themed(BackgroundProperty, Palette.Editor);
@@ -209,6 +216,16 @@ internal sealed class MediaPane : Border
     ///  Raised when an image is opened, with its path.
     /// </summary>
     internal event EventHandler<string>? ImageOpened;
+
+    /// <summary>
+    ///  Raised when a title or release is to be started, with which of its starts by name, or null for its first.
+    /// </summary>
+    internal event EventHandler<(TitleEntry Entry, string? Start)>? StartAsked;
+
+    /// <summary>
+    ///  Raised with a library's folder to show.
+    /// </summary>
+    internal event EventHandler<string>? FolderAsked;
 
     /// <summary>
     ///  Raised when a file is opened, which the preview shows.
@@ -271,7 +288,7 @@ internal sealed class MediaPane : Border
     /// <param name="show">Whether to show the tab.</param>
     internal void OpenTab(MediaLocation location, bool show = true)
     {
-        int at = _tabs.FindIndex(tab => tab.Location.Path == location.Path);
+        int at = _tabs.FindIndex(tab => tab.Location.Key == location.Key);
         if (at < 0)
         {
             _tabs.Add(new MediaTab(location));
@@ -652,11 +669,30 @@ internal sealed class MediaPane : Border
         if (_filter.Text != tab.Filter) { _filter.Text = tab.Filter; }
         for (int column = 0; column < s_columns.Length; column++)
         {
-            string title = s_columns[column].Sort == MediaSort.Detail ? tab.Location.DetailHeading : s_columns[column].Title;
+            string title = s_columns[column].Sort switch
+            {
+                MediaSort.Type => tab.Location.TypeHeading,
+                MediaSort.Size => tab.Location.SizeHeading,
+                MediaSort.Detail => tab.Location.DetailHeading,
+                _ => s_columns[column].Title
+            };
+
+            if (_headings[column].Parent is Control heading)
+            {
+                ToolTip.SetTip(heading, $"Sort by {(title.Length == 0 ? s_columns[column].Title : title)}");
+            }
+
             string order = tab.Sort != s_columns[column].Sort ? "" : tab.Descending ? " ↓" : " ↑";
             _headings[column].Text = title + order;
+            if (s_columns[column].Sort == MediaSort.Detail)
+            {
+                _headings[column].HorizontalAlignment = tab.Location.IsLibrary ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                _headings[column].Margin = new Thickness(tab.Location.IsLibrary ? 16 : 0, 0, 0, 0);
+            }
         }
 
+        FitColumns(Bounds.Width);
+        ShowHeader(tab.Listing?.Header);
         IReadOnlyList<MediaItem> rows = tab.Rows;
         _filling = true;
         _list.ItemsSource = rows;
@@ -664,7 +700,7 @@ internal sealed class MediaPane : Border
         string problems = listing is { Problems.Count: > 0 } ? $"⚠ {string.Join(" ", listing.Problems)}" : "";
         _summary.Text = listing is null ? "Reading…" : problems.Length == 0 ? listing.Summary : $"{listing.Summary}  {problems}".Trim();
         ToolTip.SetTip(_summary, _summary.Text);
-        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : tab.Filter.Length != 0 ? "Nothing has that in its name." : "Nothing here.";
+        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : tab.Filter.Length != 0 ? tab.Location.IsLibrary ? "Nothing here has those words." : "Nothing has that in its name." : "Nothing here.";
         _empty.IsVisible = rows.Count == 0;
         if (rows.Count != 0)
         {
@@ -676,7 +712,7 @@ internal sealed class MediaPane : Border
                 select = [.. Enumerable.Range(0, rows.Count).Where(index => IsAsked(rows[index]))];
 
                 // Several files of an image can have one name, but not one path.
-                bool IsAsked(MediaItem item) => asked.Contains((item.Name, null)) || asked.Contains((item.Name, item.File?.Path));
+                bool IsAsked(MediaItem item) => asked.Contains((item.Name, null)) || asked.Contains((item.Name, item.Key));
             }
 
             if (select.Length == 0) { select = [0]; }
@@ -696,6 +732,63 @@ internal sealed class MediaPane : Border
         // New rows take the keyboard back once they are laid out.
         if (focused) { Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Loaded); }
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Shows what the place is over its list. The buttons act on the row selected as they are clicked.
+    private void ShowHeader(PlaceHeader? header)
+    {
+        _header.Children.Clear();
+        _header.IsVisible = header is not null;
+        if (header is null) { return; }
+        TextBlock title = Label(20, Palette.Text);
+        title.Text = header.Title;
+        TextBlock detail = Label(12, Palette.Dim);
+        detail.Text = header.Detail;
+        _header.Children.AddRange([title, detail]);
+        StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+        if (header.Starts)
+        {
+            FlatButton start = FlatButton.Text("Start", primary: true, "Start the release selected (Ctrl+Enter)");
+            start.Click += (_, _) => StartSelected();
+            buttons.Children.Add(start);
+        }
+
+        if (header.Folder is { } folder)
+        {
+            FlatButton show = FlatButton.Text("Show Folder", primary: false, folder);
+            show.Click += (_, _) => FolderAsked?.Invoke(this, folder);
+            buttons.Children.Add(show);
+        }
+
+        _header.Children.Add(buttons);
+        if (header.Note is not { } note) { return; }
+        TextBlock said = Label(12, Palette.Dim);
+        said.Text = note;
+        said.TextWrapping = TextWrapping.Wrap;
+        _header.Children.Add(said);
+    }
+
+    /// <summary>
+    ///  Filters the tab shown, as typing in its filter does.
+    /// </summary>
+    /// <param name="text">The words.</param>
+    internal void FilterBy(string text)
+    {
+        // The box says that its text changed later, and a list read meanwhile would put the tab's own back.
+        if (Tab is not { } tab) { return; }
+        tab.Filter = text;
+        Fill();
+    }
+
+    /// <summary>
+    ///  Starts the title or release selected. A title with several releases opens, to choose one of them.
+    /// </summary>
+    /// <param name="start">Which of its starts, by name, or null for its first.</param>
+    internal void StartSelected(string? start = null)
+    {
+        if (Selected is not [{ Entry: { } entry } item, ..]) { return; }
+        if (entry.Startable is null) { OpenRow(item); }
+        else { StartAsked?.Invoke(this, (entry, start)); }
     }
 
     private Grid Headings()
@@ -744,10 +837,19 @@ internal sealed class MediaPane : Border
         _ => "*,0,0,0",
     };
 
-    // Lays the headings and the rows shown out for the pane's width; rows made later take the columns then.
+    // The same for a library's list, whose last column is what a title is chosen by, so it goes last.
+    private static string LibraryColumnsFor(double width) => width switch
+    {
+        >= 620 => "*,140,70,230",
+        >= 420 => "*,0,70,170",
+        >= 300 => "*,0,0,150",
+        _ => "*,0,0,0",
+    };
+
+    // Lays the headings and the rows shown out for the pane's width and place; rows made later take the columns then.
     private void FitColumns(double width)
     {
-        string columns = ColumnsFor(width);
+        string columns = Location is { IsLibrary: true } ? LibraryColumnsFor(width) : ColumnsFor(width);
         if (columns == _columns) { return; }
         _columns = columns;
         foreach (Grid grid in this.GetVisualDescendants().OfType<Grid>().Where(grid => grid.Classes.Contains(ColumnsClass)).ToList())
@@ -763,6 +865,8 @@ internal sealed class MediaPane : Border
             MediaItemKind.Folder => "folder",
             MediaItemKind.Volume => "database",
             MediaItemKind.Image => "save",
+            MediaItemKind.Title => "extensions",
+            MediaItemKind.Release => "play",
             _ => item.Locked ? "lock" : "file"
         };
 
@@ -772,11 +876,13 @@ internal sealed class MediaPane : Border
         TextBlock type = Label(12, Palette.Dim);
         type.Text = item.Type;
         TextBlock size = Label(12, Palette.Dim);
-        size.Text = item.Size?.ToString("N0", CultureInfo.CurrentCulture) ?? "";
+        size.Text = item.Amount ?? item.Size?.ToString("N0", CultureInfo.CurrentCulture) ?? "";
         size.HorizontalAlignment = HorizontalAlignment.Right;
         TextBlock detail = Label(12, Palette.Dim);
         detail.Text = item.Detail;
-        detail.HorizontalAlignment = HorizontalAlignment.Right;
+        bool isText = Location is { IsLibrary: true };
+        detail.HorizontalAlignment = isText ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        if (isText) { detail.Margin = new Thickness(16, 0, 0, 0); }
         Control glyph = Codicon.Create(item.Problem is null ? icon : "warning", item.Problem is null ? Palette.Icon : Palette.Seeking);
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
 
@@ -821,6 +927,9 @@ internal sealed class MediaPane : Border
         {
             case Key.Enter when e.KeyModifiers == KeyModifiers.None && Selected is [{ } item]:
                 OpenRow(item);
+                break;
+            case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Entry: not null }]:
+                StartSelected();
                 break;
             case Key.Back when e.KeyModifiers == KeyModifiers.None:
                 Up();

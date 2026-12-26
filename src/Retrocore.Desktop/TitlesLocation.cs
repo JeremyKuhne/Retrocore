@@ -1,0 +1,158 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Retrocore.Hosting;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  The titles of one library, or of every library together.
+/// </summary>
+/// <param name="root">The library's folder, or null for every library.</param>
+/// <param name="name">The library's name, or null likewise.</param>
+internal sealed class TitlesLocation(string? root = null, string? name = null) : MediaLocation
+{
+    /// <summary>
+    ///  What the titles of every library are called.
+    /// </summary>
+    internal const string All = "All Titles";
+
+    /// <summary>
+    ///  Gets the library's folder, or null for every library.
+    /// </summary>
+    internal string? Root => root;
+
+    /// <inheritdoc/>
+    internal override string Title => name ?? All;
+
+    /// <inheritdoc/>
+    internal override string Path => name is null ? All : $"Libraries › {name}";
+
+    /// <inheritdoc/>
+    internal override string Key => $"titles/{root}";
+
+    /// <inheritdoc/>
+    internal override string Icon => root is null ? "extensions" : "library";
+
+    /// <inheritdoc/>
+    internal override string TypeHeading => "Publisher";
+
+    /// <inheritdoc/>
+    internal override string SizeHeading => "Year";
+
+    /// <inheritdoc/>
+    internal override string DetailHeading => "Platforms";
+
+    /// <inheritdoc/>
+    internal override bool IsLibrary => true;
+
+    /// <inheritdoc/>
+    internal override string? SearchPath => root;
+
+    /// <summary>
+    ///  Opens a library: its titles, or its folder when it has none or its file cannot be read.
+    /// </summary>
+    /// <param name="root">The library's folder.</param>
+    /// <returns>The place.</returns>
+    /// <exception cref="IOException">The library is not in the list any more.</exception>
+    internal static MediaLocation Open(string root)
+    {
+        LibraryFile? file = null;
+        try
+        {
+            file = LibraryFile.Load(System.IO.Path.Join(root, MediaLibrary.FileName));
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            // Its images are still there to see, and All Titles says what is wrong with it.
+        }
+
+        if (file is not { Titles.Count: > 0 }) { return new LocalLocation(root); }
+        return new TitlesLocation(root, Libraries(root, []) is [{ } library] ? library.Name : file.Name ?? System.IO.Path.GetFileName(root));
+    }
+
+    /// <inheritdoc/>
+    internal override MediaListing List(CancellationToken cancellation)
+    {
+        List<string> problems = [];
+        List<MediaLibrary> libraries = Libraries(root, problems);
+        (List<TitleEntry> entries, List<(MediaLibrary, JsonObject)> images) = Read(libraries, problems, cancellation);
+        List<MediaItem> items = [.. entries.Select(Row)];
+        int loose = images.Count;
+        string titles = $"{items.Count:N0} {(items.Count == 1 ? "title" : "titles")}";
+        string summary = loose == 0 ? titles : $"{titles}, and {loose:N0} {(loose == 1 ? "image" : "images")} in no title";
+        PlaceHeader? header = root is not null && libraries is [{ } one]
+            ? new(one.Name, one.Archive ? "An archive. Machines save to copies of their own."
+                : LibraryFolders.IsReadOnly(one.Root) ? "A shared library that is read-only. Machines can't save to its images."
+                    : "A shared library. Machines save to its images.", one.Root)
+            : null;
+
+        return new([.. items.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)], summary, problems)
+        {
+            Header = header
+        };
+    }
+
+    /// <summary>
+    ///  Reads the titles of libraries, and their images in no title.
+    /// </summary>
+    /// <param name="libraries">The libraries.</param>
+    /// <param name="problems">Where to say what cannot be read.</param>
+    /// <param name="cancellation">Stops it.</param>
+    /// <returns>The titles, and the other images, each library's in turn.</returns>
+    internal static (List<TitleEntry> Titles, List<(MediaLibrary Library, JsonObject Image)> Loose) Read(
+        IEnumerable<MediaLibrary> libraries,
+        List<string> problems,
+        CancellationToken cancellation)
+    {
+        List<TitleEntry> titles = [];
+        List<(MediaLibrary, JsonObject)> loose = [];
+        foreach (MediaLibrary library in libraries)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            JsonObject found = new LibrarySearch().Find([library], RetrocorePlaces.Current.LocalData, problems);
+            titles.AddRange((found["titles"] as JsonArray ?? []).OfType<JsonObject>().Select(title => new TitleEntry(library, title, Release: null)));
+            loose.AddRange((found["images"] as JsonArray ?? []).OfType<JsonObject>().Select(image => (library, image)));
+        }
+
+        return (titles, loose);
+    }
+
+    /// <summary>
+    ///  Finds the libraries.
+    /// </summary>
+    /// <param name="root">The folder of the only one wanted, or null for all.</param>
+    /// <param name="problems">Where to say what of all of them cannot be read.</param>
+    /// <returns>The libraries.</returns>
+    /// <exception cref="IOException">The one wanted is not in the list any more.</exception>
+    internal static List<MediaLibrary> Libraries(string? root, List<string> problems)
+    {
+        // What is wrong with the others is not said of the one wanted.
+        List<MediaLibrary> libraries = MediaLibrary.Find(RetrocorePlaces.Current, root is null ? problems : []);
+        if (root is null) { return libraries; }
+        return libraries.Find(library => string.Equals(library.Root, root, LaunchMedia.PathComparison)) is { } wanted
+            ? [wanted]
+            : throw new IOException($"{root} is not in the list of libraries any more.");
+    }
+
+    private static MediaItem Row(TitleEntry entry)
+    {
+        bool hasNumber = int.TryParse(entry.Title["year"]?.ToString(), CultureInfo.InvariantCulture, out int year);
+        return new(
+            MediaItemKind.Title,
+            entry.Name,
+            LibraryTitles.Text(entry.Title, "publisher") ?? LibraryTitles.Text(entry.Title, "developer") ?? "",
+            hasNumber ? year : null)
+        {
+            Entry = entry,
+            Describe = entry.Describe,
+            Amount = entry.Title["year"]?.ToString() ?? "",
+            Detail = string.Join(", ", entry.Platforms),
+            Words = LibrarySearch.Words(entry.Title),
+            Open = entry.Open
+        };
+    }
+}

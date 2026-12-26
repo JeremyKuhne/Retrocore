@@ -22,6 +22,11 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
     internal LibraryStart? Start { get; init; }
 
     /// <summary>
+    ///  Gets the machines started from it before, the last used first.
+    /// </summary>
+    internal IReadOnlyList<StartedMachine> Machines { get; init; } = [];
+
+    /// <summary>
     ///  Gets the title's name.
     /// </summary>
     internal string Name => LibraryTitles.Text(Title, "name") ?? "";
@@ -47,11 +52,30 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
     /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
     /// <exception cref="IOException">A file is gone or cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">A file cannot be read.</exception>
-    internal LibraryStart Starting(string? start) => new LibraryEditor(Library).Starting(
-        Startable ?? throw new ArgumentException($"{Name} has several releases."),
-        start,
-        RetrocorePlaces.Current.LocalData,
-        file => file);
+    internal LibraryStart Starting(string? start)
+    {
+        string release = Startable ?? throw new ArgumentException($"{Name} has several releases.");
+        return new LibraryEditor(Library).Starting(release, start, RetrocorePlaces.Current.LocalData, file => file) with
+        {
+            Title = new(Library.Name, LibraryTitles.Text(Title, "id") ?? "", release, start)
+        };
+    }
+
+    /// <summary>
+    ///  Gets one of the title's releases.
+    /// </summary>
+    /// <param name="id">The release's id.</param>
+    /// <returns>It, or null when the title has none of that id.</returns>
+    internal TitleEntry? ReleaseOf(string id) => LibraryTitles.Releases(Title)
+        .FirstOrDefault(release => string.Equals(LibraryTitles.Text(release, "id"), id, StringComparison.OrdinalIgnoreCase)) is { } found
+            ? this with
+            {
+                Release = found,
+                Start = null,
+                Machines = [.. Machines.Where(machine => string.Equals(machine.Title.Release, id, StringComparison.OrdinalIgnoreCase))]
+            }
+
+            : null;
 
     /// <summary>
     ///  Gets the id of the release that is started, or null for a title with several, which opens to choose one.

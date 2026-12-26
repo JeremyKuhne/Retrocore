@@ -185,6 +185,7 @@ internal sealed partial class MediaWindow : Window
             };
 
             pane.StartAsked += (_, asked) => _ = StartEntry(asked.Entry, asked.Start);
+            pane.ContinueAsked += (_, asked) => ContinueAsked?.Invoke(this, asked);
             pane.FolderAsked += (_, folder) => OpenPath(folder);
             pane.Menu = RowMenu;
             DragDrop.SetAllowDrop(pane, value: true);
@@ -1766,6 +1767,22 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal event EventHandler<(LibraryStart Start, string Title)>? StartAsked;
 
+    /// <summary>
+    ///  Raised when a machine started from a title before is to be gone back to.
+    /// </summary>
+    internal event EventHandler<(TitleEntry Title, StartedMachine Machine)>? ContinueAsked;
+
+    /// <summary>
+    ///  Reads the titles again, as the machines started from them changed.
+    /// </summary>
+    internal void TitlesStarted()
+    {
+        foreach (MediaPane pane in (MediaPane[])[_left, _right])
+        {
+            _ = pane.TitlesChanged();
+        }
+    }
+
     private async Task StartEntry(TitleEntry entry, string? name)
     {
         try
@@ -2102,6 +2119,11 @@ internal sealed partial class MediaWindow : Window
             menu.Add([new(Icon: null, "Open", () => _active.Open(item), new(Key.Enter))]);
         }
 
+        if (selected is [{ Entry: { Machines: [{ } last, ..] } }])
+        {
+            menu.Add([new(Icon: null, $"Continue {last.Name}", () => _active.StartSelected(), new(Key.Enter, KeyModifiers.Control))]);
+        }
+
         // The row's problem is with its first start, and another can work.
         if (selected is [
         {
@@ -2112,8 +2134,10 @@ internal sealed partial class MediaWindow : Window
         } title] && (title.Problem is null || entry.Starts.Count != 0))
         {
             menu.Add(entry.Starts.Count == 0
-                ? [new(Icon: null, "Start", () => _active.StartSelected(), new(Key.Enter, KeyModifiers.Control))]
-                : [.. entry.Starts.Select(start => new TreeAction(Icon: null, $"Start: {start}", () => _active.StartSelected(start)))]);
+                ? [entry.Machines.Count == 0
+                    ? new(Icon: null, "Start", () => _active.StartSelected(), new(Key.Enter, KeyModifiers.Control))
+                    : new(Icon: null, "Start New", () => _active.StartSelected(anew: true))]
+                : [.. entry.Starts.Select(start => new TreeAction(Icon: null, $"Start: {start}", () => _active.StartSelected(start, anew: true)))]);
         }
 
         if (selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])

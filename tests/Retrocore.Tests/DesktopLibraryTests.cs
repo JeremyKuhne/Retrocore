@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Media.Commodore;
 
 namespace Retrocore.Tests;
@@ -227,6 +228,68 @@ public sealed class DesktopLibraryTests
         row.Should().NotBeNull();
         (row?.LocalPath, row?.Open, row?.Entry).Should().Be((null, null, null));
         row?.Problem.Should().NotBeNull();
+    }
+
+    /// <summary>
+    ///  A title knows the machines started from it, by the ids its machine file keeps, also once the machine is saved.
+    /// </summary>
+    [TestMethod]
+    public void ATitleLeadsBackToItsMachines()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "1.0" });
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "2.0" });
+        TitleEntry before = Title();
+        before.Machines.Should().BeEmpty();
+        string second = LibraryTitles.Text(LibraryTitles.Releases(before.Title).Last(), "id") ?? "";
+        LibraryStart start = before.ReleaseOf(second)?.Starting(start: null) ?? throw new AssertFailedException("There is no release.");
+        start.Files.Should().ContainSingle().Which.Should().EndWith("maze2.d64");
+        MachineLibrary machines = new(RetrocorePlaces.Current, keeps: _ => false, inUse: _ => false);
+        JsonObject made = machines.Create(new JsonObject
+        {
+            ["name"] = "Maze on Commodore 64", ["machine"] = "c64", ["recent"] = true, ["title"] = start.Title?.ToJson()
+        });
+
+        machines.Create(new JsonObject { ["name"] = "Another", ["machine"] = "c64", ["recent"] = true });
+
+        TitleEntry title = Title();
+        title.Machines.Select(machine => machine.Name).Should().Equal("Maze on Commodore 64");
+        title.ReleaseOf(second)?.Machines.Should().ContainSingle();
+        title.ReleaseOf(LibraryTitles.Text(LibraryTitles.Releases(title.Title).First(), "id") ?? "")?.Machines.Should().BeEmpty();
+        PlaceHeader? header = title.Open().List(CancellationToken.None).Header;
+        header?.Entry?.Machines.Should().Equal(title.Machines);
+
+        machines.Keep(new JsonObject { ["path"] = made["path"]?.GetValue<string>(), ["name"] = "Mine" });
+        Title().Machines.Select(machine => machine.Name).Should().Equal("Mine");
+
+        // The last used leads, whether it is saved or not, and a title that is none doesn't hide the others.
+        machines.Create(new JsonObject { ["name"] = "Alpha", ["machine"] = "c64", ["title"] = start.Title?.ToJson() });
+        JsonObject odd = machines.Create(new JsonObject { ["name"] = "Odd", ["machine"] = "c64" });
+        string oddPath = odd["path"]?.GetValue<string>() ?? "";
+        JsonObject text = JsonNode.Parse(File.ReadAllText(oddPath)) as JsonObject ?? [];
+        text["title"] = new JsonObject { ["id"] = new JsonObject(), ["later"] = 1 };
+        File.WriteAllText(oddPath, text.ToJsonString());
+        MachineFile.Read(oddPath).ToJson()["title"]?.ToJsonString().Should().Be("""{"id":{},"later":1}""");
+        foreach (string last in (string[])["Mine", "Alpha", "Mine"])
+        {
+            string path = Title().Machines.Single(machine => machine.Name == last).Path;
+            machines.Used(new JsonObject { ["path"] = path });
+            Title().Machines.Select(machine => machine.Name).First().Should().Be(last);
+            Thread.Sleep(20);
+        }
+
+        // Saving a machine is not using it.
+        JsonObject older = machines.Create(new JsonObject
+        {
+            ["name"] = "Older", ["machine"] = "c64", ["recent"] = true, ["title"] = start.Title?.ToJson()
+        });
+
+        Thread.Sleep(20);
+        machines.Used(new JsonObject { ["path"] = Title().Machines.Single(machine => machine.Name == "Alpha").Path });
+        machines.Keep(new JsonObject { ["path"] = older["path"]?.GetValue<string>(), ["name"] = "Older, Saved" });
+        Title().Machines.Select(machine => machine.Name).Should().Equal("Alpha", "Older, Saved", "Mine");
+
+        TitleEntry Title() => new TitlesLocation().List(CancellationToken.None).Items.Single().Entry
+            ?? throw new AssertFailedException("The row is no title.");
     }
 
     /// <summary>

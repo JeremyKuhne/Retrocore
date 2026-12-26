@@ -655,7 +655,7 @@ internal sealed class MainWindow : Window
             "Go to a machine, title or image",
             Task.Run(() => GoTo.Items(_session.ListMachines, drives, recent)),
             answer,
-            "Enter opens it    Ctrl+Enter starts what can be started");
+            "Enter opens it    Ctrl+Enter starts or continues it");
 
         if (picked?.Value is not { } choice) { return; }
         try
@@ -677,6 +677,9 @@ internal sealed class MainWindow : Window
             case { Kind: GoToKind.Machine }:
                 ComeForward();
                 await _machinePane.OpenMachine(choice.Target, start: answer.WithControl);
+                break;
+            case { Entry: { Machines: [{ } last, ..] } started } when answer.WithControl:
+                await ContinueTitle(started, last);
                 break;
             case { Entry: { Startable: not null } entry } when answer.WithControl:
                 LibraryStart start = await Task.Run(() => entry.Starting(start: null));
@@ -701,6 +704,17 @@ internal sealed class MainWindow : Window
                 break;
         }
     }
+
+    private async Task ContinueTitle(TitleEntry title, StartedMachine machine)
+    {
+        ComeForward();
+        await _machinePane.ContinueTitle(title, machine);
+    }
+
+    /// <summary>
+    ///  Has the media window read its titles again, as the machines started from them changed.
+    /// </summary>
+    internal void TitlesStarted() => _media?.TitlesStarted();
 
     private void ComeForward()
     {
@@ -737,6 +751,7 @@ internal sealed class MainWindow : Window
             _ = _machinePane.StartTitle(asked.Start, asked.Title);
         };
 
+        media.ContinueAsked += (_, asked) => _ = ContinueTitle(asked.Title, asked.Machine);
         media.GoToAsked += (_, _) => _ = GoToAsync(media);
         media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
         media.Show();

@@ -58,6 +58,31 @@ public sealed class PcSerialAdapterTests
     }
 
     /// <summary>
+    ///  Clocking the channel keeps the printer's timed IRQ 7 and the UART's IRQ 4 independent.
+    /// </summary>
+    [TestMethod]
+    public void ChannelSamplesBothInterruptsAfterClocking()
+    {
+        PcPrinterAdapter printer = new();
+        PcSerialAdapter serial = Ready();
+        PcCards channel = new(new Cga(new byte[PcRoms.CharacterSize]), printer, game: null, serial);
+        serial.WritePort(InterruptEnable, 0x02);
+        serial.WritePort(ModemControl, 0x08);
+        printer.WritePort(0x37A, 0x11);
+
+        const int Irq7 = 0x80;
+        const int AcknowledgeClocks = PcTiming.ClockHertz / 200_000;
+        for (int clock = 1; clock < AcknowledgeClocks; clock++)
+        {
+            (channel.Clock() & Irq7).Should().Be(Irq7);
+        }
+
+        channel.Clock().Should().Be(Irq4);
+        serial.WritePort(ModemControl, 0);
+        channel.Clock().Should().Be(0);
+    }
+
+    /// <summary>
     ///  IRQ 4 goes low after the access that ends an interrupt, even when the next one is due at once, as the 8259 takes
     ///  only a rising line.
     /// </summary>

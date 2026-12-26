@@ -88,13 +88,7 @@ public sealed partial class PcBus
         if (Typing.Pending != 0) { Typing.Clock(); }
         Speaker.Clock();
         Cassette.Clock(Timer.Output(2));
-        int requests = 0;
-        foreach (IPcCard card in _cards)
-        {
-            card.Clock();
-            requests |= card.InterruptRequests;
-        }
-
+        int requests = _channel.Clock();
         Interrupts.SetRequest(2, (requests & 0x04) != 0);
         Interrupts.SetRequest(4, (requests & 0x10) != 0);
         Interrupts.SetRequest(7, (requests & 0x80) != 0);
@@ -114,7 +108,7 @@ public sealed partial class PcBus
         UpdatePortB();
         IsNmiEnabled = false;
         Diskettes.Reset();
-        foreach (IPcCard card in _cards) { card.Reset(); }
+        foreach (IPcCard card in Cards) { card.Reset(); }
     }
 
     // The 8288 gives a cycle's command from T2 on, unless AEN BRD is on, and then once that has gone.

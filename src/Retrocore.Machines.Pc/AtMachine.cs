@@ -60,27 +60,20 @@ public sealed class AtMachine
                 break;
         }
 
-        List<IPcCard> cards = [display];
-        if (options.HasPrinterAdapter)
-        {
-            PcPrinterAdapter adapter = new();
-            Printer ??= adapter.Printer;
-            cards.Add(adapter);
-        }
+        PcPrinterAdapter? printer = options.HasPrinterAdapter ? new() : null;
+        Printer ??= printer?.Printer;
 
         if (options.HasGameAdapter)
         {
             Game = new();
-            cards.Add(Game);
         }
 
         if (options.HasSerialAdapter)
         {
             Serial = new(options.HasSerialMouse ? new PcSerialMouse() : null);
-            cards.Add(Serial);
         }
 
-        Bus = new(roms, options, [.. cards]);
+        Bus = new(roms, options, new(display, printer, Game, Serial));
 
         Processor = new(Bus);
     }

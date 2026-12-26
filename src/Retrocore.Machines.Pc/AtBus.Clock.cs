@@ -113,7 +113,7 @@ public sealed partial class AtBus
         IsNmiEnabled = false;
         Diskettes.Reset();
         FixedDisks.Reset();
-        foreach (IPcCard card in _cards) { card.Reset(); }
+        foreach (IPcCard card in Cards) { card.Reset(); }
     }
 
     // Begins a bus cycle, whose value has moved already. The response gives the processor the first wait state, and
@@ -237,12 +237,7 @@ public sealed partial class AtBus
 
     private void ClockChannel()
     {
-        int requests = 0;
-        foreach (IPcCard card in _cards)
-        {
-            card.Clock();
-            requests |= card.InterruptRequests;
-        }
+        int requests = _channel.Clock();
 
         // The channel's IRQ 2 is interrupt 9 here.
         SecondInterrupts.SetRequest(1, (requests & 0x04) != 0);

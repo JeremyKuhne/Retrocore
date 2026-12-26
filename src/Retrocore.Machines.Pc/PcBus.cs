@@ -33,7 +33,8 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
     private readonly byte[] _ram;
     private readonly byte[] _rom = new byte[0x100000 - RomStart];
     private readonly bool _hasBasic;
-    private readonly IPcCard[] _cards;
+    private readonly PcCards _channel;
+    private IPcCard[] Cards => _channel.Slots;
     private readonly PcSwitches _switches;
     private readonly byte[] _pages = new byte[4];
 
@@ -44,7 +45,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
     /// <param name="options">What the machine has.</param>
     /// <param name="cards">The cards in its slots.</param>
     /// <exception cref="ArgumentOutOfRangeException">The machine can't have what the options say.</exception>
-    internal PcBus(PcRoms roms, PcOptions options, params ReadOnlySpan<IPcCard> cards)
+    internal PcBus(PcRoms roms, PcOptions options, PcCards cards)
     {
         _switches = PcSwitches.For(options);
         _ram = new byte[options.RamKilobytes * 1024];
@@ -52,7 +53,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         roms.Basic.Span.CopyTo(_rom);
         roms.Bios.Span.CopyTo(_rom.AsSpan((int)(BiosStart - RomStart)));
         _hasBasic = !roms.Basic.IsEmpty;
-        _cards = cards.ToArray();
+        _channel = cards;
         Diskettes = new(options.DriveCount);
         Typing = new(PcTiming.ClockHertz, () => Keyboard.Pending, Keyboard.SetKey, Peek);
         Parallel.PortBInput = 0xFF;
@@ -180,7 +181,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
     private IPcCard? PortCardAt(int port)
     {
         if (port < 0x200) { return null; }
-        foreach (IPcCard card in _cards)
+        foreach (IPcCard card in Cards)
         {
             if (card.HasPort(port) && card.SelectPort(port)) { return card; }
         }
@@ -190,7 +191,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
 
     private IPcCard? CardAt(uint address)
     {
-        foreach (IPcCard card in _cards)
+        foreach (IPcCard card in Cards)
         {
             if (card.AreaAt(address) != PcMemoryArea.Empty) { return card; }
         }
@@ -222,7 +223,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         if (port >= 0x200)
         {
             if ((port & 0x3F8) == 0x3F0) { return Diskettes.ReadPort(port); }
-            foreach (IPcCard card in _cards)
+            foreach (IPcCard card in Cards)
             {
                 if (card.HasPort(port)) { return card.ReadPort(port); }
             }
@@ -257,7 +258,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
                 return;
             }
 
-            foreach (IPcCard card in _cards)
+            foreach (IPcCard card in Cards)
             {
                 if (card.HasPort(port)) { card.WritePort(port, value); }
             }

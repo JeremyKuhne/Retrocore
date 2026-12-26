@@ -73,7 +73,8 @@ SLOW_COUNT = 7
 ;; <Stepper::Trailer>: nops and a jump to <Stepper::FellThrough>, which saves the registers again and goes to the next
 ;; instruction. A branch is copied with a displacement of <TAKEN_DISPLACEMENT>, so that when it is taken it lands on the
 ;; trailer's jump to <Stepper::TakenBranch>, which applies the real one. Those that would leave the copy are simulated.
-;; In: ProgramCounter/ProgramCounterHigh = the instruction, or X = 1 with it in <Address1>/<Address1High>
+;; In: ProgramCounter/ProgramCounterHigh = the instruction, or X = 1 with it in <Address1>/<Address1High>, which
+;;     Open Apple's wait forgets
 ;; Out: ProgramCounter/ProgramCounterHigh = the next instruction to run
 ;; Also: STEP (A2RM78, A2RM79)
 .proc StepInstruction
@@ -111,7 +112,7 @@ SLOW_COUNT = 7
     dex
     bne FillTrailer
 
-    ; The instructions that are simulated, by opcode; X = 0 here. All but jmp start with the carry set.
+    ; The instructions that are simulated, by opcode; X = 0 here. All start with the carry set.
     lda (ProgramCounter,x)
     beq Stepper::Stop
     ldy OperandLength

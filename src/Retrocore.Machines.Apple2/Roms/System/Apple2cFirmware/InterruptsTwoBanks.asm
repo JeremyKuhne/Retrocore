@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The later IIc ROMs' interrupt handler, $C800-$C8CB: it saves the memory state as the first ROM's does, and the ROM
+;; The later IIc ROMs' interrupt handler, $C800-$C91C: it saves the memory state as the first ROM's does, and the ROM
 ;; bank too, and has the second bank do the work of the mouse, the serial ports and the keyboard. Then the keys, out of
 ;; their buffer or from the keyboard, and the paddles.
 
@@ -280,8 +280,8 @@ FIRST_ROM_PAGE = $C1
 
 ;; Tells whether there is a key, in the buffer when keys are buffered, or at the keyboard.
 ;;
-;; The third ROM ($03) moved the buffers' positions, but here takes the one for reading from where it was, which belongs
-;; to the mouse there: with keys buffered it tells wrongly whether there is one. The fourth corrects it.
+;; The third ROM ($03) moved the buffers' positions, but here takes the one for reading from where it was, which only
+;; the buffer's reset sets now: with keys buffered it tells wrongly whether there is one. The fourth corrects it.
 ;; Out: negative = set for a key, carry = set for one in the buffer
 ;; Keeps: A, X, Y
 ;; Also: XBITKBD (IICREF84)

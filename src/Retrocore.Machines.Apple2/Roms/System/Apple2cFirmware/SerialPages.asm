@@ -391,10 +391,10 @@ NEAR_COLUMNS = 8
     bra PascalRead::NoError
 .endproc
 
-;; Pascal's entry that waits for a character.
+;; Pascal's entry that waits for a character. The IIc Plus's keeps Y, the ones before only when a character is there at
+;; once.
 ;; In: X = the port
 ;; Out: A = the character, X = 0
-;; Keeps: Y
 ;; Entry:
 ;;   NoError = pulls A and Y, and returns X = 0
 ;; Also: P1READ (IICREF84), PLREAD (IICREF84)

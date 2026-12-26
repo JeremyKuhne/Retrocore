@@ -737,7 +737,8 @@ public class SdkDocumentationTests
                 [.. DocumentationRules.AnalysisRules, .. DocumentationRules.AssemblerRules])
             .Where(problem => problem.Path == path || problem.Path.StartsWith(folder, StringComparison.Ordinal))
             // Its copy jumps into the second bank, but the analysis follows the jump to this bank's code at that address.
-            .Where(problem => !problem.Text.Contains("Port3::AuxMove's Keeps:", StringComparison.Ordinal))
+            .Where(problem => !(Path.GetFileName(problem.Path) == "VideoEntry.asm"
+                && problem.Text.Contains("changes A on a path to a return, but Port3::AuxMove's Keeps:", StringComparison.Ordinal)))
             .Select(problem => $"{Path.GetFileName(problem.Path)}:{problem.Line + 1}: {problem.Text}")];
 
         problems.Should().BeEmpty($"the lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");

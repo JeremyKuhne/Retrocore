@@ -3,9 +3,9 @@
 ;;
 ;; Each is a write to <RomBankToggle> and a jump. The write swaps the banks, so the jump that runs is the one at the
 ;; same address in the other bank. $C780-$C7F0 has the same bytes in both banks but for two jumps,
-;; <SmartPort::CallInSecondBank>'s and <ReadMouseLineInSecondBank>'s, so what is called here runs in the second bank,
-;; and each jump here is there for a call from the second bank as well. What was called goes back through
-;; <ReturnToOtherBank>.
+;; <SmartPort::CallInSecondBank>'s and <ReadMouseLineInSecondBank>'s, so what is called here runs in the second bank.
+;; The jumps for calls from the second bank to this one are here too: <ResetFromSecondBank>, <InterruptFromSecondBank>,
+;; <SetBothHooks>, <ResetBothHooks> and <JumpToTransferAddress>. What was called goes back through <ReturnToOtherBank>.
 
 ;; Ends an interrupt that came while the second bank was in.
 ;;
@@ -136,9 +136,10 @@
 .endproc
 .else
 
-;; Performs a call to the AppleTalk network, in the second bank: with the carry set it starts the machine from there.
+;; In the second ROM ($00), performs a call to the AppleTalk network, in the second bank: with the carry set it starts
+;; the machine from there. In the third and the fourth it is left over: the memory card's code is at that address.
 ;;
-;; At $C7C7. Nothing in the ROM calls it: `AppleTalk::StartOrCall` of the second ROM ($00) calls <Serial::ReadStatus>.
+;; At $C7C7. Nothing in the ROMs calls it: the second's `AppleTalk::StartOrCall` calls <Serial::ReadStatus>.
 .proc CallAppleTalk
     .assert * = $C7C7, "CallAppleTalk must stay at $C7C7."
     sta RomBankToggle

@@ -2,7 +2,8 @@
 ; The rest of the mouse's page in port 7 of the IIc's ROMs from the third on, $C71A-$C762: the calls that programs
 ; make, each a way into the second ROM bank (BankCalls.asm tells how those work), and the memory card's.
 ;
-; The bytes are the same in both banks, so the second bank's own calls to <CopyInterruptVectorFromSecondBank> run here.
+; From $C71C to $C762 the bytes are the same in both banks, so the second bank's own calls to
+; <CopyInterruptVectorFromSecondBank> run here.
 .scope Mouse continued
 
 ;; POSMOUSE, which has nothing to do.
@@ -89,7 +90,7 @@
 ;; Reads the first block of the memory card's program to <MemoryCard::BootBlock>, in the second bank, or makes DOS 3.3
 ;; use the card.
 ;;
-;; `PR#4` while DOS is in memory gets the second, and then does not come back. Otherwise the byte after
+;; `IN#4` while DOS is in memory gets the second, and then does not come back. Otherwise the byte after
 ;; <MemoryCard::BootBlock> is 0 when there is no program.
 ;; In: A = <InputHookHigh>, which is <MemoryCard::PORT_PAGE> after `IN#4`
 .proc ReadBootBlock
@@ -120,8 +121,8 @@
 ;; Turns the 5.25-inch drive's motor on for <DiskBoot::Boot>, if there is a drive.
 ;;
 ;; It calls the drives' firmware with <SmartPort::FindDriveCommand>. For the error that there is no device it returns
-;; with the motor off, and the start then fails for want of nibbles. It makes the table of nibbles too, which the other
-;; ROMs do later.
+;; with the motor off, and the start then fails for want of nibbles. Otherwise it makes the table of nibbles too,
+;; which the other ROMs do later.
 .proc StartDrive
     ldx #SmartPort::FIND_DRIVE_SIZE - 1
 

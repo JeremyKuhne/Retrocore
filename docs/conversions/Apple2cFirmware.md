@@ -52,7 +52,7 @@ In the later ROMs:
   the stack is only right when the first look finds one. The IIc Plus's ROM corrects it.
 - In ROM 3, `TestKeyboard` takes the keyboard buffer's position for reading from where ROM 0 had it, though the buffers'
   positions had moved. ROM 4 corrects it.
-- In ROM 0, starting from AppleTalk (`IN#7`) calls the serial ports' status routine instead of AppleTalk's, one entry
+- In ROM 0, starting from AppleTalk (`IN#7`) calls the serial ports' status routine instead of AppleTalk's, two entries
   off in the table of bank calls, so it always shows `AppleTalk Offline`.
 - Stepping through a `jmp` through an address that X is added to adds X to the program counter instead of to the operand,
   so the program goes on at the wrong place unless X is 0.

@@ -32,7 +32,8 @@ JumpMainAux = $C397
 CallAccelerator = $FD00
 .else
 
-;; The calls to the AppleTalk network.
+;; The calls to the AppleTalk network, in the second ROM ($00). The third and the fourth have the memory card's code
+;; there.
 CallAppleTalk = $C580
 .endif
 
@@ -81,11 +82,11 @@ TypeNames = $D4C5
 .if ROM_VERSION != 0
 .if ROM_VERSION = 5
 
-;; How far the mouse's calls are past where the ROMs before the IIc Plus's have them.
+;; How far the IIc Plus's ROM moves the mouse's calls.
 MOVED_UP = $0D
 .else
 
-;; How far the mouse's calls are past where the ROMs before the IIc Plus's have them: not.
+;; How far the IIc Plus's ROM moves the mouse's calls: this ROM doesn't.
 MOVED_UP = 0
 .endif
 

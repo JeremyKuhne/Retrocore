@@ -185,7 +185,7 @@ SWITCHES_OFF = %01010101
     rts
     .if ROM_VERSION != $FF
 
-    ;; With <Mouse::MODE_PROGRAM_HANDLES> the program has set the button's bits, and perhaps the movement's.
+    ;; With <Mouse::MODE_PROGRAM_HANDLES> the program has set the button's bits.
     ProgramHandles:
     ora MouseStatus
     and #BUTTON_DOWN | BUTTON_WAS_DOWN | MOVED

@@ -66,7 +66,7 @@ public sealed class RomBuildLinkTests
     public void Apple2cFirmwareLinksOnlyWhatItsBuildAssembles(byte romVersion)
     {
         AssemblyResult result = SdkModules.AssembleApple2cFirmware(SdkModules.Apple2cFirmwarePath(s_inputs), romVersion);
-        BuildLinkTests.AssertLinksAssembled(result, "Apple2cFirmware", sdkBuild: romVersion == 0xFF);
+        BuildLinkTests.AssertLinksAssembled(result, "Apple2cFirmware", sdkBuild: true);
     }
 
     /// <summary>

@@ -5,8 +5,9 @@
 ;; It differs from the Disk II's ROM in that it knows its slot, gives up after a while, and can start from the second
 ;; drive. Programs use its sector reader at $C65C, which <DiskBoot::ReadSectorAgain> keeps.
 ;;
-;; The later ROMs have only port 6's page, without the start from the external drive, and when they give up at power-up
-;; they go on to port 5. The IIc Plus comes here after port 5, and first asks port 5's firmware if there is a drive.
+;; The later ROMs have only port 6's page, without the start from the external drive, and when those before the
+;; IIc Plus's give up at power-up they go on to port 5. The IIc Plus comes here after port 5, and first asks port 5's
+;; firmware if there is a drive.
 
 .scope DiskBoot continued
 
@@ -61,7 +62,7 @@
     bpl Seek
 
     ; Delay left A = 0: sector 0 of track 0, into the page that MakeReadTranslate sets. On the IIc Plus StartDrive has
-    ; made the table already.
+    ; made the table already, if there is a drive.
     sta BufferPointer
     sta Sector
     sta Track
@@ -79,7 +80,7 @@
 ;; sector's second byte.
 ;;
 ;; The carry, on the stack, is clear while it looks for the sector's address field and set when the data field is next.
-;; It gives up when <DiskBoot::Retries> comes to 0, and shows for good that there is no disk to read: after about 65,000
+;; It gives up when <DiskBoot::Retries> comes to 0 (<DiskBoot::ReadSector::GiveUp>): after about 65,000
 ;; nibbles without a field, or sooner with fields that it passes over.
 ;; In: Y = nibbles to go before <DiskBoot::Retries> counts down
 ;; Also: EXTENT1 (IICREF84)
@@ -104,7 +105,8 @@
     dec Retries
     bne NextField
 
-    ;; Gives up: stops the motor and shows the message.
+    ;; Gives up: stops the motor, and shows that there is no disk to read, for good on the first ROM. The IIc Plus goes
+    ;; on in `BASIC`, and the ROMs between try port 5 at power-up.
     ;; Also: FUGIT (IICREF84)
     GiveUp:
     lda MotorOff,x

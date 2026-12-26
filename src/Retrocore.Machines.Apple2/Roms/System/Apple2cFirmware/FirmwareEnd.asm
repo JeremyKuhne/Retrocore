@@ -103,8 +103,8 @@ QUOTE_CODE = (($27 | $80) ^ '0') + $89
 .endproc
 .endif
 
-    ; Unused, up to the last byte, which makes the ROM's checksum right. In an interface card's expansion ROM any access
-    ; to $CFFF turns the ROM off, so nothing can use what is there.
+    ; Unused, up to the last byte, which makes the first banks of the third and the fourth ROM add up to the same sum.
+    ; In an interface card's expansion ROM any access to $CFFF turns the ROM off, so nothing can use what is there.
     .res $CFFF - *
 .if ROM_VERSION = 0
     .byte $44

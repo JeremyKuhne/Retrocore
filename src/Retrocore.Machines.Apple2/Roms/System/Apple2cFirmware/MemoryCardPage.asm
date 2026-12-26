@@ -32,7 +32,7 @@ BootBlock = $0800
 ;; The port times 16, which the boot block takes in X.
 PORT_TIMES_16 = $40
 
-;; The line of the message, the last but one.
+;; The line of the message, the last.
 MESSAGE_LINE = 23
 
 ;; The low byte of the switch that brings back what the language card had before the call.
@@ -83,8 +83,8 @@ DOS_SLOT = 1
 ;; The offset of the error in DOS's parameters.
 DOS_ERROR = $0D
 
-;; DOS's error of a disk that can't be read or written.
-DOS_DRIVE_ERROR = $80
+;; DOS's error of a sector that can't be read.
+DOS_READ_ERROR = $80
 
 ;; Port 4's entry, which `PR#4` and a power-up run.
 ;;
@@ -112,7 +112,7 @@ DOS_DRIVE_ERROR = $80
 ;; Starts the program on the card, if it has one. If not, a power-up goes on with a disk's start
 ;; (<MemoryCard::NEXT_PAGE>), and otherwise it shows <Port1::MemoryCardMessage> and goes to `BASIC`.
 ;;
-;; `PR#4` while DOS 3.3 is in memory does not come back from <MemoryCard::ReadBootBlock>, which makes DOS use the card
+;; `IN#4` while DOS 3.3 is in memory does not come back from <MemoryCard::ReadBootBlock>, which makes DOS use the card
 ;; (<MemoryCard::DosEntry>).
 .proc Start
     sei
@@ -357,7 +357,7 @@ DOS_DRIVE_ERROR = $80
     ldy #DOS_SECTOR
     jsr Perform
     beq StoreError
-    lda #DOS_DRIVE_ERROR
+    lda #DOS_READ_ERROR
 
     ;; Stores the error, or 0.
     StoreError:

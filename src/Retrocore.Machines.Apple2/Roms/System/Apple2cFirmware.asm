@@ -37,7 +37,7 @@
 ;;   MemoryCardPage.asm there, and MouseEntries.asm with MouseCalls.asm in port 7, $C700-$C77F.
 ;; - Apple2cFirmware/SmartPortPage.asm, $C500-$C5FF: port 5, SmartPort.
 ;; - Apple2cFirmware/AppleTalkPage.asm, $C700-$C77F in ROM 0: port 7, the start from an AppleTalk network.
-;; - Apple2cFirmware/BankCalls.asm, $C780-$C7FF: the ways into the second bank and back, the same in both.
+;; - Apple2cFirmware/BankCalls.asm, $C780-$C7FF: the ways into the second bank and back.
 ;; - Apple2cFirmware/InterruptsTwoBanks.asm, $C800-$C91C: <HandleInterrupt>, and reading the keyboard.
 ;; - `Apple2cFirmware/MiniAssembler.asm`, $C91D-$CA42, and Stepper.asm, $CA43-$CB2F: the Monitor's `!`
 ;;   command, and its step and trace.

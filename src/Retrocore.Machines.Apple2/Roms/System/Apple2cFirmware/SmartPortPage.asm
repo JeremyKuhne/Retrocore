@@ -154,8 +154,9 @@ ReturnedX = $04F8
     jmp DiskBoot::Boot
 .endproc
 
-;; Has the second bank show that there is no disk to start from: "returns" to its $FC00 (`ShowNoDisk`), which clears the
-;; screen, puts the text at <SmartPort::NoDiskText> and returns to <SmartPort::ShowText>.
+;; Has the second bank show that there is no disk to start from: "returns" to its $FC00 (`ShowNoDisk`), which puts
+;; the text at <SmartPort::NoDiskText> and the cursor on the last line, resets the hooks and returns to
+;; <SmartPort::ShowText>.
 .proc GiveUp
     lda #>(ShowNoDisk - 1)
     pha
@@ -240,7 +241,8 @@ FIND_DRIVE_SIZE = * - FindDriveCommand
     ;; Called here, it runs the second bank's `SmartPort::Perform`, with A = $80 for ProDOS's call and 0 for
     ;; SmartPort's.
     ;;
-    ;; The jsr here is what the second bank calls: its code at $0320, which tries a disk's first block again.
+    ;; The jsr here is what the second bank calls: its code at $0320, to read the block from the port's
+    ;; other drive, whose unit it has set.
     Second:
     sta RomBankToggle
     jsr RetryBlockCode

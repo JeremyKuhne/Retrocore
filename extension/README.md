@@ -1800,7 +1800,7 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
 - `diskUnits`, `disks` and `diskModel`: 1541s (the default) or 1581s on the serial bus as devices 8 to 11, and `.d64` or
   `.g64` images for the 1541s, as on the VIC-20 (the 64 takes no 1540), running MAME's
   `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
-  of its DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, a 1581 takes `.imd`, `.dmk` and `.hfe` too, and it needs MAME's `c1581` set there;
+  of its DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, a 1581 takes `.imd`, `.dmk` and `.hfe` too, and it needs MAME's `c1581` set in one of those folders;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,

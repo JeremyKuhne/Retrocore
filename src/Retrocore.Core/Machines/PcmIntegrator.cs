@@ -89,6 +89,13 @@ public sealed class PcmIntegrator
     public bool Listening => _sink is not null;
 
     /// <summary>
+    ///  Gets the input ticks until a full block is sent, or <see cref="long.MaxValue"/> when there is no sink.
+    /// </summary>
+    public long TicksUntilFlush => _sink is null
+        ? long.MaxValue
+        : ((((BufferLength - _count) / 2) * (long)_period) - _phase + _step - 1) / _step;
+
+    /// <summary>
     ///  Gets or sets the caller-owned synchronous sink, or null for none. Changing it discards PCM not yet flushed and
     ///  the filter's history, but keeps the clock's phase; flush first to keep the samples.
     /// </summary>

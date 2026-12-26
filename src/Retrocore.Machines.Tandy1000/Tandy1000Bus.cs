@@ -379,7 +379,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 MemoryControl = value;
                 break;
             case 0xC0 >> 3:
-                Sound.Chip.Write(value);
+                Sound.Write(value);
                 break;
             case 0x200 >> 3:
                 Joysticks.Write();
@@ -508,19 +508,19 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         if (_timerDots >= DotsPerTimerClock)
         {
             _timerDots -= DotsPerTimerClock;
-            Timer.Clock(0);
-            Timer.Clock(1);
-            Timer.Clock(2);
-            RequestRefresh();
-            TimerSounds();
-            Interrupts.SetRequest(TimerLine, Timer.Output(0));
+            if (Timer.Clock())
+            {
+                RequestRefresh();
+                TimerSounds();
+                Interrupts.SetRequest(TimerLine, Timer.Output(0));
+            }
         }
 
         Video.Advance(dots);
         Sound.Advance(dots);
         Joysticks.Advance(dots);
-        Typing.Advance(dots);
-        Keyboard.Advance(dots);
+        if (Typing.IsActive) { Typing.Advance(dots); }
+        if (Keyboard.IsActive) { Keyboard.Advance(dots); }
         Floppy.Controller.Advance(dots);
         AdvancePrinter(dots);
         AdvanceDma(dots);

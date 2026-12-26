@@ -71,7 +71,7 @@ public sealed partial class Tandy1000Machine
         I8086Signals signals = Bus.Interrupts.Interrupt ? I8086Signals.InterruptRequest : I8086Signals.None;
         Dma8237? dma = Bus.Dma;
         if (dma is { HoldRequest: true }) { signals |= I8086Signals.Hold; }
-        Processor.Signals = signals;
+        if (Processor.Signals != signals) { Processor.Signals = signals; }
         Processor.StepCycle();
         dma?.HoldAcknowledge = Processor.IsHoldAcknowledged;
         Bus.Tick();

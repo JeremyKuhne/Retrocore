@@ -86,7 +86,7 @@ public sealed class Pic8259
     /// <summary>
     ///  Gets the level of the INT output.
     /// </summary>
-    public bool Interrupt => _ready && (_pulse != 0 || ((Requests & ~_mask) != 0 && Highest(Requests) >= 0));
+    public bool Interrupt { get; private set; }
 
     /// <summary>
     ///  Gets the interrupt request register, a bit for each line.
@@ -396,6 +396,10 @@ public sealed class Pic8259
             _pulse = 0;
             Finish();
         }
+        else
+        {
+            UpdateInterrupt();
+        }
 
         return value;
     }
@@ -416,5 +420,12 @@ public sealed class Pic8259
         Changed();
     }
 
-    private void Changed() => _master?.SetRequest(_masterLine, Interrupt);
+    private void Changed()
+    {
+        UpdateInterrupt();
+        _master?.SetRequest(_masterLine, Interrupt);
+    }
+
+    private void UpdateInterrupt() =>
+        Interrupt = _ready && (_pulse != 0 || ((Requests & ~_mask) != 0 && Highest(Requests) >= 0));
 }

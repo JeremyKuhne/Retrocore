@@ -131,7 +131,12 @@ internal static class LibraryFolders
     internal static bool IsReadOnly(string folder) =>
         MediaLibraries.WritesIntoReadOnly(Path.Join(folder, MediaLibrary.FileName));
 
-    private static void RefuseReadOnly(string folder)
+    /// <summary>
+    ///  Refuses to write into a library that is read-only or in one that is.
+    /// </summary>
+    /// <param name="folder">The library's folder.</param>
+    /// <exception cref="InvalidOperationException">It is.</exception>
+    internal static void RefuseReadOnly(string folder)
     {
         if (IsReadOnly(folder))
         {

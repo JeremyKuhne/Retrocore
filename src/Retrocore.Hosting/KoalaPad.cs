@@ -131,7 +131,7 @@ internal sealed class KoalaPad(
     /// <summary>
     ///  What the pad is, for the Machine view.
     /// </summary>
-    internal const string Description = "The launch's controllerType option: joystick or koalaPad. The pointer over the "
+    internal const string Description = "The launch's controllerType option is koalaPad. The pointer over the "
         + "display's picture is the pad's stylus, and off the picture it is lifted; the left and right mouse buttons are "
         + "the pad's.";
 

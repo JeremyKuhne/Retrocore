@@ -25,7 +25,7 @@ public sealed class Mouse1351Tests
     private const double NtscHertz = 1_022_727;
 
     /// <summary>
-    ///  The place modulo 64 is in bits 6 to 1, and it passes from 63 to 0 as the register does from <c>$7F</c> to
+    ///  The place modulo 64 is in bits 6 to 1, and it passes from 63 to 0 as the register does from <c>$7E</c> to
     ///  <c>$80</c>.
     /// </summary>
     [TestMethod]

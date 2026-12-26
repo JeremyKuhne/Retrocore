@@ -22,6 +22,7 @@ namespace Retrocore.Hosting;
 internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<PcDebugTarget.Core>>, ISegmentedProgramLoader
 {
     private const int BasicAddress = 0xF_6000;
+    private const int BiosAddress = 0xF_E000;
 
     private static readonly DebugRegisters s_registers = new(I8086Isa.Description);
 
@@ -123,7 +124,7 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
         .. _hasBasic
             ? (ReadOnlySpan<DebugRegion>)[new("Cassette BASIC", BasicAddress, PcRoms.BasicSize, "rom")]
             : [],
-        new("BIOS", 0xF_E000, PcRoms.BiosSize, "rom")
+        new("BIOS", BiosAddress, PcRoms.BiosSize, "rom")
     ];
 
     /// <inheritdoc/>
@@ -156,6 +157,19 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
         Stepper.Forget();
     }
 
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
+    /// <remarks>
+    ///  <para>
+    ///   The BIOS's source, whichever of its three versions the machine runs.
+    ///  </para>
+    /// </remarks>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        byte[] bios = new byte[PcRoms.BiosSize];
+        for (int index = 0; index < bios.Length; index++) { bios[index] = Peek((uint)(BiosAddress + index)); }
+        PcSdkModules.Add(debug, directory, bios);
+    }
+
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
@@ -164,7 +178,8 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
             "rom",
             "ROM",
             _hasBasic ? "BIOS 10/27/82 and Cassette BASIC" : "BIOS 10/27/82",
-            "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder."),
+            "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
+                + "build of the same BIOS, without Cassette BASIC."),
         new(
             "memory",
             "Memory",

@@ -539,6 +539,33 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
+    ///  The IBM PC's sources, its BIOS and its adapters' characters, pass the lint as the editor runs it, and the BIOS does
+    ///  as each of its versions.
+    /// </summary>
+    [TestMethod]
+    public void PcDocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Pc");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["PcBios.asm", "CharacterRom.asm"]);
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+
+        // The editor takes the version that the source has as its usual one, so the others get theirs in its place.
+        const string Usual = "VERSION = 3\n";
+        string bios = Path.Join(folder, "Bios", "PcBios.asm");
+        string text = File.ReadAllText(bios).ReplaceLineEndings("\n");
+        text.Should().Contain(Usual);
+        foreach (int version in new[] { 1, 2 })
+        {
+            string other = text.Replace(Usual, $"VERSION = {version}\n", StringComparison.Ordinal);
+            SourceAnalysis analysis = SourceAnalysis.Assemble(bios, path => path == bios ? other : null);
+            problems.AddRange(Problems(analysis, [analysis], $"BIOS {version}").Order());
+        }
+
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
     ///  The TI-99/4A's sources pass the lint as the editor runs it, the console's do as the TI-99/4's and the 99/4QI's,
     ///  and CorComp's disk controller's does as its version of 1986.
     /// </summary>

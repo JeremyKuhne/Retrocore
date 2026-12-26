@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Lisa;
@@ -500,7 +501,7 @@ public class AppleFluxTests
         File.WriteAllBytes(large, A2r(Recorded(sides: 2, isMacintosh: false)));
         string small = Path.Join(s_root, "small.a2r");
         File.WriteAllBytes(small, A2r(Disk(Image(16))));
-        (string Path, Type Type)[] images = [(large, typeof(Apple2gsDisk35Drive)), (small, typeof(Apple2gsFloppyDrive))];
+        (string Path, Type Type)[] images = [(large, typeof(DiskPort35Drive)), (small, typeof(DiskPort525Drive))];
         foreach ((string path, Type type) in images)
         {
             JsonObject args = new() { ["diskImage"] = path, ["controllers"] = false };

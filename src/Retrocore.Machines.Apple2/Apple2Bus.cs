@@ -18,6 +18,10 @@ namespace Retrocore.Machines.Apple2;
 ///   built-in $C100-$CFFF firmware with its slot 3 80-column firmware, and double hi-res. On the II Plus those
 ///   addresses are the keyboard's, the language card is a card in slot 0, and slot 3 takes a card like the others.
 ///  </para>
+///  <para>
+///   The IIc has the IIe's switches but for the two that choose slots' ROMs, as its own always answers at
+///   $C100-$CFFF, and <see cref="Ports"/> in place of the slots.
+///  </para>
 /// </remarks>
 public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 {
@@ -103,9 +107,23 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
-        _iie = model.IsIIe();
+        _iie = model.HasIIeFeatures();
         LanguageCardInstalled = _iie;
         _roms = roms;
+        if (model.IsIIc())
+        {
+            if (disk is not null || blockController)
+            {
+                throw new ArgumentException("The Apple IIc has no slot for the Retrocore Block Controller.", nameof(blockController));
+            }
+
+            Ports = new(hasCrystal: roms.HasSecondBank);
+        }
+        else if (roms.HasSecondBank)
+        {
+            throw new ArgumentException("Only the Apple IIc has a 32 KiB system ROM.", nameof(roms));
+        }
+
         Video = new(this, roms);
         Mouse = new(this);
         Disk35 = new(this);
@@ -141,6 +159,28 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     public DiskIIController DiskII { get; } = new();
 
     /// <summary>
+    ///  Gets what an Apple IIc has built in in place of slots, or null on the other models.
+    /// </summary>
+    public Apple2cPorts? Ports { get; }
+
+    /// <summary>
+    ///  Puts an ImageWriter or a serial line on one of an Apple IIc's serial ports, in place of what is there.
+    /// </summary>
+    /// <param name="port">The port, 1 or 2.</param>
+    /// <param name="imageWriter">Whether it is an ImageWriter.</param>
+    /// <exception cref="InvalidOperationException">The machine is not a IIc, or it has no such port.</exception>
+    public void ConnectSerial(int port, bool imageWriter)
+    {
+        if (Ports is null || port is < 1 or > 2)
+        {
+            throw new InvalidOperationException($"There is no serial port {port}.");
+        }
+
+        Ports.SerialPorts[port - 1].Connect(imageWriter);
+        CardChanges++;
+    }
+
+    /// <summary>
     ///  Gets the Retrocore Block Controller in slot 7, or null when the bus was made without it.
     /// </summary>
     public RetrocoreBlockController? BlockController { get; }
@@ -165,11 +205,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 
     /// <summary>
     ///  Gets whether a slot is free for a card. Slot 3 is free on the II Plus; on the IIe its space is the 80-column
-    ///  firmware's.
+    ///  firmware's. The IIc has no slots.
     /// </summary>
     /// <param name="slot">The slot, 1 to 7.</param>
     /// <returns>Whether a card can go in.</returns>
-    public bool IsSlotFree(int slot) => slot is >= 1 and <= 7 && (slot != 3 || !_iie) && _slots[slot] is null;
+    public bool IsSlotFree(int slot) =>
+        slot is >= 1 and <= 7 && (slot != 3 || !_iie) && Ports is null && _slots[slot] is null;
 
     /// <summary>
     ///  Puts a Disk II card in a free slot. It answers at once: at $C080 plus 16 times the slot, and its boot ROM at
@@ -446,7 +487,8 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
-    ///  Gets whether a card with a port to something outside the machine pulls the interrupt request line.
+    ///  Gets whether a card with a port to something outside the machine, or a IIc's own port, pulls the interrupt
+    ///  request line.
     /// </summary>
     internal bool PortInterruptRequested
     {
@@ -458,7 +500,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
                 if (card.InterruptRequested) { return true; }
             }
 
-            return false;
+            return Ports is { InterruptRequested: true };
         }
     }
 
@@ -935,7 +977,13 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         Switches = Apple2Switches.Text;
         ResetLanguageCard();
         _internalC8 = false;
+        IsSecondRomBank = false;
     }
+
+    /// <summary>
+    ///  Gets whether a IIc's second 16 KiB of ROM answers at $C100-$FFFF, not its first.
+    /// </summary>
+    public bool IsSecondRomBank { get; private set; }
 
     private void ResetLanguageCard()
     {
@@ -958,6 +1006,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         if (MockingboardInstalled) { Mockingboard.Tick(); }
         _superDrive?.Tick();
         foreach (IApple2SlotCard card in _portCards) { card.Tick(); }
+        if (Ports is { } ports && ports.Tick(CycleCount % FrameCycles == VerticalBlankCycle)) { LatchKey(); }
 
         // The mouse card's interrupts come as vertical blanking starts, after the 192 visible lines.
         if (MouseSlot != 0 && CycleCount % FrameCycles == VerticalBlankCycle) { Mouse.VerticalBlank(); }
@@ -975,6 +1024,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         Mockingboard.Reset();
         _softCard?.Reset();
         Mouse.Reset();
+        Ports?.Reset();
         Disk35.Reset();
         _superDrive?.Reset();
         foreach (Apple2ProFileCard? card in _proFiles) { card?.Reset(); }
@@ -1048,6 +1098,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         {
             _keys.Clear();
             _keyboard = ControlC | 128;
+            Ports?.PressKey();
             return;
         }
 
@@ -1261,6 +1312,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
         else if (address is >= 0xC090 and < 0xC100)
         {
+            Ports?.Write(address, value);
             _slots.AtPort(address)?.WritePort(address & 15, value);
         }
         else if (address < 0xC100)
@@ -1290,9 +1342,20 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             if (address >= 0xC090)
             {
                 byte floating = FloatingBus();
+                if (Ports is { } ports)
+                {
+                    return sideEffects ? ports.Read(address, floating) : ports.Peek(address, floating);
+                }
+
                 IApple2SlotCard? card = _slots.AtPort(address);
                 if (card is null) { return floating; }
                 return sideEffects ? card.ReadPort(address & 15, floating) : card.PeekPort(address & 15, floating);
+            }
+
+            if (Ports is { } iicPorts && ReadIIcStatus(iicPorts, address) is { } status)
+            {
+                if (sideEffects) { AccessSwitch(address, write: false); }
+                return (byte)((status ? 128 : 0) | (address <= 0xC01F ? _keyboard & 127 : FloatingBus() & 127));
             }
 
             if (sideEffects) { AccessSwitch(address, write: false); }
@@ -1342,7 +1405,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
 
         byte result = 0xFF;
-        if (internalRom) { result = _roms.System[address - 0xC000]; }
+        if (internalRom) { result = SystemRom(address); }
         else if (slotCard is not null)
         {
             result = address >= 0xC800
@@ -1358,12 +1421,13 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     // board's.
     private byte SystemRom(ushort address) => _firmwareCardActive && _firmwareCard is { } card && address >= 0xD000
         ? card[address - 0xD000]
-        : _roms.System[address - 0xC000];
+        : _roms.System[address - 0xC000 + (IsSecondRomBank ? Apple2Roms.BankSize : 0)];
 
     // Whether $C100-$CFFF reads the IIe's built-in firmware: all of it with INTCXROM, slot 3's page unless
-    // SLOTC3ROM, and $C800-$CFFF once slot 3's page has been read. The II Plus has none.
+    // SLOTC3ROM, and $C800-$CFFF once slot 3's page has been read. The IIc has nothing else, and the II Plus none.
     private bool InternalRom(ushort address) => _iie
-        && (Has(Apple2Switches.InternalCxRom)
+        && (Ports is not null
+            || Has(Apple2Switches.InternalCxRom)
             || (address is >= 0xC300 and < 0xC400 && !Has(Apple2Switches.SlotC3Rom))
             || (address >= 0xC800 && _internalC8));
 
@@ -1396,8 +1460,74 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         0xC01F => Has(Apple2Switches.Column80), _ => false
     };
 
+    // Bit 7 of the addresses that an Apple IIc answers in its own way, or null where it is as a IIe.
+    private bool? ReadIIcStatus(Apple2cPorts ports, ushort address)
+    {
+        Apple2cMousePort mouse = ports.Mouse;
+        switch (address)
+        {
+            case 0xC010:
+                return ports.IsKeyDown;
+            case 0xC015 or 0xC017 or 0xC019 or (>= 0xC040 and <= 0xC043):
+                return mouse.Status(address);
+            case >= 0xC060 and <= 0xC06F:
+                // An eight-way multiplexer, which does not see A3.
+                int input = address & 7;
+                bool held = input is 1 or 2
+                    && (_buttons[input - 1]
+                        || (_heldAtReset[input - 1] && CycleCount < _resetHoldEnd)
+                        || (!mouse.IsConnected && GamePort.Button(input - 1)));
+
+                return input switch
+                {
+                    0 => ports.Is40Columns,
+                    1 or 2 => held,
+                    3 => !(mouse.IsConnected && mouse.Button),
+                    4 or 5 when mouse.IsConnected => GamePort.IsTriggered,
+                    4 or 5 => GamePort.Timing(input - 4, CycleCount),
+                    6 => mouse.X1,
+                    _ => mouse.Y1
+                };
+
+            // The GLU does not see A1 or A2. The ROM's own test of the switches has the first of each pair 1 while the
+            // IOU's are off, and the second 1 while double hi-res is off.
+            case >= 0xC078 and <= 0xC07F:
+                return (address & 1) == 0 ? ports.IsIouDisabled : !Has(Apple2Switches.DoubleHiRes);
+            default:
+                return null;
+        }
+    }
+
+    // Follows an access to a switch only an Apple IIc has, and gets whether that is all there is to it.
+    private bool AccessIIcSwitch(Apple2cPorts ports, ushort address, bool write)
+    {
+        switch (address)
+        {
+            // Its own ROM always answers at $C100-$CFFF.
+            case 0xC006 or 0xC007 or 0xC00A or 0xC00B:
+                return true;
+            // Apple's manual gives $C028 alone and reserves the rest, all of which MAME's machine answers.
+            case >= 0xC020 and <= 0xC02F:
+                if (_roms.HasSecondBank) { IsSecondRomBank = !IsSecondRomBank; }
+                return true;
+            case >= 0xC048 and <= 0xC04F:
+                ports.Mouse.ClearMovement();
+                return true;
+            // With the IOU's off, $C05E and $C05F are double hi-res's, as on a IIe, and the manual reserves the others.
+            case >= 0xC058 and <= 0xC05F when !ports.IsIouDisabled:
+                ports.Mouse.AccessSwitch(address);
+                return true;
+            case >= 0xC070 and <= 0xC07F:
+                ports.AccessPaddles(address, write);
+                return false;
+            default:
+                return false;
+        }
+    }
+
     private void AccessSwitch(ushort address, bool write)
     {
+        if (Ports is { } ports && AccessIIcSwitch(ports, address, write)) { return; }
         if (address is >= 0xC080 and <= 0xC08F)
         {
             if (_firmwareCard is not null) { _firmwareCardActive = (address & 1) == 0; }
@@ -1426,6 +1556,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         if (address == 0xC010 || ((write || !_iie) && address is >= 0xC011 and <= 0xC01F))
         {
             _keyboard &= 127;
+            Ports?.KeyTaken();
             LatchKey();
             return;
         }
@@ -1467,7 +1598,9 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 
     private void LatchKey()
     {
-        if ((_keyboard & 128) == 0 && _keys.Count != 0) { _keyboard = (byte)(_keys.Dequeue() | 128); }
+        if ((_keyboard & 128) != 0 || _keys.Count == 0 || Ports is { IsKeyboardFree: false }) { return; }
+        _keyboard = (byte)(_keys.Dequeue() | 128);
+        Ports?.PressKey();
     }
 
     private byte FloatingBus() => Video.FloatingBus;

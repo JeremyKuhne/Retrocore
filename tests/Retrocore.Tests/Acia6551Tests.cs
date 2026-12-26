@@ -195,7 +195,8 @@ public class Acia6551Tests
 
     /// <summary>
     ///  The transmit interrupt comes as it is enabled with the register empty, as a character moves to the shift
-    ///  register, and as the last one ends with nothing waiting; disabling it drops it.
+    ///  register, as the last one ends with nothing waiting, and after each character's time from then on; disabling it
+    ///  drops it.
     /// </summary>
     [TestMethod]
     public void TransmitInterruptFollowsTheRegister()
@@ -217,6 +218,11 @@ public class Acia6551Tests
         acia.Read(1);
         acia.Advance(acia.CyclesPerCharacter);
         acia.Interrupt.Should().BeTrue("the line went idle with nothing waiting");
+        acia.Read(1);
+        acia.Advance(acia.CyclesPerCharacter - 1);
+        acia.Interrupt.Should().BeFalse();
+        acia.Advance(1);
+        acia.Interrupt.Should().BeTrue("another character's time went by");
 
         acia.Write(2, On);
         acia.Interrupt.Should().BeFalse("disabling the interrupt drops it");

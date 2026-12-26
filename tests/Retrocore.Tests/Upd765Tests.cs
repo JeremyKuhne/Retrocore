@@ -182,6 +182,28 @@ public class Upd765Tests
     }
 
     /// <summary>
+    ///  Commands sent one after the other from the reset don't keep the controller from finding the drives ready.
+    /// </summary>
+    [TestMethod]
+    public void PollingAfterAResetFindsTheDrives()
+    {
+        Upd765FloppyDrives drives = Drives();
+        Upd765 chip = drives.Controller;
+        chip.ResetLine = true;
+        chip.ResetLine = false;
+        long start = chip.Time;
+        byte[] results;
+        do
+        {
+            results = SenseInterrupt(drives);
+        }
+        while (results.Length == 1 && chip.Time - start < Clock / 10);
+
+        results.Should().Equal(0xC0, 0);
+        ((double)(chip.Time - start) / Clock).Should().BeLessThan(0.003);
+    }
+
+    /// <summary>
     ///  IBM's BIOS reads one of the four and goes on, so the next seek's interrupt is its own.
     /// </summary>
     [TestMethod]
@@ -288,7 +310,8 @@ public class Upd765Tests
     }
 
     /// <summary>
-    ///  Nine sectors read in one turn, and a read with no terminal count goes past the last sector and fails.
+    ///  Nine sectors read in one turn, and a read with no terminal count goes past the last sector and fails, naming
+    ///  the last sector it read.
     /// </summary>
     [TestMethod]
     public void ReadWithoutTerminalCountEndsTheCylinder()
@@ -298,7 +321,7 @@ public class Upd765Tests
         long start = drives.Controller.Time;
         byte[] memory = new byte[0x2000];
         byte[] results = Transfer(drives, memory, 0, 0x46, 0x00, 0, 0, 1, 2, 9, 0x2A, 0xFF);
-        results.Should().Equal(0x40, 0x80, 0x00, 1, 0, 1, 2);
+        results.Should().Equal(0x40, 0x80, 0x00, 0, 0, 9, 2);
         memory.AsSpan(8 * 512, 512).ToArray().Should().Equal(Fill(0, 0, 9));
         ((double)(drives.Controller.Time - start) / Clock).Should().BeLessThan(0.4);
     }
@@ -636,6 +659,9 @@ public class Upd765Tests
         Upd765FloppyDrives drives = new(Clock, new Upd765DriveKind(LastCylinder: 79, RotationsPerMinute: 360));
         drives.Select(0);
         drives.SetMotor(0, on: true);
+
+        // The drive's READY is seen first, whose interrupt the first command forgets.
+        drives.Controller.Advance(Clock / 100);
         Run(drives, 0x03, 0xDF, 0x02);
         foreach ((int sectors, int rate) in new[] { (15, 500_000), (9, 300_000) })
         {

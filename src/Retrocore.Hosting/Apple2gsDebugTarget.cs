@@ -212,16 +212,16 @@ internal sealed partial class Apple2gsDebugTarget
     {
         switch (device, action)
         {
-            case (Apple2gsDisk35Drive drive, "insert"):
+            case (DiskPort35Drive drive, "insert"):
                 Insert(drive, ImagePath());
                 break;
-            case (Apple2gsDisk35Drive drive, "writeProtect"):
+            case (DiskPort35Drive drive, "writeProtect"):
                 drive.SetWriteProtected(WriteProtected());
                 break;
-            case (Apple2gsFloppyDrive drive, "insert"):
+            case (DiskPort525Drive drive, "insert"):
                 Insert(drive, ImagePath());
                 break;
-            case (Apple2gsFloppyDrive drive, "writeProtect"):
+            case (DiskPort525Drive drive, "writeProtect"):
                 drive.SetWriteProtected(WriteProtected());
                 break;
             case (Apple2Disk35Drive drive, "insert"):
@@ -430,7 +430,7 @@ internal sealed partial class Apple2gsDebugTarget
     private HardwareRow GamePortRow() => Apple2DebugTarget.GamePortRow(_controllers, _pad);
 
     // The image is read before the disk in the drive comes out, so a file that cannot be read leaves it in.
-    private static void Insert(Apple2gsDisk35Drive drive, string path)
+    private static void Insert(DiskPort35Drive drive, string path)
     {
         byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
         if (AppleFlux.LoadDisk35(bytes, Path.GetExtension(path)) is { } flux)
@@ -465,7 +465,7 @@ internal sealed partial class Apple2gsDebugTarget
         drive.Insert(disk, path, codec?.Format ?? "PO");
     }
 
-    private static void Insert(Apple2gsFloppyDrive drive, string path)
+    private static void Insert(DiskPort525Drive drive, string path)
     {
         byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
         LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);

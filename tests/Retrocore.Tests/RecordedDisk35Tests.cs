@@ -5,6 +5,7 @@
 using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
+using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
@@ -371,7 +372,7 @@ public class RecordedDisk35Tests
         byte[] file = RecordedSectors35.Record(Sectors(sides: 2), isMoof: false).ToImage();
         File.WriteAllBytes(path, file);
         using Apple2gsDebugTarget target = Launch(path);
-        Apple2gsDisk35Drive drive = (Apple2gsDisk35Drive)target.Devices.Installed[0];
+        DiskPort35Drive drive = (DiskPort35Drive)target.Devices.Installed[0];
         drive.Media.Should().Be(new Machines.Devices.MediaState(path, "WOZ", WriteProtected: false, Changed: false));
         RecordedDisk35 disk = drive.Medium as RecordedDisk35 ?? throw new AssertFailedException("No disk of tracks.");
         disk.WriteBit(40, 1, 12345, transition: true);
@@ -390,7 +391,7 @@ public class RecordedDisk35Tests
         using Apple2gsDebugTarget next = Launch(path);
         journal = Open(id);
         MediaActions.Recover([next.Devices.Installed[0]], journal).Should().BeEmpty();
-        drive = (Apple2gsDisk35Drive)next.Devices.Installed[0];
+        drive = (DiskPort35Drive)next.Devices.Installed[0];
         (drive.Medium as RecordedDisk35)?.ToImage().Should().Equal(changed);
 
         MediaActions.Save(drive, []).String("outcome").Should().Be("saved");

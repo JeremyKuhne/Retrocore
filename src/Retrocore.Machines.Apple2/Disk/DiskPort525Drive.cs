@@ -5,12 +5,12 @@
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
-namespace Retrocore.Machines.Apple2gs;
+namespace Retrocore.Machines.Apple2;
 
 /// <summary>
 ///  A 5.25-inch drive on the <see cref="DiskPort"/>, as the host sees it.
 /// </summary>
-public sealed class Apple2gsFloppyDrive : IDiskDrive, IMediumSlot
+public sealed class DiskPort525Drive : IDiskDrive, IMediumSlot
 {
     private readonly DiskPort _port;
     private string _label = "";
@@ -21,16 +21,19 @@ public sealed class Apple2gsFloppyDrive : IDiskDrive, IMediumSlot
     /// </summary>
     /// <param name="port">The port.</param>
     /// <param name="drive">One or two.</param>
-    internal Apple2gsFloppyDrive(DiskPort port, int drive)
+    /// <param name="id">The device's identifier.</param>
+    /// <param name="name">The drive's name.</param>
+    /// <param name="description">What the drive is.</param>
+    internal DiskPort525Drive(DiskPort port, int drive, string id, string name, string description)
     {
         _port = port;
         Drive = drive;
-        Id = $"disk525d{drive}";
+        Id = id;
         Info = new()
         {
-            Name = $"5.25 drive {drive}",
+            Name = name,
             ShortName = $"S6,D{drive}",
-            Description = "Apple 5.25 Drive",
+            Description = description,
             FloppySize = FloppySize.Inch525,
             Controller = "Disk port, slot 6",
             Formats = ["woz", "dsk", "do", "po", "nib", "a2r", "scp", "raw"],

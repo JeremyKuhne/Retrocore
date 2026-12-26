@@ -14,8 +14,8 @@ each, and Yamaha's music computer, built from their makers' schematics:
 | `fsa1wx` | Panasonic FS-A1WX (1988), an MSX2+ for Japan | MSX BASIC 3.0, 64 KB of RAM, a V9958 with 128 KB, FM music, Kanji, a clock that keeps its settings, a disk drive and built-in programs |
 | `fsa1st` | Panasonic FS-A1ST (1990), an MSX turbo R for Japan | An R800 beside the Z80, MSX BASIC 4.0 and MSX-DOS2, 256 KB of RAM, PCM sound and what the FS-A1WX has, but no cassette port |
 
-[`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs them all. [The backlog](backlog/Msx.md) has what comes next:
-more models.
+[`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs them all, from the
+[documents](#documents) of their makers.
 
 ## The ROM
 
@@ -328,6 +328,11 @@ keys, the built-in programs, which `programSwitch` starts, and their battery's R
   uses the repeated registers but would start twice and take more memory if it was repeated too, so here it is at
   `$4000` alone. The SVI-707's second ROM, for CP/M, isn't here.
 - **Sound:** the AY-3-8910, the 8255's bit that clicks for a key, and a cartridge's SCC.
+- **The cassette** has tones that the ROM makes and times itself. A 0 is one cycle of 1200 Hz and a 1 two cycles of 2400 Hz,
+  or twice that at 2400 baud; a byte has a start bit, eight bits from the lowest, and two stop bits. A block starts with
+  a long or a short header of 1s.
+- **The video chips** in the SVI-728 were a TMS9118 or, for PAL, a TMS9129, which are a TMS9918A and a TMS9929A with other
+  memory chips.
 
 ## The CX5M
 
@@ -349,7 +354,7 @@ What isn't here is as on the SVI-728.
 - **Slots:** 0 is the ROM, at `$0000`-`$7FFF` alone, 1 and 2 the cartridges, and 3 is four more, which
   the byte at `$FFFF` picks for each 16 KB: 3-0 the extension ROM, 3-2 the RAM and 3-3 the disk interface; 3-1 is empty.
 - **The RAM** is eight segments of 16 KB. Ports `$FC`-`$FF` choose the one that each 16 KB of memory shows.
-- **The video** is a V9938 at ports `$98`-`$9B`, whose light pen, mouse and digitizer inputs aren't here.
+- **The video** is a V9938 at ports `$98`-`$9B`, whose light pen, mouse, digitizer and superimposing aren't here.
 - **The clock** is an RP5C01 at ports `$B4` and `$B5`, which answers while bit 7 of port `$F5` is set.
 - **The disk interface** is a WD2793 with its registers at `$7FF8`-`$7FFF`, repeated in every 16 KB. The board
   has a connector for each of two drives, and both are fitted here.
@@ -414,3 +419,16 @@ BASIC on both processors, format and save a disk, record, play and pause.
 `MsxBasicDialectTests` have the ROM itself store and list about 4,000 made-up lines and those of the BASIC programs on
 MAME's tapes, and `MsxBasicEvaluatorTests` have it work out expressions; `MsxBasicDebuggingTests` run programs in the
 debugger. `MsxRomTests` type, save and load programs in BASIC, and `MsxDebugTargetTests` load tapes as the Desktop does.
+
+## Documents
+
+They are in the plans repository, in `RetroCore/assets/docs/msx`, whose `README.txt` says where each came from. The ROMs are
+in `RetroCore/assets/msx-roms`, and MAME's cartridges, cassettes and MSX-DOS disks in `RetroCore/assets/msx-media`.
+
+- The SVI-728: Spectravideo's *SVI-728 Service and Technical Manual*, which also covers the SVI-707 disk drive.
+- The CX5M: Yamaha's CX5M and CX5MU service manuals, the FM units' circuit diagrams, and the YM2151's manual.
+- The NMS 8250: Philips's service manual, and Yamaha's *V9938 MSX-VIDEO Technical Data Book*.
+- The FS-A1WX: Panasonic's schematics, the *MSX turbo R Technical Handbook* for the V9958 and Kanji BASIC, and Yamaha's
+  YM2413 application manual and catalogs.
+- The FS-A1ST: Panasonic's technical guide, with the whole schematic, and the *MSX turbo R Technical Handbook*.
+- What every MSX has in common: the *MSX Technical Data Book* and the *MSX2 Technical Handbook*.

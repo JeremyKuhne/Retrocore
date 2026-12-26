@@ -202,6 +202,7 @@ public class Apple2cTests
     public void TheRomBankToggles()
     {
         Apple2Machine machine = Bare(banks: 2);
+        machine.Processor.Variant.Should().Be(ProcessorVariant.Ncr65C02);
         machine.Bus.Peek(0xC100).Should().Be(0);
         machine.Bus.Write(0xC028, value: 0);
         machine.Bus.Peek(0xC100).Should().Be(1);
@@ -298,6 +299,20 @@ public class Apple2cTests
     {
         Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
         Insert(machine, "apple-iic-system-utilities.dsk");
+        RunUntil(machine, "9.  Exit System Utilities", seconds: 60);
+    }
+
+    /// <summary>
+    ///  The first ROM's <c>PR#7</c> starts the external drive's disk. Its entry at $C700 begins with an op code that is
+    ///  no instruction, $FF, and counts on the NCR 65C02 doing nothing for it.
+    /// </summary>
+    [TestMethod]
+    public void Slot7StartsTheExternalDrive()
+    {
+        Apple2Machine machine = StartBasic("apple2c");
+        machine.Bus.Peek(0xC700).Should().Be(0xFF);
+        Insert(machine, "apple-iic-system-utilities.dsk", drive: 2);
+        Type(machine, "PR#7\r");
         RunUntil(machine, "9.  Exit System Utilities", seconds: 60);
     }
 
@@ -573,8 +588,8 @@ public class Apple2cTests
         port.UniDisks[0].Head.Side.Should().Be(1);
     }
 
-    private static void Insert(Apple2Machine machine, string file) => Ports(machine).Disks.Mount525(
-        drive: 1,
+    private static void Insert(Apple2Machine machine, string file, int drive = 1) => Ports(machine).Disks.Mount525(
+        drive,
         DiskIIImage.Load(Apple2cRoms.LoadDiskOrSkip(file), Path.GetExtension(file), writable: true).Disk);
 
     // Control-Reset while the ROM looks for a disk gets to BASIC.

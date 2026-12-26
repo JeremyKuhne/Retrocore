@@ -24,6 +24,7 @@ public class IsaDescriptionTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void EncodingsMatchOpcodeTables(ProcessorVariant variant)
     {
         InstructionSet set = M6502Isa.Get(variant);

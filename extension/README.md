@@ -400,7 +400,7 @@ warning.
 
 ## What is highlighted
 
-- All three current CPU maps: MOS 6502, WDC 65C02 and Rockwell 65C02, including
+- All four current CPU maps: MOS 6502, WDC 65C02, Rockwell 65C02 and NCR 65C02, including
   undocumented NMOS names and numbered `BBR`/`BBS`/`RMB`/`SMB` instructions.
 - From a `.cpu Z80` or `.cpu R800` line to the next `.cpu` of another CPU, the Z80's mnemonics
   (including `SLL`), its registers anywhere in an operand (`AF'` included) and
@@ -559,8 +559,8 @@ The native dialect, Retrocore's own, is specified in
 
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
-- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `R800`, `M6800`, `M6801`, `HD6301`, `M6809`,
-  `HD6309`, `M50740`, `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
+- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `Ncr65C02`, `65SC02`, `Z80`, `R800`, `M6800`, `M6801`, `HD6301`,
+  `M6809`, `HD6309`, `M50740`, `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
   [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
   completions; an Apple IIgs launch runs it, and a project targets it as `w65c816`. For standalone editor analysis of code above `$FFFF`, give it a section at
   the desired address.
@@ -958,6 +958,8 @@ The SDK's native sources for the rest of the system ROM are in
   switched in, with their subject files in the `Firmware.Original` and
   `Firmware.Enhanced` folders. Their names say what each routine does
   (`Control::ScrollUp`, `AssembleLine`), and Apple's are historical names.
+- **`Apple2cFirmware.asm`** covers the first Apple IIc ROM's $C100-$CFFF, with its
+  subject files in the `Apple2cFirmware` folder.
 - **`IIeEquates.asm`** names the IIe's page zero, soft switches and keys, and
   **`MonitorEntries.asm`** the Monitor's entry points, for the other sources. The
   firmware, the Disk II boot ROM and DOS (`Roms/Dos`) include both, and the Monitor

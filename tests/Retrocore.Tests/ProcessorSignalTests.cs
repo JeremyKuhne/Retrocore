@@ -18,6 +18,7 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void CliDelaysIrqByOneInstruction(ProcessorVariant variant)
     {
         RecordingBus<ushort, byte> bus = Memory();
@@ -41,6 +42,7 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void SeiDoesNotCancelAlreadySampledIrq(ProcessorVariant variant)
     {
         RecordingBus<ushort, byte> bus = Memory();
@@ -67,6 +69,7 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void RdyWriteHandlingIsVariantSpecific(ProcessorVariant variant)
     {
         RecordingBus<ushort, byte> bus = Memory();
@@ -111,6 +114,7 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void ResetRemainsHeldUntilReleased(ProcessorVariant variant)
     {
         RecordingBus<ushort, byte> bus = Memory();
@@ -335,6 +339,7 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void IsHeldMatchesLastCycleStalledState(ProcessorVariant variant)
     {
         RecordingBus<ushort, byte> bus = Memory();

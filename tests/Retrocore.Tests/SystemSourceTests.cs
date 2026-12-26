@@ -19,6 +19,9 @@ public sealed class SystemSourceTests
 
     private static readonly string s_monitor = Path.Join(AppContext.BaseDirectory, "Inputs", "System", "Monitor.asm");
 
+    private static readonly string s_apple2cFirmware =
+        SdkModules.Apple2cFirmwarePath(Path.Join(AppContext.BaseDirectory, "Inputs"));
+
     /// <summary>
     ///  Each source builds byte-identically to its part of the model's ROM, pinned by digest so no ROM is needed.
     /// </summary>
@@ -90,6 +93,45 @@ public sealed class SystemSourceTests
         AssemblyResult result = SdkModules.AssembleApple2cMonitor(s_monitor, roms.Version);
         int first = result.Sections[0].Bytes.Span.CommonPrefixLength(expected);
         first.Should().Be(SdkModules.MonitorSize, $"the first difference is at ${SdkModules.MonitorOrigin + first:X4}");
+    }
+
+    /// <summary>
+    ///  The first Apple IIc ROM's firmware builds byte-identically to its $C100-$CFFF, pinned by digest so no ROM is
+    ///  needed.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareMatchesTheFirstApple2cRom()
+    {
+        AssemblyResult result = SdkModules.AssembleApple2cFirmware(s_apple2cFirmware, 0xFF);
+
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span))
+            .Should().Be("9B80A9814BE3F2C49C28F47A4097FB12240005BA0D65D063CB9DF8388B56659B");
+    }
+
+    /// <summary>
+    ///  With the user's ROM dump, the first Apple IIc ROM's firmware also compares byte for byte, which names the first
+    ///  difference.
+    /// </summary>
+    [TestMethod]
+    public void FirmwareMatchesTheFirstApple2cDump()
+    {
+        Apple2Roms roms = Apple2cRoms.LoadOrSkip("apple2c");
+        ReadOnlySpan<byte> expected = roms.System.Slice(SdkModules.FirmwareOrigin - SystemRomOrigin, SdkModules.FirmwareSize);
+        AssemblyResult result = SdkModules.AssembleApple2cFirmware(s_apple2cFirmware, roms.Version);
+        int first = result.Sections[0].Bytes.Span.CommonPrefixLength(expected);
+        first.Should().Be(SdkModules.FirmwareSize, $"the first difference is at ${SdkModules.FirmwareOrigin + first:X4}");
+    }
+
+    /// <summary>
+    ///  The firmware refuses a ROM whose firmware is not written yet.
+    /// </summary>
+    [TestMethod]
+    public void UnwrittenApple2cFirmwareIsRefused()
+    {
+        Action assemble = () => SdkModules.AssembleApple2cFirmware(s_apple2cFirmware, 0x03);
+
+        assemble.Should().Throw<InvalidDataException>().WithMessage("*first IIc ROM's firmware*");
     }
 
     /// <summary>

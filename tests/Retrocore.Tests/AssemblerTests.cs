@@ -199,6 +199,7 @@ public class AssemblerTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void RuntimeEncodingMatchesExistingCpuMetadata(ProcessorVariant variant)
     {
         NativeAssembler assembler = new();

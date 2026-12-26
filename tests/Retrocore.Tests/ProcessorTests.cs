@@ -19,6 +19,7 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void SupportedEncodingsCompleteInExpectedCycles(ProcessorVariant variant)
     {
         (byte Opcode, int Cycles)[] encodings =
@@ -57,6 +58,7 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void ImmediateLoadsExposeExactCyclesAndFlags(ProcessorVariant variant)
     {
         byte[] opcodes = [0xA9, 0xA2, 0xA0];
@@ -109,6 +111,7 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void ImpliedOperationsPreserveUnrelatedRegistersAndFlags(ProcessorVariant variant)
     {
         (byte Opcode, byte A, byte X, byte Y, byte S, byte P)[] cases =
@@ -173,6 +176,7 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void StackDataRoundTripsWrapWithinPageOne(ProcessorVariant variant)
     {
         (byte Push, byte Pull)[] encodings = variant == ProcessorVariant.Mos6502
@@ -233,6 +237,7 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void ResetPerformsSevenReadsWithoutWritingStack(ProcessorVariant variant)
     {
         RecordingBus<ushort, byte> bus = new();
@@ -273,6 +278,7 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void SubroutineRoundTripHasExactBusTrace(ProcessorVariant variant)
     {
         RecordingBus<ushort, byte> bus = new();
@@ -313,6 +319,7 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void BrkAndRtiRestoreRegistersAndStatus(ProcessorVariant variant)
     {
         RecordingBus<ushort, byte> bus = new();
@@ -337,6 +344,47 @@ public class ProcessorTests
     }
 
     /// <summary>
+    ///  The NCR 65C02's op codes that are no instruction do nothing, in the bytes and cycles of its data sheet's
+    ///  table: Apple IIc Reference Manual, volume 2, appendix A.
+    /// </summary>
+    [TestMethod]
+    public void NcrInvalidOpCodesDoNothing()
+    {
+        int tested = 0;
+        for (int opcode = 0; opcode < 256; opcode++)
+        {
+            (int Bytes, int Cycles)? expected = (opcode & 0x0F, opcode) switch
+            {
+                // LDX #, and the (zp) instructions.
+                (0x02, 0xA2) => null,
+                (0x02, _) when (opcode & 0x10) != 0 => null,
+                (0x02, _) => (2, 2),
+                (0x03 or 0x07 or 0x0B or 0x0F, _) => (1, 1),
+                (_, 0x44) => (2, 3),
+                (_, 0x54 or 0xD4 or 0xF4) => (2, 4),
+                (_, 0x5C) => (3, 8),
+                (_, 0xDC or 0xFC) => (3, 4),
+                _ => null
+            };
+
+            if (expected is not { } size) { continue; }
+            tested++;
+            RecordingBus<ushort, byte> bus = new();
+            bus.Memory[0x200] = (byte)opcode;
+            bus.Memory[0x201] = 0x10;
+            bus.Memory[0x202] = 0x20;
+            Processor<RecordingBus<ushort, byte>> cpu = Create(bus, ProcessorVariant.Ncr65C02);
+            ProcessorRegisters before = cpu.Registers;
+            cpu.StepInstruction().Cycles.Should().Be((ulong)size.Cycles, $"${opcode:X2}");
+            before.ProgramCounter += (ushort)size.Bytes;
+            cpu.Registers.Should().Be(before, $"${opcode:X2}");
+            bus.Accesses.Should().OnlyContain(access => access.Operation == BusOperation.Read, $"${opcode:X2}");
+        }
+
+        tested.Should().Be(78);
+    }
+
+    /// <summary>
     ///  Verifies unmasked IRQ and edge-latched NMI entry and return addresses.
     /// </summary>
     /// <param name="variant">The CPU variant.</param>
@@ -344,6 +392,7 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void HardwareInterruptEntryUsesSevenCycles(ProcessorVariant variant)
     {
         foreach (bool nmi in new[] { false, true })
@@ -488,6 +537,7 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void ResetAbandonsEveryMemoryContinuation(ProcessorVariant variant)
     {
         foreach (bool signal in new[] { false, true })

@@ -7,7 +7,7 @@ namespace Retrocore.Cpu.M6502;
 
 /// <summary>
 ///  A caller-clocked processor with a caller-owned bus. Each cycle performs at most one bus access.
-///  Supports NMOS 6502, WDC W65C02S, and Rockwell R65C02 instruction encodings.
+///  Supports NMOS 6502, WDC W65C02S, Rockwell R65C02, and NCR 65C02 instruction encodings.
 /// </summary>
 /// <typeparam name="TBus">The memory and device bus implementation.</typeparam>
 public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
@@ -33,7 +33,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     public Processor(TBus bus, ProcessorVariant variant = ProcessorVariant.Mos6502)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        if (variant is < ProcessorVariant.Mos6502 or > ProcessorVariant.Rockwell65C02)
+        if (variant is < ProcessorVariant.Mos6502 or > ProcessorVariant.Ncr65C02)
         {
             throw new ArgumentOutOfRangeException(nameof(variant));
         }

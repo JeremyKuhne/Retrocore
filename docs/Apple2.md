@@ -67,7 +67,7 @@ there are refused.
 { "type": "retrocore", "request": "launch", "name": "Apple IIc", "machine": "apple2", "model": "iic", "disks": ["system.dsk"] }
 ```
 
-**Its ROMs are dumps**, as the SDK has no source of them yet: `341-0265-a.chr`, the character generator, and one of the
+**Its ROMs are dumps**, as the SDK doesn't build all of one yet: `341-0265-a.chr`, the character generator, and one of the
 four below, from MAME's sets, in a folder or in subfolders named for the sets. `romVersion` chooses the version, by the number
 that Apple gives it at `$FBBF`. Without it, the launch runs the newest one that is there.
 
@@ -81,8 +81,12 @@ that Apple gives it at `$FBBF`. Without it, the launch runs the newest one that 
 **Starting.** With no disk to start, the ROM stops at *Check Disk Drive.* **Reset** goes from there to BASIC. A launch of a BASIC program does this by itself.
 
 **Disks.** `disks` names the 5.25-inch disks in the built-in drive and the external one, and `diskImage` the built-in drive's
-alone. They are WOZ, NIB, `.dsk`, `.do`, `.po` and flux images, with 16 sectors to a track. `PR#7` starts the external drive's disk
-with the first ROM.
+alone. They are WOZ, NIB, `.dsk`, `.do`, `.po` and flux images, with 16 sectors to a track. `PR#7` starts the
+external drive's disk with the first ROM.
+
+**The processor** is NCR's 65C02, without Rockwell's bit instructions (`BBR`, `BBS`, `RMB`, `SMB`), `WAI` and `STP`, whose op
+codes do nothing here. So source for a IIc is `.cpu 65SC02`, or ca65's `.setcpu "65SC02"`: a launch refuses ca65's `"65C02"`,
+which has the bit instructions.
 
 **The mouse** is connected unless `controllerType` puts a `joystick` or a [`koalaPad`](KoalaPad.md) on its connector. A click on the display
 captures the pointer, and Escape releases it. Programs reach it as they do the mouse card, in slot 4 with versions 255 and 0
@@ -569,6 +573,7 @@ the tests pin every build by digest.
 | [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) and its modules | AppleSoft II, fully documented in Retrocore's native assembly; shared interpreter and floating-point routines are in [`Microsoft6502Basic`](../src/Retrocore.Basic/Roms/Microsoft6502Basic). `APLPLS` 1 selects the II Plus (341-0011 to 341-0015), whose AppleSoft differs from the original IIe only in its last byte; `ENHNCD` selects the enhanced IIe, `APPLE2GS` with it the [Apple IIgs](AppleIIgs.md#applesoft), and `APPLE2C` with it the IIc, 1 for its first ROM, 2 for the three after it and 3 for the IIc Plus. The launch option `basicSource: "macro10"` selects the retained [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac) overlay and Microsoft's original source for ROM assembly and debugger mapping. |
 | [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm) | `IIBOARD` 1: the II and II Plus's 7341-0036; `IIGS` 1: the Apple IIgs's 344S0047, with eight languages' fonts; else the IIe's video ROM, with `ENHANCED` |
 | [`Firmware.Original.asm`, `Firmware.Enhanced.asm`](../src/Retrocore.Machines.Apple2/Roms/System) | The IIe's internal firmware, $C100-$CFFF |
+| [`Apple2cFirmware.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2cFirmware.asm) | The IIc's firmware, $C100-$CFFF: the serial ports, the 40 and 80-column video firmware, the mouse, the disk's start, the self-test and the interrupts. `ROM_VERSION` `$FF` only: the first ROM's |
 | [`BlockController.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/BlockController.rom.asm) | The Retrocore Block Controller's firmware, $C700-$C7FF |
 | [`Mouse.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Mouse.rom.asm) | The emulated mouse card's firmware, $Cn00-$CnFF in any slot |
 | [`ProFile.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm) | The emulated ProFile card's firmware, $Cn00-$CnFF in any slot |

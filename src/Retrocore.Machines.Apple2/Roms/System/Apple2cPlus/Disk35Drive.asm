@@ -66,7 +66,7 @@
 DriveLines:
     .byte 1, 0, 1
 
-;; Turns on a drive's motor, and waits until it is ready.
+;; Turns on a drive's motor. It waits 80 ms if the motor was off, and until the drive says that it has two sides.
 ;; In: SmartPort::CalledUnit = its unit
 ;; Out: Mig::Drive = the drive, from 0; the MIG's first page is in, for the drive inside
 ;; Keeps: Y
@@ -115,7 +115,7 @@ DriveLines:
     bne WaitMotor
     pla
 
-    ;; The motor is on: waits for a 1 in register 9.
+    ;; The motor is on: waits for a 1 in register 9, which says that the drive has two sides.
     MotorIsOn:
     bit Iwm::Phase0Off
     bit Iwm::Phase1On
@@ -157,9 +157,9 @@ DriveLines:
     beq Done
     sta StepsLeft
     bcc SetDirection
-    eor #$FF
 
     ; Out, to a lower track.
+    eor #$FF
     adc #0
     sta StepsLeft
     bit Iwm::Phase2On
@@ -553,9 +553,9 @@ SideBlocks:
     ldy GroupHighBits
     lda NibbleCodes,y
     sta Mig::Ram + $19
-    lda Checksum0
 
     ; The checksums' low bits, and then the nibble of their high ones.
+    lda Checksum0
     and #SIX_BITS
     tay
     lda NibbleCodes,y

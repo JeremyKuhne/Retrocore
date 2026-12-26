@@ -50,7 +50,7 @@
 ;; - Apple2cPlus/Accelerator.asm, $FCA8-$FE95: the accelerator.
 ;;
 ;; What is at $D000 and above only runs with the ROM read there and not the language card's RAM. The rest of the bank is
-;; 0, up to the vectors.
+;; 0, up to the vectors and, in the IIc Plus, the ROM's checksum before them.
 ;;
 ;; The names come from Apple's own listing of the first ROM (IICREF84), where that has the same code, as each one's Also
 ;; line gives, and the memory card's from its manual's map of the ROM (IICMEM87). No listing of the later ROMs was

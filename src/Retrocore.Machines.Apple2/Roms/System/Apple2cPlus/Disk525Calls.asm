@@ -65,7 +65,7 @@
     lda #$FF
     sta Mig::SeeksLeft525
 
-    ; No field can be read: the head goes six tracks out and back.
+    ; No try found the sector: the head goes six tracks out and back.
     lda Mig::Track525
     sec
     sbc #6
@@ -197,7 +197,7 @@
     bcc LimitSpeed
     lda StepsDone
 
-    ;; The end is nearer than the start, or A is as far from both.
+    ;; A is the fewer of the steps done and the steps left.
     LimitSpeed:
     cmp #STEP_TIMES
     bcs Step
@@ -587,7 +587,7 @@ OffTimes:
     bcc Finish
     dec SmartPort::Buffer + 1
 
-    ;; The data field was wrong: tries again, unless the head has been moved because no field could be read.
+    ;; The data field was wrong: tries again, unless the head has been moved because no try found the sector.
     TryAgain:
     plp
     dec Mig::ReadTries525

@@ -134,8 +134,8 @@
     rts
 .endproc
 
-;; Not used: turns on a drive's motor, as <Disk35::StartDrive> does. For a drive outside it leaves A and X on the stack,
-;; and would not return.
+;; Not used: selects a drive, as the first part of <Disk35::StartDrive> does. For a drive outside it leaves A and X on
+;; the stack, and would not return.
 .proc UnusedStartDrive
     pha
     phx
@@ -457,7 +457,7 @@ BOOT_CODE_SIZE = * - BootCode + 1
     tya
     sta ReturnedError,x
 
-    ;; A try. The packet's size is kept aside, since sending uses its place.
+    ;; A try. The packet's size is kept, as <SmartPort::FindDevices> uses its place when the tries are over.
     NextTry:
     lda PacketSize
     sta SavedSize

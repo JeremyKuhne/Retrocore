@@ -97,6 +97,8 @@ In the IIc Plus's second bank:
   `ReadBlock` have one (`Disk35::CheckDisk`).
 - Units 6 and up go to the bus with a number one too low; a device among the first four units has its own. What unit 5 is
   comes from the byte that has the track of the first 5.25-inch drive's head (`SmartPort::Perform`).
+- The 3.5-inch drives' `ReadBlock` and `WriteBlock` don't refuse every block past the disk's 1,600: the check compares the
+  low byte alone, so `$0700`-`$073F`, `$0800`-`$083F` and so on get through (`Disk35::PrepareBlock`).
 - When there are devices on the bus, the entry after the last one's in the table of units is not cleared, so what it had
   stays (`Disk35::FindDrives`).
 - What `Status` says a 5.25-inch drive is has the name without the spaces that would make it 16 characters, so the type and

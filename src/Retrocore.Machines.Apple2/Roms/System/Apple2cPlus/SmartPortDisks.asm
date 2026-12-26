@@ -22,8 +22,9 @@
     lda ExpansionRomSlot
     and #$0F
 
-    ; Bit 7 is set for ProDOS's call.
     tax
+
+    ; Bit 7 is set for ProDOS's call.
     ror Port5CallKind
     bmi FromProDos
 
@@ -465,7 +466,7 @@
     ldx Place
     inx
 
-    ;; The first place: X is 0.
+    ;; A place, in X: the first is 0.
     MakeField:
     stx Place
     inx

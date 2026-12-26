@@ -16,9 +16,10 @@
 .proc Run
     .assert * = SecondBank::SelfTest, "SelfTest::Run must stay where SecondBank has it."
     .if ROM_VERSION = 5
-    ; Drive control lines of the 3.5-inch drive's disk controller.
-    bit $C0E3
-    bit $C0E1
+
+    ; The lines of the disk port where <SelfTest::SendResult> gives the result.
+    bit Iwm::Phase1On
+    bit Iwm::Phase0On
     .endif
     sta TextOff
     sta InterruptSwitchesOff

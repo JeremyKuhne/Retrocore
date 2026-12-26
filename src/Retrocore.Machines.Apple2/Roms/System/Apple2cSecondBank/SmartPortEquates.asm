@@ -148,7 +148,7 @@ RECEIVE_TRIES = 5
 ; Page zero in a call. The caller's comes back at its end.
 .if ROM_VERSION = 5
 
-;; A group's place while its bits 7 are collected.
+;; The low byte of the first group's address.
 GroupIndex = $3A
 
 ;; The return address, and then the call's list of parameters.
@@ -169,7 +169,7 @@ Command = $42
 ;; The unit, ProDOS's or the list's.
 CalledUnit = $43
 
-;; The command's count of parameters: in the list at first, and in a command packet.
+;; The command's count of parameters, in a command packet. It takes the unit's place.
 ParameterCount = $43
 
 ;; The caller's buffer.
@@ -299,7 +299,8 @@ PacketType = $5B
 
 ; The bytes in the screen holes. Those up to <SmartPort::DeviceCount> are indexed by the port, which is always 5.
 
-;; The kind of call: bit 7 is set for ProDOS's, and bit 6 for one from this bank.
+;; The kind of call: bit 7 is set for ProDOS's, and in the ROMs before the IIc Plus's
+;; bit 6 for one from this bank.
 CallKind = $0473
 
 ;; The tries that are left, the low byte's to send. At the end the error, before ProDOS's takes its place.

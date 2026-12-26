@@ -70,7 +70,7 @@ FoundSide = Ram + $0B
 ;; The format that came from the disk.
 FoundFormat = Ram + $0C
 
-;; The last nibble's value of an address field with a wrong checksum.
+;; The checksum's nibble of an address field that is wrong, as a number.
 FoundChecksum = Ram + $0D
 
 ;; The drive: 0 to 2 for a 3.5-inch one; <Mig::DISK_525> and 1 or 2 for a 5.25-inch one; or the unit on SmartPort's
@@ -147,8 +147,8 @@ ReadTries525 = Ram + $0A
 ;; The tries left to find the sector.
 FindTries525 = Ram + $0B
 
-;; 1 until the head is moved, 0 after a move from another track, and $FF after one because no field could be read, after
-;; which there is no other.
+;; 1 until the head is moved, 0 after a move from another track, and $FF after one because no try found the sector,
+;; after which there is no other.
 SeeksLeft525 = Ram + $0C
 
 ;; The low bits of the sector's bytes: writing uses two bytes in each page, and reading four.
@@ -159,7 +159,8 @@ LowBits525 = Ram + $1C
 ;; The sector in each place of a 3.5-inch track, $FF for none.
 InterleaveMap = Ram
 
-;; The tags of the last block that was read, which go with the next one written.
+;; The tags of the last block that was read, but not by SmartPort's `Read`, which gives them to the program. They go
+;; with the next one written.
 Tags = Ram + $14
 
 ; The third page, for the accelerator.
@@ -174,7 +175,7 @@ AcceleratorWord = Ram + $02
 ;; The key that was down at the reset.
 ResetKey = Ram + $04
 
-;; The bytes that went to the accelerator's four registers.
+;; The bytes for the accelerator's four registers. Only the first is kept up to date after the start.
 AcceleratorRegisters = Ram + $05
 
 ;; The program's first 8 bytes of page zero, during a call.
@@ -264,7 +265,7 @@ SlowParts = $C05C
 ;; A register that gets 0.
 Register5D = $C05D
 
-;; A register that gets $40 and then 0.
+;; A register that gets $40 and then 0, but $C0 at the start.
 Register5E = $C05E
 
 ;; Bit 6 is set for slow paddles.

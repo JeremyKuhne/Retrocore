@@ -358,7 +358,7 @@
     bne Error
     rts
 
-    ;; The mark, the sector or the end is wrong.
+    ;; The sector or the end is wrong.
     Error:
     lda #SmartPort::ERROR_IO
     sec

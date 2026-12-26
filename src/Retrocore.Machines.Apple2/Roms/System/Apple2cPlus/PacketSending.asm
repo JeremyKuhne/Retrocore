@@ -2,8 +2,8 @@
 ;; Sending packets on SmartPort's bus in the IIc Plus, $C880-$CA09: what has to be below $D000, as it reads the
 ;; program's memory, which can be the language card's RAM. The rest of the bus's work is in SmartPortBus.asm.
 ;;
-;; It does what SmartPortPackets.asm does in the ROMs before, but for the groups: their bits 7 are collected with a
-;; pointer that is one group ahead.
+;; It does what SmartPortPackets.asm does in the ROMs before, but for the groups: it sends their bytes from where they
+;; are, without a copy in page zero.
 
 .scope SmartPort continued
 
@@ -277,7 +277,7 @@ PageLastBytes:
     beq CollectOdd
     eor (PacketPointer),y
 
-    ;; The next byte, down to the second.
+    ;; The next byte, from the one past the end again down to the second.
     NextByte:
     eor (PacketPointer),y
     dey

@@ -129,6 +129,7 @@
 ;; Performs a call to the accelerator, in the second bank.
 ;;
 ;; At $C7C7. The caller has pushed the call's number.
+;; Also: Accelerator_Entry (IICTRM89)
 .proc CallAccelerator
     .assert * = $C7C7, "CallAccelerator must stay at $C7C7."
     sta RomBankToggle

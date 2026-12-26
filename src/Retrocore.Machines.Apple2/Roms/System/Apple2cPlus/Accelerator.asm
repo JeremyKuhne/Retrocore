@@ -17,7 +17,7 @@
     jmp ReturnToOtherBank
 .endproc
 
-;; Waits as the Monitor's `Wait` does at 1 MHz, about (26 + 27A + 5A^2) / 2 microseconds: each turn reads a switch of
+;; Waits as the Monitor's `Wait` does at 1 MHz, about (25A + 5A^2) / 2 microseconds: each turn reads a switch of
 ;; port 1, which keeps the accelerator slow.
 ;; In: A = the time
 ;; Out: A = 0, carry = set
@@ -55,7 +55,6 @@
 ;; The program's page zero comes back except for its first byte, which is 0 then.
 ;; Out: A = the error or 0, carry = set for an error
 ;; Keeps: X, Y
-;; Also: Accelerator_Entry (IICTRM89)
 .proc Perform
     php
     sei

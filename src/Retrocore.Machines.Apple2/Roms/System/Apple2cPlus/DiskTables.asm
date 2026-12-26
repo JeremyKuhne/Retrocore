@@ -1,5 +1,6 @@
 ; retrocore: style=strict
-;; The tables of the IIc Plus's disk drivers that the code below $D000 needs, $CC80-$CDFF, and a routine of 10 bytes.
+;; The tables of the IIc Plus's disk drivers, $CC80-$CDFF, most of them for the code below $D000, and a routine of 10
+;; bytes.
 
 .scope Disk525 continued
 

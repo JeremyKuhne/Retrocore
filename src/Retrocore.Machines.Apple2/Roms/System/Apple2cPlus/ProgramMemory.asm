@@ -73,7 +73,7 @@
 .endproc
 
 ;; Makes the nibbles of a block for <Disk35::WriteDataField>, in the MIG's RAM from the fourth page on: the 12 tag
-;; bytes, from the buffer for SmartPort's Write or else those of the last block read, and the 512 of the block. Three
+;; bytes, from the buffer for SmartPort's Write or else those in <Mig::Tags>, and the 512 of the block. Three
 ;; bytes are four nibbles, the first of which has the high bits of the three.
 ;;
 ;; There are three checksums, one for the first byte of each group, one for the second and one for the third. A byte is
@@ -102,7 +102,7 @@
     inc SmartPort::Buffer + 1
     jmp Encode
 
-    ;; The tags of the last block read.
+    ;; The tags in <Mig::Tags>.
     OldTags:
     ldy #Disk35::TAG_SIZE - 1
 
@@ -247,7 +247,7 @@
 
 ;; Gets the command and the parameters of SmartPort's call, which are after its jsr.
 ;; In: SmartPort::ListPointer = the address of the jsr's last byte
-;; Out: SmartPort::Command = the command
+;; Out: SmartPort::Command = the command, or the count of parameters when there is no such command
 ;; Out: SmartPort::ParameterCount = the unit, SmartPort::Buffer = the buffer, SmartPort::Parameters = the rest
 ;; Out: carry = set for an error, with A = <SmartPort::ERROR_BAD_COMMAND> or <SmartPort::ERROR_BAD_PARAMETER_COUNT>
 .proc ReadParameters

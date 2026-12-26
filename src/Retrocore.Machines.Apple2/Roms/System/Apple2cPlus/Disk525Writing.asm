@@ -144,8 +144,8 @@
     asl a
     asl a
 
-    ;; The next byte, which is exclusive-ORed with the one before. The carry has the other's bit 0, which counts for
-    ;; nothing.
+    ;; The next byte, which is exclusive-ORed with the one before. Its two low bits count for nothing: they went
+    ;; before.
     NextByte:
     eor (SmartPort::Buffer),y
     lsr a

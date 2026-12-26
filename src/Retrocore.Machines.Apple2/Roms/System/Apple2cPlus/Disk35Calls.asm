@@ -131,7 +131,7 @@
     dec SmartPort::CalledUnit
     bne NextDrive
 
-    ;; All drives are done. The branch here is never taken, as unit 1 is always there.
+    ;; All drives are done. The branch to here is never taken, as unit 1 is always there.
     Done:
     clc
     rts
@@ -301,7 +301,7 @@
     lda NibbleCodes,x
     sta Mig::SectorNibble
 
-    ; There are 1,600 blocks.
+    ; There are 1,600 blocks. This lets through those from 1,792 on whose number's low byte is below $40.
     lda SmartPort::Parameters + 2
     bne NoBlock
     lda SmartPort::Parameters + 1
@@ -311,7 +311,7 @@
     cmp #<BLOCKS
     bcs NoBlock
 
-    ;; The disk has the block.
+    ;; The disk has the block, or it was let through.
     Move:
     jsr MoveHead
     clc
@@ -395,7 +395,7 @@
 ;; `Status`, for unit 0 and both kinds of drives. Code 0 is the status, and a drive has code 3 too: what it is.
 ;; In: CalledUnit = the unit, Parameters = the code
 ;; Out: A = the error or 0, carry = set for an error
-;; Out: X, Y = the count of bytes given, low byte first
+;; Out: X, Y = the count of bytes given, low byte first, without an error
 .proc GiveStatus
     ldy CalledUnit
     bne DriveStatus

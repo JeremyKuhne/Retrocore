@@ -342,7 +342,7 @@ public sealed class Apple2cDebugTargetTests
             {
                 ["machine"] = DebugMachines.Apple2,
                 ["model"] = version == "5" ? "iic-plus" : "iic",
-                ["romDirectory"] = Apple2cRoms.FolderOrSkip(),
+                ["romDirectory"] = Apple2cRoms.FolderOrSkip(version == "5" ? "apple2cp" : null),
                 ["romVersion"] = version == "5" ? null : version,
                 ["sdkRoms"] = BasicNames.Inputs,
                 ["basic"] = program,
@@ -387,7 +387,7 @@ public sealed class Apple2cDebugTargetTests
         JsonObject args = new()
         {
             ["model"] = model,
-            ["romDirectory"] = Apple2cRoms.FolderOrSkip(),
+            ["romDirectory"] = Apple2cRoms.FolderOrSkip(model == "iic-plus" ? "apple2cp" : null),
             ["sdkRoms"] = BasicNames.Inputs,
             ["dos"] = "3.3",
             ["controllers"] = false
@@ -502,8 +502,8 @@ public sealed class Apple2cDebugTargetTests
     });
 
     /// <summary>
-    ///  The IIc Plus's beam breaks each frame, though its processor's cycles can pass the place, and running for a time counts
-    ///  the machine's cycles.
+    ///  The IIc Plus's beam breaks each frame, though its processor's cycles can pass the place, and a line's
+    ///  cycles are the machine's.
     /// </summary>
     [TestMethod]
     public void ThePlusKeepsTheMachinesTime() => WithRoms((args, _) =>
@@ -523,13 +523,17 @@ public sealed class Apple2cDebugTargetTests
         ulong start = target.CycleCount;
         ulong end = start + (Frames * 65 * 262);
         int steps = 0;
+        int lines = 0;
         while (target.CycleCount < end)
         {
             target.StepCycle();
             steps++;
+            lines += target.LineCycles;
             if (target.CycleBreak() is { } place) { breaks.Add(place); }
         }
 
+        lines.Should().Be((int)(target.CycleCount - start));
+        target.MachineState()["cycles"]?.GetValue<ulong>().Should().Be(target.CycleCount);
         steps.Should().BeGreaterThan((int)(target.CycleCount - start));
         breaks.Should().Equal(Enumerable.Repeat(places, Frames).SelectMany(all => all));
     });
@@ -544,17 +548,28 @@ public sealed class Apple2cDebugTargetTests
         JsonObject args = new()
         {
             ["model"] = "iic-plus",
-            ["romDirectory"] = Apple2cRoms.FolderOrSkip(),
+            ["romDirectory"] = Apple2cRoms.FolderOrSkip("apple2cp"),
             ["controllers"] = false,
             ["accelerator"] = false
         };
 
         using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
+        Row(target, "accelerator").Value.Should().Be("off, 1 MHz");
         Run(target, 1);
         Row(target, "accelerator").Value.Should().Be("off, 1 MHz");
+        target.Machine.Bus.Peek(0xC000).Should().BeLessThan(0x80, "the ROM took the key");
         target.Machine.Reset();
         Run(target, 1);
         Row(target, "accelerator").Value.Should().StartWith("4 MHz");
+
+        // A program that is put in the machine without its ROM.
+        using Apple2DebugTarget direct = Apple2DebugTarget.Launch(args);
+        direct.Poke(0x300, 0x80);
+        direct.Poke(0x301, 0xFE);
+        direct.ProgramCounter = 0x300;
+        Run(direct, 1);
+        Row(direct, "accelerator").Value.Should().Be("off, 1 MHz");
+        direct.Machine.Bus.Peek(0xC000).Should().BeLessThan(0x80, "the program gets no key");
 
         static void Run(Apple2DebugTarget target, int seconds)
         {

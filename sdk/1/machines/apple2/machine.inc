@@ -1,11 +1,11 @@
 ; retrocore: style=strict
 ;; The Apple II's locations and its Monitor's entry points, for programs on every Apple II
 ;;
-;; A project includes it as <machine.inc> on the Apple II, II Plus, IIe, Enhanced IIe and IIc. It includes the SDK's
-;; IIeEquates.asm, the page-zero locations, vectors, buffers, soft switches and characters, and MonitorEntries.asm,
-;; the Monitor's entry points that the other ROM sources call, then adds the Monitor's routines a program most often
-;; calls that MonitorEntries.asm leaves out. Each entry inherits the Monitor's own documentation and keeps Apple's
-;; names, so `jsr COUT` assembles as `jsr CharacterOut` does.
+;; A project includes it as <machine.inc> on the Apple II, II Plus, IIe, Enhanced IIe, IIc and IIc Plus. It includes
+;; the SDK's IIeEquates.asm, the page-zero locations, vectors, buffers, soft switches and characters, and
+;; MonitorEntries.asm, the Monitor's entry points that the other ROM sources call, then adds the Monitor's routines a
+;; program most often calls that MonitorEntries.asm leaves out. Each entry inherits the Monitor's own documentation and
+;; keeps Apple's names, so `jsr COUT` assembles as `jsr CharacterOut` does.
 ;;
 ;; The names are the IIe's. The IIc and IIc Plus have no cassette port and no switches for slots' ROMs, and read the
 ;; mouse's interrupts at $C015 and $C017 and the vertical blank's at $C019, and have no annunciators: $C058-$C05F are

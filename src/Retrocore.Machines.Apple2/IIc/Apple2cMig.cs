@@ -19,6 +19,7 @@ namespace Retrocore.Machines.Apple2;
 ///   from how the ROM uses them:
 ///  </para>
 ///  <para>
+///   It has no address line 8 [1 table 11-15], so <c>$CD00</c> is <c>$CC00</c> again to it, and <c>$CF00</c> is <c>$CE00</c>.
 ///   A write to <c>$CC40</c> resets the IWM, one to <c>$CC80</c> gives the IWM's second drive to the drive inside, and one
 ///   to <c>$CCC0</c> gives it back to the connector. Reads there are the ROM's, which has code and tables in that page.
 ///   A write to <c>$CE40</c> selects the 3.5-inch drives on the connector and one to <c>$CE60</c> the others, while a
@@ -43,6 +44,9 @@ internal sealed class Apple2cMig(Action resetIwm, Action<bool, bool, bool> selec
     internal const int RamSize = 0x800;
 
     private const int PageSize = 0x20;
+
+    // The address lines that say which of its places an address is, all but the lowest five and line 8.
+    private const int Lines = 0xFEE0;
 
     private readonly byte[] _ram = new byte[RamSize];
     private int _page;
@@ -79,7 +83,7 @@ internal sealed class Apple2cMig(Action resetIwm, Action<bool, bool, bool> selec
     internal byte Read(ushort address, byte rom)
     {
         byte value = Peek(address, rom);
-        switch (address & 0xFFE0)
+        switch (address & Lines)
         {
             case 0xCE40 or 0xCE60:
                 Select(_isInternal, _is35, (address & PageSize) != 0);
@@ -100,7 +104,7 @@ internal sealed class Apple2cMig(Action resetIwm, Action<bool, bool, bool> selec
     internal void Write(ushort address, byte value)
     {
         if (IsRam(address)) { _ram[Offset(address)] = value; }
-        switch (address & 0xFFE0)
+        switch (address & Lines)
         {
             case 0xCC40:
                 resetIwm();
@@ -126,14 +130,21 @@ internal sealed class Apple2cMig(Action resetIwm, Action<bool, bool, bool> selec
         Select(isInternal: false, is35: false, isSelect: false);
     }
 
-    private static bool IsRam(ushort address) => address is >= 0xCE00 and < 0xCE40;
+    private static bool IsRam(ushort address) => (address & Lines) is 0xCE00 or 0xCE20;
 
     private int Offset(ushort address) => _page | (address & (PageSize - 1));
 
     private void Turn(ushort address)
     {
-        if (address is >= 0xCE20 and < 0xCE40) { _page = (_page + PageSize) & (RamSize - 1); }
-        else if (address is >= 0xCEA0 and < 0xCEC0) { _page = 0; }
+        switch (address & Lines)
+        {
+            case 0xCE20:
+                _page = (_page + PageSize) & (RamSize - 1);
+                break;
+            case 0xCEA0:
+                _page = 0;
+                break;
+        }
     }
 
     private void Select(bool isInternal, bool is35, bool isSelect)

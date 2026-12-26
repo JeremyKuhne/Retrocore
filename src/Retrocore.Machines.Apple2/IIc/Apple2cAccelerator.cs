@@ -101,6 +101,11 @@ public sealed class Apple2cAccelerator
     }
 
     /// <summary>
+    ///  Turns it off until the next reset, as a program can.
+    /// </summary>
+    public void TurnOff() => IsEnabled = false;
+
+    /// <summary>
     ///  Follows a write to one of its registers, which the machine's switches at the same addresses see too.
     /// </summary>
     /// <param name="address">The address, <c>$C05A</c>-<c>$C05F</c>.</param>
@@ -119,7 +124,7 @@ public sealed class Apple2cAccelerator
         switch (address)
         {
             case 0xC05A:
-                IsEnabled = false;
+                TurnOff();
                 break;
             case 0xC05B:
                 IsEnabled = true;

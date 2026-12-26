@@ -37,8 +37,11 @@ internal sealed partial class Apple2DebugTarget
     // The IIc Plus's own 3.5-inch drive and the two that can be outside.
     private const int MaximumDrives35 = 3;
 
-    // Held as the machine starts, it has the IIc Plus's ROM turn the accelerator off.
     private const byte Escape = 0x1B;
+    private const uint FirmwareStart = 0xC100;
+
+    // Whether the machine is to start with its accelerator off and has not run yet.
+    private bool _startsSlow;
 
     // The options that put something in a slot or say how it is. disk35Images is the IIc Plus's too, whose disks it gives.
     private static readonly string[] s_slotOptions =
@@ -81,8 +84,8 @@ internal sealed partial class Apple2DebugTarget
     ///  <para>
     ///   The IIc Plus has one ROM, and no 5.25-inch drive of its own: <c>disks</c> are two external ones'. <c>disk35Images</c> are
     ///   the 3.5-inch disks in its built-in drive and up to two external Apple 3.5 Drives, which are connected when the list
-    ///   has a place for them, and <c>diskImage</c> goes in the first drive of its size. <c>accelerator</c> false starts it with
-    ///   Escape held, which leaves it at 1 MHz until a reset.
+    ///   has a place for them, and <c>diskImage</c> goes in the first drive of its size. <c>accelerator</c> false starts it at
+    ///   1 MHz, where it stays until a reset, as with Escape held.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -178,7 +181,7 @@ internal sealed partial class Apple2DebugTarget
         if (isPlus) { target.InsertPlusDisks(args); }
         else { target.InsertPortDisks(args); }
         machine.Run(cycles: 7);
-        if (args.Bool("accelerator") == false) { machine.Bus.QueueKey(Escape); }
+        if (args.Bool("accelerator") == false) { target.StartSlow(); }
         if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
         target.FastDisk = args.Bool("fastDisk") ?? true;
@@ -387,13 +390,28 @@ internal sealed partial class Apple2DebugTarget
         else { Apple2Loader.Insert(drives525[0], image); }
     }
 
+    // Turns the IIc Plus's accelerator off for a program that is put in the machine at once.
+    private void StartSlow()
+    {
+        _machine.Bus.Ports?.Accelerator?.TurnOff();
+        _startsSlow = true;
+    }
+
+    // The ROM's reset turns the accelerator on unless it finds Escape held. A program put in the machine is not to find the
+    // key, so it waits until the machine runs.
+    private void HoldEscape()
+    {
+        _startsSlow = false;
+        if (ProgramCounter >= FirmwareStart) { _machine.Bus.QueueKey(Escape); }
+    }
+
     private static void InsertPortDisk(DiskPort525Drive drive, string path)
     {
         if (File.Exists(path) && ProFileMedia.IsBlockImage(path) && !Apple2gsDebugTarget.Is525(path))
         {
             throw new ArgumentException(
                 $"{Path.GetFileName(path)} is not a 5.25-inch disk, the only kind {drive.Info.Name} takes. "
-                    + "A UniDisk 3.5 takes 800K disks (uniDiskImages).");
+                    + "A 3.5-inch drive takes the others.");
         }
 
         Apple2Loader.Insert(drive, path);
@@ -645,6 +663,7 @@ internal sealed partial class Apple2DebugTarget
         {
             ["drive"] = index + 1,
             ["id"] = drive.Id,
+            ["name"] = drive.Info.Name,
             ["track"] = drive.Head.Track,
             ["motor"] = drive.Head.Motor,
             ["mounted"] = drive.Media is not null,

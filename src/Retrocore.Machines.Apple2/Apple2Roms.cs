@@ -183,7 +183,8 @@ public sealed class Apple2Roms
     ///  (341-0011 to 341-0015), its Autostart Monitor (341-0020) and its 7341-0036 character generator; or the II's
     ///  three Integer BASIC chips (341-0001 to 341-0003) and original Monitor (341-0004). The II's board takes the
     ///  same character generator, and its Autostart Monitor is the II Plus's chip, so for the II those two are found
-    ///  in the directory or in an <c>APPLE II+</c> folder beside it. For the IIc, what <see cref="LoadIIc(string, byte?)"/> takes.
+    ///  in the directory or in an <c>APPLE II+</c> folder beside it. For the IIc, what <see cref="LoadIIc(string, byte?)"/> takes, and for the
+    ///  IIc Plus, what <see cref="LoadIIcPlus"/> does.
     /// </param>
     /// <param name="autostart">
     ///  For the II, whether the Monitor is the Autostart ROM rather than the original, which resets into the
@@ -259,7 +260,8 @@ public sealed class Apple2Roms
     public static Apple2Roms LoadIIcPlus(string directory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
-        return LoadIIc(directory, [(IIcPlusSystem, IIcPlusSet)]);
+        Apple2Roms roms = LoadIIc(directory, [(IIcPlusSystem, IIcPlusSet)]);
+        return roms.HasSecondBank ? roms : throw new InvalidDataException("The Apple IIc Plus's system ROM must be 32 KiB.");
     }
 
     private static Apple2Roms LoadIIc(string directory, (string Name, string Set)[] wanted)

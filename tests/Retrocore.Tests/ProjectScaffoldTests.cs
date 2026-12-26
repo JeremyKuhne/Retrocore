@@ -161,7 +161,8 @@ public sealed class ProjectScaffoldTests
         [
             "apple1", "apple2", "apple2-ii", "apple2-iie", "apple2-iie-enhanced", "apple2-iic", "apple2-iic-plus", "apple3", "apple3-plus",
             "pet", "pet2001", "pet2001-basic2", "pet4032-business", "c64", "vic20", "bbc", "bbca",
-            "apple2:prodos", "apple2-iie:prodos", "apple2-iie-enhanced:prodos", "apple2-iic:prodos"
+            "apple2:prodos", "apple2-iie:prodos", "apple2-iie-enhanced:prodos", "apple2-iic:prodos",
+            "apple2-iic-plus:prodos"
         ];
 
         foreach (string machine in machines)

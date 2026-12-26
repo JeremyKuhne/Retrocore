@@ -9,8 +9,8 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  The drives on an IWM's disk port: two 5.25-inch ones, with two 3.5-inch ones as well on an Apple IIgs, and any
-///  UniDisk 3.5 drives.
+///  The drives on an IWM's disk port: two 5.25-inch ones, with two 3.5-inch ones as well on an Apple IIgs and up
+///  to three on an Apple IIc Plus, and any UniDisk 3.5 drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -42,7 +42,8 @@ namespace Retrocore.Machines.Apple2;
 ///   An Apple IIc Plus has a 3.5-inch drive inside, on the IWM's second enable line while its MIG gives it that
 ///   (<see cref="Apple2cMig"/>), and the connector then has neither the line nor phase 0. There is no DSIC, but a 555 on the
 ///   board that keeps the drive enabled in the same way, for 1.1 times 220 kilohms and 4.7 microfarads, until either of
-///   the connector's drives is enabled (its schematic, sheet 5).
+///   the connector's drives is enabled or the machine is reset (its schematic, sheet 5). While the drive inside has the
+///   line, the UniDisk 3.5 drives' bus is taken to be off.
 ///  </para>
 ///  <para>
 ///   UniDisk 3.5 drives (<see cref="AddUniDisks"/>) are chained between the computer and the external 5.25-inch drives. With
@@ -69,6 +70,7 @@ public sealed class DiskPort : IIwmDrives
     // The IWM's second enable line, which an Apple IIc Plus's own drive shares.
     private const int InternalLine = 2;
 
+    private const int Phase0 = 1;
     private const int Strobe = 8;
 
     // The phases that enable the SmartPort bus, and those that reset it. Phase 0 is REQ.
@@ -290,7 +292,7 @@ public sealed class DiskPort : IIwmDrives
     /// <summary>
     ///  Gets whether a 3.5-inch drive is selected.
     /// </summary>
-    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <param name="drive">The drive, from 1.</param>
     /// <returns>Whether it is.</returns>
     internal bool IsEnabled35(int drive) => Enabled35 is { } enabled && enabled == Drive35(drive);
 
@@ -316,6 +318,17 @@ public sealed class DiskPort : IIwmDrives
         _isInternal = isInternal;
         _select = select;
         if (Enabled != was) { was?.EndWrite(); }
+        SetLines();
+    }
+
+    /// <summary>
+    ///  Lets go of an Apple IIc Plus's own drive, as a reset does.
+    /// </summary>
+    internal void EndInternalHold()
+    {
+        if (_kind != DiskPortKind.AppleIIcPlus || _on != _drives35[0] || IsInternalEnabled) { return; }
+        _on = null;
+        _hold = 0;
         SetLines();
     }
 
@@ -386,6 +399,9 @@ public sealed class DiskPort : IIwmDrives
 
     private bool IsPhase1On => (_phases & 2) != 0;
 
+    // The phases on the connector, which has not phase 0 while an Apple IIc Plus's own drive has the second enable line.
+    private int ConnectorPhases => _isInternal ? _phases & ~Phase0 : _phases;
+
     private bool IsInternalEnabled => _isInternal && _enabled == InternalLine;
 
     private SmartPortBus? EnabledBus => !_is35 && !_isInternal && (_phases & BusEnable) == BusEnable ? _bus : null;
@@ -410,7 +426,7 @@ public sealed class DiskPort : IIwmDrives
 
     private void SetLines()
     {
-        Enabled?.Attract((byte)_phases);
+        Enabled?.Attract((byte)ConnectorPhases);
         if (!_is35 && !_isInternal && (_phases & (BusEnable | BusReset)) == BusReset) { _bus?.Reset(); }
         _bus?.SetRequest(EnabledBus is not null && (_phases & BusRequest) != 0);
         SonyDrive? enabled = Enabled35;
@@ -422,7 +438,8 @@ public sealed class DiskPort : IIwmDrives
 
         foreach (SonyDrive drive in _drives35)
         {
-            drive.SetLines(drive == enabled ? _phases : _phases & ~Strobe, _select, enabled: drive == _on);
+            int phases = IsInternalEnabled ? _phases : ConnectorPhases;
+            drive.SetLines(drive == enabled ? phases : phases & ~Strobe, _select, enabled: drive == _on);
         }
     }
 

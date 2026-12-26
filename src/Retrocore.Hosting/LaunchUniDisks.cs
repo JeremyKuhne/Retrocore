@@ -8,7 +8,7 @@ using Retrocore.Machines.Apple2;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The launch options for the UniDisk 3.5 drives on an Apple IIc's or IIgs's disk port: <c>uniDisks</c>, how many there are,
+///  The launch options for the UniDisk 3.5 drives on an Apple IIc's, IIc Plus's or IIgs's disk port: <c>uniDisks</c>, how many there are,
 ///  and <c>uniDiskImages</c>, the disks in them.
 /// </summary>
 internal static class LaunchUniDisks

@@ -331,6 +331,7 @@ public sealed partial class ProjectHeaderTests
     [DataRow("apple2-iic", "bare", "Monitor")]
     [DataRow("apple2-iic", "prodos", "Monitor")]
     [DataRow("apple2-iic-plus", "bare", "Monitor")]
+    [DataRow("apple2-iic-plus", "prodos", "Monitor")]
     [DataRow("trs80-model1-level2", "level2", "Level2")]
     [DataRow("trs80-model3", "level2", "Level2")]
     [DataRow("trs80-model3", "trsdos", "Level2")]

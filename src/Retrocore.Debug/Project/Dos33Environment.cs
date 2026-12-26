@@ -80,8 +80,8 @@ internal sealed class Dos33Environment : TargetEnvironment
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, or the Apple IIc's built-in drive, and the machine boots
-    ///   it as it powers on. The Apple II does that with the Autostart ROM, which the launch gives it: its original
+    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, the Apple IIc's built-in drive or the first on a IIc Plus's
+    ///   connector, and the machine boots it as it powers on. The Apple II does that with the Autostart ROM, which the launch gives it: its original
     ///   Monitor stops at its prompt.
     ///  </para>
     /// </remarks>

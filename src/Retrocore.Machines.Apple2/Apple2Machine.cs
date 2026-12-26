@@ -30,7 +30,7 @@ public sealed partial class Apple2Machine
     // A card owns its drive wrappers; the cache must not keep a removed card alive.
     private readonly ConditionalWeakTable<DiskIIController, Apple2FloppyDrive[]> _slotDrives = [];
     private IDevice[]? _devices;
-    private (int Changes, bool Slot6, int UniDisks) _devicesKey;
+    private (int Changes, bool Slot6, int PortDevices) _devicesKey;
 
     /// <summary>
     ///  Constructs a machine.
@@ -111,7 +111,7 @@ public sealed partial class Apple2Machine
     {
         get
         {
-            (int, bool, int) key = (Bus.CardChanges, Bus.DiskII.IsInstalled, Bus.Ports?.Disks.UniDisks.Count ?? 0);
+            (int, bool, int) key = (Bus.CardChanges, Bus.DiskII.IsInstalled, Bus.Ports?.Disks.Devices.Count ?? 0);
             if (_devices is null || key != _devicesKey)
             {
                 List<IDevice> devices = [];
@@ -423,7 +423,7 @@ public sealed partial class Apple2Machine
     }
 
     /// <summary>
-    ///  The CPU's cycles a second: 14.31818 MHz / 14, with one cycle in 65 two 14 MHz ticks longer.
+    ///  The machine's cycles a second, which are the CPU's but on an Apple IIc Plus: 14.31818 MHz / 14, with one cycle in 65 two 14 MHz ticks longer.
     /// </summary>
     internal const int ReferenceHertz = 1_020_484;
 

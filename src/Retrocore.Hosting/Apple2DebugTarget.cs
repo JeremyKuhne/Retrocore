@@ -40,6 +40,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     private int[] _beamBreaks = [];
     private ulong? _nextBeamCycle;
 
+    // The cycles of the last step, for the line it ran: the machine's on an Apple IIc Plus.
+    private int _lastCycles = 1;
+
     // A CONTROL-RESET whose handler has not yet started: the 6502's reset sequence runs first.
     private bool _resetPending;
     private DebugAudioSink? _sound;
@@ -162,7 +165,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
         if (args.Int("memoryCard") is not (null or 0))
         {
-            throw new ArgumentException("memoryCard is the Apple IIc's.");
+            throw new ArgumentException("memoryCard is the Apple IIc's and IIc Plus's.");
         }
 
         if (args["accelerator"] is not null)
@@ -173,17 +176,17 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         if (LaunchUniDisks.Count(args) != 0)
         {
             string option = args["uniDisks"] is null ? "uniDiskImages" : "uniDisks";
-            throw new ArgumentException($"{option} is the Apple IIc's and IIgs's, for their disk ports.");
+            throw new ArgumentException($"{option} is the Apple IIc's, IIc Plus's and IIgs's, for their disk ports.");
         }
 
         if (args["disks"] is JsonArray { Count: > 0 })
         {
-            throw new ArgumentException("disks is the Apple IIc's: use diskImage.");
+            throw new ArgumentException("disks is the Apple IIc's and IIc Plus's: use diskImage.");
         }
 
         if (args.String("controllerType") == MouseType)
         {
-            throw new ArgumentException("controllerType mouse is the Apple IIc's: mouse puts a mouse card in a slot.");
+            throw new ArgumentException("controllerType mouse is the Apple IIc's and IIc Plus's: mouse puts a mouse card in a slot.");
         }
 
         string? diskImage = args.String("diskImage");
@@ -527,7 +530,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
     /// <summary>
     ///  Gets the model a launch's <c>model</c> names: <c>ii</c>, <c>iiplus</c>, <c>iie</c>, <c>iie-enhanced</c>
-    ///  (the default) or <c>iic</c>, or the IIe's older names <c>original</c> and <c>enhanced</c>.
+    ///  (the default), <c>iic</c> or <c>iic-plus</c>, or the IIe's older names <c>original</c> and <c>enhanced</c>.
     /// </summary>
     /// <param name="name">The launch's <c>model</c>, or null.</param>
     /// <returns>The model.</returns>
@@ -807,6 +810,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     ///   An Apple IIc Plus's processor has up to four cycles in one of the machine's.
     ///  </para>
     /// </remarks>
+    public override int LineCycles => _lastCycles;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   An Apple IIc Plus's processor has up to four cycles in one of the machine's.
+    ///  </para>
+    /// </remarks>
     public override bool HasOwnMachineClock => _machine.Bus.Ports?.Accelerator is not null;
 
     /// <inheritdoc/>
@@ -933,9 +944,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     // an old one, but it runs beside the Z80 while the Z80 finishes an instruction after giving the bus back.
     private void Advance(bool halfCycle)
     {
+        if (_startsSlow) { HoldEscape(); }
         ProcessorRegisters before = _machine.Processor.Registers;
         bool wasBoundary = _machine.Processor.IsInstructionBoundary;
         ulong cycles = _machine.Processor.CycleCount;
+        ulong start = CycleCount;
         if (halfCycle)
         {
             _machine.StepTState();
@@ -946,6 +959,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
 
         Stepped = _machine.Processor.CycleCount != cycles;
+        _lastCycles = HasOwnMachineClock ? (int)(CycleCount - start) : 1;
         if (Stepped)
         {
             ProcessorCycle cycle = _machine.LastCycle;
@@ -963,6 +977,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override void RunCycles(int cycles)
     {
+        if (_startsSlow) { HoldEscape(); }
         for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
         _calls.Reset();
         _appleSoft.Forget();
@@ -1642,7 +1657,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         ["machine"] = DebugMachines.Apple2,
         ["model"] = _model.DisplayName(),
-        ["cycles"] = _machine.Processor.CycleCount
+        ["cycles"] = HasOwnMachineClock ? CycleCount : _machine.Processor.CycleCount
     };
 
     // A text row as the screen shows it. Each byte reads as the character the screen shows for it, so flashing text,

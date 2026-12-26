@@ -157,7 +157,7 @@ an error.
 ```jsonc
 // environments/bare/apple2-48k.map.json, shortened
 {
-  "description": "The Apple II, II Plus, IIe and IIc with 48K, bare: ...",
+  "description": "The Apple II, II Plus, IIe, IIc and IIc Plus with 48K, bare: ...",
   "load": "$6000",
   "free": [{ "start": "$0300", "end": "$03CF" }, { "start": "$0800", "end": "$BFFF" }],
   "zeroPage": ["$06-$09", "$FA-$FD"],

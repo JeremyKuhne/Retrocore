@@ -597,7 +597,7 @@ function draw(frame){
     }
     const beam=video.beam;
     if(running){
-        const motors=frame.disk?frame.disk.drives.filter(drive=>drive.motor).map(drive=>'D'+drive.drive+' track '+drive.track.toFixed(0)):[];
+        const motors=frame.disk?frame.disk.drives.filter(drive=>drive.motor).map(drive=>(drive.name??'D'+drive.drive)+' track '+drive.track.toFixed(0)):[];
         document.getElementById('status').textContent=['Running'].concat(speedText(frame),mediaSpeedText(frame),motors).join(' · ');
         document.getElementById('disk').textContent='';
         return;
@@ -607,8 +607,8 @@ function draw(frame){
         +' · frame cycle '+beam.cycleInFrame+(beam.verticalBlank?' · VBL':beam.horizontalBlank?' · HBL':'')
         +mediaSpeedText(frame).map(text=>' · '+text).join('');
     if(frame.disk){
-        document.getElementById('disk').textContent=frame.disk.drives.map(drive=>'D'+drive.drive
-            +': track '+drive.track.toFixed(2)+' · bit '+drive.bitPosition+'/'+drive.bitCount
+        document.getElementById('disk').textContent=frame.disk.drives.map(drive=>(drive.name??'D'+drive.drive)
+            +': track '+drive.track.toFixed(2)+(drive.bitCount===undefined?'':' · bit '+drive.bitPosition+'/'+drive.bitCount)
             +' · motor '+(drive.motor?'on':'off')+(drive.writeProtected?' · locked':' · unlocked')
             +(drive.dirty?' · changed':'')).join(' | ');
     }

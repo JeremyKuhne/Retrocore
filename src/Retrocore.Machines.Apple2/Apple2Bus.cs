@@ -1516,7 +1516,8 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private int CachePlace(ushort address, bool write)
     {
         if (address is >= 0xC000 and < 0xC100 || MigAt(address) is not null) { return -1; }
-        return ((int)(write ? WriteArea(address) : ReadArea(address)) << 1) | (IsSecondRomBank ? 1 : 0);
+        Apple2MemoryArea area = write ? WriteArea(address) : ReadArea(address);
+        return ((int)area << 1) | (area == Apple2MemoryArea.SystemRom && IsSecondRomBank ? 1 : 0);
     }
 
     private byte[] HighRam(ushort address) => address < 0xE000 && !LanguageCardBank2

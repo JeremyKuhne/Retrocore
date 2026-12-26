@@ -244,6 +244,10 @@ public class Apple2cPlusTests
         bus.Read(0xCE21).Should().Be(2);
         bus.Read(0xCEA0);
         bus.Read(0xCE01).Should().Be(64);
+        bus.Read(0xCF01).Should().Be(64, "the chip has no address line 8");
+        bus.Read(0xCF21).Should().Be(64);
+        bus.Read(0xCF01).Should().Be(1);
+        bus.Read(0xCFA0);
         bus.Read(0xCC00).Should().Be(2, "the ROM's code is there");
         bus.Read(0xCE20);
 
@@ -297,6 +301,32 @@ public class Apple2cPlusTests
     }
 
     /// <summary>
+    ///  The built-in drive stays on for a while after the IWM lets go of it, unless the machine is reset.
+    /// </summary>
+    [TestMethod]
+    public void ResetStopsTheBuiltInDrive()
+    {
+        Apple2Machine machine = Bare();
+        Apple2Bus bus = machine.Bus;
+        SonyDrive drive = Ports(machine).Disks.Drive35(1);
+        drive.Insert(Marked());
+        bus.Write(0xC028, 0);
+        bus.Write(0xCC80, 0);
+        bus.Read(0xC0E9);
+        bus.Read(0xC0EB);
+
+        // Phase 1 and the strobe, phase 3, start the motor.
+        bus.Read(0xC0E3);
+        bus.Read(0xC0E7);
+        bus.Read(0xC0E6);
+        drive.IsMotorOn.Should().BeTrue();
+        bus.Write(0xCC40, 0);
+        drive.IsMotorOn.Should().BeTrue("that resets the IWM alone");
+        machine.Reset();
+        drive.IsMotorOn.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  A IIc Plus needs its 32 KB of ROM, and takes external 3.5-inch drives once.
     /// </summary>
     [TestMethod]
@@ -304,13 +334,16 @@ public class Apple2cPlusTests
     {
         Action small = () => _ = new Apple2Machine(Apple2Model.IIcPlus, new Apple2Roms(new byte[16384], new byte[4096]));
         small.Should().Throw<ArgumentException>();
-        DiskPort port = Ports(Bare()).Disks;
+        Apple2Machine machine = Bare();
+        DiskPort port = Ports(machine).Disks;
         Action add = () => port.AddDrives35(1);
+        int before = machine.Devices.Count;
         add.Should().NotThrow();
+        machine.Devices.Should().HaveCount(before + 1);
         add.Should().Throw<InvalidOperationException>();
     }
 
-    // The bytes of the ROM's first bank are 1 and those of its second are 2, but for the version.
+    // The bytes of the ROM's first bank are 1 and those of its second are 2.
     private static Apple2Machine Bare() => new(
         Apple2Model.IIcPlus,
         new Apple2Roms([.. Enumerable.Range(0, 32768).Select(i => (byte)((i / 16384) + 1))], new byte[4096]));

@@ -475,7 +475,7 @@ public sealed class ProjectLaunchTests
     /// <summary>
     ///  A <c>dos33</c> target's launch boots its disk in slot 6, from the SDK's Disk II firmware and DOS, on the II
     ///  (with the Autostart ROM) with Integer BASIC's HELLO, and on the II Plus and both IIe models with AppleSoft's, or
-    ///  in the IIc's built-in drive, and stops at its entry once HELLO has loaded the program: by BLOAD and CALL when the
+    ///  in the IIc's built-in drive or the IIc Plus's first outside, and stops at its entry once HELLO has loaded the program: by BLOAD and CALL when the
     ///  entry is past its first byte, by BRUN when it is there. The program's data file is on the disk.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
@@ -3282,7 +3282,8 @@ public sealed class ProjectLaunchTests
     // Ends a test of a machine whose ROMs are always dumps, as the SDK builds none, inconclusive without them.
     private static void SkipWithoutRoms(string machine)
     {
-        if (machine is "apple2-iic" or "apple2-iic-plus") { Apple2cRoms.FolderOrSkip(); }
+        if (machine == "apple2-iic") { Apple2cRoms.FolderOrSkip(); }
+        else if (machine == "apple2-iic-plus") { Apple2cRoms.FolderOrSkip("apple2cp"); }
     }
 
     private JsonObject Launch(string target) => new()

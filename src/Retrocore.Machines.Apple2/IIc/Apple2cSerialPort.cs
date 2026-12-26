@@ -8,14 +8,15 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  One of the Apple IIc's two serial ports: a 6551 ACIA and the line drivers to a five-pin connector.
+///  One of the Apple IIc's two serial ports: a 6551 ACIA and the line drivers to a five-pin connector, or an eight-pin one on the
+///  IIc Plus.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   From the schematic, 050-0093-A, sheet 4. The 6551's Request To Send drives the connector's Data Terminal Ready, as
 ///   its own Data Terminal Ready goes nowhere, and the connector's Data Set Ready comes in at Data Carrier Detect, held
 ///   true with nothing connected. Clear To Send is always true. Data Set Ready has nothing to do with the line: port 1's
-///   is the external interrupt line of the disk connector, held high, and port 2's the keyboard's strobe.
+///   is the external interrupt line of the disk connector, held high, which the IIc Plus's connector has not, and port 2's the keyboard's strobe.
 ///  </para>
 ///  <para>
 ///   The first IIc's 6551s have an eighth of the 14.318 MHz clock, 1.79 MHz, not the 1.8432 MHz of the later boards'

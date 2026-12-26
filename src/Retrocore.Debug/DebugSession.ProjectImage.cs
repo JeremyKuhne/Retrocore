@@ -60,8 +60,8 @@ internal sealed partial class DebugSession
                 BootSoftCardCpm(build, apple2, bytes, label);
                 return;
             case Apple2DebugTarget apple2:
-                // Slot 6's drive 1, which the Disk II's firmware boots, or the IIc's built-in drive; the dos33 and prodos launches
-                // fit a slotted machine's Disk II. The image is converted to a disk before the one there is kept, so an image
+                // Slot 6's drive 1, which the Disk II's firmware boots, the IIc's built-in drive or the IIc Plus's first outside; the dos33 and
+                // prodos launches fit a slotted machine's Disk II. The image is converted to a disk before the one there is kept, so an image
                 // that is not a disk leaves the drive and the kept disks as they were.
                 // A prodos disk is in ProDOS's block order, a dos33 disk in DOS's.
                 bool proDos = target.Environment == "prodos";

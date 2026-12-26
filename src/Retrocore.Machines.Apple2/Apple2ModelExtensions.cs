@@ -21,7 +21,7 @@ public static class Apple2ModelExtensions
 
     /// <summary>
     ///  Gets whether the model has what the IIe added to the II Plus: its switches, 128 KB, 80 columns, double hi-res
-    ///  and firmware of its own at $C100-$CFFF. The IIe models and the IIc do.
+    ///  and firmware of its own at $C100-$CFFF. The IIe models, the IIc and the IIc Plus do.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>Whether it has them.</returns>
@@ -42,7 +42,7 @@ public static class Apple2ModelExtensions
     public static bool IsEnhanced(this Apple2Model model) => model == Apple2Model.IIeEnhanced;
 
     /// <summary>
-    ///  Gets the model's processor: the 65C02 in the enhanced IIe and the IIc, an NMOS 6502 in the others.
+    ///  Gets the model's processor: the 65C02 in the enhanced IIe, the IIc and the IIc Plus, an NMOS 6502 in the others.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The processor.</returns>

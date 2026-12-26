@@ -297,7 +297,8 @@ internal sealed class CpmFiles(
     internal CpmOutside? Outside { get; init; }
 
     /// <summary>
-    ///  Gets whether a block did not read, or is marked damaged, so that no new file goes there, or null when all are good.
+    ///  Gets whether no file's data is put in a block, as it did not read, is marked damaged, or is a copy protection's,
+    ///  or null when all are good.
     /// </summary>
     internal Func<int, bool>? IsBad { get; init; }
 

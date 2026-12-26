@@ -32,6 +32,7 @@ internal static class CpmVolumes
     /// <param name="image">Makes the image of a disk with changed records, or null when the image is only read.</param>
     /// <param name="outside">What the disk has outside its records to start its system, or null for nothing.</param>
     /// <param name="isBad">Whether a block did not read, or is marked damaged, or null when all are good.</param>
+    /// <param name="isFixed">Whether no new file goes in a block though it read, or null for none.</param>
     /// <returns>
     ///  The volume, or null when the directory is not CP/M's, or has never had a file though the disk is not blank. A
     ///  file of a user other than 0 has the user's number and a colon before its name in its path.
@@ -42,7 +43,8 @@ internal static class CpmVolumes
         CpmGeometry geometry,
         Func<byte[], byte[]>? image,
         CpmOutside? outside = null,
-        Func<int, bool>? isBad = null)
+        Func<int, bool>? isBad = null,
+        Func<int, bool>? isFixed = null)
     {
         if (!CpmDisk.IsDirectory(records, geometry)) { return null; }
 
@@ -109,7 +111,7 @@ internal static class CpmVolumes
             : new CpmFiles(volume, names, records, geometry, image)
             {
                 Outside = outside,
-                IsBad = isBad
+                IsBad = isFixed is null ? isBad : block => isFixed(block) || (isBad is not null && isBad(block))
             };
     }
 

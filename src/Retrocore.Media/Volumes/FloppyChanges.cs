@@ -13,12 +13,12 @@ namespace Retrocore.Media.Volumes;
 internal static class FloppyChanges
 {
     /// <summary>
-    ///  Gets whether Retrocore changes images of a format. A Teledisk, flux, STX, IPF or EDSK image is only read.
+    ///  Gets whether Retrocore changes images of a format. A Teledisk, flux, STX or IPF image is only read.
     /// </summary>
     /// <param name="format">The format, as <see cref="MediaReading.Format"/> gives it.</param>
     /// <returns>Whether it does.</returns>
     internal static bool Takes(string format) =>
-        format is "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name or HfeFormat.Name;
+        format is "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name or HfeFormat.Name or CpcDskFormat.Name;
 
     /// <summary>
     ///  Changes a disk's sectors, keeping everything else in its image.
@@ -60,6 +60,7 @@ internal static class FloppyChanges
         {
             "DMK" => DmkFormat.Patch(disk, image, mends),
             "JV3" => Jv3Format.Patch(disk, image, mends),
+            CpcDskFormat.Name => CpcDskFormat.Patch(disk, image),
             _ => Encode(disk, image, format)
         };
 
@@ -85,6 +86,7 @@ internal static class FloppyChanges
         VdkFormat.Name => VdkFormat.Read(image),
         HfeFormat.Name => HfeFormat.Read(image),
         MsaFormat.Name => MsaFormat.Read(image),
+        CpcDskFormat.Name => CpcDskFormat.Read(image),
         _ => throw new ArgumentException($"Retrocore does not change {format} images.", nameof(format))
     };
 

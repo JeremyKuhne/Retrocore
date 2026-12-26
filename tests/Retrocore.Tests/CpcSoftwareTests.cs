@@ -6,6 +6,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using Retrocore.Machines.Cpc;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -51,6 +52,100 @@ public class CpcSoftwareTests
         machine.Run(3 * Second);
         Type(machine, "run \"hello\"\r", seconds: 4);
         Screen(machine).Should().ContainInOrder("run \"hello\"", "from disk", "Ready");
+    }
+
+    /// <summary>
+    ///  A disk's files are the same to AMSDOS and here: one that it saves is listed and read, and ones written here load
+    ///  and run, by what the Desktop types; and it saves over them.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(CpcModel.Cpc664)]
+    [DataRow(CpcModel.Cpc6128)]
+    public void FilesGoBothWays(CpcModel model)
+    {
+        CpcMachine machine = Start(model);
+        machine.Bus.Drives[0].Insert(CpcDskFormat.Read(BlankImage()), "blank", CpcDskFormat.Name);
+        Type(machine, "10 print \"from disk\"\rsave \"hello\"\r", seconds: 5);
+        Type(machine, "save \"text\",a\r", seconds: 5);
+        byte[] image = CpcDskFormat.Encode(machine.Bus.Drives[0].Disk ?? throw new AssertFailedException("No disk.")).Bytes;
+        IMediaVolume volume = Volume(image);
+        volume.List().Select(file => file.Name).Should().Equal("HELLO.BAS", "TEXT");
+        volume.Read("TEXT").AsSpan().StartsWith("10 PRINT \"from disk\"\r\n"u8).Should().BeTrue();
+
+        // A program long enough to be in two extents.
+        string text = string.Concat(Enumerable.Range(10, 85).Select(line => $"{line} REM {new('x', 200)}\r\n")) + "9000 PRINT 6*7\r\n\u001A";
+        image = volume.Should().BeAssignableTo<IEditableVolume>().Subject.Write("DISC.BAS", System.Text.Encoding.ASCII.GetBytes(text));
+        machine = Start(model);
+        machine.Bus.Drives[0].Insert(CpcDskFormat.Read(image), "changed", CpcDskFormat.Name);
+        Type(machine, "run \"disc\"\r", seconds: 25);
+        Screen(machine).Should().ContainInOrder("run \"disc\"", " 42", "Ready");
+        Type(machine, "new\r10 rem\rsave \"disc\"\r", seconds: 6);
+        Type(machine, "cls:cat\r", seconds: 3);
+        string.Join(" ", Screen(machine)).Should().ContainAll("DISC    .BAK  18K", "DISC    .BAS   1K");
+        image = CpcDskFormat.Encode(machine.Bus.Drives[0].Disk ?? throw new AssertFailedException("No disk.")).Bytes;
+        Volume(image).List().Select(file => file.Name).Should().BeEquivalentTo("HELLO.BAS", "TEXT", "DISC.BAK", "DISC.BAS");
+
+        static IMediaVolume Volume(byte[] image) => MediaRecognizer.Read(image, ".dsk")[0].Volumes.Should().ContainSingle().Subject;
+    }
+
+    /// <summary>
+    ///  The files of the real disks read, protected ones' too, and a file that is written and deleted leaves the others as
+    ///  they were.
+    /// </summary>
+    [TestMethod]
+    public void RealDisksHaveFiles()
+    {
+        LoadDiskOrSkip("cpm22uk1");
+        string directory = Path.Join(Environment.GetEnvironmentVariable("RETROCORE_CPC_MEDIA"), "cpc_flop", "cpc_flop");
+        int disks = 0;
+        int withFiles = 0;
+        int changed = 0;
+        foreach (string path in Directory.EnumerateFiles(directory, "*.zip"))
+        {
+            using ZipArchive archive = ZipFile.OpenRead(path);
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                using Stream stream = entry.Open();
+                using MemoryStream bytes = new();
+                stream.CopyTo(bytes);
+                byte[] image = bytes.ToArray();
+                if (!CpcDskFormat.IsImage(image)) { continue; }
+                disks++;
+                IReadOnlyList<IMediaVolume> volumes = MediaRecognizer.Read(image, ".dsk")[0].Volumes;
+                if (volumes.Count == 0) { continue; }
+                withFiles++;
+                string[] files = Contents(volumes[0]);
+                files.Should().NotBeEmpty(entry.FullName);
+                if (volumes[0] is not IEditableVolume disk) { continue; }
+                byte[] written;
+                try
+                {
+                    written = disk.Write("NEW.FIL", [1, 2, 3]);
+                }
+                catch (Exception exception) when (exception is IOException or InvalidDataException)
+                {
+                    // It is full.
+                    continue;
+                }
+
+                changed++;
+                IMediaVolume after = MediaRecognizer.Read(written, ".dsk")[0].Volumes[0];
+                after.Read("NEW.FIL")[..3].Should().Equal(1, 2, 3);
+                image = after.Should().BeAssignableTo<IEditableVolume>().Subject.Delete("NEW.FIL");
+                Contents(MediaRecognizer.Read(image, ".dsk")[0].Volumes[0]).Should().Equal(files, entry.FullName);
+            }
+        }
+
+        withFiles.Should().BeGreaterThan(disks * 9 / 10);
+        changed.Should().BeGreaterThan(disks * 3 / 4);
+
+        static string[] Contents(IMediaVolume volume) =>
+        [
+            .. volume.List().Select(file => file.Problem is null
+                ? $"{file.Path} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(volume.Read(file.Path)))}"
+                : $"{file.Path} {file.Problem}")
+        ];
     }
 
     /// <summary>

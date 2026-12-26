@@ -21,7 +21,8 @@ namespace Retrocore.Media.Floppy;
 ///  </para>
 ///  <para>
 ///   A standard image has one length for all its tracks, and each track one for all its sectors; its 8K sectors take
-///   <c>$1800</c> bytes, as that definition says of them. What it writes is always an extended image.
+///   <c>$1800</c> bytes, as that definition says of them. A disk that it writes is always an extended image; one
+///   that it patches stays what it is.
 ///  </para>
 ///  <para>
 ///   A sector of 8K or more is longer than its track, so it has its data as <see cref="FloppySector.LongData"/>, and
@@ -154,6 +155,93 @@ public static class CpcDskFormat
         return disk;
     }
 
+    /// <summary>
+    ///  Puts the sectors of a disk that differ from an image's in it, and leaves the rest of the image as it is.
+    /// </summary>
+    /// <param name="disk">The disk, read from the image and changed.</param>
+    /// <param name="image">The image, which is not changed.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  A sector that differs is one of <see cref="ProtectedSectors"/>, or the disk lacks one of the image's.
+    /// </exception>
+    internal static byte[] Patch(FloppyDisk disk, byte[] image)
+    {
+        byte[] changed = [.. image];
+        foreach ((int cylinder, int side, int index, FloppySector old, int entry, int data, bool isProtected) in Places(image))
+        {
+            FloppySector sector = disk.Track(cylinder, side).ElementAtOrDefault(index)
+                ?? throw new InvalidDataException("The disk has other sectors than its .dsk image.");
+
+            if (sector.Data.SequenceEqual(old.Data)
+                && sector.CrcError == old.CrcError
+                && sector.DataAddressMark == old.DataAddressMark)
+            {
+                continue;
+            }
+
+            if (isProtected || sector.Data.Length != old.Data.Length)
+            {
+                throw new InvalidDataException(
+                    $"Sector {sector.Sector} of track {cylinder} is a copy protection's in the .dsk image, so it is not changed.");
+            }
+
+            sector.Data.CopyTo(changed.AsSpan(data));
+            ref byte status1 = ref changed[entry + 4];
+            ref byte status2 = ref changed[entry + 5];
+            if (!sector.CrcError)
+            {
+                status1 &= DataError ^ 0xFF;
+                status2 &= DataErrorInData ^ 0xFF;
+            }
+
+            status2 = (byte)((status2 & ~ControlMark) | (sector.DataAddressMark == NormalMark ? 0 : ControlMark));
+        }
+
+        return changed;
+    }
+
+    /// <summary>
+    ///  Gets the sectors that <see cref="Patch"/> doesn't change: those that the image has with another length than their
+    ///  own, as with several readings, without data, or with an ID that doesn't read.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <returns>Each one's cylinder, side and number.</returns>
+    internal static HashSet<(int Cylinder, int Side, int Sector)> ProtectedSectors(byte[] image) =>
+        [.. Places(image).Where(place => place.IsProtected).Select(place => (place.Cylinder, place.Side, (int)place.Sector.Sector))];
+
+    // Each sector of an image that reads, with where its entry and its data are.
+    private static IEnumerable<(int Cylinder, int Side, int Index, FloppySector Sector, int Entry, int Data, bool IsProtected)> Places(
+        byte[] image)
+    {
+        FloppyDisk disk = Read(image);
+        bool isExtended = image.AsSpan().StartsWith(ExtendedMark);
+        int sides = image[SidesOffset];
+        int position = BlockSize;
+        for (int track = 0; track < image[TracksOffset] * sides; track++)
+        {
+            int length = isExtended ? image[TrackSizesOffset + track] * BlockSize : Word(image, TrackSizeOffset);
+            if (length == 0) { continue; }
+            (int cylinder, int side) = (track / sides, track % sides);
+            int data = position + BlockSize;
+            foreach ((int index, FloppySector sector) in disk.Track(cylinder, side).Index())
+            {
+                int entry = position + SectorListOffset + (index * SectorEntrySize);
+                int stored = isExtended ? Word(image, entry + 6) : Stored(image[position + SizeOffset]);
+                bool isProtected = stored != sector.Data.Length
+                    || !sector.LongData.IsEmpty
+                    || sector is { IdCrcError: true } or { HasData: false };
+
+                yield return (cylinder, side, index, sector, entry, data, isProtected);
+                data += stored;
+            }
+
+            position += length;
+        }
+    }
+
+    // The bytes a standard image has of each sector of a track, by the track's size code.
+    private static int Stored(byte size) => (size & 7) == FirstLongSize ? StandardLongLength : Size(size);
+
     private static bool ReadTrack(FloppyDisk disk, int cylinder, int side, ReadOnlySpan<byte> track, bool isExtended)
     {
         int count = track[SectorCountOffset];
@@ -171,10 +259,7 @@ public static class CpcDskFormat
         for (int index = 0; index < count; index++)
         {
             ReadOnlySpan<byte> entry = track.Slice(SectorListOffset + (index * SectorEntrySize), SectorEntrySize);
-            int trackSize = track[SizeOffset] & 7;
-            int stored = isExtended
-                ? Word(entry, 6)
-                : trackSize == FirstLongSize ? StandardLongLength : Size(track[SizeOffset]);
+            int stored = isExtended ? Word(entry, 6) : Stored(track[SizeOffset]);
 
             if (stored > rest.Length) { return false; }
             double? angle = overlap ? (double)index / count : null;

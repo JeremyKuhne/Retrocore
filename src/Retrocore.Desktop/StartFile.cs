@@ -152,8 +152,46 @@ internal static class StartFile
     /// <returns>The files, none when it has no file system Retrocore reads.</returns>
     /// <exception cref="IOException">The file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal static IReadOnlyList<MediaFile> Files(string path) =>
-        Volumes(Extension(path), Contents(path)).FirstOrDefault()?.List() ?? [];
+    internal static IReadOnlyList<MediaFile> Files(string path) => Volume(path)?.List() ?? [];
+
+    /// <summary>
+    ///  Gets an image's first volume that reads.
+    /// </summary>
+    /// <param name="path">The image.</param>
+    /// <returns>The volume, or null when it has no file system Retrocore reads.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static IMediaVolume? Volume(string path) => Volumes(Extension(path), Contents(path)).FirstOrDefault();
+
+    /// <summary>
+    ///  Gets whether an Amstrad CPC's disk has something for <c>|CPM</c> to start: its first sector, <c>$41</c>, isn't one
+    ///  byte throughout, as a disk in the system format without a system has it.
+    /// </summary>
+    /// <param name="path">The disk's image.</param>
+    /// <returns>Whether it has.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static bool HasCpcBoot(string path)
+    {
+        try
+        {
+            RawDisk disk = RawDisk.Open(Contents(path), Extension(path));
+            for (int index = 0; index < disk.Sectors.Count; index++)
+            {
+                if (disk.Sectors[index] is { Track: 0, Side: null or 0, Number: 0x41 })
+                {
+                    byte[] boot = disk.ReadSector(index);
+                    return boot.AsSpan().ContainsAnyExcept(boot[0]);
+                }
+            }
+
+            return false;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
 
     // A hard disk's first blocks, which say whose it is however large it is.
     private static byte[] Start(string path)
@@ -310,6 +348,7 @@ internal static class StartFile
             "CP/M (Altair)" or "CP/M (Altair Minidisk)" => "altair",
             _ when system == "CP/M (8-inch)" => "imsai",
             "CP/M (Adam)" => "adam",
+            "CP/M (Amstrad CPC system)" or "CP/M (Amstrad CPC data)" => "cpc6128",
             "CP/M (C128)" => "c128",
             "CP/M (Kaypro II)" => "kaypro2",
             "CP/M (Kaypro 4)" => "kaypro4",

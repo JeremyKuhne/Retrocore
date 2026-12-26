@@ -102,7 +102,13 @@ runs. A 3-inch disk turned over is another image.
   AMSDOS's. BASIC can't format a disk: CP/M does.
 - `|CPM` starts a disk with CP/M on it: CP/M 2.2 on any of them, and CP/M Plus on the 6128. `|` is Shift+`@` on a CPC and
   `|` on the PC.
-- The Desktop opens a CPC's `.dsk` or `.ipf` on the 6128, and leaves it to you to start its program. A `.dsk` whose first
+- [`retrocore media`](DiskImages.md) and the media window list a disk's files and change them. AMSDOS's disks are CP/M's. A
+  BASIC program or a binary file that AMSDOS saved starts with its header of 128 bytes, and one without a header is text to
+  AMSDOS, so a listing saved as text can be put on a disk and run.
+- The Desktop opens a CPC's `.dsk` or `.ipf` on the 6128, and types what starts its program: `|CPM` for a system
+  disk with CP/M and its commands, else `RUN"DISC"` or `RUN"DISK"` when the disk has a program of that name, or `RUN"` and the
+  name when `CAT` shows just one program: a `.BAS`, or if there is none, one without a type, or if there is none, a `.BIN`. With more it
+  leaves the choice to you. A `.dsk` whose first
   track has a sector 1 is a Spectrum +3's to it, unless it has just sectors 1 to 8, as the CPC's IBM format has.
 
 ## Tapes
@@ -198,11 +204,13 @@ follow a document here:
 
 `CpcSoftwareTests` runs BASIC on each model, saves, lists and runs a program with AMSDOS, and starts CP/M 2.2 on a 664
 and CP/M Plus on a 6128. Of 19 other disks tried on a 6128, 17 start their programs. One is the second side of a game,
-with nothing to start, and one, *Bubble Bobble*, stops at an empty screen on MAME's 6128 too. `CpcTapeTests` saves a
-program and loads it back at both of BASIC's speeds, `LocomotiveBasicTests` and `LocomotiveMemoryTests` have the 464's and
-6128's ROMs store and list lines, work out over 400 expressions and make variables beside the debugger's own code,
-`LocomotiveBasicDebuggingTests` run programs on all three, and `CpcDebugTargetTests` launches the machines and has the Desktop
-load a tape.
+with nothing to start, and one, *Bubble Bobble*, stops at an empty screen on MAME's 6128 too. It also reads and changes
+the files of MAME's `cpc_flop` list, and has AMSDOS run a file written here and the other way around; `CpcVolumeTests`
+makes disks of the three formats. The Desktop knows what to type for 192 of that list's 235 disks. `CpcTapeTests` saves
+a program and loads it back at both of BASIC's speeds, `LocomotiveBasicTests` and `LocomotiveMemoryTests` have the 464's
+and 6128's ROMs store and list lines, work out over 400 expressions and make variables beside the debugger's own code,
+`LocomotiveBasicDebuggingTests` run programs on all three, and `CpcDebugTargetTests` launches the machines and has the
+Desktop load a tape.
 
 ## Documents
 

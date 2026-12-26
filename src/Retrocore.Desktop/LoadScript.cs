@@ -68,6 +68,8 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
             // itself, or stays for RUN.
             ("spectrum", StartKind.Tape) => new("LOAD \"\"", [new("\u00A9 1982 Sinclair Research Ltd", "j\"\"\n")]),
 
+            ("cpc", StartKind.Disk) => CpcDisk(path),
+
             // Any key starts the tape once it is asked for. A computer with disk drives loads from them until |TAPE.
             ("cpc", StartKind.Tape) => CpcTape(hasDisks: machine.Id != "cpc464"),
 
@@ -128,6 +130,38 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
         MachineType => Basic("OK", "CLOADM", "EXEC"),
         _ => null,
     };
+
+    // AMSDOS looks for a name without a type as it is, then as .BAS and .BIN (CPC6128 User Instructions, AMSDOS headers).
+    // A disk made to be started has DISC or DISK, or one program that the catalog shows; but a disk with CP/M's commands or
+    // CP/M Plus itself, and what starts them on its system tracks, is CP/M's.
+    private static LoadScript? CpcDisk(string path)
+    {
+        if (StartFile.Volume(path) is not { } volume || !volume.FileSystem.Contains("Amstrad CPC", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        MediaFile[] files = [.. volume.List().Where(file => file.Path == file.Name)];
+        if (volume.FileSystem.EndsWith("CPC system)", StringComparison.Ordinal)
+            && files.Any(file => file.Type is "COM" or "EMS")
+            && StartFile.HasCpcBoot(path))
+        {
+            return new("|CPM", [new("Ready", "|CPM\n")]);
+        }
+
+        string[] types = ["BAS", "", "BIN"];
+        MediaFile[] programs = [.. files.Where(file => types.Contains(file.Type))];
+        string? named = programs.Select(Stem).FirstOrDefault(name => name is "DISC" or "DISK");
+        MediaFile[] shown = types
+            .Select(type => programs.Where(file => !file.Hidden && file.Type == type).ToArray())
+            .FirstOrDefault(ofType => ofType.Length != 0) ?? [];
+
+        // A name without a type finds the file without one first, so a program is run by its whole name.
+        string? name = named ?? (shown is [{ } only] ? only.Type.Length == 0 ? only.Name : $"{Stem(only)}.{only.Type}" : null);
+        return name is null ? null : new($"RUN\"{name}\"", [new("Ready", $"RUN\"{name}\"\n")]);
+
+        static string Stem(MediaFile file) => file.Type.Length == 0 ? file.Name : file.Name[..^(file.Type.Length + 1)];
+    }
 
     private static LoadScript CpcTape(bool hasDisks) => new("RUN\"",
     [

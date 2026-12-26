@@ -14,6 +14,11 @@ namespace Retrocore.Machines.Cpc;
 ///   again (SOFT 968, 3.1), so a key is down for <see cref="Frames"/> frames and up for as many, one more than that
 ///   needs. The characters are the British keyboard's.
 ///  </para>
+///  <para>
+///   SHIFT or CTRL is down for <see cref="ShiftFrames"/> before its key, as it is under a person's fingers. Both are in
+///   row 2, which the firmware reads before most keys', so if they closed together between those reads it would take the
+///   key without them.
+///  </para>
 /// </remarks>
 /// <param name="keyboard">The keyboard.</param>
 public sealed class CpcTyping(CpcKeyboard keyboard)
@@ -22,6 +27,11 @@ public sealed class CpcTyping(CpcKeyboard keyboard)
     ///  The frames a key is held, and the frames it is up before the next.
     /// </summary>
     public const int Frames = 3;
+
+    /// <summary>
+    ///  The frames SHIFT or CTRL is down before its key.
+    /// </summary>
+    public const int ShiftFrames = 1;
 
     /// <summary>
     ///  The code of the first key without a character, function key 0, which the other nine follow.
@@ -50,6 +60,7 @@ public sealed class CpcTyping(CpcKeyboard keyboard)
 
     private readonly Queue<(CpcKey Key, CpcKey? With)> _keys = new();
     private (CpcKey Key, CpcKey? With)? _down;
+    private bool _shifting;
     private bool _lastReturn;
     private int _remaining;
 
@@ -85,24 +96,38 @@ public sealed class CpcTyping(CpcKeyboard keyboard)
     }
 
     /// <summary>
-    ///  Runs one T-state: lets go of the key held when its time is up, and presses the next when the last has been let
-    ///  go as long.
+    ///  Runs one T-state: lets go of the key held when its time is up, and presses the next, its shift first, when the
+    ///  last has been let go as long.
     /// </summary>
     public void Tick()
     {
         if (_remaining > 0 && --_remaining > 0) { return; }
         if (_down is { } down)
         {
-            Set(down, down: false);
+            if (_shifting)
+            {
+                PressKey(down.Key);
+                return;
+            }
+
+            if (down.With is { } with) { keyboard.SetTyped(with, down: false); }
+            keyboard.SetTyped(down.Key, down: false);
             _down = null;
             _remaining = Frames * CpcVideo.FrameCycles;
             return;
         }
 
         if (!_keys.TryDequeue(out (CpcKey Key, CpcKey? With) next)) { return; }
-        Set(next, down: true);
         _down = next;
-        _remaining = Frames * CpcVideo.FrameCycles;
+        if (next.With is not { } shift)
+        {
+            PressKey(next.Key);
+            return;
+        }
+
+        keyboard.SetTyped(shift, down: true);
+        _shifting = true;
+        _remaining = ShiftFrames * CpcVideo.FrameCycles;
     }
 
     /// <summary>
@@ -157,9 +182,10 @@ public sealed class CpcTyping(CpcKeyboard keyboard)
 
     private static CpcKey Letter(int letter) => Enum.Parse<CpcKey>([(char)letter]);
 
-    private void Set((CpcKey Key, CpcKey? With) key, bool down)
+    private void PressKey(CpcKey key)
     {
-        if (key.With is { } with) { keyboard.SetTyped(with, down); }
-        keyboard.SetTyped(key.Key, down);
+        keyboard.SetTyped(key, down: true);
+        _shifting = false;
+        _remaining = Frames * CpcVideo.FrameCycles;
     }
 }

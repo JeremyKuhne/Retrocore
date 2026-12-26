@@ -245,6 +245,43 @@ public class SpectrumMachineTests
     }
 
     /// <summary>
+    ///  A shift is down for a frame before its key and until it is let go, so a scan that starts before it and ends after
+    ///  it can't find the key alone.
+    /// </summary>
+    /// <param name="code">The character typed.</param>
+    /// <param name="shift">Its shift.</param>
+    /// <param name="key">Its key.</param>
+    [TestMethod]
+    [DataRow('\b', SpectrumKey.CapsShift, SpectrumKey.D0)]
+    [DataRow('A', SpectrumKey.CapsShift, SpectrumKey.A)]
+    [DataRow('"', SpectrumKey.SymbolShift, SpectrumKey.P)]
+    public void AShiftIsTypedBeforeItsKey(int code, SpectrumKey shift, SpectrumKey key)
+    {
+        const int Frame = 10;
+        SpectrumKeyboard keyboard = new();
+        SpectrumTyping typing = new(keyboard, Frame);
+        typing.Type(code).Should().BeTrue();
+        typing.Type(code).Should().BeTrue();
+        int[] shifted = new int[2];
+        int[] pressed = new int[2];
+        for (int i = 0; i < 2; i++)
+        {
+            for (; !keyboard.IsDown(shift); typing.Tick()) { keyboard.IsDown(key).Should().BeFalse(); }
+            for (; !keyboard.IsDown(key); typing.Tick()) { shifted[i]++; }
+            for (; keyboard.IsDown(key); typing.Tick())
+            {
+                keyboard.IsDown(shift).Should().BeTrue();
+                pressed[i]++;
+            }
+        }
+
+        shifted.Should().AllBeEquivalentTo(SpectrumTyping.ShiftFrames * Frame);
+        pressed.Should().AllBeEquivalentTo(SpectrumTyping.DownFrames * Frame);
+        while (typing.IsActive) { typing.Tick(); }
+        keyboard.Read(0).Should().Be(0x1F);
+    }
+
+    /// <summary>
     ///  The picture has its bitmap's dots in their squares' colours, and squares that flash change places with their
     ///  paper every 16 frames.
     /// </summary>

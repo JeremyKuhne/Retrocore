@@ -21,7 +21,7 @@ There are five templates, each a hello world:
 - `6809`: the Color Computer 1, 2 and 3 (`colorbasic`, or `diskbasic`). Its sources are the
   [6809 sample](../../../sample/6809/)'s.
 - `tms9900`: the TI-99/4A with the 32K memory expansion (`bare`).
-- `8088`: the IBM PC and the Tandy 1000 and 1000 SX (`bare`, or `msdos`).
+- `8088`: the IBM PC, the PCjr and the Tandy 1000 and 1000 SX (`bare`, or `msdos`).
 
 `ProjectScaffoldTests` checks that the `z80` and `6809` templates' sources are their samples', which
 `ProjectLaunchTests` boots on each target.
@@ -91,7 +91,7 @@ starts with:
   its QUIT goes, when ProDOS 2.4.3's disk is found; then the `z80` and `6809` templates' targets that need no disk of
   the user's own (`trs80-level2`, `coco-colorbasic`, `coco-diskbasic`) and, when their disks are found, those that do
   (`trs80-trsdos`, `trs80-cpm`, `kaypro-cpm`, `apple2-cpm`), and the `8088` template's (`ibmpc-bare`, `ibmpc-dos`,
-  `tandy1000-bare`, `tandy1000-dos`) when their ROMs and disks are. `ProjectScaffoldTests` plays the `tms9900` template's
+  `pcjr-bare`, `pcjr-dos`, `tandy1000-bare`, `tandy1000-dos`) when their ROMs and disks are. `ProjectScaffoldTests` plays the `tms9900` template's
   transcript, and the `8088` template's where the machines' ROMs and the DOS's disk are found.
 
 ## The repository's files

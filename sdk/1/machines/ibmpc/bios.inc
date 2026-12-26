@@ -1,20 +1,22 @@
 ; retrocore: style=strict
 ;; The IBM PC's BIOS services, its data, and the color/graphics adapter, which its compatibles have too
 ;;
-;; The machine headers of the IBM PC and the Tandy 1000 include it. A service is called by its interrupt, as
+;; The machine headers of the IBM PC, the PCjr and the Tandy 1000 include it. A service is called by its interrupt, as
 ;; `INT INT_VIDEO`, with its function in AH. It keeps every register but those it returns something in and those its
 ;; own comment names. Names of locations in the BIOS's data are addresses from 0: a program reaches them with 0 in a
 ;; segment register, as `MOV AL,[VideoMode]` after an `ES` prefix with ES 0.
 
 ; The interrupts of the keyboard and the timer, whose vectors a program can point at routines of its own.
 
-;; The interrupt the BIOS makes itself when Shift and Print Screen are pressed, which prints the screen.
+;; The interrupt the BIOS makes itself when Shift and Print Screen, or the PCjr's Fn and P, are pressed, which prints
+;; the screen.
 INT_PRINT_SCREEN = $05
 
 ;; The timer's interrupt, 18.2 times a second. The BIOS counts it in <TimerTicks> and calls <INT_TIMER_TICK>.
 INT_TIMER = $08
 
-;; The keyboard's interrupt, for each key pressed and each released.
+;; The keyboard's interrupt, for each key pressed and each released. On the PCjr the BIOS calls it itself, once it has
+;; put the PC's code for the key at <KEYBOARD_DATA>, so a routine there sends no <END_OF_INTERRUPT>.
 INT_KEYBOARD_DATA = $09
 
 ; The BIOS's services.
@@ -49,7 +51,7 @@ INT_BOOTSTRAP = $19
 ;; The clock's services.
 INT_CLOCK = $1A
 
-;; What the BIOS calls when Ctrl and Break are pressed: a routine of the program's, or nothing.
+;; What the BIOS calls when Ctrl and Break, or the PCjr's Fn and B, are pressed: a routine of the program's, or nothing.
 INT_BREAK = $1B
 
 ;; What the BIOS calls at each tick of the timer: a routine of the program's, or nothing.
@@ -215,6 +217,8 @@ CGA_CRTC_INDEX = $03D4
 ;; The port of the 6845's register that <CGA_CRTC_INDEX> chose.
 CGA_CRTC_DATA = $03D5
 
+; The PCjr has neither of these ports: its video gate array does their work.
+.ifndef RC_MACHINE_PCJR
 ;; The port of the mode register: $01 80 columns, $02 graphics, $04 no color, $08 the picture on, $10 640 dots, and $20
 ;; for attributes that blink.
 CGA_MODE = $03D8
@@ -222,9 +226,10 @@ CGA_MODE = $03D8
 ;; The port of the color register: the border's or background's color in the low four bits, and with 4 colors $10 for
 ;; bright ones and $20 for cyan, magenta and white.
 CGA_COLOR = $03D9
+.endif
 
 ;; The port of the status, read: $01 while no dots are drawn, when a program can write the memory in 80 columns without
-;; snow, and $08 in the vertical retrace.
+;; snow, and $08 in the vertical retrace. On the PCjr, which has no snow, $01 is the reverse: set while dots are drawn.
 CGA_STATUS = $03DA
 
 ; The board's ports.
@@ -235,7 +240,8 @@ INTERRUPT_COMMAND = $20
 ;; What ends a hardware interrupt, written to <INTERRUPT_COMMAND>.
 END_OF_INTERRUPT = $20
 
-;; The port of the 8259's mask, a bit for each interrupt it holds back: $01 the timer's and $02 the keyboard's.
+;; The port of the 8259's mask, a bit for each interrupt it holds back: $01 the timer's and $02 the keyboard's,
+;; which on the PCjr isn't one of them.
 INTERRUPT_MASK = $21
 
 ;; The port of the timer's counter 2, which the speaker plays: 1193182 divided by the pitch, the low byte first, after
@@ -257,7 +263,11 @@ SPEAKER_CONTROL = $61
 ; The text screen, as the BIOS starts it.
 
 ;; The screen's width in characters.
+.if .defined(RC_MACHINE_PCJR)
+SCREEN_COLUMNS = 40
+.else
 SCREEN_COLUMNS = 80
+.endif
 
 ;; The screen's height in characters.
 SCREEN_ROWS = 25

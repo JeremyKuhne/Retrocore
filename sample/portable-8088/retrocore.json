@@ -12,6 +12,8 @@
   "targets": {
     "pc": { "machine": "ibmpc", "environment": "bare" },
     "pc-dos": { "machine": "ibmpc", "environment": "msdos" },
+    "pcjr": { "machine": "pcjr", "environment": "bare" },
+    "pcjr-dos": { "machine": "pcjr", "environment": "msdos" },
     "tandy1000": { "machine": "tandy1000", "environment": "bare" },
     "tandy1000-dos": { "machine": "tandy1000", "environment": "msdos" },
     "tandy1000sx": { "machine": "tandy1000sx", "environment": "bare" },

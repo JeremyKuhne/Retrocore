@@ -5,13 +5,13 @@
 // The projects `retrocore new` makes, built and run. The 6502 template, with a machine of each of its families, the
 // enhanced IIe and the business PET, which show lowercase where their families' first machines do not, and the Apple
 // II under ProDOS; the Z80 template, with the TRS-80 under each of its environments, the Kaypro II and the SoftCard;
-// the 6809 template, with the Color Computer under each of its, and the 8088 template, with the IBM PC and the Tandy
-// 1000 under each of its, each write a project that
+// the 6809 template, with the Color Computer under each of its, and the 8088 template, with the IBM PC, the PCjr and
+// the Tandy 1000 under each of its, each write a project that
 // `retrocore build --all --allow-missing-media` builds for every target. Then each target, launched as F5 launches it,
 // boots its environment from the disk, tape or hex the build wrote, or its ROM alone on a bare machine, runs the program
 // to its environment's Exit, and shows the greeting on the machine's screen: in capitals where the machine has no
 // lowercase, and in lowercase where it has. A target whose boot disk or ROMs are the user's own (ProDOS, LDOS, CP/M and DOS;
-// the IBM PC and the Tandy 1000) is skipped without them, and said to be.
+// the IBM PC, the PCjr and the Tandy 1000) is skipped without them, and said to be.
 //
 //   node tools/Test-NewProjectDap.mjs              # every target
 //   node tools/Test-NewProjectDap.mjs apple3-sos   # one, or several
@@ -73,10 +73,12 @@ const projects = {
         }
     },
     "8088": {
-        machines: "ibmpc,ibmpc:msdos,tandy1000,tandy1000:msdos",
+        machines: "ibmpc,ibmpc:msdos,pcjr,pcjr:msdos,tandy1000,tandy1000:msdos",
         greetings: {
             "ibmpc-bare": [lowercase, null],
             "ibmpc-dos": [lowercase, cpm],
+            "pcjr-bare": [lowercase, null],
+            "pcjr-dos": [lowercase, cpm],
             "tandy1000-bare": [lowercase, null],
             "tandy1000-dos": [lowercase, cpm]
         }
@@ -91,6 +93,8 @@ const needs = {
     "apple2-cpm": "the SoftCard's CP/M disk",
     "ibmpc-bare": "the IBM PC's ROMs",
     "ibmpc-dos": "the IBM PC's ROMs and PC DOS's disk",
+    "pcjr-bare": "the PCjr's ROMs",
+    "pcjr-dos": "the PCjr's ROMs and PC DOS's disk",
     "tandy1000-bare": "the Tandy 1000's ROMs",
     "tandy1000-dos": "the Tandy 1000's ROMs and MS-DOS's disk"
 };

@@ -66,7 +66,8 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/coco/machine.inc` | every Color Computer | the text screen and its size, and Color BASIC's documented calls: the table of vectors at `$A000` (POLCAT, CHROUT, CSRDON, BLKIN, BLKOUT, JOYIN, WRTLDR) |
 | `machines/trs80/machine.inc` | the TRS-80s whose ROM is Level II: the Model I with Level II, the Model III and the Model 4 (not the 4P, whose boot ROM loads it from a disk), but not in `cpm`, whose Model 4 system pages the ROM out | the keyboard's matrix, the video RAM and the screen's size, and Level II's documented calls: the keyboard scan, display, printer, line input, key wait and delay |
 | `machines/ibmpc/machine.inc` | `ibmpc` | `machines/ibmpc/bios.inc`: the BIOS's services, their functions, its data by address from 0, the CGA, and the ports of the interrupts, the timer, the keyboard and the speaker |
-| `machines/tandy1000/machine.inc` | `tandy1000`, `tandy1000sx` | the same, and the modes with 16 colors, the sound chip and the video array |
+| `machines/pcjr/machine.inc` | `pcjr` | the same but the CGA's own mode and color ports, and the modes with 16 colors, the BIOS's added functions, the sound chip and the video gate array |
+| `machines/tandy1000/machine.inc` | `tandy1000`, `tandy1000sx` | what the IBM PC's has, and the modes with 16 colors, the sound chip and the video array |
 
 Each `machine.inc` and `environment.inc` is assembled once a build however many sources include it (`<rc.inc>`
 may include them too), and each header asserts the define of the targets it is for, so a header included for another
@@ -99,7 +100,7 @@ puts one, and a line's count is the word in R0; the other registers, and the sta
 6502 machines, the Apple-1, the Apple II family, the Apple III under SOS, the PET, the 64, the VIC-20 and the BBC Micro,
 and for the Z80's: the TRS-80 under Level II, LDOS and TRSDOS 6, and CP/M on the Model 4, the Kaypro II and the
 SoftCard, for the 6809's: the Color Computer 1, 2 and 3 under Color BASIC and Disk BASIC, for the TI-99/4A with the 32K
-memory expansion, and for the 8088's: the IBM PC and the Tandy 1000 and 1000 SX, bare and under DOS. Elsewhere
+memory expansion, and for the 8088's: the IBM PC, the PCjr and the Tandy 1000 and 1000 SX, bare and under DOS. Elsewhere
 `<rc.inc>` stops the build with an error that says so. [`sample/portable`](../../sample/portable) builds one program for
 each 6502 target, [`sample/portable-z80`](../../sample/portable-z80) one for each Z80 target,
 [`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target,
@@ -121,7 +122,7 @@ a name longer than its buffer.
 | Color Computer | Through Color BASIC's documented calls, POLCAT and CHROUT. The 32-column screen shows lowercase as inverse capitals, so `rc_putchar` writes capitals. A line is edited as Color BASIC's line input edits one: the left arrow rubs out, SHIFT-left arrow the whole line, and BREAK ends it empty. Color BASIC documents no clear, so `rc_cls` fills the text screen with spaces and sets the cursor address. `rc_exit` returns to the `EXEC` that started the program, so the stack must be as the entry found it. |
 | CP/M | Through the BDOS, on every Z80 CP/M machine: `RC_NEWLINE` writes a Return and a line feed, a key is read with function 6 and a line with function 10, which ends as soon as the line fills, so the keys past its room are dropped, unseen, until Return or a line feed. CP/M has no call that clears the screen, so `rc_cls` writes the Kaypro II's clear and on other machines a screen of new lines, which leaves the cursor at the bottom left. `rc_exit` warm boots. |
 | TI-99/4A | Its ROM gives a program no text screen, so the first macro that runs sets one up, black on cyan, with the characters the console has in GROM, whose lowercase letters are small capitals; a program with a screen of its own does not use the macros. A key is read by the console's keyboard scan, as TI BASIC reads one. A line is edited with FCTN-S, the left arrow, which rubs out, FCTN-3 (ERASE), which rubs out the whole line, and FCTN-4 (CLEAR), which ends it empty. Interrupts are off while a macro runs, which also moves the VDP's address and the GROMs'. |
-| IBM PC, Tandy 1000 | Under `msdos`, through DOS: a line is read with function 10, where Backspace rubs out, Escape starts it again, and keys past its room beep; it has at most 254 characters, DOS's most, though `size` gives 255. Ctrl+C ends the program. In `bare`, through the BIOS, which reads no line, so the routines edit one: Backspace rubs out, Escape rubs out the whole line, and keys past its room are dropped, unseen. `rc_getkey` passes over keys with no character, such as F1. `RC_NEWLINE` writes a Return and a line feed. DOS has no call that clears the screen, so `rc_cls` clears it through the BIOS in both. DS must be the program's segment, as it starts. |
+| IBM PC, PCjr, Tandy 1000 | Under `msdos`, through DOS: a line is read with function 10, where Backspace rubs out, Escape starts it again, and keys past its room beep; it has at most 254 characters, DOS's most, though `size` gives 255. Ctrl+C ends the program. In `bare`, through the BIOS, which reads no line, so the routines edit one: Backspace rubs out, Escape rubs out the whole line, and keys past its room are dropped, unseen. `rc_getkey` passes over keys with no character, such as F1. `RC_NEWLINE` writes a Return and a line feed. DOS has no call that clears the screen, so `rc_cls` clears it through the BIOS in both. DS must be the program's segment, as it starts. |
 
 `rc_exit` waits for good in `bare`, as there is no system to go back to. Under `basic`, `dfs`, `colorbasic` and
 `diskbasic`, whose `SYS`, `*RUN` and `EXEC` call the program as a subroutine, it returns from that call, so it must be
@@ -175,7 +176,7 @@ an error.
   page is wherever DP puts it), leaves it out, and its `free` and `reserved` account for every address from `$0000`, so a section in the first page is checked as any other is.
 - **`segment`**, on the 8088 alone and in `bare`, is the segment the program runs in: the other addresses are offsets in
   it, and its 64K holds the code, the data and the stack. All of it must be RAM that the target has, below the 16K that
-  the Tandy 1000's screen starts with. Its two modes of 32K need the 16K below that too, which nothing checks.
+  the PCjr's and the Tandy 1000's screens start with. Their two modes of 32K need the 16K below that too, which nothing checks.
 
 **The build.** With no `linkerConfiguration`, a target links by one made from its map, which `retrocore build` and a
 `project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the map's
@@ -237,6 +238,7 @@ and the 8088 machines' from IBM's *Technical Reference* and the emulator:
 | `pet-4k` to `-32k` | `$0800` | `$0400` to the top of RAM | `$00-$8C`, BASIC's, while it isn't running |
 | `bbc-32k` (model B), `bbc-16k` (model A) | `$2000` | from PAGE (`$1900` with the DFS, `$0E00`) to MODE 7's screen | `$70-$8F` |
 | `ibmpc` | `$0100` in segment `$1000` | `$0100-$FDFF` of the segment | none |
+| `pcjr` | `$0100` in segment `$0800` | the same, with 128K; 64K has no room for a segment | none |
 | `tandy1000`, `tandy1000-128k` | `$0100` in segment `$1000`; `$0800` at 128K | the same | none |
 
 With the memory expansion, a TI-99/4A launch loads a program's bytes only at `$A000` and up: its other free RAM, at
@@ -310,7 +312,7 @@ The `apple2` map is the SoftCard's under Microsoft's CP/M 2.20B (44K), in the Z8
 language card, I/O page and low memory above it, the same on the II Plus and both IIe models. Each was read from the
 BDOS's jump at `$0005` and the warm boot's at `$0000` once the machine had booted its disk.
 
-The `msdos` maps, `ibmpc` and `tandy1000`, are of the program's own segment, whatever the RAM, as the DOS picks it: free
+The `msdos` maps, `ibmpc`, `pcjr` and `tandy1000`, are of the program's own segment, whatever the RAM, as the DOS picks it: free
 from `$0100` to `$FDFF`, with the program segment prefix below and the stack above, as the `bare` maps of the same
 machines have them, so a program can build for both. They give no `segment`, and a target's `memoryMap` cannot. With
 less than 64K free, the DOS starts the stack where the memory ends.
@@ -468,7 +470,7 @@ and writes the copy as DMK. Without it the build and the launch fail naming the 
 
 An `msdos` target's DOS disk is the user's own as well. The IBM PC's is the first found of PC DOS 2.10's first disk,
 `pcdos210-disk1.img`, and PC DOS 3.30's, `pcdos330-disk1.img`, from MAME's `ibm5150` software list, which the IBM PC's
-tests read from `RETROCORE_IBMPC_MEDIA`; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
+tests read from `RETROCORE_IBMPC_MEDIA`; the PCjr's is PC DOS 2.10's, found the same way; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
 `msdos320-disk1.img`, from the Internet Archive's item `ms-dos-for-tandy-1000`, which the Tandy's tests read from
 `RETROCORE_TANDY1000_MEDIA`. The build looks for it by size and hash in the target's `bootImage`, that variable's folder
 and `RETROCORE_CACHE`. Without it the build and the launch fail naming the disk, its hash and where they looked;

@@ -45,7 +45,7 @@
     jmp  Rc::Exit
 .endmacro
 
-.if .defined(RC_MACHINE_IBMPC) || .defined(RC_MACHINE_TANDY1000)
+.if .defined(RC_MACHINE_IBMPC) || .defined(RC_MACHINE_PCJR) || .defined(RC_MACHINE_TANDY1000)
 .include <ascii.inc>
 .include <machine.inc>
 .endif
@@ -65,7 +65,7 @@ LineRoom:
 
 .section CODE
 
-.if .defined(RC_MACHINE_IBMPC) || .defined(RC_MACHINE_TANDY1000)
+.if .defined(RC_MACHINE_IBMPC) || .defined(RC_MACHINE_PCJR) || .defined(RC_MACHINE_TANDY1000)
 .include <rc/pc.inc>
 .else
 .error "The SDK's portable macros are not yet built for this target's machine."

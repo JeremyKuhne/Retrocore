@@ -348,6 +348,8 @@ public sealed partial class ProjectHeaderTests
     [DataRow("apple2gs", "bare", "")]
     [DataRow("ibmpc", "bare", "")]
     [DataRow("ibmpc", "msdos", "")]
+    [DataRow("pcjr", "bare", "")]
+    [DataRow("pcjr", "msdos", "")]
     [DataRow("tandy1000sx", "bare", "")]
     [DataRow("tandy1000sx", "msdos", "")]
     public void HeadersAreCleanInTheEditor(string machine, string environment, string modules)
@@ -419,6 +421,8 @@ public sealed partial class ProjectHeaderTests
     [DataRow("tms9900", "ti99-4a", "bare", "")]
     [DataRow("8088", "ibmpc", "bare", "")]
     [DataRow("8088", "ibmpc", "msdos", "")]
+    [DataRow("8088", "pcjr", "bare", "")]
+    [DataRow("8088", "pcjr", "msdos", "")]
     [DataRow("8088", "tandy1000", "bare", "")]
     [DataRow("8088", "tandy1000", "msdos", "")]
     public void PortableMacrosAreCleanInTheEditor(string cpu, string machine, string environment, string modules)

@@ -13,7 +13,7 @@ namespace Retrocore.Debug.Project;
 
 /// <summary>
 ///  The <c>msdos</c> environment: an 8088 program as a <c>.COM</c> file, which the DOS loads at offset <c>$0100</c> of a
-///  segment that it picks: PC DOS on the IBM PC, and Tandy's MS-DOS on the Tandy 1000 and 1000 SX.
+///  segment that it picks: PC DOS on the IBM PC and the PCjr, and Tandy's MS-DOS on the Tandy 1000 and 1000 SX.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -46,6 +46,7 @@ internal sealed partial class MsdosEnvironment : TargetEnvironment
     private static readonly Dictionary<string, string[]> s_sets = new(StringComparer.Ordinal)
     {
         ["ibmpc"] = ["pcdos210", "pcdos330"],
+        ["pcjr"] = ["pcdos210"],
         ["tandy1000"] = ["msdos320-tandy1000"],
         ["tandy1000sx"] = ["msdos320-tandy1000"]
     };

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The portable macros' routines on the IBM PC and the Tandy 1000: DOS's console, or the BIOS's
+;; The portable macros' routines on the IBM PC, the PCjr and the Tandy 1000: DOS's console, or the BIOS's
 ;;
 ;; `rc/8088.inc` includes it inside <Rc> on those machines. An `msdos` program writes and reads through DOS, which
 ;; edits a line as it edits a command: Backspace rubs out, Escape gives the line up for a new one, and keys past the

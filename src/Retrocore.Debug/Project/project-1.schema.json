@@ -307,7 +307,7 @@
         "The Motorola 6800, whose code the 6809 does not run.",
         "The Motorola 68000, as the Lisa, the Macintosh and the Atari ST run it.",
         "The Texas Instruments TMS 9900, as the TI-99/4A runs it.",
-        "The Intel 8088, as the IBM PC and the Tandy 1000 run it."
+        "The Intel 8088, as the IBM PC, the PCjr and the Tandy 1000 run it."
       ]
     },
     "environment": {
@@ -325,7 +325,7 @@
         "A /CMD load module on the DOS's disk, found by its hash, which the DOS runs when its name is typed: LDOS 5.1.3 on the TRS-80 Model III, TRSDOS 6 or LS-DOS 6.3 on the Model 4 and 4P. The Model I is not yet supported.",
         "A machine-language file on a cassette (CAS) that Color BASIC's CLOADM loads and EXEC starts. The Color Computer 1, 2 and 3.",
         "A machine-language file (.BIN) on an RS-DOS disk (JVC) that Disk BASIC's LOADM loads and EXEC starts. The Color Computer 1, 2 and 3.",
-        "A .COM file at $0100 on a disk with your own PC DOS or MS-DOS, found by its hash, whose AUTOEXEC.BAT runs it. The IBM PC, the Tandy 1000 and the 1000 SX."
+        "A .COM file at $0100 on a disk with your own PC DOS or MS-DOS, found by its hash, whose AUTOEXEC.BAT runs it. The IBM PC, the PCjr, the Tandy 1000 and the 1000 SX."
       ]
     },
     "machine": {
@@ -337,7 +337,7 @@
         "pet2001-basic2", "pet2001", "pet4032", "pet4032-business", "vic20", "c64", "c128", "bbcb", "bbca", "atari800", "atari400",
         "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe", "atarist", "megast", "stacy", "atariste", "megaste",
         "altair", "imsai", "osi400-6502", "osi400-6800", "kaypro2", "kaypro4", "apple2gs", "apple2gs-rom03", "lisa", "mac128k", "mac512k", "mac512ke", "macplus", "macse", "macsefdhd", "macclassic", "colecovision", "adam", "ti99-4a", "ti99-4qi", "msx", "cx5m", "nms8250", "fsa1wx", "fsa1st", "spectrum", "spectrum16", "spectrum128", "spectrumplus2", "spectrumplus2a", "spectrumplus3",
-        "ibmpc", "tandy1000", "tandy1000sx"
+        "ibmpc", "pcjr", "tandy1000", "tandy1000sx"
       ]
     }
   }

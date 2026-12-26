@@ -150,7 +150,7 @@ with `--allow-missing-media`, as CI has neither.
 The `z80` template builds the TRS-80 under Level II (`level2`, the Model I), TRSDOS (`trsdos`, the Model III) and
 CP/M (`cpm`, the Model 4), the Kaypro II and the Apple II's SoftCard under CP/M, and the `6809` template the Color
 Computer under Color BASIC and Disk BASIC (`colorbasic`, `diskbasic`). Their sources are the Z80 and 6809 samples',
-which `ProjectScaffoldTests` keeps them equal to. The `8088` template builds the IBM PC and the Tandy 1000 and 1000 SX
+which `ProjectScaffoldTests` keeps them equal to. The `8088` template builds the IBM PC, the PCjr and the Tandy 1000 and 1000 SX
 in `bare` and `msdos`. A template gives the README's layout notes and its example target.
 
 In VS Code, *Retrocore: New Project* asks for the machines, a name and a folder and runs the host's `retrocore new`;
@@ -251,7 +251,7 @@ make.
 | `cpm` | the Apple II and IIe with a SoftCard, the Model 4, the Altair, the IMSAI, the Kaypro II | the BDOS at `$0005` | a `.COM` file at `$0100` |
 | `level2` | the Model I and III | Level II's routines | a SYSTEM tape (CAS) |
 | `trsdos` | the Model I, III, 4 and 4P | TRSDOS, LDOS and LS-DOS SVCs | a `/CMD` load module |
-| `msdos` | the IBM PC, the Tandy 1000 and 1000 SX | DOS's functions, through interrupt `$21` | a `.COM` file, on a disk with the user's own DOS |
+| `msdos` | the IBM PC, the PCjr, the Tandy 1000 and 1000 SX | DOS's functions, through interrupt `$21` | a `.COM` file, on a disk with the user's own DOS |
 | `colorbasic`, `diskbasic` | the Color Computer 1, 2 and 3 | Color BASIC's and Disk BASIC's routines | a DECB `.BIN` for `LOADM`, on a CAS tape or a JVC disk |
 
 The first five starting targets use `wozmon`, `dos33`, `sos`, `basic` and `dfs`. The rest follow.
@@ -858,7 +858,7 @@ media writers can go alongside them, each in its own change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, `trsdos` on the
    Model III, 4 and 4P, and `cpm` on the Model 4, the Altair, the IMSAI and the Apple II's SoftCard (as built under
-   [media writers](#media-writers)), and `msdos` on the IBM PC and the Tandy 1000 and 1000 SX. `retrocore new`'s 6502 template offers `prodos` for the Apple II, its Z80
+   [media writers](#media-writers)), and `msdos` on the IBM PC, the PCjr and the Tandy 1000 and 1000 SX. `retrocore new`'s 6502 template offers `prodos` for the Apple II, its Z80
    template `level2`, `trsdos` and `cpm` (on the TRS-80, the Kaypro II and the SoftCard), its 6809 template
    `colorbasic` and `diskbasic`, and its 8088 template `msdos` ([setting up a repository](#setting-up-a-repository)).
    SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
@@ -874,7 +874,7 @@ media writers can go alongside them, each in its own change.
    building and testing one program on thirteen targets; on the Z80 machines, the TRS-80 under Level II, LDOS and
    TRSDOS 6 and CP/M on the Z80 machines, with `sample/portable-z80`; and on the Color Computer under Color BASIC and
    Disk BASIC, with `sample/portable-6809`. Since 2026-12-22, on the TI-99/4A with the memory expansion too, with
-   `sample/portable-tms9900`, and since 2026-12-25 on the IBM PC and the Tandy 1000 and 1000 SX, with `sample/portable-8088`.
+   `sample/portable-tms9900`, and since 2026-12-25 on the IBM PC and the Tandy 1000 and 1000 SX, and 2026-12-26 on the PCjr, with `sample/portable-8088`.
 9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`, `prodos`
    under BASIC.SYSTEM, the Commodores' `basic` from disk, `level2`, `colorbasic`, `diskbasic` and `dfs`
    ([languages](#languages)), with `sample/basic-menu`, `sample/basic-menu-commodore`, `sample/basic-menu-trs80`,

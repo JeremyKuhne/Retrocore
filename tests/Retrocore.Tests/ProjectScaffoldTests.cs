@@ -42,7 +42,7 @@ public sealed class ProjectScaffoldTests
     /// <summary>
     ///  The templates ship beside the host: the 6502 template builds for the five starting machines, the 64 and the
     ///  VIC-20, the Apple II under DOS 3.3 first and ProDOS as well; the 6809 template for the Color Computer under
-    ///  Color BASIC and Disk BASIC; the 8088 template for the IBM PC and the Tandy 1000, bare
+    ///  Color BASIC and Disk BASIC; the 8088 template for the IBM PC, the PCjr and the Tandy 1000, bare
     ///  and under DOS; the TMS 9900 template for the bare TI-99/4A; and the Z80 template for the TRS-80
     ///  under Level II, TRSDOS and CP/M, the Kaypro II and the SoftCard under CP/M.
     /// </summary>
@@ -69,6 +69,7 @@ public sealed class ProjectScaffoldTests
 
         Families(templates[2]).Should().Equal(
             "ibmpc:ibmpc:bare@ibmpc,msdos@ibmpc",
+            "pcjr:pcjr:bare@pcjr,msdos@pcjr",
             "tandy1000:tandy1000:bare@tandy1000,msdos@tandy1000");
 
         Families(templates[4]).Should().Equal(
@@ -237,6 +238,7 @@ public sealed class ProjectScaffoldTests
     /// <param name="media">Whether a target boots the user's own disk.</param>
     [TestMethod]
     [DataRow("ibmpc,ibmpc:msdos", true)]
+    [DataRow("pcjr,pcjr:msdos", true)]
     [DataRow("tandy1000,tandy1000:msdos,tandy1000sx,tandy1000sx:msdos", true)]
     [DataRow("ibmpc", false)]
     public void The8088TemplateBuildsForEachMachine(string machines, bool media)

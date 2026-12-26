@@ -1229,7 +1229,7 @@ internal static class MachineCatalog
             "Z80 at 3.58 MHz, MSX BASIC 1.0, 64 KB, the TMS9918A's 256x192 screen and the AY-3-8910",
             Options(("machine", "msx")), [s_msxVideo, s_msxDisk, .. s_printing, s_msxSound]),
         new("cx5m", "Yamaha CX5M (MSX)",
-            "Z80 at 3.58 MHz, MSX BASIC 1.0, 32 KB, the TMS9929A's 256x192 screen and an FM synthesizer with a music keyboard and MIDI",
+            "Z80 at 3.58 MHz, MSX BASIC 1.0, 32 KB, a 256x192 screen and an FM synthesizer with a music keyboard and MIDI",
             Options(("machine", "msx"), ("model", "cx5m")), [s_cx5mVideo, s_cx5mFmUnit, s_msxDisk, .. s_printing, s_cx5mSound]),
         new("nms8250", "Philips NMS 8250 (MSX2)",
             "Z80 at 3.58 MHz, MSX BASIC 2.1, 128 KB, the V9938's 512x212 and 256-color screens and two disk drives",

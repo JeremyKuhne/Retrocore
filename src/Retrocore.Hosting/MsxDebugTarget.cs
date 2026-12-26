@@ -12,9 +12,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an MSX, the Spectravideo SVI-728, the Yamaha CX5M, the Philips NMS 8250 or the Panasonic FS-A1WX or FS-A1ST: its Z80, or the
-///  FS-A1ST's processor that runs, the memory its slots show, its screen, cartridge, disks, cassette, joysticks and
-///  printer.
+///  Debugs an MSX, the Spectravideo SVI-728, the Yamaha CX5M, the Philips NMS 8250 or the Panasonic FS-A1WX or
+///  FS-A1ST: its Z80, or the FS-A1ST's processor that runs, the memory its slots show, its screen, cartridge, disks,
+///  cassette, joysticks and printer.
 /// </summary>
 internal sealed partial class MsxDebugTarget
     : MachineDebugTarget<Z80Stepper<MsxDebugTarget.Core>>, IRecordingTarget, IControllerTarget
@@ -377,8 +377,8 @@ internal sealed partial class MsxDebugTarget
         _ => IsPal ? "SVI-728 (PAL)" : "SVI-728"
     };
 
-    // The CX5M's music keyboard: presses or lets go of the key in code, 0 for the lowest C to 48 for the highest, or with
-    // releaseAll all of them.
+    // The CX5M's music keyboard: presses or lets go of the key in code, 0 for the lowest C to 48 for the highest, or
+    // with releaseAll all of them.
     private static JsonObject PlayMusicKey(MsxMusicKeyboard keyboard, JsonObject args)
     {
         if (args.Bool("releaseAll") ?? false)

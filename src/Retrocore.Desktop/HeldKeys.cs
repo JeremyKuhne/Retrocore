@@ -46,9 +46,10 @@ namespace Retrocore.Desktop;
 ///   around, turn left, go forward, turn right and back up.
 ///  </para>
 ///  <para>
-///   The MSX's keyboard is typed too. The CX5M's music keyboard is played by the host's while <see cref="PlaysMusic"/> is on:
-///   Z to the slash are the white keys from the C below middle C, and Q to the right bracket those from middle C, with
-///   the black ones in the rows above them, as the display panel's <c>musicKeys</c> have them.
+///   The MSX's keyboard is typed too. The CX5M's music keyboard is played by the host's while
+///   <see cref="PlaysMusic"/> is on: Z to the slash are the white keys from the C below middle C, and Q to the right
+///   bracket those from middle C, with the black ones in the rows above them, as the display panel's <c>musicKeys</c>
+///   have them.
 ///  </para>
 /// </remarks>
 /// <param name="send">Presses or lets go of a key, by the code <see cref="MachineHost.HoldKey"/> takes.</param>
@@ -506,6 +507,9 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     private readonly HashSet<byte> _latched = [];
     private bool _capsLockDown;
 
+    // F12 while it is down, whose repeats don't turn the music keys on and off.
+    private bool _musicKeyDown;
+
     /// <summary>
     ///  Gets whether the host's keys play the CX5M's music keyboard, rather than type.
     /// </summary>
@@ -514,10 +518,30 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// <summary>
     ///  Turns playing the CX5M's music keyboard on or off, letting go of what is held.
     /// </summary>
-    internal void ToggleMusic()
+    private void ToggleMusic()
     {
         ReleaseAll();
         PlaysMusic = !PlaysMusic;
+    }
+
+    /// <summary>
+    ///  Presses a key of the host's keyboard on a CX5M, whose music keyboard the keys play between one F12 and the next.
+    /// </summary>
+    /// <param name="key">The host's key.</param>
+    /// <param name="modifiers">
+    ///  The modifiers down with it. With Ctrl or Alt a key is the computer's, such as Ctrl+C, CTRL+STOP.
+    /// </param>
+    /// <returns>Whether the key was for the music keyboard, rather than typed.</returns>
+    internal bool PressMusic(PhysicalKey key, KeyModifiers modifiers)
+    {
+        if (key == PhysicalKey.F12 && modifiers == KeyModifiers.None)
+        {
+            if (!_musicKeyDown) { ToggleMusic(); }
+            _musicKeyDown = true;
+            return true;
+        }
+
+        return (modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == KeyModifiers.None && Press(key, "msx");
     }
 
     /// <summary>
@@ -525,7 +549,8 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// </summary>
     /// <param name="key">The host's key.</param>
     /// <param name="machine">
-    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>ibmpc</c>, <c>tandy1000</c>, <c>alto</c>, <c>msx</c> or a Macintosh's such as <c>mac128k</c>.
+    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>ibmpc</c>, <c>tandy1000</c>, <c>alto</c>,
+    ///  <c>msx</c> or a Macintosh's such as <c>mac128k</c>.
     /// </param>
     /// <returns>Whether the machine has the key.</returns>
     internal bool Press(PhysicalKey key, string machine)
@@ -578,6 +603,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// <returns>Whether the key was held.</returns>
     internal bool Release(PhysicalKey key)
     {
+        if (key == PhysicalKey.F12) { _musicKeyDown = false; }
         if (key == PhysicalKey.CapsLock && !_down.ContainsKey(key))
         {
             bool was = _capsLockDown;
@@ -611,6 +637,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// </summary>
     internal void ReleaseAll()
     {
+        _musicKeyDown = false;
         _capsLockDown = false;
         foreach (PhysicalKey key in _down.Keys.ToArray()) { Release(key); }
     }
@@ -621,6 +648,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     internal void Clear()
     {
         PlaysMusic = false;
+        _musicKeyDown = false;
         _down.Clear();
         _capsLockDown = false;
         _latched.Clear();

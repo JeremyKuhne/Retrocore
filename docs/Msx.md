@@ -63,7 +63,7 @@ and with `"model": "fsa1st"` the FS-A1ST. Start Machine and the Desktop's machin
 | `cartridge2`, `cartridge2Board`, `cartridge2Ram` | The same three for the second slot of the others |
 | `disks` | Images for drives A and B, which fit the [disk interface](#disks); the FS-A1WX and FS-A1ST have one drive |
 | `fmUnit` | `false` takes the CX5M's [FM unit](#the-cx5ms-music) out, as the YIS503F was sold |
-| `diskController` | `true` fits the disk interface with no disk in it, as all but the SVI-728 and CX5M have it; `false` leaves it out and refuses `disks` |
+| `diskController` | `true` fits the disk interface with no disk in it, as the models with a drive built in always have it; `false` leaves it out and refuses `disks` |
 | `time` | The time an MSX2's or later machine's clock starts at, such as `1986-09-15T09:30:00`; the PC's by default |
 | `batteryRam` | A file that keeps an MSX2's or later machine's [clock's memory](#the-msx2) between sessions, as its battery does, and on the FS-A1WX and FS-A1ST the 16 KB of RAM that the built-in programs use |
 | `programSwitch` | `true` turns on the switch on the front of the FS-A1WX or FS-A1ST, which starts its [built-in programs](#the-msx2-1) |
@@ -336,7 +336,7 @@ What isn't here is as on the SVI-728, whose Z80, ports and sound it has.
 - **Slots:** 0 is the ROM, at `$0000`-`$7FFF`, and the RAM, at `$8000`-`$FFFF`; 1 is the cartridge slot on top, 2 the one at
   the back, and 3 the one at the side, with the FM unit.
 - **The FM unit** is an SFG-01, with the later program of an SFG-05 for that board. Its ROM repeats every 32 KB but for the
-  last 128 bytes of each 16, where `$3FF0` and `$3FF1` are the YM2151 and `$3FF2`-`$3FF6` the YM2148, and an access waits
+  last 128 bytes of each 16, where `$3FF0` and `$3FF1` are the YM2151 and `$3FF2`-`$3FF7` the YM2148, and an access waits
   a clock. The YM2148 has MIDI, the music keyboard and the vectors that tell its interrupts from the others' in mode 2.
 - **Sound:** the FM unit's two channels are mixed into one, as the computer's own output has them. The documents don't say
   how far its chips swing, so its level beside the YM2149's is an estimate.

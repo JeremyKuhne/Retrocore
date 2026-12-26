@@ -2881,7 +2881,7 @@ export const machines: readonly Machine[] = [
     {
         id: "cx5m",
         label: "Yamaha CX5M (MSX)",
-        detail: "Z80 at 3.58 MHz, MSX BASIC 1.0, 32 KB, the TMS9929A's 256x192 screen and an FM synthesizer with a music keyboard and MIDI",
+        detail: "Z80 at 3.58 MHz, MSX BASIC 1.0, 32 KB, a 256x192 screen and an FM synthesizer with a music keyboard and MIDI",
         configuration: { machine: "msx", model: "cx5m" },
         diskFormats: ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
         tapeFormats: ["cas", "wav"],

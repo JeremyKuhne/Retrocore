@@ -60,10 +60,11 @@ internal sealed partial class MsxDebugTarget
     /// <summary>
     ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default), <c>cx5m</c>,
     ///  <c>nms8250</c>, <c>fsa1wx</c> or <c>fsa1st</c>, its ROMs, <c>video</c> <c>ntsc</c> (the SVI-728's default) or
-    ///  <c>pal</c> (the CX5M's), a choice those two alone have, the CX5M's <c>fmUnit</c>, which false leaves out, a <c>cartridge</c> image, on the <c>cartridgeBoard</c> named or else the one its program
-    ///  tells, with its RAM kept in the file <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the
-    ///  others' second slot, <c>disks</c> for the drives of a disk interface, which <c>diskController</c> true fits
-    ///  without them, in the CX5M's second slot, and which the MSX2s have unless that is false, their clock's <c>time</c> and the file
+    ///  <c>pal</c> (the CX5M's), a choice those two alone have, the CX5M's <c>fmUnit</c>, which false leaves out, a
+    ///  <c>cartridge</c> image, on the <c>cartridgeBoard</c> named or else the one its program tells, with its RAM
+    ///  kept in the file <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the others' second slot,
+    ///  <c>disks</c> for the drives of a disk interface, which <c>diskController</c> true fits without them, in the
+    ///  CX5M's second slot, and which the MSX2s have unless that is false, their clock's <c>time</c> and the file
     ///  <c>batteryRam</c> for what their battery keeps, the Panasonics' <c>programSwitch</c>, which true starts their
     ///  built-in programs, a <c>cassette</c>, <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it
     ///  at its own speed, a <c>printer</c>, <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and
@@ -72,15 +73,16 @@ internal sealed partial class MsxDebugTarget
     /// <remarks>
     ///  <para>
     ///   The ROM is MAME's dump, <c>728bios.rom</c>, in <c>romDirectory</c>, <c>RETROCORE_MSX_ROMS</c> or the cache's
-    ///   <c>msx-roms/extract</c> folder, or in the <c>svi728</c> folder of it. When no folder is named and the cache's
-    ///   has none (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, it is the SDK's build of the same ROM,
-    ///   from <c>Msx.asm</c> in <c>sdkRoms</c>, else beside the host. The disk interface's ROM is <c>fs_cf351.rom</c>,
-    ///   where the dumps are looked for, or in the <c>fscf351</c> folder there; the SDK has no source for it. Nor has it
-    ///   for the NMS 8250's, <c>d23c256eac.ic119</c>, <c>d23128ec.ic118</c> and <c>v1.08.ic117</c>, there or in the
-    ///   <c>nms8250</c> folder, nor for the FS-A1WX's seven, whose names start with <c>a1wx</c>, there or in the
-    ///   <c>fsa1wx</c> folder, nor for the FS-A1ST's two, <c>a1stfirm.rom</c> and <c>a1stkfn.rom</c>, there or in the
-    ///   <c>fsa1st</c> folder, nor for the CX5M's, <c>yis503f.rom</c>, or on NTSC <c>ym2301-23907.tmm23256p-2011</c>, there
-    ///   or in the <c>yis503f</c> or <c>cx5mu</c> folder, and <c>sfg05a.rom</c>, there or in the <c>msx_cart_sfg05</c> one.
+    ///   <c>msx-roms/extract</c> folder, or in the <c>svi728</c> folder of it. When no folder is named and the
+    ///   cache's has none (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, it is the SDK's build of
+    ///   the same ROM, from <c>Msx.asm</c> in <c>sdkRoms</c>, else beside the host. The disk interface's ROM is
+    ///   <c>fs_cf351.rom</c>, where the dumps are looked for, or in the <c>fscf351</c> folder there; the SDK has no
+    ///   source for it. Nor has it for the NMS 8250's, <c>d23c256eac.ic119</c>, <c>d23128ec.ic118</c> and
+    ///   <c>v1.08.ic117</c>, there or in the <c>nms8250</c> folder, nor for the FS-A1WX's seven, whose names start
+    ///   with <c>a1wx</c>, there or in the <c>fsa1wx</c> folder, nor for the FS-A1ST's two, <c>a1stfirm.rom</c> and
+    ///   <c>a1stkfn.rom</c>, there or in the <c>fsa1st</c> folder, nor for the CX5M's, <c>yis503f.rom</c>, or on NTSC
+    ///   <c>ym2301-23907.tmm23256p-2011</c>, there or in the <c>yis503f</c> or <c>cx5mu</c> folder, and
+    ///   <c>sfg05a.rom</c>, there or in the <c>msx_cart_sfg05</c> one.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

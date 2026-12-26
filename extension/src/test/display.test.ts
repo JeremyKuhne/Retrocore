@@ -1673,10 +1673,14 @@ test("the CX5M's Piano button has the keys play its music keyboard", () => {
     piano.dispatch("click");
     assert.deepEqual(posted.splice(0), [{ matrix: { key: "12", pressed: false } }], "turning it off lets go");
     piano.dispatch("click");
-    show("CX5MU", false);
-    assert.equal(piano.hidden, true);
+    show("CX5M", false);
+    assert.equal(piano.hidden, true, "a session without the FM unit");
+    assert.match((byId.get("sound") as Element & { title: string }).title, /YM2149 sound/);
     assert.equal(piano.getAttribute("aria-pressed"), "false");
     assert.deepEqual(press("q", "KeyQ"), [{ code: 113 }]);
+    press("q", "KeyQ", "keyup");
+    show("CX5M", true);
+    assert.equal(piano.hidden, false);
 });
 
 test("a held keypad direction stays down as a machine's frames arrive with its joysticks' state", () => {

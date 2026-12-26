@@ -46,8 +46,11 @@ internal static class KeyShortcuts
     /// </summary>
     /// <param name="machine">The machine's key map, such as <c>apple2</c>.</param>
     /// <param name="model">The model, such as <c>Atari 1200XL</c>, for the machines whose models' keys differ.</param>
+    /// <param name="holdsKeys">
+    ///  Whether the machine has keys to hold, as a CX5M does with the FM unit's music keyboard.
+    /// </param>
     /// <returns>The keys, or none for a machine this doesn't know.</returns>
-    internal static IReadOnlyList<KeyShortcut> For(string machine, string? model) => machine switch
+    internal static IReadOnlyList<KeyShortcut> For(string machine, string? model, bool holdsKeys = true) => machine switch
     {
         "apple2" when IsBoard(model) =>
         [
@@ -202,7 +205,7 @@ internal static class KeyShortcuts
             new("F11", "CAPS LOCK"),
             .. model is "FS-A1WX" or "FS-A1ST" ? s_japanese : [],
             .. model == "FS-A1ST" ? s_pause : [],
-            .. model is "CX5M" or "CX5MU" ? s_music : [],
+            .. holdsKeys && (model is "CX5M" or "CX5MU") ? s_music : [],
             new("Pause", "STOP"),
             new("Ctrl+C", "CTRL+STOP, which breaks a program"),
             new("Insert, Delete, Home", "INS, DEL, HOME"),

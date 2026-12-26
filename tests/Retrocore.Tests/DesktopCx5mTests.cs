@@ -32,8 +32,13 @@ public sealed class DesktopCx5mTests
             HeldKeys held = new(key => host.HoldKey(key.Code, key.Down));
             held.Press(PhysicalKey.Z, host.KeyMapName).Should().BeFalse("it types");
             held.Press(PhysicalKey.CapsLock, host.KeyMapName).Should().BeFalse();
-            held.ToggleMusic();
+            held.PressMusic(PhysicalKey.F12, KeyModifiers.Shift).Should().BeFalse();
+            held.PressMusic(PhysicalKey.F12, KeyModifiers.None).Should().BeTrue();
+            held.PressMusic(PhysicalKey.F12, KeyModifiers.None).Should().BeTrue("a repeat");
             held.PlaysMusic.Should().BeTrue();
+            held.Release(PhysicalKey.F12);
+            held.PressMusic(PhysicalKey.C, KeyModifiers.Control).Should().BeFalse("it is CTRL+STOP");
+            held.PressMusic(PhysicalKey.C, KeyModifiers.Alt).Should().BeFalse();
             MsxMusicKeyboard keyboard = Keyboard(host);
             foreach ((PhysicalKey key, int note) in ((PhysicalKey, int)[])
                 [
@@ -41,7 +46,7 @@ public sealed class DesktopCx5mTests
                     (PhysicalKey.Q, 24), (PhysicalKey.Digit2, 25), (PhysicalKey.BracketRight, 43)
                 ])
             {
-                held.Press(key, host.KeyMapName).Should().BeTrue();
+                held.PressMusic(key, KeyModifiers.Shift).Should().BeTrue();
                 keyboard.IsDown(note).Should().BeTrue();
                 held.Release(key).Should().BeTrue();
                 keyboard.IsDown(note).Should().BeFalse();
@@ -51,12 +56,17 @@ public sealed class DesktopCx5mTests
             held.Press(PhysicalKey.Q, host.KeyMapName);
             held.Release(PhysicalKey.Comma);
             keyboard.IsDown(24).Should().BeTrue("the other key for middle C is still down");
-            held.ToggleMusic();
+            held.ReleaseAll();
+            keyboard.IsDown(24).Should().BeFalse("the screen lost the keyboard");
+            held.PlaysMusic.Should().BeTrue();
+            held.Press(PhysicalKey.Q, host.KeyMapName);
+            held.PressMusic(PhysicalKey.F12, KeyModifiers.None).Should().BeTrue();
             keyboard.IsDown(24).Should().BeFalse();
             held.Press(PhysicalKey.Q, host.KeyMapName).Should().BeFalse();
 
             using MachineHost bare = Host(folder, fmUnit: false);
             bare.HoldsKeys.Should().BeFalse("there is no music keyboard");
+            KeyShortcuts.For("msx", bare.Model, bare.HoldsKeys).Should().NotContain(key => key.Keys == "F12");
         }
         finally
         {

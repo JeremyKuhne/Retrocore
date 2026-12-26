@@ -733,23 +733,31 @@ public sealed partial class DocumentationResolver
         Action<DocumentationComment, string, int, string> warn)
     {
         HashSet<string> reported = [with(StringComparer.Ordinal)];
+        HashSet<string>.AlternateLookup<ReadOnlySpan<char>> entryNames = entries.GetAlternateLookup<ReadOnlySpan<char>>();
+        string last = LastName(topic.Name);
         // A name is reported once at each place; where macros' bodies share the topic, the place is in its own file.
         bool macros = topic.Comments.Any(comment => comment.Macro is not null);
         foreach ((string text, int line, DocumentationComment comment) in Prose(topic)
             .Where(item => !OtherBuildOutside(topic, item.Comment) && checks(item.Comment)))
         {
             string prose = NotProse().Replace(text, " ");
-            foreach (Match word in ProseName().Matches(prose))
+            foreach (ValueMatch word in ProseName().EnumerateMatches(prose))
             {
-                string name = word.Value;
-                if (name.Length < 2 || entries.Contains(name) || name == topic.Name || name == LastName(topic.Name))
+                ReadOnlySpan<char> candidate = prose.AsSpan(word.Index, word.Length);
+                if (candidate.Length < 2
+                    || entryNames.Contains(candidate)
+                    || candidate.SequenceEqual(topic.Name)
+                    || candidate.SequenceEqual(last))
                 {
                     continue;
                 }
 
                 // An instruction is not a definition to link, and a plain capitalized word that starts a sentence
                 // is more likely English than a name.
-                if (_isInstruction(name) || (StartsSentence(prose, word.Index) && IsPlainWord(name))) { continue; }
+                string name = candidate.ToString();
+                if (_isInstruction(name)) { continue; }
+                bool plain = IsPlainWord(candidate);
+                if (plain && StartsSentence(prose.AsSpan(0, word.Index))) { continue; }
 
                 DocumentationTarget resolved = Resolve(topic, name, comment);
                 if (resolved.Kind != DocumentationTargetKind.Topic || resolved.Topic is not DocumentationTopic target)
@@ -767,7 +775,7 @@ public sealed partial class DocumentationResolver
 
                 // A plain capitalized word ("Report", "Return", "Plus") is more likely English than another module's
                 // definition; otherwise a name added to one module could break the lint of any other.
-                if (!ReferenceEquals(target.Set, Current) && IsPlainWord(name)) { continue; }
+                if (!ReferenceEquals(target.Set, Current) && plain) { continue; }
 
                 // A historical name, found through an Also: section, is history or a plain word in prose ("the listing
                 // calls it RESET", "starts BASIC"), not the current name left unlinked.
@@ -782,15 +790,15 @@ public sealed partial class DocumentationResolver
         }
     }
 
-    private static bool StartsSentence(string text, int index)
+    private static bool StartsSentence(ReadOnlySpan<char> before)
     {
-        string before = text[..index].TrimEnd();
+        before = before.TrimEnd();
         return before.Length == 0 || before[^1] is '.' or '!' or '?' or ';';
     }
 
     // A word with one capital, at its start, and no digits or underscores: "Procedure", not "SysDirectory".
-    private static bool IsPlainWord(string name) =>
-        char.IsAsciiLetterUpper(name[0]) && name.Skip(1).All(char.IsAsciiLetterLower);
+    private static bool IsPlainWord(ReadOnlySpan<char> name) =>
+        char.IsAsciiLetterUpper(name[0]) && !name[1..].ContainsAnyExceptInRange('a', 'z');
 
     // A topic's prose: its summary, remarks, entries' meanings and free-text sections, not names in lists.
     private static IEnumerable<(string Text, int Line, DocumentationComment Comment)> Prose(DocumentationTopic topic)

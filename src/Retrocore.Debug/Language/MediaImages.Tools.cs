@@ -133,8 +133,8 @@ internal sealed partial class MediaImages
 
     /// <summary>
     ///  Writes an image, with its changes, as another in another format: <c>retrocore/media/convert</c>, with its
-    ///  <c>path</c>, the <c>volume</c>'s number, the <c>format</c>'s extension and the <c>target</c>, which is replaced, as
-    ///  the person chose its name.
+    ///  <c>path</c>, the <c>volume</c>'s number, the <c>format</c>'s name, or extension, and the <c>target</c>, which is
+    ///  replaced, as the person chose its name.
     /// </summary>
     /// <param name="parameters">The request's params.</param>
     /// <returns>The <c>losses</c>, which the person agreed to.</returns>

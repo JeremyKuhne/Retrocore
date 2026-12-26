@@ -178,7 +178,9 @@ public static class CpcDskFormat
 
             if (stored > rest.Length) { return false; }
             double? angle = overlap ? (double)index / count : null;
-            disk.Add(cylinder, side, ReadSector(entry, rest[..stored], (entry[3] & 7) >= firstLong, isMfm, angle));
+            // A standard image's sector can have more than its own length, but only an extended one's more readings.
+            ReadOnlySpan<byte> data = rest[..(isExtended ? stored : Math.Min(stored, Size(entry[3])))];
+            disk.Add(cylinder, side, ReadSector(entry, data, (entry[3] & 7) >= firstLong, isMfm, angle));
             rest = rest[stored..];
         }
 

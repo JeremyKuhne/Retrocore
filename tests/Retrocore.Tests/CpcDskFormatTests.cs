@@ -73,6 +73,7 @@ public class CpcDskFormatTests
     [TestMethod]
     public void ReadsAStandardImage()
     {
+        // The second sector is one of 256 bytes, in the place of one of 512.
         List<byte> image = [.. new byte[0x100]];
         for (int index = 0; index < 4; index++)
         {
@@ -82,7 +83,7 @@ public class CpcDskFormatTests
                 number,
                 side,
                 ([number, side, 0xC1, 2, 0, 0], Pattern(512, index)),
-                ([number, side, 0xC2, 2, 0, 0], Pattern(512, index + 10))));
+                ([number, side, 0xC2, 1, 0, 0], Pattern(512, index + 10))));
         }
 
         byte[] bytes = [.. image];
@@ -97,7 +98,8 @@ public class CpcDskFormatTests
 
         FloppyDisk disk = CpcDskFormat.Read(bytes);
         (disk.Cylinders, disk.Sides).Should().Be((2, 2));
-        disk.Track(1, 0)[1].Data.ToArray().Should().Equal(Pattern(512, 12));
+        disk.Track(1, 0)[1].Data.ToArray().Should().Equal(Pattern(256, 12));
+        disk.Track(1, 0)[1].RandomBits.IsEmpty.Should().BeTrue();
         disk.Track(0, 1)[0].Data.ToArray().Should().Equal(Pattern(512, 1));
     }
 

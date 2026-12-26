@@ -558,7 +558,7 @@ public static class ImageConverter
         return Floppy(disk, [.. none, .. notes, .. MediaRecognizer.LostSectors(tracks)]);
     }
 
-    // A copy-protected Atari ST disk's, which an STX holds as it was read.
+    // A copy-protected disk's, which an STX holds as it was read.
     private static List<ConversionTarget> Protected(FloppyDisk disk) =>
         [new(StxFormat.Name, "stx", () => StxFormat.Encode(disk)), .. Floppy(disk, [])];
 

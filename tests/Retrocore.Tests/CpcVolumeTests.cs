@@ -176,6 +176,7 @@ public sealed class CpcVolumeTests
         volume.Should().NotBeAssignableTo<IEditableVolume>();
         volume.Problems.Should().BeEmpty();
         volume.List().Should().ContainSingle().Which.Problem.Should().BeNull();
+        disk.Track(0, 0)[4].Data[..3].ToArray().Should().Equal(1, 2, 3);
     }
 
     /// <summary>

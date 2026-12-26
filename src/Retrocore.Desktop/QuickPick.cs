@@ -24,6 +24,9 @@ internal static class QuickPick
     private const double Width = 600;
     private const double ListHeight = 440;
 
+    // How many rows are made: a library can have thousands of images, and typing finds the rest.
+    private const int MostRows = 200;
+
     /// <summary>
     ///  Shows a quick pick and waits for a choice.
     /// </summary>
@@ -32,8 +35,17 @@ internal static class QuickPick
     /// <param name="items">The items, separators among them.</param>
     /// <param name="title">The title, or null.</param>
     /// <param name="placeholder">The filter's placeholder.</param>
+    /// <param name="coming">
+    ///  All of the items, where finding them takes a while, shown in place of the first ones when they come; none picks
+    ///  the first item, as there is then nothing else to pick. Or null.
+    /// </param>
     /// <returns>The item picked, or null when dismissed.</returns>
-    internal static Task<QuickPickItem<T>?> Show<T>(Panel layer, IReadOnlyList<QuickPickItem<T>> items, string? title, string placeholder)
+    internal static Task<QuickPickItem<T>?> Show<T>(
+        Panel layer,
+        IReadOnlyList<QuickPickItem<T>> items,
+        string? title,
+        string placeholder,
+        Task<IReadOnlyList<QuickPickItem<T>>>? coming = null)
     {
         TaskCompletionSource<QuickPickItem<T>?> done = new();
         IInputElement? before = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
@@ -42,7 +54,7 @@ internal static class QuickPick
         Border shade = new() { Background = Brushes.Transparent };
         TextBox filter = new()
         {
-            PlaceholderText = placeholder,
+            PlaceholderText = coming is null ? placeholder : "Loading libraries...",
             FontSize = 13,
             MinHeight = 26,
             Height = 26,
@@ -225,6 +237,7 @@ internal static class QuickPick
                 || (item.Detail?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false);
 
             // A separator shows while any item under it matches; while filtering, VS Code leaves them out.
+            int more = 0;
             for (int index = 0; index < items.Count; index++)
             {
                 QuickPickItem<T> item = items[index];
@@ -237,6 +250,18 @@ internal static class QuickPick
                 else if (!Matches(item))
                 {
                     continue;
+                }
+
+                if (shown.Count >= MostRows && !item.Last)
+                {
+                    more++;
+                    continue;
+                }
+
+                if (more != 0)
+                {
+                    AddMore(more);
+                    more = 0;
                 }
 
                 Border row = Row(item, first: shown.Count == 0);
@@ -254,6 +279,7 @@ internal static class QuickPick
                 };
             }
 
+            if (more != 0) { AddMore(more); }
             focused = -1;
             int start = -1;
             if (query.Length == 0)
@@ -263,6 +289,30 @@ internal static class QuickPick
 
             if (start < 0) { start = shown.FindIndex(entry => !entry.Item.Separator); }
             if (start >= 0) { Focus(start); }
+        }
+
+        // Says how many rows were left out.
+        void AddMore(int count)
+        {
+            QuickPickItem<T> said = new() { Label = $"{count:N0} more. Type to find one.", Separator = true };
+            Border row = Row(said, first: false);
+            shown.Add((said, row));
+            list.Children.Add(row);
+        }
+
+        async void Take(Task<IReadOnlyList<QuickPickItem<T>>> all)
+        {
+            IReadOnlyList<QuickPickItem<T>> found = await all;
+            if (done.Task.IsCompleted) { return; }
+            if (found.Count == 0)
+            {
+                Close(items[0]);
+                return;
+            }
+
+            items = found;
+            filter.PlaceholderText = placeholder;
+            Fill(from: null);
         }
 
         filter.TextChanged += (_, _) => Fill(from: null);
@@ -309,6 +359,7 @@ internal static class QuickPick
 
         Fill(from: null);
         Dispatcher.UIThread.Post(() => filter.Focus(), DispatcherPriority.Input);
+        if (coming is not null) { Take(coming); }
         return done.Task;
     }
 

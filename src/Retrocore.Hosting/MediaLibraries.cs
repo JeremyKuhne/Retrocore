@@ -45,6 +45,14 @@ internal static class MediaLibraries
     private static FoundLibraries? s_found;
 
     /// <summary>
+    ///  Has the libraries looked for again the next time they are asked about, as one was just changed.
+    /// </summary>
+    internal static void LookAgain()
+    {
+        lock (s_finding) { s_found = null; }
+    }
+
+    /// <summary>
     ///  Gets the library an image is in.
     /// </summary>
     /// <param name="path">The image's full path.</param>

@@ -649,6 +649,21 @@ another belongs to the innermost, so a shared library can be inside an archive. 
 folder's on its way, leads into an archive is treated as the archive's. While a `library.retrocore` cannot be opened, its library is taken for an archive,
 and one that is not valid JSON is still an archive when its text says so.
 
+#### Adding a library
+
+Retrocore Desktop lists a folder as a library with **Add Library...**, which is in its Settings view's **Libraries**, at
+the end of a drive's Insert list and beside **Libraries** in the media window
+([LibraryFolders.cs](../src/Retrocore.Hosting/LibraryFolders.cs)). It asks whether a folder with no `library.retrocore`
+is an archive or shared, and writes one that says so, named for the folder, with a number when another library has that
+name. A folder that has its own `library.retrocore` is added as it is, unless another library has its name, which is
+said. The folder then goes in `locations.json`'s `libraries`. Settings also makes a library an archive or shared, unless
+it is read-only or in one that is, and takes one off the list, which leaves the folder and its images where they are; a
+data folder's `Software` is always a library, so it cannot be taken off.
+
+A drive's **Insert** in Retrocore Desktop lists the libraries' images as VS Code's does: the ones the drive takes and
+the machine runs, found by title, tag or folder. It shows up to 200 rows and says how many more there are, which typing
+finds. With none, the file dialog opens at once.
+
 #### Reading and changing images
 
 The language server also reads images for the extension's Disk Images view, any file by its full `path`, which needs no library

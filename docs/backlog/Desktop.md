@@ -351,7 +351,9 @@ frames run, a file locked by another handle (on Windows) shows on the row as not
 those bytes, eject closes the file with its bytes, and stopping the machine says the bytes held for no file in a
 notification. It opens a `.d64` it makes as Open a Disk or Game does, and checks that a 64 loads and runs its program,
 that the program's crash is explained, and that Restart as PAL loads it again. A failed check ends the tour with exit
-code 1. `--media-tour folder` walks the [media window](../DiskImages.md#the-media-window) the same way. The smoke run
+code 1. `--media-tour folder` walks the [media window](../DiskImages.md#the-media-window) the same way, and `--library-tour
+folder` the [libraries](../Devices.md#adding-a-library): a folder added as an archive, a disk inserted from it, saved as
+the machine's own copy and put in again. That tour keeps its data folder and settings in a new `places` folder in `folder`. The smoke run
 also lists the rows of the Machine view's sections.
 
 Not yet here, each needing more than these views:
@@ -384,8 +386,7 @@ pane's **Machines** section, with stars, **Show This
 Machine**, **Open Machine File...** and **Save as Machine...**, the star also on the machine's row; the media history's
 settings in the Settings view; Save As and Record starting in the machine's `Disks\` and `Tapes\`; and, on Windows,
 the published app's association of `.retrocore` for the user. Not here yet: the
-association on Linux and macOS, which comes with their packages ([phase 4](#phase-4-linux-and-macos)); inserting from
-a library, machine files' [fifth phase](MachineFiles.md#phases); and the data folders' locations, which only
+association on Linux and macOS, which comes with their packages ([phase 4](#phase-4-linux-and-macos)); and the data folders' locations, which only
 `locations.json` sets.
 
 **Machine Library, 2026-12-16.** The pane's Machines section became a view of its own, the **Machine Library**, which

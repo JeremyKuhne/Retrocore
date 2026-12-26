@@ -44,6 +44,7 @@ internal static class Program
         string? tourDisk = null;
         string? media = null;
         string? mediaTour = null;
+        string? libraryTour = null;
         string composition = "lowLatency";
         string? theme = null;
         int? zoom = null;
@@ -89,6 +90,10 @@ internal static class Program
                     break;
                 case "--media-tour" when value is not null:
                     mediaTour = value;
+                    index++;
+                    break;
+                case "--library-tour" when value is not null:
+                    libraryTour = value;
                     index++;
                     break;
                 case "--composition" when value is "lowLatency" or "default":
@@ -137,13 +142,13 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--startup-report] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--startup-report] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder]");
                     return 1;
             }
         }
 
         bool trial = smokeSeconds is not null || tour is not null || mediaTour is not null;
-        if (startupReport && (trial || benchmarkSeconds is not null))
+        if (startupReport && (trial || libraryTour is not null || benchmarkSeconds is not null))
         {
             Console.Error.WriteLine("--startup-report measures ordinary startup and cannot be combined with smoke, tour or benchmark runs.");
             return 1;
@@ -152,6 +157,21 @@ internal static class Program
         if (benchmarkSeconds is { } benchmark)
         {
             return Benchmark.Run(configuration, benchmark);
+        }
+
+        // The libraries' tour has a machine file, as only that has a folder for copies of an archive's images; it and the
+        // settings are in the tour's own folders.
+        if (libraryTour is not null)
+        {
+            try
+            {
+                LibraryTour.UsePlaces(libraryTour);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine(exception.Message);
+                return 1;
+            }
         }
 
         // A smoke run neither reads nor writes the user's settings, so it measures the same every time.
@@ -170,7 +190,7 @@ internal static class Program
         }
 
         if (scaling is { } pictureScaling) { settings.Scaling = pictureScaling; }
-        if (!trial) { FileAssociation.RegisterPublished(); }
+        if (!trial && libraryTour is null) { FileAssociation.RegisterPublished(); }
 
         // The media history's settings are the ones the hosts share, in settings.json, which owns them.
         MediaHistory.ReadsSettings = !trial;
@@ -203,10 +223,11 @@ internal static class Program
             settings,
             smokeSeconds,
             tour is null ? null : (tour, tourDisk),
-            start || trial,
+            start || trial || libraryTour is not null,
             first,
             media,
             mediaTour,
+            libraryTour,
             game,
             startup)).UsePlatformDetect();
 

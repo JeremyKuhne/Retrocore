@@ -139,6 +139,7 @@ internal sealed partial class MediaWindow : Window
     private FilePreviewKind? _form;
     private int _previews;
     private bool _finding;
+    private bool _findAgain;
     private List<(string Label, string Path, string Icon)> _local = [];
     private List<(string Label, string Path, string Icon)> _libraries = [];
 
@@ -1653,7 +1654,16 @@ internal sealed partial class MediaWindow : Window
         List<TreeNode> unsaved = [.. ImageEdits.Unsaved.Select(UnsavedNode)];
         if (unsaved.Count != 0) { roots.Add(Section("unsaved", "Unsaved", unsaved)); }
         roots.Add(Section("local", "Local", Nodes("local", _local)));
-        if (_libraries.Count != 0) { roots.Add(Section("libraries", "Libraries", Nodes("library", _libraries))); }
+        roots.Add(new()
+        {
+            Id = "libraries",
+            Label = "Libraries",
+            State = TreeState.Expanded,
+            Children = Nodes("library", _libraries),
+            Inline = [new("add", "Add Library...", () => _ = AddLibraryFolder())],
+            ShowsActions = true,
+        });
+
         MachineHost host = _session.Host;
         List<TreeNode> drives =
         [
@@ -1728,22 +1738,50 @@ internal sealed partial class MediaWindow : Window
         return on.Image.Drive is { } drive && drive.Machine == _session.Host.Name ? drive : null;
     }
 
-    // Looks for the folders, drives and libraries off the window's thread: a network drive that is gone can take
-    // seconds to say so.
-    private async void FindPlaces()
+    /// <summary>
+    ///  Looks for the folders, drives and libraries again. It does so off the window's thread, as a network drive that is
+    ///  gone can take seconds to say so.
+    /// </summary>
+    internal async void FindPlaces()
     {
+        // Asked meanwhile, it looks once more, as what it found may be from before a library was added.
+        _findAgain = _finding;
         if (_finding) { return; }
         _finding = true;
-        (_local, _libraries) = await Task.Run(() => (Local(), Libraries()));
+        do
+        {
+            _findAgain = false;
+            (_local, _libraries) = await Task.Run(() => (Local(), Libraries()));
+        }
+        while (_findAgain);
+
         _finding = false;
         ShowPlaces();
     }
+
+    // Lists another folder as a library, and shows it here.
+    private async Task AddLibraryFolder()
+    {
+        if (await AddLibrary.Ask(this, _overlay, (message, icon) => Notify(message, icon)) is not { } added) { return; }
+        LibraryAdded?.Invoke();
+        OpenPath(added.Root);
+    }
+
+    /// <summary>
+    ///  Raised when a library was added here.
+    /// </summary>
+    internal event Action? LibraryAdded;
+
+    /// <summary>
+    ///  Gets the names of the libraries on the left.
+    /// </summary>
+    internal IEnumerable<string> LibraryNames => _libraries.Select(library => library.Label);
 
     private static List<(string Label, string Path, string Icon)> Libraries()
     {
         try
         {
-            return [.. MediaLibrary.Find(RetrocorePlaces.Current, []).Select(library => (library.Name, library.Root, "library"))];
+            return [.. MediaLibrary.Find(RetrocorePlaces.Current, []).Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library"))];
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {

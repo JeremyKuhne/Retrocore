@@ -44,6 +44,11 @@ internal sealed class StartupRun(StartupScript script)
     internal string? Failure { get; private set; }
 
     /// <summary>
+    ///  Gets what the script waits for, or null when it is done.
+    /// </summary>
+    internal string? Waiting => Done ? null : script.Steps[_next].Describe();
+
+    /// <summary>
     ///  How long the debugger leaves between looks at the machine, in seconds of its own time.
     /// </summary>
     internal const double Pace = 1.0 / 30;

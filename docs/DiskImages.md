@@ -846,6 +846,7 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
 
 - **Places** on the left are your folders and drives, the media libraries, the machine's drives with a disk or tape in
   them, and the images opened last.
+- **Libraries** open as [their titles](Libraries.md#in-the-media-window), and **All Titles** lists every library's.
 - **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the

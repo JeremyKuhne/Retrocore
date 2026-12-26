@@ -4,6 +4,7 @@
 
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;

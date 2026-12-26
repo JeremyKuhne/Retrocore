@@ -14,14 +14,14 @@ namespace Retrocore.Desktop;
 /// <param name="Kind">What it is.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Type">Its type, as its file system gives it, or a local file's extension.</param>
-/// <param name="Size">Its length in bytes, or null.</param>
+/// <param name="Size">Its length in bytes, or a title's year, which the column sorts by, or null.</param>
 internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = "", long? Size = null)
 {
     // As much of a file as a preview is made from, more than the window shows of any.
     private const int LongestPreview = 1024 * 1024;
 
     /// <summary>
-    ///  Gets the last column: an address on an image, the time of the last change elsewhere.
+    ///  Gets the last column: an address on an image, what a library says, or the time of the last change of a file.
     /// </summary>
     internal string Detail { get; init; } = "";
 
@@ -29,6 +29,32 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     ///  Gets what the last column sorts by.
     /// </summary>
     internal long DetailOrder { get; init; }
+
+    /// <summary>
+    ///  Gets the size column's text when it is not the size, or null.
+    /// </summary>
+    internal string? Amount { get; init; }
+
+    /// <summary>
+    ///  Gets the title or release of a library it is, or null for any other row.
+    /// </summary>
+    internal TitleEntry? Entry { get; init; }
+
+    /// <summary>
+    ///  Gets what gives the text a library says of it, which is its only preview, or null for a file.
+    /// </summary>
+    internal Func<string>? Describe { get; init; }
+
+    /// <summary>
+    ///  Gets what tells it from another row of its name, or null for nothing. A row that opens a title or a release has
+    ///  the <see cref="MediaLocation.Key"/> of that place.
+    /// </summary>
+    internal string? Key => Entry?.Key ?? File?.Path ?? LocalPath;
+
+    /// <summary>
+    ///  Gets what a filter looks in besides its name.
+    /// </summary>
+    internal string Words { get; init; } = "";
 
     /// <summary>
     ///  Gets whether the file is locked.
@@ -102,6 +128,7 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal FilePreview? Preview(FilePreviewKind? kind)
     {
         if (Kind is MediaItemKind.Folder or MediaItemKind.Volume) { return null; }
+        if (Describe is { } describe) { return new(FilePreviewKind.Text, describe()); }
         if (Kind == MediaItemKind.Image && kind is null && LocalPath is { } path)
         {
             MediaImage image = MediaImage.Open(path);

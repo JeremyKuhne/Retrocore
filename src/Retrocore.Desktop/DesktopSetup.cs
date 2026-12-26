@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using System.Text.Json.Nodes;
 using HostCatalog = Retrocore.Hosting.Project.CatalogMachine;
 

@@ -4,6 +4,7 @@
 
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;

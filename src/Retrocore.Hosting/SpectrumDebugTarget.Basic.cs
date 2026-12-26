@@ -17,10 +17,12 @@ internal sealed partial class SpectrumDebugTarget
     private const ushort RunOne = 0x1B29;
     private const ushort StatementFound = 0x1B3D;
 
-    // MainLoop, whose calls return to it; and where errors go in the editor and while StoreLine stores a line.
+    // The main loop's code, from MainLoop through Report to StoreLine; and where errors go in the editor, and while it
+    // shows the line.
     private const ushort MainLoop = 0x12A2;
+    private const ushort MainLoopEnd = 0x15AF;
     private const ushort EditError = 0x107F;
-    private const ushort NoRoomForLine = 0x1555;
+    private const ushort EditFull = 0x1167;
 
     // MainLoop::EditAgain; Report, which is also the address errors return to; ReportErrorInL; and the handlers of RUN and
     // CONTINUE.
@@ -130,8 +132,8 @@ internal sealed partial class SpectrumDebugTarget
     /// <remarks>
     ///  <para>
     ///   A line that was typed runs as number -2, but the last line of a program stays the current one when the program
-    ///   ends. The main loop is running then: its stack is where the errors' address was, or has the editor's return
-    ///   there or one to itself, but not for INPUT. <c>RUNNING</c> doesn't tell, as VAL turns it off for its own check, nor
+    ///   ends. The main loop is running then: it is in its own code with its stack where the errors' address was, or
+    ///   has the editor's return there or one to itself, but not for INPUT. <c>RUNNING</c> doesn't tell, as VAL turns it off for its own check, nor
     ///   does another address there, as a program can move ERR_SP so that BREAK doesn't stop it.
     ///  </para>
     /// </remarks>
@@ -144,8 +146,10 @@ internal sealed partial class SpectrumDebugTarget
             Z80Registers registers = _machine.Processor.Registers;
             int handler = Word(ErrorStack);
             return registers.PC != Report
-                && (registers.SP == handler + 2
-                    || (!input && Word(handler) is EditError or NoRoomForLine or (>= MainLoop and < Report)));
+                && ((registers.SP == handler + 2 && IsMainLoop(registers.PC))
+                    || (!input && (Word(handler) is EditError or EditFull || IsMainLoop(Word(handler)))));
+
+            static bool IsMainLoop(int address) => address is >= MainLoop and < MainLoopEnd and not Report;
         }
     }
 

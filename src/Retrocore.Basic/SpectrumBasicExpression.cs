@@ -524,16 +524,21 @@ internal sealed class SpectrumBasicExpression
                 bool starts = true;
                 for (int at = 0; at < _bytes.Length; at += SpectrumBasicDialect.LengthAt(_bytes[at]))
                 {
+                    // The ROM looks where statements start, after a colon in a REM too.
+                    if (starts)
+                    {
+                        at = SpectrumBasicDialect.SkipSpaces(_bytes, at);
+                        if (at >= _bytes.Length) { break; }
+                        _at = at + 1;
+                        if (_bytes[at] == SpectrumBasicDialect.DefineFunction && Name() == name)
+                        {
+                            return (_bytes, _at);
+                        }
+                    }
+
                     byte value = _bytes[at];
                     if (value == '"') { inString = !inString; }
-                    if (inString) { continue; }
-
-                    // The ROM looks where statements start, after a colon in a REM too.
-                    bool found = starts && value == SpectrumBasicDialect.DefineFunction;
-                    starts = value is (byte)':' or SpectrumBasicDialect.Then || (starts && value == ' ');
-                    if (!found) { continue; }
-                    _at = at + 1;
-                    if (Name() == name) { return (_bytes, _at); }
+                    starts = !inString && value is ((byte)':' or SpectrumBasicDialect.Then);
                 }
             }
 

@@ -89,7 +89,7 @@ public class SpectrumBasicTests
         "FN x(1,FN x(2,3))", "FN y(2)", "FN z(1,2)", "FN t$(\"abc\",1)(2)", "FN u(1)", "FN s()", "FN s(1", "FN x(1)", "FN x(1,\"a\")", "CHR$ 65(1)", "STR$ 12(1)",
         "(\"abc\")(2)", "VAL$ \"b$\"(1 TO 2)", "VAL$ \"\"\"abc\"\"\"(2)", "VAL \"PI\"", "VAL \"SIN 1\"", "VAL \"{$C4} 101\"", "VAL \"{$A7}*2\"", "+++5", "LEN +\"ab\"", "-+3",
         "1e2OR 0", "1.5e1AND 1", "VAL \"1+\"", "VAL \"1e99\"", "VAL \".E5\"", "VAL \"1.E2\"", "VAL$ (\"\"\"a\"+CHR$ 13+\"b\"\"\")",
-        "FN q()"
+        "FN q()", "FN r()", "VAL (\"1\"+CHR$ 13+\".\")"
     ];
 
     // What the ROM works out from a series, whose last digits can be off.
@@ -101,7 +101,8 @@ public class SpectrumBasicTests
         "20 DEF FN u()=a: DEF FN w(x)=FN s(x)+x",
         "30 DEF FN x(x,y)=x*10+y: DEF FN y(c)=c(c,c+1)+c: DEF FN z(a,a)=a",
         "40 REM {$3A}{$CE}q()={$A7}",
-        "50 DEF FN q()=1"
+        "50 DEF FN q()=1",
+        "60 {$10}{$02}DEF FN r()=2"
     ];
 
     /// <summary>

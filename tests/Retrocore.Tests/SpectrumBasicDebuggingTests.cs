@@ -290,10 +290,13 @@ public sealed class SpectrumBasicDebuggingTests
     /// <summary>
     ///  A program that moves ERR_SP, so that BREAK doesn't stop it, is still followed.
     /// </summary>
+    /// <param name="place">Where it moves it, in the page it is in.</param>
     [TestMethod]
-    public void AProgramThatRefusesBreakStops()
+    [DataRow("0")]
+    [DataRow("PEEK 23730-5")]
+    public void AProgramThatRefusesBreakStops(string place)
     {
-        using DapTestClient client = Launch("10 POKE 23613,0\n20 LET a=1\n30 GO TO 20\n");
+        using DapTestClient client = Launch($"10 POKE 23613,{place}\n20 LET a=1\n30 GO TO 20\n");
         client.Request("configurationDone", []);
         Stop(client, "entry");
         SetBreakpoint(client, 3);
@@ -317,7 +320,8 @@ public sealed class SpectrumBasicDebuggingTests
         rom.Gone.Should().Be((ushort)(rom.StatementStart + 0x14), "it is in the same routine, without a name");
         symbols["MAIN_EXEC"].Should().Be(0x12A2);
         symbols["ED_ERROR"].Should().Be(0x107F);
-        symbols["REPORT_G"].Should().Be(0x1555);
+        symbols["ED_FULL"].Should().Be(0x1167);
+        symbols["InitialChannels"].Should().Be(0x15AF, "it is what follows the main loop's code");
         ((long)rom.Prompt).Should().Be(symbols["MAIN_2"]);
         ((long)rom.Error).Should().Be(symbols["ERROR_3"]);
         ((long)rom.Run).Should().Be(symbols["RUN"]);

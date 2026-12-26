@@ -714,7 +714,7 @@ internal sealed class SpectrumBasicDialect : BasicDialect
     private static int Upper(int unit) => unit is >= 'a' and <= 'z' ? unit - ('a' - 'A') : unit;
 
     /// <summary>
-    ///  Puts the value of each number in a text after it, as VAL does, and leaves the letters as they are.
+    ///  Puts the value of each number in a text after it, as VAL does, up to an ENTER, and leaves the letters as they are.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <returns>The text with the values.</returns>
@@ -722,7 +722,7 @@ internal sealed class SpectrumBasicDialect : BasicDialect
     internal static byte[] WithNumbers(byte[] text)
     {
         CrunchOutput output = new(text.Length * 2);
-        AddNumbers([.. text.Select((value, index) => ((int)value, index))], output);
+        AddNumbers([.. text.TakeWhile(value => value != Enter).Select((value, index) => ((int)value, index))], output);
         return output.ToArray();
     }
 

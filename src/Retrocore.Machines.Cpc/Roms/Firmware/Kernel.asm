@@ -15,8 +15,8 @@
 .scope Kernel continued
 
 ;; Clears the kernel's variables: the events, the clock, the external commands and the background ROMs.
-;; Out: B = the foreground ROM's number; DE = its entry; C = $FF; on a 464 B and C are the other way around if there was
-;;   no foreground ROM; zero = set if there was none, with B and DE 0
+;; Out: B = the foreground ROM's number; DE = its entry; C = $FF; zero = set if the program was in the RAM, and then
+;;   DE = 0, and B = 0, or on a 464 C = 0 and B = $FF
 ;; Keeps: IX, IY
 ;; Also: KL_CHOKE_OFF (SOFT968)
 .proc ChokeOff
@@ -51,9 +51,9 @@
 .proc StartForeground
     LD A,H
     OR L
-    LD A,C                              ; ROM 0 when there is no entry
+    LD A,C
     JR NZ,Start
-    LD A,L
+    LD A,L                              ; ROM 0, as there is no entry
     LD HL,ROM_ENTRY
     Start:
     LD [UpperRom],A
@@ -66,7 +66,6 @@
     RST $18
     .word ForegroundEntry
     RST $00
-    ; Falls into GetTime.
 .endproc
 
 ;; Gets the time since the computer was started or the time was set.
@@ -403,7 +402,8 @@
 ;; Kicks an event: runs its routine, or puts it in a queue for later.
 ;;
 ;; An asynchronous event's routine is called at once, when this isn't done in an interrupt. In one, an express
-;; asynchronous event's routine is called at once too, if it isn't in a ROM, and another waits for the interrupt's end.
+;; asynchronous event's routine is called at once too, always as a near one, so it can't be in a ROM, and another waits
+;; for the interrupt's end. The 464 doesn't take such a kick off the count, so later ones only add to it.
 ;; A synchronous event waits for <DoSync>. If the event was kicked before and still waits, only its count goes up.
 ;; In: HL = the block; carry of AF' = set in an interrupt
 ;; Also: KL_EVENT (SOFT968)
@@ -429,8 +429,8 @@
 .if MODEL != 464
     DEC [HL]                            ; it is dealt with
 .endif
-    INC HL                              ; HL = the routine's address
     INC HL
+    INC HL                              ; HL = the address of the routine's address
     JR DoSync::CallNear
 .if MODEL != 464
     Undo:
@@ -506,7 +506,7 @@
 .endproc
 
 ;; Puts a synchronous event in the queue, after those of its priority or a higher one.
-;; In: HL = the block's count; A = its class
+;; In: HL = the block's count; A = its class, or from <DoneSync> the priority before
 ;; Keeps: C, IX, IY
 .proc AddSync
     PUSH HL
@@ -530,8 +530,8 @@
     JR NC,Next
     Insert:
     POP DE
-    DEC DE                              ; HL is at the high byte of the address of the event after
-    INC HL
+    DEC DE
+    INC HL                              ; HL is at the high byte of the address of the event after
     LD A,[HL]
     LD [DE],A
     DEC DE
@@ -580,6 +580,8 @@
 .endproc
 
 ;; Ends a synchronous event after its routine: takes one from its count, and puts it in the queue again if it has more.
+;;
+;; There it goes by the priority before, not by its own: to the end if that is 0.
 ;; In: HL = the block; A = the priority before, from <NextSync>
 ;; Keeps: C, IX, IY
 ;; Also: KL_DONE_SYNC (SOFT968)
@@ -658,7 +660,8 @@
     RET
 .endproc
 
-;; Finds an external command: in the tables of <LogExtension>, and then in the ROMs, from ROM 0 on.
+;; Finds an external command: in the tables of <LogExtension>, and then in the foreground ROMs,
+;; from ROM 0 on.
 ;;
 ;; A command that is in a foreground ROM starts that program at once.
 ;; In: HL = the name in the RAM, with bit 7 set in its last character
@@ -738,7 +741,7 @@
     JR Z,Select
     LD H,B
     LD L,C
-    LD C,ROMS_UPPER_LOWER+3             ; both ROMs off
+    LD C,ROMS_UPPER_LOWER+3             ; for the caller: both ROMs off
     Select:
     CALL SelectRom
     PUSH BC
@@ -840,7 +843,7 @@
     INC HL
     LD [HL],D
 
-    ; Four of its bytes are for its commands.
+    ; The four bytes below it are for the ROM's commands.
     LD HL,-4 & $FFFF
     ADD HL,DE
     CALL LogExtension                   ; B = 0: the table is in the ROM
@@ -897,7 +900,7 @@
 
 ;; Takes a block out of a chain.
 ;; In: HL = the block; DE = the chain's address
-;; Out: carry = set if it was there; DE = the block + 1
+;; Out: carry = set if it was there, and then DE = the block + 1; clear if not, and DE = the block
 ;; Keeps: BC, IX, IY
 .proc RemoveFromChain
     EX DE,HL

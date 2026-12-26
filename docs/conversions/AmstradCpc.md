@@ -40,7 +40,7 @@ The IDs are CPC.
   space in a name such as `TXT OUTPUT`.
 - CPC-3. Each pack is a scope, and so are its variables. The packs' variables keep their order in all models, and only
   where each pack's begin differs.
-- CPC-4. A jump in the RAM that the firmware goes through is named after its routine, with `Jump` at the end.
+- CPC-4. A jump in the RAM that the firmware goes through is named after what it does, with `Jump` at the end.
 - CPC-5. The high kernel is assembled where it is in the ROM, for the addresses at which it runs in the RAM. The debugger
   shows it there.
 - CPC-6. A number in the arithmetic is five bytes with its value after it.
@@ -52,4 +52,11 @@ These are in the code as it is, and the comments at their places say so.
 
 - **The 464's `LargestWithSign` has no `RET`** and goes on into `Compare`. A result that is too large can so leave the
   carry set for a negative number, as if it were right. The 664 and 6128 have it corrected.
+- **The 464's `SignOfInteger` looks only at the low byte** of a positive number, so that 256 gives 0.
+- **The key that changes between inserting and overwriting ends the editing** on a 664, and on a 464 if the line is empty:
+  its routine leaves the carry as the search for the key had it. The 6128 has an `OR A` more.
+- **An express asynchronous event runs only once on a 464**: when the interrupt calls it, its kick isn't taken off its
+  count. The 664 and 6128 do that.
+- **Control code $13 with the cursor in the screen's top row** clears the window's columns down the whole screen.
+- A late bit in a tape's leader or trailer isn't noticed when it is written.
 - The 464 and 664 have a text, "Copyright", that nothing prints.

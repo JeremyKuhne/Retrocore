@@ -395,28 +395,41 @@ MakerNames:
     RET
 .endproc
 
+.if MODEL = 464
+
 ;; Tells the gate array the color of one ink, or the border's.
-;; In: C = the ink, or <GateArray::BORDER>; HL = the color's address; B = the gate array's port
-;; Out: A = what the gate array was told
+;; In: C = the ink, or <GateArray::BORDER>; DE = the color's address; B = the gate array's port
+;; Out: DE = the next color's address; A, C = the next ink; zero = set after the last ink
 ;; Keeps: B, HL, IX, IY
 .proc SetInk
     OUT [C],C
-.if MODEL = 464
     LD A,[DE]
     INC DE
-.else
-    LD A,[HL]
-.endif
     AND COLOR_MASK
     OR GateArray::COLOR
     OUT [C],A
-.if MODEL = 464
     INC C
     LD A,C
     CP INKS
-.endif
     RET
 .endproc
+
+.else
+
+;; Tells the gate array the color of one ink, or the border's.
+;; In: C = the ink, or <GateArray::BORDER>; HL = the color's address; B = the gate array's port
+;; Out: A = what the gate array was told
+;; Keeps: BC, DE, HL, IX, IY
+.proc SetInk
+    OUT [C],C
+    LD A,[HL]
+    AND COLOR_MASK
+    OR GateArray::COLOR
+    OUT [C],A
+    RET
+.endproc
+
+.endif
 
 ;; Waits for the frame flyback, or returns at once in it.
 ;; Keeps: A, F, BC, DE, HL, IX, IY
@@ -556,7 +569,7 @@ PrinterCodes:
 
 ;; Prints a character, or what <PrinterTranslations> has for it.
 ;; In: A = the character
-;; Out: carry = clear if the printer was busy for too long
+;; Out: carry = set if it was sent; clear if the printer was busy for too long, or if the character isn't printed
 ;; Keeps: BC, DE, HL, IX, IY
 ;; Also: MC_PRINT_CHAR (SOFT968)
 .proc PrintCharacter

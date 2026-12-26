@@ -1355,7 +1355,7 @@ GraphicsJumps:
 ;; Also: GRA_WR_CHAR (SOFT968)
 .proc WriteCharacter
     PUSH IX
-    CALL Text::GetMatrix                ; IX = the matrix
+    CALL Text::GetMatrix                ; HL = the matrix
 .if MODEL = 464
     ; The matrix goes to the RAM, where its bits are rotated.
     LD DE,CharacterMatrix

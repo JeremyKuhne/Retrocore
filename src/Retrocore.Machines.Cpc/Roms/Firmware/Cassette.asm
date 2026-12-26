@@ -8,14 +8,15 @@
 ;; bytes with a checksum of two bytes after each, and a trailer of 33 one bits. The last piece is filled with zeros.
 ;;
 ;; A bit is two pulses of the same length, twice as long for a 1 as for a 0. The routines measure and count time with
-;; the R register, which the processor adds 1 to at every instruction fetch, about once every four microseconds.
+;; the R register, which the processor adds 1 to at every instruction fetch, about once a microsecond.
 ;;
 ;; A routine that fails returns carry = clear. Then zero = set says that the escape key was pressed. The errors are
 ;; <CHECKSUM_ERROR> and so on in A; on the 464 most routines don't tell which error it was.
 
 .scope Cassette continued
 
-;; Sets the cassette up: no files are open, messages are on, the motor is off, and the speed is 1000 bits a second.
+;; Sets the cassette up: no files are open, messages are on, and the speed is 1000 bits a second. The
+;; 664 and 6128 turn the motor off too.
 ;; Keeps: IX, IY
 ;; Also: CAS_INITIALISE (SOFT968)
 .proc Initialize
@@ -129,7 +130,8 @@
 
 ;; Opens a file: sets its variables.
 ;; In: IX = the variables; HL = the name; B = its length; DE = the buffer
-;; Out: carry = set if the file is open now, and HL = the address of its header; otherwise A = <NOT_OPEN_ERROR>
+;; Out: carry = set if the file is open now, and HL = the address of its header; otherwise A = <NOT_OPEN_ERROR>,
+;;   but on a 464 the file's state
 ;; Keeps: IX, IY
 .proc OpenFile
     LD A,[IX]
@@ -209,7 +211,7 @@
 .endproc
 
 ;; Closes the file for reading.
-;; Out: carry = set; on the 664 and the 6128 it is clear, with A = <NOT_OPEN_ERROR>, if none is open
+;; Out: carry = set; clear if none is open, and then A = <NOT_OPEN_ERROR>, but on a 464 0
 ;; Keeps: IX, IY
 ;; Also: CAS_IN_CLOSE (SOFT968)
 .proc CloseInput
@@ -304,7 +306,8 @@
 .endif
 
 ;; Writes the last block of the file for writing, and closes it.
-;; Out: carry = set if it is written; otherwise zero = set if the escape key was pressed, and the file stays open
+;; Out: carry = set if it is written, and also if the file had failed, with nothing written; otherwise zero = set if the
+;;   escape key was pressed, and the file stays open
 ;; Keeps: IY
 ;; Also: CAS_OUT_CLOSE (SOFT968)
 .proc CloseOutput
@@ -511,7 +514,7 @@
 
 ;; Writes a whole file from the memory. The last block is written by <CloseOutput>.
 ;; In: HL = the address; DE = the length; BC = the program's entry; A = the file's type
-;; Out: carry = set if it is written; otherwise zero = set if the escape key was pressed
+;; Out: carry = set if all but the last block are written; otherwise zero = set if the escape key was pressed
 ;; Keeps: IY
 ;; Also: CAS_OUT_DIRECT (SOFT968)
 .proc WriteFile
@@ -1488,7 +1491,7 @@ Messages:
     LD A,D
     RRA
     ADC A,D
-    LD H,A                              ; a pulse longer than one and a half of a zero's is a one's
+    LD H,A                              ; a bit longer than 1.5 pulses of the leader is a one, which has two
     LD [ReadLevel],HL
     CALL ReadByte
     RET NC
@@ -1515,7 +1518,7 @@ Messages:
 .endproc
 
 ;; Writes the one bits after the last piece.
-;; Out: carry = set if they are written; otherwise A = <LATE_ERROR>, or 0 with zero = set for the escape key
+;; Out: carry = set if they are written, even if one was late; otherwise A = 0 and zero = set, for the escape key
 ;; Keeps: DE, IX, IY
 .proc WriteTrailer
     LD HL,TRAILER_BITS
@@ -1524,7 +1527,7 @@ Messages:
 
 ;; Writes one bits.
 ;; In: HL = their number
-;; Out: carry = set if they are written; otherwise A = <LATE_ERROR>, or 0 with zero = set for the escape key
+;; Out: carry = set if they are written, even if one was late; otherwise A = 0 and zero = set, for the escape key
 ;; Keeps: DE, IX, IY
 .proc WriteOnes
     LD B,>Port::PPI_A

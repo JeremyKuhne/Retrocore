@@ -126,7 +126,7 @@ UpperRom = ROM_VARIABLES
 ForegroundEntry = ROM_VARIABLES+1
 ;; The foreground program's ROM.
 ForegroundRom = ROM_VARIABLES+3
-;; Where the memory of each background ROM starts, by the ROM's number.
+;; Where the memory of each background ROM starts, by the ROM's number: from 0 on, or on the 464 from 1 on.
 BackgroundMemory = ROM_VARIABLES+4
 
 .endscope
@@ -443,8 +443,8 @@ CapsLock = KEYBOARD_VARIABLES+$19C
 RepeatSpeed = KEYBOARD_VARIABLES+$19D
 ;; The scans before a key repeats.
 RepeatDelay = KEYBOARD_VARIABLES+$19E
-;; The keys that are down, a byte for each row with a 1 for each. In <SHIFT_ROW> the shift and control keys stay from
-;; scan to scan until all rows are done.
+;; The keys that are down, a byte for each row with a 1 for each. In <SHIFT_ROW>, <ScanKeys> sets the
+;; shift and control keys that are down before it compares the rows, so that they are never new.
 KeyRows = KEYBOARD_VARIABLES+$19F
 ;; The rows as they were last read, with a 0 for a key that is down.
 RowsRead = KEYBOARD_VARIABLES+$1A9
@@ -496,7 +496,7 @@ ScanKeysJump = $BDF4
 
 .if MODEL = 464
 
-;; The channels whose sound has ended while <ContinueSounds> runs.
+;; The channels whose sound has ended while <ContinueSounds> runs, and that have another one waiting.
 EndedChannels = $B550
 
 .endif

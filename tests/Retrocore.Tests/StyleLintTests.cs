@@ -497,6 +497,20 @@ public sealed class StyleLintTests
             .endif
               ; The end.
             .endproc
+
+            ;; Conditions in conditions.
+            .proc Nested
+            .if MODEL = 1
+              .if MODEL = 1
+                    .if MODEL = 1
+                    .if MODEL = 1
+                rts
+                          .endif
+                    .endif
+              .endif
+            .endif
+            ; The end.
+            .endproc
             """;
 
         Problems(text).Should().BeEquivalentTo("30: Indent this comment like the code it describes (0 or 4 columns).");

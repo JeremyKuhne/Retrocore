@@ -254,13 +254,15 @@ public static partial class DocumentationParser
 
         if (s_blockEnds.Contains(Directive(code)))
         {
+            // After conditional directives, the comment may follow the last of them or the code the condition chooses.
+            bool directive = false;
             for (int previous = index - 1; previous >= 0; previous--)
             {
                 if (IsBlankCode(lines[previous])) { continue; }
-                Allow(allowed, Indentation(lines[previous]));
-
-                // After a conditional directive, the comment may also follow the code the condition chooses.
-                if (!IsConditionalDirective(TrimmedCode(lines[previous]))) { break; }
+                bool conditional = IsConditionalDirective(TrimmedCode(lines[previous]));
+                if (!conditional || !directive) { Allow(allowed, Indentation(lines[previous])); }
+                if (!conditional) { break; }
+                directive = true;
             }
         }
 

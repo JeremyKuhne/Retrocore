@@ -16,7 +16,8 @@
 
 ;; Edits a line.
 ;; In: HL = the text, with a 0 after it, in a buffer of 256 bytes
-;; Out: zero = set and carry = clear if the escape key was pressed; otherwise carry = set; A = the last key
+;; Out: zero = set and carry = clear if the escape key was pressed; otherwise carry = set; A = the last key. If the
+;;   insert key ended it (<ToggleInsert>), A = the new <Overwriting>, with zero = clear, and carry = clear for $FF
 ;; Keeps: BC, DE, HL
 .proc Edit
     PUSH BC
@@ -56,7 +57,8 @@
 
 ;; Edits a line.
 ;; In: HL = the text, with a 0 after it, in a buffer of 256 bytes
-;; Out: zero = set and carry = clear if the escape key was pressed; otherwise carry = set; A = the last key
+;; Out: zero = set and carry = clear if the escape key was pressed; otherwise carry = set; A = the last key. If the
+;;   insert key ended it (<ToggleInsert>), A = the new <Overwriting>, with zero = clear, and carry = clear for $FF
 ;; Keeps: BC, DE, HL
 .proc Edit
     PUSH BC
@@ -640,7 +642,8 @@ BreakMessage:
 
 ;; Moves the cursor in the text to the left.
 ;; In: D = the number of characters; B, C, HL = the state of the text
-;; Out: B, C, HL = the new state; zero = set if the text's start came before that; carry = clear
+;; Out: B, C, HL = the new state; zero = set if the text's start came before that, unless
+;;   the text was printed again from the window's corner; carry = clear
 .proc MoveLeft
     LD A,B
     OR A
@@ -690,7 +693,10 @@ BreakMessage:
 .endproc
 
 ;; Changes between inserting characters and writing over the old ones.
-;; Out: carry = clear
+;;
+;; Only the 6128 clears the carry. On a 664 it is set here, from the search for the key, and so it is on a 464 if the
+;; text is empty: there this key ends the editing.
+;; Out: carry = clear on a 6128
 ;; Keeps: BC, DE, HL, IX, IY
 .proc ToggleInsert
     LD A,[Overwriting]

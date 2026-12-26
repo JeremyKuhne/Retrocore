@@ -3,8 +3,8 @@
 ;; The restarts, $0000 to $003F, which are also copied to the RAM below, so that they work with the ROM on or off.
 ;;
 ;; `RST 0` starts the computer afresh. `RST 1` to `RST 5` are instructions of their own, for calls and jumps between the
-;; ROMs and the RAM: two bytes follow `RST 1`, `RST 2`, `RST 3` and `RST 5`. `RST 6` is the user's, and the interrupts
-;; come to `RST 7`. Between the restarts are entries for programs to call.
+;; ROMs and the RAM, and `RST 4` loads a byte of the RAM: two bytes follow `RST 1`, `RST 2`, `RST 3` and `RST 5`. `RST
+;; 6` is the user's, and the interrupts come to `RST 7`. Between the restarts are entries for programs to call.
 
 .scope Kernel continued
 
@@ -120,8 +120,9 @@
 
     .byte $00                           ; not used
 
-;; The end of <Restart30> in the ROM: turns the ROM to what C says and goes to the address below it in the RAM.
-.proc LeaveRomOn
+;; The end of <Restart30> in the ROM: turns the lower ROM off, by C, and goes on at the next address, $0030, which is in
+;; the RAM then.
+.proc LeaveRom
     OUT [C],C
     EXX
     EI
@@ -160,7 +161,7 @@
 ;; The rest of <Restart30>, past what is copied to the RAM: C gets the bit that turns the lower ROM off.
 .proc TurnRomOff
     SET 2,C
-    JR LeaveRomOn
+    JR LeaveRom
 .endproc
 
 ;; Copies the restarts to the RAM at the same addresses, but with an `RST 0` at $0030, and the high kernel to its place

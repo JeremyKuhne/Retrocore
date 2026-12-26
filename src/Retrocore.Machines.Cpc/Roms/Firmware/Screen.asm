@@ -979,7 +979,8 @@ ModeZeroMasks:
     JP Kernel::NewFrameFly
 .endproc
 
-;; Stops the flashing, and gives the border and all inks one color, so that nothing can be seen on the screen.
+;; Stops the flashing, and gives all inks the color of ink 0, so that nothing can be seen on the screen. The border
+;; keeps its own.
 ;; Keeps: BC, IX, IY
 .proc StopFlashing
     LD HL,FlashEvent
@@ -1146,7 +1147,7 @@ ColorNumbers:
     Up:
     LD DE,80
     CALL MoveOffset
-    LD DE,-80 & $FFFF                   ; the last 32 of the 2000 bytes, and the 48 after them that are not shown now
+    LD DE,-80 & $FFFF                   ; the last 32 of the 2000 bytes; the 48 before them are filled already
     LD B,32
     ; Falls into FillRowPart.
 .endproc

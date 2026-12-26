@@ -768,11 +768,11 @@ FirstStrings:
     LD HL,[RepeatTable]
     CALL FindKeyBit
 .if MODEL = 464
-    LD C,A                              ; the bits to keep are 1 in C
+    LD C,A                              ; the key's bit
     CPL
     AND [HL]
     LD [HL],A
-    LD A,C                              ; the key's bit
+    LD A,C
     AND B
     OR [HL]
 .else
@@ -871,7 +871,7 @@ BitMasks:
     LD HL,KeysPlus1
     SCF
     Done:
-    INC [HL]                            ; the keys less, or the free entries more by the one that wasn't used
+    INC [HL]                            ; a key more, or the free entries as before
     RET
 .endproc
 

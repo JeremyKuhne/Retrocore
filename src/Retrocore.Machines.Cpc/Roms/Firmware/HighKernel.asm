@@ -83,7 +83,6 @@ HighKernelImage:
 ;; Tests whether a synchronous event waits that has a higher priority than the one that runs.
 ;; Out: carry = set if there is one
 ;; Keeps: BC, DE, HL, IX, IY
-;; Makes the next interrupt read the keyboard and count the tickers. Nothing in the firmware calls this.
 ;; Also: KL_POLL_SYNCHRONOUS (SOFT968)
 .proc PollSynchronous
     LD A,[SynchronousEvents+1]
@@ -93,6 +92,8 @@ HighKernelImage:
     DI
 .if MODEL != 464
     JR Compare
+
+    ; Nothing in the firmware comes here: it makes the next interrupt read the keyboard and count the tickers.
     LD HL,InterruptsToTick
     LD [HL],1
     RET

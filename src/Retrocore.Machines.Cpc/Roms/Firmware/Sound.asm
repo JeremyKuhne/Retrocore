@@ -347,7 +347,7 @@
 
 ;; Puts a sound into the queues of its channels, if all of them have space, and starts it where nothing else is waiting.
 ;; In: HL = the sound block
-;; Out: carry = set if it is in the queues
+;; Out: carry = set if it is in the queues, or if it has no channels
 ;; Keeps: IY
 ;; Also: SOUND_QUEUE (SOFT968)
 .proc QueueSound

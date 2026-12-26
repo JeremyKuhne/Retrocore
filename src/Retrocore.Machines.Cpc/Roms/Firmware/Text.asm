@@ -1299,7 +1299,7 @@ FirstControls:
 ;; What the 32 control codes do at the start: the number of parameters, with <NEEDS_DISPLAY> for a code that does
 ;; nothing while the display is off, and the routine.
 FirstControls:
-    .byte NEEDS_DISPLAY|0               ; $00: nothing
+    .byte NEEDS_DISPLAY|0               ; $00: brings the cursor into the window
     .word Settle
     .byte NEEDS_DISPLAY|1               ; $01: prints the parameter as a character
     .word WriteCharacter
@@ -1506,7 +1506,7 @@ BellSound:
     ; Falls into PutCursor.
 .endproc
 
-;; Moves the cursor, which isn't on the screen, in its row, and draws it.
+;; Moves the cursor, which isn't on the screen, to a column and a row, and draws it.
 ;; In: A = the column; L = the row
 ;; Keeps: BC, DE, L, IX, IY
 .proc PutCursor
@@ -1582,6 +1582,9 @@ BellSound:
 .endproc
 
 ;; Control code $13: fills the window with the paper from its start to the cursor.
+;;
+;; With the cursor in the screen's top row there are no rows above it, but a box with the last row -1 has 256 lines:
+;; the window's columns are filled over the whole screen.
 ;; Keeps: IX, IY
 .proc ClearFromStart
     CALL ClearFromRowStart              ; the cursor's row, and then those above it
@@ -1598,18 +1601,28 @@ BellSound:
     ; Falls into FillWithPaper.
 .endproc
 
+.if MODEL = 464
+
+;; Fills a box with the paper.
+;; In: H = the left column; D = the right column; L = the top row; E = the bottom row; carry = set to fill nothing
+;; Keeps: IX, IY
+.proc FillWithPaper
+    LD A,[Paper]
+    CALL NC,Screen::FillBox
+    RET
+.endproc
+
+.else
+
 ;; Fills a box with the paper.
 ;; In: H = the left column; D = the right column; L = the top row; E = the bottom row
 ;; Keeps: IX, IY
 .proc FillWithPaper
     LD A,[Paper]
-.if MODEL = 464
-    CALL NC,Screen::FillBox
-    RET
-.else
     JP Screen::FillBox
-.endif
 .endproc
+
+.endif
 
 ;; Control code $12: fills the cursor's row with the paper from the cursor on.
 ;; Keeps: IX, IY

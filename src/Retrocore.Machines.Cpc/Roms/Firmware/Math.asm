@@ -334,7 +334,7 @@ One:
     PUSH HL
     CALL LoadShifted
     XOR A
-    CP B                                ; carry = set if there were ones below C
+    CP B                                ; carry = set if there may be ones below C
     ADC A,A
     OR C                                ; A = the fraction: its first bit in bit 7, and not 0 if there is any
     LD C,L
@@ -885,8 +885,9 @@ LeastForExp:
 ; retrocore: ignore=keeps:HL -- it comes back from IX when the result is stored
 ;; Raises a number to a power.
 ;; In: HL = the number; DE = the exponent
-;; Out: carry = set if it could be done; otherwise zero = set if 0 was to be raised to a negative power, negative = set
-;;   if the result is too large, and neither if the number is negative and the exponent isn't an integer
+;; Out: carry = set if it could be done; otherwise zero = set if 0 was to be raised to a negative power, or a number
+;;   so small that its power without the exponent's sign is 0; negative = set if the result is too large otherwise; and
+;;   neither if the number is negative and the exponent isn't an integer
 ;; Keeps: HL
 .proc Power
     EX DE,HL
@@ -982,8 +983,8 @@ LeastForExp:
 
 ;; Finds out how to raise a number to a power.
 ;; In: DE = the exponent; B = the sign of the number, 1 or -1
-;; Out: carry = set if the exponent is an integer below 39, without its sign; then A = that integer; otherwise minus =
-;;   set if the exponent isn't an integer, or is one of more than four bytes, and the number is negative; B = the sign
+;; Out: carry = set if the exponent is an integer below 39, without its sign; then A = that integer; otherwise negative
+;;   = set if the exponent isn't an integer, or is one of more than four bytes, and the number is negative; B = the sign
 ;;   of the result if the exponent is an integer
 ;; Keeps: DE, IY
 .proc ExamineExponent
@@ -1124,9 +1125,9 @@ Radian:
 ;; Out: carry = set; clear if the angle or the result is too large
 .proc Tangent
     CALL SaveNumber
-    PUSH DE                             ; the cosine's address
+    PUSH DE                             ; the number's address, for the sine
     CALL Cosine
-    EX [SP],HL
+    EX [SP],HL                          ; the cosine's address goes to the stack
     CALL C,Sine
     POP DE
     JP C,Divide
@@ -1235,8 +1236,8 @@ Radian:
     ; Falls into ReduceAndShift.
 .endproc
 
-;; The same as <Reduce>, but adds 0.5 to the product first if A isn't 0.
-;; In: HL = the number; DE = the factor; A = 0 or not
+;; The same as <Reduce>, but adds 0.5 to the product first if zero is clear.
+;; In: HL = the number; DE = the factor; zero = clear to add 0.5
 ;; Out: carry = set if the integer is less than 65536; then DE = the integer without its sign, and negative = set if it
 ;;   is negative; HL = the address of what is left, the same
 .proc ReduceAndShift
@@ -1478,7 +1479,7 @@ Radian:
     LD A,[IY+Real::EXPONENT]
     OR A
     JR Z,Zero
-    DEC A                               ; the exponents' sum is for a product from 1 up to 2, and most are less
+    DEC A                               ; <AddExponents> gives 1 more than the sum, as a quotient needs
     CALL AddExponents
     JR Z,Zero
     JR NC,TooLarge
@@ -1858,7 +1859,7 @@ One:
     LD A,[IY+Real::EXPONENT]
     OR A
     JR Z,Zero
-    DEC A                               ; the exponents' sum is for a product from 1 up to 2, and most are less
+    DEC A                               ; <AddExponents> gives 1 more than the sum, as a quotient needs
     CALL AddExponents
     JR Z,Zero
     JR NC,TooLarge
@@ -1969,7 +1970,7 @@ One:
 ;; Divides a real number by another.
 ;; In: HL = the number, and the result's place; DE = what to divide it by
 ;; Out: carry = set if it could be done; otherwise the result is the largest number, and zero = set if the divisor is 0
-;; Keeps: HL
+;; Keeps: HL (but not always on a 464 when the result is too large)
 .proc Divide
     PUSH DE
     POP IY
@@ -1982,7 +1983,7 @@ One:
     JP Z,StoreZero
     JR NC,TooLarge
     PUSH BC                             ; the sign
-    LD C,A                              ; the exponent, if the result's mantissa is 0.5 or more
+    LD C,A                              ; the exponent, if the dividend's mantissa isn't the smaller one
     LD E,[HL]
     INC HL
     LD D,[HL]
@@ -1994,7 +1995,7 @@ One:
     EX DE,HL
     LD B,[IY+Real::SIGN]
     SET 7,B
-    CALL CompareMantissas               ; the smaller mantissa is divided as it is
+    CALL CompareMantissas               ; a dividend with the smaller mantissa is doubled first
 .if MODEL = 464
     JR NC,ShiftDividend
 .else
@@ -2426,7 +2427,7 @@ One:
     PUSH HL
     CALL LoadShifted
     XOR A
-    CP B                                ; carry = set if there were ones below C
+    CP B                                ; carry = set if there may be ones below C
     ADC A,A
     OR C                                ; A = the fraction: its first bit in bit 7, and not 0 if there is any
     LD C,L
@@ -2465,7 +2466,8 @@ One:
 
 ;; Loads a mantissa, shifted to the right by up to 33 places.
 ;; In: HL = the number; A = the number of places, more than 33 for 33
-;; Out: DE, HL = the mantissa, with the high half in DE; C = the eight bits below it; B = 0 if the bits below C are 0
+;; Out: DE, HL = the mantissa, with the high half in DE; C = the eight bits below it; B = 0 only if
+;;   the bits below C are 0; a whole byte that went to C and isn't 0 is also in B
 ;; Keeps: IX, IY
 .proc LoadShifted
     CP 33
@@ -2476,7 +2478,8 @@ One:
 
 ;; The same as <LoadShifted> for up to 33 places.
 ;; In: HL = the number; A = the number of places
-;; Out: DE, HL = the mantissa, with the high half in DE; C = the eight bits below it; B = 0 if the bits below C are 0
+;; Out: DE, HL = the mantissa, with the high half in DE; C = the eight bits below it; B = 0 only if
+;;   the bits below C are 0; a whole byte that went to C and isn't 0 is also in B
 ;; Keeps: IX, IY
 .proc LoadShiftedAtMost33
     LD E,[HL]
@@ -2633,7 +2636,8 @@ One:
 ;; Normalizes, rounds and stores a result.
 ;; In: DE, HL = the mantissa; C = the eight bits below it; B = the sign in bit 7; IX = the result, with its exponent
 ;;   byte
-;; Out: carry = set if it fits; clear if not, and then the result is the largest number; HL = the result
+;; Out: carry = set if it fits; clear if not, and then the result is the largest number; HL = the result, but on
+;;   a 464 only if it fits
 ;; Keeps: B, IX, IY
 .proc NormalizeAndStore
     LD A,[IX+Real::EXPONENT]
@@ -2651,7 +2655,8 @@ One:
 ;; Rounds and stores a result.
 ;; In: DE, HL = the mantissa, with its highest bit set; C = the eight bits below it; B = the sign in bit 7; IX = the
 ;;   result, with its exponent byte
-;; Out: carry = set if it fits; clear if not, and then the result is the largest number; HL = the result
+;; Out: carry = set if it fits; clear if not, and then the result is the largest number; HL = the result, but on
+;;   a 464 only if it fits
 ;; Keeps: B, IX, IY
 .proc RoundAndStore
     SLA C                               ; carry = set for a half or more
@@ -3059,7 +3064,8 @@ One:
 
 ;; Gives the sign of an integer.
 ;; In: HL = the integer
-;; Out: A = 1, 0 or -1, with negative and carry = set for -1, and zero = set for 0
+;; Out: A = -1 with negative and carry = set if it is negative; A = 0 and zero = set if its low byte is 0, which is so
+;;   for 0 but also for 256, 512 and so on; otherwise A = 1
 ;; Keeps: BC, DE, HL, IX, IY
 .proc SignOfInteger
     LD A,H

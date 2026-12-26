@@ -818,7 +818,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     ///   An Apple IIc Plus's processor has up to four cycles in one of the machine's.
     ///  </para>
     /// </remarks>
-    public override bool HasOwnMachineClock => _machine.Bus.Ports?.Accelerator is not null;
+    public override bool HasOwnMachineClock => _model == Apple2Model.IIcPlus;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -948,7 +948,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         ProcessorRegisters before = _machine.Processor.Registers;
         bool wasBoundary = _machine.Processor.IsInstructionBoundary;
         ulong cycles = _machine.Processor.CycleCount;
-        ulong start = CycleCount;
+        bool ownClock = HasOwnMachineClock;
+        ulong start = ownClock ? CycleCount : 0;
         if (halfCycle)
         {
             _machine.StepTState();
@@ -959,7 +960,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
 
         Stepped = _machine.Processor.CycleCount != cycles;
-        _lastCycles = HasOwnMachineClock ? (int)(CycleCount - start) : 1;
+        _lastCycles = ownClock ? (int)(CycleCount - start) : 1;
         if (Stepped)
         {
             ProcessorCycle cycle = _machine.LastCycle;

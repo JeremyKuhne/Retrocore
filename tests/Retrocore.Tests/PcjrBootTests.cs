@@ -98,6 +98,12 @@ public class PcjrBootTests
         int printed = Array.FindIndex(lines, line => line.StartsWith(" !#$%", StringComparison.Ordinal));
         printed.Should().BePositive();
         string.Concat(lines[printed], lines[printed + 1].AsSpan(0, Symbols.Length - 40)).Should().Be(Symbols);
+
+        // The composite output's color is off until a program asks for it.
+        machine.Bus.Video.Mode.Should().Be(0x0C);
+        Type(machine, "SCREEN 0,1\r");
+        machine.Run(4UL * PcTiming.ClockHertz);
+        machine.Bus.Video.Mode.Should().Be(0x08);
     }
 
     /// <summary>

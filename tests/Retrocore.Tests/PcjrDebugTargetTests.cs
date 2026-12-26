@@ -64,7 +64,13 @@ public sealed class PcjrDebugTargetTests
             hardware[2].Value.Should().Be("128 KB of RAM");
             hardware[3].Value.Should().Be("dos.img");
             hardware[4].Value.Should().Be("none");
-            target.Screens.Should().Equal(DebugScreens.WithColor);
+            target.Screens.Should().Equal(DebugScreens.WithComposite);
+            target.Screen = "tv";
+            target.Machine.Bus.Video.Monitor.Should().Be(CgaMonitor.Television);
+            target.Screen = "composite";
+            target.Machine.Bus.Video.Monitor.Should().Be(CgaMonitor.Composite);
+            target.Screen = "color";
+            target.Machine.Bus.Video.Monitor.Should().Be(CgaMonitor.Rgb);
             target.Accelerated.Should().BeFalse("no disk turns");
             JsonObject state = target.DisplayState(running: false);
             ((string?)state["machine"]).Should().Be("pcjr");

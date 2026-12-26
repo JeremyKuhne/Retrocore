@@ -409,6 +409,32 @@ public class CpcMachineTests
     }
 
     /// <summary>
+    ///  SHIFT is down for a frame before its key and until it is let go, so the scan that first finds the key
+    ///  finds SHIFT.
+    /// </summary>
+    [TestMethod]
+    public void AShiftIsTypedBeforeItsKey()
+    {
+        CpcKeyboard keyboard = new();
+        CpcTyping typing = new(keyboard);
+        typing.Type('A').Should().BeTrue();
+        typing.Tick();
+        int shifted = 0;
+        int pressed = 0;
+        keyboard.IsDown(CpcKey.Shift).Should().BeTrue();
+        for (; !keyboard.IsDown(CpcKey.A); typing.Tick()) { shifted++; }
+        for (; keyboard.IsDown(CpcKey.A); typing.Tick())
+        {
+            if (!keyboard.IsDown(CpcKey.Shift)) { break; }
+            pressed++;
+        }
+
+        shifted.Should().Be(CpcTyping.ShiftFrames * CpcVideo.FrameCycles);
+        pressed.Should().Be(CpcTyping.Frames * CpcVideo.FrameCycles);
+        keyboard.IsDown(CpcKey.Shift).Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Every printing character has a key, and a key is down for three frames and up for three.
     /// </summary>
     [TestMethod]
@@ -434,7 +460,7 @@ public class CpcMachineTests
         keyboard.Type('\r').Should().BeTrue();
         keyboard.Type('\n').Should().BeTrue();
         keyboard.Pending.Should().Be(2);
-        machine.Run(1);
+        machine.Run(1 + (CpcTyping.ShiftFrames * CpcVideo.FrameCycles));
         machine.Bus.Keyboard.IsDown(CpcKey.A).Should().BeTrue();
         machine.Bus.Keyboard.IsDown(CpcKey.Shift).Should().BeTrue();
         machine.Run(3 * CpcVideo.FrameCycles);

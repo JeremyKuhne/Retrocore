@@ -22,7 +22,7 @@ namespace Retrocore.Machines.Apple2;
 ///  </para>
 ///  <para>
 ///   Vertical blanking interrupts as the blanking starts: the manual has it when the signal is asserted [1 ch. 9], and
-///   at the end of the active-low signal in another place [1 app. F].
+///   at the end of the active-low signal in another place [1 app. D].
 ///  </para>
 ///  <para>
 ///   Reference: [1] <em>Apple IIc Technical Reference Manual</em>, second edition (Apple, 1989).
@@ -146,8 +146,9 @@ public sealed class Apple2cMousePort
     ///  Gets a status bit.
     /// </summary>
     /// <param name="address">
-    ///  <c>$C015</c>, <c>$C017</c> or <c>$C019</c>, or <c>$C040</c>-<c>$C043</c>, which read 1 for a mask that is set or
-    ///  a falling edge.
+    ///  <c>$C015</c>, <c>$C017</c> or <c>$C019</c> for the flag of X's, Y's or vertical blanking's interrupt;
+    ///  <c>$C040</c> or <c>$C041</c> for whether the mouse or vertical blanking is masked; <c>$C042</c> or <c>$C043</c> for
+    ///  whether X0's or Y0's falling edge is picked.
     /// </param>
     /// <returns>The bit.</returns>
     internal bool Status(ushort address) => address switch

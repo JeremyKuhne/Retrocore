@@ -119,6 +119,10 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 
             Ports = new(hasCrystal: roms.HasSecondBank);
         }
+        else if (roms.HasSecondBank)
+        {
+            throw new ArgumentException("Only the Apple IIc has a 32 KiB system ROM.", nameof(roms));
+        }
 
         Video = new(this, roms);
         Mouse = new(this);
@@ -1502,12 +1506,14 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             // Its own ROM always answers at $C100-$CFFF.
             case 0xC006 or 0xC007 or 0xC00A or 0xC00B:
                 return true;
+            // Apple's manual gives $C028 alone and reserves the rest, all of which MAME's machine answers.
             case >= 0xC020 and <= 0xC02F:
                 if (_roms.HasSecondBank) { IsSecondRomBank = !IsSecondRomBank; }
                 return true;
             case >= 0xC048 and <= 0xC04F:
                 ports.Mouse.ClearMovement();
                 return true;
+            // With the IOU's off, $C05E and $C05F are double hi-res's, as on a IIe, and the manual reserves the others.
             case >= 0xC058 and <= 0xC05F when !ports.IsIouDisabled:
                 ports.Mouse.AccessSwitch(address);
                 return true;

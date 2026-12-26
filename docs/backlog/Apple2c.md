@@ -23,7 +23,7 @@ In the plans repository's `RetroCore/assets/docs/apple2c`:
    appendix B, and the IIc Plus appendix H.
 2. *The Apple IIc Reference Manual*, volumes 1 and 2 (Apple, 1984), with the first ROM's listing.
 3. The schematics, 050-0093-A for the IIc, and the IIc Plus's.
-4. *Apple II Memory Expansion Card Reference Manual*.
+4. *Apple IIc Memory Expansion Card Reference Manual*.
 
 The ROMs are in `apple2c-roms`, by MAME's names, and Apple's service diagnostics in `apple2c-disks`. `$FBBF` tells the
 versions apart:
@@ -40,7 +40,7 @@ versions apart:
 
 | Part | What it does | In Retrocore |
 | --- | --- | --- |
-| CPU | A 65C02 at the IIe's 1.02 MHz | `Retrocore.Cpu.Mos6502` |
+| CPU | A 65C02 at the IIe's 1.02 MHz | `Retrocore.Cpu.M6502` |
 | MMU, IOU and video | The IIe's memory, switches and picture, without its switches for slots | `Apple2Bus`, `Apple2Video` |
 | Mouse port | The mouse's movement and vertical blanking interrupt, through the IOU. A joystick goes in the same connector | `Apple2cMousePort` |
 | Disk port | An IWM, for the built-in 5.25-inch drive and one outside | `Iwm`, `DiskPort` |
@@ -57,6 +57,10 @@ Where Apple's documents disagree, or are silent:
 - **`$C040` and `$C041` read 1 for a masked interrupt**, as documented. MAME has them the other way round.
 - **X1 is high for a move to the right, and Y1 low for one down**, as X0 and Y0 rise, in every ROM. The text of chapter 11
   has X1 the other way round.
+- **The mouse's button reads at `$C063` alone.** Chapter 9 says that it also sets `$C061`, but of the two optocouplers
+  on the line, only `$C063`'s conducts when the button grounds it (schematic, sheet 3).
+- **Any access to `$C020`-`$C02F` changes the ROM's bank.** The manual gives `$C028` and reserves the rest; MAME's
+  machine answers them all.
 - **The first board's 6551s run 3% slow**, from an eighth of the 14.318 MHz clock (schematic, sheet 4).
 - **A mouse stops the paddles' timers from ending**, by way of pin 1 of the connector (schematic, sheet 3).
 

@@ -179,6 +179,7 @@ public class Apple2cTests
         Flag(machine, 0xC063).Should().BeTrue();
         ports.Mouse.Button = true;
         Flag(machine, 0xC063).Should().BeFalse();
+        Flag(machine, 0xC061).Should().BeFalse("only the Apple key and a joystick's button set it");
         Flag(machine, 0xC06B).Should().BeFalse("A3 is not decoded");
 
         ports.Mouse.IsConnected = false;
@@ -225,6 +226,8 @@ public class Apple2cTests
         Apple2Roms roms = new([.. Enumerable.Repeat((byte)0xAA, 16384)], new byte[4096]);
         Action controller = () => new Apple2Machine(Apple2Model.IIc, roms, blockController: true).Reset();
         controller.Should().Throw<ArgumentException>();
+        Action large = () => new Apple2Machine(Apple2Model.IIe, new Apple2Roms(new byte[32768], new byte[4096])).Reset();
+        large.Should().Throw<ArgumentException>("a IIe has no second bank");
         Apple2Machine machine = new(Apple2Model.IIc, roms);
         for (int slot = 0; slot < 8; slot++) { machine.Bus.IsSlotFree(slot).Should().BeFalse(); }
         machine.Bus.Write(0xC006, value: 0);

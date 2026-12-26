@@ -1804,7 +1804,7 @@ public sealed class ProjectLaunchTests
     /// <remarks>
     ///  <para>
     ///   <c>RETROCORE_IBMPC_ROMS</c>, <c>RETROCORE_PCJR_ROMS</c> and <c>RETROCORE_TANDY1000_ROMS</c> name folders with the
-    ///   ROMs; a row without them is skipped.
+    ///   ROMs. Without them the IBM PC runs the SDK's build, and the others' rows are skipped.
     ///  </para>
     /// </remarks>
     /// <param name="machine">The catalog machine.</param>
@@ -1819,7 +1819,8 @@ public sealed class ProjectLaunchTests
     [DataRow("tandy1000sx", 640, "RETROCORE_TANDY1000_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
     public void The8088sProgramsCallTheBios(string machine, int kilobytes, string roms, string modes)
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
+        // The IBM PC runs the SDK's build without them.
+        if (machine != "ibmpc" && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
         {
             Assert.Inconclusive($"{roms} isn't set.");
         }
@@ -2128,7 +2129,8 @@ public sealed class ProjectLaunchTests
     [DataRow("tandy1000sx", "msdos", "RETROCORE_TANDY1000_ROMS")]
     public void The8088sPortableMacrosEditLines(string machine, string environment, string roms)
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
+        // The IBM PC runs the SDK's build without them.
+        if (machine != "ibmpc" && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
         {
             Assert.Inconclusive($"{roms} isn't set.");
         }

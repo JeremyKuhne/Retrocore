@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.I8086;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
@@ -313,7 +314,7 @@ public class PcMachineTests
             disk.Add(0, 0, new(0, 0, (byte)sector, data, doubleDensity: true));
         }
 
-        PcMachine machine = Start(Roms());
+        PcMachine machine = Start(PcSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc")));
         ((FloppyDrive)machine.Devices[0]).Insert(disk, "test", "img");
         RunUntil(machine, "Started from the disk");
     }

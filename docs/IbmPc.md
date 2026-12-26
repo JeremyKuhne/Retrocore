@@ -8,7 +8,12 @@ a diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
 
 ## The ROMs
 
-The SDK has no source for IBM's ROMs. The launch looks in `romDirectory`, else `RETROCORE_IBMPC_ROMS`, else the cache's
+With a CGA or an MDA, the PC starts on the SDK's build of the BIOS and the characters
+([`PcBios.asm`](../src/Retrocore.Machines.Pc/Roms/Bios/PcBios.asm) and
+[`CharacterRom.asm`](../src/Retrocore.Machines.Pc/Roms/Characters/CharacterRom.asm), which match IBM's byte for byte), when
+there are no dumps or `roms` is `sdk`. The debugger shows the BIOS's source, for a dump of any of its three versions too. The
+SDK has no source for Cassette BASIC yet, so on its build the machine needs a disk to start, nor for the EGA's BIOS, which
+needs the dumps. The launch looks for them in `romDirectory`, else `RETROCORE_IBMPC_ROMS`, else the cache's
 `ibmpc-roms/extract`, there or in the set's folder:
 
 | What | MAME's set | Files |

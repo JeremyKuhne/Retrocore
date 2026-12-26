@@ -80,9 +80,10 @@ internal sealed partial class MsxDebugTarget
     ///   source for it. Nor has it for the NMS 8250's, <c>d23c256eac.ic119</c>, <c>d23128ec.ic118</c> and
     ///   <c>v1.08.ic117</c>, there or in the <c>nms8250</c> folder, nor for the FS-A1WX's seven, whose names start
     ///   with <c>a1wx</c>, there or in the <c>fsa1wx</c> folder, nor for the FS-A1ST's two, <c>a1stfirm.rom</c> and
-    ///   <c>a1stkfn.rom</c>, there or in the <c>fsa1st</c> folder, nor for the CX5M's, <c>yis503f.rom</c>, or on NTSC
-    ///   <c>ym2301-23907.tmm23256p-2011</c>, there or in the <c>yis503f</c> or <c>cx5mu</c> folder, and
-    ///   <c>sfg05a.rom</c>, there or in the <c>msx_cart_sfg05</c> one.
+    ///   <c>a1stkfn.rom</c>, there or in the <c>fsa1st</c> folder, nor for the CX5M's FM unit, <c>sfg05a.rom</c>, there
+    ///   or in the <c>msx_cart_sfg05</c> folder. The CX5M's BIOS and BASIC are <c>yis503f.rom</c>, or on NTSC
+    ///   <c>ym2301-23907.tmm23256p-2011</c>, there or in the <c>yis503f</c> or <c>cx5mu</c> folder, or the SDK's build,
+    ///   as the SVI-728's.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -231,11 +232,7 @@ internal sealed partial class MsxDebugTarget
             RomVariable,
             RomFolder,
             directory => pal ? LoadCx5mRoms(directory) : LoadCx5muRoms(directory),
-            () => throw new MissingRomsException(
-                $"The {(pal ? "CX5M" : "CX5MU")} needs its ROM, MAME's {(pal ? Cx5mSetName : Cx5muSetName)} set, as the SDK has "
-                    + $"no build of it: set romDirectory or {RomVariable} to a folder with "
-                    + $"{(pal ? Cx5mBiosName : Cx5muBiosName)}, or with a folder {(pal ? Cx5mSetName : Cx5muSetName)} that has "
-                    + "it.")),
+            () => MsxSdkModules.Build(args.FullPath("sdkRoms"), model, pal)),
         MsxModel.Nms8250 => LaunchRoms.Choose(
             args,
             RomVariable,

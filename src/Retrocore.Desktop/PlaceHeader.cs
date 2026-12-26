@@ -1,0 +1,16 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  What is shown over a place's list: a library or a title, and what can be done with it.
+/// </summary>
+/// <param name="Title">Its name.</param>
+/// <param name="Detail">What it is, in a line.</param>
+/// <param name="Folder">Its folder, which Show Folder opens, or null for no such button.</param>
+/// <param name="Starts">Whether the selected row can be started, with a Start button.</param>
+/// <param name="Note">What to know before starting it, or null.</param>
+/// <param name="Entry">The title, whose machines Continue goes back to, or null.</param>
+internal sealed record PlaceHeader(string Title, string Detail, string? Folder = null, bool Starts = false, string? Note = null, TitleEntry? Entry = null);

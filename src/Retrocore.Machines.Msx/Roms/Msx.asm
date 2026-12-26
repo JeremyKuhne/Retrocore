@@ -5,6 +5,10 @@
 ;; The 32K ROM of the Spectravideo SVI-728 (1984), an MSX: the BIOS, which every MSX has at the same entries, and
 ;; Microsoft's MSX BASIC 1.0. This file assembles all of it from the modules below, in the order of their addresses.
 ;;
+;; `MODEL` chooses the computer. The ROM of the Yamaha CX5MU, for NTSC, differs only in the keypad's keys that it knows.
+;; The CX5M's, for PAL, also has a British keyboard, the pound for the dollar in `PRINT USING`, and 50 interrupts a
+;; second.
+;;
 ;; A program calls the BIOS through the table at the bottom of memory (<Bios::CheckRam> and what follows it), whose
 ;; addresses are the same on all MSX computers. The BIOS's and BASIC's variables are at the top of RAM, and so are the
 ;; hooks, five bytes each, which a cartridge or a disk's ROM changes to take a call over.
@@ -42,10 +46,15 @@
 ;; Technical Handbook (MSX2TH), and those of many routines of BASIC in GW-BASIC (GWBAS). The names here are ours, and
 ;; say what each does; the old ones are under `Also:`.
 
+.ifndef MODEL
+MODEL = 0
+.endif
+
 .cpu Z80
 .org $0000
 
 .include "Constants.asm"
+.assert MODEL >= MODEL_SVI728 && MODEL <= MODEL_CX5M, "MODEL is 0, 1 or 2, for the MODEL_ names."
 .include "WorkArea.asm"
 .include "Basic/Tokens.asm"
 .include "Bios/Entries.asm"

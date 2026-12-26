@@ -10,4 +10,10 @@ namespace Retrocore.Desktop;
 /// <param name="Items">Its rows, in the place's own order.</param>
 /// <param name="Summary">What it is and its room, for the line under the list.</param>
 /// <param name="Problems">What of it did not read.</param>
-internal sealed record MediaListing(IReadOnlyList<MediaItem> Items, string Summary, IReadOnlyList<string> Problems);
+internal sealed record MediaListing(IReadOnlyList<MediaItem> Items, string Summary, IReadOnlyList<string> Problems)
+{
+    /// <summary>
+    ///  Gets what is shown over the list, or null for nothing.
+    /// </summary>
+    internal PlaceHeader? Header { get; init; }
+}

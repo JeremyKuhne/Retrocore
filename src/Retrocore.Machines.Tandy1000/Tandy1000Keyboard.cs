@@ -41,6 +41,11 @@ public sealed class Tandy1000Keyboard
     private Tandy1000Key? _repeat;
 
     /// <summary>
+    ///  Gets or sets the callback when a code is queued.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Gets the code received, as port <c>60h</c> reads it: 0 once cleared.
     /// </summary>
     public byte Data { get; private set; }
@@ -114,6 +119,8 @@ public sealed class Tandy1000Keyboard
         {
             _repeat = null;
         }
+
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -165,5 +172,6 @@ public sealed class Tandy1000Keyboard
         if (!down) { return; }
         locked = !locked;
         _codes.Enqueue((byte)(locked ? (byte)key : (byte)key | 0x80));
+        Wake?.Invoke();
     }
 }

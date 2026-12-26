@@ -56,6 +56,9 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         _channel = cards;
         Diskettes = new(options.DriveCount);
         Typing = new(PcTiming.ClockHertz, () => Keyboard.Pending, Keyboard.SetKey, Peek);
+        Action wake = WakeAdapters;
+        Keyboard.Wake = Typing.Wake = Cassette.Wake = wake;
+        cards.SetWake(wake);
         Parallel.PortBInput = 0xFF;
         UpdatePortB();
     }
@@ -225,7 +228,9 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
             if ((port & 0x3F8) == 0x3F0) { return Diskettes.ReadPort(port); }
             foreach (IPcCard card in Cards)
             {
-                if (card.HasPort(port)) { return card.ReadPort(port); }
+                if (!card.HasPort(port)) { continue; }
+                WakeAdapters();
+                return card.ReadPort(port);
             }
 
             return 0xFF;
@@ -260,7 +265,11 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
 
             foreach (IPcCard card in Cards)
             {
-                if (card.HasPort(port)) { card.WritePort(port, value); }
+                if (!card.HasPort(port)) { continue; }
+                // A printer strobe starts its pulse at this clock, not at the start of sleep.
+                CatchUpAdapters();
+                WakeAdapters();
+                card.WritePort(port, value);
             }
 
             return;
@@ -280,6 +289,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
                 if (!IsTimerClockHigh) { WriteTimer(); }
                 break;
             case 3:
+                WakeAdapters();
                 Parallel.Write(port & 3, value);
                 UpdatePortB();
                 break;

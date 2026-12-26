@@ -846,6 +846,8 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
 
 - **Places** on the left are your folders and drives, the media libraries, the machine's drives with a disk or tape in
   them, and the images opened last.
+- **Libraries** open as [their titles](Libraries.md#in-the-media-window), and **All Titles** lists every library's.
+  [Go To](Libraries.md#go-to) (Ctrl+Shift+P) finds a title, an image or a machine.
 - **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
@@ -924,6 +926,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | Ctrl+N, Ctrl+O | Makes an image; opens one |
 | Ctrl+R | Reads the place again |
 | Ctrl+=, Ctrl+-, Ctrl+0 | Zooms in and out, and back to 100%, as does Ctrl with the mouse wheel; the main window has the same zoom |
+| Ctrl+Shift+P | [Goes to](Libraries.md#go-to) a machine, a title or an image |
 | Ctrl+F, Ctrl+Shift+F | Filters the pane by name; searches |
 
 ### Editing a file

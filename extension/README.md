@@ -157,7 +157,7 @@ The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
 a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
 empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)). With `model` `cx5m` it is Yamaha's CX5M music
-computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out, which needs MAME's `yis503f` or `cx5mu` set and `msx_cart_sfg05`; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
+computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out, on MAME's `yis503f` or `cx5mu` set or the SDK's build of it, and for the FM unit on MAME's `msx_cart_sfg05`; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
 `nms8250` set from the same places; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
 first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.
 With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive built in, which needs MAME's `fsa1wx` set and
@@ -259,7 +259,7 @@ and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
 and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-CX5M, the NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums from the 128 on, the CPCs, the IBM PC, PC AT and PCjr and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
+CX5M's FM unit, the NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums from the 128 on, the CPCs, the IBM PC, PC AT and PCjr and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -2365,7 +2365,8 @@ The **Machines** view lists your machines, each a file of its own (`.machine.ret
 runs, and its cards and disks: the starred ones; those in your data folder, `Documents\Retrocore`, each in a folder
 of its own under `Machines`; the machine files in the workspace, shared with its project; and under **Recent** the
 quick starts Start Machine made lately. Clicking a machine sets it up off in the Machine and Drives views, and its ▶
-starts it. **New Machine...** (the + button) makes one in your data folder. **Save as Machine...** keeps a quick
+starts it. **New Machine...** (the + button) makes one in your data folder, from a list grouped by maker or family, as Start Machine's and
+Switch Machine's are. **Save as Machine...** keeps a quick
 start there, under a name you give, or saves the machine shown as one; a launch configuration's machine can then be
 launched from the file, if you say so, unless its entry runs what only a launch resolves, such as `${file}`. A
 machine's menu edits its description, renames it (its folder too), opens or reveals its file, and removes it, to the

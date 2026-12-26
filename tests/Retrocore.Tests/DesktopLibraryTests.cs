@@ -1,0 +1,374 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Json.Nodes;
+using Retrocore.Desktop;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
+using Retrocore.Media.Commodore;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The libraries' titles in the media window.
+/// </summary>
+[TestClass]
+[DoNotParallelize]
+public sealed class DesktopLibraryTests
+{
+    private string _root = "";
+    private string? _dataBefore;
+    private string? _localBefore;
+
+    /// <summary>
+    ///  Makes the test's data folder and local data, which the process's places are for the test.
+    /// </summary>
+    [TestInitialize]
+    public void Initialize()
+    {
+        _root = Path.Join(Path.GetTempPath(), $"retrocore-titles-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Join(_root, "Data"));
+        Directory.CreateDirectory(Path.Join(_root, "Local"));
+        _dataBefore = Environment.GetEnvironmentVariable(RetrocorePlaces.DataFolderVariable);
+        _localBefore = Environment.GetEnvironmentVariable(RetrocorePlaces.LocalDataVariable);
+        Environment.SetEnvironmentVariable(RetrocorePlaces.DataFolderVariable, Path.Join(_root, "Data"));
+        Environment.SetEnvironmentVariable(RetrocorePlaces.LocalDataVariable, Path.Join(_root, "Local"));
+        MediaLibraries.LookAgain();
+    }
+
+    /// <summary>
+    ///  Puts the process's places back and removes the test's folder.
+    /// </summary>
+    [TestCleanup]
+    public void Cleanup()
+    {
+        Environment.SetEnvironmentVariable(RetrocorePlaces.DataFolderVariable, _dataBefore);
+        Environment.SetEnvironmentVariable(RetrocorePlaces.LocalDataVariable, _localBefore);
+        MediaLibraries.LookAgain();
+        Directory.Delete(_root, recursive: true);
+    }
+
+    /// <summary>
+    ///  Every library's titles are listed together, by name, with what a person chooses one by.
+    /// </summary>
+    [TestMethod]
+    public void EveryLibrarysTitlesAreListed()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "1.0" });
+        LibraryEditor systems = Add("Systems", "dos.d64", new ImageOf
+        {
+            Title = "A System", Platform = "Commodore 64"
+        });
+
+        systems.Set("A System", new Dictionary<string, JsonNode?>
+        {
+            ["publisher"] = "Example", ["year"] = "1983"
+        }, from: null);
+
+        File.WriteAllBytes(Path.Join(_root, "Data", "Systems", "loose.d64"), Disk("LOOSE"));
+
+        MediaListing listing = new TitlesLocation().List(CancellationToken.None);
+
+        listing.Items.Select(row => row.Name).Should().Equal("A System", "Maze");
+        MediaItem system = listing.Items[0];
+        (system.Type, system.Amount, system.Detail).Should().Be(("Example", "1983", "Commodore 64"));
+        listing.Summary.Should().Be("2 titles, and 1 image in no title");
+        listing.Header.Should().BeNull();
+        system.Preview(kind: null)?.Text.Should().Contain("Library: Systems").And.Contain("A System/dos.d64");
+    }
+
+    /// <summary>
+    ///  A filter finds a title by every word a library says of it.
+    /// </summary>
+    [TestMethod]
+    public void AFilterTakesTheTitlesWords()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64" });
+        Add("Games", "cave.d64", new ImageOf { Title = "Cave", Platform = "VIC-20" });
+        MediaTab tab = new(new TitlesLocation());
+        tab.Listing = tab.Location.List(CancellationToken.None);
+
+        tab.Filter = "commodore maz";
+        tab.Rows.Select(row => row.Name).Should().Equal("Maze");
+        tab.Filter = "64 maze";
+        tab.Rows.Should().ContainSingle();
+        tab.Filter = "commodore cave";
+        tab.Rows.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A title lists its releases with the machine each starts on, or why one cannot, and a release its images.
+    /// </summary>
+    [TestMethod]
+    public void ATitleSaysWhatItStartsOn()
+    {
+        LibraryEditor games = Add("Games", "maze.d64", new ImageOf
+        {
+            Title = "Maze", Platform = "Commodore 64", Release = "1.0"
+        });
+
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "2.0" });
+        File.Delete(Path.Join(_root, "Data", "Games", "Maze", "maze2.d64"));
+        MediaItem title = new TitlesLocation().List(CancellationToken.None).Items.Should().ContainSingle().Subject;
+        title.Entry?.Startable.Should().BeNull("a title with two releases asks which");
+
+        MediaLocation place = title.Open?.Invoke() ?? throw new AssertFailedException("The title does not open.");
+        MediaListing listing = place.List(CancellationToken.None);
+
+        listing.Header?.Starts.Should().BeTrue();
+        listing.Items.Select(row => (row.Name, row.Type, row.Detail)).Should().Equal(
+            ("Commodore 64, 1.0", "1 image", "Commodore 64"),
+            ("Commodore 64, 2.0", "1 image", "Can't start"));
+
+        listing.Items[0].Preview(kind: null)?.Text.Should().Contain("Types: LOAD\"*\",8,1, RUN");
+        listing.Items[1].Problem.Should().Contain("is not in the library");
+        place.Parent?.Location.Key.Should().Be(new TitlesLocation(Path.Join(_root, "Data", "Games")).Key);
+
+        MediaItem image = Images(0);
+        (image.Name, image.Kind).Should().Be(("maze.d64", MediaItemKind.Image));
+        image.Open?.Invoke().Should().BeOfType<ImageLocation>();
+        MediaLocation release = listing.Items[0].Open?.Invoke() ?? throw new AssertFailedException("The release does not open.");
+        MediaTab tab = new(release);
+        tab.Go(image.Open?.Invoke() ?? throw new AssertFailedException("The image does not open."));
+        tab.Back();
+        tab.Select.Should().Equal((image.Name, image.Key));
+
+        // A release open already is read again from the library.
+        File.Delete(image.LocalPath ?? "");
+        release.List(CancellationToken.None).Items.Should().ContainSingle().Which.Problem.Should().NotBeNull();
+        MediaItem missing = Images(1);
+        missing.Problem.Should().NotBeNull();
+        missing.Preview(kind: null)?.Text.Should().Contain("(missing)");
+        games.Read().Titles.Should().ContainSingle();
+
+        MediaItem Images(int release) =>
+            listing.Items[release].Open?.Invoke().List(CancellationToken.None).Items.Should().ContainSingle().Subject
+                ?? throw new AssertFailedException("The release does not open.");
+    }
+
+    /// <summary>
+    ///  A library opens as its titles, and one with none as its folder.
+    /// </summary>
+    [TestMethod]
+    public void ALibraryOpensAsItsTitles()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze" });
+        string empty = Directory.CreateDirectory(Path.Join(_root, "Data", "Empty")).FullName;
+        LibraryFolders.Add(RetrocorePlaces.Current, empty, archive: true);
+
+        TitlesLocation.Open(Path.Join(_root, "Data", "Games")).Should().BeOfType<TitlesLocation>().Which.Title.Should().Be("Games");
+        TitlesLocation.Open(empty).Should().BeOfType<LocalLocation>();
+
+        // One whose file is damaged still shows its images.
+        File.WriteAllText(Path.Join(empty, MediaLibrary.FileName), "{ no");
+        MediaLibraries.LookAgain();
+        TitlesLocation.Open(empty).Should().BeOfType<LocalLocation>();
+        Action gone = () => new TitlesLocation(Path.Join(_root, "Nowhere"), "Nowhere").List(CancellationToken.None);
+        gone.Should().Throw<IOException>();
+    }
+
+    /// <summary>
+    ///  Two libraries can have a title of one name, and going back from one selects that one.
+    /// </summary>
+    [TestMethod]
+    public void BackSelectsTheTitleItCameFrom()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze" });
+        Add("Others", "maze2.d64", new ImageOf { Title = "Maze" });
+        TitlesLocation all = new();
+        IReadOnlyList<MediaItem> rows = all.List(CancellationToken.None).Items;
+        rows.Select(row => row.Key).Should().OnlyHaveUniqueItems();
+        MediaTab tab = new(all);
+
+        tab.Go(rows[1].Open?.Invoke() ?? throw new AssertFailedException("The title does not open."));
+        tab.Back();
+
+        tab.Select.Should().Equal(("Maze", rows[1].Key));
+    }
+
+    /// <summary>
+    ///  A library's list says what is wrong with that library, and not with another.
+    /// </summary>
+    [TestMethod]
+    public void AListSaysOnlyItsOwnLibrarysProblems()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze" });
+        Add("Others", "cave.d64", new ImageOf { Title = "Cave" });
+        string others = Path.Join(_root, "Data", "Others");
+        File.WriteAllText(Path.Join(others, MediaLibrary.FileName), "{ no");
+        MediaLibraries.LookAgain();
+
+        new TitlesLocation(Path.Join(_root, "Data", "Games"), "Games").List(CancellationToken.None).Problems.Should().BeEmpty();
+        new TitlesLocation(others, "Others").List(CancellationToken.None).Problems.Should().NotBeEmpty();
+        new TitlesLocation().List(CancellationToken.None).Problems.Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    ///  Another person's library cannot say where an image is on this PC.
+    /// </summary>
+    [TestMethod]
+    public void AnImagesFileIsNotTakenFromTheLibrary()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze" });
+        string root = Path.Join(_root, "Data", "Games");
+        string elsewhere = Path.Join(_root, "maze.d64");
+        File.Delete(Path.Join(root, "Maze", "maze.d64"));
+        string file = Path.Join(root, MediaLibrary.FileName);
+        JsonObject written = JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? throw new AssertFailedException("No library.");
+        JsonObject image = written["titles"]?[0]?["releases"]?[0]?["images"]?[0] as JsonObject ?? throw new AssertFailedException("No image.");
+        image["file"] = elsewhere;
+        File.WriteAllText(file, written.ToJsonString());
+        MediaLibraries.LookAgain();
+
+        MediaItem title = new TitlesLocation(root, "Games").List(CancellationToken.None).Items.Should().ContainSingle().Subject;
+        MediaItem? release = title.Open?.Invoke().List(CancellationToken.None).Items[0];
+        MediaItem? row = release?.Open?.Invoke().List(CancellationToken.None).Items[0];
+
+        row.Should().NotBeNull();
+        (row?.LocalPath, row?.Open, row?.Entry).Should().Be((null, null, null));
+        row?.Problem.Should().NotBeNull();
+    }
+
+    /// <summary>
+    ///  A title knows the machines started from it, by the ids its machine file keeps, also once the machine is saved.
+    /// </summary>
+    [TestMethod]
+    public void ATitleLeadsBackToItsMachines()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "1.0" });
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "2.0" });
+        TitleEntry before = Title();
+        before.Machines.Should().BeEmpty();
+        string second = LibraryTitles.Text(LibraryTitles.Releases(before.Title).Last(), "id") ?? "";
+        LibraryStart start = before.ReleaseOf(second)?.Starting(start: null) ?? throw new AssertFailedException("There is no release.");
+        start.Files.Should().ContainSingle().Which.Should().EndWith("maze2.d64");
+        MachineLibrary machines = new(RetrocorePlaces.Current, keeps: _ => false, inUse: _ => false);
+        JsonObject made = machines.Create(new JsonObject
+        {
+            ["name"] = "Maze on Commodore 64", ["machine"] = "c64", ["recent"] = true, ["title"] = start.Title?.ToJson()
+        });
+
+        machines.Create(new JsonObject { ["name"] = "Another", ["machine"] = "c64", ["recent"] = true });
+
+        TitleEntry title = Title();
+        title.Machines.Select(machine => machine.Name).Should().Equal("Maze on Commodore 64");
+        title.ReleaseOf(second)?.Machines.Should().ContainSingle();
+        title.ReleaseOf(LibraryTitles.Text(LibraryTitles.Releases(title.Title).First(), "id") ?? "")?.Machines.Should().BeEmpty();
+        PlaceHeader? header = title.Open().List(CancellationToken.None).Header;
+        header?.Entry?.Machines.Should().Equal(title.Machines);
+
+        machines.Keep(new JsonObject { ["path"] = made["path"]?.GetValue<string>(), ["name"] = "Mine" });
+        Title().Machines.Select(machine => machine.Name).Should().Equal("Mine");
+
+        // The last used leads, whether it is saved or not, and a title that is none doesn't hide the others.
+        machines.Create(new JsonObject { ["name"] = "Alpha", ["machine"] = "c64", ["title"] = start.Title?.ToJson() });
+        JsonObject odd = machines.Create(new JsonObject { ["name"] = "Odd", ["machine"] = "c64" });
+        string oddPath = odd["path"]?.GetValue<string>() ?? "";
+        JsonObject text = JsonNode.Parse(File.ReadAllText(oddPath)) as JsonObject ?? [];
+        text["title"] = new JsonObject { ["id"] = new JsonObject(), ["later"] = 1 };
+        File.WriteAllText(oddPath, text.ToJsonString());
+        MachineFile.Read(oddPath).ToJson()["title"]?.ToJsonString().Should().Be("""{"id":{},"later":1}""");
+        foreach (string last in (string[])["Mine", "Alpha", "Mine"])
+        {
+            string path = Title().Machines.Single(machine => machine.Name == last).Path;
+            machines.Used(new JsonObject { ["path"] = path });
+            Title().Machines.Select(machine => machine.Name).First().Should().Be(last);
+            Thread.Sleep(20);
+        }
+
+        // Saving a machine is not using it.
+        JsonObject older = machines.Create(new JsonObject
+        {
+            ["name"] = "Older", ["machine"] = "c64", ["recent"] = true, ["title"] = start.Title?.ToJson()
+        });
+
+        Thread.Sleep(20);
+        machines.Used(new JsonObject { ["path"] = Title().Machines.Single(machine => machine.Name == "Alpha").Path });
+        machines.Keep(new JsonObject { ["path"] = older["path"]?.GetValue<string>(), ["name"] = "Older, Saved" });
+        Title().Machines.Select(machine => machine.Name).Should().Equal("Alpha", "Older, Saved", "Mine");
+
+        TitleEntry Title() => new TitlesLocation().List(CancellationToken.None).Items.Single().Entry
+            ?? throw new AssertFailedException("The row is no title.");
+    }
+
+    /// <summary>
+    ///  Go To lists the machines, the titles and the images in no title, each found by any words of it.
+    /// </summary>
+    [TestMethod]
+    public void GoToListsMachinesTitlesAndImages()
+    {
+        LibraryEditor games = Add("Games", "maze.d64", new ImageOf
+        {
+            Title = "Maze", Platform = "Commodore 64", Release = "1.0"
+        });
+
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Apple II", Release = "1.1" });
+        Add("Games", "maze3.d64", new ImageOf { Title = "Maze", Platform = "VIC-20", Release = "1.2" });
+        games.Set("Maze", new Dictionary<string, JsonNode?>
+        {
+            ["publisher"] = "Example", ["year"] = "1983"
+        }, from: null);
+
+        string loose = Path.Join(_root, "Data", "Games", "loose.d64");
+        File.WriteAllBytes(loose, Disk("LOOSE"));
+        string recent = Path.Join(_root, "maze.d64");
+        JsonObject machines = new()
+        {
+            ["recent"] = new JsonArray(new JsonObject
+            {
+                ["path"] = "/m/a.retrocore", ["name"] = "My Machine", ["machine"] = "c64"
+            }),
+            ["dataFolders"] = new JsonArray(new JsonObject
+            {
+                ["machines"] = new JsonArray(
+                    new JsonObject { ["path"] = "/m/a.retrocore", ["name"] = "My Machine" },
+                    new JsonObject { ["path"] = "/m/b.retrocore", ["problem"] = "It cannot be read." })
+            })
+        };
+
+        IReadOnlyList<QuickPickItem<GoToChoice>> items = GoTo.Items(() => machines, [], [recent, loose, Path.Join(_root, "gone.d64")]);
+
+        items.Select(item => (item.Label, item.Trailing)).Should().Equal(
+            ("Your machines", null),
+            ("My Machine", "Commodore 64"),
+            ("Titles", null),
+            ("Maze", "Commodore 64, Apple II and 1 more"),
+            ("Images", null),
+            ("loose.d64", ""),
+            ("maze.d64", "Opened lately"),
+            ("Media window", null),
+            (TitlesLocation.All, null));
+
+        LibrarySearch.HasWords(items[3].Words ?? "", "vic-20 example maz").Should().BeTrue();
+        items[3].Value?.Entry?.Open().Title.Should().Be("Maze");
+        items[^1].Typed?.Invoke("zork").Should().Contain("zork");
+
+        // Machines that cannot be listed leave the rest.
+        GoTo.Items(() => throw new IOException("Gone."), [], []).Select(item => item.Label).Should().NotContain("Your machines").And.Contain("Maze");
+    }
+
+    private LibraryEditor Add(string library, string file, ImageOf to)
+    {
+        string root = Path.Join(_root, "Data", library);
+        if (!LibraryFolders.IsLibrary(root))
+        {
+            Directory.CreateDirectory(root);
+            LibraryFolders.Add(RetrocorePlaces.Current, root, archive: true);
+        }
+
+        string path = Path.Join(_root, file);
+        File.WriteAllBytes(path, Disk(Path.GetFileNameWithoutExtension(file).ToUpperInvariant()));
+        LibraryEditor editor = new(MediaLibrary.Read(root, library, readOnly: false, []));
+        editor.Add([path], to, Path.Join(_root, "Local"));
+        MediaLibraries.LookAgain();
+        return editor;
+    }
+
+    private static byte[] Disk(string name)
+    {
+        CbmDosDisk disk = CbmDosDisk.Format(name, "RC");
+        disk.AddProgram(name, [0x01, 0x08, 0x07, 0x08, 10, 0, 0x99, 0, 0, 0]);
+        return disk.ToD64();
+    }
+}

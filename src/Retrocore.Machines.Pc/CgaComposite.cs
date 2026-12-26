@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  The composite output of the color/graphics adapter and of the PCjr, and what a color monitor makes of it.
+///  The composite output of the color/graphics adapter, the PCjr and the Tandy 1000, and what a color monitor makes of it.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -50,6 +50,14 @@ namespace Retrocore.Machines.Pc;
 ///   taken to be the adapter's, with no delays between them and the colors, and black and white to be as on the adapter.
 ///   Its resistors, on sheet 6 of the system board's diagrams, are nearly the new version's: 750 ohms for the signal and
 ///   for the intensity, 1.1K for green, 2.2K for red and 3.3K for blue.
+///  </para>
+///  <para>
+///   The Tandy 1000's video array makes them inside too, and is taken to do it as the PCjr's. The first 1000 mixes the
+///   colors with the PCjr's resistors (sheet 5 of drawing 8000226, in the <i>Supplement to the Tandy 1000 Service
+///   Manual</i>, 1985), and the SX with the same but for the signal's, 1.2K. That makes the hues a smaller part of the
+///   signal, which the monitor's color makes up for, so patterns of dots get stronger colors. The SX's schematics are
+///   in its <i>Technical Reference Manual</i> (1986), which allows 20 ns at most between the colors and the signal, a
+///   third of a dot.
 ///  </para>
 ///  <para>
 ///   The monitor's color and tint are set for the hues to come as near to the RGB monitor's colors as they can.

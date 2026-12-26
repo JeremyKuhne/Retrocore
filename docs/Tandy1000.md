@@ -28,6 +28,7 @@ Each model needs its BIOS and its character generator, which the SDK has no sour
 | `fastDisk` | Runs as fast as it can while the disk controller works; `false` runs it at its own speed |
 | `printer` | One of the [printers](Printers.md) on the parallel port |
 | `sound` | `speaker` (the default) or `off` |
+| `screen` | `color` (the default), `composite` or `tv` ([composite color](#the-machine)), or `white`, `green` or `amber` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads: 9 seconds, or 0 with no program |
 
@@ -124,6 +125,14 @@ character fetches two bytes, so a line of 80 fetches 160 bytes.
 Every pixel becomes a 4-bit color, is masked by array register 1, and looks up one of 16 palette registers. The border
 (register 2) joins after the palette. `3DFh` picks the 16 KB page shown (bits 0-2), the page the CPU sees at `B8000h`
 (bits 3-5), and how the 6845's row address splits memory into banks (bits 6-7).
+
+**Composite color.** The screen `color` is an RGB display, `composite` a composite monitor and `tv` a television, as on
+the [CGA](IbmPc.md#composite-color): the monitor shows as colors only the patterns of dots that go on, and the
+television all fine detail. The first 1000 mixes the colors with the PCjr's resistors, which give each color a
+brightness of its own. One of the SX's, and of the 1000A's, differs, which makes the colors of patterns of dots stronger
+there. The video array makes the signal inside, and Tandy's manuals don't say how: the hues' phases are taken to be the
+CGA's without the delays of its gates, so patterns of dots may have other hues than on the real machine. MS-DOS starts
+with the color on. Mode register bit 2 turns it off, and then each color is a gray of its own.
 
 **Keyboard.** 90 keys on a serial link: eight bits, lowest first, then an end bit. A received code interrupts and holds
 the keyboard off until port `61h` bit 7 clears it. Caps Lock and Num Lock send a make on one press and a break on the

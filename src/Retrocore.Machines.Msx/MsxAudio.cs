@@ -51,9 +51,9 @@ public sealed class MsxAudio
     private const float PcmLevel = 2f / 3;
 
     // At its loudest, a side of the CX5M's YM2151 is taken to swing 1.25 volts to both sides of its middle, which the
-    // unit amplifies 22K / 9.4K times. Both sides join through 1K each and the computer's 4.7K, and the amplifier behind
-    // that has 4.7K too: 2.65 volts. A channel of the YM2149 is taken to swing 1 volt in all, of which 1K, 470 and 1.2K leave
-    // that amplifier's 1 volt, and all three together 3.
+    // unit amplifies 22K / 9.4K times. Both sides join through 1K each and the computer's 4.7K, and the amplifier
+    // behind that has 4.7K too: 2.65 volts. A channel of the YM2149 is taken to swing 1 volt in all, of which 1K, 470
+    // and 1.2K leave that amplifier's 1 volt, and all three together 3.
     private const float FmLevel = 0.9f;
 
     private readonly PcmIntegrator _pcm;

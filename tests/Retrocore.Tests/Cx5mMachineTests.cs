@@ -228,8 +228,8 @@ public class Cx5mMachineTests
     }
 
     /// <summary>
-    ///  Each of the music keyboard's lines selects six keys, on bits 0 to 2 and 4 to 6, and the first the lowest C on bit
-    ///  7 as well.
+    ///  Each of the music keyboard's lines selects six keys, on bits 0 to 2 and 4 to 6, and the first the lowest C on
+    ///  bit 7 as well.
     /// </summary>
     [TestMethod]
     public void MusicKeyboardIsAMatrix()

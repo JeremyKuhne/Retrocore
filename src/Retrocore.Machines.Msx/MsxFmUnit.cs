@@ -57,8 +57,8 @@ public sealed class MsxFmUnit
     ///  Creates the unit.
     /// </summary>
     /// <param name="rom">
-    ///  Its ROM, 16K or 32K, copied: MAME's <c>sfg01.rom</c>, or <c>sfg05a.rom</c>, which is the later program for the same
-    ///  board.
+    ///  Its ROM, 16K or 32K, copied: MAME's <c>sfg01.rom</c>, or <c>sfg05a.rom</c>, which is the later program for
+    ///  the same board.
     /// </param>
     /// <exception cref="ArgumentException">The ROM is another size.</exception>
     public MsxFmUnit(ReadOnlySpan<byte> rom)

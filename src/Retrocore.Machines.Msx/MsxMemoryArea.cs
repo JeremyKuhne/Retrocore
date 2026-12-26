@@ -22,8 +22,8 @@ public enum MsxMemoryArea
     SubRom,
 
     /// <summary>
-    ///  The computer's RAM, 64K in the SVI-728's slot 1, 32K from <c>$8000</c> in the CX5M's slot 0, or what the mapper shows of the NMS 8250's 128K in
-    ///  slot 3-2 or, in slot 3-0, the FS-A1WX's 64K or the FS-A1ST's 256K.
+    ///  The computer's RAM, 64K in the SVI-728's slot 1, 32K from <c>$8000</c> in the CX5M's slot 0, or what the
+    ///  mapper shows of the NMS 8250's 128K in slot 3-2 or, in slot 3-0, the FS-A1WX's 64K or the FS-A1ST's 256K.
     /// </summary>
     Ram,
 
@@ -38,8 +38,8 @@ public enum MsxMemoryArea
     Cartridge2,
 
     /// <summary>
-    ///  The disk interface's ROM and registers, on the expansion bus, the SVI-728's slot 3, or in the CX5M's slot 2, the NMS 8250's
-    ///  3-3 or the Panasonics' 3-2.
+    ///  The disk interface's ROM and registers, on the expansion bus, the SVI-728's slot 3, or in the CX5M's slot 2,
+    ///  the NMS 8250's 3-3 or the Panasonics' 3-2.
     /// </summary>
     DiskInterface,
 

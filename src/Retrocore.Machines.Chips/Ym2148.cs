@@ -10,8 +10,8 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   There is no data sheet. The registers are those of the FM unit's I/O map, from Yamaha's documentation, and what their
-///   bits do is from the FM unit's own program, which reads the status before it takes or sends a byte, and
+///   There is no data sheet. The registers are those of the FM unit's I/O map, from Yamaha's documentation, and what
+///   their bits do is from the FM unit's own program, which reads the status before it takes or sends a byte, and
 ///   turns the interrupts on and off. Which of the two error bits is which is from MAME's <c>ym2148.cpp</c>
 ///   (BSD-3-Clause, Wilbert Pol), which THIRD-PARTY-NOTICES lists. The eight registers:
 ///  </para>

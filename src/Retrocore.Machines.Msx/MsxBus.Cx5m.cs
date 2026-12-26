@@ -9,16 +9,16 @@ namespace Retrocore.Machines.Msx;
 ///   The CX5M's memory. Its I/O is the SVI-728's.
 ///  </para>
 ///  <para>
-///   Designed from the memory map, I/O map and schematic of Yamaha's <i>MSX Computer CX-5M, YIS503F Service Manual</i>
-///   (pages 4, 5 and 28 to 30). Slots: 0 has the 32K ROM at <c>$0000</c> and 32K of RAM at <c>$8000</c>; 1 is the
-///   cartridge slot on top; 2 the one at the back, for a cartridge or a disk interface; and 3 the one underneath, with the
-///   FM unit (<see cref="MsxFmUnit"/>), or nothing, as the YIS503F was sold.
+///   Designed from the memory map, I/O map and schematic of Yamaha's <i>MSX Computer CX-5M, YIS503F Service
+///   Manual</i> (pages 4, 5 and 28 to 30). Slots: 0 has the 32K ROM at <c>$0000</c> and 32K of RAM at <c>$8000</c>; 1
+///   is the cartridge slot on top; 2 the one at the back, for a cartridge or a disk interface; and 3 the one
+///   underneath, with the FM unit (<see cref="MsxFmUnit"/>), or nothing, as the YIS503F was sold.
 ///  </para>
 ///  <para>
-///   Yamaha's gate array, the YM5214, selects the slots and the ports, and is given A3 to A7 alone of a port's address, so
-///   each port repeats through its eight, as the SVI-728's do. It is taken to show slot 0 from a reset until the 8255 is
-///   written, too, and to make the wait state in each opcode fetch as the SVI-728 does. Resistors pull the data bus up, so
-///   an address where nothing answers reads <c>$FF</c>.
+///   Yamaha's gate array, the YM5214, selects the slots and the ports, and is given A3 to A7 alone of a port's
+///   address, so each port repeats through its eight, as the SVI-728's do. It is taken to show slot 0 from a reset
+///   until the 8255 is written, too, and to make the wait state in each opcode fetch as the SVI-728 does. Resistors
+///   pull the data bus up, so an address where nothing answers reads <c>$FF</c>.
 ///  </para>
 /// </content>
 public sealed partial class MsxBus

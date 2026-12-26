@@ -5,8 +5,9 @@
 namespace Retrocore.Machines.Msx;
 
 /// <summary>
-///  The MSX's keyboard matrix: nine rows of eight keys on the CX5M, ten on the SVI-728, eleven on the NMS 8250 and twelve on the FS-A1WX. The
-///  8255's port C selects a row at a time and its port B reads it, where a key that is down is 0.
+///  The MSX's keyboard matrix: nine rows of eight keys on the CX5M, ten on the SVI-728, eleven on the NMS 8250 and
+///  twelve on the FS-A1WX. The 8255's port C selects a row at a time and its port B reads it, where a key that is
+///  down is 0.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,9 +20,10 @@ namespace Retrocore.Machines.Msx;
 ///   but <see cref="MsxKey"/>'s places don't.
 ///  </para>
 ///  <para>
-///   The models differ in the keypad: the CX5M has none (the matrix is on page 27 of its service manual), the SVI-728's digits, comma and point are the main keyboard's keys, wired in parallel,
-///   and the MSX2s' has rows 9 and 10 to itself (keyboard layout /00 of the NMS 8250's service manual, PDF page 26, and the
-///   FS-A1WX's schematic; the FS-A1ST's technical guide, page 26, has the same).
+///   The models differ in the keypad: the CX5M has none (the matrix is on page 27 of its service manual), the
+///   SVI-728's digits, comma and point are the main keyboard's keys, wired in parallel, and the MSX2s' has rows 9 and
+///   10 to itself (keyboard layout /00 of the NMS 8250's service manual, PDF page 26, and the FS-A1WX's schematic;
+///   the FS-A1ST's technical guide, page 26, has the same).
 ///  </para>
 /// </remarks>
 /// <param name="model">The MSX.</param>

@@ -39,8 +39,8 @@ public class Cx5mRomTests
     }
 
     /// <summary>
-    ///  <c>CALL MUSIC</c> plays the music keyboard's keys, from the C two octaves below the middle one, and what comes from
-    ///  MIDI, in tune.
+    ///  <c>CALL MUSIC</c> plays the music keyboard's keys, from the C two octaves below the middle one, and what
+    ///  comes from MIDI, in tune.
     /// </summary>
     [TestMethod]
     public void MusicPlays()

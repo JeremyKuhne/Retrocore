@@ -703,7 +703,7 @@
     RET Z
 .endproc
 
-;; Enters the line that the cursor is in: puts its text in <EditLine>, and lets <RunEditedLine> do the rest.
+;; Enters the line that the cursor is in: puts its text in <EditLine>, and lets `RunEditedLine` do the rest.
 ;;
 ;; If it runs, this doesn't come back: the report goes on in <ContinueEditor>. For an error in its syntax the cursor
 ;; goes there.

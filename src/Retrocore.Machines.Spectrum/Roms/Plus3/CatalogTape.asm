@@ -88,7 +88,7 @@
     LD C,[IX+TapeHeader::START]
     LD B,[IX+TapeHeader::START+1]
     CALL PrintBC
-    LD A,$2C
+    LD A,','
     CallBasic Basic48::Restart10
     LD C,[IX+TapeHeader::LENGTH]
     LD B,[IX+TapeHeader::LENGTH+1]

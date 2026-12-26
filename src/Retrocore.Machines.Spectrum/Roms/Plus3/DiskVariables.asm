@@ -1,11 +1,12 @@
 ; retrocore: style=strict
 
-;; The variables and buffers of the disk commands of the +2A's and +3's ROM 1, in page 7. The editor has its own there too.
+;; The variables and buffers of the disk commands of the +2A's and +3's ROM 1, in page 7. The editor has its own there
+;; too.
 
 ;; The first name that a command gives to +3DOS, with <DOS_NAME_END> after it. The second one follows.
 NameBuffer = $ED01
-;; The entries of the directory for CAT, the sectors' identifiers for FORMAT, and the printer's bytes for COPY EXP. COPY has
-;; its data at this address in page 0.
+;; The entries of the directory for CAT, the sectors' identifiers for FORMAT, and the printer's bytes for COPY EXP. COPY
+;; has its data at this address in page 0.
 DiskBuffer = $ED11
 ;; What the bytes for the printer are inverted with, in COPY EXP.
 CopyInverse = $ED16
@@ -30,8 +31,8 @@ CopyDirectly = $C009
 CopyTargetMade = $C00A
 ;; 1 if a name has a `?` or a `*`.
 NameIsWild = $C00B
-;; Where COPY sends the file: <Token::SCREEN_STRING>, <Token::LPRINT>, or 0 for a file. Then 1 when the directory has been
-;; read once.
+;; Where COPY sends the file: <Token::SCREEN_STRING>, <Token::LPRINT>, or 0 for a file. Then 1 when the directory has
+;; been read once.
 CopyDevice = $C00C
 ;; How many bytes are in the temporary file, or in the new file for COPY TO SPECTRUM FORMAT.
 CopyLength = $C00D
@@ -71,8 +72,8 @@ DosStackCopy = $E7FF
 DOS_NAME_END = $FF
 ;; The most characters of a name with its drive and user area.
 MAX_NAME = 17
-;; How long an entry of +3DOS's catalog is: the name in eight and three characters, whose attributes are in the last three's
-;; top bits, and the size in K.
+;; How long an entry of +3DOS's catalog is: the name in eight and three characters, whose attributes are in the last
+;; three's top bits, and the size in K.
 CATALOG_ENTRY_SIZE = 13
 ;; How many entries CAT reads at a time, with the last one before them.
 CATALOG_ENTRIES = 64

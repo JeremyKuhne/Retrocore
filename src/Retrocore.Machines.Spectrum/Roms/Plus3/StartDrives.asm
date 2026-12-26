@@ -36,7 +36,7 @@
     CALL PrintDriveText
     JR End
     HasInterface:
-    LD A,$41
+    LD A,'A'
     LD [LoadDrive],A
     LD [SaveDrive],A
     LD HL,MachineFlags

@@ -24,7 +24,7 @@ TestRoms = $D000
 RunDiskTest = $5F00
 ;; Where the disk drive's test runs.
 DiskTestCopy = $6000
-;; Where the disk drive's test is in ROM 2: <FactoryDiskTest>.
+;; Where the disk drive's test is in ROM 2: `FactoryDiskTest`.
 DISK_TEST = $245C
 ;; How much is copied for it, more than it has.
 DISK_TEST_SIZE = $0C00

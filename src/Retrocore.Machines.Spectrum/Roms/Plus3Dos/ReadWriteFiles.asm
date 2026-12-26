@@ -27,7 +27,7 @@
 .endproc
 
 ;; Reads bytes, but only up to the file's end.
-;; In: BC = the <FileBlock>, DE = how many, DataPage and DataAddress = where they go
+;; In: BC = the <FileBlock>, DE = how many, <DataPage> and <DataAddress> = where they go
 ;; Out: carry = set if it worked; or else A = the error
 ;; Errors: <DosError::END_OF_FILE>, or a disk's error
 .proc ReadUpToEnd
@@ -73,7 +73,7 @@
 .endproc
 
 ;; Reads bytes.
-;; In: BC = the <FileBlock>, DE = how many, less 1, DataPage and DataAddress = where they go
+;; In: BC = the <FileBlock>, DE = how many, less 1, <DataPage> and <DataAddress> = where they go
 ;; Out: carry = set if it worked; or else A = the error
 .proc ReadBytes
     LD HL,FileBlock::POSITION
@@ -261,7 +261,7 @@
 .endproc
 
 ;; Writes bytes.
-;; In: BC = the <FileBlock>, DE = how many, DataPage and DataAddress = where they are
+;; In: BC = the <FileBlock>, DE = how many, <DataPage> and <DataAddress> = where they are
 ;; Out: carry = set if it worked; or else A = the error
 .proc WriteBytes
     DEC DE

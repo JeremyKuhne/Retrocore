@@ -164,7 +164,7 @@
 .endproc
 
 ;; Has the controller read the first bytes of a sector.
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 .proc ReadStartOnce
     LD HL,CommandBlock
     JP ReadStartController
@@ -180,7 +180,7 @@
 .endproc
 
 ;; Has the controller read.
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 .proc ReadOnce
     LD HL,CommandBlock
     JP ReadController
@@ -223,7 +223,7 @@
 .endproc
 
 ;; Has the controller write.
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 .proc WriteOnce
     LD HL,CommandBlock
     JP WriteController
@@ -250,7 +250,7 @@
 .endproc
 
 ;; Has the controller read an identifier, once.
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 .proc ReadIdOnce
     LD A,[IX+DriveBlock::COMMAND_BITS]
     JP ReadId

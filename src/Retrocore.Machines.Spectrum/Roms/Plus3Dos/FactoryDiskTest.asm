@@ -121,7 +121,7 @@ READY_LOOPS = $4000
 .endproc
 
 ;; Tests a drive: writes six tracks and reads them, twice, measures the speed, and reads the disk's second side.
-;; In: <TestedUnit> = the unit
+;; In: TestedUnit = the unit
 ;; Out: carry = set if it works; or else A = the error, or <TEST_FAILED> if it is on the screen already
 .proc TestDrive
     LD A,DiskTestText::TESTING
@@ -385,7 +385,7 @@ READY_LOOPS = $4000
 .endproc
 
 ;; Tests that a track's first sector has the byte <TestByte> everywhere.
-;; In: D = the track, <TestedUnit> = the unit
+;; In: D = the track, TestedUnit = the unit
 ;; Out: carry = set if so; or else A = the error, or <TEST_FAILED>
 .proc CheckTrack
     LD B,9                              ; meant for all sectors, but nothing comes back for them
@@ -428,7 +428,7 @@ READY_LOOPS = $4000
 .endproc
 
 ;; Formats a track with the byte <TestByte>.
-;; In: D = the track, <TestedUnit> = the unit
+;; In: D = the track, TestedUnit = the unit
 ;; Out: carry = set if it worked; or else A = the error
 .proc FormatTestTrack
     LD A,[TestByte]
@@ -472,7 +472,7 @@ READY_LOOPS = $4000
 .endproc
 
 ;; Measures how long the controller looks for a sector that isn't there.
-;; Out: HL and DE = the count, as <CountLoops>
+;; Out: HL, DE = the count, as <CountLoops> has it
 .proc Measure
     CALL TestReady
     JR Z,Measure

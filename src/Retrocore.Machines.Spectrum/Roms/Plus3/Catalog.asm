@@ -16,7 +16,7 @@
     LD A,[HL]
     CP ','
     JR Z,Comma
-    CP $0D
+    CP Control::ENTER
     JR Z,NoName
     CP ':'
     JR Z,NoName
@@ -35,7 +35,7 @@
     ChannelOpen:
     LD HL,[TextPointer]
     LD A,[HL]
-    CP $0D
+    CP Control::ENTER
     JR Z,NoName
     CP ':'
     JR Z,NoName
@@ -57,7 +57,7 @@
     PUSH BC                             ; the name's length, and its address
     PUSH DE
     POP HL
-    LD A,$3A
+    LD A,':'
     CPIR
     JR NZ,NoDrive                       ; there is none
     DEC HL
@@ -125,7 +125,7 @@
     LD B,CATALOG_ENTRIES
     LD C,0                              ; without the files that have `S`
     LD HL,MachineFlags
-    BIT 6,[HL]
+    BIT CAT_EXPANDED,[HL]
     JR Z,HaveFilter
     LD C,1                              ; with them
     HaveFilter:
@@ -197,7 +197,7 @@
     DJNZ NextTypeCharacter
     PUSH HL
     LD HL,MachineFlags
-    BIT 6,[HL]
+    BIT CAT_EXPANDED,[HL]
     POP HL
     JR Z,ShowSize
     LD A,[PassedError]

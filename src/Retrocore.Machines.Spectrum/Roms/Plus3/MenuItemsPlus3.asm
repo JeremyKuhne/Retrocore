@@ -12,7 +12,7 @@
     LD HL,EditorMode
     LD [HL],TAPE_LOADER_MODE
     LD HL,MachineFlags
-    BIT 4,[HL]
+    BIT HAS_DISK,[HL]
     JP Z,OnlyTape
 
     ; +3DOS is to ask nothing meanwhile.
@@ -53,7 +53,7 @@
     BannerCleared:
     CALL UseBasicStack
     LD HL,ScreenFlags
-    RES 3,[HL]
+    RES MODE_CHANGED,[HL]
     LD A,25
     SUB [IY+PrintColumn+1-ErrorNumber]
     LD [ScrollCount],A
@@ -90,7 +90,7 @@
     JP NZ,Report                        ; a line of the program made the error
 
     ; There was nothing to load on the disk.
-    LD A,$54
+    LD A,'T'
     LD [LoadDrive],A
     LD HL,ScreenFlags
     SET LOWER_SCREEN,[HL]
@@ -131,7 +131,7 @@
     BannerClearedAgain:
     CALL UseBasicStack
     LD HL,ScreenFlags
-    RES 3,[HL]
+    RES MODE_CHANGED,[HL]
     LD A,25
     SUB [IY+PrintColumn+1-ErrorNumber]
     LD [ScrollCount],A
@@ -150,9 +150,9 @@
     BIT NO_ERROR,A
     JP NZ,Report
     LD HL,MachineFlags
-    BIT 4,[HL]
+    BIT HAS_DISK,[HL]
     JP Z,Report
-    LD A,$41                            ; the next one can be from the disk again
+    LD A,'A'                            ; the next one can be from the disk again
     LD [LoadDrive],A
     JP Report
 .endproc
@@ -197,7 +197,7 @@
     LD BC,Prepare48-Start48BasicCode
     LDIR
     LD A,[PlusSwitch]
-    RES 3,A                             ; the disk drives' motor stops
+    RES MOTOR_ON_BIT,A                  ; the disk drives' motor stops
     LD BC,PlusPort
     DI
     LD [PlusSwitch],A

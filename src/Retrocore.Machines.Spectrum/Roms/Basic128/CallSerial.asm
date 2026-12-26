@@ -2,7 +2,7 @@
 
 ;; The way from channel P to its routines.
 
-;; Calls a routine for channel P, and goes back to the ROM that wants it, through <SerialDone>.
+;; Calls a routine for channel P, and goes back to the ROM that wants it, through `SerialDone`.
 ;;
 ;; For an INPUT from the channel, which has the other ROM's editor waiting, it reads characters into the line up to
 ;; ENTER.

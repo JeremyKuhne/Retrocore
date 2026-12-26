@@ -479,8 +479,8 @@ CancelText:
 
 .endif
 
-;; The item Tape Loader, or on the +3 Loader, which takes a program from a disk first. A machine without a drive gets the
-;; message for a tape.
+;; The item Tape Loader, or on the +3 Loader, which takes a program from a disk first. A machine without a drive gets
+;; the message for a tape.
 .proc TapeLoaderItem
     CALL ShowTapeLoaderBanner
     LD HL,ScreenFlags

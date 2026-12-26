@@ -14,6 +14,8 @@ BANK_PAGE = %111
 OTHER_SCREEN = $08
 ;; The low bit of the ROM's number.
 ROM_LOW = $10
+;; <ROM_LOW>'s number.
+ROM_LOW_BIT = 4
 ;; Turns the paging off, until a reset.
 PAGING_OFF = $20
 
@@ -30,6 +32,8 @@ ROM_HIGH = $04
 ROM_HIGH_BIT = 2
 ;; Turns the disk drives' motors.
 MOTOR_ON = $08
+;; <MOTOR_ON>'s number.
+MOTOR_ON_BIT = 3
 ;; The printer's strobe: the printer takes a character when it goes back to 1.
 PRINTER_STROBE = $10
 ;; <PRINTER_STROBE>'s number.
@@ -121,10 +125,10 @@ OtherStatementEnd = $0112
 OtherNextStatement = $0115
 
 .if MODEL = MODEL_PLUS3
-;; Calls HL in ROM 1, which this ROM has put in place, and comes back to <CallSyntaxRom::Back>.
+;; Calls HL in ROM 1, which this ROM has put in place, and comes back to `CallSyntaxRom::Back`.
 SyntaxRomEntry = $3D00
-;; ROM 1's routine for <PrinterChannelInput>.
+;; ROM 1's routine for `PrinterChannelInput`.
 SyntaxRomInput = $3D03
-;; ROM 1's routine for <PrinterChannelOutput>.
+;; ROM 1's routine for `PrinterChannelOutput`.
 SyntaxRomOutput = $3D06
 .endif

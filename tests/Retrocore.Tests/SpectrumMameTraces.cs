@@ -44,30 +44,26 @@ internal static class SpectrumMameTraces
     };
 
     /// <summary>
-    ///  Loads a model's ROMs' dumps. Without them the 48K's ROM is built from the SDK's source, and for another model the
-    ///  test ends inconclusive.
+    ///  Loads a model's ROMs' dumps, or without them builds the ROMs from the SDK's sources.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The ROMs.</returns>
-    public static SpectrumRoms LoadRoms(SpectrumModel model = SpectrumModel.Spectrum48K)
-    {
-        if (model != SpectrumModel.Spectrum48K) { return LoadRomsOrSkip(model); }
-        string? directory = Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_ROMS");
-        string? path = directory is null ? null : Path.Join(directory, "spectrum", "spectrum.rom");
-        return File.Exists(path)
-            ? new(File.ReadAllBytes(path))
-            : SpectrumSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs"));
-    }
+    public static SpectrumRoms LoadRoms(SpectrumModel model = SpectrumModel.Spectrum48K) =>
+        FindRoms(model) ?? SpectrumSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs"), model);
 
     /// <summary>
     ///  Loads a model's ROMs' dumps, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The ROMs.</returns>
-    public static SpectrumRoms LoadRomsOrSkip(SpectrumModel model = SpectrumModel.Spectrum48K)
+    public static SpectrumRoms LoadRomsOrSkip(SpectrumModel model = SpectrumModel.Spectrum48K) => FindRoms(model)
+        ?? throw new AssertInconclusiveException(
+            $"Set RETROCORE_SPECTRUM_ROMS to a folder with MAME's {MameSystem(model)} set unzipped.");
+
+    // The dumps, or null without them.
+    private static SpectrumRoms? FindRoms(SpectrumModel model)
     {
         string? directory = Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_ROMS");
-        string set = MameSystem(model);
         string[] names = model switch
         {
             SpectrumModel.Spectrum128 => ["zx128_0.rom", "zx128_1.rom"],
@@ -76,12 +72,8 @@ internal static class SpectrumMameTraces
             _ => ["spectrum.rom"]
         };
 
-        string[] paths = [.. names.Select(name => Path.Join(directory, set, name))];
-        if (directory is null || !paths.All(File.Exists))
-        {
-            Assert.Inconclusive($"Set RETROCORE_SPECTRUM_ROMS to a folder with MAME's {set} set unzipped.");
-        }
-
+        string[] paths = [.. names.Select(name => Path.Join(directory, MameSystem(model), name))];
+        if (directory is null || !paths.All(File.Exists)) { return null; }
         byte[][] roms = [.. paths.Select(File.ReadAllBytes)];
         if (roms.Length == 1) { return new(roms[0]); }
         if (roms[0].Length == SpectrumRoms.RomSize) { return new(roms[0], roms[1]); }

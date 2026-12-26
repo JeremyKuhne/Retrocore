@@ -52,7 +52,7 @@
 .proc NewStatement128
     DI
     .if MODEL = MODEL_PLUS3
-    CallEditor EditorRom::KeepingUserArea
+    CallEditor EditorRom::StartAgainKeepingUserArea
     .else
     JP StartSound::KeepingRamDisk
     .endif

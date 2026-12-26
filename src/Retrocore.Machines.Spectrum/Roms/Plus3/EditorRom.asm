@@ -6,7 +6,7 @@
 .scope EditorRom
 
 ;; NEW: starts BASIC again, but keeps what is above <LastRamByte>.
-KeepingUserArea = $01B0
+StartAgainKeepingUserArea = $01B0
 
 ;; Goes back to the editor after a report.
 ContinueEditor = $067B
@@ -30,9 +30,9 @@ DosMessageEntry = $3FF0
 ;; - routine: the routine, of <EditorRom>
 .macro CallEditor routine
     .if ROM_NUMBER = 1
-    CALL CallOtherRom
+        CALL CallOtherRom
     .else
-    CALL CallEditorRom
+        CALL CallEditorRom
     .endif
     .word routine
 .endmacro

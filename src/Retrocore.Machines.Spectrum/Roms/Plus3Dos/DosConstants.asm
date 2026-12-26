@@ -4,8 +4,8 @@
 
 ; Drives.
 
-;; What +3DOS knows of a drive. The first part describes the disk's format; the manual calls it the extended disk parameter
-;; block, XDPB, and its start is that of CP/M. IX is its address in most routines.
+;; What +3DOS knows of a drive. The first part describes the disk's format; the manual calls it the extended disk
+;; parameter block, XDPB, and its start is that of CP/M. IX is its address in most routines.
 .struct DriveBlock
     TRACK_RECORDS .word     ;; the records of 128 bytes on a track
     BLOCK_SHIFT .byte       ;; the bits of a record's number in its block: 3 for 1K, 4 for 2K
@@ -102,8 +102,8 @@ BOOT_SWITCH_SIZE = 5
 
 ; Files.
 
-;; What +3DOS knows of an open file. The first 32 bytes are an entry of the directory, as in CP/M. BC is its address in most
-;; routines.
+;; What +3DOS knows of an open file. The first 32 bytes are an entry of the directory, as in CP/M. BC is its address in
+;; most routines.
 .struct FileBlock
     USER .byte              ;; the user area, 0 to 15; <NO_ENTRY_USER> in a free entry; <WHOLE_DRIVE> for a drive
     NAME .res 8             ;; the name, with spaces after it; the top bits are attributes
@@ -197,8 +197,8 @@ CATALOG_ENTRY_SIZE = 13
 
 ; The cache.
 
-;; What +3DOS knows of a buffer of the cache. DE is its address in most routines. The buffers of a list are in the order of
-;; their use, the last one first.
+;; What +3DOS knows of a buffer of the cache. DE is its address in most routines. The buffers of a list are in the order
+;; of their use, the last one first.
 .struct CacheBuffer
     NEXT .word              ;; the next one, or 0
     CHANGED .byte           ;; bit 0: the disk has something else
@@ -224,7 +224,7 @@ WINDOW_SIZE = 32
 
 ; The disk controller, a uPD765A.
 
-;; The controller's main status: <CONTROLLER_READY> and the other bits.
+;; The controller's main status: <CONTROLLER_EXECUTES> and the other bits.
 ControllerStatusPort = $2FFD
 ;; The controller's data, commands and results.
 ControllerDataPort = $3FFD

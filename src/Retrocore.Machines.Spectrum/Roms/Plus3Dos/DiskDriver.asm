@@ -485,7 +485,7 @@ DriveTimes:
 
 ;; Asks the controller how a seek ended.
 ;; In: HL = <ResultCount>
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 ;; Keeps: BC, DE, HL, IX
 .proc GetInterruptStatus
     LD A,ControllerCommand::GET_INTERRUPT_STATUS
@@ -495,7 +495,7 @@ DriveTimes:
 
 ;; Asks the controller for a drive's status.
 ;; In: C = the unit, and the head in bit 2
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 ;; Keeps: BC, DE, IX
 .proc ReadDriveStatus
     LD A,ControllerCommand::GET_DRIVE_STATUS
@@ -544,7 +544,7 @@ DriveTimes:
 
 ;; Does a command that reads, but keeps only the first bytes.
 ;; In: HL = the command, a <ControllerBlock>
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 .proc ReadStartController
     CALL SendCommand
     CALL ReadStartData
@@ -553,7 +553,7 @@ DriveTimes:
 
 ;; Does a command that reads.
 ;; In: HL = the command, a <ControllerBlock>
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 .proc ReadController
     CALL SendCommand
     CALL ReadData
@@ -562,7 +562,7 @@ DriveTimes:
 
 ;; Does a command that writes, and waits until the head is off.
 ;; In: HL = the command, a <ControllerBlock>
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 .proc WriteController
     CALL SendCommand
     CALL WriteData
@@ -614,7 +614,7 @@ DriveTimes:
 
 ;; Has the controller read a sector's identifier.
 ;; In: A = <DriveBlock::COMMAND_BITS>, C = the unit and the head
-;; Out: as <ReadResults>
+;; Out: HL = <ResultCount>, A = the first result
 .proc ReadId
     CALL ClearInterrupts
     AND COMMAND_MFM
@@ -657,7 +657,7 @@ DriveTimes:
     XOR A
     LD [MotorTimer],A
     LD A,[PlusSwitch]
-    BIT 3,A
+    BIT MOTOR_ON_BIT,A
     JR NZ,Done
     OR MOTOR_ON
     CALL SetPlusPort
@@ -727,7 +727,7 @@ DriveTimes:
 .endproc
 
 ;; Sends a command's last byte, and reads the first bytes of its data. The others are read and lost.
-;; In: A, BC, DE, HL as <SendCommand> gives them
+;; In: A, BC, DE, HL = what <SendCommand> gives
 .proc ReadStartData
     CALL SendByte
     OUT [C],D                           ; the data's page
@@ -759,7 +759,7 @@ DriveTimes:
 .endproc
 
 ;; Sends a command's last byte, and reads its data.
-;; In: A, BC, DE, HL as <SendCommand> gives them
+;; In: A, BC, DE, HL = what <SendCommand> gives
 .proc ReadData
     CALL SendByte
     OUT [C],D                           ; the data's page
@@ -779,7 +779,7 @@ DriveTimes:
 .endproc
 
 ;; Sends a command's last byte, and writes its data.
-;; In: A, BC, DE, HL as <SendCommand> gives them
+;; In: A, BC, DE, HL = what <SendCommand> gives
 .proc WriteData
     CALL SendByte
     OUT [C],D                           ; the data's page

@@ -3109,7 +3109,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [msxProgramSwitch, ...printing, msxTurboSound]
     },
-    // The Spectrum: MAME's spectrum set, or without it the SDK's build. Its tapes load at BASIC's prompt.
+    // The Spectrum: MAME's spectrum set, or without it the SDK's build, as with the models after it. Its tapes load at BASIC's prompt.
     {
         id: "spectrum",
         label: "ZX Spectrum 48K",

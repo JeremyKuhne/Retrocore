@@ -202,7 +202,7 @@
     CallBasic Basic48::PrintMessage
     LD BC,[LineNumber]                  ; the line, 0 for one without a number
     CallBasic Basic48::PrintLineNumber
-    LD A,$3A
+    LD A,':'
     RST $10
     LD C,[IY+StatementNumber-ErrorNumber]
     LD B,0

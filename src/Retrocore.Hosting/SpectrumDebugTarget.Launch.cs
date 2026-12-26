@@ -334,18 +334,12 @@ internal sealed partial class SpectrumDebugTarget
     private static SpectrumRoms Roms(JsonObject args)
     {
         SpectrumModel model = ModelOf(args);
-        (string set, string[] files) = RomFiles(model);
-        string named = string.Join(" and ", files);
         return LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
             directory => LoadRoms(directory, model),
-            () => model is SpectrumModel.Spectrum16K or SpectrumModel.Spectrum48K
-                ? SpectrumSdkModules.Build(args.FullPath("sdkRoms"))
-                : throw new MissingRomsException(
-                    $"This ZX Spectrum needs its ROMs, MAME's {set} set, as the SDK has no build of them: set "
-                        + $"romDirectory or {RomVariable} to a folder with {named}, or with a folder {set} that has them.")).Roms;
+            () => SpectrumSdkModules.Build(args.FullPath("sdkRoms"), model)).Roms;
     }
 
     // The dumps in a folder, or in their set's folder there.

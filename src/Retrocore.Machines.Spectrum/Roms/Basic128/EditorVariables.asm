@@ -6,7 +6,7 @@
 
 ; The place in the text.
 
-;; Where <ReadLineCharacter> is in the line: in its low four bits the rows that it reads, one of the `FROM_` numbers,
+;; Where `ReadLineCharacter` is in the line: in its low four bits the rows that it reads, one of the `FROM_` numbers,
 ;; and in <BEFORE_CURSOR> whether the cursor is still to come.
 ReadingFrom = $EC00
 ;; The column that it reads.
@@ -67,11 +67,11 @@ LOOKING_FOR_LINE = 1
 ;; Bit 2 of <ListingFlags>. The rows change, but the screen isn't printed.
 NOTHING_SHOWN = 2
 
-;; What was under the menu, as <SaveMenuArea> saves it: <ScreenFlags>, 20 bytes from <PlotPosition> on, and the
+;; What was under the menu, as `SaveMenuArea` saves it: <ScreenFlags>, 20 bytes from <PlotPosition> on, and the
 ;; screen's dots and colors.
 UnderMenu = $EEF6
 
-;; The menu's routines: a table for <FindKeyRoutine>.
+;; The menu's routines: a table for `FindKeyRoutine`.
 MenuRoutines = $F6EA
 ;; The menu's text, after its count of lines.
 MenuText = $F6EC
@@ -89,7 +89,7 @@ ScrollUpRow = $F6F2
 ;; The last row that a line is read from.
 LastReadRow = $F6F3
 
-;; Whether <DeleteFromLine> is at the row that the cursor is in, in bit 0.
+;; Whether `DeleteFromLine` is at the row that the cursor is in, in bit 0.
 DeletingFlags = $F6F4
 ;; Bit 0 of <DeletingFlags>.
 AT_CURSOR = 0
@@ -118,41 +118,41 @@ LineAbove = $FC9A
 
 ;; Whether a space goes before the next word.
 SpaceBeforeWord = $FC9E
-;; Where <GetListedCharacter> is in the program's line, or 0 for its end.
+;; Where `GetListedCharacter` is in the program's line, or 0 for its end.
 ListedPlace = $FC9F
 ;; Where it is in <WordBuffer>, or 0 for not in it.
 WordPlace = $FCA1
 ;; A number or a word that is being listed.
 WordBuffer = $FCA3
 .if MODEL = MODEL_PLUS3
-;; Where <CopyWord::HaveWord> is in the copy.
+;; Where `CopyWord::HaveWord` is in the copy.
 EDITOR_TEXT_OFFSET = $5B
-;; Where <FindWord> is in the copy.
+;; Where `FindWord` is in the copy.
 EDITOR_FIND_OFFSET = $95
-;; Where <FindWord::NextWord> is in the copy.
+;; Where `FindWord::NextWord` is in the copy.
 EDITOR_FIND_OTHER_OFFSET = $AE
 ;; How long the copy is.
 EDITOR_CODE_SIZE = $E8
 .else
-;; Where <CopyWord::HaveWord> is in the copy.
+;; Where `CopyWord::HaveWord` is in the copy.
 EDITOR_TEXT_OFFSET = $4F
-;; Where <FindWord> is in the copy.
+;; Where `FindWord` is in the copy.
 EDITOR_FIND_OFFSET = $80
-;; Where <FindWord::NextWord> is in the copy.
+;; Where `FindWord::NextWord` is in the copy.
 EDITOR_FIND_OTHER_OFFSET = $8D
 ;; How long the copy is.
 EDITOR_CODE_SIZE = $BC
 .endif
 
-;; The copy of <CopyWord> and what is after it. They read the words of the other ROM.
+;; The copy of `CopyWord` and what is after it. They read the words of the other ROM.
 CopyWordInRam = $FCAE
-;; <CopyWord::HaveWord> in the copy.
+;; `CopyWord::HaveWord` in the copy.
 CopyTextInRam = CopyWordInRam + EDITOR_TEXT_OFFSET
-;; <FindWord> in the copy.
+;; `FindWord` in the copy.
 FindWordInRam = CopyWordInRam + EDITOR_FIND_OFFSET
-;; <FindWord::NextWord> in the copy.
+;; `FindWord::NextWord` in the copy.
 FindOtherWordInRam = CopyWordInRam + EDITOR_FIND_OTHER_OFFSET
-;; What <MakeRows> starts with: whether the row is the line's first, in <ROW_IN_LINE>, and how far the others go in.
+;; What `MakeRows` starts with: whether the row is the line's first, in <ROW_IN_LINE>, and how far the others go in.
 RowFlags = CopyWordInRam + EDITOR_CODE_SIZE
 ;; Bit 0 of <RowFlags>. The row isn't the first of its line.
 ROW_IN_LINE = 0
@@ -170,7 +170,7 @@ LetterBuffer = RowFlags + $0A
 LetterNext = RowFlags + $13
 ;; Where the last space is in the buffer, or 0.
 LetterStart = RowFlags + $15
-;; Where <EnterRows> is in the line: a `STATE_` number.
+;; Where `EnterRows` is in the line: a `STATE_` number.
 EnterState = RowFlags + $17
 ;; Where the next byte goes in <EditLine>.
 EnterPlace = RowFlags + $18
@@ -189,7 +189,7 @@ EnterStack = RowFlags + $21
 
 ; The old editor's.
 
-;; Where the rows of <PrintOldRows> are.
+;; Where the rows of `PrintOldRows` are.
 OldRows = $FF24
-;; A copy of <SwapForDots>, <CopyDotsToRam> and the rest of <PrintOldRows>.
+;; A copy of `SwapForDots`, `CopyDotsToRam` and the rest of `PrintOldRows`.
 OldDotsInRam = $FF28

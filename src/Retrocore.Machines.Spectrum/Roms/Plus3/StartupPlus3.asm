@@ -76,7 +76,7 @@
     JP SwapRom
 .endproc
 
-;; <SwapRom>, before it is copied. All up to <GoToErrorRoutine> goes to $5B00.
+;; <SwapRom>, before it is copied. All up to `GoToErrorRoutine` goes to $5B00.
 ;;
 ;; Both bits of the ROM's number change, the low one first. <SwapSyntaxRom> starts at the second.
 .proc SwapRomCode
@@ -130,7 +130,7 @@
     LD BC,PlusPort
     OUT [C],A
     LD [PlusSwitch],A
-    SET 4,A                             ; <ROM_LOW>: ROM 1, and page 0
+    SET ROM_LOW_BIT,A                   ; <ROM_LOW>: ROM 1, and page 0
     LD BC,BankPort
     OUT [C],A
     LD [BankSwitch],A
@@ -211,7 +211,7 @@
     XOR A                               ; the factory's test has `R` in A' instead
     EX AF,AF'
     LD SP,$6000
-    ;; <TestStart> comes here for a machine that is set up, and comes back before the screen is cleared.
+    ;; `TestStart` comes here for a machine that is set up, and comes back before the screen is cleared.
     ForTest:
     LD B,D
     LD A,SoundRegister::MIXER
@@ -241,7 +241,7 @@
     LD [RaspLength],BC
     LD [LastRamByte],HL
     LD HL,MachineFlags
-    RES 7,[HL]
+    RES DOS_STARTED,[HL]
     LD HL,CopyLineFeed
     LD [HL],9                           ; 9/216 of an inch
     ;; NEW comes here, from ROM 1: what is above <LastRamByte> stays as it is.
@@ -252,8 +252,8 @@
     LD IY,ErrorNumber
     SET IN_128_BASIC,[IY+Flags-ErrorNumber]
     LD HL,MachineFlags
-    RES 3,[HL]                          ; the parallel port
-    SET 2,[HL]
+    RES PRINT_SERIAL,[HL]               ; the parallel port
+    SET PRINT_WORDS,[HL]
     LD HL,11                            ; 9600 baud
     LD [BitTime],HL
     XOR A
@@ -269,7 +269,7 @@
     LD [NewNumberStep],HL
 
     ; The channels, the program, and the areas after it.
-    LD A,$54
+    LD A,'T'
     LD [LoadDrive],A
     LD [SaveDrive],A
     LD HL,ChannelData

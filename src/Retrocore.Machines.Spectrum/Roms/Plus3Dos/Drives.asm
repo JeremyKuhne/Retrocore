@@ -486,7 +486,7 @@ DriveMState:
 
 ;; Turns the motor off, and asks what to do about an error.
 ;; In: A = the error, D = the track, E = the sector, IX = the <DriveBlock>
-;; Out: as <AskAfterError>
+;; Out: AF = what <AskAfterError> gives
 ;; Keeps: BC, DE, HL, IX
 .proc AskToRetry
     PUSH IX

@@ -23,12 +23,12 @@
     TOO_MANY_TIED_NOTES ;; o `Too many tied notes`
 .endenum
 
-;; The end of a text for <PrintUntilEnd>.
+;; The end of a text for `PrintUntilEnd`.
 TEXT_END = $FF
 
 .if MODEL = MODEL_PLUS3
 
-;; The reports that +3 BASIC adds to those. <RaiseDiskError> makes the first ones from the errors of +3DOS.
+;; The reports that +3 BASIC adds to those. `RaiseDiskError` makes the first ones from the errors of +3DOS.
 .enum DiskError
     TOO_MANY_STRINGS = $2B  ;; `Bad filename`, for a PLAY with more than eight strings
     BAD_NAME                ;; `Bad filename`, +3DOS's error 20
@@ -67,14 +67,14 @@ TEXT_END = $FF
     NEEDS_A_OR_B            ;; `Drive must be A: or B:`
     BAD_DRIVE               ;; `Invalid drive`
     CODE_LENGTH             ;; `Code length error`
-    FROM_DOS = $FF          ;; for <RaiseDiskError>: the error that A has from +3DOS
+    FROM_DOS = $FF          ;; for `RaiseDiskError`: the error that A has from +3DOS
 .endenum
 
 .endif
 
 ; Addresses in the 48 BASIC ROM that this one doesn't call through <CallBasic>.
 
-;; <ReportError>'s entry with the number already in <ErrorNumber>.
+;; `ReportError`'s entry with the number already in <ErrorNumber>.
 BASIC_REPORT = $1303
 ;; The texts of the reports, `0 OK` first.
 BASIC_REPORTS = $1391
@@ -91,17 +91,17 @@ BASIC_INSERT = $0F81
 ;; Reports `Invalid I/O device`.
 BASIC_INVALID_DEVICE = $15C4
 .if MODEL = MODEL_PLUS3
-;; Prints a character on the printer: channel P. It is <PrinterChannelOutput>.
+;; Prints a character on the printer: channel P. It is `PrinterChannelOutput`.
 BASIC_PRINTER_OUTPUT = $3A05
-;; Reads a character from the RS232 port: channel P. It is <PrinterChannelInput>.
+;; Reads a character from the RS232 port: channel P. It is `PrinterChannelInput`.
 BASIC_PRINTER_INPUT = $3A00
-;; Where ROM 1 comes back to after those two. It is <CallSyntaxRom::Back>.
+;; Where ROM 1 comes back to after those two. It is `CallSyntaxRom::Back`.
 BASIC_PRINTER_DONE = $3A1B
-;; The kinds of files on a tape, as messages. It is <TapeFileTypes>.
+;; The kinds of files on a tape, as messages. It is `TapeFileTypes`.
 BASIC_TAPE_FILE_TYPES = $09C0
-;; SAVE's message. It is <TapeMessages>.
+;; SAVE's message. It is `TapeMessages`.
 BASIC_TAPE_MESSAGES = $09A1
-;; Where <Start48BasicCode> runs.
+;; Where `Start48BasicCode` runs.
 BASIC_48_START = $6000
 .endif
 ;; The words of BASIC, from `RND` on.
@@ -119,7 +119,7 @@ PAGE_SIZE = $4000
 EDITOR_PAGE = 7
 ;; How much room is kept between the calculator's stack and the machine's.
 ROOM_LEFT = 130
-;; The first of the words that this ROM has itself, as <CopyWord> and <FindWord> count them.
+;; The first of the words that this ROM has itself, as `CopyWord` and `FindWord` count them.
 FIRST_OWN_WORD = $F9
 ;; The first character code that needs page 0 at $C000: the user's graphics.
 FIRST_USER_CHARACTER = $90
@@ -128,7 +128,7 @@ FIRST_USER_CHARACTER = $90
 
 ; The RAM disk.
 
-;; An entry of the RAM disk's directory. A place on the disk is an address, with the page's number in <DiskPages> after
+;; An entry of the RAM disk's directory. A place on the disk is an address, with the page's number in `DiskPages` after
 ;; it.
 .struct DiskEntry
     NAME .res 10            ;; the file's name
@@ -149,7 +149,7 @@ IS_OPEN = 0
     LINE .word              ;; the line that it starts at
 .endstruct
 
-;; The number in <DiskPages> of the page with the directory: page 7.
+;; The number in `DiskPages` of the page with the directory: page 7.
 DISK_DIRECTORY = 4
 ;; The number of the page for no disk: page 0.
 DISK_NONE = 5
@@ -230,7 +230,7 @@ CASE_BIT = 5
     TEMPO .word             ;; how long a 96th of a whole note is, in loops of 26 T-states
     ENVELOPE .byte          ;; the envelope's shape
     STARTED .byte           ;; a bit for each channel that starts a note
-    TEMPO_PROGRAM .res 13   ;; the copy of <TempoProgram>
+    TEMPO_PROGRAM .res 13   ;; the copy of `TempoProgram`
     .res 4
 .endstruct
 
@@ -305,41 +305,41 @@ KEY_PITCH = $0C80
 ;; The pitch of the sound for a line that is right.
 ENTERED_PITCH = $0300
 
-;; <EditorMode> for 128 BASIC.
+;; `EditorMode` for 128 BASIC.
 BASIC_MODE = 0
-;; <EditorMode> for the calculator.
+;; `EditorMode` for the calculator.
 CALCULATOR_MODE = 4
-;; <EditorMode> for the tape loader.
+;; `EditorMode` for the tape loader.
 TAPE_LOADER_MODE = $FF
-;; <EditorMode> between the tape loader's choice in the menu and its start.
+;; `EditorMode` between the tape loader's choice in the menu and its start.
 TAPE_ITEM_MODE = 7
 
 ;; The number to look for the program's last line: 9999.
 LAST_LINE_NUMBER = 9999
-;; What <GetListedCharacter>'s end puts in an empty row.
+;; What `GetListedCharacter`'s end puts in an empty row.
 NO_TEXT = 1
 
-;; <ReadingFrom> for the rows above the screen.
+;; `ReadingFrom` for the rows above the screen.
 FROM_ABOVE = 1
-;; <ReadingFrom> for the rows on the screen.
+;; `ReadingFrom` for the rows on the screen.
 FROM_SCREEN = 2
-;; <ReadingFrom> for the rows below the screen.
+;; `ReadingFrom` for the rows below the screen.
 FROM_BELOW = 4
-;; <ReadingFrom> at the line's end.
+;; `ReadingFrom` at the line's end.
 FROM_END = 8
-;; Bit 7 of <ReadingFrom>. The cursor is still to come.
+;; Bit 7 of `ReadingFrom`. The cursor is still to come.
 BEFORE_CURSOR = 7
 
-;; <EnterState> outside of a word.
+;; `EnterState` outside of a word.
 STATE_TEXT = 0
-;; <EnterState> in what may be a word.
+;; `EnterState` in what may be a word.
 STATE_WORD = 1
-;; <EnterState> in quotes.
+;; `EnterState` in quotes.
 STATE_QUOTES = 2
-;; <EnterState> after REM.
+;; `EnterState` after REM.
 STATE_REM = 4
 
-;; Bit of <ReadAndClassify>'s answer for a character that can't be in a word: not a letter, `#`, `$`.
+;; Bit of `ReadAndClassify`'s answer for a character that can't be in a word: not a letter, `#`, `$`.
 ENDS_WORD = 1
 ;; Its bit for a space, which may be between two words that are one token. The letters, `#` and `$` have it too, so it
 ;; is of use only with <ENDS_WORD>.
@@ -347,9 +347,9 @@ IS_SPACE = 2
 ;; Its bit for a letter.
 IS_LETTER = 4
 
-;; A bit of <SpaceFlags>. A word was the last thing written.
+;; A bit of `SpaceFlags`. A word was the last thing written.
 AFTER_WORD = 1
-;; A bit of <SpaceFlags>. A space has been read, but not written.
+;; A bit of `SpaceFlags`. A space has been read, but not written.
 SPACE_WAITS = 2
 
 ; The keyboard and the tape.
@@ -361,7 +361,7 @@ DIGITS_1_TO_5_ROW = $F7
 ;; The tape's input, in what <UlaPort> reads.
 EAR_BIT = $40
 
-;; An entry of a table for <FindKeyRoutine>.
+;; An entry of a table for `FindKeyRoutine`.
 ;; Parameters: key = the key or another number; routine = what to do for it
 .macro KeyRoutine key, routine
     .byte key

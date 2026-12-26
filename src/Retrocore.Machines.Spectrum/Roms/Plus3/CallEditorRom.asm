@@ -2,7 +2,7 @@
 
 ;; +3DOS's way to ROM 0, which is in both ROMs, as each goes on where the other has stopped.
 
-;; Calls a routine of ROM 0 from ROM 2. The routine's address follows the call, as <CallEditor> writes it.
+;; Calls a routine of ROM 0 from ROM 2. The routine's address follows the call, as `CallEditor` writes it.
 ;; In: AF, DE, HL = what the routine takes
 ;; Out: AF, BC, DE, HL = what it gives
 .proc CallEditorRom

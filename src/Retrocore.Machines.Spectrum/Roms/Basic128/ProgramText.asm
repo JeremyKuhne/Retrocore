@@ -54,7 +54,7 @@
     OUT [C],A
     LD BC,PlusPort
     LD A,[PlusSwitch]
-    SET 2,A
+    SET ROM_HIGH_BIT,A
     OUT [C],A
     POP AF
     .else
@@ -162,7 +162,7 @@
     OUT [C],A
     LD BC,PlusPort
     LD A,[PlusSwitch]
-    SET 2,A
+    SET ROM_HIGH_BIT,A
     OUT [C],A
     POP AF
     .else

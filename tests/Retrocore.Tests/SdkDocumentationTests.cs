@@ -507,6 +507,40 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
+    ///  The Spectrums' sources pass the lint as the editor runs it: 48 BASIC, the 128's ROM 0, and the +3's ROMs 0 to 2.
+    ///  The first two do as each model's too.
+    /// </summary>
+    [TestMethod]
+    public void SpectrumDocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Spectrum");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(
+            ["Spectrum.asm", "Spectrum128.asm", "Plus3Editor.asm", "Plus3Syntax.asm", "Plus3Dos.asm"]);
+
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, [analysis], "SDK")).Order()];
+
+        // The editor takes the machine that the source has as its usual one, so the others get theirs in its place.
+        foreach ((string file, int usual, int model) in new[]
+        {
+            ("Spectrum.asm", 0, 1),
+            ("Spectrum.asm", 0, 2),
+            ("Spectrum.asm", 0, 3),
+            ("Spectrum128.asm", 1, 2)
+        })
+        {
+            string root = Path.Join(folder, file);
+            string text = File.ReadAllText(root).ReplaceLineEndings("\n");
+            text.Should().Contain($"MODEL = {usual}\n");
+            string other = text.Replace($"MODEL = {usual}\n", $"MODEL = {model}\n", StringComparison.Ordinal);
+            SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root ? other : null);
+            problems.AddRange(Problems(analysis, [analysis], $"{file} MODEL {model}").Order());
+        }
+
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
     ///  The Atari ST's sources, its boot ROM, its keyboard's program and TOS, pass the lint as the editor runs it, and TOS
     ///  does as each of its versions.
     /// </summary>

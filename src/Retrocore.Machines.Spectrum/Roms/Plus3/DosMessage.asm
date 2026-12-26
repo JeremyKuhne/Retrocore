@@ -23,7 +23,7 @@
     LD B,COLUMNS
     NextCharacter:
     LD A,[HL]
-    CP $20
+    CP ' '
     JR NZ,NoSpace
     LD D,H                              ; DE = the last space
     LD E,L

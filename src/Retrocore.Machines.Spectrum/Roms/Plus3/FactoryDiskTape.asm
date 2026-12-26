@@ -72,7 +72,7 @@ JoystickNames:
     .byte "FIUPDNRILF"
     .byte "LFRIDNUPFI"
 
-;; Runs the disk drive's test of ROM 2, <DiskTest>, through a copy of <RunDiskTestCode>, and notes the result.
+;; Runs the disk drive's test of ROM 2, `DiskTest`, through a copy of <RunDiskTestCode>, and notes the result.
 .proc TestDisk
     LD HL,RunDiskTestCode
     LD DE,RunDiskTest
@@ -198,7 +198,7 @@ JoystickNames:
     HALT
     DJNZ Wait
     LD HL,Flags
-    RES 5,[HL]
+    RES NEW_KEY,[HL]
     SCF
     RET
     Failed:

@@ -19,14 +19,14 @@
     PUSH DE
     POP HL
     PUSH BC
-    LD A,$2A
+    LD A,'*'
     CPIR
     POP BC
     JR Z,Ask
     PUSH DE
     POP HL
     PUSH BC
-    LD A,$3F
+    LD A,'?'
     CPIR
     POP BC
     JR Z,Ask
@@ -39,11 +39,11 @@
     CALL PrintUntilZero
     WaitForKey:
     LD HL,Flags
-    RES 5,[HL]
+    RES NEW_KEY,[HL]
     TestKey:
-    BIT 5,[HL]
+    BIT NEW_KEY,[HL]
     JR Z,TestKey
-    RES 5,[HL]
+    RES NEW_KEY,[HL]
     LD A,[LastKey]
     AND ~(1<<CASE_BIT) & $FF
     CP 'N'

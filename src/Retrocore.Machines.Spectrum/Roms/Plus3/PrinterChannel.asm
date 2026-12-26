@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-;; The way from channel P in ROM 3 to its routines in ROM 1. ROM 1 has the same bytes at the same place, as the ROM changes
-;; in the middle.
+;; The way from channel P in ROM 3 to its routines in ROM 1. ROM 1 has the same bytes at the same place, as the ROM
+;; changes in the middle.
 
 ;; Reads a byte from the RS232 port, for the printer's channel, whose addresses <PrinterChannelInput> and
 ;; <PrinterChannelOutput> are. ROM 1 does both.

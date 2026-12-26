@@ -46,10 +46,10 @@
     .byte DiskError::BAD_DRIVE
     GoodLetter:
     CALL UseEditorStack
-    SUB $41                             ; the unit: 0 for A and 1 for B
+    SUB 'A'                             ; the unit: 0 for A and 1 for B
     PUSH AF
     LD HL,MachineFlags
-    BIT 4,[HL]
+    BIT HAS_DISK,[HL]
     JR NZ,IsPlus3
     CALL UseBasicStack
     CALL RaiseError
@@ -60,7 +60,7 @@
     JR Z,HaveDrive
     PUSH AF
     LD HL,MachineFlags
-    BIT 5,[HL]
+    BIT HAS_DRIVE_B,[HL]
     JR NZ,HaveUnit
     CALL UseBasicStack
     CALL RaiseError
@@ -228,12 +228,12 @@ AlreadyFormattedText:
     LD HL,MachineFlags
     CP 'E'
     JR NZ,NotExpanded
-    SET 2,[HL]
+    SET PRINT_WORDS,[HL]
     JR FirstString
     NotExpanded:
     CP 'U'
     JP NZ,DiskFormatStatement::BadDrive
-    RES 2,[HL]
+    RES PRINT_WORDS,[HL]
     FirstString:
     CallBasic Basic48::PopFive
     LD A,C
@@ -247,21 +247,21 @@ AlreadyFormattedText:
     LD HL,MachineFlags
     CP 'R'
     JR NZ,NotSerial
-    SET 3,[HL]
+    SET PRINT_SERIAL,[HL]
     RET
     NotSerial:
     CP 'C'
     JR NZ,NotParallel
-    RES 3,[HL]
+    RES PRINT_SERIAL,[HL]
     RET
     NotParallel:
     CP 'E'
     JR NZ,NotExpanded2
-    SET 2,[HL]
+    SET PRINT_WORDS,[HL]
     RET
     NotExpanded2:
     CP 'U'
     JP NZ,DiskFormatStatement::BadDrive
-    RES 2,[HL]
+    RES PRINT_WORDS,[HL]
     RET
 .endproc

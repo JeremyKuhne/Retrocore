@@ -103,7 +103,7 @@
     LD BC,PlusPort
     XOR PRINTER_STROBE
     OUT [C],A
-    BIT 4,A
+    BIT PRINTER_STROBE_BIT,A
     JR Z,Strobe
     EI
     RET
@@ -123,11 +123,11 @@
 ;; Out: HL = <Flags>
 .proc WaitForAnyKey
     LD HL,Flags
-    RES 5,[HL]
+    RES NEW_KEY,[HL]
     Wait:
-    BIT 5,[HL]
+    BIT NEW_KEY,[HL]
     JR Z,Wait
-    RES 5,[HL]
+    RES NEW_KEY,[HL]
     RET
 .endproc
 

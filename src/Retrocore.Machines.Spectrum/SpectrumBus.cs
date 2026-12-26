@@ -320,6 +320,13 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ReadOnlySpan<byte> BasicRom => _roms[^1];
 
     /// <summary>
+    ///  Gets one of the machine's ROMs.
+    /// </summary>
+    /// <param name="number">Its number, from 0 on.</param>
+    /// <returns>Its 16K.</returns>
+    public ReadOnlySpan<byte> RomImage(int number) => _roms[number];
+
+    /// <summary>
     ///  Gets a page of RAM.
     /// </summary>
     /// <param name="number">The page, 0 to 7.</param>

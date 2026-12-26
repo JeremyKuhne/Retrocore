@@ -23,8 +23,7 @@
 PlainColorsText:
     .byte Control::INK,0,Control::PAPER,7,Control::BRIGHT,0,Control::INVERSE,0,Control::OVER,0,Control::FLASH,0,TEXT_END
 
-;; Waits for 25 interrupts. Nothing uses it.
-;; Out: interrupt = off
+;; Waits for 25 interrupts, and leaves them off. Nothing uses it.
 ;; Keeps: BC, HL
 .proc WaitHalfSecondStale
     PUSH BC
@@ -40,8 +39,7 @@ PlainColorsText:
     RET
 .endproc
 
-;; Waits for 40 interrupts.
-;; Out: interrupt = off
+;; Waits for 40 interrupts, and leaves them off.
 .proc WaitAlmostASecond
     LD B,40
     EI
@@ -96,13 +94,13 @@ PlainColorsText:
 .endproc
 
 ;; Waits until one or two keys are down.
-;; Out: as from <ScanKeys>
+;; Out: E, D = what <ScanKeys> gives
 .proc WaitForKeys
     CALL ScanKeys
     RET
 .endproc
 
-;; Reads which keys are down, as <Basic48::ScanKeyboard> does, but again and again until there is one. With three keys
+;; Reads which keys are down, as 48 BASIC's own routine does, but again and again until there is one. With three keys
 ;; it starts again too.
 ;; Out: E = the key's number, $00 to $27; D = $FF, or a second key's number
 .proc ScanKeys

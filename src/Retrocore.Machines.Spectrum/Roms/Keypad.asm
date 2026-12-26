@@ -5,7 +5,8 @@
 ;; The controller has two lines, which are bits of the sound chip's port: <KEYPAD_OUT> to it and <KEYPAD_IN> from it. It
 ;; sends a bit when it is asked for one, as the service manual describes:
 ;;
-;; - <KEYPAD_IN> is high while the controller waits. This ROM puts <KEYPAD_OUT> low, and waits for <KEYPAD_IN> to be low.
+;; - <KEYPAD_IN> is high while the controller waits. This ROM puts <KEYPAD_OUT> low, and waits for <KEYPAD_IN> to be
+;;   low.
 ;; - This ROM puts <KEYPAD_OUT> high, and <KEYPAD_IN> has the bit. Then <KEYPAD_OUT> is low and high again.
 ;;
 ;; In each scan the controller says for five groups of four keys whether they have changed, and gives those that have.
@@ -247,7 +248,7 @@
 .endproc
 
 ;; Finds which key of the keypad is down.
-;; Out: zero = set if there is at most one, and then E = its number and <KEYPAD_FIRST>, or <KEYPAD_NONE> for none. The
+;; Out: zero = set if there is at most one, and then E = its number and <KEYPAD_FIRST>, or $DA for none. The
 ;; keys have the numbers from 0 to 16, the shift key alone has 17, and a key with it 18 more than its own.
 .proc ScanKeypad
     CALL StartKeypadWork
@@ -448,8 +449,8 @@ KeypadKeyBits:
     JR Store
 .endproc
 
-;; Looks whether a key counts. While the keypad gives the editing keys, the shift key alone doesn't; while it gives digits
-;; and signs, the keys with it don't.
+;; Looks whether a key counts. While the keypad gives the editing keys, the shift key alone doesn't; while it gives
+;; digits and signs, the keys with it don't.
 ;; In: E = the key, from <ScanKeypad>
 ;; Out: zero = set if it counts
 .proc CheckKeypadKey

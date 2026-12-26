@@ -266,7 +266,7 @@ CommandLetters:
     POP AF
     Small:
     AND ~$20 & $FF
-    SUB $41
+    SUB 'A'
     JP C,InvalidNote
     CP 7
     JP NC,InvalidNote
@@ -868,7 +868,8 @@ NoteLengths:
     RET
 .endproc
 
-;; Sets the sound chip to a note, without its volume, and puts it in <PlayChannel::NOTE>. The first channel's note sets the noise too.
+;; Sets the sound chip to a note, without its volume, and puts it in <PlayChannel::NOTE>. The first channel's note sets
+;; the noise too.
 ;; In: A = the semitones from the octave's C; IX = the channel
 ;; Errors: Note out of range
 .proc SetPitch

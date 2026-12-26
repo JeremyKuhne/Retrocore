@@ -335,7 +335,7 @@
     JR Write
     OnlyLess:
     PUSH AF
-    LD A,$3C
+    LD A,'<'
     CALL WriteOne
     POP AF
     JR Write
@@ -347,7 +347,7 @@
     JR Write
     OnlyMore:
     PUSH AF
-    LD A,$3E
+    LD A,'>'
     CALL WriteOne
     POP AF
     JR Write
@@ -531,7 +531,7 @@
 
 ;; Tests whether there is room for more bytes, with 130 to spare.
 ;; In: BC = how many
-;; Errors: Out of memory, through <RaiseError>
+;; Errors: Out of memory, through `RaiseError`
 .proc TestRoomForLine
     LD HL,[CalculatorTop]
     ADD HL,BC
@@ -620,7 +620,7 @@
     RET NC
     CP ':'
     RET NC
-    SUB $30
+    SUB '0'
     SCF
     RET
 .endproc

@@ -2,7 +2,7 @@
 
 ;; The way from ROM 1 to +3DOS in ROM 2. It is in ROM 0 too, as that is in place between the two bits that change.
 
-;; Calls a routine of +3DOS from ROM 1. The routine's address follows the call, as <CallDos> writes it.
+;; Calls a routine of +3DOS from ROM 1. The routine's address follows the call, as `CallDos` writes it.
 ;; In: AF, BC, DE, HL = what the routine takes
 ;; Out: AF, BC, DE, HL = what it gives
 .proc CallDosRom

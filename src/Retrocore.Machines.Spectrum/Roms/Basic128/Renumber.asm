@@ -33,7 +33,7 @@
     NextCharacter:
     LD A,[HL]
     CallBasic Basic48::SkipNumber
-    CP $0D
+    CP Control::ENTER
     JR Z,LineDone
     CALL RenumberOperand
     JR NextCharacter
@@ -303,7 +303,7 @@ LineNumberTokens:
     LD C,-10 & $FF
     CALL PutNumberDigit
     LD A,L
-    ADD A,$30
+    ADD A,'0'
     LD [DE],A
     INC DE
     LD B,3
@@ -329,7 +329,7 @@ LineNumberTokens:
     JR C,Subtract
     SBC HL,BC
     DEC A
-    ADD A,$30
+    ADD A,'0'
     LD [DE],A
     INC DE
     RET

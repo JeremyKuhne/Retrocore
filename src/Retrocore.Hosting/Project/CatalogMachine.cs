@@ -204,7 +204,7 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari
-    ///  ST, the MSX, the ZX Spectrum 48K and 16K and the Apple IIc and IIc Plus do when the launch asks for them, and the MSX's
+    ///  ST, the MSX, the ZX Spectrum and the Apple IIc and IIc Plus do when the launch asks for them, and the MSX's
     ///  disk drives and the machines of <see cref="RunsOnlyOnDumps"/> always.
     /// </summary>
     internal bool NeedsDumps => (Machine == DebugMachines.Apple2 && Model is "iic" or "iic-plus") || Machine is DebugMachines.Mac128K
@@ -223,13 +223,12 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the SDK has no build of some of the machine's ROMs, so that it runs only on their dumps: the MSXs
-    ///  but the SVI-728 (of the CX5M's, its FM unit's), the ZX Spectrums but the 48K and 16K, the Amstrad CPC, the IBM PC,
+    ///  but the SVI-728 (of the CX5M's, its FM unit's), the Amstrad CPC, the IBM PC,
     ///  the PCjr and the Tandy 1000.
     /// </summary>
     internal bool RunsOnlyOnDumps => Machine switch
     {
         DebugMachines.Msx => Model is not null,
-        DebugMachines.Spectrum => Model is not (null or "16k"),
         DebugMachines.Cpc or DebugMachines.IbmPc or DebugMachines.Pcjr or DebugMachines.Tandy1000 => true,
         _ => false
     };

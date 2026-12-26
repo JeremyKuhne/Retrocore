@@ -394,7 +394,7 @@
 
 ;; Works out the number of the record after an entry's last one.
 ;; In: BC = the entry
-;; Out: A and HL = the number
+;; Out: A, HL = the number
 ;; Keeps: BC, DE, IX
 .proc GetEntryEnd
     PUSH DE

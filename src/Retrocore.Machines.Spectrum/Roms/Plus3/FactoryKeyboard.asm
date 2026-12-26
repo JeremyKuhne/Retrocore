@@ -2,8 +2,8 @@
 
 ;; The factory's test of the keyboard.
 
-;; The keys that the +2A and +3 have for two keys of the older keyboard, for <TestedKeys>. The numbers go on from those of
-;; <KeyCharacters>.
+;; The keys that the +2A and +3 have for two keys of the older keyboard, for <TestedKeys>. The numbers go on from those
+;; of `KeyCharacters`.
 .enum DoubleKey
     DELETE = $28   ;; CAPS SHIFT 0
     EDIT           ;; CAPS SHIFT 1

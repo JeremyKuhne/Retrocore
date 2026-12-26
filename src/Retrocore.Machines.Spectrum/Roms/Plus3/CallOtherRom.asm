@@ -3,7 +3,7 @@
 ;; The way between ROM 0 and ROM 1. It is in both ROMs, as each goes on where the other has stopped. Only the bit is the
 ;; other way around, so that each one's routine calls the other.
 
-;; Calls a routine of the other ROM. Its address follows the call, as <CallSyntax> or <CallEditor> writes it.
+;; Calls a routine of the other ROM. Its address follows the call, as `CallSyntax` or `CallEditor` writes it.
 ;; In: AF, BC, DE, HL = what the routine takes
 ;; Out: AF, BC, DE, HL = what it gives
 .proc CallOtherRom

@@ -5,7 +5,7 @@
 ;;
 ;; <PassedError> has the letter of the file's drive meanwhile, and `T` for the tape. A disk's file is +3DOS's file 0.
 
-;; Writes a block to the tape, with the end of <Basic48::SaveBlock> called from this ROM.
+;; Writes a block to the tape, with the end of `Basic48::SaveBlock` called from this ROM.
 ;; In: A = the block's first byte: <HEADER_BLOCK> or <DATA_BLOCK>; IX = the data; DE = its length
 ;; Errors: BREAK - CONT repeats
 .proc SaveTapeBlock
@@ -180,11 +180,11 @@
     CP 'T'
     JR Z,TakeSaveDrive
     LD HL,MachineFlags
-    BIT 4,[HL]
+    BIT HAS_DISK,[HL]
     JR Z,BadDrive                       ; a +2A
     CP 'A'
     JR Z,TakeSaveDrive
-    BIT 5,[HL]
+    BIT HAS_DRIVE_B,[HL]
     JR NZ,TakeSaveDrive
     BadDrive:
     CALL RaiseError

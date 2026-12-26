@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-;; The restarts of the ROMs without 48 BASIC in them. Most do what those of 48 BASIC do, by calling them. `RST $28` is the
-;; way to every other routine there; the macro <CallBasic> has it with the routine's address.
+;; The restarts of the ROMs without 48 BASIC in them. Most do what those of 48 BASIC do, by calling them. `RST $28` is
+;; the way to every other routine there; the macro <CallBasic> has it with the routine's address.
 
 ;; Prints a character, as in 48 BASIC.
 ;; In: A = the character

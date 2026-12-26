@@ -4,7 +4,7 @@
 
 ;; Goes to a routine of ROM 3, which <ReturnToSyntaxRom> comes back from.
 ;; In: HL = the routine; ReturnAddress = where it goes back to in this ROM
-;; Out: what the routine gives
+;; Out: AF, BC, DE, HL = what the routine gives
 .proc CallBasicRoutine
     LD [CallTarget],HL
     LD HL,ReturnToSyntaxRom

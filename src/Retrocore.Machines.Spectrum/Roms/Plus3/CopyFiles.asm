@@ -883,11 +883,11 @@ HeaderFileType:
 ;; Out: A = the key's character
 .proc WaitForCopyKey
     LD HL,Flags
-    RES 5,[HL]
+    RES NEW_KEY,[HL]
     TestKey:
-    BIT 5,[HL]
+    BIT NEW_KEY,[HL]
     JR Z,TestKey
-    RES 5,[HL]
+    RES NEW_KEY,[HL]
     LD A,[LastKey]
     RET
 .endproc

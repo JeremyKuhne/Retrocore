@@ -1,6 +1,37 @@
 ; retrocore: style=strict
 
 ;; THE +2A'S AND +3'S EDITOR ROM: ROM 0 ($0000-$3FFF)
+;;
+;; ROM 0 of Amstrad's ZX Spectrum +2A and +3 (1987), which have the same four ROMs. The machine starts in it. It has
+;; the menu and the screen editor, which are nearly the 128's, and the factory's tests. ROM 1 (`Plus3Syntax.asm`) has
+;; +3 BASIC, ROM 2 (`Plus3Dos.asm`) +3DOS, and ROM 3 (`Spectrum.asm`) 48 BASIC. A bit of <BankPort> and one of
+;; <PlusPort> choose which one is at $0000.
+;;
+;; To go from ROM 1 to ROM 2, or back, both bits change, and ROM 0 is there between the two. So it has the same code
+;; for that as those two, at the same addresses near its end.
+;;
+;; - <Start> tests the RAM and sets everything up, and shows the menu.
+;; - `RST $28` with an address after it calls 48 BASIC, and the macro of `SyntaxRom.asm` calls ROM 1.
+;; - The keys Q, A, Z, P, L, and M together, as the test picture is up, start the factory's tests.
+;;
+;; The modules:
+;;
+;; - `ResetPlus3.asm` ($0000), `CallRestarts.asm` ($0010), `StartupPlus3.asm` ($0038), `RestartNmi.asm` ($0066),
+;;   `PrintText.asm` ($029E) and `Channels3.asm` ($03B8): the start.
+;; - `ScreenRows.asm` ($03FA), `EditorStack.asm` ($05A7), `EditorLoop.asm` ($05E6), `EditorKeys.asm` ($09BC),
+;;   `ReadRows.asm` ($0E22), `EditRows.asm` ($0F0F), `RowBuffers.asm` ($119E), `ProgramText.asm` ($1418),
+;;   `Screen128.asm` ($16FE), `Renumber.asm` ($1A95), `EditScreen.asm` ($1C7A) and `EnterRows.asm` ($1DF6): the editor,
+;;   from the 128's ROM 0.
+;; - `DosMessage.asm` ($2187): the questions that +3DOS asks.
+;; - `TestPicture3.asm` ($02AA), `FactoryTest.asm` ($21DF), `FactoryPrinter.asm` ($2488), `FactoryRoutines.asm`
+;;   ($266F), `FactoryKeyboard.asm` ($274D), `FactoryDevices.asm` ($28F7), `FactoryTexts.asm` ($2D21) and
+;;   `FactoryDiskTape.asm` ($34E9): the test picture and the factory's tests.
+;; - `HiddenText.asm` ($1766): the names of those who made the machine.
+;; - `CallEditorRom.asm` ($3E00), `CallOtherRom.asm` ($3E80), `CallDosRom.asm` ($3F00) and `EditorRomEnd.asm` ($3F63):
+;;   the ways between the ROMs.
+;;
+;; The names here are ours, and say what each does. The names of the variables in the +3's manual (SPECP3) are under
+;; `Also:`.
 
 .cpu Z80
 .org $0000

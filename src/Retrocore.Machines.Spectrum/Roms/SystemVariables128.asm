@@ -35,8 +35,8 @@ SerialDone = $5B4A
 
 .else
 
-;; Exchanges ROM 3 and ROM 1, as the second half of <SwapRom>, with interrupts off, and AF and BC on the stack. It returns
-;; in the new one, with interrupts on.
+;; Exchanges ROM 3 and ROM 1, as the second half of <SwapRom>, with interrupts off, and AF and BC on the stack. It
+;; returns in the new one, with interrupts on.
 ;; Keeps: DE, HL
 ;; Also: STOO (SPECP3)
 SwapSyntaxRom = $5B10
@@ -130,34 +130,34 @@ IS_VERIFY = 7
 ;; Also: N_STR1 (SPECP2)
 FileName = $5B67
 
-;; A <FileHeader>, for a statement with the RAM disk.
+;; A `FileHeader`, for a statement with the RAM disk.
 ;;
-;; <PrintScreen> has its counts here, and other routines their numbers.
+;; `PrintScreen` has its counts here, and other routines their numbers.
 ;; Also: HD_00 (SPECP2)
 FileType = $5B71
-;; The header's <FileHeader::LENGTH>.
+;; The header's `FileHeader::LENGTH`.
 ;; Also: HD_0B (SPECP2)
 FileLength = $5B72
-;; The header's <FileHeader::START>.
+;; The header's `FileHeader::START`.
 ;; Also: HD_0D (SPECP2)
 FileStart = $5B74
-;; The header's <FileHeader::PROGRAM_LENGTH>.
+;; The header's `FileHeader::PROGRAM_LENGTH`.
 ;; Also: HD_0F (SPECP2)
 FileProgramLength = $5B76
-;; The header's <FileHeader::LINE>.
+;; The header's `FileHeader::LINE`.
 ;; Also: HD_11 (SPECP2)
 FileLine = $5B78
 
-;; A second <FileHeader>, for what the statement gave, while the file's own is in <FileType>.
+;; A second `FileHeader`, for what the statement gave, while the file's own is in <FileType>.
 ;; Also: SC_00 (SPECP2)
 WantedType = $5B7A
-;; That header's <FileHeader::LENGTH>.
+;; That header's `FileHeader::LENGTH`.
 ;; Also: SC_0B (SPECP2)
 WantedLength = $5B7B
-;; That header's <FileHeader::START>.
+;; That header's `FileHeader::START`.
 ;; Also: SC_0D (SPECP2)
 WantedStart = $5B7D
-;; That header's <FileHeader::PROGRAM_LENGTH>.
+;; That header's `FileHeader::PROGRAM_LENGTH`.
 ;; Also: SC_0F (SPECP2)
 WantedProgramLength = $5B7F
 
@@ -165,7 +165,7 @@ WantedProgramLength = $5B7F
 ;; Also: OLDSP (SPECP2)
 OtherStack = $5B81
 
-;; The RAM disk's first free <DiskEntry>, in page 7.
+;; The RAM disk's first free `DiskEntry`, in page 7.
 ;; Also: SFNEXT (SPECP2)
 NextDiskEntry = $5B83
 
@@ -198,7 +198,7 @@ FirstNewNumber = $5B94
 ;; Also: RNSTEP (SPECP2)
 NewNumberStep = $5B96
 
-;; A part of a file on its way to or from the RAM disk, in <PART_BUFFER_SIZE> bytes, or the two characters for the
+;; A part of a file on its way to or from the RAM disk, in `PART_BUFFER_SIZE` bytes, or the two characters for the
 ;; colored stripes.
 ;; Also: STRIP1 (SPECP2)
 PartBuffer = $5B98
@@ -215,7 +215,7 @@ RenumberNext = $5B6B
 RenumberGrowth = $5B71
 ;; The digits of the line's new number.
 RenumberDigits = $5B73
-;; The line that <CountLines> counts to.
+;; The line that `CountLines` counts to.
 RenumberTarget = $5B77
 ;; Where the line's number is in the statement.
 RenumberPlace = $5B79
@@ -297,7 +297,7 @@ EditorStack = $5BFF
 RenumberGrowth = $5B8B
 ;; The digits of the line's new number.
 RenumberDigits = $5B8D
-;; The line that <CountLines> counts to.
+;; The line that `CountLines` counts to.
 RenumberTarget = $5B91
 ;; Where the line's number is in the statement.
 RenumberPlace = $5B93

@@ -182,7 +182,7 @@ which it needs too. It takes a `cartridge` and a `cartridge2`, a disk in `disks`
 otherwise ([the guide](../docs/Pcjr.md)). A [project](#projects) targets it as `pcjr`, in the `bare` or, with your own PC DOS 2.10 disk, `msdos` environment.
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
 `RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, which they need, as the SDK has no source for them.
-They take up to two `disks`, whose drives `floppyDrives` can name, `ramKilobytes`, a `printer`, game controllers as the two
+They take up to two `disks`, whose drives `floppyDrives` can name, `ramKilobytes`, a `printer`, a mouse as the PC does, game controllers as the two
 joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](../docs/Tandy1000.md)). A
 [project](#projects) targets them as `tandy1000` and `tandy1000sx`, in the `bare` or, with your own MS-DOS 3.20 disk, `msdos` environment.
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
@@ -1166,7 +1166,7 @@ With a mouse card in, a strip under the screen says so. Click the screen to capt
 your mouse for it: the strip and the screen's border light up and say **press Esc to
 release it**. The Lisa, the Apple IIgs, the Macintosh and the Atari ST always have their mice, which you capture the same
 way, as you do the Apple IIc's unless `controllerType` puts something else on its connector, and the
-IBM PC's when `serialPort` `mouse` puts one on its serial port, and the 1351
+IBM PC's or the Tandy 1000's when `serialPort` `mouse` puts one on the serial port, and the 1351
 that `controllerType` `mouse1351` puts on a 64 or 128.
 
 **Speed** on the key bar runs the machine at 1x (its real speed), 2x, 4x or 8x its

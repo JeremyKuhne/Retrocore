@@ -402,7 +402,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const [id, model] of [["tandy1000", undefined], ["tandy1000sx", "1000sx"]] as const) {
         const tandy = machineById(id);
         assert.deepEqual(tandy?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
-        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["floppyDrives", "auto"], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["sound", "speaker"]], "as the launch defaults them");
         assert.equal(catalogMachine({ machine: "tandy1000", model })?.id, id);
     }
     assert.equal(catalogMachine({ machine: "tandy1000", model: "1000" })?.id, "tandy1000", "the 1000, named");

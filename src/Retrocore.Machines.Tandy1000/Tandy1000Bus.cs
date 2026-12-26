@@ -6,6 +6,7 @@ using Retrocore.Cpu;
 using Retrocore.Cpu.I8086;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Pc;
 
 namespace Retrocore.Machines.Tandy1000;
 
@@ -35,8 +36,9 @@ namespace Retrocore.Machines.Tandy1000;
 ///   CPU's own RAM each time the timer's counter 1 ends, and channel 2 is the floppy controller's.
 ///  </para>
 ///  <para>
-///   All 16 address lines decode the ports, not the PC's ten, so none answers past <c>3FFh</c> (the service manual's
-///   notes on its I/O map).
+///   All 16 address lines decode the computer's own ports, not the PC's ten, so none of them answers past <c>3FFh</c>
+///   (the service manual's notes on its I/O map). The RS-232 board looks at A0 to A9 alone, so
+///   its ports repeat past there, as at <c>7F8h</c>.
 ///  </para>
 /// </remarks>
 public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAccess>
@@ -64,6 +66,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
 
     private const int TimerLine = 0;
     private const int KeyboardLine = 1;
+    private const int SerialLine = 4;
     private const int VerticalSyncLine = 5;
     private const int FloppyLine = 6;
     private const int PrinterLine = 7;
@@ -86,11 +89,13 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     /// <param name="model">The model.</param>
     /// <param name="roms">The ROMs.</param>
     /// <param name="memory">The RAM in bytes, the shared 128K included.</param>
+    /// <param name="serial">The RS-232 board.</param>
     /// <param name="driveKinds">The floppy drives.</param>
     internal Tandy1000Bus(
         Tandy1000Model model,
         Tandy1000Roms roms,
         int memory,
+        Tandy1000Serial serial,
         ReadOnlySpan<Upd765DriveKind> driveKinds)
     {
         _isSx = model == Tandy1000Model.Tandy1000Sx;
@@ -102,6 +107,11 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         Typing = new(Keyboard);
         Floppy = new((int)Math.Round(Tandy1000Timing.Dots.Hertz), driveKinds);
         PrinterPort = new((int)Math.Round(Tandy1000Timing.Dots.Hertz), "ports 378h to 37Ah");
+        if (serial != Tandy1000Serial.None)
+        {
+            Serial = PcSerialAdapter.ForTandy1000(serial == Tandy1000Serial.Mouse ? new() : null);
+        }
+
         Timer.SetGate(0, level: true);
         Timer.SetGate(1, level: true);
         Reset();
@@ -157,6 +167,11 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     ///  Gets the printer port.
     /// </summary>
     public ParallelPort PrinterPort { get; }
+
+    /// <summary>
+    ///  Gets the RS-232 board, or null without one.
+    /// </summary>
+    public PcSerialAdapter? Serial { get; }
 
     /// <summary>
     ///  Gets the BIOS.
@@ -331,7 +346,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             case 0x3F0 >> 3 when (port & 4) != 0:
                 return (port & 1) != 0 ? Floppy.Controller.ReadData() : Floppy.Controller.ReadStatus();
             default:
-                return OpenBus;
+                return Serial is { } serial && serial.HasPort(port) ? serial.ReadPort(port) : OpenBus;
         }
     }
 
@@ -384,6 +399,9 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 break;
             case 0x3F0 >> 3 when (port & 1) != 0:
                 Floppy.Controller.WriteData(value);
+                break;
+            default:
+                if (Serial is { } serial && serial.HasPort(port)) { serial.WritePort(port, value); }
                 break;
         }
     }
@@ -508,6 +526,12 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         AdvanceDma(dots);
 
         Interrupts.SetRequest(KeyboardLine, Keyboard.Interrupt);
+        if (Serial is { } serial)
+        {
+            serial.Advance(dots);
+            Interrupts.SetRequest(SerialLine, serial.InterruptRequests != 0);
+        }
+
         Interrupts.SetRequest(VerticalSyncLine, Video.Crtc.VerticalSync);
         Interrupts.SetRequest(FloppyLine, (_driveControl & 0x08) != 0 && Floppy.Controller.Interrupt);
         Interrupts.SetRequest(
@@ -528,6 +552,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         MemoryControl = 0;
         _printerControl = 0;
         Video.Reset();
+        Serial?.Reset();
         _swapsDrives = false;
         WriteDriveControl(0);
         PortsChanged();

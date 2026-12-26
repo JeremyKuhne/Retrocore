@@ -90,6 +90,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | IBM PCjr | Cartridge slots | `cartridge`, `cartridge2` | The left and the right slot: a `.rom` or `.bin` image of up to 64 KB; a change resets the machine ([Pcjr.md](Pcjr.md#cartridges)). |
 | IBM PCjr | Serial port | `serial` | The board's own INS8250, as the IBM PC's COM1 is, with no mouse. |
 | Tandy 1000, 1000 SX | Floppy drives | `disk0`, `disk1` | Drives A and B, or A alone, as the launch's `floppyDrives` says: `.img`, `.ima`, IMD, Teledisk, DMK and [HFE](DiskImages.md#hfe-images) images of 160K to 720K disks, saved to their images but for Teledisk's, and [flux captures](DiskImages.md#flux-captures), which are only read ([Tandy1000.md](Tandy1000.md#disks)). |
+| Tandy 1000, 1000 SX | Serial port | `serial` | COM1, Tandy's RS-232 board, as the IBM PC's is, with `serialPort` too ([Tandy1000.md](Tandy1000.md#the-serial-port)). |
 | Atari ST, Mega ST, STacy, STE, Mega STE | Cartridge port | `cartridge` | A `.bin`, `.img` or `.rom` image of up to 128 KB; a change asks for a reset ([CartridgeSlots.md](CartridgeSlots.md)). |
 | MSX (CX5M) | MIDI ports | `midi` | What the FM unit sends, to a file; MIDI IN takes what the host **sends** ([Msx.md](Msx.md#the-cx5ms-music)). |
 | Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file, but for a printer port with the launch's `printer`; the serial port and MIDI IN take what the host **sends**. |

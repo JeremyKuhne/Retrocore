@@ -57,6 +57,7 @@ internal sealed partial class DebugSession
         "ibmpc/key",
         "ibmpc/mouse",
         "tandy1000/key",
+        "tandy1000/mouse",
         "mac/key",
         "mac/mouse",
         "alto/mouse",

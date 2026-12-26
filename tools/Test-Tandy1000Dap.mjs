@@ -88,7 +88,7 @@ try {
 
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     assert.deepEqual(Object.keys(hardware),
-        ["model", "rom", "memory", "drive0", "drive1", "printer", "video", "sound", "joysticks"]);
+        ["model", "rom", "memory", "drive0", "drive1", "printer", "serial", "video", "sound", "joysticks"]);
     assert.equal(hardware.model.name, "Tandy 1000 SX");
 
     // The first joystick's button, then the stop after the program reads it.

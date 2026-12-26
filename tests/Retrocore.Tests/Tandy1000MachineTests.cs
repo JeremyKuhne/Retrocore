@@ -5,6 +5,7 @@
 using Retrocore.Cpu.I8086;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
 using Retrocore.Media.Floppy;
 
@@ -31,13 +32,15 @@ public class Tandy1000MachineTests
     // A machine whose BIOS is a program at F000:0000, where the reset vector jumps.
     private static Tandy1000Machine Create(
         Tandy1000Model model = Tandy1000Model.Tandy1000,
-        params ReadOnlySpan<byte> program)
+        params ReadOnlySpan<byte> program) => new(Roms(program), model, Memory256K);
+
+    private static Tandy1000Roms Roms(params ReadOnlySpan<byte> program)
     {
         byte[] bios = new byte[Tandy1000Roms.BiosSpace / 2];
         program.CopyTo(bios);
         ReadOnlySpan<byte> jump = [0xEA, 0x00, 0x00, 0x00, 0xF0];
         jump.CopyTo(bios.AsSpan(0x7FF0));
-        return new(new(bios, new byte[Tandy1000Video.CharacterSize]), model, Memory256K);
+        return new(bios, new byte[Tandy1000Video.CharacterSize]);
     }
 
     private static int PortWaits(Tandy1000Bus bus, uint port, byte value) =>
@@ -293,6 +296,68 @@ public class Tandy1000MachineTests
     }
 
     /// <summary>
+    ///  The RS-232 board is at 3F8h, as far as address lines 3 to 9 say, only when it is fitted. It interrupts on line 4
+    ///  when OUT 2 lets it, and a reset clears it.
+    /// </summary>
+    [TestMethod]
+    public void TheSerialBoardIsAtCom1()
+    {
+        Tandy1000Machine without = Create();
+        without.Bus.Serial.Should().BeNull();
+        without.Bus.In(0x3FD).Should().Be(0xFF);
+        without.Devices.Should().HaveCount(3);
+
+        Tandy1000Machine machine = new(Roms(), serial: Tandy1000Serial.Line);
+        machine.Devices.Select(device => device.Id).Should().Equal("disk0", "disk1", "printer", "serial");
+        Tandy1000Bus bus = machine.Bus;
+        bus.In(0x3FD).Should().Be(0x60);
+        bus.In(0x7FD).Should().Be(0x60);
+        bus.In(0x2FD).Should().Be(0xFF);
+        InitializeInterrupts(bus);
+        bus.Out(0x3F9, 0x02);
+        Request().Should().Be(0);
+        bus.Out(0x3FC, 0x08);
+        Request().Should().Be(0x10);
+        bus.In(0x3FA).Should().Be(0x02, "the holding register is empty, and saying so ends the interrupt");
+        Request().Should().Be(0);
+        machine.Reset();
+        bus.In(0x3F9).Should().Be(0);
+
+        new Tandy1000Machine(Roms(), serial: Tandy1000Serial.Mouse).Devices.Should().HaveCount(3);
+
+        int Request()
+        {
+            for (int clock = 0; clock < 20; clock++) { bus.Tick(); }
+            return bus.Interrupts.Requests & 0x10;
+        }
+    }
+
+    /// <summary>
+    ///  The board's rate is its crystal's, whatever the CPU's speed: a character at 9600 baud takes 1920 cycles of
+    ///  1.8432 MHz, 14,915 dots, and up to two more cycles, of about 8 dots, to start.
+    /// </summary>
+    /// <param name="speed">What port 62h gets.</param>
+    /// <param name="dotsPerClock">The dots of a CPU clock.</param>
+    [TestMethod]
+    [DataRow((byte)0x00, 3)]
+    [DataRow((byte)0x08, 2)]
+    public void TheSerialRateIsTheCrystals(byte speed, int dotsPerClock)
+    {
+        Tandy1000Bus bus = new Tandy1000Machine(Roms(), Tandy1000Model.Tandy1000Sx, serial: Tandy1000Serial.Line).Bus;
+        PcSerialAdapter serial = bus.Serial ?? throw new AssertFailedException("There is no board.");
+        bus.Out(0x62, speed);
+        bus.DotsPerClock.Should().Be(dotsPerClock);
+        bus.Out(0x3FB, 0x83);
+        bus.Out(0x3F8, 12);
+        bus.Out(0x3FB, 0x03);
+        bus.Out(0x3F8, 0x55);
+        ulong start = bus.Dots;
+        while (serial.Device.Held.IsEmpty && bus.Dots - start < 20_000) { bus.Tick(); }
+        serial.Device.Held.ToArray().Should().Equal((byte)0x55);
+        (bus.Dots - start).Should().BeInRange(14_914, 14_935);
+    }
+
+    /// <summary>
     ///  A reset brings the CPU back to the BIOS and the SX to its slow clock, and leaves the RAM alone.
     /// </summary>
     [TestMethod]
@@ -432,6 +497,7 @@ public class Tandy1000MachineTests
             new(new byte[Tandy1000Roms.BiosSpace / 2], new byte[Tandy1000Video.CharacterSize]),
             Tandy1000Model.Tandy1000Sx,
             Memory256K,
+            Tandy1000Serial.None,
             new Upd765DriveKind(LastCylinder: 41),
             new Upd765DriveKind(LastCylinder: 81));
 

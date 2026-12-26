@@ -170,7 +170,7 @@ public sealed class PcjrKeyboard
             : IsShifted ? [FunctionKey, PcKey.P] : [PcKey.Alt, PcKey.Period],
         >= PcKey.F1 and <= PcKey.F10 => [FunctionKey, PcKey.D1 + (byte)(key - PcKey.F1)],
         PcKey.NumLock => IsControl ? [FunctionKey, PcKey.Q] : [PcKey.Alt, FunctionKey, PcKey.N],
-        PcKey.ScrollLock => [FunctionKey, PcKey.S],
+        PcKey.ScrollLock => [FunctionKey, IsControl ? PcKey.B : PcKey.S],
         PcKey.Keypad7 => [FunctionKey, PcKey.Keypad8],
         PcKey.Keypad9 => [FunctionKey, PcKey.Keypad4],
         PcKey.Keypad1 => [FunctionKey, PcKey.Keypad2],

@@ -331,7 +331,7 @@ public class PcjrMachineTests
     [DataRow(PcKey.LeftShift, PcKey.PrintScreen, PcKey.P)]
     [DataRow(PcKey.Control, PcKey.PrintScreen, PcKey.E)]
     [DataRow(PcKey.Control, PcKey.NumLock, PcKey.Q)]
-    [DataRow(PcKey.Control, PcKey.ScrollLock, PcKey.S)]
+    [DataRow(PcKey.Control, PcKey.ScrollLock, PcKey.B)]
     public void ShiftsChangeTheCombinations(PcKey held, PcKey key, PcKey own)
     {
         PcjrKeyboard keyboard = Create().Bus.Keyboard;

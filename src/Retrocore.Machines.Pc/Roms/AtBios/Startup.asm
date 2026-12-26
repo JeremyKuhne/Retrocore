@@ -229,8 +229,8 @@ AfterShutdown:
     mov al, ClockStatusC+NMI_OFF
     nop
     out CmosAddress, al
-    nop                                 ; clears it
-    in al, CmosData
+    nop
+    in al, CmosData                     ; clears it
     mov al, 0
 
     ; Both displays off, and the colors of an Enhanced Graphics Adapter. A read of the status first makes its port $3C0
@@ -309,7 +309,7 @@ AfterShutdown:
     jmps *+2
     mov al, cl                          ; from 0, which counts as 256
     out Timer1, al
-    mov bh, 5                           ; tries, of 65,536 reads each after the first
+    mov bh, 5                           ; tries, of 65,536 reads each
     ;; Also: C12 (PCAT86)
     WaitForOnes:
     mov al, $40                         ; hold the count to be read
@@ -661,7 +661,7 @@ AfterShutdown:
     mov al, $0F
     out Checkpoint, al
     mov al, BOARD_PARITY_ERROR
-    out DmaPage0, al                    ; tells <TestMemoryBlock> that there is no stack
+    out DmaPage0, al                    ; the board's parity errors count
     mov sp, LowMemoryReturn-ROM_BASE
     jmp TestMemoryBlock
     Tested:
@@ -831,6 +831,7 @@ HaveInputsReturn:
     shr al, cl
     mov sp, ShowDigit2Return-ROM_BASE
     jmps ShowErrorDigit
+    ;; Also: Z1 (PCAT86)
     ShowDigit2:
     in al, DmaPage2
     and al, $0F
@@ -843,6 +844,7 @@ HaveInputsReturn:
     shr al, cl
     mov sp, ShowDigit4Return-ROM_BASE
     jmps ShowErrorDigit
+    ;; Also: Z3 (PCAT86)
     ShowDigit4:
     in al, DmaPage3
     and al, $0F
@@ -986,7 +988,7 @@ ShowDigit2Return:
 ;; After the second digit.
 ;; Also: Z2_0 (PCAT86)
 ShowDigit3Return:
-    .word $04CD
+    .word ShowLowMemoryError::ShowDigit3-ROM_BASE
 
 ;; After the third.
 ;; Also: Z3_0 (PCAT86)
@@ -1048,7 +1050,7 @@ ShowErrorReturn:
 
     ; What <TestKeyboardController> read of the switches and jumpers.
     in al, DmaPage3
-    and al, KEYBOARD_UNLOCKED+MONOCHROME_SWITCH+NO_FACTORY_JUMPER+BOARD_MEMORY_256K+BOARD_MEMORY_640K
+    and al, KEYBOARD_UNLOCKED+MONOCHROME_SWITCH+NO_FACTORY_JUMPER+BOARD_MEMORY_512K+BOARD_MEMORY_640K
     mov [BoardJumpers], al
     sub al, al
     out DmaPage3, al
@@ -1228,7 +1230,7 @@ ShowErrorReturn:
     call ReadCmos
     cmp word [RestartFlag], $1234
     jnz Clear
-    and al, CMOS_WRONG_MEMORY           ; a warm start doesn't size the memory anew
+    and al, CMOS_WRONG_MEMORY           ; a warm start doesn't compare the memory's size anew
     jmps Write
     ;; Also: CMOS1_A (PCAT86)
     Clear:
@@ -1524,7 +1526,7 @@ ShowErrorReturn:
     push 0
     pop ax
     es
-    mov ax, [di]                        ; with parity errors
+    mov ax, [di]
     push ax
     in al, BoardControl
     and al, PARITY_ERRORS
@@ -1629,7 +1631,8 @@ ShowErrorReturn:
 .endproc
 
 ;; Shutdown 1, after <SizeMemory>. Finds out what display to use: the settings say it, and have to agree with the switch
-;; on the board and with the adapters' ROMs. If they don't, it is the switch that counts.
+;; on the board and with the adapters' ROMs. If they don't, an adapter's ROM counts, and
+;; without one the switch.
 ;; Also: SHUT1 (PCAT86)
 .proc ChooseDisplay
     mov al, $21
@@ -1741,7 +1744,7 @@ ShowErrorReturn:
     call MarkBadSettings
     ;; Also: BAD_MOS1 (PCAT86)
     Guess:
-    call FindDisplayRom                 ; also with a diskette drive
+    call FindDisplayRom
     mov al, 1                           ; the adapter's ROM shall choose
     jz KeepEquipment
     test byte [BoardJumpers], MONOCHROME_SWITCH
@@ -1832,13 +1835,13 @@ ShowErrorReturn:
     push ax
     mov bx, $B000
     mov dx, MonochromeMode
-    mov cx, 2048                        ; words of the monochrome adapter, half of what it has
+    mov cx, 2048                        ; the words of the monochrome adapter
     cmp ah, $30
-    je TestEachBlock
+    je TestBlock
     mov bh, $B8
     mov dx, ColorMode
     mov ch, $20                         ; and $2000 of the color one
-    TestEachBlock:
+    TestBlock:
     mov al, [ModeRegister]              ; off while the memory is tested
     and al, $37
     out dx, al
@@ -1987,9 +1990,9 @@ ShowErrorReturn:
     mov ax, [Equipment]
     and al, $30
     cmp al, $30
-    sub al, al                          ; for the monochrome display 0, which is mode 7
+    sub al, al                          ; sets zero, so that AL stays 0 for both displays
     jz SetIt
-    inc al                              ; 40 characters a line
+    inc al                              ; never
     SetIt:
     push ax
     jmp TestDisplay::ShowCursor
@@ -2059,8 +2062,8 @@ ShowErrorReturn:
     jmpf 0:FactoryProgram
 .endproc
 
-;; Waits for a byte from the factory's device.
-;; Out: AL = the byte
+;; Waits for a byte from the factory's device, up to CX times.
+;; Out: AL = the byte, or what was there before, CX = changed
 ;; Also: MFG_B4 (PCAT86)
 .proc ReadFactoryByte
     in al, KeyboardController

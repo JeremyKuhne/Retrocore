@@ -262,7 +262,7 @@ DataSegment:
 
 ;; Shows a message of an error, and halts if the machine has no diskette drive, as only the factory's machines haven't.
 ;; In: SI = the message, in the BIOS's segment
-;; Out: BP = the messages so far, for <WaitForF1>: the bits of all their offsets
+;; Out: BP = the offset of the first message, for <WaitForF1>, or in the version of 1984 of the last one
 ;; Also: E_MSG (PCAT86)
 .proc ShowError
 .if VERSION >= 2
@@ -405,7 +405,8 @@ DataSegment:
 .endproc
 
 ;; Sounds the speaker for a time.
-;; In: BL = how many times 1/64 second, CX = what divides the timer's 1,193,182 Hz
+;; In: BL = how many times 1/64 second, CX = what divides the timer's 1,193,182 Hz. In the version of 1984 BL counts
+;;     rounds of 65,536 loops, and the tone is always the same
 ;; Out: BL = 0, CX = 0, AX = changed
 ;; Also: BEEP (PCAT86)
 .proc Beep
@@ -692,7 +693,8 @@ DataSegment:
 .endif
 
 ;; Has the keyboard test itself, and reads what it answers.
-;; Out: BL = the scan code, <KEYBOARD_WELL> from one that is well, CX = 0 if none came
+;; Out: BL = the scan code, <KEYBOARD_WELL> from one that is well, but as it was if the keyboard didn't acknowledge the
+;;     reset, CX = 0 if none came
 ;; Also: KBD_RESET (PCAT86)
 .proc ResetKeyboard
     mov al, $FF                         ; a reset
@@ -737,6 +739,8 @@ DataSegment:
 .endproc
 
 ;; Sets the timer's ticks since midnight by the clock, unless the clock doesn't go. A time that can't be is error 163.
+;; Only version 3 leaves it when the settings say that the clock has no good time: version 2 tests them, and then loses
+;; the flag.
 ;; Also: SET_TOD (PCAT86)
 .proc SetTimeOfDay
     pusha
@@ -781,7 +785,7 @@ DataSegment:
     jcxz Done
     mov al, ClockSeconds+NMI_OFF
     call ReadCmos
-    cmp al, $59                         ; a second that isn't decimal digits, or too high
+    cmp al, $59                         ; a second that is too high
     ja ReportBadTime
     call DecimalToBinary
 

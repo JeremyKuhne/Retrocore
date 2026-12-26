@@ -394,7 +394,7 @@
     ; Falls into <TestNextBlock>.
 .endproc
 
-;; The first pass: tests each block of 64K, and leaves the number of its kilobytes in its first word.
+;; The first pass: tests each block of 64K, and leaves the kilobytes below it in its first word.
 ;; Also: E21 (PCAT86)
 .proc TestNextBlock
     mov ax, GDT_SELECTOR
@@ -408,8 +408,8 @@
     mov ds, ax
     mov al, [BoardJumpers]
     pop ds
-    test al, BOARD_MEMORY_256K
-    jnz CheckEnd                        ; unless the board has only 256K
+    test al, BOARD_MEMORY_512K
+    jnz CheckEnd                        ; with 512K on the board
     mov al, ADAPTER_PARITY_ERROR
     out DmaPage0, al
     CheckEnd:
@@ -689,7 +689,7 @@
     jmps *+2
     out SpareOffsetHigh, al
     sub si, si
-    stosw                               ; clears the address's segment's first word, for its parity
+    stosw                               ; writes to memory again, for its parity
 
     ; Forget a parity error.
     in al, BoardControl

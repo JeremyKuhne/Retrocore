@@ -55,7 +55,7 @@ public sealed class PcRomSourceTests
         section.Bytes.Length.Should().Be(AtRoms.HalfSize * 2);
         Convert.ToHexString(SHA256.HashData(WithoutBasic(section.Bytes.Span))).Should().Be(hash);
 
-        // The build that a machine runs differs in what its startup test adds up, and in that alone.
+        // The build that a machine runs differs in Cassette BASIC's place and in the byte that makes the sum right.
         ReadOnlySpan<byte> built = PcSdkModules.BuildAt(Inputs, version).System.Span;
         WithoutBasic(built)[..^1].Should().Equal(WithoutBasic(section.Bytes.Span)[..^1]);
         byte sum = 0;

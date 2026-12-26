@@ -1157,7 +1157,7 @@
 .endproc
 
 ;; Finds out what the two diskette drives are, for the startup. Moves the head to <STOP_TRACK>, which a drive with 40
-;; tracks doesn't reach, and back a track at a time. It is at home too early if it had fewer.
+;; tracks doesn't reach, and back to <SLOW_TRACK>, and then a track at a time. It is at home too early if it had fewer.
 ;; Keeps: all
 ;; Also: DSKETTE_SETUP (PCAT86)
 .proc SetUpDiskettes

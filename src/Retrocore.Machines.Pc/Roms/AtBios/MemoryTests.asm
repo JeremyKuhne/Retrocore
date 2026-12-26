@@ -8,7 +8,7 @@
 ;; has bits for.
 ;; In: CX = the block's words, DS = its segment, ES = the same
 ;; Out: zero = set when it is good, AX = the bits that were wrong, or 0 after a parity error, SI = the place after the
-;;     word, BX = the words
+;;     word, or in the versions of 1985 0 for the first word, BX = the words
 ;; Also: STGTST_CNT (PCAT86)
 .proc TestMemoryBlock
     mov bx, cx

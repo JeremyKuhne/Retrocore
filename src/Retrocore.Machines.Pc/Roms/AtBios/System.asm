@@ -83,7 +83,7 @@
     ;; Also: NMI_2 (PCAT86)
     HaveMessage:
 .endif
-    mov ah, 0                           ; sets the mode again, which clears the display
+    mov ah, 0
     mov al, [DisplayMode]               ; sets the mode again, which clears the display
     int $10
 .if VERSION >= 2
@@ -166,7 +166,7 @@
     cmp dx, $8000
     jae OnAdapter
     in al, Checkpoint
-    test al, BOARD_MEMORY_256K
+    test al, BOARD_MEMORY_512K
     jz OnAdapter
     ;; Also: NMI_3 (PCAT86)
     OnBoard:

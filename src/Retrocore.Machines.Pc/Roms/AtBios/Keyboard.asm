@@ -92,7 +92,7 @@
     mov al, [ShiftState]
     jmps Return
     SetRepeat:
-    cmp al, 5                           ; only its first form is there
+    cmp al, 5                           ; only AL = 5 is there
     jne Return
     test bl, $E0
     jnz Return
@@ -165,7 +165,7 @@
 .endproc
 
 ;; Looks at the next key in the keyboard's buffer.
-;; Out: AX = the key, zero = set when there is none, BX = <KeyBufferHead>
+;; Out: AX = the key, zero = set when there is none, BX = changed
 ;; Also: K2S (PCAT86)
 .proc PeekKey
     cli
@@ -694,7 +694,7 @@ KeypadDigits:
     mov ax, $A600                       ; the keypad's Enter
     jmp OtherKeys::StoreKey
     TryCursorKey:
-    cmp al, 83                          ; below it: the Ins, Del and cursor keys
+    cmp al, 83                          ; Del, as the others were among the digits
     je StoreCursorKey
     cmp al, 53
     jne DigitDone
@@ -1014,7 +1014,7 @@ KeypadDigits:
     ret
 .endproc
 
-;; Ends the keyboard's interrupt, and makes the lights show <ShiftState>, for <KeyboardInterrupt>.
+;; Ends the keyboard's interrupt, and makes the lights show <ShiftState>.
 ;; Out: interrupt = set, AX = changed
 ;; Also: SND_LED (PCAT86)
 .proc EndAndSetLights

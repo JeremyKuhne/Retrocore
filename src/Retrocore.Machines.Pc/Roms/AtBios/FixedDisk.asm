@@ -3,8 +3,8 @@
 ;; The fixed disks' services, their interrupt, and what the startup does with them.
 ;;
 ;; The controller's ports are <DiskData> to <DiskCommand>. A command is made up in memory first, and then goes to all of
-;; them. In the version of 1984 that is at <ControllerStatus>, which the diskettes use too, and later on the stack, at
-;; <CommandBlock>.
+;; them but the first. In the version of 1984 that is at <ControllerStatus>, which the diskettes use too, and
+;; later on the stack, at <CommandBlock>.
 
 ;; Sets up the fixed disks' interrupts, finds out from the settings what the disks are, and tries them, for the startup.
 ;; Also: DISK_SETUP (PCAT86)
@@ -185,9 +185,9 @@
     ;; Also: POD_DONE (PCAT86)
     Done:
 .if VERSION = 1
-    cli                                 ; the timer's interrupt off again
+    cli
     in al, InterruptMask
-    and al, $FE
+    and al, $FE                         ; the timer's interrupt on
     out InterruptMask, al
     sti
 .endif
@@ -205,8 +205,8 @@
     jmps Done
 .endproc
 
-;; Moves a fixed disk's heads to cylinder 0, and reads from its last track, which the user's data isn't on. Keeps trying
-;; until it is time to stop.
+;; Moves a fixed disk's heads to cylinder 0, and verifies a sector of the last track that programs can use. Keeps
+;; trying until it is time to stop.
 ;; In: DL = the disk, $80 or $81, BX = the ticks at the start, CX = the ticks to stop at
 ;; Keeps: BX, CX
 ;; Also: HD_RESET_1 (PCAT86)
@@ -504,8 +504,8 @@ DiskFunctions:
     push es
     call FindDiskTable
     es
-    mov ax, [bx+5]                      ; where the writing changes for the inner cylinders, over 4
-    shr ax, 2
+    mov ax, [bx+5]                      ; where the writing changes for the inner cylinders
+    shr ax, 2                           ; the controller wants it over 4
 .if VERSION >= 2
     mov [bp+CommandBlock], al
 .else
@@ -945,7 +945,7 @@ DiskFunctions:
 .endif
     call SendDiskCommand
     jnz Done
-    call WaitForDisk                    ; a slow disk may take longer than one wait
+    call WaitForDisk
 .if VERSION >= 2
     jz Arrived
     call WaitForDisk                    ; a slow disk may take longer than one wait
@@ -1012,7 +1012,7 @@ DiskFunctions:
 
 ;; Does a command that reads.
 ;; In: ES:BX = the memory
-;; Out: zero = clear after an error
+;; Out: zero = clear after an error, but for a time out of <WaitForData>, after which only <DiskStatus> tells
 ;; Also: COMMANDI (PCAT86)
 .proc ReadToMemory
     call CheckMemorySize
@@ -1067,7 +1067,7 @@ DiskFunctions:
 
 ;; Does a command that writes.
 ;; In: ES:BX = the memory
-;; Out: zero = clear after an error
+;; Out: zero = clear after an error, but for a time out of <WaitForData>, after which only <DiskStatus> tells
 ;; Also: COMMANDO (PCAT86)
 .proc WriteFromMemory
     call CheckMemorySize
@@ -1183,7 +1183,7 @@ DiskFunctions:
     mov al, [ControllerStatus+6]
 .endif
     and al, $F0
-    cmp al, $20                         ; only reads and writes know about retries
+    cmp al, $20                         ; only reads, writes and verifies know about retries
     jb NextPort
     cmp al, $40
     ja NextPort
@@ -1355,7 +1355,7 @@ DiskFunctions:
 .endproc
 
 ;; Turns the controller's status into <DiskStatus>.
-;; Out: AL = the status, AH = <DiskStatus>, zero = clear after an error
+;; Out: AL = the status, AH = <DiskStatus>, zero = set when that is 0 or <ERROR_CORRECTED>
 ;; Also: CHECK_ST (PCAT86)
 .proc CheckDiskState
     mov dx, DiskCommand

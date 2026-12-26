@@ -9,7 +9,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the IBM PC's and the PC AT's ROMs, byte-identical to them: each machine's BIOS, in its
-///  three versions, and the display adapters' characters.
+///  three versions, and the display adapters' characters. What a machine runs without Cassette BASIC differs in BASIC's
+///  place and in the byte that makes the sum right.
 /// </summary>
 internal static class PcSdkModules
 {

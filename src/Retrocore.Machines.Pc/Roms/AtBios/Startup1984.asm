@@ -747,7 +747,7 @@ AfterShutdown:
     mov al, $0F
     out Checkpoint, al
     mov al, BOARD_PARITY_ERROR
-    out DmaPage0, al                    ; tells <TestMemoryBlock> that there is no stack
+    out DmaPage0, al                    ; the board's parity errors count
     mov sp, LowMemoryReturn-ROM_BASE
     jmp TestMemoryBlock
     Tested:
@@ -887,6 +887,7 @@ AfterShutdown:
     mov sp, ShowDigit2Return-ROM_BASE
     jmps ShowErrorDigit
     nop
+    ;; Also: Z1 (PCAT86)
     ShowDigit2:
     in al, DmaPage2
     and al, $0F
@@ -901,6 +902,7 @@ AfterShutdown:
     mov sp, ShowDigit4Return-ROM_BASE
     jmps ShowErrorDigit
     nop
+    ;; Also: Z3 (PCAT86)
     ShowDigit4:
     in al, DmaPage3
     and al, $0F
@@ -1283,7 +1285,7 @@ ShowErrorReturn:
     cmp word [RestartFlag], $1234
     jnz Clear
     xchg ah, al
-    and al, CMOS_WRONG_MEMORY           ; a warm start doesn't size the memory anew
+    and al, CMOS_WRONG_MEMORY           ; a warm start doesn't compare the memory's size anew
     jmps Write
     nop
     ;; Also: CMOS1_A (PCAT86)
@@ -1854,15 +1856,15 @@ ShowErrorReturn:
     push ax
     mov bx, $B000
     mov dx, MonochromeMode
-    mov cx, 2048                        ; words of the monochrome adapter, half of what it has
+    mov cx, 2048                        ; the words of the monochrome adapter
     mov al, 1
     cmp ah, $30
-    je TestEachBlock
+    je TestBlock
     mov bh, $B8
     mov dx, ColorMode
     mov ch, $20                         ; and $2000 of the color one
     dec al
-    TestEachBlock:
+    TestBlock:
     out dx, al
     mov es, bx
     mov ds, bx

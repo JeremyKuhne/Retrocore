@@ -54,4 +54,8 @@ These are in the code as it is, and the comments at their places say so.
 - The version of 1984 has the second half of the Enhanced Graphics Adapter's memory at `$C0000` in its tests' descriptors,
   where the adapter's own ROM is.
 - A test of the factory's jumpers compares the whole byte with 1, which no jumper makes, so what it asks for never comes.
+- The versions of 1985 ask the settings whether the clock has a good time, but that of June 10 loses the answer before it
+  looks at it.
+- The version of June 10, 1985 has a gap between sectors for 300,000 bits a second that it never uses: it looks for the
+  rate in bits 0 and 1, and it is in bits 6 and 7.
 - The test of a block of memory leaves its loop when a pattern is 0, and none is.

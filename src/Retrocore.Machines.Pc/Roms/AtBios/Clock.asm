@@ -7,6 +7,7 @@
 ;;     set the alarm, 7 to turn it off; CX and DX as each function has them
 ;; Out: carry = set when the clock doesn't work, when the alarm is set already, or, in the versions of 1985, when there
 ;;     is no such function; CX and DX as each function has them, in the versions of 1985 AH = 0
+;;     unless there is no such function
 ;; Keeps: DS
 ;; Also: TIME_OF_DAY_1 (PCAT86)
 .proc ClockServices
@@ -158,8 +159,8 @@ ClockFunctions:
     call WriteCmos
     mov ax, BOTH*ClockStatusB
     call ReadCmos
-    and al, %01100010
-    or al, %00000010                    ; 24 hours, and let the clock go on
+    and al, %01100010                   ; lets the clock go on
+    or al, %00000010                    ; 24 hours
     and dl, %00000001
     or al, dl
     xchg ah, al
@@ -369,9 +370,9 @@ ClockFunctions:
     call NextClockByte
     pop dx
     in al, CmosData
-    and al, $23
+    and al, $23                         ; lets the clock go on
     or al, dl
-    or al, 2                            ; 24 hours, and let the clock go on
+    or al, 2                            ; 24 hours
     push ax
     mov dl, $0A
     call NextClockByte
@@ -824,7 +825,7 @@ ClockFunctions:
     cmp cl, dl
     jnz NextCharacter
     xor dl, dl
-    mov ah, dl                          ; the page, 0
+    mov ah, dl
     push dx
     call PrintNewLine
     pop dx

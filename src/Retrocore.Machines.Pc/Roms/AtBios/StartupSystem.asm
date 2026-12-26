@@ -347,7 +347,7 @@
     ; Falls into <TestNextBlock>.
 .endproc
 
-;; The first pass: tests each block of 64K, and leaves the number of its kilobytes in its first word.
+;; The first pass: tests each block of 64K, and leaves the kilobytes below it in its first word.
 ;; Also: E21 (PCAT86)
 .proc TestNextBlock
     push 8
@@ -361,9 +361,9 @@
     CheckEnd:
     cmp byte [DS_SELECTOR+DescriptorBaseHigh], $0A
     ja TestIt                           ; after $0A0000
-    pop cx                              ; AL = the blocks below $A0000
+    pop cx
     pop bx
-    pop ax
+    pop ax                              ; the blocks below $A0000
     push ax
     push bx
     push cx
@@ -501,7 +501,7 @@
     xchg ah, al
     out SpareOffsetHigh, al
     sub si, si
-    stosw                               ; clears the address's segment's first word, for its parity
+    stosw                               ; writes to memory again, for its parity
     in al, BoardControl
     out SpareStatus, al
     or al, PARITY_CHECKS_OFF
@@ -991,7 +991,7 @@
     loop WaitWhileBusy
     dec bl
     jnz WaitWhileBusy
-    and al, $0C                         ; neither data nor an error of the disk is waiting
+    and al, $0C                         ; no data is waiting or was corrected
     jz Found
     jmps DiskAdapterError
     ;; Also: J_OK2 (PCAT86)
@@ -1031,7 +1031,7 @@
 .endproc
 
 ;; Compares the second diskette drive with the settings, and sets up the fixed disks if the settings have any.
-;; In: AH = $FF when there is a second diskette drive, or 0
+;; In: AH = $FF when there is a second diskette drive, or 0, after the disk adapter's test alone
 ;; Also: F15C (PCAT86)
 .proc StartDisks
     mov al, CmosDiagnostics+NMI_OFF
@@ -1289,7 +1289,7 @@
     sub ah, ah
     mov al, [DisplayMode]
     int $10
-    mov cx, 500                         ; words: the tables of descriptors that were at <TestIdt>
+    mov cx, 500                         ; words: the first half of the table that was at <TestIdt>
     mov di, TestIdt
     sub ax, ax
     mov es, ax
@@ -1317,7 +1317,7 @@
     out SecondInterruptMask, al
     mov al, $41
     out Checkpoint, al
-    mov al, ClockStatusD+NMI_OFF        ; let through the interrupt that can't be masked
+    mov al, ClockStatusD+NMI_OFF        ; the interrupt that can't be masked stays off
     out CmosAddress, al
     mov byte [RestartFlag], 0
 
@@ -1390,7 +1390,7 @@
 .endproc
 
 ;; Shows how many kilobytes have been tested, at the screen's top.
-;; In: AX = the kilobytes, DS = the BIOS's variables
+;; In: AX = the kilobytes
 ;; Keeps: AX
 ;; Also: PRT_OK (PCAT86)
 .proc ShowTested

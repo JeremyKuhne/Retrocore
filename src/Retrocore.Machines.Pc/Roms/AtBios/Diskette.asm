@@ -143,7 +143,7 @@ Medium1440K:
     mov byte [DisketteStatus], 0
     cs
     call word [bx]
-    pop si                              ; drops BX's place
+    pop si
     pop ds
     pop cx
     pop bx
@@ -208,7 +208,7 @@ DisketteFunctions:
     mov al, [MotorsOn]
     and al, %00111111                   ; the motors, without <WRITING>
     rol al, 4                           ; as <DisketteControl> wants them: the drive low, the motors high
-    or al, %00001000                    ; the reset on
+    or al, %00001000                    ; interrupts and DMA on, and the reset, as bit 2 is 0
     out dx, al
     mov byte [DrivesAtHome], 0
     jmps *+2
@@ -368,7 +368,7 @@ DisketteFunctions:
 
 ;; Function 8.
 ;; Out: AX = 0, BL = the drive's type, CH = the last track, CL = the sectors of a track, DH = the last head, DL = the
-;;     number of drives, ES:DI = the parameters for <DisketteTableVector>; all 0 when the drive isn't there
+;;     number of drives, ES:DI = the parameters for <DisketteTableVector>; all but DL 0 when the drive isn't there
 ;;
 ;; A fixed disk's number is an error.
 ;; Also: DISK_PARMS (PCAT86)
@@ -684,16 +684,16 @@ DriveSizes:
 
 ;; Function $18: finds the medium for a drive by its size, for the format that follows.
 ;; In: CH = the last track, CL = the sectors of a track
-;; Out: ES:DI = the parameters for <DisketteTableVector>
+;; Out: ES:DI = the parameters for <DisketteTableVector>, as they were when no medium fits
 ;; Also: SET_MEDIA (PCAT86)
 .proc SetFormatMedium
     call UnpackState
     call ReadDriveType
-    jc TryAll
+    jc Assume360K
     or al, al
     jz Done
     call FindMedium
-    jc TryAll
+    jc Assume360K
     push di
     xor bx, bx                          ; three bytes for each
     mov cx, 6
@@ -724,7 +724,7 @@ DriveSizes:
     pop di
     jmps Done
     ;; Also: SM_ASSUME (PCAT86)
-    TryAll:
+    Assume360K:
     mov cx, 6
     xor bx, bx
     push di
@@ -867,7 +867,7 @@ DriveSizes:
     shl cl, 2
     mov ah, DRIVE_HIGH_CAPACITY
     ror ah, cl
-    test [DriveKinds], ah               ; it is known already
+    test [DriveKinds], ah               ; known already to have more than one rate
     jnz HaveKind
     mov ah, DRIVE_KNOWN+DRIVE_HIGH_CAPACITY+DRIVE_80_TRACKS
     ror ah, cl
@@ -1094,14 +1094,14 @@ DriveSizes:
     Keep:
     and byte [di+DriveStates], $1F
     or [di+DriveStates], ah
-    and byte [LastDataRate], <(~FIRST_RATE_BITS)
-    ror al, 4                           ; to bits 2 and 3, <FIRST_RATE_BITS>
+    and byte [LastDataRate], <(~LAST_RATE_BITS)
+    ror al, 4                           ; to bits 2 and 3, <LAST_RATE_BITS>
     or [LastDataRate], al
     Done:
     ret
 .endproc
 
-;; Chooses the data rate for a format by the drive's type, unless <SetFormatKind> or <SetFormatMedium> did.
+;; Chooses the data rate for a format by the drive's type, unless the diskette is known already.
 ;; In: DI = the drive
 ;; Also: FMT_INIT (PCAT86)
 .proc ChooseFormatRate
@@ -1388,7 +1388,8 @@ DriveSizes:
 .else
     mov al, [di+DriveStates]
 
-    ; The gap for 500,000, 300,000 and 250,000 bits a second.
+    ; The gap for 500,000 bits a second, and for the others. The one that was meant for 300,000 is never taken, as the
+    ; rate is in bits 6 and 7, so that it isn't 1.
     mov ah, $1B
     and al, RATE_BITS
     jz SendGap
@@ -1698,8 +1699,8 @@ DriveSizes:
 ;; stays on; 3, the sectors' size; 4, their number in a track; 5, the gap; 6, the data's length; 7, the gap for a
 ;; format; 8, the byte that fills it; 9, the time for the head to settle; 10, the time for the motor to start.
 ;; In: DL = the byte's number
-;; Out: AH = the byte, AL = 0
-;; Keeps: BX, CX, DX
+;; Out: AH = the byte, AL = 0, DH = 0
+;; Keeps: BX, CX, DL
 ;; Also: GET_PARM (PCAT86)
 .proc ReadTableByte
     push ds
@@ -1814,7 +1815,8 @@ DriveSizes:
     ret
 .endproc
 
-;; Waits for the head to settle after a move. Writing needs at least the time that its data rate asks for.
+;; Waits for the head to settle after a move. For writing, a time of 0 in the table counts as 15 milliseconds, or 20
+;; at 250,000 bits a second.
 ;; In: DI = the drive
 ;; Also: HD_WAIT (PCAT86)
 .proc WaitForHead
@@ -1861,8 +1863,8 @@ DriveSizes:
 ;; Sends a byte to the diskette controller. After a time out it doesn't return to its caller, but to the address that
 ;; the caller has on the stack.
 ;; In: AH = the byte
-;; Out: carry = set after a time out, and <DisketteStatus> = <ERROR_TIME_OUT>
-;; Keeps: AH
+;; Out: carry = set after a time out, and <DisketteStatus> = <ERROR_TIME_OUT>, AH = changed
+;;     then, and else kept
 ;; Also: NEC_OUTPUT (PCAT86)
 .proc SendToDiskette
 .if VERSION = 3
@@ -2013,7 +2015,7 @@ DriveSizes:
     jmps PopAndEnd
 .endproc
 
-;; Waits up to two seconds for the diskette's interrupt.
+;; Waits up to about a second for the diskette's interrupt.
 ;; Out: carry = set after a time out
 ;; Also: WAIT_INT (PCAT86)
 .proc WaitForDiskette
@@ -2102,7 +2104,7 @@ DriveSizes:
 .endproc
 
 ;; Finds out whether a drive has 40 tracks or 80. Moves the head from track 0 to <STOP_TRACK>, which one with 40 doesn't
-;; reach, and back a track at a time. It is at home too early if it had fewer.
+;; reach, and back to <SLOW_TRACK>, and then a track at a time. It is at home too early if it had fewer.
 ;; In: DI = the drive
 ;; Also: DRIVE_DET (PCAT86)
 .proc DetectDrive

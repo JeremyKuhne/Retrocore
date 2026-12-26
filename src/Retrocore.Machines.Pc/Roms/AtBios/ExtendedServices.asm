@@ -101,7 +101,7 @@
 .endproc
 .endif
 
-;; Function $83: has the clock's interrupt set bit 7 of a byte when a time is over, and returns at once.
+;; Function $83: has the clock's interrupt set a byte to $80 when a time is over, and returns at once.
 ;; In: CX:DX = the microseconds, 32 bits, which count by 976, ES:BX = the byte, in the versions of 1985 AL = 0, or 1 to
 ;;     stop a wait that was asked for
 ;; Out: carry = set when another wait goes on
@@ -569,14 +569,14 @@
     and al, PARITY_ERRORS
     jz LeaveProtectedMode
 .if VERSION = 1
-    ; Write the last words again, so that their parity is good.
+    ; Write the word after the block again, in the target, so that its parity is good.
     es
     mov ax, [si]
     es
     mov [si], ax
 .endif
 
-    ; Write the last word again, so that its parity is good.
+    ; Write the word after the block again, in the source, so that its parity is good.
     mov ax, [di]
     mov [di], ax
     mov al, 1                           ; for the status
@@ -711,7 +711,7 @@ MoveInterrupts:
 ;; Has the keyboard's controller let address line 20 through, or hold it at 0.
 ;; In: AH = <A20_ON> or <A20_OFF>
 ;; Out: AL = 0 when it did, interrupt = clear
-;; Keeps: AH, BX, DX, CX (in the versions of 1985)
+;; Keeps: AH, BX, CX, DX
 ;; Also: GATE_A20 (PCAT86)
 .proc SetA20
 .if VERSION >= 2
@@ -788,12 +788,12 @@ MoveInterrupts:
 
 ;; Function $89: goes into protected mode, and returns there. It is for the program to handle all interrupts then, as
 ;; the BIOS can't.
-;; In: ES:SI = a table of eight descriptors, as in <ENTER_GDT>, of which the first and <ENTER_BIOS> are left for the
-;;     BIOS, BH = the number of the first of eight interrupts for IRQ 0, BL = the same for IRQ 8
+;; In: ES:SI = a table of eight descriptors, as in <ENTER_GDT>, of which the first isn't used, and <ENTER_BIOS> is left
+;;     for the BIOS, BH = the number of the first of eight interrupts for IRQ 0, BL = the same for IRQ 8
 ;; Out: AH = 0, or $FF when address line 20 doesn't work, CS, DS, ES and SS = selectors of the table; all of the
 ;;     interrupts' lines are off
 ;;
-;; AX, BX and BP change.
+;; AX and BX change.
 ;; Also: X_VIRTUAL (PCAT86), SET_VMODE (PCAT86)
 .proc EnterProtectedMode
     cli

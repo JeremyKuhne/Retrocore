@@ -211,7 +211,7 @@ LastRow = $0084
 DiskPortOffset = $0077
 
 ;; The diskette's data rate that was last written to <DisketteRate>, in bits 6 and 7. In the 1985 versions, bit 0 is
-;; <COMBINED_ADAPTER>, and bits 2 and 3 are <FIRST_RATE_BITS>.
+;; <COMBINED_ADAPTER>, and bits 2 and 3 are <LAST_RATE_BITS>.
 ;; Also: LASTRATE (PCAT86)
 LastDataRate = $008B
 
@@ -254,7 +254,7 @@ KeyboardLights = $0097
 
 ; Waiting by the clock.
 
-;; Where the byte is whose bit 7 a program wants set when its time is over: its offset.
+;; Where the byte is that a program wants set to $80 when its time is over: its offset.
 ;; Also: USER_FLAG (PCAT86)
 WaitFlagOffset = $0098
 
@@ -314,9 +314,9 @@ MONOCHROME_SWITCH = $40
 ;; Also: MFG_LOOP (PCAT86), MFG_JMP (PCAT84), LOOP_POST (PCAT84)
 NO_FACTORY_JUMPER = $20
 
-;; In <BoardJumpers>: the board has 256K of memory, and not 512K.
+;; In <BoardJumpers>: the board has 512K of memory, and not 256K.
 ;; Also: BASE_MEM (PCAT86), BASE_RAM (PCAT84)
-BOARD_MEMORY_256K = $10
+BOARD_MEMORY_512K = $10
 
 ;; In <BoardJumpers>: a bit for the board's memory that the board leaves without use.
 ;; Also: BASE_MEM8 (PCAT86)
@@ -507,9 +507,9 @@ RATE_300K = $40
 ;; Also: RATE_250 (PCAT86)
 RATE_250K = $80
 
-;; The rate that the operation began with, two bits down from bit 7 to bit 3, for giving up when it comes round again.
+;; The last rate to try, four bits down from bits 6 and 7. When that has failed too, the operation gives up.
 ;; Also: STRT_MSK (PCAT86)
-FIRST_RATE_BITS = $0C
+LAST_RATE_BITS = $0C
 
 ; The same byte as programs read it: bits 0 to 2 say the diskette and the drive.
 

@@ -3,7 +3,8 @@
 ;; The descriptors of the segments for the protected mode's tests of an IBM PC AT. The BIOS of 1984 has them before
 ;; <CopyDescriptors>, and those of 1985 after <IgnoreInterrupt>.
 
-;; One descriptor: the last offset, the address in two parts, the access, and a word that the 80286 wants to be 0.
+;; One descriptor: the last offset, for which IBM often gives the size, one more; the address in two parts, the access,
+;; and a word that the 80286 wants to be 0.
 .macro Descriptor limit, address, high, access
     .word limit, address
     .byte high, access

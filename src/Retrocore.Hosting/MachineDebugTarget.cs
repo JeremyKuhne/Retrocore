@@ -151,6 +151,9 @@ internal abstract class MachineDebugTarget<TStepper> : DebugTargetBase where TSt
         return true;
     }
 
+    /// <inheritdoc/>
+    internal override (int Rate, int Channels)? AudioFormat => _sound?.Format;
+
     /// <inheritdoc cref="IAudioOutput.Take()"/>
     public override JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
 

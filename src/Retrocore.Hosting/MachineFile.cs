@@ -261,7 +261,13 @@ internal sealed partial class MachineFile
     ///  was last read or written and this version does not know.
     /// </summary>
     /// <returns>The text.</returns>
-    internal string ToText()
+    internal string ToText() => ToJson().ToJsonString(s_indented);
+
+    /// <summary>
+    ///  Gets the same machine data as <see cref="ToText"/>, without serializing and parsing it for library entries.
+    /// </summary>
+    /// <returns>The machine's data as a new object.</returns>
+    internal JsonObject ToJson()
     {
         JsonObject root = new()
         {
@@ -284,7 +290,7 @@ internal sealed partial class MachineFile
             if (!s_keys.Contains(key)) { root[key] = value?.DeepClone(); }
         }
 
-        return root.ToJsonString(s_indented);
+        return root;
     }
 
     // The run as it is written, keeping what a later version wrote in the run the file last had while it runs the same

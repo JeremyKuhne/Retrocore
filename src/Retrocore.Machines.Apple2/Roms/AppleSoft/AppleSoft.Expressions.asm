@@ -53,14 +53,14 @@
 .scope Functions continued
 
 ;; `SCRN(`: evaluates the coordinates and returns the low-resolution color there as a number: the Monitor's, or on the
-;; Apple IIgs that of `ReadLowResColor`, for either width.
+;; IIc and the Apple IIgs that of `ReadLowResColor`, for either width.
 ;; Also: QSTAT1 (UNKN)
 .proc Scrn
     jsr GetNextCharacter
     jsr ReadLowResCoordinates
     txa
     ldy LowResFirst
-    .if APPLE2GS
+    .if DOUBLE_LOW_RES
     jsr ReadLowResColor
     .else
     jsr LowRes::ReadColor

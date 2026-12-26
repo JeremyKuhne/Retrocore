@@ -368,7 +368,7 @@ public class Apple2cTests
         RunUntil(machine, "\n42", seconds: 5);
 
         machine.Bus.ConnectSerial(1, imageWriter: true);
-        ImageWriter printer = Ports(machine).SerialPorts[0].ImageWriter
+        ImageWriter printer = Ports(machine).SerialPorts[0].Printer as ImageWriter
             ?? throw new AssertFailedException("The ImageWriter is not there.");
 
         printer.IsReady.Should().BeTrue();

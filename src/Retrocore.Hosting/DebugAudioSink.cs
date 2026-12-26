@@ -33,6 +33,9 @@ internal sealed class DebugAudioSink(int channels, int sampleRate) : IAudioSink
     /// </summary>
     public int SampleRate { get; } = sampleRate;
 
+    /// <inheritdoc cref="IAudioOutput.Format"/>
+    internal (int Rate, int Channels) Format => (SampleRate, Channels);
+
     /// <inheritdoc/>
     public void WriteSamples(ReadOnlySpan<float> interleavedStereo)
     {

@@ -24,6 +24,7 @@ and Cassette BASIC, 64 KB) and `cga.chr` (the characters). The launch looks in `
 | `fastDisk`, `fastCassette` | Run as fast as they can while the drive or the tape works; `false` runs them at their own speed |
 | `printer` | One of the [printers](Printers.md) on the Parallel Printer Attachment |
 | `sound` | `speaker` (the default) or `off` |
+| `screen` | `color` (the default), `composite` or `tv` ([composite color](#the-machine)), or `white`, `green` or `amber` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads. Left out, it runs until it would start a disk, a cartridge or BASIC, and 4 seconds at most, or not at all with no program |
 
@@ -43,8 +44,9 @@ the video gate array to the PC's names, without the CGA's mode and color ports. 
 ## Cartridges
 
 The two slots are the devices `cartridge`, the left one, and `cartridge2`. A cartridge that goes in or comes out resets
-the machine, as the real slots do. The BIOS starts one that has a program for it, before it looks for a disk.
-Cartridge BASIC adds to Cassette BASIC, and starts with its `BASIC` command from DOS too.
+the machine, as the real slots do. The BIOS starts one that has a program for it, during its tests or, when the
+cartridge takes Cassette BASIC's place, once it has found no disk to start. Cartridge BASIC adds to Cassette BASIC, and
+starts with its `BASIC` command from DOS too.
 
 A `.rom` or `.bin` file is the contents of the cartridge's ROMs, one after the other, of 2 to 64 KB. The file doesn't say
 where they go in memory, so the header that the BIOS looks for decides. A single ROM is at `E0000h` and `E8000h` both,
@@ -141,7 +143,16 @@ up one of 16 palette registers.
 | A | 640×200, 4 colors |
 
 A program written for the CGA that sets its registers at `3D8h` and `3D9h` shows wrongly, as the PCjr hasn't got them.
-The picture is the RGB display's; the composite and television outputs aren't built.
+
+**Composite color.** The screen `color` is an RGB display, `composite` a composite monitor and `tv` a television, as on the
+[CGA](IbmPc.md#composite-color): the monitor shows as colors only the patterns of dots that go on, and the television all
+fine detail. The output's resistors are close to the new CGA's, so each color has a brightness of its own. The gate array
+makes its signal inside, and IBM's manual doesn't say how: the hues' phases are taken to be the CGA's without the delays
+of its gates, so patterns of dots may have other hues than on the real machine.
+
+The BIOS's modes 0, 2, 5 and 6 turn the color off. The BIOS's logo and memory test are in color, but it sets mode 0 before
+it looks for a disk. From then on the composite monitor and the television are gray, with no colors from dots either, until
+a program or BASIC's `SCREEN 0,1` turns the color on.
 
 **Sound.** Port `61h` bits 5-6 choose what the audio output gets: 0 the timer's wave, 1 the cassette, 2 the I/O channel, 3
 the sound chip. The beeper inside only ever has the timer's wave.

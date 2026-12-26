@@ -9,6 +9,7 @@
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
     <PackageReference Include="SDL3-CS" Version="3.4.20" />
     <InternalsVisibleTo Include="Retrocore.Tests" />
+    <InternalsVisibleTo Include="retrocore-desktop" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
   </ItemGroup>
 

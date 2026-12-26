@@ -132,7 +132,8 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
     /// <summary>
     ///  Notes a byte code that the emulator task is about to start, after a cycle.
     /// </summary>
-    internal void Follow()
+    /// <param name="trackCalls">Whether to follow calls in addition to keeping the current byte code.</param>
+    internal void Follow(bool trackCalls = true)
     {
         // A program can boot the Alto too.
         if (_machine.Boots != _boots) { Forget(); }
@@ -170,7 +171,7 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
             return;
         }
 
-        if (_following) { _calls.Complete(_started, frame, _code); }
+        if (trackCalls && _following) { _calls.Complete(_started, frame, _code); }
         _started = frame;
         _code = start == _starts.Odd
             ? (byte)engine.R[OddByteRegister]
@@ -178,6 +179,20 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
 
         _following = true;
         Boundaries++;
+    }
+
+    /// <summary>
+    ///  Leaves the current code's start when the emulator runs in ROM0.
+    /// </summary>
+    internal void LeaveBoundary() => _atStart = false;
+
+    /// <summary>
+    ///  Discards untracked call history, retaining the frame for a pause unless the Alto booted.
+    /// </summary>
+    internal void EndUntrackedRun()
+    {
+        if (_machine.Boots != _boots) { Forget(); }
+        else { _calls.Reset(); }
     }
 
     /// <summary>

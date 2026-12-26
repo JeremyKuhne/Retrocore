@@ -11,6 +11,9 @@ namespace Retrocore.Tests;
 /// </summary>
 internal sealed class M6801TestPins : IM6801Pins
 {
+    /// <inheritdoc/>
+    public bool HasCaptureInput { get; init; } = true;
+
     /// <summary>
     ///  Gets the pin levels by port number.
     /// </summary>

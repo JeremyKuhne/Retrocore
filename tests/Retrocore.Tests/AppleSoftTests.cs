@@ -75,6 +75,26 @@ public sealed class AppleSoftTests
     }
 
     /// <summary>
+    ///  The native listing's Apple IIc builds are the ROMs', pinned by digest so no ROM is needed: the first ROM's, the
+    ///  later IIc ROMs' and the IIc Plus's.
+    /// </summary>
+    /// <param name="version">The ROM's version byte, at $FBBF.</param>
+    /// <param name="expectedHash">The SHA-256 of the ROM at $D000-$F7FF.</param>
+    [TestMethod]
+    [DataRow((byte)0xFF, "772AFB62B6A0398128AB0AC93668154B70B7470F96BDA310CEED9FA59883CB85")]
+    [DataRow((byte)0x00, "6D4635182D5E6E4269A0B93A11983F859B8CBD7EB26D96FDB71C18B8FC6707EA")]
+    [DataRow((byte)0x03, "6D4635182D5E6E4269A0B93A11983F859B8CBD7EB26D96FDB71C18B8FC6707EA")]
+    [DataRow((byte)0x04, "6D4635182D5E6E4269A0B93A11983F859B8CBD7EB26D96FDB71C18B8FC6707EA")]
+    [DataRow((byte)0x05, "21313058E2B54474376EB418B1CF08FA4D0F65F49D0C111D870597AF332E8141")]
+    public void AppleSoftSourceMatchesTheAppleIIcsRoms(byte version, string expectedHash)
+    {
+        AssemblyResult result = SdkModules.AssembleApple2cAppleSoft(NativePath, version);
+
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(SHA256.HashData(SdkModules.AppleSoftImage(result).Span)).Should().Be(expectedHash);
+    }
+
+    /// <summary>
     ///  The relocated Microsoft source keeps its pinned, LF-normalized SHA-256.
     /// </summary>
     [TestMethod]

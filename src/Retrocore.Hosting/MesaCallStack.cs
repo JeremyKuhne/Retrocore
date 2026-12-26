@@ -105,8 +105,18 @@ internal sealed class MesaCallStack : IDebugCallStack
     /// <inheritdoc/>
     public void Reset()
     {
-        if (_calls.Values.Any(call => call.Identity == _watched)) { _ending = FrameEnding.Lost; }
-        _calls.Clear();
+        if (_calls.Count != 0)
+        {
+            foreach (MesaCall call in _calls.Values)
+            {
+                if (call.Identity != _watched) { continue; }
+                _ending = FrameEnding.Lost;
+                break;
+            }
+
+            _calls.Clear();
+        }
+
         _called.Clear();
     }
 

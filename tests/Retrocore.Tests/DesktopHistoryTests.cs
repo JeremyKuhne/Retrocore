@@ -20,6 +20,53 @@ namespace Retrocore.Tests;
 public sealed class DesktopHistoryTests
 {
     /// <summary>
+    ///  Window samples competing with a machine at Max do not change where an exact-cycle hold stops.
+    /// </summary>
+    [TestMethod]
+    public void MaxSpeedHoldIsExactWhileTheWindowSamples()
+    {
+        const ulong Limit = 4_000_003;
+        using MachineHost host = new(new() { ["machine"] = "apple2", ["roms"] = "sdk", ["controllers"] = false })
+        {
+            Speed = 0,
+            SoundOn = false,
+        };
+
+        using ManualResetEventSlim sampled = new();
+        using CancellationTokenSource stop = new();
+        bool sampledWhileRunning = false;
+        Thread window = new(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                ulong cycles = host.Sample().Cycles;
+                sampledWhileRunning |= cycles is > 0 and < Limit;
+                sampled.Set();
+                Thread.Sleep(1);
+            }
+        });
+
+        host.HoldAt(0);
+        host.Start();
+        window.Start();
+        try
+        {
+            sampled.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+            host.HoldAt(Limit);
+            SpinWait.SpinUntil(() => host.CycleCount >= Limit, TimeSpan.FromSeconds(10)).Should().BeTrue();
+            host.WaitHeld();
+            host.Sample().Cycles.Should().Be(Limit);
+        }
+        finally
+        {
+            stop.Cancel();
+            window.Join();
+        }
+
+        sampledWhileRunning.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  Dismissing the final warning does not change its retained failure state; only its explicit action allows close.
     /// </summary>
     [TestMethod]

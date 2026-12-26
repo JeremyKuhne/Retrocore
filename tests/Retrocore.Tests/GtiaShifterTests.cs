@@ -32,6 +32,16 @@ public sealed class GtiaShifterTests
     }
 
     /// <summary>
+    ///  Drawing in runs gives the same mid-line and completed frame observations as drawing every cycle.
+    /// </summary>
+    [TestMethod]
+    public void MidLineRasterMatchesEagerRendering()
+    {
+        Run(AtariGraphicsChip.Gtia, 15, observeMidLine: true)
+            .Should().Be(Run(AtariGraphicsChip.Gtia, 15, observeMidLine: true, eager: true));
+    }
+
+    /// <summary>
     ///  With transparent players and missiles, GTIA draws the background and playfield, including the two
     ///  independently lit half-clocks in high resolution.
     /// </summary>
@@ -49,12 +59,12 @@ public sealed class GtiaShifterTests
         gtia.Write(0x1A, 0x12, 0);
         gtia.Write(0x1B, 0x3F, 0);
         for (byte code = 0; code <= 4; code++) { gtia.Playfield[Clock + code] = code; }
-        for (int cycle = Clock / 2; cycle < Clock / 2 + 3; cycle++) { gtia.RenderCycle(Row, cycle); }
+        gtia.AdvanceBeam((Clock / 2) + 2);
 
         gtia.Hires = true;
         gtia.Playfield[Clock + 6] = Gtia.HiresFlag | 2;
         gtia.Playfield[Clock + 7] = Gtia.HiresFlag | 1;
-        gtia.RenderCycle(Row, Clock / 2 + 3);
+        gtia.AdvanceBeam((Clock / 2) + 3);
 
         byte[] expected = [0x12, 0x12, 0x24, 0x24, 0x38, 0x38, 0x46, 0x46, 0x5C, 0x5C, 0x12, 0x12, 0x48, 0x46, 0x46, 0x48];
         for (int pixel = 0; pixel < expected.Length; pixel++)
@@ -110,7 +120,7 @@ public sealed class GtiaShifterTests
                     if (at == cycle) { gtia.Write(register, value, cycle); }
                 }
 
-                gtia.RenderCycle(line, cycle);
+                gtia.AdvanceBeam(cycle);
             }
 
             gtia.EndLine(line);
@@ -120,7 +130,7 @@ public sealed class GtiaShifterTests
             gtia.Frame[((((line - AtariTiming.FirstDisplayLine) * Gtia.FrameWidth) + ((clock - AtariTiming.FirstVisibleClock) * 2)) * 4)..]);
     }
 
-    private static ulong Run(AtariGraphicsChip chip, int seed)
+    private static ulong Run(AtariGraphicsChip chip, int seed, bool observeMidLine = false, bool eager = false)
     {
         Random random = new(seed);
         Gtia gtia = new(chip, AtariVideoStandard.Ntsc);
@@ -159,13 +169,31 @@ public sealed class GtiaShifterTests
                 int next = 0;
                 for (int cycle = 0; cycle < AtariTiming.CyclesPerLine; cycle++)
                 {
+                    if (observeMidLine && cycle == 47)
+                    {
+                        gtia.Hires = !gtia.Hires;
+                        gtia.BlankingOpen = !gtia.BlankingOpen;
+                    }
+
                     while (next < writes && cycles[next] == cycle)
                     {
                         Write(gtia, random, cycle);
                         next++;
                     }
 
-                    gtia.RenderCycle(line, cycle);
+                    gtia.AdvanceBeam(cycle);
+                    if (eager) { _ = gtia.Frame; }
+                    if (!observeMidLine) { continue; }
+                    if ((cycle + line) % 23 == 0)
+                    {
+                        for (int register = 0; register < 0x10; register++) { Mix(gtia.Read(register)); }
+                    }
+
+                    if (cycle == 66 && line is >= AtariTiming.FirstDisplayLine and < AtariTiming.VerticalBlankLine)
+                    {
+                        int offset = (line - AtariTiming.FirstDisplayLine) * Gtia.FrameWidth * 4;
+                        foreach (byte value in gtia.Frame.Slice(offset, Gtia.FrameWidth * 4)) { Mix(value); }
+                    }
                 }
 
                 gtia.EndLine(line);

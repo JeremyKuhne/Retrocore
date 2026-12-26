@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 // The Adam's 6801s, each a processor of its own beside the Z80.
 internal sealed partial class AdamDebugTarget
 {
-    private M6801DebugProcessor[]? _network;
+    private readonly M6801DebugProcessor[] _network;
     private IReadOnlyList<IDebugProcessor>? _processors;
     private IReadOnlyList<DebugMemoryBank>? _banks;
 
@@ -18,7 +18,7 @@ internal sealed partial class AdamDebugTarget
     ///  Gets the 6801s the Adam has: the ADAMnet master's and the keyboard's always, then the Data Pack drive's, the
     ///  printer's and the disk drives' when they are connected.
     /// </summary>
-    internal IReadOnlyList<M6801DebugProcessor> Network => _network ??= CreateNetwork();
+    internal IReadOnlyList<M6801DebugProcessor> Network => _network;
 
     private M6801DebugProcessor[] CreateNetwork()
     {

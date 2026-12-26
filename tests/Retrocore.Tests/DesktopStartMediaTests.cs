@@ -527,6 +527,10 @@ public sealed partial class DesktopStartMediaTests
                 {
                     configuration["diskUnits"] = new JsonArray(8);
                 }
+                else if (machine.Id == "apple2-iic")
+                {
+                    // Its drives are always there.
+                }
                 else if (family == "apple2")
                 {
                     configuration["diskController"] = "diskII";
@@ -542,11 +546,12 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIgs's, the Macintosh's
-            // and the Atari ST's, as CI has no dumps and the SDK can't build most of them, and the others' to keep
-            // their launches quick.
+            // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIc's, the Apple IIgs's, the
+            // Macintosh's and the Atari ST's, as CI has no dumps and the SDK can't build most of them, and the others' to
+            // keep their launches quick.
             string? romFolder = family switch
             {
+                "apple2" when machine.Id == "apple2-iic" => Apple2cDebugTargetTests.RomFolder(),
                 "apple2gs" => Apple2gsDebugTargetTests.RomFolder(),
                 "lisa" => LisaDebugTargetTests.RomFolder(),
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
@@ -605,8 +610,8 @@ public sealed partial class DesktopStartMediaTests
             HashSet<string> disks = Taken(devices, DeviceKind.FloppyDrive, DeviceKind.BlockStorage);
             HashSet<string> tapes = Taken(devices, DeviceKind.TapeDrive);
 
-            // An Apple II's larger images go in slot 7's block drive, which such an image brings.
-            if (family == "apple2")
+            // An Apple II's larger images go in slot 7's block drive, which such an image brings; the IIc has no slots.
+            if (family == "apple2" && machine.Id != "apple2-iic")
             {
                 configuration["diskController"] = "blockController";
                 disks.UnionWith(Taken(Devices(configuration), DeviceKind.BlockStorage));

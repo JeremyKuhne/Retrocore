@@ -43,6 +43,8 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     private int _block;
     private long _cycles;
     private bool _motor;
+    private uint _piaVersion;
+    private bool _motorLine;
 
     // Playing: the cycle of the block up to which the level is known to hold; 0 when it is not known.
     private long _holdsUntil;
@@ -279,12 +281,20 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     /// </summary>
     internal void Tick()
     {
-        // CA2, an output when PACTL bits 5 and 4 are set, runs the motor while low.
-        bool motor = _mode != TapeMode.Stopped
-            && _tape is not null
-            && (_bus.Pia.ControlA & 0x30) == 0x30
-            && !_bus.Pia.CA2Output;
+        if (_mode != TapeMode.Stopped && _tape is { } tape) { TickLoaded(tape); }
+    }
 
+    private void TickLoaded(AtariTape tape)
+    {
+        uint version = _bus.Pia.OutputVersion;
+        if (version != _piaVersion)
+        {
+            _piaVersion = version;
+            // CA2, an output when PACTL bits 5 and 4 are set, runs the motor while low.
+            _motorLine = (_bus.Pia.ControlA & 0x30) == 0x30 && !_bus.Pia.CA2Output;
+        }
+
+        bool motor = _motorLine;
         if (motor != _motor)
         {
             if (_mode == TapeMode.Recording)
@@ -301,12 +311,12 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
 
             _motor = motor;
             _holdsUntil = 0;
-            _sound = motor && _mode == TapeMode.Playing ? _tape?.Sound : null;
-            if (_sound is not null && _tape is { } playing) { _blockStart = BlockStart(playing); }
+            _sound = motor && _mode == TapeMode.Playing ? tape.Sound : null;
+            if (_sound is not null) { _blockStart = BlockStart(tape); }
             if (!motor) { Level = true; }
         }
 
-        if (!motor || _mode != TapeMode.Playing || _tape is not AtariTape tape) { return; }
+        if (!motor || _mode != TapeMode.Playing) { return; }
 
         if (++_cycles < _holdsUntil) { return; }
         while (_block < tape.Blocks.Count && _cycles / _hertz >= tape.Blocks[_block].Duration)

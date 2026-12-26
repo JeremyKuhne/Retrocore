@@ -16,7 +16,7 @@ try {
     const capabilities = await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
     assert.equal(capabilities.supportsConditionalBreakpoints, true);
     // A model the family does not have is refused.
-    await assert.rejects(request("launch", { machine: "apple2", model: "iic", stopOnEntry: true }), /model must be/);
+    await assert.rejects(request("launch", { machine: "apple2", model: "iix", stopOnEntry: true }), /model must be/);
     await request("launch", {
         machine: "apple2", model: "iie-enhanced", stopOnEntry: true,
         program: join(root, "artifacts", "iie-sample", "main.bin"),

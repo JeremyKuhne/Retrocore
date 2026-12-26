@@ -1,5 +1,5 @@
 {
-  "description": "The Apple II Plus and IIe with 48K, dos33: a B file on a DOS 3.3 disk, started by its HELLO, that calls the Monitor's routines and DOS 3.3.",
+  "description": "The Apple II Plus, IIe and IIc with 48K, dos33: a B file on a DOS 3.3 disk, started by its HELLO, that calls the Monitor's routines and DOS 3.3.",
   "load": "$6000",
   "free": [
     { "start": "$0300", "end": "$03CF" },

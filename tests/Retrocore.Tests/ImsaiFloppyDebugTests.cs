@@ -4,6 +4,7 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
+using Retrocore.Machines.Imsai;
 
 namespace Retrocore.Tests;
 
@@ -105,6 +106,49 @@ public sealed class ImsaiFloppyDebugTests
         target.Reset();
         view.IsInstructionBoundary.Should().BeTrue();
         view.ProgramCounter.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The FIF does not follow calls during a free run, but still reports resets and follows calls when stepping.
+    /// </summary>
+    [TestMethod]
+    public void FreeRunStopsFollowingCallsAndSteppingResumes()
+    {
+        byte[] firmware = new byte[0x800];
+        ((ReadOnlySpan<byte>)[0x31, 0x00, 0x0A, 0xCD, 0x10, 0x00, 0xC3, 0x03, 0x00]).CopyTo(firmware);
+        firmware[0x10] = 0xC9;
+        ImsaiMachine machine = new(new() { FloppyFirmware = firmware });
+        using ImsaiDebugTarget target = new(machine);
+        ImsaiFloppyDebugProcessor view = target.FloppyProcessor ?? throw new AssertFailedException("The machine has no FIF.");
+
+        StepToCall();
+        ulong boundaries = view.Boundaries;
+        target.RunCycles(256);
+        view.Boundaries.Should().Be(boundaries);
+        view.CallStack.Innermost.Should().BeNull();
+        StepToCall();
+
+        boundaries = view.Boundaries;
+        target.RunCycles(1);
+        view.IsInstructionBoundary.Should().BeFalse("the RET has not completed yet");
+        view.StepCycle();
+        view.IsInstructionBoundary.Should().BeFalse();
+        view.Boundaries.Should().Be(boundaries, "the observer must not invent boundaries in the unfinished RET");
+        StepToCall();
+
+        ulong cycles = view.PauseTracking();
+        machine.ExternalClear();
+        view.ResumeTracking(cycles);
+        view.ProgramCounter.Should().Be(0);
+        view.CallStack.Innermost.Should().BeNull();
+        StepToCall();
+
+        void StepToCall()
+        {
+            for (int cycle = 0; cycle < 256 && view.CallStack.Innermost is null; cycle++) { view.StepCycle(); }
+            view.ProgramCounter.Should().Be(0x0010);
+            view.CallStack.Innermost.Should().NotBeNull();
+        }
     }
 
     /// <summary>

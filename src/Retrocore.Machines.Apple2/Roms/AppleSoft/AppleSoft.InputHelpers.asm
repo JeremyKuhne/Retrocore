@@ -1,9 +1,9 @@
 ; retrocore: style=strict
-; APPLESOFT: TOKENIZER, LISTER AND COMMA HELPERS OF THE ENHANCED IIE AND THE APPLE IIGS
+; APPLESOFT: TOKENIZER, LISTER AND COMMA HELPERS OF THE ENHANCED IIE, IIC AND APPLE IIGS
 ;
-; The uppercase tokenizing and 80-column additions of the enhanced IIe, which the Apple IIgs keeps. The enhanced IIe
-; has them in AppleSoft.PlatformHelpers.asm, in the space of the II Plus's cassette shape loading; the IIgs, which has
-; no cassette port, in AppleSoft.ControlFlow.asm, in the space of `SAVE` and `LOAD`.
+; The uppercase tokenizing and 80-column additions of the enhanced IIe, which the IIc and the Apple IIgs keep. The
+; enhanced IIe has them in AppleSoft.PlatformHelpers.asm, in the space of the II Plus's cassette shape loading; the
+; other two, which have no cassette port, in AppleSoft.ControlFlow.asm, in the space of `SAVE` and `LOAD`.
 
 ;; The 40-column limit <CompareCommaColumn> compares the column with: 40 less 7.
 COMMA_LIMIT_40 = 33

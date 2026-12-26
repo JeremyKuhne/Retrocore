@@ -512,8 +512,47 @@ public sealed class Pokey
     /// </summary>
     public void Tick()
     {
-        bool pulse64 = false;
-        bool pulse15 = false;
+        bool startEdge = AdvanceClocks(out bool pulse64, out bool pulse15);
+        if (!pulse64 && !pulse15 && !startEdge && !_inBusy)
+        {
+            byte skctl = _skctl;
+            bool held34 = (skctl & 0x10) != 0;
+            if ((_audctl & (held34 ? 0x40 : 0x60)) == 0
+                && (!_potScanning || (!_potClearing && (skctl & 0x04) == 0))
+                && _potEndDelay == 0
+                && !_potPulsePending
+                && !_resyncReloaded
+                && _resync == 0
+                && (BitConverter.ToUInt32(_borrow) | BitConverter.ToUInt32(_reloadDelay)) == 0)
+            {
+                if (held34)
+                {
+                    // Until the serial start bit, the held timers still pick up any writes to AUDF.
+                    Reload(2);
+                    Reload(3);
+                }
+
+                return;
+            }
+        }
+
+        TickFull(pulse64, pulse15, startEdge);
+    }
+
+    /// <summary>
+    ///  Advances one cycle through all device logic, bypassing the quiet-cycle shortcut.
+    /// </summary>
+    internal void TickWithoutFastPath()
+    {
+        bool startEdge = AdvanceClocks(out bool pulse64, out bool pulse15);
+        TickFull(pulse64, pulse15, startEdge);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool AdvanceClocks(out bool pulse64, out bool pulse15)
+    {
+        pulse64 = false;
+        pulse15 = false;
         if (!InitializationMode)
         {
             _polyClock++;
@@ -534,23 +573,11 @@ public sealed class Pokey
         bool serialLevel = SerialInputLevel;
         bool startEdge = _inputWasHigh && !serialLevel;
         _inputWasHigh = serialLevel;
+        return startEdge;
+    }
 
-        if (!pulse64
-            && !pulse15
-            && (_audctl & 0x60) == 0
-            && (_skctl & 0x10) == 0
-            && !startEdge
-            && !_inBusy
-            && !_potScanning
-            && _potEndDelay == 0
-            && !_potPulsePending
-            && !_resyncReloaded
-            && _resync == 0
-            && (BitConverter.ToUInt32(_borrow) | BitConverter.ToUInt32(_reloadDelay)) == 0)
-        {
-            return;
-        }
-
+    private void TickFull(bool pulse64, bool pulse15, bool startEdge)
+    {
         bool basePulse = (_audctl & 0x01) != 0 ? pulse15 : pulse64;
         bool linked12 = (_audctl & 0x10) != 0;
         bool linked34 = (_audctl & 0x08) != 0;

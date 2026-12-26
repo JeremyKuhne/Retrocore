@@ -4,6 +4,7 @@
 
 using Avalonia;
 using Retrocore.Hosting;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -22,7 +23,8 @@ internal static class Program
     ///  the machine it is for, as Open a Disk or Game starts it; <c>--machine</c>, a launch configuration as JSON,
     ///  set up as a new quick start when no file is given or the file cannot be shown; <c>--start</c>, to start the
     ///  machine as the app opens; <c>--media</c>, an image or folder to show in the media window; and
-    ///  <c>--smoke-seconds</c>, to run for that long, report and exit. A file or
+    ///  <c>--smoke-seconds</c>, to run for that long, report and exit, or <c>--startup-report</c>, to report
+    ///  ordinary startup and exit after the first display callback (first machine picture with <c>--start</c>). A file or
     ///  <c>--machine</c> opens the machine's view; without either, the Machine Library opens, with the machine shown last
     ///  set up behind it, or a new quick start of the Apple IIe. Either way the machine waits, off, for Start, unless
     ///  <c>--start</c> is given.
@@ -31,9 +33,11 @@ internal static class Program
     [STAThread]
     internal static int Main(string[] args)
     {
+        long main = Stopwatch.GetTimestamp();
         JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
         bool named = false;
         bool start = false;
+        bool startupReport = false;
         string? open = null;
         double? smokeSeconds = null;
         string? tour = null;
@@ -63,6 +67,9 @@ internal static class Program
                     break;
                 case "--start":
                     start = true;
+                    break;
+                case "--startup-report":
+                    startupReport = true;
                     break;
                 case "--smoke-seconds" when value is not null && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) && double.IsFinite(seconds) && seconds > 0:
                     smokeSeconds = seconds;
@@ -130,9 +137,16 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--machine json] [--start] [--startup-report] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
                     return 1;
             }
+        }
+
+        bool trial = smokeSeconds is not null || tour is not null || mediaTour is not null;
+        if (startupReport && (trial || benchmarkSeconds is not null))
+        {
+            Console.Error.WriteLine("--startup-report measures ordinary startup and cannot be combined with smoke, tour or benchmark runs.");
+            return 1;
         }
 
         if (benchmarkSeconds is { } benchmark)
@@ -141,8 +155,9 @@ internal static class Program
         }
 
         // A smoke run neither reads nor writes the user's settings, so it measures the same every time.
-        bool trial = smokeSeconds is not null || tour is not null || mediaTour is not null;
+        StartupTimes? startup = startupReport ? new(main) : null;
         DesktopSettings settings = DesktopSettings.Load(trial ? null : DesktopSettings.DefaultPath);
+        startup?.Settings = Stopwatch.GetTimestamp();
         if (theme is not null) { settings.ThemeName = theme; }
         if (fastDrives is { } fast)
         {
@@ -171,6 +186,7 @@ internal static class Program
             ? new(configuration, settings)
             : new(settings, DesktopMachines.Load(RetrocorePlaces.Current), open, named ? configuration : null);
 
+        startup?.Machine = Stopwatch.GetTimestamp();
         if (speed is { } times) { session.Host.Speed = times; }
 
         // For the machine shown first; a game's file on the command line can start another once the window opens.
@@ -191,7 +207,8 @@ internal static class Program
             first,
             media,
             mediaTour,
-            game)).UsePlatformDetect();
+            game,
+            startup)).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
         // default composition keeps to its own timer.

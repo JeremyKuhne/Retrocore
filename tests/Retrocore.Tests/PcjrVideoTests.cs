@@ -10,7 +10,7 @@ namespace Retrocore.Tests;
 ///  The PCjr's video in each mode, from the registers its technical reference gives.
 /// </summary>
 [TestClass]
-public class PcjrVideoTests
+public partial class PcjrVideoTests
 {
     private const int FrameDots = 912 * 262;
     private const int Black = 0x000000;

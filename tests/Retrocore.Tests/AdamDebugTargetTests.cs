@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Coleco;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -290,6 +291,67 @@ public sealed class AdamDebugTargetTests
                     interrupted.Should().BeGreaterThan(2, "the keyboard's TICK runs on its timer, more often than the margin");
                 }
             }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  An untracked run changes only what the debugger remembers, and the 6801s resume observation afterward.
+    /// </summary>
+    [TestMethod]
+    public void FreeRunLeavesThe6801sInTheSameStateAsStepping()
+    {
+        string folder = RomFolder();
+        try
+        {
+            JsonObject configuration = new()
+            {
+                ["romDirectory"] = folder,
+                ["roms"] = "sdk",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"),
+                ["controllers"] = false
+            };
+
+            using AdamDebugTarget run = AdamDebugTarget.Launch(configuration);
+            using AdamDebugTarget stepped = AdamDebugTarget.Launch(configuration);
+            const int Cycles = 40_000;
+            run.RunCycles(Cycles);
+            for (int cycle = 0; cycle < Cycles; cycle++) { stepped.StepCycle(); }
+
+            run.CycleCount.Should().Be(stepped.CycleCount);
+            stepped.Network.Should().Contain(view => view.CallStack.Next > 1);
+            for (int index = 0; index < run.Network.Count; index++)
+            {
+                M6801DebugProcessor view = run.Network[index];
+                M6801DebugProcessor expected = stepped.Network[index];
+                DebugFrame actualFrame = view.Frame;
+                DebugFrame expectedFrame = expected.Frame;
+                for (int register = 0; register < view.Registers.Listed.Count; register++)
+                {
+                    actualFrame[register].Should().Be(expectedFrame[register], view.ThreadName);
+                }
+
+                for (uint address = 0x80; address <= 0xFF; address++)
+                {
+                    view.Peek(address).Should().Be(expected.Peek(address), view.ThreadName);
+                }
+
+                view.CallStack.Next.Should().Be(1, view.ThreadName);
+                view.Boundaries.Should().BeLessThanOrEqualTo(1, view.ThreadName);
+            }
+
+            ulong[] boundaries = [.. run.Network.Select(view => view.Boundaries)];
+            run.Machine.Run(ColecoTiming.ClockHertz / 10);
+            for (int index = 0; index < run.Network.Count; index++)
+            {
+                M6801DebugProcessor view = run.Network[index];
+                view.Boundaries.Should().BeGreaterThan(boundaries[index], view.ThreadName);
+            }
+
+            run.Network.Select(view => view.CallStack.Next).Should().Contain(next => next > 1);
         }
         finally
         {

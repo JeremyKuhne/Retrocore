@@ -4,7 +4,6 @@
 
 using Retrocore.Machines.Chips;
 using System.Buffers.Binary;
-using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Pc;
 
@@ -265,24 +264,11 @@ public sealed class Cga : IPcCard, IVideoSource
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
         if (!scanned) { DrawWhole(); }
-        CgaFrame frame = scanned ? _scanned : _whole;
-        Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
-        CgaComposite? composite = Monitor == CgaMonitor.Rgb ? null : _composite ??= new(s_colors, Version);
-        for (int line = 0; line < CgaFrame.Lines; line++)
-        {
-            ReadOnlySpan<byte> from = frame.Dots.AsSpan(line * FrameWidth, FrameWidth);
-            Span<uint> row = output.Slice(line * 2 * FrameWidth, FrameWidth);
-            if (composite is null)
-            {
-                for (int x = 0; x < FrameWidth; x++) { row[x] = s_colors[from[x] & 0x0F]; }
-            }
-            else
-            {
-                composite.Show(from, frame.Bursts[line], Monitor, row);
-            }
+        CgaComposite? composite = Monitor == CgaMonitor.Rgb
+            ? null
+            : _composite ??= new(s_colors, Version == CgaVersion.New ? CgaCompositeOutput.New : CgaCompositeOutput.Old);
 
-            row.CopyTo(output[(((line * 2) + 1) * FrameWidth)..]);
-        }
+        (scanned ? _scanned : _whole).Render(pixels, s_colors, Monitor, composite);
     }
 
     // Draws from a copy of the 6845 until a whole frame has gone by; a stopped or odd one gives up after three.

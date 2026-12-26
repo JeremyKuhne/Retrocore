@@ -1027,7 +1027,7 @@ const boardHint='Ctrl+Letter: control char · Left/Right Alt: buttons 0/1 · Ctr
 // The TI-99/4 has no CTRL key, and types only capitals.
 const ti994Hint='Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Numpad: joystick · Ctrl+F12: Power cycle · Uppercase only';
 const machine=()=>lastFrame?.machine??'apple2';
-const board=()=>machine()==='apple2'&&typeof lastFrame?.model==='string'&&!lastFrame.model.includes('IIe');
+const board=()=>machine()==='apple2'&&typeof lastFrame?.model==='string'&&!/II[ce]/.test(lastFrame.model);
 const ctrl=document.getElementById('ctrl');
 // Sharp scaling: each dot a whole number of physical pixels across and down, keeping the screen's shape. The IIe's
 // rows are twice as tall as its dots are wide (560x384 at 1x); the Model I's dots are 2 wide by 3 tall on its 4:3
@@ -1328,7 +1328,7 @@ document.getElementById('basic').addEventListener('click',()=>api.postMessage({c
 // machine's mouse and its left button is the machine's; Escape lets go. Movement goes at most once a frame, in the
 // card's picture's 280 by 192 dots, or in the Lisa's mouse's steps, each about one and a half of its 720 dots
 // across and one of its 364 lines down, as the Office System moves its pointer, or in the Macintosh's or the Alto's display's points,
-// the Alto's three buttons being the left, middle and right, or in the dots of the Apple IIgs's, the Atari ST's or the IBM PC's frame, or Commodore's 1351's machine's,
+// the Alto's three buttons being the left, middle and right, or in the dots of the Apple IIc's, the Apple IIgs's, the Atari ST's or the IBM PC's frame, or Commodore's 1351's machine's,
 // the last three's two buttons being the left and right.
 let mouseX=0,mouseY=0,mouseQueued=false;
 // A machine that has ended keeps its last frame, but no longer its mouse.
@@ -1341,10 +1341,12 @@ const pcMouse=()=>off.hidden&&lastFrame?.machine==='ibmpc'&&lastFrame?.mouse===t
 // Commodore's 1351, which the 64's or 128's launch puts in port 1.
 const cbmMouse=()=>off.hidden&&(lastFrame?.machine==='c64'||lastFrame?.machine==='c128')&&lastFrame?.mouse===true;
 const iigsMouse=()=>off.hidden&&lastFrame?.machine==='apple2gs';
+// The Apple IIc's mouse is there unless its connector has a joystick or a KoalaPad.
+const iicMouse=()=>off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse===true;
 const macMouse=()=>off.hidden&&isMac(lastFrame?.machine);
 // A KoalaPad was asked for, so it has the pointer rather than a mouse card or the Apple IIgs's mouse.
 const koalaPad=()=>off.hidden&&lastFrame?.koalaPad===true;
-const mouseCard=()=>!koalaPad()&&(lisaMouse()||macMouse()||altoMouse()||iigsMouse()||stMouse()||pcMouse()||cbmMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0);
+const mouseCard=()=>!koalaPad()&&(lisaMouse()||macMouse()||altoMouse()||iigsMouse()||iicMouse()||stMouse()||pcMouse()||cbmMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0);
 const mouseLocked=()=>document.pointerLockElement===screen;
 function sendMouse(){
     mouseQueued=false;
@@ -1369,7 +1371,7 @@ screen.addEventListener('mouseup',event=>{
 screen.addEventListener('contextmenu',event=>{if(koalaPad()||mouseLocked()&&hasButtons())event.preventDefault();});
 screen.addEventListener('mousemove',event=>{
     if(!mouseLocked()||!mouseCard()||!screen.clientWidth||!screen.clientHeight)return;
-    const [across,down]=altoMouse()?[606,808]:lisaMouse()?[480,364]:macMouse()?[512,342]:iigsMouse()?[704,240]
+    const [across,down]=altoMouse()?[606,808]:lisaMouse()?[480,364]:macMouse()?[512,342]:iigsMouse()?[704,240]:iicMouse()?[560,192]
         :stMouse()||pcMouse()||cbmMouse()?[screen.width,screen.height]:[280,192];
     mouseX+=event.movementX*across/screen.clientWidth;
     mouseY+=event.movementY*down/screen.clientHeight;
@@ -1447,10 +1449,10 @@ function showMouse(){
     state.classList.toggle('captured',captured);
     document.getElementById('bezel').classList.toggle('captured',captured);
     if(!card)return;
-    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':iigsMouse()?'the Apple IIgs':stMouse()?'the Atari ST':pcMouse()?'the IBM PC':cbmMouse()?'the 1351':'the mouse card in slot '+lastFrame.mouse;
+    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':iigsMouse()?'the Apple IIgs':iicMouse()?'the Apple IIc':stMouse()?'the Atari ST':pcMouse()?'the IBM PC':cbmMouse()?'the 1351':'the mouse card in slot '+lastFrame.mouse;
     const text=captured
         ?'Mouse captured by '+owner+' · press Esc to release it'
-        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':iigsMouse()?'Apple IIgs mouse':stMouse()?'Atari ST mouse':pcMouse()?'IBM PC mouse':cbmMouse()?'1351 mouse':'Mouse card in slot '+lastFrame.mouse)
+        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':iigsMouse()?'Apple IIgs mouse':iicMouse()?'Apple IIc mouse':stMouse()?'Atari ST mouse':pcMouse()?'IBM PC mouse':cbmMouse()?'1351 mouse':'Mouse card in slot '+lastFrame.mouse)
             +' · click the screen to capture the mouse';
     if(state.textContent!==text)state.textContent=text;
 }

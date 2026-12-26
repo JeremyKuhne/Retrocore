@@ -248,6 +248,7 @@ internal static class TestCommand
         if (target.Machine.Model is { } model) { options["model"] = model; }
         string? reason = machine switch
         {
+            DebugMachines.Apple2 => Apple2DebugTarget.MissingRoms(options),
             DebugMachines.Apple2gs => Apple2gsDebugTarget.MissingRoms(options),
             DebugMachines.Dragon => CocoDebugTarget.MissingDragonRoms(options),
             DebugMachines.AtariSt => StDebugTarget.MissingRoms(options),

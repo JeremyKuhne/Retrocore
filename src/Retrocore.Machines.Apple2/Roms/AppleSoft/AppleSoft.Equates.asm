@@ -694,7 +694,7 @@ SetColor = $F864
 ;; Inherit: <Monitor:LowRes::ReadColor>
 ;; Also: SCRN (A2RM78, A2RM79, IIEROM82, IIETRM85), MSCRN (UNKN)
 ReadColor = $F871
-.if APPLE2GS
+.if DOUBLE_LOW_RES
 
 ;; Inherit: <Monitor:LowRes::Plot::SameRow>
 ;; Also: PLOT1 (A2RM78, A2RM79, IIEROM82)
@@ -703,6 +703,8 @@ PlotSameRow = $F80E
 ;; Inherit: <Monitor:LowRes::RowAddress>
 ;; Also: GBASCALC (A2RM78, A2RM79, IIEROM82, IIETRM85)
 RowAddress = $F847
+.endif
+.if APPLE2GS
 
 ;; Reads the line of an `HLIN`, in the Apple IIgs's Monitor: two endpoints, where `ReadLowResCoordinates` takes a
 ;; second one only below 48. It goes on into `ReadLowResLine::Order`. It compares the second with 80 too but does not
@@ -731,7 +733,14 @@ SetText = $FB39
 ;; Also: SETGR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 SetGraphics = $FB40
 
-.if APPLE2GS
+.if APPLE2C != 0
+;; Bit 7 is 0 while double high resolution, or double low resolution, is on. The IIc answers at every odd address from
+;; $C079 to $C07F, of which the Technical Reference Manual gives $C07F, RdDHiRes. A read also clears the vertical
+;; blank's interrupt and starts the paddle timers.
+DoubleHighResState = $C079
+
+.endif
+.if DOUBLE_LOW_RES
 ;; Inherit: <Monitor:SetWindow>
 ;; Also: SETWND (A2RM78, A2RM79, IIEROM82, IIETRM85)
 SetWindow = $FB4B
@@ -749,7 +758,7 @@ Home = $FC58
 ;; Also: MWAIT (UNKN)
 Delay = $FCA8
 
-.if .not APPLE2GS
+.if .not DOUBLE_LOW_RES
 ;; The Monitor's cassette bit reader, in its <Monitor:Cassette> family, that the shape-table load calls.
 .scope Cassette
 
@@ -784,7 +793,7 @@ SetInput = $FE8B
 ;; Also: OUTPORT (A2RM78, A2RM79, IIEROM82, IIETRM85), OUTPOR (UNKN)
 SetOutput = $FE95
 
-.if .not APPLE2GS
+.if .not DOUBLE_LOW_RES
 ;; Inherit: <Monitor:WriteCassette>
 ;; Also: WRITE (A2RM78, A2RM79, IIEROM82, IIETRM85), MWRITE (UNKN), CQCOUT (M6502)
 WriteCassette = $FECD
@@ -807,7 +816,7 @@ CursorColumn = $057B
 
 .endscope
 
-.if .not APPLE2GS
+.if .not DOUBLE_LOW_RES
 ;; Inherit: <Firmware:AppleSoftCassette>
 ;; Also: BASTAPE (UNKN), C5ROM (UNKN)
 AppleSoftCassette = $C500

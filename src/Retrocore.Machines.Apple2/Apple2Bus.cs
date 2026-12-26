@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
@@ -169,14 +170,34 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// <param name="port">The port, 1 or 2.</param>
     /// <param name="imageWriter">Whether it is an ImageWriter.</param>
     /// <exception cref="InvalidOperationException">The machine is not a IIc, or it has no such port.</exception>
-    public void ConnectSerial(int port, bool imageWriter)
+    public void ConnectSerial(int port, bool imageWriter) => ConnectSerial(
+        port,
+        imageWriter
+            ? new ImageWriter(
+                Apple2Machine.ReferenceHertz,
+                ImageWriterModel.ImageWriter,
+                $"serial{port}printer",
+                $"ImageWriter (port {port})",
+                $"Serial port {port}")
+            : null);
+
+    /// <summary>
+    ///  Puts a printer or a serial line on one of an Apple IIc's serial ports, in place of what is there.
+    /// </summary>
+    /// <param name="port">The port, 1 or 2.</param>
+    /// <param name="printer">
+    ///  The printer, or the serial interface of one, made for the machine's
+    ///  <see cref="IMachineClock.ReferenceHertz"/>, or null for a serial line.
+    /// </param>
+    /// <exception cref="InvalidOperationException">The machine is not a IIc, or it has no such port.</exception>
+    public void ConnectSerial(int port, ISerialPrinter? printer)
     {
         if (Ports is null || port is < 1 or > 2)
         {
             throw new InvalidOperationException($"There is no serial port {port}.");
         }
 
-        Ports.SerialPorts[port - 1].Connect(imageWriter);
+        Ports.SerialPorts[port - 1].Connect(printer);
         CardChanges++;
     }
 

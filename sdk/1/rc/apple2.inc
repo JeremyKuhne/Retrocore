@@ -3,7 +3,7 @@
 ;;
 ;; `rc/6502.inc` includes it inside <Rc> on an Apple II target. The routines use the Monitor's own, so they serve a
 ;; bare Apple II, and one running DOS 3.3 or a ProDOS system program, whose output goes through the Monitor's hooks.
-;; The Apple II and II Plus show no lowercase letters, so they show them as capitals; the IIe's show them.
+;; The Apple II and II Plus show no lowercase letters, so they show them as capitals; the IIe's and the IIc show them.
 
 ;; The bit the screen and the keyboard give each character.
 HIGH_BIT = $80
@@ -18,7 +18,7 @@ CASE_BIT = $20
     pha
     stx SavedX
     sty SavedY
-    .if .not (.defined(RC_MODEL_APPLE2_IIE) || .defined(RC_MODEL_APPLE2_IIE_ENHANCED))
+    .if .not (.defined(RC_MODEL_APPLE2_IIE) || .defined(RC_MODEL_APPLE2_IIE_ENHANCED) || .defined(RC_MODEL_APPLE2_IIC))
 
     ; A lowercase letter shows as its capital.
     cmp #'a'

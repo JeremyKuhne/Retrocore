@@ -28,6 +28,7 @@ internal static class SmokeRun
     internal static void Start(MainWindow window, MachineSession session, double seconds, IClassicDesktopStyleApplicationLifetime desktop)
     {
         MachineHost host = session.Host;
+        SmokeMetrics? metrics = host.Smoke;
         long started = Stopwatch.GetTimestamp();
         long measureStarted = 0;
         ulong measureCycles = 0;
@@ -53,6 +54,7 @@ internal static class SmokeRun
                 settled = true;
                 (measureCycles, measureTicks, measureStarted) = host.Sample();
                 window.Screen.Stats.Restart();
+                if (metrics is not null) { host.WhilePaused(metrics.Restart); }
             }
 
             // Halfway, the line goes in through the same path the keyboard's keys do.
@@ -66,9 +68,12 @@ internal static class SmokeRun
             if (!settled || Stopwatch.GetElapsedTime(measureStarted).TotalSeconds < seconds) { return; }
             timer.Stop();
             (ulong cycles, ulong machineTicks, long ended) = host.Sample();
+            host.WhilePaused(() => host.Smoke = null);
+            metrics?.Finish();
             Report(window, host, Stopwatch.GetElapsedTime(measureStarted, ended).TotalSeconds,
                 cycles - measureCycles, machineTicks - measureTicks, fast * 100 / Math.Max(1, ticks), busyUntil);
 
+            metrics?.Report();
             desktop.Shutdown();
         };
 

@@ -229,6 +229,11 @@ internal sealed class ScreenView : Control
     internal FrameStats Stats { get; } = new();
 
     /// <summary>
+    ///  Gets or sets the startup report's callback, told whether the frame has a new picture.
+    /// </summary>
+    internal Action<bool>? StartupFrame { get; set; }
+
+    /// <summary>
     ///  Lets go of the last machine's picture, as another machine's screen starts dark.
     /// </summary>
     internal void ForgetPicture()
@@ -312,6 +317,7 @@ internal sealed class ScreenView : Control
         long seen = _frameSeen;
         _frameSeen = _host.TakeFrame(_frameSeen, _copyFrame);
         Stats.Frame(time, drew: _frameSeen != seen);
+        StartupFrame?.Invoke(_frameSeen != seen);
 
         // The dots go on darkening and clearing between the machine's frames, and after its last one.
         if (_onCrystal && _bitmap is { } bitmap && _crystal.Step(time - _stepped))

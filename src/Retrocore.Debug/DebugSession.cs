@@ -36,6 +36,7 @@ internal sealed partial class DebugSession
         "apple2/sound",
         "apple2/button",
         "apple2/mouse",
+        "apple2c/mouse",
         "apple2/fastDisk",
         "apple3/beam",
         "apple3/disk",
@@ -1818,6 +1819,7 @@ internal sealed partial class DebugSession
             // Apple-1 BASIC is loaded with the machine: E000R starts it.
             if (Target is Apple1DebugTarget apple1) { apple1.StartBasic(); }
             if (Target is Apple2gsDebugTarget apple2gs) { apple2gs.StartBasic(); }
+            if (Target is Apple2DebugTarget { IsIIc: true } iic) { iic.StartBasic(); }
 
             LaunchBasic(basicFile, args.Bool("run") ?? true);
         }
@@ -3237,13 +3239,25 @@ internal sealed partial class DebugSession
         CancellationTokenSource source = new();
         _run = source;
         CancellationToken token = source.Token;
-        _ = Task.Run(async () =>
+        if (OperatingSystem.IsWindows())
+        {
+            _ = Task.Factory.StartNew(
+                RunMachine, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+        }
+        else
+        {
+            _ = Task.Run(RunMachine);
+        }
+
+        async Task RunMachine()
         {
             bool first = !check;
-            long frameTime = Stopwatch.GetTimestamp();
-            long paceTime = frameTime;
+            long paceTime = Stopwatch.GetTimestamp();
+            long framePeriod = Stopwatch.Frequency / 30;
+            long nextFrame = paceTime + framePeriod;
             try
             {
+                using FineTimer timer = new();
                 ulong paceCycles;
                 lock (_gate)
                 {
@@ -3270,6 +3284,7 @@ internal sealed partial class DebugSession
                             return;
                         }
 
+                        timer.SetRunning(_speed != 0);
                         // Each slice runs until it has kept up with the machine's clock, or for a few milliseconds.
                         long slice = Stopwatch.GetTimestamp();
 
@@ -3326,7 +3341,7 @@ internal sealed partial class DebugSession
 
                         // A disk the machine ejected is kept in the journal as it goes, not at the next checkpoint.
                         if (HasEjected()) { CheckpointSoon(); }
-                        if (!backpressured && Stopwatch.GetElapsedTime(frameTime).TotalMilliseconds >= 33)
+                        if (!backpressured && Stopwatch.GetTimestamp() >= nextFrame)
                         {
                             AddLoadedModules();
                             Measure();
@@ -3344,16 +3359,25 @@ internal sealed partial class DebugSession
                             NotifyStatus();
                             NotifyRunningMemory();
                             NotifyTextChanges();
-                            frameTime = Stopwatch.GetTimestamp();
+                            // Keep the cadence across short waits, without sending a burst after a stall.
+                            nextFrame += framePeriod;
+                            long now = Stopwatch.GetTimestamp();
+                            if (nextFrame <= now) { nextFrame = now + framePeriod; }
                         }
                     }
 
-                    // Ahead of the clock, the loop sleeps; Windows rounds the millisecond up to its 15.6 ms timer tick,
-                    // which pacing absorbs. Behind it, or at max, sleeping would idle most of the time, so the loop only
-                    // lets go of the lock, for requests such as pause, and runs the next slice.
+                    // Task.Delay uses the coarse Windows clock even when the process requests fine waits.
+                    // A cancellable wait on the dedicated Windows thread uses the requested resolution.
                     if (ahead)
                     {
-                        await Task.Delay(millisecondsDelay: 1, token).ConfigureAwait(continueOnCapturedContext: false);
+                        if (OperatingSystem.IsWindows())
+                        {
+                            token.WaitHandle.WaitOne(1);
+                        }
+                        else
+                        {
+                            await Task.Delay(millisecondsDelay: 1, token).ConfigureAwait(continueOnCapturedContext: false);
+                        }
                     }
                     else
                     {
@@ -3363,7 +3387,7 @@ internal sealed partial class DebugSession
                             Thread.Yield();
                         }
 
-                        await Task.Yield();
+                        if (!OperatingSystem.IsWindows()) { await Task.Yield(); }
                     }
                 }
             }
@@ -3397,7 +3421,7 @@ internal sealed partial class DebugSession
                     source.Dispose();
                 }
             }
-        });
+        }
     }
 
     /// <summary>

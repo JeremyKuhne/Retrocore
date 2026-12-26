@@ -4,7 +4,6 @@
 
 using Retrocore.Machines.Chips;
 using System.Buffers.Binary;
-using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Pc;
 
@@ -36,6 +35,10 @@ namespace Retrocore.Machines.Pc;
 ///   high bandwidth, which IBM supports only with 128K, work here with 64K.
 ///  </para>
 ///  <para>
+///   The composite output, which the television modulator has too, is <see cref="CgaComposite"/>'s. The gate array gives
+///   each line a burst, unless its mode is black and white.
+///  </para>
+///  <para>
 ///   The frame is 704 by 480: 704 dots of each line from 176 dots after the horizontal sync starts, and 240 lines from
 ///   the 20th after the vertical sync starts, each two pixels high. The BIOS's modes start 192 to 224 dots and 38 lines
 ///   after the syncs, so their 640 by 200 picture sits inside a border.
@@ -56,6 +59,7 @@ public sealed class PcjrVideo : IVideoSource
     // Mode control 1, the gate array's register 0.
     private const int HighBandwidth = 0x01;
     private const int Graphics = 0x02;
+    private const int BlackAndWhite = 0x04;
     private const int Enable = 0x08;
     private const int SixteenColor = 0x10;
 
@@ -83,7 +87,9 @@ public sealed class PcjrVideo : IVideoSource
     private readonly byte[] _memory;
     private readonly byte[] _font;
     private readonly byte[] _palette = new byte[16];
-    private readonly uint[] _scanned = new uint[FrameWidth * FrameHeight];
+    private readonly CgaFrame _scanned = new();
+    private readonly CgaFrame _whole = new();
+    private CgaComposite? _composite;
 
     // The colors of the character that the beam is on, and how far it is into it.
     private readonly byte[] _dots = new byte[MaximumDots];
@@ -103,13 +109,17 @@ public sealed class PcjrVideo : IVideoSource
     {
         _memory = memory;
         _font = characters[..PcjrRoms.CharacterSize].ToArray();
-        _scanned.AsSpan().Fill(s_colors[0]);
     }
 
     /// <summary>
     ///  Gets the 6845, at ports <c>3D4h</c> and <c>3D5h</c>, which repeat from <c>3D0h</c>.
     /// </summary>
     public Crtc6845 Crtc { get; } = new();
+
+    /// <summary>
+    ///  Gets or sets the monitor that <see cref="Render"/> shows the picture on.
+    /// </summary>
+    public CgaMonitor Monitor { get; set; }
 
     /// <summary>
     ///  Gets the gate array's mode control 1, its register 0.
@@ -197,15 +207,17 @@ public sealed class PcjrVideo : IVideoSource
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
-        if (scanned)
-        {
-            MemoryMarshal.AsBytes(_scanned.AsSpan()).CopyTo(pixels);
-            return;
-        }
+        if (!scanned) { DrawWhole(); }
+        CgaComposite? composite =
+            Monitor == CgaMonitor.Rgb ? null : _composite ??= new(s_colors, CgaCompositeOutput.Pcjr);
 
-        // Draw from a copy of the 6845 until a whole frame has gone by; a stopped or odd one gives up after three.
-        Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
-        output.Fill(s_colors[0]);
+        (scanned ? _scanned : _whole).Render(pixels, s_colors, Monitor, composite);
+    }
+
+    // Draws from a copy of the 6845 until a whole frame has gone by; a stopped or odd one gives up after three.
+    private void DrawWhole()
+    {
+        _whole.Clear();
         Crtc6845 crtc = Crtc.Clone();
         PcjrBeam beam = default;
         Span<byte> dots = stackalloc byte[MaximumDots];
@@ -215,7 +227,7 @@ public sealed class PcjrVideo : IVideoSource
         for (int dot = 0; dot < DotsPerLine * LinesPerFrame * 3 && frames < 2; dot += width)
         {
             crtc.Tick();
-            Draw(ref beam, output, dots[..width], crtc);
+            Draw(ref beam, _whole, dots[..width], crtc);
             if (crtc.VerticalSync && !sync) { frames++; }
             sync = crtc.VerticalSync;
         }
@@ -338,11 +350,20 @@ public sealed class PcjrVideo : IVideoSource
         }
     }
 
-    private void Draw(ref PcjrBeam beam, Span<uint> frame, Span<byte> dots, Crtc6845 crtc)
+    private void Draw(ref PcjrBeam beam, CgaFrame frame, Span<byte> dots, Crtc6845 crtc)
     {
+        const byte yellow = 6;
         Shade(dots, crtc);
-        Span<uint> output = beam.Advance(frame, dots.Length, crtc.HorizontalSync, crtc.VerticalSync);
-        for (int dot = 0; dot < output.Length; dot++) { output[dot] = s_colors[dots[dot]]; }
+        bool isColor = (Mode & BlackAndWhite) == 0;
+        Span<byte> output = beam.Advance(
+            frame,
+            dots.Length,
+            crtc.HorizontalSync,
+            crtc.VerticalSync,
+            burst: isColor ? yellow : (byte)0);
+
+        int kind = (isColor ? 0 : CgaComposite.Monochrome) | ((Mode & Graphics) != 0 ? 0 : CgaComposite.Text);
+        for (int dot = 0; dot < output.Length; dot++) { output[dot] = (byte)(kind | dots[dot]); }
     }
 
     private void Shade(Span<byte> dots, Crtc6845 crtc)

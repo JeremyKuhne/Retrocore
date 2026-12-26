@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
@@ -24,6 +25,8 @@ internal sealed partial class MachinePane
     private readonly ViewSection _recent;
     private readonly ViewSection _starredSection;
     private readonly ViewSection _saved;
+    private bool _windowOpen;
+    private int _listVersion;
 
     // The ids starred, as the list last read them, for the machine row's star, which the pane draws many times a second.
     private HashSet<string> _starred = [];
@@ -77,18 +80,34 @@ internal sealed partial class MachinePane
     /// </summary>
     internal void RefreshMachines()
     {
-        if (!_session.KeepsMachines) { return; }
+        if (!_windowOpen || !_session.KeepsMachines) { return; }
+        int version = ++_listVersion;
+        Dispatcher.UIThread.Post(() => _ = ReadMachines(version), DispatcherPriority.Background);
+    }
+
+    private async Task ReadMachines(int version)
+    {
+        if (!_windowOpen || version != _listVersion) { return; }
         JsonObject list;
         try
         {
-            list = _session.ListMachines();
+            list = await Task.Run(_session.ListMachines);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            _saved.SetMessage($"Could not list machines: {exception.Message}");
+            if (_windowOpen && version == _listVersion)
+            {
+                _saved.SetMessage($"Could not list machines: {exception.Message}");
+            }
+
             return;
         }
 
+        if (_windowOpen && version == _listVersion) { ShowMachines(list); }
+    }
+
+    private void ShowMachines(JsonObject list)
+    {
         List<JsonObject> recent = [.. Entries(list["recent"])];
         List<(JsonObject Folder, List<JsonObject> Machines)> folders = [.. (list["dataFolders"] as JsonArray ?? [])
             .OfType<JsonObject>()

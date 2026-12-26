@@ -211,7 +211,6 @@ internal static class SdkModules
         Apple2LaunchRomSources? launchSources = null)
     {
         AssemblyResult? basic = null;
-        integer = null;
         monitorImage = firmwareImage = null;
         string roms = directory ?? RomDirectory;
         if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
@@ -258,6 +257,46 @@ internal static class SdkModules
             debug.Add(new SourceMapModule(basic, Apple2MemoryArea.SystemRom, collapseSingleStatementMacros: true));
         }
 
+        string monitor = Path.Join(roms, "System", "Monitor.asm");
+        if (File.Exists(monitor))
+        {
+            monitorImage = AssembleSystem(monitor, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor);
+            debug.Add(new SourceMapModule(monitorImage, Apple2MemoryArea.SystemRom));
+        }
+
+        integer = AddLoadedTo(debug, roms, hasBoardRoms: !model.IsIIe(), launchSources);
+
+        // The II and II Plus have no built-in firmware.
+        if (!model.IsIIe()) { return basic; }
+
+        string firmware = FirmwarePath(model, roms);
+        if (File.Exists(firmware))
+        {
+            firmwareImage = AssembleSystem(firmware, FirmwareOrigin, FirmwareSize, model);
+            debug.Add(new SourceMapModule(firmwareImage, Apple2MemoryArea.SystemRom));
+        }
+
+        return basic;
+    }
+
+    /// <summary>
+    ///  Adds the modules for the SDK's sources of what a disk loads into RAM on any model: DOS, Integer BASIC and
+    ///  Programmer's Aid #1.
+    /// </summary>
+    /// <param name="debug">The session's modules.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <param name="hasBoardRoms">Whether the model is a II or II Plus, whose ROM can hold Integer BASIC too.</param>
+    /// <param name="launchSources">The launch's assembly handoffs.</param>
+    /// <returns>Integer BASIC's assembly, for its addresses; null when its source is missing.</returns>
+    internal static AssemblyResult? AddLoadedTo(
+        DebugInfo debug,
+        string? directory = null,
+        bool hasBoardRoms = false,
+        Apple2LaunchRomSources? launchSources = null)
+    {
+        string roms = directory ?? RomDirectory;
+        AssemblyResult? integer = null;
+
         // DOS runs from RAM, so each build maps only while memory holds the bytes it assembles to.
         string dos = DosPath("Dos33.asm", roms);
         if (File.Exists(dos))
@@ -276,13 +315,6 @@ internal static class SdkModules
             debug.Add(new SourceMapModule(assembly, Apple2MemoryArea.MainRam));
         }
 
-        string monitor = Path.Join(roms, "System", "Monitor.asm");
-        if (File.Exists(monitor))
-        {
-            monitorImage = AssembleSystem(monitor, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor);
-            debug.Add(new SourceMapModule(monitorImage, Apple2MemoryArea.SystemRom));
-        }
-
         // Integer BASIC is the II's ROM and a II Plus's firmware card's, and DOS 3.3's INT loads it into a language
         // card on any model: the 1980 System Master's INTBASIC as the ROM is, the 1983 master's with FORFIX. Each
         // maps only where its bytes are the ones in memory.
@@ -290,7 +322,7 @@ internal static class SdkModules
         if (File.Exists(integerPath))
         {
             integer = AssembleIntegerBasic(integerPath);
-            if (!model.IsIIe()) { debug.Add(new SourceMapModule(integer, Apple2MemoryArea.SystemRom)); }
+            if (hasBoardRoms) { debug.Add(new SourceMapModule(integer, Apple2MemoryArea.SystemRom)); }
             debug.Add(new SourceMapModule(integer, Apple2MemoryArea.MainLanguageCard));
             debug.Add(new SourceMapModule(AssembleIntegerBasic(integerPath, forFix: true), Apple2MemoryArea.MainLanguageCard));
         }
@@ -301,22 +333,12 @@ internal static class SdkModules
         if (File.Exists(programmersAid))
         {
             AssemblyResult chip = AssembleProgrammersAid(programmersAid);
-            if (!model.IsIIe()) { debug.Add(new SourceMapModule(chip, Apple2MemoryArea.SystemRom)); }
+            if (hasBoardRoms) { debug.Add(new SourceMapModule(chip, Apple2MemoryArea.SystemRom)); }
             debug.Add(new SourceMapModule(chip, Apple2MemoryArea.MainLanguageCard));
             debug.Add(new SourceMapModule(AssembleProgrammersAid(programmersAid, ramTestFix: true), Apple2MemoryArea.MainLanguageCard));
         }
 
-        // The II and II Plus have no built-in firmware.
-        if (!model.IsIIe()) { return basic; }
-
-        string firmware = FirmwarePath(model, roms);
-        if (File.Exists(firmware))
-        {
-            firmwareImage = AssembleSystem(firmware, FirmwareOrigin, FirmwareSize, model);
-            debug.Add(new SourceMapModule(firmwareImage, Apple2MemoryArea.SystemRom));
-        }
-
-        return basic;
+        return integer;
     }
 
     /// <summary>
@@ -1247,6 +1269,23 @@ internal static class SdkModules
                 ["APLPLS"] = model.IsIIe() ? 0 : 1
             },
             launchAssembly);
+
+    /// <summary>
+    ///  Assembles an Apple IIc's AppleSoft II.
+    /// </summary>
+    /// <param name="path">The native <c>AppleSoft.asm</c> source; the legacy overlay has no IIc.</param>
+    /// <param name="romVersion">The ROM's version byte, as <see cref="Apple2Roms.Version"/> gives it.</param>
+    /// <returns>The assembly, over the whole address space as the other models' is.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleApple2cAppleSoft(string path, byte romVersion) =>
+        AssembleAppleSoft(
+            path,
+            new Dictionary<string, long>
+            {
+                ["ENHNCD"] = 1,
+                ["APPLE2C"] = romVersion switch { 0xFF => 1, 0x05 => 3, _ => 2 }
+            },
+            launchAssembly: null);
 
     /// <summary>
     ///  Assembles the Apple IIgs's AppleSoft II, which is the same in all of its ROMs.

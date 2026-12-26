@@ -7,6 +7,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using System.Diagnostics;
 
 namespace Retrocore.Desktop;
 
@@ -28,6 +29,7 @@ namespace Retrocore.Desktop;
 /// <param name="media">An image or folder to show in the media window as the app opens, or null.</param>
 /// <param name="mediaTour">For a tour of the media window, the folder its pictures go in; null for none.</param>
 /// <param name="game">A disk, tape, cartridge or program to start in the machine it is for, or null.</param>
+/// <param name="startup">The optional startup report.</param>
 internal sealed class DesktopApp(
     MachineSession session,
     DesktopSettings settings,
@@ -37,7 +39,8 @@ internal sealed class DesktopApp(
     PaneView first,
     string? media = null,
     string? mediaTour = null,
-    string? game = null) : Application
+    string? game = null,
+    StartupTimes? startup = null) : Application
 {
     /// <inheritdoc/>
     public override void Initialize()
@@ -63,7 +66,14 @@ internal sealed class DesktopApp(
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             MainWindow window = new(session, settings, first);
+            if (startup is not null)
+            {
+                startup.Window = Stopwatch.GetTimestamp();
+                startup.Attach(window, start && session.Crashed is null, () => desktop.Shutdown());
+            }
+
             desktop.MainWindow = window;
+            if (smokeSeconds is not null) { session.Host.Smoke = new(); }
 
             // A machine whose last session did not end cleanly waits, off, for the person to decide about what it kept.
             if (session.Crashed is not null)

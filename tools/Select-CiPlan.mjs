@@ -198,6 +198,11 @@ const DOMAIN_MAP = {
         ],
         samples: ["adventure", "portable", "basic-menu-commodore"]
     },
+    "Retrocore.Machines.Cpc": {
+        prefixes: ["Cpc"],
+        dap: [],
+        samples: []
+    },
     "Retrocore.Machines.Imsai": {
         prefixes: ["Imsai"],
         dap: ["tools/Test-ImsaiDap.mjs"],

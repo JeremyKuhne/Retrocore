@@ -6,6 +6,7 @@ using System.IO.Compression;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
@@ -114,11 +115,42 @@ public class C128CpmTests
         Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "PIP VERSION"), Screen(machine, eightyColumns: true));
     }
 
-    private static byte[] Write(byte[] image, string extension, string name, ReadOnlySpan<byte> contents) =>
-        ((IEditableVolume)MediaRecognizer.Read(image, extension)[0].Volumes[0]).Write(name, contents);
+    /// <summary>
+    ///  The CP/M that came with the 1581 reads its disk in one as drive B, over the fast bus's burst commands. The disk
+    ///  has no boot sector, so its system file goes on the first CP/M's disk.
+    /// </summary>
+    [TestMethod]
+    public void A1581IsDriveB()
+    {
+        byte[] files = Image("cpm.622-5002336.d81", "cpm1581");
+        IMediaVolume newer = MediaRecognizer.Read(files, ".d81")[0].Volumes[0];
+        IMediaVolume older = MediaRecognizer.Read(Image("cpm.system.622-580745.d64"), ".d64")[0].Volumes[0];
+        byte[] system = NewImage.Create(NewImage.Kinds.Single(made => made.Id == "cpm-c128"), ".d64", system: older);
+        system = Write(system, ".d64", "CPM+.SYS", newer.Read("CPM+.SYS"));
+        system = Write(system, ".d64", "CCP.COM", newer.Read("CCP.COM"));
+        FloppyDisk second = D81Format.Read(files);
+        C128Machine machine = CpmMachine(eightyColumns: true, out _, system, second: second);
 
-    // A 128 with a 1571 holding the system disk, or another, run until CP/M's prompt.
-    private static C128Machine CpmMachine(bool eightyColumns, out Cbm1571 drive, byte[]? image = null, int expansion = 0)
+        // This CP/M drops a key typed as its prompt shows.
+        machine.RunUntil(static _ => false, Second);
+        Type(machine, "B:PIP B:NEW.ME=B:READ.ME\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "\nA>  "), Screen(machine, eightyColumns: true));
+        Type(machine, "DIR B:NEW.ME\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "B: NEW      ME"), Screen(machine, eightyColumns: true));
+        IMediaVolume written = MediaRecognizer.Read(D81Format.Encode(second).Bytes, ".d81")[0].Volumes[0];
+        CollectionAssert.AreEqual(written.Read("READ.ME"), written.Read("NEW.ME"));
+    }
+
+    private static byte[] Write(byte[] image, string extension, string name, ReadOnlySpan<byte> contents) =>
+        ((IEditableVolume)MediaRecognizer.Read(image, extension)[0].Volumes[0]).Write(name, contents, overwrite: true);
+
+    // A 128 with a 1571 holding the system disk, or another, and a 1581 with the second disk, run until CP/M's prompt.
+    private static C128Machine CpmMachine(
+        bool eightyColumns,
+        out Cbm1571 drive,
+        byte[]? image = null,
+        int expansion = 0,
+        FloppyDisk? second = null)
     {
         image ??= Image("cpm.system.622-580745.d64");
         C128Machine machine = C128MachineTests.Machine();
@@ -127,6 +159,10 @@ public class C128CpmTests
         drive = machine.AddDisk(Cbm1571Tests.Roms());
         (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(image);
         drive.Drive.Insert(disk, "cpm.system", codec.Format);
+        if (second is not null)
+        {
+            machine.AddDisk(Cbm1581Tests.Roms(), 9).Drive.Insert(second, "second", D81Format.Name);
+        }
 
         string banner = eightyColumns ? "80 column display" : "40 column display";
         Assert.IsTrue(RunUntilShown(machine, eightyColumns, banner), Screen(machine, eightyColumns));

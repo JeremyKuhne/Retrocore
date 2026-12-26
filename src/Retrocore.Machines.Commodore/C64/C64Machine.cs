@@ -27,8 +27,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   a cycle after the chip raises it, which no program pins to the cycle yet.
 ///  </para>
 ///  <para>
-///   1541s join the serial bus as devices 8-11 (<see cref="AddDisk"/>), each running at its own 1 MHz against the
-///   64's clock: a drive's cycle runs before the 64's when its access lands at or before the 64's, and each side's
+///   1541s and 1581s join the serial bus as devices 8-11 (<see cref="AddDisk(Cbm1541Roms, int)"/>), each running a
+///   microsecond at a time against the 64's clock: a drive's cycle runs before the 64's when its access lands at or before the 64's, and each side's
 ///   port reads the bus as it was half its cycle before its access.
 ///  </para>
 ///  <para>
@@ -83,7 +83,7 @@ internal sealed class C64Machine
     // The 64's access time this cycle on the clock the serial bus shares with the drives, in units of which a 64
     // cycle takes _driveStep and a drive cycle _cpuStep.
     private long _time;
-    private Cbm1541[] _disks = [];
+    private ISerialDrive[] _disks = [];
 
     /// <summary>
     ///  Constructs a machine at power-on.
@@ -121,7 +121,7 @@ internal sealed class C64Machine
     /// <summary>
     ///  Gets the disk drives on the serial bus, by device number.
     /// </summary>
-    public IReadOnlyList<Cbm1541> Disks => _disks;
+    public IReadOnlyList<ISerialDrive> Disks => _disks;
 
     /// <summary>
     ///  Connects a 1541 to the serial bus, at power-on, as plugging one in and switching it on does.
@@ -131,6 +131,31 @@ internal sealed class C64Machine
     /// <returns>The drive.</returns>
     /// <exception cref="ArgumentException">A drive already has the number.</exception>
     public Cbm1541 AddDisk(Cbm1541Roms roms, int address = 8)
+    {
+        TakeAddress(address);
+        Cbm1541 added = new(roms, Bus.Serial, address);
+        Connect(added);
+        return added;
+    }
+
+    /// <summary>
+    ///  Connects a 1581 to the serial bus, at power-on, as <see cref="AddDisk(Cbm1541Roms, int)"/> does a 1541. The
+    ///  64's kernal sends no fast byte, so it answers on the slow serial bus.
+    /// </summary>
+    /// <param name="roms">The drive's ROM.</param>
+    /// <param name="address">Its device number, 8-11.</param>
+    /// <returns>The drive.</returns>
+    /// <exception cref="ArgumentException">A drive already has the number.</exception>
+    public Cbm1581 AddDisk(Cbm1581Roms roms, int address = 8)
+    {
+        TakeAddress(address);
+        Cbm1581 added = new(roms, Bus.Serial, address);
+        Connect(added);
+        return added;
+    }
+
+    // Checks that no drive has the number, and starts the cycles afresh for the first device on the bus.
+    private void TakeAddress(int address)
     {
         if (_disks.Any(unit => unit.Address == address))
         {
@@ -143,11 +168,12 @@ internal sealed class C64Machine
         {
             _driveTime = 0;
         }
+    }
 
-        Cbm1541 added = new(roms, Bus.Serial, address);
+    private void Connect(ISerialDrive added)
+    {
         _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
         UpdateDevices();
-        return added;
     }
 
     /// <summary>
@@ -293,7 +319,7 @@ internal sealed class C64Machine
         Processor.Reset();
 
         // The reset line is on the serial bus too, and resets the drives and the printer.
-        foreach (Cbm1541 unit in _disks)
+        foreach (ISerialDrive unit in _disks)
         {
             unit.Reset();
         }
@@ -384,7 +410,7 @@ internal sealed class C64Machine
             long access = _time - _driveTime;
             serial.Time = access;
             serial.ReadTime = access - (_cpuStep / 2);
-            foreach (Cbm1541 unit in _disks)
+            foreach (ISerialDrive unit in _disks)
             {
                 unit.StepCycle();
             }

@@ -58,11 +58,11 @@ test("the Apple III's slots are offered the ProFile card and the SoftCard ///", 
     assert.deepEqual(cardsFor("slot4", "apple3").map(card => card.label), ["ProFile interface card", "SoftCard ///"]);
     assert.deepEqual(cardsFor("slot1", "apple3").find(card => card.label === "SoftCard ///")?.args, { action: "addSoftCard3" });
     assert.ok(!cardsFor("slot5").some(card => card.label === "SoftCard ///"), "the Apple II takes its own SoftCard");
-    assert.deepEqual(cardsFor("serial8", "c64").map(card => card.args), [{ action: "add1541" }],
-        "the 64 takes the 1541, not the 1540 timed for the VIC-20");
+    assert.deepEqual(cardsFor("serial8", "c64").map(card => card.args), [{ action: "add1541" }, { action: "add1581" }],
+        "the 64 takes the 1541 and the 1581, not the 1540 timed for the VIC-20");
     assert.deepEqual(cardsFor("serial11", "vic20").map(card => card.args), [{ action: "add1541" }, { action: "add1540" }]);
-    assert.deepEqual(cardsFor("serial9", "c128").map(card => card.args), [{ action: "add1571" }, { action: "add1541" }],
-        "the 128 takes its own 1571 and the 64's 1541");
+    assert.deepEqual(cardsFor("serial9", "c128").map(card => card.args), [{ action: "add1571" }, { action: "add1541" }, { action: "add1581" }],
+        "the 128 takes its own 1571 and the 64's drives");
 });
 
 test("the PET's Add Card offers D67 for the 4040 and 2040, but serial drives do not", () => {
@@ -73,7 +73,7 @@ test("the PET's Add Card offers D67 for the 4040 and 2040, but serial drives do 
     const vic20 = cardsFor("serial8", "vic20");
     const c64 = cardsFor("serial8", "c64");
     assert.equal(vic20.length, 2);
-    assert.equal(c64.length, 1);
+    assert.equal(c64.length, 2);
     assert.ok(vic20.every(card => !card.detail.includes(".d67")));
     assert.ok(c64.every(card => !card.detail.includes(".d67")));
 });

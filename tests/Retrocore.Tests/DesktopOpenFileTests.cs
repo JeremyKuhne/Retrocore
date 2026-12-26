@@ -74,6 +74,7 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.D64", 174_848, "c64")]
     [DataRow("game.t64", 1000, "c64")]
     [DataRow("game.d71", 349_696, "c128")]
+    [DataRow("game.d81", 819_200, "c64")]
     [DataRow("game.dsk", 143_360, "apple2-iie-enhanced")]
     [DataRow("game.po", 819_200, "apple2-iie-enhanced")]
     [DataRow("game.2mg", 819_264, "apple2-iie-enhanced")]

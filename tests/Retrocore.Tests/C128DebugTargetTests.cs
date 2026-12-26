@@ -740,7 +740,29 @@ public sealed class C128DebugTargetTests
             });
 
             with1541.Machine.Disks.Should().ContainSingle().Which.Should().BeOfType<Cbm1541>();
-            FluentActions.Invoking(() => Launch(new() { ["diskModel"] = "1581" })).Should().Throw<ArgumentException>();
+            FluentActions.Invoking(() => Launch(new() { ["diskModel"] = "1540" })).Should().Throw<ArgumentException>();
+
+            // A 1581 when the launch or its disk asks for one, which needs MAME's ROM.
+            Cbm1581Tests.Roms();
+            string large = Path.ChangeExtension(image, ".d81");
+            File.WriteAllBytes(large, new byte[819200]);
+            try
+            {
+                using C128DebugTarget with1581 = Launch(new()
+                {
+                    ["sound"] = "off", ["disks"] = new JsonArray(image, large)
+                });
+
+                with1581.Machine.Disks.Select(unit => unit.Model).Should().Equal("1571", "1581");
+                with1581.HardwareAction("serial11", "add1581", []);
+                with1581.Cards()?["11"]?.GetValue<string>().Should().Be("1581");
+                with1581.RestoreCards(new() { ["8"] = "1581", ["11"] = "empty" }).Should().BeEmpty();
+                with1581.Hardware().Single(row => row.Id == "serial8").Value.Should().Be("1581 disk drive");
+            }
+            finally
+            {
+                File.Delete(large);
+            }
         }
         finally
         {

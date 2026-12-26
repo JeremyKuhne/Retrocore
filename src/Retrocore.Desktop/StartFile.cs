@@ -178,9 +178,9 @@ internal static class StartFile
         {
             case "prg" when StProgram.IsProgram(image):
                 return "atarist";
-            case "d64" or "g64" or "nib" or "nbz" when Volumes(extension, image).FirstOrDefault()?.FileSystem == "CP/M (C128)":
+            case "d64" or "g64" or "nib" or "nbz" or "d81" when Volumes(extension, image).FirstOrDefault()?.FileSystem == "CP/M (C128)":
                 return "c128";
-            case "d64" or "g64" or "nbz" or "prg":
+            case "d64" or "g64" or "nbz" or "d81" or "prg":
             case "nib" when image.Length != NibImage.Length:
                 return Commodore(extension, image);
             case "tap" when image.AsSpan().StartsWith(s_spectrumHeader):

@@ -1,11 +1,11 @@
 # Backlog: the Commodore VIC-20, 64 and 128
 
 Status: **built.** The [VIC-20](../Vic20.md), the [64](../C64.md) and the [128](../C128.md), with their tapes,
-cartridges, 1540, 1541 and 1571 drives, ROM sources, debuggers and clients, are done. What is left is below.
+cartridges, 1540, 1541, 1571 and 1581 drives, ROM sources, debuggers and clients, are done. What is left is below.
 
 ## Later
 
-- The 1581, the 64C (the 8580 and 251913-01's combined ROM), the SX-64, the VIC-1001, the 128D and 128DCR.
+- The 64C (the 8580 and 251913-01's combined ROM), the SX-64, the VIC-1001, the 128D and 128DCR.
 - A light pen for the host to point (the VIC-II's latch is built).
 - RS-232 on the user port, and the CIA's PC handshake pin for user-port parallel cables.
 - [Disk speed](MediaSpeed.md): skipping proven standard operations without changing the true-drive path that fast
@@ -21,6 +21,7 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 
 - Keys and game controllers are the 64's joysticks in every client, but the VIC-20's and the 128's only in the
   Desktop.
+- The 1581's DOS runs from MAME's chip only: the SDK has no source of 318045-02.
 - A 1571 joins the 128 only. The 64 takes 1541s and the VIC-20 1540s and 1541s; a 1571 would run there as a 1541.
 
 **VIC-20**
@@ -67,6 +68,7 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   in later takes it out without handing it to anyone, which must be fixed first.
 - A cartridge or a function ROM in the 128. `C128Bus` takes both, but no launch option or client puts one in.
 - What the RESET line does to the VDC, which keeps its state here.
+- CP/M's boot disk is a 1571's or a 1541's: the 1581's own CP/M disk has no boot sector, so it is drive B.
 - What the 1571's VIA 1 drives with PA6, which its DOS makes an output.
 - What the high nibble of the color RAM reads as. `C128Bus` reads `$F`; the 64 reads the VIC-II's last fetch there.
 - A Retrocore project can target the `c128` with the `bare` environment, but there is no `machine.inc` for it yet.

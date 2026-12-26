@@ -193,13 +193,13 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     /// <remarks>
     ///  <para>
-    ///   The 1541s' disks (insert, eject and writeProtect), as the VIC-20's are worked, and the Datasette's keys and
+    ///   The drives' disks (insert, eject and writeProtect), as the VIC-20's are worked, and the Datasette's keys and
     ///   tape. The cartridge is the launch's, fixed while the machine runs.
     ///  </para>
     /// </remarks>
     public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
-        if (device is CommodoreFloppyDrive drive)
+        if (device is IDiskDrive drive)
         {
             Vic20DebugTarget.DriveAction(drive, action, args);
             return;

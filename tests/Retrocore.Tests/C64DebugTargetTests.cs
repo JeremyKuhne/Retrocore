@@ -712,12 +712,84 @@ public sealed class C64DebugTargetTests
     }
 
     /// <summary>
+    ///  A <c>.d81</c> brings a 1581 beside a <c>.d64</c>'s 1541, which saves back and is kept among the cards; and
+    ///  <c>diskModel</c> gives one without a disk.
+    /// </summary>
+    [TestMethod]
+    public void ADiskOfA1581BringsTheDrive()
+    {
+        Cbm1581Tests.Roms();
+        string root = Directory.CreateTempSubdirectory("retrocore-c64-1581-").FullName;
+        try
+        {
+            string small = Path.Join(root, "small.d64");
+            string large = Path.Join(root, "large.D81");
+            File.WriteAllBytes(small, new byte[174848]);
+            byte[] image = [.. Enumerable.Range(0, 819200).Select(index => (byte)(index >> 8))];
+            File.WriteAllBytes(large, image);
+            using C64DebugTarget target = Launch(new() { ["disks"] = new JsonArray(small, large) });
+            target.Machine.Disks.Select(unit => unit.Model).Should().Equal("1541", "1581");
+            HardwareRow row = target.Hardware().Single(row => row.Id == "serial9");
+            row.Value.Should().Be("1581 disk drive");
+            row.Devices.Should().Equal("disk9");
+
+            Machines.Chips.FloppyDrive drive = ((Machines.Commodore.Serial.Cbm1581)target.Machine.Disks[1]).Drive;
+            drive.Disk.Should().NotBeNull();
+            string copy = Path.Join(root, "copy.d81");
+            MediaActions.Device(drive, "save", new() { ["path"] = copy })?.String("outcome").Should().Be("saved");
+            File.ReadAllBytes(copy).Should().Equal(image);
+
+            target.HardwareAction("serial10", "add1581", []);
+            target.Cards()?.ToJsonString().Should().Be("""{"8":"1541","9":"1581","10":"1581","11":"empty"}""");
+            target.RestoreCards(new() { ["8"] = "1581", ["9"] = "1541" }).Should().BeEmpty();
+            target.Machine.Disks.OrderBy(unit => unit.Address).Select(unit => unit.Model).Should().Equal("1581", "1541", "1581");
+
+            using C64DebugTarget empty = Launch(new() { ["diskModel"] = "1581", ["diskUnits"] = new JsonArray(8) });
+            empty.Machine.Disks.Should().ContainSingle().Which.Should().BeOfType<Machines.Commodore.Serial.Cbm1581>();
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Without its ROM, which the SDK has no source of, a 1581 says which one it needs, and a saved one is left out.
+    /// </summary>
+    [TestMethod]
+    public void A1581NeedsItsRom()
+    {
+        string root = Directory.CreateTempSubdirectory("retrocore-c64-no-1581-").FullName;
+        try
+        {
+            const string Needs = "A 1581 needs its DOS, 318045-02.u2 of MAME's c1581 set*RETROCORE_C64_ROMS*";
+            JsonObject args = new()
+            {
+                ["roms"] = "sdk", ["romDirectory"] = root
+            };
+
+            using C64DebugTarget target = Launch(args);
+            args["diskModel"] = "1581";
+            args["diskUnits"] = new JsonArray(8);
+            FluentActions.Invoking(() => Launch(args)).Should().Throw<MissingRomsException>().WithMessage(Needs);
+
+            target.Invoking(t => t.HardwareAction("serial8", "add1581", [])).Should().Throw<ArgumentException>().WithMessage(Needs);
+            JsonObject saved = new() { ["8"] = "1581" };
+            target.RestoreCards(saved).Should().ContainSingle().Which.Should().StartWith("Device 8's 1581 has no ROMs:");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A launch refuses drives the 64 cannot have: a 1540, a device number outside 8-11 and more disks than drives.
     /// </summary>
     [TestMethod]
     public void LaunchRefusesDrivesItCannotHave()
     {
-        Refuses(new() { ["diskModel"] = "1540", ["diskUnits"] = new JsonArray(8) }, "diskModel is 1541 on the 64.");
+        Refuses(new() { ["diskModel"] = "1540" }, "diskModel is 1541 or 1581 on the 64.");
         Refuses(new() { ["diskUnits"] = new JsonArray(7) }, "diskUnits holds different device numbers, 8 to 11.");
         Refuses(new() { ["diskUnits"] = 8 }, "diskUnits must be a list of device numbers, 8 to 11, such as [8].");
         Refuses(

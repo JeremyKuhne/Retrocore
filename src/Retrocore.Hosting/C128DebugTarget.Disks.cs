@@ -12,12 +12,13 @@ namespace Retrocore.Hosting;
 
 internal sealed partial class C128DebugTarget
 {
-    // The drive models the 128 takes: its own 1571, and the 64's 1541.
+    // The drive models the 128 takes: its own 1571, the 64's 1541, and the 1581 (Cbm1581Drives.Model).
     private const string Model1571 = "1571";
     private const string Model1541 = "1541";
 
     private Cbm1571Roms? _roms1571;
     private Cbm1541Roms? _roms1541;
+    private Cbm1581Roms? _roms1581;
 
     /// <summary>
     ///  Gets or sets the folders MAME's drive ROMs are looked for in, in order: the launch's
@@ -38,14 +39,15 @@ internal sealed partial class C128DebugTarget
     /// <remarks>
     ///  <para>
     ///   As on the 64: <c>diskUnits</c> lists the drives' device numbers, 8-11, and <c>disks</c> lists images
-    ///   (<c>.d64</c>, <c>.g64</c>, <c>.nib</c>, <c>.nbz</c>, and for a 1571 <c>.d71</c> or <c>.g71</c>) for those drives in the order
-    ///   <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
-    ///   as they need; with neither, no drive is connected. <c>diskModel</c> is <c>1571</c> (the default) or
-    ///   <c>1541</c>. A 1571 runs MAME's <c>c1571</c> chip 310654-05, and a 1541 its <c>c1541</c> set, from
-    ///   <c>driveRomDirectory</c> or the folders the 128's dumps are in; without them, the SDK's build of the same
-    ///   chips from <c>Serial/Dos1571.asm</c> and <c>Serial/Dos1541.asm</c>. A folder's set may be in the folder, in
-    ///   its folder named for the set (<c>c1571</c> or <c>c1541</c>), or in that folder beside it. <c>cassette</c> puts a tape in the
-    ///   Datasette.
+    ///   (<c>.d64</c>, <c>.g64</c>, <c>.nib</c>, <c>.nbz</c>, <c>.d81</c>, and for a 1571 <c>.d71</c> or <c>.g71</c>)
+    ///   for those drives in the order <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
+    ///   as they need; with neither, no drive is connected. <c>diskModel</c> is <c>1571</c> (the default),
+    ///   <c>1541</c> or <c>1581</c>, and a <c>.d81</c>'s drive is a 1581 whatever it says. A 1571
+    ///   runs MAME's <c>c1571</c> chip 310654-05, and a 1541 its <c>c1541</c> set, from <c>driveRomDirectory</c> or the folders the 128's dumps are in; without them, the SDK's build of the same
+    ///   chips from <c>Serial/Dos1571.asm</c> and <c>Serial/Dos1541.asm</c>. A 1581 runs its <c>c1581</c> chip
+    ///   318045-02, found likewise, and the SDK has no source of it. A folder's set may be in the folder, in
+    ///   its folder named for the set (<c>c1571</c>, <c>c1541</c> or <c>c1581</c>), or in that folder beside
+    ///   it. <c>cassette</c> puts a tape in the Datasette.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -58,11 +60,16 @@ internal sealed partial class C128DebugTarget
     internal void LaunchDisks(JsonObject args)
     {
         string model = args.String("diskModel") ?? Model1571;
-        if (model is not (Model1571 or Model1541)) { throw new ArgumentException("diskModel is 1571 or 1541."); }
+        if (!IsModel(model)) { throw new ArgumentException("diskModel is 1571, 1541 or 1581."); }
 
         string?[] disks = args.ImagePaths("disks", "game.d64");
         List<int> units = Vic20DebugTarget.DiskUnits(args, disks.Length);
-        List<ISerialDrive> added = [.. units.Select(address => AddDisk(model, address))];
+        List<ISerialDrive> added = [];
+        foreach ((int index, int address) in units.Index())
+        {
+            added.Add(AddDisk(Cbm1581Drives.ModelFor(disks.ElementAtOrDefault(index), model), address));
+        }
+
         for (int index = 0; index < disks.Length; index++)
         {
             if (disks[index] is { } path) { Vic20DebugTarget.Insert(added[index].Drive, path); }
@@ -72,9 +79,18 @@ internal sealed partial class C128DebugTarget
     }
 
     // Connects a drive of a model.
-    private ISerialDrive AddDisk(string model, int address) => model == Model1571
-        ? _machine.AddDisk(_roms1571 ??= Roms1571(), address)
-        : _machine.AddDisk(_roms1541 ??= Roms1541(), address);
+    private ISerialDrive AddDisk(string model, int address) => model switch
+    {
+        Model1571 => _machine.AddDisk(_roms1571 ??= Roms1571(), address),
+        Cbm1581Drives.Model => _machine.AddDisk(_roms1581 ??= Roms1581(), address),
+        _ => _machine.AddDisk(_roms1541 ??= Roms1541(), address)
+    };
+
+    private static bool IsModel(string? model) => model is Model1571 or Model1541 or Cbm1581Drives.Model;
+
+    // The 1581's ROM, MAME's chip.
+    private Cbm1581Roms Roms1581() =>
+        Dumped(Cbm1581Drives.Load) ?? throw Cbm1581Drives.Missing("RETROCORE_C128_ROMS");
 
     // The 1571's ROM: MAME's chip where a folder has it, else the SDK's build of 310654-05.
     private Cbm1571Roms Roms1571()
@@ -101,9 +117,6 @@ internal sealed partial class C128DebugTarget
             ?? Cbm1541SdkModules.BuildRoms(Model1541, directory: SdkDosDirectory);
     }
 
-    // The model of a drive on the bus.
-    private static string ModelOf(ISerialDrive unit) => unit is Cbm1541 cbm1541 ? cbm1541.Model : Model1571;
-
     // A row for each device number a drive can take: the drive, or a free number.
     private IEnumerable<HardwareRow> DiskRows()
     {
@@ -116,8 +129,8 @@ internal sealed partial class C128DebugTarget
                 yield return new(
                     id,
                     name,
-                    $"{ModelOf(unit)} disk drive",
-                    $"A {ModelOf(unit)} on the serial bus as device {address}, its DOS on its own 6502.",
+                    $"{unit.Model} disk drive",
+                    $"A {unit.Model} on the serial bus as device {address}, its DOS on its own 6502.",
                     [unit.Drive.Id],
                     ["removeCard"]);
             }
@@ -127,7 +140,7 @@ internal sealed partial class C128DebugTarget
                     id,
                     name,
                     "empty",
-                    $"Free: Add Card connects a 1571 or a 1541 as device {address}, as the launch's disks and diskUnits do.",
+                    $"Free: Add Card connects a 1571, a 1541 or a 1581 as device {address}, as the launch's disks and diskUnits do.",
                     Actions: ["addCard"]);
             }
         }
@@ -152,6 +165,9 @@ internal sealed partial class C128DebugTarget
             case "add1541" when free:
                 AddDisk(Model1541, address);
                 break;
+            case "add1581" when free:
+                AddDisk(Cbm1581Drives.Model, address);
+                break;
             case "removeCard" when present:
                 _machine.RemoveDisk(address);
                 break;
@@ -167,7 +183,7 @@ internal sealed partial class C128DebugTarget
         for (int address = Vic20DebugTarget.FirstDiskAddress; address <= Vic20DebugTarget.LastDiskAddress; address++)
         {
             cards[$"{address}"] = _machine.Disks.FirstOrDefault(unit => unit.Address == address) is { } unit
-                ? ModelOf(unit)
+                ? unit.Model
                 : "empty";
         }
 
@@ -181,7 +197,7 @@ internal sealed partial class C128DebugTarget
         foreach ((string key, JsonNode? node) in cards)
         {
             string? card = node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
-            bool known = card is "empty" or Model1571 or Model1541;
+            bool known = card == "empty" || IsModel(card);
             if (!int.TryParse(key, out int address)
                 || address is < Vic20DebugTarget.FirstDiskAddress or > Vic20DebugTarget.LastDiskAddress
                 || !known)
@@ -191,7 +207,7 @@ internal sealed partial class C128DebugTarget
             }
 
             ISerialDrive? present = _machine.Disks.FirstOrDefault(unit => unit.Address == address);
-            if (present is not null && (card == "empty" || ModelOf(present) != card))
+            if (present is not null && (card == "empty" || present.Model != card))
             {
                 _machine.RemoveDisk(address);
                 present = null;
@@ -203,7 +219,7 @@ internal sealed partial class C128DebugTarget
                 AddDisk(model, address);
             }
             catch (Exception exception)
-                when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+                when (exception is IOException or InvalidDataException or UnauthorizedAccessException or MissingRomsException)
             {
                 problems.Add($"Device {address}'s {card} has no ROMs: {exception.Message}");
             }
@@ -222,7 +238,7 @@ internal sealed partial class C128DebugTarget
     {
         switch (device)
         {
-            case CommodoreFloppyDrive drive:
+            case IDiskDrive drive:
                 Vic20DebugTarget.DriveAction(drive, action, args);
                 break;
             case CommodoreDatasette deck:

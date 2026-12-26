@@ -86,11 +86,11 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(cartridge.cartridge, "game.crt");
     assert.equal(cartridge.basicCartridge, undefined, "the 64's BASIC stays in its own ROM beside a cartridge");
     assert.equal(setupConfiguration({ machineId: "c64", kind: "tape", path: "game.tap", options: {} }).cassette, "game.tap");
-    assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.detail, "Puts it in a 1541 on the serial bus as device 8");
-    assert.deepEqual(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.extensions, ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"]);
+    assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.detail, "Puts it in a 1541, or a .d81 in a 1581, on the serial bus as device 8");
+    assert.deepEqual(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.extensions, ["d64", "g64", "d81", "nib", "nbz", "a2r", "scp", "raw"]);
     assert.match(runChoices(machine("c64")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 2 \(64\)/);
     assert.deepEqual(kinds("c128"), ["machine", "source", "program", "basic", "disk", "tape"]);
-    assert.equal(runChoices(machine("c128")).find(choice => choice.kind === "disk")?.detail, "Puts it in the drive on the serial bus as device 8");
+    assert.equal(runChoices(machine("c128")).find(choice => choice.kind === "disk")?.detail, "Puts it in the drive, or a .d81 in a 1581, on the serial bus as device 8");
     assert.equal(runChoices(machine("c128")).find(choice => choice.kind === "tape")?.detail, "Puts it in the Datasette, with PLAY down");
     assert.match(runChoices(machine("c128")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 7\.0 \(128\)/);
     assert.deepEqual(runChoices(machine("coco2")).find(choice => choice.kind === "program")?.extensions, ["bin"], "other machines load binaries");

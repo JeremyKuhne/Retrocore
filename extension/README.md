@@ -272,7 +272,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      from; on the Adam, with SmartBASIC's Data Pack; on the Altair, with BASIC's memory image or a
      Disk BASIC disk);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
-     the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
+     the VIC-20 and the 64, in a 1541 as device 8, or a `.d81` on the 64 in a 1581; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of
      its size, a larger one in slot 7; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy, on the Macintosh a raw one too; on the Adam, its first disk drive,
      which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box;
@@ -1800,7 +1800,7 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
 - `diskUnits` and `disks`: 1541s on the serial bus as devices 8 to 11, and `.d64` or
   `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
   `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
-  of its DOS;
+  of its DOS; with `diskModel` `1581`, or for a `.d81`, a 1581, which needs MAME's `c1581` set there;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
@@ -1838,7 +1838,7 @@ push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. As on a
 either port shares the keyboard's lines, so typing while it is held reads extra keys.
 
 The Machine view lists the Datasette, whose keys and tape work from its row in the Drives
-view, and the cartridge; its **Add Card** puts a 1541 on a free device, 8 to 11.
+view, and the cartridge; its **Add Card** puts a 1541 or a 1581 on a free device, 8 to 11.
 **Start Machine** takes a tape, a cartridge or a disk for the 64 too.
 
 ## Debugging on the Commodore 128
@@ -1865,7 +1865,7 @@ configured by:
 - `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
   (the default) or 1541s, and `.d64`, `.g64`, `.d71` or `.g71` images for them, running MAME's
   `c1571` or `c1541` set from `driveRomDirectory`, else beside the 128's dumps, else the SDK's
-  build of their DOS;
+  build of their DOS; with `diskModel` `1581`, or for a `.d81`, a 1581, which needs MAME's `c1581` set;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `screen`: `color` (the default), `tv` (a color television, the 40 columns), `white`, `green` or `amber`.
@@ -1894,7 +1894,7 @@ The keys are the 64's, with **Tab** the 128's TAB. The key bar has **Run/Stop**,
 Lock** and **40/80** (which lock down until pressed again), **Clr**, **Home**, **C= Shift**,
 **f1** to **f8** and **Reset**.
 
-The Machine view lists the Datasette and the drives; its **Add Card** puts a 1571 or a 1541 on
+The Machine view lists the Datasette and the drives; its **Add Card** puts a 1571, a 1541 or a 1581 on
 a free device, 8 to 11. **Start Machine** takes a tape or a disk for the 128 too.
 
 ## Debugging on the Atari 400, 800, XL and XE

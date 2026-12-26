@@ -25,6 +25,16 @@ internal enum MediaItemKind
     Image,
 
     /// <summary>
+    ///  A title of a library.
+    /// </summary>
+    Title,
+
+    /// <summary>
+    ///  A release of a library's title.
+    /// </summary>
+    Release,
+
+    /// <summary>
     ///  Any other file.
     /// </summary>
     File

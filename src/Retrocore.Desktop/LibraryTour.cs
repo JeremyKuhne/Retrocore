@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
@@ -11,6 +12,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
@@ -139,11 +141,94 @@ internal static class LibraryTour
         await Settle();
         Save(media, Path.Join(folder, "l08-media-window.png"));
 
+        AddTitles(library, folder);
+        media.ShowTitles();
+        await ShotOf("l09-all-titles");
+        Expect(media.Left.Rows.Select(row => row.Name).SequenceEqual(["Apple DOS", "Sample Adventure", "Sample Quest"]), "every title is listed");
+        media.Left.Tab?.Filter = "commodore adventure";
+        media.Left.SortBy(MediaSort.None);
+        Expect(media.Left.Rows.Select(row => row.Name).SequenceEqual(["Sample Adventure"]), "a filter finds a title by its platform");
+        media.OpenLibrary(library);
+        await ShotOf("l10-library");
+        media.Left.Open(media.Left.Rows.First(row => row.Name == "Sample Adventure"));
+        await ShotOf("l11-title");
+        Expect(media.Left.Rows.Select(row => row.Detail).First() == "Commodore 64", "a release says what it starts on");
+        media.Left.StartSelected();
+        await Shot("l12-switch");
+        window.GetLogicalDescendants().OfType<FlatButton>().First(button => AutomationProperties.GetName(button) == "Switch").Press();
+        for (int wait = 0; session.Name != "Sample Adventure on Commodore 64" && wait < 20; wait++) { await Settle(); }
+        Expect(session is
+            {
+            Running: true, Name: "Sample Adventure on Commodore 64"
+        }, "the title started in a machine of its name");
+
+        for (int wait = 0; !session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal) && wait < 200; wait++)
+        {
+            await Task.Delay(100);
+        }
+
+        await Shot("l13-started");
+        Expect(session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal), "its program was loaded and run");
+        session.Stop();
+
+        async Task ShotOf(string name)
+        {
+            await Settle();
+            await media.Left.Settled;
+            await Settle();
+            Save(media, Path.Join(folder, name + ".png"));
+        }
+
         async Task Shot(string name)
         {
             await Settle();
             Save(window, Path.Join(folder, name + ".png"));
         }
+    }
+
+    // Titles for the system disks, and two games, one on a disk that a Commodore 64 loads.
+    private static void AddTitles(string library, string folder)
+    {
+        LibraryEditor editor = new(MediaLibrary.Read(library, Path.GetFileName(library), readOnly: false, []));
+        string localData = RetrocorePlaces.Current.LocalData;
+        foreach (string release in (string[])["3.2", "3.3"])
+        {
+            string path = Path.Join(library, $"DOS {release}", "Sample Master.dsk");
+            Add([path], new ImageOf { Title = "Apple DOS", Release = release, Platform = "Apple II", Kind = "system" });
+        }
+
+        Set("Apple DOS", "Apple Computer", "1980");
+        byte[] text = System.Text.Encoding.ASCII.GetBytes("\"YOU ARE IN A CAVE\"");
+        int next = 0x0801 + 5 + text.Length + 1;
+        CbmDosDisk disk = CbmDosDisk.Format("ADVENTURE", "SA");
+        disk.AddProgram("ADVENTURE", [0x01, 0x08, (byte)next, (byte)(next >> 8), 10, 0, 0x99, .. text, 0, 0, 0]);
+        string game = Path.Join(folder, "places", "adventure.d64");
+        File.WriteAllBytes(game, disk.ToD64());
+        Add([game], new ImageOf
+        {
+            Title = "Sample Adventure", Release = "1.0", Platform = "Commodore 64", Kind = "game"
+        });
+
+        Add([Image(folder, "places/adventure.dsk")], new ImageOf
+        {
+            Title = "Sample Adventure", Release = "1.1", Platform = "Apple II", Kind = "game"
+        });
+
+        Set("Sample Adventure", "Example Software", "1982");
+        Add([Image(folder, "places/quest.dsk")], new ImageOf
+        {
+            Title = "Sample Quest", Release = "1.0", Platform = "Apple II", Kind = "game"
+        });
+
+        Set("Sample Quest", "Example Software", "1983");
+
+        void Add(IReadOnlyList<string> files, ImageOf to) => editor.Add(files, to, localData);
+
+        void Set(string title, string publisher, string year) =>
+            editor.Set(title, new Dictionary<string, JsonNode?>
+            {
+                ["publisher"] = publisher, ["year"] = year
+            }, from: null);
     }
 
     // An image of a few sample files, in a library.

@@ -26,10 +26,10 @@ internal sealed class MediaTab(MediaLocation location)
     internal MediaListing? Listing { get; set; }
 
     /// <summary>
-    ///  Gets or sets the rows to select once the list is shown, by name, and by path on an image where known, or none
-    ///  for the first; and none again once they are.
+    ///  Gets or sets the rows to select once the list is shown, by name, and by <see cref="MediaItem.Key"/> where
+    ///  known, or none for the first; and none again once they are.
     /// </summary>
-    internal IReadOnlyCollection<(string Name, string? Path)> Select { get; set; } = [];
+    internal IReadOnlyCollection<(string Name, string? Key)> Select { get; set; } = [];
 
     /// <summary>
     ///  Gets the column sorted by.
@@ -42,7 +42,7 @@ internal sealed class MediaTab(MediaLocation location)
     internal bool Descending { get; private set; }
 
     /// <summary>
-    ///  Gets or sets the text a row's name must have to show.
+    ///  Gets or sets the text a row's name must have to show, or the words a library's row must have.
     /// </summary>
     internal string Filter { get; set; } = "";
 
@@ -72,7 +72,10 @@ internal sealed class MediaTab(MediaLocation location)
             IEnumerable<MediaItem> rows = Listing.Items;
             if (Filter.Length != 0)
             {
-                rows = rows.Where(item => item.Name.Contains(Filter, StringComparison.CurrentCultureIgnoreCase));
+                // Every word of it for a library's rows, whose titles are found by their publisher or platform too.
+                rows = rows.Where(item => item.Words.Length == 0
+                    ? item.Name.Contains(Filter, StringComparison.CurrentCultureIgnoreCase)
+                    : LibrarySearch.HasWords($"{item.Name}\n{item.Words}", Filter));
             }
 
             StringComparer names = StringComparer.CurrentCultureIgnoreCase;
@@ -82,6 +85,8 @@ internal sealed class MediaTab(MediaLocation location)
                 MediaSort.Name => [.. Descending ? folders.ThenByDescending(item => item.Name, names) : folders.ThenBy(item => item.Name, names)],
                 MediaSort.Type => [.. Descending ? folders.ThenByDescending(item => item.Type, names) : folders.ThenBy(item => item.Type, names)],
                 MediaSort.Size => [.. Descending ? folders.ThenByDescending(item => item.Size) : folders.ThenBy(item => item.Size)],
+                MediaSort.Detail when Location.IsLibrary =>
+                    [.. Descending ? folders.ThenByDescending(item => item.Detail, names) : folders.ThenBy(item => item.Detail, names)],
                 MediaSort.Detail => [.. Descending ? folders.ThenByDescending(item => item.DetailOrder) : folders.ThenBy(item => item.DetailOrder)],
                 _ => [.. folders]
             };
@@ -107,10 +112,11 @@ internal sealed class MediaTab(MediaLocation location)
     /// <param name="select">The name of the row to select there, or null for the first.</param>
     internal void Show(MediaLocation to, string? select = null)
     {
+        // Several titles, or releases of one, can have one name.
+        Select = select is null ? [] : [(select, to.IsLibrary ? Location.Key : null)];
         Location = to;
         Listing = null;
         Filter = "";
-        Select = select is null ? [] : [(select, null)];
         Selected = [];
     }
 
@@ -134,7 +140,7 @@ internal sealed class MediaTab(MediaLocation location)
             }
         }
 
-        if (Selected.Count != 0) { Select = [.. Selected.Select(item => (item.Name, item.File?.Path))]; }
+        if (Selected.Count != 0) { Select = [.. Selected.Select(item => (item.Name, item.Key))]; }
         Location = now;
         Listing = null;
         Selected = [];
@@ -161,7 +167,9 @@ internal sealed class MediaTab(MediaLocation location)
         MediaLocation from = Location;
         _forward.Push(from);
         MediaLocation to = _back.Pop();
-        Show(to, from.Parent is { } parent && parent.Location.Path == to.Path ? parent.Name : null);
+
+        // A library's list can lead to a place that is in another one: All Titles to a title, a release to an image.
+        Show(to, from.Parent is { } parent && parent.Location.Key == to.Key ? parent.Name : to.IsLibrary ? from.Title : null);
     }
 
     /// <summary>

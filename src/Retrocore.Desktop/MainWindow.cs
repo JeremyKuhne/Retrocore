@@ -651,6 +651,13 @@ internal sealed class MainWindow : Window
         };
 
         media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
+        media.StartAsked += (_, asked) =>
+        {
+            if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; }
+            Activate();
+            _ = _machinePane.StartTitle(asked.Start, asked.Title);
+        };
+
         media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
         media.Show();
         return media;

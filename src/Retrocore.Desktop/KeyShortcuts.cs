@@ -135,6 +135,17 @@ internal static class KeyShortcuts
             .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
+        "pcjr" =>
+        [
+            new("F11", "Fn"),
+            new("F1 to F10", "Fn and a digit, F1 to F10"),
+            new("Ctrl+Pause", "Break, Fn+B, which stops a program"),
+            new("Ctrl+Num Lock", "Pause, Fn+Q"),
+            new("Shift+Print Screen", "PrtSc, Fn+P"),
+            new("Home, End, Page Up, Page Down", "Fn and an arrow"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
+        ],
         "tandy1000" =>
         [
             new("F1 to F12", "F1 to F12"),

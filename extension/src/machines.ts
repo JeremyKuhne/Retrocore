@@ -1313,6 +1313,37 @@ const atDrives: MachineChoice = {
     default: "auto"
 };
 
+// The PCjr's memory, diskette drive and sound.
+const pcjrRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "128 KB", detail: "With IBM's memory expansion, which 80 columns and 16 colors at 320x200 need", value: 128 },
+        { label: "64 KB", detail: "The less expensive model's", value: 64 }
+    ],
+    default: 128
+};
+
+const pcjrDrive: MachineChoice = {
+    option: "floppyDrives",
+    label: "Diskette drive",
+    values: [
+        { label: "One", detail: "360K, the most it takes", value: "auto" },
+        { label: "None", detail: "It starts a cartridge or Cassette BASIC", value: "none" }
+    ],
+    default: "auto"
+};
+
+const pcjrSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "On", detail: "The SN76496's three tones and noise, the timer's and the cassette", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The Tandy 1000's memory, disk drives and sound.
 const tandyRam: MachineChoice = {
     option: "ramKilobytes",
@@ -3047,6 +3078,19 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSerialPort, pcSound]
+    },
+    // The PCjr: MAME's ibmpcjr set, which the SDK can't build. It starts a cartridge, PC DOS from a disk, or Cassette BASIC.
+    {
+        id: "pcjr",
+        label: "IBM PCjr",
+        detail: "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
+        configuration: { machine: "pcjr" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: ["wav"],
+        cartridgeFormats: ["rom", "bin"],
+        basicDialects: [],
+        dos: false,
+        choices: [pcjrRam, pcjrDrive, ...printing, pcjrSound]
     },
     // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
     {

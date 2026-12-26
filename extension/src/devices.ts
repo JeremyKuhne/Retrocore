@@ -49,6 +49,7 @@ interface MediaAnswer {
     mountGeneration?: number;
     resetRequired?: boolean;
     resetOnChange?: boolean;
+    resetsMachine?: boolean;
     launchOnly?: boolean;
     format?: string;
     losses?: string[];
@@ -129,6 +130,7 @@ const screens: Record<string, string> = {
     msx: "coco",
     spectrum: "coco",
     ibmpc: "coco",
+    pcjr: "coco",
     tandy1000: "coco",
     bbc: "coco",
     atari800: "coco",
@@ -227,7 +229,7 @@ export function details(device: Device): [string, string][] {
         if (device.board) rows.push(["Board", device.board]);
         if (device.source) rows.push(["Source", device.source === "overlay" ? "loaded program (in memory)" : device.source]);
         rows.push(["Reset", device.resetRequired ? "reset to start" : device.launchOnly ? "launch-only; restart to change it"
-            : device.resetOnChange ? "required after a change" : "not required"]);
+            : device.resetOnChange ? "required after a change" : device.resetsMachine ? "a change resets the machine" : "not required"]);
         rows.push(["Save", "ROM-only; not saved back"]);
     } else if (device.media) {
         if (hasGuestWriteProtection(device)) rows.push(["Guest write protection", lockState(device.media).toLowerCase()]);

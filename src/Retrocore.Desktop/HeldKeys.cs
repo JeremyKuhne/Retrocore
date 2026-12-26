@@ -11,8 +11,8 @@ using Retrocore.Machines.Tandy1000;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The Apple IIgs's, the Macintosh's, the Atari ST's, the IBM PC's or the Tandy 1000's keys, or the Alto's keyset's,
-///  the screen holds down: by a key of the host's while it is down, or, for Caps Lock, from one press to the next.
+///  The Apple IIgs's, the Macintosh's, the Atari ST's, the IBM PC's, the PCjr's or the Tandy 1000's keys, or the
+///  Alto's keyset's, the screen holds down: by a key of the host's while it is down, or, for Caps Lock, from one press to the next.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -551,13 +551,13 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
     /// </summary>
     /// <param name="key">The host's key.</param>
     /// <param name="machine">
-    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>ibmpc</c>, <c>tandy1000</c>, <c>alto</c>,
-    ///  <c>msx</c> or a Macintosh's such as <c>mac128k</c>.
+    ///  The launch's machine, <c>apple2gs</c>, <c>atarist</c>, <c>ibmpc</c>, <c>pcjr</c>, <c>tandy1000</c>,
+    ///  <c>alto</c>, <c>msx</c> or a Macintosh's such as <c>mac128k</c>.
     /// </param>
     /// <returns>Whether the machine has the key.</returns>
     internal bool Press(PhysicalKey key, string machine)
     {
-        if (key == PhysicalKey.CapsLock && machine is not ("atarist" or "ibmpc" or "tandy1000" or "alto" or "msx"))
+        if (key == PhysicalKey.CapsLock && machine is not ("atarist" or "ibmpc" or "pcjr" or "tandy1000" or "alto" or "msx"))
         {
             if (_capsLockDown) { return true; }
             _capsLockDown = true;
@@ -579,7 +579,10 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         if (machine == "alto") { return s_altoKeyset.TryGetValue(key, out byte keyset) ? keyset : null; }
         if (machine == "msx") { return s_music.TryGetValue(key, out byte note) ? note : null; }
         if (machine == "atarist") { return s_atariSt.TryGetValue(key, out StKey st) ? (byte)st : null; }
-        if (machine == "ibmpc") { return s_ibmPc.TryGetValue(key, out PcKey pc) ? (byte)pc : null; }
+
+        // F11 is the PCjr's Fn, and the keys that only a PC has are its own combinations (PcjrKeyboard).
+        if (machine == "pcjr" && key == PhysicalKey.F11) { return (byte)PcjrKeyboard.FunctionKey; }
+        if (machine is "ibmpc" or "pcjr") { return s_ibmPc.TryGetValue(key, out PcKey pc) ? (byte)pc : null; }
         if (machine == "tandy1000")
         {
             return s_tandy1000.TryGetValue(key, out Tandy1000Key tandy) ? (byte)tandy : null;

@@ -11,12 +11,12 @@ public static class CartridgeSlotIds
 {
     /// <summary>
     ///  The single slot on C64, VIC-20, ColecoVision, Atari ST and direct CoCo, an MSX's only or first slot, and the 8-bit
-    ///  Atari's left slot.
+    ///  Atari's and the PCjr's left slot.
     /// </summary>
     public const string Cartridge = "cartridge";
 
     /// <summary>
-    ///  The second slot of an MSX that has two, as the MSX2 and later models have.
+    ///  The second slot of an MSX that has two, as the MSX2 and later models have, and the PCjr's right slot.
     /// </summary>
     public const string SecondCartridge = "cartridge2";
 

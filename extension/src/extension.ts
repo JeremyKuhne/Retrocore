@@ -321,6 +321,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "msx" ? (model === "NMS 8250" ? "Philips NMS 8250" : model === "FS-A1WX" || model === "FS-A1ST" ? `Panasonic ${model}` : model?.startsWith("CX5M") ? `Yamaha ${model}` : `Spectravideo ${model ?? "SVI-728"}`)
                                 : machine === "spectrum" ? model ?? "ZX Spectrum"
                                 : machine === "ibmpc" ? model ?? "IBM PC"
+                                : machine === "pcjr" ? model ?? "IBM PCjr"
                                 : machine === "tandy1000" ? model ?? "Tandy 1000"
                                 : machine === "alto" ? `Xerox ${model ?? "Alto II"}`
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
@@ -333,7 +334,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "dragon" || machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
                     || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "msx" || machine === "spectrum" || machine === "apple2gs"
-                    || machine === "ibmpc" || machine === "tandy1000"
+                    || machine === "ibmpc" || machine === "pcjr" || machine === "tandy1000"
                     || machine === "atarist"
                     ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.

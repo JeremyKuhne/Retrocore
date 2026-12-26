@@ -558,6 +558,7 @@ public sealed partial class DesktopStartMediaTests
                 "msx" => MsxDebugTargetTests.RomFolder(),
                 "spectrum" => SpectrumDebugTargetTests.RomFolder(),
                 "ibmpc" => PcDebugTargetTests.RomFolder(),
+                "pcjr" => PcjrDebugTargetTests.RomFolder(),
                 "tandy1000" => Tandy1000DebugTargetTests.RomFolder(),
                 "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null

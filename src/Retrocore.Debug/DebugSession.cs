@@ -519,6 +519,14 @@ internal sealed partial class DebugSession
             IDevice device = Target.Devices.Installed.FirstOrDefault(device => device.Id == id)
                 ?? throw new ArgumentException($"There is no device '{id}'.");
 
+            // A slot whose contacts reset the machine does so with the change.
+            ICartridgeSlot? resetting = device is ICartridgeSlot changing
+                && changing.Capabilities.HasFlag(CartridgeSlotCapabilities.ResetsMachine)
+                    ? changing
+                    : null;
+
+            int? mount = resetting?.MountGeneration;
+
             // The host saves disks, and holds back a changed disk that would leave its drive; the machine does the rest.
             JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.Devices.DeviceAction(device, what, with), Target.Devices.Installed);
             if (answer is null) { Target.Devices.DeviceAction(device, action, args); }
@@ -526,7 +534,9 @@ internal sealed partial class DebugSession
 
             // A disk or tape that went in is kept in the history as it went in.
             _checkpoints?.History.Look(Target.Devices.Installed);
-            NotifyDevices();
+
+            // The machine has just reset, so pressing its reset changes nothing there; it has the session follow.
+            if (resetting?.MountGeneration != mount) { ResetMachine(Target.Reset); } else { NotifyDevices(); }
             return MediaActions.WithAnswer(DevicesBody(), answer);
         }));
 
@@ -1428,6 +1438,7 @@ internal sealed partial class DebugSession
             DebugMachines.Spectrum => LaunchSpectrum(args, loads),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => LaunchIbmPcAt(args, loads),
             DebugMachines.IbmPc => LaunchIbmPc(args, loads),
+            DebugMachines.Pcjr => LaunchPcjr(args, loads),
             DebugMachines.Tandy1000 => LaunchTandy1000(args, loads),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
         };
@@ -2062,6 +2073,14 @@ internal sealed partial class DebugSession
     {
         AtDebugTarget target = AtDebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? target.ReadySeconds : 0));
+        return target;
+    }
+
+    // As on the IBM PC.
+    private static PcjrDebugTarget LaunchPcjr(JsonObject args, bool loads)
+    {
+        PcjrDebugTarget target = PcjrDebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? PcjrDebugTarget.ReadySeconds : 0));
         return target;
     }
 

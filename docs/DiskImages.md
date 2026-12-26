@@ -682,7 +682,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Atari 8-bit | ATR, XFD; from ATX; from [flux](#flux-captures) to those and ATX |
 | Atari ST and MSX, floppy | ST (which is what `.dsk` means for an MSX's), MSA, DMK, IMD, HFE, and STX from an IPF; from STX, IPF and [flux](#flux-captures) |
 | ZX Spectrum +3 | [EDSK](#cpc-and-spectrum-3-dsk-images) (which is what `.dsk` means for an IPF of one), DMK, IMD, HFE, and STX from an IPF; from EDSK, IPF and [flux](#flux-captures) |
-| IBM PC, floppy | IMG or IMA, DMK, IMD, HFE, ST, MSA; from Teledisk and [flux](#flux-captures) |
+| IBM PC and PCjr, floppy | IMG or IMA, DMK, IMD, HFE, ST, MSA; from Teledisk and [flux](#flux-captures) |
 | Tapes of the TRS-80 Model I, III and 4 and of the Color Computer | CAS, WAV |
 | Commodore tapes | TAP, WAV, T64; a T64 keeps only the programs |
 | Atari 8-bit tapes | CAS, WAV |
@@ -782,7 +782,7 @@ WOZ for Apple's, G64 for Commodore's or ATX for an Atari's.
 
 An `.hfe` image holds each track as the bits that the drive's head reads, marks and gaps included. It is the format of
 the HxC floppy emulators, and a Gotek with FlashFloppy takes it too. These machines read and save it: the TRS-80s, Color
-Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A, MSX, ZX Spectrum +3, IBM PC, Tandy 1000s and Atari STs. HFE
+Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A, MSX, ZX Spectrum +3, IBM PC, PCjr, Tandy 1000s and Atari STs. HFE
 images of Commodore and Amiga disks, which are recorded otherwise, show no sectors.
 
 - All three versions of the format read. Versions 2 and 3 can have weak bits, which here read the same each time.

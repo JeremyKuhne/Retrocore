@@ -716,7 +716,10 @@ internal sealed class MainWindow : Window
     /// </summary>
     internal void TitlesStarted() => _media?.TitlesStarted();
 
-    private void ComeForward()
+    /// <summary>
+    ///  Brings the window to the front, as another window has it do something.
+    /// </summary>
+    internal void ComeForward()
     {
         if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; }
         Activate();
@@ -752,6 +755,8 @@ internal sealed class MainWindow : Window
         };
 
         media.ContinueAsked += (_, asked) => _ = ContinueTitle(asked.Title, asked.Machine);
+        media.CheckOutAsked += (_, entry) => _ = _machinePane.CheckOut(entry, media);
+        media.InsertAsked += (_, entry) => _ = _machinePane.InsertTitle(entry, media);
         media.GoToAsked += (_, _) => _ = GoToAsync(media);
         media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
         media.Show();

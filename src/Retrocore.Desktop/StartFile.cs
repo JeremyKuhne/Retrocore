@@ -178,9 +178,9 @@ internal static class StartFile
         {
             case "prg" when StProgram.IsProgram(image):
                 return "atarist";
-            case "d64" or "g64" or "nib" or "nbz" when Volumes(extension, image).FirstOrDefault()?.FileSystem == "CP/M (C128)":
+            case "d64" or "g64" or "nib" or "nbz" or "d81" when Volumes(extension, image).FirstOrDefault()?.FileSystem == "CP/M (C128)":
                 return "c128";
-            case "d64" or "g64" or "nbz" or "prg":
+            case "d64" or "g64" or "nbz" or "d81" or "prg":
             case "nib" when image.Length != NibImage.Length:
                 return Commodore(extension, image);
             case "tap" when image.AsSpan().StartsWith(s_spectrumHeader):
@@ -408,10 +408,12 @@ internal static class StartFile
     }
 
     // Where the first program loads: BASIC's start on each Commodore, else a 64's, which has most of the software.
+    // A 1581 joins only the 64 and the 128, so its disks go to one of them.
     private static string Commodore(string extension, byte[] image)
     {
         return FirstAddress(extension, image) switch
         {
+            not 0x1C01 when extension == "d81" => "c64",
             0x0401 => extension == "prg" ? "pet2001-basic2" : "pet4032",
             0x1001 or 0x1201 => "vic20",
             0x1C01 => "c128",

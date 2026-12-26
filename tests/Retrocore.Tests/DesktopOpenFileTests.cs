@@ -74,6 +74,7 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.D64", 174_848, "c64")]
     [DataRow("game.t64", 1000, "c64")]
     [DataRow("game.d71", 349_696, "c128")]
+    [DataRow("game.d81", 819_200, "c64")]
     [DataRow("game.dsk", 143_360, "apple2-iie-enhanced")]
     [DataRow("game.po", 819_200, "apple2-iie-enhanced")]
     [DataRow("game.2mg", 819_264, "apple2-iie-enhanced")]
@@ -164,6 +165,24 @@ public sealed class DesktopOpenFileTests
 
         // $1201 is where a VIC-20's BASIC starts with 8 KB or more added.
         ((string?)StartFile.Configuration(best, path)["ramExpansion"]).Should().Be(address == 0x1201 ? "8k" : null);
+    }
+
+    /// <summary>
+    ///  A 1581's disk goes to the 128 for its BASIC's programs, and otherwise to the 64, as no other machine takes one.
+    /// </summary>
+    /// <param name="address">Where its program loads.</param>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow(0x0801, "c64")]
+    [DataRow(0x1001, "c64")]
+    [DataRow(0x0401, "c64")]
+    [DataRow(0x1C01, "c128")]
+    public void ADiskOfA1581GoesToAMachineThatTakesIt(int address, string machine)
+    {
+        byte[] image = NewImage.Create(NewImage.Kinds.First(each => each.Id == "commodore-1581"), ".d81");
+        IEditableVolume volume = (IEditableVolume)MediaRecognizer.Read(image, "d81")[0].Volumes[0];
+        byte[] program = [(byte)address, (byte)(address >> 8), 0, 0];
+        StartFile.Best(Write("where.d81", volume.Write("GAME", program)))?.Machine.Id.Should().Be(machine);
     }
 
     /// <summary>

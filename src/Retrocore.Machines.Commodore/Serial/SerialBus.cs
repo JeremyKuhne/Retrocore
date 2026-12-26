@@ -32,18 +32,17 @@ public sealed class SerialBus
     /// <summary>
     ///  Connects a device.
     /// </summary>
-    /// <param name="answersAtn">
-    ///  Whether the device answers ATN in hardware, through a gate the bus works out
-    ///  (<see cref="SerialPort.AnswersAtn"/>).
+    /// <param name="gate">
+    ///  How the device answers ATN in hardware, through a gate the bus works out (<see cref="SerialPort.Gate"/>).
     /// </param>
     /// <returns>The device's port, all lines released and ATNA clear.</returns>
-    public SerialPort Attach(bool answersAtn = false)
+    public SerialPort Attach(AtnGate gate = AtnGate.None)
     {
-        SerialPort port = new(this, answersAtn);
+        SerialPort port = new(this, gate);
         _ports.Add(port);
-        if (answersAtn)
+        if (gate != AtnGate.None)
         {
-            // With ATNA clear, the gate answers ATN if it is already held.
+            // With ATNA clear, a 1541's gate answers ATN if it is already held.
             Update();
         }
 
@@ -86,14 +85,13 @@ public sealed class SerialBus
         SerialLines low = SerialLines.None;
         foreach (SerialPort port in _ports) { low |= port.Low; }
 
-        // The gates aren't clocked: each follows ATN as it is now, pulling DATA while its ATNA differs from whether ATN
-        // is held.
+        // The gates aren't clocked: each follows ATN as it is now.
         if ((low & SerialLines.Data) == 0)
         {
             bool atn = (low & SerialLines.Atn) != 0;
             foreach (SerialPort port in _ports)
             {
-                if (port.AnswersAtn && port.AtnAcknowledge != atn)
+                if (port.Answers(atn))
                 {
                     low |= SerialLines.Data;
                     break;

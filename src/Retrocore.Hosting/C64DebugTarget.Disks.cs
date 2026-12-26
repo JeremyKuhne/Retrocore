@@ -11,8 +11,8 @@ namespace Retrocore.Hosting;
 
 internal sealed partial class C64DebugTarget
 {
-    // The drive model, the only one the 64 takes: the 1540 is timed for the VIC-20's serial bus, which the 64's 6510,
-    // its cycles stolen by the VIC-II, cannot keep up with.
+    // The drive model a 64 has unless a launch says a 1581 (Cbm1581Drives.Model): the 1540 is timed for the VIC-20's
+    // serial bus, which the 64's 6510, its cycles stolen by the VIC-II, cannot keep up with.
     private const string DiskModel = "1541";
 
     /// <summary>
@@ -20,6 +20,11 @@ internal sealed partial class C64DebugTarget
     ///  SDK's build once a drive has needed one; null until then.
     /// </summary>
     internal Cbm1541Roms? DiskRoms { get; set; }
+
+    private Cbm1581Roms? _roms1581;
+
+    // Looks for the 1581's ROM as the launch says; run only once a drive needs it, so a bad chip stops no other launch.
+    private Func<Cbm1581Roms?>? _find1581;
 
     /// <summary>
     ///  Gets or sets the directory of the 1541's DOS source the drives run from when MAME's set is missing, or null
@@ -33,12 +38,15 @@ internal sealed partial class C64DebugTarget
     /// <remarks>
     ///  <para>
     ///   As on the VIC-20: <c>diskUnits</c> lists the drives' device numbers, 8-11, and <c>disks</c> lists images
-    ///   (<c>.d64</c>, <c>.g64</c>, <c>.nib</c> or <c>.nbz</c>) for those drives in the order <c>diskUnits</c> lists them, a null leaving a
-    ///   drive empty. Disks without units connect as many drives, from 8, as they need; with neither, no drive is
-    ///   connected. <c>diskModel</c>, if given, is <c>1541</c>. The ROMs are MAME's <c>c1541</c> set (325302-01 and
+    ///   (<c>.d64</c>, <c>.g64</c>, <c>.nib</c>, <c>.nbz</c> or <c>.d81</c>) for those drives in the order
+    ///   <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
+    ///   as they need; with neither, no drive is connected. <c>diskModel</c> is <c>1541</c> (the default) or <c>1581</c>, and a <c>.d81</c>'s drive is a 1581
+    ///   whatever it says. The 1541's ROMs are MAME's <c>c1541</c> set (325302-01 and
     ///   901229-06) in <c>driveRomDirectory</c>, else the folders the 64's dumps are looked for in
     ///   (<see cref="LaunchRoms.Folders"/>), whichever ROMs it runs, or their <c>c64</c> folders, each searched as the
-    ///   VIC-20 searches its own; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
+    ///   VIC-20 searches its own; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>. The
+    ///   1581's is MAME's <c>c1581</c> chip 318045-02 in the same folders, or, without <c>romDirectory</c>, in those of the
+    ///   128's dumps; the SDK has no source of it.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -60,21 +68,43 @@ internal sealed partial class C64DebugTarget
 
         static Cbm1541Roms? Load(string? directory) => Vic20DebugTarget.LoadDiskRoms(directory).GetValueOrDefault(DiskModel);
 
-        if ((args.String("diskModel") ?? DiskModel) != DiskModel)
+        // The cache has the 1581's set beside the 128's, so unless romDirectory names the one folder to look in, the
+        // 128's are looked in too.
+        _find1581 = () => Cbm1581Drives.Load(args.String("driveRomDirectory"))
+            ?? Dumped1581("RETROCORE_C64_ROMS", folders)
+            ?? Dumped1581("RETROCORE_C128_ROMS", LaunchRoms.Folders(args, "RETROCORE_C128_ROMS", "c128-roms/extract"));
+
+        Cbm1581Roms? Dumped1581(string variable, List<string> searched) => searched
+            .Select(folder => LaunchRoms.LoadFrom(
+                folder,
+                LaunchRoms.IsNamed(args, variable, folder),
+                from => Cbm1581Drives.Load(from) ?? Cbm1581Drives.Load(DumpFolder(from))))
+            .FirstOrDefault(roms => roms is not null);
+
+        string model = args.String("diskModel") ?? DiskModel;
+        if (model is not (DiskModel or Cbm1581Drives.Model))
         {
-            throw new ArgumentException("diskModel is 1541 on the 64.");
+            throw new ArgumentException("diskModel is 1541 or 1581 on the 64.");
         }
 
         string?[] disks = args.ImagePaths("disks", "game.d64");
         List<int> units = Vic20DebugTarget.DiskUnits(args, disks.Length);
-        if (units.Count == 0) { return; }
-        Cbm1541Roms roms = Roms1541();
-        List<Cbm1541> added = [.. units.Select(address => _machine.AddDisk(roms, address))];
+        List<ISerialDrive> added = [];
+        foreach ((int index, int address) in units.Index())
+        {
+            added.Add(AddDisk(Cbm1581Drives.ModelFor(disks.ElementAtOrDefault(index), model), address));
+        }
+
         for (int index = 0; index < disks.Length; index++)
         {
             if (disks[index] is { } path) { Vic20DebugTarget.Insert(added[index].Drive, path); }
         }
     }
+
+    // Connects a drive of a model.
+    private ISerialDrive AddDisk(string model, int address) => model == Cbm1581Drives.Model
+        ? _machine.AddDisk(_roms1581 ??= _find1581?.Invoke() ?? throw Cbm1581Drives.Missing("RETROCORE_C64_ROMS"), address)
+        : _machine.AddDisk(Roms1541(), address);
 
     // The 1541's ROMs: MAME's set when the launch found it, else the SDK's build of 901229-06, assembled the first
     // time a drive needs it.
@@ -104,7 +134,7 @@ internal sealed partial class C64DebugTarget
                     id,
                     name,
                     "empty",
-                    $"Free: Add Card connects a 1541 as device {address}.",
+                    $"Free: Add Card connects a 1541 or a 1581 as device {address}.",
                     Actions: ["addCard"]);
             }
         }
@@ -124,7 +154,10 @@ internal sealed partial class C64DebugTarget
         switch (action)
         {
             case "add1541" when free:
-                _machine.AddDisk(Roms1541(), address);
+                AddDisk(DiskModel, address);
+                break;
+            case "add1581" when free:
+                AddDisk(Cbm1581Drives.Model, address);
                 break;
             case "removeCard" when present:
                 _machine.RemoveDisk(address);
@@ -153,7 +186,7 @@ internal sealed partial class C64DebugTarget
         foreach ((string key, JsonNode? node) in cards)
         {
             string? card = node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
-            bool known = card is "empty" or DiskModel;
+            bool known = card is "empty" or DiskModel or Cbm1581Drives.Model;
             if (!int.TryParse(key, out int address)
                 || address is < Vic20DebugTarget.FirstDiskAddress or > Vic20DebugTarget.LastDiskAddress
                 || !known)
@@ -162,22 +195,21 @@ internal sealed partial class C64DebugTarget
                 continue;
             }
 
-            bool present = _machine.Disks.Any(unit => unit.Address == address);
-            if (card == "empty")
+            ISerialDrive? present = _machine.Disks.FirstOrDefault(unit => unit.Address == address);
+            if (present is not null && present.Model != card)
             {
-                if (present) { _machine.RemoveDisk(address); }
-                continue;
+                _machine.RemoveDisk(address);
+                present = null;
             }
 
-            if (present) { continue; }
+            if (card is not { } model || model == "empty" || present is not null) { continue; }
             try
             {
-                _machine.AddDisk(Roms1541(), address);
+                AddDisk(model, address);
             }
-            catch (Exception exception)
-                when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
             {
-                problems.Add($"Device {address}'s 1541 has no ROMs: {exception.Message}");
+                problems.Add($"Device {address}'s {card} has no ROMs: {exception.Message}");
             }
         }
 

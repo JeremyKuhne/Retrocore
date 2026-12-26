@@ -52,6 +52,12 @@ public sealed class FloppyDrive : IDiskDrive, IMediumSlot
     /// </summary>
     public string? DskFormat { get; init; }
 
+    /// <summary>
+    ///  Gets the number of the outermost track, as the machine's software numbers them, for <see cref="Head"/>: 0, or 1 on
+    ///  a drive whose DOS counts from there.
+    /// </summary>
+    public int FirstTrack { get; init; }
+
     /// <inheritdoc/>
     public string Id { get; }
 
@@ -89,7 +95,7 @@ public sealed class FloppyDrive : IDiskDrive, IMediumSlot
             return new(
                 _controller.MotorOn,
                 selected,
-                _controller.Cylinder(Drive),
+                _controller.Cylinder(Drive) + FirstTrack,
                 selected ? _controller.Side : 0,
                 selected && _controller.IsBusy ? _controller.Sector : null);
         }

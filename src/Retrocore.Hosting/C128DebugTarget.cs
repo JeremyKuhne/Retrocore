@@ -34,8 +34,8 @@ namespace Retrocore.Hosting;
 ///   which the 8502 runs nothing.
 ///  </para>
 ///  <para>
-///   The drives on the serial bus, 1571s or 1541s, and the Datasette are the launch's; the hardware actions add and
-///   remove drives.
+///   The drives on the serial bus, 1571s, 1541s or 1581s, and the Datasette are the launch's; the hardware actions
+///   add and remove drives.
 ///  </para>
 /// </remarks>
 internal sealed partial class C128DebugTarget

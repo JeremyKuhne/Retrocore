@@ -1396,7 +1396,7 @@ internal static class MachineCatalog
         ["xex"]);
 
     private static readonly string[] s_macDisks = ["dc42", "image", "img", "dsk", "moof", "a2r", "scp", "raw"];
-    private static readonly string[] s_c128Disks = ["d64", "g64", "d71", "g71", "nib", "nbz", "a2r", "scp", "raw"];
+    private static readonly string[] s_c128Disks = ["d64", "g64", "d71", "g71", "d81", "nib", "nbz", "a2r", "scp", "raw"];
 
     // What each machine starts with, by its id, as machines.ts's diskFormats, diskOption, tapeFormats, tapeOption,
     // cartridgeFormats and executableFormats have it; a test reads that file to keep the two the same. A machine left
@@ -1441,7 +1441,7 @@ internal static class MachineCatalog
         ["pet4032"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
         ["pet4032-business"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
         ["vic20"] = new(s_commodoreDisks, s_commodoreTapes, ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"], []),
-        ["c64"] = new(s_commodoreDisks, s_commodoreTapes, ["crt", "bin"], []),
+        ["c64"] = new(["d64", "g64", "d81", "nib", "nbz", "a2r", "scp", "raw"], s_commodoreTapes, ["crt", "bin"], []),
         ["c128"] = new(s_c128Disks, s_commodoreTapes, [], []),
         ["bbcb"] = new(["ssd", "dsd", "hfe", "a2r", "scp", "raw"], ["uef"], [], []),
         ["bbca"] = new([], ["uef"], [], []),
@@ -1640,8 +1640,9 @@ internal static class MachineCatalog
             string detail = kind switch
             {
                 "pet" => "Puts it in drive 0 of the 4040 at device 8",
-                "vic20" or "c64" => "Puts it in a 1541 on the serial bus as device 8",
-                "c128" => "Puts it in the drive on the serial bus as device 8",
+                "vic20" => "Puts it in a 1541 on the serial bus as device 8",
+                "c64" => "Puts it in a 1541, or a .d81 in a 1581, on the serial bus as device 8",
+                "c128" => "Puts it in the drive, or a .d81 in a 1581, on the serial bus as device 8",
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",

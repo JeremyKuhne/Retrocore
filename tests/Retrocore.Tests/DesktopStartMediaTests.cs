@@ -291,7 +291,7 @@ public sealed partial class DesktopStartMediaTests
         Choice("coco2", StartKind.Tape).Detail.Should().Be("Puts it in the cassette player");
         Choice("vic20", StartKind.Disk).Detail.Should().Be("Puts it in a 1541 on the serial bus as device 8");
         Choice("vic20", StartKind.Disk).Formats.Should().Equal("d64", "g64", "nib", "nbz", "a2r", "scp", "raw");
-        Choice("c64", StartKind.Disk).Formats.Should().Equal("d64", "g64", "nib", "nbz", "a2r", "scp", "raw");
+        Choice("c64", StartKind.Disk).Formats.Should().Equal("d64", "g64", "d81", "nib", "nbz", "a2r", "scp", "raw");
         Choice("pet4032", StartKind.Disk).Detail.Should().Be("Puts it in drive 0 of the 4040 at device 8");
         Choice("pet4032", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
         Choice("pet4032-business", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
@@ -655,6 +655,25 @@ public sealed partial class DesktopStartMediaTests
                 finally
                 {
                     Directory.Delete(prom, recursive: true);
+                }
+            }
+
+            // A .d81 goes in a 1581, which such an image brings, with a stand-in for its ROM.
+            if (family is "c64" or "c128")
+            {
+                string rom = Path.Join(Path.GetTempPath(), $"retrocore-1581-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(rom);
+                File.WriteAllBytes(Path.Join(rom, "318045-02.u2"), new byte[0x8000]);
+                try
+                {
+                    configuration["driveRomDirectory"] = rom;
+                    configuration["diskUnits"] = new JsonArray(8);
+                    configuration["diskModel"] = "1581";
+                    disks.UnionWith(Taken(Devices(configuration), DeviceKind.FloppyDrive));
+                }
+                finally
+                {
+                    Directory.Delete(rom, recursive: true);
                 }
             }
 

@@ -2313,13 +2313,13 @@ export const machines: readonly Machine[] = [
         choices: [vic20Video, vic20Ram, ...serialBusPrinting, controlPort("A joystick", "the control port"), vic20Sound]
     },
     // The 64 runs MAME's c64 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
-    // 1541 as device 8, a tape in the Datasette and a cartridge in the expansion port.
+    // 1541 (a .d81 in a 1581) as device 8, a tape in the Datasette and a cartridge in the expansion port.
     {
         id: "c64",
         label: "Commodore 64",
         detail: "6510, BASIC 2, 64 KB, the VIC-II's 40x25 colour screen and sprites, and the SID",
         configuration: { machine: "c64" },
-        diskFormats: ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"],
+        diskFormats: ["d64", "g64", "d81", "nib", "nbz", "a2r", "scp", "raw"],
         tapeFormats: ["tap", "wav", "prg", "t64"],
         programFormats: ["prg", "bin"],
         cartridgeFormats: ["crt", "bin"],
@@ -2328,13 +2328,13 @@ export const machines: readonly Machine[] = [
         choices: [c64Video, c64Sid, ramExpansionUnit, ...serialBusPrinting, mousePort("Game controllers, or the numeric keypad"), c64Sound]
     },
     // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
-    // 1571 (or 1541) as device 8 and a tape in the Datasette.
+    // 1571 (or 1541; a .d81 in a 1581) as device 8 and a tape in the Datasette.
     {
         id: "c128",
         label: "Commodore 128",
         detail: "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
         configuration: { machine: "c128" },
-        diskFormats: ["d64", "g64", "d71", "g71", "nib", "nbz", "a2r", "scp", "raw"],
+        diskFormats: ["d64", "g64", "d71", "g71", "d81", "nib", "nbz", "a2r", "scp", "raw"],
         tapeFormats: ["tap", "wav", "prg", "t64"],
         programFormats: ["prg", "bin"],
         basicDialects: ["basic7"],

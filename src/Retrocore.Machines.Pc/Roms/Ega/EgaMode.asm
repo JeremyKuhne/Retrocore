@@ -282,7 +282,6 @@
     mov cx, [CursorShape]
     jmps SetCursorShape
     nop
-    ; Falls into <ModeRegisters>.
 .endproc
 
 ;; What a CGA's mode register has in modes 0 to 6, and an MDA's in mode 7.

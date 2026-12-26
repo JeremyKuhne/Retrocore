@@ -11,12 +11,12 @@
 ;; Keeps: BX, DX
 ;; Also: CD_PRESENCE_TST (EGATR84)
 .proc FindAdapter
-    push bx                             ; the value that should come back
-    mov bx, $007F
+    push bx
+    mov bx, $007F                       ; the value that should come back
     mov di, bx
     push ax
-    call ReadCursorHigh                 ; SI = what was there, which isn't put back
-    mov si, ax
+    call ReadCursorHigh
+    mov si, ax                          ; what was there, which isn't put back
     pop ax
     push ax
     call WriteCursorHigh
@@ -249,7 +249,7 @@
 ;; many lines there are, how long a picture takes, and that the attribute controller gives out what is on the screen.
 ;; The memory comes next. A fault sounds a long beep and three short ones.
 ;;
-;; Each fault puts a number in BL, 1 to 7 or $10 and $20 with the outputs that were read, but nothing uses it:
+;; Each fault puts a number in BL, 0 to 7 or $10 and $20 with the outputs that were read, but nothing uses it:
 ;; <ErrorBeep> changes BL.
 ;; Out: BP = 0, or 1 when a test failed
 ;; Also: POD14 (EGATR84)
@@ -389,14 +389,14 @@
     mov bl, 7
     jmps Fault
 
-    ; Two rows of white blocks. Color 15 gets all six of its bits.
+    ; 80 white blocks. Color 15 gets all six of its bits.
     TimeGood:
     mov ax, $09DB
     mov bx, 15
     mov cx, 80
     int $10
-    in al, dx
-    push dx                             ; makes the attribute controller take a register's number next
+    in al, dx                           ; makes the attribute controller take a register's number next
+    push dx
     mov dl, <AttributeController
     mov ah, $0F
     mov al, $3F
@@ -685,7 +685,7 @@
     sub di, di
     sub ax, ax
     call SetDataSegment
-    mov bx, [RestartFlag]               ; before DS changes, <RestartFlag>
+    mov bx, [RestartFlag]               ; while DS is still 0
     cmp bx, WARM_START
     mov dx, es
     mov ds, dx

@@ -205,7 +205,7 @@
     mov dl, 0
     NextDot:
     test cx, ax
-    clc                                 ; neither mov nor je changes flags
+    clc                                 ; this leaves the zero flag as it is
     je HaveBit
     stc
     HaveBit:
@@ -379,7 +379,6 @@
     mov ax, GRAPHICS_MODE*256+$10
     jmps RecognizeCharacter
     nop
-    ; Falls into <ReadPlanes>.
 .endproc
 
 ;; Reads the character at a page's cursor in the EGA's own graphics modes, by comparing its dots with the shapes. It

@@ -35,9 +35,9 @@ PartNumber:
     in al, dx
     mov dl, <AttributeController
     mov al, 0
+    out dx, al
 
     ; The vectors. The PC's own services, which always start at $F000:$F065, become interrupt $42.
-    out dx, al
     sub dx, dx
     mov ds, dx
     cli
@@ -76,8 +76,8 @@ PartNumber:
 ;; Keeps: DX
 ;; Also: POR_1 (EGATR84)
 .proc ReadSwitch
-    out dx, al                          ; the push and the pop only take time
-    push ax
+    out dx, al
+    push ax                             ; this and the next only take time
     pop ax
     in al, dx
     and al, $10
@@ -138,9 +138,9 @@ PartNumber:
     in al, dx
     and al, $60
     shr al, 1
+    mov bl, al
 
     ; A 1 on the second.
-    mov bl, al
     mov dl, <MonochromeStatus
     mov al, 2
     out dx, al

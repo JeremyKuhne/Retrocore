@@ -309,7 +309,7 @@ PenDelays:
     mov [PageStart], ax
     mov cx, ax
 
-    ; In text modes the EGA counts characters, not bytes.
+    ; In modes 0 to 7 the CRT controller counts words, not bytes.
     mov bl, [DisplayMode]
     cmp bl, 7
     ja HaveStart

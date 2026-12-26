@@ -232,7 +232,7 @@
     cmp byte [DisplayMode], 7
     je Done
 
-    ; In mode 7 there is nothing to do.
+    ; In the color modes the register goes to the port.
     mov al, [ModeRegister]
     mov dx, ColorModePort
     out dx, al

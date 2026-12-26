@@ -11,6 +11,8 @@ MODEL = 3
 .endif
 ;; Which of the machine's four ROMs this is.
 ROM_NUMBER = 0
+;; What <BankPort> gets for this ROM: <ROM_LOW> or 0.
+THIS_ROM = 0
 
 .include "Models.asm"
 .include "Constants.asm"

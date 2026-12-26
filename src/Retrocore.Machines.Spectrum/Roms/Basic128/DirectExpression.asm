@@ -75,7 +75,11 @@
     LD A,SCREEN_STREAM
     CallBasic Basic48::OpenChannel
     POP AF
+    .if MODEL = MODEL_PLUS3
+    CallEditor EditorRom::DoKey
+    .else
     CALL DoKey
+    .endif
     LD HL,EditorFlags
     RES LINE_CHANGED,[HL]               ; the line isn't to be entered for this
     CALL UseBasicStack

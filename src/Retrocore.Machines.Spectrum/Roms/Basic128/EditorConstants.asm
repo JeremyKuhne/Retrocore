@@ -26,6 +26,52 @@
 ;; The end of a text for <PrintUntilEnd>.
 TEXT_END = $FF
 
+.if MODEL = MODEL_PLUS3
+
+;; The reports that +3 BASIC adds to those. <RaiseDiskError> makes the first ones from the errors of +3DOS.
+.enum DiskError
+    TOO_MANY_STRINGS = $2B  ;; `Bad filename`, for a PLAY with more than eight strings
+    BAD_NAME                ;; `Bad filename`, +3DOS's error 20
+    BAD_PARAMETERS          ;; `Bad parameters`
+    NO_DRIVE                ;; `Drive not found`
+    NO_FILE                 ;; `File not found`
+    FILE_EXISTS             ;; `File already exists`
+    END_OF_FILE             ;; `End of file found`
+    DISK_FULL               ;; `Disk full`
+    DIRECTORY_FULL          ;; `Directory full`
+    READ_ONLY_FILE          ;; `File is read only`
+    NOT_OPEN                ;; `File not open`
+    FILE_IN_USE             ;; `File already in use`
+    OTHER_DRIVE             ;; `No rename between drives`
+    MISSING_EXTENT          ;; `Missing extent`
+    UNCACHED                ;; `Uncached`
+    FILE_TOO_BIG            ;; `File too big`
+    NOT_BOOTABLE            ;; `Disk is not bootable`
+    DRIVE_IN_USE            ;; `Drive in use`, +3DOS's error 36
+    NOT_READY               ;; `Drive not ready`, +3DOS's error 0
+    WRITE_PROTECTED         ;; `Disk is write protected`
+    SEEK_FAIL               ;; `Seek fail`
+    CRC_ERROR               ;; `CRC data error`
+    NO_DATA                 ;; `No data`
+    NO_ADDRESS_MARK         ;; `Missing address mark`
+    UNKNOWN_FORMAT          ;; `Unrecognised disk format`
+    UNKNOWN_ERROR           ;; `Unknown disk error`
+    DISK_CHANGED            ;; `Disk has been changed`
+    UNSUITABLE_MEDIA        ;; `Unsuitable media`, +3DOS's error 9
+    BAD_ATTRIBUTE           ;; `Invalid attribute`
+    TAPE_COPY               ;; `Cannot copy to/from tape`
+    WILD_DESTINATION        ;; `Destination cannot be wild`
+    NEEDS_DRIVE             ;; `Destination must be drive`
+    NO_DRIVE_B              ;; `Drive B: is not present`
+    NO_FORMAT               ;; `+2A does not support format`
+    NEEDS_A_OR_B            ;; `Drive must be A: or B:`
+    BAD_DRIVE               ;; `Invalid drive`
+    CODE_LENGTH             ;; `Code length error`
+    FROM_DOS = $FF          ;; for <RaiseDiskError>: the error that A has from +3DOS
+.endenum
+
+.endif
+
 ; Addresses in the 48 BASIC ROM that this one doesn't call through <CallBasic>.
 
 ;; <ReportError>'s entry with the number already in <ErrorNumber>.
@@ -49,6 +95,8 @@ BASIC_INVALID_DEVICE = $15C4
 BASIC_PRINTER_OUTPUT = $3A05
 ;; Reads a character from the RS232 port: channel P. It is <PrinterChannelInput>.
 BASIC_PRINTER_INPUT = $3A00
+;; Where ROM 1 comes back to after those two. It is <CallSyntaxRom::Back>.
+BASIC_PRINTER_DONE = $3A1B
 .endif
 ;; The words of BASIC, from `RND` on.
 BASIC_WORDS = $0096
@@ -128,6 +176,9 @@ FormatRate = $5B71
 PrintedColumn = $5B71
 ;; While COPY prints the screen: the line.
 PrintedLine = $5B72
+.else
+;; The rate that FORMAT gives, until <BitTime> gets its real value.
+FormatRate = BitTime
 .endif
 ;; The printer's line feed.
 LINE_FEED = 10

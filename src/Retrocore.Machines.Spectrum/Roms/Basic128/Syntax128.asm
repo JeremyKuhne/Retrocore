@@ -188,7 +188,11 @@ DrawSyntax:
 
 ;; The syntax of COPY.
 CopySyntax:
+    .if MODEL = MODEL_PLUS3
+    .byte SyntaxClass::SPECIAL_HERE
+    .else
     .byte SyntaxClass::NONE_HERE
+    .endif
     .word CopyStatement
 
 ;; The syntax of LPRINT.
@@ -283,12 +287,20 @@ FormatSyntax:
 
 ;; The syntax of MOVE.
 MoveSyntax:
+    .if MODEL = MODEL_PLUS3
+    .byte SyntaxClass::STRING, Token::TO, SyntaxClass::STRING, SyntaxClass::NONE_HERE
+    .else
     .byte SyntaxClass::STRING, ',', SyntaxClass::STRING, SyntaxClass::NONE_HERE
+    .endif
     .word MoveStatement
 
 ;; The syntax of ERASE.
 EraseSyntax:
+    .if MODEL = MODEL_PLUS3
+    .byte SyntaxClass::STRING, SyntaxClass::NONE_HERE
+    .else
     .byte SyntaxClass::SPECIAL_HERE
+    .endif
     .word EraseStatement
 
 ;; The syntax of CAT.

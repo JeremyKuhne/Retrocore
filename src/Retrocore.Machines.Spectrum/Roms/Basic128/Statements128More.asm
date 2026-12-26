@@ -37,15 +37,25 @@
     RET
 .endproc
 
+.if MODEL = MODEL_PLUS3
+.include "../Plus3/CopyStatement.asm"
+.else
+
 ;; The statement COPY.
 .proc CopyStatement
     JP PrintScreen
 .endproc
 
+.endif
+
 ;; The statement NEW: the RAM disk stays.
 .proc NewStatement128
     DI
+    .if MODEL = MODEL_PLUS3
+    CallEditor EditorRom::KeepingUserArea
+    .else
     JP StartSound::KeepingRamDisk
+    .endif
 .endproc
 
 ;; The statement CIRCLE.

@@ -249,13 +249,24 @@ OperandOffsets:
     PUSH HL
     LD HL,Done
     LD [ReturnAddress],HL
+    .if MODEL = MODEL_PLUS3
+    LD HL,ReturnToSyntaxRom
+    .else
     LD HL,ReturnFromBasicRom
+    .endif
     EX [SP],HL
     PUSH HL
     LD H,B
     LD L,C
     EX [SP],HL
+    .if MODEL = MODEL_PLUS3
+    PUSH AF
+    PUSH BC
+    DI
+    JP SwapSyntaxRom
+    .else
     JP SwapRom
+    .endif
     Done:
     RET
 .endproc
@@ -339,6 +350,9 @@ OperandOffsets:
 
 ;; <SyntaxClass::TAPE>: does SAVE, LOAD, VERIFY and MERGE.
 .proc GetFileOperands
+    .if MODEL = MODEL_PLUS3
+    JP FileStatement
+    .else
     POP AF                              ; the return to <ReadOperands>
     LD A,[MachineFlags]
     AND %1111                           ; the statement isn't known yet
@@ -354,4 +368,5 @@ OperandOffsets:
     DEC A
     JP Z,VerifyFlagged
     JP MergeFlagged
+    .endif
 .endproc

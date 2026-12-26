@@ -14,7 +14,11 @@
 .proc CallSerialRoutine
     EI
     EX AF,AF'
+    .if MODEL = MODEL_PLUS3
+    LD DE,BASIC_PRINTER_DONE
+    .else
     LD DE,SerialDone
+    .endif
     PUSH DE
     RES MODE_CHANGED,[IY+ScreenFlags-ErrorNumber]
     PUSH HL
@@ -62,7 +66,11 @@
     LD A,[BankSwitch]
     OR ROM_LOW                          ; INPUT is in the other ROM
     PUSH AF
+    .if MODEL = MODEL_PLUS3
+    JP BASIC_PRINTER_DONE
+    .else
     JP SerialDone
+    .endif
     OneCharacter:
     POP HL
     LD DE,OneDone
@@ -162,6 +170,11 @@ BaudRates:
 ;; Out: carry = set if there is a byte in A; zero = set if there is none
 ;; Errors: BREAK into program
 .proc ReadSerial
+    .if MODEL = MODEL_PLUS3
+    LD HL,MachineFlags
+    BIT PRINT_SERIAL,[HL]
+    JP Z,NoPort                         ; nothing comes from the parallel port
+    .endif
     LD HL,SecondByte
     LD A,[HL]
     AND A
@@ -171,6 +184,11 @@ BaudRates:
     LD A,[HL]
     SCF
     RET
+    .if MODEL = MODEL_PLUS3
+    NoPort:
+    CallBasic Basic48::InvalidDevice
+    RET
+    .endif
     NoSecondByte:
     CALL TestBreak
     DI
@@ -344,6 +362,13 @@ BaudRates:
 ;; something: AT goes to its column, and the colors are left out, with their operands.
 ;; In: A = the character
 .proc PrintSerial
+    .if MODEL = MODEL_PLUS3
+    PUSH HL
+    LD HL,MachineFlags
+    BIT PRINT_WORDS,[HL]
+    POP HL
+    JP Z,SendSerialByte                 ; every byte goes out as it is
+    .endif
     PUSH AF
     LD A,[OperandsLeft]
     OR A
@@ -492,6 +517,13 @@ BaudRates:
 ;; In: A = the byte
 ;; Errors: BREAK into program
 .proc SendSerialByte
+    .if MODEL = MODEL_PLUS3
+    PUSH HL
+    LD HL,MachineFlags
+    BIT PRINT_SERIAL,[HL]
+    POP HL
+    JP Z,SendParallelByte
+    .endif
     PUSH AF
     LD C,<SoundRegisterPort
     LD D,>SoundRegisterPort

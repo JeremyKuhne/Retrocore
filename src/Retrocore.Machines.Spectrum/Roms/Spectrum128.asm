@@ -11,6 +11,9 @@
 MODEL = 1
 .endif
 
+;; What <BankPort> gets for this ROM: <ROM_LOW> or 0.
+THIS_ROM = 0
+
 .include "Models.asm"
 .include "Constants.asm"
 .include "SystemVariables.asm"
@@ -24,6 +27,7 @@ MODEL = 1
 .include "Basic128/Restarts128.asm"
 .include "Basic128/Startup128.asm"
 .include "Basic128/Commands.asm"
+.include "Basic128/Reports128.asm"
 .include "Basic128/PrintText.asm"
 .include "Basic128/Channels128.asm"
 .include "Basic128/Errors.asm"
@@ -35,6 +39,8 @@ MODEL = 1
 .include "Basic128/Syntax128.asm"
 .include "Basic128/Interpreter128.asm"
 .include "Basic128/Statements128.asm"
+.include "Basic128/MenuItems128.asm"
+.include "Basic128/ListStatements.asm"
 .include "Basic128/RamDisk.asm"
 .include "Basic128/EditorStack.asm"
 .include "Basic128/RamDiskFiles.asm"

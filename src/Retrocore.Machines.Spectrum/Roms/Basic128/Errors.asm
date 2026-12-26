@@ -6,12 +6,14 @@
 ;; Errors: the <ErrorCode> or <EditorError>
 .proc RaiseError
     POP HL
+    .if MODEL != MODEL_PLUS3
     LD BC,BankPort
     XOR A                               ; page 0, and this ROM
     DI
     LD [BankSwitch],A
     OUT [C],A
     EI
+    .endif
     LD SP,[ErrorStack]
     LD A,[HL]
     LD [PassedError],A

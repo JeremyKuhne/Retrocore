@@ -6,8 +6,10 @@
 ;; Checks <EditLine>, and stores it, runs it, or shows the expression's value. BASIC's stack is in use.
 ;; Out: ErrorNumber = $FF, or the error in its syntax
 .proc RunEditedLine
+    .if MODEL != MODEL_PLUS3
     LD HL,MachineFlags
-    SET 0,[HL]
+    SET KEYPAD_DIGITS,[HL]
+    .endif
     LD [IY],$FF
     LD [IY+LowerLines-ErrorNumber],2
     LD HL,HandleError
@@ -41,6 +43,28 @@
     RET
 .endproc
 
+.if MODEL = MODEL_PLUS3
+
+;; Goes on after an error, where <ErrorRoutine> says, once +3DOS has closed file 0. <HandleError> comes here.
+.proc GoToErrorRoutine
+    CALL UseEditorStack
+    LD B,0
+    CALL UseDosStack
+    CallDos Dos::CloseFile
+    CALL LeaveDosStack
+    JR C,Closed
+    LD B,0
+    CALL UseDosStack
+    CallDos Dos::AbandonFile
+    CALL LeaveDosStack
+    Closed:
+    CALL UseBasicStack
+    LD HL,[ErrorRoutine]
+    JP [HL]
+.endproc
+
+.endif
+
 ;; Goes on when the line's syntax has been checked.
 .proc LineChecked
     BIT NO_ERROR,[IY]
@@ -71,7 +95,12 @@
     INC HL
     LD A,[HL]
     CP BASIC_MODE
+    .if MODEL = MODEL_PLUS3
+    JR NZ,BannerCleared
+    CallEditor EditorRom::ClearBanner
+    .else
     CALL Z,ClearBanner
+    .endif
     BannerCleared:
     CALL UseBasicStack
     LD HL,ScreenFlags
@@ -99,6 +128,7 @@
     LD [OtherStack],HL
     HALT
     RES NEW_KEY,[IY+Flags-ErrorNumber]
+    .if MODEL != MODEL_PLUS3
     LD HL,MachineFlags
     BIT WRITING_FILE,[HL]
     JR Z,FileClosed
@@ -111,6 +141,7 @@
     CALL CloseDiskFile
     CALL UseBasicStack
     FileClosed:
+    .endif
     LD A,[ErrorNumber]
     INC A
     ;; Shows the report A, which is one more than its error's code.
@@ -132,6 +163,10 @@
     JR C,ShowCode
     CP EditorError::MERGE+1
     JR C,Capital
+    .if MODEL = MODEL_PLUS3
+    CP DiskError::BAD_NAME
+    JR NC,CodeShown                     ; there is no letter left for the disk's
+    .endif
     ADD A,'a'-'0'-(EditorError::MERGE+1)
     JR ShowCode
     Capital:
@@ -140,6 +175,9 @@
     CallBasic Basic48::PrintDigit
     LD A,' '
     RST $10
+    .if MODEL = MODEL_PLUS3
+    CodeShown:
+    .endif
     LD A,B
     CP EditorError::MERGE+1
     JR C,ReportOf48
@@ -195,7 +233,11 @@
     RES KEY_L_MODE,[IY+Flags-ErrorNumber]
     LD HL,MachineFlags
     RES KEYPAD_DIGITS,[HL]
+    .if MODEL = MODEL_PLUS3
+    CallEditor EditorRom::ContinueEditor
+    .else
     JP ContinueEditor
+    .endif
 .endproc
 
 ;; Reports the error No room for line: the return address while a line goes into the program.
@@ -243,7 +285,11 @@
     CALL UseEditorStack
     PUSH HL
     LD HL,[EditedLine]
+    .if MODEL = MODEL_PLUS3
+    CallEditor EditorRom::GetLineBefore
+    .else
     CALL GetLineBefore
+    .endif
     LD [EditedLine],HL
     POP HL
     CALL UseBasicStack
@@ -281,77 +327,3 @@
     POP AF                              ; the return to <NoRoomForLine>
     RET
 .endproc
-
-;; Where the texts of the <EditorError> reports are.
-ReportTexts:
-    .word MergeErrorText, WrongFileTypeText, CodeErrorText, TooManyBracketsText, FileExistsText, InvalidNameText
-    .word NoFileText, NoFileText, InvalidDeviceText, InvalidBaudRateText, InvalidNoteText, NumberTooBigText
-    .word NoteOutOfRangeText, OutOfRangeText, TooManyTiedNotesText
-    .word CopyrightText                 ; for the error that PLAY makes with more than eight strings
-
-;; The report a.
-MergeErrorText:
-    Word "MERGE error"
-
-;; The report b.
-WrongFileTypeText:
-    Word "Wrong file type"
-
-;; The report c.
-CodeErrorText:
-    Word "CODE error"
-
-;; The report d.
-TooManyBracketsText:
-    Word "Too many brackets"
-
-;; The report e.
-FileExistsText:
-    Word "File already exists"
-
-;; The report f.
-InvalidNameText:
-    Word "Invalid name"
-
-;; The reports g and h.
-NoFileText:
-    Word "File does not exist"
-
-;; The report i.
-InvalidDeviceText:
-    Word "Invalid device"
-
-;; The report j.
-InvalidBaudRateText:
-    Word "Invalid baud rate"
-
-;; The report k.
-InvalidNoteText:
-    Word "Invalid note name"
-
-;; The report l.
-NumberTooBigText:
-    Word "Number too big"
-
-;; The report m.
-NoteOutOfRangeText:
-    Word "Note out of range"
-
-;; The report n.
-OutOfRangeText:
-    Word "Out of range"
-
-;; The report o.
-TooManyTiedNotesText:
-    Word "Too many tied notes"
-
-;; The message at the start.
-CopyrightText:
-    .if MODEL = MODEL_PLUS2
-    .byte $7F, "1986, "                 ; the copyright sign
-    .byte $7F, "1982 Amstrad Consumer", Control::ENTER
-    Word "              Electronics plc"
-    .else
-    .byte $7F                           ; the copyright sign
-    Word " 1986 Sinclair Research Ltd"
-    .endif

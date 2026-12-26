@@ -519,10 +519,19 @@ CommandLetters:
     PUSH HL
     LD HL,Calculated
     LD [ReturnAddress],HL
+    .if MODEL = MODEL_PLUS3
+    LD HL,ReturnToSyntaxRom
+    EX [SP],HL
+    PUSH HL
+    PUSH AF                             ; and BC, which can be anything
+    PUSH HL
+    JP SwapSyntaxRom
+    .else
     LD HL,ReturnFromBasicRom
     EX [SP],HL
     PUSH HL
     JP SwapRom
+    .endif
     Calculated:
     DI
     CallBasic Basic48::PopWord

@@ -6,7 +6,7 @@
 ;; Keeps: BC, DE, HL
 .proc UseBasicStack
     EX AF,AF'
-    LD A,0
+    LD A,THIS_ROM
     DI
     CALL SelectBank
     POP AF
@@ -45,7 +45,7 @@
     LD SP,HL
     LD HL,[CallTarget]
     PUSH AF
-    LD A,EDITOR_PAGE
+    LD A,THIS_ROM|EDITOR_PAGE
     CALL SelectBank
     EI
     EX AF,AF'

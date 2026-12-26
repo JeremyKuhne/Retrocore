@@ -60,6 +60,7 @@ MODEL = 0
 .endif
 .include "Restarts.asm"
 .include "Tokens.asm"
+.include "KeyTables.asm"
 .include "Keyboard.asm"
 .include "Sound.asm"
 .include "Tape.asm"

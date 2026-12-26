@@ -198,8 +198,8 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari
-    ///  ST and the MSX do when the launch asks for them, and the MSX's disk drives, the CX5M, the NMS 8250, the
-    ///  FS-A1WX, the FS-A1ST, the ZX Spectrum, the IBM PC and the Tandy 1000 always.
+    ///  ST, the MSX and the ZX Spectrum 48K and 16K do when the launch asks for them, and the MSX's disk drives and the
+    ///  machines of <see cref="RunsOnlyOnDumps"/> always.
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
@@ -212,6 +212,18 @@ internal sealed record CatalogMachine(
         or DebugMachines.Spectrum
         or DebugMachines.IbmPc
         or DebugMachines.Tandy1000;
+
+    /// <summary>
+    ///  Gets whether the SDK has no build of the machine's ROMs, so that it runs only on their dumps: the MSXs but the
+    ///  SVI-728, the ZX Spectrums but the 48K and 16K, the IBM PC and the Tandy 1000.
+    /// </summary>
+    internal bool RunsOnlyOnDumps => Machine switch
+    {
+        DebugMachines.Msx => Model is not null,
+        DebugMachines.Spectrum => Model is not (null or "16k"),
+        DebugMachines.IbmPc or DebugMachines.Tandy1000 => true,
+        _ => false
+    };
 
     /// <summary>
     ///  Gets how much of <see cref="RamKilobytes"/>, or of the target's own, the BIOS keeps for the screen, at its end:

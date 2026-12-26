@@ -86,7 +86,7 @@
     .byte CalcOp::INT                   ; time, pitch, i
     .byte CalcOp::STORE+0
     .byte CalcOp::SUBTRACT              ; time, the part p of a semitone
-    .byte CalcOp::NUMBER,$EC,$6C,$98,$1F,$F5 ; 0.05776226505 is 2^(1/12)-1, nearly
+    .byte CalcOp::NUMBER,$EC,$6C,$98,$1F,$F5 ; 0.05776226505 is ln(2)/12, the slope of 2^(p/12) at 0
     .byte CalcOp::MULTIPLY
     .byte CalcOp::ONE
     .byte CalcOp::ADD                   ; time, 1+0.0577p
@@ -139,7 +139,7 @@
     .byte CalcOp::DELETE
     .byte CalcOp::DUPLICATE
     .byte CalcOp::END
-    CALL GetByte                        ; the time's whole seconds
+    CALL GetByte                        ; the time, in whole seconds, rounded
     CP 11
     JR NC,IntegerOutOfRange
 

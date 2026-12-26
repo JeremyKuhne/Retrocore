@@ -61,7 +61,7 @@ OperandOffsets:
     .byte ErrorCode::NO_VARIABLE
     ;; Also: VAR_A_2 (SPECROM)
     Exists:
-    CALL Z,GetElement                   ; a string or an element: its parameters go on the calculator's stack
+    CALL Z,GetElement                   ; a string or an element; a string goes on the calculator's stack
     BIT IS_NUMBER,[IY+Flags-ErrorNumber]
     JR NZ,Store
     XOR A
@@ -121,7 +121,7 @@ OperandOffsets:
     JR VariableToAssign::Found
 .endproc
 
-;; Reads two numbers after the next character.
+;; Goes past a character, and reads two numbers.
 ;; Also: NEXT_2NUM (SPECROM)
 .proc NextTwoNumbers
     RST $20
@@ -189,7 +189,7 @@ OperandOffsets:
     RET
 .endproc
 
-;; The operands of PLOT, DRAW and CIRCLE: colors, each with a `;` after it, and two numbers.
+;; The operands of PLOT, DRAW and CIRCLE: colors, each with a `;` or `,` after it, and two numbers.
 ;;
 ;; The paper, the brightness and the flashing stay as they are on the screen, but for those given here.
 ;; Also: CLASS_09 (SPECROM)

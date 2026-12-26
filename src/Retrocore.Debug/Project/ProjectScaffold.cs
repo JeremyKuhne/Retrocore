@@ -136,9 +136,9 @@ internal static class ProjectScaffold
 
         // The workflow is build.yml in a new repository; beside the repository's own workflows, it has a name of its own.
         // A target built on the user's own boot media, which a CI runner has not, builds its program alone there, and one
-        // whose machine needs dumps of its ROMs is not played.
+        // whose machine runs only on dumps of its ROMs is not played.
         bool usersMedia = targets.Any(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true);
-        bool usersRoms = targets.Any(target => target.Machine.NeedsDumps);
+        bool usersRoms = targets.Any(target => target.Machine.RunsOnlyOnDumps);
         string buildOptions = usersMedia || usersRoms ? " --allow-missing-media" : "";
         bool ownWorkflow = atRoot && !File.Exists(Path.Join(repository, ".github", "workflows", "build.yml"));
         string workflowName = atRoot ? name : relative.Replace('/', '-');
@@ -254,7 +254,7 @@ internal static class ProjectScaffold
     // The README's paragraph on the targets whose machine runs only on dumps of its ROMs.
     private static string RomsText(IReadOnlyList<ScaffoldTarget> targets)
     {
-        (string list, int count) = Named(targets.Where(target => target.Machine.NeedsDumps));
+        (string list, int count) = Named(targets.Where(target => target.Machine.RunsOnlyOnDumps));
         return $"\n{list} {(count == 1 ? "needs its machine's ROMs" : "need their machines' ROMs")} to run, which the SDK has no source for: "
             + "a launch and `retrocore test` say which files they are and where they look. Without them the program builds, and "
             + "`--allow-missing-media` skips its play, as in the workflow, which has none.\n";

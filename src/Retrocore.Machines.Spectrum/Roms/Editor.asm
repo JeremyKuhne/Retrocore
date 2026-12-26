@@ -422,7 +422,7 @@ EditKeyOffsets:
     LD HL,Full
     PUSH HL
     LD [ErrorStack],SP
-    LD HL,[EditColumn]                  ; where the line started
+    LD HL,[EditColumn]                  ; where the line ended before
     PUSH HL
     SCF
     CALL GetInputStart
@@ -471,7 +471,7 @@ EditKeyOffsets:
     PUSH DE
     CALL SetPlace
     POP HL
-    LD [EditColumn],HL                  ; where the next copy starts
+    LD [EditColumn],HL                  ; where this copy ended
     LD [IY+ErrorPosition+1-ErrorNumber],0 ; no ? is shown any more
     RET
 .endproc

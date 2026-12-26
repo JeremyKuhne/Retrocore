@@ -90,7 +90,7 @@
     LD B,62
     JR NZ,SecondPulse                   ; the first pulse is written
     DEC B
-    XOR A                               ; zero = clear, for the next bit's first pulse
+    XOR A                               ; carry = clear, a 0 to follow the byte's bits
     INC A
     ;; Also: SA_8_BITS (SPECROM)
     ShiftByte:

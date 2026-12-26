@@ -130,8 +130,8 @@
 ;; Finds the next statement with a keyword, in this line or those after it.
 ;; In: HL = the end of the statement before; E = the keyword; BC = the line after; D = 0, or the statements to count
 ;; from
-;; Out: carry = set if there is none; TextPointer = before the statement; NewLineNumber = its line's number, if it is
-;; in another line; BC = the line after that; D = 0 less the statements passed
+;; Out: carry = set if there is none; HL, TextPointer = the statement's keyword; NewLineNumber = its line's number, if
+;; it is in another line; BC = the line after that; D = as <FindStatement> counts it
 ;; Also: LOOK_PROG (SPECROM)
 .proc FindKeyword
     LD A,[HL]
@@ -190,7 +190,7 @@
     LD HL,[CalculatorMemory]
     LD DE,3*NUMBER_SIZE
     ADD HL,DE
-    LD E,[HL]                           ; DE = the line, H = the statement; but
+    LD E,[HL]                           ; the line, for HL, and the statement, for D
     INC HL
     LD D,[HL]
     INC HL
@@ -208,8 +208,8 @@
 ;; Out: carry = set if it is done
 ;; Also: NEXT_LOOP (SPECROM)
 .proc TestLoop
-    RST $28                             ; limit
-    .byte CalcOp::RECALL+1
+    RST $28
+    .byte CalcOp::RECALL+1              ; limit
     .byte CalcOp::RECALL+0              ; limit, value
     .byte CalcOp::RECALL+2              ; limit, value, step
     .byte CalcOp::LESS_ZERO
@@ -231,7 +231,7 @@
 .endproc
 
 ;; The statement READ: assigns the next values of DATA. It is entered at <ReadStatement::Start>.
-;; Errors: Out of DATA, and those of the expression, whose place then shows
+;; Errors: Out of DATA, and those of the expression
 ;; Also: READ_3 (SPECROM)
 .proc ReadStatement
     RST $20
@@ -526,12 +526,12 @@
 .proc ReturnStatement
     POP BC                              ; BC = the return to StatementDone, HL = the errors' address
     POP HL
-    POP DE                              ; DE = the statement and what is below it
+    POP DE                              ; DE = the line, or <GOSUB_END> in D
     LD A,D
     CP GOSUB_END
     JR Z,NoGoSub
     DEC SP                              ; a GO SUB has only three bytes: one goes back
-    EX [SP],HL                          ; HL = the line; the errors' address is in its place
+    EX [SP],HL                          ; H = the statement; the errors' address is in its place
     EX DE,HL
     LD [ErrorStack],SP
     PUSH BC

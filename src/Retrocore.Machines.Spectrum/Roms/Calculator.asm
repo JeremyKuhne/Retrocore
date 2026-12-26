@@ -17,8 +17,8 @@ Constants:
     .byte $F1, $49, $0F, $DA, $A2       ; 1.570796327
     .byte $40, $B0, $00, $0A            ; 10
 
-;; The operations' routines, in the order of <CalcOp>. Those before <CalcOp::VAL_STRING> take two operands, others
-;; one.
+;; The operations' routines, in the order of <CalcOp>. Those before <CalcOp::VAL_STRING> get HL = the last number but
+;; one and DE = the last one, and the others HL = the last one and DE = the byte after it.
 OperationRoutines:
     .word JumpIfTrue                         ; JUMP_TRUE
     .word Exchange                         ; EXCHANGE

@@ -11,7 +11,7 @@
 ;; Errors: Nonsense in BASIC, Invalid file name, Variable not found
 ;; Also: SAVE_ETC (SPECROM)
 .proc TapeStatement
-    POP AF                              ; the return to CheckEnd, which it does itself
+    POP AF                              ; the return to NextItem: it looks for the statement's end itself
     LD A,[SyntaxPointer]
     SUB <(SaveSyntax+1)
     LD [SyntaxPointer],A
@@ -425,7 +425,7 @@
     EX DE,HL
     LD HL,[EditLine]
     DEC HL
-    LD [ErrorPosition],IX               ; as RECLAIM changes it with the areas
+    LD [ErrorPosition],IX               ; which Reclaim changes as it moves the areas
     LD C,[IX+TapeHeader::LENGTH]
     LD B,[IX+TapeHeader::LENGTH+1]
     PUSH BC
@@ -582,8 +582,8 @@
     EX AF,AF'
     PUSH DE
     CALL FindNext
-    LD [ErrorPosition],HL               ; the next one
-    LD HL,[ProgramStart]                ; it moves on with the room that is made
+    LD [ErrorPosition],HL               ; the new one: it moves on with the room that is made
+    LD HL,[ProgramStart]
     EX [SP],HL
     PUSH BC
     EX AF,AF'

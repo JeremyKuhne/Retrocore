@@ -46,9 +46,9 @@
     INC A
     RET Z
     CP CAPS_SHIFT_KEY+1
-    RET Z                               ; $28 is neither
+    RET Z                               ; CAPS SHIFT with another
     CP SYMBOL_SHIFT_KEY+1
-    RET Z
+    RET Z                               ; SYMBOL SHIFT with another
 
     ; The later key can be SYMBOL SHIFT.
     LD A,E
@@ -224,10 +224,10 @@
     RET
     ;; Also: K_8___9 (SPECROM)
     BrightOrFlash:
-    SUB '8'-2                           ; 2 for 8, bright, and 3 for 9, flash
+    SUB '8'-2                           ; 2 for 8, BRIGHT 0, and 3 for 9, BRIGHT 1
     INC B
     RET Z
-    ADD A,$FE                           ; 0 or 1, with CAPS SHIFT: off
+    ADD A,$FE                           ; 0 and 1 with CAPS SHIFT: FLASH 0 and FLASH 1
     RET
     ;; Also: K_GRA_DGT (SPECROM)
     GraphicDigit:

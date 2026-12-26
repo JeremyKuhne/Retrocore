@@ -198,7 +198,7 @@
 .proc EndOfStatement
     CALL IsRunning
     RET NZ
-    POP BC                              ; this return, and the one to StatementDone or NextItem
+    POP BC                              ; this return, and the one to StatementDone
     POP BC
 .endproc
 

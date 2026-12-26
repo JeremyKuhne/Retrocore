@@ -85,7 +85,7 @@
 ;;
 ;; The motor goes slowly for the last two rows.
 ;; In: B = the rows left, with this one; HL = its 32 bytes
-;; Out: HL = the byte after them
+;; Out: HL = the byte after them, or as it was if there is no printer
 ;; Errors: BREAK - CONT repeats
 ;; Also: COPY_LINE (SPECROM)
 .proc PrintRow

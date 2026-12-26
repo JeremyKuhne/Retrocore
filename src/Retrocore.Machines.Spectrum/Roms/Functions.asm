@@ -2,13 +2,16 @@
 
 ;; The functions that the calculator makes from its other operations.
 
-;; The calculator's `MODULUS`: divides two numbers.
+;; The calculator's `MODULUS`: divides two numbers, for a quotient that isn't negative.
+;;
+;; <WholePart> uses memory 0 for a negative one, so m would be lost.
+;; In: CalculatorStack = n, m
 ;; Out: CalculatorStack = the remainder and the quotient, a whole number
 ;; Also: N_MOD_M (SPECROM)
 .proc Modulus
     RST $28
-    .byte CalcOp::STORE+0               ; n; memory 0 = m
-    .byte CalcOp::DELETE
+    .byte CalcOp::STORE+0               ; n, m; memory 0 = m
+    .byte CalcOp::DELETE                ; n
     .byte CalcOp::DUPLICATE
     .byte CalcOp::RECALL+0
     .byte CalcOp::DIVIDE

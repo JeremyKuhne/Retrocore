@@ -166,7 +166,7 @@
     AND A
     JR Z,AfterMarker
     RST $10
-    ;; Lists the line's text at DE, for the editor's own line too.
+    ;; Lists the line's text at HL, for the editor's own line too.
     ;; Also: OUT_LINE2 (SPECROM)
     Text:
     SET NO_LEADING_SPACE,[IY+Flags-ErrorNumber] ; no space before the first word

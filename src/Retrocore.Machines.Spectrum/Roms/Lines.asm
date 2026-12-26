@@ -46,8 +46,9 @@
 ;;
 ;; It steps over quotes and numbers.
 ;; In: HL = the byte before the line's text; D = the number, or 0 for any; E = the keyword, or 0
-;; Out: carry = set if the line ended first; zero = set if the statement at that number was found, clear if the one
-;; with the keyword was; TextPointer = before the statement; D = the number, less the statements passed
+;; Out: carry = set if the line ended first; zero = set if the number came to 0, which without carry means that its
+;; statement was found, and with it that it would be the next one, clear if the keyword was found; TextPointer = before
+;; the statement with the number, or the keyword; D = the number, less 1 for each statement come to and for the end
 ;; Also: EACH_STMT (SPECROM)
 .proc FindStatement
     LD [TextPointer],HL

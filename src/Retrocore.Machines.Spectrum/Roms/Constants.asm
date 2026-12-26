@@ -86,7 +86,7 @@ KEY_UP_TIME = 5
 
 ;; What <KeySlots> has for a key that is down.
 .struct KeySlot
-    KEY .byte       ;; the key's number, or $FF for a free slot
+    KEY .byte       ;; the key's character in <KeyCharacters>, or $FF for a free slot
     UP_TIME .byte   ;; the interrupts until the slot is free, from <KEY_UP_TIME>
     REPEAT .byte    ;; the interrupts until the key repeats
     CODE .byte      ;; the character

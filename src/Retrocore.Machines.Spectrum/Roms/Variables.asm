@@ -6,10 +6,10 @@
 ;; <VARIABLE_KIND> says.
 
 ;; Looks for a variable by its name in the text, first among the arguments of a function that is being calculated.
-;; Out: carry = set if it isn't there; zero = set for an array, for a string among the variables, and for any name with
-;; a `(` after it that isn't looked for or isn't there; C = the kind in bits 6 and 5, with the letter, or with bit 7 set
-;; if the syntax is checked; HL = its first byte, or the last letter of a long name, or the name in the text if it isn't
-;; there; Flags = <IS_NUMBER> has its type
+;; Out: carry = set if it isn't there; zero = set for an array, for a string among the variables, and for a string's
+;; name or one letter with a `(` after it that isn't looked for or isn't there; C = the kind in bits 6 and 5, with the
+;; letter, or with bit 7 set if the syntax is checked; HL = its first byte, or the last letter of a long name, or the
+;; name in the text if it isn't there; Flags = <IS_NUMBER> has its type
 ;; Errors: Nonsense in BASIC
 ;; Also: LOOK_VARS (SPECROM)
 .proc LookUpVariable
@@ -400,7 +400,7 @@
     JR NZ,Error
     ;; Also: SL_DEFINE (SPECROM)
     Cut:
-    POP AF                              ; A = $FF if a number was wrong
+    POP AF                              ; A = negative if a number was wrong
     EX [SP],HL
     ADD HL,DE
     DEC HL

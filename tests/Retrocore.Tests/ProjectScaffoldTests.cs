@@ -265,6 +265,28 @@ public sealed class ProjectScaffoldTests
     }
 
     /// <summary>
+    ///  A project for a machine that the SDK builds the ROMs of needs no dumps, and one for a sibling without a build
+    ///  says that it does.
+    /// </summary>
+    /// <param name="machine">The name to give <c>--machines</c>.</param>
+    /// <param name="dumps">Whether the machine runs only on dumps.</param>
+    [TestMethod]
+    [DataRow("spectrum", false)]
+    [DataRow("spectrum16", false)]
+    [DataRow("spectrum128", true)]
+    [DataRow("msx", false)]
+    [DataRow("nms8250", true)]
+    public void OnlyMachinesWithoutAnSdkBuildNeedDumps(string machine, bool dumps)
+    {
+        string project = Path.Join(_folder, machine);
+        (int code, _, string error) = Run(init: false, "z80", "greet", "--machines", machine, "--output", project);
+        code.Should().Be(0, error);
+        string readme = File.ReadAllText(Path.Join(project, "README.md"));
+        readme.Contains("needs its machine's ROMs to run").Should().Be(dumps);
+        readme.Contains("--allow-missing-media").Should().Be(dumps);
+    }
+
+    /// <summary>
     ///  Every environment of the 6809 and Z80 templates builds, for each family's machine and another of its machines:
     ///  a target gets its family's console where the template has one and its environment's folder, and builds its
     ///  program alone where its boot disk is the user's own and not found.

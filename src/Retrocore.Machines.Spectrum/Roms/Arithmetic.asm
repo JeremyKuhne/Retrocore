@@ -237,12 +237,12 @@
     LD A,H
     ADC A,L
     LD L,A
-    RRA                                 ; carry = the sum's bit 32 differs from its sign
+    RRA
     XOR L
     EXX
     EX DE,HL
     POP HL
-    RRA
+    RRA                                 ; carry = the sum's bit 32 differs from its sign
     JR NC,TestSign
     LD A,1
     CALL ShiftRight
@@ -433,7 +433,7 @@
     ADD A,C
     JR NZ,HaveExponents
     AND A
-    ;; Finishes a product: A and carry = the sum of the exponents.
+    ;; Finishes a product: A and carry = the sum of the exponents, but carry is clear for 256.
     ;; Also: MAKE_EXPT (SPECROM)
     HaveExponents:
     DEC A

@@ -266,7 +266,7 @@
     RRCA
     RRCA
     RRCA
-    DEC A                               ; the third of the screen, 0 to 2, as 8 rows more brought a carry
+    DEC A                               ; 8 and the third, 0 to 2, as 8 rows more brought a carry
     OR >Colors&$F0
     LD H,A
     EX DE,HL

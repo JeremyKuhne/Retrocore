@@ -63,7 +63,7 @@
     INC HL
     DEC A
     JR NZ,Next
-    EX DE,HL                            ; DE = the last pointer's old value, the stack's end
+    EX DE,HL                            ; HL = the last pointer's old value, the stack's end
     POP DE
     POP AF
     AND A

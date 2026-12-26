@@ -97,8 +97,8 @@ CloseOffsets:
 ;; Errors: Integer out of range, Invalid stream, Invalid file name
 ;; Also: OPEN (SPECROM)
 .proc OpenStatement
-    RST $28                             ; name, stream
-    .byte CalcOp::EXCHANGE
+    RST $28                             ; stream, name
+    .byte CalcOp::EXCHANGE              ; name, stream
     .byte CalcOp::END
     CALL GetStream
     LD A,B

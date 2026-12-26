@@ -44,6 +44,7 @@ internal sealed class MachineHost : DisposableBase
     private readonly IDebugTarget _target;
     private readonly Lock _gate = new();
     private readonly Thread _thread;
+    private readonly FineTimer _timer = new();
     private readonly SdlAudio _audio;
     private readonly string _keyMapName;
     // The front panel's lights as of the newest frame, under the frame's lock, and its switches.
@@ -68,6 +69,7 @@ internal sealed class MachineHost : DisposableBase
     // The cycle the run thread stops at and waits, for a measurement to start or end there; MaxValue for none.
     private ulong _holdAt = ulong.MaxValue;
     private readonly ManualResetEventSlim _held = new(initialState: false);
+    private readonly AutoResetEvent _wakeRun = new(initialState: false);
 
     // Pasted keys waiting their turn, and the machine tick the next one goes in at.
     private readonly Queue<int> _typing = new();
@@ -213,7 +215,7 @@ internal sealed class MachineHost : DisposableBase
         _mediaSpeed = new(_target);
         _measureCycles = _target.CycleCount;
         RefreshHardwareCache();
-        _thread = new(Run) { IsBackground = true, Name = "Machine" };
+        _thread = new(RunThread) { IsBackground = true, Name = "Machine" };
     }
 
     /// <summary>
@@ -1425,6 +1427,7 @@ internal sealed class MachineHost : DisposableBase
         _checkpoints?.History.Dispose();
         _checkpoints = null;
         _stopping = true;
+        _wakeRun.Set();
         if (_thread.IsAlive) { _thread.Join(); }
         _journal?.Release();
         _journal = null;
@@ -1966,6 +1969,7 @@ internal sealed class MachineHost : DisposableBase
         {
             _held.Reset();
             _holdAt = cycle;
+            _wakeRun.Set();
         }
     }
 
@@ -2054,9 +2058,14 @@ internal sealed class MachineHost : DisposableBase
         return scope;
     }
 
+    // Keep timer cleanup outside the hot loop's exception regions.
+    private void RunThread()
+    {
+        using (_timer) { Run(); }
+    }
+
     private void Run()
     {
-        using FineTimer timer = new();
         long paceTime = 0;
         ulong paceCycles = 0;
         double paceClock = 0;
@@ -2188,7 +2197,7 @@ internal sealed class MachineHost : DisposableBase
 
                 Volatile.Write(ref _publishedCycles, _target.CycleCount);
 
-                timer.SetRunning(speed != 0 && _stopped is null && _target.CycleCount < holdAt);
+                _timer.SetRunning(speed != 0 && _stopped is null && _target.CycleCount < holdAt);
                 // Held once the count it stops at is published, so the waiter reads it.
                 if (_target.CycleCount >= holdAt) { _held.Set(); }
                 Measure();
@@ -2201,13 +2210,14 @@ internal sealed class MachineHost : DisposableBase
             }
 
             while (Volatile.Read(ref _waiting) != 0) { Thread.Yield(); }
-            if (ahead) { Thread.Sleep(1); }
+            // A held machine has no fine timer request; releasing its hold must not wait for the coarse timer.
+            if (ahead) { _wakeRun.WaitOne(1); }
 
             continue;
 
         WaitForAudio:
             // Leave the gate free, and recheck Stop or a change of sound settings without waiting for the driver.
-            timer.SetRunning(running: false);
+            _timer.SetRunning(running: false);
 
             opening.Wait(millisecondsTimeout: 10);
         }
@@ -2315,9 +2325,11 @@ internal sealed class MachineHost : DisposableBase
     {
         if (!disposing) { return; }
         _stopping = true;
+        _wakeRun.Set();
         if (_thread.IsAlive) { _thread.Join(); }
         _audio.Dispose();
         _held.Dispose();
+        _wakeRun.Dispose();
 
         // After the run thread has stopped, so nothing the machine sends can come after the files close, and the last
         // checkpoint keeps the machine as it stopped.

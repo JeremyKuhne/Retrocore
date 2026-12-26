@@ -43,6 +43,9 @@ public sealed partial class DesktopMachinePickerTests
         }
 
         MachineDirectory.Groups.Should().Equal(labels);
+        MachineDirectory.Machines.Select(row => row.Group).Should().Equal(
+            labels.SelectMany(label => MachineDirectory.Machines.Where(row => row.Group == label)).Select(row => row.Group));
+
         foreach (PickerMachine row in MachineDirectory.Machines)
         {
             foreach (PickerVariant variant in row.Variants)
@@ -60,6 +63,8 @@ public sealed partial class DesktopMachinePickerTests
     {
         string[] found = [.. MachineDirectory.Search("tandy").Select(row => row.Machine.Label)];
         found.Should().Contain(["Tandy 1000", "Tandy 102", "TRS-80 Model I", "TRS-80 Color Computer 3"]).And.NotContain("Dragon 32");
+        MachineDirectory.Search("coco clones").Select(row => row.Machine.Label).Should().Contain(["CP 400", "Dragon 32"]);
+        MachineDirectory.Search("radio shack").Select(row => row.Machine.Label).Should().Contain("Tandy 1000").And.NotContain("IBM PC");
         MachineDirectory.Search("acorn").Select(row => row.Machine.Label)
             .Should().BeEquivalentTo("BBC Micro Model B", "BBC Micro Model A");
     }

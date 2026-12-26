@@ -1798,6 +1798,93 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  The services of the IBM PC's BIOS, and the routines they call, keep the registers that the SDK's source says they
+    ///  do, in text and in graphics, and with a serial adapter.
+    /// </summary>
+    [TestMethod]
+    public void TheIbmPcsServicesKeepWhatTheySay()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "calls", "cpu": "8088", "sources": ["main.s"],
+              "targets": { "t": { "machine": "ibmpc", "environment": "bare", "options": { "serialPort": "file" } } } }
+            """);
+
+        // Each call is its interrupt, a filler, and AX, BX, CX and DX.
+        string[] video =
+        [
+            "$0100, 0, $0607, 0", "$0200, 0, 0, $1805", "$0300, 0, 0, 0", "$0400, 0, 0, 0", "$0500, 0, 0, 0",
+            "$0601, $0700, 0, $184F", "$0702, 0, $0101, $0A0A", "$0800, 0, 0, 0", "$0941, 1, 3, 0", "$0A42, 1, 2, 0",
+            "$0B00, 1, 0, 0", "$0B01, $0100, 0, 0", "$0C01, 0, 20, 30", "$0C81, 0, 20, 30", "$0D00, 0, 20, 30",
+            "$0E43, 1, 0, 0", "$0E0D, 1, 0, 0", "$0E0A, 1, 0, 0", "$0E08, 1, 0, 0", "$0F00, 0, 0, 0",
+            "$1000, 0, 0, 0"
+        ];
+
+        string[] others =
+        [
+            "$10, $0E07, 1, 0, 0", "$11, 0, 0, 0, 0", "$12, 0, 0, 0, 0", "$13, 0, 0, 0, 0", "$13, $0100, 0, 0, 0",
+            "$13, $0201, $2000, 1, 4", "$13, $0600, 0, 0, 0", "$13, $0220, $FF00, 1, 0", "$14, $00E3, 0, 0, 0",
+            "$14, $0141, 0, 0, 0", "$14, $0300, 0, 0, 0", "$14, $0300, 0, 0, 1", "$15, 0, 0, 0, 0", "$15, $0100, 0, 0, 0",
+            "$15, $0900, 0, 0, 0", "$16, $0100, 0, 0, 0", "$16, $0200, 0, 0, 0", "$17, $0041, 0, 0, 0",
+            "$17, $0100, 0, 0, 0", "$17, $0200, 0, 0, 0", "$1A, 0, 0, 0, 0", "$1A, $0100, 0, 0, 0"
+        ];
+
+        IEnumerable<string> calls = new[] { 4, 6, 3 }
+            .SelectMany(mode => video.Prepend($"{mode}, 0, 0, 0").Select(call => $"$10, {call}"))
+            .Concat(others);
+
+        string main = Write("main.s", $$"""
+            Start:
+                mov  si,Calls
+            Next:
+                cmp  si,End
+                jae  Done
+                lodsw
+                mov  [Call + 1],al
+                lodsw
+                push ax
+                lodsw
+                mov  bx,ax
+                lodsw
+                mov  cx,ax
+                lodsw
+                mov  dx,ax
+                pop  ax
+                push si
+                push ds
+                push cs
+                pop  es
+            Call:
+                int  0
+                pop  ds
+                pop  si
+                jmps Next
+            Done:
+                jmps Done
+            Calls:
+            {{string.Join('\n', calls.Select(call => $"    .word {call}"))}}
+            End:
+            """);
+
+        int done = Array.IndexOf(File.ReadAllLines(main), "Done:") + 2;
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launch = Launch("t");
+        (launch["checkContracts"], launch["stopOnEntry"], launch["roms"], launch["speed"]) = ("stop", true, "sdk", "max");
+        client.Request("launch", launch);
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = done })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        JsonObject stopped = client.Event("stopped");
+        stopped.String("reason").Should().Be("breakpoint", stopped.ToString());
+    }
+
+    /// <summary>
     ///  With the machine's own ROMs, an 8088 target's program calls the BIOS its headers name, reads its data, and gets
     ///  the timer's interrupt, which the BIOS before it left able to come.
     /// </summary>

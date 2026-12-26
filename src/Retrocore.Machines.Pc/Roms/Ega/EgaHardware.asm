@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-;; The EGA's ports, the numbers of its registers and the segments of its memory. All the ports have <EGA_PORTS> as their
-;; high byte, so the BIOS mostly changes only the low one.
+;; The EGA's ports, the numbers of its registers and the segments of its memory. The display adapters' ports have
+;; <EGA_PORTS> as their high byte, so the BIOS mostly changes only the low one.
 
 ;; The address of the segment that the ROM is in. A label less this is its offset there.
 EGA_BASE = $C0000

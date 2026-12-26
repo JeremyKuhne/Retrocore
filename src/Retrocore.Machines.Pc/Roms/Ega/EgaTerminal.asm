@@ -38,7 +38,8 @@
     cmp dh, [LastRow]
     jne NextRow
 
-    ; The last row is full. The new one gets the attribute at the cursor, or in the graphics modes color 0.
+    ; The last row is full. The new one gets the attribute at the cursor, which in mode 7 is always page 0's, or in the
+    ; graphics modes color 0.
     Scroll:
     call StoreCursor
     mov al, [DisplayMode]

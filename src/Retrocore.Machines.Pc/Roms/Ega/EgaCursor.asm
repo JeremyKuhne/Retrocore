@@ -209,7 +209,8 @@ PenDelays:
     in al, dx
     mov ah, ch
 
-    ; Less the delay, and less where the page starts.
+    ; Less the delay, and less half of where the page starts, as the CRT controller counts words. In modes 13 to 16 it
+    ; counts bytes, so on their other pages this is wrong.
     mov bl, [DisplayMode]
     sub bh, bh
     cs
@@ -309,7 +310,7 @@ PenDelays:
     mov [PageStart], ax
     mov cx, ax
 
-    ; In modes 0 to 7 the CRT controller counts words, not bytes.
+    ; In modes 0 to 7 the CRT controller counts words. Mode 6 counts bytes, but its only page starts at 0.
     mov bl, [DisplayMode]
     cmp bl, 7
     ja HaveStart

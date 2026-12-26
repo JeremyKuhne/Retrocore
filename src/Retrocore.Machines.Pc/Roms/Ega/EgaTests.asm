@@ -378,7 +378,8 @@
     nop
     nop
 
-    ; The limits and the count are all above $8000, so comparing them as signed numbers does no harm.
+    ; The limits are above $8000 and the numbers compared as signed ones. A count below $8000, for a picture that is far
+    ; too long, passes here and fails as too short.
     cmp ax, [bp+4]
     jge NotTooLong
     mov bl, 6
@@ -402,7 +403,8 @@
     mov al, $3F
     call OutIndexed
 
-    ; AH = which two outputs the status shows, in bits 4 and 5; bits 0 to 3 keep all the planes on.
+    ; AL = the register's value: in bits 4 and 5 which two outputs the status shows, and all four planes on. AH is the
+    ; same, but 0 the first time.
     mov ax, $000F
     pop dx
     NextOutputs:
@@ -750,7 +752,8 @@
     loop NextZero
     jmps Done
 
-    ; AH = 1 when the high byte was wrong, and 2 more for the low one.
+    ; AH = 1 when a word's high byte was wrong, and 2 more for the low one. For the first byte's test, AH still has the
+    ; value, so it comes to 3, or to 2 when that was 0.
     Fault:
     mov cx, ax
     xor ah, ah
@@ -788,8 +791,8 @@
 
 ;; Finds how much memory the chosen plane has, 16K at a time up to 64K, and fills it with zeros.
 ;;
-;; When the first word already fails, AX has its wrong bits, so a fault that is only in the low byte leaves AH at 0 and
-;; passes for good.
+;; When the first word already fails, AX has its wrong bits, so a fault that is only in the low byte leaves AH at 0,
+;; with no memory counted. <TestWords> then finds it.
 ;; In: DS = <PLANES_SEGMENT>, BP = <TestEgaMemory>'s numbers, where the word at BP+4 is 0 and gets the size in units of
 ;;     1024 bytes
 ;; Out: AH = 0 when there is any memory

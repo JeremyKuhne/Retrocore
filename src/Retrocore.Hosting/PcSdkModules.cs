@@ -24,8 +24,8 @@ internal static class PcSdkModules
     internal static string CharacterSource { get; } = Path.Join("Characters", "CharacterRom.asm");
 
     /// <summary>
-    ///  Gets the source of the Enhanced Graphics Adapter's BIOS, which includes the others in its folder, and of the
-    ///  other two the shapes that they share.
+    ///  Gets the source of the Enhanced Graphics Adapter's BIOS, which includes the others in its folder, and
+    ///  the shapes that it shares with the PC's BIOS and the characters' ROM.
     /// </summary>
     internal static string EgaSource { get; } = Path.Join("Ega", "EgaBios.asm");
 

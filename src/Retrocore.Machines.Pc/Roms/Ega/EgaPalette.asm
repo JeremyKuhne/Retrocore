@@ -50,8 +50,8 @@
     ret
 .endproc
 
-;; Interrupt $10, AH = $10: sets a palette register, the border, both together, or what an attribute's bit 7 does. What
-;; it sets goes to a program's copy of the palette too. It does nothing while the MDA is in use.
+;; Interrupt $10, AH = $10: sets a palette register, the border, both together, or what an attribute's bit 7 does. The
+;; colors go to a program's copy of the palette too. It does nothing while the MDA is in use.
 ;; In: AL = 0 to set a register: BL = which, BH = the color; 1 to set the border: BH = the color; 2 to set all: ES:DX =
 ;;     the 16 colors and the border's; 3 for bit 7: BL = 0 for bright backgrounds, 1 for blinking
 ;; Also: AH10 (EGATR84)

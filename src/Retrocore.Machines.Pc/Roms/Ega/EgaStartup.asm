@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-;; The EGA's own startup, which the PC's BIOS calls once it has tested the machine: the vectors, the switches, and the
-;; two displays' modes.
+;; The EGA's own startup, which the PC's BIOS calls in the middle of its tests, before those of the memory above 16K and
+;; the keyboard: the vectors, the switches, and the two displays' modes.
 
 ;; What the PC's BIOS of October 1982 looks for from $C0000 to $C7FFF to find a display adapter's ROM: these two bytes,
 ;; and then the ROM's size in units of 512 bytes. All its bytes must add up to 0. <Checksum> makes them.
@@ -163,7 +163,7 @@ PartNumber:
     and bl, $0F
     shl bx, 1
 
-    ; AH comes to $FD, which turns <MONOCHROME_MONITOR> off, or when it is inverted, on.
+    ; AH comes to $FD, which turns <MONOCHROME_MONITOR> off. The routines that need it on invert AH.
     push dx
     mov dh, EGA_PORTS
     mov ah, dh

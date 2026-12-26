@@ -4,14 +4,14 @@
 
 ;; Interrupt $10: the display's services, for the EGA and for the other display adapter, as <Equipment> says which is in
 ;; use. Each gets the caller's AX, BX, CX, DX and BP, ES too, and 0 in DS. They end at <ReturnFromDisplay>, or by
-;; themselves when they have something to give back in a register other than AX. An AH above $13 goes to the PC's own
-;; services.
+;; themselves when they have something to give back in a register other than AX, as each says. An AH above $13 goes to
+;; the PC's own services.
 ;; In: AH = 0 to set a mode, 1 to set the cursor's shape, 2 to move the cursor, 3 to read where it is, 4 to read the
 ;;     light pen, 5 to show a page, 6 to scroll up, 7 to scroll down, 8 to read a character, 9 to write one with its
 ;;     attribute, 10 to write one alone, 11 to set colors, 12 to write a dot, 13 to read a dot, 14 to write like a
 ;;     terminal, 15 to read the mode, $10 to set the palette, $11 for the characters' shapes, $12 for the EGA's state or
 ;;     another printing of the screen, $13 to write a string
-;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
+;; Keeps: SI, DI, DS
 ;; Also: COMBO_VIDEO (EGATR84)
 .proc DisplayServices
     sti
@@ -307,7 +307,7 @@
 .endproc
 
 ;; Clears the display's memory after a mode is set, unless the program asked to keep it: with spaces in the text modes,
-;; or zeros. In graphics modes the four planes are cleared together.
+;; or zeros. In the EGA's own graphics modes the four planes are cleared together.
 ;; In: DS = 0
 ;; Also: BLANK (EGATR84)
 .proc ClearMemory

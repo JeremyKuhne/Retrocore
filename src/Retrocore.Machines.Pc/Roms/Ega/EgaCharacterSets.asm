@@ -116,7 +116,8 @@
     mov ah, CRTC_LAST_LINE
     call OutIndexed
 
-    ; The cursor gets the last two lines.
+    ; The cursor is to get the last two lines. But <SetCursorShape> takes them for a CGA's, and with an Enhanced Color
+    ; Display it moves them below the character, so in modes 0 to 3 there is no cursor.
     dec al
     mov ch, al
     mov cl, al
@@ -124,7 +125,7 @@
     mov ah, 1
     int $10
 
-    ; AX = the picture's lines.
+    ; AX = the picture's lines, 350 for any mode above 3.
     mov bl, [DisplayMode]
     mov ax, 350
     cmp bl, 3

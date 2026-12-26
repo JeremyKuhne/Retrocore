@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; The EGA's characters of 14 lines, 8 dots by 14, for a monochrome monitor and the 350 lines of an Enhanced Color
-;; Display. Most have the shapes of the monochrome adapter's, and <WideCharacters> has the ones for 9 dots.
+;; Display. 111 have the shapes of the monochrome adapter's, and <WideCharacters> has the ones for 9 dots.
 
     ; $00 to $07: the blank, a face, a dark face, a heart, a diamond, a club, a spade, a dot.
     CHARACTERS TALL, $00

@@ -290,7 +290,7 @@ ModeRegisters:
     .byte $2C, $28, $2D, $29, $2A, $2E, $1E, $29
 
 ;; Changes the cursor's last line to what the EGA needs, which is the line after it, or 0 when the cursor goes to the
-;; character's last line.
+;; character's last line and starts below its first.
 ;; In: CH = the first line, CL = the last one
 ;; Out: CL = where the cursor ends
 ;; Keeps: AX, BX, DX, SI, DI, BP, DS, ES

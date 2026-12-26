@@ -1115,7 +1115,7 @@ public sealed class MsxDebugTargetTests
             choice.Machine.Id.Should().Be("msx");
             LoadScript script = LoadScript.For(choice.Machine, choice.Kind, tape) ?? throw new AssertFailedException("No script.");
             script.Command.Should().Be(text ? "RUN\"CAS:\"" : "CLOAD");
-            LoadTyping typing = new(script);
+            StartupRun typing = new(script);
             string screen = "";
             for (int tenth = 0; tenth < 400 && !(typing.Done && IsRun(screen)); tenth++)
             {

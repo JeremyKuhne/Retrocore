@@ -4,6 +4,7 @@
 
 using Avalonia.Input;
 using Retrocore.Desktop;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
@@ -314,7 +315,7 @@ public sealed class DesktopOpenFileTests
     [TestMethod]
     public void LoadIsTypedThenRun()
     {
-        LoadTyping typing = new(Script("c64", StartKind.Disk, "game.d64"));
+        StartupRun typing = new(Script("c64", StartKind.Disk, "game.d64"));
         typing.Next("  **** COMMODORE 64 BASIC V2 ****").Should().BeNull();
         typing.Next("  38911 BASIC BYTES FREE\n\nREADY.\n\n").Should().Be("LOAD\"*\",8,1\n");
         typing.Next("38911 BASIC BYTES FREE\nREADY.").Should().BeNull("it is not on the screen yet");
@@ -331,13 +332,13 @@ public sealed class DesktopOpenFileTests
     [TestMethod]
     public void RunIsNotTypedIntoAGameOrAfterAnError()
     {
-        LoadTyping game = new(Script("c64", StartKind.Disk, "game.d64"));
+        StartupRun game = new(Script("c64", StartKind.Disk, "game.d64"));
         game.Next("READY.").Should().NotBeNull();
         game.Next("READY.\nLOAD\"*\",8,1\nLOADING").Should().BeNull();
         game.Next("PRESS FIRE TO START").Should().BeNull();
         game.Done.Should().BeTrue();
 
-        LoadTyping error = new(Script("c64", StartKind.Disk, "game.d64"));
+        StartupRun error = new(Script("c64", StartKind.Disk, "game.d64"));
         error.Next("READY.").Should().NotBeNull();
         error.Next("READY.\nLOAD\"*\",8,1\n?FILE NOT FOUND  ERROR\nREADY.").Should().BeNull();
         error.Done.Should().BeTrue();
@@ -366,7 +367,7 @@ public sealed class DesktopOpenFileTests
     public void AColorTapeIsLoadedByItsType()
     {
         string path = Write("code.cas", ColorTape(type: 2, [0x20, 0xFE]));
-        LoadTyping typing = new(Script("coco2", StartKind.Tape, path));
+        StartupRun typing = new(Script("coco2", StartKind.Tape, path));
         typing.Next("EXTENDED COLOR BASIC 1.1\nOK").Should().Be("CLOADM\n");
         typing.Next("EXTENDED COLOR BASIC 1.1\nOK").Should().BeNull("it is not on the screen yet");
         typing.Next("OK\nCLOADM").Should().BeNull();
@@ -390,7 +391,7 @@ public sealed class DesktopOpenFileTests
     {
         byte[] program = [0xD3, 0xD3, 0xD3, (byte)'H', 0xF2, 0x42, 10, 0, 0x80, 0, 0, 0];
         byte[] leader = [.. Enumerable.Repeat((byte)(fast ? 0x55 : 0), 64), (byte)(fast ? 0x7F : 0xA5)];
-        LoadTyping typing = new(Script("trs80-model3", StartKind.Tape, Write("h.cas", [.. leader, .. program])));
+        StartupRun typing = new(Script("trs80-model3", StartKind.Tape, Write("h.cas", [.. leader, .. program])));
         typing.Next("Cass?").Should().Be(speed);
         typing.Next($"Cass? {speed}").Should().BeNull();
         typing.Next($"Cass? {speed}\nMemory Size? _").Should().Be("\n");
@@ -729,7 +730,7 @@ public sealed class DesktopOpenFileTests
         session.Host.SoundOn = false;
         session.Host.Speed = 0;
         session.Start();
-        LoadTyping typing = new(Script("c64", choice.Kind, path));
+        StartupRun typing = new(Script("c64", choice.Kind, path));
         Stopwatch watch = Stopwatch.StartNew();
         string screen = "";
         while (!screen.Contains("RUN\nHELLO FROM DISK", StringComparison.Ordinal) && watch.Elapsed < TimeSpan.FromSeconds(60))

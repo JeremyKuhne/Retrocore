@@ -640,7 +640,8 @@ internal sealed partial class MachineFile
             case JsonObject value:
                 foreach (string key in value.Select(pair => pair.Key).ToList())
                 {
-                    if (value[key] is { } item)
+                    // What a file has typed into the machine is not told of this computer.
+                    if (key != StartupScript.Option && value[key] is { } item)
                     {
                         value[key] = Substitute(item, folders, workspaceFolder);
                     }

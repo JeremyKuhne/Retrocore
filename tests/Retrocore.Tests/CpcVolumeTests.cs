@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Desktop;
+using Retrocore.Hosting;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 
@@ -230,7 +231,7 @@ public sealed class CpcVolumeTests
             LoadScript? script = LoadScript.For(choice.Machine, choice.Kind, path);
             script?.Command.Should().Be(typed);
             (script is null).Should().Be(typed is null);
-            script?.Steps.Should().Equal(new LoadStep("Ready", $"{typed}\n"));
+            script?.Steps.Should().Equal(new StartupStep("Ready", $"{typed}\n"));
         }
         finally
         {

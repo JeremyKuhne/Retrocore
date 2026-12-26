@@ -55,6 +55,10 @@ internal sealed class MachineControls : StackPanel
 
     // How the machine was heard before it was muted, to go back to.
     private string? _heard;
+
+    // The machine last shown and what it could be heard through.
+    private MachineHost? _shownHost;
+    private IReadOnlyList<string> _shownModes = [];
     private float _volume = 1;
 
     /// <summary>
@@ -146,6 +150,12 @@ internal sealed class MachineControls : StackPanel
     {
         MachineHost host = _session.Host;
         _power.Show(host.Running, host.Paused);
+
+        // A sound card added while the machine is muted is heard once it isn't, as one added while it is heard is.
+        IReadOnlyList<string> modes = host.SoundModes;
+        if (host == _shownHost && !modes.SequenceEqual(_shownModes)) { _heard = null; }
+        _shownHost = host;
+        _shownModes = modes;
 
         // Built again for another machine, or when what this one offers changes, as adding a Mockingboard or a disk
         // drive does, or as the machine's first frame shows whether a beam draws its picture.

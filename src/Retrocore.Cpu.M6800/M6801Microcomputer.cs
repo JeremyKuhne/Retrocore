@@ -55,10 +55,12 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     private readonly byte[] _rom;
     private readonly int _romStart;
     private readonly bool _isHd6301;
+    private readonly bool _hasCaptureInput;
     private readonly byte[] _ram = new byte[128];
     private readonly M6800Processor<M6801InternalBus<TBus, TPins>> _cpu;
     private TBus _bus;
     private TPins _pins;
+    private bool _romMapped;
     private M6800Signals _signals;
     private int _signalKey = -1;
     private M6800Signals _lastCpuSignals;
@@ -107,6 +109,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
 
         _bus = bus;
         _pins = pins;
+        _hasCaptureInput = _pins.HasCaptureInput;
         _rom = rom.ToArray();
         _cpu = new(new M6801InternalBus<TBus, TPins>(this), model);
         ResetPeripherals();
@@ -130,7 +133,15 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     /// <summary>
     ///  Gets the operating mode, 0 to 7, latched from port 2's pins at reset.
     /// </summary>
-    public int Mode { get; private set; }
+    public int Mode
+    {
+        get;
+        private set
+        {
+            field = value;
+            _romMapped = _rom.Length != 0 && value is 0 or 5 or 6 or 7;
+        }
+    }
 
     /// <summary>
     ///  Gets the 128 bytes of internal RAM.
@@ -311,6 +322,8 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     /// <returns>The byte.</returns>
     internal byte Read(ushort address)
     {
+        if (address >= _romStart && _romMapped) { return _rom[address - _romStart]; }
+
         switch (Decode(address))
         {
             case M6801Region.Register: return ReadRegister(address);
@@ -399,7 +412,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     // Modes 2, 3 and 4 have no internal ROM; mode 1 takes its vectors from outside, and has no
     // internal ROM at all on the HD6301V1.
     private bool IsRom(ushort address) =>
-        address >= _romStart && _rom.Length != 0 && Mode is 0 or 1 or 5 or 6 or 7 && (Mode != 1 || (address < 0xFFF0 && !_isHd6301));
+        address >= _romStart && (_romMapped || (Mode == 1 && !_isHd6301 && address < 0xFFF0 && _rom.Length != 0));
 
     private void UpdateSignals()
     {

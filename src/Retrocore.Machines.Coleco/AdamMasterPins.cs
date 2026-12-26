@@ -62,6 +62,9 @@ public sealed class AdamMasterPins : IM6801Pins
     internal bool InputStrobePending { get; set; }
 
     /// <inheritdoc/>
+    public bool HasCaptureInput => false;
+
+    /// <inheritdoc/>
     public byte ReadPort(int port) => port switch
     {
         2 => (byte)(0x07 | (_net.Level ? 0x08 : 0)),

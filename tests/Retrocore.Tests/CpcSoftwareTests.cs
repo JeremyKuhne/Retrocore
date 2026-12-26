@@ -148,8 +148,11 @@ public class CpcSoftwareTests
         static int Pens(int value) => (value >> 4) | (value & 0x0F);
     }
 
-    // A disk in AMSDOS's data format: 40 tracks of nine 512-byte sectors, numbered from $C1 (SOFT 158A).
-    private static byte[] BlankImage()
+    /// <summary>
+    ///  Makes a blank disk in AMSDOS's data format: 40 tracks of nine 512-byte sectors, numbered from $C1 (SOFT 158A).
+    /// </summary>
+    /// <returns>The <c>.dsk</c> file.</returns>
+    internal static byte[] BlankImage()
     {
         const int Tracks = 40;
         const int Sectors = 9;

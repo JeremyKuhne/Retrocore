@@ -236,6 +236,18 @@ internal static class KeyShortcuts
             .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
+        "cpc" =>
+        [
+            new("Esc", "ESC, which pauses a BASIC program, and breaks it when pressed again"),
+            new("F1 to F9, F10", "Function keys f1 to f9 and f0"),
+            new("Insert", "COPY"),
+            new("Home", "The small ENTER"),
+            new("End", "CAPS LOCK"),
+            new("Backspace, Delete", "DEL, CLR"),
+            new("Ctrl+Letter", "CTRL"),
+            .. s_joystick,
+            new("Ctrl+F12", "Reset")
+        ],
         "colecovision" =>
         [
             new("Arrows", "Joystick"),

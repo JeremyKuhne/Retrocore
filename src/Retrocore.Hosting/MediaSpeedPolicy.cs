@@ -203,6 +203,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             case PcDebugTarget pc when tape: pc.FastCassette = fast; break;
             case PcjrDebugTarget pcjr when tape: pcjr.FastCassette = fast; break;
             case SpectrumDebugTarget spectrum when tape: spectrum.FastCassette = fast; break;
+            case CpcDebugTarget cpc when tape: cpc.FastCassette = fast; break;
         }
     }
 

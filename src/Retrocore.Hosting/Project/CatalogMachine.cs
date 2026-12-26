@@ -191,6 +191,9 @@ internal sealed record CatalogMachine(
         Of("spectrumplus2", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, model: "plus2", ram: 128, screen: (32, 24)),
         Of("spectrumplus2a", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, model: "plus2a", ram: 128, screen: (32, 24)),
         Of("spectrumplus3", "spectrum", "spectrum", ProjectCpu.Z80, 0x8000, model: "plus3", ram: 128, screen: (32, 24)),
+        Of("cpc464", "cpc", "cpc", ProjectCpu.Z80, 0x4000, model: "464", ram: 64, screen: (40, 25)),
+        Of("cpc664", "cpc", "cpc", ProjectCpu.Z80, 0x4000, model: "664", ram: 64, screen: (40, 25)),
+        Of("cpc6128", "cpc", "cpc", ProjectCpu.Z80, 0x4000, ram: 128, screen: (40, 25)),
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         // No project names the 80286 yet, so none targets this one.
         Of("ibmpcat", "ibmpc", "ibmpc", cpu: null, 0x1_0000, model: "5170", ram: 640, screen: (80, 25)),
@@ -213,20 +216,22 @@ internal sealed record CatalogMachine(
         or DebugMachines.AtariSt
         or DebugMachines.Msx
         or DebugMachines.Spectrum
+        or DebugMachines.Cpc
         or DebugMachines.IbmPc
         or DebugMachines.Pcjr
         or DebugMachines.Tandy1000;
 
     /// <summary>
     ///  Gets whether the SDK has no build of the machine's ROMs, so that it runs only on their dumps: the MSXs but the
-    ///  SVI-728, the ZX Spectrums but the 48K and 16K, the IBM PC, the PCjr, the Tandy 1000 and the Apple IIc and IIc Plus.
+    ///  SVI-728, the ZX Spectrums but the 48K and 16K, the Amstrad CPC, the IBM PC, the PCjr, the
+    ///  Tandy 1000 and the Apple IIc and IIc Plus.
     /// </summary>
     internal bool RunsOnlyOnDumps => Machine switch
     {
         DebugMachines.Apple2 => Model is "iic" or "iic-plus",
         DebugMachines.Msx => Model is not null,
         DebugMachines.Spectrum => Model is not (null or "16k"),
-        DebugMachines.IbmPc or DebugMachines.Pcjr or DebugMachines.Tandy1000 => true,
+        DebugMachines.Cpc or DebugMachines.IbmPc or DebugMachines.Pcjr or DebugMachines.Tandy1000 => true,
         _ => false
     };
 

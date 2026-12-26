@@ -55,6 +55,7 @@ export const ALL_DAP_SCRIPTS = [
     "tools/Test-AdamDap.mjs",
     "tools/Test-MsxDap.mjs",
     "tools/Test-SpectrumDap.mjs",
+    "tools/Test-CpcDap.mjs",
     "tools/Test-IbmPcDap.mjs",
     "tools/Test-PcjrDap.mjs",
     "tools/Test-Tandy1000Dap.mjs"
@@ -198,11 +199,6 @@ const DOMAIN_MAP = {
         ],
         samples: ["adventure", "portable", "basic-menu-commodore"]
     },
-    "Retrocore.Machines.Cpc": {
-        prefixes: ["Cpc"],
-        dap: [],
-        samples: []
-    },
     "Retrocore.Machines.Imsai": {
         prefixes: ["Imsai"],
         dap: ["tools/Test-ImsaiDap.mjs"],
@@ -226,6 +222,11 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Msx": {
         prefixes: ["Msx"],
         dap: ["tools/Test-MsxDap.mjs"],
+        samples: []
+    },
+    "Retrocore.Machines.Cpc": {
+        prefixes: ["Cpc"],
+        dap: ["tools/Test-CpcDap.mjs"],
         samples: []
     },
     "Retrocore.Machines.Spectrum": {

@@ -47,7 +47,7 @@ export function panelMatrixKey(input: unknown): PanelMatrixKey | undefined {
 export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean; fire2?: true }
 
 /**
- * The 64's, the Ataris', the TI-99/4A's, the MSX's, the Spectrum's or the PCs' joystick in a message from the display panel, as the numeric
+ * The 64's, the Ataris', the TI-99/4A's, the MSX's, the Spectrum's, the CPC's or the PCs' joystick in a message from the display panel, as the numeric
  * keypad holds it while the Joystick button names a port, or undefined for another message: a port, 1 or 2,
  * and each switch, held when true.
  */
@@ -264,6 +264,19 @@ ${frontPanelStyle}</style></head>
 <button id="spectrum-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2 (the Sinclair interface's second). Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 <button id="spectrum-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
+<span class="keys" data-machine="cpc">
+<button data-code="27" title="ESC, which pauses a BASIC program, and breaks it when pressed again">Esc</button>
+<button data-code="128" title="Function key f0">f0</button><button data-code="129" title="Function key f1">f1</button>
+<button data-code="130" title="Function key f2">f2</button><button data-code="131" title="Function key f3">f3</button>
+<button data-code="132" title="Function key f4">f4</button><button data-code="133" title="Function key f5">f5</button>
+<button data-code="134" title="Function key f6">f6</button><button data-code="135" title="Function key f7">f7</button>
+<button data-code="136" title="Function key f8">f8</button><button data-code="137" title="Function key f9">f9</button>
+<button data-code="138" title="COPY, which copies the character at the copy cursor (Insert)">Copy</button>
+<button data-code="139" title="The small ENTER key (Home)">Enter</button>
+<button data-code="140" title="CAPS LOCK (End)">Caps Lock</button>
+<button id="cpc-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
+<button id="cpc-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+</span>
 <span class="keys" data-machine="ibmpc">
 <button data-tap="70" title="Scroll Lock (Pause or Scroll Lock; with Ctrl it is Break)">Scroll Lock</button>
 <button data-tap="59" title="F1">F1</button><button data-tap="60" title="F2">F2</button>
@@ -411,7 +424,7 @@ ${frontPanelStyle}</style></head>
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx spectrum ibmpc pcjr tandy1000 apple2gs alto-music">
+<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx spectrum cpc ibmpc pcjr tandy1000 apple2gs alto-music">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -445,7 +458,7 @@ const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Atari ST's frame, 832 by 552 dots in color with its border and 640 by 400 in
 // monochrome, is as wide and tall as it is drawn. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
-const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3','msx':'4/3','spectrum':'352/296','ibmpc':'4/3','pcjr':'4/3','tandy1000':'4/3'};
+const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3','msx':'4/3','spectrum':'352/296','cpc':'768/544','ibmpc':'4/3','pcjr':'4/3','tandy1000':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -778,7 +791,7 @@ overlay.addEventListener('change',()=>{
 });
 // The 64's frame's lines, as a frame gives them: 235, the 6567R8's, for a frame that gives none.
 const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height>0?frame.video.height:235;
-// The 64's, the Ataris', the TI's, the MSX's, the Spectrum's or the PCs' joystick on the numeric keypad, by key code, while the Joystick button names a port:
+// The 64's, the Ataris', the TI's, the MSX's, the Spectrum's, the CPC's or the PCs' joystick on the numeric keypad, by key code, while the Joystick button names a port:
 // the keys held now, sent whole to retro/joystick at each change.
 let joystickPort=0;
 const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['right'],Numpad7:['up','left'],Numpad9:['up','right'],
@@ -788,7 +801,7 @@ const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['righ
 const colecoKeys={ArrowUp:['up'],ArrowDown:['down'],ArrowLeft:['left'],ArrowRight:['right'],Space:['fire'],KeyZ:['fire'],
     KeyX:['fire2']};
 const stickHeld=new Set();
-const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='atarist'||machine()==='ti99-4a'||machine()==='msx'||machine()==='spectrum'||machine()==='ibmpc'||machine()==='pcjr'||machine()==='tandy1000'?joystickPort!==0&&event.code in stickKeys
+const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='atarist'||machine()==='ti99-4a'||machine()==='msx'||machine()==='spectrum'||machine()==='cpc'||machine()==='ibmpc'||machine()==='pcjr'||machine()==='tandy1000'?joystickPort!==0&&event.code in stickKeys
     :machine()==='colecovision'&&event.code in colecoKeys;
 function sendStick(){
     const coleco=machine()==='colecovision';
@@ -959,6 +972,10 @@ const keys={
     // and End CAPS LOCK; Esc is BREAK, Home EDIT, and £ the ROM's code for it.
     'spectrum':{'£':96,Enter:13,Backspace:8,Delete:8,Escape:3,Home:27,Tab:139,Insert:136,End:129,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
         ArrowDown:31},
+    // The CPC's are its typing's, whose keys without a character start at 128, the function keys: Insert COPY, Home the
+    // small ENTER and End CAPS LOCK; £ is its Latin-1 code.
+    'cpc':{'£':163,Enter:13,Tab:9,Escape:27,Backspace:8,Delete:127,Insert:138,Home:139,End:140,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
+        ArrowDown:31},
     // The Apple-1's back arrow is the underscore, which the Monitor takes as a backspace.
     'apple1':{Enter:13,Backspace:95,ArrowLeft:95,Escape:27},
     'coco':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:9,ArrowUp:11,ArrowDown:10,Home:31,Escape:1},
@@ -1018,6 +1035,7 @@ const hints={
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
     'ti99-4a':'Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle',
     'msx':'Pause: STOP · Ctrl+C: CTRL+STOP · End: SELECT · Home: HOME · Insert: INS · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Reset',
+    'cpc':'Esc: ESC · Delete: CLR · Insert: COPY · Home: small ENTER · End: CAPS LOCK · Numpad: joystick · Ctrl+F12: Reset',
     'spectrum':'Esc: BREAK · Home: EDIT · Tab: EXTEND MODE · Insert: GRAPHICS · End: CAPS LOCK · Numpad: joystick · Ctrl+F12: Reset',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
@@ -1041,7 +1059,7 @@ const ctrl=document.getElementById('ctrl');
 // VIO-C does. A panel smaller than the
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'cpc':[768,544],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='imsai'&&lastFrame?.video?.width===560?'imsaivio'
@@ -1138,6 +1156,7 @@ function showKeys(){
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
         :machine()==='msx'?'Audio output ('+(/^CX5M/.test(lastFrame?.model??'')?'YM2149'+(lastFrame.musicKeyboard?' and YM2151':''):'AY-3-8910')+(lastFrame?.model==='FS-A1WX'?' and YM2413':lastFrame?.model==='FS-A1ST'?', YM2413 and PCM':'')+' sound and key click)'
         :machine()==='spectrum'?'Audio output (loudspeaker, and from the 128 on the AY-3-8912)'
+        :machine()==='cpc'?'Audio output (AY-3-8912, in stereo)'
         :machine()==='ibmpc'?'Audio output (speaker)'
         :machine()==='pcjr'?'Audio output (SN76496, timer and cassette sound)'
         :machine()==='tandy1000'?'Audio output (SN76489 and timer sound)'
@@ -1275,9 +1294,9 @@ function tap(names){
 // Open Apple-Control-Esc, which the host's own shortcuts can take first.
 document.getElementById('iigs-panel').addEventListener('click',()=>tap(['55','54','53']));
 for(const button of document.querySelectorAll('[data-tap]'))button.addEventListener('click',()=>tap([button.dataset.tap]));
-// The 64's, the Ataris', the TI's, the MSX's, the Spectrum's and the PCs' joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the
+// The 64's, the Ataris', the TI's, the MSX's, the Spectrum's, the CPC's and the PCs' joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the
 // others, then the other, which the ST names 0. Changing port lets go of the old one's switches.
-const joystickButtons=[['joystick',2],['atari-joystick',1],['atarist-joystick',1],['ti99-joystick',1],['msx-joystick',1],['spectrum-joystick',1],['pc-joystick',1],['pcjr-joystick',1],['tandy-joystick',1]].map(([id,first])=>({id,button:document.getElementById(id),first}));
+const joystickButtons=[['joystick',2],['atari-joystick',1],['atarist-joystick',1],['ti99-joystick',1],['msx-joystick',1],['spectrum-joystick',1],['cpc-joystick',1],['pc-joystick',1],['pcjr-joystick',1],['tandy-joystick',1]].map(([id,first])=>({id,button:document.getElementById(id),first}));
 function nameJoysticks(){
     for(const {id,button} of joystickButtons){
         button.textContent='Joystick: '+(joystickPort===0?'off':'port '+(joystickPort===2&&id==='atarist-joystick'?0:joystickPort));
@@ -1300,7 +1319,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','msx-reset','spectrum-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset','pc-reset','pcjr-reset','tandy-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','msx-reset','spectrum-reset','cpc-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset','pc-reset','pcjr-reset','tandy-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','imsai-clear','osi400-clear']){

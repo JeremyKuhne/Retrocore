@@ -73,7 +73,7 @@ public static class ImageConverter
     /// <param name="reading">How it reads, one of what <see cref="MediaRecognizer.Read"/> gives for it.</param>
     /// <param name="format">
     ///  The format's name or extension, with or without a dot, in any case. For a TRS-80's or Color Computer's disk
-    ///  <c>dsk</c> is JVC, for an MSX's its sectors, and for an IPF of a Spectrum +3's <c>EDSK</c>.
+    ///  <c>dsk</c> is JVC, for an MSX's its sectors, and for an IPF of a Spectrum +3's or an Amstrad CPC's <c>EDSK</c>.
     /// </param>
     /// <returns>The image in that format.</returns>
     /// <exception cref="InvalidDataException">
@@ -102,8 +102,8 @@ public static class ImageConverter
             throw new InvalidDataException($"{target.Format} cannot hold this image. {exception.Message}", exception);
         }
 
-        // A dsk is an EDSK of a disk that is known to be a Spectrum's, which no other dsk is; for others an EDSK must be
-        // named.
+        // A dsk is an EDSK of a disk that is known to be a Spectrum's or a CPC's, which no other dsk is; for others an EDSK
+        // must be named.
         bool IsMeant(ConversionTarget target) => target.Format == CpcDskFormat.Name
             ? reading.Format == IpfFormat.Name
             : target.Extension != "dsk" || reading.Format != CpcDskFormat.Name;
@@ -146,7 +146,7 @@ public static class ImageConverter
             VdkFormat.Name => Floppy(Whole(image, reading.Format), [], VdkFormat.HasName(image) ? NameNote : null),
             "DMK" => Floppy(Whole(image, reading.Format), [], RestNote(image, DmkFormat.ImageLength(image))),
             StxFormat.Name => Floppy(StxFormat.Read(image), []),
-            IpfFormat.Name when IpfFormat.IsForSpectrum(image) => ProtectedSpectrum(IpfFormat.Read(image)),
+            IpfFormat.Name when IpfFormat.IsForSpectrum(image) || IpfFormat.IsForCpc(image) => ProtectedThreeInch(IpfFormat.Read(image)),
             IpfFormat.Name => Protected(IpfFormat.Read(image)),
             CpcDskFormat.Name => [.. Floppy(CpcDskFormat.Read(image), []).Where(target => target.Format != CpcDskFormat.Name)],
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
@@ -562,8 +562,8 @@ public static class ImageConverter
     private static List<ConversionTarget> Protected(FloppyDisk disk) =>
         [new(StxFormat.Name, "stx", () => StxFormat.Encode(disk)), .. Floppy(disk, [])];
 
-    // A copy-protected Spectrum +3 disk's, whose dsk is an EDSK: it comes before JVC.
-    private static List<ConversionTarget> ProtectedSpectrum(FloppyDisk disk) =>
+    // A copy-protected Spectrum +3's or CPC's disk's, whose dsk is an EDSK: it comes before JVC.
+    private static List<ConversionTarget> ProtectedThreeInch(FloppyDisk disk) =>
     [
         new(CpcDskFormat.Name, "dsk", () => CpcDskFormat.Encode(disk)),
         .. Protected(disk).Where(target => target.Format != CpcDskFormat.Name)

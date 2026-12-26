@@ -27,6 +27,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Imsai\Retrocore.Machines.Imsai.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Msx\Retrocore.Machines.Msx.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Spectrum\Retrocore.Machines.Spectrum.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Cpc\Retrocore.Machines.Cpc.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Osi\Retrocore.Machines.Osi.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Pc\Retrocore.Machines.Pc.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Tandy1000\Retrocore.Machines.Tandy1000.csproj" />

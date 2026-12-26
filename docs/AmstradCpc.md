@@ -1,0 +1,182 @@
+# Amstrad CPC
+
+Amstrad's CPC 464 of 1984 is a Z80 at 4 MHz, 32 KB of ROM with the firmware and Locomotive BASIC, 64 KB of RAM, a 6845,
+a sound chip and one custom chip, the gate array, which makes the picture and shares the RAM with the Z80. It has a
+cassette recorder in its case. The 664 and the 6128 of 1985 have a 3-inch disk drive there instead. Retrocore has the
+three:
+
+| `model` | Machine | Has |
+| --- | --- | --- |
+| `6128` | CPC 6128 | 128 KB of RAM, two disk drives and BASIC 1.1 |
+| `664` | CPC 664 | 64 KB of RAM, two disk drives and BASIC 1.1 |
+| `464` | CPC 464 | 64 KB of RAM and BASIC 1.0, and with [the DDI-1](#disks) two disk drives |
+
+[`CpcMachine`](../src/Retrocore.Machines.Cpc/CpcMachine.cs) runs them all. They are the British ones, at 50 Hz, with
+Amstrad's name in the links that the firmware reads. The 464 plus, 6128 plus and GX4000 of 1990 have another gate array
+and aren't here. [The hardware](#the-hardware) and [how it is checked](#how-it-is-checked) are at the end.
+
+## The ROMs
+
+The machines need their ROMs' dumps, as the SDK has no source for them. They are in `romDirectory`, else
+`RETROCORE_CPC_ROMS`, else the cache's `cpc-roms/extract`, there or in the folder of MAME's set.
+
+| Model | MAME's set | Files |
+| --- | --- | --- |
+| `464` | `cpc464` | `cpc464.rom`, and for the DDI-1 `cpcados.rom`, which is in the other two sets and in `cpc_ddi1` |
+| `664` | `cpc664` | `cpc664.rom`, `cpcados.rom` |
+| `6128` | `cpc6128` | `cpc6128.rom`, `cpcados.rom` |
+
+## Launching
+
+`"machine": "cpc"` starts the 6128, and with another `model` that one. Start Machine and the Desktop's machine list have
+all three.
+
+| Option | What it does |
+| --- | --- |
+| `model` | `6128` (the default), `664` or `464` |
+| `diskInterface` | `true` fits a 464 with the DDI-1 and two drives, as `disks` do |
+| `disks` | Up to two [disk](#disks) images for drives A and B |
+| `cassette` | A `.cdt` or `.tzx` [tape](#tapes) or a `.wav` recording |
+| `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
+| `printer` | A [printer](Printers.md) on the printer port |
+| `sound` | `speaker` (the default) or `off` |
+| `controllers` | `false` leaves the joysticks to the display's keys |
+| `bootSeconds` | How long the firmware runs before a program loads: 1.5 seconds, which takes BASIC to its prompt, and 0 with no program |
+
+A program or source file goes in RAM at `$4000` unless it says otherwise, from `$0040` up. The firmware's variables and
+jump block are from `$B100` to `$BFFF` and the screen after them, so a program that uses the firmware stays below `$B100`. A project targets the machines as `cpc464`, `cpc664` and `cpc6128`, in the `bare` environment.
+
+The program starts as the firmware's `MC START PROGRAM` starts one, in place of BASIC: both ROMs off, the firmware set up
+afresh, interrupts on and an empty stack. A `RET` from it restarts the computer. The firmware's calls, such as
+`CALL $BB5A` to print a character, work from there. It first looks at the keyboard 256 interrupts after that, about
+0.85 seconds, so a key let go before then is missed.
+
+The debugger's hardware list says which arrangement a 6128's banks are in, and its memory view shows what the Z80 reads,
+ROM or RAM, at each address.
+
+## Disks
+
+The 664 and 6128 have two drives of 3-inch disks, 40 tracks on a side: A, their own, and B, the external one. The 464 has
+them on the DDI-1 disk interface. `disks` puts images in them, and **Insert** and **Eject** change them while the machine
+runs. A 3-inch disk turned over is another image.
+
+- [`.dsk`](DiskImages.md#cpc-and-spectrum-3-dsk-images), `.ipf`, IMD, DMK and [HFE](DiskImages.md#hfe-images) images and
+  [flux captures](DiskImages.md#flux-captures) go in. A changed disk saves as `.dsk`, IMD, DMK or HFE.
+- In BASIC `CAT` lists the disk, `RUN"name"` starts a program, and `SAVE"name"` and `LOAD"name"` use it. The names are
+  AMSDOS's. BASIC can't format a disk: CP/M does.
+- `|CPM` starts a disk with CP/M on it: CP/M 2.2 on any of them, and CP/M Plus on the 6128. `|` is Shift+`@` on a CPC and
+  `|` on the PC.
+- The Desktop opens a CPC's `.dsk` or `.ipf` on the 6128, and leaves it to you to start its program. A `.dsk` whose first
+  track has a sector 1 is a Spectrum +3's to it, unless it has just sectors 1 to 8, as the CPC's IBM format has.
+
+## Tapes
+
+The Desktop opens a `.cdt` on the 464, types `RUN"` and presses the key that BASIC asks for. In VS Code type `RUN"` and
+Enter, then any key. BASIC on a computer with disk drives needs `|TAPE` first, which turns its commands to the recorder,
+and `|DISC` turns them back.
+
+- The computer runs the recorder's motor, so the tape moves only while a program wants it to.
+- A `.cdt` tape is the Spectrum's `.tzx` format by another name, and its times are the Spectrum's. One with a CSW recording
+  in it (block `$18`) is refused.
+- **Record** takes what is written to the tape, as a `.cdt` or `.tzx` file by the name you give. `SPEED WRITE 1` makes
+  BASIC write twice as fast.
+
+Of the 39 tapes tried from MAME's `cpc_cass` list, 36 load on a 464 up to the program's title or its first question. The
+other three do no better on MAME's: two reset the computer (*Bomb Jack*, whose other copy loads, and an *Elite*), and
+one's first record can't be read (an *R-Type*).
+
+## The keyboard
+
+A PC's letters, digits and signs type the CPC's, and `` ` `` and £ type theirs. The other keys are:
+
+| PC | CPC |
+| --- | --- |
+| Esc | ESC, which pauses a BASIC program, and pressed again breaks it |
+| F1 to F9, F10, or VS Code's buttons | The function keys f1 to f9, f0 |
+| Insert | COPY |
+| Home | The small ENTER |
+| End | CAPS LOCK |
+| Backspace, Delete | DEL, CLR |
+| Arrows | The cursor keys |
+
+The display has buttons for ESC, COPY, the small ENTER and CAPS LOCK.
+
+## Joysticks
+
+The first game controller is joystick 1 and a second is joystick 2, which the firmware calls 0 and 1. The first button is
+fire 2, the one that an ordinary joystick has, and the second is fire 1. The **Joystick** button puts one on the numeric keypad.
+
+## Printing
+
+The printer port takes one of [the printers](Printers.md) by the `printer` option. `PRINT #8` and `LIST #8` print. The
+port has seven data lines, so a character's eighth bit is always 0: a printer's graphics lose their bottom or top row,
+and codes from 128 up can't be sent.
+
+## The picture
+
+The frame is 768 by 544 dots, each of mode 2's: 640 by 400 with a border. Mode 0 has 160 dots across in 16 colors, mode 1
+320 in 4 and mode 2 640 in 2, of 27 colors. The debugger's screen text is what the firmware's characters show, in any two
+pens, and a space for any other square. A program that gives the 6845 characters of another height
+than eight lines has no screen text.
+
+## The hardware
+
+From the *CPC 464/664/6128 Firmware* manual (SOFT 968), Appendix XII, and the service manuals' circuit diagrams.
+
+| Part | What it does | Class |
+| --- | --- | --- |
+| CPU | A Z80A at 4 MHz, a quarter of the 16 MHz crystal. The gate array holds its WAIT, so that it uses the memory or a port in one T-state of every four | `Retrocore.Cpu.Z80`, `CpcMachine` |
+| Memory | 64K of RAM, or 128K, with the firmware's ROM over the first 16K and BASIC's or the disk interface's over the last, for reading only | `CpcBus` |
+| Banks | The 6128's PAL: eight arrangements of its 16K blocks. The picture is always from the first 64K | `CpcBus` |
+| Video | 160, 320 or 640 dots by 200 in 16, 4 or 2 of 27 colors, at an address and with a frame that the 6845 has, and a border | `CpcVideo`, `Crtc6845` |
+| Interrupt | The gate array's, at every 52nd line, six a frame, in step with the vertical sync | `CpcVideo` |
+| Sound | An AY-3-8912 at 1 MHz: channel A on the left, C on the right and B on both | `CpcAudio`, `Ay38910` |
+| Keyboard | Ten rows of eight keys, two joysticks among them, chosen by the 8255 and read through the sound chip | `CpcKeyboard` |
+| Printer | A latch of seven bits and the strobe, with `BUSY` read back | `CpcBus`, `ParallelPort` |
+| Disks | A µPD765A with no interrupt and no DMA, for two drives of one side | `Upd765FloppyDrives` |
+| Cassette | A level out, a level in and the motor, through the 8255 | `CpcCassette`, `CpcTapeListener`, `SpectrumTapePlayer` |
+
+The 6845 is Hitachi's HD6845S, which the diagrams have. Later boards have other makers', which differ in what programs that
+change it in the middle of a frame can do.
+
+Two things about the interrupt's counter were measured with programs run on MAME, and are in `CpcVideo`'s remarks:
+
+- The counter of lines must have reached 32 for the vertical sync to interrupt as it starts the counter again. The
+  manual doesn't say how many.
+- The mode byte's bit 4 clears the whole counter, where the manual has it clear the top bit, as an acknowledge does.
+
+One is a choice: the gate array shows two bytes as it reads the next two.
+
+## How it is checked
+
+`CpcOracleTests` runs MAME's `cpc464`, `cpc664` and `cpc6128` next to this machine. They take the same instructions in
+the same microseconds from power-on to the first interrupt; every instruction of `SpectrumInstructionProgram` takes as
+long, run from RAM; 600 interrupts that a program puts off and moves about come on the same lines; and the first screens
+are the same, as is one whose border, colors and mode change all through the frame. The differences left are MAME's own or
+follow a document here:
+
+- An `OTIR` or `OTDR` that repeats takes MAME a microsecond more than its T-states and the wait rule come to.
+- MAME answers an interrupt in a microsecond less than they come to.
+- MAME's interrupt comes 45 microseconds later in the picture than the firmware manual's 125 after the vertical sync.
+- MAME draws the first pixel of each line of the picture in another pen, and half levels as `$60`, not `$80`.
+
+`CpcSoftwareTests` runs BASIC on each model, saves, lists and runs a program with AMSDOS, and starts CP/M 2.2 on a 664
+and CP/M Plus on a 6128. Of 19 other disks tried on a 6128, 17 start their programs. One is the second side of a game,
+with nothing to start, and one, *Bubble Bobble*, stops at an empty screen on MAME's 6128 too. `CpcTapeTests` saves a
+program and loads it back at both of BASIC's speeds, and `CpcDebugTargetTests` launches the machines and has the Desktop
+load a tape.
+
+## Documents
+
+In the plans repository, `RetroCore/assets/docs/cpc`; its `README.txt` says where each came from. The first is the one
+the machine follows.
+
+- SOFT 968, the *CPC 464/664/6128 Firmware* manual, whose Appendix XII is the hardware
+- The service manuals of the 464, 664, 6128 and the DDI-1, with the circuit diagrams
+- SOFT 158A, the disk interface's firmware: AMSDOS, and the disks' formats
+- SOFT 157, *Amstrad BASIC: The Complete Technical Specification*
+- *The Anatomy of the CPC's*, with the gate array's pins
+
+The ROMs are in `RetroCore/assets/cpc-roms`, and MAME's cassettes and disks in `RetroCore/assets/cpc-media`. Amstrad's
+permission for its ROMs in emulators covers the CPC's, but says that parts of them are Locomotive Software's, whose
+permission is needed too.

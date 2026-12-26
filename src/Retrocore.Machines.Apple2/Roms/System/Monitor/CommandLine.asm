@@ -29,7 +29,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; At $FF59. It is the Apple II Monitor's reset handler, which <ResetVector> points at and which the 1978 listing names
 ;; `RESET`; that name stays in prose here, as the later Monitors' listings give it to their own reset handler,
 ;; `Startup::Reset`. That handler does the same set-up itself, and programs jump here to enter the Monitor.
-;; Also: OLDRST (A2RM79, IIEROM82, IIETRM85)
+;; Also: OLDRST (A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ResetToMonitor
     .assert * = $FF59, "Startup::ResetToMonitor must stay at $FF59."
     jsr SetNormal
@@ -44,7 +44,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; Enters the Monitor with a beep: the command line, with decimal mode cleared.
 ;;
 ;; At $FF65. A BRK comes here after showing the registers.
-;; Also: MON (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: MON (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc EnterMonitor
     .assert * = $FF65, "EnterMonitor must stay at $FF65."
     cld
@@ -55,7 +55,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; The Monitor's command line: prompts with "*", reads a line, and runs its commands, then prompts again.
 ;;
 ;; $FF69 in every build, which `CALL -151` enters from `BASIC`. A key that is no command beeps and starts over.
-;; Also: MONZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: MONZ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc CommandLine
     .assert * = $FF69, "CommandLine must stay at $FF69."
     lda #'*'
@@ -65,14 +65,14 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 
     ;; Reads a number and the character after it, and runs that command.
     ;; In: Y = the index in <InputBuffer>
-    ;; Also: NXTITM (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: NXTITM (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     NextItem:
     jsr ReadHexNumber
     sty CommandPosition
     ldy #Commands::Routines - Commands::Keys
 
     ;; Looks the character up in the key table, from its end.
-    ;; Also: CHRSRCH (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: CHRSRCH (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Search:
     dey
     bmi EnterMonitor
@@ -92,7 +92,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; In: A = the digit, in bits 0-3
 ;; Entry:
 ;;   NextBit = shifts the top bit of A into A2 X + 1 times
-;; Also: DIG (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: DIG (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ShiftDigit
     ; The digit's 4 bits, from the top of A.
     ldx #3
@@ -103,7 +103,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 
     ;; Shifts the top bit of A into A2 X + 1 times.
     ;; In: A = the bits, X = the count less one
-    ;; Also: NXTBIT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: NXTBIT (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     NextBit:
     asl a
     rol Address2
@@ -118,7 +118,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; It starts with X = $FF, so that <Address2High>,X is <Address2> in page zero.
 ;; In: X = $FF
 ;; Out: X = 1
-;; Also: NXTBAS (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: NXTBAS (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc CopyNumber
     lda CommandMode
     bne Next
@@ -127,7 +127,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
     sta Address3High,x
 
     ;; The next byte: the high one after the low one, then the next character.
-    ;; Also: NXTBS2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: NXTBS2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Next:
     inx
     beq CopyNumber
@@ -139,15 +139,15 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; Reads a hexadecimal number from the input line into A2, and returns the character after it as a command code.
 ;;
 ;; At $FFA7. Each digit also copies the number to A1 and A3 unless a command is waiting (<CommandMode>). The
-;; code is (character EOR "0") + $89, as <Commands::Keys> holds them. On the Enhanced IIe it reads the line in
-;; uppercase, so a to f are digits too, and an apostrophe makes the character after it 8 bits of the number
-;; (`Commands::LetterOrQuote`).
+;; code is (character EOR "0") + $89, as <Commands::Keys> holds them. On the Enhanced IIe and the IIc it reads the
+;; line in uppercase, so a to f are digits too, and on the Enhanced IIe (`Commands::LetterOrQuote`) and in the IIc's
+;; later ROMs an apostrophe makes the character after it 8 bits of the number.
 ;; In: Y = the index in <InputBuffer>
 ;; Out: A = the code, Y = the index after the character, Address2/Address2High = the number, X = 1 after a digit, 0 when
 ;;     none
 ;; Entry:
 ;;   NextCharacter = reads the next character of the number
-;; Also: GETNUM (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: GETNUM (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ReadHexNumber
     .assert * = $FFA7, "ReadHexNumber must stay at $FFA7."
     ldx #0
@@ -156,9 +156,17 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 
     ;; Reads the next character of the number.
     ;; In: Y = the index in <InputBuffer>
-    ;; Also: NXTCHR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: NXTCHR (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     NextCharacter:
-    .if ENHANCED
+    .if MONITOR = MONITOR_IIC && ROM_VERSION = $FF
+    ; In uppercase.
+    lda InputBuffer,y
+    iny
+    jsr MakeUppercase
+    .elseif MONITOR = MONITOR_IIC
+    ; In uppercase.
+    jsr NextInputCharacter
+    .elseif ENHANCED
     ; In uppercase.
     jsr NextInputCharacter
     nop
@@ -171,13 +179,25 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
     eor #'0'
     cmp #DECIMAL_DIGITS
     bcc Commands::ShiftDigit
+    .if MONITOR = MONITOR_IIC && ROM_VERSION = $FF
+    bra Commands::Letter
+
+    ; Unused.
+    .byte $FF, $41
+    .else
     adc #KEY_CODE_OFFSET - 1
     cmp #HEX_LETTER_CODE
-    .if ENHANCED
+    .if MONITOR = MONITOR_IIC
+    jmp LetterOrQuote
+
+    ; Unused.
+    .byte $00
+    .elseif ENHANCED
     jmp Commands::LetterOrQuote
     .else
     bcs Commands::ShiftDigit
     rts
+    .endif
     .endif
 .endproc
 
@@ -189,7 +209,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; $FFBE in every build, which Integer `BASIC` calls. The handler is entered as <Commands> says.
 ;; In: Y = the command's index
 ;; Out: A = CommandMode, Y = 0, CommandMode = 0
-;; Also: TOSUB (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: TOSUB (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc RunCommand
     .assert * = $FFBE, "Commands::RunCommand must stay at $FFBE, where Integer BASIC calls it."
     lda #COMMAND_PAGE
@@ -207,13 +227,19 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; At $FFC7.
 ;; Out: Y = 0
 ;; Keeps: A, X
-;; Also: ZMODE (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: ZMODE (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ClearMode
     .assert * = $FFC7, "ClearMode must stay at $FFC7."
     ldy #0
     sty CommandMode
     rts
 .endproc
+
+.if MONITOR = MONITOR_IIC && ROM_VERSION = $FF
+
+    ; Unused.
+    .byte $EA
+.endif
 
 ; Commands: the key table, after ClearMode.
 .scope Commands continued
@@ -240,7 +266,11 @@ COMMAND_PAGE = $FE
     Command KEY_CONTROL_C, ContinueBasic
     Command KEY_CONTROL_Y, User
     Command KEY_CONTROL_E, Registers
-.if ENHANCED
+.if MONITOR = MONITOR_IIC
+.if ROM_VERSION != $FF
+    Command '!', Assemble
+.endif
+.elseif ENHANCED
     Command '!', Assemble
 .elseif MONITOR = MONITOR_II
     Command 'T', Trace
@@ -250,7 +280,8 @@ COMMAND_PAGE = $FE
 .endif
     Command 'V', VerifyMemory
     Command KEY_CONTROL_K, SetInput::FromA2
-.if ENHANCED
+.if MONITOR = MONITOR_IIC
+.elseif ENHANCED
     Command 'S', Search
 .elseif MONITOR = MONITOR_II
     Command 'S', Step
@@ -270,27 +301,51 @@ COMMAND_PAGE = $FE
     Command 'N', SetNormal
     Command 'I', SetInverse
     Command 'L', ListInstructions
+.if MONITOR != MONITOR_IIC
     Command 'W', WriteCassette
+.endif
     Command 'G', Go
+.if MONITOR != MONITOR_IIC
     Command 'R', ReadCassette
+.endif
     Command ':', SetMode
     Command '.', SetMode
     Command KEY_RETURN, Return
     Command ' ', Blank
+.if MONITOR = MONITOR_IIC && ROM_VERSION != $FF
+    Command 'S', Step
+    Command 'T', Trace
+
+    ; Nobody's: Q runs from inside ExamineNextOrBlank.
+    Command 'Q', ExamineNextOrBlank + 1
+.endif
 
 ;; The command keys, as <ReadHexNumber> returns them.
-;; Also: CHRTBL (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: CHRTBL (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 Keys:
 .repeat CommandCount, index
     .byte .ident(.sprintf("COMMAND_KEY_%d", index))
 .endrepeat
 
 ;; Each command's handler: the low byte of its address minus one, in <Commands::COMMAND_PAGE>.
-;; Also: SUBTBL (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: SUBTBL (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 Routines:
 .repeat CommandCount, index
     .byte .ident(.sprintf("COMMAND_SUB_%d", index))
 .endrepeat
+.if MONITOR = MONITOR_IIC && ROM_VERSION = $FF
+
+;; Ends a number at a character that is not a decimal digit: A to F are digits.
+;; In: A = the character EOR "0", carry = set
+;; Out: A = its code, when the number ends
+;; Also: GETHEX (IICREF84)
+.proc Letter
+    adc #KEY_CODE_OFFSET - 1
+    cmp #HEX_LETTER_CODE
+    bcs ShiftDigit
+    rts
+.endproc
+.endif
 
 .endscope
 
@@ -313,12 +368,13 @@ ResetVector:
     .word Startup::Reset
 .endif
 
-;; The 6502's IRQ and BRK vector: <Interrupt>, or on the Enhanced IIe the internal firmware's handler at $C3FA.
+;; The 6502's IRQ and BRK vector: <Interrupt>, or the firmware's handler, at $C3FA on the Enhanced IIe and $C803
+;; on the IIc.
 ;;
 ;; At $FFFE.
-;; Also: IRQVEC (UNKN)
+;; Also: IRQVEC (UNKN), IRQVECT (IICREF84)
 IrqVector:
-.if ENHANCED
+.if ENHANCED || MONITOR = MONITOR_IIC
     .word HandleInterrupt
 .else
     .word Interrupt

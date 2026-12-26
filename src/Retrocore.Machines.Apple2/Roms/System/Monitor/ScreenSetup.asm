@@ -17,7 +17,7 @@ MIXED_TEXT_TOP = 20
 ;;
 ;; At $FB2F.
 ;; Out: SavedStatus = 0
-;; Also: INIT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: INIT (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc InitDisplay
     .assert * = $FB2F, "InitDisplay must stay at $FB2F."
     lda #0
@@ -30,7 +30,7 @@ MIXED_TEXT_TOP = 20
 ;; Sets text mode with a full window.
 ;;
 ;; At $FB39.
-;; Also: SETTXT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: SETTXT (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc SetText
     .assert * = $FB39, "SetText must stay at $FB39."
     lda TextOn
@@ -41,7 +41,7 @@ MIXED_TEXT_TOP = 20
 ;; Sets mixed lo-res graphics with four text lines, and clears the graphics area.
 ;;
 ;; At $FB40. The text window is the four lines below the graphics.
-;; Also: SETGR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: SETGR (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc SetGraphics
     .assert * = $FB40, "SetGraphics must stay at $FB40."
     lda TextOff
@@ -52,16 +52,37 @@ MIXED_TEXT_TOP = 20
 .endproc
 
 ;; Sets the text window from line A down: WindowTop = A, WindowLeft = 0, and the width and bottom for the current
-;; display, through the internal firmware, which also moves the cursor to the bottom line.
+;; display, and the cursor on the bottom line.
 ;;
-;; At $FB4B. The Apple II's Monitors set the 40-column width here themselves, then WindowBottom = 24, and move the
-;; cursor to the bottom line (<VerticalTabTo>).
+;; At $FB4B. On the IIe the internal firmware does it all. On the IIc the firmware sets the window, and the Monitor
+;; moves the cursor. The Apple II's Monitors set the 40-column width here themselves, then WindowBottom = 24, and move
+;; the cursor (<VerticalTabTo>).
 ;; In: A = the window's top line
 ;; Out: WindowTop = A, WindowLeft = 0, WindowWidth = the display's width, WindowBottom = 24, CV = the bottom line
-;; Also: SETWND (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: SETWND (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc SetWindow
     .assert * = $FB4B, "SetWindow must stay at $FB4B."
     sta WindowTop
+    .if MONITOR = MONITOR_IIC
+    nop
+    nop
+    jsr ResetWindow
+    bra BottomLine
+.endproc
+
+;; Performs the control character in A, with or without its high bit: <ScreenOutPausing> branches here with the
+;; video firmware on.
+;; In: A = the character
+;; Also: DOCTL (IICREF84)
+.proc PrintControl
+    ora #$80
+    jmp PerformControl
+.endproc
+
+;; Moves the cursor to the screen's last line: the end of <SetWindow>.
+;; Also: VTAB23 (IICREF84)
+.proc BottomLine
+    .else
     lda #0
     sta WindowLeft
     .if MONITOR = MONITOR_IIE
@@ -79,6 +100,7 @@ MIXED_TEXT_TOP = 20
     ; The full screen's bottom, and the cursor on its last line. On the IIe nothing reaches these six bytes.
     lda #SCREEN_LINES
     sta WindowBottom
+    .endif
     lda #SCREEN_LINES - 1
     ; Falls into VerticalTabTo.
 .endproc
@@ -88,7 +110,7 @@ MIXED_TEXT_TOP = 20
 ;; At $FB5B.
 ;; In: A = the line, 0-23
 ;; Out: CV = A, TextBase/TextBaseHigh = its base address (<VerticalTab>)
-;; Also: TABV (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: TABV (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc VerticalTabTo
     .assert * = $FB5B, "VerticalTabTo must stay at $FB5B."
     sta CV

@@ -39,7 +39,7 @@ TAKEN_DISPLACEMENT = 4
 
 ;; The bytes of <Stepper::Trailer>, copied after the instruction in <Stepper::RunArea>.
 TRAILER_SIZE = 8
-.else
+.elseif MONITOR != MONITOR_IIC
 
 ; The reset handler's soft entry check.
 
@@ -178,14 +178,55 @@ RunArea = Address1
 
 .endscope
 .endif
-.if ENHANCED
+.if MONITOR = MONITOR_IIC
+
+;; The Monitor's interrupt entry, which goes to the firmware's interrupt handler (<HandleInterrupt>).
+;;
+;; At $FA40. The processor's IRQ vector points at the firmware's handler, so only code that jumps here by address comes
+;; this way. The firmware handles BRK and hands it back at <BreakFromFirmware>. The first ROM does the handler's first
+;; steps here: it leaves the interrupted program's A below the stack pointer and pulls the status. The later ones save A
+;; in <SavedA>, as the Enhanced IIe does.
+;; In: A = the interrupted program's A
+;; Also: IRQ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
+.proc Interrupt
+    .assert * = $FA40, "Interrupt must stay at $FA40."
+    .if ROM_VERSION = $FF
+    pha
+    pla
+    pla
+    jmp HandleInterruptWithStatus
+
+    ; Unused.
+    .byte $FF
+    .else
+    sta SavedA
+    lda SavedA
+    jmp HandleInterrupt
+    .endif
+.endproc
+
+;; The firmware's way back to the Monitor for a BRK: saves the machine's state, takes the program's Y, X and A off the
+;; stack and handles the BRK (<Break>).
+;;
+;; At $FA47, which the firmware jumps to.
+;; In: A = the machine's state, for `SavedMachineState`, the program's Y, X and A pushed on the stack the BRK left
+;; Also: NEWBRK (IICREF84)
+.proc BreakFromFirmware
+    .assert * = $FA47, "BreakFromFirmware is at $FA47."
+    sta SavedMachineState
+    ply
+    plx
+    pla
+    ; Falls into Break.
+.endproc
+.elseif ENHANCED
 
 ;; The Monitor's interrupt entry: saves A in <SavedA> and goes to the internal firmware's interrupt handler.
 ;;
 ;; At $FA40. The 6502's IRQ vector points at the firmware's handler, <HandleInterrupt>, so only code that jumps here by
 ;; address comes this way. The firmware handles BRK and hands it back at <BreakFromFirmware>.
 ;; In: A = the interrupted program's A
-;; Also: IRQ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: IRQ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc Interrupt
     .assert * = $FA40, "Interrupt must stay at $FA40."
     sta SavedA
@@ -212,7 +253,7 @@ RunArea = Address1
 ;;
 ;; At $FA40; in the Apple II Monitor, $FA86. The 6502's IRQ vector points here.
 ;; In: A = the interrupted program's A, the stack as the interrupt left it
-;; Also: IRQ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: IRQ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc Interrupt
     .if MONITOR = MONITOR_II
     .assert * = $FA86, "Interrupt (IRQ) is at $FA86 in the Apple II Monitor."
@@ -237,10 +278,10 @@ RunArea = Address1
 ;;
 ;; At $FA4C; in the Apple II Monitor, $FA92. The return address a BRK pushes is two past the BRK, so that is
 ;; where they point. The Apple II Monitor has no <BreakVector>: it falls into <ShowBreak>.
-;; In: SavedA = the program's A, the stack as the BRK left it
+;; In: SavedA = the program's A, or on the IIc A, the stack as the BRK left it
 ;; Out: SavedA..SavedStatus = the program's registers, SavedStackPointer = its S less 4 (its return address and the
 ;;   JSR's still on the stack), ProgramCounter/ProgramCounterHigh = the address after the BRK and its signature byte
-;; Also: BREAK (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: BREAK (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc Break
     .if MONITOR = MONITOR_II
     .assert * = $FA92, "Break (BREAK) is at $FA92 in the Apple II Monitor."
@@ -250,7 +291,11 @@ RunArea = Address1
 
     ; The program's status back, then all its registers saved.
     plp
+    .if MONITOR = MONITOR_IIC
+    jsr SaveRegisters
+    .else
     jsr SaveRegisters::ExceptA
+    .endif
 
     ; The return address.
     pla
@@ -270,7 +315,7 @@ RunArea = Address1
 ;; At $FA59, reached through <BreakVector>; in the Apple II Monitor, $FA9C, which <Break> falls into and
 ;; `Stepper::RunInstruction` jumps to when the instruction to run is a BRK.
 ;; In: ProgramCounter/ProgramCounterHigh = the address to show, SavedA..SavedStackPointer = the registers to show
-;; Also: XBRK (A2RM78, A2RM79), OLDBRK (A2RM79, IIEROM82, IIETRM85)
+;; Also: XBRK (A2RM78, A2RM79), OLDBRK (A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ShowBreak
     .if MONITOR = MONITOR_II
     .assert * = $FA9C, "ShowBreak (XBRK) is at $FA9C in the Apple II Monitor."
@@ -392,6 +437,8 @@ RunArea = Address1
 .endproc
 
 .endscope
+.elseif MONITOR = MONITOR_IIC
+.include "Apple2cReset.asm"
 .else
 
 ;; Taking the machine from reset or power-up to a program: the reset handler, power-up and their data, and the
@@ -417,7 +464,7 @@ RunArea = Address1
 ;; Entry:
 ;;   FixSoftEntry = makes <SoftEntryVector> BASIC's warm start, so the next reset keeps the program, then
 ;;     cold-starts BASIC
-;; Also: RESET (A2RM79, IIEROM82, IIETRM85)
+;; Also: RESET (A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc Reset
     .assert * = $FA62, "Startup::Reset must stay at $FA62."
 
@@ -449,7 +496,7 @@ RunArea = Address1
     bit KeyboardStrobe
 
     ;; Beeps, then warm-starts through <SoftEntryVector> when <SoftEntryCheck> matches it, or powers up.
-    ;; Also: NEWMON (A2RM79, IIEROM82, IIETRM85)
+    ;; Also: NEWMON (A2RM79, IIEROM82, IIETRM85, IICREF84)
     CheckSoftEntry:
     cld
     jsr Beep
@@ -467,14 +514,14 @@ RunArea = Address1
 
     ;; Makes <SoftEntryVector> BASIC's warm start, so the next reset keeps the program, then cold-starts BASIC.
     ;; <Startup::PowerUp> comes here when it finds no disk.
-    ;; Also: FIXSEV (A2RM79, IIEROM82, IIETRM85)
+    ;; Also: FIXSEV (A2RM79, IIEROM82, IIETRM85, IICREF84)
     FixSoftEntry:
     ldy #<BasicWarmStart
     sty SoftEntryVector
     jmp BasicColdStart
 
     ;; Warm reset: continues at the program's soft entry vector, <SoftEntryVector>.
-    ;; Also: NOFIX (A2RM79, IIEROM82, IIETRM85)
+    ;; Also: NOFIX (A2RM79, IIEROM82, IIETRM85, IICREF84)
     WarmStart:
     jmp (SoftEntryVector)
 .endproc
@@ -485,18 +532,18 @@ RunArea = Address1
 ;; At $FAA6. It sets <BreakVector>, <SoftEntryVector> and <SoftEntryCheck> from <Startup::PowerUpVectors>, then looks
 ;; for a bootable disk controller from slot 7 down to slot 1 by its signature bytes (<Startup::DiskSignature>), and
 ;; starts the first one found at $Cn00. With none, it starts BASIC through <Startup::Reset::FixSoftEntry>.
-;; Also: PWRUP (A2RM79, IIEROM82, IIETRM85)
+;; Also: PWRUP (A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PowerUp
     .assert * = $FAA6, "Startup::PowerUp must stay at $FAA6."
     jsr ShowTitle
 
     ;; Sets <BreakVector>, <SoftEntryVector> and <SoftEntryCheck> from <Startup::PowerUpVectors>.
-    ;; Also: SETPG3 (A2RM79, IIEROM82, IIETRM85)
+    ;; Also: SETPG3 (A2RM79, IIEROM82, IIETRM85, IICREF84)
     SetVectors:
     ldx #POWER_UP_VECTOR_BYTES
 
     ;; Copies a byte of the defaults, from the last.
-    ;; Also: SETPLP (A2RM79, IIEROM82, IIETRM85)
+    ;; Also: SETPLP (A2RM79, IIEROM82, IIETRM85, IICREF84)
     CopyVector:
     lda PowerUpVectors - 1,x
     sta BreakVector - 1,x

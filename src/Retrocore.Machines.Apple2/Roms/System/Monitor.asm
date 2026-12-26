@@ -1,16 +1,17 @@
 ; retrocore: style=strict
-;; The Apple II, II Plus and IIe Monitors ($F800-$FFFF)
+;; The Apple II, II Plus, IIe, IIc and IIc Plus Monitors ($F800-$FFFF)
 ;;
 ;; The Monitor is each Apple II's lowest layer: reset and power-up, the BRK and IRQ entry points, character
 ;; input and output through the <OutputHook>/<InputHook> hooks, the text screen and lo-res graphics primitives, the
-;; mini disassembler, and the Monitor command line (the * prompt). This file builds four Monitors:
+;; mini disassembler, and the Monitor command line (the * prompt). This file builds nine Monitors:
 ;;
 ;; - The Apple II Monitor of the first Apple IIs (1978).
 ;; - The Autostart Monitor of the Apple II Plus and later Apple IIs (1979).
 ;; - The original Apple IIe's.
 ;; - The Enhanced Apple IIe's.
+;; - The Apple IIc's four, one for each of its ROMs, and the Apple IIc Plus's.
 ;;
-;; Documented entry points keep their addresses in all four, so programs can call them by address.
+;; Documented entry points keep their addresses in all nine, so programs can call them by address.
 ;;
 ;; The Apple II Monitor has no power-up or warm-start logic: its reset vector points at RESET (OLDRST in the later
 ;; listings), which sets up the screen and keyboard and enters the Monitor, so the user starts BASIC by hand and no disk
@@ -34,15 +35,22 @@
 ;; INSDS2, OUTPORT), replaces the cassette routines with stubs into internal ROM, and
 ;; adds lowercase input; its IRQ entry goes to $C3FA.
 ;;
-;; Two predefined symbols choose the build. MONITOR picks the Monitor: 0 (<MONITOR_II>) for the Apple II
+;; The IIc's Monitor descends from the IIe's, in the 65C02's code, and its disassembler knows the 65C02's instructions.
+;; The screen routines call its firmware at their own addresses instead of through a dispatcher, its power-up starts one
+;; port, the built-in disk drive's or from the third ROM on the memory expansion's, without a search of slots, and it
+;; has no cassette routines, as the machine has no cassette port. The four later ROMs have a second bank for more
+;; firmware, and their Monitors differ little from the first's.
+;;
+;; Three predefined symbols choose the build. MONITOR picks the Monitor: 0 (<MONITOR_II>) for the Apple II
 ;; Monitor, chip 341-0004; 1 (<MONITOR_AUTOSTART>) for the Autostart Monitor, chip 341-0020; 2
-;; (<MONITOR_IIE>, the default) for the IIe. For the IIe, ENHANCED picks the model: 1 (the default) for
-;; the Enhanced IIe, 0 for the original; the Apple II builds need 0, their default. Each build
-;; assembles byte-identically to its chip, or to the $F800-$FFFF part of the IIe model's system ROM.
-;; All but the Enhanced IIe's assemble for the NMOS 6502; the Enhanced IIe's for the 65C02.
+;; (<MONITOR_IIE>, the default) for the IIe; 3 (<MONITOR_IIC>) for the IIc and IIc Plus, whose ROM_VERSION says which
+;; ROM: $FF (the default), 0, 3 or 4 for the IIc's, and 5 for the IIc Plus's, the byte at $FBBF that tells programs. For
+;; the IIe, ENHANCED picks the model: 1 (the default) for the Enhanced IIe, 0 for the original; the other builds need 0,
+;; their default. Each build assembles byte-identically to its chip, or to the $F800-$FFFF part of the model's system
+;; ROM. The Enhanced IIe's, the IIc's and the IIc Plus's assemble for the 65C02, the others for the NMOS 6502.
 ;;
 ;; The source is in the files of Monitor/, by subject, included below in address order. Routines are .procs, and
-;; the families that share code are scopes (<LowRes>, <Disassembler>, <Startup>, <Escape>, <Commands> ...), some in
+;; the families that share code are scopes (<LowRes>, <Disassembler>, <Startup>, <Commands> ...), some in
 ;; several pieces where the ROM interleaves them. Names say what the code does; each name Apple's listings gave a
 ;; definition is in its Also: section, so code written with Apple's names still assembles and the editor offers the
 ;; current ones. The page-zero locations, soft switches and keys the other IIe sources share are in IIeEquates.asm,
@@ -53,7 +61,7 @@
 ;; .assert at it checks the address in every build.
 ;;
 ;; Maintained by hand. The SystemSourceTests and Apple2SourceTests digests check that every build assembles
-;; byte-identically, and the root refuses any other MONITOR or ENHANCED.
+;; byte-identically, and the root refuses any other MONITOR, ENHANCED or ROM_VERSION.
 
 ;; The MONITOR value that builds the Apple II Monitor (1978), chip 341-0004.
 ;; See: <MONITOR_AUTOSTART>, <MONITOR_IIE>
@@ -67,6 +75,10 @@ MONITOR_AUTOSTART = 1
 ;; See: <MONITOR_II>, <MONITOR_AUTOSTART>
 MONITOR_IIE = 2
 
+;; The MONITOR value that builds the Apple IIc's Monitor or the IIc Plus's, by ROM_VERSION.
+;; See: <MONITOR_IIE>
+MONITOR_IIC = 3
+
 .ifndef MONITOR
 MONITOR = MONITOR_IIE
 .endif
@@ -77,14 +89,25 @@ ENHANCED = 1
 ENHANCED = 0
 .endif
 .endif
-; Only the four builds the digest tests check (SystemSourceTests and Apple2SourceTests): the Apple II and Autostart
-; Monitors, and the original and Enhanced IIe's.
-.assert MONITOR >= MONITOR_II && MONITOR <= MONITOR_IIE, "MONITOR is MONITOR_II, MONITOR_AUTOSTART or MONITOR_IIE."
+.ifndef ROM_VERSION
+.if MONITOR = MONITOR_IIC
+ROM_VERSION = $FF
+.else
+ROM_VERSION = 0
+.endif
+.endif
+; Only the nine builds the digest tests check (SystemSourceTests and Apple2SourceTests): the Apple II and Autostart
+; Monitors, the original and Enhanced IIe's, and those of the IIc's four ROMs and the IIc Plus's.
+.assert MONITOR >= MONITOR_II && MONITOR <= MONITOR_IIC, "MONITOR is 0, 1, 2 or 3, for the MONITOR_ names."
+.assert ROM_VERSION <= 5 && ROM_VERSION >= 3 || ROM_VERSION = 0 || ROM_VERSION = $FF, "ROM_VERSION is $FF, 0 or 3-5."
 .assert ENHANCED = 0 || ENHANCED = 1, "ENHANCED is 1 for the Enhanced IIe or 0 for the original."
 .if MONITOR != MONITOR_IIE && ENHANCED
 .error "Only the IIe's Monitor has an enhanced model."
 .endif
-.if ENHANCED
+.if MONITOR != MONITOR_IIC && ROM_VERSION != 0
+.error "Only the IIc's Monitor has a ROM_VERSION."
+.endif
+.if ENHANCED || MONITOR = MONITOR_IIC
 .cpu Rockwell65C02
 .else
 .cpu Mos6502
@@ -100,6 +123,9 @@ ENHANCED = 0
 
 ; The Monitor's own page zero and the firmware's and language ROMs' entries it calls.
 .include "Monitor/Equates.asm"
+.if MONITOR = MONITOR_IIC
+.include "Monitor/Apple2cEquates.asm"
+.endif
 
 ; Values several of the Monitor's files use.
 
@@ -125,7 +151,12 @@ SLOT_ROM_PAGE = $C0
 .include "Monitor/ArithmeticAndEscape.asm"
 .include "Monitor/Screen.asm"
 .include "Monitor/Cassette.asm"
+.if MONITOR = MONITOR_IIC
+.include "Monitor/Apple2cPowerUp.asm"
+.include "Monitor/Apple2cKeyboard.asm"
+.else
 .include "Monitor/Keyboard.asm"
+.endif
 .include "Monitor/LineInput.asm"
 .include "Monitor/Examine.asm"
 .include "Monitor/Commands.asm"

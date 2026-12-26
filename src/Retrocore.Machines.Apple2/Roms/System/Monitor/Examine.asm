@@ -27,9 +27,9 @@ LIST_LENGTH = 20
 ;; - <Address1>/<Address1High> and <Address3>/<Address3High> = the last number typed with no command waiting, the first
 ;;   of a range, and <Address2>/<Address2High> = the last number typed.
 ;;
-;; The scope is in nine pieces on the Enhanced IIe and eight in the other builds, because the Monitor's documented
-;; routines sit between its parts at fixed addresses. Each handler's address minus one must be in page $FE, after its
-;; first byte (<Commands::Routines>).
+;; The scope is in nine pieces on the Enhanced IIe and in the IIc's later ROMs, and eight in the other builds, because
+;; the Monitor's documented routines sit between its parts at fixed addresses. Each handler's address minus one must be
+;; in page $FE, after its first byte (<Commands::Routines>).
 .scope Commands
 
 ;; Examines memory from A1 to the end of its line of 8 bytes: a carriage return alone after another command.
@@ -37,7 +37,7 @@ LIST_LENGTH = 20
 ;; Out: Address1/Address1High = the address after the last byte shown
 ;; Entry:
 ;;   Range = examines memory from A1 to A2, 8 bytes a line: a carriage return, "AAAA-" and the bytes, each after a blank
-;; Also: XAM8 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: XAM8 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ExamineLine
     ; The line ends at A1's last address with the same high bits.
     lda Address1
@@ -47,7 +47,7 @@ LIST_LENGTH = 20
     sta Address2High
 
     ;; Starts a new line, printing its address, when A1 is at a multiple of 8.
-    ;; Also: MOD8CHK (A2RM79, IIEROM82, IIETRM85)
+    ;; Also: MOD8CHK (A2RM79, IIEROM82, IIETRM85, IICREF84)
     CheckLineStart:
     lda Address1
     and #BYTES_PER_LINE - 1
@@ -56,12 +56,12 @@ LIST_LENGTH = 20
     ;; Examines memory from A1 to A2, 8 bytes a line: a carriage return, "AAAA-" and the bytes, each after a blank.
     ;; In: Address1/Address1High = the first address, Address2/Address2High = the last, Y = 0
     ;; Out: Address1/Address1High = the address after A2
-    ;; Also: XAM (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: XAM (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Range:
     jsr PrintAddress
 
     ;; Prints the byte at A1 as " xx", then steps A1 to the next until it passes A2.
-    ;; Also: DATAOUT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: DATAOUT (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     PrintByte:
     lda #' '
     jsr CharacterOut
@@ -71,7 +71,7 @@ LIST_LENGTH = 20
     bcc CheckLineStart
 
     ;; The return when A1 has passed A2.
-    ;; Also: RTS4C (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RTS4C (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Done:
     rts
 .endproc
@@ -83,7 +83,7 @@ LIST_LENGTH = 20
 ;; number with no command waiting comes here too, and with A1 = A2 shows its one byte.
 ;; In: A = the waiting command, or 0 for none, Address1/Address1High = the first number, Address2/Address2High = the
 ;;     second, Y = 0
-;; Also: XAMPM (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: XAMPM (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ExamineOrCalculate
     ; Bit 0 is clear for "." ($AE) and 0: examine.
     lsr a
@@ -98,7 +98,7 @@ LIST_LENGTH = 20
     eor #$FF
 
     ;; Adds <Address1> to <Address2>, or to its complement for "-", and prints "=" and the result.
-    ;; Also: ADD (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: ADD (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Add:
     adc Address1
     pha
@@ -114,7 +114,7 @@ LIST_LENGTH = 20
 ;;
 ;; At $FDDA.
 ;; In: A = the byte
-;; Also: PRBYTE (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PRBYTE (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PrintHexByte
     .assert * = $FDDA, "PrintHexByte must stay at $FDDA."
     ; The high nibble first.
@@ -136,14 +136,14 @@ LIST_LENGTH = 20
 ;; In: A = the nibble, in bits 0-3
 ;; Entry:
 ;;   Unmasked = prints A, 0 to 15, as a hexadecimal digit
-;; Also: PRHEX (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: PRHEX (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc PrintHexDigit
     .assert * = $FDE3, "PrintHexDigit must stay at $FDE3."
     and #$0F
 
     ;; Prints A, 0 to 15, as a hexadecimal digit.
     ;; In: A = the digit, 0 to 15
-    ;; Also: PRHEXZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: PRHEXZ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Unmasked:
     ora #'0'
     cmp #'9' + 1
@@ -159,7 +159,7 @@ LIST_LENGTH = 20
 ;;
 ;; At $FDED.
 ;; In: A = the character, with its high bit set
-;; Also: COUT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: COUT (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc CharacterOut
     .assert * = $FDED, "CharacterOut must stay at $FDED."
     jmp (OutputHook)
@@ -175,7 +175,7 @@ LIST_LENGTH = 20
 ;; In: A = the character, with its high bit set
 ;; Out: A = the character as printed
 ;; Keeps: Y
-;; Also: COUT1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: COUT1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ScreenOut
     .assert * = $FDF0, "ScreenOut must stay at $FDF0."
     pha
@@ -191,7 +191,7 @@ LIST_LENGTH = 20
 ;; Keeps: A, Y
 ;; Entry:
 ;;   Pushed = prints a character, with the one for 80 columns already pushed
-;; Also: COUTZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: COUTZ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ScreenOutNoInverse
     .assert * = $FDF6, "ScreenOutNoInverse must stay at $FDF6."
     pha
@@ -220,24 +220,30 @@ LIST_LENGTH = 20
 ;;
 ;; At $FDF0. A character below $A0, a control character, is printed as it is.
 ;; In: A = the character, with its high bit set
-;; Out: A = the character as printed, with <InverseMask> applied when printable
+;; Out: A = the character, with <InverseMask> applied when printable, unless the IIc's video firmware is on
 ;; Keeps: Y
-;; Also: COUT1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: COUT1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ScreenOut
     .assert * = $FDF0, "ScreenOut must stay at $FDF0."
+    .if MONITOR = MONITOR_IIC
+    bit EightyColumns::FirmwareOff
+    jmp ApplyInverse
+    .else
     cmp #' '
     bcc ScreenOutNoInverse
     and InverseMask
+    .endif
     ; Falls into ScreenOutNoInverse.
 .endproc
 
 ;; Prints a character on the screen as it is, without <InverseMask>.
 ;;
 ;; At $FDF6. The Apple II Monitor prints with <ScreenOutDirect at ScreenOutDirect>; the others with
-;; `ScreenOutPausing`, which adds the Control-S pause.
+;; `ScreenOutPausing`, which adds the Control-S pause. With the IIc's video firmware on, the mask still applies, as the
+;; firmware stores the character.
 ;; In: A = the character, with its high bit set
 ;; Keeps: A, Y
-;; Also: COUTZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: COUTZ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ScreenOutNoInverse
     .assert * = $FDF6, "ScreenOutNoInverse must stay at $FDF6."
     sty SavedOutputY
@@ -261,7 +267,7 @@ LIST_LENGTH = 20
 ;; $FE00 in every build, which Integer `BASIC` calls. <Commands::Return> calls it. A carriage return is alone when
 ;; it is the line's first character, so that <CommandPosition>, the index after it, counts down to 0.
 ;; In: A = the waiting command, or 0, X = 1 after a number, 0 when none, Y = 0
-;; Also: BL1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: BL1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ExamineNextOrBlank
     .assert * = $FE00, "ExamineNextOrBlank must stay at $FE00, where Integer BASIC calls it."
     dec CommandPosition
@@ -276,7 +282,7 @@ LIST_LENGTH = 20
 ;; the next byte. Any other waiting command, or none, goes to <Commands::ExamineOrCalculate>. With no number
 ;; before it, the waiting command stays waiting.
 ;; In: A = the waiting command, or 0, X = 1 after a number, 0 when none, Y = 0
-;; Also: BLANK (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: BLANK (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc Blank
     dex
     bne SetMode::FromA
@@ -285,7 +291,7 @@ LIST_LENGTH = 20
 
     ;; Stores <Address2> at <Address3> and steps <Address3> to the next byte, keeping ":" waiting.
     ;; In: A = ":", Address2 = the byte, Address3/Address3High = where, Y = 0
-    ;; Also: STOR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: STOR (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Store:
     sta CommandMode
     lda Address2
@@ -295,7 +301,7 @@ LIST_LENGTH = 20
     inc Address3High
 
     ;; The return.
-    ;; Also: RTS5 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: RTS5 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Done:
     rts
 .endproc
@@ -305,7 +311,7 @@ LIST_LENGTH = 20
 ;; Its rts, at $FE1F, is one the Disk 3.5 firmware calls as a routine that does nothing on the IIe.
 ;; Entry:
 ;;   FromA = sets <CommandMode> to A
-;; Also: SETMODE (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: SETMODE (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc SetMode
     ; The command character is the one before InputBuffer,CommandPosition.
     ldy CommandPosition
@@ -313,7 +319,7 @@ LIST_LENGTH = 20
 
     ;; Sets <CommandMode> to A.
     ;; In: A = the command, or 0 for none
-    ;; Also: SETMDZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: SETMDZ (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     FromA:
     sta CommandMode
     rts
@@ -322,7 +328,7 @@ LIST_LENGTH = 20
 ;; "<": sets the destination of the next command, A4 and A5, to the number before it, A2.
 ;;
 ;; M and V take their destination from A4, and the Enhanced IIe's S its value.
-;; Also: LT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: LT (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc Destination
     ; Both bytes.
     ldx #1
@@ -330,7 +336,7 @@ LIST_LENGTH = 20
     ;; Copies X + 1 bytes of <Address2> to <Address4> and <Address5>.
     ;; In: X = the index of the last byte, 1 for both
     ;; Out: X = $FF
-    ;; Also: LT2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: LT2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Copy:
     lda Address2,x
     sta Address4,x
@@ -349,7 +355,7 @@ LIST_LENGTH = 20
 ;; In: Address1/Address1High = the first address, Address2/Address2High = the last, Address4/Address4High = the
 ;;     destination, Y = 0
 ;; Out: Address1/Address1High = the address after A2, Address4/Address4High = the address after the last copied
-;; Also: MOVE (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: MOVE (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc MoveMemory
     .assert * = $FE2C, "MoveMemory must stay at $FE2C."
     lda (Address1),y
@@ -365,7 +371,7 @@ LIST_LENGTH = 20
 ;; In: Address1/Address1High = the first address, Address2/Address2High = the last, Address4/Address4High = the other
 ;;     range, Y = 0
 ;; Out: Address1/Address1High = the address after A2
-;; Also: VFY (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: VFY (A2RM78, A2RM79, IIEROM82, IIETRM85), VERIFY (IICREF84)
 .proc VerifyMemory
     .assert * = $FE36, "VerifyMemory must stay at $FE36."
     lda (Address1),y
@@ -388,7 +394,7 @@ LIST_LENGTH = 20
     jsr NextInRangeAndTarget
 
     ;; The test for the end of the range.
-    ;; Also: VFYOK (A2RM78, IIEROM82, IIETRM85)
+    ;; Also: VFYOK (A2RM78, IIEROM82, IIETRM85, IICREF84)
     Continue:
     bcc VerifyMemory
     rts
@@ -399,16 +405,23 @@ LIST_LENGTH = 20
 ;; At $FE5E.
 ;; In: X = 1 when the command gave an address, 0 when not, Address1/Address1High = the address
 ;; Out: ProgramCounter/ProgramCounterHigh = the address after the last instruction
-;; Also: LIST (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: LIST (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 .proc ListInstructions
     .assert * = $FE5E, "ListInstructions must stay at $FE5E."
     jsr SetPcFromA1
     lda #LIST_LENGTH
 
     ;; Disassembles the instruction at PC and moves PC past it, counting the instructions on the stack.
-    ;; Also: LIST2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ;; Also: LIST2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
     Next:
     pha
+    .if MONITOR = MONITOR_IIC && ROM_VERSION != $FF
+    jsr ListInstruction
+    pla
+    dec a
+    bne Next
+    rts
+    .else
     jsr Disassembler::PrintInstruction
     jsr NextInstruction
     sta ProgramCounter
@@ -418,4 +431,41 @@ LIST_LENGTH = 20
     sbc #1
     bne Next
     rts
+    .endif
 .endproc
+.if MONITOR = MONITOR_IIC && ROM_VERSION != $FF
+
+; Commands: the later IIc ROMs' "!", T and S handlers, in the space ListInstruction frees.
+.scope Commands continued
+
+;; "!": starts the mini-assembler.
+.proc Assemble
+    jmp MiniAssembler
+.endproc
+
+;; T: traces the program, from A1 when the command gave an address, showing each instruction and the registers.
+;;
+;; It moves <CommandPosition> back onto the T, so that after each step (<Commands::Step>, which it falls into) the
+;; command line runs the T again. The Apple keys slow it down or stop it.
+;; Also: TRACE (A2RM78, A2RM79, IIEROM82, IIETRM85)
+.proc Trace
+    dec CommandPosition
+    ; Falls into Step.
+.endproc
+
+;; S: runs one instruction, at A1 when the command gave an address, and shows it and the registers.
+;; In: X = 1 when the command gave an address, 0 when not, Address1/Address1High = the address
+;; Also: STEPZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+.proc Step
+    jmp StepInstruction
+
+    ; Unused.
+    .if ROM_VERSION = 4
+    .byte $10
+    .else
+    .byte $00
+    .endif
+.endproc
+
+.endscope
+.endif

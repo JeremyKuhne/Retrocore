@@ -7,7 +7,8 @@
 
 ;; The high byte of the pointer at <SlotPointer>.
 ;;
-;; `Startup::PowerUp` counts it down from $C7 to $C1 as it tries each slot. On the Enhanced IIe, the interrupt return
+;; `Startup::PowerUp` counts it down from $C7 to $C1 as it tries each slot, but on the IIc, which
+;; starts one port, `Startup::StartPort` sets it once. On the Enhanced IIe, the interrupt return
 ;; code in the bytes the original IIe's `RestoreAfterFirmware` uses points it briefly at a slot's $Cn00 page to select
 ;; that slot's $C800 ROM, then restores it.
 ;; See: <SlotPointer>, <ExpansionRomSlot>
@@ -21,8 +22,9 @@ LOC1 = $01
 ;; See: <CursorColumn>, <TextBase>, <WindowTop>, <WindowBottom>, <VerticalTab>
 CV = $25
 
-; The internal firmware's entries, and the expansion ROM switch, a label in the Enhanced IIe's firmware. Each is named
-; for what the firmware does there, the name its routine there takes when the firmware is converted.
+; The IIe's internal firmware's entries, each named for what the firmware does there. The IIc's are in
+; Apple2cEquates.asm.
+.if MONITOR != MONITOR_IIC
 
 ;; The internal firmware's dispatcher, which runs the function whose number is in Y; both IIe models'
 ;; `CallFirmware` jump here.
@@ -59,17 +61,20 @@ ReadCassetteData = $C5D1
 ;; The Enhanced IIe firmware's mini-assembler, which assembles each line read at its "!" prompt.
 ;; Also: MINILINE (UNKN), DOINST (IIETRM85)
 AssembleLine = $CF9C
+.endif
+
+; The expansion ROM switch, a label in the Enhanced IIe's firmware.
 
 ;; Releases the $C800 expansion ROM: reading or writing it deselects every slot's.
-;; Also: CLRROM (A2RM79, IIEROM82, IIETRM85)
+;; Also: CLRROM (A2RM79, IIEROM82, IIETRM85, IICREF84)
 ExpansionRomOff = $CFFF
 
 ; BASIC's entries.
 
 ;; BASIC's cold start: Integer BASIC's or AppleSoft's, whichever the ROMs hold.
-;; Also: BASIC (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: BASIC (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 BasicColdStart = $E000
 
 ;; The warm start of the language in ROM, <BasicColdStart>'s second entry: it keeps the program in memory.
-;; Also: BASIC2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+;; Also: BASIC2 (A2RM78, A2RM79, IIEROM82, IIETRM85, IICREF84)
 BasicWarmStart = $E003

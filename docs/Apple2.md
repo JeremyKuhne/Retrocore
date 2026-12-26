@@ -536,7 +536,7 @@ the tests pin every build by digest.
 
 | Source | Builds |
 | --- | --- |
-| [`Monitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Monitor.asm) | `MONITOR` 0: the II's original Monitor (341-0004); 1: the Autostart Monitor (341-0020); 2, the default: the IIe's, with `ENHANCED` choosing the model |
+| [`Monitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Monitor.asm) | `MONITOR` 0: the II's original Monitor (341-0004); 1: the Autostart Monitor (341-0020); 2, the default: the IIe's, with `ENHANCED` choosing the model; 3: the IIc's, with `ROM_VERSION` choosing the ROM by its byte at `$FBBF`: `$FF` (the default), 0, 3, 4, or 5 for the IIc Plus |
 | [`Apple2gsMonitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor.asm) | The [Apple IIgs](AppleIIgs.md#the-monitor)'s Monitor, `$F800`-`$FFFF` of bank `$FF`: `ROM_VERSION` 0, 1 (the default) or 3 |
 | [`Apple2gsFirmware.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFirmware.asm) | The [Apple IIgs](AppleIIgs.md#the-80-column-firmware)'s 80-column firmware, `$C300`-`$C3FF` and `$C800`-`$CFFF` of bank `$FF`: `ROM_VERSION` as the Monitor's |
 | [`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm) | The functions that the [Apple IIgs](AppleIIgs.md#the-monitor)'s Monitor calls, and the firmware around them, `$86BB`-`$C0FF` of ROM 01's bank `$FF` or `$7600`-`$C0FF` of ROM 03's: `ROM_VERSION` 1 (the default) or 3 |

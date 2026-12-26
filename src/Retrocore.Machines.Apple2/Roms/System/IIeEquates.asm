@@ -342,7 +342,7 @@ Address4High = $43
 ;; interrupt handler leaves the memory state it found here for a BRK, and its mini-assembler collects an operand's
 ;; address mode in it.
 ;; See: <Address5High>, <Monitor:Commands::Destination>, <Address4>
-;; Also: A5L (A2RM78, A2RM79, IIEROM82, IIETRM85), MACSTAT (IIETRM85)
+;; Also: A5L (A2RM78, A2RM79, IIEROM82, IIETRM85), MACSTAT (IIETRM85, IICREF84)
 Address5 = $44
 
 ;; The high byte of the Monitor's fifth address at <Address5>, the same byte as <SavedA>.
@@ -354,11 +354,12 @@ Address5 = $44
 Address5High = $45
 
 ;; The accumulator, saved by the Monitor's BRK and interrupt entries and by <Monitor:SaveRegisters>; on the Enhanced
-;; IIe, whose IRQ vector reaches the firmware, only for a BRK.
+;; IIe and the IIc, whose IRQ vectors reach the firmware, only for a BRK.
 ;;
-;; <Monitor:Interrupt> and <Monitor:SaveRegisters> store A here and <Monitor:RestoreRegisters> reloads it. It is the
-;; first of the five saved registers, ahead of <SavedX>, <SavedY>, <SavedStatus> and <SavedStackPointer>, which
-;; <Monitor:ShowRegisters> shows in that order. It is the same byte as <Address5High>.
+;; <Monitor:SaveRegisters> stores A here, and so does <Monitor:Interrupt> but in the first IIc, and
+;; <Monitor:RestoreRegisters> reloads it. It is the first of the five saved registers, ahead of <SavedX>, <SavedY>,
+;; <SavedStatus> and <SavedStackPointer>, which <Monitor:ShowRegisters> shows in that order. It is the same byte as
+;; <Address5High>.
 ;; See: <Monitor:SaveRegisters>, <Monitor:RestoreRegisters>, <Monitor:ShowRegisters>, <SavedX>
 ;; Also: ACC (A2RM78, A2RM79, IIEROM82, IIETRM85)
 SavedA = Address5High
@@ -464,9 +465,9 @@ NmiJump = $03FB
 
 ;; The address the Monitor's interrupt handler jumps through for an IRQ that is not a BRK.
 ;;
-;; On all but the Enhanced IIe, <Monitor:Interrupt> sends a BRK to <Monitor:Break> and any other IRQ through this
-;; vector. On the Enhanced IIe, whose IRQ vector reaches the firmware instead, the firmware's interrupt code goes
-;; through <Monitor:CallUserIrq> to it.
+;; On all but the Enhanced IIe and the IIc, <Monitor:Interrupt> sends a BRK to <Monitor:Break> and any other IRQ through
+;; this vector. The IIc's firmware jumps through it itself. On the Enhanced IIe, whose IRQ vector reaches the firmware
+;; instead, the firmware's interrupt code goes through <Monitor:CallUserIrq> to it.
 ;; See: <Monitor:Interrupt>, <Monitor:CallUserIrq>, <BreakVector>
 ;; Also: IRQLOC (A2RM78, A2RM79, IIEROM82)
 UserIrqVector = $03FE
@@ -864,7 +865,8 @@ HiResOn = $C057
 ;; Reading or writing it turns annunciator 0 off.
 ;;
 ;; The annunciators are four outputs on the game I/O connector; each has an off address and an on address, the next
-;; one up, and none can be read back. <Monitor:Startup::Reset> turns annunciators 0 and 1 off.
+;; one up, and none can be read back. The Autostart and IIe Monitors' <Monitor:Startup::Reset> turns annunciators 0 and
+;; 1 off.
 ;;
 ;; Apple's listings call this address SETAN0 and the next one, <Annunciator0On>, CLRAN0.
 ;; See: <Annunciator0On>, <Annunciator1Off>, <Monitor:Startup::Reset>
@@ -879,8 +881,8 @@ Annunciator0On = $C059
 
 ;; Reading or writing it turns annunciator 1 off.
 ;;
-;; <Annunciator1On>, the next address, turns it on. <Monitor:Startup::Reset> turns it off along with annunciator 0.
-;; Apple's listings call this address SETAN1 and the next one CLRAN1.
+;; <Annunciator1On>, the next address, turns it on. The Autostart and IIe Monitors' <Monitor:Startup::Reset> turns it
+;; off along with annunciator 0. Apple's listings call this address SETAN1 and the next one CLRAN1.
 ;; See: <Annunciator1On>, <Annunciator0Off>, <Monitor:Startup::Reset>
 ;; Also: SETAN1 (A2RM79, IIEROM82, IIETRM85)
 Annunciator1Off = $C05A
@@ -955,7 +957,7 @@ Paddle0 = $C064
 ;; Reading or writing it starts the four paddle timers.
 ;;
 ;; Each paddle's bit 7, at <Paddle0> + n, then stays set for a time that grows with the paddle's position.
-;; <Monitor:ReadPaddle> touches it, then counts.
+;; <Monitor:ReadPaddle> touches it, on the IIc through the firmware, then counts.
 ;; See: <Paddle0>, <Monitor:ReadPaddle>
 ;; Also: PTRIG (A2RM78, A2RM79, IIEROM82, IIETRM85)
 PaddleTrigger = $C070

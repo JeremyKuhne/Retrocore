@@ -688,13 +688,35 @@ public class SdkDocumentationTests
     [DataRow(Apple2Model.IIe)]
     public void MonitorBuildsForTheIIAreClean(Apple2Model model)
     {
-        List<DocumentationSet> others = Sets();
-        string path = Path.GetFullPath(Path.Join(s_inputs, "System", "Monitor.asm"));
-        AssemblyResult result = SdkModules.AssembleSystem(path, SdkModules.MonitorOrigin, SdkModules.MonitorSize, model);
+        AssertMonitorIsClean(
+            SdkModules.AssembleSystem(MonitorPath(), SdkModules.MonitorOrigin, SdkModules.MonitorSize, model),
+            model);
+    }
+
+    /// <summary>
+    ///  The Monitor's builds for the Apple IIc's ROMs and the IIc Plus's pass the lint as the other builds do.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version byte.</param>
+    [TestMethod]
+    [DataRow((byte)0xFF)]
+    [DataRow((byte)0x00)]
+    [DataRow((byte)0x03)]
+    [DataRow((byte)0x04)]
+    [DataRow((byte)0x05)]
+    public void MonitorBuildsForTheIIcAreClean(byte romVersion) =>
+        AssertMonitorIsClean(
+            SdkModules.AssembleApple2cMonitor(MonitorPath(), romVersion),
+            romVersion == 5 ? Apple2Model.IIcPlus : Apple2Model.IIc);
+
+    private static string MonitorPath() => Path.GetFullPath(Path.Join(s_inputs, "System", "Monitor.asm"));
+
+    private static void AssertMonitorIsClean(AssemblyResult result, Apple2Model model)
+    {
+        string path = MonitorPath();
         DocumentationSet monitor = Set(result, "Monitor", model.DocumentationName());
         DocumentationResolver resolver = new(
             monitor,
-            others,
+            Sets(),
             isDirective: name => DirectiveDocs.Describe(name) is not null,
             isInstruction: InstructionDocs.IsMnemonic);
 

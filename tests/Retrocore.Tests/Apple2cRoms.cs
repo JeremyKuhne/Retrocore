@@ -19,12 +19,17 @@ internal static class Apple2cRoms
     /// </summary>
     /// <param name="set">MAME's name for the machine with that ROM.</param>
     /// <returns>The machine.</returns>
-    internal static Apple2Machine LoadMachineOrSkip(string set)
-    {
-        string folder = Path.Join(FolderOrSkip(set), set);
-        Apple2Model model = set == "apple2cp" ? Apple2Model.IIcPlus : Apple2Model.IIc;
-        return new(model, Apple2Roms.LoadFromDirectory(model, folder));
-    }
+    internal static Apple2Machine LoadMachineOrSkip(string set) => new(Model(set), LoadOrSkip(set));
+
+    /// <summary>
+    ///  Loads one of the IIc's ROMs, or the IIc Plus's, or ends the test inconclusive without it.
+    /// </summary>
+    /// <param name="set">MAME's name for the machine with that ROM.</param>
+    /// <returns>The ROMs.</returns>
+    internal static Apple2Roms LoadOrSkip(string set) =>
+        Apple2Roms.LoadFromDirectory(Model(set), Path.Join(FolderOrSkip(set), set));
+
+    private static Apple2Model Model(string set) => set == "apple2cp" ? Apple2Model.IIcPlus : Apple2Model.IIc;
 
     /// <summary>
     ///  Gets the folder with a folder for each of the IIc's ROMs, or ends the test inconclusive without it.

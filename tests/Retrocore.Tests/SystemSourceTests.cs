@@ -10,7 +10,7 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's native sources for the IIe Monitor and internal firmware.
+///  Verifies the SDK's native sources for the IIe's Monitor and internal firmware, and the IIc's Monitor.
 /// </summary>
 [TestClass]
 public sealed class SystemSourceTests
@@ -53,25 +53,71 @@ public sealed class SystemSourceTests
     }
 
     /// <summary>
-    ///  The Monitor refuses a <c>MONITOR</c> or <c>ENHANCED</c> the digests don't check, with its own message: the
-    ///  digests here and in <see cref="Apple2SourceTests"/> check the Apple II and Autostart Monitors (<c>MONITOR</c>
-    ///  0 and 1) and the original and Enhanced IIe's (2, with <c>ENHANCED</c> 0 and 1). Without the check, an
-    ///  <c>ENHANCED</c> of 2 builds the Enhanced IIe's bytes, which nothing checks for that value, and a
-    ///  <c>MONITOR</c> of 3 fails only on its entry points' addresses, whose asserts still fail beside the message,
-    ///  so the message is looked for among the diagnostics. An enhanced model of a Monitor other than the IIe's is
-    ///  refused too. The options are built here, as <see cref="SdkModules.AssembleSystem"/> builds them, since it
-    ///  throws on the errors the test looks for.
+    ///  The Monitor builds byte-identically to $F800-$FFFF of each Apple IIc ROM and the IIc Plus's, pinned by digest
+    ///  so no ROM is needed.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version byte.</param>
+    /// <param name="expectedHash">The SHA-256 of that part of the ROM.</param>
+    [TestMethod]
+    [DataRow((byte)0xFF, "529F35FE985088C22ADE397725436A213B7472A0BE1876496FE471C02BEB681D")]
+    [DataRow((byte)0x00, "7392D763A37F5A6EE587793A200D2400B37D68FD87DD11FDBE37E0F6D6318904")]
+    [DataRow((byte)0x03, "3D6669FF5131646E65B7F494EDA683E199A6DD9505ED6CB41CA27415857DE9C9")]
+    [DataRow((byte)0x04, "5E25306DF7601F1258ADD8B0B7FBCA62F6A4BB55E69FEAEF1D73DB52E840EECC")]
+    [DataRow((byte)0x05, "5EC46A7758BFD5AA49C4BFBF05637C0775FEA5BB3013269A6DC466BFE37226A0")]
+    public void MonitorMatchesTheApple2cRoms(byte romVersion, string expectedHash)
+    {
+        AssemblyResult result = SdkModules.AssembleApple2cMonitor(s_monitor, romVersion);
+
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(expectedHash);
+    }
+
+    /// <summary>
+    ///  With the user's ROM dumps, the Apple IIc's Monitors also compare byte for byte, which names the first
+    ///  difference.
+    /// </summary>
+    /// <param name="set">The ROM's folder in the dumps.</param>
+    [TestMethod]
+    [DataRow("apple2c")]
+    [DataRow("apple2c0")]
+    [DataRow("apple2c3")]
+    [DataRow("apple2c4")]
+    [DataRow("apple2cp")]
+    public void MonitorMatchesTheApple2cDumps(string set)
+    {
+        Apple2Roms roms = Apple2cRoms.LoadOrSkip(set);
+        ReadOnlySpan<byte> expected = roms.System.Slice(SdkModules.MonitorOrigin - SystemRomOrigin, SdkModules.MonitorSize);
+        AssemblyResult result = SdkModules.AssembleApple2cMonitor(s_monitor, roms.Version);
+        int first = result.Sections[0].Bytes.Span.CommonPrefixLength(expected);
+        first.Should().Be(SdkModules.MonitorSize, $"the first difference is at ${SdkModules.MonitorOrigin + first:X4}");
+    }
+
+    /// <summary>
+    ///  The Monitor refuses a <c>MONITOR</c>, <c>ENHANCED</c> or <c>ROM_VERSION</c> the digests don't check, with its own
+    ///  message: the digests here and in <see cref="Apple2SourceTests"/> check the Apple II and Autostart Monitors
+    ///  (<c>MONITOR</c> 0 and 1), the original and Enhanced IIe's (2, with <c>ENHANCED</c> 0 and 1) and the IIc's (3,
+    ///  with each <c>ROM_VERSION</c>). Without the check, an <c>ENHANCED</c> of 2 builds the Enhanced IIe's bytes, which
+    ///  nothing checks for that value, and a <c>MONITOR</c> of 4 fails only on its entry points' addresses, whose
+    ///  asserts still fail beside the message, so the message is looked for among the diagnostics. An enhanced model of
+    ///  a Monitor other than the IIe's, and a <c>ROM_VERSION</c> of one other than the IIc's, are refused too. The
+    ///  options are built here, as <see cref="SdkModules.AssembleSystem"/> builds them, since it throws on the errors
+    ///  the test looks for.
     /// </summary>
     /// <param name="monitor">The value given for <c>MONITOR</c>.</param>
     /// <param name="enhanced">The value given for <c>ENHANCED</c>.</param>
+    /// <param name="romVersion">The value given for <c>ROM_VERSION</c>.</param>
     /// <param name="message">Part of the message the Monitor stops with.</param>
     [TestMethod]
-    [DataRow(3, 0, "MONITOR is")]
-    [DataRow(-1, 0, "MONITOR is")]
-    [DataRow(2, 2, "ENHANCED is")]
-    [DataRow(0, 1, "Only the IIe's Monitor has an enhanced model.")]
-    [DataRow(1, 1, "Only the IIe's Monitor has an enhanced model.")]
-    public void UncheckedMonitorBuildIsRefused(int monitor, int enhanced, string message)
+    [DataRow(4, 0, 0, "MONITOR is")]
+    [DataRow(-1, 0, 0, "MONITOR is")]
+    [DataRow(2, 2, 0, "ENHANCED is")]
+    [DataRow(0, 1, 0, "Only the IIe's Monitor has an enhanced model.")]
+    [DataRow(1, 1, 0, "Only the IIe's Monitor has an enhanced model.")]
+    [DataRow(3, 1, 0, "Only the IIe's Monitor has an enhanced model.")]
+    [DataRow(3, 0, 1, "ROM_VERSION is")]
+    [DataRow(3, 0, 6, "ROM_VERSION is")]
+    [DataRow(2, 1, 3, "Only the IIc's Monitor has a ROM_VERSION.")]
+    public void UncheckedMonitorBuildIsRefused(int monitor, int enhanced, int romVersion, string message)
     {
         string path = Path.GetFullPath(s_monitor);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, SdkModules.MonitorOrigin, SdkModules.MonitorSize)
@@ -81,7 +127,8 @@ public sealed class SystemSourceTests
             {
                 ["ENHANCED"] = enhanced,
                 ["IIBOARD"] = 0,
-                ["MONITOR"] = monitor
+                ["MONITOR"] = monitor,
+                ["ROM_VERSION"] = romVersion
             }
         };
 

@@ -37,6 +37,23 @@ public sealed class RomBuildLinkTests
     }
 
     /// <summary>
+    ///  The Monitor's links reach what the build of each Apple IIc ROM, or the IIc Plus's, assembles.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version byte.</param>
+    [TestMethod]
+    [DataRow((byte)0xFF)]
+    [DataRow((byte)0x00)]
+    [DataRow((byte)0x03)]
+    [DataRow((byte)0x04)]
+    [DataRow((byte)0x05)]
+    public void Apple2cMonitorLinksOnlyWhatItsBuildAssembles(byte romVersion)
+    {
+        AssemblyResult result = SdkModules.AssembleApple2cMonitor(Path.Join(s_inputs, "System", "Monitor.asm"), romVersion);
+        Apple2Model model = romVersion == 5 ? Apple2Model.IIcPlus : Apple2Model.IIc;
+        BuildLinkTests.AssertLinksAssembled(result, "Monitor", model.DocumentationName(), sdkBuild: false);
+    }
+
+    /// <summary>
     ///  The IIe firmware's links reach what the model's build assembles.
     /// </summary>
     /// <param name="model">The original or Enhanced IIe.</param>

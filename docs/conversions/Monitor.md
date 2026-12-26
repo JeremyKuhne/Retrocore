@@ -1,10 +1,23 @@
 # The Apple II Monitor: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Monitor.asm` and its subject files in `Monitor/`: one source for the
-1978 Monitor, the Autostart Monitor and the original and Enhanced IIe's, chosen by `MONITOR` and `ENHANCED`.
-Documents cited: A2RM78, A2RM79 (the Apple II Reference Manuals), IIEROM82 (the IIe ROM listings), IIETRM85 (the
-IIe Technical Reference Manual), UNKN. `Monitor.asm` asserts the MONITOR and ENHANCED values its
+`src/Retrocore.Machines.Apple2/Roms/System/Monitor.asm` and its subject files in `Monitor/`: one source for the 1978
+Monitor, the Autostart Monitor, the original and Enhanced IIe's, the IIc's four and the IIc Plus's, chosen by
+`MONITOR`, `ENHANCED` and `ROM_VERSION`. Documents cited: A2RM78, A2RM79 (the Apple II Reference Manuals), IIEROM82
+(the IIe ROM listings), IIETRM85 (the IIe Technical Reference Manual), IICREF84 (the listing in the Apple IIc
+Reference Manual), IICTRM89 (the Apple IIc Technical Reference Manual), UNKN. `Monitor.asm` asserts the values its
 digests check.
+
+| Build | `MONITOR` | Other switch |
+| --- | --- | --- |
+| Apple II (1978) | 0 | |
+| Autostart, Apple II Plus (1979) | 1 | |
+| Apple IIe | 2 | `ENHANCED` 0 |
+| Enhanced Apple IIe | 2 (default) | `ENHANCED` 1 (default) |
+| Apple IIc, the original ROM | 3 | `ROM_VERSION` `$FF` (default) |
+| Apple IIc, UniDisk 3.5 ROM | 3 | `ROM_VERSION` 0 |
+| Apple IIc, memory expansion ROM | 3 | `ROM_VERSION` 3 |
+| Apple IIc, revised memory expansion ROM | 3 | `ROM_VERSION` 4 |
+| Apple IIc Plus | 3 | `ROM_VERSION` 5 |
 
 1. Every name is renamed to the style, including Apple names that already fit (`HOME` is `Home`); the old name goes
    in `Also:`. LOC1 and CV wait for DOS, and the firmware's entry equates for the firmware (7).
@@ -28,11 +41,11 @@ digests check.
    scopes hold what is internal to them.
 10. Where builds differ only in places, the routine is one `.proc` with `.if` inside it (the owner's D5), so the
     source shows what each version changed: Decode, GetLine, Echo, SetHook and ReadKey. Return, the same in every
-    build, is written once between the per-build cassette code. The routines that differ throughout (the IIe's
-    calls into its firmware, the Enhanced IIe's cassette stubs, the Apple II's TRACE and STEP) are a `.proc` per
-    build under `.if`. Both IIes' ClearToEndOfLine and ClearLineFrom have one shape, but the original IIe flips the
-    carry, keeps the column at $1F instead of BAS2L and leaves through Scroll's firmware call instead of
-    KeyboardIn's, so an `.if` would sit on most lines; they stay a `.proc` per build.
+    build, is written once between the per-build cassette code, and again in the IIc's, whose order differs. The
+    routines that differ throughout (the IIe's calls into its firmware, the Enhanced IIe's cassette stubs, the Apple
+    II's TRACE and STEP) are a `.proc` per build under `.if`. Both IIes' ClearToEndOfLine and ClearLineFrom have one
+    shape, but the original IIe flips the carry, keeps the column at $1F instead of BAS2L and leaves through Scroll's
+    firmware call instead of KeyboardIn's, so an `.if` would sit on most lines; they stay a `.proc` per build.
 11. VLINEZ is a scope-level label `LowRes::NextVerticalRow`, shared by the family's routines.
 12. SLOTRTS on the original IIe is `Commands::UserText` (Control-Y runs the text bytes and falls into USR), and on
     the Enhanced IIe `SelectSlotRom`; the Apple II and Autostart Monitors have none.
@@ -45,7 +58,8 @@ digests check.
     ($F88C) loads the opcode first.
 18. Top level is for the I/O everything uses; subsystem routines stay in their families even when programs call
     them (LowRes::Plot, Disassembler::PrintInstruction, Cassette::WriteHeader, Startup::PowerUp).
-19. `Commands` is one scope in nine pieces on the Enhanced IIe and eight in the other builds.
+19. `Commands` is one scope in nine pieces on the Enhanced IIe and in the IIc's later ROMs, and eight in the other
+    builds.
 20. `Escape` opens under an `.if` per build: in the 1978 build empty in Screen.asm, in the others in Registers.asm,
     each opening with the scope's `;;` block; later pieces are `.scope Escape continued`.
 21. No per-line address comments: each documented entry point states its address once (per build where they
@@ -59,3 +73,17 @@ digests check.
     original IIe's FUNCEXIT, SNIFFIRQ, and IORTS in every build), and F8VERSION from both. On the firmware entry
     equates (item 7): the 1985 listing's IRQFIX, XHEADER, WRITE2, XREAD and DOINST. `IORTS` ($FF58) is
     `SaveRegisters::Return`.
+25. The IIc's Monitors are `MONITOR` 3 of this source, not a source of their own: most of the routines are the IIe's,
+    in the same places. A routine that the IIc writes throughout in another way is a `.proc` in one of the
+    `Monitor/Apple2c*.asm` files, and one that differs in places has an `.if` inside it (10).
+26. `ROM_VERSION` is the byte at $FBBF, by which Apple tells programs to know the ROM, so $FF is the first ROM's and
+    0 the second's. The four later ROMs differ from each other in few places, so most `.if`s ask only for $FF or not.
+27. IICREF84 is the only listing of a IIc ROM that was found, and it is of the first ROM. A lineage (5) that the IIc's
+    Monitor continues cites it for each of the ROM's names in its symbol table; the page-zero equates shared with the
+    IIe's sources don't cite it, but for MACSTAT. What only a later ROM has (the reset of the IIc Plus's accelerator,
+    the machine's state among the registers shown, the switches to the second bank) has this source's own names, and
+    no `Also:` but the bank switch's ROMBANK (IICTRM89). Two of the listing's names are only in comments: BELL1, which
+    it moves from RingBell's start ($FBD9, its CHKBELL) to the tone at $FBDD, as one old name can't reach two places;
+    and RESET.X, which isn't a name here.
+28. The later ROMs' command table has an entry for Q that no document gives: it runs from the second byte of
+    `Commands`' instruction at $FE00. The table's comment says so, and the bytes stay.

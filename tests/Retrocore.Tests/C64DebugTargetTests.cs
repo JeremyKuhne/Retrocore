@@ -779,8 +779,8 @@ public sealed class C64DebugTargetTests
             // A bad chip refuses a 1581, and no launch without one.
             File.WriteAllBytes(Path.Join(root, "318045-02.u2"), new byte[100]);
             Launch(new() { ["roms"] = "sdk", ["romDirectory"] = root }).Dispose();
-            FluentActions.Invoking(() => Launch(args)).Should().Throw<ArgumentException>();
-            target.RestoreCards(saved).Should().ContainSingle();
+            FluentActions.Invoking(() => Launch(args)).Should().Throw<ArgumentException>().WithMessage("*32*bytes*");
+            target.RestoreCards(saved).Should().ContainSingle().Which.Should().Contain("bytes");
             File.Delete(Path.Join(root, "318045-02.u2"));
             target.RestoreCards(saved).Should().ContainSingle().Which.Should().StartWith("Device 8's 1581 has no ROMs:");
         }

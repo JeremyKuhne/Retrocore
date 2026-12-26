@@ -49,5 +49,5 @@ internal static class Cbm1581Drives
     /// <returns>The exception.</returns>
     internal static MissingRomsException Missing(string variable) => new(
         $"A 1581 needs its DOS, {Cbm1581Roms.FileName()} of MAME's c1581 set: name its folder in driveRomDirectory, or put it "
-            + $"with the dumps that {variable} names.");
+            + $"with the machine's dumps, in romDirectory or {variable}.");
 }

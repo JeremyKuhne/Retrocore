@@ -151,7 +151,7 @@ public class CpcDskFormatTests
     }
 
     /// <summary>
-    ///  A track of overlapping sectors of every size, as <i>Sim City</i>'s disk has, keeps them all, though the ends of the
+    ///  A track of overlapping sectors of every size, as some protected disks have, keeps them all, though the ends of the
     ///  longest go when they are together more than the format has room for.
     /// </summary>
     [TestMethod]
@@ -176,6 +176,32 @@ public class CpcDskFormatTests
         sectors[15].LongData.Length.Should().Be(16384);
         sectors[15].LongData.Span[..0x1800].SequenceEqual(disk.Track(20, 0)[15].LongData.Span[..0x1800]).Should().BeTrue();
         CpcDskFormat.Encode(CpcDskFormat.Read(encoded.Bytes)).Bytes.Should().Equal(encoded.Bytes);
+    }
+
+    /// <summary>
+    ///  A track of more sectors than there is room for one after another, and one of single density with a sector that has
+    ///  no data, read and stay in snapshots; a bad ID of a long sector stays its ID's.
+    /// </summary>
+    [TestMethod]
+    public void KeepsRareTracks()
+    {
+        (byte[] Entry, byte[] Data)[] ids =
+        [
+            .. Enumerable.Range(0, 16).Select(sector => ((byte[])[0, 0, (byte)sector, 3, 1, 1], Array.Empty<byte>()))
+        ];
+
+        byte[] fm = Track(1, 0, ([1, 0, 1, 1, 0, 0], Pattern(256, 1)), ([1, 0, 2, 1, 1, 1], []));
+        fm[0x13] = 1;
+        byte[] badId = Track(2, 0, ([2, 0, 1, 6, 0x20, 0], Pattern(0x1800, 2)));
+        FloppyDisk disk = CpcDskFormat.Read(Extended(1, Track(0, 0, ids), fm, badId));
+        disk.Track(0, 0).Should().HaveCount(16);
+        disk.Track(2, 0)[0].IdCrcError.Should().BeTrue();
+        disk.Track(2, 0)[0].LongCrcError.Should().BeFalse();
+        FloppyDisk kept = FloppyDisk.FromSnapshot(disk.Snapshot()) ?? throw new InvalidOperationException("It isn't a floppy disk's.");
+        ShouldBeSame(kept, disk);
+        EncodedImage encoded = CpcDskFormat.Encode(kept);
+        encoded.Losses.Should().BeEmpty();
+        ShouldBeSame(CpcDskFormat.Read(encoded.Bytes), disk);
     }
 
     /// <summary>
@@ -222,12 +248,16 @@ public class CpcDskFormatTests
         }
 
         byte[] image = CpcDskFormat.Encode(disk).Bytes;
-        MediaReading reading = MediaRecognizer.Read(image, ".dsk")[0];
+        MediaReading reading = MediaRecognizer.Read(image, extension: null)[0];
         reading.Format.Should().Be(CpcDskFormat.Name);
         byte[] imd = ImageConverter.Convert(image, ".dsk", reading, "imd").Image.Bytes;
         ConvertedImage back = ImageConverter.Convert(imd, ".imd", MediaRecognizer.Read(imd, ".imd")[0], "edsk");
         back.Extension.Should().Be("dsk");
         back.Image.Bytes.Should().Equal(image);
+
+        // A dsk of another disk is what it was before, and of one of these is refused.
+        ImageConverter.Convert(imd, ".imd", MediaRecognizer.Read(imd, ".imd")[0], "dsk").Format.Should().Be("JVC");
+        FluentActions.Invoking(() => ImageConverter.Convert(image, ".dsk", reading, "dsk")).Should().Throw<InvalidDataException>();
         Trs80DiskImage.ReadSpectrum(image, ".dsk").Format.Should().Be(CpcDskFormat.Name);
     }
 

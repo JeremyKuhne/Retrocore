@@ -20,13 +20,14 @@ namespace Retrocore.Media.Floppy;
 ///   definition</i>, revision 5, with John Elliott's and Simon Owen's extensions).
 ///  </para>
 ///  <para>
-///   A standard image has one length for all its tracks, and one for each sector of a track; its 8K sectors take
+///   A standard image has one length for all its tracks, and each track one for all its sectors; its 8K sectors take
 ///   <c>$1800</c> bytes, as that definition says of them. What it writes is always an extended image.
 ///  </para>
 ///  <para>
 ///   A sector of 8K or more is longer than its track, so it has its data as <see cref="FloppySector.LongData"/>, and
 ///   the start of it as its own. So do 2K and 4K ones of a track whose sectors together are longer than it. Past what the image has of a sector come bytes of a gap, <c>$4E</c>. The definition
-///   has no place for the sectors' places on the track, so they are spread over it evenly.
+///   has no place for the sectors' places on the track, so they are spread over it evenly; they overlap when they are
+///   together longer than it.
 ///  </para>
 /// </remarks>
 public static class CpcDskFormat
@@ -61,6 +62,7 @@ public static class CpcDskFormat
     private const int SectorEntrySize = 8;
 
     private const byte DoubleDensityRate = 1;
+    private const byte HighDensityRate = 2;
     private const byte Fm = 1;
     private const byte Mfm = 2;
 
@@ -76,11 +78,22 @@ public static class CpcDskFormat
     private const byte NormalMark = 0xFB;
     private const byte DeletedMark = 0xF8;
 
-    // Sectors of this size code and up are longer than a track, and what a standard image has of the smallest; ones from
-    // 2K up overlap others if a track's are longer than it.
+    // Sectors of this size code, 8K, and up are longer than a track. Ones from 2K up overlap others if a track's sectors
+    // are together longer than it.
     private const int FirstLongSize = 6;
     private const int FirstOverlappingSize = 4;
+
+    // The bytes of a track, and a quarter more, which only a high-density track's sectors have without overlapping.
     private const int TrackLength = 6250;
+    private const int MostDoubleDensityData = TrackLength * 5 / 4;
+
+    // A track with more than this has its sectors placed, as the disk has no room for them one after another.
+    private const int MostUnplacedData = 14_000;
+
+    // How far from its even place, in turns, a sector can be: about what an STX rounds it by.
+    private const double EvenPlace = 0.0002;
+
+    // What a standard image has of an 8K sector.
     private const int StandardLongLength = 0x1800;
 
     private const string PlaceLoss =
@@ -151,6 +164,7 @@ public static class CpcDskFormat
         }
 
         int firstLong = total > TrackLength ? FirstOverlappingSize : FirstLongSize;
+        bool overlap = total > MostUnplacedData;
         ReadOnlySpan<byte> rest = track[BlockSize..];
         for (int index = 0; index < count; index++)
         {
@@ -161,14 +175,19 @@ public static class CpcDskFormat
                 : trackSize == FirstLongSize ? StandardLongLength : Size(track[SizeOffset]);
 
             if (stored > rest.Length) { return false; }
-            disk.Add(cylinder, side, ReadSector(entry, rest[..stored], (entry[3] & 7) >= firstLong, isMfm));
+            disk.Add(cylinder, side, ReadSector(entry, rest[..stored], (entry[3] & 7) >= firstLong, isMfm, overlap ? (double)index / count : null));
             rest = rest[stored..];
         }
 
         return true;
     }
 
-    private static FloppySector ReadSector(ReadOnlySpan<byte> entry, ReadOnlySpan<byte> stored, bool isLong, bool isMfm)
+    private static FloppySector ReadSector(
+        ReadOnlySpan<byte> entry,
+        ReadOnlySpan<byte> stored,
+        bool isLong,
+        bool isMfm,
+        double? angle)
     {
         int size = Size(entry[3]);
         (byte status1, byte status2) = (entry[4], entry[5]);
@@ -199,13 +218,14 @@ public static class CpcDskFormat
 
         return new(entry[0], entry[1], entry[2], data, isMfm, (status2 & ControlMark) != 0 ? DeletedMark : NormalMark)
         {
+            Angle = angle,
             SizeCode = entry[3],
             HasData = !stored.IsEmpty && (status2 & MissingDataMark) == 0,
             IdCrcError = isIdBad,
             CrcError = isBad && !isIdBad,
             RandomBits = random,
             LongData = whole,
-            LongCrcError = isBad
+            LongCrcError = isBad && !isIdBad
         };
     }
 
@@ -257,7 +277,10 @@ public static class CpcDskFormat
         TrackHeader.CopyTo(block);
         block[TrackNumberOffset] = (byte)cylinder;
         block[SideNumberOffset] = (byte)side;
-        block[DataRateOffset] = DoubleDensityRate;
+        bool isHighDensity = sectors.All(sector => sector.DoubleDensity && sector.Angle is null && sector.LongData.IsEmpty)
+            && sectors.Sum(sector => sector.Data.Length) > MostDoubleDensityData;
+
+        block[DataRateOffset] = isHighDensity ? HighDensityRate : DoubleDensityRate;
         block[RecordingModeOffset] = isMfm ? Mfm : Fm;
         block[SizeOffset] = sectors[0].SizeCode;
         block[GapOffset] = GapByte;
@@ -280,6 +303,11 @@ public static class CpcDskFormat
             {
                 losses.Add("The last sectors of tracks with too many", cylinder);
                 break;
+            }
+
+            if (sector.Angle is { } angle && Math.Abs(angle - ((double)count / sectors.Count)) > EvenPlace)
+            {
+                losses.Add(PlaceLoss);
             }
 
             AddLosses(sector, isMfm, cylinder, losses);
@@ -317,10 +345,7 @@ public static class CpcDskFormat
 
     private static void AddLosses(FloppySector sector, bool isMfm, int cylinder, FloppyLosses losses)
     {
-        if (sector.Angle is not null || sector.ReadTime is not null || !sector.BlockTimes.IsEmpty)
-        {
-            losses.Add(PlaceLoss);
-        }
+        if (sector.ReadTime is not null || !sector.BlockTimes.IsEmpty) { losses.Add(PlaceLoss); }
 
         if (sector.DoubleDensity != isMfm) { losses.Add("The density of sectors on tracks that have both", cylinder); }
         if (sector.DataAddressMark is not (NormalMark or DeletedMark))

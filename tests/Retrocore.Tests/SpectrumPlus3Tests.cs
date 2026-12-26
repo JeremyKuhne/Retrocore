@@ -328,7 +328,7 @@ public class SpectrumPlus3Tests
     ///  copy-protected disks have, and it goes by what follows the data.
     /// </summary>
     /// <param name="asDsk">
-    ///  Whether the disk is written as a <c>.dsk</c> image first, which holds the protection too.
+    ///  Whether the disk is written as a <c>.dsk</c> image first, which holds what the game checks too.
     /// </param>
     [TestMethod]
     [DataRow(data: false)]
@@ -350,7 +350,7 @@ public class SpectrumPlus3Tests
         SpectrumMachine machine = new(SpectrumModel.Plus3, roms);
         FloppyDisk disk = IpfFormat.Read(bytes.ToArray());
         if (asDsk) { disk = CpcDskFormat.Read(CpcDskFormat.Encode(disk).Bytes); }
-        machine.Bus.Drives[0].Insert(disk, "a", "IPF");
+        machine.Bus.Drives[0].Insert(disk, "a", asDsk ? "EDSK" : "IPF");
         Frames(machine, 150);
         Type(machine, "\r");
         Frames(machine, 50 * 40);

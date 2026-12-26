@@ -225,7 +225,7 @@ public sealed class SpectrumDebugTargetTests
 
                 // A .dsk is saved as an extended CPC one, and goes in again.
                 string saved = Path.Join(folder, "saved.dsk");
-                target.DeviceAction(drive, "save", new() { ["path"] = saved, ["acceptLosses"] = true });
+                MediaActions.Device(drive, "save", new() { ["path"] = saved, ["acceptLosses"] = true });
                 CpcDskFormat.IsImage(File.ReadAllBytes(saved)).Should().BeTrue();
                 target.DeviceAction(drive, "insert", new() { ["path"] = saved });
                 drive.Media?.Format.Should().Be("EDSK");

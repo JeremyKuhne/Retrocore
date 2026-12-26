@@ -113,6 +113,7 @@ public static class StxFormat
     private const int SnapshotRecordHeaderSize = SnapshotLengthOffset + 4;
 
     // The flags of a whole sector's record.
+    private const int WholeHeaderSize = 8;
     private const byte DoubleDensityFlag = 1;
     private const byte CrcErrorFlag = 2;
     private const byte IdCrcErrorFlag = 4;
@@ -221,14 +222,15 @@ public static class StxFormat
         try
         {
             byte flags = fields[5];
-            int length = data.Length < 4 ? int.MaxValue : BinaryPrimitives.ReadInt32LittleEndian(data);
+            int length = data.Length < WholeHeaderSize ? int.MaxValue : BinaryPrimitives.ReadInt32LittleEndian(data);
             int extra = ((flags & RandomBitsFlag) != 0 ? length : 0) + ((flags & AngleFlag) != 0 ? 8 : 0);
-            if (length < 0 || length > data.Length - 4 || extra > data.Length - 4 - length)
+            if (length < 0 || length > data.Length - WholeHeaderSize || extra > data.Length - WholeHeaderSize - length)
             {
                 throw Damaged("a sector's record is cut short");
             }
 
-            ReadOnlyMemory<byte> rest = data.AsMemory(4 + length);
+            int readTime = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4));
+            ReadOnlyMemory<byte> rest = data.AsMemory(WholeHeaderSize + length);
             ReadOnlyMemory<byte> random = (flags & RandomBitsFlag) != 0 ? rest[..length] : default;
             rest = rest[random.Length..];
             double? angle = (flags & AngleFlag) != 0 ? BinaryPrimitives.ReadDoubleLittleEndian(rest.Span) : null;
@@ -236,7 +238,13 @@ public static class StxFormat
             disk.Add(
                 cylinder,
                 side,
-                new(fields[0], fields[1], fields[2], data.AsSpan(4, length), (flags & DoubleDensityFlag) != 0, fields[4])
+                new(
+                    fields[0],
+                    fields[1],
+                    fields[2],
+                    data.AsSpan(WholeHeaderSize, length),
+                    (flags & DoubleDensityFlag) != 0,
+                    fields[4])
                 {
                     SizeCode = fields[3],
                     CrcError = (flags & CrcErrorFlag) != 0,
@@ -244,6 +252,7 @@ public static class StxFormat
                     HasData = (flags & HasDataFlag) != 0,
                     RandomBits = random,
                     Angle = angle,
+                    ReadTime = readTime == 0 ? null : readTime,
                     LongData = rest,
                     LongCrcError = (flags & LongCrcErrorFlag) != 0
                 });
@@ -264,8 +273,8 @@ public static class StxFormat
     ///   Each record is a header and its data. The header is the record's kind, the cylinder and the side; then of long
     ///   data the sector's place on the track (a word) and whether its CRC fails, or of a whole sector its ID's four
     ///   bytes, its data mark and its flags; and last the length of the data (four bytes). A whole sector's data is the
-    ///   length of its field (four bytes) and the field, then, by its flags, the bits that read at random and its angle,
-    ///   and last its long data. Such a sector has no times of its own: only an Atari ST's disk does.
+    ///   length of its field and its read time or 0 (four bytes each) and the field, then, by its flags, the bits that
+    ///   read at random and its angle, and last its long data. Such a sector has no times of blocks: only an STX's do.
     ///  </para>
     /// </remarks>
     /// <param name="disk">The disk.</param>
@@ -277,7 +286,7 @@ public static class StxFormat
         {
             if (cylinder >= MaximumCylinders) { continue; }
 
-            bool areWritable = sectors.All(IsWritable);
+            bool areWritable = sectors.All(IsWhole);
             foreach ((int index, FloppySector sector) in sectors.Index())
             {
                 if (!areWritable)
@@ -293,7 +302,14 @@ public static class StxFormat
                     records.AddRange([SectorRecord, (byte)cylinder, (byte)side]);
                     records.AddRange([sector.Track, sector.Side, sector.Sector, sector.SizeCode]);
                     records.AddRange([sector.DataAddressMark, (byte)flags]);
-                    List<byte> field = [.. Length(sector.Data.Length), .. sector.Data, .. sector.RandomBits.Span];
+                    List<byte> field =
+                    [
+                        .. Length(sector.Data.Length),
+                        .. Length(sector.ReadTime ?? 0),
+                        .. sector.Data,
+                        .. sector.RandomBits.Span
+                    ];
+
                     if (sector.Angle is { } angle)
                     {
                         byte[] bytes = new byte[8];
@@ -489,8 +505,10 @@ public static class StxFormat
     internal static bool IsNeeded(FloppyDisk disk) =>
         disk.TrackImages.Any() || disk.Tracks().Any(track => track.Sectors.Any(IsProtected));
 
-    private static bool IsProtected(FloppySector sector) => sector.DoubleDensity
-        && (sector.Angle is not null
+    // An Atari ST's disk has only double density. One of a CPC's .dsk can have the others' protection in single density.
+    private static bool IsProtected(FloppySector sector) => !sector.DoubleDensity
+        ? !sector.RandomBits.IsEmpty || !sector.LongData.IsEmpty || !sector.HasData || sector.IdCrcError
+        : (sector.Angle is not null
             || !sector.HasData
             || sector.IdCrcError
             || sector.ReadTime is not null
@@ -542,7 +560,8 @@ public static class StxFormat
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="wholeTracks">
-    ///  Whether a track goes in only if all of its sectors can, and otherwise has none, and not just those that can.
+    ///  Whether a track goes in only if an STX holds all of its sectors whole, and otherwise has none, and not just
+    ///  those that it can hold.
     /// </param>
     /// <returns>The image.</returns>
     internal static byte[] Write(FloppyDisk disk, bool wholeTracks = false)
@@ -568,10 +587,15 @@ public static class StxFormat
     // Whether an STX can hold a sector.
     private static bool IsWritable(FloppySector sector) => sector.DoubleDensity && sector.Data.Length <= 1024;
 
+    // Whether an STX holds all of a sector but its long data.
+    private static bool IsWhole(FloppySector sector) => IsWritable(sector)
+        && !(sector.IdCrcError && sector.HasData)
+        && sector.DataAddressMark is (NormalMark or DeletedMark);
+
     private static byte[] WriteTrack(FloppyDisk disk, int cylinder, int side, bool wholeTracks)
     {
         List<FloppySector> sectors = [.. disk.Track(cylinder, side).Where(IsWritable)];
-        if (wholeTracks && sectors.Count != disk.Track(cylinder, side).Count) { sectors = []; }
+        if (wholeTracks && !disk.Track(cylinder, side).All(IsWhole)) { sectors = []; }
         ReadOnlySpan<byte> trackImage = disk.TrackImage(cylinder, side);
         bool plain = trackImage.IsEmpty && sectors.Select((sector, index) => IsPlain(sector, cylinder, side, index)).All(fits => fits);
         List<byte> masks = [];

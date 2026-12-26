@@ -690,7 +690,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
   in a PO, and the recording itself in anything made from a flux capture or in a CAS made from a WAV.
 - The lock is kept in WOZ, MOOF, 2MG, DMK, JV3, HFE and ATR. A sector that the image has only the ID of is lost in every
-  format but ATX.
+  format but ATX, STX and EDSK.
 - A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DO or PO of
   140K to 160K, a DSK of less than 160K, a PO or HDV of any size, and any image whose format its contents say. A `.dsk`
   of another kind is refused, and one of 160K, which an Adam's has too.
@@ -815,7 +815,7 @@ saved to a new image of its blocks, never to the CHD.
 An `.ipf` image is the Software Preservation Society's copy of a disk with its copy protection: what was written on each
 track, rather than what a drive reads. Retrocore reads one of a disk that a PC or an Atari ST formats or could read, and
 an [Atari ST's drive](AtariST.md) and a [Spectrum +3's](Spectrum.md#disks) take it. It is only read: `convert` writes it as an STX, or a
-Spectrum's as an [EDSK](#cpc-and-spectrum-3-dsk-images), which keep the protection, or as the formats that hold its sectors alone.
+Spectrum's as an [EDSK](#cpc-and-spectrum-3-dsk-images), which keep most of the protection, or as the formats that hold its sectors alone.
 
 - Most Amiga disks have no sectors of this kind. Such an image is refused, with the computers that it says it is for.
 - An image is refused when a checksum of its tracks or their descriptions is wrong, or a track it lists has no data.
@@ -829,7 +829,7 @@ is EDSK here, as other `.dsk` files are nothing like them. The +3 takes both kin
 - An extended image has each sector's ID, data mark and errors, sectors longer than the track, and several readings of a
   sector that doesn't read the same twice. It has no place for where the sectors are on a track or how long they take to
   read, so an IPF written as one loses that, which few +3 games look at.
-- `convert` writes one of any disk with double-density sectors of 512 bytes, as `edsk`.
+- `convert` writes one of any disk with double-density sectors of 512 bytes but a D81's, as `edsk`.
 
 ## The media window
 

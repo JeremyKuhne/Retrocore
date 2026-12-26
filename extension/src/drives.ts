@@ -500,7 +500,7 @@ export function contextWords(device: Device, running: boolean): string[] {
 }
 
 /** The format that holds all of a drive's disk, which a lossy save offers instead: WOZ, MOOF, DMK or 2MG, or for one read from an
- *  STX, IPF or EDSK, STX or on a Spectrum +3 .dsk. */
+ *  STX, IPF or EDSK, the drive's own format for protected disks: STX, or .dsk on a Spectrum +3. */
 export function lossless(device: Device | undefined): string | undefined {
     const formats = device?.saveFormats ?? [];
     const own = ["STX", "IPF", "EDSK"].includes(device?.media?.format ?? "") ? ["stx", "dsk"] : [];

@@ -73,7 +73,7 @@ public static class ImageConverter
     /// <param name="reading">How it reads, one of what <see cref="MediaRecognizer.Read"/> gives for it.</param>
     /// <param name="format">
     ///  The format's name or extension, with or without a dot, in any case. For a TRS-80's or Color Computer's disk
-    ///  <c>dsk</c> is JVC, and for an MSX's its sectors.
+    ///  <c>dsk</c> is JVC, for an MSX's its sectors, and for an IPF of a Spectrum +3's <c>EDSK</c>.
     /// </param>
     /// <returns>The image in that format.</returns>
     /// <exception cref="InvalidDataException">
@@ -90,7 +90,7 @@ public static class ImageConverter
             : Normalize(format) is "IMA" ? PcDiskFormat.Name : Normalize(format);
 
         ConversionTarget target = targets.FirstOrDefault(target => string.Equals(target.Format, name, StringComparison.OrdinalIgnoreCase))
-            ?? targets.FirstOrDefault(target => string.Equals(target.Extension, name, StringComparison.OrdinalIgnoreCase))
+            ?? targets.FirstOrDefault(target => IsMeant(target) && string.Equals(target.Extension, name, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidDataException(Refusal());
 
         try
@@ -101,6 +101,9 @@ public static class ImageConverter
         {
             throw new InvalidDataException($"{target.Format} cannot hold this image. {exception.Message}", exception);
         }
+
+        // A dsk is an EDSK only of a disk that is known to be a Spectrum's; of others the format must be named.
+        bool IsMeant(ConversionTarget target) => target.Format != CpcDskFormat.Name || reading.Format == IpfFormat.Name;
 
         string Refusal()
         {
@@ -142,7 +145,7 @@ public static class ImageConverter
             StxFormat.Name => Floppy(StxFormat.Read(image), []),
             IpfFormat.Name when IpfFormat.IsForSpectrum(image) => ProtectedSpectrum(IpfFormat.Read(image)),
             IpfFormat.Name => Protected(IpfFormat.Read(image)),
-            CpcDskFormat.Name => [.. Floppy(CpcDskFormat.Read(image), []).Where(target => target.Format != CpcDskFormat.Name)],
+            CpcDskFormat.Name => [.. Floppy(CpcDskFormat.Read(image), []).Where(target => target.Extension != "dsk")],
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
             "A2R" or ScpImage.Name or KryoFluxImage.Name => Flux(image, reading.Format),
@@ -556,11 +559,11 @@ public static class ImageConverter
     private static List<ConversionTarget> Protected(FloppyDisk disk) =>
         [new(StxFormat.Name, "stx", () => StxFormat.Encode(disk)), .. Floppy(disk, [])];
 
-    // A copy-protected Spectrum +3 disk's, whose dsk is an EDSK.
+    // A copy-protected Spectrum +3 disk's, whose dsk is an EDSK and not a JVC.
     private static List<ConversionTarget> ProtectedSpectrum(FloppyDisk disk) =>
     [
         new(CpcDskFormat.Name, "dsk", () => CpcDskFormat.Encode(disk)),
-        .. Protected(disk).Where(target => target.Format != CpcDskFormat.Name)
+        .. Protected(disk).Where(target => target.Extension != "dsk")
     ];
 
     // A disk of sectors. JVC comes before JV1, so it is what the extension dsk makes.

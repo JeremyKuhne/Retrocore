@@ -4,9 +4,8 @@
 
 using System.Buffers.Binary;
 using System.Numerics;
-using Retrocore.Media.Sinclair;
 
-namespace Retrocore.Machines.Spectrum;
+namespace Retrocore.Media.Sinclair;
 
 /// <summary>
 ///  Plays a tape's blocks as the signal on it: levels and how long each lasts, in order.
@@ -28,12 +27,13 @@ namespace Retrocore.Machines.Spectrum;
 /// </remarks>
 /// <param name="tape">The tape.</param>
 /// <param name="is48K">
-///  Whether the machine is in the 48K mode, in which a "stop the tape if in 48K mode" block stops; null for always.
+///  Whether the machine is a Spectrum in the 48K mode, in which a "stop the tape if in 48K mode" block stops; null for
+///  always.
 /// </param>
-internal sealed class SpectrumTapeSignal(SpectrumTape tape, Func<bool>? is48K = null)
+public sealed class SpectrumTapeSignal(SpectrumTape tape, Func<bool>? is48K = null)
 {
     /// <summary>
-    ///  The units of time a second has: the T-states of the 48K machine.
+    ///  The units of time a second has: the T-states of the 48K Spectrum.
     /// </summary>
     public const int UnitsPerSecond = 3_500_000;
 

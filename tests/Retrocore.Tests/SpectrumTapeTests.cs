@@ -365,8 +365,12 @@ public class SpectrumTapeTests
         return SpectrumTapeCodec.Load(bytes.ToArray()).Tape;
     }
 
-    // The tape as a recording of 44.1 kHz.
-    private static byte[] Sound(SpectrumTape tape)
+    /// <summary>
+    ///  Makes a recording of 44.1 kHz of a tape's signal.
+    /// </summary>
+    /// <param name="tape">The tape.</param>
+    /// <returns>The <c>.wav</c> file.</returns>
+    internal static byte[] Sound(SpectrumTape tape)
     {
         const int Rate = 44_100;
         List<short> samples = [];

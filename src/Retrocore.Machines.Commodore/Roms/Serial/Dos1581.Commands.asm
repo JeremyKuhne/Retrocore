@@ -72,16 +72,16 @@ PS30:
     STA TEMP+1
     JMP (TEMP)
 
-;; Ends a command successfully. It clears WBAM, then ends as ENDSAV does. On entry: ENDSAV is where the OPEN of a file
-;; ends, with WBAM left as it is; SCREND is where the scratch command ends, with its count in TRACK; SCREN1 is where
-;; CLOSE ends when an error is held, so that its message stays. Errors: CMDERR runs instead when ERWORD holds an
+;; Ends a command successfully. It clears WBAM, then ends as ENDSAV does. On entry: ENDSAV is where most OPENs of a
+;; file end, with WBAM left as it is; SCREND is where the scratch command ends, with its count in TRACK; SCREN1 is
+;; where CLOSE ends when an error is held, so that its message stays. Errors: CMDERR runs instead when ERWORD holds an
 ;; error.
 ENDCMD:
     LDA #0
     STA WBAM
 
-;; The OPEN of a file, but for append, B-A and B-F end here, like ENDCMD but with WBAM left as it is. If ERWORD holds
-;; an error, CMDERR ends the command; otherwise the message is 00, OK, with track 0 and sector 0.
+;; B-A, B-F and most OPENs of a file end here, like ENDCMD but with WBAM left as it is. If ERWORD holds an error,
+;; CMDERR ends the command; otherwise the message is 00, OK, with track 0 and sector 0.
 ENDSAV:
     LDA ERWORD
     BEQ ENDSAV_OK

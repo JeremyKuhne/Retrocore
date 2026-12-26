@@ -79,16 +79,9 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
     {
         List<string> problems = [];
         List<MediaLibrary> libraries = Libraries(root, problems);
-        List<MediaItem> items = [];
-        int loose = 0;
-        foreach (MediaLibrary library in libraries)
-        {
-            cancellation.ThrowIfCancellationRequested();
-            JsonObject found = new LibrarySearch().Find([library], RetrocorePlaces.Current.LocalData, problems);
-            items.AddRange((found["titles"] as JsonArray ?? []).OfType<JsonObject>().Select(title => Row(new(library, title, Release: null))));
-            loose += (found["images"] as JsonArray)?.Count ?? 0;
-        }
-
+        (List<TitleEntry> entries, List<(MediaLibrary, JsonObject)> images) = Read(libraries, problems, cancellation);
+        List<MediaItem> items = [.. entries.Select(Row)];
+        int loose = images.Count;
         string titles = $"{items.Count:N0} {(items.Count == 1 ? "title" : "titles")}";
         string summary = loose == 0 ? titles : $"{titles}, and {loose:N0} {(loose == 1 ? "image" : "images")} in no title";
         PlaceHeader? header = root is not null && libraries is [{ } one]
@@ -101,6 +94,31 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
         {
             Header = header
         };
+    }
+
+    /// <summary>
+    ///  Reads the titles of libraries, and their images in no title.
+    /// </summary>
+    /// <param name="libraries">The libraries.</param>
+    /// <param name="problems">Where to say what cannot be read.</param>
+    /// <param name="cancellation">Stops it.</param>
+    /// <returns>The titles, and the other images, each library's in turn.</returns>
+    internal static (List<TitleEntry> Titles, List<(MediaLibrary Library, JsonObject Image)> Loose) Read(
+        IEnumerable<MediaLibrary> libraries,
+        List<string> problems,
+        CancellationToken cancellation)
+    {
+        List<TitleEntry> titles = [];
+        List<(MediaLibrary, JsonObject)> loose = [];
+        foreach (MediaLibrary library in libraries)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            JsonObject found = new LibrarySearch().Find([library], RetrocorePlaces.Current.LocalData, problems);
+            titles.AddRange((found["titles"] as JsonArray ?? []).OfType<JsonObject>().Select(title => new TitleEntry(library, title, Release: null)));
+            loose.AddRange((found["images"] as JsonArray ?? []).OfType<JsonObject>().Select(image => (library, image)));
+        }
+
+        return (titles, loose);
     }
 
     /// <summary>
@@ -122,8 +140,6 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
 
     private static MediaItem Row(TitleEntry entry)
     {
-        List<JsonObject> releases = [.. LibraryTitles.Releases(entry.Title)];
-        string platforms = string.Join(", ", releases.Select(release => LibraryTitles.Text(release, "platform")).OfType<string>().Distinct());
         bool hasNumber = int.TryParse(entry.Title["year"]?.ToString(), CultureInfo.InvariantCulture, out int year);
         return new(
             MediaItemKind.Title,
@@ -134,9 +150,9 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
             Entry = entry,
             Describe = entry.Describe,
             Amount = entry.Title["year"]?.ToString() ?? "",
-            Detail = platforms,
+            Detail = string.Join(", ", entry.Platforms),
             Words = LibrarySearch.Words(entry.Title),
-            Open = () => new TitleLocation(entry.Library.Root, entry.Library.Name, LibraryTitles.Text(entry.Title, "id") ?? "", entry.Name)
+            Open = entry.Open
         };
     }
 }

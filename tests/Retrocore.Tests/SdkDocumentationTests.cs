@@ -481,7 +481,7 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The MSX's source, its BIOS and BASIC, passes the lint as the editor runs it.
+    ///  The MSX's source, its BIOS and BASIC, passes the lint as the editor runs it, as each computer's build.
     /// </summary>
     [TestMethod]
     public void MsxDocumentationIsCleanInTheEditor()
@@ -490,6 +490,19 @@ public class SdkDocumentationTests
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Msx.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+
+        // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
+        const string Usual = "MODEL = 0\n";
+        string msx = Path.Join(folder, "Msx.asm");
+        string text = File.ReadAllText(msx).ReplaceLineEndings("\n");
+        text.Should().Contain(Usual);
+        foreach (int model in new[] { 1, 2 })
+        {
+            string other = text.Replace(Usual, $"MODEL = {model}\n", StringComparison.Ordinal);
+            SourceAnalysis analysis = SourceAnalysis.Assemble(msx, path => path == msx ? other : null);
+            problems.AddRange(Problems(analysis, [analysis], $"MODEL {model}").Order());
+        }
+
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }
 

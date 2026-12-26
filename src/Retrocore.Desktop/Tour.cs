@@ -63,14 +63,14 @@ internal static class Tour
                 window.Reveal(PaneView.Library);
                 _ = window.PickMachine("New Machine", session.CatalogMachine, []);
             }),
-            ("04a-maker", () =>
+            ("04a-group", () =>
             {
-                // Down past the Apples' last goes on to the next maker's first.
+                // Down past the Apples' last goes on to the next group's first.
                 TextBox search = MachineSearch(window);
                 search.Text = "apple-1";
                 search.Text = "";
                 for (int press = 0; press < 17; press++) { Press(search, Key.Down); }
-                Expect(ShowsText(window, "TRS-80 Model III"), "the machine picker goes from maker to maker");
+                Expect(ShowsText(window, "Commodore VIC-20"), "the machine picker goes from group to group");
 
                 // Up goes back to the Apples' last, which is below what the list shows at first.
                 for (int press = 0; press < 2; press++) { Press(search, Key.Up); }

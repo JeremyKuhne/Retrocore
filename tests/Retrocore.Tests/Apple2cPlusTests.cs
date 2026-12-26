@@ -225,6 +225,30 @@ public class Apple2cPlusTests
     }
 
     /// <summary>
+    ///  Stepping a T-state on the IIc Plus runs one processor cycle, using the accelerator's clock even though
+    ///  there is no SoftCard half-cycle to finish.
+    /// </summary>
+    [TestMethod]
+    public void APlusTStateUsesTheAcceleratorWithoutStoppingMidCycle()
+    {
+        Apple2Machine machine = Bare();
+        Store(machine, 0x300, [0x4C, 0x00, 0x03]);
+        machine.StepInstruction();
+        machine.Processor.Registers = machine.Processor.Registers with { ProgramCounter = 0x300 };
+        machine.Run(10);
+        ulong start = machine.Bus.CycleCount;
+        ulong steps = machine.Processor.CycleCount;
+        for (int i = 0; i < 12; i++)
+        {
+            machine.StepTState();
+            machine.MidCycle.Should().BeFalse();
+        }
+
+        (machine.Processor.CycleCount - steps).Should().Be(12);
+        (machine.Bus.CycleCount - start).Should().BeInRange(2, 4);
+    }
+
+    /// <summary>
     ///  The MIG's page of RAM goes on after each access from <c>$CE20</c>, wraps after 2 KB, and goes back to the first
     ///  at <c>$CEA0</c>. It answers over the second bank of the ROM alone, and the first puts its page back but keeps its
     ///  RAM.

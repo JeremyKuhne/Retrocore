@@ -301,7 +301,7 @@ public sealed class MsxDebugTargetTests
             Action missing = () => Launch(folder, model);
             missing.Should().Throw<MissingRomsException>().WithMessage("*romDirectory needs MAME's yis503f set*");
             Action sdk = () => Launch(folder, model, ("roms", "sdk"));
-            sdk.Should().Throw<MissingRomsException>().WithMessage("The CX5M needs its ROM*yis503f.rom*");
+            sdk.Should().Throw<MissingRomsException>().WithMessage("The CX5M's FM unit needs its ROM*sfg05a.rom*");
             WriteCx5mRoms(folder);
             using (MsxDebugTarget target = Launch(folder, model))
             {

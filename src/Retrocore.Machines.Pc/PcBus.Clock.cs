@@ -34,6 +34,8 @@ public sealed partial class PcBus
     private int _timerPhase;
     private bool _refreshOutput = true;
     private bool _refreshRequest;
+    private bool _adaptersAwake = true;
+    private ulong _asleepClocks;
 
     /// <summary>
     ///  Gets the lines the processor sees in its next clock.
@@ -83,6 +85,23 @@ public sealed partial class PcBus
 
         ClockDma();
         if (++_timerPhase == PcTiming.ClocksPerTimerClock) { ClockTimer(); }
+        if (_adaptersAwake)
+        {
+            ClockAwake();
+            return;
+        }
+
+        Speaker.Clock();
+        _channel.ClockCga();
+        _asleepClocks++;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ClockAwake()
+    {
+        CatchUpAdapters();
+        // A device callback during this clock can ask for another sample.
+        _adaptersAwake = false;
         if (Keyboard.IsActive) { Keyboard.Clock(); }
         Interrupts.SetRequest(1, Keyboard.Interrupt);
         if (Typing.Pending != 0) { Typing.Clock(); }
@@ -92,6 +111,16 @@ public sealed partial class PcBus
         Interrupts.SetRequest(2, (requests & 0x04) != 0);
         Interrupts.SetRequest(4, (requests & 0x10) != 0);
         Interrupts.SetRequest(7, (requests & 0x80) != 0);
+        _adaptersAwake |= Keyboard.IsActive || Typing.Pending != 0 || Cassette.Tape is not null || !_channel.CanSleep;
+    }
+
+    private void WakeAdapters() => _adaptersAwake = true;
+
+    private void CatchUpAdapters()
+    {
+        if (_asleepClocks == 0) { return; }
+        _channel.CatchUpIdle(_asleepClocks);
+        _asleepClocks = 0;
     }
 
     /// <summary>
@@ -99,6 +128,7 @@ public sealed partial class PcBus
     /// </summary>
     internal void Reset()
     {
+        WakeAdapters();
         _wait = _waitSeen = _isBusFree = _holdAcknowledge = _addressEnable = _dmaWait = false;
         _isCommandActive = _notReady = false;
         _selected = null;

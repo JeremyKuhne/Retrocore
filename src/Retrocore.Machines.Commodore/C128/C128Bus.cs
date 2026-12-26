@@ -542,10 +542,10 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The unit sees the configuration register's map (<em>Mapping</em>, at <c>$DF02</c>), but its RAM is the bank the RAM
-    ///   configuration register gives the VIC-IIe, all 64K of it, with no common RAM (<em>Mapping</em>, there) and no
-    ///   page moved (inferred, as the MMU takes it for the VIC-IIe). It can't reach the MMU or the VDC (the guide,
-    ///   chapter 16, "The shared address bus"), so <c>$FF00-$FF04</c> are what the map has around them.
+    ///   The unit sees the configuration register's map, but its RAM is the bank the RAM configuration register gives the
+    ///   VIC-IIe, all 64K of it, with no common RAM (<em>Mapping</em>, in its entry for the unit's register
+    ///   <c>$DF02</c>) and no page moved (inferred, as the MMU takes it for the VIC-IIe). It can't reach the MMU or the
+    ///   VDC (<em>Commodore 128 Programmer's Reference Guide</em>, "The shared address bus"), so <c>$FF00-$FF04</c> are what the map has around them.
     ///  </para>
     /// </remarks>
     byte IRamExpansionBus.ReadForDma(ushort address)

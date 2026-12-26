@@ -100,6 +100,15 @@ public sealed class RamExpansionTests
         unit.Read(0).Should().Be(0x30);
         State(unit).Should().Be((0x1043, 0x43, 0x100 - 0x42));
 
+        // One on the last byte leaves the length at 1, as the end of a block does.
+        memory.Bytes[0x1042] = 0;
+        memory.Bytes[0x10FF] = 1;
+        Set(unit, 0x1000, 0, 0x100);
+        Run(unit, memory, Verify).Should().Be(0x100);
+        State(unit).Should().Be((0x1100, 0x100, 1));
+        memory.Bytes[0x10FF] = 0;
+        memory.Bytes[0x1042] = 1;
+
         // With bit 5 the registers come back, so where it stopped is lost.
         Set(unit, 0x1000, 0, 0x100);
         Run(unit, memory, Verify | AutoLoad);
@@ -214,8 +223,8 @@ public sealed class RamExpansionTests
         machine.StepInstruction(2000);
         (machine.Processor.CycleCount - start).Should().Be(1002, "the bytes, then the NOP's two cycles");
 
-        // With the screen on, 25 bad lines a frame take 40 cycles and up to three more, and up to
-        // three bad lines more fall in the lines that adds to the frame's worth of bytes.
+        // With the screen on, 25 bad lines a frame each take 40 to 43 cycles. That makes the frame's worth
+        // of bytes last up to 17 lines longer, and up to three more bad lines fall in those.
         bus.Write(0xD011, 0x1B);
         machine.Run(40_000);
         Setup(0x2000, 0, 17_095);

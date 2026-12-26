@@ -37,7 +37,8 @@ before(async () => {
         "source.retrocore-altairextended": "altairextended.tmLanguage.json",
         "source.retrocore-altairdisk": "altairdisk.tmLanguage.json",
         "source.retrocore-msx": "msx.tmLanguage.json",
-        "source.retrocore-spectrum": "spectrum.tmLanguage.json"
+        "source.retrocore-spectrum": "spectrum.tmLanguage.json",
+        "source.retrocore-locomotive": "locomotive.tmLanguage.json"
     };
     registry = new Registry({
         onigLib: Promise.resolve({
@@ -485,6 +486,22 @@ test("Spectrum BASIC's words stand alone, with or without their spaces", () => {
     assert.ok(has(scopes("spectrum", "10 DATA 1,SIN x,\"a\"", "SIN"), "support.function"), "DATA has expressions");
     assert.ok(!has(scopes("spectrum", "10 PRINT 'a", "'"), "comment"), "' starts a new line");
     assert.ok(has(scopes("spectrum", "10 REM GO TO", "GO TO"), "comment"));
+});
+
+test("Locomotive BASIC's words stand alone, and its names, numbers and commands are its own", () => {
+    assert.ok(has(scopes("locomotive", "10 GO TO 20", "GO TO"), "keyword.control"));
+    assert.ok(has(scopes("locomotive", "10 goto 20", "goto"), "keyword.control"));
+    assert.ok(has(scopes("locomotive", "10 total.to%=1", "total.to%"), "variable.other"), "not TO");
+    assert.ok(has(scopes("locomotive", "10 a$=INKEY$", "INKEY$"), "support.function"), "not INKEY");
+    assert.ok(has(scopes("locomotive", "10 a=FNsquare(3)", "FN"), "support.function"));
+    assert.ok(has(scopes("locomotive", "10 FOR a=1TO 9", "TO"), "keyword.control"));
+    assert.ok(has(scopes("locomotive", "10 ON ERROR GOTO 0", "ON ERROR GOTO 0"), "keyword.control"));
+    assert.ok(has(scopes("locomotive", "10 ON ERROR GOTO 100", "100"), "constant.numeric"));
+    assert.ok(has(scopes("locomotive", "10 a=&BB06+&X101", "&BB06"), "constant.numeric.hex"));
+    assert.ok(has(scopes("locomotive", "10 a=&BB06+&X101", "&X101"), "constant.numeric.hex"));
+    assert.ok(has(scopes("locomotive", "10 |DIR,\"*.BAS\"", "|DIR"), "entity.name.function"));
+    assert.ok(has(scopes("locomotive", "10 DATA GOTO,1:PRINT", "GOTO"), "string.unquoted.data"));
+    assert.ok(has(scopes("locomotive", "10 a=1 'NOTE", "'NOTE"), "comment"));
 });
 
 test("Altair BASIC's versions color the words and names each has", () => {

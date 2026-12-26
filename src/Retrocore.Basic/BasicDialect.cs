@@ -48,7 +48,8 @@ public abstract partial class BasicDialect
         AltairExtendedDialect.Extended41,
         AltairExtendedDialect.Disk50,
         MsxBasicDialect.Instance,
-        SpectrumBasicDialect.Instance
+        SpectrumBasicDialect.Instance,
+        LocomotiveBasicDialect.Version11
     ];
 
     /// <summary>
@@ -142,6 +143,17 @@ public abstract partial class BasicDialect
     ///  Gets Spectrum BASIC, the ZX Spectrum's.
     /// </summary>
     public static BasicDialect Spectrum => SpectrumBasicDialect.Instance;
+
+    /// <summary>
+    ///  Gets Locomotive BASIC 1.1, the Amstrad CPC 664's and 6128's.
+    /// </summary>
+    public static BasicDialect Locomotive => LocomotiveBasicDialect.Version11;
+
+    /// <summary>
+    ///  Gets Locomotive BASIC 1.0, the Amstrad CPC 464's, without seven of 1.1's words and its <c>=&lt;</c>. A program
+    ///  with none of them has the same tokens in both.
+    /// </summary>
+    public static BasicDialect Locomotive10 => LocomotiveBasicDialect.Version10;
 
     /// <summary>
     ///  Gets Atari BASIC, as rev. C tokenizes it.

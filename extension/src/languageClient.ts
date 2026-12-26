@@ -317,7 +317,8 @@ export const basicLanguages = ["retrocore-applesoft", "retrocore-level2", "retro
     "retrocore-level1", "retrocore-colorbasic", "retrocore-dragonbasic", "retrocore-mbasic", "retrocore-model100",
     "retrocore-cbmbasic", "retrocore-basic7", "retrocore-bbcbasic", "retrocore-atari", "retrocore-smartbasic",
     "retrocore-tibasic", "retrocore-tiextendedbasic", "retrocore-altair4k", "retrocore-altair8k",
-    "retrocore-altairextended", "retrocore-altairdisk", "retrocore-msx", "retrocore-spectrum", "retrocore-basic"];
+    "retrocore-altairextended", "retrocore-altairdisk", "retrocore-msx", "retrocore-spectrum", "retrocore-locomotive",
+    "retrocore-basic"];
 
 /**
  * The assembly sources the server reads, as the assembler's includes do: `.asm` (with `.retrocore.asm` and `.rom.asm`),

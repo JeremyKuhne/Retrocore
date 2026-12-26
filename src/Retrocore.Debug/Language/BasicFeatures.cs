@@ -103,8 +103,14 @@ internal static partial class BasicFeatures
         string line = source.Lines[position.Line];
         string before = line[..Math.Min(position.Character, line.Length)];
         if (before.Count(character => character == '"') % 2 == 1 || RemarkBefore().IsMatch(before)) { return []; }
-        bool spectrum = source.Dialect is SpectrumBasicDialect;
-        if ((spectrum ? SpectrumJumpBefore() : JumpBefore()).IsMatch(before))
+        Regex jump = source.Dialect switch
+        {
+            SpectrumBasicDialect => SpectrumJumpBefore(),
+            LocomotiveBasicDialect => LocomotiveJumpBefore(),
+            _ => JumpBefore()
+        };
+
+        if (jump.IsMatch(before))
         {
             List<CompletionItem> targets =
             [
@@ -296,6 +302,10 @@ internal static partial class BasicFeatures
     // A statement comes after THEN, never a line.
     [GeneratedRegex(@"(?i)\b(GO\s*TO|GO\s*SUB|RESTORE|RUN|LIST|LLIST)\s*\d*$")]
     private static partial Regex SpectrumJumpBefore();
+
+    // The words the ROM takes a number after for a line's; the word stands alone.
+    [GeneratedRegex(@"(?i)(?<![A-Z.])(GO\s*TO|GO\s*SUB|THEN|ELSE|RESTORE|RUN|LIST|DELETE|RESUME|EDIT|RENUM|AUTO|ERL\s*=)\s*(\d+\s*[,-]\s*)*\d*$")]
+    private static partial Regex LocomotiveJumpBefore();
 
     [GeneratedRegex(@"(?i)(^\s*\d+\s*(REM|')|:\s*(REM|')|\bREM\b)")]
     private static partial Regex RemarkBefore();

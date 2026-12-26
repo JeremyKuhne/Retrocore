@@ -112,7 +112,7 @@ internal static class BasicFiles
         if (file.Contains("#fa", StringComparison.OrdinalIgnoreCase)) { return BasicDialect.Integer; }
         return file.Contains("#fc", StringComparison.OrdinalIgnoreCase)
             ? BasicDialect.AppleSoft
-            : throw new ArgumentException($"Say which BASIC {file} is: applesoft, integer, apple1, level2, level1, business, colorbasic, dragonbasic, mbasic, model100, cbmbasic, basic7, bbcbasic, atari, smartbasic, tibasic, tiextendedbasic, altair4k, altair8k, altairextended, altairdisk, msx or spectrum.");
+            : throw new ArgumentException($"Say which BASIC {file} is: applesoft, integer, apple1, level2, level1, business, colorbasic, dragonbasic, mbasic, model100, cbmbasic, basic7, bbcbasic, atari, smartbasic, tibasic, tiextendedbasic, altair4k, altair8k, altairextended, altairdisk, msx, spectrum or locomotive.");
     }
 
     private static bool IsTape(string path) => path.EndsWith(".cas", StringComparison.OrdinalIgnoreCase);

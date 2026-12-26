@@ -61,9 +61,11 @@ const tiWord = ["(?<![A-Za-z@\\[\\]\\\\_])", "(?![A-Za-z0-9@\\[\\]\\\\_$])"];
 const tiName = "[A-Za-z@\\[\\]\\\\_][A-Za-z0-9@\\[\\]\\\\_]*";
 // Spectrum BASIC's stand alone as SmartBASIC's do, $ after them included, and a space in one may be left out or be more.
 const spectrumWord = ["(?<![A-Za-z])", "(?![A-Za-z0-9$])"];
-const spectrumPattern = word => `${/^[A-Z]/.test(word) ? spectrumWord[0] : ""}${escape(word).replace(" ", "\\s*")}${/[A-Z]$/.test(word) ? spectrumWord[1] : ""}`;
+// Locomotive BASIC's may have a $ after them, but not a full stop, which names hold.
+const locomotiveWord = ["(?<![A-Za-z.])", "(?![A-Za-z0-9.])"];
+const spacedPattern = (word, [wordBefore, wordAfter]) => `${/^[A-Z]/.test(word) ? wordBefore : ""}${escape(word).replaceAll(" ", "\\s*")}${/[A-Z0-9]$/.test(word) && !(word === "FN" && wordAfter === locomotiveWord[1]) ? wordAfter : ""}`;
 function separated(word, literal = null) {
-    if (literal === spectrumWord) return spectrumPattern(word);
+    if (literal === spectrumWord || literal === locomotiveWord) return spacedPattern(word, literal);
     if (literal !== null) {
         const [wordBefore, wordAfter] = literal;
         if (!/^[A-Za-z]/.test(word)) return escape(word);
@@ -140,7 +142,7 @@ function abbreviations(words) {
 // mnemonic in either case, or a \ comment. An implied instruction reads nothing after it. X and Y after a comma are
 // registers, in either case for LDX, LDY, STX and STY, and A is the accumulator for ASL, LSR, ROL and ROR. The
 // assembler skips anything after an operand, so a ; after one starts a comment.
-function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignoreCase = true, business = false, separate = business, literal = null, ampersandRemark = false, tiNames = false, tiExtended = false, wholeLineData = false, conditional = new Set(), nameFollows = new Set(), abbreviated = new Map(), hex = null, starCommands = false, mnemonics = null, control = new Set(), ownFunctions = new Set(), ownOperators = new Set(), spectrum = false } = {}) {
+function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignoreCase = true, business = false, separate = business, literal = null, ampersandRemark = false, tiNames = false, tiExtended = false, wholeLineData = false, conditional = new Set(), nameFollows = new Set(), abbreviated = new Map(), hex = null, starCommands = false, mnemonics = null, control = new Set(), ownFunctions = new Set(), ownOperators = new Set(), spectrum = false, commands = false } = {}) {
     const matching = text => ignoreCase ? `(?i:${text})` : `(?:${text})`;
     const scope = `retrocore-${dialect}`;
     // One alternation in token order, as the tokenizer tries the words, with a group per word for its scope.
@@ -153,7 +155,7 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
     const [wordBefore, wordAfter] = literal ?? [before, after];
     // MBASIC sets REM apart from names, as Business BASIC does, so REMAIN is a variable; its remark may also be '.
     // SmartBASIC keeps the text after & as REM's, to the end of the line.
-    const remark = words.includes("'") && separate ? `(?i:${before}(REM)${after}|(')).*$`
+    const remark = words.includes("'") && separate ? `(?i:${wordBefore}(REM)${wordAfter}|(')).*$`
         : words.includes("'") ? `${matching("(REM)|(')")}.*$`
             : business ? `(?i:${before}(REM)${after}|(!)).*$`
                 : separate ? `(?i:${wordBefore}(REM)${wordAfter}${ampersandRemark ? "|(&)" : tiExtended ? "|(!)" : ""}).*$`
@@ -197,6 +199,8 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
         { include: "#string" },
         { include: "#escape" },
         ...(starCommands ? [{ match: `${statementStart}\\s*\\*.*$`, name: `string.unquoted.command.${scope}` }] : []),
+        // Locomotive BASIC's commands that other ROMs add, after a bar.
+        ...(commands ? [{ match: "\\|[A-Za-z][A-Za-z0-9.]*", name: `entity.name.function.${scope}` }] : []),
         ...(hex ? [{ match: hex, name: `constant.numeric.hex.${scope}` }] : []),
         ...(tiNames ? tiJumps : [{ match: "@[A-Za-z_][A-Za-z0-9_]*", name: `entity.name.label.${scope}` }]),
         // A subprogram of TI BASIC's: the name after CALL. A program can have its own in Extended BASIC, named as a
@@ -470,6 +474,11 @@ const msxBasic = [...msxWords.filter(word => word !== "GO TO"), "+", "-", "*", "
 // Spectrum BASIC's words, longest first as its dialect looks for them, and the symbols the ROM has no token for.
 const spectrumBasic = [...keywords("SpectrumBasicDialect.cs", "s_words").sort((a, b) => b.length - a.length),
     "+", "-", "*", "/", "^", ">", "=", "<"];
+// Locomotive BASIC's words, in the order its ROM looks for a letter's; a token below $80 is a function's.
+const locomotiveSource = readFileSync(resolve(library, "LocomotiveBasicDialect.cs"), "utf8");
+const locomotiveWords = [.../s_letters =\s*\[([\s\S]*?)\];/.exec(locomotiveSource)[1].matchAll(/\("([^"]+)", 0x([0-9A-F]{2})\)/g)];
+const locomotiveBasic = [...locomotiveWords.map(match => match[1]), "+", "-", "*", "/", "^", "\\", "'", ">", "=", "<"];
+const locomotiveFunctions = locomotiveWords.filter(match => parseInt(match[2], 16) < 0x80).map(match => match[1]);
 const union = [...appleSoft, ...level2.filter(word => !appleSoft.includes(word))];
 const outputs = [
     ["applesoft.tmLanguage.json", grammar("applesoft", "AppleSoft BASIC", appleSoft)],
@@ -494,6 +503,7 @@ const outputs = [
     ["altairdisk.tmLanguage.json", grammar("altairdisk", "Altair Disk Extended BASIC", altairDisk, { ownFunctions: new Set(["DSKF"]) })],
     ["msx.tmLanguage.json", grammar("msx", "MSX BASIC", msxBasic, { hex: "&(?i:H[0-9A-F]+|O[0-7]+|B[01]+)", ownFunctions: new Set(["CSRLIN", "DSKF", "FPOS", "PAD", "STICK", "STRIG", "TIME", "VDP", "VPEEK", "BASE"]) })],
     ["spectrum.tmLanguage.json", grammar("spectrum", "Spectrum BASIC", spectrumBasic, { names: "[A-Za-z][A-Za-z0-9]*\\$?", separate: true, literal: spectrumWord, spectrum: true, control: new Set(["GO TO", "GO SUB", "CONTINUE"]), ownFunctions: new Set(["PI", "ATTR", "AT", "TAB", "CODE", "ASN", "ACS", "LN", "IN", "BIN"]) })],
+    ["locomotive.tmLanguage.json", grammar("locomotive", "Locomotive BASIC", locomotiveBasic, { names: "[A-Za-z][A-Za-z0-9.]*[$%!]?", separate: true, literal: locomotiveWord, commands: true, hex: "&(?i:X[01]+|H?[0-9A-F]+)", control: new Set(["GO TO", "GO SUB", "ON BREAK", "ON SQ", "ON ERROR GO TO 0", "AFTER", "EVERY"]), ownFunctions: new Set([...locomotiveFunctions, "SPC", "TAB", "ERL", "FN"]) })],
     ["basic.tmLanguage.json", grammar("basic", "Retrocore BASIC", union)]
 ];
 for (const [file, content] of outputs) {
@@ -501,4 +511,4 @@ for (const [file, content] of outputs) {
     writeGenerated(output, JSON.stringify(content, null, 2) + "\n", `${file} is stale. Run npm run generate:grammar.`);
 }
 console.log(`BASIC grammars: ${appleSoft.length} AppleSoft, ${level2.length} Level II, ${level1.length} Level I, ${integer.length} Integer BASIC, `
-    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC, ${tiExtendedBasic.length} TI Extended BASIC, ${altair4K.length} Altair 4K BASIC, ${altair8K.length} Altair 8K BASIC, ${altairExtended.length} Altair Extended BASIC, ${altairDisk.length} Altair Disk Extended BASIC, ${msxBasic.length} MSX BASIC and ${spectrumBasic.length} Spectrum BASIC reserved words.`);
+    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC, ${tiExtendedBasic.length} TI Extended BASIC, ${altair4K.length} Altair 4K BASIC, ${altair8K.length} Altair 8K BASIC, ${altairExtended.length} Altair Extended BASIC, ${altairDisk.length} Altair Disk Extended BASIC, ${msxBasic.length} MSX BASIC, ${spectrumBasic.length} Spectrum BASIC and ${locomotiveBasic.length} Locomotive BASIC reserved words.`);

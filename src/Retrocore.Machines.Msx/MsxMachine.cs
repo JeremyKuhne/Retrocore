@@ -12,7 +12,8 @@ namespace Retrocore.Machines.Msx;
 /// <summary>
 ///  An MSX: a 3.58 MHz Z80A with 32K of BIOS and MSX BASIC, an AY-3-8910, a cartridge slot, two joystick ports, a
 ///  cassette and a printer port. The Spectravideo SVI-728 (1984) has 64K of RAM and a TMS9918A video display
-///  processor with 16K of its own memory. The Philips NMS 8250 (1986), an MSX2, has 16K more of ROM, 128K of RAM, a
+///  processor with 16K of its own memory. The Yamaha CX5M (1984) has 32K, a second cartridge slot and an FM synthesizer.
+///  The Philips NMS 8250 (1986), an MSX2, has 16K more of ROM, 128K of RAM, a
 ///  V9938 with 128K, a second cartridge slot, a clock that a battery runs and a disk interface. The Panasonic FS-A1WX
 ///  (1988), an MSX2+, has a V9958, a YM2413, a Kanji ROM and built-in programs besides, and 64K of RAM. The Panasonic
 ///  FS-A1ST (1990), an MSX turbo R, adds an R800, PCM sound and a system timer, and has 256K of RAM and no cassette
@@ -54,8 +55,16 @@ public sealed class MsxMachine
     private readonly Z80Processor<MsxBus>? _r800;
     private readonly MsxR800Waits? _waits;
 
+    // After an access the FM unit's first flip-flop takes a falling clock edge to come back, and its second the next
+    // one, before they can make another wait. An access that follows at once samples WAIT three T-states after the last
+    // one did, and leaves time for only one edge.
+    private const int FmRearmClocks = 3;
+
     private Z80Processor<MsxBus> _lastRan;
-    private bool _fetchWaited;
+    private bool _waited;
+
+    // The T-states until the FM unit can make the Z80 wait again.
+    private int _fmRearming;
 
     // The time in the R800's clocks, and whether half of one of the Z80's has passed since the board last ran.
     private ulong _clocks;
@@ -101,6 +110,31 @@ public sealed class MsxMachine
         }
 
         StartVideo();
+    }
+
+    /// <summary>
+    ///  Creates a CX5M with its ROMs, empty slots and RAM cleared.
+    /// </summary>
+    /// <param name="roms">The BIOS and BASIC.</param>
+    /// <param name="fmUnit">Its FM unit, or null to leave it out, as in the YIS503F.</param>
+    /// <param name="video">The video display processor: the 9929A (PAL), or the 9918A for the CX5MU.</param>
+    /// <param name="diskInterface">A disk interface in slot 2, or null for a cartridge slot there.</param>
+    /// <returns>The machine.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="video"/> is another model.</exception>
+    public static MsxMachine CreateCx5m(
+        MsxRoms roms,
+        MsxFmUnit? fmUnit,
+        Tms9918Model video = Tms9918Model.Tms9929A,
+        MsxDiskInterface? diskInterface = null)
+    {
+        ArgumentNullException.ThrowIfNull(roms);
+        if (video is not (Tms9918Model.Tms9918A or Tms9918Model.Tms9929A))
+        {
+            throw new ArgumentException("A CX5M has a TMS9929A or a TMS9918A.", nameof(video));
+        }
+
+        return new(new MsxBus(MsxModel.Cx5m, roms, video == Tms9918Model.Tms9929A, diskInterface, fmUnit));
     }
 
     /// <summary>
@@ -173,6 +207,7 @@ public sealed class MsxMachine
         .. Bus.SecondCartridgeSlot is { } second ? [second] : Array.Empty<IDevice>(),
         .. Bus.HasCassette ? [Bus.CassetteDrive] : Array.Empty<IDevice>(),
         .. Bus.DiskInterface?.Drives ?? [],
+        .. Bus.FmUnit is { } fm ? [fm.Midi] : Array.Empty<IDevice>(),
         Bus.PrinterPort.Device
     ];
 
@@ -238,20 +273,32 @@ public sealed class MsxMachine
             : current & ~Z80Signals.InterruptRequest;
 
         if (signals != current) { Processor.Signals = signals; }
+        if (Bus.FmUnit is { } unit) { _z80.InterruptData = unit.Interface.InterruptData; }
     }
 
-    // Whether WAIT holds the Z80's next T-state: once in each opcode fetch, and while PAUSE does.
+    // Whether WAIT holds the Z80's next T-state: once in each opcode fetch, once in an access to the CX5M's FM unit's
+    // registers, and while PAUSE does.
     private bool BoardWaits()
     {
         if (Bus.SystemIc?.HoldsZ80 == true) { return true; }
-        if (Processor.AccessSamplingWait != Z80MemoryAccess.OpcodeFetch)
+        bool rearming = _fmRearming > 0;
+        if (rearming) { _fmRearming--; }
+        Z80MemoryAccess access = Processor.AccessSamplingWait;
+        if (access == Z80MemoryAccess.OpcodeFetch)
         {
-            _fetchWaited = false;
+            _waited = !_waited;
+            return _waited;
+        }
+
+        if (access == Z80MemoryAccess.None || !Bus.ReachesFmRegisters(Processor.NextAddress))
+        {
+            _waited = false;
             return false;
         }
 
-        _fetchWaited = !_fetchWaited;
-        return _fetchWaited;
+        _waited = !_waited && !rearming;
+        if (!_waited) { _fmRearming = FmRearmClocks; }
+        return _waited;
     }
 
     /// <summary>
@@ -273,8 +320,8 @@ public sealed class MsxMachine
 
     /// <summary>
     ///  Resets the Z80, which then runs, the FS-A1ST's R800, and what the board's reset line reaches; the RAM and the
-    ///  video display processor's memory keep what they hold. The SVI-728 has no reset button: only power-on does
-    ///  this there. The others have one.
+    ///  video display processor's memory keep what they hold. The SVI-728 and the CX5M have no reset button: only
+    ///  power-on does this there. The others have one.
     /// </summary>
     public void Reset()
     {
@@ -286,7 +333,8 @@ public sealed class MsxMachine
 
         // The NMS 8250's goes on through a reset.
         if (Bus.Model != MsxModel.Nms8250) { StartVideo(); }
-        _fetchWaited = false;
+        _waited = false;
+        _fmRearming = 0;
     }
 
     // The video display processor starts a Z80 clock on, so that an interrupt raised within an instruction's last
@@ -473,7 +521,7 @@ public sealed class MsxMachine
     {
         MsxMemoryArea.Ram => MemoryKind.Ram,
         MsxMemoryArea.Empty => MemoryKind.None,
-        MsxMemoryArea.SlotRegister => MemoryKind.Io,
+        MsxMemoryArea.SlotRegister or MsxMemoryArea.FmRegisters => MemoryKind.Io,
         _ => MemoryKind.Rom
     };
 }

@@ -105,17 +105,30 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     /// <param name="model">The MSX.</param>
     /// <param name="roms">The ROMs.</param>
-    /// <param name="pal">Whether an SVI-728 is a PAL one. The NMS 8250 is, and the others aren't.</param>
+    /// <param name="pal">Whether an SVI-728 or CX5M is a PAL one. The NMS 8250 is, and the others aren't.</param>
     /// <param name="diskInterface">The disk interface, or null for none.</param>
-    internal MsxBus(MsxModel model, MsxRoms roms, bool pal, IMsxDiskInterface? diskInterface)
+    /// <param name="fmUnit">The CX5M's FM unit, or null for none.</param>
+    internal MsxBus(
+        MsxModel model,
+        MsxRoms roms,
+        bool pal,
+        IMsxDiskInterface? diskInterface,
+        MsxFmUnit? fmUnit = null)
     {
         Model = model;
         DiskInterface = diskInterface;
+        FmUnit = fmUnit;
+        Audio.FmUnit = fmUnit?.Sound;
         Keyboard = new(model);
         if (model != MsxModel.Svi728)
         {
             _cartridgeSlot = new(NmsCartridgeSlot, CartridgeSlotIds.Cartridge, "Cartridge 1");
-            _secondCartridgeSlot = new(NmsSecondCartridgeSlot, CartridgeSlotIds.SecondCartridge, "Cartridge 2");
+
+            // The CX5M's second slot is where its disk interface goes.
+            if (model != MsxModel.Cx5m || diskInterface is null)
+            {
+                _secondCartridgeSlot = new(NmsSecondCartridgeSlot, CartridgeSlotIds.SecondCartridge, "Cartridge 2");
+            }
         }
         else
         {
@@ -156,7 +169,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         }
         else
         {
-            _ram = new byte[RamSize];
+            _ram = new byte[model == MsxModel.Cx5m ? Cx5mRamSize : RamSize];
             _tms9918 = new(pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A, MsxTiming.VideoClocksPerCycle);
             Video = _tms9918;
         }
@@ -171,18 +184,23 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public MsxModel Model { get; }
 
     /// <summary>
+    ///  Gets whether the machine is an MSX of the first generation, with a <see cref="Tms9918"/>.
+    /// </summary>
+    public bool IsFirstGeneration => Model is MsxModel.Svi728 or MsxModel.Cx5m;
+
+    /// <summary>
     ///  Gets the video display processor: <see cref="Tms9918"/> or <see cref="V9938"/>.
     /// </summary>
     public IVideoSource Video { get; }
 
     /// <summary>
-    ///  Gets the SVI-728's video display processor, or null for another model.
+    ///  Gets the SVI-728's or CX5M's video display processor, or null for another model.
     /// </summary>
     public Tms9918? Tms9918 => _tms9918;
 
     /// <summary>
-    ///  Gets an MSX2's video display processor, the later models' <see cref="V9958"/> among them, or null on the
-    ///  SVI-728.
+    ///  Gets an MSX2's video display processor, the later models' <see cref="V9958"/> among them, or null on an MSX of
+    ///  the first generation.
     /// </summary>
     public V9938? V9938 => _v9938;
 
@@ -256,8 +274,8 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ICartridgeSlot<MsxCartridge>? SecondCartridgeSlot => _secondCartridgeSlot;
 
     /// <summary>
-    ///  Gets the disk interface, on the SVI-728's expansion bus, in the NMS 8250's slot 3-3 or the others' 3-2, or
-    ///  null for none.
+    ///  Gets the disk interface, on the SVI-728's expansion bus, in the CX5M's slot 2, the NMS 8250's 3-3 or the others'
+    ///  3-2, or null for none.
     /// </summary>
     public IMsxDiskInterface? DiskInterface { get; }
 
@@ -282,9 +300,10 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public bool CapsLight => (Ppi.PortC & 0x40) == 0;
 
     /// <summary>
-    ///  Gets whether the Z80's INT is held: by the video display processor.
+    ///  Gets whether the Z80's INT is held: by the video display processor, or the CX5M's FM unit.
     /// </summary>
-    public bool InterruptRequest => _tms9918?.InterruptRequest ?? _v9938?.InterruptRequest ?? false;
+    public bool InterruptRequest =>
+        (_tms9918?.InterruptRequest ?? _v9938?.InterruptRequest ?? false) || FmUnit?.Interrupt == true;
 
     /// <summary>
     ///  Sets the cartridge a launch chose.
@@ -336,6 +355,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <returns>The area.</returns>
     public MsxMemoryArea AreaAt(ushort address) => Model switch
     {
+        MsxModel.Cx5m => Cx5mAreaAt(address),
         MsxModel.Nms8250 => NmsAreaAt(address),
         MsxModel.FsA1wx or MsxModel.FsA1st => WxAreaAt(address),
         _ => SviAreaAt(address)
@@ -353,6 +373,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <inheritdoc/>
     public byte Read(ushort address) => Model switch
     {
+        MsxModel.Cx5m => Cx5mRead(address),
         MsxModel.Nms8250 => NmsRead(address),
         MsxModel.FsA1wx or MsxModel.FsA1st => WxRead(address),
         _ => SviRead(address)
@@ -371,8 +392,12 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The byte.</returns>
-    public byte Peek(ushort address) =>
-        AreaAt(address) == MsxMemoryArea.DiskInterface ? DiskInterface?.Peek(address) ?? OpenBus : Read(address);
+    public byte Peek(ushort address) => AreaAt(address) switch
+    {
+        MsxMemoryArea.DiskInterface => DiskInterface?.Peek(address) ?? OpenBus,
+        MsxMemoryArea.FmRegisters => FmUnit?.Peek(address) ?? OpenBus,
+        _ => Read(address)
+    };
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
@@ -380,6 +405,12 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (Model == MsxModel.Nms8250)
         {
             NmsWrite(address, value);
+            return;
+        }
+
+        if (Model == MsxModel.Cx5m)
+        {
+            Cx5mWrite(address, value);
             return;
         }
 
@@ -415,7 +446,8 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
                 return ReadPrinter();
             case 0x98 >> 3:
                 return ((low & 1) == 0 ? _tms9918?.ReadData() : _tms9918?.ReadStatus()) ?? OpenBus;
-            case 0xA0 >> 3 when (low & 2) != 0:
+            // Only the CX5M's board looks at A0 here.
+            case 0xA0 >> 3 when (low & 2) != 0 && (Model != MsxModel.Cx5m || (low & 1) == 0):
                 return ReadSound();
             case 0xA8 >> 3:
                 return ReadPpi(low);
@@ -503,6 +535,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         RunVideo();
         int portC = Ppi.PortC;
         Audio.Tick((portC & 0x80) != 0, Cartridge?.Scc, SecondCartridge?.Scc);
+        FmUnit?.Tick();
         PrinterPort.Advance(1);
         DiskInterface?.Tick();
         if (Typing.IsActive) { Typing.Tick(); }
@@ -538,6 +571,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Cartridge?.Reset();
         SecondCartridge?.Reset();
         DiskInterface?.Reset();
+        FmUnit?.Reset();
         if (IsPanasonic) { ResetWx(); }
         _cartridgeSlot.AcknowledgeReset();
         _secondCartridgeSlot?.AcknowledgeReset();

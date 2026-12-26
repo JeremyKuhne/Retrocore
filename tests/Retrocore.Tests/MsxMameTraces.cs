@@ -192,6 +192,34 @@ internal static class MsxMameTraces
     }
 
     /// <summary>
+    ///  Loads a CX5M's ROMs, or ends the test inconclusive without them.
+    /// </summary>
+    /// <param name="pal">Whether they are the PAL machine's, which are the YIS503F's, or the CX5MU's.</param>
+    /// <returns>The BIOS and BASIC, and the FM unit with its own.</returns>
+    public static (MsxRoms Roms, MsxFmUnit Unit) LoadCx5mOrSkip(bool pal = true)
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string file = pal ? Path.Join("yis503f", "yis503f.rom") : Path.Join("cx5mu", "ym2301-23907.tmm23256p-2011");
+        string? bios = directory is null ? null : Path.Join(directory, file);
+        string? unit = directory is null ? null : Path.Join(directory, "msx_cart_sfg05", "sfg05a.rom");
+        if (!File.Exists(bios) || !File.Exists(unit))
+        {
+            Assert.Inconclusive("Set RETROCORE_MSX_ROMS to a folder with MAME's yis503f, cx5mu and msx_cart_sfg05 sets unzipped.");
+        }
+
+        return (new(File.ReadAllBytes(bios)), new(File.ReadAllBytes(unit)));
+    }
+
+    /// <summary>
+    ///  Makes a CX5MU that starts as MAME's does.
+    /// </summary>
+    /// <param name="roms">The ROM.</param>
+    /// <param name="unit">The FM unit, or null for none.</param>
+    /// <returns>The machine.</returns>
+    public static MsxMachine MameStartCx5mu(MsxRoms roms, MsxFmUnit? unit) =>
+        PowerOn(MsxMachine.CreateCx5m(roms, unit, Tms9918Model.Tms9918A));
+
+    /// <summary>
     ///  Makes an NMS 8250 that starts as MAME's does.
     /// </summary>
     /// <remarks>
@@ -299,6 +327,7 @@ internal static class MsxMameTraces
     /// <param name="system">The machine.</param>
     /// <param name="second">The second cartridge's name, or null for none.</param>
     /// <param name="programs">Whether an FS-A1WX's program switch is on.</param>
+    /// <param name="typed">What is typed at the fifth second, or null for nothing.</param>
     /// <returns>The screen.</returns>
     public static PngImage Screen(
         double seconds,
@@ -306,7 +335,8 @@ internal static class MsxMameTraces
         byte[]? disk = null,
         string system = "svi728",
         string? second = null,
-        bool programs = false)
+        bool programs = false,
+        string? typed = null)
     {
         return Run(
             system,
@@ -316,7 +346,8 @@ internal static class MsxMameTraces
             disk,
             work => PngImage.Load(System.IO.Directory.GetFiles(work, "*.png", SearchOption.AllDirectories).Single()),
             second,
-            programs);
+            programs,
+            typed);
     }
 
     /// <summary>
@@ -455,7 +486,8 @@ internal static class MsxMameTraces
         byte[]? disk,
         Func<string, T> read,
         string? second = null,
-        bool programs = false)
+        bool programs = false,
+        string? typed = null)
     {
         string roms = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS")
             ?? throw new InvalidOperationException("RETROCORE_MSX_ROMS is not set.");
@@ -506,6 +538,14 @@ internal static class MsxMameTraces
                 start.ArgumentList.Add(second);
             }
 
+            // The FM unit, with the second of its programs in MAME, for the board with the YM2151. MAME's doesn't answer
+            // above $8000 as the schematic's does, so a trace of the BIOS's search for RAM is without it.
+            if (system == "cx5mu")
+            {
+                start.ArgumentList.Add("-module");
+                start.ArgumentList.Add(typed is null ? "" : "sfg05,bios=1");
+            }
+
             if (disk is not null)
             {
                 string image = Path.Join(work, "disk.dsk");
@@ -517,6 +557,7 @@ internal static class MsxMameTraces
             start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);
             start.Environment["RETRO_OUT"] = Path.Join(work, "trace.log");
             if (snapshot) { start.Environment["RETRO_SNAPSHOT"] = "1"; }
+            if (typed is not null) { start.Environment["RETRO_POST"] = typed; }
             using Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start.");
             process.StandardOutput.ReadToEnd();
             process.WaitForExit(300_000).Should().BeTrue("MAME finishes");

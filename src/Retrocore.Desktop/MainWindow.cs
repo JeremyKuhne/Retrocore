@@ -16,6 +16,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Devices;

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Hosting;
 using Retrocore.Machines.Msx;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Media;
@@ -10,7 +9,7 @@ using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Desktop;
+namespace Retrocore.Hosting.Catalog;
 
 /// <summary>
 ///  Chooses the machine a disk, tape, cartridge or program is for, for Open a Disk or Game: by its contents where they

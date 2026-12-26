@@ -4,6 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Devices;

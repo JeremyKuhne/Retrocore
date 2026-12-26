@@ -169,9 +169,11 @@ public class M68000ConformanceTests
         List<M68000SingleStepTest> tests = M68000SingleStepFile.Read(ExternalTestData.Read(Pin, $"v1/{file}.json.bin"));
         List<string> failures = [];
         List<string> plain = [];
+        M68000RecordingBus bus = new();
+        M68000Processor<M68000RecordingBus> processor = new(bus);
         foreach (M68000SingleStepTest test in tests)
         {
-            if (Run(test) is { } failure)
+            if (Run(test, processor) is { } failure)
             {
                 failures.Add($"{test.Name}: {failure}");
                 if (!test.Transactions.Any(IsAddressError))
@@ -189,30 +191,71 @@ public class M68000ConformanceTests
     private static bool IsAddressError(M68000Transaction transaction) =>
         transaction.Kind is M68000TransactionKind.ReadAddressError or M68000TransactionKind.WriteAddressError;
 
-    // Runs one test, returning what differs, or null.
-    private static string? Run(M68000SingleStepTest test)
+    /// <summary>
+    ///  Reusing an opcode's decode must give the same steps as its first decode, even when operands or flags change.
+    /// </summary>
+    [TestMethod]
+    public void ReusingDecodesKeepsEveryCycle()
     {
-        M68000RecordingBus bus = new();
+        M68000Processor<M68000RecordingBus> warm = new(new());
+        M68000Processor<M68000RecordingBus> cold = new(new());
+        M68000Registers first = new()
+        {
+            ProgramCounter = 0x1004,
+            SupervisorStackPointer = 0x2000,
+            UserStackPointer = 0x3000,
+            StatusRegister = 0x2000
+        };
+
+        M68000Registers changed = first;
+        changed.D0 = changed.D1 = changed.D2 = changed.D3 = changed.D4 = changed.D5 = changed.D6 = changed.D7 = 31;
+        List<M68000Transaction> warmCycles = [];
+        List<M68000Transaction> coldCycles = [];
+        for (int opcode = 0; opcode <= ushort.MaxValue; opcode++)
+        {
+            RunInstruction(warm, first, (ushort)opcode, 0, warmCycles);
+
+            // GE/LT need N and V to differ; the other conditions, including TRAPV, are covered with all four set.
+            changed.StatusRegister = (opcode & 0xFF00) is 0x5C00 or 0x5D00 ? (ushort)0x0D : (ushort)0x0F;
+            RunInstruction(warm, changed, (ushort)opcode, 0xFFFF, warmCycles);
+            RunInstruction(cold, changed, (ushort)opcode, 0xFFFF, coldCycles);
+
+            if (!warmCycles.SequenceEqual(coldCycles)
+                || warm.SaveState(out ushort warmIr, out ushort warmIrc) != cold.SaveState(out ushort coldIr, out ushort coldIrc)
+                || warmIr != coldIr
+                || warmIrc != coldIrc)
+            {
+                Assert.Fail($"Reusing the decode of ${opcode:X4} changed the instruction's execution.");
+            }
+        }
+    }
+
+    private static void RunInstruction(
+        M68000Processor<M68000RecordingBus> processor, M68000Registers registers, ushort ir, ushort irc,
+        List<M68000Transaction> actual)
+    {
+        processor.Bus.Memory.Clear();
+        processor.Bus.Cycles.Clear();
+        processor.LoadState(registers, ir, irc);
+        actual.Clear();
+        RecordCycles(processor, actual);
+    }
+
+    // Runs one test, returning what differs, or null.
+    private static string? Run(M68000SingleStepTest test, M68000Processor<M68000RecordingBus> processor)
+    {
+        M68000RecordingBus bus = processor.Bus;
+        bus.Memory.Clear();
+        bus.Cycles.Clear();
         foreach ((uint address, ushort value) in test.Initial.Memory)
         {
             bus.Memory[address] = (byte)(value >> 8);
             bus.Memory[address | 1] = (byte)value;
         }
 
-        M68000Processor<M68000RecordingBus> processor = new(bus);
         processor.LoadState(test.Initial.Registers, test.Initial.Ir, test.Initial.Irc);
         List<M68000Transaction> actual = [];
-        do
-        {
-            ulong before = processor.Clocks;
-            int cycles = bus.Cycles.Count;
-            processor.Step();
-            int clocks = (int)(processor.Clocks - before);
-            actual.Add(bus.Cycles.Count > cycles
-                ? bus.Cycles[^1] with { Clocks = clocks }
-                : new(M68000TransactionKind.Idle, clocks, 0, 0, 0, M68000DataStrobes.None));
-        }
-        while (!processor.IsInstructionBoundary && actual.Count < 200);
+        RecordCycles(processor, actual);
 
         List<M68000Transaction> expected = Merge(test.Transactions.Select(transaction =>
             transaction.Kind is M68000TransactionKind.ReadAddressError or M68000TransactionKind.WriteAddressError
@@ -252,6 +295,22 @@ public class M68000ConformanceTests
         }
 
         return null;
+    }
+
+    private static void RecordCycles(M68000Processor<M68000RecordingBus> processor, List<M68000Transaction> actual)
+    {
+        M68000RecordingBus bus = processor.Bus;
+        do
+        {
+            ulong before = processor.Clocks;
+            int cycles = bus.Cycles.Count;
+            processor.Step();
+            int clocks = (int)(processor.Clocks - before);
+            actual.Add(bus.Cycles.Count > cycles
+                ? bus.Cycles[^1] with { Clocks = clocks }
+                : new(M68000TransactionKind.Idle, clocks, 0, 0, 0, M68000DataStrobes.None));
+        }
+        while (!processor.IsInstructionBoundary && actual.Count < 200);
     }
 
     // Joins adjacent idle clocks, as the two sides split them differently.

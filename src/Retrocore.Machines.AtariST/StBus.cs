@@ -809,9 +809,23 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         LastOperation = BusOperation.Read;
+        address &= AddressMask;
+        if (address < MemoryController.DirectLimit
+            && address >= ResetVectors
+            && (address >= SystemMemory || access.IsSupervisor))
+        {
+            LastValue = value = MemoryController.ReadDirect(address);
+            return SlotResponse;
+        }
+
+        if (address >= _romStart && address < _romEnd && _rom.Length != StModel.BootRomSize)
+        {
+            LastValue = value = BinaryPrimitives.ReadUInt16BigEndian(_rom.AsSpan((int)(address & RomMask)));
+            return BusResponse.Acknowledged;
+        }
+
         LastValue = value = Undriven;
         StMemoryArea area = Area(address);
-        address &= AddressMask;
         if (IsForbidden(address, area, access) || IsPartOfWord(area, access)) { return BusResponse.BusError; }
         BusResponse response = SlotResponse;
         switch (area)
@@ -1200,7 +1214,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong CycleClock => Accelerator?.StartsHalfway == true ? _clock + 1 : _clock;
 
     // Waits for the 68000's next slot.
-    private BusResponse SlotResponse => BusResponse.AcknowledgedAfter((int)(NextSlot(CycleClock) - CycleClock));
+    private BusResponse SlotResponse => BusResponse.AcknowledgedAfter((int)((0UL - CycleClock) & (StGlue.SlotClocks - 1)));
 
     private static ulong NextSlot(ulong clock) => (clock + StGlue.SlotClocks - 1) & ~(StGlue.SlotClocks - 1UL);
 

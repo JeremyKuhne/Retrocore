@@ -217,6 +217,31 @@ public sealed class MacVideo : IVideoSource
     }
 
     /// <summary>
+    ///  Reads the vertical sync line and finds when the video next needs a step.
+    /// </summary>
+    /// <param name="next">Receives the clock of the next scan or sync edge, whichever comes first.</param>
+    /// <returns>Whether vertical sync is high.</returns>
+    internal bool VerticalSyncAndNextEvent(out ulong next)
+    {
+        ulong phase = _clock % ClocksPerFrame;
+        ulong edge = phase switch
+        {
+            < VerticalSyncStart => VerticalSyncStart,
+            < VerticalSyncEnd => VerticalSyncEnd,
+            _ => ClocksPerFrame + VerticalSyncStart
+        };
+
+        next = Math.Min(_nextEvent, _clock - phase + edge);
+        return phase is < VerticalSyncStart or >= VerticalSyncEnd;
+    }
+
+    /// <summary>
+    ///  Sets the video clock when no video event is due.
+    /// </summary>
+    /// <param name="clock">The 68000 clock.</param>
+    internal void AdvanceClock(ulong clock) => _clock = clock;
+
+    /// <summary>
     ///  Gets whether the beam is in horizontal blanking, the VIA's PB6 (vH4).
     /// </summary>
     public bool HorizontalBlank => (uint)(_clock % ClocksPerLine) is < FirstPixel or >= EndOfPixels;

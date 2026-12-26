@@ -176,6 +176,8 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly List<ScsiHardDiskSlot> _hardDisks = [];
     private readonly CycleClock _viaClock = new();
     private ulong _clock;
+    private ulong _nextOther;
+    private bool _verticalSync;
     private ulong _nextVia = ClocksPerViaCycle;
     private ulong _nextHalfSecond = MacintoshMachine.ClocksPerSecond / 2;
     private bool _secondEnds;
@@ -550,6 +552,31 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public void RunTo(ulong clock)
     {
         RunViaTo(clock);
+        // Keyboard and mouse input can arrive between steps, as can serial input, so check those live.
+        if (!_isSE
+            && clock < _nextOther
+            && clock >= _clock
+            && clock < Keyboard.NextEvent
+            && clock < Mouse.NextEvent
+            && Via.CA1 == _verticalSync
+            && LocalTalk is null
+            && Printer is null
+            && ModemPort.Sender.IsIdle
+            && PrinterPort.Sender.IsIdle
+            && Scc.TryAdvanceWithoutEvent(clock))
+        {
+            Video.AdvanceClock(clock);
+        }
+        else
+        {
+            RunOtherTo(clock);
+        }
+
+        _clock = clock;
+    }
+
+    private void RunOtherTo(ulong clock)
+    {
         if (clock >= Keyboard.NextEvent)
         {
             Keyboard.Advance(clock);
@@ -558,7 +585,8 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         Adb?.RunTo(clock);
         Video.RunTo(clock);
-        bool sync = Video.VerticalSync;
+        ulong nextVideo = 0;
+        bool sync = _isSE ? Video.VerticalSync : Video.VerticalSyncAndNextEvent(out nextVideo);
         if (sync != Via.CA1) { Via.CA1 = sync; }
 
         while (_nextHalfSecond <= clock)
@@ -582,7 +610,8 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             ModemInputsChanged();
         }
 
-        _clock = clock;
+        _verticalSync = sync;
+        _nextOther = Math.Min(nextVideo, _nextHalfSecond);
     }
 
     /// <inheritdoc/>

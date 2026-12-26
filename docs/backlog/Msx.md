@@ -25,6 +25,9 @@ of the memory, how the slots are wired, and extras. The MSX2 (1985), MSX2+ (1988
    disk interface in 3-3.
 6. **The Panasonic FS-A1WX is the first MSX2+** (1988), as the model `fsa1wx`. There is a schematic of the whole
    computer, dumps of its ROMs, and MAME runs it to compare with. It has MSX-MUSIC and a disk drive built in.
+7. **The Yamaha CX5M is the first of the other makers' models** (1984), as the model `cx5m`. It is the MSX that musicians
+   bought: an MSX1 with an FM synthesizer, a music keyboard and MIDI. Its service manual and the FM unit's circuit are at
+   hand, with the ROMs. It is a PAL machine; the North American CX5MU is NTSC.
 
 ## The hardware
 
@@ -94,7 +97,12 @@ by an instruction.
    3. VS Code, the Desktop and the guide. Done: `"model": "fsa1st"`, with BASIC's debugging, a debugger that follows
       whichever processor runs, the program switch, and the PAUSE key; `docs/Msx.md`.
    4. `MULUB` and `MULUW` in the assembler, the disassembler and projects. Done: `.cpu R800`; `docs/NativeAssembly.md`.
-10. **More models**: other makers' memory layouts.
+10. **More models**: other makers' memory layouts. Yamaha's CX5M:
+    1. The YM2151 (OPM) synthesizer chip. Done: `Ym2151`, from Yamaha's manual.
+    2. The machine. Done: `MsxMachine.CreateCx5m`, with the FM unit (`MsxFmUnit`), the YM2148 for its music keyboard and
+       MIDI, and `CALL MUSIC`'s screen as MAME draws it. The YM2164 of some units and the right channel's filter aren't
+       modeled.
+    3. VS Code, the Desktop and the guide.
 
 ## Documents
 
@@ -105,6 +113,7 @@ the machine follows.
 - *Philips NMS 8250 Service Manual* and Yamaha's *V9938 MSX-VIDEO Technical Data Book*, for the MSX2
 - Panasonic's FS-A1WX schematics, the *MSX turbo R Technical Handbook* (V9958 and Kanji BASIC) and Yamaha's YM2413
   application manual and catalogs, for the MSX2+
+- Yamaha's CX5M service manual, the FM units' circuit diagrams and the YM2151 application manual, for the CX5M
 - The *MSX Technical Data Book* and *MSX2 Technical Handbook*, for what every MSX has in common
 
 The ROM is in `RetroCore/assets/msx-roms`, and MAME's cartridges, cassettes and MSX-DOS disks in

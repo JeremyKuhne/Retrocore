@@ -15,6 +15,11 @@ public enum MsxModel
     Svi728,
 
     /// <summary>
+    ///  Yamaha's CX5M (1984), an MSX with 32K of RAM and an FM synthesizer, or its sibling without one, the YIS503F.
+    /// </summary>
+    Cx5m,
+
+    /// <summary>
     ///  Philips's NMS 8250 (1986), an MSX2 with 128K of RAM, 128K of video memory and a disk drive.
     /// </summary>
     Nms8250,

@@ -98,11 +98,6 @@ public sealed partial class Ym2413
     private const int PercussiveRelease = 7;
     private const int SlowRelease = 5;
 
-    // The attenuation of a quarter sine in 256ths of an octave of level (6 dB), and the level for the 256 parts of an
-    // octave.
-    private static readonly ushort[] s_sine = MakeSine();
-    private static readonly ushort[] s_levels = MakeLevels();
-
     private readonly byte[] _registers = new byte[0x40];
     private readonly Slot[] _slots = new Slot[2 * Channels];
     private int _address;
@@ -202,36 +197,12 @@ public sealed partial class Ym2413
         _sum = 0;
     }
 
-    private static ushort[] MakeSine()
-    {
-        ushort[] sine = new ushort[256];
-        for (int i = 0; i < sine.Length; i++)
-        {
-            sine[i] = (ushort)Math.Round(-256 * Math.Log2(Math.Sin((i + 0.5) * Math.PI / 512)));
-        }
-
-        return sine;
-    }
-
-    private static ushort[] MakeLevels()
-    {
-        ushort[] levels = new ushort[256];
-        for (int i = 0; i < levels.Length; i++)
-        {
-            levels[i] = (ushort)(4 * Math.Round(1024 * Math.Pow(2, (255 - i) / 256.0)));
-        }
-
-        return levels;
-    }
-
     // The slot's output, -8169 to 8168, for an angle of 1024ths of a circle and an attenuation in steps of 0.375 dB.
     private static int Wave(int angle, int attenuation, bool rectified)
     {
         bool negative = (angle & 0x200) != 0;
         if (negative && rectified) { return 0; }
-        int quarter = (angle & 0x100) != 0 ? ~angle & 0xFF : angle & 0xFF;
-        int total = s_sine[quarter] + (attenuation << 4);
-        int level = s_levels[total & 0xFF] >> (total >> 8);
+        int level = FmWave.Level(angle, attenuation << 4);
 
         // The wave's lower half is its upper half with every bit turned over, so its smallest level is -1.
         return negative ? ~level : level;

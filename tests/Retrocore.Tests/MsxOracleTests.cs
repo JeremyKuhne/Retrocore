@@ -103,6 +103,43 @@ public class MsxOracleTests
         Differences(machine.Bus.Video, expected).Should().Be(0);
     }
 
+    /// <summary>
+    ///  The CX5MU, an NTSC machine, runs as MAME runs it for its first 1.4 seconds, without its FM unit.
+    ///  Then the frames have drifted apart, as <see cref="BiosMatchesMame"/> says.
+    /// </summary>
+    [TestMethod]
+    public void Cx5muMatchesMame()
+    {
+        (MsxRoms roms, _) = MsxMameTraces.LoadCx5mOrSkip(pal: false);
+        ColecoMameTraces.SkipWithoutMame();
+        List<ColecoTraceRow> expected = MsxMameTraces.Trace(1.4, "cx5mu");
+        MsxMachine machine = MsxMameTraces.MameStartCx5mu(roms, unit: null);
+        ColecoMameTraces.ShouldMatch(expected, MsxMameTraces.Trace(machine, expected.Count));
+    }
+
+    /// <summary>
+    ///  <c>CALL MUSIC</c> shows the synthesizer's screen that MAME shows, whose arrow blinks.
+    /// </summary>
+    [TestMethod]
+    public void CallMusicMatchesMame()
+    {
+        (MsxRoms roms, MsxFmUnit unit) = MsxMameTraces.LoadCx5mOrSkip(pal: false);
+        ColecoMameTraces.SkipWithoutMame();
+        PngImage expected = MsxMameTraces.Screen(12, system: "cx5mu", typed: "call music\n");
+        MsxMachine machine = MsxMameTraces.MameStartCx5mu(roms, unit);
+        machine.Run(5UL * MsxTiming.ClockHertz);
+        foreach (char character in "call music\r") { machine.Bus.Typing.Type(character).Should().BeTrue(); }
+        machine.Run(6UL * MsxTiming.ClockHertz);
+        int differences = Differences(machine.Bus.Video, expected);
+        for (int frame = 0; frame < 60 && differences != 0; frame++)
+        {
+            machine.Run((ulong)machine.Bus.Video.CyclesPerFrame);
+            differences = Differences(machine.Bus.Video, expected);
+        }
+
+        differences.Should().Be(0);
+    }
+
     // The dots that differ from MAME's picture, which has the CAPS LOCK light beside the screen, on the left.
     private static int Differences(IVideoSource video, PngImage expected)
     {

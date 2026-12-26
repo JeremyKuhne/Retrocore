@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Buffers.Binary;
-
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
@@ -17,11 +15,8 @@ namespace Retrocore.Machines.Pc;
 ///   time, through a buffer. It runs on the 4.77 MHz clock of <see cref="PcTiming"/>.
 ///  </para>
 ///  <para>
-///   Every drive has the times that IBM gives for the 20 MB one in volume 1: 3,573 rpm, and seeks of 2 ms to the next
-///   cylinder, 40 ms on average, taken to be a third of the cylinders, and 85 ms for its 614. Settling is given as 12
-///   ms, more than the shortest seek, so it is taken to come on top. The times between those are on straight lines, the
-///   last of which goes on for drives with more cylinders. The disk's interleave is 3, a choice: the manual's example
-///   of a format table is of 2, and gives no other.
+///   Every drive has the times of <see cref="FixedDiskTiming"/>. The disk's interleave of 3 is a choice: the manual's
+///   example of a format table is of 2, and gives no other.
 ///  </para>
 ///  <para>
 ///   Known limits: an image holds the sectors' data alone. So no sector is bad, a format only clears a track, and a
@@ -48,23 +43,16 @@ public sealed class AtFixedDiskAdapter
 
     private const byte LongBit = 0x02;
     private const int SectorSize = 512;
-    private const int CodeSize = 4;
-    private const int Interleave = 3;
-
-    private const int TurnClocks = (int)(PcTiming.ClockHertz * 60L / 3573);
-    private const int SectorClocks = TurnClocks / AtFixedDisk.SectorsPerTrack;
-    private const int MillisecondClocks = PcTiming.ClockHertz / 1000;
-    private const int SettleClocks = MillisecondClocks * 12;
-    private const int AverageDistance = 205;
-    private const int LongestDistance = 614;
 
     // The controller's own work on a command that moves nothing, and its self-test.
     private const int CommandClocks = PcTiming.ClockHertz / 10_000;
     private const int DiagnoseClocks = PcTiming.ClockHertz / 1000 * 5;
 
+    private static readonly FixedDiskTiming s_timing = new(PcTiming.ClockHertz);
+
     private readonly AtFixedDisk[] _drives;
     private readonly Action _connected;
-    private readonly byte[] _buffer = new byte[SectorSize + CodeSize];
+    private readonly byte[] _buffer = new byte[SectorSize + FixedDiskCode.Size];
     private readonly (int Heads, int Sectors)[] _parameters = [(1, 17), (1, 17)];
     private ulong _time;
     private int _wait;
@@ -114,7 +102,7 @@ public sealed class AtFixedDiskAdapter
             int status = _failure;
             if (Drive.Type != 0) { status |= Ready | SeekComplete; }
             if (_length != 0) { status |= DataRequest; }
-            if (Drive.Type != 0 && _time % TurnClocks < SectorClocks / 10) { status |= Index; }
+            if (Drive.Type != 0 && _time % (uint)s_timing.Turn < (uint)s_timing.Sector / 10) { status |= Index; }
             return (byte)status;
         }
     }
@@ -372,7 +360,7 @@ public sealed class AtFixedDiskAdapter
     private void AskForData()
     {
         _place = 0;
-        _length = SectorSize + (_isLong ? CodeSize : 0);
+        _length = SectorSize + (_isLong ? FixedDiskCode.Size : 0);
     }
 
     // Moves the heads, and gives the time that takes. The drive has no cylinders past its last.
@@ -380,23 +368,7 @@ public sealed class AtFixedDiskAdapter
     {
         int distance = Math.Abs(cylinder - Drive.Cylinder);
         Drive.Cylinder = Math.Min(cylinder, Math.Max(Drive.Cylinders - 1, 0));
-        return distance switch
-        {
-            0 => CommandClocks,
-            <= AverageDistance => SettleClocks + Between(distance, (1, 2), (AverageDistance, 40)),
-            _ => SettleClocks + Between(distance, (AverageDistance, 40), (LongestDistance, 85))
-        };
-    }
-
-    // A time on the line through two others.
-    private static int Between(
-        int distance,
-        (int Distance, int Milliseconds) first,
-        (int Distance, int Milliseconds) second)
-    {
-        int length = (second.Milliseconds - first.Milliseconds) * MillisecondClocks;
-        return (first.Milliseconds * MillisecondClocks)
-            + (int)((long)length * (distance - first.Distance) / (second.Distance - first.Distance));
+        return distance == 0 ? CommandClocks : s_timing.Seek(distance);
     }
 
     // Waits until the sector has gone by under the heads, after a seek if it is on another cylinder. A format begins at
@@ -404,11 +376,9 @@ public sealed class AtFixedDiskAdapter
     private void StartSector(AtFixedDiskWork work)
     {
         int seek = Cylinder == Drive.Cylinder ? 0 : SeekTo(Cylinder);
-        int place = work == AtFixedDiskWork.Format ? 0 : (_sector + AtFixedDisk.SectorsPerTrack - 1) * Interleave;
-        int start = place % AtFixedDisk.SectorsPerTrack * SectorClocks;
-        int position = (int)((_time + (uint)seek) % TurnClocks);
-        int latency = (start - position + TurnClocks) % TurnClocks;
-        Start(work, seek + latency + (work == AtFixedDiskWork.Format ? TurnClocks : SectorClocks));
+        int sector = work == AtFixedDiskWork.Format ? 0 : _sector + AtFixedDisk.SectorsPerTrack - 1;
+        int latency = s_timing.Latency(_time + (uint)seek, sector);
+        Start(work, seek + latency + (work == AtFixedDiskWork.Format ? s_timing.Turn : s_timing.Sector));
     }
 
     private void Fail(byte error, byte status = 0)
@@ -454,7 +424,7 @@ public sealed class AtFixedDiskAdapter
         {
             case AtFixedDiskWork.Read:
                 Drive.Read(block, _buffer.AsSpan(0, SectorSize));
-                if (_isLong) { WriteCode(_buffer); }
+                if (_isLong) { FixedDiskCode.Write(_buffer); }
                 AskForData();
                 _interrupt = true;
                 break;
@@ -517,22 +487,5 @@ public sealed class AtFixedDiskAdapter
 
         _driveHead = (byte)((_driveHead & 0xF0) | head);
         return true;
-    }
-
-    // The error correction code over the data's address mark and the data: X32 + X28 + X26 + X19 + X17 + X10 + X6 + X2
-    // + 1, from all ones.
-    private static void WriteCode(byte[] sector)
-    {
-        uint code = AddCode(AddCode(uint.MaxValue, 0xA1), 0xF8);
-        for (int index = 0; index < SectorSize; index++) { code = AddCode(code, sector[index]); }
-        BinaryPrimitives.WriteUInt32BigEndian(sector.AsSpan(SectorSize), code);
-    }
-
-    private static uint AddCode(uint code, byte value)
-    {
-        const uint Polynomial = 0x140A_0445;
-        code ^= (uint)value << 24;
-        for (int bit = 0; bit < 8; bit++) { code = (code << 1) ^ ((code & 0x8000_0000) != 0 ? Polynomial : 0); }
-        return code;
     }
 }

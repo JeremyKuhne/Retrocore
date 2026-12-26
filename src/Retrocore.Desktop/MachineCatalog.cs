@@ -564,6 +564,12 @@ internal static class MachineCatalog
         new("One 5.25-inch", "360", "360K, as the 1000 shipped"),
     ], "auto");
 
+    private static readonly MachineChoice s_tandyHardDisk = new("hardDiskCard", "Hard disk card",
+    [
+        new("None", Value: false),
+        new("Western Digital WD1002S-WX2", Value: true, "Two hard disks of 20 to 42 MB, from the card's own BIOS"),
+    ], Default: false);
+
     private static readonly MachineChoice s_tandySound = new("sound", "Sound",
         [new("On", "speaker", "The sound chip's three tones and noise, and the timer's"), new("Off", "off")], "speaker");
 
@@ -1348,10 +1354,10 @@ internal static class MachineCatalog
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
-            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_pcSerialPort, s_tandySound]),
+            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_tandySound]),
         new("tandy1000sx", "Tandy 1000 SX",
             "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
-            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyDrives, .. s_printing, s_pcSerialPort, s_tandySound]),
+            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_tandySound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
@@ -1652,11 +1658,15 @@ internal static class MachineCatalog
             choices.Add(new(StartKind.Disk, "A disk image", detail, formats));
         }
 
-        // Their hard disk ports, and the PC AT's adapter (docs/Macintosh.md, docs/AtariST.md and docs/IbmPcAt.md). An
-        // .img is a floppy's more often, and goes in the hard disk's row.
-        if (kind is "macplus" or "macse" or "atarist" || machine.Id == "ibmpcat")
+        // Their hard disk ports, the PC AT's adapter and the Tandy 1000's card (docs/Macintosh.md, docs/AtariST.md,
+        // docs/IbmPcAt.md and docs/Tandy1000.md). An .img is a floppy's more often, and goes in the hard disk's row.
+        if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id == "ibmpcat")
         {
-            choices.Add(new(StartKind.HardDisk, "A hard disk image", machine.Id == "ibmpcat" ? "Boots it as fixed disk 0, drive C" : "Boots it from its hard disk port", s_hardDisks));
+            string from = machine.Id == "ibmpcat" || kind == "tandy1000"
+                ? "Boots it as fixed disk 0, drive C"
+                : "Boots it from its hard disk port";
+
+            choices.Add(new(StartKind.HardDisk, "A hard disk image", from, s_hardDisks));
         }
 
         if (media.Tapes.Count != 0)
@@ -1755,7 +1765,7 @@ internal static class MachineCatalog
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
     ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, a
     ///  Dragon with a cartridge in its one port takes no disk controller, a TI-99/4A with the P-Code card keeps its
-    ///  memory expansion, and a 128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that
+    ///  memory expansion, a first Tandy 1000 has no hard disk card with 128 KB, and a 128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that
     ///  reads it.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
@@ -1829,6 +1839,23 @@ internal static class MachineCatalog
         if (choice.Option == "memoryExpansion" && Equals(value, objB: false) && HasPcodeCard(configuration))
         {
             return $"{name} has the P-Code card, so it keeps its memory expansion.";
+        }
+
+        if (Text(configuration["machine"]) == "tandy1000" && Text(configuration["model"]) != "1000sx")
+        {
+            if (choice.Option == "ramKilobytes" && Equals(value, objB: 128) && HasTandyHardDiskCard(configuration))
+            {
+                return $"{name} has the hard disk card, which needs more than 128 KB.";
+            }
+
+            if (choice.Option == "hardDiskCard"
+                && Equals(value, objB: true)
+                && configuration["ramKilobytes"] is JsonValue memory
+                && memory.TryGetValue(out int kilobytes)
+                && kilobytes == 128)
+            {
+                return $"{name} has 128 KB, and the hard disk card needs more.";
+            }
         }
 
         if (choice.Option == "expansionInterface" && Equals(value, objB: false) && HasPrinter(configuration))
@@ -2070,6 +2097,9 @@ internal static class MachineCatalog
             if (given.Count == 0) { changed.Remove(images); }
         }
 
+        // A Tandy 1000's hard disk card takes its disks with it.
+        if (choice.Option == "hardDiskCard" && value is false) { changed.Remove("hardDisks"); }
+
         if (Equals(value, Implied(choice, changed)))
         {
             changed.Remove(choice.Option);
@@ -2126,11 +2156,11 @@ internal static class MachineCatalog
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which for an
     ///  Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card its memory
     ///  expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the upper
-    ///  one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs and an Apple IIc's or IIgs's
-    ///  <c>uniDiskImages</c> their drives, an Atari cartridge takes BASIC's place, an executable leaves an XL's or XE's
-    ///  built-in BASIC off, and an IMSAI's software turns caps lock on. A Macintosh's former <c>imageWriter</c> option is
-    ///  its printer. A TI-99/4A's program for TI Extended BASIC brings that cartridge too, but only the program's file
-    ///  says so, and it isn't read here.
+    ///  one, a TI-99/4A's hard disks Myarc's controller, a Tandy 1000's their card, an Alto's Trident packs and an Apple
+    ///  IIc's or IIgs's <c>uniDiskImages</c> their drives, an Atari cartridge takes BASIC's place, an executable leaves
+    ///  an XL's or XE's built-in BASIC off, and an IMSAI's software turns caps lock on. A Macintosh's former
+    ///  <c>imageWriter</c> option is its printer. A TI-99/4A's program for TI Extended BASIC brings that cartridge too,
+    ///  but only the program's file says so, and it isn't read here.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
@@ -2155,6 +2185,8 @@ internal static class MachineCatalog
         if (choice.Option == "upperCase" && Text(configuration["software"]) is not (null or "none")) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
         if (DisksOf(choice) is { } images && configuration[images] is JsonArray disks) { return disks.Count; }
+
+        if (choice.Option == "hardDiskCard" && configuration["hardDisks"] is JsonArray { Count: > 0 }) { return true; }
 
         bool basicOff = choice.Option == "basicCartridge"
             && (Text(configuration["cartridge"]) is not null
@@ -2195,6 +2227,13 @@ internal static class MachineCatalog
     // Whether a TI-99/4A has the P-Code card, which works only with the memory expansion and brings it.
     private static bool HasPcodeCard(JsonObject configuration) =>
         configuration["pcodeCard"] is JsonValue value && value.TryGetValue(out bool has) && has;
+
+    // Whether a Tandy 1000 has the hard disk card, which its hard disks bring.
+    private static bool HasTandyHardDiskCard(JsonObject configuration)
+    {
+        if (configuration["hardDisks"] is JsonArray { Count: > 0 }) { return true; }
+        return configuration["hardDiskCard"] is JsonValue value && value.TryGetValue(out bool has) && has;
+    }
 
     /// <summary>
     ///  Gets whether a launch configuration connects a printer, to the machine or to a Grappler+.

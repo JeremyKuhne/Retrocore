@@ -383,9 +383,26 @@ export function pcodeMemoryRefusal(
         : undefined;
 }
 
+/** Why a first Tandy 1000 can't have both the hard disk card and 128 KB, if a change would do that: the card needs DMA. */
+export function tandyCardRefusal(
+    name: string,
+    configuration: Record<string, unknown>,
+    option: string,
+    value: string | number | boolean
+): string | undefined {
+    if (configuration.machine !== "tandy1000" || configuration.model === "1000sx") return undefined;
+    const hasDisks = Array.isArray(configuration.hardDisks) && configuration.hardDisks.length !== 0;
+    if (option === "ramKilobytes" && value === 128 && (hasDisks || configuration.hardDiskCard === true)) {
+        return `${name} has the hard disk card, which needs more than 128 KB.`;
+    }
+    return option === "hardDiskCard" && value === true && configuration.ramKilobytes === 128
+        ? `${name} has 128 KB, and the hard disk card needs more.`
+        : undefined;
+}
+
 /**
  * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, a Dragon's keeps the
- * disk controller out of its port, an Altair's disk keeps the controller it is for, a TI-99/4A's P-Code card keeps its memory expansion, one that starts from a
+ * disk controller out of its port, an Altair's disk keeps the controller it is for, a TI-99/4A's P-Code card keeps its memory expansion, a first Tandy 1000 has no hard disk card with 128 KB, one that starts from a
  * disk keeps its drives, a 128 that starts from a .d71 or .g71 keeps the 1571 that reads it, Level I, which has no
  * disks, cannot run a disk, and a BASIC file that names its dialect keeps the ROM whose BASIC that is.
  */
@@ -396,7 +413,8 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
     const diskOut = dragonDiskRefusal(machine.label, setupConfiguration(setup), option, value)
         ?? altairDiskRefusal(machine.label, setupConfiguration(setup), option, value);
     if (diskOut !== undefined) return diskOut;
-    const memoryOut = pcodeMemoryRefusal(machine.label, setupConfiguration(setup), option, value);
+    const memoryOut = pcodeMemoryRefusal(machine.label, setupConfiguration(setup), option, value)
+        ?? tandyCardRefusal(machine.label, setupConfiguration(setup), option, value);
     if (memoryOut !== undefined) return memoryOut;
     if (removesDrives(setup, option, value)) return `${machine.label} starts from a disk, so it keeps its ${choice?.label.toLowerCase() ?? option}.`;
     if (dropsDoubleSidedDrive(setupConfiguration(setup), option, value)) return `${machine.label} starts with a double-sided disk, so it keeps its 1571.`;
@@ -536,6 +554,10 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         const choice = machine.choices.find(candidate => candidate.option === drives);
         if (choice !== undefined && settingValue(choice, configuration) !== choice.default) options[drives] = settingValue(choice, configuration);
     }
+
+    // So does a Tandy 1000's hard disk its card.
+    const card = machine.choices.find(candidate => candidate.option === "hardDiskCard");
+    if (card !== undefined && settingValue(card, configuration) === true) options.hardDiskCard = true;
 
     const source = text("source");
     if (source !== undefined) {

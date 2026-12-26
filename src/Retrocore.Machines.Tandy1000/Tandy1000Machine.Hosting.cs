@@ -31,11 +31,13 @@ public sealed partial class Tandy1000Machine
     public IReadOnlyList<FloppyDrive> Drives { get; }
 
     /// <summary>
-    ///  Gets the floppy drives, the printer, and the serial port unless a mouse has it.
+    ///  Gets the floppy drives, the fixed disk adapter's places for drives, the printer, and the serial port unless a
+    ///  mouse has it.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
         .. Drives,
+        .. Bus.FixedDisks?.Drives ?? [],
         Bus.PrinterPort.Device,
         .. Bus.Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : []
     ];
@@ -188,7 +190,7 @@ public sealed partial class Tandy1000Machine
 
     private static MemoryKind Kind(Tandy1000MemoryArea area) => area switch
     {
-        Tandy1000MemoryArea.Rom => MemoryKind.Rom,
+        Tandy1000MemoryArea.Rom or Tandy1000MemoryArea.AdapterRom => MemoryKind.Rom,
         Tandy1000MemoryArea.Empty => MemoryKind.None,
         _ => MemoryKind.Ram
     };

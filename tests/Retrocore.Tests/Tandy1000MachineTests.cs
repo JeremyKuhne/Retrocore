@@ -7,6 +7,7 @@ using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
@@ -582,6 +583,134 @@ public class Tandy1000MachineTests
 
         // Of every 72 clocks the refresh takes some 9 from it.
         instructions[1].Should().BeInRange(instructions[0] * 82 / 100, instructions[0] * 93 / 100);
+    }
+
+    // A machine with the hard disk card, and its drive 0's image.
+    private static Tandy1000Machine CreateWithCard(Tandy1000Model model, out MemoryBlockDevice disk)
+    {
+        Tandy1000Roms roms = Roms(0xEB, 0xFE);
+        Tandy1000Machine machine = new(new(roms.Bios.Span, roms.Characters.Span, XtFixedDiskTests.Rom()), model, Memory256K);
+        disk = new(new byte[615 * 4 * 17 * 512], isReadOnly: false);
+        Card(machine).Drives[0].Mount(disk, "disk.img", "img");
+        return machine;
+    }
+
+    private static XtFixedDiskAdapter Card(Tandy1000Machine machine) =>
+        machine.Bus.FixedDisks ?? throw new AssertFailedException("There is no card.");
+
+    /// <summary>
+    ///  The hard disk card's BIOS is at C8000h and its ports at 320h to 323h, and without the card nothing is there. A
+    ///  1000 with no DMA can't have it.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(Tandy1000Model.Tandy1000)]
+    [DataRow(Tandy1000Model.Tandy1000Sx)]
+    public void TheHardDiskCardIsInASlot(Tandy1000Model model)
+    {
+        Tandy1000Machine machine = CreateWithCard(model, out _);
+        Tandy1000Bus bus = machine.Bus;
+        byte[] rom = XtFixedDiskTests.Rom();
+        for (uint index = 0; index < rom.Length; index++) { bus.Peek(0xC8000 + index).Should().Be(rom[index]); }
+        bus.Peek(0xCA000).Should().Be(0xFF);
+        ((IMemoryInspection)machine).KindAt(0xC8000).Should().Be(MemoryKind.Rom);
+        ((IMemoryInspection)machine).KindAt(0xCA000).Should().Be(MemoryKind.None);
+        ((IMachine)machine).Devices.Select(device => device.Id).Should().Contain(["hd0", "hd1"]);
+
+        // The jumpers: drive 0's, no drive 1, and IRQ 2.
+        bus.In(0x322).Should().Be(0xBF);
+        bus.In(0x326).Should().Be(0xFF);
+        machine.Run(1_000_000);
+        bus.In(0x321).Should().Be(0, "the self-test is over");
+        bus.Out(0x322, 0);
+        bus.In(0x321).Should().Be(0x0D);
+        machine.Reset();
+        bus.In(0x321).Should().Be(0x08);
+
+        Tandy1000Bus without = Create(model, 0xEB, 0xFE).Bus;
+        without.FixedDisks.Should().BeNull();
+        without.Peek(0xC8000).Should().Be(0xFF);
+        without.In(0x321).Should().Be(0xFF);
+    }
+
+    /// <summary>
+    ///  The first 1000 with only the video's memory has no DMA for the card, and the SX does.
+    /// </summary>
+    [TestMethod]
+    public void TheHardDiskCardNeedsDma()
+    {
+        Tandy1000Roms roms = Roms(0xEB, 0xFE);
+        roms = new(roms.Bios.Span, roms.Characters.Span, XtFixedDiskTests.Rom());
+        Action small = () => _ = new Tandy1000Machine(roms, Tandy1000Model.Tandy1000, Tandy1000Bus.SharedSize);
+        small.Should().Throw<ArgumentException>();
+        Tandy1000Machine sx = new(roms, Tandy1000Model.Tandy1000Sx, Tandy1000Bus.SharedSize);
+        Card(sx).Drives.Should().HaveCount(2);
+    }
+
+    /// <summary>
+    ///  Sectors go between a hard disk and memory by DMA channel 3, whose page is port 82h, and the command's end is
+    ///  IRQ 2.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="address">Where they go, in the CPU's own memory or the video's.</param>
+    [TestMethod]
+    [DataRow(Tandy1000Model.Tandy1000, 0x1F080u)]
+    [DataRow(Tandy1000Model.Tandy1000, 0x20100u)]
+    [DataRow(Tandy1000Model.Tandy1000Sx, 0x1F080u)]
+    [DataRow(Tandy1000Model.Tandy1000Sx, 0x20100u)]
+    public void TheHardDiskCardUsesDma(Tandy1000Model model, uint address)
+    {
+        const byte ToMemory = 0x47;
+        const byte ToDisk = 0x4B;
+        const int Length = 1024;
+
+        Tandy1000Machine machine = CreateWithCard(model, out MemoryBlockDevice disk);
+        Tandy1000Bus bus = machine.Bus;
+        byte[] sectors = [.. Enumerable.Range(0, Length).Select(index => (byte)((index * 7) + (index >> 8)))];
+        disk.WriteBlock(3, sectors.AsSpan(0, 512));
+        disk.WriteBlock(4, sectors.AsSpan(512));
+        bus.Out(0xA0, 0x02);
+        machine.Run(1_000_000);
+
+        Move(ToMemory, 0x08);
+        Memory().Should().Equal(sectors);
+        bus.Peek(address + Length).Should().Be(0);
+
+        byte[] changed = [.. sectors.Select(value => (byte)(value ^ 0x5A))];
+        for (uint index = 0; index < Length; index++) { bus.Poke(address + index, changed[index]); }
+        Move(ToDisk, 0x0A);
+        byte[] written = new byte[Length];
+        disk.ReadBlock(3, written.AsSpan(0, 512));
+        disk.ReadBlock(4, written.AsSpan(512));
+        written.Should().Equal(changed);
+
+        byte[] Memory() => [.. Enumerable.Range(0, Length).Select(index => bus.Peek(address + (uint)index))];
+
+        void Move(byte mode, byte command)
+        {
+            bus.Out(0x0C, 0);
+            bus.Out(0x0B, mode);
+            bus.Out(0x06, (byte)address);
+            bus.Out(0x06, (byte)(address >> 8));
+            bus.Out(0x82, (byte)(address >> 16));
+            bus.Out(0x07, (Length - 1) & 0xFF);
+            bus.Out(0x07, (Length - 1) >> 8);
+            bus.Out(0x0A, 0x03);
+            bus.Out(0x322, 0);
+            bus.Out(0x323, 0x03);
+            foreach (byte value in (byte[])[command, 0, 3, 0, 2, 5]) { bus.Out(0x320, value); }
+
+            // 8259: OCW3, and then a read gives the requests.
+            bus.Out(0x20, 0x0A);
+            (bus.In(0x20) & 0x04).Should().Be(0);
+            machine.Run(2_000_000);
+            (bus.In(0x08) & 0x08).Should().Be(0x08, "the channel has counted all its bytes");
+            (bus.In(0x20) & 0x04).Should().Be(0x04);
+            bus.In(0x321).Should().Be(0x2F);
+            bus.In(0x320).Should().Be(0);
+            machine.Run(100);
+            (bus.In(0x20) & 0x04).Should().Be(0);
+        }
     }
 
     /// <summary>

@@ -68,6 +68,17 @@ test("an Apple IIgs's UniDisk images bring their drives, which take the disks wi
     assert.deepEqual(withSetting(two, drives, 0), { machine: "apple2gs" });
 });
 
+test("a Tandy 1000's hard disks bring their card, which takes them with it", () => {
+    const card = machineById("tandy1000sx")?.choices.find(choice => choice.option === "hardDiskCard");
+    assert.ok(card !== undefined);
+    const disk = { machine: "tandy1000", model: "1000sx", hardDisks: ["a.img"] };
+    const without = { machine: "tandy1000", model: "1000sx" };
+    assert.equal(settingValue(card, without), false);
+    assert.equal(settingValue(card, disk), true);
+    assert.deepEqual(withSetting(disk, card, false), without);
+    assert.deepEqual(withSetting(without, card, true), { ...without, hardDiskCard: true });
+});
+
 test("each choice sets a launch option to values it allows, and its default is one of them", () => {
     for (const machine of machines) {
         for (const choice of machine.choices) {
@@ -412,7 +423,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const [id, model] of [["tandy1000", undefined], ["tandy1000sx", "1000sx"]] as const) {
         const tandy = machineById(id);
         assert.deepEqual(tandy?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
-        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["sound", "speaker"]], "as the launch defaults them");
+        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["floppyDrives", "auto"], ["hardDiskCard", false], ...printing, ["serialPort", "file"], ["sound", "speaker"]], "as the launch defaults them");
         assert.equal(catalogMachine({ machine: "tandy1000", model })?.id, id);
     }
     assert.equal(catalogMachine({ machine: "tandy1000", model: "1000" })?.id, "tandy1000", "the 1000, named");

@@ -321,9 +321,12 @@ Flags = $0778 - $C0
 ;; Also: COL (IICREF84)
 LineColumn = $07F8 - $C0
 
+.if ROM_VERSION = $FF
+
 ;; The number typed in a command.
 ;; Also: NUMBER (IICREF84)
 CommandNumber = $047F
+.endif
 
 ;; Where the next character goes in <Buffer>. The keyboard's part of the buffer has its own, $80 bytes further
 ;; (<KeyWritePosition>).

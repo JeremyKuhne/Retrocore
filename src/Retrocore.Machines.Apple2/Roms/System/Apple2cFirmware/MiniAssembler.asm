@@ -235,7 +235,7 @@ ERROR_MARK = '^'
 ;; Shows a "^" where the line went wrong, at the position in <CommandPosition>, beeps, and goes on with the next line.
 ;; Entry:
 ;;   AtY = at column Y
-;; Also: MINIERR (UNKN)
+;; Also: MINIERR (IIETRM85)
 .proc Error
     ldy CommandPosition
 

@@ -9,9 +9,9 @@
 ;; - 4: the fourth, which corrects the third.
 ;; - 5: the IIc Plus's, of 1988, with its accelerator and its built-in 3.5-inch drive.
 ;;
-;; A 32K ROM has two banks. This is the first one's, the bank that is in after a reset. It is always there, as the IIc
-;; has no slots: each page serves as a port. It assembles byte-identically from these files, in address order. Those
-;; that all the ROMs have:
+;; A 32K ROM has two banks. This is the first one's, the bank that is in after a reset. The IIc has no slots, so no
+;; card's ROM takes its place: each page serves as a port. It assembles byte-identically from these files, in address
+;; order. Those that all the ROMs have:
 ;;
 ;; - Apple2cFirmware/SerialPages.asm, $C100-$C2FF: port 1, for a printer, and port 2, for a modem.
 ;; - Apple2cFirmware/VideoEntry.asm, $C300-$C3FF: port 3, the 40 and 80-column video firmware's entries, <Port3>, with
@@ -21,7 +21,7 @@
 ;;   scrolling and clearing, the cursor, the escape sequences and control characters, 40 and 80 columns, and Pascal's
 ;;   screen.
 ;;
-;; The first ROM's own:
+;; The first ROM's others:
 ;;
 ;; - Apple2cFirmware/MouseEntries.asm, MouseRoutines.asm and MouseInterrupts.asm, $C400-$C5FF: port 4, the mouse.
 ;; - Apple2cFirmware/SelfTestPage.asm, $C740-$C7FF: the memory exercise that a reset with both Apple keys held starts,

@@ -9,7 +9,8 @@
 ;;
 ;; Bit 7 is set for auxiliary page zero, 6 for page two under 80STORE, 5 for reading auxiliary memory, 4 for writing it,
 ;; and 3 for reading language card RAM, when bit 2 is set for its bank 1 or bit 1 for its bank 2. From the second ROM
-;; on, bit 0 is set for the second ROM bank.
+;; on, bit 0 is set for the second ROM bank, but only with bit 7: a BRK there with the main stack in runs again in the
+;; first bank, without it.
 ;; See: <Address5>
 SavedMachineState = Address5
 

@@ -4,7 +4,7 @@
 
 .include "../../DiskII/Switches.asm"
 
-;; Starting from a disk: the firmware of ports 6 and 7.
+;; Starting from a disk: the firmware of port 6, and in the first ROM port 7's for the external drive.
 .scope DiskBoot
 
 ;; What <DiskBoot::ReadSector> counts down from 0 (256) before it gives up: each 255 nibbles that pass, and each time it

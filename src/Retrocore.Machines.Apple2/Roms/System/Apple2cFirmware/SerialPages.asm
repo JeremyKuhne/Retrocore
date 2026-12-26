@@ -78,7 +78,7 @@ PascalTable:
 ;; commas and tabs work: near the line's end it is near the window's right edge, and otherwise 0; with the echo on it
 ;; leaves it alone. With <Serial::LineWidth> 0 it does none of this.
 ;; In: A = the port's <Serial::Flags>, X = the port, carry = set for input, and on the stack the character, Y and X
-;; Out: A, X, Y = as they were pushed
+;; Out: Y = as it was pushed, and A and X too, but for the later ROMs' input, which ends in `TypeNames`
 ;; Also: SERPORT (IICREF84)
 .proc PrintForBasic
     bcc Print
@@ -512,9 +512,9 @@ MemoryCardMessage:
 ;; `BASIC`'s input entry.
 ;;
 ;; At $C205.
+;; It keeps Y, and X too, but for the later ROMs' with a port that is not set for communications.
 ;; In: A = the character under the cursor
 ;; Out: A = the character read
-;; Keeps: X, Y
 ;; Also: SIN (IICREF84)
 .proc InputEntry
     .assert * = $C205, "Port2::InputEntry must stay at $C205."
@@ -741,8 +741,9 @@ PascalTable:
 ;; Reads a character for `BASIC` from the port, or from the keyboard when a key comes first. In terminal mode it stays
 ;; here: what comes from the port goes to the screen, and keys go to the port, until a command ends it.
 ;;
-;; Characters from the port get bit 7, and XONs, $FF and, by the first ROM, line feeds are left out. Control-R and
-;; Control-T from the port end and start terminal mode. With no <Serial::CommandCharacter> they all come as they are.
+;; Characters from the port get bit 7, and XONs, $FF and line feeds are left out. Control-R and Control-T from the port
+;; end and start terminal mode. With no <Serial::CommandCharacter> they all come as they are, but the later ROMs' second
+;; bank leaves out the line feeds first, unless a command turned that off.
 ;; In: X = the port, and on the stack Y and X
 ;; Out: A = the character or key, X, Y = as they were pushed
 ;; Entry:

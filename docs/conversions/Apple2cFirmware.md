@@ -20,8 +20,8 @@ is [`Monitor.asm`](Monitor.md) with `MONITOR` 3.
 - N4. The serial routines have the port in X as the high byte of its ROM page, `$C1` or `$C2`, so the equates of the
   screen holes are `$C0` lower than the holes. The chips' registers have Y, `$A0` or `$B0`, and are `$A0` lower.
 - N5. Two routines of the listing are named for what else they do: `Scroll::Overflow` is an `rts` whose opcode sets the
-  overflow flag for `bit`, and `Serial::ChipIndex` is two bytes of an instruction in `Serial::ServicePort`.
-
+  overflow flag for `bit`, and in the first ROM `Serial::ChipIndex` is two bytes of an instruction in
+  `Serial::ServicePort`.
 - N6. From ROM 0 on the ROM has two banks, which any access to `$C028` swaps. This source is the first bank's.
   `SecondBank.asm` has the addresses where its jumps arrive in the second.
 - N7. Routines that moved keep one source, included where each ROM has it: `NibbleTable.asm`, `MouseBasic.asm`,

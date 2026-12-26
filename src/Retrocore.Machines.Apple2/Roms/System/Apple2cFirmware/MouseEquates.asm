@@ -124,6 +124,7 @@ BUTTON_DOWN = %10000000
 
 ;; <Mouse::Mode>'s bit 7, which only a program sets, in the byte itself: the program keeps the position, and the button
 ;; in <Mouse::MouseStatus>, so the firmware does not count the mouse's movement or read its button for them.
+;; The second ROM's ($00) mouse for `BASIC` reads the button all the same.
 MODE_PROGRAM_HANDLES = %10000000
 .endif
 

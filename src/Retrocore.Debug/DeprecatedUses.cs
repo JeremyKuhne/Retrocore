@@ -35,9 +35,43 @@ internal static class DeprecatedUses
         Func<string, string[]> linesOf,
         AssemblySkippedLines? skipped,
         CpuAt cpuAt,
+        Func<string, bool> usesMacro10) => FindPrepared(Definitions(topics), files, linesOf, skipped, cpuAt, usesMacro10);
+
+    /// <summary>
+    ///  Collects just the deprecated topics and the names and reasons used in their diagnostics.
+    /// </summary>
+    /// <param name="topics">The topics to check.</param>
+    /// <returns>The deprecated definitions in topic order.</returns>
+    internal static IEnumerable<(DocumentationTopic Topic, string Name, string Reason)> Definitions(IEnumerable<DocumentationTopic> topics)
+    {
+        foreach (DocumentationTopic topic in topics)
+        {
+            if (topic.Section("Deprecated") is { } section)
+            {
+                yield return (topic, topic.Name[(topic.Name.LastIndexOf(':') + 1)..], section.Text);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Finds warnings for uses of previously collected deprecated definitions.
+    /// </summary>
+    /// <param name="definitions">The deprecated definitions, in diagnostic order.</param>
+    /// <param name="files">The files to look in, by full path.</param>
+    /// <param name="linesOf">Each file's lines.</param>
+    /// <param name="skipped">The lines conditional assembly left out, or null when not known.</param>
+    /// <param name="cpuAt">The CPU at a line, to tell a mnemonic or register from a name.</param>
+    /// <param name="usesMacro10">Whether a file is MACRO-10.</param>
+    /// <returns>The warnings before exclusions.</returns>
+    internal static IEnumerable<DocumentationDiagnostic> FindPrepared(
+        IEnumerable<(DocumentationTopic Topic, string Name, string Reason)> definitions,
+        IEnumerable<string> files,
+        Func<string, string[]> linesOf,
+        AssemblySkippedLines? skipped,
+        CpuAt cpuAt,
         Func<string, bool> usesMacro10)
     {
-        List<DocumentationTopic> deprecated = [.. topics.Where(topic => topic.Section("Deprecated") is not null)];
+        List<(DocumentationTopic Topic, string Name, string Reason)> deprecated = [.. definitions];
         if (deprecated.Count == 0) { yield break; }
         foreach (string member in files)
         {
@@ -48,13 +82,11 @@ internal static class DeprecatedUses
                 if (skipped?.IsAssembled(member, line) == false) { continue; }
                 int comment = SourceText.CommentStart(lines[line]);
                 string code = comment < 0 ? lines[line] : lines[line][..comment];
-                foreach (DocumentationTopic topic in deprecated)
+                foreach ((DocumentationTopic topic, string name, string reason) in deprecated)
                 {
-                    string name = topic.Name[(topic.Name.LastIndexOf(':') + 1)..];
                     bool definition = topic.Line == line && string.Equals(topic.Path, member, StringComparison.OrdinalIgnoreCase);
                     if (!definition && Mentions(cpuAt, macro10, member, lines, line, code, name))
                     {
-                        string reason = topic.Section("Deprecated")?.Text ?? "";
                         yield return new(
                             $"{name} is deprecated. {reason}".Trim(),
                             member,

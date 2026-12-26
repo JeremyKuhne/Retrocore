@@ -486,7 +486,7 @@ public class AppleFluxTests
             (StartFile.Best(path)?.Machine.Id).Should().Be(machine, $"{leftOut.Length} tracks are left out");
         }
 
-        string small = Path.Join(s_root, "starts.a2r");
+        string small = Path.Join(s_root, $"{kind}-starts.a2r");
         File.WriteAllBytes(small, A2r(Disk(Image(16))));
         (StartFile.Best(small)?.Machine.Id).Should().Be("apple2-iie-enhanced");
     }

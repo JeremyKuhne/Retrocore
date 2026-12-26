@@ -69,7 +69,8 @@ public partial class AnalysisLintBenchmarks
     }
 
     /// <summary>
-    ///  The edit path, as before this change and after it: the root assembled and its documentation linted.
+    ///  The root assembled and its documentation linted without the SDK.
+    ///  See <see cref="EditorPublishBenchmarks"/> for the full diagnostics path.
     /// </summary>
     /// <returns>The number of diagnostics.</returns>
     [Benchmark(Baseline = true)]

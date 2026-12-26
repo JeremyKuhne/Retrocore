@@ -36,6 +36,8 @@ internal sealed partial class SourceAnalysis
     // Full paths upper-cased for the keys of _usingOrder and the assembled lines, filled while the constructor runs.
     private readonly Dictionary<string, string> _upperPaths = [with(StringComparer.Ordinal)];
     private readonly Func<string, string?> _text;
+    private readonly string _module;
+    private readonly string? _model;
 
     // Filled lazily, and language requests run in parallel: a cache entry is computed whole and then published.
     private readonly ConcurrentDictionary<string, IReadOnlyList<IReadOnlyList<DocumentationScopes>>> _scopes = new(StringComparer.OrdinalIgnoreCase);
@@ -71,6 +73,8 @@ internal sealed partial class SourceAnalysis
         Func<string, string[]?> linesOf)
     {
         Root = root;
+        _module = ModuleOf(root);
+        _model = ModelOf(root);
         Result = result;
         InstructionSet? current = null;
         foreach (AssemblyStatement statement in project.Statements)
@@ -449,8 +453,8 @@ internal sealed partial class SourceAnalysis
             .OrderBy(path => string.Equals(path, Root, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .Select(path => DocumentationParser.Parse(SourceText.Rejoined(_lines[path]), path, AssembledUsing(path), style: true)),
         Symbols(),
-        ModuleOf(Root),
-        ModelOf(Root),
+        _module,
+        _model,
         Result.SourceMap,
 
         // Branches are chosen while sources expand, so even an assembly with errors says which it took where an error
@@ -1237,18 +1241,17 @@ internal sealed partial class SourceAnalysis
     /// </remarks>
     /// <param name="sdk">The SDK's modules.</param>
     /// <returns>The modules to resolve links against.</returns>
-    internal IEnumerable<SourceAnalysis> OtherModules(IEnumerable<SourceAnalysis> sdk)
-    {
-        string module = ModuleOf(Root);
-        string? model = ModelOf(Root);
-        return sdk.Where(other => !Replaces(other.Root));
+    internal IEnumerable<SourceAnalysis> OtherModules(IEnumerable<SourceAnalysis> sdk) => sdk.Where(other => !Replaces(other));
 
-        bool Replaces(string other)
-        {
-            if (string.Equals(other, Root, StringComparison.OrdinalIgnoreCase)) { return true; }
-            bool sameModule = string.Equals(ModuleOf(other), module, StringComparison.OrdinalIgnoreCase);
-            return sameModule && string.Equals(ModelOf(other), model, StringComparison.OrdinalIgnoreCase);
-        }
+    /// <summary>
+    ///  Gets whether this build stands in for an SDK analysis.
+    /// </summary>
+    /// <param name="other">The SDK analysis.</param>
+    /// <returns>Whether both analyses are of the same root or module and model.</returns>
+    internal bool Replaces(SourceAnalysis other)
+    {
+        bool sameModule = string.Equals(_module, other._module, StringComparison.OrdinalIgnoreCase);
+        return (sameModule && _model == other._model) || string.Equals(Root, other.Root, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

@@ -337,6 +337,30 @@ public sealed partial class LanguageAnalysisTests
         """;
 
     /// <summary>
+    ///  A source opened as an SDK module stands in for its copy, including for historical names.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task HistoricalNamesExcludeTheSdkCopyOfTheOpenedModule()
+    {
+        const string Text = ".cpu Mos6502\n.org $0300\n    lda #PLOTFNS\n";
+        LanguageWorkspace workspace = new(new RecordingLanguageClient());
+        await workspace.SdkIndexing;
+
+        Hints("Probe.asm").Select(diagnostic => diagnostic.Message).Should()
+            .Equal("PLOTFNS is a historical name of ReadLowResCoordinates.");
+
+        Hints("AppleSoft.asm").Should().BeEmpty();
+
+        IEnumerable<Diagnostic> Hints(string name)
+        {
+            string path = Path.GetFullPath(name);
+            SourceAnalysis analysis = SourceAnalysis.Assemble(path, file => file == path ? Text : null);
+            return workspace.Diagnostics(analysis)[path].Where(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName);
+        }
+    }
+
+    /// <summary>
     ///  A historical name that a <c>.using</c> makes mean another definition gets a <c>using-shadow</c> warning where
     ///  code uses it, with quick fixes that write either name; elsewhere it is an ordinary historical name, and a
     ///  qualified name is neither. A <c>.using</c> that brings the old name to its own definition is not reported.

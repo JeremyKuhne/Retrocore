@@ -137,19 +137,24 @@ internal sealed partial class LanguageWorkspace
     /// </remarks>
     /// <param name="analysis">The analysis.</param>
     /// <returns>The resolver.</returns>
-    internal DocumentationResolver ResolverFor(SourceAnalysis analysis) => new(
-        analysis.Documentation,
-        analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
-        isDirective: name => DirectiveDocs.Describe(name) is not null,
-        isInstruction: InstructionDocs.IsMnemonic,
-        readText: path => OpenText(path) ?? (File.Exists(path) ? File.ReadAllText(path) : null),
-        root: RepositoryRoot(analysis.Root))
+    internal DocumentationResolver ResolverFor(SourceAnalysis analysis)
     {
-        Bibliography = BibliographyFor(analysis),
-        IgnoreUnlinkedName = IgnoreUnlinkedName,
-        IsDirectiveAt = (path, name) => DirectiveDocs.DescribeWidthAssertion(name) is not null
-            && SourceText.SupportsWidthAssertions(path, analysis.LinesOf(path), analysis)
-    };
+        DocumentationNames? knownNames = _sdk.KnownNames;
+        return new(
+            analysis.Documentation,
+            analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
+            isDirective: name => DirectiveDocs.Describe(name) is not null,
+            isInstruction: InstructionDocs.IsMnemonic,
+            readText: path => OpenText(path) ?? (File.Exists(path) ? File.ReadAllText(path) : null),
+            root: RepositoryRoot(analysis.Root))
+        {
+            KnownNames = knownNames,
+            Bibliography = BibliographyFor(analysis),
+            IgnoreUnlinkedName = IgnoreUnlinkedName,
+            IsDirectiveAt = (path, name) => DirectiveDocs.DescribeWidthAssertion(name) is not null
+                && SourceText.SupportsWidthAssertions(path, analysis.LinesOf(path), analysis)
+        };
+    }
 
     /// <summary>
     ///  Finds the documentation of a definition.
@@ -233,12 +238,16 @@ internal sealed partial class LanguageWorkspace
             [.. Deprecated(analysis), .. HistoricalNames(analysis, replacements), .. AssemblyLint.Warnings(analysis.Result)];
 
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string[]> lines = [with(StringComparer.Ordinal)];
         foreach (DocumentationDiagnostic diagnostic in ResolverFor(analysis).Lint(own, DocumentationRules.NameRules))
         {
             string path = Path.GetFullPath(diagnostic.Path);
             if (!byFile.TryGetValue(path, out List<Diagnostic>? list)) { byFile[path] = list = []; }
+            if (!lines.TryGetValue(path, out string[]? text)) { lines[path] = text = LinesOf(path); }
+            int line = diagnostic.Line;
+            int length = line < text.Length ? text[line].Length : 0;
             (string Name, string? Alternative)? fix = replacements.TryGetValue(diagnostic, out var found) ? found : null;
-            list.Add(LintEditor.ToDiagnostic(diagnostic, LineRange(path, diagnostic.Line, 0), fix?.Name, fix?.Alternative));
+            list.Add(LintEditor.ToDiagnostic(diagnostic, new LspRange(line, 0, line, length), fix?.Name, fix?.Alternative));
         }
 
         return byFile;
@@ -304,8 +313,8 @@ internal sealed partial class LanguageWorkspace
     }
 
     // Code that uses a deprecated definition, here or in the SDK, gets a warning at each use.
-    private IEnumerable<DocumentationDiagnostic> Deprecated(SourceAnalysis analysis) => DeprecatedUses.Find(
-        SdkAnalyses().Append(analysis).SelectMany(source => source.Documentation.Topics),
+    private IEnumerable<DocumentationDiagnostic> Deprecated(SourceAnalysis analysis) => DeprecatedUses.FindPrepared(
+        _sdk.NameDiagnostics.Deprecated.Concat(DeprecatedUses.Definitions(analysis.Documentation.Topics)),
         analysis.Members,
         analysis.LinesOf,
         analysis.Result.SkippedLines,
@@ -323,53 +332,31 @@ internal sealed partial class LanguageWorkspace
         Dictionary<DocumentationDiagnostic, (string Name, string? Alternative)> replacements)
     {
         List<DocumentationDiagnostic> diagnostics = [];
-        Dictionary<string, string?> current = [with(StringComparer.Ordinal)];
-        HashSet<string> own = [with(StringComparer.Ordinal)];
+        Dictionary<string, (string? Replacement, bool Given)> current = [with(StringComparer.Ordinal)];
+        SdkNameDiagnostics sdk = _sdk.NameDiagnostics;
 
         // The old names a MACRO-10 source may use: those its build gives, or, while it has errors and the assembler
         // has no table of them, those its build's documentation gives.
         HashSet<string> macro10Names = [with(StringComparer.Ordinal)];
-        foreach (DocumentationSet set in analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation).Prepend(analysis.Documentation))
+        DocumentationSet set = analysis.Documentation;
+        foreach (string name in set.AlsoNames)
         {
-            bool thisBuild = ReferenceEquals(set, analysis.Documentation);
-            foreach (string name in set.AlsoNames)
-            {
-                // A name a root symbol has is never historical; one a scope defines is checked at each use, below.
-                if (analysis.Defines(name)) { continue; }
+            // A name a root symbol has is never historical; one a scope defines is checked at each use, below.
+            if (analysis.Defines(name)) { continue; }
+            IReadOnlyList<DocumentationTopic> topics = set.FindAlso(name, thisBuild: true);
+            IReadOnlyList<string> symbols = topics.Count == 1 ? set.SymbolsOf(topics[0], name, thisBuild: true) : [];
+            string? replacement = symbols.Count == 1 ? symbols[0] : null;
 
-                // The file's own build gives its old names first: an SDK module's Also: of the same spelling, which
-                // the build does not include, neither replaces nor cancels one the build gives.
-                if (!thisBuild && own.Contains(name)) { continue; }
+            // Only a name the assembler's own table gives takes precedence over the SDK's.
+            bool given = replacement is not null
+                && analysis.Result.Success
+                && analysis.Result.HistoricalNames.TryGetValue(name, out AssemblySymbol? target)
+                && target.Name == replacement;
 
-                IReadOnlyList<DocumentationTopic> topics = set.FindAlso(name, thisBuild);
-                IReadOnlyList<string> symbols = topics.Count == 1 ? set.SymbolsOf(topics[0], name, thisBuild) : [];
-                string? replacement = symbols.Count == 1 ? symbols[0] : null;
-                current[name] = current.TryGetValue(name, out string? earlier) && earlier != replacement ? null : replacement;
-
-                // Only a name the build gives takes precedence, and only for the definition it gives it to: the
-                // assembler's own table of historical names says so. Anything else stays as ambiguous with the SDK's
-                // as before. While the file has errors there is no such table, and the text alone cannot say what
-                // the assembler would make of conditions, repeats, macros and scoped includes, so the merge behaves
-                // as before then.
-                bool given = replacement is not null
-                    && topics.Count == 1
-                    && analysis.Result.Success
-                    && analysis.Result.HistoricalNames.TryGetValue(name, out AssemblySymbol? target)
-                    && target.Name == replacement;
-
-                if (thisBuild && given)
-                {
-                    own.Add(name);
-                }
-
-                if (thisBuild && (given || !analysis.Result.Success))
-                {
-                    macro10Names.Add(name);
-                }
-            }
+            current[name] = (replacement, given);
+            if (given || !analysis.Result.Success) { macro10Names.Add(name); }
         }
 
-        if (current.Count == 0) { return diagnostics; }
         foreach (string member in analysis.Members)
         {
             bool macro10 = analysis.UsesMacro10(member);
@@ -381,9 +368,8 @@ internal sealed partial class LanguageWorkspace
                 bool marked = word.Length > 1 && SourceText.IsAddressingMark(lines, line, at, member, analysis);
                 string name = marked ? word[1..] : word;
                 int start = marked ? at + 1 : at;
-                if (!current.TryGetValue(name, out string? replacement)
-                    || replacement is null
-                    || (macro10 && !macro10Names.Contains(name))
+                if ((macro10 && !macro10Names.Contains(name))
+                    || Replacement(name) is not { } replacement
                     || analysis.Result.SkippedLines?.IsAssembled(member, line) == false
                     || DeprecatedUses.IsNonSymbolSyntax(analysis.InstructionSetAt, macro10, member, lines, line, start, name.Length))
                 {
@@ -423,6 +409,22 @@ internal sealed partial class LanguageWorkspace
         }
 
         return diagnostics;
+
+        string? Replacement(string name)
+        {
+            if (current.TryGetValue(name, out var local) && (local.Given || local.Replacement is null))
+            {
+                return local.Replacement;
+            }
+
+            if (!sdk.TryHistoricalName(name, analysis, out string? inherited)) { return local.Replacement; }
+            if (inherited is null || (local.Replacement is not null && local.Replacement != inherited) || analysis.Defines(name))
+            {
+                return null;
+            }
+
+            return inherited;
+        }
     }
 
     // The warning for a historical name that a .using brings to another definition at a use, and that definition's

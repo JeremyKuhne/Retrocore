@@ -181,7 +181,7 @@ internal static class LibraryCommand
         }
 
         MediaLibrary added = LibraryFolders.Add(RetrocorePlaces.Current, root, archive: !options.ContainsKey("--shared"));
-        output.WriteLine($"{added.Name} is {(added.Archive ? "an archive" : "a shared library")} at {added.Root}.");
+        output.WriteLine($"{MediaCommand.Printable(added.Name)} is {(added.Archive ? "an archive" : "a shared library")} at {MediaCommand.Printable(added.Root)}.");
         return 0;
     }
 
@@ -565,7 +565,7 @@ internal static class LibraryCommand
 
     private static void Write(JsonObject title, TextWriter output, bool library)
     {
-        string?[] about = [Printable(title, "publisher"), title["year"]?.ToString(), Printable(title, "kind"), library ? Printable(title, "library") : null];
+        string?[] about = [Printable(title, "publisher"), title["year"] is { } year ? MediaCommand.Printable(year.ToString()) : null, Printable(title, "kind"), library ? Printable(title, "library") : null];
         string said = string.Join(", ", about.OfType<string>());
         output.WriteLine($"{Printable(title, "name")}{(said.Length == 0 ? "" : $" ({said})")}  {Short(title)}");
         foreach (JsonObject release in LibraryTitles.Releases(title))
@@ -606,6 +606,6 @@ internal static class LibraryCommand
 
     private static void Say(IEnumerable<string> problems, TextWriter error)
     {
-        foreach (string problem in problems) { error.WriteLine(problem); }
+        foreach (string problem in problems) { error.WriteLine(MediaCommand.Printable(problem)); }
     }
 }

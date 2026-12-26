@@ -328,12 +328,14 @@ internal sealed class LibraryEditor(MediaLibrary library)
 
             if (start is null)
             {
-                start = new JsonObject { ["id"] = LibraryTitles.NewId(), ["name"] = to.Name ?? "Start" };
+                start = new JsonObject { ["id"] = LibraryTitles.NewId(), ["name"] = "Start" };
                 ListIn(release, "starts").Add((JsonNode)start);
             }
-            else if (to.Name is not null)
+
+            // Naming a start to change it is not a new name for it.
+            if (to.Name is not null && LibraryTitles.Text(start, "name") != to.Name)
             {
-                start["name"] = to.Name;
+                Give(start, "name", to.Name, to.From);
             }
 
             if (to.Machine is not null) { Give(start, "machine", LibraryStart.MachineNamed(to.Machine).Id, to.From); }

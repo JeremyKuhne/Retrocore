@@ -130,7 +130,15 @@ internal sealed record LibraryStart(CatalogMachine Machine, JsonObject Configura
                 throw new ArgumentException($"{choice.Machine.Label} starts with only one image.");
             }
 
-            foreach (string file in files[1..]) { disks.Add((JsonNode)file); }
+            foreach (string file in files[1..])
+            {
+                if (!StartFile.Choices(file).Any(each => each.Machine.Id == choice.Machine.Id && each.Kind == StartKind.Disk))
+                {
+                    throw new ArgumentException($"{Path.GetFileName(file)} is not a disk for {choice.Machine.Label}.");
+                }
+
+                disks.Add((JsonNode)file);
+            }
         }
 
         (configuration, StartupScript? script) = Configure(choice.Machine, configuration, start);

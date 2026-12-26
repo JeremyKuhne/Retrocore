@@ -567,10 +567,12 @@ public sealed class LibraryTitlesTests
         At(start, "settings").ToJsonString().Should().Be("""{"speed":"max"}""");
         LibraryTitles.Texts(At(start, "startup", "type")).Should().Equal("RUN");
         ToReview().Should().Be(1);
+        Run("start", Library, "Hello", "--name", "Three", "--from", "the manual");
+        ToReview().Should().Be(2);
         Run("accept", Library);
         ToReview().Should().Be(0);
         Run("remove", Library, start.String("id") ?? "");
-        LibraryTitles.Starts(LibraryTitles.Releases(Load().Titles[0]).First()).Should().BeEmpty();
+        LibraryTitles.Starts(LibraryTitles.Releases(Load().Titles[0]).First()).Should().ContainSingle().Which.String("name").Should().Be("Three");
     }
 
     /// <summary>
@@ -613,6 +615,9 @@ public sealed class LibraryTitlesTests
         Disks("Hello").Should().Equal("hello.d64", "second.d64");
         Disks("Hello/hello.d64").Should().Equal("hello.d64", "second.d64");
         Disks("Hello/second.d64").Should().Equal("second.d64");
+        File.WriteAllBytes(Path.Join(_root, "tape.tap"), new byte[100]);
+        Run("add", Library, Path.Join(_root, "tape.tap"), "--title", "Hello");
+        Fail("start", Library, "Hello", "--image", "hello.d64", "--image", "tape.tap").Should().Contain("tape.tap is not a disk for");
         Fail("start", Library, "Hello/second.d64", "--type", "RUN").Should().Contain("Name its release");
 
         IEnumerable<string> Disks(string what) => LibraryTitles

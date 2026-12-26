@@ -605,7 +605,7 @@ Building phase 2 raised one question, and starting phase 3 four more, which the 
    `MachineRun` makes the runs as `startFlow.ts` does. The other choices were a JSON file of the catalog that the
    extension and the hosts both read, which would change the extension's build and packaging and still leave the
    runs written twice, and machine files that keep their launch options, which would tie the file's format to the
-   debug host's launch arguments and say one thing twice in it. Retrocore Desktop's own `MachineCatalog` stays until
+   debug host's launch arguments and say one thing twice in it. The `MachineCatalog` that Retrocore Desktop uses stays until
    [phase 6](#phases) moves it onto machine files.
 
 2. **Nothing is moved.** Retrocore has not been released, so the plan carries over no favorites, saved machines,

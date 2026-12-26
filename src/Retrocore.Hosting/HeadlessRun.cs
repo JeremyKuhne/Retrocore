@@ -40,7 +40,7 @@ internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Pictu
         IDebugTarget target = OffMachine.Build(configuration);
         using IDisposable? held = target as IDisposable;
         MediaSpeedPolicy media = new(target);
-        media.Set(tape: true, MediaSpeedPolicy.LaunchMode(configuration, tape: true) ?? MediaSpeed.Fast);
+        media.Apply(MediaSpeedPolicy.LaunchModes(configuration));
         List<string> typed = [];
         IDisplay display = target.StartDisplay;
         StartupRun? startup = script is null ? null : new(script);

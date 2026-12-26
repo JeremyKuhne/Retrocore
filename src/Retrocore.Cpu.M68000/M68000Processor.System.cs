@@ -87,6 +87,7 @@ public sealed partial class M68000Processor<TBus>
                 return true;
             case 0x4E76:
                 // TRAPV traps on V with no idle: supervisor mode, then the prefetch's second word, then the frame.
+                _cacheable = false;
                 if ((_status & Overflow) != 0)
                 {
                     Trap(TrapOnOverflowVector, prefetchFirst: true);
@@ -208,6 +209,7 @@ public sealed partial class M68000Processor<TBus>
     // A privileged instruction in user mode takes the privilege violation instead.
     private bool PrivilegeViolation()
     {
+        _cacheable = false;
         if ((_status & Supervisor) != 0)
         {
             return false;

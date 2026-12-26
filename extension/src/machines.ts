@@ -3001,7 +3001,7 @@ export const machines: readonly Machine[] = [
         label: "ZX Spectrum +3",
         detail: "The +2A with +3DOS and 3-inch disk drives",
         configuration: { machine: "spectrum", model: "plus3" },
-        diskFormats: ["ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
+        diskFormats: ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"],
         tapeFormats: ["tzx", "tap", "wav"],
         executableFormats: ["z80", "sna"],
         basicDialects: [],

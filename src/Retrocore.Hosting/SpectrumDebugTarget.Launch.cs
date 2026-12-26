@@ -95,7 +95,7 @@ internal sealed partial class SpectrumDebugTarget
             if (target._snapshot is null) { machine.Reset(); }
         }
 
-        target.InsertLaunchDisks(args.ImagePaths("disks", "disk.ipf"));
+        target.InsertLaunchDisks(args.ImagePaths("disks", "disk.dsk"));
         if (machine.Bus.PrinterPort is { } port)
         {
             LaunchPrinter.Connect(args, port);

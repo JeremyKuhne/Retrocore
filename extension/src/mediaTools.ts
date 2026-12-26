@@ -228,7 +228,7 @@ export function registerMediaTools(context: vscode.ExtensionContext, host: Media
                 filters: { [format.name]: [format.extension.replace(/^\./, "")] }
             }))?.fsPath;
             if (target === undefined) return;
-            choice = { format: format.extension, target };
+            choice = { format: format.name, target };
         }
         await request("retrocore/media/convert", { ...place, ...choice });
         await host.openImages([choice.target]);

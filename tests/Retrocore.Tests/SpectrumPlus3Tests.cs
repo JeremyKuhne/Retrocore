@@ -327,8 +327,13 @@ public class SpectrumPlus3Tests
     ///  The menu's Loader starts a game whose tracks are each one sector of 8K, longer than the track, as many
     ///  copy-protected disks have, and it goes by what follows the data.
     /// </summary>
+    /// <param name="asDsk">
+    ///  Whether the disk is written as a <c>.dsk</c> image first, which holds what the game checks too.
+    /// </param>
     [TestMethod]
-    public void ProtectedDiskStarts()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ProtectedDiskStarts(bool asDsk)
     {
         SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(SpectrumModel.Plus3);
         string? directory = Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_MEDIA");
@@ -343,7 +348,9 @@ public class SpectrumPlus3Tests
         using MemoryStream bytes = new();
         stream.CopyTo(bytes);
         SpectrumMachine machine = new(SpectrumModel.Plus3, roms);
-        machine.Bus.Drives[0].Insert(IpfFormat.Read(bytes.ToArray()), "a", "IPF");
+        FloppyDisk disk = IpfFormat.Read(bytes.ToArray());
+        if (asDsk) { disk = CpcDskFormat.Read(CpcDskFormat.Encode(disk).Bytes); }
+        machine.Bus.Drives[0].Insert(disk, "a", asDsk ? "EDSK" : "IPF");
         Frames(machine, 150);
         Type(machine, "\r");
         Frames(machine, 50 * 40);

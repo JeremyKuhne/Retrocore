@@ -73,8 +73,8 @@ The +3 has two drives of 3-inch disks, 40 tracks on a side: A, its own, and B, t
 them, and **Insert** and **Eject** change them while the machine runs. The Desktop opens a +3's disk by choosing the
 menu's Loader. A 3-inch disk turned over is another image.
 
-- `.ipf`, IMD, DMK and [HFE](DiskImages.md#hfe-images) images and [flux captures](DiskImages.md#flux-captures) go in. A
-  changed disk saves as IMD, DMK or HFE. `.dsk` images are not read yet.
+- [`.dsk`](DiskImages.md#cpc-and-spectrum-3-dsk-images), `.ipf`, IMD, DMK and [HFE](DiskImages.md#hfe-images) images and
+  [flux captures](DiskImages.md#flux-captures) go in. A changed disk saves as `.dsk`, IMD, DMK or HFE.
 - `FORMAT "a:"` in +3 BASIC formats a disk, `SAVE "name"` and `LOAD "name"` use it, and `CAT` lists it. Drive M is a RAM
   disk, which the +2A has too.
 - An `.ipf` image keeps a disk's copy protection. Of the 125 in MAME's `specpls3_flop` list, 122 start from the Loader.

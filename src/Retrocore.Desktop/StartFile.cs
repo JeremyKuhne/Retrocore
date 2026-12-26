@@ -242,6 +242,7 @@ internal static class StartFile
                 return "coco2";
             case "dgn" or "vdk":
                 return "dragon64";
+            case "dsk" when IsPlus3Disk(image):
             case "ipf" when IpfFormat.IsForSpectrum(image):
                 return "spectrumplus3";
             case "st" or "msa" or "stx" or "ipf" or "app" or "tos" or "ttp":
@@ -363,6 +364,21 @@ internal static class StartFile
             "FAT12" or "FAT16" => "atarist",
             _ => null
         };
+    }
+
+    // Whether a CPC emulator's .dsk is a Spectrum +3's disk: its first track has a sector 1, which the +3's Loader reads to
+    // start it. The sectors of a CPC's own formats have higher numbers, from $41 or $C1.
+    private static bool IsPlus3Disk(byte[] image)
+    {
+        if (!CpcDskFormat.IsImage(image)) { return false; }
+        try
+        {
+            return CpcDskFormat.Read(image).Track(0, 0).Any(sector => sector.Sector == 1);
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
     }
 
     // Whether a hard disk is a Macintosh's: block 0 begins with the driver descriptor's signature, ER (Inside Macintosh,

@@ -499,10 +499,11 @@ export function contextWords(device: Device, running: boolean): string[] {
     return words;
 }
 
-/** The format that holds all of a drive's disk, which a lossy save offers instead: WOZ, MOOF, DMK or 2MG, or STX for one read from an STX or IPF. */
+/** The format that holds all of a drive's disk, which a lossy save offers instead: WOZ, MOOF, DMK or 2MG, or for one read from an
+ *  STX, IPF or EDSK, the drive's own format for protected disks: STX, or .dsk on a Spectrum +3. */
 export function lossless(device: Device | undefined): string | undefined {
     const formats = device?.saveFormats ?? [];
-    const own = device?.media?.format === "STX" || device?.media?.format === "IPF" ? ["stx"] : [];
+    const own = ["STX", "IPF", "EDSK"].includes(device?.media?.format ?? "") ? ["stx", "dsk"] : [];
     return [...own, "woz", "moof", "dmk", "2mg"].find(format => formats.includes(format));
 }
 

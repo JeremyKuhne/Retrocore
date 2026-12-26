@@ -376,7 +376,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(catalogMachine({ machine: "spectrum", model: "plus2a" })?.id, "spectrumplus2a");
     const plus3 = catalogMachine({ machine: "spectrum", model: "plus3" });
     assert.equal(plus3?.id, "spectrumplus3");
-    assert.deepEqual(plus3?.diskFormats, ["ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"]);
+    assert.deepEqual(plus3?.diskFormats, ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"]);
     assert.equal(plus3?.cartridgeFormats, undefined, "the ZX Interface 2 doesn't work on it");
     assert.equal(machineById("spectrumplus2")?.choices[0].default, "sinclair", "its joystick ports are built in");
     const pc = machineById("ibmpc");

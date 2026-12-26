@@ -13,7 +13,7 @@ namespace Retrocore.Media.Volumes;
 internal static class FloppyChanges
 {
     /// <summary>
-    ///  Gets whether Retrocore changes images of a format. A Teledisk, flux, STX or IPF image is only read.
+    ///  Gets whether Retrocore changes images of a format. A Teledisk, flux, STX, IPF or EDSK image is only read.
     /// </summary>
     /// <param name="format">The format, as <see cref="MediaReading.Format"/> gives it.</param>
     /// <returns>Whether it does.</returns>

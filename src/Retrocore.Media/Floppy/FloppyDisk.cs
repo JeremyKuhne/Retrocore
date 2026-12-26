@@ -9,7 +9,7 @@ namespace Retrocore.Media.Floppy;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The JV1, JV3, JVC, VDK, DMK, IMD, HFE, Teledisk, A2R, SCP, KryoFlux, STX and IPF formats load into this model,
+///   The JV1, JV3, JVC, VDK, DMK, IMD, HFE, Teledisk, A2R, SCP, KryoFlux, STX, IPF and EDSK formats load into this model,
 ///   so a controller sees one representation. It is a medium: a controller changes it only through <see cref="Write"/> and
 ///   <see cref="Format"/>, which count the change, and its snapshot is a DMK image, which holds every ID, mark,
 ///   density, CRC error and order it has.
@@ -245,9 +245,9 @@ public sealed class FloppyDisk : IImageLock
     ///   The snapshot is a DMK image (<see cref="DmkFormat.SnapshotKind"/>), which holds all of the disk; read it with
     ///   <see cref="DmkFormat.ReadSnapshot"/>, which takes its size codes as they are. A disk with something only an
     ///   Atari ST's STX image holds has that as its snapshot (<see cref="StxFormat.SnapshotKind"/>), which has a track
-    ///   that a Mega STE formatted since in high density as one only if its sectors are in order, and has a data mark other
-    ///   than <c>$FB</c> as <c>$F8</c>. After it comes what no STX has: the sectors'
-    ///   <see cref="FloppySector.LongData"/>, and sectors of single density or more than 1024 bytes.
+    ///   that a Mega STE formatted since in high density as one only if its sectors are in order, and after
+    ///   which comes what no STX has: the sectors' <see cref="FloppySector.LongData"/>, and all the sectors of a track
+    ///   that has any that an STX can't hold whole, such as one of single density or of more than 1024 bytes.
     ///  </para>
     /// </remarks>
     public MediumSnapshot Snapshot() => StxFormat.IsNeeded(this)

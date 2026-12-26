@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Spectrum;
+using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -221,6 +222,14 @@ public sealed class SpectrumDebugTargetTests
                 drive.Media?.Format.Should().Be("IPF");
                 target.DeviceAction(drive, "writeProtect", new() { ["writeProtected"] = true });
                 (drive.Media?.WriteProtected).Should().BeTrue();
+
+                // A .dsk is saved as an extended CPC one, and goes in again.
+                string saved = Path.Join(folder, "saved.dsk");
+                MediaActions.Device(drive, "save", new() { ["path"] = saved, ["acceptLosses"] = true });
+                CpcDskFormat.IsImage(File.ReadAllBytes(saved)).Should().BeTrue();
+                target.DeviceAction(drive, "insert", new() { ["path"] = saved });
+                drive.Media?.Format.Should().Be("EDSK");
+                StartFile.Best(saved)?.Machine.Id.Should().Be("spectrumplus3");
                 target.DeviceAction(drive, "eject", []);
                 Hardware(target, "disks").Should().StartWith("A: empty");
             }

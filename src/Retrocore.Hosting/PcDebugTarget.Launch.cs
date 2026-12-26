@@ -43,9 +43,8 @@ internal sealed partial class PcDebugTarget
     ///   The ROMs are MAME's <c>ibm5150</c> set's BIOS and Cassette BASIC, which can be missing, and its <c>cga</c>
     ///   set's character generator, for an MDA too, or its <c>ega</c> set's BIOS, in <c>romDirectory</c>,
     ///   <c>RETROCORE_IBMPC_ROMS</c> or the cache's <c>ibmpc-roms/extract</c> folder, or in the sets' folders of it.
-    ///   Without them, or with <c>roms: sdk</c>, a machine with a CGA or an MDA runs the SDK's build of the same BIOS and
-    ///   characters, from <c>sdkRoms</c>, else beside the host, without Cassette BASIC. The SDK has no source for the
-    ///   <c>ega</c> set's BIOS.
+    ///   Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same ROMs, from <c>sdkRoms</c>,
+    ///   else beside the host, without Cassette BASIC.
     ///  </para>
     ///  <para>
     ///   The printer is on the monochrome adapter's port, or on a Printer Adapter in a machine with another display
@@ -171,12 +170,7 @@ internal sealed partial class PcDebugTarget
                     isEga ? [] : File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)),
                     isEga ? File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)) : []),
                 $"MAME's {BoardSet} and {cardSet} sets unzipped, each in its folder or both alone"),
-            () => isEga
-                ? throw new MissingRomsException(
-                    $"An IBM PC with an Enhanced Graphics Adapter needs its ROMs, MAME's {BoardSet} and {cardSet} sets, as "
-                        + $"the SDK has no build of the adapter's: set romDirectory or {PcLaunch.RomVariable} to a folder "
-                        + $"with {BiosName} and {cardName}, or with folders {BoardSet} and {cardSet} that have them.")
-                : PcSdkModules.Build(args.FullPath("sdkRoms")));
+            () => PcSdkModules.Build(args.FullPath("sdkRoms"), adapter));
 
         return roms;
 

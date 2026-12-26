@@ -7,7 +7,7 @@ from a diskette or from a fixed disk.
 
 ## The ROMs
 
-The SDK has no source for the AT's BIOS. The launch looks for its dumps where it looks for
+The SDK has no source for the AT's BIOS, though the debugger shows an EGA's. The launch looks for its dumps where it looks for
 [the PC's](IbmPc.md#the-roms), and for the same files for the display adapter. The BIOS is in two chips:
 
 | BIOS | Clock | MAME's set | Files |

@@ -54,6 +54,16 @@ public sealed class RomBuildLinkTests
     }
 
     /// <summary>
+    ///  The IIc firmware's links reach what the first ROM's build assembles.
+    /// </summary>
+    [TestMethod]
+    public void Apple2cFirmwareLinksOnlyWhatItsBuildAssembles()
+    {
+        AssemblyResult result = SdkModules.AssembleApple2cFirmware(SdkModules.Apple2cFirmwarePath(s_inputs), 0xFF);
+        BuildLinkTests.AssertLinksAssembled(result, "Apple2cFirmware", sdkBuild: true);
+    }
+
+    /// <summary>
     ///  The IIe firmware's links reach what the model's build assembles.
     /// </summary>
     /// <param name="model">The original or Enhanced IIe.</param>

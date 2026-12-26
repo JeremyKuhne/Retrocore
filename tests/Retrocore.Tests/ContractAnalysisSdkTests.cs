@@ -42,6 +42,7 @@ public class ContractAnalysisSdkTests
             ("Monitor", SdkModules.AssembleSystem(System("Monitor.asm"), SdkModules.MonitorOrigin, SdkModules.MonitorSize, Apple2Model.IIeEnhanced), "Enhanced", enhanced),
             ("Monitor (IIc)", SdkModules.AssembleApple2cMonitor(System("Monitor.asm"), 0xFF), "IIc", enhanced),
             ("Monitor (IIc Plus)", SdkModules.AssembleApple2cMonitor(System("Monitor.asm"), 0x05), "IIcPlus", enhanced),
+            ("Firmware (IIc)", SdkModules.AssembleApple2cFirmware(System("Apple2cFirmware.asm"), 0xFF), "", enhanced),
             ("Firmware (Enhanced)", SdkModules.AssembleSystem(System("Firmware.Enhanced.asm"), SdkModules.FirmwareOrigin, SdkModules.FirmwareSize, Apple2Model.IIeEnhanced), "Enhanced", enhancedFirmware),
             ("Firmware (Original)", SdkModules.AssembleSystem(System("Firmware.Original.asm"), SdkModules.FirmwareOrigin, SdkModules.FirmwareSize, Apple2Model.IIe), "Original", originalFirmware),
             ("AppleSoft", SdkModules.AssembleAppleSoft(SdkModules.AppleSoftPath(s_inputs), Apple2Model.IIeEnhanced), "Enhanced", enhanced),

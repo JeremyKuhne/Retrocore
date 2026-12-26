@@ -958,6 +958,8 @@ The SDK's native sources for the rest of the system ROM are in
   switched in, with their subject files in the `Firmware.Original` and
   `Firmware.Enhanced` folders. Their names say what each routine does
   (`Control::ScrollUp`, `AssembleLine`), and Apple's are historical names.
+- **`Apple2cFirmware.asm`** covers the first Apple IIc ROM's $C100-$CFFF, with its
+  subject files in the `Apple2cFirmware` folder.
 - **`IIeEquates.asm`** names the IIe's page zero, soft switches and keys, and
   **`MonitorEntries.asm`** the Monitor's entry points, for the other sources. The
   firmware, the Disk II boot ROM and DOS (`Roms/Dos`) include both, and the Monitor

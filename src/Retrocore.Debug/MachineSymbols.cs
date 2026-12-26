@@ -205,8 +205,9 @@ internal static partial class MachineSymbols
     internal static int Rank(string file) => file switch
     {
         "Monitor.asm" or "MonitorEntries.asm" => 0,
-        "IIeEquates.asm" or "FirmwareEquates.asm" => 1,
-        _ when file.StartsWith("Firmware", StringComparison.Ordinal) => 2,
+        "IIeEquates.asm" or "FirmwareEquates.asm" or "ControlCodes.asm" or "Apple2cMemory.asm" => 1,
+        _ when file.StartsWith("Firmware", StringComparison.Ordinal)
+            || file.StartsWith("Apple2cFirmware", StringComparison.Ordinal) => 2,
         "m6502.asm" or "applesoft.mac" or "AppleSoft.asm" => 3,
         _ when file.StartsWith("AppleSoft.", StringComparison.Ordinal)
             || file.StartsWith("MsBasic.", StringComparison.Ordinal) => 3,

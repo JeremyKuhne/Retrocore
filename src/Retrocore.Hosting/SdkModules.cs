@@ -953,6 +953,32 @@ internal static class SdkModules
     }
 
     /// <summary>
+    ///  Gets the root of the Apple IIc firmware's source.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2cFirmware.asm</c>.</returns>
+    internal static string Apple2cFirmwarePath(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2cFirmware.asm");
+
+    /// <summary>
+    ///  Assembles an Apple IIc's firmware, byte-identical to $C100-$CFFF of the ROM. Only the first ROM's is written.
+    /// </summary>
+    /// <param name="path">The <c>Apple2cFirmware.asm</c> source.</param>
+    /// <param name="romVersion">
+    ///  The ROM's version byte, as <see cref="Apple2Roms.Version"/> gives it, given to the source as <c>ROM_VERSION</c>.
+    /// </param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or no such ROM's firmware is written.</exception>
+    internal static AssemblyResult AssembleApple2cFirmware(string path, byte romVersion) =>
+        AssembleRomText(
+            Path.GetFullPath(path),
+            FirmwareOrigin,
+            FirmwareSize,
+            new FileAssemblySourceResolver(),
+            new Dictionary<string, long> { ["ROM_VERSION"] = romVersion },
+            launchAssembly: null);
+
+    /// <summary>
     ///  Gets the root of the Apple IIgs Monitor's source.
     /// </summary>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>

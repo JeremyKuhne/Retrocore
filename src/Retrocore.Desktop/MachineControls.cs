@@ -147,9 +147,9 @@ internal sealed class MachineControls : StackPanel
         MachineHost host = _session.Host;
         _power.Show(host.Running, host.Paused);
 
-        // Built again for another machine, or when what this one offers changes, as adding a
-        // Mockingboard does, or as the machine's first frame shows whether a beam draws its picture.
-        string builtFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}|{_window.Screen.HasBeam}";
+        // Built again for another machine, or when what this one offers changes, as adding a Mockingboard or a disk
+        // drive does, or as the machine's first frame shows whether a beam draws its picture.
+        string builtFor = Offers(host, _window.Screen.HasBeam);
         if (_builtFor != builtFor)
         {
             _builtFor = builtFor;
@@ -161,6 +161,16 @@ internal sealed class MachineControls : StackPanel
         _speedText.Text = SpeedName(host.Speed);
         ShowSound();
     }
+
+    /// <summary>
+    ///  Gets what the panels are built from, which has to change whenever a row would.
+    /// </summary>
+    /// <param name="host">The machine.</param>
+    /// <param name="hasBeam">Whether a beam draws its picture.</param>
+    /// <returns>The machine and what it offers.</returns>
+    internal static string Offers(MachineHost host, bool hasBeam) =>
+        $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}|{hasBeam}"
+            + $"|{host.HasMedia(tape: true)}|{host.HasMedia(tape: false)}|{host.HasPrintOrSerial}";
 
     /// <summary>
     ///  Mutes the machine, or lets it be heard as it was.

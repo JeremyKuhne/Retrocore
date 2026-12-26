@@ -216,10 +216,13 @@ internal sealed partial class SpectrumDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has no source for the Spectrum's ROM.
+    ///   The SDK has the 16K and 48K machines' ROM alone.
     ///  </para>
     /// </remarks>
-    public override void AddSdkModules(DebugInfo debug, string? directory) { }
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        if (!_machine.Bus.Is128) { SpectrumSdkModules.Add(debug, directory, _machine.Bus.Rom); }
+    }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

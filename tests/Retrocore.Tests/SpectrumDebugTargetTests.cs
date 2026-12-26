@@ -460,7 +460,7 @@ public sealed class SpectrumDebugTargetTests
     [DataRow(SpectrumModel.Plus3, "spectrumplus3", "Drive not ready, 10:1")]
     public void TheDesktopTypesATapesCommand(SpectrumModel model, string? machine, string end)
     {
-        SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(model);
+        SpectrumRoms roms = SpectrumMameTraces.LoadRoms(model);
         string tape = Path.Join(Path.GetTempPath(), $"{Path.GetRandomFileName()}.tap");
         File.WriteAllBytes(tape, BasicTape());
         try

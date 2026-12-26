@@ -332,7 +332,7 @@ public class SpectrumMachineTests
     [TestMethod]
     public void RomRunsBasic()
     {
-        SpectrumMachine machine = new(SpectrumModel.Spectrum48K, SpectrumMameTraces.LoadRomsOrSkip());
+        SpectrumMachine machine = new(SpectrumModel.Spectrum48K, SpectrumMameTraces.LoadRoms());
         machine.Run((ulong)machine.Bus.Ula.CyclesPerFrame * 120);
         foreach (char character in "p6*7\r") { machine.Bus.Typing.Type(character).Should().BeTrue(); }
         while (machine.Bus.Typing.IsActive) { machine.StepCycle(); }

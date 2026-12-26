@@ -80,6 +80,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | IMSAI's Self-Contained System, SCS-1 (`src/Retrocore.Machines.Imsai/Roms/Scs1*.asm`) | Written in the style | [Scs1.md](Scs1.md) |
 | IMSAI's 4K BASIC, and its 8K BASIC with the switch for 9K (`src/Retrocore.Machines.Imsai/Roms/Basic4K*.asm`, `Basic8K*.asm`) | Written in the style | [ImsaiBasic.md](ImsaiBasic.md) |
 | BOOT and the BIOS of IMSAI's CP/M 1.31 (`src/Retrocore.Machines.Imsai/Roms/Cpm*.asm`) | Written in the style | [ImsaiCpm.md](ImsaiCpm.md) |
+| The ZX Spectrum 16K's and 48K's ROM (`src/Retrocore.Machines.Spectrum/Roms/`) | Written in the style | [Spectrum.md](Spectrum.md) |
 | The MSX's ROM, the BIOS and MSX BASIC 1.0 of the Spectravideo SVI-728 (`src/Retrocore.Machines.Msx/Roms/`) | Written in the style | [Msx.md](Msx.md) |
 | The Altair 8800's boot PROMs (`src/Retrocore.Machines.Altair/Roms/Dbl.asm`, `Mdbl.asm`, `Dbl33.asm`, `Mbl.asm`, `Hdbl.asm`) | Converted | [AltairProms.md](AltairProms.md) |
 | The Sol-20's SOLOS 1.3 ROM (`src/Retrocore.Machines.Sol/Roms/Solos.asm`) | Written in the style | [Solos.md](Solos.md) |

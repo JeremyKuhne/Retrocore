@@ -164,8 +164,8 @@ With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive bu
 takes the same options; `programSwitch` `true` starts its own programs in place of BASIC. With `fsa1st` it is the Panasonic
 FS-A1ST, an MSX turbo R, with an R800 beside its Z80, which needs MAME's `fsa1st` set and takes the FS-A1WX's options but for
 `cassette`.
-The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, needs MAME's `spectrum`, `spec128`, `specpls2`, `specpl2a` or `specpls3` set, from `romDirectory`,
-`RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
+The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, takes MAME's `spectrum`, `spec128`, `specpls2`, `specpl2a` or `specpls3` set, from `romDirectory`,
+`RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. Without it the 48K and 16K run the SDK's build. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
 or `.sna` snapshot as its `executable`, a `cartridge` on any but the +2A and +3, up to two `disks` on the +3, a `printer` on the +2A and +3, game controllers as the joysticks of its `joystickInterface`, and a
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
@@ -252,7 +252,7 @@ and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
 and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the IBM PC and PC AT, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-CX5M, the NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums, the IBM PC and PC AT and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
+CX5M, the NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums from the 128 on, the IBM PC and PC AT and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:

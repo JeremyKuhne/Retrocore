@@ -283,7 +283,7 @@ public class SpectrumTapeTests
     [DataRow(data: true)]
     public void RomSavesAndLoads(bool sound)
     {
-        SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip();
+        SpectrumRoms roms = SpectrumMameTraces.LoadRoms();
         SpectrumMachine machine = Started(roms);
         SpectrumTape tape = new();
         machine.Bus.CassetteDrive.Record(tape, "new.tzx");
@@ -313,7 +313,7 @@ public class SpectrumTapeTests
     [TestMethod]
     public void PublishedTapeLoads()
     {
-        SpectrumMachine machine = Started(SpectrumMameTraces.LoadRomsOrSkip());
+        SpectrumMachine machine = Started(SpectrumMameTraces.LoadRoms());
         machine.Bus.CassetteDrive.Play(MediaOrSkip("brainst"), "brainst.tzx");
         Type(machine, "j\"\"\r");
         machine.Run(50UL * 3_500_000);

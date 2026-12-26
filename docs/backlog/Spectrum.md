@@ -127,7 +127,9 @@ changing picture, but for three more things in which this machine follows the do
 4. **The 128 and +2**: RAM and ROM banks at port `$7FFD`, the AY-3-8912, and their timing. Done.
 5. **The +2A and +3**: port `$1FFD`, the four ROMs, the printer port, and the +3's disk drives with the uPD765 (`Upd765`) and
    `.dsk` images (`CpcDskFormat`). Done.
-6. **The ROM as source**, and Spectrum BASIC's language and debugging.
+6. **The ROM as source.** The 16K's and 48K's is done: see [its log](../conversions/Spectrum.md). The other models' ROMs
+   have none.
+7. **Spectrum BASIC**: its language and debugging.
 
 The Interface 1 and its Microdrives are not planned: Amstrad's permission for the ROMs doesn't cover its ROM.
 

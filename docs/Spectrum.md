@@ -19,8 +19,17 @@ has the hardware, how it was measured, and what comes next.
 
 ## The ROMs
 
-A machine needs its ROMs' dumps, as the SDK has no source for them. They are in `romDirectory`, else
-`RETROCORE_SPECTRUM_ROMS`, else the cache's `spectrum-roms/extract`, there or in the folder of MAME's set.
+The 48K's and 16K's ROM has the operating system and Sinclair BASIC. The SDK has its source,
+[`Spectrum.asm`](../src/Retrocore.Machines.Spectrum/Roms/Spectrum.asm) and what it includes, which assembles to the same
+bytes and is what these two run without a dump. The debugger shows it when the machine runs this ROM, so you can step into
+a ROM call or break in a BASIC statement's routine; [its log](conversions/Spectrum.md) says where the names come from.
+
+The other models need their ROMs' dumps, as the SDK has no source for them. Dumps are in `romDirectory`, else
+`RETROCORE_SPECTRUM_ROMS`, else the cache's `spectrum-roms/extract`, there or in the folder of MAME's set. `"roms": "sdk"`
+takes the SDK's build in any case, and `"roms": "dumps"` never.
+
+Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that
+copyright.
 
 | Model | MAME's set | Files |
 | --- | --- | --- |

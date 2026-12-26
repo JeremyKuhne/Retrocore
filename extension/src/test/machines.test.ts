@@ -163,7 +163,7 @@ test("the ROM descriptions list the Lisa and Coleco SDK builds", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
     assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST, the MSX \(but the CX5M, the NMS 8250, the FS-A1WX and the FS-A1ST, which have no SDK build\) and the TRS-80/);
+    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST, the MSX \(but the CX5M, the NMS 8250, the FS-A1WX and the FS-A1ST, which have no SDK build\), the ZX Spectrum 48K and 16K and the TRS-80/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 

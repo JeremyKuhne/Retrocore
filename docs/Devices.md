@@ -629,6 +629,14 @@ names machines must name it), from every library or one (`library`), with each i
 library: each with its `library`, `path`, `file`, `title` (its file's name without its extension when nothing gives
 one), the metadata's keys, `sha256` once read, and `inCloud`.
 
+#### Titles
+
+`titles` say what a library's images are ([LibraryTitles.cs](../src/Retrocore.Hosting/LibraryTitles.cs)): each title a
+work, its releases each an edition for one platform, and each release's images in order, all with an `id` of their own.
+They make the file format 2; one without them stays format 1. A title goes over what its images say of themselves, and
+an image's item over that. An image is found by its path, or by its hash once it has moved, and a shared library's image
+keeps its new hash there when a machine saves it. [Libraries](Libraries.md) shows the file and the commands that write it.
+
 #### Archives
 
 A library is **shared** or an **archive**. A machine writes a shared library's disk in place, so every machine that uses

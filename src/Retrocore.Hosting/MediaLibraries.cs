@@ -197,8 +197,8 @@ internal static class MediaLibraries
         Of(path)?.LoadLocked == true || ArchiveOf(path)?.LoadLocked == true;
 
     /// <summary>
-    ///  Keeps a saved image's hash in its library's <c>library.retrocore</c>, when the library has an item for it, so
-    ///  the item still follows the image by its hash: the item at the image's path, or else the one with the hash the
+    ///  Keeps a saved image's hash in its library's <c>library.retrocore</c>, when the library has an item or a title for
+    ///  it, so that still follows the image by its hash: the one at the image's path, or else the one with the hash the
     ///  image had, as browsing matches an item to an image moved within the library. A save follows an image's own link,
     ///  so when the path is one, the file it leads to keeps its hash in its library too.
     /// </summary>
@@ -240,15 +240,13 @@ internal static class MediaLibraries
         {
             // Under its lock in local data, as another host may be keeping another image's hash in it.
             using FileStream _ = ImageWriter.Lock(RealPath(file) ?? file);
-            if (LibraryFile.Load(file) is not { } read || ItemFor(library, read, inside, was) is not { } item)
-            {
-                return null;
-            }
+            if (LibraryFile.Load(file) is not { } read) { return null; }
+            List<JsonObject> items = [.. ItemsFor(library, read, inside, was)
+                .Where(item => !string.Equals(HashOf(item), sha256, StringComparison.OrdinalIgnoreCase))];
 
-            if (string.Equals(HashOf(item), sha256, StringComparison.OrdinalIgnoreCase)) { return null; }
-
+            if (items.Count == 0) { return null; }
             if (read.IsNewer) { return $"{file} is of a newer format, so its item for {inside} keeps its older hash."; }
-            item["sha256"] = sha256;
+            foreach (JsonObject item in items) { item["sha256"] = sha256; }
             read.Save(file);
             return null;
         }
@@ -362,6 +360,23 @@ internal static class MediaLibraries
                 && (string.Equals(id, machine, StringComparison.OrdinalIgnoreCase)
                     || (string.Equals(id, "apple3", StringComparison.OrdinalIgnoreCase)
                         && string.Equals(machine, "apple3-plus", StringComparison.OrdinalIgnoreCase))));
+
+    // What the library says of an image: its item and its titles' images.
+    private static IEnumerable<JsonObject> ItemsFor(MediaLibrary library, LibraryFile read, string inside, string? was)
+    {
+        if (ItemFor(library, read, inside, was) is { } item) { yield return item; }
+        List<JsonObject> images = [.. LibraryTitles.All(read.Titles).Select(each => each.Image)];
+        List<JsonObject> named = [.. images.Where(image => LibraryFile.PathComparer.Equals(LibraryTitles.Text(image, "path"), inside))];
+        if (named.Count == 0 && was is not null)
+        {
+            named = [.. images.Where(image => string.Equals(HashOf(image), was, StringComparison.OrdinalIgnoreCase)
+                && (LibraryTitles.Text(image, "path") is not { } path
+                    || library.FullPathOf(path) is not { } other
+                    || !File.Exists(other)))];
+        }
+
+        foreach (JsonObject image in named) { yield return image; }
+    }
 
     // An image's item: the one at its path, else one with the hash it had whose own path names no file, as browsing
     // finds a moved image's item.

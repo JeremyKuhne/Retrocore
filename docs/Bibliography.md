@@ -74,6 +74,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
+| SOFT968 | CPC 464/664/6128 Firmware (SOFT 968) | 1986 | Amstrad Consumer Electronics | <https://archive.org/details/SOFT968TheAmstrad6128FirmwareManual> |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS | April 1983 | IBM | |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
@@ -339,6 +340,12 @@ where the check found that the document gives that name for that thing:
 - **SPECROM:** the names, in the archive's text, which was read from a scan. A script took each name with the address
   beside it, and names it had wrong (`REPORT-O` for `REPORT-0`), or put at a wrong address, were settled by the listing's
   jumps and calls to them. An address was used only where the ROM's code has a reference or an instruction there.
+
+## How the CPC's document was checked
+
+- **SOFT968:** the names of the entries, in the archive's text, which was read from a scan. The entries were compared with
+  the ROMs' jump blocks by their addresses, and a script found each of the 244 names that the source cites in the
+  manual's text.
 
 ## How the MSX documents were checked
 

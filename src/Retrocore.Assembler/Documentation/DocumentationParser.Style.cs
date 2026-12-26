@@ -258,7 +258,9 @@ public static partial class DocumentationParser
             {
                 if (IsBlankCode(lines[previous])) { continue; }
                 Allow(allowed, Indentation(lines[previous]));
-                break;
+
+                // After a conditional directive, the comment may also follow the code the condition chooses.
+                if (!IsConditionalDirective(TrimmedCode(lines[previous]))) { break; }
             }
         }
 

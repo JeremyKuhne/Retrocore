@@ -101,11 +101,7 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
             switch (_state)
             {
                 case SmartPortBusState.Ready:
-                    _state = SmartPortBusState.Receiving;
-                    _shift = 0;
-                    _sinceEdge = 0;
-                    _isInPacket = false;
-                    _received.Clear();
+                    Receive();
                     break;
                 case SmartPortBusState.Answering:
                     _state = SmartPortBusState.Sending;
@@ -146,6 +142,9 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
     /// <param name="transition">Whether the computer's data line changes at their end.</param>
     internal void Write(int clocks, bool transition)
     {
+        // A computer that was reset doesn't want the answer to the call before, and sends another.
+        if (transition && _state == SmartPortBusState.Sending) { Receive(); }
+
         if (_state != SmartPortBusState.Receiving)
         {
             Wait((ulong)clocks);
@@ -218,6 +217,15 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
 
         _busyClocks = 0;
         _state = SmartPortBusState.Answering;
+    }
+
+    private void Receive()
+    {
+        _state = SmartPortBusState.Receiving;
+        _shift = 0;
+        _sinceEdge = 0;
+        _isInPacket = false;
+        _received.Clear();
     }
 
     private void Shift(int bit)

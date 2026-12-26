@@ -2823,9 +2823,9 @@
                 "type": "array",
                 "maxItems": 4,
                 "items": {
-                  "type": "string"
+                  "type": ["string", "null"]
                 },
-                "description": "Apple IIc and IIgs: the disks in the UniDisk 3.5 drives, in order: 400K or 800K disks as .po, .2mg, .hdv, .img or .dsk images."
+                "description": "Apple IIc and IIgs: the disks in the UniDisk 3.5 drives, in order, or null to leave one empty (up to 3 on the IIc): 400K or 800K disks as .po, .2mg, .hdv, .img or .dsk images."
               },
               "memoryCard": {
                 "type": "integer",

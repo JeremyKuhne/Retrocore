@@ -150,6 +150,11 @@ public class Apple2gsSmartPortFirmwareTests
         Call(machine, Status, count, [0]).Should().Be((0, false));
         Bytes(machine, Buffer, 4).Should().Equal(0xF8, 0x40, 0x06, 0);
         Call(machine, Status, count, [1]).Should().Be((0x21, true));
+        Call(machine, Status, count, [5]).Should().Be((0, false));
+        Bytes(machine, Buffer, 7).Should().Equal(0, 0, 0, 0, 0, 0, 0xFF);
+
+        // An extended call sends its data all the same, and the drive says that it doesn't know the command.
+        Call(machine, Extended | WriteBlock, count, [0, 0, 0, 0, 0, 0]).Should().Be((0x01, true));
 
         byte[] block = [.. Enumerable.Range(0, 512).Select(i => (byte)((i * 7) ^ (i >> 8)))];
         Poke(machine, Buffer, block);

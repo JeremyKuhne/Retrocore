@@ -43,6 +43,7 @@ public sealed class UniDisk35Drive : Apple2Disk35Drive
     private const byte NoWrite = 0x2B;
     private const byte BadBlock = 0x2D;
 
+    private const int Extended = 0x40;
     private const int StatusCommand = 0;
     private const int ReadBlockCommand = 1;
     private const int WriteBlockCommand = 2;
@@ -145,8 +146,15 @@ public sealed class UniDisk35Drive : Apple2Disk35Drive
     ///  Finds whether a command is followed by a packet of data from the computer.
     /// </summary>
     /// <param name="command">SmartPort's command.</param>
+    /// <remarks>
+    ///  <para>
+    ///   The computer sends the data before it hears that the drive doesn't know the command: an extended one, with bit 6,
+    ///   or one of the two others that send data by the IIgs's ROM 03.
+    ///  </para>
+    /// </remarks>
     /// <returns>Whether it is.</returns>
-    internal static bool TakesData(byte command) => command is WriteBlockCommand or ControlCommand or WriteCommand;
+    internal static bool TakesData(byte command) =>
+        (command & ~Extended) is WriteBlockCommand or ControlCommand or WriteCommand or 0x0A or 0x0C;
 
     /// <summary>
     ///  Does a call.
@@ -185,8 +193,9 @@ public sealed class UniDisk35Drive : Apple2Disk35Drive
             0 => (NoError, general, AnswerClocks),
             3 => (NoError, [.. general, 8, .. "DISK 3.5        "u8, 0x01, 0x00, 0x00, 0x00], AnswerClocks),
 
-            // UniDiskStat: no soft error or try again in the last call, and no routine's registers.
-            5 => (NoError, new byte[8], AnswerClocks),
+            // UniDiskStat: 0, the last call's soft error and tries, a routine's A, X and P, and $FF. There are none of these
+            // here. (The IIgs Firmware Reference has another 0 before A instead of the $FF.)
+            5 => (NoError, [0, 0, 0, 0, 0, 0, 0xFF], AnswerClocks),
             _ => Refused(BadControl)
         };
     }

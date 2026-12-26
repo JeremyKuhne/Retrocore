@@ -3433,6 +3433,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (choice.option === "rs232Card" && hasPrinter(configuration)) return true;
     // The Alto has a Trident drive for each pack given.
     if (choice.option === "tridentDrives" && Array.isArray(configuration.hardDisks)) return configuration.hardDisks.length;
+    // So has an Apple IIc or IIgs a UniDisk for each disk given.
+    if (choice.option === "uniDisks" && Array.isArray(configuration.uniDiskImages)) return configuration.uniDiskImages.length;
     // An IMSAI's SCS-1 and BASICs know only capitals.
     if (choice.option === "upperCase" && runsSoftware(configuration)) return true;
     if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
@@ -3505,10 +3507,14 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
             if (choice.option === "externalDrive") changed.disks = disks.length > 2 ? [disks[0], null, disks[2]] : disks.slice(0, 1);
             else if (choice.option === "upperDrive") changed.disks = disks.slice(0, 2);
         }
-        // The Alto's Trident drives take their packs with them.
+        // The Alto's Trident drives take their packs with them, and the UniDisks their disks.
         if (choice.option === "tridentDrives" && typeof value === "number" && Array.isArray(changed.hardDisks)) {
             changed.hardDisks = changed.hardDisks.slice(0, value);
             if (value === 0) delete changed.hardDisks;
+        }
+        if (choice.option === "uniDisks" && typeof value === "number" && Array.isArray(changed.uniDiskImages)) {
+            changed.uniDiskImages = changed.uniDiskImages.slice(0, value);
+            if (value === 0) delete changed.uniDiskImages;
         }
     }
 

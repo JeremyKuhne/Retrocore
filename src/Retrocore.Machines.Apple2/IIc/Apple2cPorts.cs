@@ -51,7 +51,7 @@ public sealed class Apple2cPorts
     public Iwm Iwm { get; } = new();
 
     /// <summary>
-    ///  Gets the disk port, with the built-in drive and the one outside.
+    ///  Gets the disk port, with the built-in drive, the one outside and any UniDisk 3.5 drives.
     /// </summary>
     public DiskPort Disks { get; }
 

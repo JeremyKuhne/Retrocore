@@ -215,10 +215,10 @@ public sealed partial class Mk68901
         TimerAControl => (byte)_timerA.Control,
         TimerBControl => (byte)_timerB.Control,
         TimersCAndDControl => (byte)((_timerC.Control << 4) | _timerD.Control),
-        TimerAData => (byte)_timerA.Counter,
-        TimerBData => (byte)_timerB.Counter,
-        TimerCData => (byte)_timerC.Counter,
-        TimerDData => (byte)_timerD.Counter,
+        TimerAData => ReadTimer(_timerA),
+        TimerBData => ReadTimer(_timerB),
+        TimerCData => ReadTimer(_timerC),
+        TimerDData => ReadTimer(_timerD),
         SyncCharacter => _syncCharacter,
         UsartControl => _usartControl,
         ReceiverStatus => _receiverStatus,
@@ -234,6 +234,7 @@ public sealed partial class Mk68901
     /// <param name="value">The value.</param>
     public void Write(int register, byte value)
     {
+        SettleTimers();
         switch (register & 0x1F)
         {
             case GeneralPurposeData:
@@ -243,6 +244,7 @@ public sealed partial class Mk68901
             case ActiveEdge:
                 _activeEdge = value;
                 GateTimers();
+                FindNextTimeout();
                 DetectEdges();
                 break;
             case DataDirection:
@@ -292,6 +294,7 @@ public sealed partial class Mk68901
             case TimersCAndDControl:
                 _timerC.SetControl((value >> 4) & 7);
                 _timerD.SetControl(value & 7);
+                FindNextTimeout();
                 break;
             case TimerAData:
                 _timerA.SetData(value);
@@ -361,7 +364,7 @@ public sealed partial class Mk68901
                 if ((_enabled & (1 << timer.Channel)) != 0) { clocks = Math.Min(clocks, timer.ClocksToTimeout); }
             }
 
-            return clocks;
+            return clocks == long.MaxValue ? clocks : clocks - _deferredClocks;
         }
     }
 
@@ -372,6 +375,19 @@ public sealed partial class Mk68901
     public void Advance(long clocks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(clocks);
+        long deferred = _deferredClocks;
+        if (clocks < _nextTimeout - deferred)
+        {
+            _deferredClocks = deferred + clocks;
+            return;
+        }
+
+        SettleTimers();
+        AdvanceTimers(clocks);
+    }
+
+    private void AdvanceTimers(long clocks)
+    {
         bool wasHigh = _timerD.Output;
         long serialTimeouts = 0;
 
@@ -384,6 +400,7 @@ public sealed partial class Mk68901
             if (timer == _timerD) { serialTimeouts = timeouts; }
         }
 
+        FindNextTimeout();
         // Every other time-out of timer D is a rising edge of RC and TC.
         AdvanceTransmitter((serialTimeouts + (wasHigh ? 0 : 1)) / 2);
     }

@@ -196,7 +196,7 @@
 
 ;; Keeps what is in <Window>, or brings it back.
 ;; In: carry = set to bring it back
-;; Keeps: AF, BC, DE, HL, IX
+;; Keeps: A, BC, DE, HL, IX, carry, zero
 .proc SwapWindow
     PUSH HL
     PUSH DE
@@ -267,10 +267,10 @@
     JR CopyThroughWindow
 .endproc
 
-;; Works out how many of the bytes are below $C000.
+;; Works out how many of the bytes are below $C000. A stays as it is.
 ;; In: DE = the first address, IX = how many
 ;; Out: BC = those below $C000, IX = the others
-;; Keeps: A, DE, HL
+;; Keeps: DE, HL
 .proc GetLowPart
     PUSH HL
     LD BC,DosRomStart

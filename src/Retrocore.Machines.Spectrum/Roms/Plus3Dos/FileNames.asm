@@ -269,10 +269,10 @@
     RET
 .endproc
 
-;; Tests whether a character is in a list that ends with bit 7.
+;; Tests whether a character is in a list that ends with bit 7. A stays as it is.
 ;; In: A = the character, HL = the list
 ;; Out: carry = set if it is
-;; Keeps: A, BC, DE, IX
+;; Keeps: BC, DE, IX
 .proc FindCharacter
     CP [HL]
     SCF

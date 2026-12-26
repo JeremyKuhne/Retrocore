@@ -72,7 +72,7 @@ HeaderStart:
     LD HL,HeaderStart
     CALL WriteBytesHere
     RET NC
-    LD A,DOS_VERSION                    ; the version
+    LD A,HEADER_VERSION                 ; the version
     CALL WriteNextByte
     RET NC
     LD E,RECORD_SIZE-HEADER_START_SIZE-2
@@ -111,7 +111,7 @@ HeaderStart:
     JR NZ,NextByte
     CALL ReadNextByte
     JR NC,TestShort
-    CP DOS_VERSION+1                    ; a file of a later version isn't read
+    CP HEADER_VERSION+1                 ; a file of a later version isn't read
     JR NC,NoHeader
     LD HL,FileBlock::END
     ADD HL,BC

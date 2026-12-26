@@ -555,10 +555,10 @@
     LD HL,FreeBuffers
 .endproc
 
-;; Gives the buffer whose address is in a place.
+;; Gives the buffer whose address is in a place. HL stays as it is.
 ;; In: HL = the place
 ;; Out: DE = the buffer, zero = set if there is none, carry = set
-;; Keeps: BC, HL, IX
+;; Keeps: BC, IX
 .proc GetNextBuffer
     LD E,[HL]
     INC HL
@@ -570,10 +570,10 @@
     RET
 .endproc
 
-;; Tests whether a buffer is its list's last one.
+;; Tests whether a buffer is its list's last one. DE stays as it is.
 ;; In: DE = the buffer
 ;; Out: zero = set if it is
-;; Keeps: BC, DE, HL, IX
+;; Keeps: BC, HL, IX
 .proc IsLastBuffer
     EX DE,HL
     LD A,[HL]
@@ -584,20 +584,20 @@
     RET
 .endproc
 
-;; Moves a buffer to the start of the free list.
+;; Moves a buffer to the start of the free list. DE stays as it is.
 ;; In: DE = the buffer, HL = the place with its address
 ;; Out: HL = <FreeBuffers>
-;; Keeps: BC, DE, IX
+;; Keeps: BC, IX
 .proc MakeFree
     CALL TakeOut
     LD HL,FreeBuffers
     JR MakeUsed::PutFirst
 .endproc
 
-;; Moves a buffer to the start of the used list.
+;; Moves a buffer to the start of the used list. DE stays as it is.
 ;; In: DE = the buffer, HL = the place with its address
 ;; Out: HL = <UsedBuffers>
-;; Keeps: BC, DE, IX
+;; Keeps: BC, IX
 .proc MakeUsed
     CALL TakeOut
     LD HL,UsedBuffers
@@ -615,9 +615,9 @@
     RET
 .endproc
 
-;; Takes a buffer out of its list.
+;; Takes a buffer out of its list. DE stays as it is.
 ;; In: DE = the buffer, HL = the place with its address
-;; Keeps: BC, DE, IX
+;; Keeps: BC, IX
 .proc TakeOut
     LD A,[DE]
     LD [HL],A

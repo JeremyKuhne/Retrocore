@@ -228,9 +228,9 @@
     JR RenameEntry::Write
 .endproc
 
-;; Sets or clears the top bits of an entry's name.
+;; Sets or clears the top bits of an entry's name. C stays as it is.
 ;; In: A = the attributes, HL = the entry, C = $FF to set them, or 0 to clear them
-;; Keeps: C, DE, IX
+;; Keeps: DE, IX
 .proc ChangeBits
     RLA                                 ; bit 7 isn't one
     LD B,4

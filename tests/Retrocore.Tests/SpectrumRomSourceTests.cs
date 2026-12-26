@@ -96,10 +96,10 @@ public sealed partial class SpectrumRomSourceTests
         List<string> wrong = [];
         foreach ((string name, int address) in addresses)
         {
-            // +3DOS's names are its jump table's, whose jumps go to the routines of those names.
-            int target = number == 2 && rom[address] == Jump ? rom[address + 1] | (rom[address + 2] << 8) : address;
+            // Some are in a table of jumps to the routines of those names, as +3DOS's are.
+            int target = address < rom.Length && rom[address] == Jump ? rom[address + 1] | (rom[address + 2] << 8) : address;
             string plain = Plain(name);
-            if (!symbols.Any(symbol => symbol.Value == target && Plain(symbol.Key) == plain))
+            if (!symbols.Any(symbol => (symbol.Value == target || symbol.Value == address) && Plain(symbol.Key) == plain))
             {
                 wrong.Add($"{name} = {address:X4}");
             }

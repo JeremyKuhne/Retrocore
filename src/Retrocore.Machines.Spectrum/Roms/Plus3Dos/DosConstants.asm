@@ -184,7 +184,7 @@ SOFT_END = $1A
 ;; The issue of +3DOS that a header needs.
 DOS_ISSUE = 1
 ;; The version within the issue.
-DOS_VERSION = 0
+HEADER_VERSION = 0
 ;; The length of <HeaderStart>.
 HEADER_START_SIZE = 10
 ;; Where a header has the file's length.

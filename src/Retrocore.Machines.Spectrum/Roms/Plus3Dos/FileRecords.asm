@@ -150,7 +150,7 @@
 ;; Gives the number of the record that a file has in the cache.
 ;; In: BC = the <FileBlock>
 ;; Out: DE = the number
-;; Keeps: AF, BC, HL, IX
+;; Keeps: A, BC, HL, IX
 .proc GetFileRecord
     PUSH HL
     LD HL,FileBlock::RECORD

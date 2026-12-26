@@ -112,9 +112,9 @@ FSTLOAD_SEND_DATA:
 
 ;; The fast load's last block (its link track is 0): sends $1F, then the count and the data. When the last block is
 ;; also the first, the count sent leaves out the two load-address bytes, which follow it, and then the data; otherwise
-;; the count is the number of data bytes and the data follow. Then closes the load channel and ends with ENDCMD. A
-;; one-block file holding only its load address would send a count of 0 and then 256 bytes, since the loop counts down
-;; before testing (not checked on hardware).
+;; the count is the number of data bytes and the data follow. Then ends with ENDCMD. A one-block file holding only its
+;; load address would send a count of 0 and then 256 bytes, since the loop counts down before testing (not checked on
+;; hardware).
 END_OF_FILE:
     LDX #$1F
     JSR JHANDSK
@@ -167,7 +167,8 @@ CTLERR:
     LDX #0
     JMP ERROR
 
-;; Meant for VCMDER2 while the file is looked up: 2 goes to the computer, then the error is reported.
+;; Meant for VCMDER2 while the file is looked up. It sends 2 to the computer, and falls into SYSERR with X = 2, which
+;; sends 2 again and always reports 62 FILE NOT FOUND, whatever the error was.
 FLDCMDERR:
     PHA
     PHP
@@ -793,7 +794,7 @@ GAP00:
     LDA GP3,X
     STA GAP3
 
-;; Formats, with the DOS's own values put back afterwards.
+;; Formats, and puts PMAXTRK, FILLBYTE and STARTRK back afterwards.
 STARTFMT:
     LDA STARTRK
     PHA
@@ -1090,7 +1091,8 @@ UPINST:
 SHFTSIZ:
     .byte $00,$10,$20,$30
 
-;; HSKRD's ATN check: calls TSTATN, which does not return if ATN is pulled, then waits on.
+;; HSKRD's ATN check: goes to TSTATN, which goes on to the ATN server when ATN is pulled. It is a jump, not a call: if
+;; TSTATN returns, HSKRD's byte is still on the stack, and the return goes to a wrong address.
 HSKTST:
     JMP TSTATN
 
@@ -1168,8 +1170,8 @@ STBRET:
     JSR STROBE_CONTROLLER
     JMP WATJOB
 
-;; Writes the changed track cache to the disk, trying as often as REVCNT says. An error is reported unless XJOBRTN or
-;; JOBRTN asks for a return. JDUMPTRK is its entry for programs in the drive.
+;; Writes the changed track cache to the disk, with one try and then as many more as bits 0 to 5 of REVCNT say. An
+;; error is reported unless XJOBRTN or JOBRTN asks for a return. JDUMPTRK is its entry for programs in the drive.
 ;; In: X = the job
 ;; Out: A = the job's result code
 DUMPTRK:
@@ -1217,8 +1219,8 @@ FIRSTDUMP:
 BURTST:
     JSR TSTATN
 
-; Waits for the host to toggle CLK (the burst acknowledge, checked against FASTSR bit 2, with ATN checked), then
-; records the new clock state in FASTSR bit 2. Used after a burst write's status byte, and by the MFM write code.
+; Waits for the computer to change CLK (the burst acknowledge, checked against bit 2 of FSFLAG, with ATN checked),
+; then records the new clock state in that bit. STATQB uses it, after a written sector's status byte.
 BURST:
 BURST_WAIT:
     LDA PB
@@ -1233,9 +1235,9 @@ BURST_WAIT:
     STA FSFLAG
     RTS
 
-;; Moves a burst command on to the disk's next sector: one up in CMDBUF+4 and, after MAXSEK, back to the first. With
-;; bit 4 of SWITCH set, going past the last sector changes to the other side (it flips the bit) and, after the second
-;; side, to the next track (CMDBUF+3).
+;; Moves a burst command on to the disk's next sector: one up in CMDBUF+4 and, after MAXSEK, back to the first. Going
+;; past the last sector always changes to the other side (it flips bit 4 of SWITCH) and, if that bit was set, for the
+;; second side, goes to the next track (CMDBUF+3).
 SECTNX:
     SEC
     LDA MINSEK

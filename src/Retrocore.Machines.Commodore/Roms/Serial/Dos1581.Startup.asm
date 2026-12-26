@@ -62,10 +62,10 @@ PD21:
     BEQ PE20
 
 ;; The reset vector's target, which the UJ command also reaches: sets the 8520's ports, timer A for the fast bus's
-;; clock and its interrupts up, tests the drive, sets its tables up and falls into the idle loop. It never returns.
-;; The tests are zero page (each byte takes its own address, counts up 256 times back to it, and clears), the 32K ROM
-;; (a checksum) and the RAM from $0100 to $1FFF (an address-sensitive pattern, then its inverse). A failure blinks the
-;; LEDs (PEZRO).
+;; clock and its interrupts up, tests the memory, sets the drive's tables up and falls into the idle loop. It never
+;; returns. The tests are zero page (each byte takes its own address, counts up 256 times back to it, and clears), the
+;; 32K ROM (a checksum) and the RAM from $0100 to $1FFF (an address-sensitive pattern, then its inverse). A failure
+;; blinks the LEDs (PEZRO).
 DSKINT:
     SEI
     CLD

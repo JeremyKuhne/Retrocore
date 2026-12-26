@@ -51,7 +51,7 @@ ERRTAB:
     .byte $B,$D2,"ECOR",$C4
 
 ;; Reports a job's result as a DOS error; VERROR points here. The job's header goes into TRACK and SECTOR for the
-;; message. Codes 3, 14 and 15 are 74 DRIVE NOT READY; the others are 20 to 29.
+;; message. Codes 3, 14 and 15 are 74 DRIVE NOT READY; 2 and 4 to 11 are 20 and 22 to 29.
 ;; In: A = the job's result code, X = the job
 JERROR:
     PHA

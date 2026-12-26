@@ -4,12 +4,12 @@
 ; the ROM's own test.
 
 ;; Builds the error message "nn,TEXT,tt,ss" in ERRBUF, with the current track and sector, and makes the error channel
-;; ready to talk it. The message's first byte goes to the channel's byte, its last byte's offset to the channel's last
-;; byte, and the channel's status is set to RDYTLK. The channel's read position, (CB+2), is left at the message's
-;; second byte.
+;; ready to talk it. The message's first byte goes to the channel's byte, the low byte of its last byte's address to
+;; the channel's last byte, and the channel's status is set to RDYTLK. The channel's read position, (CB+2), is left at
+;; the message's second byte.
 ;; In: A = the error's number, in BCD
-;; Out: CHNDAT+ERRCHN = the message's first byte, LSTCHR+ERRCHN = the offset of the message's end, CHNRDY+ERRCHN =
-;; RDYTLK
+;; Out: CHNDAT+ERRCHN = the message's first byte, LSTCHR+ERRCHN = the low byte of the address of its last,
+;; CHNRDY+ERRCHN = RDYTLK
 ERRMSG:
     LDY #0
     LDX #<ERRBUF
@@ -193,8 +193,8 @@ CBMBOOTRTN:
 
 ;; Loads a utility from the disk and runs it, as the & command: it never returns. The command's first name is looked
 ;; up, and opened as a user file (type 3). Then each record, a load address, a count, that many bytes and a checksum
-;; byte, is stored, and the first record's address is jumped to, with the file count in F2CNT as the command left it
-;; for the utility. Errors: 39 = the disk is not the DOS's or the name is not found, 50 = a record's checksum is
+;; byte, is stored, and the first record's address is jumped to, with the file count in F2CNT, 1, for the
+;; utility. Errors: 39 = the disk is not the DOS's or the name is not found, 50 = a record's checksum is
 ;; wrong, 51 = the file ends within a record.
 UTLODR:
     JSR AUTOI

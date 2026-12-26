@@ -1,7 +1,7 @@
 ; COMMODORE 1581 DOS: THE DISK CONTROLLER ($C0BE-$DB35)
 
-; The job queue's service, which runs in the interrupt handler: the commands, the track cache of 20 pages, the WD177x's
-; reads, writes and format, the motor and the head.
+; The job queue's service, which runs in the interrupt handler: the commands, the track cache of 20 pages, the
+; WD177x's reads, writes and format, the motor and the head.
 
 ;; One pass of the disk controller, which the IRQ handler calls through JLCC on each tick of timer B and on the BRK of
 ;; a routine that waits for a job. It looks through the job queue from job NUMJOB down. A job whose sector is in the
@@ -1060,8 +1060,9 @@ WRTVER_CTL_SKIP:
     .res $CA00-*,$FF
 
 ;; Reads a track and compares it with the cache or, with FILLBYTE other than $F5, with that byte. Error 7: they
-;; differ. A sector that the chip reports an error for ends the check, and the callers don't look at the code left in
-;; A.
+;; differ. An error that the chip reports before a sector's last byte, such as a sector not found, ends the job with
+;; its code. One reported after the last byte, such as a CRC error in the data, only ends the check: its code comes
+;; back in A, and the callers don't look at it.
 FMTVER_CTL:
     JSR SEEK
     LDA CMDTRK
@@ -1378,7 +1379,9 @@ WDBUSY_WAIT:
     JMP DELAY16
     .res $CD00-*,$FF
 
-;; Reads the next sector header that passes.
+;; Reads the next sector header that passes. With bit 6 of IOBYTE set, as it is after a reset, CRCHEADER has the last
+;; word: a header that could not be read ends the job with error 9, and only a drive that isn't ready comes back with
+;; carry set, and A = 3.
 ;; Out: carry = set on an error, A = its code, HEADER = the track, the side, the sector, the size code and the CRC
 SEEKHDR:
     LDX #5
@@ -1449,7 +1452,8 @@ WDSTATUS_LOST:
     LDA CONTROLLER_STAT
     RTS
 
-;; The codes by bits 3, 4 and 6 of the status, shifted down three places.
+;; The codes by bits 3, 4 and 6 of the status, shifted down three places. Bit 6 along with one of the others would
+;; look past the table's end.
 WDTRANS:
     .byte 0,5,2,0,0,0,0,0,8
 
@@ -1471,8 +1475,8 @@ START_MTR_RETURN:
     RTS
 
 ;; Waits for the motor's speed: ends the pass while ACLTIM still counts. Then it checks the drive. A disk that was
-;; changed needs a step before the drive shows it, so the head goes one track in and out again. Error 3: no disk, or
-;; the drive isn't ready.
+;; changed needs a step before the drive shows it, so the head goes one track in and out again. Result code 3: no
+;; disk, or the drive isn't ready.
 WAIT_MTR:
     LDA DRVST
     BPL WAIT_MTR_DISK
@@ -1697,9 +1701,11 @@ CACHEBUF_FROM:
 ;; Translates a job's track and sector from the DOS's to the disk's. The DOS's tracks count from 1 and have both
 ;; sides: the first half of the sectors is on side 0. The disk's sectors are larger, and CACHEOFF keeps the sector's
 ;; page in the track cache. Its bit 7 stops a second translation while the job waits. A command without bit 7 of
-;; CTL_CMD_INFO gives the disk's numbers and the side in SIDS. JTRANS_TS is the entry.
-;; In: Y = the job
-;; Out: HDRS2 = the disk's track and sector, TCACHESIDE = the side, CACHEOFF = the page
+;; CTL_CMD_INFO gives the disk's numbers and the side in SIDS; its page always goes to job 0's CACHEOFF, as the code
+;; has counted X down to 0, so such commands work in job 0 only. JTRANS_TS is the entry.
+;; In: NEXTJOB = the job, HDRJOB = twice that, INFO = the steps its command needs
+;; Out: HDRS2 = the disk's track and sector, TCACHESIDE = the side (left alone for a job already translated), CACHEOFF
+;; = the page
 TRANS_TS:
     ASL INFO+1
     BCS TRANS_TS_NONE

@@ -676,7 +676,7 @@ FF40:
 
 ;; Compares the entry at DIRBUF with each name of the stream not yet found, on its drive, with '?' and '*' as
 ;; patterns. On a match ENTFND = the name's index, and the name's tables get the entry's type, track, sector, place
-;; and record size. Calls CMPCHK first, and falls into it at its end (CP50).
+;; and record size. Calls CMPCHK first, and falls into it at its end.
 ;; Out: ENTFND = the matching name's index, or $FF for none
 COMPAR:
     LDX #$FF
@@ -1019,7 +1019,7 @@ TN10:
 TN20:
     RTS
 
-;; Sets DIRBUF to the pointer of buffer Y and copies CMDBUF from X up to LIMIT there, stopping at the buffer's end.
+;; Sets DIRBUF to the pointer of buffer Y and copies CMDBUF from X up to LIMIT there, 256 characters at most.
 ;; In: X = the place in CMDBUF, Y = the buffer's number
 ;; Out: Y = the characters copied
 TRCMBF:
@@ -1445,8 +1445,9 @@ FORMAT:
 FORMAT_RETURN:
     RTS
 
-;; C: copies files. The buffer that BAM1 marks and the channels are freed, the ':' is found (without one, 31 SYNTAX
-;; ERROR), and the names are parsed; one destination name without patterns is needed, else error 30; then COPY.
+;; C: copies files. The BAM in memory is dropped (the first byte of BAM1 is cleared, so it is read again) and the
+;; channels are freed, the ':' is found (without one, 31 SYNTAX ERROR), and the names are parsed; one destination name
+;; without patterns is needed, else error 30; then COPY.
 ;; Errors: 30 = SYNTAX ERROR, the names' shape is wrong; 31 = SYNTAX ERROR, no ':'; 34 = SYNTAX ERROR, a ',' before
 ;; the ':'.
 DSKCPY:
@@ -2281,7 +2282,7 @@ BLKP4:
     JSR RNGET2
     JMP ENDCMD
 
-;; Takes the next parameter (F1PTR, moved on) as a channel: 2 to 13 with an open channel, else 70 NO CHANNEL. SA and
+;; Takes the next parameter (F1PTR, moved on) as a channel: 2 to 14 with an open channel, else 70 NO CHANNEL. SA and
 ;; JOBNUM, its buffer, are set. Errors: 70 = NO CHANNEL.
 BUFTST:
     LDX F1PTR

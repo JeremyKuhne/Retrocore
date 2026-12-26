@@ -173,7 +173,7 @@ SKIP2 = $2C
 AUTOFG = $2D
 ;; The interleave the free-block search uses for a file's next block.
 SECINC = $2E
-;; The track whose BAM entry NEW sets up.
+;; The set bits that AVCK counts in a track's BAM entry.
 FTNUM = $2F
 ;; Error 30, SYNTAX ERROR.
 BADSYN = $30
@@ -498,7 +498,8 @@ INIT_PRT_PA = $FE
 ALL = $FF
 ;; The group of six side sectors that holds the record, by its place in the super side sector.
 GRPNUM = $0100
-;; Bit 7 clear for relative files with super side sectors, from IOBYTE. Bit 6: a record number past the largest.
+;; Bit 5, from IOBYTE: clear for relative files with super side sectors. Bit 4: a channel has moved on to another
+;; block.
 RELSW = $0101
 ;; A relative channel's group.
 SSSGRP = $0102

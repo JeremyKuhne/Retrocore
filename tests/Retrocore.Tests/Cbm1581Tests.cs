@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Serial;
@@ -17,7 +18,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The drive's ROM is MAME's <c>c1581</c> chip, from the <c>c1581</c> folder beside the 128's under
-///   <c>RETROCORE_C128_ROMS</c>; the SDK has no source of it, so the tests that run its DOS need the dump.
+///   <c>RETROCORE_C128_ROMS</c>; without it, the SDK's build of the same bytes.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -246,17 +247,16 @@ public class Cbm1581Tests
             + $"{drive.Controller.LastCommand:X2}, cylinder {drive.Controller.Cylinder(0)}, jobs {Convert.ToHexString(drive.Ram[..16])}";
 
     /// <summary>
-    ///  Gets the drive's ROM, without which the test is inconclusive.
+    ///  Loads the 1581's ROM, 318045-02, or without the dump the SDK's byte-identical build of it.
     /// </summary>
     /// <returns>The ROM.</returns>
     internal static Cbm1581Roms Roms()
     {
         string directory = Path.Join(C128MachineTests.RomRoot, "c1581");
-        if (!File.Exists(Path.Join(directory, Cbm1581Roms.FileName())))
-        {
-            Assert.Inconclusive("MAME's c1581 set is missing; see c128-roms's README.");
-        }
-
-        return Cbm1581Roms.LoadFromDirectory(directory);
+        return File.Exists(Path.Join(directory, Cbm1581Roms.FileName()))
+            ? Cbm1581Roms.LoadFromDirectory(directory)
+            : s_sdkRoms.Value;
     }
+
+    private static readonly Lazy<Cbm1581Roms> s_sdkRoms = new(static () => Cbm1581Drives.BuildRoms());
 }

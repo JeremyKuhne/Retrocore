@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Machines.Commodore.Serial;
 
 namespace Retrocore.Hosting;
@@ -15,6 +16,10 @@ internal static class Cbm1581Drives
     ///  The model's name, in <c>diskModel</c> and in the drives a session keeps.
     /// </summary>
     internal const string Model = "1581";
+
+    // The ROM's place in the drive's memory.
+    private const int Origin = 0x8000;
+    private const int Size = 0x8000;
 
     /// <summary>
     ///  Gets the drive that a launch's image goes in: a 1581 for a <c>.d81</c>, which no other drive takes, and otherwise
@@ -41,13 +46,28 @@ internal static class Cbm1581Drives
     }
 
     /// <summary>
-    ///  Makes the exception for a 1581 with no ROM, as the SDK has no source of its DOS.
+    ///  Builds the ROM, 318045, from the SDK's source, <c>Dos1581.asm</c>, byte-identical to the chip.
     /// </summary>
-    /// <param name="variable">
-    ///  The machine's variable that names a folder of dumps, such as <c>RETROCORE_C64_ROMS</c>.
-    /// </param>
-    /// <returns>The exception.</returns>
-    internal static MissingRomsException Missing(string variable) => new(
-        $"A 1581 needs its DOS, {Cbm1581Roms.FileName()} of MAME's c1581 set: name its folder in driveRomDirectory, or put it "
-            + $"with the machine's dumps, in romDirectory or {variable}.");
+    /// <param name="revision">318045's revision: 1 or 2, 2 being the later.</param>
+    /// <param name="directory">The drives' sources' directory, or null for the copy beside the host.</param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 1 or 2.</exception>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static Cbm1581Roms BuildRoms(int revision = 2, string? directory = null)
+    {
+        if (revision is not (1 or 2))
+        {
+            throw new ArgumentOutOfRangeException(nameof(revision), revision, "The 1581's DOS revision is 1 or 2.");
+        }
+
+        AssemblyResult result = C64SdkModules.Assemble(
+            Path.Join(directory ?? Cbm1541SdkModules.RomDirectory, "Dos1581.asm"),
+            Origin,
+            Size,
+            new() { ["REVISION"] = revision });
+
+        return result.Sections is [AssemblySection section] && section.Origin == Origin && section.Size == Size
+            ? new(section.Bytes.ToArray())
+            : throw new InvalidDataException("The 1581 DOS's source must fill $8000-$FFFF.");
+    }
 }

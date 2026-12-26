@@ -6,12 +6,14 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Machines.Commodore.C128;
+using Retrocore.Machines.Commodore.Serial;
 
 namespace Retrocore.Tests;
 
 /// <summary>
 ///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, BASIC 7.0, the Z80 BIOS, the
-///  screen editor, the kernal and the monitor, and the 1571's DOS.
+///  screen editor, the kernal and the monitor, and the DOS
+///  of the 1571 and the 1581.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -45,6 +47,10 @@ public sealed class C128RomSourceTests
     private const string Dos03Digest = "EFDFF580D42D707ABFF236A5D6D1187D0FA6860970E9CD674B82806991ED03B1";
 
     private const string Dos05Digest = "1FD73459B54A72A737609A879C283645ACC37835DE2C121633153DB9FAC81D45";
+
+    private const string Dos1581Early = "C4F79A344E3289522B6EA6D87BABA2B8998CF2CAF4B62EDB0734DE82092BE650";
+
+    private const string Dos1581Late = "8F689277F36BE357F5F105E6E606C35C42E73C581CDEEC14B58F31850DFBCFCB";
 
     private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
 
@@ -378,6 +384,30 @@ public sealed class C128RomSourceTests
 
         string because = "the digest pins the chip (without its dump the first different byte can't be named)";
         string chip = Path.Join(C128MachineTests.RomRoot, "c1571", $"310654-0{revision}.u2");
+        if (File.Exists(chip))
+        {
+            because = $"the first difference is at ${0x8000 + image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip)):X4}";
+        }
+
+        hash.Should().Be(digest, because);
+    }
+
+    /// <summary>
+    ///  Each revision of the 1581's DOS builds byte-identically to its chip, 318045-01 or -02.
+    /// </summary>
+    /// <param name="revision">The chip's revision.</param>
+    /// <param name="digest">The build's SHA-256.</param>
+    [TestMethod]
+    [DataRow(1, Dos1581Early)]
+    [DataRow(2, Dos1581Late)]
+    public void Dos1581MatchesTheChip(int revision, string digest)
+    {
+        byte[] image = Cbm1581Drives.BuildRoms(revision, DriveSources).Rom.ToArray();
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == digest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string chip = Path.Join(C128MachineTests.RomRoot, "c1581", Cbm1581Roms.FileName(revision));
         if (File.Exists(chip))
         {
             because = $"the first difference is at ${0x8000 + image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip)):X4}";

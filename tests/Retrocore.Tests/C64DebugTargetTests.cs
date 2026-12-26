@@ -718,7 +718,6 @@ public sealed class C64DebugTargetTests
     [TestMethod]
     public void ADiskOfA1581BringsTheDrive()
     {
-        Cbm1581Tests.Roms();
         string root = Directory.CreateTempSubdirectory("retrocore-c64-1581-").FullName;
         try
         {
@@ -754,15 +753,14 @@ public sealed class C64DebugTargetTests
     }
 
     /// <summary>
-    ///  Without its ROM, which the SDK has no source of, a 1581 says which one it needs, and a saved one is left out.
+    ///  Without its ROM a 1581 runs the SDK's build, and a chip of the wrong size refuses it.
     /// </summary>
     [TestMethod]
-    public void A1581NeedsItsRom()
+    public void A1581RunsTheSdkBuildWithoutItsRom()
     {
         string root = Directory.CreateTempSubdirectory("retrocore-c64-no-1581-").FullName;
         try
         {
-            const string Needs = "A 1581 needs its DOS, 318045-02.u2 of MAME's c1581 set*RETROCORE_C64_ROMS*";
             JsonObject args = new()
             {
                 ["roms"] = "sdk", ["romDirectory"] = root
@@ -771,9 +769,7 @@ public sealed class C64DebugTargetTests
             using C64DebugTarget target = Launch(args);
             args["diskModel"] = "1581";
             args["diskUnits"] = new JsonArray(8);
-            FluentActions.Invoking(() => Launch(args)).Should().Throw<MissingRomsException>().WithMessage(Needs);
-
-            target.Invoking(t => t.HardwareAction("serial8", "add1581", [])).Should().Throw<ArgumentException>().WithMessage(Needs);
+            Launch(args).Dispose();
             JsonObject saved = new() { ["8"] = "1581" };
 
             // A bad chip refuses a 1581, and no launch without one.
@@ -782,7 +778,8 @@ public sealed class C64DebugTargetTests
             FluentActions.Invoking(() => Launch(args)).Should().Throw<ArgumentException>().WithMessage("*32*bytes*");
             target.RestoreCards(saved).Should().ContainSingle().Which.Should().Contain("bytes");
             File.Delete(Path.Join(root, "318045-02.u2"));
-            target.RestoreCards(saved).Should().ContainSingle().Which.Should().StartWith("Device 8's 1581 has no ROMs:");
+            target.RestoreCards(saved).Should().BeEmpty();
+            target.Machine.Disks.Should().ContainSingle().Which.Model.Should().Be("1581");
         }
         finally
         {

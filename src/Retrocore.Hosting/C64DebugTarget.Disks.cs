@@ -27,7 +27,7 @@ internal sealed partial class C64DebugTarget
     private Func<Cbm1581Roms?>? _find1581;
 
     /// <summary>
-    ///  Gets or sets the directory of the 1541's DOS source the drives run from when MAME's set is missing, or null
+    ///  Gets or sets the directory of the drives' DOS sources the drives run from when MAME's sets are missing, or null
     ///  for the copy beside the host.
     /// </summary>
     internal string? SdkDosDirectory { get; set; }
@@ -46,7 +46,7 @@ internal sealed partial class C64DebugTarget
     ///   (<see cref="LaunchRoms.Folders"/>), whichever ROMs it runs, or their <c>c64</c> folders, each searched as the
     ///   VIC-20 searches its own; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>. The
     ///   1581's is MAME's <c>c1581</c> chip 318045-02 in the same folders, or, without <c>romDirectory</c>, in those of the
-    ///   128's dumps; the SDK has no source of it.
+    ///   128's dumps; without it, the SDK's build from <c>Serial/Dos1581.asm</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -103,8 +103,12 @@ internal sealed partial class C64DebugTarget
 
     // Connects a drive of a model.
     private ISerialDrive AddDisk(string model, int address) => model == Cbm1581Drives.Model
-        ? _machine.AddDisk(_roms1581 ??= _find1581?.Invoke() ?? throw Cbm1581Drives.Missing("RETROCORE_C64_ROMS"), address)
+        ? _machine.AddDisk(_roms1581 ??= Roms1581(), address)
         : _machine.AddDisk(Roms1541(), address);
+
+    // The 1581's ROM: MAME's chip where the launch's folders have it, else the SDK's build of 318045-02.
+    private Cbm1581Roms Roms1581() =>
+        _find1581?.Invoke() ?? Cbm1581Drives.BuildRoms(directory: SdkDosDirectory);
 
     // The 1541's ROMs: MAME's set when the launch found it, else the SDK's build of 901229-06, assembled the first
     // time a drive needs it.

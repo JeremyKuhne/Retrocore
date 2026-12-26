@@ -54,6 +54,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The 64's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/C64/`) | BASIC, the kernal and the character ROM converted | [C64.md](C64.md), [kernal renames](C64KernalRenames.md) |
 | The 128's ROMs (`src/Retrocore.Machines.Commodore/Roms/C128/`) | The character ROM converted; BASIC 7.0, the monitor, the kernal, the screen editor and the Z80 BIOS to come | [C128.md](C128.md) |
 | The 1541's and 1540's DOS (`src/Retrocore.Machines.Commodore/Roms/Serial/Dos1541.*`) | Converted | [Dos1541.md](Dos1541.md), [renames](Dos1541Renames.md) |
+| The 1571's and the 1581's DOS (`src/Retrocore.Machines.Commodore/Roms/Serial/Dos1571.*`, `Dos1581.*`) | Converted | [C128.md](C128.md) |
 | The 4040's DOS 2.0, the drives' controller ROMs and GCR PROM (`src/Retrocore.Machines.Commodore/Roms/Ieee488/`) | Converted | [Dos4040.md](Dos4040.md), [renames](Dos4040Renames.md) |
 | The 2040's DOS 1.2 (`src/Retrocore.Machines.Commodore/Roms/Ieee488/Dos2040*.asm`) | Converted | [Dos2040.md](Dos2040.md) |
 | The Color Computer's Deluxe RS-232 Program Pak's terminal ROM (`src/Retrocore.Machines.Coco/Roms/Rs232Pak*.asm`) | Converted | [Rs232Pak.md](Rs232Pak.md) |

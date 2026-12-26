@@ -5,11 +5,12 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Where one of the CPC's two BASIC ROMs has what the debugger watches, and the code that tells the ROM.
+///  Where one of the CPC's BASIC ROMs has what the debugger watches, and the code that tells the ROM.
 /// </summary>
 /// <param name="Places">The routines.</param>
 /// <param name="PromptEnd">The first byte after the code that reads and stores typed lines.</param>
 /// <param name="UpperRom">Where the firmware keeps the number of the selected upper ROM.</param>
+/// <param name="Timers">Where BASIC's blocks for AFTER and EVERY start, after those for ON SQ.</param>
 /// <param name="StatementCode">The bytes where a statement starts.</param>
 /// <param name="ErrorCode">The bytes where an error is reported.</param>
 /// <param name="PromptCode">The bytes where the prompt starts.</param>
@@ -17,6 +18,7 @@ internal sealed record CpcBasicRom(
     BasicRom Places,
     ushort PromptEnd,
     ushort UpperRom,
+    ushort Timers,
     byte[] StatementCode,
     byte[] ErrorCode,
     byte[] PromptCode);

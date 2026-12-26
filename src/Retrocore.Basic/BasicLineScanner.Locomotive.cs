@@ -54,8 +54,8 @@ internal sealed partial class BasicLineScanner
         static bool Names(string? word, int comma) => word != "AUTO" && (word != "RENUM" || comma == 1);
     }
 
-    // A variable, or after FN a function. All of a name counts, in either case. A name with an exclamation mark is the
-    // one without it, unless DEFINT or the like is in the program.
+    // A variable, or after FN a function. All of a name counts, in either case. A name with an exclamation mark is
+    // taken for the one without it, though after a DEFINT or DEFSTR for its letter they are two.
     private BasicSite LocomotiveName(LocomotiveElement element, bool function, int next)
     {
         while (next > 0 && next < _bytes.Length && _bytes[next] == ' ') { next++; }

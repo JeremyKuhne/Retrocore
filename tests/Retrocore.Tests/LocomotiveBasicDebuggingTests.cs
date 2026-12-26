@@ -132,7 +132,7 @@ public sealed class LocomotiveBasicDebuggingTests
     public void StopsAndEndsStop(string model)
     {
         using DapTestClient client = Launch(
-            "10 a=1\n20 STOP\n30 END\n40 a=2\n",
+            "10 a=1\n20 IF a=1 THEN STOP\n30 END\n40 a=2\n",
             stopOnEntry: false,
             options: new() { ["model"] = model });
 
@@ -145,7 +145,7 @@ public sealed class LocomotiveBasicDebuggingTests
         Stop(client, "breakpoint").String("description").Should().Contain("RUN starts");
         Continue(client);
         Stop(client, "exception").String("description").Should().Be("STOP in 20.");
-        Frames(client).Should().Equal("20: STOP");
+        Frames(client).Should().Equal("20: IF a=1 THEN STOP");
         Continue(client);
         WaitFor(client, "Break in 20");
         Frames(client).Should().Equal("BASIC: ready");
@@ -268,7 +268,7 @@ public sealed class LocomotiveBasicDebuggingTests
             10 ON ERROR GOTO 200
             20 ERROR 40
             30 ON ERROR GOTO 0:AFTER 10 GOSUB 100
-            40 a=a+1:GOTO 40
+            40 a=a+1:b=b+1:c=c+1:d=d+1:e=e+1:f=f+1:g=g+1:GOTO 40
             100 t=1
             110 RETURN
             200 IF ERL=20 THEN RESUME 30
@@ -304,6 +304,48 @@ public sealed class LocomotiveBasicDebuggingTests
         Go(client, line: 8);
         Continue(client);
         Stop(client, "exception").String("description").Should().Be("Unknown error in 210 (code 41).");
+    }
+
+    /// <summary>
+    ///  What ON SQ and ON BREAK call has a frame that says so, at the statement it comes back to.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow("464")]
+    [DataRow("6128")]
+    public void SoundAndBreakSubroutinesHaveFrames(string model)
+    {
+        using DapTestClient client = Launch(
+            """
+            10 ON BREAK GOSUB 200:ON SQ(1) GOSUB 100
+            20 a=a+1:b=b+1:c=c+1:d=d+1:e=e+1:f=f+1:g=g+1:GOTO 20
+            100 s=1:RETURN
+            200 t=1:RETURN
+
+            """,
+            options: new() { ["model"] = model });
+
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        SetBreakpoint(client, 3, 4);
+        Continue(client);
+        Stop(client, "breakpoint");
+        Returns(client, "100: s=1", "ON SQ");
+        Continue(client);
+        client.Request("retro/key", new() { ["code"] = Escape });
+        client.Request("retro/key", new() { ["code"] = Escape });
+        Stop(client, "breakpoint");
+        Returns(client, "200: t=1", "ON BREAK");
+
+        static void Returns(DapTestClient client, string statement, string kind)
+        {
+            string[] frames = Frames(client);
+            frames.Should().HaveCount(2);
+            frames[0].Should().Be(statement);
+            frames[1].Should().EndWith($" ({kind})");
+            Step(client, "stepOut");
+            Frames(client).Should().Equal(frames[1].Replace($" ({kind})", "", StringComparison.Ordinal));
+        }
     }
 
     /// <summary>

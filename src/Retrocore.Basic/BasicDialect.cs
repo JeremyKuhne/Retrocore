@@ -150,8 +150,8 @@ public abstract partial class BasicDialect
     public static BasicDialect Locomotive => LocomotiveBasicDialect.Version11;
 
     /// <summary>
-    ///  Gets Locomotive BASIC 1.0, the Amstrad CPC 464's, without seven of 1.1's words. A program with none of them has
-    ///  the same tokens in both.
+    ///  Gets Locomotive BASIC 1.0, the Amstrad CPC 464's, without seven of 1.1's words and its <c>=&lt;</c>. A program
+    ///  with none of them has the same tokens in both.
     /// </summary>
     public static BasicDialect Locomotive10 => LocomotiveBasicDialect.Version10;
 

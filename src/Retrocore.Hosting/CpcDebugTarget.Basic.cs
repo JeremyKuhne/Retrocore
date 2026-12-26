@@ -9,8 +9,7 @@ using Retrocore.Machines.Cpc;
 namespace Retrocore.Hosting;
 
 // Locomotive BASIC: the BASIC thread, for the 464's ROM, the 664's and the 6128's. The last two are the same BASIC 1.1, a
-// few bytes apart. No document lists the ROMs' routines:
-// the addresses are what their code shows, found from what the manuals say each statement and message does.
+// few bytes apart. The addresses are what the ROMs' code shows; The Anatomy of the CPC's lists the 664's.
 internal sealed partial class CpcDebugTarget
 {
     // Where the ROM is, and the firmware's stack below it, which BASIC's prompt starts from.
@@ -28,10 +27,11 @@ internal sealed partial class CpcDebugTarget
     private const byte BasicRomNumber = 0;
 
     // BASIC's own stack has an entry of this size for a subroutine: what called it, where it goes back to and that
-    // line. An interrupt's (AFTER, EVERY) and ON BREAK's or ON SQ's have other kinds than GOSUB's.
+    // line. For an event's, AFTER's, EVERY's or ON SQ's, and for ON BREAK's, the second is instead the address of a block
+    // that has the place after a byte.
     private const int SubroutineSize = 6;
     private const byte GosubCall = 0;
-    private const byte TimerCall = 1;
+    private const byte EventCall = 1;
 
     private const byte FirstCharacter = 0x02;
 
@@ -41,7 +41,7 @@ internal sealed partial class CpcDebugTarget
     private const byte CallInstruction = 0xCD;
     private static readonly byte[] s_untilKey = [0x30, 0xFB, 0xC9];
 
-    // The errors from 1, as ERR has them and as the 6128's manual lists them (User Instructions, chapter 7, part 27).
+    // The errors from 1, as ERR has them and as the 6128's manual lists them (User Instructions, chapter 7, part 6).
     private static readonly string[] s_basicErrors =
     [
         "Unexpected NEXT", "Syntax Error", "Unexpected RETURN", "DATA exhausted", "Improper argument", "Overflow",
@@ -62,13 +62,14 @@ internal sealed partial class CpcDebugTarget
             Continue: 0xCBC0,
             new Dictionary<ushort, string>
             {
-                [0xCB5B] = BasicRom.StopOrBreak,
-                [0xCB6B] = BasicRom.StopOrBreak,
+                [0xCB5B] = BasicRom.StopStatement,
+                [0xCB6B] = BasicRom.BreakKey,
                 [0xCB66] = "END",
                 [0xCB76] = "ENDCON"
             }),
         PromptEnd: 0xC0CC,
         UpperRom: 0xB1A8,
+        Timers: 0xAC5C,
         StatementCode: [0xCD, 0x3F, 0xDD, 0xC4, 0xAB, 0xDD],
         ErrorCode: [0xCD, 0x04, 0xAC, 0x7B, 0xCD, 0x85, 0xCA],
         PromptCode: [0xCD, 0x01, 0xAC, 0x31, 0x00, 0xC0]);
@@ -83,13 +84,14 @@ internal sealed partial class CpcDebugTarget
             Continue: 0xCC93,
             new Dictionary<ushort, string>
             {
-                [0xCC27] = BasicRom.StopOrBreak,
-                [0xCC3E] = BasicRom.StopOrBreak,
+                [0xCC27] = BasicRom.StopStatement,
+                [0xCC3E] = BasicRom.BreakKey,
                 [0xCC32] = "END",
                 [0xCC49] = "ENDCON"
             }),
         PromptEnd: 0xC0D7,
         UpperRom: 0xB8D6,
+        Timers: 0xAC42,
         StatementCode: [0xCD, 0x2C, 0xDE, 0xC4, 0x8F, 0xDE],
         ErrorCode: [0xCD, 0x3B, 0xCB, 0x2A, 0x1B, 0xAE],
         PromptCode: [0x31, 0x00, 0xC0, 0xCD, 0x66, 0xC1]);
@@ -104,13 +106,14 @@ internal sealed partial class CpcDebugTarget
             Continue: 0xCC96,
             new Dictionary<ushort, string>
             {
-                [0xCC2A] = BasicRom.StopOrBreak,
-                [0xCC41] = BasicRom.StopOrBreak,
+                [0xCC2A] = BasicRom.StopStatement,
+                [0xCC41] = BasicRom.BreakKey,
                 [0xCC35] = "END",
                 [0xCC4C] = "ENDCON"
             }),
         PromptEnd: 0xC0D7,
         UpperRom: 0xB8D5,
+        Timers: 0xAC42,
         StatementCode: [0xCD, 0x31, 0xDE, 0xC4, 0x94, 0xDE],
         ErrorCode: [0xCD, 0x3E, 0xCB, 0x2A, 0x1B, 0xAE],
         PromptCode: [0x31, 0x00, 0xC0, 0xCD, 0x66, 0xC1]);
@@ -220,7 +223,7 @@ internal sealed partial class CpcDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A subroutine that a timer or a key calls comes back to a statement's start, and GOSUB's to its statement's end.
+    ///   A subroutine that a timer, the sound or ESC calls comes back to a statement's start, and GOSUB's to its statement's end.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls
@@ -232,12 +235,17 @@ internal sealed partial class CpcDebugTarget
             {
                 if (size != SubroutineSize) { continue; }
                 byte kind = BasicPeek((ushort)address);
-                int text = BasicWord(address + 1);
+                int place = BasicWord(address + 1);
                 int number = BasicWord(address + 3);
                 calls.Add((
                     number == 0 ? 0 : BasicWord(number),
-                    kind == GosubCall ? text - 1 : text,
-                    kind switch { GosubCall => "GOSUB", TimerCall => "AFTER or EVERY", _ => "ON BREAK or ON SQ" }));
+                    kind == GosubCall ? place - 1 : BasicWord(place + 1),
+                    kind switch
+                    {
+                        GosubCall => "GOSUB",
+                        EventCall => place < LocomotiveRom.Timers ? "ON SQ" : "AFTER or EVERY",
+                        _ => "ON BREAK"
+                    }));
             }
 
             return calls;

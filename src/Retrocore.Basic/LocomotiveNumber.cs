@@ -14,7 +14,7 @@ namespace Retrocore.Basic;
 ///  <para>
 ///   A real is five bytes: four of mantissa, lowest first, whose first bit is always 1, so that its place has the sign,
 ///   and an exponent, 128 more than the power of 2, or 0 for the number 0
-///   (<i>The Anatomy of the CPC's</i>, chapter 3.2). The other type of number, an integer, is 16 bits in two's
+///   (SOFT 157, appendix 2, section 1.3). The other type of number, an integer, is 16 bits in two's
 ///   complement.
 ///  </para>
 ///  <para>

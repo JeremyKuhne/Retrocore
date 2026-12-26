@@ -84,10 +84,11 @@ internal sealed partial class LocomotiveBasicDialect
         }
         else if (CopiesText(token))
         {
+            // BASIC 1.1 puts a space for a tab here, and 1.0 leaves it.
             while (at < text.Length && text[at] != ':')
             {
                 if (text[at] == '"') { CopyString(text, ref at, output); }
-                else { output.Add(text[at], at++); }
+                else { output.Add(this == Version11 && text[at] < ' ' ? ' ' : text[at], at++); }
             }
         }
     }

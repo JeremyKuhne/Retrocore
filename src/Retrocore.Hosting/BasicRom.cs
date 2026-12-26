@@ -67,6 +67,16 @@ internal sealed record BasicRom(
     internal const string StopOrBreak = "STOPBREAK";
 
     /// <summary>
+    ///  The stop only a STOP statement comes to, wherever it is in its line, as Locomotive BASIC's.
+    /// </summary>
+    internal const string StopStatement = "STOPSTATEMENT";
+
+    /// <summary>
+    ///  The stop only the key that breaks a program comes to, as Locomotive BASIC's.
+    /// </summary>
+    internal const string BreakKey = "BREAKKEY";
+
+    /// <summary>
     ///  Spectrum BASIC's stop for STOP typed at INPUT.
     /// </summary>
     internal const string StopInInput = "STOPININPUT";

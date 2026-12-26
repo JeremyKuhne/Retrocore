@@ -310,6 +310,8 @@ internal sealed partial class DebugSession
                 _ => "Ctrl-C"
             },
             BasicRom.StopOrBreak => StatementWord() == "STOP" ? "STOP" : "BREAK",
+            BasicRom.StopStatement => "STOP",
+            BasicRom.BreakKey => "BREAK",
             BasicRom.StopInInput => "STOP in INPUT",
             BasicRom.Breakpoint => StatementWord() == "BREAK" && _basicStatement?.Line == CurrentLine
                 ? "BREAK"

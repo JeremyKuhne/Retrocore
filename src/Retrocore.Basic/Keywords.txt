@@ -1441,7 +1441,7 @@ DEF|l|DEF FN name [(parameter [, ...])] = expression|Defines a function in one l
 DEFINT|l|DEFINT letter [- letter] [, ...]|Makes the names that start with these letters integers, unless they have a type's sign.
 DEFREAL|l|DEFREAL letter [- letter] [, ...]|Makes the names that start with these letters reals, which they are at first.
 DEFSTR|l|DEFSTR letter [- letter] [, ...]|Makes the names that start with these letters strings, unless they have a type's sign.
-DEG|l|DEG|Makes SIN, COS, TAN and ATN work in degrees. RAD, NEW, LOAD and CLEAR go back to radians.
+DEG|l|DEG|Makes SIN, COS, TAN and ATN work in degrees. RAD, NEW, RUN and CLEAR go back to radians.
 DELETE|l|DELETE [first] [- last]|Takes lines out of the program: one, or from the first to the last.
 DERR|l|DERR|The disk system's number for the last disk error.
 DI|l|DI|Holds back AFTER, EVERY and ON SQ until EI, or the RETURN of a subroutine that one of them called.

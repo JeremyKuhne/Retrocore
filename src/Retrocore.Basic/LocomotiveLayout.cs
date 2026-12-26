@@ -10,7 +10,7 @@ namespace Retrocore.Basic;
 /// <remarks>
 ///  <para>
 ///   No manual lists them: they are what the two ROMs' code uses, found through what the documents say of them, such as
-///   the program's start at <c>$0170</c> and the stack for loops (<i>The Anatomy of the CPC's</i>, chapter 3.2).
+///   the program's start at <c>$0170</c> and the stack for loops (<i>The Anatomy of the CPC's</i>, chapters 3.1 and 3.2).
 ///  </para>
 /// </remarks>
 internal sealed class LocomotiveLayout

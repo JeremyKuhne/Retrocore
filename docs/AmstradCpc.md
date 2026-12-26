@@ -76,7 +76,7 @@ A word is found where it stands alone, in either case, so `total` is a name, and
 words.
 
 The BASIC thread has breakpoints on lines and statements, steps, GOSUBs on the call stack, FOR loops, and the variables
-and arrays, which can be changed. What `AFTER`, `EVERY`, `ON SQ` and `ON BREAK` call is on the call stack too, by its kind.
+and arrays, which can be changed. What `AFTER`, `EVERY`, `ON SQ` and `ON BREAK` call is on the call stack too, with what called it.
 Set Next Statement moves to another statement, and the BASIC filters stop at errors, STOP, END, a break and the program's
 end. An error that `ON ERROR GOTO` takes counts as handled. BASIC only prints a message for a division by zero or an
 overflow, and goes on, so the debugger doesn't stop there unless `ON ERROR GOTO` is on. A statement after `THEN` or `ELSE`

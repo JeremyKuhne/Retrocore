@@ -2088,6 +2088,45 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  An unrelated older manifest is not needed for an add, but a successor within the same millisecond is.
+    /// </summary>
+    [TestMethod]
+    public void AddIgnoresOlderManifestsButRepairsWithinTheSameMillisecond()
+    {
+        Guid history = Guid.NewGuid();
+        DateTime at = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        string? unrelated = null;
+        MediaHistory store = new(Path.Join(s_root, $"successor-millisecond-{Guid.NewGuid():N}"))
+        {
+            ManifestRead = path =>
+            {
+                if (Path.GetFileNameWithoutExtension(path) == unrelated)
+                {
+                    throw new IOException("The unrelated manifest is temporarily unreadable.");
+                }
+            }
+        };
+
+        HistoryVersion old = store.Add(history, "test", Snapshot(Bytes(512, 0)), "checkpoint", captured: at.AddSeconds(-2))
+            ?? throw new InvalidOperationException("The old version was not added.");
+
+        store.Add(history, "test", Snapshot(Bytes(512, 1)), "checkpoint", captured: at.AddSeconds(-1));
+        byte[] later = Bytes(512, 1);
+        later[0] = 2;
+        HistoryVersion successor = store.Add(history, "test", Snapshot(later), "checkpoint", captured: at.AddTicks(2))
+            ?? throw new InvalidOperationException("The successor was not added.");
+
+        unrelated = old.Id;
+
+        store.NewestCaptured(history).Should().Be(at.AddTicks(2));
+        byte[] earlier = Bytes(512, 1);
+        earlier[64] = 3;
+        store.Add(history, "test", Snapshot(earlier), "checkpoint", captured: at.AddTicks(1)).Should().NotBeNull();
+
+        store.Version(history, successor.Id).Differences?.String("summary").Should().Be("bytes 0, 64");
+    }
+
+    /// <summary>
     ///  If B is deleted after publication but before repair, no successor is rewritten against the missing version.
     /// </summary>
     [TestMethod]

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -34,6 +35,8 @@ internal sealed record HistoryVersion(
     long Length,
     IReadOnlyList<string> Chunks)
 {
+    private static readonly SearchValues<char> s_hashDigits = SearchValues.Create("0123456789abcdef");
+
     /// <summary>
     ///  Gets the machine that took it, as its launch or settings name it.
     /// </summary>
@@ -126,6 +129,23 @@ internal sealed record HistoryVersion(
 
     // The part of an id its time makes: the time to the millisecond.
     private static string IdTime(DateTime when) => when.ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    ///  Compares only the millisecond prefixes of two version ids.
+    /// </summary>
+    /// <param name="first">The first id.</param>
+    /// <param name="second">The second id.</param>
+    /// <returns>The sign of the difference in time.</returns>
+    internal static int CompareIdTimes(string first, string second) =>
+        first.AsSpan(0, 18).SequenceCompareTo(second.AsSpan(0, 18));
+
+    /// <summary>
+    ///  Compares a version id's millisecond prefix with a capture time truncated to milliseconds.
+    /// </summary>
+    /// <param name="id">The version id.</param>
+    /// <param name="when">The capture time.</param>
+    /// <returns>The sign of the difference in time.</returns>
+    internal static int CompareIdTimes(string id, DateTime when) => CompareIdTimes(id, IdTime(when));
 
     /// <summary>
     ///  Writes the manifest as it is kept in the store.
@@ -238,5 +258,5 @@ internal sealed record HistoryVersion(
     /// <param name="hash">The string.</param>
     /// <returns>True when it is.</returns>
     internal static bool IsHash(string hash) =>
-        hash.Length == 64 && hash.All(character => char.IsAsciiDigit(character) || character is >= 'a' and <= 'f');
+        hash.Length == 64 && !hash.AsSpan().ContainsAnyExcept(s_hashDigits);
 }

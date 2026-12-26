@@ -334,62 +334,68 @@ internal sealed partial class MediaHistory
             for (int index = 0; index < chunks.Length; index++) { chunks[index] = HashChunk(image.Span, index); }
         }
 
-        List<HistoryVersion> versions = Versions(medium, strict: true);
-        HistoryVersion? newest = versions.FirstOrDefault();
+        using IEnumerator<HistoryVersion> versions = ReadVersions(medium, strict: true, ordered: true).GetEnumerator();
+        HistoryVersion? newest = versions.MoveNext() ? versions.Current : null;
         DateTime now = captured ?? Now;
         HistoryVersion? matching = null;
-        if (newest is not null
-            && newest.Type == type
-            && newest.Kind == snapshot.Kind
-            && newest.WriteProtected == snapshot.WriteProtected
-            && newest.Chunks.SequenceEqual(chunks)
-            && (facts?.Image is null || newest.Image == facts.Image))
+        HistoryVersion? previous = newest;
+        if (captured is null)
         {
-            matching = newest;
+            if (newest is not null && Matches(newest)) { matching = newest; }
         }
-
-        if (captured is not null)
+        else
         {
-            matching = versions.FirstOrDefault(version => version.When == captured);
-            if (matching is not null && !Matches(matching)) { matching = null; }
-            if (matching is null)
+            bool exactCaptureSeen = false;
+            previous = null;
+            for (HistoryVersion? candidate = newest; candidate is not null; candidate = versions.MoveNext() ? versions.Current : null)
             {
-                HistoryVersion? predecessor = versions.FirstOrDefault(version => version.When < captured);
-                if (allowPredecessorDedup && predecessor is not null && Matches(predecessor))
+                if (candidate.When == now && !exactCaptureSeen)
                 {
-                    matching = predecessor;
+                    exactCaptureSeen = true;
+                    if (Matches(candidate))
+                    {
+                        matching = candidate;
+                        break;
+                    }
+                }
+
+                if (candidate.When < now)
+                {
+                    previous ??= candidate;
+                    // Within one millisecond the id suffix, not the sub-millisecond capture time, orders the rows.
+                    if (HistoryVersion.CompareIdTimes(candidate.Id, now) < 0) { break; }
                 }
             }
 
-            bool Matches(HistoryVersion version)
+            if (matching is null && allowPredecessorDedup && previous is not null && Matches(previous))
             {
-                if (version.Type != type || version.Kind != snapshot.Kind) { return false; }
-                if (version.WriteProtected != snapshot.WriteProtected) { return false; }
-                if (!version.Chunks.SequenceEqual(chunks)) { return false; }
-                return facts?.Image is null || version.Image == facts.Image;
+                matching = previous;
             }
         }
 
-        bool same = matching is not null;
+        bool Matches(HistoryVersion version) => version.Type == type
+            && version.Kind == snapshot.Kind
+            && version.WriteProtected == snapshot.WriteProtected
+            && version.Chunks.SequenceEqual(chunks)
+            && (facts?.Image is null || version.Image == facts.Image);
 
         // The chunks, outside the lock: one already there is touched, so thinning's grace keeps it for this version; one
         // a thinning deleted as it was touched is written again as the version publishes.
         WriteChunks(chunks, image, touch: true);
 
         // The same snapshot again needs no version, unless it now matches an image the newest did not.
-        if (same && (facts?.Image is null || facts.Image == matching?.Image))
+        if (matching is not null)
         {
             if (facts?.Image is { } imageFacts)
             {
                 TryClaimImage(medium, imageFacts.Path, now, association);
             }
 
-            if (matching is not null) { RepairSuccessors(versions, matching); }
+            RepairSuccessors(matching);
             return null;
         }
 
         JsonObject? differences = null;
-        HistoryVersion? previous = captured is null ? newest : versions.FirstOrDefault(version => version.When < now);
         if (previous is not null && !previous.Chunks.SequenceEqual(chunks))
         {
             try
@@ -441,7 +447,7 @@ internal sealed partial class MediaHistory
         }
 
         VersionPublished?.Invoke(version);
-        RepairSuccessors(versions, version);
+        RepairSuccessors(version);
 
         return version;
     }
@@ -505,28 +511,41 @@ internal sealed partial class MediaHistory
         List<(string Id, string Reason)>? damaged = null,
         bool strict = false)
     {
+        List<HistoryVersion> versions = [.. ReadVersions(medium, strict, unreadable: unreadable, damaged: damaged)];
+        damaged?.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
+        versions.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
+        return versions;
+    }
+
+    private IEnumerable<HistoryVersion> ReadVersions(
+        Guid medium,
+        bool strict,
+        bool ordered = false,
+        Func<string, bool>? include = null,
+        List<string>? unreadable = null,
+        List<(string Id, string Reason)>? damaged = null)
+    {
         VersionsRead?.Invoke(medium);
         string folder = MediumFolder(medium);
-        List<HistoryVersion> versions = [];
-        if (!Directory.Exists(folder)) { return versions; }
+        if (!Directory.Exists(folder)) { yield break; }
         IEnumerable<string> files = strict
             ? Directory.EnumerateFiles(folder, "*" + Manifest)
             : SafeEnumerate(() => Directory.EnumerateFiles(folder, "*" + Manifest));
 
+        if (ordered) { files = files.OrderDescending(StringComparer.Ordinal); }
         foreach (string file in files)
         {
             string name = Path.GetFileNameWithoutExtension(file);
-            if (!HistoryVersion.IsId(name)) { continue; }
+            if (!HistoryVersion.IsId(name) || include?.Invoke(name) == false) { continue; }
+            HistoryVersion version;
             try
             {
                 ManifestRead?.Invoke(file);
-                HistoryVersion version = HistoryVersion.FromManifest(ReadJson(file) ?? throw new InvalidDataException("It is not a manifest."));
+                version = HistoryVersion.FromManifest(ReadJson(file) ?? throw new InvalidDataException("It is not a manifest."));
                 if (version.Id != name || version.Medium != medium)
                 {
                     throw new InvalidDataException("It names another version.");
                 }
-
-                versions.Add(version);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {
@@ -536,12 +555,11 @@ internal sealed partial class MediaHistory
                 if (!File.Exists(file)) { continue; }
                 unreadable?.Add($"{name}: {exception.Message}");
                 damaged?.Add((name, exception.Message));
+                continue;
             }
-        }
 
-        damaged?.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
-        versions.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
-        return versions;
+            yield return version;
+        }
     }
 
     /// <summary>
@@ -552,7 +570,7 @@ internal sealed partial class MediaHistory
     internal DateTime? NewestCaptured(Guid medium)
     {
         CaptureRead?.Invoke(medium);
-        return Versions(medium, strict: true).FirstOrDefault()?.When;
+        return ReadVersions(medium, strict: true, ordered: true).FirstOrDefault()?.When;
     }
 
     /// <summary>
@@ -1285,14 +1303,15 @@ internal sealed partial class MediaHistory
             && _associations.Paths.GetValueOrDefault(path) == association;
     }
 
-    private void RepairSuccessors(List<HistoryVersion> earlier, HistoryVersion inserted)
+    private void RepairSuccessors(HistoryVersion inserted)
     {
         using FileStream held = TakeLock();
         string insertedManifest = Path.Join(MediumFolder(inserted.Medium), inserted.Id + Manifest);
         if (!File.Exists(insertedManifest)) { return; }
-        List<HistoryVersion> currentVersions = Versions(inserted.Medium, strict: true);
-        HistoryVersion? successor = currentVersions.Where(Later).MinBy(version => version.When);
+        HistoryVersion? successor = ReadVersions(inserted.Medium, strict: true, ordered: true, include: Candidate)
+            .Where(Later).MinBy(version => version.When);
 
+        bool Candidate(string id) => id != inserted.Id && HistoryVersion.CompareIdTimes(id, inserted.Id) >= 0;
         bool Later(HistoryVersion version) => version.When > inserted.When;
         if (successor is null) { return; }
         string manifest = Path.Join(MediumFolder(inserted.Medium), successor.Id + Manifest);

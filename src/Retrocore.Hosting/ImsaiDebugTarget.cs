@@ -394,13 +394,23 @@ internal sealed partial class ImsaiDebugTarget
     /// <inheritdoc/>
     public override void RunCycles(int cycles)
     {
-        // The machine runs these without StepCycle, so they are counted here.
-        while (cycles > 0)
+        if (cycles <= 0) { return; }
+
+        ulong before = FloppyProcessor?.PauseTracking() ?? 0;
+        try
         {
-            int batch = _panel.Batch(cycles);
-            base.RunCycles(batch);
-            _panel.Ran(batch);
-            cycles -= batch;
+            // The machine runs these without StepCycle, so they are counted here.
+            while (cycles > 0)
+            {
+                int batch = _panel.Batch(cycles);
+                base.RunCycles(batch);
+                _panel.Ran(batch);
+                cycles -= batch;
+            }
+        }
+        finally
+        {
+            FloppyProcessor?.ResumeTracking(before);
         }
     }
 

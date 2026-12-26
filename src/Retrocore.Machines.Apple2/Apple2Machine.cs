@@ -20,8 +20,10 @@ public sealed partial class Apple2Machine
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple2MemoryArea>();
     private bool _deviceIrq;
 
-    // The SoftCard's cycle in two halves: whether the first has run, and whether its Z80 runs in this cycle.
-    private bool _halfway;
+    private readonly Apple2cAccelerator? _accelerator;
+
+    // The IIc Plus always takes the special path; on other models only an unfinished SoftCard cycle does.
+    private bool _specialCycle;
     private bool _softCardSteps;
 
     // Whether the SoftCard held the 6502 in the last cycle.
@@ -50,6 +52,8 @@ public sealed partial class Apple2Machine
 
         Model = model;
         Bus = new Apple2Bus(model, roms, disk, blockController);
+        _accelerator = Bus.Ports?.Accelerator;
+        _specialCycle = _accelerator is not null;
         Processor = new(Bus, model.Processor());
         Processor.Reset();
         Drives = [new(Bus.DiskII, drive: 1), new(Bus.DiskII, drive: 2)];
@@ -80,7 +84,7 @@ public sealed partial class Apple2Machine
     /// </summary>
     public void Reset()
     {
-        if (_halfway) { FinishSoftCardCycle(); }
+        if (MidCycle) { FinishSoftCardCycle(); }
 
         Bus.HoldButtonsThroughReset();
         Bus.ResetDevices();
@@ -161,9 +165,9 @@ public sealed partial class Apple2Machine
     /// </summary>
     public void StepCycle()
     {
-        if (_halfway)
+        if (_specialCycle)
         {
-            FinishSoftCardCycle();
+            StepSpecialCycle();
             return;
         }
 
@@ -176,7 +180,7 @@ public sealed partial class Apple2Machine
         }
 
         Processor.StepCycle();
-        Pass();
+        Bus.Tick();
     }
 
     /// <summary>
@@ -185,9 +189,9 @@ public sealed partial class Apple2Machine
     /// </summary>
     public void StepTState()
     {
-        if (_halfway)
+        if (_specialCycle)
         {
-            FinishSoftCardCycle();
+            StepSpecialCycle();
             return;
         }
 
@@ -195,30 +199,32 @@ public sealed partial class Apple2Machine
         if (Bus.SoftCard is { Running: true } card)
         {
             StartSoftCardCycle(card);
-            _halfway = true;
+            _specialCycle = true;
             return;
         }
 
         Processor.StepCycle();
-        Pass();
+        Bus.Tick();
     }
 
     /// <summary>
     ///  Gets whether <see cref="StepTState"/> has run the first half of a cycle.
     /// </summary>
-    public bool MidCycle => _halfway;
+    public bool MidCycle => _specialCycle && _accelerator is null;
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void Pass()
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void StepSpecialCycle()
     {
-        if (Bus.Ports?.Accelerator is { } accelerator)
+        if (_accelerator is { } accelerator)
         {
+            BeginCycle();
+            Processor.StepCycle();
             ProcessorCycle cycle = Processor.LastCycle;
             Bus.Pass(accelerator, (ushort)cycle.Address, cycle.Operation == BusOperation.Write);
         }
         else
         {
-            Bus.Tick();
+            FinishSoftCardCycle();
         }
     }
 
@@ -252,7 +258,7 @@ public sealed partial class Apple2Machine
 
     private void FinishSoftCardCycle()
     {
-        _halfway = false;
+        _specialCycle = false;
         if (_softCardSteps && Bus.SoftCard is { } card) { card.StepTState(Processor.Registers.ProgramCounter); }
         Bus.Tick();
     }
@@ -274,14 +280,20 @@ public sealed partial class Apple2Machine
     /// </param>
     public void Run(ulong cycles)
     {
-        if (Bus.Ports?.Accelerator is not null)
+        if (_accelerator is not null)
         {
-            ulong end = Bus.CycleCount + cycles;
-            while (Bus.CycleCount < end) { StepCycle(); }
+            RunAccelerated(cycles);
             return;
         }
 
         for (ulong i = 0; i < cycles; i++) { StepCycle(); }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void RunAccelerated(ulong cycles)
+    {
+        ulong end = Bus.CycleCount + cycles;
+        while (Bus.CycleCount < end) { StepSpecialCycle(); }
     }
 
     /// <summary>

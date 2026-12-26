@@ -842,6 +842,14 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         if (address == 0xCFFF || !internalRom) { _slots.Access(address); }
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void DecodeExpansionWrite(ushort address, bool internalRom, byte value)
+    {
+        // The MIG and a slot card never answer the same cycle.
+        if (internalRom) { MigAt(address)?.Write(address, value); }
+        DecodeExpansionSpace(address, internalRom);
+    }
+
     /// <summary>
     ///  Gets cycle-stamped stereo speaker/Mockingboard resampling. A caller-owned sink enables output.
     /// </summary>
@@ -1360,18 +1368,16 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
         else if (address < 0xC100)
         {
-            if (address is >= 0xC05A and <= 0xC05F) { Ports?.Accelerator?.Write(address, value); }
-            AccessSwitch(address, write: true);
+            WriteSwitch(address, value);
         }
         else if (address < 0xD000)
         {
             bool internalRom = InternalRom(address);
             IApple2SlotCard? card = CardAt(address, internalRom);
-            if (internalRom && MigAt(address) is { } mig) { mig.Write(address, value); }
             if (address >= 0xC800) { card?.WriteExpansion(address, value); }
             else { card?.WritePage((byte)address, value); }
 
-            DecodeExpansionSpace(address, internalRom);
+            DecodeExpansionWrite(address, internalRom, value);
         }
         else if (LanguageCardWrite)
         {
@@ -1450,14 +1456,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
 
         byte result = 0xFF;
-        if (internalRom)
-        {
-            result = SystemRom(address);
-            if (MigAt(address) is { } mig)
-            {
-                result = sideEffects ? mig.Read(address, result) : mig.Peek(address, result);
-            }
-        }
+        if (internalRom) { result = SlotSystemRom(address, sideEffects); }
         else if (slotCard is not null)
         {
             result = address >= 0xC800
@@ -1469,14 +1468,25 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         return result;
     }
 
-    // The ROM byte at $D000-$FFFF, or at $C100-$CFFF on the IIe: the firmware card's while it answers, else the
-    // board's.
+    // The board's ROM byte, or the firmware card's at $D000-$FFFF while it answers.
     private byte SystemRom(ushort address) => _firmwareCardActive && _firmwareCard is { } card && address >= 0xD000
         ? card[address - 0xD000]
         : _roms.System[address - 0xC000 + (IsSecondRomBank ? Apple2Roms.BankSize : 0)];
 
     // The IIc Plus's MIG, where it answers, or null.
     private Apple2cMig? MigAt(ushort address) => IsSecondRomBank && Apple2cMig.Answers(address) ? Ports?.Mig : null;
+
+    private byte SlotSystemRom(ushort address, bool sideEffects) => IsSecondRomBank
+        ? ReadSecondSlotRom(address, sideEffects)
+        : _roms.System[address - 0xC000];
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private byte ReadSecondSlotRom(ushort address, bool sideEffects)
+    {
+        byte rom = _roms.System[address - 0xC000 + Apple2Roms.BankSize];
+        if (Ports?.Mig is not { } mig || !Apple2cMig.Answers(address)) { return rom; }
+        return sideEffects ? mig.Read(address, rom) : mig.Peek(address, rom);
+    }
 
     // Whether $C100-$CFFF reads the IIe's built-in firmware: all of it with INTCXROM, slot 3's page unless
     // SLOTC3ROM, and $C800-$CFFF once slot 3's page has been read. The IIc has nothing else, and the II Plus none.
@@ -1601,6 +1611,17 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             default:
                 return false;
         }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void WriteSwitch(ushort address, byte value)
+    {
+        if (Ports?.Accelerator is { } accelerator && address is >= 0xC05A and <= 0xC05F)
+        {
+            accelerator.Write(address, value);
+        }
+
+        AccessSwitch(address, write: true);
     }
 
     private void AccessSwitch(ushort address, bool write)

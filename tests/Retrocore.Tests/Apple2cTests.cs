@@ -543,6 +543,25 @@ public class Apple2cTests
     }
 
     /// <summary>
+    ///  The memory expansion card passes the test that the ROMs have for it at $C40A.
+    /// </summary>
+    /// <param name="set">MAME's name for the machine.</param>
+    [TestMethod]
+    [DataRow("apple2c3")]
+    [DataRow("apple2c4")]
+    public void TheMemoryCardPassesItsTest(string set)
+    {
+        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
+        machine.Bus.InstallMemoryCard(new Apple2cMemoryCard(256));
+        machine.Run(CyclesPerSecond / 2);
+        machine.Reset();
+        RunUntil(machine, "]", seconds: 5);
+        Type(machine, "CALL 50186\r");
+        RunUntil(machine, "PASSES = 0001", seconds: 60);
+        Screen(machine).Should().Contain("TEST WILL TAKE 45 SECONDS").And.Contain("CARD SIZE = 256K").And.Contain("CARD OK");
+    }
+
+    /// <summary>
     ///  The ROMs from version 0 find UniDisk 3.5 drives over the disk port's lines, and start one's disk when the built-in
     ///  drive has none.
     /// </summary>

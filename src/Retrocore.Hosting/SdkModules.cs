@@ -962,7 +962,7 @@ internal static class SdkModules
 
     /// <summary>
     ///  Assembles the firmware of an Apple IIc or the IIc Plus, byte-identical to $C100-$CFFF of the ROM, of its first
-    ///  bank from the second ROM on. The second bank is not written.
+    ///  bank from the second ROM on (<see cref="AssembleApple2cSecondBank"/> has the second).
     /// </summary>
     /// <param name="path">The <c>Apple2cFirmware.asm</c> source.</param>
     /// <param name="romVersion">
@@ -978,6 +978,38 @@ internal static class SdkModules
             new FileAssemblySourceResolver(),
             new Dictionary<string, long> { ["ROM_VERSION"] = romVersion },
             launchAssembly: null);
+
+    /// <summary>
+    ///  Gets the root of the source of the later Apple IIc ROMs' second bank.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2cSecondBank.asm</c>.</returns>
+    internal static string Apple2cSecondBankPath(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2cSecondBank.asm");
+
+    /// <summary>
+    ///  Assembles the second bank of an Apple IIc ROM that has two, byte-identical to its $C100-$FFFF. The IIc Plus's is
+    ///  not written.
+    /// </summary>
+    /// <param name="path">The <c>Apple2cSecondBank.asm</c> source.</param>
+    /// <param name="romVersion">
+    ///  The ROM's version byte, as <see cref="Apple2Roms.Version"/> gives it, given to the source as <c>ROM_VERSION</c>.
+    /// </param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or it has no second bank for that ROM.</exception>
+    internal static AssemblyResult AssembleApple2cSecondBank(string path, byte romVersion) =>
+        AssembleRomText(
+            Path.GetFullPath(path),
+            FirmwareOrigin,
+            Apple2cSecondBankSize,
+            new FileAssemblySourceResolver(),
+            new Dictionary<string, long> { ["ROM_VERSION"] = romVersion },
+            launchAssembly: null);
+
+    /// <summary>
+    ///  The size of the later Apple IIc ROMs' second bank, $C100-$FFFF.
+    /// </summary>
+    internal const int Apple2cSecondBankSize = 0x3F00;
 
     /// <summary>
     ///  Gets the root of the Apple IIgs Monitor's source.

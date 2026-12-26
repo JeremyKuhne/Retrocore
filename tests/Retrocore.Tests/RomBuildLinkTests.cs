@@ -70,6 +70,20 @@ public sealed class RomBuildLinkTests
     }
 
     /// <summary>
+    ///  The links of the IIc ROMs' second bank reach what the build of each ROM assembles.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version byte.</param>
+    [TestMethod]
+    [DataRow((byte)0x00)]
+    [DataRow((byte)0x03)]
+    [DataRow((byte)0x04)]
+    public void Apple2cSecondBankLinksOnlyWhatItsBuildAssembles(byte romVersion)
+    {
+        AssemblyResult result = SdkModules.AssembleApple2cSecondBank(SdkModules.Apple2cSecondBankPath(s_inputs), romVersion);
+        BuildLinkTests.AssertLinksAssembled(result, "Apple2cSecondBank", sdkBuild: true);
+    }
+
+    /// <summary>
     ///  The IIe firmware's links reach what the model's build assembles.
     /// </summary>
     /// <param name="model">The original or Enhanced IIe.</param>

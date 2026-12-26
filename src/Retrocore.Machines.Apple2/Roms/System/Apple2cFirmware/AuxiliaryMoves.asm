@@ -1,6 +1,6 @@
 ; retrocore: style=strict
-;; The end of the IIc's firmware, $CF86-$CFFF: the 128K routines of port 3's page, which copy memory between main and
-;; auxiliary RAM and jump from one to the other.
+;; The 128K routines of port 3's page, which copy memory between main and auxiliary RAM and jump from one to the other:
+;; at the end of the first ROM's firmware, $CF86-$CFFF, and in the later ones' second bank, $C34E-$C3C5.
 
 ;; The address <JumpMainAux> jumps to.
 ;; See: <TransferAddressHigh>
@@ -70,7 +70,11 @@ TransferAddressHigh = $03EE
     ;; Also: MOVERET (IICREF84)
     Done:
     pla
+    .if ROM_VERSION = $FF
     rts
+    .else
+    jmp ReturnToOtherBank
+    .endif
 .endproc
 
 ;; Jumps to <TransferAddress> in main or auxiliary memory, for <Port3::AuxTransfer>. The address is read from the
@@ -111,10 +115,16 @@ TransferAddressHigh = $03EE
 
     ;; Also: JMPDEST (IICREF84)
     Jump:
+    .if ROM_VERSION = $FF
     jmp (TransferAddress)
+    .else
+    jmp JumpToTransferAddress
+    .endif
 .endproc
+.if ROM_VERSION = $FF
 
     ; Unused, up to the last byte. In an interface card's expansion ROM any access to $CFFF turns the ROM off, so
     ; nothing can use what is there.
     .res $CFFF - *
     .byte $67
+.endif

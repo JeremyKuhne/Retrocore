@@ -443,6 +443,7 @@ internal sealed partial class Apple2DebugTarget
     /// </summary>
     internal void StartBasic()
     {
+        if (_startsSlow) { HoldEscape(); }
         ulong end = CycleCount + (ulong)(StartupSeconds * ClockHertz);
         ulong look = CycleCount;
         while (CycleCount < end)

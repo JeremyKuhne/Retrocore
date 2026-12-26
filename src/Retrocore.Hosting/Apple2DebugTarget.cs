@@ -807,7 +807,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   An Apple IIc Plus's processor has up to four cycles in one of the machine's.
+    ///   A step of an Apple IIc Plus's processor takes none, one or two of the machine's cycles, which are what a line counts.
     ///  </para>
     /// </remarks>
     public override int LineCycles => _lastCycles;
@@ -1518,6 +1518,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override void Reset()
     {
+        _startsSlow = false;
         ((IMachineLifecycle)_machine).Reset(ResetKind.Warm);
         _resetPending = true;
     }

@@ -562,6 +562,19 @@ public sealed class Apple2cDebugTargetTests
         Run(target, 1);
         Row(target, "accelerator").Value.Should().StartWith("4 MHz");
 
+        // To BASIC, which gets no key either.
+        using Apple2DebugTarget basic = Apple2DebugTarget.Launch(args);
+        basic.StartBasic();
+        Run(basic, 1);
+        Row(basic, "accelerator").Value.Should().Be("off, 1 MHz");
+        basic.Machine.Bus.Peek(0xC000).Should().BeLessThan(0x80);
+
+        // A reset before anything runs.
+        using Apple2DebugTarget reset = Apple2DebugTarget.Launch(args);
+        reset.Reset();
+        Run(reset, 1);
+        Row(reset, "accelerator").Value.Should().StartWith("4 MHz");
+
         // A program that is put in the machine without its ROM.
         using Apple2DebugTarget direct = Apple2DebugTarget.Launch(args);
         direct.Poke(0x300, 0x80);

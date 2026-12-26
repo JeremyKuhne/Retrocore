@@ -438,7 +438,7 @@ public sealed class DiskPort : IIwmDrives
 
         foreach (SonyDrive drive in _drives35)
         {
-            int phases = IsInternalEnabled ? _phases : ConnectorPhases;
+            int phases = IsInternalEnabled && drive == enabled ? _phases : ConnectorPhases;
             drive.SetLines(drive == enabled ? phases : phases & ~Strobe, _select, enabled: drive == _on);
         }
     }

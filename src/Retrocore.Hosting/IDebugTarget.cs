@@ -95,8 +95,8 @@ internal interface IDebugTarget
     ulong CycleCount { get; }
 
     /// <summary>
-    ///  Gets how many cycles the CPU's last step adds to the count of the source line it ran: one, except on a machine that
-    ///  changes to a processor of another speed.
+    ///  Gets how many cycles the CPU's last step adds to the count of the source line it ran: one, except on a machine whose
+    ///  processor changes its speed, or that changes to another processor.
     /// </summary>
     int LineCycles { get; }
 

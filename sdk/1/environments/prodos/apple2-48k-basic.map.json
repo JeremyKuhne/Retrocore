@@ -1,5 +1,5 @@
 {
-  "description": "The Apple II Plus with its language card, the IIe and the IIc, prodos with \"boot\": \"basic\": a BIN file that BASIC.SYSTEM's STARTUP runs from ProDOS 2.4.3's disk, which calls the Monitor's routines and the MLI. Its areas are as BASIC.SYSTEM sets them, read on the running machine: HIMEM at $9600, and ProDOS's system bitmap marking $9A00-$B9FF and $BE00-$BFFF. Its zero page is the system form's, which this map does not yet check against AppleSoft's.",
+  "description": "The Apple II Plus with its language card, the IIe, the IIc and the IIc Plus, prodos with \"boot\": \"basic\": a BIN file that BASIC.SYSTEM's STARTUP runs from ProDOS 2.4.3's disk, which calls the Monitor's routines and the MLI. Its areas are as BASIC.SYSTEM sets them, read on the running machine: HIMEM at $9600, and ProDOS's system bitmap marking $9A00-$B9FF and $BE00-$BFFF. Its zero page is the system form's, which this map does not yet check against AppleSoft's.",
   "load": "$2000",
   "free": [
     { "start": "$0300", "end": "$03CF" },

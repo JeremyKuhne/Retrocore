@@ -39,10 +39,20 @@ public sealed class Apple2cPorts
     ///  Creates the ports.
     /// </summary>
     /// <param name="hasCrystal">Whether the serial ports have a crystal of their own.</param>
-    internal Apple2cPorts(bool hasCrystal)
+    /// <param name="isPlus">Whether the machine is an Apple IIc Plus.</param>
+    internal Apple2cPorts(bool hasCrystal, bool isPlus = false)
     {
         _serialPorts = [new(1, hasCrystal), new(2, hasCrystal)];
-        Disks = new(Iwm, () => IwmTime, isAppleIIc: true);
+        Disks = new(Iwm, () => IwmTime, isPlus ? DiskPortKind.AppleIIcPlus : DiskPortKind.AppleIIc);
+        if (!isPlus) { return; }
+        Accelerator = new();
+        Mig = new(
+            () =>
+            {
+                Iwm.Run(IwmTime);
+                Iwm.Reset();
+            },
+            (isInternal, is35, select) => Disks.Select(is35, select, isInternal));
     }
 
     /// <summary>
@@ -51,7 +61,7 @@ public sealed class Apple2cPorts
     public Iwm Iwm { get; } = new();
 
     /// <summary>
-    ///  Gets the disk port, with the built-in drive, the one outside and any UniDisk 3.5 drives.
+    ///  Gets the disk port, with the built-in drive, those outside and any UniDisk 3.5 drives.
     /// </summary>
     public DiskPort Disks { get; }
 
@@ -64,6 +74,16 @@ public sealed class Apple2cPorts
     ///  Gets the mouse port, with the interrupts for the mouse and vertical blanking.
     /// </summary>
     public Apple2cMousePort Mouse { get; } = new();
+
+    /// <summary>
+    ///  Gets the accelerator of an Apple IIc Plus, or null on the others.
+    /// </summary>
+    public Apple2cAccelerator? Accelerator { get; }
+
+    /// <summary>
+    ///  Gets the chip that shares the IWM among an Apple IIc Plus's drives, or null on the others.
+    /// </summary>
+    internal Apple2cMig? Mig { get; }
 
     /// <summary>
     ///  Gets the memory expansion card on the main board's connector, or null without one.
@@ -219,6 +239,9 @@ public sealed class Apple2cPorts
         Iwm.Reset();
         foreach (Apple2cSerialPort port in _serialPorts) { port.Acia.Reset(); }
         Mouse.Reset();
+        Accelerator?.Reset();
+        Mig?.Reset();
+        Disks.EndInternalHold();
         IsIouDisabled = false;
     }
 }

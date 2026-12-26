@@ -139,6 +139,7 @@ export function runChoices(machine: Machine): RunChoice[] {
             : machine.configuration.machine === "cpc" ? "Puts it in drive A, where CAT lists its programs and RUN\" with a name starts one"
             : machine.configuration.machine === "apple2gs"
                 ? "Boots it from the first drive of its size, or a hard disk from a controller in slot 7"
+            : machine.id === "apple2-iic-plus" ? "Boots it from the first drive of its size"
             : machine.diskOption === "tpdd" ? "Puts it in the Portable Disk Drive on the RS-232 port" : "Boots it from the first drive";
         choices.push({ kind: "disk", label: "A disk image", detail, extensions: machine.diskFormats });
     }

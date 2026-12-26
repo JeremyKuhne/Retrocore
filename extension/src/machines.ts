@@ -82,6 +82,8 @@ export interface Machine {
 const appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
 // The Apple IIc's drives take 5.25-inch disks alone, and its ROM starts those of 16 sectors.
 const iicDisks = ["dsk", "do", "po", "woz", "nib", "a2r", "scp", "raw"];
+// The Apple IIc Plus's 3.5-inch disks, and its 5.25-inch disks.
+const iicPlusDisks = ["2mg", "po", "img", "dsk", "do", "woz", "nib", "a2r", "scp", "raw"];
 // The Apple IIgs's 3.5-inch disks and hard disks, and its 5.25-inch disks.
 const iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz", "nib", "a2r", "scp", "raw"];
 
@@ -143,6 +145,16 @@ const iicMemoryCard: MachineChoice = {
         { label: "1 MB", detail: "A RAM disk in port 4", value: 1024 }
     ],
     default: 0
+};
+
+const iicAccelerator: MachineChoice = {
+    option: "accelerator",
+    label: "Accelerator",
+    values: [
+        { label: "4 MHz", detail: "Slower for its ports and the speaker, as the ROM sets it", value: true },
+        { label: "Off, 1 MHz", detail: "As with Escape held at the start, until the next reset", value: false }
+    ],
+    default: true
 };
 
 const iicSound: MachineChoice = {
@@ -1766,7 +1778,7 @@ export const machines: readonly Machine[] = [
         dos: true,
         choices: [gamePort, sound]
     },
-    // The Apple IIc runs MAME's dumps of its ROMs, from romDirectory, RETROCORE_IIC_ROMS or the cache's
+    // The Apple IIc and IIc Plus run MAME's dumps of their ROMs, from romDirectory, RETROCORE_IIC_ROMS or the cache's
     // apple2c-roms/extract, as the SDK has no build of them.
     {
         id: "apple2-iic",
@@ -1779,6 +1791,18 @@ export const machines: readonly Machine[] = [
         basicDialects: ["applesoft"],
         dos: true,
         choices: [iicRom, iicMemoryCard, uniDisks(3), iicPort, ...iigsPrinting, iicSound]
+    },
+    {
+        id: "apple2-iic-plus",
+        label: "Apple IIc Plus",
+        detail: "65C02 at 4 MHz, 128 KB, two serial ports, a mouse and a built-in 3.5-inch drive",
+        configuration: { machine: "apple2", model: "iic-plus" },
+        diskFormats: iicPlusDisks,
+        diskOption: "diskImage",
+        tapeFormats: [],
+        basicDialects: ["applesoft"],
+        dos: true,
+        choices: [iicAccelerator, iicMemoryCard, uniDisks(3), iicPort, ...iigsPrinting, iicSound]
     },
     {
         id: "apple2-iiplus",

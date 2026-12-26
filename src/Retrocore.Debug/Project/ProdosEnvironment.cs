@@ -26,7 +26,8 @@ namespace Retrocore.Debug.Project;
 ///   <c>JMP</c>, as under SOS. The disk is <c>&lt;name&gt;.po</c>, in ProDOS's block order, and the binary is the
 ///   program's file's bytes. Without ProDOS 2.4.3 the build fails naming it, as a launch does, or with
 ///   <c>--allow-missing-media</c> writes the binary and leaves the disk out. <c>"image": false</c> leaves the disk out.
-///   A launch boots the disk in slot 6, drive 1, or in the Apple IIc's built-in drive.
+///   A launch boots the disk in slot 6, drive 1, in the Apple IIc's built-in drive, or in the first on a IIc Plus's
+///   connector.
 ///  </para>
 ///  <para>
 ///   A target whose <c>image</c> gives <c>"boot": "basic"</c> is the BIN form instead: the disk has ProDOS's own
@@ -154,9 +155,9 @@ internal sealed class ProdosEnvironment : TargetEnvironment
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, or the Apple IIc's built-in drive, which boots it as the
-    ///   machine powers on. ProDOS needs 64K: the II Plus's language card, in slot 0, which its launch has by default, and
-    ///   the IIe's and the IIc's own. The launch fails, naming ProDOS 2.4.3, when the build found no ProDOS to put on the
+    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, the Apple IIc's built-in drive or the first on a IIc
+    ///   Plus's connector, which boots it as the machine powers on. ProDOS needs 64K: the II Plus's language card, in slot 0, which its launch has by default, and
+    ///   the IIe's, the IIc's and the IIc Plus's own. The launch fails, naming ProDOS 2.4.3, when the build found no ProDOS to put on the
     ///   disk.
     ///  </para>
     /// </remarks>

@@ -30,7 +30,7 @@ public sealed partial class Apple2Machine
     // A card owns its drive wrappers; the cache must not keep a removed card alive.
     private readonly ConditionalWeakTable<DiskIIController, Apple2FloppyDrive[]> _slotDrives = [];
     private IDevice[]? _devices;
-    private (int Changes, bool Slot6, int UniDisks) _devicesKey;
+    private (int Changes, bool Slot6, int PortDevices) _devicesKey;
 
     /// <summary>
     ///  Constructs a machine.
@@ -111,7 +111,7 @@ public sealed partial class Apple2Machine
     {
         get
         {
-            (int, bool, int) key = (Bus.CardChanges, Bus.DiskII.IsInstalled, Bus.Ports?.Disks.UniDisks.Count ?? 0);
+            (int, bool, int) key = (Bus.CardChanges, Bus.DiskII.IsInstalled, Bus.Ports?.Disks.Devices.Count ?? 0);
             if (_devices is null || key != _devicesKey)
             {
                 List<IDevice> devices = [];
@@ -176,7 +176,7 @@ public sealed partial class Apple2Machine
         }
 
         Processor.StepCycle();
-        Bus.Tick();
+        Pass();
     }
 
     /// <summary>
@@ -200,13 +200,27 @@ public sealed partial class Apple2Machine
         }
 
         Processor.StepCycle();
-        Bus.Tick();
+        Pass();
     }
 
     /// <summary>
     ///  Gets whether <see cref="StepTState"/> has run the first half of a cycle.
     /// </summary>
     public bool MidCycle => _halfway;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void Pass()
+    {
+        if (Bus.Ports?.Accelerator is { } accelerator)
+        {
+            ProcessorCycle cycle = Processor.LastCycle;
+            Bus.Pass(accelerator, (ushort)cycle.Address, cycle.Operation == BusOperation.Write);
+        }
+        else
+        {
+            Bus.Tick();
+        }
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void BeginCycle()
@@ -254,9 +268,19 @@ public sealed partial class Apple2Machine
     /// <summary>
     ///  Executes an exact cycle budget.
     /// </summary>
-    /// <param name="cycles">The cycle budget.</param>
+    /// <param name="cycles">
+    ///  The cycle budget, in the machine's cycles. An Apple IIc Plus's processor can have four in one, and may run one
+    ///  cycle past it.
+    /// </param>
     public void Run(ulong cycles)
     {
+        if (Bus.Ports?.Accelerator is not null)
+        {
+            ulong end = Bus.CycleCount + cycles;
+            while (Bus.CycleCount < end) { StepCycle(); }
+            return;
+        }
+
         for (ulong i = 0; i < cycles; i++) { StepCycle(); }
     }
 
@@ -268,7 +292,8 @@ public sealed partial class Apple2Machine
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 32)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
-        // The machine's cycles, which go on while a SoftCard holds the 6502.
+        // Counts steps, not the machine's cycles, of which an Apple IIc Plus's can take none or two. They go on while a
+        // SoftCard holds the 6502.
         ulong cycles = 0;
         bool instruction = Processor.CurrentOpCode is not null;
         for (int i = 0; i < maximumCycles; i++)
@@ -398,7 +423,7 @@ public sealed partial class Apple2Machine
     }
 
     /// <summary>
-    ///  The CPU's cycles a second: 14.31818 MHz / 14, with one cycle in 65 two 14 MHz ticks longer.
+    ///  The machine's cycles a second, which are the CPU's but on an Apple IIc Plus: 14.31818 MHz / 14, with one cycle in 65 two 14 MHz ticks longer.
     /// </summary>
     internal const int ReferenceHertz = 1_020_484;
 

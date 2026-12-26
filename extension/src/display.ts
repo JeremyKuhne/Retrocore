@@ -610,7 +610,7 @@ function draw(frame){
     }
     const beam=video.beam;
     if(running){
-        const motors=frame.disk?frame.disk.drives.filter(drive=>drive.motor).map(drive=>'D'+drive.drive+' track '+drive.track.toFixed(0)):[];
+        const motors=frame.disk?frame.disk.drives.filter(drive=>drive.motor).map(drive=>(drive.name??'D'+drive.drive)+' track '+drive.track.toFixed(0)):[];
         document.getElementById('status').textContent=['Running'].concat(speedText(frame),mediaSpeedText(frame),motors).join(' · ');
         document.getElementById('disk').textContent='';
         return;
@@ -620,8 +620,8 @@ function draw(frame){
         +' · frame cycle '+beam.cycleInFrame+(beam.verticalBlank?' · VBL':beam.horizontalBlank?' · HBL':'')
         +mediaSpeedText(frame).map(text=>' · '+text).join('');
     if(frame.disk){
-        document.getElementById('disk').textContent=frame.disk.drives.map(drive=>'D'+drive.drive
-            +': track '+drive.track.toFixed(2)+' · bit '+drive.bitPosition+'/'+drive.bitCount
+        document.getElementById('disk').textContent=frame.disk.drives.map(drive=>(drive.name??'D'+drive.drive)
+            +': track '+drive.track.toFixed(2)+(drive.bitCount===undefined?'':' · bit '+drive.bitPosition+'/'+drive.bitCount)
             +' · motor '+(drive.motor?'on':'off')+(drive.writeProtected?' · locked':' · unlocked')
             +(drive.dirty?' · changed':'')).join(' | ');
     }
@@ -1468,10 +1468,10 @@ function showMouse(){
     state.classList.toggle('captured',captured);
     document.getElementById('bezel').classList.toggle('captured',captured);
     if(!card)return;
-    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':iigsMouse()?'the Apple IIgs':iicMouse()?'the Apple IIc':stMouse()?'the Atari ST':pcMouse()?lastFrame.machine==='ibmpc'?'the IBM PC':'the Tandy 1000':cbmMouse()?'the 1351':'the mouse card in slot '+lastFrame.mouse;
+    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':iigsMouse()?'the Apple IIgs':iicMouse()?'the '+lastFrame.model:stMouse()?'the Atari ST':pcMouse()?lastFrame.machine==='ibmpc'?'the IBM PC':'the Tandy 1000':cbmMouse()?'the 1351':'the mouse card in slot '+lastFrame.mouse;
     const text=captured
         ?'Mouse captured by '+owner+' · press Esc to release it'
-        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':iigsMouse()?'Apple IIgs mouse':iicMouse()?'Apple IIc mouse':stMouse()?'Atari ST mouse':pcMouse()?lastFrame.machine==='ibmpc'?'IBM PC mouse':'Tandy 1000 mouse':cbmMouse()?'1351 mouse':'Mouse card in slot '+lastFrame.mouse)
+        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':iigsMouse()?'Apple IIgs mouse':iicMouse()?lastFrame.model+' mouse':stMouse()?'Atari ST mouse':pcMouse()?lastFrame.machine==='ibmpc'?'IBM PC mouse':'Tandy 1000 mouse':cbmMouse()?'1351 mouse':'Mouse card in slot '+lastFrame.mouse)
             +' · click the screen to capture the mouse';
     if(state.textContent!==text)state.textContent=text;
 }

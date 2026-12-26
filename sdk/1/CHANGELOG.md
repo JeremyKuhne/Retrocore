@@ -23,8 +23,8 @@ recorded on 2026-12-18 with:
 
 ### Added
 
-- **The Apple IIc:** `apple2-iic` targets for `bare`, `dos33` and `prodos`, with the Apple II's headers and the IIe's
-  memory maps. They define `RC_MODEL_APPLE2_IIC`.
+- **The Apple IIc and IIc Plus:** `apple2-iic` and `apple2-iic-plus` targets for `bare`, `dos33` and `prodos`, with the
+  Apple II's headers and the IIe's memory maps. They define `RC_MODEL_APPLE2_IIC` or `RC_MODEL_APPLE2_IIC_PLUS`.
 - **The 6309:** a Color Computer target may give `"cpu": "6309"`. It defines `RC_CPU_6309` as well as `RC_CPU_6809`, and
   the 6809's `cpu.inc` gives it `TrapVector` too.
 - **The R800:** an MSX turbo R target may give `"cpu": "r800"`. It defines `RC_CPU_R800` as well as `RC_CPU_Z80`, and has

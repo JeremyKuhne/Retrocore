@@ -95,6 +95,7 @@ internal static class Benchmark
     private static string? Difference(JsonObject configuration)
     {
         const int Cycles = 300_000;
+        const int MostIdleSteps = 16;
         IDebugTarget stepped = OffMachine.Build(configuration);
         IDebugTarget again = OffMachine.Build(configuration);
         IDebugTarget run = OffMachine.Build(configuration);
@@ -103,22 +104,40 @@ internal static class Benchmark
             while (run.CycleCount < Cycles)
             {
                 ulong before = run.CycleCount;
-                run.RunCycles((int)Math.Min(1000, Cycles - before));
+
+                // An accelerated processor's step can take less than one of the machine's cycles, so a few steps may take none.
+                int batch = Math.Max(MostIdleSteps, (int)Math.Min(1000, Cycles - before));
+                run.RunCycles(batch);
                 ulong end = run.CycleCount;
                 if (end <= before) { return "NO, RunCycles did not advance the clock"; }
 
                 // Targets can interpret a batch as CPU steps or machine cycles. Follow its actual endpoint.
+                int idle = 0;
                 while (stepped.CycleCount < end)
                 {
                     ulong previous = stepped.CycleCount;
                     stepped.Processor.StepCycle();
                     again.Processor.StepCycle();
-                    if (stepped.CycleCount <= previous) { return "NO, stepping did not advance the clock"; }
+                    idle = stepped.CycleCount == previous ? idle + 1 : 0;
+                    if (stepped.CycleCount < previous || idle == MostIdleSteps)
+                    {
+                        return "NO, stepping did not advance the clock";
+                    }
                 }
 
                 if (end != stepped.CycleCount)
                 {
                     return $"NO, cycles {end} against {stepped.CycleCount}";
+                }
+            }
+
+            // Steps that take no cycle may have come after the one that reached the count, so go on to the next that does.
+            if (run.HasOwnMachineClock)
+            {
+                foreach (IDebugTarget target in (IDebugTarget[])[run, stepped, again])
+                {
+                    ulong end = target.CycleCount;
+                    while (target.CycleCount == end) { target.Processor.StepCycle(); }
                 }
             }
 

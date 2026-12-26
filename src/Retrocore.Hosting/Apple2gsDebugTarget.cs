@@ -11,7 +11,6 @@ using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
-using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -213,7 +212,7 @@ internal sealed partial class Apple2gsDebugTarget
         switch (device, action)
         {
             case (DiskPort35Drive drive, "insert"):
-                Insert(drive, ImagePath());
+                Apple2Loader.Insert(drive, ImagePath());
                 break;
             case (DiskPort35Drive drive, "writeProtect"):
                 drive.SetWriteProtected(WriteProtected());
@@ -429,42 +428,6 @@ internal sealed partial class Apple2gsDebugTarget
     private void ConnectPad() => _pad = Apple2DebugTarget.Pad(_machine.Bus.MegaII.GamePort);
 
     private HardwareRow GamePortRow() => Apple2DebugTarget.GamePortRow(_controllers, _pad);
-
-    // The image is read before the disk in the drive comes out, so a file that cannot be read leaves it in.
-    private static void Insert(DiskPort35Drive drive, string path)
-    {
-        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
-        if (AppleFlux.LoadDisk35(bytes, Path.GetExtension(path)) is { } flux)
-        {
-            MediaActions.Register(flux.Disk, path, codec: null, own);
-            drive.Insert(flux.Disk, path, flux.Format);
-            return;
-        }
-
-        if (RecordedDisk35.IsImage(bytes))
-        {
-            RecordedDisk35 recorded = RecordedDisk35.Load(bytes, writable: true);
-            if (recorded.IsMfm)
-            {
-                throw new ArgumentException($"{drive.Info.Name} reads Apple's 400K and 800K disks; {path} is an MFM one.");
-            }
-
-            RecordedDisk35Codec tracks = new(recorded.IsMoof);
-            MediaActions.Register(recorded, path, tracks, bytes);
-            drive.Insert(recorded, path, tracks.Format);
-            return;
-        }
-
-        Disk35Disk disk = Disk35Disk.Load(bytes);
-        if (disk.IsMfm)
-        {
-            throw new ArgumentException($"{drive.Info.Name} reads Apple's 400K and 800K disks; {path} is an MFM one.");
-        }
-
-        BlockImageCodec? codec = BlockImageCodec.ForImage(bytes, Path.GetExtension(path));
-        MediaActions.Register(disk, path, codec, bytes);
-        drive.Insert(disk, path, codec?.Format ?? "PO");
-    }
 
     // The text page as characters: page 1's or 2's bytes, the odd columns' in bank $E0 and with 80 columns the even
     // ones' in bank $E1.

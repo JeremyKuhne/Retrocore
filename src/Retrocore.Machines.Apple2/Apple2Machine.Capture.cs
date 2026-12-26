@@ -8,7 +8,7 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Apple2;
 
 // A IIe or enhanced IIe is captured with its Disk II cards, its Mockingboard and its Retrocore Block Controller. A II,
-// a II Plus or a IIc, a SoftCard, the mouse card, the 3.5 controller, a ProFile card, a SCSI card, a Super Serial Card or a
+// a II Plus, a IIc or a IIc Plus, a SoftCard, the mouse card, the 3.5 controller, a ProFile card, a SCSI card, a Super Serial Card or a
 // Grappler+ is not captured yet. The speaker's and the Mockingboard's sound is the host's output and stays as it is, as
 // does the external interrupt line the host drives. A restore also refuses once a card has been put in or taken out
 // since the capture, or a Disk II card's firmware has changed.
@@ -48,7 +48,7 @@ public sealed partial class Apple2Machine
     // The model or card whose state is not captured yet, if the machine has one.
     private string? UncapturedDevice()
     {
-        if (Model.IsIIc()) { return "The Apple IIc"; }
+        if (Model.IsIIc()) { return $"The {Model.DisplayName()}"; }
         if (!Model.IsIIe()) { return Model == Apple2Model.IIPlus ? "The Apple II Plus" : "The Apple II"; }
         if (Bus.SoftCard is not null) { return "The SoftCard"; }
         if (Bus.MouseSlot != 0) { return "The mouse card"; }

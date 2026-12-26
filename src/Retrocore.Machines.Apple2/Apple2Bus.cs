@@ -115,14 +115,19 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         {
             if (disk is not null || blockController)
             {
-                throw new ArgumentException("The Apple IIc has no slot for the Retrocore Block Controller.", nameof(blockController));
+                throw new ArgumentException($"The {model.DisplayName()} has no slot for the Retrocore Block Controller.", nameof(blockController));
             }
 
-            Ports = new(hasCrystal: roms.HasSecondBank);
+            if (model == Apple2Model.IIcPlus && !roms.HasSecondBank)
+            {
+                throw new ArgumentException("The Apple IIc Plus has a 32 KiB system ROM.", nameof(roms));
+            }
+
+            Ports = new(hasCrystal: roms.HasSecondBank, isPlus: model == Apple2Model.IIcPlus);
         }
         else if (roms.HasSecondBank)
         {
-            throw new ArgumentException("Only the Apple IIc has a 32 KiB system ROM.", nameof(roms));
+            throw new ArgumentException("Only the Apple IIc and IIc Plus have a 32 KiB system ROM.", nameof(roms));
         }
 
         Video = new(this, roms);
@@ -202,7 +207,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
-    ///  Puts a memory expansion card in an Apple IIc, in place of any there.
+    ///  Puts a memory expansion card in an Apple IIc or IIc Plus, in place of any there.
     /// </summary>
     /// <param name="card">The card, or null for none.</param>
     /// <exception cref="InvalidOperationException">The machine is not a IIc whose ROM knows the card.</exception>
@@ -211,7 +216,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         // Version 3 is the first for the boards with the connector, whose numbers go up from there.
         if (Ports is null || Roms.Version is < 3 or 0xFF)
         {
-            throw new InvalidOperationException("Only an Apple IIc with a ROM of version 3 or 4 takes a memory expansion card.");
+            throw new InvalidOperationException("Only an Apple IIc with a ROM of version 3 or later, or a IIc Plus, takes a memory expansion card.");
         }
 
         Ports.MemoryCard = card;
@@ -1355,12 +1360,14 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
         else if (address < 0xC100)
         {
+            if (address is >= 0xC05A and <= 0xC05F) { Ports?.Accelerator?.Write(address, value); }
             AccessSwitch(address, write: true);
         }
         else if (address < 0xD000)
         {
             bool internalRom = InternalRom(address);
             IApple2SlotCard? card = CardAt(address, internalRom);
+            if (internalRom && MigAt(address) is { } mig) { mig.Write(address, value); }
             if (address >= 0xC800) { card?.WriteExpansion(address, value); }
             else { card?.WritePage((byte)address, value); }
 
@@ -1443,7 +1450,14 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
 
         byte result = 0xFF;
-        if (internalRom) { result = SystemRom(address); }
+        if (internalRom)
+        {
+            result = SystemRom(address);
+            if (MigAt(address) is { } mig)
+            {
+                result = sideEffects ? mig.Read(address, result) : mig.Peek(address, result);
+            }
+        }
         else if (slotCard is not null)
         {
             result = address >= 0xC800
@@ -1460,6 +1474,9 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private byte SystemRom(ushort address) => _firmwareCardActive && _firmwareCard is { } card && address >= 0xD000
         ? card[address - 0xD000]
         : _roms.System[address - 0xC000 + (IsSecondRomBank ? Apple2Roms.BankSize : 0)];
+
+    // The IIc Plus's MIG, where it answers, or null.
+    private Apple2cMig? MigAt(ushort address) => IsSecondRomBank && Apple2cMig.Answers(address) ? Ports?.Mig : null;
 
     // Whether $C100-$CFFF reads the IIe's built-in firmware: all of it with INTCXROM, slot 3's page unless
     // SLOTC3ROM, and $C800-$CFFF once slot 3's page has been read. The IIc has nothing else, and the II Plus none.
@@ -1479,6 +1496,28 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
 
         return auxiliary ? _auxiliary : _main;
+    }
+
+    /// <summary>
+    ///  Lets the time of a cycle of an Apple IIc Plus's processor go by, which may be less than one of the machine's.
+    /// </summary>
+    /// <param name="accelerator">The accelerator.</param>
+    /// <param name="address">The address that the cycle used.</param>
+    /// <param name="write">Whether it was a write.</param>
+    internal void Pass(Apple2cAccelerator accelerator, ushort address, bool write)
+    {
+        for (int cycles = accelerator.Pass(address, write, CachePlace(address, write), CycleCount); cycles != 0; cycles--)
+        {
+            Tick();
+        }
+    }
+
+    // A number for the memory that has an address's byte now, or -1 for what the accelerator doesn't cache.
+    private int CachePlace(ushort address, bool write)
+    {
+        if (address is >= 0xC000 and < 0xC100 || MigAt(address) is not null) { return -1; }
+        Apple2MemoryArea area = write ? WriteArea(address) : ReadArea(address);
+        return ((int)area << 1) | (area == Apple2MemoryArea.SystemRom && IsSecondRomBank ? 1 : 0);
     }
 
     private byte[] HighRam(ushort address) => address < 0xE000 && !LanguageCardBank2
@@ -1547,6 +1586,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             // Apple's manual gives $C028 alone and reserves the rest, all of which MAME's machine answers.
             case >= 0xC020 and <= 0xC02F:
                 if (_roms.HasSecondBank) { IsSecondRomBank = !IsSecondRomBank; }
+                if (!IsSecondRomBank) { ports.Mig?.Reset(); }
                 return true;
             case >= 0xC048 and <= 0xC04F:
                 ports.Mouse.ClearMovement();

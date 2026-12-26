@@ -40,6 +40,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     private int[] _beamBreaks = [];
     private ulong? _nextBeamCycle;
 
+    // The cycles of the last step, for the line it ran: the machine's on an Apple IIc Plus.
+    private int _lastCycles = 1;
+
     // A CONTROL-RESET whose handler has not yet started: the 6502's reset sequence runs first.
     private bool _resetPending;
     private DebugAudioSink? _sound;
@@ -154,7 +157,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         };
 
         string? sdk = args.FullPath("sdkRoms");
-        if (model.IsIIc()) { return LaunchIIc(args, basicSource, sdk); }
+        if (model.IsIIc()) { return LaunchIIc(args, model, basicSource, sdk); }
         if (args.String("romVersion") is not (null or "auto"))
         {
             throw new ArgumentException("romVersion is the Apple IIc's.");
@@ -162,23 +165,28 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
         if (args.Int("memoryCard") is not (null or 0))
         {
-            throw new ArgumentException("memoryCard is the Apple IIc's.");
+            throw new ArgumentException("memoryCard is the Apple IIc's and IIc Plus's.");
+        }
+
+        if (args["accelerator"] is not null)
+        {
+            throw new ArgumentException("accelerator is the Apple IIc Plus's.");
         }
 
         if (LaunchUniDisks.Count(args) != 0)
         {
             string option = args["uniDisks"] is null ? "uniDiskImages" : "uniDisks";
-            throw new ArgumentException($"{option} is the Apple IIc's and IIgs's, for their disk ports.");
+            throw new ArgumentException($"{option} is the Apple IIc's, IIc Plus's and IIgs's, for their disk ports.");
         }
 
         if (args["disks"] is JsonArray { Count: > 0 })
         {
-            throw new ArgumentException("disks is the Apple IIc's: use diskImage.");
+            throw new ArgumentException("disks is the Apple IIc's and IIc Plus's: use diskImage.");
         }
 
         if (args.String("controllerType") == MouseType)
         {
-            throw new ArgumentException("controllerType mouse is the Apple IIc's: mouse puts a mouse card in a slot.");
+            throw new ArgumentException("controllerType mouse is the Apple IIc's and IIc Plus's: mouse puts a mouse card in a slot.");
         }
 
         string? diskImage = args.String("diskImage");
@@ -372,13 +380,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <param name="model">The model.</param>
     /// <returns>
     ///  <c>RETROCORE_IIE_ROMS</c> for the IIe models, <c>RETROCORE_IIPLUS_ROMS</c> for the II Plus,
-    ///  <c>RETROCORE_II_ROMS</c> for the II and <c>RETROCORE_IIC_ROMS</c> for the IIc.
+    ///  <c>RETROCORE_II_ROMS</c> for the II and <c>RETROCORE_IIC_ROMS</c> for the IIc and IIc Plus.
     /// </returns>
     internal static string RomVariable(Apple2Model model) => model switch
     {
         Apple2Model.IIPlus => "RETROCORE_IIPLUS_ROMS",
         Apple2Model.II => "RETROCORE_II_ROMS",
-        Apple2Model.IIc => "RETROCORE_IIC_ROMS",
+        Apple2Model.IIc or Apple2Model.IIcPlus => "RETROCORE_IIC_ROMS",
         _ => "RETROCORE_IIE_ROMS"
     };
 
@@ -389,13 +397,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <returns>
     ///  <c>apple2-roms/APPLE IIe</c> for the IIe models, which holds the unenhanced and enhanced chips side by side,
     ///  <c>apple2-roms/APPLE II+</c> for the II Plus and <c>apple2-roms/APPLE II</c> for the II, as the dumps' archive
-    ///  names them, and <c>apple2c-roms/extract</c> for the IIc, which holds a folder for each of MAME's sets.
+    ///  names them, and <c>apple2c-roms/extract</c> for the IIc and IIc Plus, which holds a folder for each of MAME's sets.
     /// </returns>
     internal static string RomFolder(Apple2Model model) => model switch
     {
         Apple2Model.IIPlus => "apple2-roms/APPLE II+",
         Apple2Model.II => "apple2-roms/APPLE II",
-        Apple2Model.IIc => "apple2c-roms/extract",
+        Apple2Model.IIc or Apple2Model.IIcPlus => "apple2c-roms/extract",
         _ => "apple2-roms/APPLE IIe"
     };
 
@@ -522,7 +530,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
     /// <summary>
     ///  Gets the model a launch's <c>model</c> names: <c>ii</c>, <c>iiplus</c>, <c>iie</c>, <c>iie-enhanced</c>
-    ///  (the default) or <c>iic</c>, or the IIe's older names <c>original</c> and <c>enhanced</c>.
+    ///  (the default), <c>iic</c> or <c>iic-plus</c>, or the IIe's older names <c>original</c> and <c>enhanced</c>.
     /// </summary>
     /// <param name="name">The launch's <c>model</c>, or null.</param>
     /// <returns>The model.</returns>
@@ -534,7 +542,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         "iiplus" => Apple2Model.IIPlus,
         "ii" => Apple2Model.II,
         "iic" => Apple2Model.IIc,
-        _ => throw new ArgumentException("model must be ii, iiplus, iie, iie-enhanced or iic.")
+        "iic-plus" => Apple2Model.IIcPlus,
+        _ => throw new ArgumentException("model must be ii, iiplus, iie, iie-enhanced, iic or iic-plus.")
     };
 
     // apple2/button: presses or releases Open Apple (0), Closed Apple (1) or the game port's third button (2).
@@ -720,6 +729,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         Apple2Model.II => "II CPU",
         Apple2Model.IIPlus => "II Plus CPU",
         Apple2Model.IIc => "IIc CPU",
+        Apple2Model.IIcPlus => "IIc Plus CPU",
         _ => "IIe CPU"
     };
 
@@ -793,6 +803,22 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
     /// <inheritdoc/>
     public override int ClockHertz => Clock.ReferenceHertz;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A step of an Apple IIc Plus's processor takes none, one or two of the machine's cycles, which are what a line counts.
+    ///  </para>
+    /// </remarks>
+    public override int LineCycles => _lastCycles;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   An Apple IIc Plus's processor has up to four cycles in one of the machine's.
+    ///  </para>
+    /// </remarks>
+    public override bool HasOwnMachineClock => _machine.Bus.Ports?.Accelerator is not null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -918,9 +944,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     // an old one, but it runs beside the Z80 while the Z80 finishes an instruction after giving the bus back.
     private void Advance(bool halfCycle)
     {
+        if (_startsSlow) { HoldEscape(); }
         ProcessorRegisters before = _machine.Processor.Registers;
         bool wasBoundary = _machine.Processor.IsInstructionBoundary;
         ulong cycles = _machine.Processor.CycleCount;
+        ulong start = CycleCount;
         if (halfCycle)
         {
             _machine.StepTState();
@@ -931,6 +959,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
 
         Stepped = _machine.Processor.CycleCount != cycles;
+        _lastCycles = HasOwnMachineClock ? (int)(CycleCount - start) : 1;
         if (Stepped)
         {
             ProcessorCycle cycle = _machine.LastCycle;
@@ -948,6 +977,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override void RunCycles(int cycles)
     {
+        if (_startsSlow) { HoldEscape(); }
         for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
         _calls.Reset();
         _appleSoft.Forget();
@@ -1047,30 +1077,33 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     public override void SetBeamBreaks(IReadOnlyCollection<int> positions)
     {
         _beamBreaks = [.. positions.Distinct().Order()];
-        _nextBeamCycle = NextBeamBreak();
+        _nextBeamCycle = NextBeamBreak(CycleCount);
     }
 
     /// <inheritdoc/>
     public override int? CycleBreak()
     {
-        if (_nextBeamCycle != CycleCount) { return null; }
-        int position = (int)(CycleCount % Apple2Video.CyclesPerFrame);
-        _nextBeamCycle = NextBeamBreak();
-        return position;
+        if (_nextBeamCycle is not { } due || CycleCount < due) { return null; }
+
+        // One of an Apple IIc Plus's cycles can take two of the machine's, and so pass the place, and
+        // another place just after it waits for the next. Further on, a restored state is what put the machine there.
+        bool isPassed = CycleCount - due < 4;
+        _nextBeamCycle = NextBeamBreak(isPassed ? due : CycleCount);
+        return isPassed ? (int)(due % Apple2Video.CyclesPerFrame) : null;
     }
 
-    // The cycle the beam next reaches one of the positions, after this one.
-    private ulong? NextBeamBreak()
+    // The cycle the beam next reaches one of the positions, after the one given.
+    private ulong? NextBeamBreak(ulong cycle)
     {
         if (_beamBreaks.Length == 0) { return null; }
-        int now = _machine.Bus.Video.Beam.CycleInFrame;
+        int now = (int)(cycle % Apple2Video.CyclesPerFrame);
         int distance = int.MaxValue;
         foreach (int position in _beamBreaks)
         {
             distance = Math.Min(distance, position > now ? position - now : position - now + Apple2Video.CyclesPerFrame);
         }
 
-        return CycleCount + (ulong)distance;
+        return cycle + (ulong)distance;
     }
 
     /// <inheritdoc/>
@@ -1392,7 +1425,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// </remarks>
     public override BasicDialect? Basic => IntegerActive ? BasicDialect.Integer : _model switch
     {
-        Apple2Model.IIeEnhanced or Apple2Model.IIc => BasicDialect.AppleSoft,
+        Apple2Model.IIeEnhanced or Apple2Model.IIc or Apple2Model.IIcPlus => BasicDialect.AppleSoft,
         Apple2Model.II when !_machine.Bus.FirmwareCardInstalled => null,
         _ => BasicDialect.AppleSoftOriginal
     };
@@ -1485,6 +1518,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override void Reset()
     {
+        _startsSlow = false;
         ((IMachineLifecycle)_machine).Reset(ResetKind.Warm);
         _resetPending = true;
     }
@@ -1553,6 +1587,15 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             case (DiskPort525Drive drive, "insert"):
                 InsertPortDisk(drive, Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required.")));
                 break;
+            case (DiskPort35Drive drive, "insert"):
+                Apple2Loader.Insert(drive, Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required.")));
+                break;
+            case (DiskPort35Drive drive, "eject"):
+                drive.Eject();
+                break;
+            case (DiskPort35Drive drive, "writeProtect"):
+                drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+                break;
             case (DiskPort525Drive drive, "eject"):
                 drive.Eject();
                 break;
@@ -1615,7 +1658,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         ["machine"] = DebugMachines.Apple2,
         ["model"] = _model.DisplayName(),
-        ["cycles"] = _machine.Processor.CycleCount
+        ["cycles"] = HasOwnMachineClock ? CycleCount : _machine.Processor.CycleCount
     };
 
     // A text row as the screen shows it. Each byte reads as the character the screen shows for it, so flashing text,
@@ -1756,7 +1799,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     /// <summary>
-    ///  Gets the drive that the firmware boots: slot 6's drive 1, or the IIc's built-in drive.
+    ///  Gets the 5.25-inch drive that the firmware boots: slot 6's drive 1, the IIc's built-in drive, or the IIc Plus's
+    ///  first, which it comes to when its 3.5-inch ones are empty.
     /// </summary>
     internal IDevice BootDrive => _model.IsIIc() ? PortDrives[0] : _machine.Drives[0];
 
@@ -2039,7 +2083,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         {
             if (action != "setSetting")
             {
-                throw new ArgumentException($"The Apple IIc has no slots, so {action} has nowhere to go.");
+                throw new ArgumentException($"The {_model.DisplayName()} has no slots, so {action} has nowhere to go.");
             }
 
             SetPortSetting(ports, id, args);

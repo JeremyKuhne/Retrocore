@@ -59,6 +59,10 @@ public sealed class Apple2Roms
         ("a2c.128", "apple2c", 0xFF)
     ];
 
+    // The IIc Plus's, in MAME's set of that name.
+    private const string IIcPlusSet = "apple2cp";
+    private const string IIcPlusSystem = "341-0625-a.256";
+
     private const string IIcCharacters = "341-0265-a.chr";
 
     private readonly byte[] _system;
@@ -179,7 +183,8 @@ public sealed class Apple2Roms
     ///  (341-0011 to 341-0015), its Autostart Monitor (341-0020) and its 7341-0036 character generator; or the II's
     ///  three Integer BASIC chips (341-0001 to 341-0003) and original Monitor (341-0004). The II's board takes the
     ///  same character generator, and its Autostart Monitor is the II Plus's chip, so for the II those two are found
-    ///  in the directory or in an <c>APPLE II+</c> folder beside it. For the IIc, what <see cref="LoadIIc"/> takes.
+    ///  in the directory or in an <c>APPLE II+</c> folder beside it. For the IIc, what <see cref="LoadIIc(string, byte?)"/> takes, and for the
+    ///  IIc Plus, what <see cref="LoadIIcPlus"/> does.
     /// </param>
     /// <param name="autostart">
     ///  For the II, whether the Monitor is the Autostart ROM rather than the original, which resets into the
@@ -196,6 +201,7 @@ public sealed class Apple2Roms
         }
 
         if (model == Apple2Model.IIc) { return LoadIIc(directory); }
+        if (model == Apple2Model.IIcPlus) { return LoadIIcPlus(directory); }
         if (!model.IsIIe())
         {
             throw new ArgumentOutOfRangeException(nameof(model), $"There are no ROM dumps to load for the {model}.");
@@ -238,6 +244,28 @@ public sealed class Apple2Roms
             throw new ArgumentOutOfRangeException(nameof(version), $"No Apple IIc has a ROM of version {version}.");
         }
 
+        return LoadIIc(directory, [.. wanted.Select(rom => (rom.Name, rom.Set))]);
+    }
+
+    /// <summary>
+    ///  Loads the Apple IIc Plus's ROMs: MAME's <c>apple2cp</c> set.
+    /// </summary>
+    /// <param name="directory">
+    ///  The directory holding the system ROM and the character ROM, as MAME names them, each there or in a folder with
+    ///  the set's name. The IIc's sets have the same character ROM.
+    /// </param>
+    /// <returns>The validated immutable firmware.</returns>
+    /// <exception cref="FileNotFoundException">A ROM is not there.</exception>
+    /// <exception cref="InvalidDataException">A ROM is not the size of the chip.</exception>
+    public static Apple2Roms LoadIIcPlus(string directory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        Apple2Roms roms = LoadIIc(directory, [(IIcPlusSystem, IIcPlusSet)]);
+        return roms.HasSecondBank ? roms : throw new InvalidDataException("The Apple IIc Plus's system ROM must be 32 KiB.");
+    }
+
+    private static Apple2Roms LoadIIc(string directory, (string Name, string Set)[] wanted)
+    {
         string system = wanted.Select(rom => Find(rom.Name)).FirstOrDefault(path => path is not null)
             ?? throw new FileNotFoundException(
                 $"{string.Join(", ", wanted.Select(rom => rom.Name))} is missing.",
@@ -251,7 +279,9 @@ public sealed class Apple2Roms
 
         return new(bytes, File.ReadAllBytes(Find(IIcCharacters) ?? Path.Join(directory, IIcCharacters)));
 
-        string? Find(string name) => s_iicSystems.Select(rom => Path.Join(directory, rom.Set))
+        string? Find(string name) => s_iicSystems.Select(rom => rom.Set)
+            .Append(IIcPlusSet)
+            .Select(set => Path.Join(directory, set))
             .Prepend(directory)
             .Select(folder => Path.Join(folder, name))
             .FirstOrDefault(File.Exists);

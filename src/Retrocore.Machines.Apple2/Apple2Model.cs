@@ -40,5 +40,10 @@ public enum Apple2Model : byte
     /// <summary>
     ///  The Apple IIc, with a 65C02, 128 KB, a disk drive, two serial ports and a mouse port built in, and no slots.
     /// </summary>
-    IIc = 4
+    IIc = 4,
+
+    /// <summary>
+    ///  The Apple IIc Plus, a IIc with a 3.5-inch drive in place of the 5.25-inch one, and a 65C02 that runs at 4 MHz from a cache.
+    /// </summary>
+    IIcPlus = 5
 }

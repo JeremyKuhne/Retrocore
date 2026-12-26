@@ -9,8 +9,8 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  The drives on an IWM's disk port: two 5.25-inch ones, with two 3.5-inch ones as well on an Apple IIgs, and any
-///  UniDisk 3.5 drives.
+///  The drives on an IWM's disk port: two 5.25-inch ones, with two 3.5-inch ones as well on an Apple IIgs and up
+///  to three on an Apple IIc Plus, and any UniDisk 3.5 drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -39,6 +39,13 @@ namespace Retrocore.Machines.Apple2;
 ///   with the 74LS123's time, as the rate of its clock is not given.
 ///  </para>
 ///  <para>
+///   An Apple IIc Plus has a 3.5-inch drive inside, on the IWM's second enable line while its MIG gives it that
+///   (<see cref="Apple2cMig"/>), and the connector then has neither the line nor phase 0. There is no DSIC, but a 555 on the
+///   board that keeps the drive enabled in the same way, for 1.1 times 220 kilohms and 4.7 microfarads, until either of
+///   the connector's drives is enabled or the machine is reset (its schematic, sheet 5). While the drive inside has the
+///   line, the UniDisk 3.5 drives' bus is taken to be off.
+///  </para>
+///  <para>
 ///   UniDisk 3.5 drives (<see cref="AddUniDisks"/>) are chained between the computer and the external 5.25-inch drives. With
 ///   phases 1 and 3 on, they answer as the SmartPort bus (<see cref="SmartPortBus"/>), and hold back the enable line of the
 ///   drives after them [2 ch. 7].
@@ -57,6 +64,13 @@ public sealed class DiskPort : IIwmDrives
     // 0.45 times 220 kilohms times 10 microfarads, 0.99 second.
     private const ulong HoldClocks = 7_087_500;
 
+    // 1.1 times 220 kilohms times 4.7 microfarads, 1.137 seconds.
+    private const ulong InternalHoldClocks = 8_142_750;
+
+    // The IWM's second enable line, which an Apple IIc Plus's own drive shares.
+    private const int InternalLine = 2;
+
+    private const int Phase0 = 1;
     private const int Strobe = 8;
 
     // The phases that enable the SmartPort bus, and those that reset it. Phase 0 is REQ.
@@ -71,12 +85,13 @@ public sealed class DiskPort : IIwmDrives
     public const int MaximumUniDisks = 4;
 
     private readonly DiskIIDrive[] _drives = [new(), new()];
-    private readonly SonyDrive[] _drives35;
+    private SonyDrive[] _drives35;
     private readonly Iwm _iwm;
     private readonly Func<ulong> _now;
-    private readonly bool _isAppleIIc;
+    private readonly DiskPortKind _kind;
     private SmartPortBus? _bus;
     private bool _is35;
+    private bool _isInternal;
     private bool _select;
     private int _phases;
     private int _enabled;
@@ -90,15 +105,13 @@ public sealed class DiskPort : IIwmDrives
     /// </summary>
     /// <param name="iwm">The IWM.</param>
     /// <param name="now">Gives the time in the IWM's clocks.</param>
-    /// <param name="isAppleIIc">
-    ///  Whether the port is an Apple IIc's, without 3.5-inch drives, not an Apple IIgs's.
-    /// </param>
-    internal DiskPort(Iwm iwm, Func<ulong> now, bool isAppleIIc = false)
+    /// <param name="kind">The machine that the port is on.</param>
+    internal DiskPort(Iwm iwm, Func<ulong> now, DiskPortKind kind = DiskPortKind.AppleIIgs)
     {
         _iwm = iwm;
         _now = now;
-        _isAppleIIc = isAppleIIc;
-        if (isAppleIIc)
+        _kind = kind;
+        if (kind == DiskPortKind.AppleIIc)
         {
             _drives35 = [];
             Devices =
@@ -107,13 +120,23 @@ public sealed class DiskPort : IIwmDrives
                 new DiskPort525Drive(this, 2, "disk2", "External drive", "Disk IIc, a 5.25-inch drive")
             ];
         }
+        else if (kind == DiskPortKind.AppleIIcPlus)
+        {
+            _drives35 = [new(s_clock)];
+            Devices =
+            [
+                new DiskPort35Drive(this, 1, "S5,D1", "Built-in drive", "The Apple IIc Plus's own 3.5-inch drive"),
+                new DiskPort525Drive(this, 1, "disk525d1", "5.25 drive 1", "Apple 5.25 Drive"),
+                new DiskPort525Drive(this, 2, "disk525d2", "5.25 drive 2", "Apple 5.25 Drive")
+            ];
+        }
         else
         {
             _drives35 = [new(s_clock), new(s_clock)];
             Devices =
             [
-                new DiskPort35Drive(this, 1),
-                new DiskPort35Drive(this, 2),
+                new DiskPort35Drive(this, 1, "S5,D1", "3.5 drive 1", "Apple 3.5 Drive"),
+                new DiskPort35Drive(this, 2, "S5,D2", "3.5 drive 2", "Apple 3.5 Drive"),
                 new DiskPort525Drive(this, 1, "disk525d1", "5.25 drive 1", "Apple 5.25 Drive"),
                 new DiskPort525Drive(this, 2, "disk525d2", "5.25 drive 2", "Apple 5.25 Drive")
             ];
@@ -167,9 +190,37 @@ public sealed class DiskPort : IIwmDrives
     }
 
     /// <summary>
+    ///  Connects Apple 3.5 Drives to an Apple IIc Plus, between it and its other drives. The computer finds them as it
+    ///  starts.
+    /// </summary>
+    /// <param name="count">How many, one or two.</param>
+    /// <exception cref="InvalidOperationException">It is another machine, or there are some already.</exception>
+    public void AddDrives35(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 2);
+        if (_kind != DiskPortKind.AppleIIcPlus || _drives35.Length != 1)
+        {
+            throw new InvalidOperationException("Only an Apple IIc Plus without external 3.5-inch drives takes some.");
+        }
+
+        // The firmware gives the first the second place in slot 5, and ProDOS moves the next to slot 2.
+        string[] places = ["S5,D2", "S2,D1"];
+        _iwm.Run(_now());
+        _drives35 = [.. _drives35, .. Enumerable.Range(0, count).Select(_ => new SonyDrive(s_clock))];
+        Devices =
+        [
+            Devices[0],
+            .. Enumerable.Range(1, count)
+                .Select(i => new DiskPort35Drive(this, i + 1, places[i - 1], $"External 3.5 drive {i}", "Apple 3.5 Drive")),
+            .. Devices.Skip(1)
+        ];
+    }
+
+    /// <summary>
     ///  Gets a 3.5-inch drive, turned to the present.
     /// </summary>
-    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <param name="drive">The drive, from 1. An Apple IIc Plus's own is the first.</param>
     /// <returns>The drive.</returns>
     public SonyDrive Drive35(int drive)
     {
@@ -241,7 +292,7 @@ public sealed class DiskPort : IIwmDrives
     /// <summary>
     ///  Gets whether a 3.5-inch drive is selected.
     /// </summary>
-    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <param name="drive">The drive, from 1.</param>
     /// <returns>Whether it is.</returns>
     internal bool IsEnabled35(int drive) => Enabled35 is { } enabled && enabled == Drive35(drive);
 
@@ -257,14 +308,27 @@ public sealed class DiskPort : IIwmDrives
     /// </summary>
     /// <param name="is35">Whether it is the 3.5-inch drives.</param>
     /// <param name="select">Their SEL line.</param>
-    internal void Select(bool is35, bool select)
+    /// <param name="isInternal">Whether an Apple IIc Plus's own drive has the IWM's second enable line.</param>
+    internal void Select(bool is35, bool select, bool isInternal = false)
     {
-        if (is35 == _is35 && select == _select) { return; }
+        if (is35 == _is35 && select == _select && isInternal == _isInternal) { return; }
         _iwm.Run(_now());
         DiskIIDrive? was = Enabled;
         _is35 = is35;
+        _isInternal = isInternal;
         _select = select;
         if (Enabled != was) { was?.EndWrite(); }
+        SetLines();
+    }
+
+    /// <summary>
+    ///  Lets go of an Apple IIc Plus's own drive, as a reset does.
+    /// </summary>
+    internal void EndInternalHold()
+    {
+        if (_kind != DiskPortKind.AppleIIcPlus || _on != _drives35[0] || IsInternalEnabled) { return; }
+        _on = null;
+        _hold = 0;
         SetLines();
     }
 
@@ -335,29 +399,47 @@ public sealed class DiskPort : IIwmDrives
 
     private bool IsPhase1On => (_phases & 2) != 0;
 
-    private SmartPortBus? EnabledBus => !_is35 && (_phases & BusEnable) == BusEnable ? _bus : null;
+    // The phases on the connector, which has not phase 0 while an Apple IIc Plus's own drive has the second enable line.
+    private int ConnectorPhases => _isInternal ? _phases & ~Phase0 : _phases;
+
+    private bool IsInternalEnabled => _isInternal && _enabled == InternalLine;
+
+    private SmartPortBus? EnabledBus => !_is35 && !_isInternal && (_phases & BusEnable) == BusEnable ? _bus : null;
 
     // The bus holds back the enable of the drives after it, which the Apple IIc's built-in drive is not.
     private DiskIIDrive? Enabled =>
-        _is35 || _enabled == 0 || (EnabledBus is not null && !(_isAppleIIc && _enabled == 1)) ? null : _drives[_enabled - 1];
+        _is35 || _enabled == 0 || IsInternalEnabled || IsBehindBus ? null : _drives[_enabled - 1];
 
-    private SonyDrive? Enabled35 => !_is35 || _enabled == 0 ? null : _drives35[_enabled - 1];
+    // Whether the drives after the UniDisk 3.5 drives have no enable line. An Apple IIc's own drive is before them.
+    private bool IsBehindBus => EnabledBus is not null && !(_kind == DiskPortKind.AppleIIc && _enabled == 1);
+
+    private SonyDrive? Enabled35
+    {
+        get
+        {
+            if (IsInternalEnabled) { return _drives35[0]; }
+            if (!_is35 || _enabled == 0) { return null; }
+            int drive = _kind == DiskPortKind.AppleIIcPlus ? _enabled : _enabled - 1;
+            return drive < _drives35.Length ? _drives35[drive] : null;
+        }
+    }
 
     private void SetLines()
     {
-        Enabled?.Attract((byte)_phases);
-        if (!_is35 && (_phases & (BusEnable | BusReset)) == BusReset) { _bus?.Reset(); }
+        Enabled?.Attract((byte)ConnectorPhases);
+        if (!_is35 && !_isInternal && (_phases & (BusEnable | BusReset)) == BusReset) { _bus?.Reset(); }
         _bus?.SetRequest(EnabledBus is not null && (_phases & BusRequest) != 0);
         SonyDrive? enabled = Enabled35;
         if (_enabled != 0)
         {
             _on = enabled;
-            _hold = HoldClocks;
+            _hold = IsInternalEnabled ? InternalHoldClocks : HoldClocks;
         }
 
         foreach (SonyDrive drive in _drives35)
         {
-            drive.SetLines(drive == enabled ? _phases : _phases & ~Strobe, _select, enabled: drive == _on);
+            int phases = IsInternalEnabled && drive == enabled ? _phases : ConnectorPhases;
+            drive.SetLines(drive == enabled ? phases : phases & ~Strobe, _select, enabled: drive == _on);
         }
     }
 

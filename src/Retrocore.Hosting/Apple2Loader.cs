@@ -117,6 +117,47 @@ internal static class Apple2Loader
     }
 
     /// <summary>
+    ///  Inserts an image of a 400K or 800K disk, of its blocks, tracks or flux, in one of a disk port's 3.5-inch drives. The
+    ///  image is read before the disk in the drive comes out, so a file that cannot be read leaves it in.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <param name="path">The image's full path.</param>
+    internal static void Insert(DiskPort35Drive drive, string path)
+    {
+        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
+        if (AppleFlux.LoadDisk35(bytes, Path.GetExtension(path)) is { } flux)
+        {
+            MediaActions.Register(flux.Disk, path, codec: null, own);
+            drive.Insert(flux.Disk, path, flux.Format);
+            return;
+        }
+
+        if (RecordedDisk35.IsImage(bytes))
+        {
+            RecordedDisk35 recorded = RecordedDisk35.Load(bytes, writable: true);
+            if (recorded.IsMfm)
+            {
+                throw new ArgumentException($"{drive.Info.Name} reads Apple's 400K and 800K disks; {path} is an MFM one.");
+            }
+
+            RecordedDisk35Codec tracks = new(recorded.IsMoof);
+            MediaActions.Register(recorded, path, tracks, bytes);
+            drive.Insert(recorded, path, tracks.Format);
+            return;
+        }
+
+        Disk35Disk disk = Disk35Disk.Load(bytes);
+        if (disk.IsMfm)
+        {
+            throw new ArgumentException($"{drive.Info.Name} reads Apple's 400K and 800K disks; {path} is an MFM one.");
+        }
+
+        BlockImageCodec? codec = BlockImageCodec.ForImage(bytes, Path.GetExtension(path));
+        MediaActions.Register(disk, path, codec, bytes);
+        drive.Insert(disk, path, codec?.Format ?? "PO");
+    }
+
+    /// <summary>
     ///  Inserts a ProDOS-order image (<c>.po</c>, <c>.hdv</c>, or a <c>.2mg</c> or <c>.chd</c> of them) in the Retrocore Block
     ///  Controller, in place of any disk there, while the machine runs or before it starts; as for a Disk II, the image
     ///  is read and checked before that disk comes out. It loads with its default lock: locked from a read-only image,

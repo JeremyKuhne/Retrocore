@@ -36,6 +36,9 @@ namespace Retrocore.Debug.Project;
 /// </remarks>
 internal sealed class Dos33Environment : TargetEnvironment
 {
+    // The options whose disks the Apple IIc Plus would start before a 5.25-inch one.
+    private static readonly string[] s_plusDisks = ["disk35Images", "uniDisks", "uniDiskImages"];
+
     /// <summary>
     ///  The most characters a DOS 3.3 file name has.
     /// </summary>
@@ -77,8 +80,8 @@ internal sealed class Dos33Environment : TargetEnvironment
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, or the Apple IIc's built-in drive, and the machine boots
-    ///   it as it powers on. The Apple II does that with the Autostart ROM, which the launch gives it: its original
+    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, the Apple IIc's built-in drive or the first on a IIc Plus's
+    ///   connector, and the machine boots it as it powers on. The Apple II does that with the Autostart ROM, which the launch gives it: its original
     ///   Monitor stops at its prompt.
     ///  </para>
     /// </remarks>
@@ -99,18 +102,26 @@ internal sealed class Dos33Environment : TargetEnvironment
     }
 
     /// <summary>
-    ///  Has an Apple II's launch fit the drive that a target's own disk boots from: slot 6's Disk II, or the Apple IIc's
-    ///  built-in drive, which is always there.
+    ///  Has an Apple II's launch fit the drive that a target's own disk boots from: slot 6's Disk II, or a drive
+    ///  that is always there, the Apple IIc's built-in one or the IIc Plus's first 5.25-inch one.
     /// </summary>
     /// <param name="target">The target.</param>
     /// <param name="launch">The launch: the target's options and the launch configuration's own attributes.</param>
     /// <exception cref="ProjectException">The launch gives an option that chooses the drive or its disk.</exception>
     internal static void FitBootDrive(ProjectTarget target, JsonObject launch)
     {
-        bool isBuiltIn = target.Machine.Id == "apple2-iic";
-        string drive = isBuiltIn ? "the built-in drive" : "slot 6's 16-sector Disk II";
+        (string drive, bool isOnPort) = target.Machine.Id switch
+        {
+            "apple2-iic" => ("the built-in drive", true),
+            "apple2-iic-plus" => ("the first 5.25-inch drive, after empty 3.5-inch ones", true),
+            _ => ("slot 6's 16-sector Disk II", false)
+        };
+
         string[] options =
-            ["diskImage", "disks", "diskController", "diskBootRom", "diskSequencerRom", "sequencerLayout", "diskSectors"];
+        [
+            "diskImage", "disks", "diskController", "diskBootRom", "diskSequencerRom", "sequencerLayout", "diskSectors",
+            .. target.Machine.Id == "apple2-iic-plus" ? s_plusDisks : []
+        ];
 
         foreach (string option in options)
         {
@@ -122,7 +133,7 @@ internal sealed class Dos33Environment : TargetEnvironment
             }
         }
 
-        if (!isBuiltIn) { launch["diskController"] = "diskII"; }
+        if (!isOnPort) { launch["diskController"] = "diskII"; }
     }
 
     /// <inheritdoc/>

@@ -141,7 +141,7 @@ lines are twice as far apart.
 | Atari ST family | The parallel port | the computer's |
 | Kaypro II and 4 | The parallel port | the computer's |
 | Apple II, II Plus and IIe | A [Grappler+](Apple2.md) card, with its own `printer`; the launch's goes on the first that names none, or on one it puts in slot 1 | the card's |
-| Apple IIc | Serial port 1 | the computer's |
+| Apple IIc, Apple IIc Plus | Serial port 1 | the computer's |
 | Apple IIgs | Port 1, the printer port | the computer's |
 | | A Grappler+ card with its own `printer`, as on the Apple II | the card's |
 | Macintosh 128K, 512K, Plus, SE and Classic | The printer port, for an ImageWriter | the computer's |

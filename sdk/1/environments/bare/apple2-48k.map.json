@@ -1,5 +1,5 @@
 {
-  "description": "The Apple II, II Plus, IIe and IIc with 48K, bare: a program loaded into RAM that calls the Monitor's routines.",
+  "description": "The Apple II, II Plus, IIe, IIc and IIc Plus with 48K, bare: a program loaded into RAM that calls the Monitor's routines.",
   "load": "$6000",
   "free": [
     { "start": "$0300", "end": "$03CF" },

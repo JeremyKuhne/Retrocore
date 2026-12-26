@@ -114,7 +114,7 @@ a name longer than its buffer.
 | Machine | What differs |
 | --- | --- |
 | Apple-1 | Capitals alone, both ways. A line is edited as the Woz Monitor edits one: `_` rubs out, Escape starts it again. The display cannot be cleared from a program, so `rc_cls` scrolls the old text off and leaves the cursor at the bottom left. `rc_exit` goes to the Woz Monitor under `wozmon`. |
-| Apple II | Through the Monitor's hooks, so DOS 3.3 and ProDOS see the output. The Apple II and II Plus show lowercase as capitals; the IIe and the IIc show it. A line is read with the Monitor's GETLN1, which shows no prompt, but starts the line again with the Monitor's prompt character (`]` under Applesoft, `*` in the Monitor) after Control-X, a backspace at its start, or a 256th character. `rc_exit` goes to DOS's warm start under `dos33`, and ProDOS's QUIT under `prodos`. |
+| Apple II | Through the Monitor's hooks, so DOS 3.3 and ProDOS see the output. The Apple II and II Plus show lowercase as capitals; the IIe, IIc and IIc Plus show it. A line is read with the Monitor's GETLN1, which shows no prompt, but starts the line again with the Monitor's prompt character (`]` under Applesoft, `*` in the Monitor) after Control-X, a backspace at its start, or a 256th character. `rc_exit` goes to DOS's warm start under `dos33`, and ProDOS's QUIT under `prodos`. |
 | Apple III | Under SOS, through .CONSOLE, which the routines open the first time one runs. A line is read with READ in new-line mode, edited by the console driver; keys past the room are dropped, unseen, until Return (a room of one character shows a second key before the rest are dropped, as the driver edits no one-byte read). `rc_getkey` turns the console's echo off while it reads. `RC_NEWLINE` writes a Return and a line feed. SOS's TERMINATE blanks the screen, so `rc_exit` waits for good, as in `bare`. |
 | PET, 64, VIC-20 | Through the kernal's screen editor; a line is read from where the cursor is, as `INPUT` reads one. In the character set of capitals and graphics, which they start in, lowercase shows as capitals and keys give capitals; the business PET starts in the set with lowercase, and the routines swap each letter's case to PETSCII's and back. |
 | BBC Micro | Through OSASCI and OSRDCH. A line is read with OSWORD 0; Escape ends it empty. `rc_getkey` gives Escape as `$1B`. |
@@ -157,7 +157,7 @@ an error.
 ```jsonc
 // environments/bare/apple2-48k.map.json, shortened
 {
-  "description": "The Apple II, II Plus, IIe and IIc with 48K, bare: ...",
+  "description": "The Apple II, II Plus, IIe, IIc and IIc Plus with 48K, bare: ...",
   "load": "$6000",
   "free": [{ "start": "$0300", "end": "$03CF" }, { "start": "$0800", "end": "$BFFF" }],
   "zeroPage": ["$06-$09", "$FA-$FD"],
@@ -325,8 +325,8 @@ keyboard's matrix and the video RAM below `$4000`, and the DOS from `$4000` to `
 loads at `$3000`, the start of TRSDOS 6's user memory, with free RAM to `$FFFF`, as the DOS gives a program all 64K as
 RAM and its `@HIGH$` is `$FFFF` with nothing loaded high, and the DOS below `$3000` reserved; and so on the 4P.
 
-The `prodos` map, `apple2-48k`, is for the II Plus with its language card (its launch's default), both IIe models and
-the IIc. It loads at `$2000`, where ProDOS loads a system file, with free RAM in `$0300-$03CF` and from `$0800` to
+The `prodos` map, `apple2-48k`, is for the II Plus with its language card (its launch's default), both IIe models, the
+IIc and the IIc Plus. It loads at `$2000`, where ProDOS loads a system file, with free RAM in `$0300-$03CF` and from `$0800` to
 ProDOS's global page at `$BF00`, and the bare map's zero page, which neither the Monitor nor ProDOS uses. ProDOS itself is in the
 language card's RAM, `$D000-$FFFF`, so the map reserves it with the ROMs it lies over. The BIN form's map,
 `apple2-48k-basic`, which a target whose image boots `basic` gets, is BASIC.SYSTEM's: it loads at `$2000` too, above

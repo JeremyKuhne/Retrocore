@@ -15,15 +15,15 @@ internal static class BasicSources
 {
     /// <summary>
     ///  Gets the BASIC an Apple II target's machine starts in, as <c>Apple2DebugTarget.Basic</c> gives it: Integer
-    ///  BASIC on the Apple II, the enhanced IIe's and the IIc's AppleSoft, which takes lowercase keywords, or the original's on the
-    ///  others.
+    ///  BASIC on the Apple II, the enhanced IIe's, the IIc's and the IIc Plus's AppleSoft, which takes lowercase
+    ///  keywords, or the original's on the others.
     /// </summary>
     /// <param name="target">The target.</param>
     /// <returns>The dialect.</returns>
     internal static BasicDialect AppleDialect(ProjectTarget target) => target.Machine.Id switch
     {
         "apple2-ii" => BasicDialect.Integer,
-        "apple2-iie-enhanced" or "apple2-iic" => BasicDialect.AppleSoft,
+        "apple2-iie-enhanced" or "apple2-iic" or "apple2-iic-plus" => BasicDialect.AppleSoft,
         _ => BasicDialect.AppleSoftOriginal
     };
 

@@ -13,14 +13,14 @@ bottom, so its cursor runs ahead of the pointer.
 
 | Machine | Port | Across and down | Left and right buttons | Lifted | Touched |
 | --- | --- | --- | --- | --- | --- |
-| Apple II family, Apple IIgs | Game port (the IIc's mouse and joystick port) | `PDL(0)`, `PDL(1)` | Push buttons 0 and 1 (`$C061`, `$C062`) | 6 | 10 to 255 |
+| Apple II family, Apple IIgs | Game port (the IIc's and IIc Plus's mouse and joystick port) | `PDL(0)`, `PDL(1)` | Push buttons 0 and 1 (`$C061`, `$C062`) | 6 | 10 to 255 |
 | Atari 8-bit | Controller port 1 | `PADDLE(0)`, `PADDLE(1)` | `PTRIG(0)`, `PTRIG(1)` (`STICK(0)` 11 and 7) | 3 | 4 to 228 |
 | Commodore 64 and 128 | Control port 1 | The SID's `$D419`, `$D41A` | The joystick's left and right (CIA 1, bits 2 and 3) | 6 | 10 to 255 |
 | VIC-20 | Control port | The VIC's `$9008`, `$9009` | The joystick's left and right | 6 | 10 to 255 |
 | Color Computer 1, 2 and 3 | Right joystick | `JOYSTK(0)`, `JOYSTK(1)` | Both the joystick's button | 1 | 2 to 63 |
 
 The pad has its port to itself. Joysticks go in the others, for the game controllers and keys that drive them: port 2 on
-the 64 and 128, ports 2 to 4 on the Atari, and the left one on the Color Computer. The Apple II, the Apple IIgs and the VIC-20 have no other, the pad takes the place of the IIc's mouse, and
+the 64 and 128, ports 2 to 4 on the Atari, and the left one on the Color Computer. The Apple II, the Apple IIgs and the VIC-20 have no other, the pad takes the place of the IIc's or IIc Plus's mouse, and
 an Apple II's mouse card doesn't get the pointer while the pad has it. In the Machine view, the port's row says that the
 pad is in it. A debug client moves it with `retro/koalaPad`, whose `x` and `y`, each from 0 to 1, are where the stylus
 touches, or which has `lifted`, and whose `left` and `right` are the buttons; it answers `koalaPad`, whether there is one.

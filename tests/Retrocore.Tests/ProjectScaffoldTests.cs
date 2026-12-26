@@ -232,17 +232,19 @@ public sealed class ProjectScaffoldTests
 
     /// <summary>
     ///  The 8088 template builds for each machine, bare and under its DOS, with its environment's console and no family's,
-    ///  and its transcript plays on each whose ROMs and disk are found. As the SDK has neither, the project's commands say
-    ///  what to do without them.
+    ///  and its transcript plays on each whose ROMs and disk are found. Where the SDK has not both, the project's
+    ///  commands say what to do without them.
     /// </summary>
     /// <param name="machines">The names to give <c>--machines</c>.</param>
     /// <param name="media">Whether a target boots the user's own disk.</param>
+    /// <param name="dumps">What the project says of the ROMs that the SDK has no source for, if anything.</param>
     [TestMethod]
-    [DataRow("ibmpc,ibmpc:msdos", true)]
-    [DataRow("pcjr,pcjr:msdos", true)]
-    [DataRow("tandy1000,tandy1000:msdos,tandy1000sx,tandy1000sx:msdos", true)]
-    [DataRow("ibmpc", false)]
-    public void The8088TemplateBuildsForEachMachine(string machines, bool media)
+    [DataRow("ibmpc,ibmpc:msdos", true, "")]
+    [DataRow("pcjr,pcjr:msdos", true, "need their machines' ROMs to run")]
+    [DataRow("tandy1000,tandy1000:msdos,tandy1000sx,tandy1000sx:msdos", true, "need their machines' ROMs to run")]
+    [DataRow("ibmpc", false, "")]
+    [DataRow("pcjr", false, "needs its machine's ROMs to run")]
+    public void The8088TemplateBuildsForEachMachine(string machines, bool media, string dumps)
     {
         string project = Path.Join(_folder, "pc");
         (int code, _, string error) = Run(init: false, "8088", "greet", "--machines", machines, "--output", project);
@@ -251,8 +253,9 @@ public sealed class ProjectScaffoldTests
         platforms.Should().Equal(media ? ["bare", "msdos"] : ["bare"]);
         string readme = File.ReadAllText(Path.Join(project, "README.md"));
         readme.Should().NotContain(Placeholder, "every placeholder is filled");
-        readme.Should().Contain("`dotnet retrocore test --allow-missing-media`");
-        readme.Should().Contain(media ? "need their machines' ROMs to run" : "needs its machine's ROMs to run");
+        readme.Contains("`dotnet retrocore test --allow-missing-media`").Should().Be(media || dumps.Length > 0);
+        readme.Contains("ROMs to run").Should().Be(dumps.Length > 0);
+        readme.Should().Contain(dumps);
         readme.Contains("that the SDK does not carry").Should().Be(media);
         foreach (ProjectTarget target in RetrocoreProject.Load(project).Targets)
         {

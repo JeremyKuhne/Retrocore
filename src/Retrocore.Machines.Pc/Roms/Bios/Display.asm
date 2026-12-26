@@ -4,7 +4,7 @@
 
 ;; What <DisplayServices> jumps to, by AH. Each gets the caller's AL, BX, CX and DX, the mode in AH, the switches of the
 ;; display in DI, <BIOS_DATA> in DS and the display's memory in ES. They end at <ReturnFromDisplay>, or by themselves
-;; when they have something to give back in a register.
+;; when they give something back in CX or DX.
 ;; Also: M1 (PCTR83)
 DisplayFunctions:
     .word SetMode-ROM_BASE
@@ -474,7 +474,7 @@ ModeRegisters:
     jnz NextClear
     DisplayOn:
 .if VERSION = 3
-    ; <PrepareScroll> turned the color adapter's display off.
+    ; <PrepareScroll> turned the color adapter's display off, in 80 columns.
     call SetDataSegment
 .else
     mov ax, BIOS_DATA

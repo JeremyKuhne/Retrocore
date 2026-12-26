@@ -165,7 +165,7 @@ ClearReturn:
     sub al, al
     mov dx, ColorMode
     out dx, al
-    inc al                              ; its high resolution bit has to stay on
+    inc al                              ; the monochrome adapter's high resolution bit stays on
     mov dx, MonochromeMode
     out dx, al
 
@@ -601,7 +601,7 @@ MemoryMessage:
     nop
     nop
     in al, KeyboardData
-    and al, $FF                         ; its clock went, so there is a keyboard
+    and al, $FF                         ; a 1 came in, so there is no such plug
     jnz KeyboardOn
     inc byte [FactoryTest]
     es
@@ -1095,7 +1095,7 @@ HexDigits:
     out NmiMask, al
     cmp byte [FactoryTest], 1
     je StartSystem
-    mov dx, 1                           ; one short beep: all is well
+    mov dx, 1                           ; one short beep: the tests are over
     call ErrorBeeps
     StartSystem:
     jmp BootServices

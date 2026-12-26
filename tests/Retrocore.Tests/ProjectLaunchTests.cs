@@ -2008,7 +2008,8 @@ public sealed class ProjectLaunchTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Without the machine's ROMs or its DOS's disk the test is inconclusive.
+    ///   Without its DOS's disk the test is inconclusive, and without the machine's ROMs, unless it is an IBM PC
+    ///   with no EGA.
     ///  </para>
     /// </remarks>
     /// <param name="machine">The catalog machine.</param>
@@ -2022,7 +2023,8 @@ public sealed class ProjectLaunchTests
     [DataRow("tandy1000sx", "\"ramKilobytes\": 256", "RETROCORE_TANDY1000_ROMS")]
     public void MsdosProgramsRunUnderTheirDos(string machine, string options, string roms)
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
+        // The IBM PC runs the SDK's build without them, but not with an EGA.
+        if ((machine != "ibmpc" || options.Length > 0) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
         {
             Assert.Inconclusive($"{roms} isn't set.");
         }
@@ -2114,7 +2116,7 @@ public sealed class ProjectLaunchTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Without the machine's ROMs or its DOS's disk the test is inconclusive.
+    ///   Without its DOS's disk the test is inconclusive, and without the ROMs of a machine other than the IBM PC.
     ///  </para>
     /// </remarks>
     /// <param name="machine">The catalog machine.</param>

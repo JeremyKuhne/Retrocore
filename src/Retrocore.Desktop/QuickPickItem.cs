@@ -42,6 +42,28 @@ internal sealed class QuickPickItem<T>
     internal string? DescriptionIcon { get; init; }
 
     /// <summary>
+    ///  Gets the dimmer text at the row's right end, or null.
+    /// </summary>
+    internal string? Trailing { get; init; }
+
+    /// <summary>
+    ///  Gets the text that must have every word typed for the item to show, or null for the label, description or
+    ///  detail to have all that is typed.
+    /// </summary>
+    internal string? Words { get; init; }
+
+    /// <summary>
+    ///  Gets what gives the label for the text typed, in place of <see cref="Label"/>, or null. Such an item shows
+    ///  whatever is typed.
+    /// </summary>
+    internal Func<string, string>? Typed { get; init; }
+
+    /// <summary>
+    ///  Gets whether a separator shows while filtering too.
+    /// </summary>
+    internal bool Kept { get; init; }
+
+    /// <summary>
     ///  Gets whether the item is a separator, which is never picked.
     /// </summary>
     internal bool Separator { get; init; }

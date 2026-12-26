@@ -321,27 +321,30 @@ Flags = $0778 - $C0
 ;; Also: COL (IICREF84)
 LineColumn = $07F8 - $C0
 
+.if ROM_VERSION = $FF
+
 ;; The number typed in a command.
 ;; Also: NUMBER (IICREF84)
 CommandNumber = $047F
+.endif
 
 ;; Where the next character goes in <Buffer>. The keyboard's part of the buffer has its own, $80 bytes further
 ;; (<KeyWritePosition>).
 ;; Also: TWSER (IICREF84)
-WritePosition = $057F
+WritePosition = SerialBufferOwner + $80
 
 ;; Where the next key goes in <Buffer>, $80-$FF.
 ;; Also: TWKEY (IICREF84)
-KeyWritePosition = $05FF
+KeyWritePosition = WritePosition + KEY_BUFFER
 
 ;; Where the next character comes from in <Buffer>; the buffer is empty when it is the same as <WritePosition>. The
 ;; keyboard's is $80 bytes further (<KeyReadPosition>).
 ;; Also: TRSER (IICREF84)
-ReadPosition = $067F
+ReadPosition = WritePosition + $0100
 
 ;; Where the next key comes from in <Buffer>, $80-$FF.
 ;; Also: TRKEY (IICREF84)
-KeyReadPosition = $06FF
+KeyReadPosition = ReadPosition + KEY_BUFFER
 
 ;; The buffers, in auxiliary memory: 128 characters from the serial port, then 128 from the keyboard.
 ;; Also: THBUF (IICREF84)
@@ -374,6 +377,11 @@ FLAG_LINE_FEED = %01000000
 
 ;; The port is for communications: it can be read, and has terminal mode.
 FLAG_COMMUNICATIONS = %00000001
+.if ROM_VERSION != $FF
+
+;; The keyboard is not read while the port is waited on, from the second ROM on: the F command turns it on and off.
+FLAG_NO_KEYBOARD = %00010000
+.endif
 
 ; <Serial::ExternalInterruptMode>'s bits.
 
@@ -434,6 +442,40 @@ COMMAND_DTR = %00000001
 
 .endscope
 
+; The memory state that HandleInterrupt pushes, a bit for each switch it changes. For a BRK it goes to
+; SavedMachineState.
+
+;; The auxiliary zero page and stack were in.
+STATE_AUX_ZERO_PAGE = %10000000
+
+;; 80STORE and PAGE2 were both on, so auxiliary memory's text page was in.
+STATE_PAGE2 = %01000000
+
+;; Reads came from auxiliary memory.
+STATE_AUX_READ = %00100000
+
+;; Writes went to auxiliary memory.
+STATE_AUX_WRITE = %00010000
+
+;; The language card's RAM was read, in bank 1: two writes to <LanguageCardBank1ReadWrite> bring it back.
+STATE_BANK1 = %00001100
+
+;; The language card's RAM was read, in bank 2: a write to each bank's switch brings it back, bank 2's last.
+STATE_BANK2 = %00001010
+
+;; The status register's bit that an interrupt pushes as 1 for a BRK.
+BREAK_FLAG = %00010000
+
+;; The 6502's stack page. While the auxiliary one is in, its first byte has main's stack pointer, by the IIe's
+;; convention.
+MainStackPointer = $0100
+
+;; Where <HandleInterrupt> keeps the auxiliary stack's pointer, in that page, while it runs on main's.
+AuxStackPointer = $0101
+
+;; The status register with only its interrupt mask set.
+INTERRUPTS_OFF = %00000100
+
 ; Characters and opcodes.
 
 ;; A character's bits without bit 7.
@@ -468,3 +510,6 @@ PASCAL_SIGNATURE = $01
 
 ;; The error a Pascal entry returns in X for a request it doesn't know.
 PASCAL_BAD_REQUEST = 3
+
+;; The serial ports' error for a status request other than 0 and 1.
+PASCAL_BAD_STATUS = $40

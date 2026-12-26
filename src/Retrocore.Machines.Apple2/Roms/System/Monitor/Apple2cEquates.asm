@@ -20,18 +20,12 @@ EchoCharacter = $C3A6
 ;; Inherit: <Apple2cFirmware:StoreAtCursor>
 StoreAtCursor = $C3B8
 
-.if ROM_VERSION = $FF
-
 ;; Inherit: <Apple2cFirmware:HandleInterrupt>
 HandleInterrupt = $C803
+.if ROM_VERSION = $FF
 
 ;; Inherit: <Apple2cFirmware:HandleInterrupt::WithStatus>
 HandleInterruptWithStatus = $C806
-.else
-
-;; The first byte of the firmware's interrupt handler, for a BRK or an interrupt, which <IrqVector> points at.
-;; Also: NEWIRQ (IICREF84)
-HandleInterrupt = $C803
 .endif
 
 ;; Inherit: <Apple2cFirmware:ScrollWindowUp>
@@ -95,7 +89,7 @@ StartPaddleOrReadMouse = $C7DE
 PortDefaults = $CB28
 .else
 
-; The later ROMs' entries, which Apple's listing does not have.
+; The later ROMs' entries.
 
 ;; Takes the next character of the input line, made uppercase.
 ;; In: Y = its position in <InputBuffer>
@@ -118,7 +112,7 @@ ListInstruction = $C5C4
 ResetSmartPort = $C5F8
 .if ROM_VERSION = 0
 
-;; Clears the mouse's state and turns its interrupts off.
+;; Inherit: <Apple2cFirmware:ResetMouse>
 ResetMouse = $C41A
 .else
 
@@ -129,7 +123,7 @@ ResetMouse = $C740
 ;; The built-in self-test in the second ROM bank, which a reset with both Apple keys held starts.
 SelfTest = $C7C1
 
-;; Starts the paddles' timers for <ReadPaddle>, or with the mouse on returns its position in their place.
+;; Inherit: <Apple2cFirmware:StartPaddleOrReadMouse>
 StartPaddleOrReadMouse = $C900
 
 ;; The mini-assembler, which the "!" command starts.
@@ -142,7 +136,7 @@ StepInstruction = $CA43
 ;; Also: ZZQUIT (IICREF84)
 ResetHooks = $CE4D
 
-;; The table <Startup::ClearMemory> copies to $0478 up in auxiliary memory: first the serial ports' settings.
+;; Inherit: <Apple2cFirmware:PortDefaults>
 PortDefaults = $CF8C
 
 ;; The names of the registers <ShowRegisters> shows, "MAXYPS": M is <SavedMachineState>.

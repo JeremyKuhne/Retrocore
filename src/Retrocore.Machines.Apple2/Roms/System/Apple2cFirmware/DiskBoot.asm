@@ -4,85 +4,12 @@
 ;;
 ;; It differs from the Disk II's ROM in that it knows its slot, gives up after a while, and can start from the second
 ;; drive. Programs use its sector reader at $C65C, which <DiskBoot::ReadSectorAgain> keeps.
+;;
+;; The later ROMs have only port 6's page, without the start from the external drive, and when those before the
+;; IIc Plus's give up at power-up they go on to port 5. The IIc Plus comes here after port 5, and first asks port 5's
+;; firmware if there is a drive.
 
-.include "../../DiskII/Switches.asm"
-
-;; Starting from a disk: the firmware of ports 6 and 7.
-.scope DiskBoot
-
-;; What <DiskBoot::ReadSector> counts down from 0 (256) before it gives up: each 255 nibbles that pass, and each time it
-;; starts to look for a field.
-Retries = $03
-
-;; The pointer to the page the sector goes to, low byte first (2 bytes).
-BufferPointer = LowResBase
-
-;; The disk port's slot times 16, $60: added to the switches' addresses to reach the port's.
-;; Also: SLOTZ (IICREF84)
-SlotTimes16 = ScrollBaseHigh
-
-;; Scratch: the nibble being tested, the odd bits of a 4-and-4 pair, or a count.
-;; Also: BOOTTMP (IICREF84)
-Scratch = Address1
-
-;; The sector <DiskBoot::ReadSector> looks for.
-Sector = Address1High
-
-;; The byte of the address field just read: at its end, the track.
-FoundTrack = Address3
-
-;; The track <DiskBoot::ReadSector> looks for.
-Track = Address3High
-
-;; X for the boot sector, which programs take as the slot times 16: <DISK_SLOT> for the built-in drive and
-;; <EXTERNAL_DRIVE> for the external one. The firmware's own switches are always at <DiskBoot::SlotTimes16>.
-;; Also: BOOTDEV (IICREF84)
-BootDevice = $4F
-
-;; 86 values, each the low bit pairs of three bytes, $0300-$0355.
-;; Also: NBUF1 (IICREF84)
-LowBits = $0300
-
-;; The six-bit value of each nibble from $96, stored from here and indexed by the nibble less $80.
-;; Also: DNIBL (IICREF84)
-NibbleValues = $0356
-
-;; <DiskBoot::NibbleValues> indexed by the nibble itself.
-ReadTranslate = NibbleValues - $80
-
-;; Where <DiskBoot::Message> goes on the text screen: line 23, from the 12th column.
-;; Also: BOOTSCRN (IICREF84)
-MessageLine = $07DB
-
-;; Where the boot sector goes; its first byte is the number of sectors to read.
-BootSector = $0800
-
-;; The disk port's slot times 16.
-DISK_SLOT = $60
-
-;; <DiskBoot::BootDevice> for the external drive.
-EXTERNAL_DRIVE = $E0
-
-;; The first nibble of every field's prologue, D5.
-PROLOGUE_FIRST = $D5
-
-;; The second nibble of every field's prologue, AA.
-PROLOGUE_SECOND = $AA
-
-;; The third nibble of an address field's prologue.
-ADDRESS_MARK = $96
-
-;; The third nibble of a data field's prologue.
-DATA_MARK = $AD
-
-;; The nibbles of low bits in a data field: 256 pairs, three to a nibble.
-LOW_BITS_SIZE = 86
-
-;; The delay between steps of the head, about 20 milliseconds, for <Delay>.
-STEP_DELAY = $56
-
-;; The count of the half-track steps out to track 0: 81, down to 0.
-STEP_COUNT = 80
+.scope DiskBoot continued
 
 ;; Port 6's entry, which `PR#6` and a power-up run: starts from the built-in drive.
 ;;
@@ -110,7 +37,11 @@ STEP_COUNT = 80
     lda DataLatch,x
     ply
     lda SelectDrive1 + DISK_SLOT,y
+    .if ROM_VERSION = 5
+    jsr StartDrive
+    .else
     lda MotorOn,x
+    .endif
 
     ; Moves the head to track 0, half a track at a time.
     ldy #STEP_COUNT
@@ -130,11 +61,17 @@ STEP_COUNT = 80
     dey
     bpl Seek
 
-    ; Delay left A = 0: sector 0 of track 0, into the page that MakeReadTranslate sets.
+    ; Delay left A = 0: sector 0 of track 0, into the page that MakeReadTranslate sets. On the IIc Plus StartDrive has
+    ; made the table already, if there is a drive.
     sta BufferPointer
     sta Sector
     sta Track
+    .if ROM_VERSION = 5
+    ldy #$7F
+    nop
+    .else
     jsr MakeReadTranslate
+    .endif
     ; Falls into ReadSector.
 .endproc
 
@@ -143,8 +80,8 @@ STEP_COUNT = 80
 ;; sector's second byte.
 ;;
 ;; The carry, on the stack, is clear while it looks for the sector's address field and set when the data field is next.
-;; It gives up when <DiskBoot::Retries> comes to 0, and shows <DiskBoot::Message> for good: after about 65,000 nibbles
-;; without a field, or sooner with fields that it passes over.
+;; It gives up when <DiskBoot::Retries> comes to 0 (<DiskBoot::ReadSector::GiveUp>): after about 65,000
+;; nibbles without a field, or sooner with fields that it passes over.
 ;; In: Y = nibbles to go before <DiskBoot::Retries> counts down
 ;; Also: EXTENT1 (IICREF84)
 .proc ReadSector
@@ -168,10 +105,12 @@ STEP_COUNT = 80
     dec Retries
     bne NextField
 
-    ;; Gives up: stops the motor and shows the message.
+    ;; Gives up: stops the motor, and shows that there is no disk to read, for good on the first ROM. The IIc Plus goes
+    ;; on in `BASIC`, and the ROMs between try port 5 at power-up.
     ;; Also: FUGIT (IICREF84)
     GiveUp:
     lda MotorOff,x
+    .if ROM_VERSION = $FF
 
     ;; X goes on from <DISK_SLOT>.
     ;; Also: FUG1 (IICREF84)
@@ -185,6 +124,32 @@ STEP_COUNT = 80
     sta MessageLine - DISK_SLOT,x
     inx
     bra NextCharacter
+    .elseif ROM_VERSION = 5
+    jmp SmartPort::GiveUp
+
+    ;; ProDOS's call for the 5.25-inch drive. SmartPort's is 3 bytes on, at the clc.
+    CallDrive:
+    sec
+    bcs PastClear
+    clc
+
+    ;; Goes on, with the carry telling the kind of call.
+    PastClear:
+    jmp SmartPort::DiskCall
+
+    ; Unused.
+    .byte $00
+    .else
+
+    ; At power-up the pointer to the port has this page.
+    lda SlotPointer + 1
+    cmp #>Boot
+    bne ShowDiskMessage
+    jmp SmartPort::FirstEntry
+
+    ; Unused.
+    .byte $00, $00
+    .endif
 
     ;; Saves the carry.
     ;; Also: RDHD0 (IICREF84)
@@ -364,6 +329,8 @@ STEP_COUNT = 80
     jmp BootSector + 1
 .endproc
 
+.if ROM_VERSION = $FF
+
 ;; Goes on to <DiskBoot::Boot::Start>, too far for <DiskBoot::BootExternal>'s branch.
 ;; Also: DODRV2 (IICREF84)
 .proc StartExternal
@@ -388,51 +355,20 @@ STEP_COUNT = 80
     bra StartExternal
 .endproc
 
-;; Builds <DiskBoot::NibbleValues>, the table that turns a nibble back into its six bits, and sets the buffer's page.
-;;
-;; It tries each byte from $83 to $FF and gives the next number, from 0, to each that is a valid nibble: one with two
-;; adjacent 1 bits and at most one pair of adjacent 0 bits, below bit 7.
-;; Out: Y = $7F, one more than the nibbles that the first <DiskBoot::ReadSector> reads before <DiskBoot::Retries> counts
-;; down
-;; Also: MAKTBL (IICREF84)
-.proc MakeReadTranslate
-    ldx #$83 - $80
-    ldy #0
+.endscope
 
-    ;; Also: TBLLOOP (IICREF84)
-    NextNibble:
-    stx Scratch
-    txa
-    asl a
-    bit Scratch
-    beq NotValid
-    ora Scratch
-    eor #$FF
-    and #$7E
+.include "NibbleTable.asm"
 
-    ;; Shifts out the marks of adjacent 0 bits, and rejects the nibble at a second one.
-    ;; Also: TBLLOOP2 (IICREF84)
-    CountPairs:
-    bcs NotValid
-    lsr a
-    bne CountPairs
-    tya
-    sta NibbleValues,x
-    iny
-
-    ;; Also: NOPATRN (IICREF84)
-    NotValid:
-    inx
-    bpl NextNibble
-    lda #>BootSector
-    sta BufferPointer + 1
-    ldy #$7F
-    rts
-.endproc
+.scope DiskBoot continued
 
 ;; What <DiskBoot::ReadSector> shows when it gives up. The byte after it must have bit 7 clear.
 ;; Also: MSG (IICREF84)
 Message:
     .byte "Check Disk Drive."
+.else
+
+    ; Unused but for the last, which says that the disk has 16 sectors.
+    .res $C700 - *
+.endif
 
 .endscope

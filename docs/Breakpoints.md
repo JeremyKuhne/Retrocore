@@ -102,7 +102,7 @@ What a data breakpoint watches depends on where it is set:
 | A local variable of a [BCPL program's](AltoBcpl.md), in the Variables view or as a watch | its word |
 | A watch expression that is a label, such as `COUNT` | the byte at the label |
 | A watch expression `port N` (Z80 and 8080/8085 machines) | I/O port N |
-| A watch expression `[bank:$0400]`, or `bank:$0400` at an address (machines with banked memory) | the byte in that memory bank, only when the memory map reaches it ([Memory.md](Memory.md)) |
+| A watch expression `[bank:$0400]`, or `bank:$0400` at an address (machines with banked memory) | the byte in that memory bank, only when the access reaches it ([Memory.md](Memory.md)) |
 | A variable or array element on the BASIC thread | its BASIC value, checked after each statement even if the variable moves in memory |
 | **Add Data Breakpoint at Address** | the bytes it asks for, from an address expression |
 

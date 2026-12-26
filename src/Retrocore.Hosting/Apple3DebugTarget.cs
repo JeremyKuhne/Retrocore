@@ -1199,6 +1199,16 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         // protection is on, and not where I/O or the VIAs take it.
         bool Writes(ushort address, int offset) => bus.WriteOffset(address) == offset;
 
+        // An access's address in a bank, by the RAM offset it used and the bank's address of that.
+        Func<ushort, bool, bool, ushort?> ReachedAt(Func<int, ushort?> inBank) =>
+            (address, write, isDma) => bus.AccessedOffset(address, write, isDma) is { } offset ? inBank(offset) : null;
+
+        ushort? SystemAddress(int offset)
+        {
+            int within = offset - system;
+            return within < 0 ? null : (ushort)(within < 0x2000 ? within : within + 0x8000);
+        }
+
         List<DebugMemoryBank> banks =
         [
             new(
@@ -1213,7 +1223,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
                     return true;
                 },
                 ReadsHere: address => Reads(address, system + (address < 0x2000 ? address : address - 0x8000)),
-                WritesHere: address => Writes(address, system + (address < 0x2000 ? address : address - 0x8000)))
+                WritesHere: address => Writes(address, system + (address < 0x2000 ? address : address - 0x8000)),
+                Reached: ReachedAt(SystemAddress))
         ];
 
         for (int bank = 0; bank < bus.SwitchableBanks; bank++)
@@ -1231,7 +1242,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
                     return true;
                 },
                 ReadsHere: address => Reads(address, offset + address - 0x2000),
-                WritesHere: address => Writes(address, offset + address - 0x2000)));
+                WritesHere: address => Writes(address, offset + address - 0x2000),
+                Reached: ReachedAt(reached => reached >= offset && reached < offset + 0x8000 ? (ushort)(reached - offset + 0x2000) : null)));
         }
 
         banks.Add(new(
@@ -1240,7 +1252,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
             [Apple3MemoryArea.Rom],
             [(0xF000, 0x1000)],
             address => RomByte(address),
-            Poke: null));
+            Poke: null,
+            Reached: (address, write, isDma) => bus.AccessedRom(address, write, isDma) ? address : null));
 
         // The 64K an X-byte reaches, from $0100: SOS's extended addresses, such as x81:$3000.
         for (int xByte = 0x80; xByte <= 0x8F; xByte++)
@@ -1258,7 +1271,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
                     return true;
                 },
                 ReadsHere: address => Reads(address, bus.ExtendedOffset(value, address)),
-                WritesHere: address => Writes(address, bus.ExtendedOffset(value, address))));
+                WritesHere: address => Writes(address, bus.ExtendedOffset(value, address)),
+                Reached: ReachedAt(offset => bus.ExtendedAddress(value, offset))));
         }
 
         return banks;

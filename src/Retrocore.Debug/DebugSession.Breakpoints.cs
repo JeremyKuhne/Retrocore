@@ -1312,8 +1312,8 @@ internal sealed partial class DebugSession
 
     // Notes the data breakpoints a bus cycle hits, for when its instruction finishes. A coprocessor's cycle comes in its
     // own addresses too: a watch on its bank, such as z80:$0100, matches those, and every other watch the machine's.
-    // A bank's watch goes by the area the access reached, which the coprocessor names where its map differs from the
-    // machine CPU's (IBusTakingProcessor.AreaOf).
+    // A bank's watch goes by the byte the access reached where the bank says it (DebugMemoryBank.Reached), and otherwise
+    // by the area, which the coprocessor names where its map differs from the machine CPU's (IBusTakingProcessor.AreaOf).
     private void Watch(
         in ProcessorCycle hostCycle,
         ProcessorCycle? ownCycle,
@@ -1330,14 +1330,23 @@ internal sealed partial class DebugSession
                 cycle = ownAccess;
             }
 
+            // A bank that says where an access went is watched by its own addresses.
+            Func<ushort, bool, bool, ushort?>? reaches = own ? null : watch.Bank?.Reached;
+            if (reaches is not null)
+            {
+                bool writes = cycle.Operation is BusOperation.Write or BusOperation.IoWrite;
+                if (reaches((ushort)cycle.Address, writes, taker is not null) is not { } inBank) { continue; }
+                cycle = cycle with { Address = inBank };
+            }
+
             if (!watch.Matches(cycle, out bool write) || Noted(hits, watch.Breakpoint))
             {
                 continue;
             }
 
-            // A bank's watch sees only the accesses the memory map sends to it; the map has not changed since, as
+            // Any other bank's watch sees only the accesses the memory map sends to it; the map has not changed since, as
             // only accesses to soft switches change it.
-            if (!own && watch.Bank is { } bank)
+            if (!own && reaches is null && watch.Bank is { } bank)
             {
                 Enum? reachedArea = ownCycle is { } reached ? taker?.AreaOf(reached, write) : null;
                 Enum area = reachedArea ?? (write ? Target.Processor.WriteArea(cycle.Address) : Target.Processor.ReadArea(cycle.Address));

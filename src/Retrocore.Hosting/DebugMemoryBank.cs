@@ -53,6 +53,11 @@ namespace Retrocore.Hosting;
 ///  The area that holds an address within the ranges now, for a bank whose areas move with a memory map, such as the
 ///  128's Z80's, whose BIOS ROM is at <c>$0000-$0FFF</c> only in bank 0; null to go by the ranges' areas.
 /// </param>
+/// <param name="Reached">
+///  The bank's address of the byte that an access reached, or null where it reached none of the bank's, given the CPU
+///  address, whether it wrote, and whether a card's DMA made it: for a machine where an access can go elsewhere than the
+///  memory map sends its address, as with the Apple III's extended addressing; null to go by the areas.
+/// </param>
 internal sealed record DebugMemoryBank(
     string Name,
     string Label,
@@ -66,7 +71,8 @@ internal sealed record DebugMemoryBank(
     Func<ushort, string?>? PartAt = null,
     Func<ushort, bool>? WritesHere = null,
     bool ScopesAreas = false,
-    Func<ushort, Enum>? AreaAt = null) : IAddressSpace
+    Func<ushort, Enum>? AreaAt = null,
+    Func<ushort, bool, bool, ushort?>? Reached = null) : IAddressSpace
 {
     /// <inheritdoc/>
     public int UnitBits => 8;

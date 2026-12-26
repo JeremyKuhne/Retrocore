@@ -110,7 +110,7 @@ and the external 5.25-inch drive. They take 400K or 800K disks as `.po`, `.2mg`,
 disk. `PR#5` starts it too. Each has a controller that Apple's firmware talks to over the port's lines, and here it answers
 SmartPort's calls without its own 65C02: a program that loads a routine into the drive, as some copy programs do, gets an error.
 
-Saving a IIc's or IIc Plus's state is [still to come](backlog/Apple2c.md).
+What the machine is built from, and how its documents were read, is in [Apple2cHardware.md](Apple2cHardware.md).
 
 ## The Apple IIc Plus
 

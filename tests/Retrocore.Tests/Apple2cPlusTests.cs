@@ -359,6 +359,23 @@ public class Apple2cPlusTests
         return disk;
     }
 
+    /// <summary>
+    ///  The ROM passes its own test of the machine, which Control-Open Apple-Closed Apple-Reset starts.
+    /// </summary>
+    [TestMethod]
+    public void PassesItsOwnTest()
+    {
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2cp");
+        ToBasic(machine);
+        machine.Bus.SetButton(0, pressed: true);
+        machine.Bus.SetButton(1, pressed: true);
+        machine.Reset();
+        machine.Run(CyclesPerSecond);
+        machine.Bus.SetButton(0, pressed: false);
+        machine.Bus.SetButton(1, pressed: false);
+        RunUntil(machine, "System OK", seconds: 60);
+    }
+
     // When no drive has a disk the ROM goes to BASIC.
     private static void ToBasic(Apple2Machine machine)
     {

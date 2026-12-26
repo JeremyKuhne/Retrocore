@@ -59,9 +59,9 @@
 
 ;; Interrupt $10, AH = $13: writes a string. A backspace, a line feed, a carriage return and a bell do what they do on a
 ;; terminal.
-;; In: AL = 0 or 1 for characters alone, with the attribute in BL; 2 or 3 for each with its attribute after it, which
-;;     those four haven't got; and 1 or 3 to leave the cursor at the end, 0 or 2 to put it back; ES:BP = the string, CX
-;;     = the characters, BH = the page, DH and DL = the row and column to start at
+;; In: AL = 0 or 1 for characters alone, with the attribute in BL; 2 or 3 for each with its attribute after it, except
+;;     that those four have none; and 1 or 3 to leave the cursor at the end, 0 or 2 to put it back; ES:BP = the string,
+;;     CX = the characters, BH = the page, DH and DL = the row and column to start at
 ;; Also: AH13 (EGATR84)
 .proc WriteString
     cmp al, 4

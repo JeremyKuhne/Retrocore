@@ -53,8 +53,8 @@ These are in the code as it is, and the comments at their places say so.
 - **With an Enhanced Color Display, loading a font that sets the height of the rows takes the cursor away** in modes 0 to 3,
   when a character has more than 6 lines. The BIOS asks for the character's last two lines, and the service that sets the
   cursor moves them five lines down, as it does for a program that means a CGA's lines.
-- The light pen is read wrong in modes 13 to 16 on a page other than the first: only half of the page's address is taken
-  off.
+- The light pen is read wrong in modes 13 to 16 on any page but the first, which 15 and 16 have only with more than 64K:
+  only half of the page's address is taken off.
 - `INT $10` with `AH` 6 or 7, when it moves rows, leaves the mode register of the graphics controllers at `$10` in modes 13
   and 14, where the mode's own value is 0.
 - When a new font for text sets the height of the rows in mode 7, the underline goes to a line below the character, so there

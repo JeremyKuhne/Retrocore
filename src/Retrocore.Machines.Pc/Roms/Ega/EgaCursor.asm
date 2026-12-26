@@ -209,8 +209,8 @@ PenDelays:
     in al, dx
     mov ah, ch
 
-    ; Less the delay, and less half of where the page starts, as the CRT controller counts words. Where modes 13 to 16
-    ; have more than one page it counts bytes, so on the others this is wrong.
+    ; Less the delay, and less half of where the page starts, as the CRT controller counts words. In modes 13 and 14,
+    ; and in 15 and 16 with more than 64K, it counts bytes, so on any page but the first this is wrong.
     mov bl, [DisplayMode]
     sub bh, bh
     cs
@@ -222,7 +222,7 @@ PenDelays:
     jns HaveAddress
     sub ax, ax
     HaveAddress:
-    mov cl, 3                           ; a character's 8 dots, as a shift, in mode 7 too
+    mov cl, 3                           ; 8 dots, as a shift, though mode 7's characters have 9
 
     ; Text modes go to <Text>, and the EGA's own to <Planes>.
     cmp byte [DisplayMode], 4

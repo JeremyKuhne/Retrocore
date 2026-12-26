@@ -161,7 +161,7 @@ BaudDivisors:
 ;;     to set it up: bits 5 to 7, the speed, as a place in <BaudDivisors>; 0 to 4, the 8250's line control, DX = the
 ;;     adapter, 0 to 3
 ;; Out: AH = the line's status, or 0 after a character was sent; after a time out bit 7 is set, but not in version 1
-;;     when it is the modem that isn't ready to send, AL = the modem's status, or the character sent or received
+;;     when a send finds the modem not ready, AL = the modem's status, or the character sent or received
 ;; Keeps: BX, CX, DX, SI, DI, DS
 ;; Also: RS232_IO (PCTR83)
 .proc SerialServices

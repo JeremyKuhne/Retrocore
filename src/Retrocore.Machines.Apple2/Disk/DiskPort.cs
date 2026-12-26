@@ -2,19 +2,22 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
-namespace Retrocore.Machines.Apple2gs;
+namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  The drives on the disk port, which the IWM drives: two 5.25-inch ones and two 3.5-inch ones.
+///  The drives on an IWM's disk port: two 5.25-inch ones, with two 3.5-inch ones as well on an Apple IIgs.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Bit 6 of the Disk Interface register gives the port to the 3.5-inch drives, and bit 7 is their SEL line [1 ch.
+///   An Apple IIc's port has its own drive, the first, inside the case and the second on the connector at the back, on
+///   the same lines but for the two drive enables (its schematic, 050-0093-A, sheets 3 and 5).
+///  </para>
+///  <para>
+///   On the Apple IIgs, bit 6 of the Disk Interface register gives the port to the 3.5-inch drives, and bit 7 is their SEL line [1 ch.
 ///   7], by the numbers of <c>docs/AppleIIgsHardware.md</c>. A 5.25-inch drive's stepper is on the four phases, and its
 ///   write protection on SENSE, which phase 1 also sets, as on the Disk II's card. It reads and writes only while it is
 ///   enabled, but its disk is taken to stand still in between.
@@ -51,7 +54,7 @@ public sealed class DiskPort : IIwmDrives
     private const int Strobe = 8;
 
     private readonly DiskIIDrive[] _drives = [new(), new()];
-    private readonly SonyDrive[] _drives35 = [new(s_clock), new(s_clock)];
+    private readonly SonyDrive[] _drives35;
     private readonly Iwm _iwm;
     private readonly Func<ulong> _now;
     private bool _is35;
@@ -68,17 +71,40 @@ public sealed class DiskPort : IIwmDrives
     /// </summary>
     /// <param name="iwm">The IWM.</param>
     /// <param name="now">Gives the time in the IWM's clocks.</param>
-    internal DiskPort(Iwm iwm, Func<ulong> now)
+    /// <param name="isAppleIIc">
+    ///  Whether the port is an Apple IIc's, without 3.5-inch drives, not an Apple IIgs's.
+    /// </param>
+    internal DiskPort(Iwm iwm, Func<ulong> now, bool isAppleIIc = false)
     {
         _iwm = iwm;
         _now = now;
-        Devices = [new Apple2gsDisk35Drive(this, 1), new Apple2gsDisk35Drive(this, 2), new Apple2gsFloppyDrive(this, 1), new Apple2gsFloppyDrive(this, 2)];
+        if (isAppleIIc)
+        {
+            _drives35 = [];
+            Devices =
+            [
+                new DiskPort525Drive(this, 1, "disk1", "Built-in drive", "The Apple IIc's own 5.25-inch drive"),
+                new DiskPort525Drive(this, 2, "disk2", "External drive", "Disk IIc, a 5.25-inch drive")
+            ];
+        }
+        else
+        {
+            _drives35 = [new(s_clock), new(s_clock)];
+            Devices =
+            [
+                new DiskPort35Drive(this, 1),
+                new DiskPort35Drive(this, 2),
+                new DiskPort525Drive(this, 1, "disk525d1", "5.25 drive 1", "Apple 5.25 Drive"),
+                new DiskPort525Drive(this, 2, "disk525d2", "5.25 drive 2", "Apple 5.25 Drive")
+            ];
+        }
+
         iwm.Drives = this;
     }
 
     /// <summary>
-    ///  Gets the drives as the host sees them: the two 3.5-inch ones, an <see cref="Apple2gsDisk35Drive"/> each, then
-    ///  the two 5.25-inch ones, an <see cref="Apple2gsFloppyDrive"/> each.
+    ///  Gets the drives as the host sees them: any 3.5-inch ones, a <see cref="DiskPort35Drive"/> each, then
+    ///  the two 5.25-inch ones, a <see cref="DiskPort525Drive"/> each.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; }
 
@@ -86,6 +112,11 @@ public sealed class DiskPort : IIwmDrives
     ///  Gets whether the IWM is writing, to whichever drive is enabled.
     /// </summary>
     internal bool IsWriting => _iwm.IsWriting;
+
+    /// <summary>
+    ///  Gets whether a 5.25-inch drive is enabled, and so turning.
+    /// </summary>
+    internal bool IsAny525Enabled => IsEnabled525(1) || IsEnabled525(2);
 
     /// <inheritdoc/>
     public bool Sense

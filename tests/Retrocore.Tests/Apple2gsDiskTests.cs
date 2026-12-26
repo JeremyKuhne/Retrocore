@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Media;
 

@@ -1,0 +1,84 @@
+# Backlog: the Apple IIc and IIc Plus
+
+Status: **started, 2026-12-26.** Jeremy asked for the Apple IIc and IIc Plus. The IIc runs, in
+[`Retrocore.Machines.Apple2`](../../src/Retrocore.Machines.Apple2/IIc), with each of its ROMs, but no launch starts one yet. The
+[decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
+
+The IIc (1984) is an enhanced IIe with 128K, and with a 5.25-inch drive, two serial ports, a mouse port and 80 columns built in
+where the IIe has slots. Later ROMs add the UniDisk 3.5, a memory card and corrections. The IIc Plus (1988) has a
+3.5-inch drive in the case and a 4 MHz processor with a cache.
+
+## Decisions
+
+1. **The order is the IIc, its launch and guide, the later ROMs' hardware, then the IIc Plus.**
+2. **They are models of the `apple2` machine**, `iic` and later `iic-plus`, as most of their hardware and programs are the
+   IIe's. The ROM is an option of the IIc.
+3. **The American keyboard and character ROM**, 60 Hz.
+
+## The documents
+
+In the plans repository's `RetroCore/assets/docs/apple2c`:
+
+1. *Apple IIc Technical Reference Manual*, second edition (Apple, 1989): the hardware is chapter 11, the addresses
+   appendix B, and the IIc Plus appendix H.
+2. *The Apple IIc Reference Manual*, volumes 1 and 2 (Apple, 1984), with the first ROM's listing.
+3. The schematics, 050-0093-A for the IIc, and the IIc Plus's.
+4. *Apple II Memory Expansion Card Reference Manual*.
+
+The ROMs are in `apple2c-roms`, by MAME's names, and Apple's service diagnostics in `apple2c-disks`. `$FBBF` tells the
+versions apart:
+
+| `$FBBF` | ROM | MAME's set |
+| --- | --- | --- |
+| `$FF` | The first, 16K | `apple2c` |
+| `$00` | UniDisk 3.5, 32K, as the rest are | `apple2c0` |
+| `$03` | Memory expansion | `apple2c3` |
+| `$04` | Revised memory expansion | `apple2c4` |
+| `$05` | IIc Plus | `apple2cp` |
+
+## The hardware
+
+| Part | What it does | In Retrocore |
+| --- | --- | --- |
+| CPU | A 65C02 at the IIe's 1.02 MHz | `Retrocore.Cpu.Mos6502` |
+| MMU, IOU and video | The IIe's memory, switches and picture, without its switches for slots | `Apple2Bus`, `Apple2Video` |
+| Mouse port | The mouse's movement and vertical blanking interrupt, through the IOU. A joystick goes in the same connector | `Apple2cMousePort` |
+| Disk port | An IWM, for the built-in 5.25-inch drive and one outside | `Iwm`, `DiskPort` |
+| Serial ports | Two 6551s, at `$C098` and `$C0A8` | `Apple2cSerialPort` |
+| ROM | 16K, or two banks of 16K that any access to `$C028` changes between | `Apple2Bus`, `Apple2Roms` |
+
+Where Apple's documents disagree, or are silent:
+
+- **`$C07E` reads 1 while the IOU's interrupt switches are off** (`IOUDis` on), and `$C07F` reads 1 while double hi-res
+  is off. Tables 6-9 and 9-2 of [1] have the first the other way round. The later ROMs' own test of the switches, and MAME,
+  settle it.
+- **Reading `$C015`, `$C017` or `$C019` does not clear the interrupt**, though table 9-2 of [1] says so. The first ROM
+  reads the mouse's twice for one interrupt.
+- **`$C040` and `$C041` read 1 for a masked interrupt**, as documented. MAME has them the other way round.
+- **X1 is high for a move to the right, and Y1 low for one down**, as X0 and Y0 rise, in every ROM. The text of chapter 11
+  has X1 the other way round.
+- **The first board's 6551s run 3% slow**, from an eighth of the 14.318 MHz clock (schematic, sheet 4).
+- **A mouse stops the paddles' timers from ending**, by way of pin 1 of the connector (schematic, sheet 3).
+
+## Checks
+
+- Each ROM starts and asks for a disk, and the three that have a test of the machine say *System OK*.
+- Apple's System Utilities starts with each ROM. The first ROM's and the diagnostic's screens were compared with MAME 0.289's by eye.
+- Apple's service diagnostic for the IIc, 077-8125-A, passes its tests of the main board, with a cable between the serial
+  ports, and of the drive's speed, reading, writing and write protection.
+- The firmware's mouse routines follow the mouse, and BASIC prints and reads through the serial ports.
+
+The diagnostic also showed that a 6551 whose transmitter has nothing to send asks for its interrupt again after each
+character's time, which none of the data sheets at hand says.
+
+## Phases
+
+1. **The IIc** (done): the hardware above.
+2. **Starting one**: the `iic` model in launches, VS Code and Desktop, with the mouse, ImageWriter, joystick and
+   80/40 switch, the debugger's hardware rows, and the guide in [Apple2.md](../Apple2.md).
+3. **The later ROMs' hardware**: the memory card of 256K to 1M in port 4, and the UniDisk 3.5 on the disk port, through the
+   firmware's SmartPort calls and packets.
+4. **The IIc Plus**: the built-in 3.5-inch drive with its MIG chip, and the accelerator, which slows down for the ports.
+5. **The ROMs as SDK source**, starting from the 1984 listing's names.
+
+A machine state doesn't have a IIc yet.

@@ -18,6 +18,11 @@ namespace Retrocore.Machines.Apple2;
 /// </remarks>
 public sealed class Apple2Roms
 {
+    /// <summary>
+    ///  The size of a system ROM, or of each of the two banks of a later IIc's.
+    /// </summary>
+    internal const int BankSize = 16384;
+
     private const int BoardSystemSize = 12288;
     private const int BoardCharacterSize = 2048;
     private const string AutostartMonitor = "APPLE II+ - 341-0020 - APPLESOFT BASIC AUTOSTART MONITOR F800 - 2716.bin";
@@ -45,19 +50,26 @@ public sealed class Apple2Roms
     /// </summary>
     public const string ProgrammersAidChip = "APPLE II - 341-0016 - PROGRAMMER'S  AID #1 - 2716.bin";
 
+    // The IIc's ROM, the first version's first, as MAME names the dumps.
+    private static readonly string[] s_iicSystems = ["a2c.128", "3420033a.256", "342-0445-a.256", "3410445b.256"];
+    private const string IIcCharacters = "341-0265-a.chr";
+
     private readonly byte[] _system;
     private readonly byte[] _characters;
 
     /// <summary>
     ///  Copies the firmware into immutable ROM storage.
     /// </summary>
-    /// <param name="system">The 16 KiB system ROM mapped at C000-FFFF.</param>
+    /// <param name="system">
+    ///  The 16 KiB system ROM mapped at C000-FFFF, or the 32 KiB of a IIc from the UniDisk 3.5 version on, whose second
+    ///  half answers in place of the first when a program switches to it.
+    /// </param>
     /// <param name="characters">The 4 KiB character-generator ROM.</param>
     public Apple2Roms(ReadOnlySpan<byte> system, ReadOnlySpan<byte> characters)
     {
-        if (system.Length != 16384)
+        if (system.Length is not (BankSize or 2 * BankSize))
         {
-            throw new ArgumentException("A 16 KiB IIe system ROM is required.", nameof(system));
+            throw new ArgumentException("A system ROM is 16 KiB, or 32 KiB for a later IIc.", nameof(system));
         }
 
         if (characters.Length != 4096)
@@ -68,6 +80,11 @@ public sealed class Apple2Roms
         _system = system.ToArray();
         _characters = characters.ToArray();
     }
+
+    /// <summary>
+    ///  Gets whether the system ROM has a later IIc's second 16 KiB.
+    /// </summary>
+    public bool HasSecondBank => _system.Length > BankSize;
 
     /// <summary>
     ///  Gets the system ROM bytes.
@@ -149,7 +166,8 @@ public sealed class Apple2Roms
     ///  (341-0011 to 341-0015), its Autostart Monitor (341-0020) and its 7341-0036 character generator; or the II's
     ///  three Integer BASIC chips (341-0001 to 341-0003) and original Monitor (341-0004). The II's board takes the
     ///  same character generator, and its Autostart Monitor is the II Plus's chip, so for the II those two are found
-    ///  in the directory or in an <c>APPLE II+</c> folder beside it.
+    ///  in the directory or in an <c>APPLE II+</c> folder beside it. For the IIc, its one ROM and its character ROM, as
+    ///  MAME names them.
     /// </param>
     /// <param name="autostart">
     ///  For the II, whether the Monitor is the Autostart ROM rather than the original, which resets into the
@@ -163,6 +181,20 @@ public sealed class Apple2Roms
         if (model == Apple2Model.II)
         {
             return LoadBoard(directory, s_iiChips, 0x1000, autostart ? AutostartMonitor : OriginalMonitor);
+        }
+
+        if (model == Apple2Model.IIc)
+        {
+            string system = s_iicSystems.Select(name => Path.Join(directory, name)).FirstOrDefault(File.Exists)
+                ?? Path.Join(directory, s_iicSystems[0]);
+
+            byte[] bytes = File.ReadAllBytes(system);
+            if (bytes.Length is not (BankSize or 2 * BankSize))
+            {
+                throw new InvalidDataException("An Apple IIc's system ROM must be 16 KiB or 32 KiB.");
+            }
+
+            return new(bytes, File.ReadAllBytes(Path.Join(directory, IIcCharacters)));
         }
 
         if (!model.IsIIe())

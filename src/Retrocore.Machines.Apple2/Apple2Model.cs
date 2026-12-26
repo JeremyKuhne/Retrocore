@@ -35,5 +35,10 @@ public enum Apple2Model : byte
     /// <summary>
     ///  The Apple II Plus, with an NMOS 6502, AppleSoft and the Autostart Monitor.
     /// </summary>
-    IIPlus = 3
+    IIPlus = 3,
+
+    /// <summary>
+    ///  The Apple IIc, with a 65C02, 128 KB, a disk drive, two serial ports and a mouse port built in, and no slots.
+    /// </summary>
+    IIc = 4
 }

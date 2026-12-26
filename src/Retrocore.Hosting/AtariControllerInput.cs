@@ -224,13 +224,20 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
 
     /// <summary>
     ///  Gets the controllers row of a machine that is off, which still says what the ports hold: the Atari's, or the
-    ///  64's with a KoalaPad.
+    ///  64's with a KoalaPad or a 1351 mouse.
     /// </summary>
     /// <param name="text">The row's value, as <see cref="Text"/> gives it with the game controllers off.</param>
     /// <returns>The value, or <see langword="null"/> for a row that says only what the controllers do.</returns>
-    internal static string? OffText(string text) => text.EndsWith(": " + ControllersOff, StringComparison.Ordinal)
-        ? text[..^ControllersOff.Length] + OffControllers
-        : text.StartsWith(KoalaPad.InPort1, StringComparison.Ordinal) ? KoalaPad.InPort1 + OffControllers : null;
+    internal static string? OffText(string text)
+    {
+        if (text.EndsWith(": " + ControllersOff, StringComparison.Ordinal))
+        {
+            return text[..^ControllersOff.Length] + OffControllers;
+        }
+
+        int port = text.IndexOf(KoalaPad.InPort1, StringComparison.Ordinal);
+        return port > 0 ? text[..(port + KoalaPad.InPort1.Length)] + OffControllers : null;
+    }
 
     /// <summary>
     ///  Gets the Machine view's controllers row: the game controllers, or why none can be read, and what the ports hold.

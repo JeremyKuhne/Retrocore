@@ -78,7 +78,7 @@ internal sealed partial class C64DebugTarget
         _characters = new(machine);
         Banks = CreateBanks();
         Chips = CreateChips();
-        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        _requests = new()
         {
             ["retro/media"] = Media,
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
@@ -90,6 +90,8 @@ internal sealed partial class C64DebugTarget
             ["retro/joystick"] = Joystick,
             [KoalaPad.RequestName] = args => KoalaPad.Request(Pad, args)
         };
+
+        Requests = _requests;
     }
 
     /// <summary>
@@ -407,6 +409,7 @@ internal sealed partial class C64DebugTarget
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.C64,
+        ["mouse"] = _machine.Bus.Mouse is not null,
         ["standard"] = VideoStandardId(_machine.Model),
         ["cycles"] = CycleCount
     };
@@ -517,7 +520,8 @@ internal sealed partial class C64DebugTarget
                 "Game controllers drive control port 2, or the port the launch's joystickPort names; the second "
                     + "controller the other port. The display's keys can drive them too. With the launch's controllerType "
                     + "koalaPad, a KoalaPad is in port 1: the pointer over the display's picture is its stylus, the "
-                    + "left and right mouse buttons are its own, and one game controller drives port 2."),
+                    + "left and right mouse buttons are its own, and one game controller drives port 2. With "
+                    + "mouse1351 or mouse1351Joystick, a 1351 mouse is there instead."),
             new(
                 "cassette",
                 "Cassette",

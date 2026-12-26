@@ -6,7 +6,7 @@ cartridges, 1540, 1541 and 1571 drives, ROM sources, debuggers and clients, are 
 ## Later
 
 - The 1581, the 64C (the 8580 and 251913-01's combined ROM), the SX-64, the VIC-1001, the 128D and 128DCR.
-- The 1700 and 1750 RAM expansion units and the 1351 mouse.
+- The 1700, 1764 and 1750 RAM expansion units.
 - A light pen for the host to point (the VIC-II's latch is built).
 - RS-232 on the user port, and the CIA's PC handshake pin for user-port parallel cables.
 - [Disk speed](MediaSpeed.md): skipping proven standard operations without changing the true-drive path that fast

@@ -65,7 +65,8 @@ internal sealed partial class DebugSession
         "apple2gs/key",
         "apple2gs/mouse",
         "atari/pen",
-        KoalaPad.RequestName
+        KoalaPad.RequestName,
+        Mouse1351.RequestName
     ];
 
     private readonly object _gate = new();

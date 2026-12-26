@@ -275,6 +275,50 @@ test("the IBM PC's mouse is there when it is on the serial port, with two button
     assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }, { mouse: { pressed: true, button: 2 } }]);
 });
 
+test("the 1351 is a 64's or 128's mouse when the launch puts one in port 1, with two buttons, and leaves port 2 to the keys", () => {
+    const { posted, screen, window, frames, byId } = loadPanel();
+    screen.clientWidth = 806;
+    screen.clientHeight = 470;
+    const frame = (machine: string, mouse: boolean): Record<string, unknown> => ({
+        machine, rows: [], cycles: 1, running: true, mouse,
+        video: { width: 403, height: 235, pixelFormat: "rgba", pixels: Buffer.alloc(403 * 235 * 4).toString("base64") }
+    });
+    const state = byId.get("mouseState") as Element;
+    for (const machine of ["c64", "c128"]) {
+        window.dispatch("message", { data: frame(machine, false) });
+        assert.equal(state.hidden, true);
+        window.dispatch("message", { data: frame(machine, true) });
+        assert.match(state.textContent, /^1351 mouse · click the screen to capture/);
+    }
+    screen.dispatch("mousedown", { button: 0 });
+    assert.match(state.textContent, /^Mouse captured by the 1351/);
+    posted.splice(0);
+    screen.dispatch("mousemove", { movementX: 6, movementY: -4 });
+    frames.splice(0).forEach(callback => callback());
+    screen.dispatch("mousedown", { button: 2 });
+    assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }, { mouse: { pressed: true, button: 2 } }]);
+
+    // On the 128's 80 columns, the picture drawn is the one the pointer's movement is measured on.
+    window.dispatch("message", { data: {
+        ...frame("c128", true), startDisplay: "vdc",
+        displays: [
+            { id: "main", name: "40 columns", kind: "raster" },
+            { id: "vdc", name: "80 columns", kind: "raster", rows: [], video: {
+                width: 806, height: 235, pixelFormat: "rgba", pixels: Buffer.alloc(806 * 235 * 4).toString("base64")
+            } }
+        ]
+    } });
+    screen.dispatch("mousemove", { movementX: 6, movementY: -4 });
+    frames.splice(0).forEach(callback => callback());
+    assert.deepEqual(posted.splice(0), [{ mouse: { dx: 6, dy: -2 } }]);
+    window.dispatch("message", { data: frame("c64", true) });
+    const joystick = byId.get("joystick") as Element;
+    joystick.dispatch("click");
+    assert.match(joystick.textContent, /port 2/i);
+    joystick.dispatch("click");
+    assert.match(joystick.textContent, /off/i);
+});
+
 test("on the Macintosh, the mouse moves in dots, and the keys are held, with Ctrl as Command", () => {
     const { posted, screen, window, frames, byId } = loadPanel();
     screen.clientWidth = 1024;

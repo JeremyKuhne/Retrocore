@@ -35,7 +35,7 @@ internal sealed partial class MachinePane
     // The hardware rows the other sections, the header and the status bar show.
     private static readonly HashSet<string> s_elsewhere =
     [
-        "model", "joysticks", "gamePort", "koalaPad", "auxiliary", "cartridge", "cartridge2", "cassette", "cassette1",
+        "model", "joysticks", "gamePort", "koalaPad", "mouse1351", "auxiliary", "cartridge", "cartridge2", "cassette", "cassette1",
         "cassette2", "tpdd",
     ];
 
@@ -153,22 +153,23 @@ internal sealed partial class MachinePane
             }
         }
 
-        foreach (HardwareRow row in hardware.Where(row => row.Id is "joysticks" or "gamePort" or "koalaPad"))
+        foreach (HardwareRow row in hardware.Where(row => row.Id is "joysticks" or "gamePort" or "koalaPad" or "mouse1351"))
         {
             nodes.Add(new TreeNode
             {
                 Id = $"hardware/{row.Id}",
                 Label = row.Value switch
                 {
-                    _ when row.Id == "koalaPad" => row.Value,
+                    _ when row.Id is "koalaPad" or "mouse1351" => row.Value,
                     _ when row.Value.StartsWith(KoalaPad.Name, StringComparison.Ordinal) => KoalaPad.Name,
+                    _ when row.Value.StartsWith(Mouse1351.Name, StringComparison.Ordinal) => Mouse1351.Name,
                     _ when row.Value.Contains("pen", StringComparison.OrdinalIgnoreCase) => "Light pen",
                     _ => "Game controllers"
                 },
                 Description = row.Id switch
                 {
                     "gamePort" => "game port",
-                    "koalaPad" => row.Name.ToLowerInvariant(),
+                    "koalaPad" or "mouse1351" => row.Name.ToLowerInvariant(),
                     _ => "joystick ports"
                 },
                 Icon = "game",

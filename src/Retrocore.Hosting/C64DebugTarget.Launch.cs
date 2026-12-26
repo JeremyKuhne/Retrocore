@@ -32,7 +32,8 @@ internal sealed partial class C64DebugTarget
     ///   Game controllers drive the joysticks unless <c>controllers</c> is false: the first in control port 2, or
     ///   the port <c>joystickPort</c> names, and the second in the other. <c>controllerType</c> <c>koalaPad</c> puts a
     ///   KoalaPad in port 1, where its owner's manual says it goes, which leaves port 2 to a controller,
-    ///   whatever <c>joystickPort</c> says.
+    ///   whatever <c>joystickPort</c> says; <c>mouse1351</c> puts a 1351 mouse there instead, and
+    ///   <c>mouse1351Joystick</c> one in its joystick mode.
     ///  </para>
     ///  <para>
     ///   <c>diskUnits</c> and <c>disks</c> connect 1541s to the serial bus and put disks in them; see
@@ -112,7 +113,9 @@ internal sealed partial class C64DebugTarget
 
         if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
-        if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
+        CommodoreController controller = Mouse1351.Launched(args);
+        if (controller == CommodoreController.KoalaPad) { target.ConnectPad(); }
+        else if (controller != CommodoreController.Joystick) { target.ConnectMouse(controller); }
 
         // BASIC's addresses, from the SDK's source of the 64's BASIC when it builds this machine's ROM; another BASIC
         // gets no thread.

@@ -51,6 +51,12 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   takes a bus request from the VIC chip's BA). The Z80's INT is the system's IRQ, as schematic 310378, sheet 1,
 ///   draws the IRQ line to U10's pin 16 (its NMI and WAIT pins are pulled up).
 ///  </para>
+///  <para>
+///   A RAM expansion unit (<see cref="CommodoreRamExpansion"/>) holds the 8502 with RDY while it moves bytes, one 1 MHz
+///   cycle each. The 1700's guide says the machine must be at 1 MHz and the 8502 in control; what a transfer asked for
+///   otherwise does is not in it, and here a transfer at 2 MHz runs at its own speed, and one the Z80 starts holds the
+///   Z80 as the VIC-IIe does.
+///  </para>
 /// </remarks>
 internal sealed class C128Machine
     : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IKeyMatrix, IMemoryInspection
@@ -445,7 +451,8 @@ internal sealed class C128Machine
         bool nmi = _nmiBefore;
         _irqBefore = Bus.InterruptRequested;
         _nmiBefore = Bus.NonMaskableInterruptRequested;
-        bool stall = Bus.Vic.BusUnavailable;
+        CommodoreRamExpansion? unit = Bus.RamExpansion is { HasBus: true } ? Bus.RamExpansion : null;
+        bool stall = Bus.Vic.BusUnavailable || unit is not null;
         if (irq != _irq || nmi != _nmi || stall != _stall)
         {
             ProcessorSignals signals = Processor.Signals & ~DrivenSignals;
@@ -481,6 +488,13 @@ internal sealed class C128Machine
             StepSerialDevices();
         }
 
+        // A RAM expansion unit has the bus in the processor's place, whenever the VIC-IIe leaves it.
+        Bus.ProcessorHeld = unit is not null;
+        if (!Bus.Vic.BusUnavailable)
+        {
+            unit?.StepCycle(Bus);
+        }
+
         if (Mmu.Z80Enabled)
         {
             ProcessorStepped = false;
@@ -508,7 +522,7 @@ internal sealed class C128Machine
 
             // At 2 MHz the 8502 has both halves of the cycle, but for the VIC-IIe's refresh cycles, and an access to a
             // 1 MHz chip in the first half is stretched to the end of the second. Only the first half's access counts.
-            if (Bus.FastClock && (Vic.Cycle is < 11 or > 15) && !Bus.ClockedIoAccessed)
+            if (Bus.FastClock && (Vic.Cycle is < 11 or > 15) && !Bus.ClockedIoAccessed && unit is null)
             {
                 _secondHalf = true;
                 return;

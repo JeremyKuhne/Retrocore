@@ -640,6 +640,15 @@ internal static class MachineCatalog
         new("PAL", "pal", "The 6569: 50 Hz and a 0.99 MHz 6510"),
     ], "ntsc");
 
+    // The 64's and the 128's RAM expansion units, in the expansion port.
+    private static readonly MachineChoice s_ramExpansionUnit = new("ramExpansion", "RAM expansion",
+    [
+        new("None", "none", "The expansion port is free for a cartridge"),
+        new("1700, 128 KB", "1700", "Commodore's smaller unit for the 128"),
+        new("1764, 256 KB", "1764", "Commodore's unit for the 64"),
+        new("1750, 512 KB", "1750", "Commodore's larger unit for the 128"),
+    ], "none");
+
     private static readonly MachineChoice s_c64Sid = new("sid", "SID",
     [
         new("6581", "6581", "The 64's first SID, with its filter and the volume register's samples"),
@@ -1050,11 +1059,11 @@ internal static class MachineCatalog
             [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, s_controlPort, s_vic20Sound]),
         new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
             Options(("machine", "c64")),
-            [s_c64Video, s_c64Sid, .. s_serialBusPrinting, s_mousePort, s_c64Sound]),
+            [s_c64Video, s_c64Sid, s_ramExpansionUnit, .. s_serialBusPrinting, s_mousePort, s_c64Sound]),
         new("c128", "Commodore 128",
             "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
             Options(("machine", "c128")),
-            [s_c128RomYear, s_c128Display, s_c128DiskModel, .. s_serialBusPrinting, s_mousePort, s_c128Sound]),
+            [s_c128RomYear, s_c128Display, s_ramExpansionUnit, s_c128DiskModel, .. s_serialBusPrinting, s_mousePort, s_c128Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [

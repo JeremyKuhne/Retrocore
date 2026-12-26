@@ -2910,18 +2910,24 @@
                   "8k",
                   "16k",
                   "24k",
-                  "32k"
+                  "32k",
+                  "1700",
+                  "1764",
+                  "1750"
                 ],
                 "enumDescriptions": [
-                  "The unexpanded VIC-20: 5 KB, 3583 bytes free for BASIC from $1001.",
+                  "No expansion; the unexpanded VIC-20: 5 KB, 3583 bytes free for BASIC from $1001.",
                   "3K at $0400, as the VIC-1210 adds: BASIC starts at $0401.",
                   "8K in block 1, as the VIC-1110 adds: BASIC starts at $1201 and the screen moves to $1000.",
                   "16K in blocks 1 and 2, as the VIC-1111 adds.",
                   "24K in blocks 1 to 3, the most BASIC can use.",
-                  "The 3K and 24K together."
+                  "The 3K and 24K together.",
+                  "Commodore 64 and 128: the 1700, 128 KB.",
+                  "Commodore 64 and 128: the 1764, 256 KB.",
+                  "Commodore 64 and 128: the 1750, 512 KB."
                 ],
                 "default": "none",
-                "description": "VIC-20: the RAM in the expansion port, which moves BASIC's start and the screen."
+                "description": "VIC-20: the RAM in the expansion port, which moves BASIC's start and the screen. Commodore 64 and 128: one of Commodore's RAM expansion units there, whose controller moves blocks between its RAM and the computer's; none leaves the port free for a cartridge."
               },
               "switches": {
                 "type": "number",

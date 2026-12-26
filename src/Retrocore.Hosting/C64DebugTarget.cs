@@ -534,6 +534,7 @@ internal sealed partial class C64DebugTarget
                 CartridgeText(),
                 "The launch's cartridge option: a VICE .crt, or a raw 8K or 16K ROM (4K or 8K Ultimax with "
                     + "cartridgeUltimax); the display's Freeze presses a freezer's button."),
+            RamExpansionUnit.Row(_machine.RamExpansion),
             LaunchPrinter.Row(_machine.Printer),
             .. DiskRows()
         ];
@@ -675,7 +676,8 @@ internal sealed partial class C64DebugTarget
                 ],
                 [(0xD000, 0x1000)],
                 bus.PeekIo,
-                Poke: null)
+                Poke: null),
+            .. RamExpansionUnit.Banks(_machine.RamExpansion, C64MemoryArea.ExpansionRam)
         ];
 
         DebugMemoryBank Rom(string name, string label, C64MemoryArea area, C64Bank bank, ushort start, int length) =>

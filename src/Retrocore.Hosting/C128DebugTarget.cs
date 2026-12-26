@@ -562,6 +562,7 @@ internal sealed partial class C128DebugTarget
             [_machine.Cassette.Id]),
         .. KoalaPad.Row(Pad, "Control port 1"),
         .. Mouse1351.Row(_machine.Bus.Mouse),
+        RamExpansionUnit.Row(_machine.Bus.RamExpansion),
         LaunchPrinter.Row(_machine.Printer),
         .. DiskRows()
     ];
@@ -672,7 +673,8 @@ internal sealed partial class C128DebugTarget
                 ],
                 [(0xD000, 0x1000)],
                 bus.PeekIo,
-                Poke: null)
+                Poke: null),
+            .. RamExpansionUnit.Banks(bus.RamExpansion, C128MemoryArea.ExpansionRam)
         ];
 
         // A RAM bank's byte at an address is the 8502's there only where the MMU translates the address to it, as

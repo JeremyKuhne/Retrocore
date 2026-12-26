@@ -80,7 +80,7 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   as on the 64 (<see cref="FreezeCartridge"/>).
 ///  </para>
 /// </remarks>
-internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
+internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionBus
 {
     private const byte OpenBus = 0xFF;
 
@@ -284,14 +284,14 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     public int VideoBank => (~Cia2.PortAOutput & 3) << 14;
 
     /// <summary>
-    ///  Gets whether CIA 1 or the VIC-IIe asserts IRQ.
+    ///  Gets whether CIA 1, the VIC-IIe or a RAM expansion unit asserts IRQ.
     /// </summary>
     public bool InterruptRequested
     {
         get
         {
             LookAtCias();
-            return _cia1Interrupt || Vic.InterruptRequested;
+            return _cia1Interrupt || Vic.InterruptRequested || RamExpansion?.InterruptRequested == true;
         }
     }
 
@@ -338,6 +338,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// </remarks>
     /// <param name="external">Whether the socket is the expansion port's, rather than the internal one.</param>
     /// <param name="rom">The ROM: 32K, 16K for a cartridge, or empty to empty the socket.</param>
+    /// <exception cref="InvalidOperationException">
+    ///  A RAM expansion unit is in the expansion port the ROM is for.
+    /// </exception>
     public void InsertFunctionRom(bool external, ReadOnlySpan<byte> rom)
     {
         if (rom.Length is not (0 or 0x8000) && !(external && rom.Length == 0x4000))
@@ -347,6 +350,11 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
 
         if (external)
         {
+            if (!rom.IsEmpty && RamExpansion is not null)
+            {
+                throw new InvalidOperationException("A RAM expansion unit is in the expansion port.");
+            }
+
             _externalFunction = rom.ToArray();
         }
         else
@@ -365,12 +373,44 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     ///  after. Its GAME and EXROM lines reach the MMU, so the kernal's reset finds it and enters C64 mode.
     /// </summary>
     /// <param name="cartridge">The cartridge, or null for none.</param>
+    /// <exception cref="InvalidOperationException">A RAM expansion unit is in the port.</exception>
     public void InsertCartridge(C64Cartridge? cartridge)
     {
+        if (cartridge is not null && RamExpansion is not null)
+        {
+            throw new InvalidOperationException("A RAM expansion unit is in the expansion port.");
+        }
+
         Cartridge = cartridge;
         cartridge?.Reset();
         FollowCartridge();
     }
+
+    /// <summary>
+    ///  Gets the RAM expansion unit in the expansion port, or null: its registers are at I/O 2 in both modes.
+    /// </summary>
+    public CommodoreRamExpansion? RamExpansion { get; private set; }
+
+    /// <summary>
+    ///  Puts a RAM expansion unit in the expansion port, as with the power off.
+    /// </summary>
+    /// <param name="unit">The unit.</param>
+    /// <exception cref="InvalidOperationException">A cartridge is in the port.</exception>
+    public void InsertRamExpansion(CommodoreRamExpansion unit)
+    {
+        if (Cartridge is not null || _externalFunction.Length != 0)
+        {
+            throw new InvalidOperationException("A cartridge is in the expansion port.");
+        }
+
+        RamExpansion = unit;
+    }
+
+    /// <summary>
+    ///  Gets or sets whether the RAM expansion unit holds the processors off the bus in this cycle: the 8502's reads,
+    ///  which it makes again once it has the bus, then have no side effects, and its writes don't reach memory.
+    /// </summary>
+    internal bool ProcessorHeld { get; set; }
 
     /// <summary>
     ///  Presses the 64 cartridge's freeze button, if it has one: it pulls NMI, and maps itself in Ultimax when the
@@ -429,6 +469,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         Cia2.Reset();
         Sid.Reset();
         Cartridge?.Reset();
+        RamExpansion?.Reset();
+        ProcessorHeld = false;
         FollowCartridge();
         UpdateInputs();
     }
@@ -452,7 +494,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         {
             0 => _portDirection,
             1 => PortLines,
-            _ => ReadMemory(address, sideEffects: !Vic.BusUnavailable)
+            _ => ReadMemory(address, sideEffects: !Vic.BusUnavailable && !ProcessorHeld)
         };
     }
 
@@ -471,6 +513,13 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
+        // A write that follows the one that gave a RAM expansion unit the bus finds the processor's lines cut off, as
+        // on the 64.
+        if (ProcessorHeld)
+        {
+            return;
+        }
+
         if (address == 0)
         {
             _portDirection = value;
@@ -481,6 +530,55 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         }
 
         WriteMemory(address, value);
+
+        // The unit sees the processor's address, whatever is mapped there. The guide of the 1700 says the Z80 must not
+        // be in control when a transfer is asked for, so its writes here start none.
+        if (address == 0xFF00)
+        {
+            RamExpansion?.FF00Written();
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The unit sees the configuration register's map (<em>Mapping</em>, <c>$DF02</c>), but its RAM is the bank the RAM
+    ///   configuration register gives the VIC-IIe, all 64K of it, with no common RAM (<em>Mapping</em>, there) and no
+    ///   page moved (inferred, as the MMU takes it for the VIC-IIe). It can't reach the MMU or the VDC (the guide,
+    ///   chapter 16, "The multiplexed address bus"), so <c>$FF00-$FF04</c> are what the map has around them.
+    ///  </para>
+    /// </remarks>
+    byte IRamExpansionBus.ReadForDma(ushort address)
+    {
+        if (Mmu.C64Mode)
+        {
+            return ReadC64(address, sideEffects: true);
+        }
+
+        C128Bank bank = C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10];
+        return bank switch
+        {
+            C128Bank.Ram => _ram[(Mmu.VideoBank << 16) | address],
+            C128Bank.Io => ReadIo(address & 0xFFF),
+            _ => ReadRom(bank, address)
+        };
+    }
+
+    /// <inheritdoc/>
+    void IRamExpansionBus.WriteForDma(ushort address, byte value)
+    {
+        if (Mmu.C64Mode)
+        {
+            WriteC64(address, value);
+        }
+        else if (C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10] == C128Bank.Io)
+        {
+            WriteIo(address & 0xFFF, value);
+        }
+        else
+        {
+            _ram[(Mmu.VideoBank << 16) | address] = value;
+        }
     }
 
     /// <summary>
@@ -501,19 +599,27 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             return Mmu.ReadHigh(address - 0xFF00);
         }
 
-        return C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10] switch
+        C128Bank bank = C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10];
+        return bank switch
         {
             C128Bank.Ram => _ram[Mmu.Translate(address)],
+            C128Bank.Io => ReadIo(address & 0xFFF, sideEffects),
+            _ => ReadRom(bank, address)
+        };
+    }
+
+    // C128 mode's ROMs.
+    private byte ReadRom(C128Bank bank, int address) =>
+        bank switch
+        {
             C128Bank.BasicLow => _basicLow[address - 0x4000],
             C128Bank.BasicHigh => _basicHigh[address - 0x8000],
             C128Bank.Kernal => _kernal[address - 0xC000],
             C128Bank.CharacterRom => _characters[0x1000 | (address & 0xFFF)],
             C128Bank.InternalFunctionRom => FunctionByte(_internalFunction, address),
             C128Bank.ExternalFunctionRom => FunctionByte(_externalFunction, address),
-            C128Bank.Io => ReadIo(address & 0xFFF, sideEffects),
             _ => OpenBus
         };
-    }
 
     /// <summary>
     ///  Writes the memory map, as either processor sees it past the 8502's port.
@@ -558,6 +664,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         ClockedIoAccessed |= sideEffects && IsClocked(offset);
         switch (offset >> 8)
         {
+            case 5 or 6 when RamExpansion is { HasBus: true }:
+                return OpenBus;
             case < 4:
                 return ReadVic(offset, sideEffects);
             case 4:
@@ -578,6 +686,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
                 byte? io1 = Cartridge.ReadIo1(0xD000 | offset, sideEffects);
                 FollowCartridge();
                 return io1 ?? OpenBus;
+            case 0xF when RamExpansion is not null:
+                // The unit does not answer itself while it has the bus (inferred).
+                return RamExpansion.HasBus ? OpenBus : RamExpansion.Read(offset, sideEffects);
             case 0xF when Cartridge is not null:
                 byte? io2 = Cartridge.ReadIo2(0xD000 | offset, sideEffects);
                 FollowCartridge();
@@ -597,6 +708,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         ClockedIoAccessed |= IsClocked(offset);
         switch (offset >> 8)
         {
+            case 5 or 6 when RamExpansion is { HasBus: true }:
+                break;
             case < 4 when (offset & 0x3F) == 0x2F:
                 _keyLines = (byte)(value & 7);
                 UpdateInputs();
@@ -631,6 +744,13 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             case 0xE:
                 Cartridge?.WriteIo1(0xD000 | offset, value);
                 FollowCartridge();
+                break;
+            case 0xF when RamExpansion is not null:
+                if (!RamExpansion.HasBus)
+                {
+                    RamExpansion.Write(offset, value);
+                }
+
                 break;
             case 0xF:
                 Cartridge?.WriteIo2(0xD000 | offset, value);

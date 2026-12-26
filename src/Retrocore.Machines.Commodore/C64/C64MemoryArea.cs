@@ -67,5 +67,10 @@ internal enum C64MemoryArea
     /// <summary>
     ///  A cartridge's ROML or ROMH.
     /// </summary>
-    Cartridge
+    Cartridge,
+
+    /// <summary>
+    ///  A RAM expansion unit's RAM, which only its controller reaches, at no address of the 6510's.
+    /// </summary>
+    ExpansionRam
 }

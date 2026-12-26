@@ -99,15 +99,31 @@ public class C128CpmTests
         Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "FROM OUTSIDE THE MACHINE"), Screen(machine, eightyColumns: true));
     }
 
+    /// <summary>
+    ///  CP/M makes a RAM expansion unit's memory drive M, which holds a file.
+    /// </summary>
+    [TestMethod]
+    public void ARamExpansionIsDriveM()
+    {
+        C128Machine machine = CpmMachine(eightyColumns: true, out _, expansion: 512);
+        Type(machine, "PIP M:=A:PIP.COM\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "\nA>  "), Screen(machine, eightyColumns: true));
+        Type(machine, "DIR M:\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "M: PIP      COM"), Screen(machine, eightyColumns: true));
+        Type(machine, "M:PIP\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "PIP VERSION"), Screen(machine, eightyColumns: true));
+    }
+
     private static byte[] Write(byte[] image, string extension, string name, ReadOnlySpan<byte> contents) =>
         ((IEditableVolume)MediaRecognizer.Read(image, extension)[0].Volumes[0]).Write(name, contents);
 
     // A 128 with a 1571 holding the system disk, or another, run until CP/M's prompt.
-    private static C128Machine CpmMachine(bool eightyColumns, out Cbm1571 drive, byte[]? image = null)
+    private static C128Machine CpmMachine(bool eightyColumns, out Cbm1571 drive, byte[]? image = null, int expansion = 0)
     {
         image ??= Image("cpm.system.622-580745.d64");
         C128Machine machine = C128MachineTests.Machine();
         machine.Mmu.Key4080Down = eightyColumns;
+        if (expansion != 0) { machine.Bus.InsertRamExpansion(new(expansion)); }
         drive = machine.AddDisk(Cbm1571Tests.Roms());
         (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(image);
         drive.Drive.Insert(disk, "cpm.system", codec.Format);
@@ -153,13 +169,14 @@ public class C128CpmTests
         eightyColumns ? machine.Bus.Vdc.ReadTextScreen() : machine.ReadTextScreen());
 
     /// <summary>
-    ///  Reads a disk image from MAME's c128_flop list's cpm set, or makes the test inconclusive without it.
+    ///  Reads a disk image from MAME's c128_flop list, or makes the test inconclusive without it.
     /// </summary>
-    /// <param name="entry">The image's name in <c>cpm.zip</c>.</param>
+    /// <param name="entry">The image's name in the software's zip file.</param>
+    /// <param name="software">The software's name in the list.</param>
     /// <returns>The image.</returns>
-    internal static byte[] Image(string entry)
+    internal static byte[] Image(string entry, string software = "cpm")
     {
-        string zip = Path.Join(ExternalTestData.Root, "c128-media", "extract", "c128_flop", "c128_flop", "cpm.zip");
+        string zip = Path.Join(ExternalTestData.Root, "c128-media", "extract", "c128_flop", "c128_flop", software + ".zip");
         if (!File.Exists(zip))
         {
             Assert.Inconclusive("MAME's c128_flop list is missing; see c128-media's README.");
@@ -169,7 +186,7 @@ public class C128CpmTests
         ZipArchiveEntry? file = archive.GetEntry(entry);
         if (file is null)
         {
-            Assert.Inconclusive($"{entry} is missing from cpm.zip.");
+            Assert.Inconclusive($"{entry} is missing from {software}.zip.");
             return [];
         }
 

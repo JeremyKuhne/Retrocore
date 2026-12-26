@@ -133,7 +133,7 @@ second, for ProDOS, slot 2's drive 1. The 5.25-inch drives are in slot 6.
 else the processor waits for the machine's 1 MHz clock. After a program uses the disk or serial ports it runs at 1 MHz for 50 milliseconds, and
 after the speaker or the paddles for 5, so that those work as they do on the others. A program can change which parts slow it, through the
 firmware. A game that is too fast can be run with `"accelerator": false`, which starts the machine as Escape held down does, at 1 MHz.
-**Reset** turns the accelerator on again.
+**Reset** turns the accelerator on again, unless Escape is held down through it.
 
 ## Slots and cards
 

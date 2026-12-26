@@ -520,7 +520,7 @@ internal sealed partial class Apple2DebugTarget
                 accelerator.IsEnabled ? "4 MHz from an 8 KB cache" : "off, 1 MHz",
                 "The processor waits for the machine's 1 MHz clock when the cache has not what it reads, and for a while after it uses "
                     + "the disk or serial ports, the speaker or the paddles. The launch's accelerator option false turns it "
-                    + "off until the next reset, as Escape held at the start does.")
+                    + "off until the next reset, as Escape held through a reset does.")
         ]
         : [];
 
@@ -636,7 +636,8 @@ internal sealed partial class Apple2DebugTarget
             address => address < card.Ram.Length)
     };
 
-    // apple2/disk for the disk port, whose IWM has no latch to show.
+    // apple2/disk for the disk port, whose IWM has no latch to show. The number is the place in the list, and the ID says
+    // which drive that is.
     private JsonObject PortDiskState() => new()
     {
         ["installed"] = true,

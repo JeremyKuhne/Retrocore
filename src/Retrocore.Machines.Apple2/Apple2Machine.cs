@@ -292,7 +292,8 @@ public sealed partial class Apple2Machine
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 32)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
-        // Steps: the machine's cycles, which go on while a SoftCard holds the 6502, or an Apple IIc Plus's processor's.
+        // Counts steps, not the machine's cycles, of which an Apple IIc Plus's can take none or two. They go on while a
+        // SoftCard holds the 6502.
         ulong cycles = 0;
         bool instruction = Processor.CurrentOpCode is not null;
         for (int i = 0; i < maximumCycles; i++)

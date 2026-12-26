@@ -1,6 +1,7 @@
 # Backlog: CPU core and machine loop speed
 
-Status: **Latest exact IIe optimization round completed 2026-11-16**; results follow the MAME comparison below.
+Status: **Latest round completed 2026-12-25**, over every machine, startup, the editor and media; its results are the last
+section. The latest exact IIe round was 2026-11-16; its results follow the MAME comparison below.
 Both cores still match every per-cycle reference exactly. This
 page tracks where the time goes, the headroom left, and every candidate measured, kept or rejected, so a later
 round starts from evidence instead of repeating experiments.
@@ -1727,3 +1728,103 @@ PCM sink. Five same-binary diagnostic AOT pairs on the GTIA build with bundled P
 MHz, +2.7%; DOS/810 went from 12.25 (12.07-12.35) to 12.76 (12.67-12.78) MHz, +4.2%. The 9.71x muted
 BASIC result remains well short of MAME's 40.91x; PCM is not the main explanation. This comparison does not
 change the default or the max-speed audio policy.
+
+## Every machine, startup, the editor and media (2026-12-25)
+
+Measured on a Ryzen 7 9700X, so don't compare these figures with the 9950X3D's above. Unless noted they are Native AOT,
+the bundled profile, `--benchmark` pinned to `0x50`, host at max speed in MHz, median [range] of interleaved runs.
+
+### Where the branch stands against main
+
+Main `0894c63d3` against the branch at `447b03162`, five rounds on an idle machine. Machines not listed were within 3% or
+had overlapping ranges, apart from the Desktop's hold delay described under Traps, which is since fixed.
+
+| Machine | Main | Branch | Change |
+| --- | ---: | ---: | ---: |
+| Adam | 10.13 [10.08-10.14] | 17.29 [17.26-17.43] | +71% |
+| IBM PC | 16.38 [16.23-16.57] | 24.50 [24.37-24.59] | +50% |
+| VIC-20 with a 1541, idle | 18.70 [18.17-18.78] | 26.79 [25.37-27.05] | +43% |
+| Tandy 1000 | 20.93 [20.66-20.98] | 27.57 [27.34-27.92] | +32% |
+| Atari 800 | 13.16 [13.03-13.27] | 16.63 [16.58-16.72] | +26% |
+| C64 with a 1541, idle | 11.68 [11.64-11.92] | 14.45 [14.42-14.67] | +24% |
+| Atari ST | 29.07 [27.83-29.20] | 35.89 [35.19-36.05] | +23% |
+| Alto | 34.87 [34.79-35.10] | 40.42 [40.16-40.74] | +16% |
+| Macintosh Plus | 106.87 [103.29-107.91] | 122.37 [121.23-124.45] | +15% |
+| Apple IIgs | 15.41 [15.26-15.43] | 16.63 [15.99-16.72] | +8% |
+
+### Kept: machines
+
+| Change | Measured alone | Notes |
+| --- | --- | --- |
+| Adam, ST: the 6801s' call tracking detached while running freely | Adam 9.57 → 14.26, ST 27.63 → 28.58 | It took 29.5% of the Adam's time. Stepping still tracks. |
+| Alto and Mesa, IMSAI's FIF: the same | Alto 34.29 → 37.88, IMSAI with FIF 29.84 → 38.96 | |
+| 6801: no capture polling on a constant pin, ROM read directly | Adam 14.11 → 15.36, ranges touch | Chip benchmark 14.54 → 12.81 ns. |
+| POKEY: the fast path covers the states the Atari's OS leaves the chip in | 12.34 → 13.52 | It was taken 0 times in 4.7 M ticks before. |
+| Atari: SIO, 410 and printer only with work to do; GTIA draws in runs | 13.24 → 16.31, the pair | |
+| 1541: sleeps through proven repeats of its idle loop, motor off | C64 11.10 → 13.93 | Asleep 88.7% of the time. A repeat is proven by equal registers, RAM and inputs. The busy drive is level. |
+| IBM PC, Tandy: idle DMA, sound in runs, idle devices, 8253 to its next event | PC 25.18 → 29.16, Tandy 19.19 → 26.99 | |
+| IBM PC: cards called directly, idle serial and unplugged inputs skipped | PC 18.97 → 24.02 | The PC's new devices had cost main about 40%. |
+| Apple IIgs: devices at due clocks, fast reads by page | 15.69 → 17.62 | 256 KiB a bus. |
+| ST: RAM and ROM read directly, MFP timers deferred to their next event | 29.32 → 32.05 | |
+| 68000: decoded micro-programs cached | Mac Plus 101.0 → 107.6, ST +3% | About 300 KiB a CPU. |
+| Macintosh Plus: devices other than the VIA on deadlines | 107.6 → 116.0 | The SE and Classic take the full path. |
+| TMS9918: scan-line deadlines, eight dots at a time | MSX 44.43 → 47.44 | No gain claimed elsewhere. |
+| BBC: a ring for the character pipeline, fixed pixel writes | JIT loop 30.95 → 29.62 ns, direct Mode 7 −45% | AOT is level. |
+
+### Kept: what a user feels
+
+| Change | Before | After |
+| --- | ---: | ---: |
+| Edit to diagnostics, AppleSoft (`EditToDiagnostics`, JIT) | 513 ms, 425 MiB | about 62 ms, 64 MiB |
+| ROMs on a restart or changed setting (JIT): IIe, IIgs, Atari ST | 290, 750, 718 ms | 8, 13, 14 ms |
+| Window waiting for a machine at max speed, p99 | 4.02 ms | 0.29 ms |
+| Window blocked while sound opens at Start | 35 ms | 0.36 ms at worst; the machine waits instead, so its first sound is kept |
+| Sound queued | 111-190 ms | 42 ms |
+| Debug host's frames | 21.7 a second | 30.0 |
+| Wake-up while muted, p99 | 25 ms | 2 ms |
+| First history checkpoint of a 32 MiB disk | 14.8 s | 2.1 s |
+| Later checkpoint of a 32 MiB disk | 400 ms, 492 MB | 64 ms, 11 MB |
+| Stop with 5,000 versions kept | 442 ms | 0.4 ms; 565 ms at worst, behind a running clean-up |
+| Paste 5,000 characters (opt-in) | 201 s | 4.1 s |
+| Print a page (opt-in) | 72 s | 2.0 s |
+
+### Rejected
+
+| Candidate | Measured | Why |
+| --- | --- | --- |
+| ST: all devices run at events | host 28.00 → 27.29, `RunCycles` +4.1% | Video slots and the 6301's cycles still ran one at a time inside. |
+| ST: Shifter slots in runs | −6.2% | |
+| ST: idle floppy controller returns early | +2.3%, overlap | |
+| Alto: idle disk bit cells counted | overlap | ROM0 leaves WFFO set, so idle cells still advance the word counter and can change KDATA. |
+| BBC: VIAs on a shared clock | +2.3%, overlap | |
+| Adam: 6801 nodes sleep when idle | not built | Repeats are half of all cycles, but only about 7% make no peripheral access. |
+| IIgs: sound level reused | +2.3%, overlap | |
+| PC: display card called directly, on its own | +0.9%, overlap | |
+| C128 Z80: call tracking detached | CP/M +8%, default `RunCycles` −7% | |
+| Fast disks held through short gaps | Model III boot 2.94 → 2.46 s, overlap | Changes default behavior; the gaps come to about 0.54 s. |
+| Copy-on-write pages for block disks | not built | The lock is held 0.06-2.6 ms. |
+| Save outside the machine's lock | not built | It holds the guest 7.5-24 ms for a floppy, 77-83 ms for 32 MiB, but splitting it races with checkpoints, eject and shutdown. |
+
+### Not finished
+
+The two `wip` branches are local to the owner's PC.
+
+- `perf/wip-asmhot`: ca65 preprocessing on spans and fewer substitution allocations. Its output matches and its tests
+  pass; its speed isn't measured. `PrepareCa65` led the self samples of a IIe or IIgs build.
+- `perf/wip-lsp2`: the SDK index built on several threads. Not tested. The index takes 4.3 s and allocates 3.2 GiB.
+- The Lisa's floppy state machine is 19% of its host time.
+- The PCs and the Tandy aren't in the PGO corpus, as their ROMs can't be built here. The corpus is worth about 45% to
+  the C64, so it may be worth much to them.
+
+### Traps
+
+- A checkpoint taken while other work ran showed the C64 9% slower. Five rounds on an idle machine showed it level. Make
+  the deciding run on an idle machine.
+- A run that starts from `HoldAt` includes the time the run thread takes to notice. When the 1 ms timer was released for a
+  held machine, that delay read as 3-8% off the host path while `RunCycles` was level. The thread is now woken.
+- SDL's resampler keeps seven frames, so once the playback ratio isn't 1 a dry stream never reports an empty queue. Count
+  underruns with `SDL_GetAudioStreamAvailable`.
+- `filtrace` 0.10.0 names Native AOT frames from the published PDB (`--symbols`); 0.6.3 doesn't.
+
+The bundled profile wasn't retrained. The changes touch the 6502 machines, the 6801, the 1541 and the Desktop's run
+loop, all in its corpus, so retrain it once they are on main.

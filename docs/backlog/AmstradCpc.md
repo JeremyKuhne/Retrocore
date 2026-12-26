@@ -35,10 +35,11 @@ From the *CPC 464/664/6128 Firmware* manual (SOFT 968), Appendix XII, and the se
 | Disks | A µPD765A with no interrupt and no DMA, for two drives of one side | `Upd765FloppyDrives` |
 | Cassette | A level out, a level in and the motor, through the 8255 | `CpcBus`; no tapes yet |
 
-The documents leave a few things out. These were measured with programs run on MAME, and both are in `CpcVideo`'s remarks:
+Two things about the interrupt's counter were measured with programs run on MAME, and are in `CpcVideo`'s remarks:
 
-- The counter of lines must have reached 32 for the vertical sync to interrupt as it starts the counter again.
-- The mode byte's bit 4 clears the whole counter, not its top bit as an acknowledge does.
+- The counter of lines must have reached 32 for the vertical sync to interrupt as it starts the counter again. The
+  manual doesn't say how many.
+- The mode byte's bit 4 clears the whole counter, where the manual has it clear the top bit, as an acknowledge does.
 
 One is a choice: the gate array shows two bytes as it reads the next two.
 

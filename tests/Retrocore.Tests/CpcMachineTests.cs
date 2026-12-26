@@ -266,6 +266,7 @@ public class CpcMachineTests
     {
         CpcMachine machine = Machine();
         CpcBus bus = machine.Bus;
+        bus.IsTapeMotorOn.Should().BeFalse("nothing has made port C an output");
         bus.Out(PpiControl, 0x82);
         SetCrtc(bus);
         while (bus.Video.Crtc.VerticalSync) { machine.StepCycle(); }
@@ -331,11 +332,12 @@ public class CpcMachineTests
         CpcBus bus = machine.Bus;
         SetCrtc(bus);
 
-        // Colours 2 to 17 differ but for 9, which is 3 again, and 17, which is 4.
+        // Sixteen of the gate array's colours that all differ.
+        ReadOnlySpan<byte> colours = [0, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 18, 19, 20];
         for (int pen = 0; pen < 16; pen++)
         {
             bus.Out(GateArray, (byte)pen);
-            bus.Out(GateArray, (byte)(0x42 + pen));
+            bus.Out(GateArray, (byte)(0x40 | colours[pen]));
         }
 
         bus.Out(GateArray, (byte)(0x8C | mode));

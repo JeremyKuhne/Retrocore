@@ -54,7 +54,8 @@ internal static class CpcTestPrograms
 
     /// <summary>
     ///  Makes a program that runs nearly every instruction in turn, over and over, as
-    ///  <see cref="SpectrumInstructionProgram"/> does, with ports that reach nothing.
+    ///  <see cref="SpectrumInstructionProgram"/> does, from RAM and with interrupts off, so what its
+    ///  port writes reach doesn't matter.
     /// </summary>
     /// <returns>The ROM.</returns>
     public static byte[] CreateInstructions()

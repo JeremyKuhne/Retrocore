@@ -10,13 +10,14 @@ namespace Retrocore.Machines.Cpc;
 
 /// <summary>
 ///  An Amstrad CPC: a 4 MHz Z80A, 32K of ROM with the firmware and Locomotive BASIC, 64K of RAM, or a 6128's 128K, a gate
-///  array and an HD6845S that make the picture, an AY-3-8912, and on the 664 and 6128 two 3-inch disk drives.
+///  array and an HD6845S that make the picture, an AY-3-8912, and on the 664 and 6128 a 3-inch disk drive and a second,
+///  external one.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Each <see cref="StepCycle"/> is one T-state. The Z80 and the picture take turns at the RAM: the gate array holds
 ///   the Z80's WAIT line in three T-states of every four, so each access to the memory or a port comes a multiple of
-///   four after another, and the Z80 runs as if at about 3.3 MHz (SOFT 968, Appendix XII.A).
+///   four after another, and the Z80 runs as if at about 3.3 MHz (SOFT 968, 1.1 and Appendix XII.A).
 ///  </para>
 /// </remarks>
 public sealed class CpcMachine

@@ -23,8 +23,8 @@ namespace Retrocore.Machines.Cpc;
 ///   The interrupt comes from a counter of horizontal syncs, at every 52nd, and the Z80's acknowledge clears the
 ///   counter's top bit, so the next is no sooner than 20 lines on. The vertical sync starts the counter again, two
 ///   lines into it, interrupting then if the last was 32 lines ago or more, which keeps it in step with the picture.
-///   The manual says that much but for the 32 and that a mode byte with bit 4 clears all the counter, not its top bit
-///   alone: MAME's machine was measured to do both.
+///   The manual says that much but for the 32, and that a mode byte with bit 4 clears the counter's top bit. MAME's
+///   machine was measured to need the 32 and to clear all of the counter, which this one does too.
 ///  </para>
 ///  <para>
 ///   The RAM's address is the 6845's: MA0 to MA9 are A1 to A10, the row's line A11 to A13, and MA12 and MA13 A14 and
@@ -334,8 +334,8 @@ public sealed class CpcVideo : IVideoSource
         return pens;
     }
 
-    // The gate array's 32 colours (SOFT 968, Appendix V), as the firmware numbers them: 9 times green, 3 times red and
-    // once blue, each off, half on or on.
+    // The firmware's number for each of the gate array's 32 colours (SOFT 968, Appendix V): 9 times green, 3 times red
+    // and once blue, each off, half on or on.
     private static uint[] CreatePalette()
     {
         ReadOnlySpan<byte> colours =

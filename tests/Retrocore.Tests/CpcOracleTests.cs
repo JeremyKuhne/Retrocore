@@ -139,8 +139,7 @@ public class CpcOracleTests
         ShouldShow(machine, expected, firstDot: Border);
     }
 
-    // Compares every dot but a pixel's from the one given, where that isn't 0. MAME's screen starts a line later in the
-    // picture, and its half levels are $60.
+    // Compares every dot but a pixel's from the one given, where that isn't 0. MAME's screen starts a line sooner, and its half levels are $60.
     private static void ShouldShow(CpcMachine machine, PngImage expected, int firstDot)
     {
         const int Pixel = 4;

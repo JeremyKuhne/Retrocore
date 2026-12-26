@@ -72,6 +72,10 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const byte TapeMotor = 0x10;
     private const byte TapeWrite = 0x20;
 
+    // What port C reads before the firmware makes it an output: nothing drives it, and the transistor that switches the
+    // cassette's motor has no pull-up, so it is off.
+    private const byte UndrivenPortC = 0xFF & ~(TapeMotor | TapeWrite);
+
     // What BDIR and BC1 tell the sound chip, BC2 being high.
     private const int ChipReads = 1;
     private const int ChipWrites = 2;
@@ -79,7 +83,7 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     private const byte PrinterStrobe = 0x80;
 
-    // Hitachi's 3-inch drive: one side of 40 tracks, and two more that its head reaches.
+    // The 3-inch drive: one side of 40 tracks, and two more that its head reaches.
     private static readonly Upd765DriveKind s_driveKind = new(
         LastCylinder: 41,
         Sides: 1,
@@ -166,7 +170,7 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets the 8255.
     /// </summary>
-    public Ppi8255 Ppi { get; } = new();
+    public Ppi8255 Ppi { get; } = new() { PortCInput = UndrivenPortC };
 
     /// <summary>
     ///  Gets the keyboard and the joysticks.

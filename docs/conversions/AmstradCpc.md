@@ -54,7 +54,7 @@ These are in the code as it is, and the comments at their places say so.
   carry set for a negative number, as if it were right. The 664 and 6128 have it corrected.
 - **The 464's `SignOfInteger` looks only at the low byte** of a positive number, so that 256 gives 0.
 - **The key that changes between inserting and overwriting ends the editing** on a 664, and on a 464 if the line is empty:
-  its routine leaves the carry as the search for the key had it. The 6128 has an `OR A` more.
+  its routine leaves the carry as `Obey` had it by chance. The 6128 has an `OR A` more.
 - **An express asynchronous event runs only once on a 464**: when the interrupt calls it, its kick isn't taken off its
   count. The 664 and 6128 do that.
 - **Control code $13 with the cursor in the screen's top row** clears the window's columns down the whole screen.

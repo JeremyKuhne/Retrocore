@@ -8,7 +8,7 @@
 ;; bytes with a checksum of two bytes after each, and a trailer of 33 one bits. The last piece is filled with zeros.
 ;;
 ;; A bit is two pulses of the same length, twice as long for a 1 as for a 0. The routines measure and count time with
-;; the R register, which the processor adds 1 to at every instruction fetch, about once a microsecond.
+;; the R register, which the processor adds 1 to at every instruction fetch.
 ;;
 ;; A routine that fails returns carry = clear. Then zero = set says that the escape key was pressed. The errors are
 ;; <CHECKSUM_ERROR> and so on in A; on the 464 most routines don't tell which error it was.

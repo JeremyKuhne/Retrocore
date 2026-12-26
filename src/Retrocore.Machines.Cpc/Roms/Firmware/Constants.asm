@@ -305,7 +305,7 @@ KEY_ROW = $0F
 SHIFT_DOWN = $20
 ;; The bit for the control key in an entry of <Keyboard::KeyBuffer>, and in <SHIFT_ROW>.
 CONTROL_DOWN = $80
-;; The bit of the flags in the scan for a new key in the escape key's row, but TAB, which may be a break.
+;; The bit of the flags in the scan for a new key in the escape key's row, except TAB: it may be a break.
 MAY_BREAK = 6
 ;; The row of the shift and the control key.
 SHIFT_ROW = 2

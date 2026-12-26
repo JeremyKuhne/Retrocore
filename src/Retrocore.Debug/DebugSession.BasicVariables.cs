@@ -33,6 +33,9 @@ internal sealed partial class DebugSession
     private const string NewVariableBetween =
         "BASIC can make a new variable only between statements: step on the BASIC thread first.";
 
+    private const string NewLengthBetween =
+        "BASIC can change a string's length only between statements: step on the BASIC thread first.";
+
     // Array and chunk references handed out since the last stop, and each listed variable's BASIC name.
     private readonly Dictionary<int, Func<List<JsonNode?>>> _basicChildren = [];
     private readonly Dictionary<(int Reference, string Name), string> _basicNames = [];
@@ -278,6 +281,7 @@ internal sealed partial class DebugSession
         if (Basic is SmartBasicDialect) { return SmartBasicProgramVariables(line, Span); }
         if (Basic is Level1Dialect) { return Level1ProgramVariables(line, Span); }
         if (Basic is TiBasicDialect) { return TiProgramVariables(line, Span); }
+        if (Basic is SpectrumBasicDialect) { return SpectrumProgramVariables(line, Span); }
         BasicPointers pointers = Basic.Pointers;
         int start = Word(pointers.ProgramStart);
         int variables = Word(pointers.Variables);
@@ -392,6 +396,30 @@ internal sealed partial class DebugSession
             new JsonObject { ["name"] = "Program", ["value"] = span(start, end), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Next DATA", ["value"] = next, ["variablesReference"] = 0 }
+        ];
+    }
+
+    // Spectrum BASIC's memory, in its order: the program, the variables, the line that is typed and the workspace up to
+    // the calculator's stack, free space, then the machine's stack, with the GO SUBs above it, up to RAMTOP. DATADD is
+    // before the program until a READ.
+    private List<JsonNode?> SpectrumProgramVariables(string line, Func<int, int, string> span)
+    {
+        int start = Word(SpectrumBasicDialect.Prog);
+        int variables = Word(SpectrumBasicDialect.Vars);
+        int typed = Word(SpectrumBasicDialect.EditLine);
+        int free = Word(SpectrumBasicDialect.CalculatorTop);
+        int stack = Interpreter.LiveStack;
+        int top = Word(SpectrumBasicDialect.LastRamByte) + 1;
+        string data = $"${Word(SpectrumBasicDialect.DataAddress) + 1:X4}";
+        return
+        [
+            new JsonObject { ["name"] = "Program", ["value"] = span(start, variables), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Variables", ["value"] = span(variables, typed), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Workspace", ["value"] = span(typed, free), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Free", ["value"] = span(free, stack), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Stack", ["value"] = span(stack, top), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Next DATA", ["value"] = data, ["variablesReference"] = 0 }
         ];
     }
 
@@ -548,12 +576,18 @@ internal sealed partial class DebugSession
         return Locate(view, line.Key, address);
     }
 
-    // A subscript as BASIC takes it: TI BASIC rounds it, a half up, and the others drop its fraction.
+    // A subscript as BASIC takes it: TI BASIC and Spectrum BASIC round it, a half up, and the others drop its fraction.
     private int Subscript(BasicValue value)
     {
         if (value.IsString) { throw new ArgumentException("A subscript is a number."); }
-        return (int)(Basic is TiBasicDialect ? Math.Floor(value.Number + 0.5) : Math.Truncate(value.Number));
+        return (int)(Basic is TiBasicDialect or SpectrumBasicDialect ? Math.Floor(value.Number + 0.5) : Math.Truncate(value.Number));
     }
+
+    // Whether BASIC is at its prompt or a statement's start, so that what its memory holds can move.
+    private bool BetweenStatements => BasicDirect
+        || (ActiveBasic is not null
+            && Target.Processor.IsInstructionBoundary
+            && Interpreter.StatementStart((ushort)Target.Processor.ProgramCounter) is not null);
 
     // Sets a BASIC variable or array element from a BASIC expression: setExpression, and setVariable by name.
     private JsonObject SetBasic(string target, string value)
@@ -580,13 +614,8 @@ internal sealed partial class DebugSession
             BasicVariable? variable = variables.Find(name);
             if (variable is null)
             {
-                bool between = BasicDirect
-                    || (ActiveBasic is not null
-                        && Target.Processor.IsInstructionBoundary
-                        && Interpreter.StatementStart((ushort)Target.Processor.ProgramCounter) is not null);
-
                 // SmartBASIC and TI BASIC make no variable from here, between statements or not: Create says why.
-                if (!between && Basic is not (SmartBasicDialect or TiBasicDialect))
+                if (!BetweenStatements && Basic is not (SmartBasicDialect or TiBasicDialect))
                 {
                     throw new InvalidOperationException(NewVariableBetween);
                 }
@@ -595,6 +624,15 @@ internal sealed partial class DebugSession
             }
 
             (kind, address) = (variable.Kind, variable.ValueAddress);
+
+            // A Spectrum string of another length moves all that is after it.
+            if (Basic is SpectrumBasicDialect
+                && kind == BasicVariableKind.String
+                && !BetweenStatements
+                && variables.Read(kind, address).Text?.Length != result.Value.Text?.Length)
+            {
+                throw new InvalidOperationException(NewLengthBetween);
+            }
         }
 
         variables.Write(kind, address, result.Value);

@@ -131,6 +131,11 @@ public sealed partial class BasicEvaluator
             return new Level1BasicExpression(_variables).Evaluate(expression);
         }
 
+        if (_dialect is SpectrumBasicDialect)
+        {
+            return new SpectrumBasicExpression(_variables, _memory).Evaluate(expression);
+        }
+
         string trimmed = expression.Trim();
         if ((Mbasic ? MbasicBareName() : BareName()).IsMatch(trimmed))
         {
@@ -202,6 +207,7 @@ public sealed partial class BasicEvaluator
         if (_dialect is AtariBasicDialect) { return AtariBasicExpression.Format(result.Value); }
         if (_dialect is Level1Dialect) { return Level1BasicExpression.Format(result.Value); }
         if (_dialect is TiBasicDialect) { return TiBasicExpression.Format(result.Value); }
+        if (_dialect is SpectrumBasicDialect) { return SpectrumBasicExpression.Format(result.Value); }
         if (result.Value.Text is { } text)
         {
             StringBuilder builder = new("\"");

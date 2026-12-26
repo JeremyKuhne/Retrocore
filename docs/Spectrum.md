@@ -14,8 +14,10 @@ the +3, a disk drive. Retrocore has six of its models:
 | `plus2a` | ZX Spectrum +2A, Amstrad's black one | What the +2 has, four ROMs with +3 BASIC, and a printer port |
 | `plus3` | ZX Spectrum +3 | What the +2A has, and [disk drives](#disks) in place of the recorder, which plugs in |
 
-[`SpectrumMachine`](../src/Retrocore.Machines.Spectrum/SpectrumMachine.cs) runs them all. [The backlog](backlog/Spectrum.md)
-has the hardware, how it was measured, and what comes next.
+[`SpectrumMachine`](../src/Retrocore.Machines.Spectrum/SpectrumMachine.cs) runs them all. They are the British
+ones, at 50 Hz: the Spanish 128, the Timex machines and the clones aren't here. Nor is the Interface 1 with its
+Microdrives, as Amstrad's permission for the ROMs doesn't cover its ROM. [The hardware](#the-hardware) and
+[how it is checked](#how-it-is-checked) are at the end.
 
 ## The ROMs
 
@@ -52,6 +54,7 @@ have all six.
 | `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `executable` | A `.z80` or `.sna` [snapshot](#snapshots), which goes on from the moment it was saved |
 | `cartridge` | A `.rom` or `.bin` image of a [cartridge's](#cartridges) ROM, on any but the +2A and +3 |
+| `basic` | A [BASIC program](#spectrum-basic), such as `game.spectrum.bas`, to load and run on the 48K or 16K |
 | `printer` | A [printer](Printers.md) on the +2A's or +3's port |
 | `joystickInterface` | `kempston`, `sinclair`, `cursor` or `none`, by default `kempston`, and on the +2, +2A and +3 `sinclair`: [what the joysticks are on](#joysticks) |
 | `sound` | `speaker` (the default) or `off` |
@@ -60,12 +63,42 @@ have all six.
 
 A program or source file goes in RAM at `$8000`, or `$6000` on the 16K, unless it says otherwise. It can be anywhere
 after the screen, from `$5B00`. The ROM stays at `$0000` for it to call. A project targets the machines as `spectrum`,
-`spectrum16`, `spectrum128`, `spectrumplus2`, `spectrumplus2a` and `spectrumplus3`, in the `bare` environment. The debugger doesn't read BASIC's lines yet.
+`spectrum16`, `spectrum128`, `spectrumplus2`, `spectrumplus2a` and `spectrumplus3`, in the `bare` environment.
 
 From the 128 on, a program finds the machine as BASIC's `USR` would leave it: the 48K's ROM at `$0000`, page 0 at `$C000`
 and BASIC's stack, not the menu's. The debugger's hardware list says which page and ROM are in place, which page the
 screen is in, whether the machine is locked as a 48K, and on a +2A or +3 the four pages when RAM is in all of the Z80's
 space.
+
+## Spectrum BASIC
+
+A listing with a name such as `game.spectrum.bas`, or a first line of `REM retrocore spectrum`, is Spectrum BASIC. VS Code
+colors it and checks it as you type, and a launch's `basic` option loads it and types `RUN`:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "Squares",
+    "machine": "spectrum",
+    "basic": "${workspaceFolder}/squares.spectrum.bas"
+}
+```
+
+A Spectrum's keys give whole words, so a listing here has rules of its own, which are close to 128 BASIC's. A word is found
+where it stands alone, in either case, with or without the space inside it: `go to`, `GOTO` and `GO TO` are the same, and
+`total` is a name. A number can hide another value behind its digits, as some tapes' programs do; a listing then
+has the value's bytes after them, as in `0{$0E}{$00}{$00}{$0A}{$00}{$00}`, which shows 0 and is 10.
+
+The BASIC thread has breakpoints on lines and statements, steps, GO SUBs on the call stack, FOR loops, and the variables
+and arrays, which can be changed. Set Next Statement moves to another statement, and the BASIC filters stop at errors, with
+the ROM's reports, and at STOP, BREAK and the program's end. The Debug Console works out expressions with the ROM's own
+arithmetic, to the last bit but for functions such as `SIN` and `LN`, which can differ in the last digit. `RND`, `INKEY$`,
+`IN`, `USR`, `POINT`, `SCREEN$` and `ATTR` aren't available there. While BASIC is at its prompt,
+**Retrocore: Open BASIC Program** edits the program in memory.
+
+This is for the 48K and 16K with their own ROM. The 128 and the later ones run a program with another interpreter in
+another ROM, which the debugger doesn't follow, and take no `basic`, though a listing can have 128 BASIC's `PLAY` and `SPECTRUM`.
 
 ## The 128's menu
 
@@ -158,3 +191,111 @@ print in +3 BASIC. The 128's and +2's serial port takes none here.
 
 The frame is 352 by 296 dots: the ULA's 256 by 192 in 8 colors, bright or not, with a border. The debugger's screen text
 is the squares whose shape is one of the ROM's characters, dark or light, and a space for every other.
+
+## The hardware
+
+The 48K's is from the *Servicing Manual for ZX Spectrum*, by its section numbers, and the ROM's disassembly. Where the
+issues of its board differ, it is issue 3.
+
+| Part | What it does | Class |
+| --- | --- | --- |
+| CPU | A Z80A at 3.5 MHz, a quarter of the ULA's 14 MHz crystal (5.1). The ULA stops its clock while it reads the RAM that the CPU is about to use (3.8) | `Retrocore.Cpu.Z80`, `SpectrumMachine` |
+| Memory | 16K of ROM, 16K of RAM at `$4000` shared with the ULA, and on the 48K 32K more at `$8000` (4) | `SpectrumBus` |
+| Video | 256 by 192 dots, with two colors of 15 in each square of eight by eight, and a border (5.2) | `SpectrumUla` |
+| Interrupt | The ULA's, 50 times a second (3.7) | `SpectrumUla` |
+| Port `$FE` | Any even port: the border, tape output and loudspeaker written; the keyboard and the tape input read (5) | `SpectrumBus` |
+| Keyboard | Eight half-rows of five keys, on A8 to A15 and D0 to D4 | `SpectrumKeyboard` |
+| Sound | The loudspeaker, on the tape's pin (5.4.3) | `SpectrumAudio` |
+
+The manual says that the ULA stops the clock but not when, nor how many T-states a line, a frame or an interrupt has. Those were
+measured with programs run on MAME, twice, the second time from the manual and MAME's traces alone. Both gave:
+
+- 224 T-states to a line, 312 lines to a frame, and an interrupt 32 T-states long that starts it.
+- From T-state 14335 on, in the first 128 T-states of each of 192 lines, an access to the shared RAM waits 6, 5, 4, 3,
+  2, 1, 0 or 0 T-states by its place in each eight. Opcode fetches, reads and writes wait once, as they start; an
+  internal T-state waits by the address left on the bus.
+- A port's cycle waits once, in its second T-state, if the port is the ULA's, and before its first if its address is
+  one of the shared RAM's; a port that isn't the ULA's at such an address waits in all four.
+- A port that nothing answers reads the ULA's reads: bitmap, attribute, bitmap, attribute in four of every eight
+  T-states from 14338, and `$FF` otherwise.
+
+The border's color changes in steps of eight dots, and flashing squares change every 16 frames, measured once.
+
+## The 128 and +2
+
+From the *Spectrum 128 Service Manual*, by its section numbers, and the *comp.sys.sinclair* FAQ's 128K reference.
+
+- The clock is 3,546,894 Hz, a line has 228 T-states and a frame 311 lines. The RAM's waits start at T-state 14361, in
+  the 48K's pattern. The interrupt's 36 T-states are in neither document: MAME's traces show them.
+- A write to a port with A1 and A15 at 0, such as `$7FFD`, sets the bank register: the page at `$C000`, the screen's
+  page (5 or 7), the ROM, and the lock that keeps it all until a reset. The manual's logic clocks it on a read too, so
+  a read writes what is on the bus (4.12.11). The FAQ says that a read does nothing special.
+- The odd pages are the ULA's, by the FAQ and by MAME. The manual says pages 4 to 7. A port's address counts as shared
+  when an odd page is at `$C000`.
+- The AY-3-8912 answers ports with A15 at 1 and A1 at 0: `$FFFD` chooses and reads a register, `$BFFD` writes it. The
+  loudspeaker's pin and the chip are mixed through 68K and 39K resistors (table 5.2).
+
+## The +2A and +3
+
+From the *+3 Service Manual* and its schematics, the +3's own manual, and the FAQ's reference.
+
+- Amstrad's gate array takes the ULA's place. The clock, the lines and the frame are the 128's. Pages 4 to 7 are its own,
+  and the RAM's waits start at T-state 14365, of 1, 0, 7, 6, 5, 4, 3 and 2 T-states by the place in each eight. Only
+  memory cycles wait, not ports or internal T-states. A port that nothing answers reads `$FF`.
+- `$7FFD` needs A15 at 0, A14 at 1 and A1 at 0. A second register, at a port with A15 to A13 and A1 at 0 and A12 at 1,
+  `$1FFD`, has the ROM number's high bit, and a bit that puts four pages of RAM in all of the Z80's space, in one of four ways.
+  The first register's lock keeps those three bits too, but not the drives' motors or the printer's strobe.
+- The ROMs are the editor, the rest of +3 BASIC, +3DOS and 48K BASIC.
+- `$0FFD` is the printer's data written and its BUSY line read. The printer takes a character as its strobe, bit 4 of
+  `$1FFD`, goes high again: +3 BASIC writes the second of two characters while it is low.
+- The +3's uPD765 is at `$2FFD` and `$3FFD`. Its terminal count is grounded and its interrupt goes nowhere, so the ROM
+  polls it and each transfer ends by itself. US0 chooses the drive and US1 goes nowhere. The pin that is write protection or
+  two sides has only the first, so the ROM sees two sides on a disk that is protected, and in an
+  empty drive, which says it is: that is how the ROM finds drive B.
+- Many copy-protected disks have tracks of one 8K sector, longer than the track. `FloppySector.LongData` has what the
+  controller reads of one, past the track's start again.
+- Read ID on a track with nothing on it ends with Missing Address Mark alone. The ROM formats a new disk only then, while
+  the uPD765's data sheet can be read as saying that No Data comes with it, as MAME has it.
+
+## How it is checked
+
+`SpectrumOracleTests` runs MAME's `spectrum` next to this machine. They take the same instructions at the same
+T-states for the ROM's first 3 seconds, and for 1.2 seconds of `SpectrumInstructionProgram`, which runs nearly every
+instruction of the Z80 in and on the shared RAM, with the refresh address in it and out of it. Their pictures are the
+same after the ROM starts, and with a border and attributes that change all through the frame. MAME times an
+instruction with a prefix that does nothing otherwise than the same one without it, so the program leaves those out.
+
+The 128 matches `spec128` in the same way, and the +2 `specpls2` as its ROM starts, but for three things in which this
+machine follows the documents. The tests allow for the first two, and leave the border out of the changing picture's comparison.
+
+- MAME's picture starts 2 T-states later after the interrupt.
+- MAME ends a write to the bank register up to 6 T-states sooner while the picture is drawn.
+- MAME's border changes about a T-state away from this machine's.
+
+The +2A and +3 match `specpl2a` and `specpls3` in the same way, in their ROMs' first three seconds, the instructions and the
+changing picture, but for three more things in which this machine follows the documents:
+
+- MAME makes the Z80 wait for ports as a 48K's does. The FAQ says that they don't, so the program for these two leaves ports
+  out.
+- MAME has no wait that starts after the picture's 128 T-states of a line, where the FAQ's pattern has one of a T-state.
+- MAME's drives with no disk say that they have two sides but not that they are protected, so its ROM finds no drive B. This
+  machine has one.
+
+`SpectrumBasicTests` have the ROM itself store and list lines, print and read numbers, calculate and work out expressions,
+beside the debugger's own code, and take the programs on MAME's tapes to text and back. `SpectrumBasicDebuggingTests` run
+programs in the debugger, and `SpectrumRomSourceTests` compare the source's build with the ROM, every byte. The tests that
+run the 48K's ROM take the build when there is no dump.
+
+## Documents
+
+In the plans repository, `RetroCore/assets/docs/spectrum`; its `README.txt` says where each came from. The first is the
+one the machine follows.
+
+- *Servicing Manual for ZX Spectrum*, with the schematics, and the service manuals of the 128 and the +2A and +3
+- Sinclair's *ZX Spectrum BASIC Programming*, and the +2's and +3's manuals
+- *The Complete Spectrum ROM Disassembly*, by Ian Logan and Frank O'Hara
+- The TZX format's description
+
+The ROMs are in `RetroCore/assets/spectrum-roms`, and MAME's cassettes, cartridges and +3 disks in
+`RetroCore/assets/spectrum-media`. Amstrad, which has the copyright of the ROMs, lets emulators carry them with their copyright messages
+if nothing is charged for them; `amstrad-rom-permissions.txt` has its words.

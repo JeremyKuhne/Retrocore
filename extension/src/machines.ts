@@ -2939,7 +2939,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["tzx", "tap", "wav"],
         cartridgeFormats: ["rom", "bin"],
         executableFormats: ["z80", "sna"],
-        basicDialects: [],
+        basicDialects: ["spectrum"],
         dos: false,
         choices: [spectrumJoystick, spectrumSound]
     },
@@ -2952,7 +2952,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["tzx", "tap", "wav"],
         cartridgeFormats: ["rom", "bin"],
         executableFormats: ["z80", "sna"],
-        basicDialects: [],
+        basicDialects: ["spectrum"],
         dos: false,
         choices: [spectrumJoystick, spectrumSound]
     },

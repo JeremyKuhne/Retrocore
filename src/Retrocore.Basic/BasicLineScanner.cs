@@ -101,6 +101,13 @@ internal sealed class BasicLineScanner
 
             if (value == ' ') { continue; }
 
+            // A Spectrum number's value, after its digits.
+            if (Spectrum && value == SpectrumBasicDialect.NumberMark)
+            {
+                index += SpectrumNumber.Size;
+                continue;
+            }
+
             // BBC BASIC's assembler reads its mnemonics, registers and comments itself; its operands' names are
             // BASIC's, and a . label is a variable set to P%. After its ] a statement starts.
             if (Bbc && Assembling)
@@ -390,6 +397,7 @@ internal sealed class BasicLineScanner
     /// <returns>The statements, in order.</returns>
     internal List<BasicStatement> Statements()
     {
+        if (Spectrum) { return SpectrumStatements(); }
         List<BasicStatement> statements = [new(0, _bytes.Length == 0 ? _text.Length : FirstColumn(0))];
         bool inString = false;
         bool statementStart = true;
@@ -448,6 +456,26 @@ internal sealed class BasicLineScanner
         return statements;
     }
 
+    // Spectrum BASIC's, where its interpreter is as each one starts.
+    private List<BasicStatement> SpectrumStatements() =>
+    [
+        .. SpectrumBasicDialect.StatementStarts(_bytes)
+            .Select(start => new BasicStatement(start, start < _bytes.Length ? FirstColumn(start) : _text.Length))
+    ];
+
+    // The last letter or digit of a Spectrum name.
+    private int SpectrumNameEnd(int index)
+    {
+        int last = index;
+        for (int next = index; next < _bytes.Length && char.IsAsciiLetterOrDigit((char)_bytes[next]);)
+        {
+            last = next;
+            next = SpectrumBasicDialect.SkipSpaces(_bytes, next + 1);
+        }
+
+        return last;
+    }
+
     // The last byte of the name after MSX BASIC's CALL or _, which ends at the statement's end or at a parenthesis.
     private int SkipCallName(int index)
     {
@@ -468,6 +496,8 @@ internal sealed class BasicLineScanner
     private static BasicJump JumpAfter(string word, BasicDialect dialect) => word switch
     {
         "GOTO" or "GOSUB" => BasicJump.List,
+        "THEN" when dialect is SpectrumBasicDialect => BasicJump.None,
+        "LINE" or "LIST" or "LLIST" or "RESTORE" when dialect is SpectrumBasicDialect => BasicJump.Single,
         "THEN" or "ELSE" or "RUN" or "RESUME" or "EDIT" or "TRAP" => BasicJump.Single,
         "RESTORE" when dialect == BasicDialect.Model100 || dialect == BasicDialect.Basic7 || dialect is TiBasicDialect =>
             BasicJump.Single,
@@ -541,9 +571,14 @@ internal sealed class BasicLineScanner
     // ON GOTO: a line is a number that ends the statement or comes before a comma.
     private bool Computed(int last)
     {
-        if (_dialect is not (IntegerBasicDialect or AtariBasicDialect)) { return false; }
+        if (_dialect is not (IntegerBasicDialect or AtariBasicDialect or SpectrumBasicDialect)) { return false; }
         int next = last + 1;
         while (next < _bytes.Length && _bytes[next] == ' ') { next++; }
+        if (Spectrum && next < _bytes.Length && _bytes[next] == SpectrumBasicDialect.NumberMark)
+        {
+            next = SpectrumBasicDialect.SkipSpaces(_bytes, next + 1 + SpectrumNumber.Size);
+        }
+
         return next < _bytes.Length && _bytes[next] is not ((byte)':' or (byte)',');
     }
 
@@ -620,6 +655,9 @@ internal sealed class BasicLineScanner
             last++;
         }
 
+        // A Spectrum name can have spaces in it, which aren't part of it.
+        if (Spectrum) { last = SpectrumNameEnd(index); }
+
         // BBC BASIC's names are case-sensitive.
         int letterCount = last - index + 1;
         Span<char> letterBuffer = letterCount <= 64 ? stackalloc char[64] : new char[letterCount];
@@ -630,6 +668,7 @@ internal sealed class BasicLineScanner
         }
 
         string letters = new(letterBuffer[..letterCount]);
+        if (Spectrum) { letters = letters.Replace(" ", "", StringComparison.Ordinal); }
         string suffix = "";
         if (last + 1 < _bytes.Length && IsSuffix(_bytes[last + 1]))
         {
@@ -651,11 +690,16 @@ internal sealed class BasicLineScanner
         while (!Bbc && next < _bytes.Length && _bytes[next] == ' ') { next++; }
         bool array = !function && next < _bytes.Length && _bytes[next] == '(';
         // The Microsoft BASICs keep a name's first two characters, MBASIC its first 40; Integer BASIC, Business BASIC,
-        // BBC BASIC, Atari BASIC and TI BASIC keep all of it.
-        bool keepsAll = _dialect is IntegerBasicDialect or AtariBasicDialect or TiBasicDialect || Business || Bbc;
+        // BBC BASIC, Atari BASIC, TI BASIC and Spectrum BASIC keep all of it.
+        bool keepsAll = _dialect is IntegerBasicDialect or AtariBasicDialect or TiBasicDialect or SpectrumBasicDialect
+            || Business
+            || Bbc;
+
         int kept = Mbasic ? MbasicSignificant : keepsAll ? letters.Length : 2;
         string significant = letters[..Math.Min(letters.Length, kept)];
-        bool arrayKey = array && _dialect is not IntegerBasicDialect;
+
+        // A Spectrum string takes a part in brackets, and no other string has the name of an array of them.
+        bool arrayKey = array && _dialect is not IntegerBasicDialect && !(Spectrum && suffix.Length != 0);
         string key = !function && suffix.Length == 0 && !arrayKey
             ? significant
             : $"{(function ? routine : "")}{significant}{suffix}{(arrayKey ? "(" : "")}";
@@ -885,7 +929,7 @@ internal sealed class BasicLineScanner
     // A type suffix: $ and %, on Level II, MBASIC and the Model 100 ! and # for single and double precision, and in
     // Business BASIC & for a long integer.
     private bool IsSuffix(byte value) => value == '$'
-        || (value == '%' && _dialect is not AltairBasicDialect)
+        || (value == '%' && _dialect is not (AltairBasicDialect or SpectrumBasicDialect))
         || ((_dialect == BasicDialect.Level2 || _dialect is MbasicDialect || _dialect == BasicDialect.Model100) && value is (byte)'!' or (byte)'#')
         || (Business && value == '&');
 
@@ -942,6 +986,8 @@ internal sealed class BasicLineScanner
     private bool Bbc => _dialect is BbcBasicDialect;
 
     private bool Msx => _dialect is MsxBasicDialect;
+
+    private bool Spectrum => _dialect is SpectrumBasicDialect;
 
     private bool Mbasic => _dialect == BasicDialect.Mbasic;
 

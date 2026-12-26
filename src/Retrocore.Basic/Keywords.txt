@@ -1,4 +1,4 @@
-# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC, 4 = Altair 4K BASIC, 8 = Altair 8K BASIC, e = Altair Extended BASIC, k = Altair Disk Extended BASIC, x = MSX BASIC) | syntax | what it does.
+# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC, 4 = Altair 4K BASIC, 8 = Altair 8K BASIC, e = Altair Extended BASIC, k = Altair Disk Extended BASIC, x = MSX BASIC, z = Spectrum BASIC) | syntax | what it does.
 # Written for Retrocore from the interpreters' behavior; one line per word and dialect group.
 END|a2b8|END|Stops the program and returns to the prompt; CONT continues after it.
 FOR|a2b48|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
@@ -1319,3 +1319,96 @@ FPOS|x|FPOS(file)|A place in a disk file, of no use in Disk BASIC 1, which repor
 LOC|x|LOC(file)|The number of the last record read or written in a random disk file.
 LOF|x|LOF(file)|The length of a disk file in bytes.
 DELETE|x|DELETE line / DELETE [first] - last|Deletes a line, or the lines from first to last. The last line must exist; a period is the current line.
+SPECTRUM|z|SPECTRUM|128K BASIC: changes to 48K BASIC, with the program kept. Only turning the machine off or resetting it goes back.
+PLAY|z|PLAY string$ [, string$ ...]|128K BASIC: plays music, one channel for each string, on the sound chip.
+RND|z|RND|A random number from 0 up to 1, but never 1. RANDOMIZE chooses where the numbers start.
+INKEY$|z|INKEY$|The key that is held down now, or an empty string if there is none or more than one. It doesn't wait.
+PI|z|PI|3.1415927.
+FN|z|FN f(argument [, argument ...]) / FN f$(...)|Calls a function that DEF FN defined. The brackets are needed even with no arguments.
+POINT|z|POINT (x, y)|1 if the pixel is ink, 0 if it is paper. x is 0 to 255 and y 0 to 175, from the bottom.
+SCREEN$|z|SCREEN$ (line, column) / SAVE f$ SCREEN$ / LOAD f$ SCREEN$|The character at a place on the screen, or an empty string if it isn't one of the font's; with SAVE and LOAD, the picture.
+ATTR|z|ATTR (line, column)|The colors of a square: the ink, 8 times the paper, 64 if it is bright and 128 if it flashes.
+AT|z|PRINT AT line, column; item|In PRINT and INPUT: goes to a place on the screen. Lines are 0 to 21, columns 0 to 31.
+TAB|z|PRINT TAB column; item|In PRINT and INPUT: prints spaces up to a column, on the next line if it is already past it.
+VAL$|z|VAL$ a$|Evaluates the text of a string expression.
+CODE|z|CODE a$ / SAVE f$ CODE start, length / LOAD f$ CODE [start [, length]]|The code of the string's first character, or 0 if it is empty; with SAVE, LOAD and VERIFY, bytes of memory.
+VAL|z|VAL a$|Evaluates the text of a numeric expression, with the program's variables.
+LEN|z|LEN a$|The number of characters in a string.
+SIN|z|SIN x|The sine of an angle in radians.
+COS|z|COS x|The cosine of an angle in radians.
+TAN|z|TAN x|The tangent of an angle in radians.
+ASN|z|ASN x|The arcsine, in radians. x is from -1 to 1.
+ACS|z|ACS x|The arccosine, in radians. x is from -1 to 1.
+ATN|z|ATN x|The arctangent, in radians.
+LN|z|LN x|The natural logarithm of a number above 0.
+EXP|z|EXP x|e to the power x.
+INT|z|INT x|The largest whole number that isn't above x, so INT -2.5 is -3.
+SQR|z|SQR x|The square root of a number that isn't below 0.
+SGN|z|SGN x|-1, 0 or 1, as x is below 0, 0 or above.
+ABS|z|ABS x|The number without its sign.
+PEEK|z|PEEK address|The byte in memory at an address from 0 to 65535.
+IN|z|IN port|Reads a byte from a port of the processor.
+USR|z|USR address / USR letter$|Runs machine code, and gives what it leaves in BC; with a letter from "a" to "u", the address of that user graphic's eight bytes.
+STR$|z|STR$ x|The number as PRINT writes it, in a string.
+CHR$|z|CHR$ code|The character with a code from 0 to 255.
+NOT|z|NOT x|1 if x is 0, else 0. It is worked out after comparisons, so NOT a=b is NOT (a=b).
+BIN|z|BIN digits|A number written in binary, of up to 16 digits.
+OR|z|a OR b|1 if b isn't 0, else a.
+AND|z|a AND b / a$ AND b|a if b isn't 0, else 0, or an empty string.
+<=|z|a <= b|1 if a is below b or equal to it, else 0. Strings go by their characters' codes.
+>=|z|a >= b|1 if a is above b or equal to it, else 0. Strings go by their characters' codes.
+<>|z|a <> b|1 if a and b differ, else 0.
+LINE|z|SAVE f$ LINE number / INPUT LINE a$|With SAVE: the line where the program starts when it is loaded. In INPUT: takes all that is typed as the string, without quotes.
+THEN|z|IF condition THEN statement|Starts the statements that run if the condition isn't 0, up to the line's end.
+TO|z|FOR v = first TO last / a$(first TO last)|Gives a loop's last value, or a part of a string. Either end of the part can be left out.
+STEP|z|FOR v = first TO last STEP step|Gives what a loop adds each time, 1 if it is left out.
+DEF FN|z|DEF FN f(argument [, argument ...]) = expression / DEF FN f$(...) = expression|Defines a function with a letter for its name, and letters for its arguments.
+CAT|z|CAT drive|Lists a Microdrive cartridge's files, with the ZX Interface 1.
+FORMAT|z|FORMAT "m"; drive; name$|Prepares a Microdrive cartridge, or sets a serial port's speed, with the ZX Interface 1.
+MOVE|z|MOVE from TO to|Copies from a stream or a file to another, with the ZX Interface 1.
+ERASE|z|ERASE "m"; drive; name$|Deletes a file from a Microdrive cartridge, with the ZX Interface 1.
+OPEN #|z|OPEN #stream, channel$|Connects a stream from 0 to 15 to a channel: "K" is the keyboard and lower screen, "S" the screen and "P" the printer.
+CLOSE #|z|CLOSE #stream|Disconnects a stream from its channel.
+MERGE|z|MERGE f$|Loads a program from tape into the one in memory. Its lines and variables take the place of those with the same numbers and names.
+VERIFY|z|VERIFY f$ [CODE or DATA a() or SCREEN$]|Compares what is on the tape with what is in memory.
+BEEP|z|BEEP seconds, pitch|Sounds a note. The pitch is in semitones above middle C, or below it if it is negative.
+CIRCLE|z|CIRCLE [colors;] x, y, radius|Draws a circle around a point.
+INK|z|INK color|Sets the color of what is printed: 0 to 7, 8 to keep the one there, 9 for black or white to contrast with the paper. In PRINT, PLOT and the like it is only for that statement.
+PAPER|z|PAPER color|Sets the background color of what is printed: 0 to 7, 8 to keep the one there, 9 to contrast with the ink.
+FLASH|z|FLASH n|1 makes what is printed flash, 0 makes it steady, 8 keeps what is there.
+BRIGHT|z|BRIGHT n|1 makes what is printed bright, 0 normal, 8 keeps what is there.
+INVERSE|z|INVERSE n|1 prints characters in the paper's color on the ink's, 0 as usual.
+OVER|z|OVER n|1 prints over what is there, and turns over each pixel it draws, 0 replaces it.
+OUT|z|OUT port, value|Sends a byte to a port of the processor.
+LPRINT|z|LPRINT items|PRINT, to the printer.
+LLIST|z|LLIST [line]|LIST, to the printer.
+STOP|z|STOP|Stops the program with report 9; CONTINUE goes on after it.
+READ|z|READ v [, v ...]|Takes the next expressions in the DATA statements into variables.
+DATA|z|DATA expression [, expression ...] / SAVE f$ DATA a()|Holds expressions for READ, worked out when they are read; with SAVE, LOAD and VERIFY, an array.
+RESTORE|z|RESTORE [line]|Makes READ go on at the first DATA in a line or after it, or at the program's first.
+NEW|z|NEW|Erases the program and its variables, and all memory up to RAMTOP.
+BORDER|z|BORDER color|Sets the color of the border, 0 to 7, and the lower screen's paper.
+CONTINUE|z|CONTINUE|Goes on after a report. After STOP and BREAK it goes on with the next statement, after an error it runs the same one again.
+DIM|z|DIM a(size [, size ...]) / DIM a$(size [, size ...])|Makes an array, whose subscripts start from 1. The last size of a string array is the strings' fixed length.
+REM|z|REM text|A remark: the rest of the line is ignored.
+FOR|z|FOR v = first TO last [STEP step]|Starts a loop. The variable's name is one letter. If the first value is already past the last, the program goes on after the NEXT.
+GO TO|z|GO TO line|Goes on at a line, or at the first one after it if there is none with the number.
+GO SUB|z|GO SUB line|Calls the subroutine at a line; RETURN comes back to the statement after it.
+INPUT|z|INPUT [items] v|Reads values typed into variables. What is printed first goes to the lower screen; a value to print has to be in brackets if it starts with a variable.
+LOAD|z|LOAD f$ [CODE [start [, length]] or DATA a() or SCREEN$]|Loads a program and its variables from tape, or bytes, an array or a picture. An empty name loads the next one.
+LIST|z|LIST [line]|Lists the program, from its start or from a line.
+LET|z|LET v = expression|Assigns a value. LET can't be left out.
+PAUSE|z|PAUSE frames|Waits for a number of the display's frames, 50 a second, or until a key is pressed. PAUSE 0 waits for a key only.
+NEXT|z|NEXT v|Adds the step to a loop's variable, and goes back to the statement after its FOR until it passes the last value.
+POKE|z|POKE address, value|Stores a byte in memory.
+PRINT|z|PRINT [items]|Prints numbers and strings. After a semicolon the next one follows at once, after a comma in the next half of the line, and after an apostrophe on a new line.
+PLOT|z|PLOT [colors;] x, y|Draws a pixel. x is 0 to 255 and y 0 to 175, from the bottom.
+RUN|z|RUN [line]|Clears the variables and runs the program, from its start or from a line.
+SAVE|z|SAVE f$ [LINE number or CODE start, length or DATA a() or SCREEN$]|Saves the program and its variables on tape, or bytes, an array or the picture.
+RANDOMIZE|z|RANDOMIZE [n]|Sets where RND's numbers start, from 1 to 65535. Without a number, or with 0, it takes the time since the machine was turned on.
+IF|z|IF condition THEN statement|Runs the rest of the line if the condition isn't 0. There is no ELSE.
+CLS|z|CLS|Clears the screen, to the current colors.
+DRAW|z|DRAW [colors;] x, y [, angle]|Draws a line from the last point, x to the right and y up, or with an angle in radians a part of a circle.
+CLEAR|z|CLEAR [address]|Clears the variables, the screen and the GO SUB calls; with an address, makes it RAMTOP, the last byte that BASIC uses.
+RETURN|z|RETURN|Goes back to the statement after the last GO SUB.
+COPY|z|COPY|Copies the screen to the printer.

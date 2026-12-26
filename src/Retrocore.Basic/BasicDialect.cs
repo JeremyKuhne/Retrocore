@@ -47,7 +47,8 @@ public abstract partial class BasicDialect
         AltairBasicDialect.EightK40,
         AltairExtendedDialect.Extended41,
         AltairExtendedDialect.Disk50,
-        MsxBasicDialect.Instance
+        MsxBasicDialect.Instance,
+        SpectrumBasicDialect.Instance
     ];
 
     /// <summary>
@@ -136,6 +137,11 @@ public abstract partial class BasicDialect
     ///  Gets MSX BASIC, with Disk BASIC's words.
     /// </summary>
     public static BasicDialect Msx => MsxBasicDialect.Instance;
+
+    /// <summary>
+    ///  Gets Spectrum BASIC, the ZX Spectrum's.
+    /// </summary>
+    public static BasicDialect Spectrum => SpectrumBasicDialect.Instance;
 
     /// <summary>
     ///  Gets Atari BASIC, as rev. C tokenizes it.

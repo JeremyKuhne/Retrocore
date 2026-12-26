@@ -1,0 +1,395 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Spectrum BASIC",
+  "scopeName": "source.retrocore-spectrum",
+  "patterns": [
+    {
+      "include": "#pragma"
+    },
+    {
+      "match": "^\\s*(?:@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*:)\\s*$",
+      "name": "entity.name.label.retrocore-spectrum"
+    },
+    {
+      "match": "^\\s*(\\d+)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.line-number.retrocore-spectrum"
+        }
+      }
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "pragma": {
+      "match": "^\\s*(?:REM|')\\s*retrocore\\s+\\S+.*$",
+      "name": "comment.line.pragma.retrocore-spectrum"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#remark"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        },
+        {
+          "match": "@[A-Za-z_][A-Za-z0-9_]*",
+          "name": "entity.name.label.retrocore-spectrum"
+        },
+        {
+          "match": "(?i:((?<![A-Za-z])RANDOMIZE(?![A-Za-z0-9$]))|((?<![A-Za-z])SPECTRUM(?![A-Za-z0-9$]))|((?<![A-Za-z])CONTINUE(?![A-Za-z0-9$]))|((?<![A-Za-z])SCREEN\\$)|((?<![A-Za-z])CLOSE\\s*#)|((?<![A-Za-z])INVERSE(?![A-Za-z0-9$]))|((?<![A-Za-z])RESTORE(?![A-Za-z0-9$]))|((?<![A-Za-z])INKEY\\$)|((?<![A-Za-z])DEF\\s*FN(?![A-Za-z0-9$]))|((?<![A-Za-z])FORMAT(?![A-Za-z0-9$]))|((?<![A-Za-z])OPEN\\s*#)|((?<![A-Za-z])VERIFY(?![A-Za-z0-9$]))|((?<![A-Za-z])CIRCLE(?![A-Za-z0-9$]))|((?<![A-Za-z])BRIGHT(?![A-Za-z0-9$]))|((?<![A-Za-z])LPRINT(?![A-Za-z0-9$]))|((?<![A-Za-z])BORDER(?![A-Za-z0-9$]))|((?<![A-Za-z])GO\\s*SUB(?![A-Za-z0-9$]))|((?<![A-Za-z])RETURN(?![A-Za-z0-9$]))|((?<![A-Za-z])POINT(?![A-Za-z0-9$]))|((?<![A-Za-z])ERASE(?![A-Za-z0-9$]))|((?<![A-Za-z])MERGE(?![A-Za-z0-9$]))|((?<![A-Za-z])PAPER(?![A-Za-z0-9$]))|((?<![A-Za-z])FLASH(?![A-Za-z0-9$]))|((?<![A-Za-z])LLIST(?![A-Za-z0-9$]))|((?<![A-Za-z])GO\\s*TO(?![A-Za-z0-9$]))|((?<![A-Za-z])INPUT(?![A-Za-z0-9$]))|((?<![A-Za-z])PAUSE(?![A-Za-z0-9$]))|((?<![A-Za-z])PRINT(?![A-Za-z0-9$]))|((?<![A-Za-z])CLEAR(?![A-Za-z0-9$]))|((?<![A-Za-z])PLAY(?![A-Za-z0-9$]))|((?<![A-Za-z])ATTR(?![A-Za-z0-9$]))|((?<![A-Za-z])VAL\\$)|((?<![A-Za-z])CODE(?![A-Za-z0-9$]))|((?<![A-Za-z])PEEK(?![A-Za-z0-9$]))|((?<![A-Za-z])STR\\$)|((?<![A-Za-z])CHR\\$)|((?<![A-Za-z])LINE(?![A-Za-z0-9$]))|((?<![A-Za-z])THEN(?![A-Za-z0-9$]))|((?<![A-Za-z])STEP(?![A-Za-z0-9$]))|((?<![A-Za-z])MOVE(?![A-Za-z0-9$]))|((?<![A-Za-z])BEEP(?![A-Za-z0-9$]))|((?<![A-Za-z])OVER(?![A-Za-z0-9$]))|((?<![A-Za-z])STOP(?![A-Za-z0-9$]))|((?<![A-Za-z])READ(?![A-Za-z0-9$]))|((?<![A-Za-z])DATA(?![A-Za-z0-9$]))|((?<![A-Za-z])LOAD(?![A-Za-z0-9$]))|((?<![A-Za-z])LIST(?![A-Za-z0-9$]))|((?<![A-Za-z])NEXT(?![A-Za-z0-9$]))|((?<![A-Za-z])POKE(?![A-Za-z0-9$]))|((?<![A-Za-z])PLOT(?![A-Za-z0-9$]))|((?<![A-Za-z])SAVE(?![A-Za-z0-9$]))|((?<![A-Za-z])DRAW(?![A-Za-z0-9$]))|((?<![A-Za-z])COPY(?![A-Za-z0-9$]))|((?<![A-Za-z])RND(?![A-Za-z0-9$]))|((?<![A-Za-z])TAB(?![A-Za-z0-9$]))|((?<![A-Za-z])VAL(?![A-Za-z0-9$]))|((?<![A-Za-z])LEN(?![A-Za-z0-9$]))|((?<![A-Za-z])SIN(?![A-Za-z0-9$]))|((?<![A-Za-z])COS(?![A-Za-z0-9$]))|((?<![A-Za-z])TAN(?![A-Za-z0-9$]))|((?<![A-Za-z])ASN(?![A-Za-z0-9$]))|((?<![A-Za-z])ACS(?![A-Za-z0-9$]))|((?<![A-Za-z])ATN(?![A-Za-z0-9$]))|((?<![A-Za-z])EXP(?![A-Za-z0-9$]))|((?<![A-Za-z])INT(?![A-Za-z0-9$]))|((?<![A-Za-z])SQR(?![A-Za-z0-9$]))|((?<![A-Za-z])SGN(?![A-Za-z0-9$]))|((?<![A-Za-z])ABS(?![A-Za-z0-9$]))|((?<![A-Za-z])USR(?![A-Za-z0-9$]))|((?<![A-Za-z])NOT(?![A-Za-z0-9$]))|((?<![A-Za-z])BIN(?![A-Za-z0-9$]))|((?<![A-Za-z])AND(?![A-Za-z0-9$]))|((?<![A-Za-z])CAT(?![A-Za-z0-9$]))|((?<![A-Za-z])INK(?![A-Za-z0-9$]))|((?<![A-Za-z])OUT(?![A-Za-z0-9$]))|((?<![A-Za-z])NEW(?![A-Za-z0-9$]))|((?<![A-Za-z])DIM(?![A-Za-z0-9$]))|((?<![A-Za-z])FOR(?![A-Za-z0-9$]))|((?<![A-Za-z])LET(?![A-Za-z0-9$]))|((?<![A-Za-z])RUN(?![A-Za-z0-9$]))|((?<![A-Za-z])CLS(?![A-Za-z0-9$]))|((?<![A-Za-z])PI(?![A-Za-z0-9$]))|((?<![A-Za-z])FN(?![A-Za-z0-9$]))|((?<![A-Za-z])AT(?![A-Za-z0-9$]))|((?<![A-Za-z])LN(?![A-Za-z0-9$]))|((?<![A-Za-z])IN(?![A-Za-z0-9$]))|((?<![A-Za-z])OR(?![A-Za-z0-9$]))|(<=)|(>=)|(<>)|((?<![A-Za-z])TO(?![A-Za-z0-9$]))|((?<![A-Za-z])IF(?![A-Za-z0-9$]))|(\\+)|(-)|(\\*)|(/)|(\\^)|(>)|(=)|(<))",
+          "captures": {
+            "1": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "2": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "3": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "4": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "5": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "6": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "7": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "8": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "9": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "10": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "11": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "12": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "13": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "14": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "15": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "16": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "17": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "18": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "19": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "20": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "21": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "22": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "23": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "24": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "25": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "26": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "27": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "28": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "29": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "30": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "31": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "32": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "33": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "34": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "35": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "36": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "37": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "38": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "39": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "40": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "41": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "42": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "43": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "44": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "45": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "46": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "47": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "48": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "49": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "50": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "51": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "52": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "53": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "54": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "55": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "56": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "57": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "58": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "59": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "60": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "61": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "62": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "63": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "64": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "65": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "66": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "67": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "68": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "69": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "70": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "71": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "72": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "73": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "74": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "75": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "76": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "77": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "78": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "79": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "80": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "81": {
+              "name": "keyword.other.retrocore-spectrum"
+            },
+            "82": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "83": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "84": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "85": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "86": {
+              "name": "support.function.retrocore-spectrum"
+            },
+            "87": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "88": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "89": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "90": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "91": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "92": {
+              "name": "keyword.control.retrocore-spectrum"
+            },
+            "93": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "94": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "95": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "96": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "97": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "98": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "99": {
+              "name": "keyword.operator.retrocore-spectrum"
+            },
+            "100": {
+              "name": "keyword.operator.retrocore-spectrum"
+            }
+          }
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee][+-]?\\d+)?",
+          "name": "constant.numeric.retrocore-spectrum"
+        },
+        {
+          "match": "[A-Za-z][A-Za-z0-9]*\\$?",
+          "name": "variable.other.retrocore-spectrum"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.statement.retrocore-spectrum"
+        },
+        {
+          "match": "[;,]",
+          "name": "punctuation.separator.retrocore-spectrum"
+        }
+      ]
+    },
+    "remark": {
+      "match": "(?i:(?<![A-Za-z])(REM)(?![A-Za-z0-9$])).*$",
+      "name": "comment.line.retrocore-spectrum",
+      "captures": {
+        "1": {
+          "name": "keyword.other.remark.retrocore-spectrum"
+        },
+        "2": {
+          "name": "keyword.other.remark.retrocore-spectrum"
+        }
+      }
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.retrocore-spectrum",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\{(?:\\{|\\$[0-9A-Fa-f]{2}|CTRL-.)\\}",
+      "name": "constant.character.escape.retrocore-spectrum"
+    }
+  }
+}

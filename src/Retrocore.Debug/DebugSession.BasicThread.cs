@@ -547,6 +547,12 @@ internal sealed partial class DebugSession
             return AtariCallsMachine(TextMemory, statement.Address);
         }
 
+        // Spectrum BASIC's is USR's, and the values of the statement's numbers can have any bytes.
+        if (dialect is SpectrumBasicDialect)
+        {
+            return SpectrumBasicDialect.CallsMachine(TextMemory, statement.Address);
+        }
+
         bool inString = false;
         IBasicMemory text = TextMemory;
         for (int at = statement.Address; at < statement.Address + 256; at++)

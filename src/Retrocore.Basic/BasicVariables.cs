@@ -108,6 +108,7 @@ public sealed partial class BasicVariables
         if (BusinessBasic) { return BusinessSimple(); }
         if (Bbc) { return BbcSimple(); }
         if (Level1Basic) { return Level1Simple(); }
+        if (Spectrum) { return SpectrumSimple(); }
         List<BasicVariable> variables = [];
         int at = Word(Pointers.Variables);
         int end = Word(Pointers.Arrays);
@@ -173,6 +174,7 @@ public sealed partial class BasicVariables
         if (BusinessBasic) { return BusinessArrays(); }
         if (Bbc) { return BbcArrays(); }
         if (Level1Basic) { return Level1Arrays(); }
+        if (Spectrum) { return SpectrumArrays(); }
         List<BasicArray> arrays = [];
         int at = Word(Pointers.Arrays);
         int end = Word(Pointers.FreeStart);
@@ -256,6 +258,7 @@ public sealed partial class BasicVariables
         if (BusinessBasic) { return BusinessRead(kind, address); }
         if (Bbc) { return BbcRead(kind, address); }
         if (Level1Basic) { return Level1Read(kind, address); }
+        if (Spectrum) { return SpectrumRead(kind, address); }
         switch (kind)
         {
             case BasicVariableKind.String:
@@ -335,6 +338,12 @@ public sealed partial class BasicVariables
             return;
         }
 
+        if (Spectrum)
+        {
+            SpectrumWrite(kind, address, value);
+            return;
+        }
+
         switch (kind)
         {
             case BasicVariableKind.String:
@@ -396,6 +405,7 @@ public sealed partial class BasicVariables
 
         if (Bbc) { return BbcFind(name); }
         if (Level1Basic) { return Level1Find(name); }
+        if (Spectrum) { return Simple().FirstOrDefault(variable => variable.Name == SpectrumName(name)); }
 
         (char first, char second, BasicVariableKind kind) = Parse(name);
         string stored = Mbasic ? MbasicStored(name, kind) : Name(first, second, kind);
@@ -428,6 +438,7 @@ public sealed partial class BasicVariables
 
         if (Bbc) { return Arrays().FirstOrDefault(array => array.Name == name); }
         if (Level1Basic) { return Arrays().FirstOrDefault(array => array.Name == name.ToUpperInvariant()); }
+        if (Spectrum) { return Arrays().FirstOrDefault(array => array.Name == SpectrumName(name)); }
 
         (char first, char second, BasicVariableKind kind) = Parse(name);
         string stored = Mbasic ? MbasicStored(name, kind) : Name(first, second, kind);
@@ -472,6 +483,7 @@ public sealed partial class BasicVariables
         if (BusinessBasic) { return BusinessCreate(name); }
         if (Bbc) { return BbcCreate(name); }
         if (Level1Basic) { throw new ArgumentException($"'{name}' {BadName} Level I's are A to Z, A$ and B$."); }
+        if (Spectrum) { return SpectrumCreate(name); }
         (char first, char second, BasicVariableKind kind) = Parse(name);
         byte[] rest = Mbasic ? MbasicRest(name) : [];
         int header = Mbasic ? 4 + rest.Length : LevelTwo || Bcd ? 3 : 2;
@@ -533,6 +545,7 @@ public sealed partial class BasicVariables
         if (BusinessBasic) { return BusinessLoops(stack, forSize, gosubSize); }
         if (Bbc) { return BbcLoops(); }
         if (Level1Basic) { return Level1Loops(stack); }
+        if (Spectrum) { return SpectrumLoops(); }
         List<BasicLoop> loops = [];
         int forToken = _dialect.StackForToken;
         int gosubToken = _dialect.StackGosubToken;

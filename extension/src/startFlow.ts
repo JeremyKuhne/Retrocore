@@ -205,6 +205,7 @@ function dialectName(dialect: string, machine: Machine): string {
         case "altairextended": return "Altair Extended BASIC";
         case "altairdisk": return "Altair Disk Extended BASIC";
         case "msx": return "MSX BASIC";
+        case "spectrum": return "Spectrum BASIC";
         default: return dialect;
     }
 }

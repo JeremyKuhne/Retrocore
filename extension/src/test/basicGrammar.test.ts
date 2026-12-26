@@ -36,7 +36,8 @@ before(async () => {
         "source.retrocore-altair8k": "altair8k.tmLanguage.json",
         "source.retrocore-altairextended": "altairextended.tmLanguage.json",
         "source.retrocore-altairdisk": "altairdisk.tmLanguage.json",
-        "source.retrocore-msx": "msx.tmLanguage.json"
+        "source.retrocore-msx": "msx.tmLanguage.json",
+        "source.retrocore-spectrum": "spectrum.tmLanguage.json"
     };
     registry = new Registry({
         onigLib: Promise.resolve({
@@ -471,6 +472,19 @@ test("MSX BASIC's words are found in names, as its ROM finds them", () => {
     assert.ok(has(scopes("msx", "20 SCORE=1", "OR"), "keyword.operator"));
     assert.ok(has(scopes("msx", "20 A=&HDEF", "&HDEF"), "constant.numeric"), "not DEF");
     assert.ok(has(scopes("msx", "20 GOTO 10 'NOTE", "'NOTE"), "comment"));
+});
+
+test("Spectrum BASIC's words stand alone, with or without their spaces", () => {
+    assert.ok(has(scopes("spectrum", "10 GO TO 20", "GO TO"), "keyword.control"));
+    assert.ok(has(scopes("spectrum", "10 goto 20", "goto"), "keyword.control"));
+    assert.ok(has(scopes("spectrum", "10 LET total=1", "total"), "variable.other"), "not TO");
+    assert.ok(has(scopes("spectrum", "10 LET a$=INKEY$", "INKEY$"), "support.function"), "not IN");
+    assert.ok(has(scopes("spectrum", "10 DEF FN a(x)=x", "DEF FN"), "keyword.other"));
+    assert.ok(has(scopes("spectrum", "10 FOR a=1TO 9", "TO"), "keyword.control"));
+    assert.ok(has(scopes("spectrum", "10 OPEN #4,\"p\"", "OPEN #"), "keyword.other"));
+    assert.ok(has(scopes("spectrum", "10 DATA 1,SIN x,\"a\"", "SIN"), "support.function"), "DATA has expressions");
+    assert.ok(!has(scopes("spectrum", "10 PRINT 'a", "'"), "comment"), "' starts a new line");
+    assert.ok(has(scopes("spectrum", "10 REM GO TO", "GO TO"), "comment"));
 });
 
 test("Altair BASIC's versions color the words and names each has", () => {

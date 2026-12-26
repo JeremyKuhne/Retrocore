@@ -109,7 +109,7 @@ public sealed partial class BasicSource
     // and Business BASIC's names are any length, so a word such as LOC is an ordinary name there; Integer BASIC's
     // tokenizer refuses another BASIC's statements itself.
     private static HashSet<string> ForeignWords(BasicDialect dialect) =>
-        dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect or TiBasicDialect
+        dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect or TiBasicDialect or SpectrumBasicDialect
             || dialect == BasicDialect.BusinessBasic
                 ? s_noForeignWords
                 : s_foreignWords.GetValue(dialect, BuildForeignWords);

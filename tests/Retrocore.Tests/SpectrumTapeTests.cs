@@ -322,6 +322,33 @@ public class SpectrumTapeTests
             .Should().Contain("Enter difficulty (1 - 5)");
     }
 
+    /// <summary>
+    ///  Reads the tapes of MAME's <c>spectrum_cass</c> list in <c>RETROCORE_SPECTRUM_MEDIA</c>, or ends the test
+    ///  inconclusive without them.
+    /// </summary>
+    /// <returns>Each tape's file name and image.</returns>
+    internal static IEnumerable<(string Name, byte[] Image)> TapesOrSkip()
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_MEDIA");
+        string? folder = directory is null ? null : Path.Join(directory, "spectrum_cass", "spectrum_cass");
+        if (!Directory.Exists(folder))
+        {
+            Assert.Inconclusive("Set RETROCORE_SPECTRUM_MEDIA to a folder with MAME's spectrum_cass list.");
+        }
+
+        foreach (string path in Directory.EnumerateFiles(folder, "*.zip").Order(StringComparer.Ordinal))
+        {
+            using ZipArchive archive = ZipFile.OpenRead(path);
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                using Stream stream = entry.Open();
+                using MemoryStream bytes = new();
+                stream.CopyTo(bytes);
+                yield return ($"{Path.GetFileNameWithoutExtension(path)}/{entry.Name}", bytes.ToArray());
+            }
+        }
+    }
+
     private static SpectrumTape MediaOrSkip(string name)
     {
         string? directory = Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_MEDIA");

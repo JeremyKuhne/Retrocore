@@ -2056,7 +2056,7 @@ Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BAS
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
 BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam and Altair 4K, 8K, Extended or Disk BASIC on the Altair once it is loaded, and TI BASIC or,
-with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu, and MSX BASIC on the MSX. It is in three places besides the
+with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu, MSX BASIC on the MSX, and Spectrum BASIC on the ZX Spectrum 48K and 16K. It is in three places besides the
 Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
@@ -2093,7 +2093,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 ### The BASIC thread
 
 A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
-Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC, TI Extended BASIC or MSX BASIC has a **BASIC** thread beside the CPU's.
+Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC, TI Extended BASIC, MSX BASIC or Spectrum BASIC has a **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress, and each CALL of an Extended BASIC subprogram, at
 the statement that called it; it shows **BASIC: ready** at the prompt.
 
@@ -2165,6 +2165,10 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
   the launch and the versions.
 - **Altair Extended and Disk BASIC** also find a reserved word anywhere, and have MBASIC's types of numbers, but round
   one down where an integer is needed. An error `ON ERROR` takes counts as handled.
+- **Spectrum BASIC**, on the 48K and 16K, takes a word where it stands alone, in either case, with or without the space
+  inside it, so `goto` is GO TO and `total` a name. A name can be any length, but an array's, a string's and a FOR loop's
+  are one letter. Its numbers are the ROM's, five bytes long, and an error stops with the ROM's report, as there is no
+  handler. [The Spectrum guide](../docs/Spectrum.md#spectrum-basic) has the rest.
 - **TI BASIC** also takes only whole words, and a name may have `@`, `[`, `]`, `\` and `_`. A line has one statement,
   1 to 32767 are its numbers, and commands such as RUN and LIST are refused in a program. RUN makes its variables,
   arrays and DEF functions from the program's text, so the Debug Console can set a variable but not make one. Its errors
@@ -2183,9 +2187,9 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas`,
-`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.msx.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
+`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.msx.bas`, `.spectrum.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
-which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), MSX BASIC, TI BASIC and TI Extended BASIC, whose
+which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), MSX BASIC, Spectrum BASIC, TI BASIC and TI Extended BASIC, whose
 files bring the cartridge with them. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended

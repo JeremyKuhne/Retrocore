@@ -121,6 +121,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("ti99-4")?.basicDialects, ["tibasic", "tiextendedbasic"]);
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
     assert.deepEqual(machineById("msx")?.basicDialects, ["msx"]);
+    for (const model of ["spectrum", "spectrum16"]) assert.deepEqual(machineById(model)?.basicDialects, ["spectrum"], model);
+    assert.deepEqual(machineById("spectrum128")?.basicDialects, [], "its own ROM runs 128 BASIC, which the debugger doesn't follow");
     assert.deepEqual(machineById("altair")?.basicDialects, ["altair4k", "altair8k", "altairextended", "altairdisk"]);
     assert.ok(machineById("altair")?.basicImage, "its BASIC is a memory image, which a basic launch asks for");
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });

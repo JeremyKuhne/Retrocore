@@ -8,8 +8,8 @@
 ;;     format a track; for functions 2 to 5: DL = the drive, 0 to 3, DH = the head, CH = the track, CL = the first
 ;;     sector, AL = the number of sectors, ES:BX = the memory, and for function 5 the track, the head, the sector and
 ;;     its size for each sector on the track, a byte each
-;; Out: AH = <DisketteStatus>, carry = set when that is not 0, AL = the number of sectors that were moved, when the
-;;     controller got to the operation's end, or the status for function 1
+;; Out: AH = <DisketteStatus>, carry = set when that is not 0, AL = 0, as <ReadTable> clears what <DoFunction>
+;;     gives there
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS
 ;; Also: DISKETTE_IO (PCTR83)
 .proc DisketteServices

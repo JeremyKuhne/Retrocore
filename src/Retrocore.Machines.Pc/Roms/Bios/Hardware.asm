@@ -168,7 +168,7 @@ ColorStatus = $03DA
 ;; motors.
 DisketteControl = $03F2
 
-;; The diskette controller's status: bit 4, busy; 6, it has a byte to give; 7, it is ready for a byte.
+;; The diskette controller's status: bit 4, busy; 6, the next byte comes from it; 7, it is ready to pass a byte.
 DisketteState = $03F4
 
 ;; The diskette controller's data.

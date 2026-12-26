@@ -4,6 +4,7 @@
 
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C128;

@@ -353,7 +353,8 @@ notification. It opens a `.d64` it makes as Open a Disk or Game does, and checks
 that the program's crash is explained, and that Restart as PAL loads it again. A failed check ends the tour with exit
 code 1. `--media-tour folder` walks the [media window](../DiskImages.md#the-media-window) the same way, and `--library-tour
 folder` the [libraries](../Devices.md#adding-a-library): a folder added as an archive, a disk inserted from it, saved as
-the machine's own copy and put in again. That tour keeps its data folder and settings in a new `places` folder in `folder`. The smoke run
+the machine's own copy and put in again, then a title made of the images, found in All Titles and started on a machine
+of its own. That tour keeps its data folder and settings in a new `places` folder in `folder`. The smoke run
 also lists the rows of the Machine view's sections.
 
 Not yet here, each needing more than these views:

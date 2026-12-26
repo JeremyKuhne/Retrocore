@@ -5,7 +5,8 @@
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A place a tab of the media window shows: a local folder, an image or a directory on it, or a search's results.
+///  A place a tab of the media window shows: a local folder, an image or a directory on it, a search's results, or a
+///  library's titles, one of them or a release.
 /// </summary>
 internal abstract class MediaLocation
 {
@@ -28,6 +29,26 @@ internal abstract class MediaLocation
     ///  Gets whether it is on an image with changes that are not saved.
     /// </summary>
     internal virtual bool IsUnsaved => false;
+
+    /// <summary>
+    ///  Gets what tells it from every other place: a tab that has it is shown again rather than another opened.
+    /// </summary>
+    internal virtual string Key => Path;
+
+    /// <summary>
+    ///  Gets whether it lists what a library says it has, whose columns are texts.
+    /// </summary>
+    internal virtual bool IsLibrary => false;
+
+    /// <summary>
+    ///  Gets the second column's heading.
+    /// </summary>
+    internal virtual string TypeHeading => "Type";
+
+    /// <summary>
+    ///  Gets the third column's heading.
+    /// </summary>
+    internal virtual string SizeHeading => "Size";
 
     /// <summary>
     ///  Gets the last column's heading.

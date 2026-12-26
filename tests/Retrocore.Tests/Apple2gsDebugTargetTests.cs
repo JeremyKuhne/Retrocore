@@ -4,8 +4,8 @@
 
 using Retrocore.Cpu.W65C816;
 using Retrocore.Debug;
-using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;

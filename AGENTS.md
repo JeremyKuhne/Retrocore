@@ -49,6 +49,11 @@ to the right definitions. Before writing, converting or disassembling assembly, 
 [native-assembly](.claude/skills/retrocore-native-assembly/SKILL.md) and
 [disassembly](.claude/skills/retrocore-disassembly/SKILL.md) skills.
 
+## Media libraries
+
+To build or fill in a library of disks and tapes for someone, use the
+[media-library](.claude/skills/retrocore-media-library/SKILL.md) skill.
+
 ## Pascal sources
 
 The SDK's Apple Pascal sources follow [PascalStyle.md](docs/PascalStyle.md): each compiles back to Apple's segments,

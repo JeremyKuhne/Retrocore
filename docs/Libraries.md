@@ -17,7 +17,7 @@ Apple DOS (Apple Computer, 1980, system, OS Disks)  6ef8cde1
     System Master: Apple DOS/master.dsk  c165a4af
 ```
 
-A library is named by its name or its folder. A title, release or image is named by its id, the first four or more
+A library is named by its name or its folder. A title, release, image or start is named by its id, the first four or more
 characters of one, a title's name or an image's path. `--title` takes a name, or the eight characters that `find` shows.
 
 | Command | What it does |
@@ -28,12 +28,15 @@ characters of one, a title's name or an image's path. `--title` takes a name, or
 | `find [<word>...]` | Finds the titles that have every word, and images in no title. `--platform` and `--kind` find only titles |
 | `show <library> [<entry>]` | Shows a library's titles, or all that it says of one entry |
 | `set <library> [<entry>] <detail>=<value>...` | Sets details of an entry, or of the library itself. No value takes a detail out |
+| `start <library> <entry>` | Says [how a release starts](#how-a-release-starts) |
+| `test <library> <entry>` | [Starts it](#testing-a-start) without a window, and gives what its screen shows |
+| `machines [<machine>]` | Lists the machines a start can name, or a machine's settings and their values |
 | `accept <library> [<entry>]` | Accepts the details an agent filled in |
 | `remove <library> <entry>` | Takes an entry out of the titles. Its images stay in the folder |
-| `check <library>` | Says what is missing, changed, moved or there twice, with an exit code of 1 when something is |
+| `check <library>` | Says what is missing, changed, moved or there twice, and which starts can't work, with an exit code of 1 when something is |
 | `pack <library> <zip>` | Zips the library, or with `--details-only` what it says and its images' hashes, without the images |
 
-`list`, `find`, `show` and `check` take `--json`.
+`list`, `find`, `show`, `check`, `test` and `machines` take `--json`.
 
 ## Titles, releases and images
 
@@ -48,14 +51,81 @@ where such a one is now.
 | Title | `name`, `publisher`, `developer`, `year`, `kind`, `system`, `tags`, `notes`, `origin`, `rights` |
 | Release | `name`, `platform`, `machines`, `version`, `publisher`, `year`, `language`, `tags`, `notes`, `origin`, `rights` |
 | Image | `label`, `side`, `use`, `notes`, `origin` |
+| Start | `name`, `notes`, and what `start` gives it |
 
 `machines` are the catalog's machine ids, such as `apple2-iie`. A release with some is listed only for those machines.
 `tags` and `machines` are lists, with commas between. `use` says what a system's disk is for, such as `startup` or
 `install`, and `origin` where something is from, such as a web address.
 
+## How a release starts
+
+Most releases need nothing said: Retrocore knows which machine an image is most likely for, and the load command that
+many disks and tapes need. A release's **starts** say only what it would get wrong, or offer more than one way:
+
+```text
+> retrocore library start Games Elite --machine c64 --setting video=pal --type "LOAD\"*\",8,1" --type RUN
+> retrocore library start Games Elite --name "Two drives" --machine c64 --image disk1.d64 --image disk2.d64
+```
+
+| Option | What it gives | When left out |
+| --- | --- | --- |
+| `--name` | The start's name. One of that name in the release is changed | The release's first start, or a new one named Start |
+| `--machine` | A machine that `machines` lists | The likeliest for the image, or the first of the release's `machines` that takes it when that is none of them |
+| `--image` | An image of the release for each drive, in order, by its file's name, label or id. Apple II models start with one | The one whose `use` is `startup`, or the first |
+| `--setting` | A setting that `machines <machine>` lists, such as `video=pal` or `diskSpeed=normal`. No value takes it out | What a new machine has |
+| `--type` | A line to type at the machine's prompt, with RETURN after it | The load command the image is known to need |
+| `--steps` | A JSON file with a [startup script](Devices.md#startup-scripts)'s steps | |
+
+A title's name is enough while it has one release. A start is refused when the machine does not
+take its image or has no such setting. Settings are only those `machines` lists, and never a file on the PC or a network,
+so another person's library can start only its own images, which can't be links to other files.
+
+### In the media window
+
+In Retrocore Desktop's [media window](DiskImages.md#the-media-window), **All Titles** under **Libraries** lists the
+titles of every library with their publisher, year and platforms, and a library lists its own. A library with no titles
+opens as its folder, and **Show Folder** opens the folder of one that has them, with the images that no title has yet.
+**Filter** takes words in any order from what describes a title, such as its names, publisher, year, platforms and tags,
+as `retrocore library find` does: `infocom commodore`.
+
+A title opens to its releases, each with the machine it starts on, or a warning sign whose tip says why it cannot start.
+The preview shows how the library describes it and what is typed. **Start** (Ctrl+Enter) makes a machine named for the
+title, such as "Zork I on Commodore 64", which the Machines view lists like one that a disk was opened in. A row's menu
+names the starts when the release has more than one. A release opens to its images, and those open like any image.
+
+## Testing a start
+
+`test` starts a release, one of its images or one of its starts (`--name`) as fast as the PC can. It types the startup
+script, runs for 30 more seconds of the machine's own time, or `--seconds`, and prints the text on the screen:
+
+```text
+> retrocore library test Games Hello --seconds 2
+Commodore 64, after 8 seconds of its own time:
+
+    **** COMMODORE 64 BASIC V2 ****
+
+ 64K RAM SYSTEM  38911 BASIC BYTES FREE
+
+READY.
+LOAD"*",8,1
+
+SEARCHING FOR *
+LOADING
+READY.
+RUN
+HELLO FROM DISK
+
+READY.
+```
+
+`--picture` writes the screen to a PNG file, which is all there is for software that shows no text and for machines whose
+text can't be read, such as the Macintosh. `--roms` names a folder with ROM files for machines that need them. The exit
+code is 1 when the machine can't start, or stops, or the script waits for something that does not come. It is 0 when the
+software only shows an error, so read the screen. The machine has copies of the images, so the library is not changed.
+
 ## What an agent fills in
 
-`add` and `set` take `--from`, which says where a detail was found, such as a web page or a page of the manual. A detail
+`add`, `set` and `start` take `--from`, which says where a detail was found, such as a web page or a page of the manual. A detail
 given with it waits to be reviewed, as do the ones `add` reads from an image itself. `check` counts them, `show` with an
 entry or `--json` gives each one's source, and `accept` accepts them. A detail that a person sets, without `--from`,
 needs no review, and one an agent changes later waits again.
@@ -92,6 +162,14 @@ open window don't lose each other's changes; use them rather than editing it. Ke
               "sha256": "37afad35d7ef636b9406d9f825095edcf10efd886783be1461725deb88e399c8",
               "label": "System Master",
               "use": "startup"
+            }
+          ],
+          "starts": [
+            {
+              "id": "0d5b7c1e5f0a4a3c8a55be0a1f5c7d3b",
+              "name": "Start",
+              "machine": "apple2-iiplus",
+              "settings": { "diskSpeed": "normal" }
             }
           ]
         }

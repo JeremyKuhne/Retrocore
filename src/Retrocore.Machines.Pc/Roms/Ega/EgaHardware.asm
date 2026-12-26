@@ -12,7 +12,7 @@ EGA_SEGMENT = EGA_BASE>>4
 ;; The segment that the planes are in, in the EGA's own graphics modes and while characters are loaded.
 PLANES_SEGMENT = $A000
 
-;; The high byte of all the ports.
+;; The high byte of the display adapters' ports.
 EGA_PORTS = $03
 
 ;; The attribute controller: a register's number, and then at the same port its value. Reading <ColorStatus> or

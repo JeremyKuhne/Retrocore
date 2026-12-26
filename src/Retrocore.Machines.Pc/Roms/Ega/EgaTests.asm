@@ -792,7 +792,7 @@
 ;; Finds how much memory the chosen plane has, 16K at a time up to 64K, and fills it with zeros.
 ;;
 ;; When the first word already fails, AX has its wrong bits, so a fault that is only in the low byte leaves AH at 0,
-;; with no memory counted. <TestWords> then finds it.
+;; with no memory counted. <TestWords> then finds it, unless the machine only starts again.
 ;; In: DS = <PLANES_SEGMENT>, BP = <TestEgaMemory>'s numbers, where the word at BP+4 is 0 and gets the size in units of
 ;;     1024 bytes
 ;; Out: AH = 0 when there is any memory

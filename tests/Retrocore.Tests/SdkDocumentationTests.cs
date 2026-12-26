@@ -708,6 +708,42 @@ public class SdkDocumentationTests
             SdkModules.AssembleApple2cMonitor(MonitorPath(), romVersion),
             romVersion == 5 ? Apple2Model.IIcPlus : Apple2Model.IIc);
 
+    /// <summary>
+    ///  The firmware's builds for the Apple IIc's later ROMs and the IIc Plus's pass the lint and the static analyses as
+    ///  the first ROM's does.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version byte.</param>
+    [TestMethod]
+    [DataRow((byte)0x00)]
+    [DataRow((byte)0x03)]
+    [DataRow((byte)0x04)]
+    [DataRow((byte)0x05)]
+    public void FirmwareBuildsForTheIIcAreClean(byte romVersion)
+    {
+        string path = Path.GetFullPath(SdkModules.Apple2cFirmwarePath(s_inputs));
+        AssemblyResult result = SdkModules.AssembleApple2cFirmware(path, romVersion);
+        DocumentationSet firmware = Set(result, "Apple2cFirmware");
+        List<DocumentationSet> others = [.. Sets().Where(set => set.Module != "Apple2cFirmware")];
+        DocumentationResolver resolver = new(
+            firmware,
+            others,
+            isDirective: name => DirectiveDocs.Describe(name) is not null,
+            isInstruction: InstructionDocs.IsMnemonic);
+
+        List<DocumentationDiagnostic> analyses = new AnalysisLint().Check(result, firmware, others);
+        string folder = Path.Join(Path.GetDirectoryName(path), "Apple2cFirmware") + Path.DirectorySeparatorChar;
+        List<string> problems = [.. resolver.Lint(
+                [.. analyses, .. AssemblyLint.Warnings(result)],
+                [.. DocumentationRules.AnalysisRules, .. DocumentationRules.AssemblerRules])
+            .Where(problem => problem.Path == path || problem.Path.StartsWith(folder, StringComparison.Ordinal))
+            // Its copy jumps into the second bank, but the analysis follows the jump to this bank's code at that address.
+            .Where(problem => !(Path.GetFileName(problem.Path) == "VideoEntry.asm"
+                && problem.Text.Contains("changes A on a path to a return, but Port3::AuxMove's Keeps:", StringComparison.Ordinal)))
+            .Select(problem => $"{Path.GetFileName(problem.Path)}:{problem.Line + 1}: {problem.Text}")];
+
+        problems.Should().BeEmpty($"the lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
     private static string MonitorPath() => Path.GetFullPath(Path.Join(s_inputs, "System", "Monitor.asm"));
 
     private static void AssertMonitorIsClean(AssemblyResult result, Apple2Model model)

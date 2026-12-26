@@ -54,12 +54,18 @@ public sealed class RomBuildLinkTests
     }
 
     /// <summary>
-    ///  The IIc firmware's links reach what the first ROM's build assembles.
+    ///  The IIc firmware's links reach what the build of each Apple IIc ROM, or the IIc Plus's, assembles.
     /// </summary>
+    /// <param name="romVersion">The ROM's version byte.</param>
     [TestMethod]
-    public void Apple2cFirmwareLinksOnlyWhatItsBuildAssembles()
+    [DataRow((byte)0xFF)]
+    [DataRow((byte)0x00)]
+    [DataRow((byte)0x03)]
+    [DataRow((byte)0x04)]
+    [DataRow((byte)0x05)]
+    public void Apple2cFirmwareLinksOnlyWhatItsBuildAssembles(byte romVersion)
     {
-        AssemblyResult result = SdkModules.AssembleApple2cFirmware(SdkModules.Apple2cFirmwarePath(s_inputs), 0xFF);
+        AssemblyResult result = SdkModules.AssembleApple2cFirmware(SdkModules.Apple2cFirmwarePath(s_inputs), romVersion);
         BuildLinkTests.AssertLinksAssembled(result, "Apple2cFirmware", sdkBuild: true);
     }
 

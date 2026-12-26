@@ -94,45 +94,7 @@ AuxiliarySwitches:
     bra MemoryExercise::SetSwitches
 .endproc
 
-;; The mouse for `BASIC`: `PR#4` and printing a character with the code 0 or 1 turns it off or on, and `IN#4` gives
-;; INPUT its position and button.
-;;
-;; The first read after `IN#4` comes as a character to print. The routine knows it by the hook, whose low byte, 0, it
-;; then passes to <ReadMouseLine> as the column.
-;; In: carry = set to read, clear to print, A = the character to print or the one under the cursor, Y = <CursorColumn>
-;;   to read
-;; Out: A = a Return, X = its place in <InputBuffer>, when it reads
-;; Keeps: Y
-;; Also: XMBASIC (IICREF84)
-.proc MouseBasic
-    phy
-    bcs ReadMouseLine
-
-    ; IN#4 makes its first call at $C400, where the hook then still points.
-    ldy #>Mouse::FirstEntry
-    cpy InputHookHigh
-    bne Print
-    ldy InputHook
-    beq ReadMouseLine
-
-    ;; Prints: Control-@ turns the mouse off and Control-A on, and other characters do nothing.
-    ;; Also: XMBOUT (IICREF84)
-    Print:
-    phx
-    pha
-    and #ASCII_BITS
-    cmp #Mouse::MODE_ON + 1
-    bcs Done
-    jsr Mouse::SetMouse
-    jsr Mouse::HomeMouse
-
-    ;; Also: MBBAD (IICREF84)
-    Done:
-    pla
-    plx
-    ply
-    rts
-.endproc
+.include "MouseBasic.asm"
 
 ;; Puts the line "+xxxxx,+yyyyy,+bb" and a Return into <InputBuffer>: the position, and the button as 1 when it is down
 ;; as before, 2 newly down, 3 newly up and 4 up as before, which is negative when a key is waiting.
@@ -193,35 +155,7 @@ AuxiliarySwitches:
     rts
 .endproc
 
-;; Starts the paddles' timers for <ReadPaddle::Timed>, or with the mouse on returns its position in their place.
-;;
-;; The mouse stands for the paddles in the mode that is only <Mouse::MODE_ON>, without interrupts for a program.
-;; In: X = the paddle, 0 or 1 for the mouse's X or Y
-;; Out: Y = the position, at most 255
-;; Also: MPADDLE (IICREF84)
-.proc StartPaddleOrReadMouse
-    lda Mouse::Mode
-    cmp #Mouse::MODE_ON
-    beq ReadMouse
-    lda PaddleTrigger
-    jmp ReadPaddle::Timed
-
-    ;; A is 1: the carry, set for paddle 1, goes into bit 7, and the 1 out.
-    ;; Also: PDON (IICREF84)
-    ReadMouse:
-    cpx #1
-    ror a
-    tay
-    lda Mouse::PositionXHigh,y
-    beq LowByte
-    lda #$FF
-
-    ;; Also: PDOK (IICREF84)
-    LowByte:
-    ora Mouse::PositionX,y
-    tay
-    rts
-.endproc
+.include "PaddleOrMouse.asm"
 
 .scope Names continued
 

@@ -961,14 +961,15 @@ internal static class SdkModules
         Path.Join(directory ?? RomDirectory, "System", "Apple2cFirmware.asm");
 
     /// <summary>
-    ///  Assembles an Apple IIc's firmware, byte-identical to $C100-$CFFF of the ROM. Only the first ROM's is written.
+    ///  Assembles the firmware of an Apple IIc or the IIc Plus, byte-identical to $C100-$CFFF of the ROM, of its first
+    ///  bank from the second ROM on. The second bank is not written.
     /// </summary>
     /// <param name="path">The <c>Apple2cFirmware.asm</c> source.</param>
     /// <param name="romVersion">
     ///  The ROM's version byte, as <see cref="Apple2Roms.Version"/> gives it, given to the source as <c>ROM_VERSION</c>.
     /// </param>
     /// <returns>The assembly.</returns>
-    /// <exception cref="InvalidDataException">The source has errors, or no such ROM's firmware is written.</exception>
+    /// <exception cref="InvalidDataException">The source has errors, or there is no such ROM.</exception>
     internal static AssemblyResult AssembleApple2cFirmware(string path, byte romVersion) =>
         AssembleRomText(
             Path.GetFullPath(path),

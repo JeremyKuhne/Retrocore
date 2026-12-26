@@ -470,7 +470,7 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice s_pcSerialPort = new("serialPort", "Serial port",
     [
-        new("Ready device", "file", "What the PC sends goes to a file, and it takes what the host sends"),
+        new("Ready device", "file", "What the machine sends goes to a file, and it takes what the host sends"),
         new("Mouse", "mouse", "A mouse of two buttons like Microsoft's, which DOS needs a driver for"),
     ], "file");
 
@@ -1326,10 +1326,10 @@ internal static class MachineCatalog
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
-            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
+            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_pcSerialPort, s_tandySound]),
         new("tandy1000sx", "Tandy 1000 SX",
             "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
-            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
+            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyDrives, .. s_printing, s_pcSerialPort, s_tandySound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];

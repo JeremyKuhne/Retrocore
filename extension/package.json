@@ -3193,11 +3193,11 @@
                   "mouse"
                 ],
                 "enumDescriptions": [
-                  "A device that is always ready: what the PC sends goes to a file, and it takes what the host sends.",
+                  "A device that is always ready: what the machine sends goes to a file, and it takes what the host sends.",
                   "A mouse of two buttons that speaks as Microsoft's does, for a driver such as MOUSE.COM."
                 ],
                 "default": "file",
-                "description": "IBM PC and PC AT: what is on the serial port, COM1."
+                "description": "IBM PC, PC AT and Tandy 1000: what is on the serial port, COM1."
               },
               "cgaVersion": {
                 "type": "string",

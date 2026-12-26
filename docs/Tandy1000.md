@@ -27,6 +27,7 @@ Each model needs its BIOS and its character generator, which the SDK has no sour
 | `disks` | Images for drives A and B |
 | `fastDisk` | Runs as fast as it can while the disk controller works; `false` runs it at its own speed |
 | `printer` | One of the [printers](Printers.md) on the parallel port |
+| `serialPort` | What is on [COM1](#the-serial-port): `file` (the default), a device that is always ready, or `mouse` |
 | `sound` | `speaker` (the default) or `off` |
 | `screen` | `color` (the default), `composite` or `tv` ([composite color](#the-machine)), or `white`, `green` or `amber` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
@@ -71,6 +72,14 @@ BIOS keeps 15 characters, so paste a line at a time while a program loads.
 
 The first game controller is the right joystick and the second the left, and the numeric keypad can be either.
 
+## The serial port
+
+Tandy's RS-232 board, sold apart from the computer, is always in a slot here, as COM1. A program sees the PC's port in
+it, and it works [as that one does here](IbmPc.md#the-serial-port): what it sends goes to a file or the terminal, or
+`serialPort` `mouse` puts a mouse of two buttons there. A program that uses the mouse needs a driver, such as
+Microsoft's `MOUSE.COM`, loaded first. The SX's manual describes the board, and the 1000 takes the same one. The
+1000's BIOS sends one character, `B0h`, as it starts, so a file has that first.
+
 ## Debugging
 
 The debugger steps, steps over and steps out of 8088 code, shows CS, DS, ES, SS and the flags, and follows calls near and
@@ -100,9 +109,10 @@ the window on that at `$B8000`, and the BIOS. The screen's text is read from the
 | `378h` | Printer |
 | `3D4h`-`3DFh` | Video: 6845, mode `3D8h`, color `3D9h`, array address and status `3DAh`, array data `3DEh`, pages `3DFh` |
 | `3F0h`-`3F7h` | Floppy controller: NEC 765 and its output register; on the SX `3F1h` swaps drives A and B, as holding F3 at the start does |
+| `3F8h`-`3FFh` | The RS-232 board's WD8250, by address lines 3 to 9 alone |
 
-Interrupts: 0 timer, 1 keyboard, 2 hard disk, 3 and 4 serial, 5 vertical sync, 6 floppy, 7 printer. The hard disk,
-the serial ports and other cards aren't built.
+Interrupts: 0 timer, 1 keyboard, 2 hard disk, 3 and 4 serial, 5 vertical sync, 6 floppy, 7 printer. A program lets
+the serial one through with the WD8250's OUT 2. The hard disk and other cards aren't built.
 
 **DMA.** The 1000 has it on the board that brings its memory past 128 KB. Channel 0 reads memory every 15 µs to refresh
 it, as timer counter 1 asks, and channel 2 is the floppy controller's. The BIOS looks for the 8237 as it starts, and

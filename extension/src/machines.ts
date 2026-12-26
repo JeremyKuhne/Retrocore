@@ -1295,7 +1295,7 @@ const pcSerialPort: MachineChoice = {
     option: "serialPort",
     label: "Serial port",
     values: [
-        { label: "Ready device", detail: "What the PC sends goes to a file, and it takes what the host sends", value: "file" },
+        { label: "Ready device", detail: "What the machine sends goes to a file, and it takes what the host sends", value: "file" },
         { label: "Mouse", detail: "A mouse of two buttons like Microsoft's, which DOS needs a driver for", value: "mouse" }
     ],
     default: "file"
@@ -3164,7 +3164,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, ...printing, tandySound]
+        choices: [tandyRam, tandyDrives, ...printing, pcSerialPort, tandySound]
     },
     {
         id: "tandy1000sx",
@@ -3176,7 +3176,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, ...printing, tandySound]
+        choices: [tandyRam, tandyDrives, ...printing, pcSerialPort, tandySound]
     }
 ];
 

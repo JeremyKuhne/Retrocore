@@ -37,8 +37,9 @@ internal sealed partial class Tandy1000DebugTarget
     ///  ROMs, the memory in <c>ramKilobytes</c>, <c>128</c> to <c>640</c> (the default) in steps of 128, the
     ///  <c>floppyDrives</c>, one or two of <c>360</c>, a 5¼-inch drive, and <c>720</c>, a 3½-inch one, with a comma
     ///  between, or <c>auto</c> (the default), two that read the launch's disks, the disks in <c>disks</c>, for drives A
-    ///  and B, with <c>fastDisk</c> false to run them at their own speed, a <c>printer</c>, the <c>sound</c>,
-    ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
+    ///  and B, with <c>fastDisk</c> false to run them at their own speed, a <c>printer</c>, what is on the
+    ///  <c>serialPort</c>, <c>file</c> (the default) or <c>mouse</c>, the <c>sound</c>, <c>speaker</c> (the default) or
+    ///  <c>off</c>, and <c>controllers</c> false to leave game controllers out.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -66,7 +67,8 @@ internal sealed partial class Tandy1000DebugTarget
             throw new ArgumentException($"There are {disks.Length} disks for {drives.Length} floppy drives.");
         }
 
-        Tandy1000Machine machine = new(Roms(args, model), model, kilobytes * 1024, drives);
+        Tandy1000Serial serial = PcLaunch.HasMouse(args) ? Tandy1000Serial.Mouse : Tandy1000Serial.Line;
+        Tandy1000Machine machine = new(Roms(args, model), model, kilobytes * 1024, serial, drives);
         Tandy1000DebugTarget target = new(machine) { FastDisk = args.Bool("fastDisk") ?? true };
         for (int index = 0; index < disks.Length; index++)
         {

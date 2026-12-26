@@ -253,12 +253,12 @@ test("the Apple IIc's mouse is there unless its connector has a joystick, and mo
     assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }]);
 });
 
-test("the IBM PC's mouse is there when it is on the serial port, with two buttons", () => {
+test("the IBM PC's or the Tandy 1000's mouse is there when it is on the serial port, with two buttons", () => {
     const { posted, screen, window, document, frames, byId } = loadPanel();
     screen.clientWidth = 1408;
     screen.clientHeight = 960;
-    const frame = (mouse: boolean): Record<string, unknown> => ({
-        machine: "ibmpc", rows: [], cycles: 1, running: true, mouse,
+    const frame = (mouse: boolean, machine = "ibmpc"): Record<string, unknown> => ({
+        machine, rows: [], cycles: 1, running: true, mouse,
         video: { width: 704, height: 480, pixelFormat: "rgba", pixels: Buffer.alloc(704 * 480 * 4).toString("base64") }
     });
     window.dispatch("message", { data: frame(false) });
@@ -273,6 +273,12 @@ test("the IBM PC's mouse is there when it is on the serial port, with two button
     frames.splice(0).forEach(callback => callback());
     screen.dispatch("mousedown", { button: 2 });
     assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }, { mouse: { pressed: true, button: 2 } }]);
+    window.dispatch("message", { data: frame(true, "tandy1000") });
+    assert.match(state.textContent, /captured by the Tandy 1000/);
+    screen.dispatch("mousedown", { button: 2 });
+    assert.deepEqual(posted.splice(0), [{ mouse: { pressed: true, button: 2 } }]);
+    window.dispatch("message", { data: frame(false, "tandy1000") });
+    assert.equal(state.hidden, true);
 });
 
 test("the 1351 is a 64's or 128's mouse when the launch puts one in port 1, with two buttons, and leaves port 2 to the keys", () => {

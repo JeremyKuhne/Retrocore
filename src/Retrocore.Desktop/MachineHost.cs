@@ -881,13 +881,15 @@ internal sealed class MachineHost : DisposableBase
 
     /// <summary>
     ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Alto's, the Macintosh's, the
-    ///  Apple IIc's and IIgs's, the Atari ST's, the IBM PC's and Commodore's 1351 do, rather than a mouse card's.
+    ///  Apple IIc's and IIgs's, the Atari ST's, the IBM PC's, the Tandy 1000's and Commodore's
+    ///  1351 do, rather than a mouse card's.
     /// </summary>
     internal bool HasSteppingMouse => SteppingMouseButtons != 0;
 
     /// <summary>
     ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's, the Apple IIc's and IIgs's and the
-    ///  Macintosh's one, the Atari ST's, the IBM PC's and the 1351's two, the Alto's three (red, yellow and blue, left to right), or
+    ///  Macintosh's one, the Atari ST's, the IBM PC's, the Tandy 1000's and the 1351's two, the Alto's
+    ///  three (red, yellow and blue, left to right), or
     ///  0 for a machine without one.
     /// </summary>
     internal int SteppingMouseButtons => _hardwareCache.SteppingMouseButtons;
@@ -908,15 +910,15 @@ internal sealed class MachineHost : DisposableBase
     };
 
     /// <summary>
-    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIc's or IIgs's, the Atari ST's or the IBM PC's mouse, or
-    ///  Commodore's 1351, by steps, and presses or lets go of a button when given.
+    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIc's or IIgs's, the Atari ST's, the IBM PC's or
+    ///  the Tandy 1000's mouse, or Commodore's 1351, by steps, and presses or lets go of a button when given.
     /// </summary>
     /// <param name="right">The steps to the right; negative to the left.</param>
     /// <param name="down">The steps down; negative up.</param>
     /// <param name="pressed">Whether the button is down, or null to leave it.</param>
     /// <param name="button">
-    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST, the IBM PC
-    ///  and the 1351 have 0 and 2, and the others only 0.
+    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST, the IBM PC,
+    ///  the Tandy 1000 and the 1351 have 0 and 2, and the others only 0.
     /// </param>
     /// <param name="place">The pointer's place in the frame, to which the Atari ST's goes when it can.</param>
     internal void StepMouse(int right, int down, bool? pressed = null, int button = 0, (int X, int Y)? place = null)
@@ -926,6 +928,7 @@ internal sealed class MachineHost : DisposableBase
             bool hasButtons = _target.Devices.Requests.TryGetValue(AltoMouseRequest, out Func<JsonObject, JsonObject>? mouse)
                 || _target.Devices.Requests.TryGetValue(StMouseRequest, out mouse)
                 || _target.Devices.Requests.TryGetValue(IbmPcMouseRequest, out mouse)
+                || _target.Devices.Requests.TryGetValue(Tandy1000MouseRequest, out mouse)
                 || _target.Devices.Requests.TryGetValue(Mouse1351.RequestName, out mouse);
 
             if (mouse is null
@@ -1841,7 +1844,11 @@ internal sealed class MachineHost : DisposableBase
             || HasRequest(IicMouseRequest);
 
         int steppingButtons = oneButton ? 1 : 0;
-        bool twoButtons = HasRequest(StMouseRequest) || HasRequest(IbmPcMouseRequest) || HasRequest(Mouse1351.RequestName);
+        bool twoButtons = HasRequest(StMouseRequest)
+            || HasRequest(IbmPcMouseRequest)
+            || HasRequest(Tandy1000MouseRequest)
+            || HasRequest(Mouse1351.RequestName);
+
         if (twoButtons) { steppingButtons = 2; }
         else if (HasRequest(AltoMouseRequest)) { steppingButtons = 3; }
 
@@ -2016,7 +2023,8 @@ internal sealed class MachineHost : DisposableBase
     private const string IbmPcMouseRequest = "ibmpc/mouse";
     private const string IbmPcKeyRequest = "ibmpc/key";
 
-    // The Tandy 1000's keys, held too (Tandy1000DebugTarget).
+    // The Tandy 1000's mouse and keys, as the PC's (Tandy1000DebugTarget).
+    private const string Tandy1000MouseRequest = "tandy1000/mouse";
     private const string Tandy1000KeyRequest = "tandy1000/key";
 
     // The Alto's keyset, whose keys are held; its keyboard's are typed.

@@ -69,6 +69,27 @@ internal static class PcLaunch
     };
 
     /// <summary>
+    ///  Gets the hardware row of a serial port.
+    /// </summary>
+    /// <param name="serial">The port.</param>
+    /// <param name="text">What the port is, without a full stop.</param>
+    /// <returns>The row.</returns>
+    internal static HardwareRow SerialRow(PcSerialAdapter serial, string text) => serial.Mouse is not null
+        ? new(
+            "serial",
+            "Serial port",
+            "COM1, a mouse",
+            $"{text} with a mouse of two buttons, which speaks as Microsoft's does. DOS needs a mouse driver. The "
+                + "launch's serialPort option: file or mouse.")
+        : new(
+            "serial",
+            "Serial port",
+            "COM1, to a ready device",
+            $"{text}. It sends to a file named with Record, holding what it sends until there is one, and takes what "
+                + "the host sends at its rate.",
+            [serial.Device.Id]);
+
+    /// <summary>
     ///  Gets the EGA's monitor that a launch asks for.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>

@@ -1132,6 +1132,12 @@ in this repository.
    hi-hat and the tom-tom fade, the noise, the phases that make the rhythm sounds, the shapes and depths of the vibrato
    and the tremolo, and which key scale setting is 1.5 dB.
 
+   src/Retrocore.Machines.Chips/Ym2151.cs takes from ymfm's ymfm_opm.cpp and ymfm_fm.ipp what Yamaha's user manual for the
+   YM2151 leaves out: the steps of the notes between the twelve (from David Viens's analysis of the chip, as ymfm says), how
+   strongly a slot bends another and itself, which samples the envelopes step at and by how much, that a rate of 0 holds
+   whatever the key scale, how the oscillator's depth moves a note, the noise's shift register and how it is sampled, and
+   that the order of the slots is M1, C1, M2 and C2.
+
    BSD 3-Clause License
 
    Copyright (c) 2021, Aaron Giles

@@ -196,7 +196,9 @@ public sealed partial class I80286Processor<TBus>
             return;
         }
 
-        if (!ReadOperandToChange(word: true, out ushort selector)) { return; }
+        // A selector that doesn't change isn't written, so its segment needn't be writable: the Programmer's Reference
+        // Manual's page on ARPL has it fault only for a result in such a segment, and test286.asm expects no fault.
+        if (!ReadOperand(word: true, out ushort selector, I80286Lock.Continues)) { return; }
         int level = _state.Registers.Words[RegisterField] & 3;
         bool changes = (selector & 3) < level;
         SetZero(changes);

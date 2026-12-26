@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.InteropServices;
+
 namespace Retrocore.Machines.Atari;
 
 /// <summary>
@@ -73,6 +75,10 @@ public sealed class Gtia
     private byte _consoleOutput;
     private byte _triggerLatch = 0x0F;
     private int _line;
+    private int _beam;
+    private int _drawn;
+    private bool _hires;
+    private bool _blankingOpen;
 
     /// <summary>
     ///  Constructs a GTIA at power-on.
@@ -95,13 +101,31 @@ public sealed class Gtia
     /// <summary>
     ///  Gets or sets whether ANTIC is sending a high-resolution mode (2, 3 or F) on this line.
     /// </summary>
-    internal bool Hires { get; set; }
+    internal bool Hires
+    {
+        get => _hires;
+        set
+        {
+            if (_hires == value) { return; }
+            CatchUp();
+            _hires = value;
+        }
+    }
 
     /// <summary>
     ///  Gets or sets whether ANTIC sends playfield codes in vertical blank, as it does by mistake for a high-resolution
     ///  instruction left in its register. The real picture loses its vertical sync too, which isn't shown.
     /// </summary>
-    internal bool BlankingOpen { get; set; }
+    internal bool BlankingOpen
+    {
+        get => _blankingOpen;
+        set
+        {
+            if (_blankingOpen == value) { return; }
+            CatchUp();
+            _blankingOpen = value;
+        }
+    }
 
     /// <summary>
     ///  Gets or sets the console keys held, as <c>CONSOL</c> bits: 0 START, 1 SELECT, 2 OPTION.
@@ -157,7 +181,14 @@ public sealed class Gtia
     /// <summary>
     ///  Gets the frame as it was drawn, 376 × 240 RGBA.
     /// </summary>
-    public ReadOnlySpan<byte> Frame => _frame;
+    public ReadOnlySpan<byte> Frame
+    {
+        get
+        {
+            CatchUp();
+            return _frame;
+        }
+    }
 
     /// <summary>
     ///  Gets the RGBA of a colour value.
@@ -174,6 +205,7 @@ public sealed class Gtia
     public byte Read(int register)
     {
         register &= 0x1F;
+        if (register < 0x10) { CatchUp(); }
         return register switch
         {
             <= 0x03 => _missileToPlayfield[register],
@@ -195,6 +227,7 @@ public sealed class Gtia
     /// <param name="cycle">The cycle within the scan line, which times a delayed write.</param>
     public void Write(int register, byte value, int cycle)
     {
+        CatchUp();
         register &= 0x1F;
         if (register <= 0x0C)
         {
@@ -230,6 +263,7 @@ public sealed class Gtia
     /// <returns>Whether its brightest component is at least a quarter of the brightest there is.</returns>
     internal bool IsLit(int x, int y)
     {
+        CatchUp();
         ReadOnlySpan<byte> pixel = _frame.AsSpan(((y * FrameWidth) + x) * 4, 3);
         return Math.Max(pixel[0], Math.Max(pixel[1], pixel[2])) >= 0x40;
     }
@@ -242,6 +276,7 @@ public sealed class Gtia
     internal void LoadMissiles(byte data, int line)
     {
         if ((GraphicsControl & 1) == 0) { return; }
+        CatchUp();
         if ((line & 1) == 0 && (VerticalDelay & 0x0F) != 0)
         {
             // Missiles with VDELAY set keep their old bits on even lines.
@@ -268,6 +303,7 @@ public sealed class Gtia
     {
         if ((GraphicsControl & 2) == 0) { return; }
         if ((line & 1) == 0 && (VerticalDelay & (0x10 << player)) != 0) { return; }
+        CatchUp();
         _playerGraphics[player] = data;
     }
 
@@ -279,8 +315,8 @@ public sealed class Gtia
     {
         _line = line;
         Array.Clear(_playfield);
-        Hires = false;
-        BlankingOpen = false;
+        _hires = false;
+        _blankingOpen = false;
     }
 
     /// <summary>
@@ -290,6 +326,8 @@ public sealed class Gtia
     internal void EndLine(int line)
     {
         _ = line;
+        CatchUp();
+        _drawn = _beam = 0;
 
         // With latching off (GRACTL bit 2 clear) the latches are held reset.
         if ((GraphicsControl & 4) != 0) { _triggerLatch &= (byte)~LowTriggers; }
@@ -304,15 +342,99 @@ public sealed class Gtia
     }
 
     /// <summary>
-    ///  Draws the two colour clocks of a machine cycle.
+    ///  Moves the beam past the two colour clocks of a completed machine cycle.
     /// </summary>
-    /// <param name="line">The scan line.</param>
     /// <param name="cycle">The cycle within the line.</param>
-    internal void RenderCycle(int line, int cycle)
+    internal void AdvanceBeam(int cycle) => _beam = (cycle + 1) * 2;
+
+    // ANTIC only changes playfield codes at or ahead of the beam, and sets both halves of a special-mode pair
+    // before it advances. Draw past clocks before anything changes the inputs to their shifters and colours.
+    private void CatchUp()
     {
-        int clock = cycle * 2;
-        Clock(line, clock);
-        Clock(line, clock + 1);
+        int end = _beam;
+        int clock = _drawn;
+        while (clock < end)
+        {
+            if (_pendingCount != 0 || _shifting != 0 || _objectsAt[clock] != 0)
+            {
+                Clock(_line, clock++);
+                continue;
+            }
+
+            int next = _objectsAt.AsSpan(clock, end - clock).IndexOfAnyExcept((byte)0);
+            int until = next < 0 ? end : clock + next;
+            if (_line is >= AtariTiming.FirstDisplayLine and < AtariTiming.VerticalBlankLine)
+            {
+                int first = Math.Max(clock, AtariTiming.FirstVisibleClock);
+                int last = Math.Min(until, AtariTiming.EndVisibleClock);
+                if (last > first)
+                {
+                    if ((_chip != AtariGraphicsChip.Gtia || Priority < 0x40) && last - first >= 8)
+                    {
+                        DrawPlayfield(first, last);
+                    }
+                    else
+                    {
+                        for (int x = first; x < last; x++) { Clock(_line, x); }
+                    }
+                }
+            }
+
+            clock = until;
+        }
+
+        _drawn = clock;
+    }
+
+    private void DrawPlayfield(int first, int last)
+    {
+        int offset = ((_line - AtariTiming.FirstDisplayLine) * FrameWidth * 4)
+            + ((first - AtariTiming.FirstVisibleClock) * 8);
+
+        Span<ulong> pixels = MemoryMarshal.Cast<byte, ulong>(_frame.AsSpan(offset, (last - first) * 8));
+        ReadOnlySpan<byte> codes = _playfield.AsSpan(first, pixels.Length);
+        uint background = _palette[_colors[8]];
+        if (_hires)
+        {
+            uint dark = _palette[_colors[6]];
+            uint lit = _palette[(_colors[6] & 0xF0) | (_colors[5] & 0x0E)];
+            ReadOnlySpan<ulong> pairs = stackalloc ulong[4]
+            {
+                Pair(dark, dark),
+                Pair(dark, lit),
+                Pair(lit, dark),
+                Pair(lit, lit)
+            };
+
+            ulong blank = Pair(background, background);
+            for (int index = 0; index < pixels.Length; index++)
+            {
+                byte code = codes[index];
+                pixels[index] = (code & HiresFlag) != 0 ? pairs[code & 3] : blank;
+            }
+        }
+        else
+        {
+            ReadOnlySpan<ulong> pairs = stackalloc ulong[5]
+            {
+                Pair(background, background),
+                Pair(_palette[_colors[4]], _palette[_colors[4]]),
+                Pair(_palette[_colors[5]], _palette[_colors[5]]),
+                Pair(_palette[_colors[6]], _palette[_colors[6]]),
+                Pair(_palette[_colors[7]], _palette[_colors[7]])
+            };
+
+            for (int index = 0; index < pixels.Length; index++)
+            {
+                byte code = codes[index];
+                if (code <= 4) { pixels[index] = pairs[code]; }
+                else { Clock(_line, first + index); }
+            }
+        }
+
+        static ulong Pair(uint left, uint right) => BitConverter.IsLittleEndian
+            ? left | ((ulong)right << 32)
+            : ((ulong)left << 32) | right;
     }
 
     private void Defer(int clock, int register, byte value)

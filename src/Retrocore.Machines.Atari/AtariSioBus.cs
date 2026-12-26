@@ -45,12 +45,14 @@ public sealed class AtariSioBus
     private readonly List<byte> _dataIn = [];
 
     private bool _command;
+    private uint _piaVersion;
     private int _frameLength;
     private IAtariSioDevice? _device;
     private byte _commandByte;
     private ushort _aux;
     private int _dataLength;
     private long _nextFree;
+    private long _nextReply = long.MaxValue;
 
     // The 850's port in concurrent I/O, and the cycle from which its line's characters come.
     private AtariSerialPort? _joined;
@@ -117,6 +119,7 @@ public sealed class AtariSioBus
     internal void PowerOn()
     {
         _replies.Clear();
+        _nextReply = long.MaxValue;
         _nextFree = 0;
         _joined = null;
         _device = null;
@@ -146,6 +149,17 @@ public sealed class AtariSioBus
     /// </summary>
     internal void Tick()
     {
+        uint version = _bus.Pia.OutputVersion;
+        if (version != _piaVersion) { SampleCommand(version); }
+
+        long now = _bus.Cycles;
+        if (now >= _nextReply) { ReceiveReply(); }
+        if (_joined is { } port && now >= _joinedFrom) { port.Sender.Advance(1); }
+    }
+
+    private void SampleCommand(uint version)
+    {
+        _piaVersion = version;
         // CB2 is the command line, active low; it is high unless the PIA drives it as an output low.
         bool command = (_bus.Pia.ControlB & 0x30) == 0x30 && !_bus.Pia.CB2Output;
         if (command != _command)
@@ -158,6 +172,7 @@ public sealed class AtariSioBus
                 _device = null;
                 _dataLength = 0;
                 _replies.Clear();
+                _nextReply = long.MaxValue;
                 _nextFree = 0;
                 _joined = null;
             }
@@ -166,13 +181,12 @@ public sealed class AtariSioBus
                 EndCommandFrame();
             }
         }
+    }
 
-        if (_replies.Count != 0 && _bus.Cycles >= _replies.Peek().Due)
-        {
-            _pokey.ReceiveByte(_replies.Dequeue().Value);
-        }
-
-        if (_joined is { } port && _bus.Cycles >= _joinedFrom) { port.Sender.Advance(1); }
+    private void ReceiveReply()
+    {
+        _pokey.ReceiveByte(_replies.Dequeue().Value);
+        _nextReply = _replies.TryPeek(out var next) ? next.Due : long.MaxValue;
     }
 
     // A byte the computer has shifted out.
@@ -255,7 +269,12 @@ public sealed class AtariSioBus
     private void Reply(long earliest, byte value)
     {
         long due = Math.Max(earliest, _nextFree) + ByteCycles;
-        if (_replies.Count == 0 && due < _bus.Cycles + ByteCycles) { due = _bus.Cycles + ByteCycles; }
+        if (_replies.Count == 0)
+        {
+            due = Math.Max(due, _bus.Cycles + ByteCycles);
+            _nextReply = due;
+        }
+
         _replies.Enqueue((due, value));
         _nextFree = due;
     }

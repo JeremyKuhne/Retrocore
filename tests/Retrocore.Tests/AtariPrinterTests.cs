@@ -5,6 +5,7 @@
 using System.Text;
 using Retrocore.Machines;
 using Retrocore.Machines.Atari;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Tests;
 
@@ -65,6 +66,22 @@ public class AtariPrinterTests
         port.Execute((byte)'W', 'N', frame, 0).Success.Should().BeTrue();
         Printed(machine).Should().Be("AB".PadRight(40));
         port.Execute((byte)'S', 0, [], 0).Data.Should().Equal(0x80, (byte)'N', 30, 0);
+    }
+
+    /// <summary>
+    ///  An unconnected printer port still releases its acknowledge line at the next machine cycle.
+    /// </summary>
+    [TestMethod]
+    public void AcknowledgeEndsWithoutAConnectedPrinter()
+    {
+        AtariMachine machine = new(new AtariRoms(new byte[AtariRoms.Size]), AtariModel.Atari800);
+        ParallelPort port = machine.Bus.PrinterPort.Port;
+        port.Strobe((byte)'A');
+        port.Lines.Should().Be(PrinterLines.Selected | PrinterLines.Acknowledge);
+
+        machine.Run(1);
+
+        port.Lines.Should().Be(PrinterLines.Selected);
     }
 
     /// <summary>

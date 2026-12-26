@@ -458,14 +458,14 @@ public sealed class Antic
     }
 
     /// <summary>
-    ///  Ends a machine cycle: GTIA draws its two colour clocks and the beam moves on.
+    ///  Ends a machine cycle: its playfield is ready for GTIA and the beam moves on.
     /// </summary>
     internal void EndCycle()
     {
         bool display = Line >= AtariTiming.FirstDisplayLine && Line < AtariTiming.VerticalBlankLine;
         if (display ? _mode >= 2 : _hires) { WindowPlayfield(display); }
 
-        _gtia.RenderCycle(Line, Cycle);
+        _gtia.AdvanceBeam(Cycle);
         if (++Cycle == AtariTiming.CyclesPerLine)
         {
             Cycle = 0;

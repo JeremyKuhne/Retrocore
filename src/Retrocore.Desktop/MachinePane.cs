@@ -453,7 +453,14 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             string medium = cartridge ? "Cartridge" : device.Kind == DeviceKind.TapeDrive ? "Tape" : "Disk";
             string title = $"Insert {(filled ? "Another" : "a")} {medium}...";
-            TreeAction insert = new("add", title, () => _ = Insert(device)) { Blocked = blocked };
+
+            // Asked once a menu it is picked from has closed, so the list gives the keyboard back to what had it before
+            // the menu.
+            TreeAction insert = new("add", title, () => Dispatcher.Post(() => _ = Insert(device)))
+            {
+                Blocked = blocked,
+            };
+
             media.Add(insert);
 
             // What an empty drive held last, as after an Eject that wasn't meant.
@@ -1796,14 +1803,36 @@ internal sealed partial class MachinePane : ScrollViewer
             && Path.IsPathFullyQualified(medium.Label)
             && ImageEdits.IsSame(medium.Label, path));
 
-    // Inserts a file chosen in the picker into the machine the picker began on. A cartridge's generation is sent, so
-    // the host refuses one whose mount changed meanwhile.
-    private async Task Insert(DeviceState device)
+    /// <summary>
+    ///  Asks for an image, from the libraries or a file, and inserts it into the machine the question began on.
+    /// </summary>
+    /// <param name="device">The drive.</param>
+    /// <returns>A task for the question and what follows it.</returns>
+    internal async Task Insert(DeviceState device)
     {
         MachineHost host = _session.Host;
+        string title = $"Insert in {device.Info.Name}";
+        for (InsertChoice? choice = null; choice?.File is null;)
+        {
+            // The libraries are read again after one is added, whose images the list then has.
+            IReadOnlyList<string> formats = InsertFormats(device);
+            string? machine = _session.CatalogMachine?.Id;
+            Task<IReadOnlyList<QuickPickItem<InsertChoice>>> coming = Task.Run(() => InsertChoice.All(formats, machine));
+            choice = (await _window.Pick([InsertChoice.OpenFile], title, "Search by title, folder or tag", coming))?.Value;
+            if (choice is null) { return; }
+            if (choice.File is { } image)
+            {
+                await InsertFile(host, device, image);
+                return;
+            }
+
+            if (!choice.AddsLibrary) { break; }
+            await _window.AddLibraryFolder();
+        }
+
         IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = $"Insert in {device.Info.Name}",
+            Title = title,
             AllowMultiple = false,
             FileTypeFilter = [.. Filters($"{device.Info.Name} images", InsertFormats(device)), FilePickerFileTypes.All],
         });
@@ -1828,6 +1857,8 @@ internal sealed partial class MachinePane : ScrollViewer
 
         if (!Still() || !await SavedForMachine(path) || !Still()) { return; }
         JsonObject args = new() { ["path"] = path };
+
+        // A cartridge's generation is sent, so the host refuses one whose mount changed meanwhile.
         if (device.Kind == DeviceKind.Cartridge)
         {
             try
@@ -2092,8 +2123,12 @@ internal sealed partial class MachinePane : ScrollViewer
         ["generation"] = generation ?? device.Generation
     };
 
-    // Saving over the disk's own image replaces the file it was loaded from, so it asks first.
-    private async Task Save(DeviceState device)
+    /// <summary>
+    ///  Saves a drive's disk. Saving over the disk's own image replaces the file it was loaded from, so it asks first.
+    /// </summary>
+    /// <param name="device">The drive.</param>
+    /// <returns>A task for the question; the save itself follows it.</returns>
+    internal async Task Save(DeviceState device)
     {
         if (device.Media is not { } media) { return; }
 

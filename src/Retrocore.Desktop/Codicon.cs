@@ -50,6 +50,7 @@ internal static class Codicon
         ["mute"] = '\uEB24',
         ["new-file"] = '\uEA7F',
         ["folder"] = '\uEA83',
+        ["archive"] = '\uEA98',
         ["files"] = '\uEAF0',
         ["folder-opened"] = '\uEAF7',
         ["game"] = '\uEC17',

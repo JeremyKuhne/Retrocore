@@ -1,0 +1,212 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Retrocore.Hosting;
+using Retrocore.Media;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  Walks through what the libraries do in the app, and saves a picture at each step: a folder added as an archive, the
+///  settings, a drive's Insert with the archive's disks, a save that makes the machine's own copy, and the original put
+///  in again. Checks each, and ends the app with exit code 1 when a check fails: <c>--library-tour folder</c>. The
+///  folder holds its data folder, local data and settings too, so the person's own are left alone.
+/// </summary>
+internal static class LibraryTour
+{
+    /// <summary>
+    ///  Has the app keep all it writes in the tour's folder. It is called before anything asks for the user's places.
+    /// </summary>
+    /// <param name="folder">The tour's folder, with no <c>places</c> folder in it yet.</param>
+    /// <exception cref="IOException">It has one, which can be the person's, or it cannot be made.</exception>
+    /// <exception cref="UnauthorizedAccessException">The folders cannot be made.</exception>
+    internal static void UsePlaces(string folder)
+    {
+        string places = Path.Join(Path.GetFullPath(folder), "places");
+        if (Directory.Exists(places))
+        {
+            throw new IOException($"{places} is there already. Give the tour an empty folder.");
+        }
+
+        Environment.SetEnvironmentVariable(RetrocorePlaces.SettingsVariable, Path.Join(places, "settings.json"));
+        Environment.SetEnvironmentVariable(RetrocorePlaces.DataFolderVariable, Directory.CreateDirectory(Path.Join(places, "Data")).FullName);
+        Environment.SetEnvironmentVariable(RetrocorePlaces.LocalDataVariable, Directory.CreateDirectory(Path.Join(places, "Local")).FullName);
+    }
+
+    /// <summary>
+    ///  Starts the tour once the window has opened.
+    /// </summary>
+    /// <param name="window">The window.</param>
+    /// <param name="session">The machine, whose first drive takes the disks.</param>
+    /// <param name="folder">Where the pictures and the library go.</param>
+    /// <param name="desktop">The application, to shut down at the end.</param>
+    internal static void Start(MainWindow window, MachineSession session, string folder, IClassicDesktopStyleApplicationLifetime desktop) =>
+        window.Opened += async (_, _) =>
+        {
+            int code = 1;
+            try
+            {
+                await Walk(window, session, Path.GetFullPath(folder));
+                code = 0;
+            }
+            catch (Exception exception) when (exception is TourCheckException
+                or IOException
+                or UnauthorizedAccessException
+                or InvalidDataException
+                or InvalidOperationException
+                or ArgumentException)
+            {
+                Console.Error.WriteLine(exception.Message);
+            }
+
+            desktop.Shutdown(code);
+        };
+
+    private static async Task Walk(MainWindow window, MachineSession session, string folder)
+    {
+        // Zoomed, so that what the pictures show is as large on a screen of any size.
+        window.Width *= window.Zoom;
+        window.Height *= window.Zoom;
+        string library = Path.Join(folder, "places", "Apple II System Disks");
+        string first = Image(library, "DOS 3.3/Sample Master.dsk");
+        Image(library, "DOS 3.3/Sample Utilities.dsk");
+        Image(library, "DOS 3.2/Sample Master.dsk");
+        Image(library, "ProDOS/Sample User's Disk.dsk");
+        byte[] original = File.ReadAllBytes(first);
+
+        if (session.Host.DeviceStates().Count == 0)
+        {
+            session.Hardware("slot6", new JsonObject { ["action"] = "addDiskII", ["sectors"] = 16 });
+        }
+
+        Task adding = window.AddLibraryFolder(library);
+        await Shot("l01-add");
+        Pick(window, "Archive");
+        await adding;
+        Expect(MediaLibraries.ArchiveOf(first) is not null, "the folder is an archive");
+
+        window.Reveal(PaneView.Settings);
+        await Settle();
+        window.GetLogicalDescendants().OfType<FolderList>().First(list => list.AddLabel == "Add Library...").BringIntoView();
+        await Shot("l02-settings");
+
+        window.Reveal(PaneView.Machine);
+        DeviceState drive = session.Host.DeviceStates()[0];
+        Task inserting = window.Pane.Insert(drive);
+        await Shot("l03-insert");
+        TextBox filter = window.GetLogicalDescendants().OfType<TextBox>().Last();
+        filter.Text = "3.3";
+        await Shot("l04-search");
+        Pick(window, "3.3/Sample Master");
+        await inserting;
+        await Shot("l05-inserted");
+        Expect(MediaOf(session, drive.Id) == first, "the disk picked is in the drive");
+
+        Change(session, drive.Id);
+        await window.Pane.Save(session.Host.DeviceStates().First(state => state.Id == drive.Id));
+        await Shot("l06-own-copy");
+        Expect(File.ReadAllBytes(first).AsSpan().SequenceEqual(original), "the original stays as it is");
+        string? copy = session.Host.OwnCopyOf(first);
+        Expect(copy is not null, "the machine has a copy of its own");
+
+        session.Device(drive.Id, "eject", []);
+        inserting = window.Pane.Insert(session.Host.DeviceStates().First(state => state.Id == drive.Id));
+        await Settle();
+        Pick(window, "3.3/Sample Master");
+        await inserting;
+        await Shot("l07-copy-again");
+        Expect(MediaOf(session, drive.Id) == copy, "the original put in again is the copy");
+
+        MediaWindow media = window.ShowMedia();
+        media.Width *= window.Zoom;
+        media.Height *= window.Zoom;
+        media.OpenPath(library);
+
+        // Without a window manager, no window is activated, which is when it looks for them.
+        media.FindPlaces();
+
+        for (int wait = 0; !media.LibraryNames.Any() && wait < 20; wait++) { await Settle(); }
+        Expect(media.LibraryNames.Contains("Apple II System Disks"), "the media window has the library");
+        await Settle();
+        Save(media, Path.Join(folder, "l08-media-window.png"));
+
+        async Task Shot(string name)
+        {
+            await Settle();
+            Save(window, Path.Join(folder, name + ".png"));
+        }
+    }
+
+    // An image of a few sample files, in a library.
+    private static string Image(string library, string inside)
+    {
+        string path = Path.GetFullPath(Path.Join(library, inside));
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? library);
+        File.WriteAllBytes(path, DosDisk.Create(new byte[3 * 16 * DosDisk.SectorSize], [DosFile.Text("README", inside + "\n")], 16));
+        return path;
+    }
+
+    // Changes the disk in a drive, as the machine writing on it does.
+    private static void Change(MachineSession session, string drive)
+    {
+        MediaImage image = session.Host.DiskImage(
+            drive,
+            () => session.Host,
+            () => throw new InvalidDataException("The disk was read again."));
+
+        if (image.Drive is not { } disk) { throw new TourCheckException("Expected a disk in the drive."); }
+        byte[] changed = [.. image.Bytes];
+        changed[^1] ^= 0xFF;
+        disk.Write(changed, disk.Stamp);
+    }
+
+    private static string? MediaOf(MachineSession session, string drive) =>
+        session.Host.DeviceStates().First(state => state.Id == drive).Media?.Label;
+
+    // Types in the list that is open and takes what it then selects.
+    private static void Pick(MainWindow window, string typed)
+    {
+        TextBox filter = window.GetLogicalDescendants().OfType<TextBox>().Last();
+        filter.Text = typed;
+        Dispatcher.UIThread.RunJobs();
+        filter.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = Key.Enter,
+            Source = filter,
+        });
+    }
+
+    private static async Task Settle()
+    {
+        for (int turn = 0; turn < 4; turn++)
+        {
+            await Task.Delay(250);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        }
+    }
+
+    private static void Expect(bool passed, string what)
+    {
+        if (!passed) { throw new TourCheckException($"Expected that {what}."); }
+        Console.Out.WriteLine($"checked: {what}");
+    }
+
+    private static void Save(TopLevel window, string path)
+    {
+        PixelSize size = new((int)window.ClientSize.Width, (int)window.ClientSize.Height);
+        using RenderTargetBitmap bitmap = new(size);
+        bitmap.Render(window);
+        bitmap.Save(path, PngBitmapEncoderOptions.Default);
+        Console.Out.WriteLine(path);
+    }
+}

@@ -32,9 +32,11 @@ internal sealed class FolderList : Border
         VerticalAlignment = VerticalAlignment.Top,
     };
 
-    // Each row's Make Default, which shows while the row is under the pointer or selected.
+    // Each row's Make Default or other choice, which shows while the row is under the pointer or selected.
     private readonly Dictionary<int, FlatButton> _quiet = [];
 
+    private readonly TextBlock _addLabel = Line("Add Folder...", 13);
+    private readonly FlatButton _add;
     private IReadOnlyList<FolderItem> _folders = [];
     private string? _selected;
     private double? _pressedAt;
@@ -63,20 +65,20 @@ internal sealed class FolderList : Border
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            Children = { Codicon.Create("add"), Line("Add Folder...", 13) },
+            Children = { Codicon.Create("add"), _addLabel },
         };
 
-        FlatButton add = new(label, "Add Folder...", rest: null, Palette.ListHover)
+        _add = new(label, "Add Folder...", rest: null, Palette.ListHover)
         {
             Height = 30,
             Padding = new Thickness(7, 0),
         };
 
-        ToolTip.SetTip(add, addTip);
-        add.Click += (_, _) => Add?.Invoke();
+        ToolTip.SetTip(_add, addTip);
+        _add.Click += (_, _) => Add?.Invoke();
         Panel folders = new() { Children = { _rows, _line } };
         StackPanel all = new();
-        all.Children.AddRange([folders, add]);
+        all.Children.AddRange([folders, _add]);
         Child = all;
 
         GotFocus += (_, _) =>
@@ -97,6 +99,25 @@ internal sealed class FolderList : Border
     ///  Gets or sets what the row under the folders does.
     /// </summary>
     internal Action? Add { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what the row under the folders says.
+    /// </summary>
+    internal string AddLabel
+    {
+        get => _addLabel.Text ?? "";
+        set
+        {
+            _addLabel.Text = value;
+            AutomationProperties.SetName(_add, value);
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets what else can be done with a folder, whose button shows while the row is under the pointer or
+    ///  selected; or null when there is nothing.
+    /// </summary>
+    internal Func<FolderItem, TreeAction?>? Choice { get; set; }
 
     /// <summary>
     ///  Gets or sets what shows a folder in the system's file manager.
@@ -125,7 +146,7 @@ internal sealed class FolderList : Border
     internal void Show(IReadOnlyList<FolderItem> folders)
     {
         EndDrag();
-        if (_folders.SequenceEqual(folders)) { return; }
+        if (_folders.SequenceEqual(folders) && Choice is null) { return; }
         int at = Selected;
         _folders = folders;
 
@@ -196,9 +217,18 @@ internal sealed class FolderList : Border
             Place(close, Dock.Right);
         }
 
-        if (MakeDefault is { } makeDefault && !folder.IsDefault)
+        if (Choice?.Invoke(folder) is { } choice)
         {
-            FlatButton button = new(Line("Make Default", 12), "New machines go in the default folder", rest: null, Palette.ToolbarHover)
+            Quiet(choice.Title, choice.Title, choice.Run);
+        }
+        else if (MakeDefault is { } makeDefault && !folder.IsDefault)
+        {
+            Quiet("Make Default", "New machines go in the default folder", () => makeDefault(folder));
+        }
+
+        void Quiet(string label, string tip, Action act)
+        {
+            FlatButton button = new(Line(label, 12), tip, rest: null, Palette.ToolbarHover)
             {
                 Height = 22,
                 Padding = new Thickness(6, 0),
@@ -206,8 +236,8 @@ internal sealed class FolderList : Border
                 Focusable = false,
             };
 
-            AutomationProperties.SetName(button, "Make Default");
-            button.Click += (_, _) => makeDefault(folder);
+            AutomationProperties.SetName(button, label);
+            button.Click += (_, _) => act();
             button.IsVisible = false;
             _quiet[index] = button;
             Place(button, Dock.Right);
@@ -268,6 +298,7 @@ internal sealed class FolderList : Border
             }
         }
 
+        if (Choice?.Invoke(folder) is { } choice) { change.Add(choice); }
         if (!folder.IsDefault)
         {
             if (MakeDefault is { } makeDefault)

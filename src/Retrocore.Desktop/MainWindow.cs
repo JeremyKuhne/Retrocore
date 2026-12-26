@@ -539,9 +539,37 @@ internal sealed class MainWindow : Window
     /// <param name="items">The items.</param>
     /// <param name="title">The title.</param>
     /// <param name="placeholder">The filter's placeholder.</param>
+    /// <param name="coming">All of the items, where finding them takes a while, or null.</param>
     /// <returns>The item picked, or null.</returns>
-    internal Task<QuickPickItem<T>?> Pick<T>(IReadOnlyList<QuickPickItem<T>> items, string title, string placeholder) =>
-        QuickPick.Show(_overlay, items, title, placeholder);
+    internal Task<QuickPickItem<T>?> Pick<T>(
+        IReadOnlyList<QuickPickItem<T>> items,
+        string title,
+        string placeholder,
+        Task<IReadOnlyList<QuickPickItem<T>>>? coming = null)
+    {
+        return QuickPick.Show(_overlay, items, title, placeholder, coming);
+    }
+
+    /// <summary>
+    ///  Asks for a folder to list as a library.
+    /// </summary>
+    /// <param name="folder">The folder to add without asking for one, or null.</param>
+    /// <returns>The library, or null when none was added.</returns>
+    internal async Task<MediaLibrary?> AddLibraryFolder(string? folder = null)
+    {
+        void Said(string message, string icon) => Notify(message, icon);
+        MediaLibrary? added = folder is null
+            ? await AddLibrary.Ask(this, _overlay, Said)
+            : await AddLibrary.Add(_overlay, folder, Said);
+
+        if (added is not null) { LibrariesChanged?.Invoke(); }
+        return added;
+    }
+
+    /// <summary>
+    ///  Raised when a library was added, taken off the list or changed.
+    /// </summary>
+    internal event Action? LibrariesChanged;
 
     /// <summary>
     ///  Shows the machine picker and waits for a choice.
@@ -612,7 +640,14 @@ internal sealed class MainWindow : Window
         }
 
         MediaWindow media = _media = new MediaWindow(_session, _settings);
-        media.Closed += (_, _) => _media = null;
+        LibrariesChanged += media.FindPlaces;
+        media.LibraryAdded += () => LibrariesChanged?.Invoke();
+        media.Closed += (_, _) =>
+        {
+            LibrariesChanged -= media.FindPlaces;
+            _media = null;
+        };
+
         media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
         media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
         media.Show();
@@ -733,6 +768,11 @@ internal sealed class MainWindow : Window
     ///  Closes the quick pick and dialogs, for the tour.
     /// </summary>
     internal void CloseOverlays() => _overlay.Children.Clear();
+
+    /// <summary>
+    ///  Gets the zoom of the window's chrome, 1 at 100%.
+    /// </summary>
+    internal double Zoom => _settings.Zoom / 100d;
 
     /// <summary>
     ///  Zooms the window's chrome.
@@ -1017,6 +1057,7 @@ internal sealed class MainWindow : Window
                     new ViewSection("Sound and Controllers", InputSettings()),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("Saved Machines", SavedMachineSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("Libraries", LibrarySettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("ROM Files", RomSettings()) { IsVisible = _session.KeepsMachines },
                 }
             },
@@ -1142,6 +1183,105 @@ internal sealed class MainWindow : Window
 
             _machinePane.RefreshMachines();
             Show();
+        }
+    }
+
+    // The libraries of disks and tapes that Insert lists, and whether machines save in them or to copies of their own.
+    private StackPanel LibrarySettings()
+    {
+        TextBlock note = Options.Note("");
+        FolderList list = new("Libraries", "Add a folder of disks and tapes, where it is. Nothing is copied from it.")
+        {
+            AddLabel = "Add Library..."
+        };
+
+        Dictionary<string, MediaLibrary> changeable = [];
+        int asked = 0;
+
+        list.Add = () => _ = AddLibraryFolder();
+        list.Open = folder => _ = OpenFolder(folder.Path);
+        list.Remove = folder => Change(() => LibraryFolders.Remove(RetrocorePlaces.Current, folder.Path));
+        list.Choice = folder => changeable.TryGetValue(folder.Path, out MediaLibrary? library)
+            ? library.Archive
+                ? new(Icon: null, "Make Shared", () => Change(() => LibraryFolders.SetArchive(library, archive: false)))
+                : new(Icon: null, "Make Archive", () => Change(() => LibraryFolders.SetArchive(library, archive: true)))
+            : null;
+
+        StackPanel libraries = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
+        libraries.AttachedToVisualTree += (_, _) => Show();
+        LibrariesChanged += Show;
+        return libraries;
+
+        async void Show()
+        {
+            // Only what was asked for last shows, as an earlier look can take longer.
+            int mine = ++asked;
+            (List<FolderItem> items, Dictionary<string, MediaLibrary> found, List<string> problems) = await Task.Run(Find);
+            if (mine != asked) { return; }
+            changeable = found;
+            note.Text = problems.Count != 0
+                ? string.Join(" ", problems)
+                : "Insert on a drive lists the disks and tapes in these folders. An archive's disks never change: a "
+                    + "machine saves its own copy. A shared library's disks are saved in place.";
+
+            list.Show(items);
+        }
+
+        // The rows, and the libraries that can become an archive or shared. It looks at each folder, so it runs off the
+        // window's thread.
+        static (List<FolderItem> Items, Dictionary<string, MediaLibrary> Changeable, List<string> Problems) Find()
+        {
+            List<string> problems = [];
+            List<MediaLibrary> unused = [];
+            RetrocorePlaces places = RetrocorePlaces.Current;
+            List<MediaLibrary> found = MediaLibrary.Find(places, problems, unused);
+            Locations locations;
+            try
+            {
+                locations = Locations.Load(places.LocationsFile);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                locations = new();
+            }
+
+            Dictionary<string, MediaLibrary> changeable = [];
+            List<FolderItem> items = [];
+            foreach (MediaLibrary library in found)
+            {
+                bool fixedKind = LibraryFolders.IsReadOnly(library.Root);
+                if (!fixedKind) { changeable[library.Root] = library; }
+                string kind = library.Archive ? "archive" : fixedKind ? "read-only" : "shared";
+                items.Add(Item(library, kind));
+            }
+
+            // One whose name another has, or that is not there now, as on a drive that is offline, can still be taken off.
+            items.AddRange(unused.Select(library => Item(library, "not used")));
+            items.AddRange(locations.Libraries
+                .Where(library => !Directory.Exists(library.Path))
+                .Select(library => new FolderItem(library.Path, Missing: true, Note: "unavailable")));
+
+            return (items, changeable, problems);
+
+            FolderItem Item(MediaLibrary library, string kind)
+            {
+                FolderItem item = new(library.Root, IsDefault: !LibraryFolders.IsListed(locations, library.Root));
+                return item with { Note = library.Name == item.Name ? kind : $"{library.Name}, {kind}" };
+            }
+        }
+
+        void Change(Action change)
+        {
+            try
+            {
+                change();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
+            {
+                Notify($"Could not change the library: {exception.Message}");
+            }
+
+            LibrariesChanged?.Invoke();
         }
     }
 

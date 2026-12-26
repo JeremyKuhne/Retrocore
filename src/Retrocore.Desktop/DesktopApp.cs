@@ -28,6 +28,7 @@ namespace Retrocore.Desktop;
 /// <param name="first">The view the side pane opens with.</param>
 /// <param name="media">An image or folder to show in the media window as the app opens, or null.</param>
 /// <param name="mediaTour">For a tour of the media window, the folder its pictures go in; null for none.</param>
+/// <param name="libraryTour">For a tour of the libraries, the folder its pictures go in; null for none.</param>
 /// <param name="game">A disk, tape, cartridge or program to start in the machine it is for, or null.</param>
 /// <param name="startup">The optional startup report.</param>
 internal sealed class DesktopApp(
@@ -39,6 +40,7 @@ internal sealed class DesktopApp(
     PaneView first,
     string? media = null,
     string? mediaTour = null,
+    string? libraryTour = null,
     string? game = null,
     StartupTimes? startup = null) : Application
 {
@@ -97,6 +99,7 @@ internal sealed class DesktopApp(
 
             if (game is not null) { window.Opened += (_, _) => _ = window.Pane.OpenFile(game, ask: false); }
             if (smokeSeconds is { } seconds) { SmokeRun.Start(window, session, seconds, desktop); }
+            if (libraryTour is not null) { LibraryTour.Start(window, session, libraryTour, desktop); }
             if (tour is { } walk) { Tour.Start(window, session, walk.Folder, walk.Disk, desktop); }
         }
 

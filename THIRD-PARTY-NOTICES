@@ -1266,13 +1266,15 @@ in this repository.
 
 -------------------------------------------------------------------------------
 
-39. MAME — disk.cpp and panasonic08r.cpp, the Panasonic FS-A1ST (https://github.com/mamedev/mame)
+39. MAME — disk.cpp, panasonic08r.cpp and ym2148.cpp, the Panasonic FS-A1ST and Yamaha CX5M
+    (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Msx takes from MAME's src/devices/bus/msx/slot/disk.cpp how the FS-A1ST's disk interface reads
    back its bank and the unused bits of its change register, and that both read in page 2 too
    (MsxTc8566DiskInterface.cs), and from panasonic08r.cpp there which banks of its built-in programs are the battery's
    RAM, that it takes writes in all of them, and that those from $180 are the main RAM (MsxFirmware.cs, which doesn't model
-   those from $180).
+   those from $180). src/Retrocore.Machines.Chips/Ym2148.cs takes from MAME's src/devices/machine/ym2148.cpp and
+   ym2148.h which of the YM2148's two error bits is the overrun and which the framing error.
 
    BSD-3-Clause License
 

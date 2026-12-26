@@ -28,6 +28,10 @@ namespace Retrocore.Machines.Msx;
 ///   levels are taken from it, with its PCM sound's by the parts around IC2, IC3 and IC8 on its schematic (its technical
 ///   guide, page 21, with their values on page 38).
 ///  </para>
+///  <para>
+///   The CX5M's FM unit has a stereo output of its own, and mixes both sides into the computer's (its schematic, and the
+///   computer's service manual, page 29), which is what is heard here. How far the chips swing isn't in the documents.
+///  </para>
 /// </remarks>
 public sealed class MsxAudio
 {
@@ -45,6 +49,12 @@ public sealed class MsxAudio
     // volt, amplified 56K / 9.4K times, and joins through 39K: 17 µA. That channel being a third of the chip's output,
     // the converter is about two thirds of it.
     private const float PcmLevel = 2f / 3;
+
+    // At its loudest, a side of the CX5M's YM2151 is taken to swing 1.25 volts to both sides of its middle, which the
+    // unit amplifies 22K / 9.4K times. Both sides join through 1K each and the computer's 4.7K, and the amplifier behind
+    // that has 4.7K too: 2.65 volts. A channel of the YM2149 is taken to swing 1 volt in all, of which 1K, 470 and 1.2K leave
+    // that amplifier's 1 volt, and all three together 3.
+    private const float FmLevel = 0.9f;
 
     private readonly PcmIntegrator _pcm;
     private bool _half;
@@ -66,6 +76,11 @@ public sealed class MsxAudio
     ///  Gets the FS-A1WX's or FS-A1ST's YM2413, or null for another model.
     /// </summary>
     public Ym2413? Music { get; internal set; }
+
+    /// <summary>
+    ///  Gets the YM2151 of the CX5M's FM unit, which runs it, or null for none.
+    /// </summary>
+    internal Ym2151? FmUnit { get; set; }
 
     /// <summary>
     ///  Gets the FS-A1ST's system IC, for its PCM sound and its mute, or null for another model.
@@ -109,6 +124,7 @@ public sealed class MsxAudio
                 + (soundBit ? ClickLevel : 0)
                 + (((cartridge?.Output ?? 0) + (second?.Output ?? 0)) * CartridgeLevel)
                 + ((Music?.Output ?? 0) * MusicLevel)
+                + (FmUnit is { } fm ? (fm.Left + fm.Right) / 2 * FmLevel : 0)
                 + ((System?.SoundLevel ?? 0) * PcmLevel)
             : 0);
     }

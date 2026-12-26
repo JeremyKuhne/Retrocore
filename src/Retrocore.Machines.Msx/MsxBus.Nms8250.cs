@@ -64,7 +64,7 @@ public sealed partial class MsxBus
     private int _clockPhase;
 
     /// <summary>
-    ///  Gets the clock, or null on the SVI-728.
+    ///  Gets the clock, or null on an MSX of the first generation.
     /// </summary>
     public Rp5c01? Clock { get; }
 
@@ -82,7 +82,7 @@ public sealed partial class MsxBus
         SlotAt(address) switch
         {
             0 when IsPanasonic => WxSubslot(0, address),
-            ExpandedSlot when Model != MsxModel.Svi728 => Subslot(address),
+            ExpandedSlot when !IsFirstGeneration => Subslot(address),
             _ => null
         };
 
@@ -92,7 +92,7 @@ public sealed partial class MsxBus
     /// <param name="address">The Z80's address.</param>
     /// <returns>The place in <see cref="Ram"/>.</returns>
     public int RamIndex(ushort address) =>
-        Model == MsxModel.Svi728 ? address : ((_segments[address >> 14] << 14) | (address & 0x3FFF)) & (_ram.Length - 1);
+        IsFirstGeneration ? address & (_ram.Length - 1) : ((_segments[address >> 14] << 14) | (address & 0x3FFF)) & (_ram.Length - 1);
 
     private int Subslot(ushort address) => (_subslots >> ((address >> 14) * 2)) & 3;
 

@@ -157,7 +157,7 @@ public sealed class SpectrumBasicDebuggingTests
     {
         using DapTestClient client = Launch(
             """
-            10 LET a$="x": LET b=1: DIM c(2,2)
+            10 LET a$="x": LET b=1: DIM c(2,2): DIM f$(4)
             20 LET c$=a$
             30 PRINT c$;b;d;c(2,1): STOP
             40 LET b=b+1:  GO SUB 100: PRINT "back";b: STOP
@@ -175,6 +175,8 @@ public sealed class SpectrumBasicDebuggingTests
         Set(client, "d", "7").Should().Be("7");
         Set(client, "c(2,1)", "b*2").Should().Be("5");
         FluentActions.Invoking(() => Set(client, "e(1)", "1")).Should().Throw<Exception>().WithMessage("*DIM it first*");
+        Set(client, "f$", "\"AB\"").Should().Be("\"AB  \"", "DIM gave it four characters");
+        FluentActions.Invoking(() => Set(client, "f$(1)", "\"X\"")).Should().Throw<Exception>().WithMessage("*part of a string*");
         Continue(client);
         WaitFor(client, "LONGER THAN IT WAS2.575");
 
@@ -193,7 +195,7 @@ public sealed class SpectrumBasicDebuggingTests
 
     /// <summary>
     ///  While INPUT waits, the program is where it waits, with its GO SUBs; an error in what is typed is INPUT's own, and
-    ///  STOP there and BREAK stop the program.
+    ///  BREAK stops the program.
     /// </summary>
     [TestMethod]
     public void InputKeepsTheProgramsPlace()
@@ -232,6 +234,22 @@ public sealed class SpectrumBasicDebuggingTests
     }
 
     /// <summary>
+    ///  The cursor key down is STOP at INPUT LINE, where the word can't be typed.
+    /// </summary>
+    [TestMethod]
+    public void StopAtInputStops()
+    {
+        using DapTestClient client = Launch("10 INPUT \"NAME \";LINE a$\n", stopOnEntry: false);
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors", "basicStop") });
+        client.Request("configurationDone", []);
+        WaitFor(client, "NAME");
+        client.Request("retro/key", new() { ["code"] = 31 });
+        Stop(client, "exception").String("description").Should().Be("STOP in INPUT in 10.");
+        Continue(client);
+        WaitFor(client, "H STOP in INPUT, 10:1");
+    }
+
+    /// <summary>
     ///  A program can be written while another runs: BASIC goes back to its prompt, and runs the new one.
     /// </summary>
     [TestMethod]
@@ -247,6 +265,25 @@ public sealed class SpectrumBasicDebuggingTests
         client.Request("retro/basic/program", []).String("text").Should().Be(Program);
         Type(client, "r\r");
         WaitFor(client, "=42");
+    }
+
+    /// <summary>
+    ///  An error in VAL's text is the program's, though the ROM checks the text as it checks a typed line; and a line that
+    ///  starts with a colon stops at its first statement.
+    /// </summary>
+    [TestMethod]
+    public void AnErrorInValAndAnEmptyStatementStop()
+    {
+        using DapTestClient client = Launch("5 CLS\n10 :LET a$=\"1+\"\n20 PRINT VAL a$\n");
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        SetBreakpoint(client, 2);
+        Continue(client);
+        Stop(client, "breakpoint");
+        Frames(client).Should().Equal("10: LET a$=\"1+\"");
+        Continue(client);
+        Stop(client, "exception").String("description").Should().Be("C Nonsense in BASIC in 20.");
     }
 
     /// <summary>

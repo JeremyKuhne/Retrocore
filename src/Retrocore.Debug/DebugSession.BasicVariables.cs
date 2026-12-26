@@ -602,6 +602,14 @@ internal sealed partial class DebugSession
         int address;
         if (match.Groups["subscripts"].Success)
         {
+            // A string with one dimension is a string of a fixed length, not an array.
+            if (Basic is SpectrumBasicDialect
+                && variables.FindArray(name) is null
+                && variables.Find(name) is { Kind: BasicVariableKind.String })
+            {
+                throw new InvalidOperationException($"Set all of {name}: a part of a string can't be set here.");
+            }
+
             BasicArray array = variables.FindArray(name)
                 ?? throw new InvalidOperationException($"BASIC has no array {name} yet; DIM it first.");
 
@@ -629,6 +637,7 @@ internal sealed partial class DebugSession
             if (Basic is SpectrumBasicDialect
                 && kind == BasicVariableKind.String
                 && !BetweenStatements
+                && !variables.IsFixedSpectrumString(address)
                 && variables.Read(kind, address).Text?.Length != result.Value.Text?.Length)
             {
                 throw new InvalidOperationException(NewLengthBetween);

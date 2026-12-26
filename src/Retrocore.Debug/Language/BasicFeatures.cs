@@ -103,7 +103,8 @@ internal static partial class BasicFeatures
         string line = source.Lines[position.Line];
         string before = line[..Math.Min(position.Character, line.Length)];
         if (before.Count(character => character == '"') % 2 == 1 || RemarkBefore().IsMatch(before)) { return []; }
-        if (JumpBefore().IsMatch(before))
+        bool spectrum = source.Dialect is SpectrumBasicDialect;
+        if ((spectrum ? SpectrumJumpBefore() : JumpBefore()).IsMatch(before))
         {
             List<CompletionItem> targets =
             [
@@ -268,6 +269,14 @@ internal static partial class BasicFeatures
     private static bool Defines(BasicSource source, BasicSite site)
     {
         int index = source.Sites.ToList().IndexOf(site);
+
+        // Spectrum BASIC's DEF FN is one word.
+        if (index >= 1
+            && source.Sites[index - 1] is { Kind: BasicSiteKind.Keyword, Word: "DEF FN" })
+        {
+            return true;
+        }
+
         return index >= 2
             && source.Sites[index - 1].Kind == BasicSiteKind.Keyword
             && source.Sites[index - 2] is { Kind: BasicSiteKind.Keyword, Text: var definition }
@@ -281,8 +290,12 @@ internal static partial class BasicFeatures
 
     private static LspRange Range(BasicSite site) => new(site.Line, site.Start, site.Line, site.End);
 
-    [GeneratedRegex(@"(?i)(GO\s*TO|GOSUB|THEN|ELSE|RUN|LIST|LLIST|DEL|DELETE|RESUME|EDIT)\s*(\d+\s*[,-]\s*)*\d*$")]
+    [GeneratedRegex(@"(?i)(GO\s*TO|GO\s*SUB|THEN|ELSE|RUN|LIST|LLIST|DEL|DELETE|RESUME|EDIT)\s*(\d+\s*[,-]\s*)*\d*$")]
     private static partial Regex JumpBefore();
+
+    // A statement comes after THEN, never a line.
+    [GeneratedRegex(@"(?i)\b(GO\s*TO|GO\s*SUB|RESTORE|RUN|LIST|LLIST)\s*\d*$")]
+    private static partial Regex SpectrumJumpBefore();
 
     [GeneratedRegex(@"(?i)(^\s*\d+\s*(REM|')|:\s*(REM|')|\bREM\b)")]
     private static partial Regex RemarkBefore();

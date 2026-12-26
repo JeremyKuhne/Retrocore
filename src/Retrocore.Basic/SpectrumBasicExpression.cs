@@ -14,7 +14,8 @@ namespace Retrocore.Basic;
 ///  <para>
 ///   The arithmetic is the ROM's, to the last bit (<see cref="SpectrumNumber"/>). The functions that the ROM works out
 ///   from a series, from <c>SIN</c> to <c>SQR</c> and <c>^</c>, give the nearest number here, which can differ from the
-///   ROM's in the last places.
+///   ROM's in the last places. A sum of exactly -65536 can come out of the ROM in a form that some of its other
+///   operations take for another number, as <c>INT</c> does for -1; here it is always -65536.
 ///  </para>
 ///  <para>
 ///   <c>FN</c> finds its <c>DEF FN</c> in the program, and gives it its arguments without writing them there.
@@ -29,6 +30,7 @@ internal sealed class SpectrumBasicExpression
     private const string InvalidArgument = "A Invalid argument:";
     private const string OutOfRange = "B Integer out of range:";
     private const string WrongSubscript = "3 Subscript wrong.";
+    private const string WrongParameter = "Q Parameter error.";
 
     // The operators' priorities, as the ROM's table has them, and those of what comes before an operand.
     private const int NotPriority = 4;
@@ -45,8 +47,13 @@ internal sealed class SpectrumBasicExpression
     private readonly BasicVariables _variables;
     private readonly IBasicMemory _memory;
 
-    // The arguments of the FN that is being worked out.
-    private Dictionary<string, BasicValue> _arguments = [];
+    // The values in the DEF FNs, by line and place, and the arguments of the FN that is being worked out, with its line.
+    private readonly Dictionary<(byte[] Line, int Place), BasicValue> _values = [];
+    private List<(string Name, int Place)> _parameters = [];
+    private byte[] _parametersLine = [];
+
+    // The program's lines, once an FN has looked for its DEF FN.
+    private byte[][]? _lines;
     private byte[] _bytes = [];
     private int _at;
     private int _depth;
@@ -197,21 +204,20 @@ internal sealed class SpectrumBasicExpression
         return Near(Math.Pow(Within(number, number > 0), power));
     }
 
-    // An operand, with the parts taken from it if it is a string.
-    private BasicValue Operand()
+    // The parts taken from a string in quotes, a variable, an expression in brackets or an FN.
+    private BasicValue Parts(BasicValue value)
     {
-        BasicValue value = First();
         while (value.Text is { } text && Peek() == '(') { value = BasicValue.Of(Slice(text)); }
         return value;
     }
 
-    private BasicValue First()
+    private BasicValue Operand()
     {
         byte value = Peek();
-        if (value is (byte)'+')
+        while (value == '+')
         {
             _at++;
-            return First();
+            value = Peek();
         }
 
         if (value == '-')
@@ -225,10 +231,10 @@ internal sealed class SpectrumBasicExpression
             _at++;
             BasicValue inner = Expression(0);
             Expect(')');
-            return inner;
+            return Parts(inner);
         }
 
-        if (value == '"') { return Quoted(); }
+        if (value == '"') { return Parts(Quoted()); }
         if (value == '.' || value == SpectrumBasicDialect.Binary || char.IsAsciiDigit((char)value))
         {
             // The value comes after the digits.
@@ -243,7 +249,7 @@ internal sealed class SpectrumBasicExpression
             return new(number.Value);
         }
 
-        if (char.IsAsciiLetter((char)value)) { return Variable(); }
+        if (char.IsAsciiLetter((char)value)) { return Parts(Variable()); }
         if (SpectrumBasicDialect.Instance.Keyword(value) is not { } word) { throw Error("an operand is missing"); }
         _at++;
         return Function(word);
@@ -255,7 +261,7 @@ internal sealed class SpectrumBasicExpression
         {
             case "NOT": return Truth(Number(Expression(NotPriority)) == 0);
             case "PI": return new(SpectrumNumber.FromDouble(Math.PI).Value);
-            case "FN": return UserFunction();
+            case "FN": return Parts(UserFunction());
             case "RND" or "INKEY$" or "IN" or "USR" or "POINT" or "SCREEN$" or "ATTR":
                 throw new FormatException($"{word} reads or changes the machine, so it is not evaluated here.");
         }
@@ -298,17 +304,10 @@ internal sealed class SpectrumBasicExpression
         };
     }
 
-    // VAL and VAL$: the text is typed in, with the words in it as tokens.
+    // VAL and VAL$: the text as it is, so that a word in letters is a name.
     private BasicValue Value(byte[] text, bool isString)
     {
-        StringBuilder escaped = new();
-        foreach (byte value in text)
-        {
-            if (value < BasicDialect.FirstToken) { BasicText.AppendCharacter(escaped, value); }
-            else { BasicText.AppendEscape(escaped, value); }
-        }
-
-        BasicValue result = Whole(SpectrumBasicDialect.Instance.Tokenize(escaped.ToString()));
+        BasicValue result = Whole(SpectrumBasicDialect.WithNumbers(text));
         return result.IsString == isString ? result : throw Error(isString ? "VAL$ gives a string" : "VAL gives a number");
     }
 
@@ -337,8 +336,17 @@ internal sealed class SpectrumBasicExpression
     private BasicValue Variable()
     {
         string name = Name();
-        if (_arguments.TryGetValue(name, out BasicValue argument)) { return argument; }
         bool bracket = Peek() == '(';
+
+        // A letter with a bracket is always an array.
+        if (!bracket || name.EndsWith('$'))
+        {
+            foreach ((string parameter, int place) in _parameters)
+            {
+                if (parameter == name) { return _values[(_parametersLine, place)]; }
+            }
+        }
+
         if ((bracket || name.EndsWith('$')) && _variables.FindArray(name) is { } array)
         {
             if (!bracket) { throw new FormatException(WrongSubscript); }
@@ -422,64 +430,83 @@ internal sealed class SpectrumBasicExpression
         bool IsTo() => SpectrumBasicDialect.Instance.Keyword(Peek()) == "TO";
     }
 
-    // FN: the value of the DEF FN with this name and type, with its arguments.
+    // FN: the value of the DEF FN with this name and type. Each argument goes to its place as soon as it is worked out, so
+    // that a call of the same function in a later one changes it, as in the ROM.
     private BasicValue UserFunction()
     {
         string name = Name();
-        List<BasicValue> values = [];
         Expect('(');
-        if (Peek() == ')') { _at++; }
-        else
+        (byte[] line, int definition) = Definition(name) ?? throw new FormatException($"P FN without DEF: {name}.");
+        List<(string Name, int Place)> parameters = Parameters(line, definition, out int body);
+        for (int index = 0; index < parameters.Count; index++)
         {
-            values.Add(Expression(0));
-            while (Peek() == ',')
-            {
-                _at++;
-                values.Add(Expression(0));
-            }
-
-            Expect(')');
+            if (index > 0 && !Next(',')) { throw new FormatException(WrongParameter); }
+            BasicValue value = Expression(0);
+            (string parameter, int place) = parameters[index];
+            if (value.IsString != parameter.EndsWith('$')) { throw new FormatException(WrongParameter); }
+            _values[(line, place)] = value;
         }
 
-        (byte[] line, int at) = Definition(name) ?? throw new FormatException($"P FN without DEF: {name}.");
-        (byte[] bytes, int place, Dictionary<string, BasicValue> arguments) = (_bytes, _at, _arguments);
+        if (Peek() != ')' && (parameters.Count == 0 || !Next(')'))) { throw new FormatException(WrongParameter); }
+        Expect(')');
+        (byte[] bytes, int at, List<(string Name, int Place)> own, byte[] ownLine) = (_bytes, _at, _parameters, _parametersLine);
         try
         {
-            (_bytes, _at) = (line, at);
-            Dictionary<string, BasicValue> own = [];
-            Expect('(');
-            while (Peek() != ')')
-            {
-                if (own.Count > 0) { Expect(','); }
-                string argument = Name();
-                if (Peek() == SpectrumBasicDialect.NumberMark) { _at += 1 + SpectrumNumber.Size; }
-                if (own.Count >= values.Count || values[own.Count].IsString != argument.EndsWith('$') || !own.TryAdd(argument, values[own.Count]))
-                {
-                    throw new FormatException("Q Parameter error.");
-                }
-            }
-
-            if (own.Count != values.Count) { throw new FormatException("Q Parameter error."); }
-            _at++;
-            Expect('=');
-
             // The function's own arguments hide those of one that it is in.
-            _arguments = own;
+            (_bytes, _at, _parameters, _parametersLine) = (line, body, parameters, line);
             return Expression(0);
         }
         finally
         {
-            (_bytes, _at, _arguments) = (bytes, place, arguments);
+            (_bytes, _at, _parameters, _parametersLine) = (bytes, at, own, ownLine);
+        }
+    }
+
+    // Goes past a comma or bracket between arguments, if it is this one; anything else there is no FN.
+    private bool Next(char character)
+    {
+        byte value = Peek();
+        if (value is not ((byte)',' or (byte)')')) { throw Error("')' is missing"); }
+        if (value != character) { return false; }
+        _at++;
+        return true;
+    }
+
+    // The arguments that a DEF FN names, with where each has its value, and where its expression is.
+    private List<(string Name, int Place)> Parameters(byte[] line, int definition, out int body)
+    {
+        (byte[] bytes, int at) = (_bytes, _at);
+        try
+        {
+            (_bytes, _at) = (line, definition);
+            List<(string, int)> parameters = [];
+            Expect('(');
+            while (Peek() != ')')
+            {
+                if (parameters.Count > 0) { Expect(','); }
+                string name = Name();
+                if (name.Length == 0) { throw Error("an argument has no name"); }
+                parameters.Add((name, _at));
+                if (Peek() == SpectrumBasicDialect.NumberMark) { _at += 1 + SpectrumNumber.Size; }
+            }
+
+            _at++;
+            Expect('=');
+            body = _at;
+            return parameters;
+        }
+        finally
+        {
+            (_bytes, _at) = (bytes, at);
         }
     }
 
     // Where the first DEF FN of a function is, after its name.
     private (byte[] Line, int At)? Definition(string name)
     {
-        BasicProgram program;
         try
         {
-            program = SpectrumBasicDialect.Read(_memory);
+            _lines ??= [.. SpectrumBasicDialect.Read(_memory).Lines.Select(line => line.Tokens.ToArray())];
         }
         catch (InvalidDataException)
         {
@@ -489,9 +516,9 @@ internal sealed class SpectrumBasicExpression
         (byte[] bytes, int place) = (_bytes, _at);
         try
         {
-            foreach (BasicLine line in program.Lines)
+            foreach (byte[] line in _lines)
             {
-                _bytes = line.Tokens.ToArray();
+                _bytes = line;
                 bool inString = false;
                 for (int at = 0; at < _bytes.Length; at += SpectrumBasicDialect.LengthAt(_bytes[at]))
                 {

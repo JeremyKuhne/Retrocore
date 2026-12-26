@@ -62,10 +62,12 @@ public class SpectrumBasicTests
         "PRINT 1:REM",
         "FORMAT \"m\": CAT : MOVE \"a\",\"b\": ERASE \"c\"",
         "PRINT 99999999999;123456789;4294967296;0.00001;.000001234;12345.678",
-        "LET x=y"
+        "LET x=y",
+        "IF a>1e5THEN STOP",
+        "DATA 34,58: GO TO 20"
     ];
 
-    // Lines that the ROM refuses or stores otherwise than its listing reads; both only have to go through here.
+    // Expressions whose values and errors have to be the ROM's.
     private static readonly string[] s_expressions =
     [
         "1+2*3", "7/2", "1/3", ".1+.2", ".1+.2=.3", "2+2=4", "-2+3", "-3*2", "10-20", "65535+1", "65535+65535", "-65535-1",
@@ -83,13 +85,20 @@ public class SpectrumBasicTests
         "STR$ 5", "STR$ -5", "STR$ 1.5", "STR$ 1e10", "CHR$ 65", "CHR$ 256", "CHR$ -1", "CHR$ 65.5", "CHR$ 65.4", "CODE \"A\"", "CODE \"\"",
         "LEN \"\"", "PEEK 0", "PEEK 1", "PEEK 65536", "PEEK 23755", "BIN 101", "BIN 10+1", "\"a\"\"b\"", "\"\"", "1+\"A\"", "\"A\"+1", "\"A\"-\"B\"",
         "2+", "(2", ")", "-\"a\"", "+5", "--5", "2*-3", "NOT NOT 1", "INT 2.7+1", "SIN 0", "-1+2", "-INT 2.5", "LEN b$+1", "STR$ 1+\"x\"",
-        "FN s(3)", "FN t$(\"ab\",2)", "FN u()", "FN s(1,2)", "FN s(\"a\")", "FN v(1)", "FN w(2)", "FN s(FN s(2))", "FN t$(b$,LEN b$)"
+        "FN s(3)", "FN t$(\"ab\",2)", "FN u()", "FN s(1,2)", "FN s(\"a\")", "FN v(1)", "FN w(2)", "FN s(FN s(2))", "FN t$(b$,LEN b$)",
+        "FN x(1,FN x(2,3))", "FN y(2)", "FN z(1,2)", "FN t$(\"abc\",1)(2)", "FN u(1)", "FN s()", "FN s(1", "FN x(1)", "FN x(1,\"a\")", "CHR$ 65(1)", "STR$ 12(1)",
+        "(\"abc\")(2)", "VAL$ \"b$\"(1 TO 2)", "VAL$ \"\"\"abc\"\"\"(2)", "VAL \"PI\"", "VAL \"SIN 1\"", "VAL \"{$C4} 101\"", "VAL \"{$A7}*2\"", "+++5", "LEN +\"ab\"", "-+3",
+        "1e2OR 0", "1.5e1AND 1", "VAL \"1+\"", "VAL \"1e99\""
     ];
+
+    // What the ROM works out from a series, whose last digits can be off.
+    private static readonly string[] s_series = ["SIN", "COS", "TAN", "ASN", "ACS", "ATN", "LN", "EXP", "SQR", "^"];
 
     private static readonly string[] s_program =
     [
         "10 DEF FN s(x)=x*x+a: DEF FN t$(a$,b)=a$(b TO)",
-        "20 DEF FN u()=a: DEF FN w(x)=FN s(x)+x"
+        "20 DEF FN u()=a: DEF FN w(x)=FN s(x)+x",
+        "30 DEF FN x(x,y)=x*10+y: DEF FN y(c)=c(c,c+1)+c: DEF FN z(a,a)=a"
     ];
 
     /// <summary>
@@ -293,7 +302,11 @@ public class SpectrumBasicTests
                     : $"error {"0123456789ABCDEFGHIJKLMNOPQR"[(rom.Error + 1) & 0xFF]}";
             }
 
-            if (here != expected && !Near(here, expected)) { wrong.Add($"{expression}: ROM {expected}, here {here}"); }
+            bool series = s_series.Any(word => expression.Contains(word, StringComparison.Ordinal));
+            if (here != expected && !(series && Near(here, expected)))
+            {
+                wrong.Add($"{expression}: ROM {expected}, here {here}");
+            }
         }
 
         string.Join('\n', wrong).Should().BeEmpty();
@@ -334,6 +347,30 @@ public class SpectrumBasicTests
             """);
     }
 
+    /// <summary>
+    ///  The editor finds the variables in DATA, the lines after it, and no name in a number's exponent.
+    /// </summary>
+    [TestMethod]
+    public void TheEditorFindsNamesAndLines()
+    {
+        BasicSource source = BasicSource.Analyze(
+            """
+            10 DATA 34,58,a+1: GO TO 20
+            20 LET b=1e5: LET c=1.5 E3
+            30 GO TO 1e1: SAVE "x" DATA d()
+            40 :: PRINT 1: : STOP
+            """,
+            BasicDialect.Spectrum);
+
+        source.Diagnostics.Should().BeEmpty();
+        source.Sites.Where(site => site.Kind == BasicSiteKind.LineReference).Select(site => site.Number).Should().Equal(20);
+        source.Sites.Where(site => site.Kind == BasicSiteKind.Variable)
+            .Select(site => site.Text.TrimEnd('(', ')'))
+            .Should().Equal("a", "b", "c", "d");
+
+        source.NumberedLines[^1].Statements.Select(statement => statement.Column).Should().Equal(6, 17);
+    }
+
     // c(2,3) with 23 at (2,3), d$(2,3) with "xyz" in d$(2), and e$(4) with "wxyz", in the variables' area as DIM leaves
     // them, after what is there.
     private static void MakeArrays(SpectrumRomBasic rom)
@@ -352,7 +389,6 @@ public class SpectrumBasicTests
         BasicProgram.WriteWord(rom.Memory, SpectrumBasicDialect.EditLine, at + bytes.Count + 1);
     }
 
-    // SQR and the others past arithmetic are the ROM's series, whose last digits can be off.
     private static bool Near(string here, string rom) =>
         double.TryParse(here, CultureInfo.InvariantCulture, out double value)
             && double.TryParse(rom, CultureInfo.InvariantCulture, out double expected)

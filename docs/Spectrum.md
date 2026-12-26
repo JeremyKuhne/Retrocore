@@ -93,7 +93,8 @@ has the value's bytes after them, as in `0{$0E}{$00}{$00}{$0A}{$00}{$00}`, which
 The BASIC thread has breakpoints on lines and statements, steps, GO SUBs on the call stack, FOR loops, and the variables
 and arrays, which can be changed. Set Next Statement moves to another statement, and the BASIC filters stop at errors, with
 the ROM's reports, and at STOP, BREAK and the program's end. The Debug Console works out expressions with the ROM's own
-arithmetic, to the last bit but for functions such as `SIN` and `LN`, which can differ in the last digit. `RND`, `INKEY$`,
+arithmetic, to the last bit but for functions such as `SIN` and `LN`, which can differ in the last digit, and a sum of
+-65536, which the ROM can have in a form that its own `INT` takes for -1. `RND`, `INKEY$`,
 `IN`, `USR`, `POINT`, `SCREEN$` and `ATTR` aren't available there. While BASIC is at its prompt,
 **Retrocore: Open BASIC Program** edits the program in memory.
 

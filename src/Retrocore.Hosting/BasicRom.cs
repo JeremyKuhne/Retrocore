@@ -67,6 +67,11 @@ internal sealed record BasicRom(
     internal const string StopOrBreak = "STOPBREAK";
 
     /// <summary>
+    ///  Spectrum BASIC's stop for STOP typed at INPUT.
+    /// </summary>
+    internal const string StopInInput = "STOPININPUT";
+
+    /// <summary>
     ///  The stop Altair 8K BASIC 3.2's STOP, END and Control-C share with a Return alone typed at INPUT, which stops the
     ///  program too.
     /// </summary>

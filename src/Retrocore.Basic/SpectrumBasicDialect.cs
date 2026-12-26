@@ -131,7 +131,7 @@ internal sealed class SpectrumBasicDialect : BasicDialect
     private const int EmptyTokens = 0xA3 - FirstToken;
     private const int LineSize = 4;
 
-    // The system variables that a new program changes, besides the pointers above.
+    // The other system variables that a new program changes, and CONTINUE's line.
     private const int EditedLine = 0x5C49;
     private const int NextLine = 0x5C55;
     private const int Cursor = 0x5C5B;
@@ -633,10 +633,31 @@ internal sealed class SpectrumBasicDialect : BasicDialect
             }
 
             output.Add((unit, index));
+
+            // The E of a number is no name's, so a word can come after its digits.
+            if (!inString && !inName && value is (byte)'.' or (>= (byte)'0' and <= (byte)'9'))
+            {
+                for (int end = NumberEnd(text, index); index < end;) { output.Add((text[++index], index)); }
+                continue;
+            }
+
             inName = char.IsAsciiLetter((char)value) || (inName && char.IsAsciiDigit((char)value));
         }
 
         return output;
+    }
+
+    // The last character of a number that starts with a digit or a point: digits, a point and an exponent.
+    private static int NumberEnd(ReadOnlySpan<int> text, int at)
+    {
+        while (At(text, at + 1) == '.' || IsDigit(At(text, at + 1))) { at++; }
+        if (At(text, at + 1) is not ('E' or 'e')) { return at; }
+        int digits = At(text, at + 2) is '+' or '-' ? at + 3 : at + 2;
+        if (!IsDigit(At(text, digits))) { return at; }
+        for (at = digits; IsDigit(At(text, at + 1)); at++) { }
+        return at;
+
+        static bool IsDigit(int unit) => unit is >= '0' and <= '9';
     }
 
     // Whether a listing puts a space before a word, unless there is one: not before <=.
@@ -691,6 +712,19 @@ internal sealed class SpectrumBasicDialect : BasicDialect
     }
 
     private static int Upper(int unit) => unit is >= 'a' and <= 'z' ? unit - ('a' - 'A') : unit;
+
+    /// <summary>
+    ///  Puts the value of each number in a text after it, as VAL does, and leaves the letters as they are.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text with the values.</returns>
+    /// <exception cref="FormatException">A number is wrong, or too big.</exception>
+    internal static byte[] WithNumbers(byte[] text)
+    {
+        CrunchOutput output = new(text.Length * 2);
+        AddNumbers([.. text.Select((value, index) => ((int)value, index))], output);
+        return output.ToArray();
+    }
 
     // Puts the value of each number after it, and room after each argument of a DEF FN, as the ROM's syntax check does.
     private static void AddNumbers(List<(int Unit, int At)> words, CrunchOutput output)

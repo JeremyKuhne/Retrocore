@@ -239,7 +239,9 @@ internal sealed class BasicLineScanner
                 afterFunction = word == "FN" || (Bbc && word == "PROC");
                 routine = Bbc && afterFunction ? word : "";
                 afterExternal = word is "EXFN." or "EXFN%.";
-                inData = word == "DATA";
+
+                // Spectrum BASIC's DATA has expressions after it.
+                inData = word == "DATA" && !Spectrum;
                 if (Bbc && word is "AUTO" or "RENUMBER") { newLines = true; }
 
                 // BBC BASIC's tokeniser decides by each word's flags: ERROR and LET start a statement as THEN and ELSE
@@ -457,11 +459,17 @@ internal sealed class BasicLineScanner
     }
 
     // Spectrum BASIC's, where its interpreter is as each one starts.
-    private List<BasicStatement> SpectrumStatements() =>
-    [
-        .. SpectrumBasicDialect.StatementStarts(_bytes)
-            .Select(start => new BasicStatement(start, start < _bytes.Length ? FirstColumn(start) : _text.Length))
-    ];
+    // It goes past an empty statement, which is left out here unless the line has no other.
+    private List<BasicStatement> SpectrumStatements()
+    {
+        List<int> starts = SpectrumBasicDialect.StatementStarts(_bytes);
+        List<int> filled = starts.FindAll(start => start < _bytes.Length && _bytes[start] != ':');
+        return
+        [
+            .. (filled.Count > 0 ? filled : starts[..1])
+                .Select(start => new BasicStatement(start, start < _bytes.Length ? FirstColumn(start) : _text.Length))
+        ];
+    }
 
     // The last letter or digit of a Spectrum name.
     private int SpectrumNameEnd(int index)
@@ -530,7 +538,7 @@ internal sealed class BasicLineScanner
             sites.Add(Site(BasicSiteKind.LineReference, index, End(last)) with { Number = (int)number, Via = via });
         }
 
-        return last;
+        return Spectrum ? SkipNumber(index) : last;
     }
 
     // Whether an operand starts at a place, rather than following one: the byte before it, past spaces, is no part
@@ -586,6 +594,13 @@ internal sealed class BasicLineScanner
     private int SkipNumber(int index)
     {
         int at = index;
+
+        // A Spectrum number goes on up to its value.
+        if (Spectrum && Array.IndexOf(_bytes, SpectrumBasicDialect.NumberMark, index) is > 0 and var mark)
+        {
+            return mark - 1;
+        }
+
         while (at + 1 < _bytes.Length && (char.IsAsciiDigit((char)_bytes[at + 1]) || _bytes[at + 1] == '.')) { at++; }
 
         // TI BASIC takes an E, a sign and the digits after it, whether they are there or not: 2E is a number.

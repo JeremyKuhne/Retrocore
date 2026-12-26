@@ -1388,7 +1388,7 @@ DATA|z|DATA expression [, expression ...] / SAVE f$ DATA a()|Holds expressions f
 RESTORE|z|RESTORE [line]|Makes READ go on at the first DATA in a line or after it, or at the program's first.
 NEW|z|NEW|Erases the program and its variables, and all memory up to RAMTOP.
 BORDER|z|BORDER color|Sets the color of the border, 0 to 7, and the lower screen's paper.
-CONTINUE|z|CONTINUE|Goes on after a report. After STOP and BREAK it goes on with the next statement, after an error it runs the same one again.
+CONTINUE|z|CONTINUE|Goes on after a report. After STOP, and BREAK between statements, it goes on with the next statement; otherwise it runs the same one again.
 DIM|z|DIM a(size [, size ...]) / DIM a$(size [, size ...])|Makes an array, whose subscripts start from 1. The last size of a string array is the strings' fixed length.
 REM|z|REM text|A remark: the rest of the line is ignored.
 FOR|z|FOR v = first TO last [STEP step]|Starts a loop. The variable's name is one letter. If the first value is already past the last, the program goes on after the NEXT.

@@ -26,9 +26,12 @@ internal sealed partial class SpectrumDebugTarget
     private const ushort ContinueProgram = 0x1E5F;
 
     // Where STOP's and BREAK's reports are shown to be, so that they aren't errors: in the middle of an instruction, where
-    // the Z80 never is. A program that ends without either is at the address after.
+    // the Z80 never is. Reports that aren't stopped at here are at the address after.
     private const ushort Stopping = ReportErrorInL + 1;
     private const ushort Ending = ReportErrorInL + 2;
+
+    // And where STOP typed at INPUT is, in another instruction's middle.
+    private const ushort StoppingInput = RunOne + 1;
 
     // The system variables, by the source's names.
     private const ushort ErrorNumber = 0x5C3A;
@@ -77,7 +80,12 @@ internal sealed partial class SpectrumDebugTarget
         Error: ReportErrorInL,
         Run: RunStatement,
         Continue: ContinueProgram,
-        new Dictionary<ushort, string> { [Stopping] = BasicRom.StopOrBreak, [Report] = "ENDCON" });
+        new Dictionary<ushort, string>
+        {
+            [Stopping] = BasicRom.StopOrBreak,
+            [StoppingInput] = BasicRom.StopInInput,
+            [Report] = "ENDCON"
+        });
 
     private bool? _basicKnown;
 
@@ -117,8 +125,8 @@ internal sealed partial class SpectrumDebugTarget
     /// <remarks>
     ///  <para>
     ///   A line that was typed runs as number -2, but the last line of a program stays the current one when the program
-    ///   ends. The main loop is running then: its stack is where the errors' address was, or the editor is on it for a
-    ///   line, rather than for INPUT. While a line is checked, <c>RUNNING</c> is off.
+    ///   ends. The main loop is running then: its stack is where the errors' address was, or has the editor's or the line
+    ///   check's return there, rather than INPUT's. <c>RUNNING</c> doesn't tell, as VAL turns it off for its own check.
     ///  </para>
     /// </remarks>
     public override bool BasicInDirectMode
@@ -127,7 +135,6 @@ internal sealed partial class SpectrumDebugTarget
         {
             if (BasicDialect.Spectrum.InDirectMode(BasicMemory)) { return true; }
             bool input = (Peek(AssignmentFlags) & InputMode) != 0;
-            if ((Peek(Flags) & Running) == 0) { return !input; }
             Z80Registers registers = _machine.Processor.Registers;
             int handler = Word(ErrorStack);
             return registers.PC != Report && (registers.SP == handler + 2 || (Word(handler) != Report && !input));
@@ -162,15 +169,16 @@ internal sealed partial class SpectrumDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A report comes to the same place whether it is an error's or not.
+    ///   A report comes to the same place whether it is an error's or not. The cursor key that stands for STOP at INPUT
+    ///   LINE goes to the report without it, so STOP at any INPUT is taken at the report.
     ///  </para>
     /// </remarks>
     public override ushort BasicPlace(ushort pc) => pc != ReportErrorInL
-        ? pc
+        ? pc == Report && Peek(ErrorNumber) == InputStopCode ? StoppingInput : pc
         : _machine.Processor.Registers.L switch
         {
-            StopCode or TapeBreakCode or InputStopCode or BreakCode => Stopping,
-            OkCode => Ending,
+            StopCode or TapeBreakCode or BreakCode => Stopping,
+            InputStopCode or OkCode => Ending,
             _ => pc
         };
 

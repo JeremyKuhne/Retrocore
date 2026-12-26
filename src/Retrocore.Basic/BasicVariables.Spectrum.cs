@@ -136,6 +136,13 @@ public sealed partial class BasicVariables
         return (address, 0, true);
     }
 
+    /// <summary>
+    ///  Gets whether the Spectrum BASIC string at an address keeps its length, as one that DIM made does.
+    /// </summary>
+    /// <param name="address">The string's address.</param>
+    /// <returns>Whether it does.</returns>
+    internal bool IsFixedSpectrumString(int address) => SpectrumStringAt(address).Fixed;
+
     private BasicValue SpectrumRead(BasicVariableKind kind, int address)
     {
         if (kind != BasicVariableKind.String)

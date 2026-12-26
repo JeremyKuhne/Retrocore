@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  What is plugged into the color/graphics adapter.
+///  What is plugged into the color/graphics adapter or the PCjr.
 /// </summary>
 public enum CgaMonitor
 {

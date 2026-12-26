@@ -260,10 +260,20 @@ public partial class CgaTests
         })];
     }
 
-    private static bool IsGray(uint color) =>
+    /// <summary>
+    ///  Gets whether a color is a gray.
+    /// </summary>
+    /// <param name="color">The color, its parts in the low 24 bits.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsGray(uint color) =>
         (color & 0xFF) == ((color >> 8) & 0xFF) && (color & 0xFF) == ((color >> 16) & 0xFF);
 
-    private static (float Y, double Hue) Hue(uint color)
+    /// <summary>
+    ///  Gets a color's brightness and hue.
+    /// </summary>
+    /// <param name="color">The color, <c>0xAABBGGRR</c>.</param>
+    /// <returns>The brightness, 0 to 1, and the hue in degrees.</returns>
+    internal static (float Y, double Hue) Hue(uint color)
     {
         (float y, float u, float v) = CompositeDecoder.Components(color);
         return (y, Math.Atan2(v, u) * 180 / Math.PI);

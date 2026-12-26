@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  The color/graphics adapter's composite output, and what a color monitor makes of it.
+///  The composite output of the color/graphics adapter and of the PCjr, and what a color monitor makes of it.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -45,6 +45,13 @@ namespace Retrocore.Machines.Pc;
 ///   Instruments, volume 2, 1985).
 ///  </para>
 ///  <para>
+///   The PCjr's gate array makes the signal, the burst and the horizontal sync itself, and the <i>IBM PCjr Technical
+///   Reference</i> (November 1983) says only that a bit of its mode takes the burst and the color away. So the waves are
+///   taken to be the adapter's, with no delays between them and the colors, and black and white to be as on the adapter.
+///   Its resistors, on sheet 6 of the system board's diagrams, are nearly the new version's: 750 ohms for the signal and
+///   for the intensity, 1.1K for green, 2.2K for red and 3.3K for blue.
+///  </para>
+///  <para>
 ///   The monitor's color and tint are set for the hues to come as near to the RGB monitor's colors as they can.
 ///  </para>
 /// </remarks>
@@ -64,12 +71,9 @@ internal sealed class CgaComposite
     private const int Colors = 0x20;
     private const double DotHertz = CycleDots * CompositeDecoder.SubcarrierHertz;
 
-    // The delays of the gates in dots: an LS04, an S174, an LS86, and an LS151 from its selection, against an S74 and
-    // the LS151 from its data.
-    private const double InverterDelay = 9.5e-9 * DotHertz;
-    private const double SelectionDelay = (11e-9 + 22.5e-9) * DotHertz;
-    private const double ColorDelay = InverterDelay + (9.75e-9 * DotHertz) + SelectionDelay;
-    private const double WaveDelay = (6e-9 + 18e-9) * DotHertz;
+    // In dots: how much later the waves are than the colors, and magenta's and green's waves than the others'.
+    private readonly double _waveDelay;
+    private readonly double _inverterDelay;
 
     // The decoder for each color of the burst, and what it shows for much of each color.
     private readonly CompositeDecoder?[] _decoders = new CompositeDecoder?[7];
@@ -77,11 +81,9 @@ internal sealed class CgaComposite
 
     // What the inputs that go past the selection bring to a dot from it, the next one and the one before. They are ahead
     // by the selection's delay: these keep the mean and turn the subcarrier's part by that much.
-    private static readonly float s_here = (float)Math.Cos(2 * Math.PI * SelectionDelay / CycleDots);
-    private static readonly float s_next =
-        (float)((1 - s_here + Math.Sin(2 * Math.PI * SelectionDelay / CycleDots)) / 2);
-
-    private static readonly float s_last = 1 - s_here - s_next;
+    private readonly float _here;
+    private readonly float _next;
+    private readonly float _last;
 
     // The signal of each color at each of a cycle's dots, and what goes past the selection; 1 is everything high.
     private readonly float[] _signals = new float[Colors * CycleDots];
@@ -98,13 +100,19 @@ internal sealed class CgaComposite
     ///  Creates the output.
     /// </summary>
     /// <param name="colors">The RGB monitor's 16 colors, <c>0xAABBGGRR</c>.</param>
-    /// <param name="version">The adapter's version.</param>
-    public CgaComposite(ReadOnlySpan<uint> colors, CgaVersion version)
+    /// <param name="circuit">The output's resistors and gates.</param>
+    public CgaComposite(ReadOnlySpan<uint> colors, CgaCompositeOutput circuit)
     {
+        _waveDelay = (circuit.WaveDelay - circuit.ColorDelay) * DotHertz;
+        _inverterDelay = circuit.InverterDelay * DotHertz;
+        double ahead = 2 * Math.PI * circuit.SelectionDelay * DotHertz / CycleDots;
+        _here = (float)Math.Cos(ahead);
+        _next = (float)((1 - _here + Math.Sin(ahead)) / 2);
+        _last = 1 - _here - _next;
+
         // How much of the output each input makes, by the conductances of the resistors.
-        ReadOnlySpan<double> resistors = version == CgaVersion.New
-            ? [750, 3000, 1000, 2000, 680]
-            : [2200, double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity, 5600];
+        ReadOnlySpan<double> resistors =
+            [circuit.Signal, circuit.Blue, circuit.Green, circuit.Red, circuit.Intensity];
 
         double all = 0;
         foreach (double resistor in resistors) { all += 1 / resistor; }
@@ -223,9 +231,9 @@ internal sealed class CgaComposite
     // The output at a dot of the line, by its color and those beside it.
     private float Level(byte before, byte color, byte after, int dot) =>
         _signals[((color & (Colors - 1)) * CycleDots) + (dot & (CycleDots - 1))]
-            + (s_here * _direct[color & (Colors - 1)])
-            + (s_next * _direct[after & (Colors - 1)])
-            + (s_last * _direct[before & (Colors - 1)]);
+            + (_here * _direct[color & (Colors - 1)])
+            + (_next * _direct[after & (Colors - 1)])
+            + (_last * _direct[before & (Colors - 1)]);
 
     // The decoder for a burst of another color, which it takes for yellow's.
     private CompositeDecoder Turned(int burst) =>
@@ -263,21 +271,21 @@ internal sealed class CgaComposite
     private static double Step(double peak, int dot) =>
         0.5 + (Math.Sqrt(0.5) * Math.Cos(2 * Math.PI * (dot - peak) / CycleDots));
 
-    private static double Wave(int color, int dot) => (color & 7) switch
+    private double Wave(int color, int dot) => (color & 7) switch
     {
         0 => 0,
         7 => 1,
-        _ => (color & Monochrome) != 0 ? 1 : Step(Peak(color & 7) + WaveDelay - ColorDelay, dot)
+        _ => (color & Monochrome) != 0 ? 1 : Step(Peak(color & 7) + _waveDelay, dot)
     };
 
     // The dot whose middle is the middle of a wave's high half, but for the delays that all the waves have.
-    private static double Peak(int color) => color switch
+    private double Peak(int color) => color switch
     {
         1 => 2,
-        2 => 3.5 + InverterDelay,
+        2 => 3.5 + _inverterDelay,
         3 => 3,
         4 => 1,
-        5 => 1.5 + InverterDelay,
+        5 => 1.5 + _inverterDelay,
         _ => 0
     };
 }

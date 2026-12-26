@@ -99,7 +99,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         Screens = video switch
         {
             _ when _isMonochrome => DebugScreens.Monochrome,
-            Ega or PcjrVideo => DebugScreens.WithColor,
+            Ega => DebugScreens.WithColor,
             _ => DebugScreens.WithComposite
         };
 
@@ -522,7 +522,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <inheritdoc cref="IDisplay.Monitors"/>
     /// <remarks>
     ///  <para>
-    ///   The color/graphics adapter's color monitor is IBM's 5153, on the RGB output.
+    ///   The color/graphics adapter's color monitor is IBM's 5153, on the RGB output, and the PCjr's outputs are alike.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<string> Screens { get; }
@@ -534,15 +534,15 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         set
         {
             _screen = DebugScreens.Require(value, Screens);
-            if (_cga is { } cga)
+            CgaMonitor monitor = _screen switch
             {
-                cga.Monitor = _screen switch
-                {
-                    DebugScreens.Composite => CgaMonitor.Composite,
-                    DebugScreens.Television => CgaMonitor.Television,
-                    _ => CgaMonitor.Rgb
-                };
-            }
+                DebugScreens.Composite => CgaMonitor.Composite,
+                DebugScreens.Television => CgaMonitor.Television,
+                _ => CgaMonitor.Rgb
+            };
+
+            if (_cga is { } cga) { cga.Monitor = monitor; }
+            else if (_video is PcjrVideo pcjr) { pcjr.Monitor = monitor; }
         }
     }
 

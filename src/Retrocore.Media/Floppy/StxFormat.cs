@@ -117,6 +117,9 @@ public static class StxFormat
     private const byte CrcErrorFlag = 2;
     private const byte IdCrcErrorFlag = 4;
     private const byte HasDataFlag = 8;
+    private const byte RandomBitsFlag = 16;
+    private const byte AngleFlag = 32;
+    private const byte LongCrcErrorFlag = 64;
 
     // The times of Speedlock's sector, by its quarters.
     private static ReadOnlySpan<byte> SpeedlockTimes => [127, 133, 121, 127];
@@ -218,15 +221,31 @@ public static class StxFormat
         try
         {
             byte flags = fields[5];
+            int length = data.Length < 4 ? int.MaxValue : BinaryPrimitives.ReadInt32LittleEndian(data);
+            int extra = ((flags & RandomBitsFlag) != 0 ? length : 0) + ((flags & AngleFlag) != 0 ? 8 : 0);
+            if (length < 0 || length > data.Length - 4 || extra > data.Length - 4 - length)
+            {
+                throw Damaged("a sector's record is cut short");
+            }
+
+            ReadOnlyMemory<byte> rest = data.AsMemory(4 + length);
+            ReadOnlyMemory<byte> random = (flags & RandomBitsFlag) != 0 ? rest[..length] : default;
+            rest = rest[random.Length..];
+            double? angle = (flags & AngleFlag) != 0 ? BinaryPrimitives.ReadDoubleLittleEndian(rest.Span) : null;
+            if (angle is not null) { rest = rest[8..]; }
             disk.Add(
                 cylinder,
                 side,
-                new(fields[0], fields[1], fields[2], data, (flags & DoubleDensityFlag) != 0, fields[4])
+                new(fields[0], fields[1], fields[2], data.AsSpan(4, length), (flags & DoubleDensityFlag) != 0, fields[4])
                 {
                     SizeCode = fields[3],
                     CrcError = (flags & CrcErrorFlag) != 0,
                     IdCrcError = (flags & IdCrcErrorFlag) != 0,
-                    HasData = (flags & HasDataFlag) != 0
+                    HasData = (flags & HasDataFlag) != 0,
+                    RandomBits = random,
+                    Angle = angle,
+                    LongData = rest,
+                    LongCrcError = (flags & LongCrcErrorFlag) != 0
                 });
         }
         catch (ArgumentException exception)
@@ -237,14 +256,16 @@ public static class StxFormat
 
     /// <summary>
     ///  Writes a disk's snapshot: its STX image, and after it what no STX has, the sectors'
-    ///  <see cref="FloppySector.LongData"/>, and the sectors of single density or more than 1024 bytes that a machine
-    ///  other than an Atari ST can format on a disk.
+    ///  <see cref="FloppySector.LongData"/>, and all the sectors of a track that has any of single density or more than
+    ///  1024 bytes, which a machine other than an Atari ST can format on a disk.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   Each record is a header and its data. The header is the record's kind, the cylinder and the side; then of long
     ///   data the sector's place on the track (a word) and whether its CRC fails, or of a whole sector its ID's four
-    ///   bytes, its data mark and its flags; and last the length of the data (four bytes).
+    ///   bytes, its data mark and its flags; and last the length of the data (four bytes). A whole sector's data is the
+    ///   length of its field (four bytes) and the field, then, by its flags, the bits that read at random and its angle,
+    ///   and last its long data. Such a sector has no times of its own: only an Atari ST's disk does.
     ///  </para>
     /// </remarks>
     /// <param name="disk">The disk.</param>
@@ -256,20 +277,31 @@ public static class StxFormat
         {
             if (cylinder >= MaximumCylinders) { continue; }
 
-            int index = 0;
-            foreach (FloppySector sector in sectors)
+            bool areWritable = sectors.All(IsWritable);
+            foreach ((int index, FloppySector sector) in sectors.Index())
             {
-                if (!IsWritable(sector))
+                if (!areWritable)
                 {
                     int flags = (sector.DoubleDensity ? DoubleDensityFlag : 0)
                         | (sector.CrcError ? CrcErrorFlag : 0)
                         | (sector.IdCrcError ? IdCrcErrorFlag : 0)
-                        | (sector.HasData ? HasDataFlag : 0);
+                        | (sector.HasData ? HasDataFlag : 0)
+                        | (sector.RandomBits.IsEmpty ? 0 : RandomBitsFlag)
+                        | (sector.Angle is null ? 0 : AngleFlag)
+                        | (sector.LongCrcError ? LongCrcErrorFlag : 0);
 
                     records.AddRange([SectorRecord, (byte)cylinder, (byte)side]);
                     records.AddRange([sector.Track, sector.Side, sector.Sector, sector.SizeCode]);
                     records.AddRange([sector.DataAddressMark, (byte)flags]);
-                    AddData(sector.Data);
+                    List<byte> field = [.. Length(sector.Data.Length), .. sector.Data, .. sector.RandomBits.Span];
+                    if (sector.Angle is { } angle)
+                    {
+                        byte[] bytes = new byte[8];
+                        BinaryPrimitives.WriteDoubleLittleEndian(bytes, angle);
+                        field.AddRange(bytes);
+                    }
+
+                    AddData([.. field, .. sector.LongData.Span]);
                     continue;
                 }
 
@@ -279,19 +311,19 @@ public static class StxFormat
                     records.AddRange([(byte)(sector.LongCrcError ? 1 : 0), 0, 0, 0]);
                     AddData(sector.LongData.Span);
                 }
-
-                index++;
             }
         }
 
-        byte[] image = Write(disk);
+        byte[] image = Write(disk, wholeTracks: true);
         return records.Count == 0 ? image : [.. image, .. SnapshotMark, .. records];
 
         void AddData(ReadOnlySpan<byte> data)
         {
-            records.AddRange([.. Bytes(data.Length), .. Bytes(data.Length >> 16)]);
+            records.AddRange(Length(data.Length));
             records.AddRange(data);
         }
+
+        static byte[] Length(int length) => [.. Bytes(length), .. Bytes(length >> 16)];
     }
 
     /// <summary>
@@ -509,8 +541,11 @@ public static class StxFormat
     ///  them where the disk doesn't say.
     /// </summary>
     /// <param name="disk">The disk.</param>
+    /// <param name="wholeTracks">
+    ///  Whether a track goes in only if all of its sectors can, and otherwise has none, and not just those that can.
+    /// </param>
     /// <returns>The image.</returns>
-    internal static byte[] Write(FloppyDisk disk)
+    internal static byte[] Write(FloppyDisk disk, bool wholeTracks = false)
     {
         int images = disk.TrackImages.Select(track => track.Cylinder + 1).DefaultIfEmpty().Max();
         int cylinders = Math.Min(Math.Max(disk.Cylinders, images), MaximumCylinders);
@@ -518,7 +553,7 @@ public static class StxFormat
         List<byte> image = [.. new byte[HeaderSize]];
         for (int cylinder = 0; cylinder < cylinders; cylinder++)
         {
-            for (int side = 0; side < sides; side++) { image.AddRange(WriteTrack(disk, cylinder, side)); }
+            for (int side = 0; side < sides; side++) { image.AddRange(WriteTrack(disk, cylinder, side, wholeTracks)); }
         }
 
         byte[] bytes = [.. image];
@@ -533,9 +568,10 @@ public static class StxFormat
     // Whether an STX can hold a sector.
     private static bool IsWritable(FloppySector sector) => sector.DoubleDensity && sector.Data.Length <= 1024;
 
-    private static byte[] WriteTrack(FloppyDisk disk, int cylinder, int side)
+    private static byte[] WriteTrack(FloppyDisk disk, int cylinder, int side, bool wholeTracks)
     {
         List<FloppySector> sectors = [.. disk.Track(cylinder, side).Where(IsWritable)];
+        if (wholeTracks && sectors.Count != disk.Track(cylinder, side).Count) { sectors = []; }
         ReadOnlySpan<byte> trackImage = disk.TrackImage(cylinder, side);
         bool plain = trackImage.IsEmpty && sectors.Select((sector, index) => IsPlain(sector, cylinder, side, index)).All(fits => fits);
         List<byte> masks = [];

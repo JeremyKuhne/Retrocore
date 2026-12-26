@@ -34,7 +34,7 @@ internal sealed record FormatTarget(
     // The formats with something around the sectors, or tags in them.
     private static readonly string[] s_containers =
     [
-        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MOOF", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "SCP", "STX", "IPF",
+        "DMK", "JV3", "IMD", "VDK", "2MG", "WOZ", "MOOF", "MSA", "DiskCopy 4.2", "G64", "G71", "ATR", "ATX", "TD0", "A2R", "SCP", "STX", "IPF", CpcDskFormat.Name,
         NibImage.Name, NibFormat.Name, NbzFormat.Name, KryoFluxImage.Name, ChdImage.Name, HfeFormat.Name, MediaRecognizer.ProFile, MediaRecognizer.ProFileDiskCopy
     ];
 

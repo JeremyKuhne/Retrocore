@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Machines.Spectrum;
 
@@ -172,8 +173,8 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             Disks = CreateDrives(timing.ClockHertz);
             Drives =
             [
-                new(Disks, 0, DriveInfo("A", "3-inch floppy drive")),
-                new(Disks, 1, DriveInfo("B", "Second 3-inch floppy drive"))
+                new(Disks, 0, DriveInfo("A", "3-inch floppy drive")) { DskFormat = CpcDskFormat.Name },
+                new(Disks, 1, DriveInfo("B", "Second 3-inch floppy drive")) { DskFormat = CpcDskFormat.Name }
             ];
         }
 
@@ -195,8 +196,8 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         ShortName = letter,
         Description = description,
         Controller = "µPD765A",
-        Formats = ["ipf", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
-        SaveFormats = ["imd", "dmk", "hfe"],
+        Formats = ["dsk", "ipf", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
+        SaveFormats = ["dsk", "imd", "dmk", "hfe"],
         Operations = MediaOperations.Insert
             | MediaOperations.Eject
             | MediaOperations.WriteProtect

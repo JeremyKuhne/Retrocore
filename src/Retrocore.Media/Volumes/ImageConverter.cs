@@ -140,7 +140,9 @@ public static class ImageConverter
             VdkFormat.Name => Floppy(Whole(image, reading.Format), [], VdkFormat.HasName(image) ? NameNote : null),
             "DMK" => Floppy(Whole(image, reading.Format), [], RestNote(image, DmkFormat.ImageLength(image))),
             StxFormat.Name => Floppy(StxFormat.Read(image), []),
+            IpfFormat.Name when IpfFormat.IsForSpectrum(image) => ProtectedSpectrum(IpfFormat.Read(image)),
             IpfFormat.Name => Protected(IpfFormat.Read(image)),
+            CpcDskFormat.Name => [.. Floppy(CpcDskFormat.Read(image), []).Where(target => target.Format != CpcDskFormat.Name)],
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
             "A2R" or ScpImage.Name or KryoFluxImage.Name => Flux(image, reading.Format),
@@ -554,6 +556,13 @@ public static class ImageConverter
     private static List<ConversionTarget> Protected(FloppyDisk disk) =>
         [new(StxFormat.Name, "stx", () => StxFormat.Encode(disk)), .. Floppy(disk, [])];
 
+    // A copy-protected Spectrum +3 disk's, whose dsk is an EDSK.
+    private static List<ConversionTarget> ProtectedSpectrum(FloppyDisk disk) =>
+    [
+        new(CpcDskFormat.Name, "dsk", () => CpcDskFormat.Encode(disk)),
+        .. Protected(disk).Where(target => target.Format != CpcDskFormat.Name)
+    ];
+
     // A disk of sectors. JVC comes before JV1, so it is what the extension dsk makes.
     private static List<ConversionTarget> Floppy(FloppyDisk disk, IReadOnlyList<string> lost, string? extra = null)
     {
@@ -612,6 +621,7 @@ public static class ImageConverter
 
             targets.Add(new(StDiskFormat.Name, "st", () => Encode(StDiskFormat.Name)));
             targets.Add(new(MsaFormat.Name, "msa", () => Encode(MsaFormat.Name)));
+            targets.Add(new(CpcDskFormat.Name, "dsk", () => Encode(CpcDskFormat.Name)));
         }
 
         if (sectors.Count != 0

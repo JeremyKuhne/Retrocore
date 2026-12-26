@@ -1267,7 +1267,7 @@ internal static class MachineCatalog
     private static readonly string[] s_pcDisks = ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_stCartridges = ["bin", "img", "rom"];
     private static readonly string[] s_stExecutables = ["prg", "app", "tos", "ttp"];
-    private static readonly string[] s_spectrumDisks = ["ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"];
+    private static readonly string[] s_spectrumDisks = ["dsk", "ipf", "dmk", "imd", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_spectrumTapes = ["tzx", "tap", "wav"];
     private static readonly string[] s_spectrumCartridges = ["rom", "bin"];
     private static readonly string[] s_spectrumSnapshots = ["z80", "sna"];

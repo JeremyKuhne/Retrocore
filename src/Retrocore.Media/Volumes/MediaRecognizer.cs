@@ -334,6 +334,11 @@ public static class MediaRecognizer
         }
 
         if (IpfFormat.IsIpf(image)) { return Ipf(image); }
+        if (CpcDskFormat.IsImage(image) && Attempt(() => CpcDskFormat.Read(image)) is { } cpc)
+        {
+            return Floppy(image, StxFormat.Plain(cpc).Disk, CpcDskFormat.Name);
+        }
+
         if (VdkFormat.IsVdk(image)) { return Floppy(image, VdkFormat.Read(image), VdkFormat.Name); }
         string? nib = NibFormat.FormatOf(image);
         if (nib is not null || G64Format.IsG64(image) || G64Format.IsG71(image))

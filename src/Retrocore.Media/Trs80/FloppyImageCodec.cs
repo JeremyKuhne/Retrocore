@@ -93,7 +93,7 @@ public sealed class FloppyImageCodec : IImageCodec
         if (format == "IMA" || (format == "IMG" && isPc)) { format = PcDiskFormat.Name; }
 
         bool written = format is "JV1" or "JV3" or "JVC" or "DMK" or "IMD" or "IMG" or VdkFormat.Name or HfeFormat.Name;
-        written |= format is StDiskFormat.Name or PcDiskFormat.Name or MsaFormat.Name or StxFormat.Name;
+        written |= format is StDiskFormat.Name or PcDiskFormat.Name or MsaFormat.Name or StxFormat.Name or CpcDskFormat.Name;
         return written || format is AdamDiskFormat.Name or Ti99DiskFormat.Name or Ibm3740Format.Name ? new(format, jvcHeader: null) : null;
     }
 
@@ -111,7 +111,7 @@ public sealed class FloppyImageCodec : IImageCodec
         "JV1" or "JV3" or "IMG" or AdamDiskFormat.Name or Ti99DiskFormat.Name or StDiskFormat.Name or PcDiskFormat.Name or MsaFormat.Name =>
             new(format, jvcHeader: null),
 
-        Ibm3740Format.Name or StxFormat.Name => new(format, jvcHeader: null),
+        Ibm3740Format.Name or StxFormat.Name or CpcDskFormat.Name => new(format, jvcHeader: null),
 
         "JVC" => new(format, JvcFormat.Header(image).ToArray()),
         "DMK" => new(format, jvcHeader: null, DmkFormat.Layout(image)),
@@ -152,6 +152,7 @@ public sealed class FloppyImageCodec : IImageCodec
             nameof(snapshot));
 
         if (Format == StxFormat.Name) { return StxFormat.Encode(disk); }
+        if (Format == CpcDskFormat.Name) { return CpcDskFormat.Encode(disk); }
         if (snapshot.Kind != StxFormat.SnapshotKind) { return Encode(disk); }
 
         // The other formats hold the sectors alone of a protected disk.

@@ -103,7 +103,7 @@ internal sealed partial class SpectrumDebugTarget
         string.Join(
             ", ",
             _machine.Bus.Drives.Select(drive => $"{drive.Info.ShortName}: {Path.GetFileName(drive.Media?.Label) ?? "empty"}")),
-        "The launch's disks: .ipf, IMD, DMK, HFE or flux images of 3-inch disks. The menu's Loader starts the one in drive "
+        "The launch's disks: .dsk, .ipf, IMD, DMK, HFE or flux images of 3-inch disks. The menu's Loader starts the one in drive "
             + "A, and drive B is the external one.",
         [.. _machine.Bus.Drives.Select(drive => drive.Id)]);
 

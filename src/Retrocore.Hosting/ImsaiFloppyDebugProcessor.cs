@@ -14,8 +14,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   It runs a cycle after each of the computer's, so this view follows its instructions as they end, for its call stack,
-///   whichever processor's view is running. What belongs to the machine (its clock, display, devices and input) is the
-///   computer's.
+///   whichever processor's view is stepping, but not during untracked runs. What belongs to the machine (its clock,
+///   display, devices and input) is the computer's.
 ///  </para>
 ///  <para>
 ///   Its memory is the board's address space, read without side effects, with the window on the computer's memory at
@@ -30,8 +30,10 @@ internal sealed partial class ImsaiFloppyDebugProcessor : DebugProcessorBase, IA
     private static readonly DebugRegisters s_registers = new(I8080Isa.Description);
 
     private readonly ImsaiDebugTarget _host;
+    private readonly ImsaiFloppyController _controller;
     private readonly I8080Processor<ImsaiFloppyBus> _processor;
     private readonly InterruptedBoundaries _interrupted = new();
+    private readonly Action _observe;
     private I8080Stepper<Core> _stepper;
     private bool _waited;
 
@@ -43,6 +45,7 @@ internal sealed partial class ImsaiFloppyDebugProcessor : DebugProcessorBase, IA
     internal ImsaiFloppyDebugProcessor(ImsaiDebugTarget host, ImsaiFloppyController controller)
     {
         _host = host;
+        _controller = controller;
         _processor = controller.Processor;
         _stepper = new(new Core(controller.Processor), this, is8085: false);
         Bank = new(
@@ -68,7 +71,8 @@ internal sealed partial class ImsaiFloppyDebugProcessor : DebugProcessorBase, IA
         };
 
         _stepper.Begin();
-        controller.Stepped = Observe;
+        _observe = Observe;
+        controller.Stepped = _observe;
         controller.WasReset = Forget;
     }
 
@@ -83,15 +87,41 @@ internal sealed partial class ImsaiFloppyDebugProcessor : DebugProcessorBase, IA
     /// </summary>
     internal DebugMemoryBank Bank { get; }
 
+    /// <summary>
+    ///  Detaches cycle tracking but leaves the reset observer attached.
+    /// </summary>
+    /// <returns>The controller processor's cycle count before the run.</returns>
+    internal ulong PauseTracking()
+    {
+        _controller.Stepped = null;
+        return _processor.CycleCount;
+    }
+
+    /// <summary>
+    ///  Reattaches the observer and takes up tracking at the next boundary if the controller ran.
+    /// </summary>
+    /// <param name="before">The controller processor's cycle count before the run.</param>
+    internal void ResumeTracking(ulong before)
+    {
+        _controller.Stepped = _observe;
+        if (_processor.CycleCount == before) { return; }
+
+        _stepper.Forget();
+        _interrupted.Clear();
+        _waited = _processor.IsWaiting;
+        _stepper.Begin();
+    }
+
     // After each of its cycles.
     private void Observe()
     {
+        bool tracked = _stepper.InInstruction;
         _stepper.End();
-        if (_stepper.InInstruction) { return; }
+        if (_stepper.InInstruction || (!tracked && !_processor.IsInstructionBoundary)) { return; }
         I8080Registers registers = _processor.Registers;
 
         // An interrupt out of HLT's wait comes back to a boundary not reached yet.
-        if (_stepper.Acknowledged && !_waited) { _interrupted.Took(_stepper.Before.PC, _stepper.Before.SP); }
+        if (tracked && _stepper.Acknowledged && !_waited) { _interrupted.Took(_stepper.Before.PC, _stepper.Before.SP); }
         if (!_processor.IsWaiting && !_interrupted.Returned(registers.PC, registers.SP)) { Boundaries++; }
         _waited = _processor.IsWaiting;
         _stepper.Begin();

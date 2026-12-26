@@ -92,6 +92,20 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     internal M6801DebugProcessor Keyboard { get; }
 
     /// <inheritdoc/>
+    public override void RunCycles(int cycles)
+    {
+        Keyboard.PauseTracking();
+        try
+        {
+            base.RunCycles(cycles);
+        }
+        finally
+        {
+            Keyboard.ResumeTracking();
+        }
+    }
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The 68000, then the keyboard's HD6301.

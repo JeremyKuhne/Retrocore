@@ -17,6 +17,12 @@ namespace Retrocore.Cpu.M6800;
 public interface IM6801Pins
 {
     /// <summary>
+    ///  Gets whether the timer's input capture pin (P20) can change during normal operation.
+    ///  Sampled once when the microcomputer is created.
+    /// </summary>
+    bool HasCaptureInput => true;
+
+    /// <summary>
     ///  Reads a port's pins.
     /// </summary>
     /// <param name="port">The port, 1 to 4.</param>

@@ -13,9 +13,9 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Every 6801 runs while the machine runs, each clocked in E cycles as the machine steps, so this view follows its
-///   instructions as they end, for its call stack, whichever processor's view is running. What belongs to the machine
-///   (its clock, displays, devices and input) is the target's.
+///   Every 6801 runs while the machine runs, each clocked in E cycles as the machine steps. This view follows its
+///   instructions for its call stack while stepping any processor, but not during <see cref="IDebugTarget.RunCycles"/>.
+///   What belongs to the machine (its clock, displays, devices and input) is the target's.
 ///  </para>
 ///  <para>
 ///   Its memory is the 6801's own address space: the registers at <c>$00-$1F</c>, the internal RAM at
@@ -30,6 +30,8 @@ internal sealed class M6801DebugProcessor : DebugProcessorBase, IAreaScopedMemor
     private readonly Action _stepMachine;
     private readonly IM6801View _chip;
     private readonly M6800CallStack _calls;
+    private readonly Action _observe;
+    private ulong _pausedAt;
     private M6800Registers _before;
     private bool _instruction;
     private bool _fromWait;
@@ -80,13 +82,15 @@ internal sealed class M6801DebugProcessor : DebugProcessorBase, IAreaScopedMemor
             ]
         };
 
-        chip.Stepped = Observe;
+        _observe = Observe;
+        chip.Stepped = _observe;
     }
 
     /// <inheritdoc/>
     public bool ScopesAreas => true;
 
     /// <inheritdoc/>
+    /// <remarks>An untracked run observes the endpoint only if it ends at a boundary.</remarks>
     public ulong Boundaries { get; private set; }
 
     /// <summary>
@@ -99,7 +103,28 @@ internal sealed class M6801DebugProcessor : DebugProcessorBase, IAreaScopedMemor
     /// </summary>
     internal DebugMemoryBank Bank { get; }
 
-    // Forgets the calls followed so far, after a reset.
+    /// <summary>
+    ///  Detaches the observer for an untracked run.
+    /// </summary>
+    internal void PauseTracking()
+    {
+        _pausedAt = _chip.CycleCount;
+        _chip.Stepped = null;
+    }
+
+    /// <summary>
+    ///  Reattaches the observer. If the chip ran, discard stale history and start at the next observable boundary.
+    /// </summary>
+    internal void ResumeTracking()
+    {
+        _chip.Stepped = _observe;
+        if (_chip.CycleCount == _pausedAt) { return; }
+
+        Forget();
+        if (_chip.IsInstructionBoundary) { Observe(); }
+    }
+
+    // Forgets the calls followed so far, after a reset or an untracked run.
     private void Forget()
     {
         _calls.Reset();

@@ -128,6 +128,29 @@ public class MesaDebugProcessorTests
     }
 
     /// <summary>
+    ///  An untracked slice keeps Mesa's pause location but not its call history; later steps follow new calls.
+    /// </summary>
+    [TestMethod]
+    public void FreeRunKeepsMesaLocationAndSteppingFollowsNewCalls()
+    {
+        MesaDebugProcessor expected = Launch(Calls, out AltoDebugTarget stepped);
+        while (expected.ProgramCounter != Procedure) { StepCode(expected); }
+
+        MesaDebugProcessor mesa = Launch(Calls, out AltoDebugTarget run);
+        run.RunCycles((int)(stepped.CycleCount - run.CycleCount));
+        mesa.IsInstructionBoundary.Should().BeTrue();
+        mesa.ProgramCounter.Should().Be(expected.ProgramCounter);
+        Stack(mesa, mesa.Frame).Should().Be(Stack(expected, expected.Frame));
+        mesa.CallStack.Depth().Should().Be(0);
+        mesa.CallStack.Frames(mesa.Frame).Should().HaveCount(2, "the caller can be recovered from Mesa's frames");
+
+        StepCode(mesa);
+        for (int code = 0; code < 8 && mesa.ProgramCounter != Procedure; code++) { StepCode(mesa); }
+        mesa.ProgramCounter.Should().Be(Procedure);
+        mesa.CallStack.Depth().Should().Be(1);
+    }
+
+    /// <summary>
     ///  A trap's handler that ends with LSTF is freed and starts the procedure of the call that trapped, which is then
     ///  in progress in the handler's place.
     /// </summary>

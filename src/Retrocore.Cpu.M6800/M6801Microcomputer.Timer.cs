@@ -50,7 +50,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         _compareInhibited = 0;
         _captureInhibited = false;
         _capturePending = false;
-        _lastCaptureInput = (_pins.ReadPort(2) & 0x01) != 0;
+        _lastCaptureInput = _hasCaptureInput && (_pins.ReadPort(2) & 0x01) != 0;
     }
 
     // The counter, the compare and the capture all act on E's negative half cycle, after the cycle's bus access.
@@ -86,6 +86,8 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
                 UpdatePort(2);
             }
         }
+
+        if (!_hasCaptureInput) { return; }
 
         // A capture takes the counter on the second negative half cycle after the edge, unless a read of the capture
         // register's high byte holds it off for one.

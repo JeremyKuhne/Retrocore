@@ -46,6 +46,9 @@ public sealed class AdamPrinterPins : IM6801Pins
     internal bool SelfTest { get; set; }
 
     /// <inheritdoc/>
+    public bool HasCaptureInput => false;
+
+    /// <inheritdoc/>
     public byte ReadPort(int port) => port switch
     {
         2 => (byte)(0x07 | (_net.Level ? 0x08 : 0)),

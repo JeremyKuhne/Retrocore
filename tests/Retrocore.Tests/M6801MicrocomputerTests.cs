@@ -75,6 +75,32 @@ public class M6801MicrocomputerTests
     }
 
     /// <summary>
+    ///  Mode 4 mirrors RAM over the top of memory, mode 5 maps the ROM there, and mode 1 keeps external vectors.
+    /// </summary>
+    [TestMethod]
+    public void RomReadsFollowModeChanges()
+    {
+        byte[] memory = new byte[0x10000];
+        memory[0xFFF0] = 0x38;
+        byte[] rom = new byte[M6801Microcomputer<RamBus, M6801TestPins>.RomSize];
+        rom[0x7EF] = 0x45;
+        rom[0x7F0] = 0x50;
+        M6801TestPins pins = new();
+        pins.Inputs[2] = 4;
+        M6801Microcomputer<RamBus, M6801TestPins> mcu = new(new RamBus(memory), pins, rom);
+        mcu.Ram[0x70] = 0x26;
+
+        mcu.Processor.Bus.Read(0xFFF0).Should().Be(0x26);
+        mcu.Processor.Bus.Write(0x03, 0x20);
+        mcu.Processor.Bus.Read(0xFFF0).Should().Be(0x50);
+
+        pins.Inputs[2] = 1;
+        mcu.Reset();
+        mcu.Processor.Bus.Read(0xFFEF).Should().Be(0x45);
+        mcu.Processor.Bus.Read(0xFFF0).Should().Be(0x38);
+    }
+
+    /// <summary>
     ///  Ports drive the bits their direction registers set, and read the pins elsewhere.
     /// </summary>
     [TestMethod]
@@ -286,6 +312,48 @@ public class M6801MicrocomputerTests
         static bool FetchedThroughView(IM6801View view) => view.FetchedOpcode;
     }
 
+    /// <summary>
+    ///  Disabling capture on a constant P20 leaves the timer, ports and SCI unchanged across register writes.
+    /// </summary>
+    /// <param name="port2">P20 low (mode 6) or high (mode 7) at reset.</param>
+    [TestMethod]
+    [DataRow(6)]
+    [DataRow(7)]
+    public void FixedCapturePinMatchesTheSampledPin(int port2)
+    {
+        // BRA *
+        (M6801Microcomputer<RamBus, M6801TestPins> sampled, M6801TestPins sampledPins) = Create([0x20, 0xFE], port2);
+        (M6801Microcomputer<RamBus, M6801TestPins> fixedPin, M6801TestPins fixedPins) = Create(
+            [0x20, 0xFE], port2, hasCaptureInput: false);
+
+        Random random = new(6801);
+        for (int index = 0; index < 256; index++)
+        {
+            // P22 and P23 may change even though P20 is fixed.
+            byte inputs = (byte)((port2 & 1) | (random.Next(8) << 1));
+            sampledPins.Inputs[2] = fixedPins.Inputs[2] = inputs;
+            ushort register = (ushort)random.Next(0x15);
+            byte value = (byte)random.Next(256);
+            sampled.Processor.Bus.Write(register, value);
+            fixedPin.Processor.Bus.Write(register, value);
+
+            int cycles = random.Next(1, 40);
+            sampled.Run((ulong)cycles);
+            fixedPin.Run((ulong)cycles);
+            sampled.LastCycle.Should().Be(fixedPin.LastCycle);
+            sampled.Counter.Should().Be(fixedPin.Counter);
+            for (ushort address = 0; address < 0x15; address++)
+            {
+                byte expected = sampled.Processor.Bus.Read(address);
+                fixedPin.Processor.Bus.Read(address).Should().Be(expected);
+            }
+
+            fixedPins.Outputs.Should().Equal(sampledPins.Outputs);
+            fixedPins.Driven.Should().Equal(sampledPins.Driven);
+            fixedPins.Strobes.Should().Be(sampledPins.Strobes);
+        }
+    }
+
     private static void RunUntil(M6801Microcomputer<RamBus, M6801TestPins> mcu, ushort address)
     {
         for (int index = 0; index < 2000 && mcu.Processor.Registers.PC != address; index++)
@@ -307,7 +375,8 @@ public class M6801MicrocomputerTests
     // A mode 7 part with the program at $F800, reset there, and an optional interrupt vector to $FC00, where the
     // handler reads port 3's control and status register, its data, and the register again: LDAA $0F; LDAB $06;
     // LDAA $0F; BRA *.
-    private static (M6801Microcomputer<RamBus, M6801TestPins>, M6801TestPins) Create(byte[] program, int port2 = 0x07, int handler = 0)
+    private static (M6801Microcomputer<RamBus, M6801TestPins>, M6801TestPins) Create(
+        byte[] program, int port2 = 0x07, int handler = 0, bool hasCaptureInput = true)
     {
         byte[] rom = new byte[M6801Microcomputer<RamBus, M6801TestPins>.RomSize];
         program.CopyTo(rom, 0);
@@ -321,7 +390,7 @@ public class M6801MicrocomputerTests
             rom[handler - 0xF800 + 1] = 0x00;
         }
 
-        M6801TestPins pins = new();
+        M6801TestPins pins = new() { HasCaptureInput = hasCaptureInput };
         pins.Inputs[2] = (byte)port2;
         M6801Microcomputer<RamBus, M6801TestPins> mcu = new(new RamBus(new byte[0x10000]), pins, rom);
         mcu.Reset();

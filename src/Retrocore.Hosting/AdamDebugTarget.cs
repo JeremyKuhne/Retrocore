@@ -47,7 +47,7 @@ internal sealed partial class AdamDebugTarget
         Stepper = new(new Core(machine), this);
 
         // The 6801s' views follow their instructions from the start, for their call stacks.
-        _ = Network;
+        _network = CreateNetwork();
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         _input = new(machine.Bus.Controller1, machine.Bus.Controller2);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
@@ -71,6 +71,20 @@ internal sealed partial class AdamDebugTarget
     ///  Gets the cartridge's file names for the Machine view, or null with none.
     /// </summary>
     internal string? CartridgeName { get; private set; }
+
+    /// <inheritdoc/>
+    public override void RunCycles(int cycles)
+    {
+        foreach (M6801DebugProcessor view in _network) { view.PauseTracking(); }
+        try
+        {
+            base.RunCycles(cycles);
+        }
+        finally
+        {
+            foreach (M6801DebugProcessor view in _network) { view.ResumeTracking(); }
+        }
+    }
 
     /// <inheritdoc/>
     public void ReadControllers() => _input.Read();

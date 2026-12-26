@@ -24,6 +24,9 @@ public sealed class AdamKeyboardPins : IM6801Pins
     internal AdamKeyboardPins(AdamNet net) => _net = net;
 
     /// <inheritdoc/>
+    public bool HasCaptureInput => false;
+
+    /// <inheritdoc/>
     public byte ReadPort(int port) => port switch
     {
         1 => Columns(),

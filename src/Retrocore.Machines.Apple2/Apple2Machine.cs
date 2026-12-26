@@ -176,7 +176,7 @@ public sealed partial class Apple2Machine
         }
 
         Processor.StepCycle();
-        Bus.Tick();
+        Pass();
     }
 
     /// <summary>
@@ -200,13 +200,27 @@ public sealed partial class Apple2Machine
         }
 
         Processor.StepCycle();
-        Bus.Tick();
+        Pass();
     }
 
     /// <summary>
     ///  Gets whether <see cref="StepTState"/> has run the first half of a cycle.
     /// </summary>
     public bool MidCycle => _halfway;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void Pass()
+    {
+        if (Bus.Ports?.Accelerator is { } accelerator)
+        {
+            ProcessorCycle cycle = Processor.LastCycle;
+            Bus.Pass(accelerator, (ushort)cycle.Address, cycle.Operation == BusOperation.Write);
+        }
+        else
+        {
+            Bus.Tick();
+        }
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void BeginCycle()
@@ -254,9 +268,19 @@ public sealed partial class Apple2Machine
     /// <summary>
     ///  Executes an exact cycle budget.
     /// </summary>
-    /// <param name="cycles">The cycle budget.</param>
+    /// <param name="cycles">
+    ///  The cycle budget, in the machine's cycles. An Apple IIc Plus's processor can have four in one, and may run one
+    ///  cycle past it.
+    /// </param>
     public void Run(ulong cycles)
     {
+        if (Bus.Ports?.Accelerator is not null)
+        {
+            ulong end = Bus.CycleCount + cycles;
+            while (Bus.CycleCount < end) { StepCycle(); }
+            return;
+        }
+
         for (ulong i = 0; i < cycles; i++) { StepCycle(); }
     }
 

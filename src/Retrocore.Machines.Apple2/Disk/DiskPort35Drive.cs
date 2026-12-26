@@ -30,17 +30,20 @@ public sealed class DiskPort35Drive : IDiskDrive, IEjectingSlot
     ///  Creates the drive.
     /// </summary>
     /// <param name="port">The port.</param>
-    /// <param name="drive">One or two.</param>
-    internal DiskPort35Drive(DiskPort port, int drive)
+    /// <param name="drive">Its number, from one.</param>
+    /// <param name="place">Where programs find it.</param>
+    /// <param name="name">The drive's name.</param>
+    /// <param name="description">What the drive is.</param>
+    internal DiskPort35Drive(DiskPort port, int drive, string place, string name, string description)
     {
         _port = port;
         Drive = drive;
         Id = $"disk35d{drive}";
         Info = new()
         {
-            Name = $"3.5 drive {drive}",
-            ShortName = $"S5,D{drive}",
-            Description = "Apple 3.5 Drive: 400K and 800K disks",
+            Name = name,
+            ShortName = place,
+            Description = $"{description}: 400K and 800K disks",
             FloppySize = FloppySize.Inch35,
             Controller = "Disk port, slot 5",
             Formats = [.. Disk35Disk.Extensions, "woz", "a2r", "scp", "raw"],
@@ -52,7 +55,7 @@ public sealed class DiskPort35Drive : IDiskDrive, IEjectingSlot
     }
 
     /// <summary>
-    ///  Gets the drive's number, one or two.
+    ///  Gets the drive's number, from one.
     /// </summary>
     public int Drive { get; }
 

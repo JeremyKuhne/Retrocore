@@ -15,14 +15,15 @@ namespace Retrocore.Tests;
 internal static class Apple2cRoms
 {
     /// <summary>
-    ///  Creates a IIc with one of its ROMs, or ends the test inconclusive without it.
+    ///  Creates a IIc, or a IIc Plus, with one of its ROMs, or ends the test inconclusive without it.
     /// </summary>
     /// <param name="set">MAME's name for the machine with that ROM.</param>
     /// <returns>The machine.</returns>
     internal static Apple2Machine LoadMachineOrSkip(string set)
     {
         string folder = Path.Join(FolderOrSkip(), set);
-        return new(Apple2Model.IIc, Apple2Roms.LoadFromDirectory(Apple2Model.IIc, folder));
+        Apple2Model model = set == "apple2cp" ? Apple2Model.IIcPlus : Apple2Model.IIc;
+        return new(model, Apple2Roms.LoadFromDirectory(model, folder));
     }
 
     /// <summary>

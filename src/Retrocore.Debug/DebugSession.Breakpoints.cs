@@ -1229,7 +1229,7 @@ internal sealed partial class DebugSession
         string? description = null;
         foreach (BreakpointSite site in sites)
         {
-            if (site.Bank is { } bank && !bank.Areas.Contains(cpu.ReadArea(pc))) { continue; }
+            if (site.Bank is { } bank && !(bank.Areas.Contains(cpu.ReadArea(pc)) && bank.ReadBy(cpu, pc))) { continue; }
             if (site.Bank is null && site.Module is null && !machineCpu) { continue; }
             int? levels = null;
             if (site.Module is { } module)

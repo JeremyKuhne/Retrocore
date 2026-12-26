@@ -12,7 +12,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Apple IIc under the debugger: its launch, ROM versions, disks, mouse, hardware list and AppleSoft. Synthetic ROMs
-///  stand in for Apple's but where a test says it needs them.
+///  stand in for Apple's but where a test runs the firmware, which has the dumps or the SDK's build.
 /// </summary>
 [TestClass]
 public sealed class Apple2cDebugTargetTests
@@ -157,13 +157,75 @@ public sealed class Apple2cDebugTargetTests
     ///  <c>retrocore test</c> asks after the ROMs, which are missing where the folder lacks them.
     /// </summary>
     [TestMethod]
-    public void MissingRomsAreFound() => WithRoms((args, _) =>
+    public void MissingRomsAreFound() => WithRoms((args, folder) =>
     {
         Apple2DebugTarget.MissingRoms(args).Should().BeNull();
         args.Remove("romDirectory");
         args["roms"] = "sdk";
-        Apple2DebugTarget.MissingRoms(args).Should().Contain("RETROCORE_IIC_ROMS");
+        args["sdkRoms"] = BasicNames.Inputs;
+        Apple2DebugTarget.MissingRoms(args).Should().BeNull("the SDK builds them");
+        args.Remove("roms");
+        args["romDirectory"] = Path.Join(folder, "none");
+        Apple2DebugTarget.MissingRoms(args).Should().Contain("3410445b.256");
     });
+
+    private static string SetOf(string romVersion) => romVersion switch
+    {
+        "255" => "apple2c",
+        "5" => "apple2cp",
+        _ => $"apple2c{romVersion}"
+    };
+
+    /// <summary>
+    ///  Without dumps the launch runs the SDK's build of the version that it names, or else of the newest, and the debugger
+    ///  finds its source in each bank, also where the two have the same bytes.
+    /// </summary>
+    /// <param name="version">The ROM's version, 5 being the IIc Plus's.</param>
+    [TestMethod]
+    [DataRow("255")]
+    [DataRow("0")]
+    [DataRow("3")]
+    [DataRow("auto")]
+    [DataRow("5")]
+    public void RunsTheSdksBuildWithItsSource(string version)
+    {
+        // Where both banks have ReturnToOtherBank and the jumps around it.
+        const uint BankCalls = 0xC784;
+        const uint AppleSoft = 0xD000;
+        const uint Monitor = 0xF800;
+
+        // Where the IIc Plus's second bank has a routine for its 3.5-inch drives.
+        const uint Disk35 = 0xE000;
+        JsonObject args = new()
+        {
+            ["model"] = version == "5" ? "iic-plus" : "iic",
+            ["roms"] = "sdk",
+            ["sdkRoms"] = BasicNames.Inputs,
+            ["controllers"] = false
+        };
+
+        if (version != "5") { args["romVersion"] = version; }
+        using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
+        Row(target, "rom").Value.Should().StartWith($"version {(version == "auto" ? "4" : version)},");
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, BasicNames.Inputs);
+        FileAt(0xC100).Should().NotBeNull();
+        FileAt(AppleSoft).Should().NotBeNull();
+        FileAt(Monitor).Should().NotBeNull();
+        if (version == "255") { return; }
+
+        FolderAt(BankCalls).Should().Be("Apple2cFirmware");
+        target.Machine.Bus.Read(0xC028);
+        target.Machine.Bus.IsSecondRomBank.Should().BeTrue();
+        FolderAt(BankCalls).Should().Be("Apple2cSecondBank");
+        FileAt(0xC100).Should().Be("Interrupts.asm");
+        FolderAt(AppleSoft).Should().Be("Apple2cSecondBank");
+        FolderAt(Disk35).Should().Be(version == "5" ? "Apple2cPlus" : "System", "the other ROMs have nothing there");
+
+        string? PathAt(uint address) => debug.Position(target, address)?.Chain[^1].Path;
+        string? FileAt(uint address) => Path.GetFileName(PathAt(address));
+        string? FolderAt(uint address) => Path.GetFileName(Path.GetDirectoryName(PathAt(address)));
+    }
 
     /// <summary>
     ///  Disks go in the disk port's drives at launch and while the machine runs, and a 3.5-inch one is refused.
@@ -320,7 +382,7 @@ public sealed class Apple2cDebugTargetTests
     });
 
     /// <summary>
-    ///  With Apple's ROMs, a launch goes from the firmware's request for a disk to AppleSoft, loads the program and runs it
+    ///  A launch goes from the firmware's request for a disk to AppleSoft, loads the program and runs it
     ///  by the line, and an error is AppleSoft's.
     /// </summary>
     /// <param name="version">The ROM's version, 5 being the IIc Plus's.</param>
@@ -338,19 +400,28 @@ public sealed class Apple2cDebugTargetTests
         {
             using DapTestClient client = new();
             client.Request("initialize", []);
-            client.Request("launch", new()
+            JsonObject launch = new()
             {
                 ["machine"] = DebugMachines.Apple2,
                 ["model"] = version == "5" ? "iic-plus" : "iic",
-                ["romDirectory"] = Apple2cRoms.FolderOrSkip(version == "5" ? "apple2cp" : null),
                 ["romVersion"] = version == "5" ? null : version,
-                ["sdkRoms"] = BasicNames.Inputs,
                 ["basic"] = program,
                 ["stopOnEntry"] = true,
                 ["speed"] = "max"
-            });
+            };
+
+            client.Request("launch", Apple2cRoms.WithRoms(launch, SetOf(version)));
 
             client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
+            if (version != "255")
+            {
+                // PRINT runs the first bank's COUT here, which is not the second bank's.
+                client.Request("setInstructionBreakpoints", new()
+                {
+                    ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "rom2:0xFDED" })
+                });
+            }
+
             client.Request("configurationDone", []);
             Stop(client, "entry");
             FirstFrame(client).String("name").Should().Be("10: A=1");
@@ -375,7 +446,47 @@ public sealed class Apple2cDebugTargetTests
     }
 
     /// <summary>
-    ///  With Apple's ROM, a program goes on a DOS disk in the IIc's built-in drive, or the IIc Plus's first 5.25-inch one,
+    ///  A breakpoint in the second ROM bank stops the CPU there, where Retrocore Memory has the constants that only its
+    ///  source names.
+    /// </summary>
+    [TestMethod]
+    public void SecondBankStopsWithItsNames()
+    {
+        // Where the ROM looks for a 3.5-inch disk: STA $CC80, the MIG's switch to the drive in the case.
+        const string Selects = "0xE9E5";
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new()
+        {
+            ["machine"] = DebugMachines.Apple2,
+            ["model"] = "iic-plus",
+            ["roms"] = "sdk",
+            ["sdkRoms"] = BasicNames.Inputs,
+            ["controllers"] = false,
+            ["stopOnEntry"] = false,
+            ["speed"] = "max"
+        });
+
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"rom2:{Selects}" })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        JsonArray labels = client.Request("retro/memory/labels", new()
+        {
+            ["memoryReference"] = "0xCE20"
+        }).Array("labels") ?? [];
+
+        labels.OfType<JsonObject>()
+            .Where(label => label.Int("address") is 0xCE20 or 0xCEA0)
+            .Select(label => label.String("name"))
+            .Should().Equal("Mig::NextPage", "Mig::FirstPage");
+    }
+
+    /// <summary>
+    ///  A program goes on a DOS disk in the IIc's built-in drive, or the IIc Plus's first 5.25-inch one,
     ///  which the machine starts.
     /// </summary>
     /// <param name="model">The model.</param>
@@ -387,12 +498,11 @@ public sealed class Apple2cDebugTargetTests
         JsonObject args = new()
         {
             ["model"] = model,
-            ["romDirectory"] = Apple2cRoms.FolderOrSkip(model == "iic-plus" ? "apple2cp" : null),
-            ["sdkRoms"] = BasicNames.Inputs,
             ["dos"] = "3.3",
             ["controllers"] = false
         };
 
+        Apple2cRoms.WithRoms(args, model == "iic-plus" ? "apple2cp" : "apple2c4");
         using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
 
         // LDA #"A" ORA #$80, STA $0400, and a loop.
@@ -539,7 +649,7 @@ public sealed class Apple2cDebugTargetTests
     });
 
     /// <summary>
-    ///  With Apple's ROM the launch's <c>accelerator</c> false starts the IIc Plus at 1 MHz, and Control-Reset turns the
+    ///  The launch's <c>accelerator</c> false starts the IIc Plus at 1 MHz, and Control-Reset turns the
     ///  accelerator on.
     /// </summary>
     [TestMethod]
@@ -548,11 +658,11 @@ public sealed class Apple2cDebugTargetTests
         JsonObject args = new()
         {
             ["model"] = "iic-plus",
-            ["romDirectory"] = Apple2cRoms.FolderOrSkip("apple2cp"),
             ["controllers"] = false,
             ["accelerator"] = false
         };
 
+        Apple2cRoms.WithRoms(args, "apple2cp");
         using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
         Row(target, "accelerator").Value.Should().Be("off, 1 MHz");
         Run(target, 1);

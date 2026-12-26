@@ -274,7 +274,7 @@ public class Apple2cTests
     [DataRow("apple2c4", true)]
     public void StartsAndPassesItsOwnTest(string set, bool hasTest)
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
+        Apple2Machine machine = Apple2cRoms.LoadMachine(set);
         RunUntil(machine, "Check Disk Drive.", seconds: 20);
         if (!hasTest) { return; }
         machine.Bus.SetButton(0, pressed: true);
@@ -297,7 +297,7 @@ public class Apple2cTests
     [DataRow("apple2c4")]
     public void StartsSystemUtilities(string set)
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
+        Apple2Machine machine = Apple2cRoms.LoadMachine(set);
         Insert(machine, "apple-iic-system-utilities.dsk");
         RunUntil(machine, "9.  Exit System Utilities", seconds: 60);
     }
@@ -325,7 +325,7 @@ public class Apple2cTests
     {
         const ushort WaitingForAProtectedDisk = 0x8E13;
         const ushort Failures = 0xF5;
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2c");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2c");
         Insert(machine, "apple-iic-diagnostic-077-8125-A.dsk");
         Acia6551 first = Ports(machine).SerialPorts[0].Acia;
         Acia6551 second = Ports(machine).SerialPorts[1].Acia;
@@ -486,7 +486,7 @@ public class Apple2cTests
     public void TheMemoryCardIsADisk(string set, int kilobytes)
     {
         Apple2cMemoryCard card = new(kilobytes);
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
+        Apple2Machine machine = Apple2cRoms.LoadMachine(set);
         machine.Bus.InstallMemoryCard(card);
         machine.Run(CyclesPerSecond / 2);
         machine.Reset();
@@ -551,7 +551,7 @@ public class Apple2cTests
     [DataRow("apple2c4")]
     public void TheMemoryCardPassesItsTest(string set)
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
+        Apple2Machine machine = Apple2cRoms.LoadMachine(set);
         machine.Bus.InstallMemoryCard(new Apple2cMemoryCard(256));
         machine.Run(CyclesPerSecond / 2);
         machine.Reset();
@@ -572,7 +572,7 @@ public class Apple2cTests
     [DataRow("apple2c4")]
     public void AUniDiskStarts(string set)
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
+        Apple2Machine machine = Apple2cRoms.LoadMachine(set);
         DiskPort port = Ports(machine).Disks;
         port.AddUniDisks(2);
 
@@ -594,7 +594,7 @@ public class Apple2cTests
     [TestMethod]
     public void ProDosStartsFromAUniDisk()
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2c4");
+        Apple2Machine machine = Apple2cRoms.LoadMachine("apple2c4");
         DiskPort port = Ports(machine).Disks;
         port.AddUniDisks(1);
         byte[] image = Apple2cRoms.LoadDiskOrSkip("your-tour-of-the-apple-iic-plus-disk-1.po");
@@ -614,7 +614,7 @@ public class Apple2cTests
     // Control-Reset while the ROM looks for a disk gets to BASIC.
     private static Apple2Machine StartBasic(string set)
     {
-        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
+        Apple2Machine machine = Apple2cRoms.LoadMachine(set);
         machine.Run(CyclesPerSecond / 2);
         machine.Reset();
         RunUntil(machine, "]", seconds: 5);

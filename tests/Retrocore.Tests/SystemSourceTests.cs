@@ -189,6 +189,29 @@ public sealed class SystemSourceTests
     }
 
     /// <summary>
+    ///  With the user's ROM dumps, the SDK's build of each Apple IIc's ROMs is what the chips have, but for the first
+    ///  bank's <c>$C000-$C0FF</c>, which no program can read.
+    /// </summary>
+    /// <param name="set">The ROM's folder in the dumps.</param>
+    [TestMethod]
+    [DataRow("apple2c")]
+    [DataRow("apple2c0")]
+    [DataRow("apple2c3")]
+    [DataRow("apple2c4")]
+    [DataRow("apple2cp")]
+    public void BuiltApple2cRomsMatchTheDumps(string set)
+    {
+        const int Unseen = SdkModules.FirmwareOrigin - SystemRomOrigin;
+        Apple2Roms roms = Apple2cRoms.LoadOrSkip(set);
+        Apple2Roms built = Apple2cRoms.Build(set);
+        built.System.Length.Should().Be(roms.System.Length);
+        int first = built.System[Unseen..].CommonPrefixLength(roms.System[Unseen..]);
+        (Unseen + first).Should().Be(roms.System.Length, $"the first difference is at ${Unseen + first:X4}");
+        built.Characters.SequenceEqual(roms.Characters).Should().BeTrue();
+        built.Version.Should().Be(roms.Version);
+    }
+
+    /// <summary>
     ///  The second bank refuses a version that no ROM has.
     /// </summary>
     [TestMethod]

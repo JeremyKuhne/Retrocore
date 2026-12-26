@@ -569,9 +569,8 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIc's, the Apple IIgs's, the
-            // Macintosh's and the Atari ST's, as CI has no dumps and the SDK can't build most of them, and the others' to
-            // keep their launches quick.
+            // The debugger tests' synthetic chips stand in for these machines' ROMs, as CI has no dumps: the SDK can't build
+            // some of them, and the others' keep their launches quick.
             string? romFolder = family switch
             {
                 "apple2" when machine.Id is "apple2-iic" or "apple2-iic-plus" => Apple2cDebugTargetTests.RomFolder(),

@@ -186,12 +186,11 @@ public sealed class DesktopBlankDiskTests
             MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
 
         configuration["roms"] = "sdk";
-        if (id is "apple2-iic" or "apple2-iic-plus" or "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" or "ibmpc" or "ibmpcat" or "pcjr" or "tandy1000" or "tandy1000sx")
+        if (id is "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" or "ibmpc" or "ibmpcat" or "pcjr" or "tandy1000" or "tandy1000sx")
         {
             // The SDK can't build their ROMs, so stand-ins are their dumps.
             string folder = id switch
             {
-                "apple2-iic" or "apple2-iic-plus" => Apple2cDebugTargetTests.RomFolder(),
                 "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" => MsxDebugTargetTests.RomFolder(),
                 "ibmpc" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
                 "pcjr" => PcjrDebugTargetTests.RomFolder(),

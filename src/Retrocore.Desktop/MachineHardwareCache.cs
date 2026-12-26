@@ -18,6 +18,9 @@ namespace Retrocore.Desktop;
 /// <param name="KoalaPad">Whether a KoalaPad is connected, whose stylus the pointer is.</param>
 /// <param name="SoundModes">The sound modes the machine offers.</param>
 /// <param name="Screens">The monitors the machine's video can be shown on.</param>
+/// <param name="HasTape">Whether the machine has a tape drive.</param>
+/// <param name="HasDisk">Whether the machine has a disk or block drive.</param>
+/// <param name="HasPrintOrSerial">Whether a printer or serial sender can use fast pacing.</param>
 internal sealed record MachineHardwareCache(
     string Name,
     string? Model,
@@ -26,4 +29,7 @@ internal sealed record MachineHardwareCache(
     bool LightPen,
     bool KoalaPad,
     IReadOnlyList<string> SoundModes,
-    IReadOnlyList<string> Screens);
+    IReadOnlyList<string> Screens,
+    bool HasTape = false,
+    bool HasDisk = false,
+    bool HasPrintOrSerial = false);

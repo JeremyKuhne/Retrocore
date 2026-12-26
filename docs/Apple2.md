@@ -14,8 +14,8 @@ debug on each. [DiskII.md](DiskII.md) and [Dos.md](Dos.md) cover the disk contro
 | Apple II Plus | `iiplus` | 6502 | AppleSoft and the Autostart Monitor, $D000-$FFFF | 16, 32 or 48 KB, and a language card in slot 0 | |
 | Apple IIe | `iie` | 6502 | AppleSoft, the Monitor and the internal firmware, $C100-$FFFF | 64 KB and the extended 80-column card's 64 KB | |
 | Enhanced Apple IIe | `iie-enhanced` | 65C02 | As the IIe, enhanced, with MouseText | As the IIe | The default |
-| Apple IIc (1984) | `iic` | 65C02 | AppleSoft, the Monitor and the ports' firmware, 16 or 32 KB, in one of four versions | 128 KB | A disk drive and [ports](#the-apple-iic) in place of slots; needs ROM dumps |
-| Apple IIc Plus (1988) | `iic-plus` | 65C02 at 4 MHz | As the IIc, 32 KB | 128 KB | [A 3.5-inch drive](#the-apple-iic-plus) in place of the IIc's; needs ROM dumps |
+| Apple IIc (1984) | `iic` | 65C02 | AppleSoft, the Monitor and the ports' firmware, 16 or 32 KB, in one of four versions | 128 KB | A disk drive and [ports](#the-apple-iic) in place of slots |
+| Apple IIc Plus (1988) | `iic-plus` | 65C02 at 4 MHz | As the IIc, 32 KB | 128 KB | [A 3.5-inch drive](#the-apple-iic-plus) in place of the IIc's |
 
 They share the 6502 bus, the text, lo-res and hi-res video and its timing, the speaker and the game port, and all but
 the IIc and IIc Plus have slots 1 to 7. A launch names the family with `"machine": "apple2"`; launch configurations written for the IIe alone, with
@@ -67,9 +67,10 @@ there are refused.
 { "type": "retrocore", "request": "launch", "name": "Apple IIc", "machine": "apple2", "model": "iic", "disks": ["system.dsk"] }
 ```
 
-**Its ROMs are dumps**, as the SDK doesn't build all of one yet: `341-0265-a.chr`, the character generator, and one of the
-four below, from MAME's sets, in a folder or in subfolders named for the sets. `romVersion` chooses the version, by the number
-that Apple gives it at `$FBBF`. Without it, the launch runs the newest one that is there.
+**Its ROM** is one of the four below. `romVersion` chooses the version, by the number that Apple gives it at `$FBBF`. The SDK
+[builds each](#roms), and without `romVersion` the newest. Dumps are `341-0265-a.chr`, the character generator, and the version's
+file, from MAME's sets, in a folder or in subfolders named for the sets. With dumps, a launch without `romVersion` runs the newest
+one that is there.
 
 | `romVersion` | MAME's set | File | What it added |
 | --- | --- | --- | --- |
@@ -121,8 +122,8 @@ being in slot 7. It has no 80/40 switch.
 { "type": "retrocore", "request": "launch", "name": "Apple IIc Plus", "machine": "apple2", "model": "iic-plus", "disk35Images": ["system.2mg"] }
 ```
 
-**Its ROM is a dump** too: `341-0625-a.256`, and `341-0265-a.chr`, the character generator, from MAME's `apple2cp` set, where the
-IIc's are looked for.
+**Its ROM** is the SDK's build too, or the dumps `341-0625-a.256` and `341-0265-a.chr`, the character generator, from MAME's
+`apple2cp` set, where the IIc's are looked for.
 
 **Disks.** `disk35Images` names the 400K or 800K disks in the built-in drive and in up to two external Apple 3.5 Drives, which are
 connected when the list has a place for them: `["system.2mg", null]` connects one, empty. `uniDisks` connects UniDisk 3.5
@@ -510,9 +511,9 @@ describes the view and its requests. Each launch configuration remembers the car
 
 ## ROMs
 
-Each model's ROMs are its chip dumps or the SDK's build of the same chips, byte-identical to them, by [the
-machines' common rule](Development.md#roms-dumps-or-the-sdks-build). The launch's `roms` option is `auto`
-(the default), `sdk` or `dumps`:
+Each model's ROMs are its chip dumps or the SDK's build of the same chips, byte-identical to them wherever a program
+can read, by [the machines' common rule](Development.md#roms-dumps-or-the-sdks-build). The launch's `roms` option is
+`auto` (the default), `sdk` or `dumps`:
 
 - `sdk` builds the ROMs from the SDK's sources, whatever dumps there are.
 - Otherwise `romDirectory`, else the model's variable, names a folder that must hold the model's dumps.
@@ -525,7 +526,7 @@ machines' common rule](Development.md#roms-dumps-or-the-sdks-build). The launch'
 | II | `RETROCORE_II_ROMS` | `apple2-roms\APPLE II` | Integer BASIC 341-0001 to 341-0003 and the original Monitor 341-0004; the 7341-0036 character generator and the Autostart Monitor 341-0020 come from an `APPLE II+` folder beside them when they are not there |
 | II Plus | `RETROCORE_IIPLUS_ROMS` | `apple2-roms\APPLE II+` | AppleSoft 341-0011 to 341-0015, the Autostart Monitor 341-0020 and the 7341-0036 character generator |
 | IIe | `RETROCORE_IIE_ROMS` | `apple2-roms\APPLE IIe` | The CD and EF system ROMs and the video ROM, original or enhanced, side by side |
-| IIc, IIc Plus | `RETROCORE_IIC_ROMS` | `apple2c-roms\extract` | [MAME's sets](#the-apple-iic): the 341-0265-A video ROM and one of the IIc's four system ROMs, or [the IIc Plus's](#the-apple-iic-plus). The SDK has no build |
+| IIc, IIc Plus | `RETROCORE_IIC_ROMS` | `apple2c-roms\extract` | [MAME's sets](#the-apple-iic): the 341-0265-A video ROM and one of the IIc's four system ROMs, or [the IIc Plus's](#the-apple-iic-plus). At $C000-$C0FF of the IIc's first bank, which no program can read, the dumps have Apple's copyright text and the build zeros |
 
 Programmer's Aid #1 in the II's D0 socket is the dump (341-0016) in the II's dumps' folder when the board's ROMs are
 dumps and it is there, and otherwise the SDK's build; one that is the wrong size or cannot be read refuses the launch
@@ -698,8 +699,8 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | --- | --- |
 | `SystemSourceTests`, `AppleSoftTests`, `Apple2SourceTests` | Every Apple II, II Plus and IIe ROM source's digest, the ROMs built from them against the dumps, and each model starting BASIC |
 | `Apple2MachineTests`, `Apple2PlusTests`, `Apple2IITests`, `Apple2SlotTests`, `Apple2GamePortTests` | The IIe's soft switches and auxiliary memory, the hardware the II and II Plus lack next to the IIe, slot 0 and peripheral cards, memory sizes, the keyboard, the game port, both Monitors, revision 0, and booting from dumps |
-| `Apple2cTests`, `Apple2cDebugTargetTests` | The IIc, and the IIc Plus's launch: each ROM starting, its mouse, serial and disk ports, Apple's diagnostics (from `RETROCORE_IIC_DISKS`), and the launch, its options, stepping through BASIC on each ROM and a DOS disk. What runs Apple's firmware needs the dumps; the launch's options and ports are checked without |
-| `Apple2cPlusTests` | The IIc Plus: its MIG chip and accelerator, and with the dumps its ROM starting from each kind of drive, writing blocks to the 3.5-inch ones and setting the speed, and Apple's tour disk (from `RETROCORE_IIC_DISKS`) |
+| `Apple2cTests`, `Apple2cDebugTargetTests` | The IIc, and the IIc Plus's launch: each ROM starting, its mouse, serial and disk ports, Apple's diagnostics (from `RETROCORE_IIC_DISKS`), and the launch, its options, stepping through BASIC on each ROM and a DOS disk. Without the dumps they run the SDK's build, which `SystemSourceTests` compares with the dumps |
+| `Apple2cPlusTests` | The IIc Plus: its MIG chip and accelerator, its ROM starting from each kind of drive, writing blocks to the 3.5-inch ones and setting the speed, and Apple's tour disk (from `RETROCORE_IIC_DISKS`) |
 | `Apple2VideoTests`, `Apple2VideoOracleTests`, `Apple2AudioTests`, `Apple2MockingboardTests` | Text, lo-res, hi-res and double hi-res video (including against apple2ts), the speaker and the Mockingboard |
 | `Apple2Disk35Tests` | Apple's 3.5 controller EPROM's source against its digest and the dump (from `superdrive-roms` under `RETROCORE_CACHE`, or `RETROCORE_SUPERDRIVE_ROMS`), the emulator's firmware's identification against Apple's slot page, booting through the startup scan and a failed boot, SmartPort and ProDOS calls run on the CPU, and ProDOS 8 booting from A2DeskTop's 800K disk (from `<cache>\disks\a2desktop`) |
 | `Apple2SuperDriveTests`, `SwimTests` | Apple's 3.5 controller EPROM, built from its source, run on the card's own processor: its self-test, its calls against the `simple` card's, reading, writing and formatting each kind of disk, booting, its diagnostics, a reset, and the host's window on the card's RAM; the SWIM's registers and its switch between the IWM and the ISM |

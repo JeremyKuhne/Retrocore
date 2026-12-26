@@ -356,21 +356,21 @@ internal sealed partial class DebugSession
         return (int)Math.Min(Math.Min(at, next), end) - address;
     }
 
-    // Whether a module's code is installed: in the bank that holds its area, such as the system ROM while the language
-    // card's RAM is mapped over it, or in memory as the CPU maps it for code in no area; a card's firmware with no
+    // Whether a module's code is installed: in a bank that holds its area, such as the system ROM while the language
+    // card's RAM is mapped over it, or either half of an Apple IIc's, or in memory as the CPU maps it for code in no area; a card's firmware with no
     // card in its slot has no bank and is not.
     private bool Installed(IDebugModule module)
     {
         if (module.Area is not { } area) { return module.InMemory(Target.Processor); }
+        bool hasBank = false;
         foreach (DebugMemoryBank bank in Target.Banks)
         {
-            foreach ((ushort start, int _) in bank.Ranges)
-            {
-                if (Equals(bank.AreaOf(start), area)) { return module.InMemory(new BankMemory(bank)); }
-            }
+            if (!bank.Ranges.Any(range => Equals(bank.AreaOf(range.Start), area))) { continue; }
+            if (module.InMemory(new BankMemory(bank))) { return true; }
+            hasBank = true;
         }
 
-        return module.InMemory(Target.Processor);
+        return !hasBank && module.InMemory(Target.Processor);
     }
 
     // The labels in a space, by address, from the debug modules that apply at each address now, and with constants

@@ -197,8 +197,8 @@ internal static class MediaLibraries
         Of(path)?.LoadLocked == true || ArchiveOf(path)?.LoadLocked == true;
 
     /// <summary>
-    ///  Keeps a saved image's hash in its library's <c>library.retrocore</c>, when the library has an item for it, so
-    ///  the item still follows the image by its hash: the item at the image's path, or else the one with the hash the
+    ///  Keeps a saved image's hash in its library's <c>library.retrocore</c>, when the library has an item or a title for
+    ///  it, so that still follows the image by its hash: the one at the image's path, or else the one with the hash the
     ///  image had, as browsing matches an item to an image moved within the library. A save follows an image's own link,
     ///  so when the path is one, the file it leads to keeps its hash in its library too.
     /// </summary>

@@ -39,7 +39,7 @@ namespace Retrocore.Hosting;
 ///   own metadata (<see cref="ImageMetadata"/>); an item holds only what the user gives, which wins over the image's.
 ///  </para>
 ///  <para>
-///   Format 2 adds <c>titles</c> (<see cref="LibraryTitles"/>), which say what the images are. A file with none stays
+///   Format 2 adds <c>titles</c> (<see cref="LibraryTitles"/>), which say what the images are. A file with none is
 ///   format 1, which earlier versions of Retrocore write too.
 ///  </para>
 /// </remarks>
@@ -114,16 +114,11 @@ internal sealed class LibraryFile
     internal List<JsonObject> Titles { get; private init; } = [];
 
     /// <summary>
-    ///  Gets or sets one of the texts that say what the library is and where it is from: <c>author</c>,
-    ///  <c>version</c>, <c>origin</c>, <c>rights</c> or <c>notes</c>.
+    ///  Gets the file's object, with the texts that say what the library is and where it is from:
+    ///  <see cref="LibraryEditor.LibraryKeys"/>, and their <c>sources</c>. The keys that have a property here are
+    ///  written from it.
     /// </summary>
-    /// <param name="key">The key.</param>
-    /// <returns>The text, or null when it has none.</returns>
-    internal string? this[string key]
-    {
-        get => Text(_read, key);
-        set => Set(_read, key, value);
-    }
+    internal JsonObject Details => _read;
 
     /// <summary>
     ///  Gets whether the file is of a newer format than this version knows, which it reads but does not write.
@@ -220,7 +215,7 @@ internal sealed class LibraryFile
         }
 
         JsonObject root = (JsonObject)_read.DeepClone();
-        root["format"] = Titles.Count == 0 ? Format : CurrentFormat;
+        root["format"] = Titles.Count == 0 ? 1 : CurrentFormat;
         Set(root, "name", Name);
         Set(root, "id", Id);
         Set(root, "kind", Kind);
@@ -233,7 +228,8 @@ internal sealed class LibraryFile
         }
 
         root["items"] = items;
-        if (Titles.Count != 0 || root.ContainsKey("titles"))
+        root.Remove("titles");
+        if (Titles.Count != 0)
         {
             root["titles"] = new JsonArray([.. Titles.Select(title => title.DeepClone())]);
         }

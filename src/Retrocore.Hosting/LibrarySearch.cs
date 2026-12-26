@@ -32,10 +32,13 @@ internal sealed record LibrarySearch(string? Text = null, string? Platform = nul
         foreach (MediaLibrary library in libraries)
         {
             List<JsonObject> browsed = library.Browse(localData, problems);
-            Dictionary<string, string> files = [];
+            Dictionary<string, string> files = [with(LibraryFile.PathComparer)];
+            Dictionary<string, string> hashes = [with(StringComparer.OrdinalIgnoreCase)];
             foreach (JsonObject image in browsed)
             {
-                if (image.String("imageId") is { } id && image.String("file") is { } file) { files.TryAdd(id, file); }
+                if (image.String("file") is not { } file) { continue; }
+                if (image.String("path") is { } path) { files[path] = file; }
+                if (image.String("sha256") is { } sha256) { hashes.TryAdd(sha256, file); }
             }
 
             foreach (JsonObject title in Titles(library))
@@ -44,8 +47,8 @@ internal sealed record LibrarySearch(string? Text = null, string? Platform = nul
                 title["library"] = library.Name;
                 foreach (JsonObject image in LibraryTitles.Releases(title).SelectMany(LibraryTitles.Images))
                 {
-                    // One that another release has too is found by its path.
-                    if ((files.GetValueOrDefault(LibraryTitles.Text(image, "id") ?? "") ?? At(library, image)) is { } file)
+                    if ((files.GetValueOrDefault(LibraryTitles.Text(image, "path") ?? "")
+                            ?? hashes.GetValueOrDefault(LibraryTitles.Text(image, "sha256") ?? "")) is { } file)
                     {
                         image["file"] = file;
                     }
@@ -61,9 +64,7 @@ internal sealed record LibrarySearch(string? Text = null, string? Platform = nul
             if (Platform is not null || Kind is not null) { continue; }
             foreach (JsonObject image in browsed)
             {
-                bool inner = image.String("file") is { } file
-                    && libraries.Any(other => other != library && library.PathOf(other.Root) is not null && other.PathOf(file) is not null);
-
+                bool inner = image.String("path") is { } path && library.IsInner(path);
                 if (!inner && image["titleId"] is null && HasWords([image])) { images.Add((JsonNode)image); }
             }
         }
@@ -83,9 +84,6 @@ internal sealed record LibrarySearch(string? Text = null, string? Platform = nul
             return [];
         }
     }
-
-    private static string? At(MediaLibrary library, JsonObject image) =>
-        LibraryTitles.Text(image, "path") is { } path && library.FullPathOf(path) is { } full && File.Exists(full) ? full : null;
 
     private bool Fits(JsonObject title) =>
         (Kind is null || Same(title, "kind", Kind))

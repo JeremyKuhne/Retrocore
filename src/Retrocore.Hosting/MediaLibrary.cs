@@ -293,7 +293,7 @@ internal sealed partial record MediaLibrary(
             }
         }
 
-        Dictionary<string, (JsonObject Title, JsonObject Release, JsonObject Image)> titled = Titled(titles, index);
+        Dictionary<string, List<(JsonObject Title, JsonObject Release, JsonObject Image)>> titled = Titled(titles, index);
         List<JsonObject> images = [];
         foreach ((string path, IndexedImage image) in index.Images.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
         {
@@ -301,9 +301,10 @@ internal sealed partial record MediaLibrary(
             JsonObject? item = items.GetValueOrDefault(path)
                 ?? (image.Sha256 is { } hash ? moved.GetValueOrDefault(hash) : null);
 
-            if (titled.TryGetValue(path, out (JsonObject Title, JsonObject Release, JsonObject Image) of))
+            if (titled.TryGetValue(path, out List<(JsonObject Title, JsonObject Release, JsonObject Image)>? of))
             {
-                LibraryTitles.Over(entry, of.Title, of.Release, of.Image);
+                LibraryTitles.Over(entry, of[0].Title, of[0].Release, of[0].Image);
+                if (of.Count > 1) { LibraryTitles.Share(entry, [.. of.Select(each => each.Release)]); }
             }
 
             if (item is not null) { Over(entry, item); }
@@ -325,34 +326,74 @@ internal sealed partial record MediaLibrary(
     }
 
     /// <summary>
-    ///  Gets which title each image is of: the one that names its path, else one that names its hash at a path where
-    ///  there is no image, as after the image was moved. An image of several is given its first.
+    ///  Gets what each image is of: the titles' images that name its path, else those that name its hash at a path where
+    ///  there is no image, as after the image was moved.
     /// </summary>
     /// <param name="titles">The titles.</param>
     /// <param name="index">The library's index.</param>
-    /// <returns>What each image is of, by the image's path; an image of no title is left out.</returns>
-    internal static Dictionary<string, (JsonObject Title, JsonObject Release, JsonObject Image)> Titled(
+    /// <returns>
+    ///  What each image is of, by the image's path, one for each release that has it; an image of no title is left out.
+    /// </returns>
+    internal static Dictionary<string, List<(JsonObject Title, JsonObject Release, JsonObject Image)>> Titled(
         IReadOnlyList<JsonObject> titles,
         LibraryIndex index)
     {
-        Dictionary<string, (JsonObject Title, JsonObject Release, JsonObject Image)> found = [with(LibraryFile.PathComparer)];
-        ILookup<string?, string> hashes = index.Images.ToLookup(image => image.Value.Sha256, image => image.Key, StringComparer.OrdinalIgnoreCase);
-        foreach ((JsonObject title, JsonObject release, JsonObject image) in LibraryTitles.All(titles))
+        Dictionary<string, List<(JsonObject Title, JsonObject Release, JsonObject Image)>> found = [with(LibraryFile.PathComparer)];
+        List<(string Sha256, (JsonObject Title, JsonObject Release, JsonObject Image) Of)> moved = [];
+        foreach ((JsonObject Title, JsonObject Release, JsonObject Image) of in LibraryTitles.All(titles))
         {
-            if (LibraryTitles.Text(image, "path") is { } path && index.Images.ContainsKey(path))
+            if (LibraryTitles.Text(of.Image, "path") is { } path && index.Images.ContainsKey(path))
             {
-                found[path] = found.TryGetValue(path, out (JsonObject Title, JsonObject Release, JsonObject Image) first)
-                    && LibraryFile.PathComparer.Equals(LibraryTitles.Text(first.Image, "path"), path)
-                        ? first
-                        : (title, release, image);
+                Add(path, of);
             }
-            else if (LibraryTitles.Text(image, "sha256") is { } sha256 && hashes[sha256].FirstOrDefault() is { } moved)
+            else if (LibraryTitles.Text(of.Image, "sha256") is { } sha256)
             {
-                found.TryAdd(moved, (title, release, image));
+                moved.Add((sha256, of));
+            }
+        }
+
+        HashSet<string> named = [with(LibraryFile.PathComparer), .. found.Keys];
+        ILookup<string?, string> hashes = index.Images
+            .Where(image => !IsInner(index.Root, image.Key))
+            .ToLookup(image => image.Value.Sha256, image => image.Key, StringComparer.OrdinalIgnoreCase);
+
+        foreach ((string sha256, (JsonObject Title, JsonObject Release, JsonObject Image) of) in moved)
+        {
+            // One that no title names, when there is one, as that is where the image went.
+            if ((hashes[sha256].FirstOrDefault(path => !named.Contains(path)) ?? hashes[sha256].FirstOrDefault()) is { } path)
+            {
+                Add(path, of);
             }
         }
 
         return found;
+
+        void Add(string path, (JsonObject Title, JsonObject Release, JsonObject Image) of)
+        {
+            if (!found.TryGetValue(path, out List<(JsonObject Title, JsonObject Release, JsonObject Image)>? all))
+            {
+                found[path] = all = [];
+            }
+
+            all.Add(of);
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether an image is in another library inside this one, whose image it then is.
+    /// </summary>
+    /// <param name="inside">The image's path inside this library.</param>
+    /// <returns>True when a folder on its way has a <c>library.retrocore</c>.</returns>
+    internal bool IsInner(string inside) => IsInner(Root, inside);
+
+    private static bool IsInner(string root, string inside)
+    {
+        for (int slash = inside.LastIndexOf('/'); slash > 0; slash = inside.LastIndexOf('/', slash - 1))
+        {
+            if (File.Exists(Path.Join(root, inside[..slash], FileName))) { return true; }
+        }
+
+        return false;
     }
 
     // Puts what the user gives over what the image says, key by key, and the hardware's keys one by one.

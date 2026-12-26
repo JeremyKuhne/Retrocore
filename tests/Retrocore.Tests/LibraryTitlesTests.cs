@@ -260,6 +260,131 @@ public sealed class LibraryTitlesTests
     }
 
     /// <summary>
+    ///  What would leave a library that cannot be read, or images it does not list, is refused, with nothing left behind.
+    /// </summary>
+    [TestMethod]
+    public void WhatALibraryCannotSayIsRefused()
+    {
+        string image = Image("in/a.dsk", 1);
+        Run("create", Library);
+        string inner = Path.Join(Library, "Inner");
+        Directory.CreateDirectory(inner);
+        File.WriteAllText(Path.Join(inner, MediaLibrary.FileName), """{ "format": 1, "name": "Inner" }""");
+        string theirs = Path.Join(inner, "theirs.dsk");
+        File.Copy(image, theirs);
+        string before = File.ReadAllText(FilePath);
+
+        Fail("add", Library, image, "--title", " ").Should().Contain("name");
+        Fail("add", Library, image, "--title", "A", "--folder", "Inner");
+        Fail("add", Library, image, "--title", "A", "--folder", ".hidden");
+        Fail("add", Library, image, "--title", "A", "--folder", "../out");
+        Fail("add", Library, theirs, "--title", "A");
+        Fail("add", Library, FilePath, "--title", "A");
+        if (!OperatingSystem.IsWindows())
+        {
+            string odd = Path.Join(Library, "a\\b.dsk");
+            File.Copy(image, odd);
+            Fail("add", Library, odd, "--title", "A");
+        }
+
+        File.ReadAllText(FilePath).Should().Be(before);
+        Directory.GetFiles(inner).Should().HaveCount(2);
+        Run("add", Library, image, "--title", "..con");
+        Paths().Should().Equal("con-/a.dsk");
+    }
+
+    /// <summary>
+    ///  The start of an id names a title to add to, and a name with an equals sign is not taken for a detail.
+    /// </summary>
+    [TestMethod]
+    public void EntriesAreNamedByIdOrName()
+    {
+        Run("create", Library);
+        Run("add", Library, Image("in/a.dsk", 1), "--title", "E=mc2");
+        string id = LibraryTitles.Text(Load().Titles[0], "id") ?? "";
+        Run("add", Library, Image("in/b.dsk", 2), "--title", id[..8]);
+
+        Run("set", Library, "E=mc2", "year=1905");
+
+        JsonObject title = Load().Titles.Should().ContainSingle().Subject;
+        At(title, "year").GetValue<int>().Should().Be(1905);
+        Paths().Should().HaveCount(2);
+    }
+
+    /// <summary>
+    ///  A disk that two releases share is listed for the machines of both, and found in both once it moves.
+    /// </summary>
+    [TestMethod]
+    public void ASharedDiskIsBothReleases()
+    {
+        string image = Image("in/a.dsk", 1);
+        Run("create", Library);
+        Run("add", Library, image, "--title", "Game", "--platform", "Apple II");
+        Run("add", Library, image, "--title", "Game", "--platform", "Apple III");
+        List<string?> releases = [.. LibraryTitles.Releases(Load().Titles[0]).Select(release => LibraryTitles.Text(release, "id"))];
+        Run("set", Library, releases[0] ?? "", "machines=apple2-iie");
+        Run("set", Library, releases[1] ?? "", "machines=apple3");
+        File.Move(Path.Join(Library, "Game", "a.dsk"), Path.Join(Library, "moved.dsk"));
+
+        foreach (string machine in (string[])["apple2-iie", "apple3"])
+        {
+            MediaLibraries.Images(new JsonObject
+            {
+                ["machine"] = machine
+            })["images"]?.AsArray().Count.Should().Be(1, machine);
+        }
+
+        MediaLibraries.Images(new JsonObject { ["machine"] = "apple2-ii" })["images"]?.AsArray().Count.Should().Be(0);
+        Run("find", "game").Should().NotContain("missing");
+    }
+
+    /// <summary>
+    ///  The library's own details can be an agent's too; and the pack of a library's details keeps what was said of an
+    ///  image that moved since.
+    /// </summary>
+    [TestMethod]
+    public void ThePackKeepsWhatWasSaid()
+    {
+        Directory.CreateDirectory(Library);
+        File.Copy(Image("in/a.dsk", 1), Path.Join(Library, "new.dsk"));
+        string? sha256 = ImageHashes.Of(Path.Join(Library, "new.dsk"));
+        File.WriteAllText(FilePath, $$"""{ "format": 1, "name": "OS Disks", "items": { "old.dsk": { "title": "Mine", "sha256": "{{sha256}}" } } }""");
+        Run("set", Library, "origin=https://example.com", "--from", "https://example.com");
+        ToReview().Should().Be(1);
+        Run("accept", Library);
+        ToReview().Should().Be(0);
+        string zip = Path.Join(_root, "details.zip");
+
+        Run("pack", Library, zip, "--details-only");
+
+        string there = Path.Join(_root, "There");
+        ZipFile.ExtractToDirectory(zip, there);
+        LibraryFile file = Load(there);
+        file.Items.Should().ContainSingle();
+        file.Items["new.dsk"].String("title").Should().Be("Mine");
+        LibraryTitles.Text(file.Details, "origin").Should().Be("https://example.com");
+    }
+
+    /// <summary>
+    ///  An image that was moved is not added to its release again, and another image does not take its old place.
+    /// </summary>
+    [TestMethod]
+    public void AMovedImageIsNotAddedAgain()
+    {
+        string image = Image("in/disk.dsk", 1);
+        Run("create", Library);
+        Run("add", Library, image, "--title", "Game", "--label", "First");
+        File.Move(Path.Join(Library, "Game", "disk.dsk"), Path.Join(Library, "moved.dsk"));
+
+        Run("add", Library, Image("other/disk.dsk", 2), "--title", "Game");
+        LibraryTitles.All(Load().Titles).Select(each => LibraryTitles.Text(each.Image, "path")).Should().Equal("Game/disk.dsk", "Game/disk 2.dsk");
+        Run("add", Library, image, "--title", "Game").Should().Contain("moved.dsk was there already");
+
+        Paths().Should().Equal("moved.dsk", "Game/disk 2.dsk");
+        Run("check", Library).Should().StartWith("0 problems");
+    }
+
+    /// <summary>
     ///  Taking a title out leaves its images in the library.
     /// </summary>
     [TestMethod]
@@ -271,6 +396,7 @@ public sealed class LibraryTitlesTests
         Run("remove", Library, "ProDOS");
 
         Load().Titles.Should().BeEmpty();
+        Load().Format.Should().Be(1);
         File.Exists(Path.Join(Library, "ProDOS", "a.dsk")).Should().BeTrue();
     }
 

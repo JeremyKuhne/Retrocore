@@ -154,7 +154,13 @@ internal static class LibraryCommand
 
     private static int Create(string folder, Dictionary<string, string> options, TextWriter output)
     {
-        string root = Directory.CreateDirectory(Path.GetFullPath(folder)).FullName;
+        string root = Path.GetFullPath(folder);
+        if (!Directory.Exists(root))
+        {
+            LibraryFolders.RefuseReadOnly(root);
+            Directory.CreateDirectory(root);
+        }
+
         MediaLibrary added = LibraryFolders.Add(RetrocorePlaces.Current, root, archive: !options.ContainsKey("--shared"));
         output.WriteLine($"{added.Name} is {(added.Archive ? "an archive" : "a shared library")} at {added.Root}.");
         return 0;
@@ -234,7 +240,7 @@ internal static class LibraryCommand
             : new JsonObject
             {
                 ["name"] = library.Name,
-                ["id"] = file.Id,
+                ["id"] = library.Id,
                 ["root"] = library.Root,
                 ["archive"] = library.Archive,
                 ["titles"] = new JsonArray([.. file.Titles.Select(title => title.DeepClone())]),
@@ -244,8 +250,10 @@ internal static class LibraryCommand
         {
             foreach (string key in LibraryEditor.LibraryKeys)
             {
-                if (file[key] is { } value) { shown[key] = value; }
+                if (LibraryTitles.Text(file.Details, key) is { } value) { shown[key] = value; }
             }
+
+            if (file.Details["sources"] is { } sources) { shown["sources"] = sources.DeepClone(); }
         }
 
         if (entry is not null || options.ContainsKey("--json"))
@@ -257,7 +265,10 @@ internal static class LibraryCommand
         output.WriteLine($"{MediaCommand.Printable(library.Name)} ({(library.Archive ? "archive" : "shared")})  {MediaCommand.Printable(library.Root)}");
         foreach (string key in LibraryEditor.LibraryKeys)
         {
-            if (file[key] is { } value) { output.WriteLine($"{key}: {MediaCommand.Printable(value)}"); }
+            if (LibraryTitles.Text(file.Details, key) is { } value)
+            {
+                output.WriteLine($"{key}: {MediaCommand.Printable(value)}");
+            }
         }
 
         foreach (JsonObject title in file.Titles) { Write(title, output, library: false); }
@@ -266,8 +277,11 @@ internal static class LibraryCommand
 
     private static int Set(MediaLibrary library, List<string> names, Dictionary<string, string> options, TextWriter output)
     {
-        // The first is the entry unless it is a detail, for the library itself. An image's path can have an equals sign.
-        string? entry = Detail(names[0]) is null ? names[0] : null;
+        // The first is the entry unless it is a detail of the library itself. A name can have an equals sign.
+        string? entry = names.Count != 1 && (Detail(names[0]) is not { } first || !LibraryEditor.LibraryKeys.Contains(first.Key))
+            ? names[0]
+            : null;
+
         Dictionary<string, JsonNode?> details = [];
         foreach (string name in entry is null ? names : names[1..])
         {
@@ -382,7 +396,7 @@ internal static class LibraryCommand
             : "Release";
 
     // The start of an id, which names the entry as the whole one does.
-    private static string? Short(JsonObject entry) => Printable(entry, "id") is { } id ? id[..Math.Min(id.Length, 8)] : null;
+    private static string? Short(JsonObject entry) => Printable(entry, "id") is { } id ? id[..Math.Min(id.Length, LibraryEditor.ShortId)] : null;
 
     private static string? Printable(JsonObject entry, string key) =>
         LibraryTitles.Text(entry, key) is { } text ? MediaCommand.Printable(text) : null;

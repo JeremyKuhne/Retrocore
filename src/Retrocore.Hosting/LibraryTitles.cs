@@ -29,8 +29,8 @@ namespace Retrocore.Hosting;
 ///  </code>
 ///  <para>
 ///   Each title, release and image has an <c>id</c> of its own, so what refers to one still does after a new name. An
-///   image is named by its path inside the library and followed by its hash when it moves; one that two releases share
-///   is in both. An image in no title is still the library's, under its file's name.
+///   image is named by its path inside the library and followed by its hash when it moves, unless it is too large for
+///   the library's index to read (<see cref="LibraryIndex.MostRead"/>); one that two releases share is in both. An image in no title is still the library's, under its file's name.
 ///  </para>
 ///  <para>
 ///   A detail with an entry in its object's <c>sources</c> was filled in by a program or an agent, from what
@@ -164,9 +164,13 @@ internal static class LibraryTitles
         }
 
         entry["title"] = Text(title, "name");
-        if (Text(release, "name") is { } name) { entry["subtitle"] = name; } else { entry.Remove("subtitle"); }
-        entry.Remove("side");
-        if (Place(image) is { } place) { entry["sideName"] = place; } else { entry.Remove("sideName"); }
+        if (Text(release, "name") is { } name) { entry["subtitle"] = name; }
+        if (Place(image) is { } place)
+        {
+            entry["sideName"] = place;
+            entry.Remove("side");
+        }
+
         if (Text(image, "use") is { } use) { entry["use"] = use; }
         List<string> tags = [.. Texts(title["tags"]).Concat(Texts(release["tags"])).Distinct(StringComparer.OrdinalIgnoreCase)];
         if (tags.Count != 0) { entry["tags"] = new JsonArray([.. tags.Select(tag => (JsonNode)tag)]); }
@@ -179,6 +183,24 @@ internal static class LibraryTitles
         entry["titleId"] = Text(title, "id");
         entry["releaseId"] = Text(release, "id");
         entry["imageId"] = Text(image, "id");
+    }
+
+    /// <summary>
+    ///  Lets an image that several releases share run on the machines of each: on any, when one names none.
+    /// </summary>
+    /// <param name="entry">The image's entry.</param>
+    /// <param name="releases">The releases, two or more.</param>
+    internal static void Share(JsonObject entry, IReadOnlyList<JsonObject> releases)
+    {
+        if (entry["hardware"] is not JsonObject hardware) { return; }
+        if (releases.Any(release => release["machines"] is not JsonArray { Count: > 0 }))
+        {
+            hardware.Remove("machines");
+            return;
+        }
+
+        IEnumerable<string> machines = releases.SelectMany(release => Texts(release["machines"])).Distinct(StringComparer.OrdinalIgnoreCase);
+        hardware["machines"] = new JsonArray([.. machines.Select(machine => (JsonNode)machine)]);
     }
 
     /// <summary>

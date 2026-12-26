@@ -17,8 +17,8 @@ Apple DOS (Apple Computer, 1980, system, OS Disks)  6ef8cde1
     System Master: Apple DOS/master.dsk  c165a4af
 ```
 
-A library is named by its name or its folder. A title, release or image is named by its id, the first characters of one,
-a title's name or an image's path.
+A library is named by its name or its folder. A title, release or image is named by its id, the first four or more
+characters of one, a title's name or an image's path. `--title` takes a name, or the eight characters that `find` shows.
 
 | Command | What it does |
 | --- | --- |
@@ -39,7 +39,8 @@ a title's name or an image's path.
 
 A **title** is a work, such as Apple DOS. A **release** is one edition of it for one platform, such as 3.3 for the Apple
 II. A release has its **images** in order. Two releases can have the same image. An image in no title can still be used,
-under its file's name.
+under its file's name. One that is moved in the library keeps its title, unless it is larger than 64 MB; `check` says
+where such a one is now.
 
 | Entry | Details |
 | --- | --- |
@@ -55,16 +56,15 @@ under its file's name.
 ## What an agent fills in
 
 `add` and `set` take `--from`, which says where a detail was found, such as a web page or a page of the manual. A detail
-given with it waits to be reviewed, as do the ones `add` reads from an image itself. `check` counts them, `show` gives
-each one's source, and `accept` accepts them. A detail that a person sets, without `--from`, needs no review, and one an
-agent changes later waits again.
+given with it waits to be reviewed, as do the ones `add` reads from an image itself. `check` counts them, `show` with an
+entry or `--json` gives each one's source, and `accept` accepts them. A detail that a person sets, without `--from`,
+needs no review, and one an agent changes later waits again.
 
 ## The file
 
-`library.retrocore`, at the library's root, is JSON
-([LibraryFile.cs](../src/Retrocore.Hosting/LibraryFile.cs), [LibraryTitles.cs](../src/Retrocore.Hosting/LibraryTitles.cs)).
-The commands change it under a lock, so an agent and an open window don't lose each other's changes; use them rather than
-editing it. Keys Retrocore does not know are kept.
+`library.retrocore`, at the library's root, is JSON ([LibraryFile.cs](../src/Retrocore.Hosting/LibraryFile.cs),
+[LibraryTitles.cs](../src/Retrocore.Hosting/LibraryTitles.cs)). The commands change it under a lock, so an agent and an
+open window don't lose each other's changes; use them rather than editing it. Keys Retrocore does not know are kept.
 
 ```json
 {

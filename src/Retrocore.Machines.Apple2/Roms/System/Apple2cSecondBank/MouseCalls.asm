@@ -1,0 +1,125 @@
+; retrocore: style=strict
+;; The mouse's calls from the first bank in the IIc's ROMs from the third on, $C6C2-$C77F in ROMs 3 and 4.
+
+;; A call from the first bank to a mouse routine above $D000, with the ROM read in place of the language card's RAM.
+;; Parameters:
+;;   place = its address
+;;   routine = the routine
+.macro CallMouse place, routine
+    .assert * = place, "A mouse call must stay where SecondBank has it."
+    phx
+    jsr SwitchRomIn
+    phy
+    jsr routine
+    jmp ReturnWithLanguageCard
+.endmacro
+
+;; The mouse's calls for the first bank. Each keeps X, and returns with the carry as the routine does.
+.scope MouseCalls
+
+;; <Mouse::SetMouse> for the first bank.
+SetMouse:
+    CallMouse SecondBank::SetMouse, Mouse::SetMouse
+
+;; <Mouse::ServeMouse> for the first bank.
+ServeMouse:
+    CallMouse SecondBank::ServeMouse, Mouse::ServeMouse
+
+;; <Mouse::ReadMouse> for the first bank.
+ReadMouse:
+    CallMouse SecondBank::ReadMouse, Mouse::ReadMouse
+
+;; <Mouse::ClearMouse> for the first bank.
+ClearMouse:
+    CallMouse SecondBank::ClearMouse, Mouse::ClearMouse
+
+;; <Mouse::SetBounds> for the first bank.
+SetBounds:
+    CallMouse SecondBank::SetBounds, Mouse::SetBounds
+
+;; <Mouse::HomeMouse> for the first bank.
+HomeMouse:
+    CallMouse SecondBank::HomeMouse, Mouse::HomeMouse
+
+;; <ResetMouse> for the first bank.
+ResetMouseCall:
+    CallMouse SecondBank::ResetMouse, ResetMouse
+
+.endscope
+
+    ; Unused.
+    .res $C71C - *
+
+; From here to $C762 the bytes are the same as in the first bank, where the writes to <RomBankToggle> run: the jumps
+; here are where its calls arrive. A program has these calls at the first bank's `Mouse::SetMouse` up.
+.scope MouseArrivals
+
+;; For the first bank's SETMOUSE.
+SetMouse:
+    FromFirstBank MouseCalls::SetMouse
+
+;; For the first bank's SERVEMOUSE.
+ServeMouse:
+    FromFirstBank MouseCalls::ServeMouse
+
+;; For the first bank's READMOUSE.
+ReadMouse:
+    FromFirstBank MouseCalls::ReadMouse
+
+;; For the first bank's CLEARMOUSE.
+ClearMouse:
+    FromFirstBank MouseCalls::ClearMouse
+
+;; For the first bank's CLAMPMOUSE.
+SetBounds:
+    FromFirstBank MouseCalls::SetBounds
+
+;; For the first bank's HOMEMOUSE.
+HomeMouse:
+    FromFirstBank MouseCalls::HomeMouse
+
+;; For the first bank's INITMOUSE.
+ResetMouse:
+    FromFirstBank MouseCalls::ResetMouseCall
+
+.endscope
+
+; retrocore: ignore=keeps:X -- the jump goes to the first bank, not to this bank's code at its address
+;; Copies the interrupt vector to the language card's RAM, in the first bank: the write runs here, and then the first
+;; bank's jump, which has the same bytes.
+;; Keeps: X
+.proc CopyInterruptVector
+    sta RomBankToggle
+    jmp CopyInterruptVectorInFirstBank
+.endproc
+
+;; The first bank's `CopyInterruptVectorAndReturn`.
+CopyInterruptVectorInFirstBank = $CF9A
+
+.scope MemoryCard continued
+
+;; For the first bank's `MemoryCard::ReadBootBlock`.
+StartArrival:
+    FromFirstBank Start
+
+;; Performs a call to the memory card for the first bank, which has written to <RomBankToggle> at the same address:
+;; with the ROM read in place of the language card's RAM.
+;;
+;; It keeps the switch that puts the language card back for <MemoryCard::ReadBytes> too.
+;; In: A = the call: twice SmartPort's command, plus the unit, or from <MemoryCard::FIRST_PRODOS_CALL> up the others
+;; Out: MemoryCard::ReturnedError, MemoryCard::ReturnedX, MemoryCard::ReturnedY = the results
+;; Keeps: X
+.proc CallFromFirst
+    sta RomBankToggle
+    phx
+    jsr SwitchRomIn
+    phy
+    sty LanguageCardSwitch
+    jsr Perform
+    jmp ReturnWithLanguageCard
+.endproc
+
+.endscope
+
+    ; Unused.
+    .res $C780 - *

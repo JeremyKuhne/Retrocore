@@ -80,7 +80,8 @@ SECOND_GROUP = 9
 ;; The index of the first switch whose failure shows "IOU": `TEXT`. The second group's first switch is the MMU's.
 FIRST_IOU_SWITCH = 10
 
-;; The first of <SwitchTest>'s patterns, which count down to 0: a bit for each switch of a group, and one more.
+;; The first of <SwitchTest>'s patterns, which count down to 0: a bit for each switch of a
+;; group of seven.
 FIRST_PATTERN = $7F
 
 ;; The entry that ends a group of switches.

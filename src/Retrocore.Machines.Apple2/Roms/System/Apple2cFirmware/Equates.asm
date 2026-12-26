@@ -82,7 +82,7 @@ Whole = $FCA0
 
 .endscope
 
-;; Jumps to a routine of <ControlRoutines>. The Monitor has it for want of room here.
+;; Jumps to a routine of `ControlRoutines`. The Monitor has it for want of room here.
 ;; In: X = twice the routine's index
 RunControl = $FCA4
 
@@ -321,11 +321,15 @@ Flags = $0778 - $C0
 ;; Also: COL (IICREF84)
 LineColumn = $07F8 - $C0
 
-.if ROM_VERSION = $FF
-
-;; The number typed in a command.
+;; The number typed in a command. The later ROMs have it in port 6's screen holes, as `AppleTalk::DriverPage` and then
+;; the mouse are in port 7's.
 ;; Also: NUMBER (IICREF84)
+.if ROM_VERSION = $FF
 CommandNumber = $047F
+.elseif ROM_VERSION = 0
+CommandNumber = $047E
+.else
+CommandNumber = $077E
 .endif
 
 ;; Where the next character goes in <Buffer>. The keyboard's part of the buffer has its own, $80 bytes further
@@ -345,6 +349,15 @@ ReadPosition = WritePosition + $0100
 ;; Where the next key comes from in <Buffer>, $80-$FF.
 ;; Also: TRKEY (IICREF84)
 KeyReadPosition = ReadPosition + KEY_BUFFER
+
+;; What emptying the keyboard's buffer sets besides <KeyWritePosition>: <KeyReadPosition>, but for the third ROM ($03),
+;; where it is still the first two ROMs' address of that. So <KeyReadPosition> stays as it was, and the buffer isn't
+;; empty but has what lies between the two. The fourth ROM has it right.
+.if ROM_VERSION = 3
+FlushedReadPosition = $06FF
+.else
+FlushedReadPosition = KeyReadPosition
+.endif
 
 ;; The buffers, in auxiliary memory: 128 characters from the serial port, then 128 from the keyboard.
 ;; Also: THBUF (IICREF84)
@@ -381,6 +394,23 @@ FLAG_COMMUNICATIONS = %00000001
 
 ;; The keyboard is not read while the port is waited on, from the second ROM on: the F command turns it on and off.
 FLAG_NO_KEYBOARD = %00010000
+
+; The second bank's flags.
+
+;; XON and XOFF from the other end say when to send: the X command turns it on and off.
+FLAG_XON_XOFF = %00100000
+
+;; Line feeds that come go to the program: the M command turns them off and on.
+FLAG_KEEP_LINE_FEEDS = %00001000
+
+;; A character came while the port looked for XON, and is held at <HeldCharacter>.
+FLAG_CHARACTER_HELD = %00000100
+
+;; The other end has sent XOFF, and not yet XON.
+FLAG_STOPPED = %00000010
+
+;; The character of port 1 that <FLAG_CHARACTER_HELD> is about. Port 2's is $80 bytes further.
+HeldCharacter = $05FE
 .endif
 
 ; <Serial::ExternalInterruptMode>'s bits.
@@ -489,6 +519,11 @@ CAPITAL_BITS = %01011111
 
 ;; Control-Q, XON.
 KEY_XON = Ascii::DC1 | $80
+.if ROM_VERSION != $FF
+
+;; Control-S, XOFF.
+KEY_XOFF = Ascii::DC3 | $80
+.endif
 
 ;; The opcode of bcc: with the carry set it is not taken, so that it skips the next byte, its operand.
 OPCODE_BCC = $90
@@ -496,6 +531,11 @@ OPCODE_BCC = $90
 ;; The opcode of bcs: with the carry clear it is not taken, so that it skips the next byte.
 OPCODE_BCS = $B0
 
+.if ROM_VERSION != $FF
+;; The opcode of bne: with a result of 0 it is not taken, so that it skips the next byte.
+OPCODE_BNE = $D0
+
+.endif
 ;; The opcode of beq: with a result other than 0 it is not taken, so that it skips the next byte.
 OPCODE_BEQ = $F0
 

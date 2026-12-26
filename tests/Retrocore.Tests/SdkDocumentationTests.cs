@@ -721,24 +721,46 @@ public class SdkDocumentationTests
     public void FirmwareBuildsForTheIIcAreClean(byte romVersion)
     {
         string path = Path.GetFullPath(SdkModules.Apple2cFirmwarePath(s_inputs));
-        AssemblyResult result = SdkModules.AssembleApple2cFirmware(path, romVersion);
-        DocumentationSet firmware = Set(result, "Apple2cFirmware");
-        List<DocumentationSet> others = [.. Sets().Where(set => set.Module != "Apple2cFirmware")];
+        // Its copy jumps into the second bank, but the analysis follows the jump to this bank's code at that address.
+        AssertApple2cIsClean(SdkModules.AssembleApple2cFirmware(path, romVersion), path, problem =>
+            Path.GetFileName(problem.Path) == "VideoEntry.asm"
+                && problem.Text.Contains("changes A on a path to a return, but Port3::AuxMove's Keeps:", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  The second bank of the Apple IIc's ROMs passes the lint and the static analyses.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version byte.</param>
+    [TestMethod]
+    [DataRow((byte)0x00)]
+    [DataRow((byte)0x03)]
+    [DataRow((byte)0x04)]
+    public void SecondBankBuildsForTheIIcAreClean(byte romVersion)
+    {
+        string path = Path.GetFullPath(SdkModules.Apple2cSecondBankPath(s_inputs));
+        AssertApple2cIsClean(SdkModules.AssembleApple2cSecondBank(path, romVersion), path, _ => false);
+    }
+
+    private static void AssertApple2cIsClean(
+        AssemblyResult result,
+        string path,
+        Predicate<DocumentationDiagnostic> isExcused)
+    {
+        string module = Path.GetFileNameWithoutExtension(path);
+        DocumentationSet source = Set(result, module);
+        List<DocumentationSet> others = [.. Sets().Where(set => set.Module != module)];
         DocumentationResolver resolver = new(
-            firmware,
+            source,
             others,
             isDirective: name => DirectiveDocs.Describe(name) is not null,
             isInstruction: InstructionDocs.IsMnemonic);
 
-        List<DocumentationDiagnostic> analyses = new AnalysisLint().Check(result, firmware, others);
-        string folder = Path.Join(Path.GetDirectoryName(path), "Apple2cFirmware") + Path.DirectorySeparatorChar;
+        List<DocumentationDiagnostic> analyses = new AnalysisLint().Check(result, source, others);
+        string folder = Path.Join(Path.GetDirectoryName(path), "Apple2c");
         List<string> problems = [.. resolver.Lint(
                 [.. analyses, .. AssemblyLint.Warnings(result)],
                 [.. DocumentationRules.AnalysisRules, .. DocumentationRules.AssemblerRules])
-            .Where(problem => problem.Path == path || problem.Path.StartsWith(folder, StringComparison.Ordinal))
-            // Its copy jumps into the second bank, but the analysis follows the jump to this bank's code at that address.
-            .Where(problem => !(Path.GetFileName(problem.Path) == "VideoEntry.asm"
-                && problem.Text.Contains("changes A on a path to a return, but Port3::AuxMove's Keeps:", StringComparison.Ordinal)))
+            .Where(problem => problem.Path.StartsWith(folder, StringComparison.Ordinal) && !isExcused(problem))
             .Select(problem => $"{Path.GetFileName(problem.Path)}:{problem.Line + 1}: {problem.Text}")];
 
         problems.Should().BeEmpty($"the lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");

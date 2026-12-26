@@ -24,14 +24,15 @@
 ;; The first ROM's other files:
 ;;
 ;; - Apple2cFirmware/MouseEntries.asm, MouseRoutines.asm and MouseInterrupts.asm, $C400-$C5FF: port 4, the mouse.
+;;   `WriteNumber.asm` is in it.
 ;; - Apple2cFirmware/SelfTestPage.asm, $C740-$C7FF: the memory exercise that a reset with both Apple keys held starts,
-;;   and the mouse for `BASIC`.
+;;   and the mouse for `BASIC`. `ReadMouseLine.asm` is in it.
 ;; - Apple2cFirmware/Interrupts.asm, $C800-$C9C6: <HandleInterrupt>, where the IRQ vector at $FFFE points, and the
 ;;   buffers of the keyboard and the serial ports.
-;; - Apple2cFirmware/SerialCommands.asm, $C9C7-$CB2F: the commands typed to a serial port.
+;; - Apple2cFirmware/SerialCommands.asm, with SerialSettings.asm, $C9C7-$CB2F: the commands typed to a serial port.
 ;; - Apple2cFirmware/AuxiliaryMoves.asm, $CF86-$CFFF: the 128K routines.
 ;;
-;; The later ROMs', most of whose serial, mouse and disk routines are in the second bank:
+;; The later ROMs', most of whose serial, mouse and disk routines are in the second bank (Apple2cSecondBank.asm):
 ;;
 ;; - Apple2cFirmware/MouseEntries.asm and MouseRoutines.asm in port 4, $C400-$C4FF, in ROM 0, and from ROM 3 on
 ;;   MemoryCardPage.asm there, and MouseEntries.asm with MouseCalls.asm in port 7, $C700-$C77F.

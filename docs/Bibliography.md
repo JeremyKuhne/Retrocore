@@ -113,6 +113,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MOUSETN | Apple II Technical Notes: Mouse #1-#7 (Developer Technical Support, revised 1985-1990) | 1990 | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Interface%20Cards/Digitizers/Apple%20Mouse%20Interface%20Card/Documentation/Apple%20II%20Mouse%20Technical%20Notes.pdf> |
 | IICREF84 | The Apple IIc Reference Manual, Volume 2 (its appendix I is the first ROM's listing) | 1984 | Apple Computer | <https://archive.org/details/Apple_IIc_Reference_Manual_Volume_2> |
 | IICTRM89 | Apple IIc Technical Reference Manual, Second Edition | 1989 | Addison-Wesley | <https://archive.org/details/AppleIIcTechnicalReference2ndEd> |
+| IICMEM87 | Apple IIc Memory Expansion Card Technical Reference (A2G0047; its appendix A is a map of the ROM) | 1987 | Apple Computer | |
 | BB13 | Apple /// Business BASIC 1.3 Source Code Listing: Apple's source files, reformatted and merged into one listing by David Craig (1997) | | Apple Computer | <https://www.apple3.org/Documents/SourceCode/Apple3_Business_BASIC_1.3.pdf> |
 | BBINV | The invokable modules' code files on the Apple /// Business BASIC 1.23 disk, which keep the names their procedures are called and linked by | | Apple Computer | |
 | A2POSRM | Apple II Apple Pascal Operating System Reference Manual (A2L0028, 030-0100-00) | 1980 | Apple Computer | <https://archive.org/details/Apple_Pascal_Operating_System_Reference_Manual> |
@@ -271,6 +272,10 @@ where the check found that the document gives that name for that thing:
   ReadMouse, ClearMouse, PosMouse, ClampMouse and InitMouse, TimeData for the AppleMouse card's $Cn1C (#2) and the
   card's GetClamp entry at $Cn1A (#7: the name is on the sample's comment for the entry, "Mouse Card firmware GetClamp
   entry"); not HomeMouse. Its MinXL ... MaxYH are the IIc's clamp holes in auxiliary memory, not the card's.
+- **IICMEM87:** Table A-2 of its appendix A, read from the scan of page 24, names the routines of the ROM's second bank by
+  the page they start in, in order. The card's sources in `Apple2cSecondBank` give each name to the routine at the same
+  place in the order: the map is of another ROM than 3 and 4, which have most of them at lower addresses, and PREAD and
+  PWRITE below $D000. `pcn41` is as printed.
 - **IICTRM89:** read from the Internet Archive's OCR text. Table 9-3 gives all eight routines at $Cn12-$Cn19, and
   Appendix D says the same calls drive the AppleMouse card in an Apple IIe. Its MouX1 and MouY1 are the IIc's soft
   switches, not screen holes. The first edition (1985) gives the same routine names for the IIc's own firmware only,

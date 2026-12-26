@@ -22,6 +22,9 @@ public sealed class SystemSourceTests
     private static readonly string s_apple2cFirmware =
         SdkModules.Apple2cFirmwarePath(Path.Join(AppContext.BaseDirectory, "Inputs"));
 
+    private static readonly string s_apple2cSecondBank =
+        SdkModules.Apple2cSecondBankPath(Path.Join(AppContext.BaseDirectory, "Inputs"));
+
     /// <summary>
     ///  Each source builds byte-identically to its part of the model's ROM, pinned by digest so no ROM is needed.
     /// </summary>
@@ -144,6 +147,54 @@ public sealed class SystemSourceTests
         Action assemble = () => SdkModules.AssembleApple2cFirmware(s_apple2cFirmware, 0x01);
 
         assemble.Should().Throw<InvalidDataException>().WithMessage("*no such IIc ROM*");
+    }
+
+    /// <summary>
+    ///  The second bank builds byte-identically to $C100-$FFFF of the second bank of each Apple IIc ROM that has two,
+    ///  pinned by digest so no ROM is needed.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version byte.</param>
+    /// <param name="expectedHash">The SHA-256 of that part of the ROM.</param>
+    [TestMethod]
+    [DataRow((byte)0x00, "EDFF74753648F45E915043C6516EDF8F993AE589C635CC55E473D1EE3154F07B")]
+    [DataRow((byte)0x03, "5DE39D96E9ED0AA004251F9D622E4C5844EF39AF2FBDDE0F5E6C4A933A02F7D9")]
+    [DataRow((byte)0x04, "5A90E648AD7071D08F3154EA9F1E803C85F2D64EFA791BC2FD7683932C04AE46")]
+    public void SecondBankMatchesTheApple2cRoms(byte romVersion, string expectedHash)
+    {
+        AssemblyResult result = SdkModules.AssembleApple2cSecondBank(s_apple2cSecondBank, romVersion);
+
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(expectedHash);
+    }
+
+    /// <summary>
+    ///  With the user's ROM dumps, the Apple IIc's second bank also compares byte for byte, which names the first
+    ///  difference.
+    /// </summary>
+    /// <param name="set">The ROM's folder in the dumps.</param>
+    [TestMethod]
+    [DataRow("apple2c0")]
+    [DataRow("apple2c3")]
+    [DataRow("apple2c4")]
+    public void SecondBankMatchesTheApple2cDumps(string set)
+    {
+        Apple2Roms roms = Apple2cRoms.LoadOrSkip(set);
+        // The second bank is the last of the ROM.
+        ReadOnlySpan<byte> expected = roms.System[^SdkModules.Apple2cSecondBankSize..];
+        AssemblyResult result = SdkModules.AssembleApple2cSecondBank(s_apple2cSecondBank, roms.Version);
+        int first = result.Sections[0].Bytes.Span.CommonPrefixLength(expected);
+        first.Should().Be(SdkModules.Apple2cSecondBankSize, $"the first difference is at ${SdkModules.FirmwareOrigin + first:X4}");
+    }
+
+    /// <summary>
+    ///  The second bank refuses the IIc Plus's ROM, whose own is not written.
+    /// </summary>
+    [TestMethod]
+    public void MissingApple2cSecondBankIsRefused()
+    {
+        Action assemble = () => SdkModules.AssembleApple2cSecondBank(s_apple2cSecondBank, 0x05);
+
+        assemble.Should().Throw<InvalidDataException>().WithMessage("*no source of such an IIc ROM's second bank*");
     }
 
     /// <summary>

@@ -138,7 +138,7 @@ On the Altair, disk activity for pacing expires one revolution after the last di
 still running. A loaded head alone does not keep the host unthrottled.
 On the BBC, CoCo and TRS-80 cassettes, stopping the tape restores pacing even if the motor relay remains on.
 
-With a printer or a serial port that can send files, Desktop's **Print and serial** speed offers **Normal** (the default)
+With a printer or a serial port that can send files, Desktop's **Print / Serial** speed offers **Normal** (the default)
 or **Fast**. Set `printSpeed` to `normal` or `fast` in a machine file or debug launch. Fast unthrottles the machine
 while the printer works or a host serial send is making progress, with a short grace period between bursts. A
 stalled serial send returns to the selected machine speed. Fast does not change the printer's mechanism or the

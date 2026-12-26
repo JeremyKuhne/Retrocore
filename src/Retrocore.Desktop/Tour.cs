@@ -197,7 +197,7 @@ internal static class Tour
                 ILogical section = window.GetLogicalDescendants().OfType<ViewSection>()
                     .First(each => Speed(each, "Paste") is not null);
 
-                foreach (string name in new[] { "Machine", "Paste", "Tapes", "Disks", "Print and serial" })
+                foreach (string name in new[] { "Machine", "Paste", "Tapes", "Disks", "Print / Serial" })
                 {
                     Expect(Speed(section, name) is not null, $"Settings has the {name} speed");
                 }

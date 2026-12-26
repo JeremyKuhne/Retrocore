@@ -268,7 +268,7 @@ internal sealed class MachineControls : StackPanel
             MediaSpeedRow(_settingSpeeds, tape: true),
             MediaSpeedRow(_settingSpeeds, tape: false),
             PrintSpeedRow(_settingSpeeds),
-            Options.Hint("The status bar's speed shows the ones the open machine can use."),
+            Options.Hint("Status bar only shows currently applicable options."),
         ]);
 
         return section;
@@ -340,7 +340,7 @@ internal sealed class MachineControls : StackPanel
 
     private Grid PrintSpeedRow(List<(ComboBox Choice, Func<int> Now)> shown) => SpeedRow(
         shown,
-        "Print and serial",
+        "Print / Serial",
         ["Normal", "Fast"],
         () => _session.Host.FastPrint ? 1 : 0,
         picked =>

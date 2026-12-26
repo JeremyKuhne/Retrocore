@@ -55,11 +55,17 @@ internal sealed class TitleLocation(string root, string library, string id, stri
         cancellation.ThrowIfCancellationRequested();
         Dictionary<string, (LibraryStart? Start, string? Problem)> starts = new LibraryEditor(from).StartsOf(id, RetrocorePlaces.Current.LocalData);
         List<MediaItem> items = [];
+        TitleEntry whole = new(from, title, Release: null) { Machines = [.. StartedMachine.Find()[id]] };
         foreach (JsonObject release in LibraryTitles.Releases(title))
         {
             (LibraryStart? start, string? problem) = starts.GetValueOrDefault(LibraryTitles.Text(release, "id") ?? "");
             int images = LibraryTitles.Images(release).Count();
-            TitleEntry entry = new(from, title, release) { Start = start };
+            TitleEntry entry = (whole.ReleaseOf(LibraryTitles.Text(release, "id") ?? "")
+                ?? new(from, title, release)) with
+            {
+                Start = start
+            };
+
             items.Add(new(MediaItemKind.Release, TitleEntry.Edition(release), $"{images:N0} {(images == 1 ? "image" : "images")}")
             {
                 Entry = entry,
@@ -78,6 +84,7 @@ internal sealed class TitleLocation(string root, string library, string id, stri
                 ? "Starting uses the library's image, which is read-only, so saving to it is refused."
                 : "Starting uses the library's image, and saving writes to it.");
 
+        header = header with { Title = name, Entry = whole };
         return new(items, $"{items.Count:N0} {(items.Count == 1 ? "release" : "releases")}", problems)
         {
             Header = header

@@ -288,7 +288,7 @@ DRIVER_WORK_BYTES = $08
 DRIVER_WORK_BYTES = $1A
 .endif
 
-;; The files that BASIC can open at once when Disk BASIC starts, less 1.
+;; The files that BASIC can have open when Disk BASIC starts, with file 0.
 DEFAULT_FILES = 7
 
 ;; The bytes of the stack for MSX-DOS's interrupts.

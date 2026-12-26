@@ -10,7 +10,7 @@
 ;; otherwise acts as two.
 
 ;; Starts a disk interface, called through <DiskHeader>.
-;; Out: carry = set if there is no memory for it
+;; Out: carry = set if there is no memory for its work area
 .proc StartInterface
     CALL DriverStart
     DI
@@ -755,7 +755,7 @@ StartErrorEntry:
     LD HL,[WorkBottom]
     LD [HighMemory],HL
 
-    ; A control block for each file, and one more.
+    ; A control block for each file, with file 0.
     LD A,[FileLimit]
     LD C,A
     LD B,0
@@ -1093,7 +1093,7 @@ DateBreakEntry:
 
 ;; Finds the slot of the RAM for a page.
 ;;
-;; It checks 16 bytes in each 256 of the page, whose contents stay.
+;; It checks 16 bytes in each 1K of the page, whose contents stay.
 ;; In: C = the high byte of the page's address: 0 or $40
 ;; Out: carry = set if there is none, A = the slot
 .proc FindRam

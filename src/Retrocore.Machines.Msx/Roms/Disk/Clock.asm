@@ -114,7 +114,7 @@
     CALL WriteClockNumber
 .endproc
 
-;; Chooses the clock's bank 0 and lets the clock run.
+;; Lets the clock run, in the bank that is chosen.
 ;; Out: A = what register 13 has now
 .proc RunClock
     LD A,CLOCK_MODE

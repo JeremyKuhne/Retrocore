@@ -104,7 +104,7 @@ BasicAllowed = SystemFcb + FCB_BYTES
 
 .endif
 
-.logicalorg
+.logicalorg BootSectorCode + * - BOOT_CODE
 
 ;; The bytes of the code after the boot sector's parameters.
 BOOT_SECTOR_CODE_BYTES = * - BootSectorCode

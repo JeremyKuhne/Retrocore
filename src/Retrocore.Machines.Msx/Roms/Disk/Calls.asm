@@ -153,7 +153,8 @@ ACCENT_CAPITALS = * - AccentCapitals
 
 ;; Calls a function of MSX-DOS.
 ;; In: C = the function, DE and more = what it takes
-;; Out: A = its result. HL = the same, with B in H, but for functions that return HL
+;; Out: A = its result. HL = the same, with B in H, but for functions that return HL, and
+;;   those past the last one, which leave it
 .proc CallFunction
     EI
     LD A,1                              ; for programs from CP/M, records are 128 bytes long and HL has the result

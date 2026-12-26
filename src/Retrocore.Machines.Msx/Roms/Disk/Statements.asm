@@ -6,7 +6,7 @@
 ;; the frames of the call between slots. <SkipBasic> makes that call return to the caller of BASIC's routine, so that
 ;; its own code, an error for the most part, doesn't run.
 
-;; Runs a statement of `CALL`, called through <DiskHeader>: `SYSTEM` or `FORMAT`.
+;; Runs a statement of `CALL`, called through <DiskHeader>: `SYSTEM`, `FORMAT`, or one of the driver's own.
 ;; In: StatementName = the name, HL = the text after it
 ;; Out: carry = set for any other name, HL = the text after the statement
 .proc HandleStatement

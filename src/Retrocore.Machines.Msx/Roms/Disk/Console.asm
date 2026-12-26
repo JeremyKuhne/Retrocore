@@ -30,7 +30,11 @@
     LD IX,ConsoleWork
     LD A,E
 
+    .if DRIVER = DRIVER_FSCF351
     ; Without a return at its end it is no template.
+    .else
+    ; Without a return at its end it is no template, unless it is full.
+    .endif
     CheckTemplate:
     CP C
     .if DRIVER = DRIVER_FSCF351
@@ -674,7 +678,7 @@ EditRoutines:
 
 ;; Handles a waiting control key: S stops what is shown until the next key, P and N turn <PrinterEcho> on and off, and C
 ;; ends the program.
-;; Out: zero = set for no key, or one of those
+;; Out: zero = set for no key, or one of those, but after S as from <TakeProgramKey>
 ;; Keeps: BC, DE, HL
 .proc CheckConsole
     CALL CheckKey
@@ -685,7 +689,7 @@ EditRoutines:
 .endproc
 
 ;; Takes the next key, or waits for it, and handles control P, N and C.
-;; Out: A = the key, zero = set if it was control P or N
+;; Out: zero = set if it was control P or N, and otherwise A = the key
 ;; Keeps: BC, DE, HL
 .proc TakeProgramKey
     CALL TakeKey

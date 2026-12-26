@@ -594,7 +594,7 @@
 .endproc
 
 ;; Goes to the next sector of a file, unless the transfer hasn't touched any yet.
-;; Out: carry = set at the file's end
+;; Out: carry = set if it was past the file's last cluster already
 ;; Keeps: IX, IY
 .proc AdvanceSector
     LD A,[TransferStarted]

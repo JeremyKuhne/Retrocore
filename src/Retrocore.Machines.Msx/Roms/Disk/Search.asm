@@ -212,7 +212,10 @@
     RET
 .endproc
 
-;; Function $24: makes a control block's random record that of its extent and record.
+;; Function $24: is to make a control block's random record that of its extent and record.
+;;
+;; It takes the wrong registers for the lower two bytes: <GetSequentialRecord> leaves the number in DE and BC and 1 in
+;; HL, so they become 1 and 0, and only the third byte is part of the number.
 ;; In: DE = the control block
 .proc SetRandomRecord
     CALL GetSequentialRecord

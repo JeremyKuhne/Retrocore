@@ -168,6 +168,9 @@ StartNewLine = $7323
 ;; Starts a new line.
 PrintNewLine = $7328
 
+;; Where BASIC goes on once a program is loaded, and runs it if it was asked to.
+EndLoad = $739A
+
 ;; Where BASIC's start goes on once it has called the cartridges.
 AfterCartridges = $7D17
 

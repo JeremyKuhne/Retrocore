@@ -76,6 +76,9 @@ COMMAND_STOP = $D0
 
 ; Bits of <DiskStatus>. Bit 0 is that a command is going on.
 
+;; The checksum was wrong.
+STATUS_CHECKSUM = %00001000
+
 ;; After a command for a sector: not ready, record not found, wrong checksum, and data lost.
 STATUS_READ_ERRORS = %10011100
 
@@ -180,7 +183,8 @@ TRIES = 11
 ;; Reads or writes sectors. After a write, it reads them again to compare them if <VerifyWrites> isn't 0.
 ;; In: A = the drive, B = the number of sectors, C = the media descriptor, DE = the first sector, HL = the address,
 ;;   carry = set to write
-;; Out: carry = set on an error, A = the error's code, B = the number of sectors left
+;; Out: carry = set on an error, A = the error's code, B = the number of sectors left, but the whole number
+;;   after a write that fails or isn't checked
 .proc DriverTransfer
     EI
     PUSH AF
@@ -307,7 +311,7 @@ TRIES = 11
     CALL HookStopInterrupts
     DI
     LD [DiskStatus],A
-    LD BC,$7FBC
+    LD BC,DiskControl
     LD DE,DiskData
     NextByte:
     LD A,[BC]
@@ -448,7 +452,7 @@ TRIES = 11
     PUSH HL
     PUSH DE
     PUSH BC
-    LD BC,$7FBC
+    LD BC,DiskControl
 
     ; When the command ends, a return in the loops goes to <ReadSector::Ended>.
     LD DE,Ended
@@ -549,7 +553,7 @@ TRIES = 11
     EI
     EI
     CALL HookStartInterrupts
-    LD A,ERROR_NO_SECTOR
+    LD A,STATUS_CHECKSUM                ; as if the controller had found it wrong
     JR TryAgain
 .endproc
 
@@ -830,7 +834,7 @@ TRIES = 11
 .endproc
 
 ;; Counts the drives.
-;; In: zero = set to count only one, clear to let a single drive take the place of two
+;; In: zero = set to count the real drives, clear to let a single drive take the place of two
 ;; Out: L = the number of drives
 ;; Keeps: A, BC
 ;; Also: DRIVES (MSXTDB)
@@ -873,7 +877,7 @@ TRIES = 11
 .endproc
 
 ;; Counts the driver's ticks down, at each interrupt, and stops the motors.
-;; Keeps: AF, BC, DE
+;; Keeps: A
 .proc DriverInterrupt
     PUSH AF
     CALL GetDriverWork
@@ -980,7 +984,7 @@ TRIES = 11
     ADD HL,HL
     ADD HL,HL
     ADD HL,BC
-    LD BC,$7405
+    LD BC,DriverTables
     ADD HL,BC
     LD BC,$0012
     LDIR
@@ -1250,7 +1254,7 @@ TransferTemplate:
     POP HL
     EI
     CALL HookStartInterrupts
-    LD A,ERROR_NO_SECTOR
+    LD A,STATUS_CHECKSUM                ; as if the controller had found it wrong
     JR ReadAgain
     ReadEnded:
     POP BC
@@ -1505,7 +1509,8 @@ TRANSFER_TEMPLATE_BYTES = * - TransferTemplate
     LD BC,5
     LDIR
 
-    ; Both drives go to track 0, so their tracks are known.
+    ; Both drives go to track 0. Their tracks are to be noted too, but IX isn't the <DriverWork>'s address yet: it is
+    ; still that of the ROM's entry, so these writes do nothing.
     CALL DriverStart
     XOR A
     LD [IX+DriverWork::TRACK_A],A
@@ -1556,7 +1561,8 @@ TRANSFER_TEMPLATE_BYTES = * - TransferTemplate
     PUSH DE
     JP DriverTransfer::Stop
 
-    ; Read the track, with the last sector of the one before it, to see that the head finds it.
+    ; Read the track, the ones that start at sector 9, 18 and 27 with the last sector of the one before, to see that the
+    ; head finds it.
     CheckTrack:
     PUSH DE
     PUSH BC
@@ -1579,7 +1585,8 @@ TRANSFER_TEMPLATE_BYTES = * - TransferTemplate
     POP DE
     RET C
 
-    ; From the second half on, a sector far back is read after each track, to see that it is still there.
+    ; Past sector 315, or 630 with two sides, a sector of the cylinder before is read after each track, to see that it
+    ; is still there.
     PUSH HL
     LD HL,315
     BIT 0,C                             ; two sides?
@@ -1839,7 +1846,7 @@ BootTwoSides:
     LD H,[IY+FormatWork::TRACK+1]
     CALL HookStopInterrupts
     DI
-    LD BC,$7FBC
+    LD BC,DiskControl
     LD DE,DiskData
     LD A,COMMAND_WRITE_TRACK
     LD [DiskStatus],A

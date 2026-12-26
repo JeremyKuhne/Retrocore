@@ -161,13 +161,15 @@ DiskHeader:
 ;; Keeps: BC, DE, HL, IX, IY
 .proc PrintCharacter
     PUSH IX
-    LD IX,$00A5
+    LD IX,Bios::PrinterOut
     CALL CallMainRom
     POP IX
     RET
 .endproc
 
 ;; Function $00: ends a program. From Disk BASIC, that is a warm start of BASIC.
+;;
+;; It goes on in <CallMainRom>.
 .proc EndProgram
     LD IX,Basic::WarmStart
 .endproc

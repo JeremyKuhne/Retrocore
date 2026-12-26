@@ -69,7 +69,7 @@
 ;; Opens a file, for <HookOpenFile>.
 ;; In: carry = clear for a device that isn't a disk drive, E = the mode, D = the drive, FileName = the name, HL = the
 ;;   file's block, BASIC's stack = the file's number
-;; Errors: File already open, Bad file number, File not found, Too many files
+;; Errors: File already open, Bad file name, Bad file number, File not found, Too many files
 .proc OpenFileHook
     EI
     RET NC
@@ -509,9 +509,9 @@
 .endproc
 
 ;; Loads a program in tokens, for <HookLoadTokens>.
-;; Errors: Out of memory
+;; Errors: Bad file mode, Out of memory
 .proc LoadTokensHook
-    LD IX,RamPrintText::NextCharacter
+    LD IX,Basic::EndLoad
     LD IY,2 * $100
     CALL TakeBasicStack
     POP AF
@@ -585,7 +585,7 @@ RunLine:
 RUN_LINE_BYTES = * - RunLine
 
 ;; Writes a word to file 0.
-;; In: HL = the word
+;; In: HL = the word, DE = file 0's control block
 .proc WriteWord
     PUSH HL
     LD A,L
@@ -605,7 +605,9 @@ RUN_LINE_BYTES = * - RunLine
 .endproc
 
 ;; Reads a byte from file 0.
+;; In: DE = its control block
 ;; Out: A = the byte
+;; Keeps: DE
 .proc ReadByte
     LD BC,ReadRecordBlock
 

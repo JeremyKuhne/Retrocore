@@ -351,7 +351,7 @@ StoredDate = $F33B
 ;; The size of a record of the file that is being opened.
 RecordSize = $F33D
 
-;; The drive within its interface: what the drivers call it. At the start, not 0 if the control key is down.
+;; The drive within its interface: what the drivers call it. At the start, 0 if the control key is down.
 DriverDrive = $F33F
 
 ; The start, and what it found.
@@ -375,7 +375,7 @@ RamSlot2 = $F343
 ;; Also: RAMAD3 (MSXTDB)
 RamSlot3 = $F344
 
-;; The number of files that Disk BASIC can have open.
+;; The number of files that Disk BASIC can have open, with file 0.
 FileLimit = $F345
 
 ;; Not 0 if MSX-DOS can run, or has run.

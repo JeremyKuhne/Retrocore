@@ -185,7 +185,8 @@ FIRST_BYTE_LOOKS = 93 << 8
 ;; Reads or writes sectors. After a write, it reads them again to compare them if <VerifyWrites> isn't 0.
 ;; In: A = the drive, B = the number of sectors, C = the media descriptor, DE = the first sector, HL = the address,
 ;;   carry = set to write
-;; Out: carry = set on an error, A = the error's code, B = the number of sectors left
+;; Out: carry = set on an error, A = the error's code, B = the number of sectors left, but the whole number if a write
+;;   that is to be checked fails
 .proc DriverTransfer
     EI
     PUSH AF
@@ -289,10 +290,12 @@ FIRST_BYTE_LOOKS = 93 << 8
 .endproc
 
 ;; Writes one sector, with a few tries. The copy in RAM goes on with the next sectors, as long as they end below $8000.
+;;
+;; In the ROM, which writes one sector at a time, BC, D and HL stay, but for D and HL on a protected disk. The copy
+;; counts them on.
 ;; In: HL = the address, C = the track, D = the side in bit 0 and the media descriptor's lowest two bits in bits 6 and
 ;;   7, B = the number of sectors left
 ;; Out: carry = set on an error, A = the error's code
-;; Keeps: BC, D, HL
 .proc WriteSector
     LD E,TRIES
     Try:
@@ -314,7 +317,7 @@ FIRST_BYTE_LOOKS = 93 << 8
     LD DE,Ended
     PUSH DE
     Moved2:
-    LD BC,$7FFF
+    LD BC,DiskRequest
     Moved3:
     LD [DiskStatus],A
     NextByte:
@@ -374,9 +377,7 @@ FIRST_BYTE_LOOKS = 93 << 8
     JR Done
 
     ; Read a sector, perhaps to tell a protected disk from none. But the jump on bit 7 is taken while the controller
-    ; doesn't
-
-    ; ask for a byte yet, so the answer comes at once.
+    ; doesn't ask for a byte yet, so the answer comes at once.
     Protected:
     LD A,COMMAND_READ
     Moved10:
@@ -521,10 +522,11 @@ FIRST_BYTE_LOOKS = 93 << 8
 
 ;; Reads one sector with a few tries, or compares it once. The copy in RAM goes on with the next sectors, as long as
 ;; they end below $8000.
+;;
+;; In the ROM, which reads one sector at a time, BC, D and HL stay. The copy counts them on.
 ;; In: HL = the address, C = the track, D = the side in bit 0 and the media descriptor's lowest two bits in bits 6 and
 ;;   7, B = the number of sectors left, E = <TRIES> to read or <COMPARE> to compare
 ;; Out: carry = set on an error, A = the error's code
-;; Keeps: BC, D, HL
 .proc ReadSector
     CALL WaitForController
     LD A,COMMAND_READ
@@ -544,7 +546,7 @@ FIRST_BYTE_LOOKS = 93 << 8
     LD BC,Ended
     PUSH BC
     Moved2:
-    LD BC,$7FFF
+    LD BC,DiskRequest
     BIT 7,E
     ;; In RAM, to compare, this jump goes to the next instruction, and what <ReadSector::StoreByte> does is replaced.
     Choose:
@@ -1111,7 +1113,7 @@ FIRST_BYTE_LOOKS = 93 << 8
 .endproc
 
 ;; Counts the driver's ticks down, at each interrupt, and stops the motors.
-;; Keeps: AF, BC, DE
+;; Keeps: A
 .proc DriverInterrupt
     PUSH AF
     CALL GetDriverWork
@@ -1223,7 +1225,7 @@ FIRST_BYTE_LOOKS = 93 << 8
     ADD HL,HL
     ADD HL,HL
     ADD HL,BC
-    LD BC,$7406
+    LD BC,DriverTables
     ADD HL,BC
     LD BC,$0012
     LDIR
@@ -1298,7 +1300,6 @@ FormatKinds:
     JR Z,FormatTracks
 
     ; For two sides, format both sides of track 0 first and read its first sector. A drive with one head has the second
-
     ; side's sectors there, and can't do this format.
     PUSH BC
     PUSH DE
@@ -1528,7 +1529,6 @@ SectorOrder:
     DJNZ NextSector
 
     ; With two sides, clear the rest of the directory too. With one side its last three sectors keep the bytes $E5 from
-
     ; formatting, which mark an unused entry.
     BIT 0,C
     RET Z
@@ -1714,7 +1714,7 @@ SectorImage:
     ; When the command ends, a return in the loops goes to <WriteTrack::Ended>.
     LD DE,Ended
     PUSH DE
-    LD BC,$7FFF
+    LD BC,DiskRequest
     LD DE,FIRST_BYTE_LOOKS
     LD A,COMMAND_WRITE_TRACK
     LD [DiskStatus],A
@@ -1904,8 +1904,7 @@ ReadAddresses:
     RET
 .endproc
 
-;; Goes to the copy in the <SectorBuffer>. It takes what <TransferInRam> takes.
-;; Keeps: AF, BC, DE, HL
+;; Goes to the copy in the <SectorBuffer>. It takes and gives what <TransferInRam> does.
 .proc RunInRam
     PUSH HL
     LD HL,[SectorBuffer]
@@ -1917,7 +1916,8 @@ ReadAddresses:
 ;; sectors, and puts everything back.
 ;;
 ;; It ends before a sector that reaches $8000. It takes what <WriteSector> or <ReadSector> takes.
-;; Out: B = the number of sectors left, HL = the address they go on from, carry = set on an error, A = the error's code
+;; Out: B = the number of sectors left, HL = the address they go on from unless the disk is protected, carry = set on an
+;;   error, A = the error's code
 .proc TransferInRam
     PUSH HL
     PUSH DE

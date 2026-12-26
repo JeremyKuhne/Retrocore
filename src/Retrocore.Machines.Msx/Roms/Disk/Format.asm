@@ -233,7 +233,7 @@ FormatErrorTable:
 ;; Asks for the other drive's disk, when one drive acts as two.
 ;;
 ;; The message names the drive in <DriverDrive>.
-;; Keeps: DE, IX, IY
+;; Keeps: DE, IY
 ;; Also: PROMPT (MSXTDB)
 .proc AskForDisk
     LD A,[DriverDrive]

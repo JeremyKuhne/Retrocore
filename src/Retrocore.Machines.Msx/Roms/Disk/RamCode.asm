@@ -166,7 +166,7 @@ RamInterruptAddresses:
     PUSH HL
     PUSH DE
     PUSH BC
-    CALL SelectDiskRom                  ; the disk ROM may be needed for the next call
+    CALL SelectDiskRom                  ; the disk ROM first, then what page 1 had
     LD H,>DiskHeader
     CALL Bios::SelectSlot
     POP BC
@@ -349,7 +349,7 @@ RamSlotsAddresses:
 .proc RamSelectSlot
     CALL RamFindSlotBits
     JP M,Expanded
-    ;; Selects a slot that isn't expanded, from <FindSlotBits>.
+    ;; Selects a slot that isn't expanded, from <RamFindSlotBits>.
     SelectPrimary:
     IN A,[SlotSelect]
     AND C

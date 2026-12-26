@@ -231,9 +231,9 @@
 .endproc
 
 ;; Reads an address from file 0 and adds the offset.
-;; In: BC = the offset
+;; In: BC = the offset, DE = file 0's control block
 ;; Out: HL = the address
-;; Keeps: BC
+;; Keeps: BC, DE
 .proc ReadAddress
     PUSH BC
     CALL ReadByte
@@ -261,7 +261,7 @@
 .endproc
 
 ;; Gives `DSKI$(drive,sector)`, for <HookDskiFunction>: reads a sector to <DirectoryBuffer>, and gives an empty string.
-;; Errors: Bad sector number, Syntax error
+;; Errors: Bad drive name, Syntax error
 .proc ReadSectorHook
     CALL SkipBasic
     CALL GetCharacter::GetNext
@@ -281,7 +281,7 @@
 .endproc
 
 ;; Runs `DSKO$ drive,sector`, for <HookDskoStatement>: writes a sector from <DirectoryBuffer>.
-;; Errors: Bad sector number
+;; Errors: Bad drive name
 .proc WriteSectorHook
     CALL SkipBasic
     CALL DriveAndSector

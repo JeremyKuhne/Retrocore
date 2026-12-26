@@ -66,7 +66,7 @@ CONTROL_END = %00000011
 CONTROL_READY_LINE = %00100000
 ;; The controller takes the drive for ready.
 CONTROL_READY = %00110000
-;; Both outputs off, at the start.
+;; At the start: the drive is taken for ready, and the terminal count is off.
 CONTROL_SETUP = %11111010
 
 ; Bits of <DiskStatus>.
@@ -223,7 +223,8 @@ WORK_VERIFIES = 1
 ;; Reads or writes sectors. After a write it reads them again, to check them, and drops the bytes.
 ;; In: A = the drive, B = the number of sectors, C = the media descriptor, DE = the first sector, HL = the address,
 ;;   carry = set to write
-;; Out: carry = set on an error, A = the error's code, B = the number of sectors left
+;; Out: carry = set on an error, A = the error's code, B = the number of sectors left, but the whole number
+;;   if a write fails
 .proc DriverTransfer
     EI
     PUSH AF
@@ -316,7 +317,7 @@ WORK_VERIFIES = 1
     JR WriteHighSectors::Next
 .endproc
 
-;; Writes one sector with the drive taken for ready, and then lets the controller see the drive's ready line again.
+;; Writes one sector with the controller seeing the drive's own ready line, and then has it take the drive for ready.
 ;; In: HL = the address, IX = the <DriverWork> with the sector's place
 ;; Out: carry = set on an error, A = the error's code
 .proc WriteOneSector
@@ -474,7 +475,7 @@ WORK_VERIFIES = 1
     JR ReadHighSectors::Next
 .endproc
 
-;; Reads one sector with the drive taken for ready, and drops its bytes.
+;; Reads one sector with the controller seeing the drive's own ready line, and drops its bytes.
 ;; In: IX = the <DriverWork> with the sector's place
 ;; Out: carry = set on an error, A = the error's code
 .proc VerifyOneSector
@@ -483,7 +484,7 @@ WORK_VERIFIES = 1
     JR EndOneSector
 .endproc
 
-;; Reads one sector with the drive taken for ready.
+;; Reads one sector with the controller seeing the drive's own ready line.
 ;; In: HL = the address, IX = the <DriverWork> with the sector's place
 ;; Out: carry = set on an error, A = the error's code
 .proc ReadOneSector
@@ -650,7 +651,7 @@ WORK_VERIFIES = 1
     LD A,C
     RRCA
     RRCA
-    AND $C0                             ; the bits for two sides and 8 sectors, which nothing uses
+    AND $C0                             ; the bits for two sides and 8 sectors, for <NextSector>
     OR D
     LD D,A
     DI
@@ -871,7 +872,7 @@ WORK_VERIFIES = 1
 .endproc
 
 ;; Counts the drives' ticks down, at each interrupt.
-;; Keeps: AF, BC, DE
+;; Keeps: A
 .proc DriverInterrupt
     PUSH AF
     CALL GetDriverWork
@@ -1333,7 +1334,7 @@ FormatKinds:
     RET
 .endproc
 
-;; Waits about 14 ms on the Z80.
+;; Waits about 16 ms on the Z80.
 ;; Keeps: DE, HL
 .proc Wait
     LD BC,$07A8
@@ -1726,7 +1727,7 @@ ReadTemplate:
     RET
 .endproc
 
-.logicalorg
+.logicalorg ReadTemplate + *
 
 ;; The bytes of <RamReadSectors>. <NextSector> follows it in the copy.
 READ_TEMPLATE_BYTES = * - ReadTemplate
@@ -1866,7 +1867,7 @@ WriteTemplate:
     RET
 .endproc
 
-.logicalorg
+.logicalorg WriteTemplate + *
 
 ;; The bytes of <RamWriteSectors>. <NextSector> follows it in the copy.
 WRITE_TEMPLATE_BYTES = * - WriteTemplate
@@ -2040,7 +2041,6 @@ WRITE_TEMPLATE_BYTES = * - WriteTemplate
     DJNZ NextTrack
 
     ; Make the first nine sectors: the boot sector, and the FATs, each of which starts with the media descriptor and two
-
     ; bytes $FF.
     CALL ClearTrack
     PUSH HL

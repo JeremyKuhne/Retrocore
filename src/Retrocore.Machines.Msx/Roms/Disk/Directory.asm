@@ -181,8 +181,8 @@
 
 ;; Finds a control block's file in the directory.
 ;; In: DE = the control block
-;; Out: carry = set if there is none, or the drive is wrong. Otherwise HL and IY = the directory entry, IX = the
-;;   <DriveTable>, and zero = clear for a device
+;; Out: carry = set if there is none, or the drive is wrong. Otherwise HL and IY = the directory entry, and either
+;;   zero = clear for a device, or IX = the <DriveTable>
 .proc FindByBlock
     CALL ParseControlBlock
     RET C
@@ -467,8 +467,8 @@
 
 ;; Counts a file's records of 128 bytes, as extents of 128 records.
 ;; In: IY = the directory entry
-;; Out: B = the extent of the last record, C = the records in it: 0 to 127. Both are at their largest for a file over 4
-;;   MB
+;; Out: B = the number of full extents, C = the records after them: 0 to 127. Both are at their largest for a file over
+;;   4 MB
 .proc CountRecords
     LD A,[IY+DirectoryEntry::SIZE+3]
     OR A

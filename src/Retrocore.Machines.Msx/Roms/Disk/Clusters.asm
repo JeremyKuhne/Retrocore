@@ -108,7 +108,7 @@
 
 ;; Reads two characters of <HiddenMessage>, packed like entries of a FAT. See <ReadConsoleLine>.
 ;; In: DE = the message, HL = the pair's number
-;; Out: A = the first character less a space, H = the second one
+;; Out: A = the first character less a space, H = the second one less a space
 .proc ReadHiddenLetters
     CALL ReadFatEntry::FromTable
     LD A,L

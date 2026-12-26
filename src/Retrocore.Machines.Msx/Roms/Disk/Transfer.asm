@@ -62,7 +62,7 @@
     OR L
     JR NZ,ReadConsoleText
 
-    ; Read a line of up to 127 characters, with the last one to edit.
+    ; Read a line of up to 127 characters, or 128 for National's ROM, with the last one to edit.
     NewLine:
     .if DRIVER = DRIVER_FSCF351
     LD HL,128
@@ -309,7 +309,7 @@
     JR ReadRecords::LastRecord
 .endproc
 
-;; Goes on with a write whose first cluster isn't the file's last.
+;; Goes on with a write that starts in a cluster the file has, past the one in use.
 .proc ExtendFile
     ; Go on to it, and add the clusters that are lacking.
     LD C,E

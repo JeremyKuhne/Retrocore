@@ -390,8 +390,8 @@ FORBIDDEN_CHARACTERS = * - ForbiddenCharacters
 .endproc
 
 ;; Runs `COPY`, for <HookCopyStatement>.
-;; Errors: Bad file name, File not found, File still open, Illegal function call for a copy to itself, Syntax error, Too
-;;   many files
+;; Errors: Bad file name, Disk full, File not found, File still open, Illegal function call for a copy to itself, Syntax
+;;   error, Too many files
 .proc CopyHook
     CALL SkipBasic
     CALL NameOrAll
@@ -524,9 +524,9 @@ FORBIDDEN_CHARACTERS = * - ForbiddenCharacters
     RET
 .endproc
 
-;; Keeps the first and last address for a transfer of the screen's memory, and finds a buffer. It gives what
+;; Keeps the length and first address for a transfer of the screen's memory, and finds a buffer. It gives what
 ;; <FindBuffer> gives.
-;; In: HL = the first address, BC = the last less it, and 1
+;; In: HL = the number of bytes, BC = the first address
 .proc StartScreenTransfer
     LD [SaveEntry],HL
     LD [SaveEnd],BC

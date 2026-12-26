@@ -2,7 +2,7 @@
 
 ;; MSX-DOS's date and time ($5496-$5603).
 ;;
-;; Dates are worked with as days since January 1, 1980, in <DayCount>, up to 2079. Every fourth year is a leap year.
+;; Dates are worked with as days since January 1, 1980, in <DayCount>, up to 2099. Every fourth year is a leap year.
 
 ;; Gives the date and the time as a directory has them.
 ;; Out: BC = the date: the year from 1980 in bits 9 to 15, the month in 5 to 8 and the day in 0 to 4; DE = the time: the
@@ -101,7 +101,7 @@
 
 ;; Takes the lengths in a table from a number of days, as long as they fit.
 ;; In: HL = the days, DE = the table, A = a count, B = 0
-;; Out: HL = the days left, A = the count and one more for each length, DE = past the last length used
+;; Out: HL = the days left, A = the count and one more for each length, DE = past the length that didn't fit
 .proc SubtractPeriods
     EX DE,HL
     LD C,[HL]
@@ -155,7 +155,7 @@ YearParts:
 .endproc
 
 ;; Function $2B: sets the date.
-;; In: HL = the year, 1980 to 2079, D = the month, E = the day
+;; In: HL = the year, 1980 to 2099, D = the month, E = the day
 ;; Out: A = 0, or $FF for a wrong date
 .proc SetDate
     LD BC,$10000 - FIRST_YEAR

@@ -6,7 +6,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
-namespace Retrocore.Machines.Apple2gs;
+namespace Retrocore.Machines.Apple2;
 
 /// <summary>
 ///  A 3.5-inch drive on the <see cref="DiskPort"/>, as the host sees it.
@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Apple2gs;
 ///   the last, for the host to take (<see cref="TakeEjected"/>).
 ///  </para>
 /// </remarks>
-public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
+public sealed class DiskPort35Drive : IDiskDrive, IEjectingSlot
 {
     private readonly DiskPort _port;
     private readonly List<EjectedMedium> _ejected = [];
@@ -31,7 +31,7 @@ public sealed class Apple2gsDisk35Drive : IDiskDrive, IEjectingSlot
     /// </summary>
     /// <param name="port">The port.</param>
     /// <param name="drive">One or two.</param>
-    internal Apple2gsDisk35Drive(DiskPort port, int drive)
+    internal DiskPort35Drive(DiskPort port, int drive)
     {
         _port = port;
         Drive = drive;

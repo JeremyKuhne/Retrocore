@@ -42,8 +42,8 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   Interrupts: a received character with the receive interrupt enabled; on a clocked ACIA, the transmit data register
-///   emptying, or staying empty as a character ends or as the interrupt is enabled, with the transmit interrupt
-///   enabled; and a change of DCD or DSR, whose status bit then holds until the status is read, or until DTR goes off.
+///   emptying, or being empty as the interrupt is enabled and then after each character's time for as long as it stays
+///   so, with the transmit interrupt enabled; and a change of DCD or DSR, whose status bit then holds until the status is read, or until DTR goes off.
 ///   Each needs DTR. Writing the command register to disable a source drops what it asked. While DTR is off a
 ///   transmitter that needs it stops where it is, and a character in the shift register goes on when DTR comes back.
 ///  </para>
@@ -119,6 +119,7 @@ public sealed class Acia6551 : ISerialLine
     private byte _shiftData;
     private bool _shifting;
     private long _shiftRemaining;
+    private long _idleRemaining;
     private int _sources;
     private bool _noCarrier;
     private bool _notReady;
@@ -425,6 +426,13 @@ public sealed class Acia6551 : ISerialLine
             Transmitted?.Invoke(_shiftData);
             if ((_status & TransmitEmpty) != 0) { RaiseTransmit(); }
         }
+        else if (TransmitterControl == 1 && (_status & TransmitEmpty) != 0)
+        {
+            // Apple's diagnostic for the IIc counts on another interrupt when a status read for the receiver has
+            // cleared the first.
+            _idleRemaining -= ticks * _tickLength;
+            if (_idleRemaining <= 0) { RaiseTransmit(); }
+        }
 
         if ((_status & TransmitEmpty) == 0 && TransmitterControl != 0 && !ClearToSend)
         {
@@ -480,13 +488,15 @@ public sealed class Acia6551 : ISerialLine
         }
         else if (Clocked && idle && (_status & TransmitEmpty) != 0 && !_shifting)
         {
-            _sources |= TransmitSource;
+            RaiseTransmit();
         }
     }
 
     private void RaiseTransmit()
     {
-        if (DataTerminalReady && TransmitterControl == 1) { _sources |= TransmitSource; }
+        if (!DataTerminalReady || TransmitterControl != 1) { return; }
+        _sources |= TransmitSource;
+        _idleRemaining = CharacterLength();
     }
 
     // A change of DCD or DSR shows in the status, and interrupts with DTR on, unless the interrupt of an earlier one

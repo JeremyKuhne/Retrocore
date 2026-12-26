@@ -190,8 +190,8 @@ internal sealed partial class Apple2gsDebugTarget
     private void InsertLaunchDisks(JsonObject args)
     {
         DiskPort port = _machine.Bus.MegaII.Disks;
-        Apple2gsDisk35Drive[] drives35 = [.. port.Devices.OfType<Apple2gsDisk35Drive>()];
-        Apple2gsFloppyDrive[] drives525 = [.. port.Devices.OfType<Apple2gsFloppyDrive>()];
+        DiskPort35Drive[] drives35 = [.. port.Devices.OfType<DiskPort35Drive>()];
+        DiskPort525Drive[] drives525 = [.. port.Devices.OfType<DiskPort525Drive>()];
         string?[] disks35 = Images("disk35Images", drives35.Length);
         string?[] disks525 = Images("disks", drives525.Length);
         for (int i = 0; i < disks35.Length; i++)
@@ -230,7 +230,7 @@ internal sealed partial class Apple2gsDebugTarget
     }
 
     // Puts diskImage in the drive that takes it: the first of the disk port's of its size, or the block controller.
-    private void InsertBootDisk(string path, Apple2gsDisk35Drive drive35, Apple2gsFloppyDrive drive525)
+    private void InsertBootDisk(string path, DiskPort35Drive drive35, DiskPort525Drive drive525)
     {
         if (Is525(path))
         {

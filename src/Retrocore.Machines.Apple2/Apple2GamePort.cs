@@ -125,6 +125,11 @@ public sealed partial class Apple2GamePort
     internal void Trigger(ulong cycle) => _triggered = cycle;
 
     /// <summary>
+    ///  Gets whether the timers have been started since the machine was made.
+    /// </summary>
+    internal bool IsTriggered => _triggered is not null;
+
+    /// <summary>
     ///  Gets whether a paddle's timer is still running, which reads as bit 7 of $C064-$C067.
     /// </summary>
     /// <param name="paddle">0 to 3.</param>

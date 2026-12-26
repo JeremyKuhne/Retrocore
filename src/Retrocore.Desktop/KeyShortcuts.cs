@@ -23,6 +23,12 @@ internal static class KeyShortcuts
         new("Page Down, Page Up", "Execute, Cancel")
     ];
 
+    private static readonly KeyShortcut[] s_music =
+    [
+        new("F12", "Play the music keyboard with the keys, and again to type"),
+        new("Z to /, Q to ]", "Its white keys, from C and middle C, with the black ones above them")
+    ];
+
     private static readonly KeyShortcut[] s_pause = [new("Shift+Pause", "PAUSE, and again to go on")];
 
     /// <summary>
@@ -196,6 +202,7 @@ internal static class KeyShortcuts
             new("F11", "CAPS LOCK"),
             .. model is "FS-A1WX" or "FS-A1ST" ? s_japanese : [],
             .. model == "FS-A1ST" ? s_pause : [],
+            .. model is "CX5M" or "CX5MU" ? s_music : [],
             new("Pause", "STOP"),
             new("Ctrl+C", "CTRL+STOP, which breaks a program"),
             new("Insert, Delete, Home", "INS, DEL, HOME"),

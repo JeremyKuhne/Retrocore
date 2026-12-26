@@ -12,7 +12,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an MSX, the Spectravideo SVI-728, the Philips NMS 8250 or the Panasonic FS-A1WX or FS-A1ST: its Z80, or the
+///  Debugs an MSX, the Spectravideo SVI-728, the Yamaha CX5M, the Philips NMS 8250 or the Panasonic FS-A1WX or FS-A1ST: its Z80, or the
 ///  FS-A1ST's processor that runs, the memory its slots show, its screen, cartridge, disks, cassette, joysticks and
 ///  printer.
 /// </summary>
@@ -51,7 +51,7 @@ internal sealed partial class MsxDebugTarget
         Stepper = new(new Core(machine), this);
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         _joysticks = new(count: 2, first: 1, SetJoystick);
-        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        Dictionary<string, Func<JsonObject, JsonObject>> requests = new()
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/joystick"] = args => _joysticks.Request(args),
@@ -61,6 +61,9 @@ internal sealed partial class MsxDebugTarget
                 return new JsonObject { ["mode"] = SoundMode };
             }
         };
+
+        if (machine.Bus.FmUnit is { } unit) { requests["msx/music"] = args => PlayMusicKey(unit.Keyboard, args); }
+        Requests = requests;
     }
 
     /// <summary>
@@ -231,7 +234,7 @@ internal sealed partial class MsxDebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        if (!IsMsx2) { MsxSdkModules.Add(debug, directory, _machine.Bus.Bios); }
+        if (_machine.Bus.Model == MsxModel.Svi728) { MsxSdkModules.Add(debug, directory, _machine.Bus.Bios); }
     }
 
     /// <inheritdoc/>
@@ -251,6 +254,7 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IDisplay.State"/>
     public override JsonObject ScreenState() => new()
     {
+        ["musicKeyboard"] = _machine.Bus.FmUnit is not null,
         ["video"] = VideoObject(),
         ["screen"] = _screen,
         ["screens"] = Screens.ToJsonArray()
@@ -359,18 +363,40 @@ internal sealed partial class MsxDebugTarget
         base.Dispose(disposing);
     }
 
-    private bool IsMsx2 => _machine.Bus.Model != MsxModel.Svi728;
+    private bool IsMsx2 => !_machine.Bus.IsFirstGeneration;
 
-    // Whether an SVI-728 is a PAL one.
+    // Whether an SVI-728 or CX5M is a PAL one.
     private bool IsPal => _machine.Bus.Tms9918?.Model != Tms9918Model.Tms9918A;
 
     private string ModelName => _machine.Bus.Model switch
     {
+        MsxModel.Cx5m => IsPal ? "CX5M" : "CX5MU",
         MsxModel.Nms8250 => "NMS 8250",
         MsxModel.FsA1wx => "FS-A1WX",
         MsxModel.FsA1st => "FS-A1ST",
         _ => IsPal ? "SVI-728 (PAL)" : "SVI-728"
     };
+
+    // The CX5M's music keyboard: presses or lets go of the key in code, 0 for the lowest C to 48 for the highest, or with
+    // releaseAll all of them.
+    private static JsonObject PlayMusicKey(MsxMusicKeyboard keyboard, JsonObject args)
+    {
+        if (args.Bool("releaseAll") ?? false)
+        {
+            keyboard.ReleaseAll();
+            return [];
+        }
+
+        int code = args.Int("code") ?? throw new ArgumentException("code is required.");
+        bool pressed = args.Bool("pressed") ?? throw new ArgumentException("pressed is required.");
+        if (code is < 0 or >= MsxMusicKeyboard.Keys)
+        {
+            throw new ArgumentException("code must be 0 (the lowest key) to 48.");
+        }
+
+        keyboard.SetKey(code, pressed);
+        return [];
+    }
 
     private void SetJoystick(int port, JoystickPosition stick) => _machine.Bus.SetJoystick(port - 1, Switches(stick));
 

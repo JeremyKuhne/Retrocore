@@ -100,6 +100,7 @@ public sealed class ProjectBuildTests
     [DataRow("osi400-6502", "6502", "rts", 0x0200)]
     [DataRow("osi400-6800", "6800", "rts", 0x0200)]
     [DataRow("trs80-model3", "z80", "ret", 0x7000)]
+    [DataRow("cx5m", "z80", "ret", 0xC000)]
     [DataRow("fsa1st", "r800", "mulub a,b", 0xC000, 2)]
     [DataRow("fsa1st", "z80", "ret", 0xC000)]
     [DataRow("coco2", "6809", "rts", 0x3000)]

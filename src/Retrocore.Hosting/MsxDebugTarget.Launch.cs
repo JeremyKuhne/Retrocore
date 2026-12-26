@@ -23,6 +23,16 @@ internal sealed partial class MsxDebugTarget
     private const string BiosName = "728bios.rom";
     private const string SetName = "svi728";
 
+    // The CX5M's model, its sets, PAL and NTSC, with their BIOS and BASIC, and the FM unit's set and program: the later
+    // one for the board with a YM2151.
+    private const string Cx5mModel = "cx5m";
+    private const string Cx5mSetName = "yis503f";
+    private const string Cx5mBiosName = "yis503f.rom";
+    private const string Cx5muSetName = "cx5mu";
+    private const string Cx5muBiosName = "ym2301-23907.tmm23256p-2011";
+    private const string FmUnitSetName = "msx_cart_sfg05";
+    private const string FmUnitRomName = "sfg05a.rom";
+
     // The NMS 8250's set, and its BIOS and BASIC, extension and disk interface's ROMs.
     private const string NmsSetName = "nms8250";
     private const string NmsBiosName = "d23c256eac.ic119";
@@ -48,12 +58,12 @@ internal sealed partial class MsxDebugTarget
     private BatteryRamFile? _batteryMemory;
 
     /// <summary>
-    ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default), <c>nms8250</c>,
-    ///  <c>fsa1wx</c> or <c>fsa1st</c>, its ROMs, <c>video</c> <c>ntsc</c> (the default) or <c>pal</c>, a choice the
-    ///  SVI-728 alone has, a <c>cartridge</c> image, on the <c>cartridgeBoard</c> named or else the one its program
+    ///  Builds an MSX from a launch's arguments: <c>model</c> <c>svi728</c> (the default), <c>cx5m</c>,
+    ///  <c>nms8250</c>, <c>fsa1wx</c> or <c>fsa1st</c>, its ROMs, <c>video</c> <c>ntsc</c> (the SVI-728's default) or
+    ///  <c>pal</c> (the CX5M's), a choice those two alone have, the CX5M's <c>fmUnit</c>, which false leaves out, a <c>cartridge</c> image, on the <c>cartridgeBoard</c> named or else the one its program
     ///  tells, with its RAM kept in the file <c>cartridgeRam</c>, and the same three with <c>cartridge2</c> for the
     ///  others' second slot, <c>disks</c> for the drives of a disk interface, which <c>diskController</c> true fits
-    ///  without them, and which the others have unless that is false, their clock's <c>time</c> and the file
+    ///  without them, in the CX5M's second slot, and which the MSX2s have unless that is false, their clock's <c>time</c> and the file
     ///  <c>batteryRam</c> for what their battery keeps, the Panasonics' <c>programSwitch</c>, which true starts their
     ///  built-in programs, a <c>cassette</c>, <c>.cas</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it
     ///  at its own speed, a <c>printer</c>, <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and
@@ -69,7 +79,8 @@ internal sealed partial class MsxDebugTarget
     ///   for the NMS 8250's, <c>d23c256eac.ic119</c>, <c>d23128ec.ic118</c> and <c>v1.08.ic117</c>, there or in the
     ///   <c>nms8250</c> folder, nor for the FS-A1WX's seven, whose names start with <c>a1wx</c>, there or in the
     ///   <c>fsa1wx</c> folder, nor for the FS-A1ST's two, <c>a1stfirm.rom</c> and <c>a1stkfn.rom</c>, there or in the
-    ///   <c>fsa1st</c> folder.
+    ///   <c>fsa1st</c> folder, nor for the CX5M's, <c>yis503f.rom</c>, or on NTSC <c>ym2301-23907.tmm23256p-2011</c>, there
+    ///   or in the <c>yis503f</c> or <c>cx5mu</c> folder, and <c>sfg05a.rom</c>, there or in the <c>msx_cart_sfg05</c> one.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -79,25 +90,18 @@ internal sealed partial class MsxDebugTarget
     internal static MsxDebugTarget Launch(JsonObject args)
     {
         MsxModel model = ModelOf(args);
-        bool pal = args.String("video") switch
-        {
-            null => model == MsxModel.Nms8250,
-            "ntsc" when model == MsxModel.Nms8250 =>
-                throw new ArgumentException("The NMS 8250 is a PAL machine: leave video out."),
-            "pal" when model == MsxModel.FsA1wx =>
-                throw new ArgumentException("The FS-A1WX is an NTSC machine: leave video out."),
-            "pal" when model == MsxModel.FsA1st =>
-                throw new ArgumentException("The FS-A1ST is an NTSC machine: leave video out."),
-            "ntsc" => false,
-            "pal" => true,
-            string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
-        };
+        bool pal = IsPalLaunch(args, model);
 
         RequireOwnFiles(args);
         string? batteryMemory = args.FullPath("batteryRam");
-        if (batteryMemory is not null && model == MsxModel.Svi728)
+        if (batteryMemory is not null && !HasOwnDrives(model))
         {
-            throw new ArgumentException("batteryRam keeps what an MSX2's battery does, and the SVI-728 has none.");
+            throw new ArgumentException("batteryRam keeps what an MSX2's battery does, and an MSX has none.");
+        }
+
+        if (args.Bool("fmUnit") is not null && model != MsxModel.Cx5m)
+        {
+            throw new ArgumentException($"fmUnit is the FM synthesizer of model {Cx5mModel}.");
         }
 
         if (args.Bool("programSwitch") is not null && model is not (MsxModel.FsA1wx or MsxModel.FsA1st))
@@ -110,15 +114,17 @@ internal sealed partial class MsxDebugTarget
             throw new ArgumentException("The FS-A1ST has no cassette port.");
         }
 
-        (MsxRoms roms, string? directory) = Roms(args, model);
+        (MsxRoms roms, string? directory) = Roms(args, model, pal);
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
         IMsxDiskInterface? diskInterface = DiskInterface(args, model, disks);
+        Tms9918Model video = pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A;
         MsxMachine machine = model switch
         {
+            MsxModel.Cx5m => MsxMachine.CreateCx5m(roms, FmUnit(args), video, (MsxDiskInterface?)diskInterface),
             MsxModel.Nms8250 => MsxMachine.CreateNms8250(roms, (MsxDiskInterface?)diskInterface),
             MsxModel.FsA1wx => MsxMachine.CreateFsA1wx(roms, (MsxTc8566DiskInterface?)diskInterface),
             MsxModel.FsA1st => MsxMachine.CreateFsA1st(roms, HasDiskInterface(args, model, disks)),
-            _ => new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A, (MsxDiskInterface?)diskInterface)
+            _ => new(roms, video, (MsxDiskInterface?)diskInterface)
         };
 
         MsxDebugTarget target = new(machine)
@@ -157,7 +163,8 @@ internal sealed partial class MsxDebugTarget
         try
         {
             MsxModel model = ModelOf(args);
-            Roms(args, model);
+            Roms(args, model, IsPalLaunch(args, model));
+            if (model == MsxModel.Cx5m) { FmUnit(args); }
             DiskInterface(args, model, args.ImagePaths("disks", "disk.dsk"));
             return null;
         }
@@ -170,11 +177,27 @@ internal sealed partial class MsxDebugTarget
     private static MsxModel ModelOf(JsonObject args) => args.String("model") switch
     {
         null or "" or SetName => MsxModel.Svi728,
+        Cx5mModel => MsxModel.Cx5m,
         NmsSetName => MsxModel.Nms8250,
         WxSetName => MsxModel.FsA1wx,
         StSetName => MsxModel.FsA1st,
         string other => throw new ArgumentException(
-            $"model must be {SetName}, {NmsSetName}, {WxSetName} or {StSetName}, not {other}.")
+            $"model must be {SetName}, {Cx5mModel}, {NmsSetName}, {WxSetName} or {StSetName}, not {other}.")
+    };
+
+    // Whether the launch's video, or else the model, is PAL.
+    private static bool IsPalLaunch(JsonObject args, MsxModel model) => args.String("video") switch
+    {
+        null => model is MsxModel.Nms8250 or MsxModel.Cx5m,
+        "ntsc" when model == MsxModel.Nms8250 =>
+            throw new ArgumentException("The NMS 8250 is a PAL machine: leave video out."),
+        "pal" when model == MsxModel.FsA1wx =>
+            throw new ArgumentException("The FS-A1WX is an NTSC machine: leave video out."),
+        "pal" when model == MsxModel.FsA1st =>
+            throw new ArgumentException("The FS-A1ST is an NTSC machine: leave video out."),
+        "ntsc" => false,
+        "pal" => true,
+        string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
     };
 
     private static DateTime ParseTime(string time) =>
@@ -199,8 +222,18 @@ internal sealed partial class MsxDebugTarget
     private byte[] BatteryMemory(Rp5c01 clock) =>
         _machine.Bus.Firmware is { } firmware ? [.. clock.Memory, .. firmware.Ram] : [.. clock.Memory];
 
-    private static (MsxRoms Roms, string? Directory) Roms(JsonObject args, MsxModel model) => model switch
+    private static (MsxRoms Roms, string? Directory) Roms(JsonObject args, MsxModel model, bool pal) => model switch
     {
+        MsxModel.Cx5m => LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            directory => pal ? LoadCx5mRoms(directory) : LoadCx5muRoms(directory),
+            () => throw new MissingRomsException(
+                $"The {(pal ? "CX5M" : "CX5MU")} needs its ROM, MAME's {(pal ? Cx5mSetName : Cx5muSetName)} set, as the SDK has "
+                    + $"no build of it: set romDirectory or {RomVariable} to a folder with "
+                    + $"{(pal ? Cx5mBiosName : Cx5muBiosName)}, or with a folder {(pal ? Cx5mSetName : Cx5muSetName)} that has "
+                    + "it.")),
         MsxModel.Nms8250 => LaunchRoms.Choose(
             args,
             RomVariable,
@@ -330,6 +363,43 @@ internal sealed partial class MsxDebugTarget
     private static MsxRoms LoadBios(string directory) => LaunchRoms.Load(
         () => new MsxRoms(File.ReadAllBytes(Chip(directory, SetName, BiosName))),
         $"MAME's {SetName} set unzipped, in its folder or alone");
+
+    private static MsxRoms LoadCx5mRoms(string directory) => LaunchRoms.Load(
+        () => new MsxRoms(File.ReadAllBytes(Chip(directory, Cx5mSetName, Cx5mBiosName))),
+        $"MAME's {Cx5mSetName} set unzipped, in its folder or alone");
+
+    private static MsxRoms LoadCx5muRoms(string directory) => LaunchRoms.Load(
+        () => new MsxRoms(File.ReadAllBytes(Chip(directory, Cx5muSetName, Cx5muBiosName))),
+        $"MAME's {Cx5muSetName} set unzipped, in its folder or alone");
+
+    // The CX5M's FM unit, or null when the launch leaves it out.
+    private static MsxFmUnit? FmUnit(JsonObject args)
+    {
+        if (args.Bool("fmUnit") == false) { return null; }
+        foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
+        {
+            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
+            if (LaunchRoms.LoadFrom(folder, named, LoadFmUnit) is { } found) { return found; }
+        }
+
+        throw new MissingRomsException(
+            $"The CX5M's FM unit needs its ROM, {FmUnitRomName} of MAME's {FmUnitSetName} set, in romDirectory's folder or "
+                + $"{RomVariable}'s, or in a folder {FmUnitSetName} there; fmUnit false leaves the unit out.");
+    }
+
+    private static MsxFmUnit? LoadFmUnit(string directory)
+    {
+        string path = Chip(directory, FmUnitSetName, FmUnitRomName);
+        if (!File.Exists(path)) { return null; }
+        try
+        {
+            return new(File.ReadAllBytes(path));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new ArgumentException($"The FM unit's ROM {path} cannot be read: {exception.Message}", exception);
+        }
+    }
 
     private static MsxRoms LoadNmsRoms(string directory) => LaunchRoms.Load(
         () => new MsxRoms(

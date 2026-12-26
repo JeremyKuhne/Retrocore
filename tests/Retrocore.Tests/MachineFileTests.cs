@@ -335,6 +335,7 @@ public sealed partial class MachineFileTests
     [DataRow("colecovision", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "colecovision", "stopOnEntry": false, "cartridge": "a.col" }""")]
     [DataRow("msx", """{ "kind": "cartridge", "path": "a.rom" }""", """{ "machine": "msx", "stopOnEntry": false, "cartridge": "a.rom" }""")]
     [DataRow("msx", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
+    [DataRow("cx5m", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "model": "cx5m", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
     [DataRow("nms8250", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "model": "nms8250", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
     [DataRow("fsa1wx", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "model": "fsa1wx", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
     [DataRow("fsa1st", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "model": "fsa1st", "stopOnEntry": false, "disks": ["a.dsk"] }""")]

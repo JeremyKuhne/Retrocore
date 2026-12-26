@@ -101,7 +101,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "spectrum-joystick", "pc-reset", "pc-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "spectrum-joystick", "pc-reset", "pc-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "msx-piano", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     (byId.get("frontPanel") as Element).hidden = true;
@@ -1641,6 +1641,42 @@ test("only the Panasonics have the kana, Execute and Cancel keys", () => {
         assert.match(keys.slice(0, keys.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
     assert.match(html, /<button id="msx-pause" data-code="145"/);
+});
+
+test("the CX5M's Piano button has the keys play its music keyboard", () => {
+    const { posted, screen, byId, window } = loadPanel();
+    const show = (model: string, musicKeyboard: boolean): void => window.dispatch("message", { data: {
+        machine: "msx", model, musicKeyboard, rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: "AAAAAA==" }
+    } });
+    const press = (key: string, code: string, type = "keydown", ctrlKey = false): unknown[] => {
+        posted.splice(0);
+        screen.dispatch(type, { key, code, ctrlKey, altKey: false, shiftKey: false });
+        return posted.splice(0);
+    };
+    const piano = byId.get("msx-piano") as Element;
+    show("SVI-728", false);
+    assert.equal(piano.hidden, true);
+    show("CX5M", true);
+    assert.equal(piano.hidden, false);
+    assert.match((byId.get("sound") as Element & { title: string }).title, /YM2149 and YM2151 sound/);
+    assert.deepEqual(press("q", "KeyQ"), [{ code: 113 }], "typed until the button is on");
+    press("q", "KeyQ", "keyup");
+    piano.dispatch("click");
+    assert.equal(piano.getAttribute("aria-pressed"), "true");
+    for (const [code, note] of [["KeyZ", "12"], ["KeyM", "23"], ["Slash", "28"], ["KeyQ", "24"], ["Digit2", "25"], ["BracketRight", "43"]] as const) {
+        assert.deepEqual(press("x", code), [{ matrix: { key: note, pressed: true } }], code);
+        assert.deepEqual(press("x", code, "keyup"), [{ matrix: { key: note, pressed: false } }], code);
+    }
+    assert.deepEqual(press("c", "KeyC", "keydown", true), [{ code: 3 }], "Ctrl+C is the computer's");
+    press("z", "KeyZ");
+    piano.dispatch("click");
+    assert.deepEqual(posted.splice(0), [{ matrix: { key: "12", pressed: false } }], "turning it off lets go");
+    piano.dispatch("click");
+    show("CX5MU", false);
+    assert.equal(piano.hidden, true);
+    assert.equal(piano.getAttribute("aria-pressed"), "false");
+    assert.deepEqual(press("q", "KeyQ"), [{ code: 113 }]);
 });
 
 test("a held keypad direction stays down as a machine's frames arrive with its joysticks' state", () => {

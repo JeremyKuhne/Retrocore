@@ -102,6 +102,38 @@ public sealed class MsxBasicDebuggingTests
     }
 
     /// <summary>
+    ///  BASIC 1.0 in the CX5M's ROM has them at the same addresses, on PAL or NTSC, and with drives in its second slot.
+    /// </summary>
+    /// <param name="video">The video standard.</param>
+    /// <param name="drives">Whether it has the disk interface.</param>
+    [TestMethod]
+    [DataRow("pal", false)]
+    [DataRow("ntsc", false)]
+    [DataRow("pal", true)]
+    public void TheCx5msBasicDebugs(string video, bool drives)
+    {
+        MsxMameTraces.LoadCx5mOrSkip(pal: video == "pal");
+        if (drives) { MsxMameTraces.LoadDiskInterfaceOrSkip(); }
+        using DapTestClient client = Launch(
+            """
+            10 A$="CX"+STR$(5)
+            20 X=1/0
+
+            """,
+            options: new() { ["model"] = "cx5m", ["video"] = video, ["diskController"] = drives });
+
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        Frames(client).Should().Equal("10: A$=\"CX\"+STR$(5)");
+        Continue(client);
+        Stop(client, "exception").String("description").Should().Contain("Division by zero");
+        Evaluate(client, "A$").Should().Be("\"CX 5\"");
+        client.Request("retro/devices", [])["hardware"]?[0]?["name"]?.GetValue<string>().Should()
+            .Be(video == "pal" ? "CX5M" : "CX5MU");
+    }
+
+    /// <summary>
     ///  BASIC 2.1 in the NMS 8250's ROM has BASIC 1.0's routines and work area at the same addresses, so a program with its
     ///  new screens debugs too.
     /// </summary>

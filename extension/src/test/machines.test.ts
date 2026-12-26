@@ -94,7 +94,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "IBM PC", "IBM PC AT", "Tandy 1000", "Tandy 1000 SX"
+        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "IBM PC", "IBM PC AT", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -163,7 +163,7 @@ test("the ROM descriptions list the Lisa and Coleco SDK builds", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
     assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST, the MSX \(but the NMS 8250, the FS-A1WX and the FS-A1ST, which have no SDK build\) and the TRS-80/);
+    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST, the MSX \(but the CX5M, the NMS 8250, the FS-A1WX and the FS-A1ST, which have no SDK build\) and the TRS-80/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 
@@ -341,6 +341,12 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual([msx?.diskFormats, msx?.tapeFormats, msx?.cartridgeFormats], [["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], ["cas", "wav"], ["rom", "bin"]]);
     assert.deepEqual(msx?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ["diskController", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "msx", model: "svi728" })?.id, "msx", "the SVI-728, named");
+    const cx5m = machineById("cx5m");
+    assert.deepEqual(cx5m?.configuration, { machine: "msx", model: "cx5m" });
+    assert.deepEqual(cx5m?.choices.map(choice => [choice.option, choice.default]), [["video", "pal"], ["fmUnit", true], ["diskController", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual([cx5m?.diskFormats, cx5m?.tapeFormats, cx5m?.cartridgeFormats, cx5m?.basicDialects],
+        [msx?.diskFormats, msx?.tapeFormats, msx?.cartridgeFormats, msx?.basicDialects]);
+    assert.equal(catalogMachine({ machine: "msx", model: "cx5m" })?.id, "cx5m");
     const nms = machineById("nms8250");
     assert.deepEqual(nms?.configuration, { machine: "msx", model: "nms8250" });
     assert.deepEqual(nms?.choices, msx?.choices.slice(2), "it is a PAL machine, with its drives built in");

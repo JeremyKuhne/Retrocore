@@ -4,11 +4,12 @@ MSX is a standard that many makers built from 1983: a Z80, a TMS9918A, an AY-3-8
 alike, so that a cartridge or tape runs on all of them. The MSX2 of 1985 adds screens, memory and a clock, and the MSX2+
 of 1988 more colors, sideways scrolling and often FM music. The MSX turbo R of 1990 adds a second processor, the R800,
 several times as fast as the Z80 beside it, and recorded sound. Each still runs what came before. Retrocore has one of
-each, built from their makers' schematics:
+each, and Yamaha's music computer, built from their makers' schematics:
 
 | `model` | Machine | Has |
 | --- | --- | --- |
 | `svi728` | Spectravideo SVI-728 (1984), an MSX | MSX BASIC 1.0, 64 KB of RAM, a TMS9918A with 16 KB, and two [disk drives](#disks) if you like |
+| `cx5m` | Yamaha CX5M (1984), an MSX | MSX BASIC 1.0, 32 KB of RAM, a TMS9929A with 16 KB, an [FM synthesizer](#the-cx5ms-music) with a music keyboard and MIDI, and two disk drives if you like |
 | `nms8250` | Philips NMS 8250 (1986), an MSX2 | MSX BASIC 2.1, 128 KB of RAM, a V9938 with 128 KB, a clock that keeps its settings, and two disk drives |
 | `fsa1wx` | Panasonic FS-A1WX (1988), an MSX2+ for Japan | MSX BASIC 3.0, 64 KB of RAM, a V9958 with 128 KB, FM music, Kanji, a clock that keeps its settings, a disk drive and built-in programs |
 | `fsa1st` | Panasonic FS-A1ST (1990), an MSX turbo R for Japan | An R800 beside the Z80, MSX BASIC 4.0 and MSX-DOS2, 256 KB of RAM, PCM sound and what the FS-A1WX has, but no cassette port |
@@ -32,6 +33,10 @@ source's build whatever dumps there are, and `dumps` refuses the launch without 
 The disk drives need a second ROM, which has no source: MAME's `fscf351` set, whose file is `fs_cf351.rom`, in the same
 places or an `fscf351` folder there.
 
+The CX5M's ROM has no source here either, so it needs MAME's `yis503f` set, in the same places or a `yis503f` folder there:
+`yis503f.rom`. With `video` `ntsc` it is the CX5MU, on the `cx5mu` set's `ym2301-23907.tmm23256p-2011`. Its FM unit needs
+`sfg05a.rom` of the `msx_cart_sfg05` set, there or in a `msx_cart_sfg05` folder.
+
 The NMS 8250's ROMs have no source either, so it needs MAME's `nms8250` set, in the same places or an `nms8250` folder
 there: `d23c256eac.ic119`, the BIOS and BASIC, `d23128ec.ic118`, their extension, and `v1.08.ic117` for the drives.
 
@@ -44,20 +49,21 @@ The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm
 
 ## Launching
 
-`"machine": "msx"` starts the SVI-728, with `"model": "nms8250"` the NMS 8250, with `"model": "fsa1wx"` the FS-A1WX
-and with `"model": "fsa1st"` the FS-A1ST. Start Machine and the Desktop's machine list have all four.
+`"machine": "msx"` starts the SVI-728, with `"model": "cx5m"` the CX5M, with `"model": "nms8250"` the NMS 8250, with `"model": "fsa1wx"` the FS-A1WX
+and with `"model": "fsa1st"` the FS-A1ST. Start Machine and the Desktop's machine list have all five.
 
 | Option | What it does |
 | --- | --- |
-| `model` | `svi728` (the default), `nms8250`, `fsa1wx` or `fsa1st` |
+| `model` | `svi728` (the default), `cx5m`, `nms8250`, `fsa1wx` or `fsa1st` |
 | `roms` | `auto` (the default), `sdk` or `dumps`: [where the ROM comes from](#the-rom) |
-| `video` | `ntsc` (the default), the TMS9918A at 60 Hz, or `pal`, the TMS9929A at 50 Hz. The NMS 8250 is always PAL and the FS-A1WX and FS-A1ST NTSC |
+| `video` | `ntsc` (the default), the TMS9918A at 60 Hz, or `pal`, the TMS9929A at 50 Hz, which is the CX5M's default. The NMS 8250 is always PAL and the FS-A1WX and FS-A1ST NTSC |
 | `cartridge` | A `.rom` or `.bin` image of a cartridge's ROM |
 | `cartridgeBoard` | The [board](#cartridges) the cartridge is on, when `auto` (the default) takes it for another |
 | `cartridgeRam` | A file that keeps the cartridge's RAM between sessions, as its battery does |
 | `cartridge2`, `cartridge2Board`, `cartridge2Ram` | The same three for the second slot of the others |
 | `disks` | Images for drives A and B, which fit the [disk interface](#disks); the FS-A1WX and FS-A1ST have one drive |
-| `diskController` | `true` fits the disk interface with no disk in it, as all but the SVI-728 have it; `false` leaves it out and refuses `disks` |
+| `fmUnit` | `false` takes the CX5M's [FM unit](#the-cx5ms-music) out, as the YIS503F was sold |
+| `diskController` | `true` fits the disk interface with no disk in it, as all but the SVI-728 and CX5M have it; `false` leaves it out and refuses `disks` |
 | `time` | The time an MSX2's or later machine's clock starts at, such as `1986-09-15T09:30:00`; the PC's by default |
 | `batteryRam` | A file that keeps an MSX2's or later machine's [clock's memory](#the-msx2) between sessions, as its battery does, and on the FS-A1WX and FS-A1ST the 16 KB of RAM that the built-in programs use |
 | `programSwitch` | `true` turns on the switch on the front of the FS-A1WX or FS-A1ST, which starts its [built-in programs](#the-msx2-1) |
@@ -67,11 +73,11 @@ and with `"model": "fsa1st"` the FS-A1ST. Start Machine and the Desktop's machin
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `basic` | A [BASIC program](#msx-basic), such as `game.msx.bas`, to load and run |
-| `bootSeconds` | How long the ROM runs before a program loads: 6 seconds, which takes BASIC to its prompt, or 10 with the disk interface, to its question for the date, 12 on the NMS 8250 and 20 on the FS-A1WX and FS-A1ST; 0 with no program |
+| `bootSeconds` | How long the ROM runs before a program loads: 6 seconds, which takes BASIC to its prompt, or 10 with the disk interface, to its question for the date, a second more on the CX5M, 12 on the NMS 8250 and 20 on the FS-A1WX and FS-A1ST; 0 with no program |
 
 A program or source file goes in RAM at `$C000` unless it says otherwise. BASIC keeps the RAM at `$8000`-`$FFFF` in the
 memory map and its own work area above about `$F380`, so a program there can call the BIOS, whose ROM stays at
-`$0000`. A project targets them as `msx`, `nms8250`, `fsa1wx` and `fsa1st`, in the `bare` environment.
+`$0000`. A project targets them as `msx`, `cx5m`, `nms8250`, `fsa1wx` and `fsa1st`, in the `bare` environment.
 
 ## MSX BASIC
 
@@ -93,13 +99,13 @@ and arrays, which can be changed. Set Next Statement moves to another line, and 
 STOP, END and Ctrl+STOP. A subroutine that `ON INTERVAL`, `ON KEY` or another event calls has the statement it
 interrupted as its caller. The Debug Console works out expressions as BASIC does, with its 14 digits and types; `RND`,
 `TIME`, `VPEEK`, `STICK` and the others that read the machine aren't available there. With disk drives the program has
-less memory, and on the SVI-728 the launch presses Return at Disk BASIC's question for the date. While BASIC is at its
+less memory, and on the SVI-728 and CX5M the launch presses Return at Disk BASIC's question for the date. While BASIC is at its
 prompt, **Retrocore: Open BASIC Program** edits the program in memory.
 
 On an [MSX-DOS disk](DiskImages.md#text-and-basic) a program that `SAVE` made opens as a listing, and a `.bas` file copied
 to one is a program there.
 
-The debugger finds BASIC by the statement loop's place in the ROM, which is the same in all four. Their
+The debugger finds BASIC by the statement loop's place in the ROM, which is the same in all five. Their
 reserved words are the same too: the new statements of the later BASICs, such as `SET PAGE`, `COLOR=` and `SET SCROLL`,
 start with words that 1.0 already had. A listing here always makes the same program again. Where the text that LIST writes would
 not, as with two numbers side by side, it has bytes in hexadecimal, such as `{$1D}`. The pointer over a word shows how it
@@ -112,7 +118,7 @@ it goes, so its header decides: `$8000` for one of up to 16 KB that starts there
 and none at its start, or of more than 48 KB, and `$4000` for the rest. A cartridge can go in or out while the machine
 runs; it starts at the next reset ([CartridgeSlots.md](CartridgeSlots.md)).
 
-All but the SVI-728 have two slots, `cartridge` and `cartridge2`. The BIOS starts the first slot's program before the second's,
+All but the SVI-728 have two slots, `cartridge` and `cartridge2`, though the CX5M's drives take the second. The BIOS starts the first slot's program before the second's,
 so a cartridge that works with another, such as Konami's Game Master 2 with one of their games, goes in the first.
 
 An image of more than 64 KB is on a board that shows a part of it at `$4000`-`$BFFF` and switches the parts, the banks,
@@ -146,7 +152,8 @@ machine's own sound, so a channel of the SCC is as loud as one of the AY-3-8910'
 
 ## Disks
 
-On the SVI-728 `disks`, or `diskController` alone, puts a disk interface with two 3½-inch drives on the expansion bus.
+On the SVI-728 `disks`, or `diskController` alone, puts a disk interface with two 3½-inch drives on the expansion bus,
+and on the CX5M in the second cartridge slot.
 The machine starts from the disk in drive A if it has MSX-DOS, and otherwise in Disk BASIC, which asks for the date
 first: press Enter. In BASIC `FILES` lists a disk, `RUN"NAME.BAS"` runs a program and `CALL SYSTEM` goes back to
 MSX-DOS, where `BASIC` starts BASIC. An `AUTOEXEC.BAS` runs by itself, as many games' disks do.
@@ -171,7 +178,7 @@ the drive first, A, and then the same two, and format each side twice, so 720K t
 starts MSX-DOS, format it on the machine and copy `MSXDOS.SYS` and `COMMAND.COM` to it.
 
 The interface takes some of BASIC's memory for its buffers. A program that needs all of it, as some tapes and cartridges
-do, wants the machine without drives: `diskController` `false` on all but the SVI-728.
+do, wants the machine without drives: `diskController` `false` on all but the SVI-728 and CX5M.
 
 ## Tapes
 
@@ -204,6 +211,24 @@ Keys type their characters. The others are:
 Each key is held for three frames and let go for three, because the BIOS scans the keyboard at every third interrupt.
 GRAPH and CODE can't be typed yet; the FS-A1WX and FS-A1ST have [keys of their own](#the-msx2-1). The first game controller is joystick
 1 and the second joystick 2, and the display's keys can be either.
+
+## The CX5M's music
+
+`CALL MUSIC` in BASIC starts the FM unit's program: a synthesizer with 48 voices, automatic accompaniment and a recorder, whose
+screen the cursor keys, Space and the function keys work. Its music keyboard has 49 keys, four octaves from C to C. The PC's
+keys play it while **Piano** is on in VS Code, or between one press of F12 and the next on the Desktop:
+
+| Keys | Play |
+| --- | --- |
+| Z X C V B N M , . / | The white keys from the C below middle C |
+| S D, G H J, L ; | The black keys between them |
+| Q W E R T Y U I O P [ ] | The white keys from middle C |
+| 2 3, 5 6 7, 9 0, = | The black keys between them |
+
+They go by their place on a United States keyboard. Turn it off to type; keys with Ctrl are the computer's either way.
+
+MIDI IN takes the bytes that the host **sends** to the MIDI ports, with their buttons in the list of devices, and MIDI OUT
+goes to a file ([Devices.md](Devices.md)).
 
 ## The MSX2
 
@@ -304,6 +329,19 @@ keys, the built-in programs, which `programSwitch` starts, and their battery's R
   `$4000` alone. The SVI-707's second ROM, for CP/M, isn't here.
 - **Sound:** the AY-3-8910, the 8255's bit that clicks for a key, and a cartridge's SCC.
 
+## The CX5M
+
+What isn't here is as on the SVI-728, whose Z80, ports and sound it has.
+
+- **Slots:** 0 is the ROM, at `$0000`-`$7FFF`, and the RAM, at `$8000`-`$FFFF`; 1 is the cartridge slot on top, 2 the one at
+  the back, and 3 the one at the side, with the FM unit.
+- **The FM unit** is an SFG-01, with the later program of an SFG-05 for that board. Its ROM repeats every 32 KB but for the
+  last 128 bytes of each 16, where `$3FF0` and `$3FF1` are the YM2151 and `$3FF2`-`$3FF6` the YM2148, and an access waits
+  a clock. The YM2148 has MIDI, the music keyboard and the vectors that tell its interrupts from the others' in mode 2.
+- **Sound:** the FM unit's two channels are mixed into one, as the computer's own output has them. The documents don't say
+  how far its chips swing, so its level beside the YM2149's is an estimate.
+- **Not here:** the YM2164 that some SFG-05s have, and the filter on the right channel.
+
 ## The NMS 8250
 
 What isn't here is as on the SVI-728.
@@ -356,6 +394,10 @@ run the ROM take the build when there is no dump.
 seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a
 rounded clock, which later moves an interrupt by an instruction. With the disk interface and MSX-DOS 1.03, 1.8 or no
 disk, the screens match too. `MsxDiskTests` run MSX-DOS and Disk BASIC, which lists, copies, formats and saves.
+
+The CX5MU without its FM unit matches `cx5mu` for the first 1.4 seconds, and the screen of `CALL MUSIC` matches with it;
+MAME's unit doesn't answer above `$8000`, as the schematic's does. `Cx5mRomTests` play notes from the music keyboard and MIDI
+through the unit's program.
 
 `Msx2OracleTests` match MAME's `nms8250` for the first 1.8 seconds, with the V9938 and the clock set to come up as MAME's
 do, and its pictures in every mode and of two cartridges. Four of SCREEN 8's sprite colors are the V9938 data book's, not MAME's.

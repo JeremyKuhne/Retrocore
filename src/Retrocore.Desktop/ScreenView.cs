@@ -70,6 +70,9 @@ internal sealed class ScreenView : Control
     // The Apple IIgs's, the Macintosh's, the Atari ST's or the Alto's keyset's keys, held while they are down rather than typed.
     private readonly HeldKeys _heldKeys;
 
+    // F12 while it is down, whose repeats don't turn the CX5M's music keys on and off.
+    private bool _musicKeyDown;
+
     // The mouse card's mouse: whether its button is down, and whether the pointer is hidden over the picture while
     // the program has the mouse on and draws its own. The Alto's mouse has three buttons, so which are down is kept
     // too, bit 0 the left (red), 1 the middle (yellow) and 2 the right (blue).
@@ -859,6 +862,7 @@ internal sealed class ScreenView : Control
         }
 
         _heldKeys.ReleaseAll();
+        _musicKeyDown = false;
 
         // A key let go while the screen lacks the keyboard never says so, so a held Apple key or the joystick
         // lets go here.
@@ -1013,7 +1017,26 @@ internal sealed class ScreenView : Control
             return;
         }
 
-        if (_host.HoldsKeys && _heldKeys.Press(e.PhysicalKey, _host.KeyMapName))
+        // The CX5M's music keyboard is played by the host's keys between one F12 and the next.
+        if (_host is { KeyMapName: "msx", HoldsKeys: true })
+        {
+            if (e.Key == Key.F12 && e.KeyModifiers == KeyModifiers.None)
+            {
+                if (!_musicKeyDown) { _heldKeys.ToggleMusic(); }
+                _musicKeyDown = true;
+                e.Handled = true;
+                return;
+            }
+
+            // With Ctrl or Alt a key is the computer's, such as Ctrl+C, CTRL+STOP.
+            if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == KeyModifiers.None
+                && _heldKeys.Press(e.PhysicalKey, _host.KeyMapName))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+        else if (_host.HoldsKeys && _heldKeys.Press(e.PhysicalKey, _host.KeyMapName))
         {
             e.Handled = true;
             return;
@@ -1034,6 +1057,7 @@ internal sealed class ScreenView : Control
     {
         if (StickKey(e, down: false)) { return; }
 
+        if (e.Key == Key.F12) { _musicKeyDown = false; }
         if (_heldKeys.Release(e.PhysicalKey))
         {
             e.Handled = true;

@@ -21,6 +21,7 @@ internal sealed partial class MsxDebugTarget
     {
         MsxModel.Nms8250 => 12,
         MsxModel.FsA1wx or MsxModel.FsA1st => 20,
+        MsxModel.Cx5m => _machine.Bus.DiskInterface is null ? 7 : 11,
         _ => _machine.Bus.DiskInterface is null ? 6 : 10
     };
 
@@ -38,7 +39,7 @@ internal sealed partial class MsxDebugTarget
             }
         }
 
-        if (model != MsxModel.Svi728)
+        if (HasOwnDrives(model))
         {
             (string name, string rom, string set) = model == MsxModel.Nms8250
                 ? ("NMS 8250's disk drives need", NmsDiskRomName, NmsSetName)
@@ -54,13 +55,16 @@ internal sealed partial class MsxDebugTarget
                 + $"put {DiskRomName}, or a folder {DiskSetName} that has it, in romDirectory's folder or {RomVariable}'s.");
     }
 
+    // Whether the machine comes with its drives, rather than takes an interface for them.
+    private static bool HasOwnDrives(MsxModel model) => model is not (MsxModel.Svi728 or MsxModel.Cx5m);
+
     private static bool HasDiskInterface(JsonObject args, MsxModel model, string?[] disks)
     {
         bool fitted;
         try
         {
             // A place with no disk in it, as a disk that is gone leaves, still has its drive.
-            fitted = args.Bool("diskController") ?? (model != MsxModel.Svi728 || disks.Length != 0);
+            fitted = args.Bool("diskController") ?? (HasOwnDrives(model) || disks.Length != 0);
         }
         catch (ArgumentException)
         {

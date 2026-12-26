@@ -15,6 +15,9 @@ internal sealed partial class MsxDebugTarget
     [
         new("model", ModelName, ProcessorText(), _machine.Bus.Model switch
         {
+            MsxModel.Cx5m => IsPal
+                ? "Yamaha's CX5M music computer (1984), a PAL MSX."
+                : "Yamaha's CX5MU music computer (1984), the CX5M for North America.",
             MsxModel.Nms8250 => "Philips's NMS 8250 (1986), a PAL MSX2.",
             MsxModel.FsA1wx => "Panasonic's FS-A1WX (1988), an NTSC MSX2+ for Japan.",
             MsxModel.FsA1st => "Panasonic's FS-A1ST (1990), an NTSC MSX turbo R for Japan. Its BIOS's CHGCPU changes between "
@@ -23,7 +26,7 @@ internal sealed partial class MsxDebugTarget
         }),
         RomRow(),
         MemoryRow(),
-        .. CartridgeRows(_launchCartridge, "cartridge", IsMsx2 ? " 1" : "", IsMsx2 ? 1 : 2),
+        .. CartridgeRows(_launchCartridge, "cartridge", _secondLaunchCartridge is null ? "" : " 1", CartridgeSlotNumber),
         .. _secondLaunchCartridge is { } second ? CartridgeRows(second, "cartridge2", " 2", 2) : [],
         new(
             "disks",
@@ -33,7 +36,7 @@ internal sealed partial class MsxDebugTarget
                 ? $"The disk interface in slot {(_machine.Bus.Firmware is null ? "3-3" : "3-2")}, from the launch's disks "
                     + "(.dsk, IMD, DMK, HFE or flux captures). The machine starts the MSX-DOS disk in drive A, or else Disk "
                     + "BASIC."
-                : "The disk interface at $4000 of slot 3, from the launch's diskController option or its disks (.dsk, IMD, "
+                : $"The disk interface at $4000 of slot {(_machine.Bus.Model == MsxModel.Cx5m ? 2 : 3)}, from the launch's diskController option or its disks (.dsk, IMD, "
                     + "DMK, HFE or flux captures), with MAME's fscf351 ROM in romDirectory or its fscf351 folder. The "
                     + "machine starts the MSX-DOS disk in drive A, or else Disk BASIC.",
             [.. _machine.Bus.DiskInterface?.Drives.Select(drive => drive.Id) ?? []]),
@@ -49,9 +52,11 @@ internal sealed partial class MsxDebugTarget
             "sound",
             "Sound",
             SoundMode == "off" ? "off" : SoundChips(),
-            (HasMusic ? "Three tones and noise, nine FM channels, " : "Three tones and noise, ")
+            "Three tones and noise, "
+                + (HasMusic ? "nine FM channels, " : _machine.Bus.FmUnit is null ? "" : "the FM unit's eight channels, ")
                 + (_machine.Bus.SystemIc is null ? "" : "PCM recordings, ")
                 + "the key click and a cartridge's SCC; the launch's sound option: speaker or off."),
+        .. FmUnitRows(),
         .. BatteryRows(),
         .. ProgramSwitchRows(),
         new(
@@ -68,8 +73,11 @@ internal sealed partial class MsxDebugTarget
             ? "Z80A at 3.58 MHz"
             : system.IsRomInRam ? "R800 at 7.16 MHz, the ROMs in RAM" : "R800 at 7.16 MHz";
 
+    // The SVI-728's one slot is its board's slot 2.
+    private int CartridgeSlotNumber => _machine.Bus.Model == MsxModel.Svi728 ? 2 : 1;
+
     private string SoundChips() => !HasMusic
-        ? "AY-3-8910"
+        ? _machine.Bus.Model != MsxModel.Cx5m ? "AY-3-8910" : _machine.Bus.FmUnit is null ? "YM2149" : "YM2149 and YM2151"
         : _machine.Bus.SystemIc is null ? "AY-3-8910 and YM2413" : "AY-3-8910, YM2413 and PCM";
 
     private IEnumerable<HardwareRow> CassetteRows() => !_machine.Bus.HasCassette
@@ -88,6 +96,7 @@ internal sealed partial class MsxDebugTarget
 
     private HardwareRow MemoryRow() => _machine.Bus.Model switch
     {
+        MsxModel.Cx5m => new("memory", "Memory", "32 KB of RAM, 16 KB of video RAM", "Slot 0, from $8000."),
         MsxModel.Nms8250 => new(
             "memory",
             "Memory",
@@ -113,6 +122,12 @@ internal sealed partial class MsxDebugTarget
 
     private HardwareRow RomRow() => _machine.Bus.Model switch
     {
+        MsxModel.Cx5m => new(
+            "rom",
+            "ROM",
+            "BIOS and MSX BASIC 1.0 (32K)",
+            $"MAME's {(IsPal ? Cx5mSetName : Cx5muSetName)} set from romDirectory, RETROCORE_MSX_ROMS or the cache's "
+                + "msx-roms/extract folder. Slot 0."),
         MsxModel.Nms8250 => new(
             "rom",
             "ROM",
@@ -140,6 +155,19 @@ internal sealed partial class MsxDebugTarget
                 ? "Built from the SDK's Msx.asm. Slot 0."
                 : "MAME's dump from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. Slot 0.")
     };
+
+    private IEnumerable<HardwareRow> FmUnitRows() => _machine.Bus.Model != MsxModel.Cx5m
+        ? []
+        :
+        [
+            new(
+                "fmUnit",
+                "FM unit",
+                _machine.Bus.FmUnit is null ? "none" : "YM2151, music keyboard and MIDI",
+                "The FM synthesizer in slot 3, which the launch's fmUnit option false leaves out. CALL MUSIC in BASIC starts "
+                    + "its program. MIDI OUT goes to a file, and what the host sends goes to MIDI IN.",
+                [.. _machine.Bus.FmUnit is { } unit ? [unit.Midi.Id] : Array.Empty<string>()])
+        ];
 
     private IEnumerable<HardwareRow> BatteryRows() => _machine.Bus.Clock is null
         ? []

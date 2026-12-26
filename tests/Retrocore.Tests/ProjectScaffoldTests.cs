@@ -240,10 +240,10 @@ public sealed class ProjectScaffoldTests
     /// <param name="dumps">What the project says of the ROMs that the SDK has no source for, if anything.</param>
     [TestMethod]
     [DataRow("ibmpc,ibmpc:msdos", true, "")]
-    [DataRow("pcjr,pcjr:msdos", true, "need their machines' ROMs to run")]
-    [DataRow("tandy1000,tandy1000:msdos,tandy1000sx,tandy1000sx:msdos", true, "need their machines' ROMs to run")]
+    [DataRow("pcjr,pcjr:msdos", true, "")]
+    [DataRow("tandy1000,tandy1000:msdos,tandy1000sx,tandy1000sx:msdos", true, "")]
     [DataRow("ibmpc", false, "")]
-    [DataRow("pcjr", false, "needs its machine's ROMs to run")]
+    [DataRow("pcjr", false, "")]
     public void The8088TemplateBuildsForEachMachine(string machines, bool media, string dumps)
     {
         string project = Path.Join(_folder, "pc");

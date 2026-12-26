@@ -179,7 +179,8 @@
 
 ;; Moves a pair of dot rows, an even and an odd one.
 ;; In: DS:SI = the even one, ES:DI = where it goes, DL = the bytes in a row, CH = 0
-;; Keeps: AX, BX, DX, SI, DI
+;; Out: SI = where the odd one is, DI = where it went
+;; Keeps: AX, BX, DX
 ;; Also: C95 (JRTR83)
 .proc MoveRows
     mov cl, dl
@@ -203,7 +204,8 @@
 
 ;; Fills a pair of dot rows, an even and an odd one.
 ;; In: ES:DI = the even one, AL = the byte, DL = the bytes in a row, CH = 0
-;; Keeps: AX, BX, DX, SI, DI
+;; Out: DI = the odd one
+;; Keeps: AX, BX, DX, SI
 ;; Also: C96 (JRTR83)
 .proc ClearRows
     mov cl, dl

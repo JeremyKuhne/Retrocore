@@ -131,7 +131,7 @@ LoadCommand:
 
 ;; Sounds short beeps, with a rest after each and a longer one after the last.
 ;; In: DL = how many
-;; Keeps: AX, BX, DH, SI, DI, BP, DS, ES
+;; Keeps: BX, DH, SI, DI, BP, DS, ES
 ;; Also: ERR_BEEP (JRTR83)
 .proc ErrorBeeps
     pushf

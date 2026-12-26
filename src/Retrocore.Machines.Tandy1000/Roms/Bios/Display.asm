@@ -2,9 +2,10 @@
 
 ;; The display's services, interrupt $10.
 
-;; Interrupt $10: the display's services. AH chooses one of <DisplayFunctions>, and another number does nothing.
+;; Interrupt $10: the display's services. AH chooses one of <DisplayFunctions>, and another number does nothing. BX, CX
+;; and DX are kept too, except by functions 3, 4, 15 and, for the memory's pages, 5, which give something back in them.
 ;; In: AH = the function
-;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
+;; Keeps: SI, DI, BP, DS, ES
 .proc DisplayServices
     call SaveRegisters
     cld

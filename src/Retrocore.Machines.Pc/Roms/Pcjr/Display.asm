@@ -23,12 +23,13 @@ DisplayFunctions:
     .word ReadMode-ROM_BASE
     .word SetPaletteRegisters-ROM_BASE
 
-;; Interrupt $10: the display's services. Another function does nothing.
+;; Interrupt $10: the display's services. Another function does nothing. BX, CX and DX are kept too, except by functions
+;; 3, 4, 15 and, for the page registers, 5, which give something back in them, and BP except by 6 and 7 in text.
 ;; In: AH = the function: 0 to set a mode, 1 the cursor's shape, 2 its place, 3 to read its place, 4 to read the light
 ;; pen, 5 to show a page, 6 to scroll up, 7 to scroll down, 8 to read a character, 9 to write characters, 10 to write
 ;; them without their colors, 11 to set a color, 12 to write a dot, 13 to read one, 14 to write to a terminal, 15 to
 ;; read the mode, 16 to set the palette
-;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
+;; Keeps: SI, DI, DS, ES
 ;; Also: VIDEO_IO (JRTR83)
 .proc DisplayServices
     sti

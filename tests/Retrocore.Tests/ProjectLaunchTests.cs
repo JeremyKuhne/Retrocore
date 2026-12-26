@@ -1797,16 +1797,34 @@ public sealed class ProjectLaunchTests
         }
     }
 
+    // The page registers, the palette, the sound's source, the keyboard's repeats and its click, and the cassette's motor.
+    private const string PcjrServices =
+        "$10, $0580, 0, 0, 0; $10, $0581, 0, 0, 0; $10, $1000, $0101, 0, 0; $10, $1001, $0200, 0, 0; $10, $1002, 0, 0, 0; "
+            + "$10, 3, 0, 0, 0; $1A, $8000, 0, 0, 0; $16, $0300, 0, 0, 0; $16, $0400, 0, 0, 0; $16, $0401, 0, 0, 0; "
+            + "$15, $0200, 0, 0, 0";
+
+    private const string TandyServices =
+        "$10, $0580, 0, 0, 0; $10, $1000, $0101, 0, 0; $10, $1001, $0200, 0, 0; $10, $1002, 0, 0, 0; $10, 3, 0, 0, 0; "
+            + "$1A, $8000, 0, 0, 0";
+
     /// <summary>
-    ///  The services of the IBM PC's BIOS, and the routines they call, keep the registers that the SDK's source says they
+    ///  The services of a machine's BIOS, and the routines they call, keep the registers that the SDK's source says they
     ///  do, in text and in graphics, and with a serial adapter.
     /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="options">Its options.</param>
+    /// <param name="modes">The video modes to call the video services in.</param>
+    /// <param name="own">What the BIOS has that the IBM PC's hasn't.</param>
     [TestMethod]
-    public void TheIbmPcsServicesKeepWhatTheySay()
+    [DataRow("ibmpc", "\"serialPort\": \"file\"", new[] { 4, 6, 3 }, "")]
+    [DataRow("pcjr", "", new[] { 4, 6, 8, 9, 10, 3 }, PcjrServices)]
+    [DataRow("tandy1000", "\"serialPort\": \"file\"", new[] { 4, 6, 8, 9, 10, 3 }, TandyServices)]
+    [DataRow("tandy1000sx", "\"serialPort\": \"file\"", new[] { 4, 6, 8, 9, 10, 3 }, TandyServices)]
+    public void ABiossServicesKeepWhatTheySay(string machine, string options, int[] modes, string own)
     {
-        Write("retrocore.json", """
+        Write("retrocore.json", $$"""
             { "sdk": "1", "name": "calls", "cpu": "8088", "sources": ["main.s"],
-              "targets": { "t": { "machine": "ibmpc", "environment": "bare", "options": { "serialPort": "file" } } } }
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare", "options": { {{options}} } } } }
             """);
 
         // Each call is its interrupt, and AX, BX, CX and DX.
@@ -1828,9 +1846,10 @@ public sealed class ProjectLaunchTests
             "$17, $0100, 0, 0, 0", "$17, $0200, 0, 0, 0", "$1A, 0, 0, 0, 0", "$1A, $0100, 0, 0, 0"
         ];
 
-        IEnumerable<string> calls = new[] { 4, 6, 3 }
+        IEnumerable<string> calls = modes
             .SelectMany(mode => video.Prepend($"{mode}, 0, 0, 0").Select(call => $"$10, {call}"))
-            .Concat(others);
+            .Concat(others)
+            .Concat(own.Length == 0 ? [] : own.Split("; "));
 
         string main = Write("main.s", $$"""
             Start:
@@ -1880,7 +1899,9 @@ public sealed class ProjectLaunchTests
         client.Request("configurationDone", []);
         client.Event("stopped").String("reason").Should().Be("entry");
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
-        JsonObject stopped = client.Event("stopped");
+
+        // It is some seconds of work, several times that beside other tests.
+        JsonObject stopped = client.Event("stopped", TimeSpan.FromMinutes(2));
         stopped.String("reason").Should().Be("breakpoint", stopped.ToString());
     }
 
@@ -1891,7 +1912,7 @@ public sealed class ProjectLaunchTests
     /// <remarks>
     ///  <para>
     ///   <c>RETROCORE_IBMPC_ROMS</c>, <c>RETROCORE_PCJR_ROMS</c> and <c>RETROCORE_TANDY1000_ROMS</c> name folders with the
-    ///   ROMs. Without them the IBM PC runs the SDK's build, and the others' rows are skipped.
+    ///   ROMs. Without them the machines run the SDK's build.
     ///  </para>
     /// </remarks>
     /// <param name="machine">The catalog machine.</param>
@@ -1906,12 +1927,6 @@ public sealed class ProjectLaunchTests
     [DataRow("tandy1000sx", 640, "RETROCORE_TANDY1000_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
     public void The8088sProgramsCallTheBios(string machine, int kilobytes, string roms, string modes)
     {
-        // The IBM PC runs the SDK's build without them.
-        if (machine != "ibmpc" && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
-        {
-            Assert.Inconclusive($"{roms} isn't set.");
-        }
-
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "pc", "cpu": "8088", "sources": ["main.s"],
               "targets": { "t": { "machine": "{{machine}}", "environment": "bare", "options": { "ramKilobytes": {{kilobytes}} } } } }
@@ -2017,11 +2032,6 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     public void ThePcjrsHeaderIsItsBios()
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RETROCORE_PCJR_ROMS")))
-        {
-            Assert.Inconclusive("RETROCORE_PCJR_ROMS isn't set.");
-        }
-
         Write("retrocore.json", """
             { "sdk": "1", "name": "jr", "cpu": "8088", "sources": ["main.s"],
               "targets": { "t": { "machine": "pcjr", "environment": "bare" } } }
@@ -2110,8 +2120,8 @@ public sealed class ProjectLaunchTests
     [DataRow("tandy1000sx", "\"ramKilobytes\": 256", "RETROCORE_TANDY1000_ROMS")]
     public void MsdosProgramsRunUnderTheirDos(string machine, string options, string roms)
     {
-        // The IBM PC runs the SDK's build without them, but not with an EGA.
-        if ((machine != "ibmpc" || options.Contains("ega")) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
+        // The machines run the SDK's build without them, but not with an EGA.
+        if (options.Contains("ega") && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
         {
             Assert.Inconclusive($"{roms} isn't set.");
         }
@@ -2218,12 +2228,6 @@ public sealed class ProjectLaunchTests
     [DataRow("tandy1000sx", "msdos", "RETROCORE_TANDY1000_ROMS")]
     public void The8088sPortableMacrosEditLines(string machine, string environment, string roms)
     {
-        // The IBM PC runs the SDK's build without them.
-        if (machine != "ibmpc" && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
-        {
-            Assert.Inconclusive($"{roms} isn't set.");
-        }
-
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "lines", "cpu": "8088", "sources": ["main.s"], "entry": "Main",
               "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}" } } }

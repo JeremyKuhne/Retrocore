@@ -11,7 +11,7 @@
 // boots its environment from the disk, tape or hex the build wrote, or its ROM alone on a bare machine, runs the program
 // to its environment's Exit, and shows the greeting on the machine's screen: in capitals where the machine has no
 // lowercase, and in lowercase where it has. A target whose boot disk or ROMs are the user's own (ProDOS, LDOS, CP/M and DOS;
-// the IBM PC, the PCjr and the Tandy 1000) is skipped without them, and said to be.
+// the PCjr and the Tandy 1000) is skipped without them, and said to be.
 //
 //   node tools/Test-NewProjectDap.mjs              # every target
 //   node tools/Test-NewProjectDap.mjs apple3-sos   # one, or several
@@ -91,8 +91,7 @@ const needs = {
     "trs80-cpm": "the Model 4's CP/M disk",
     "kaypro-cpm": "the Kaypro II's CP/M disk",
     "apple2-cpm": "the SoftCard's CP/M disk",
-    "ibmpc-bare": "the IBM PC's ROMs",
-    "ibmpc-dos": "the IBM PC's ROMs and PC DOS's disk",
+    "ibmpc-dos": "PC DOS's disk",
     "pcjr-bare": "the PCjr's ROMs",
     "pcjr-dos": "the PCjr's ROMs and PC DOS's disk",
     "tandy1000-bare": "the Tandy 1000's ROMs",

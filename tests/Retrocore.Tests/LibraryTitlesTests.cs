@@ -385,6 +385,49 @@ public sealed class LibraryTitlesTests
     }
 
     /// <summary>
+    ///  Of two copies in the library the one a release has stays its image, and a missing image comes back where it was.
+    /// </summary>
+    [TestMethod]
+    public void ACopyIsNotTakenForAnother()
+    {
+        string image = Image("in/b.dsk", 1);
+        Run("create", Library);
+        Run("add", Library, image, "--title", "Game");
+        string first = Path.Join(Library, "Game", "b.dsk");
+        string copy = Path.Join(Library, "a.dsk");
+        File.Copy(first, copy);
+
+        Run("add", Library, image, "--title", "Game");
+        Paths().Should().Equal("Game/b.dsk");
+
+        Run("add", Library, copy, "--title", "Game");
+        File.Delete(first);
+        Run("add", Library, copy, "--title", "Game");
+        LibraryTitles.All(Load().Titles).Select(each => LibraryTitles.Text(each.Image, "path")).Should().Equal("Game/b.dsk", "a.dsk");
+
+        File.Delete(copy);
+        Run("add", Library, image, "--title", "Game");
+        Paths().Should().Contain("Game/b.dsk");
+    }
+
+    /// <summary>
+    ///  An image of a library inside this one does not stand for one that is missing.
+    /// </summary>
+    [TestMethod]
+    public void AnInnerLibrarysImageDoesNotStandForAMissingOne()
+    {
+        Run("create", Library);
+        Run("add", Library, Image("in/a.dsk", 1), "--title", "Game");
+        string inner = Path.Join(Library, "Inner");
+        Directory.CreateDirectory(inner);
+        File.WriteAllText(Path.Join(inner, MediaLibrary.FileName), """{ "format": 1, "name": "Inner" }""");
+        File.Move(Path.Join(Library, "Game", "a.dsk"), Path.Join(inner, "a.dsk"));
+
+        Run("find", "game").Should().Contain("missing");
+        Command("check", Library).Output.Should().Contain("is missing");
+    }
+
+    /// <summary>
     ///  Taking a title out leaves its images in the library.
     /// </summary>
     [TestMethod]

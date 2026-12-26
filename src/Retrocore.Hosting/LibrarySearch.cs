@@ -37,8 +37,9 @@ internal sealed record LibrarySearch(string? Text = null, string? Platform = nul
             foreach (JsonObject image in browsed)
             {
                 if (image.String("file") is not { } file) { continue; }
-                if (image.String("path") is { } path) { files[path] = file; }
-                if (image.String("sha256") is { } sha256) { hashes.TryAdd(sha256, file); }
+                if (image.String("path") is not { } path) { continue; }
+                files[path] = file;
+                if (!library.IsInner(path) && image.String("sha256") is { } sha256) { hashes.TryAdd(sha256, file); }
             }
 
             foreach (JsonObject title in Titles(library))

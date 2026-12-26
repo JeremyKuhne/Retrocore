@@ -82,9 +82,16 @@ internal sealed class LibraryEditor(MediaLibrary library)
                 foreach (string source in files)
                 {
                     string sha256 = ImageHashes.Of(source) ?? throw new IOException($"{source} cannot be read.");
-                    string path = PathOf(source) ?? paths.GetValueOrDefault(sha256) ?? Large(source, sha256) ?? Copy(file, source, folder);
+                    List<JsonObject> there = [.. LibraryTitles.Images(release)];
+                    string path = PathOf(source)
+                        ?? Has(there, sha256)
+                        ?? paths.GetValueOrDefault(sha256)
+                        ?? Large(source, sha256)
+                        ?? Copy(file, source, folder, sha256);
+
                     paths.TryAdd(sha256, path);
-                    if (LibraryTitles.Images(release).FirstOrDefault(image => Names(image, path, sha256)) is { } known)
+                    if ((there.Find(image => LibraryFile.PathComparer.Equals(LibraryTitles.Text(image, "path"), path))
+                            ?? there.Find(image => IsMoved(image, sha256))) is { } known)
                     {
                         // One that was moved is now where it is.
                         known["path"] = path;
@@ -134,14 +141,23 @@ internal sealed class LibraryEditor(MediaLibrary library)
                 ? indexed.Metadata
                 : Describe(source);
 
-        // Whether a title's image is the one at a path: it names the path, or the hash from where there is no image now.
-        bool Names(JsonObject image, string path, string sha256) =>
-            LibraryFile.PathComparer.Equals(LibraryTitles.Text(image, "path"), path)
-                || (string.Equals(LibraryTitles.Text(image, "sha256"), sha256, StringComparison.OrdinalIgnoreCase)
-                    && LibraryTitles.Text(image, "path") is { } was
-                    && !index.Images.ContainsKey(was));
+        // Where a release already has an image, of several places in the library that could have the same one.
+        string? Has(List<JsonObject> there, string sha256) => there
+            .Where(image => IsOf(image, sha256))
+            .Select(image => LibraryTitles.Text(image, "path"))
+            .FirstOrDefault(path => path is not null
+                && own.Exists(image => LibraryFile.PathComparer.Equals(image.Key, path)
+                    && string.Equals(HashOf(image), sha256, StringComparison.OrdinalIgnoreCase)));
 
-        string Copy(LibraryFile file, string source, string folder)
+        // Whether a title's image is one that is no longer where the title says.
+        bool IsMoved(JsonObject image, string sha256) => IsOf(image, sha256)
+            && LibraryTitles.Text(image, "path") is { } was
+            && !index.Images.ContainsKey(was);
+
+        static bool IsOf(JsonObject described, string sha256) =>
+            string.Equals(LibraryTitles.Text(described, "sha256"), sha256, StringComparison.OrdinalIgnoreCase);
+
+        string Copy(LibraryFile file, string source, string folder, string sha256)
         {
             string name = Path.GetFileName(source);
             string stem = Path.GetFileNameWithoutExtension(name);
@@ -151,10 +167,11 @@ internal sealed class LibraryEditor(MediaLibrary library)
                 string full = library.FullPathOf(inside) ?? throw new ArgumentException($"{folder} is not a folder inside the library.");
                 RefuseFolder(Path.GetDirectoryName(full) ?? library.Root);
 
-                // Nor a path that the library still says something of, as of an image that was moved from there.
+                // Nor a path at which the library still describes another image, which was moved from there.
                 string at = library.PathOf(full) ?? inside;
-                bool said = file.Items.ContainsKey(at)
-                    || LibraryTitles.All(file.Titles).Any(each => LibraryFile.PathComparer.Equals(LibraryTitles.Text(each.Image, "path"), at));
+                bool said = (file.Items.TryGetValue(at, out JsonObject? item) && !IsOf(item, sha256))
+                    || LibraryTitles.All(file.Titles).Any(each => !IsOf(each.Image, sha256)
+                        && LibraryFile.PathComparer.Equals(LibraryTitles.Text(each.Image, "path"), at));
 
                 if (!said && !Path.Exists(full))
                 {
@@ -312,9 +329,9 @@ internal sealed class LibraryEditor(MediaLibrary library)
         {
             string name = $"{LibraryTitles.Text(title, "name")}: {LibraryTitles.Text(image, "path")}";
             string? sha256 = LibraryTitles.Text(image, "sha256");
-            if (LibraryTitles.Text(image, "path") is { } path && index.Images.ContainsKey(path))
+            if (LibraryTitles.Text(image, "path") is { } path && index.Images.TryGetValue(path, out IndexedImage? found))
             {
-                string? now = hashes.GetValueOrDefault(path);
+                string? now = hashes.GetValueOrDefault(path) ?? found.Sha256;
                 if (sha256 is null)
                 {
                     problems.Add($"{name} has no hash, so it cannot be found again if it moves.");

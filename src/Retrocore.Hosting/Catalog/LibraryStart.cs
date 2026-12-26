@@ -38,6 +38,11 @@ namespace Retrocore.Hosting.Catalog;
 /// </remarks>
 internal sealed record LibraryStart(CatalogMachine Machine, JsonObject Configuration, StartupScript? Script)
 {
+    /// <summary>
+    ///  Gets the files of the images it starts with, the first drive's first.
+    /// </summary>
+    internal IReadOnlyList<string> Files { get; init; } = [];
+
     // How fast the machine and its drives run, which every machine takes.
     private static readonly MachineChoice[] s_speeds =
     [
@@ -142,7 +147,10 @@ internal sealed record LibraryStart(CatalogMachine Machine, JsonObject Configura
         }
 
         (configuration, StartupScript? script) = Configure(choice.Machine, configuration, start);
-        return new(choice.Machine, configuration, script ?? LoadScript.For(choice.Machine, choice.Kind, path));
+        return new(choice.Machine, configuration, script ?? LoadScript.For(choice.Machine, choice.Kind, path))
+        {
+            Files = files
+        };
     }
 
     /// <summary>

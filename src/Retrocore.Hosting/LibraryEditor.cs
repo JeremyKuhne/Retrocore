@@ -486,6 +486,36 @@ internal sealed class LibraryEditor(MediaLibrary library)
         return LibraryStart.Of(release, start, image, each => use(FileOf(each, index)));
     }
 
+    /// <summary>
+    ///  Works out how each release of a title starts.
+    /// </summary>
+    /// <param name="title">The title's id.</param>
+    /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <returns>By each release's id, how it starts, or why it cannot.</returns>
+    /// <exception cref="ArgumentException">There is no such title.</exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The library cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The library cannot be read.</exception>
+    internal Dictionary<string, (LibraryStart? Start, string? Problem)> StartsOf(string title, string localData)
+    {
+        LibraryIndex index = LibraryIndex.Refresh(library, localData);
+        Dictionary<string, (LibraryStart? Start, string? Problem)> starts = [];
+        foreach (JsonObject release in LibraryTitles.Releases(Find(Read(), title).Entry))
+        {
+            string id = LibraryTitles.Text(release, "id") ?? "";
+            try
+            {
+                starts[id] = (LibraryStart.Of(release, LibraryTitles.Starts(release).FirstOrDefault(), first: null, image => FileOf(image, index)), null);
+            }
+            catch (Exception exception) when (exception is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                starts[id] = (null, exception.Message);
+            }
+        }
+
+        return starts;
+    }
+
     // An image's file, wherever in the library it is now.
     private string FileOf(JsonObject image, LibraryIndex index)
     {

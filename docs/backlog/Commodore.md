@@ -22,7 +22,7 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 - Keys and game controllers are the 64's joysticks in every client, but the VIC-20's and the 128's only in the
   Desktop.
 - The 1581's DOS runs from MAME's chip only: the SDK has no source of 318045-02.
-- A 1571 joins the 128 only. The 64 takes 1541s and the VIC-20 1540s and 1541s; a 1571 would run there as a 1541.
+- A 1571 joins the 128 only. The 64 takes 1541s and 1581s, and the VIC-20 1540s and 1541s; a 1571 would run there as a 1541.
 
 **VIC-20**
 

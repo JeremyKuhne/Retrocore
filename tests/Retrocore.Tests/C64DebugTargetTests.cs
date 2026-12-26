@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The 64 under the debugger, on the ROMs the host chooses (MAME's <c>c64</c> set, or the SDK's build of the same
 ///  chips): its launch options, the keys that type nothing, its BASIC's source, its errors and screen, the banks the
-///  PLA maps, the chips' registers, the joysticks, the 1541s on its serial bus and what the Machine view says.
+///  PLA maps, the chips' registers, the joysticks, the drives on its serial bus and what the Machine view says.
 /// </summary>
 /// <remarks>
 ///  <para>

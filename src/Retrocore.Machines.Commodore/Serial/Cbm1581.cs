@@ -36,7 +36,8 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///   always in MFM, and its interrupt, data request and motor outputs not connected: the DOS polls its status. Every
 ///   command of the DOS's has the h bit set, which leaves out the chip's spin-up sequence, so the controller's model
 ///   runs as a WD1770's, whose status bits 7 and 5 (motor on, spin-up done), which the DOS does not use, are not
-///   modelled, and whose settling delay is 30 ms, not 15, with a WD1772's step rates (WD177X-00 data sheet).
+///   modelled, and whose settling delay is 30 ms, where the summary of the WD177X-00 data sheet's flags
+///   gives a WD1772 15 ms. The step rates are a WD1772's.
 ///  </para>
 ///  <para>
 ///   Jumper J1 joins φ2 to the CIA's TOD pin on a board with a WD1770 and is open on one with a WD1772 (the schematic's

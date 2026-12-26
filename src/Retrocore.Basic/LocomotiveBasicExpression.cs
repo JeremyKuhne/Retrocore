@@ -15,8 +15,8 @@ namespace Retrocore.Basic;
 ///   Integers are 16 bits and become reals when a result doesn't fit, and the arithmetic on reals is the ROM's, to the
 ///   last bit (<see cref="LocomotiveNumber"/>). The functions that the ROM works out from a series, from <c>SIN</c> to
 ///   <c>SQR</c> and <c>^</c>, give the nearest number here, which can differ from the ROM's in the last places. A division
-///   by zero and an overflow are errors here; a program goes on from a real number's with the largest number, unless it
-///   has <c>ON ERROR GOTO</c>.
+///   by zero and an overflow are errors here; with real numbers a program only prints a message and goes on with
+///   the largest number, unless it has <c>ON ERROR GOTO</c>.
 ///  </para>
 ///  <para>
 ///   What changes the machine or reads its devices is refused, as <c>RND</c>, <c>INKEY$</c> and <c>TEST</c> are, and so is

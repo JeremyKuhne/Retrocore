@@ -349,8 +349,8 @@ public sealed class LocomotiveBasicDebuggingTests
     }
 
     /// <summary>
-    ///  After a syntax error BASIC has the line edited, which is its prompt's work and not the program's; and a number
-    ///  without a message is an unknown error, which 31 is only on the 464.
+    ///  After a syntax error BASIC has the line edited, which is its prompt's work and not the program's; and error 31
+    ///  is unknown on the 464 alone. An <c>EDIT</c> that fails in a program is the program's error.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="message">What error 31 is.</param>
@@ -361,7 +361,7 @@ public sealed class LocomotiveBasicDebuggingTests
     public void AfterASyntaxErrorBasicIsAtItsPrompt(string model, string message)
     {
         using DapTestClient client = Launch(
-            "10 ON ERROR GOTO 20:ERROR 31\n20 RESUME 30\n30 ON ERROR GOTO 0\n40 PRINT )\n",
+            "10 ON ERROR GOTO 20:ERROR 31\n20 RESUME 30\n30 IF b=0 THEN b=1:ON ERROR GOTO 50:EDIT 999\n40 ON ERROR GOTO 0:PRINT )\n50 RESUME 40\n",
             stopOnEntry: false,
             options: new() { ["model"] = model });
 
@@ -373,9 +373,11 @@ public sealed class LocomotiveBasicDebuggingTests
         client.Request("configurationDone", []);
         Stop(client, "exception").String("description").Should().Contain($"{message} in 10 (code 31)");
         Continue(client);
+        Stop(client, "exception").String("description").Should().Contain("Line does not exist in 30 (code 8)");
+        Continue(client);
         Stop(client, "exception").String("description").Should().Be("Syntax error in 40 (code 2).");
         Continue(client);
-        WaitFor(client, "40 PRINT )");
+        WaitFor(client, "GOTO 0:PRINT )");
         WaitForPrompt(client);
     }
 

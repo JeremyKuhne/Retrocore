@@ -44,7 +44,7 @@ internal sealed partial class CpcDebugTarget
     // BASIC 1.0's errors end here.
     private const int FirstErrors = 30;
 
-    // The errors from 1, as ERR has them and as the 6128's manual lists them (User Instructions, chapter 7, part 6).
+    // The errors from 1, as ERR has them and in the ROM's spelling; the 6128's manual lists them (User Instructions, chapter 7, part 6).
     private static readonly string[] s_basicErrors =
     [
         "Unexpected NEXT", "Syntax error", "Unexpected RETURN", "DATA exhausted", "Improper argument", "Overflow",
@@ -175,7 +175,8 @@ internal sealed partial class CpcDebugTarget
     ///  <para>
     ///   The line that ran last stays the current one until the next is typed. The prompt's code is running then, or has
     ///   called what does: it starts with an empty stack, and goes on to a program without leaving anything there. After a
-    ///   syntax error in a program the same code has the line edited first.
+    ///   syntax error in a program the same code has the line edited first. That part is <c>EDIT</c>'s too, so its
+    ///   errors, such as a missing line's, are the program's.
     ///  </para>
     /// </remarks>
     public override bool BasicInDirectMode
@@ -184,6 +185,11 @@ internal sealed partial class CpcDebugTarget
         {
             if (Locomotive.InDirectMode(BasicMemory)) { return true; }
             Z80Registers registers = _machine.Processor.Registers;
+            if (registers.PC == LocomotiveRom.Places.Error && BasicWord(StackTop - 2) < LocomotiveRom.Places.Prompt)
+            {
+                return false;
+            }
+
             return (IsPrompt(registers.PC) && _machine.Bus.AreaAt(registers.PC) == CpcMemoryArea.Basic)
                 || (registers.SP is >= FirmwareMemory and < StackTop && IsPrompt(BasicWord(StackTop - 2)));
         }

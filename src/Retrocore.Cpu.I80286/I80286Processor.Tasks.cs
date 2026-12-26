@@ -52,7 +52,7 @@ public sealed partial class I80286Processor<TBus>
     }
 
     // Saves this task and begins another. The stage says what becomes of NT and of the two busy bits (80286 Programmer's
-    // Reference Manual, table 8-2).
+    // Reference Manual, table 8-2; LoadTaskState has the exception for NT after JMP).
     private void SwitchTask(in I80286Descriptor target, byte stage)
     {
         ref I80286RegisterFile registers = ref _state.Registers;
@@ -128,7 +128,7 @@ public sealed partial class I80286Processor<TBus>
         registers.Flags = (I80286Flags)words[1] & AllFlags;
 
         // After JMP, NT is what the new task's state says. The manual's table 8-2 has it cleared, but its SWITCH_TASKS
-        // doesn't, and neither does the processor (SPK286).
+        // doesn't, and neither does an Intel N80286-12 (SPK286).
         if (_state.Stage == InNestedTask) { registers.Flags |= I80286Flags.NestedTask; }
 
         for (int index = AX; index <= DI; index++) { registers.Words[index] = words[2 + index]; }

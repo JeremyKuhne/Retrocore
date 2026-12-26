@@ -26,7 +26,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Unable to fetch the pinned test286.asm.' }
 git -C $root -c core.autocrlf=false checkout --quiet --force $pin
 if ($LASTEXITCODE -ne 0) { throw 'Unable to check out the pinned test286.asm.' }
 
-# The ROM resets the processor through a shutdown too, which the tests' bus answers.
+# The ROM resets the processor through a shutdown too, which the test answers.
 Push-Location $root
 try {
     nasm -I src/ -f bin -DRESET_ON_TRIPLE_FAULT=1 -o test286.bin src/test286.asm

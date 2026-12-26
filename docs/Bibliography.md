@@ -74,6 +74,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
+| MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
+| MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS | April 1983 | IBM | |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
@@ -349,3 +351,6 @@ where the check found that the document gives that name for that thing:
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
   handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
   ROM lacks and which aren't cited.
+- **MSXDOS2F** and **MSXDOS2P:** the list of functions of the one and the list of errors of the other. A script made the
+  names and numbers in the SDK's source from the two lists, so they are the documents'. A copy of the two texts was read,
+  not the linked pages themselves.

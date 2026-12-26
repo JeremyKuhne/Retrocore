@@ -30,23 +30,26 @@ With the `roms` option `auto` (the default), a dump is used if there is one: MAM
 `svi728` folder. A folder you set must have the file; the source's build doesn't stand in for it. `sdk` takes the
 source's build whatever dumps there are, and `dumps` refuses the launch without one.
 
-The disk drives need a second ROM, which has no source: MAME's `fscf351` set, whose file is `fs_cf351.rom`, in the same
-places or an `fscf351` folder there.
+The disk drives need a second ROM, with MSX-DOS and Disk BASIC. The SDK has its source too,
+[`DiskRom.asm`](../src/Retrocore.Machines.Msx/Roms/DiskRom.asm) ([its log](conversions/MsxDisk.md)), for the interface of
+each model here. The SVI-728 and the CX5M have National's FS-CF351: MAME's `fscf351` set, whose file is `fs_cf351.rom`, in
+the same places or an `fscf351` folder there, or without it the source's build, whichever ROM the BIOS is.
 
 The CX5M's BIOS and BASIC are the same source with another `MODEL`, which the machine runs as the SVI-728 does, or MAME's
 `yis503f` set, in the same places or a `yis503f` folder there: `yis503f.rom`. With `video` `ntsc` it is the CX5MU, on the
 `cx5mu` set's `ym2301-23907.tmm23256p-2011`. Its FM unit has no source, and needs `sfg05a.rom` of the `msx_cart_sfg05` set,
 there or in a `msx_cart_sfg05` folder, unless `fmUnit` is `false`.
 
-The NMS 8250's ROMs have no source either, so it needs MAME's `nms8250` set, in the same places or an `nms8250` folder
-there: `d23c256eac.ic119`, the BIOS and BASIC, `d23128ec.ic118`, their extension, and `v1.08.ic117` for the drives.
+The NMS 8250's BIOS has no source, so it needs MAME's `nms8250` set, in the same places or an `nms8250` folder there:
+`d23c256eac.ic119`, the BIOS and BASIC, and `d23128ec.ic118`, their extension. `v1.08.ic117`, for the drives, has a source,
+whose build stands in for it.
 
 Nor have the FS-A1WX's, MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios.rom`, the BIOS and BASIC,
 `a1wxext.rom`, their extension, `a1wxkdr.rom`, the Kanji driver, `a1wxmusp.rom`, FM music's statements, `a1wxfirm.rom`, the
-built-in programs, `a1wxkfn.rom`, the Kanji's shapes, and `a1wxdisk.rom` for the drive.
+built-in programs, and `a1wxkfn.rom`, the Kanji's shapes. `a1wxdisk.rom`, for the drive, has a source.
 
 The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm.rom`, 4 MB with all of its programs, and
-`a1stkfn.rom`, the Kanji's shapes.
+`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has only the source of MSX-DOS 1, which the debugger shows.
 
 ## Launching
 

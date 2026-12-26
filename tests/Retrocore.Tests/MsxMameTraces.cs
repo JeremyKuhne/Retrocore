@@ -90,19 +90,16 @@ internal static class MsxMameTraces
     }
 
     /// <summary>
-    ///  Loads the disk interface's ROM, or ends the test inconclusive without it.
+    ///  Loads the disk interface's ROM: the dump of National's FS-CF351, or without it the SDK's build.
     /// </summary>
     /// <returns>The interface, with no disks.</returns>
-    public static MsxDiskInterface LoadDiskInterfaceOrSkip()
+    public static MsxDiskInterface LoadDiskInterface()
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
         string? path = folder is null ? null : Path.Join(folder, "fscf351", "fs_cf351.rom");
-        if (path is null || !File.Exists(path))
-        {
-            Assert.Inconclusive("Set RETROCORE_MSX_ROMS to a folder with MAME's fscf351 set unzipped.");
-        }
-
-        return new(File.ReadAllBytes(path));
+        return new(File.Exists(path)
+            ? File.ReadAllBytes(path)
+            : MsxSdkModules.BuildDiskRom(Path.Join(AppContext.BaseDirectory, "Inputs"), MsxModel.Svi728));
     }
 
     /// <summary>

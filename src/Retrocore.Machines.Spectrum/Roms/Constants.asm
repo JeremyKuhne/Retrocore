@@ -58,6 +58,8 @@ FLASH_BIT = $80
 BLUE = 1
 ;; The color red.
 RED = 2
+;; The color green.
+GREEN = 4
 ;; The color cyan.
 CYAN = 5
 ;; The color yellow.
@@ -373,6 +375,9 @@ NOT_PRIORITY = 4
     COLORS_AND_POINT ;; the same, after colors
     STRING           ;; a string
     TAPE             ;; what SAVE, LOAD, VERIFY and MERGE take, at the end
+    NONE_HERE            ;; as <SyntaxClass::NONE>, but the routine is in 128 BASIC's ROM
+    NUMBER_OR_ZERO_HERE  ;; as <SyntaxClass::NUMBER_OR_ZERO>, the same
+    SPECIAL_HERE         ;; as <SyntaxClass::SPECIAL>, the same
 .endenum
 
 ;; The calculator's operations. They take x, or x and y, off its stack, and put the result there.
@@ -469,4 +474,15 @@ NOT_PRIORITY = 4
 .macro CalcLoop target
     .byte CalcOp::LOOP
     .byte <(target - *)
+.endmacro
+
+; Text.
+
+;; A word or a message whose last character has bit 7 set.
+;; Parameters: text = the word
+.macro Word text
+    .repeat .strlen(text) - 1, index
+        .byte .strat(text, index)
+    .endrepeat
+    .byte .strat(text, .strlen(text) - 1) | LAST_CHARACTER
 .endmacro

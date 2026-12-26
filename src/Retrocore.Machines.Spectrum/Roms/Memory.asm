@@ -24,6 +24,8 @@
     CALL MovePointers
     LD HL,[CalculatorTop]
     EX DE,HL
+    ;; 128 BASIC, in the other ROM, starts here.
+    Move:
     LDDR
     RET
 .endproc

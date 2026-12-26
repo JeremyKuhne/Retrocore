@@ -109,11 +109,114 @@ MachineFlags = $5B66
 
 ;; Bit 0 of <MachineFlags>. The keypad gives digits and signs, not the editor's keys.
 KEYPAD_DIGITS = 0
+;; Bit 1 of <MachineFlags>. A program was loaded that starts by itself.
+STARTS_ITSELF = 1
+;; Bit 2 of <MachineFlags>. A file is being written on the RAM disk.
+WRITING_FILE = 2
+;; Bit 3 of <MachineFlags>. The statement is for the RAM disk, as it has a `!`.
+ON_RAM_DISK = 3
+;; Bit 4 of <MachineFlags>. The statement is LOAD.
+IS_LOAD = 4
+;; Bit 5 of <MachineFlags>. The statement is SAVE.
+IS_SAVE = 5
+;; Bit 6 of <MachineFlags>. The statement is MERGE.
+IS_MERGE = 6
+;; Bit 7 of <MachineFlags>. The statement is VERIFY.
+IS_VERIFY = 7
+
+;; A file's name on the RAM disk, with spaces after it.
+;; Also: N_STR1 (SPECP2)
+FileName = $5B67
+
+;; A <FileHeader>, for a statement with the RAM disk.
+;;
+;; <PrintScreen> has its counts here, and other routines their numbers.
+;; Also: HD_00 (SPECP2)
+FileType = $5B71
+;; The header's <FileHeader::LENGTH>.
+;; Also: HD_0B (SPECP2)
+FileLength = $5B72
+;; The header's <FileHeader::START>.
+;; Also: HD_0D (SPECP2)
+FileStart = $5B74
+;; The header's <FileHeader::PROGRAM_LENGTH>.
+;; Also: HD_0F (SPECP2)
+FileProgramLength = $5B76
+;; The header's <FileHeader::LINE>.
+;; Also: HD_11 (SPECP2)
+FileLine = $5B78
+
+;; A second <FileHeader>, for what the statement gave, while the file's own is in <FileType>.
+;; Also: SC_00 (SPECP2)
+WantedType = $5B7A
+;; That header's <FileHeader::LENGTH>.
+;; Also: SC_0B (SPECP2)
+WantedLength = $5B7B
+;; That header's <FileHeader::START>.
+;; Also: SC_0D (SPECP2)
+WantedStart = $5B7D
+;; That header's <FileHeader::PROGRAM_LENGTH>.
+;; Also: SC_0F (SPECP2)
+WantedProgramLength = $5B7F
+
+;; BASIC's stack pointer while <EditorStack> is in use, or the editor's while it isn't.
+;; Also: OLDSP (SPECP2)
+OtherStack = $5B81
+
+;; The RAM disk's first free <DiskEntry>, in page 4.
+;; Also: SFNEXT (SPECP2)
+NextDiskEntry = $5B83
+
+;; The RAM disk's free bytes, in three bytes.
+;; Also: SFSPACE (SPECP2)
+DiskSpace = $5B85
 
 ;; The keypad's 24 bits, a bit for each key; in the first byte, while it is started, 0 or 1 for whether it has begun,
 ;; and then <KEYPAD_READY>. The second byte counts the scans until it is ready.
 ;; Also: ROW01 (SPECP2)
 KeypadState = $5B88
+
+;; Where <HandleError> goes in the editor's ROM.
+;; Also: SYNRET (SPECP2)
+ErrorRoutine = $5B8B
+
+;; The last value that an expression typed on its own has given, in five bytes.
+;; Also: LASTV (SPECP2)
+LastValue = $5B8D
+
+;; The line that is being renumbered.
+;; Also: RNLINE (SPECP2)
+RenumberedLine = $5B92
+
+;; The number that the first line gets.
+;; Also: RNFIRST (SPECP2)
+FirstNewNumber = $5B94
+
+;; The distance between the new numbers.
+;; Also: RNSTEP (SPECP2)
+NewNumberStep = $5B96
+
+;; A part of a file on its way to or from the RAM disk, in <PART_BUFFER_SIZE> bytes, or the two characters for the colored
+;; stripes.
+;; Also: STRIP1 (SPECP2)
+PartBuffer = $5B98
+
+;; The stack of the editor and the RAM disk, which grows down from here.
+;; Also: TSTACK (SPECP2)
+EditorStack = $5BFF
+
+; <RenumberProgram> has its variables where those of files are.
+
+;; Where the line after the one that is being renumbered is.
+RenumberNext = $5B6B
+;; The characters of a line's number before, and then what the line grows by.
+RenumberGrowth = $5B71
+;; The digits of the line's new number.
+RenumberDigits = $5B73
+;; The line that <CountLines> counts to.
+RenumberTarget = $5B77
+;; Where the line's number is in the statement.
+RenumberPlace = $5B79
 
 .else
 

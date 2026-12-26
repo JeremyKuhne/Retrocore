@@ -223,6 +223,8 @@
     LD A,[SyntaxPointer]
     AND A
     JP Z,SaveFile
+    ;; 128 BASIC, in the other ROM, starts here.
+    FromTape:
     PUSH HL
     LD BC,.sizeof(TapeHeader)
     ADD IX,BC                           ; the header from the tape goes after it
@@ -476,6 +478,8 @@
     LD A,DATA_BLOCK
     CALL LoadOrError
     POP HL
+    ;; 128 BASIC, in the other ROM, starts here.
+    Merge:
     LD DE,[ProgramStart]
     ;; Also: ME_NEW_LP (SPECROM)
     NextLine:

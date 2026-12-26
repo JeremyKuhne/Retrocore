@@ -2,15 +2,6 @@
 
 ;; The words of BASIC, and the character that each key gives.
 
-;; A word of <TokenWords>, whose last character has bit 7 set.
-;; Parameters: text = the word
-.macro Word text
-    .repeat .strlen(text) - 1, index
-        .byte .strat(text, index)
-    .endrepeat
-    .byte .strat(text, .strlen(text) - 1) | LAST_CHARACTER
-.endmacro
-
 ;; The words of the tokens from <Token::RND> on, in their order. <PrintToken> finds them, after the first byte.
 TokenWords:
     .byte '?' | LAST_CHARACTER          ; a table starts with the end of a word

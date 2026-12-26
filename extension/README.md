@@ -1869,8 +1869,8 @@ configured by:
 
 Each address reads what the MMU maps there now for the 8502. Memory references and
 breakpoints can name a bank: `ram0:`, `ram1:`, `basic:`, `kernal:`, `char:`, `function:`,
-`expansion:`, `basic64:`, `kernal64:`, `io:` and `vdc:` (the VDC's 16K) for the 8502, and `z80:`
-for the Z80's own map. The Variables view's **Chips** scope adds the MMU's and the VDC's
+`expansion:`, `basic64:`, `kernal64:`, `io:`, `vdc:` (the VDC's 16K) and `reu0:` and up (a RAM
+expansion unit's 64 KB banks) for the 8502, and `z80:` for the Z80's own map. The Variables view's **Chips** scope adds the MMU's and the VDC's
 registers to the 64's chips.
 
 A `program` that is a `.prg` loads as BASIC's LOAD does: one saved from `$1C01`, or `$4001`

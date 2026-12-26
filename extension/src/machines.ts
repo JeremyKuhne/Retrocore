@@ -948,7 +948,7 @@ const ramExpansionUnit: MachineChoice = {
     option: "ramExpansion",
     label: "RAM expansion",
     values: [
-        { label: "None", detail: "The expansion port is free for a cartridge", value: "none" },
+        { label: "None", detail: "No memory expansion in the expansion port", value: "none" },
         { label: "1700, 128 KB", detail: "Commodore's smaller unit for the 128", value: "1700" },
         { label: "1764, 256 KB", detail: "Commodore's unit for the 64", value: "1764" },
         { label: "1750, 512 KB", detail: "Commodore's larger unit for the 128", value: "1750" }

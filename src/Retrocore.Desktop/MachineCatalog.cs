@@ -643,7 +643,7 @@ internal static class MachineCatalog
     // The 64's and the 128's RAM expansion units, in the expansion port.
     private static readonly MachineChoice s_ramExpansionUnit = new("ramExpansion", "RAM expansion",
     [
-        new("None", "none", "The expansion port is free for a cartridge"),
+        new("None", "none", "No memory expansion in the expansion port"),
         new("1700, 128 KB", "1700", "Commodore's smaller unit for the 128"),
         new("1764, 256 KB", "1764", "Commodore's unit for the 64"),
         new("1750, 512 KB", "1750", "Commodore's larger unit for the 128"),

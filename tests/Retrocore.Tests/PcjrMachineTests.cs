@@ -160,8 +160,8 @@ public class PcjrMachineTests
     }
 
     /// <summary>
-    ///  The processor gets the RAM once in 16 dots, so its waits there run from the least to that much more, and come to
-    ///  the manual's average of two.
+    ///  The processor gets the RAM once in 16 dots, so its waits there run from none to five, about the manual's average
+    ///  of two.
     /// </summary>
     [TestMethod]
     public void RamWaitsForTheVideo()
@@ -178,7 +178,7 @@ public class PcjrMachineTests
         }
 
         ram.Max().Should().Be(5);
-        ram.Average().Should().BeInRange(1.5, 3.5);
+        ram.Average().Should().BeInRange(2, 2.5);
         ram.Take(16).Should().Equal(ram.Skip(16).Take(16));
     }
 
@@ -305,7 +305,7 @@ public class PcjrMachineTests
     [TestMethod]
     [DataRow(PcKey.F1, new int[] { 0x54, 0x02, 0x82, 0xD4 })]
     [DataRow(PcKey.F10, new int[] { 0x54, 0x0B, 0x8B, 0xD4 })]
-    [DataRow(PcKey.PrintScreen, new int[] { 0x54, 0x19, 0x99, 0xD4 })]
+    [DataRow(PcKey.PrintScreen, new int[] { 0x38, 0x34, 0xB4, 0xB8 })]
     [DataRow(PcKey.Keypad1, new int[] { 0x54, 0x50, 0xD0, 0xD4 })]
     [DataRow(PcKey.Backslash, new int[] { 0x38, 0x35, 0xB5, 0xB8 })]
     [DataRow(PcKey.Keypad8, new int[] { 0x48, 0xC8 })]
@@ -319,6 +319,30 @@ public class PcjrMachineTests
         machine.Bus.Keyboard.Pending.Should().Be(codes.Length);
         Codes(machine.Bus).Should().Equal(codes);
         matrix.Press(PcjrMachine.FirstMatrixKey + (int)PcKey.Keypad5).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  What Shift and Ctrl make of the PC's PrtSc and Num Lock are other combinations.
+    /// </summary>
+    /// <param name="held">Shift or Ctrl.</param>
+    /// <param name="key">The PC's key.</param>
+    /// <param name="own">The key that Fn is held with.</param>
+    [TestMethod]
+    [DataRow(PcKey.LeftShift, PcKey.PrintScreen, PcKey.P)]
+    [DataRow(PcKey.Control, PcKey.PrintScreen, PcKey.E)]
+    [DataRow(PcKey.Control, PcKey.NumLock, PcKey.Q)]
+    [DataRow(PcKey.Control, PcKey.ScrollLock, PcKey.S)]
+    public void ShiftsChangeTheCombinations(PcKey held, PcKey key, PcKey own)
+    {
+        PcjrKeyboard keyboard = Create().Bus.Keyboard;
+        keyboard.SetKey(held, down: true);
+        keyboard.SetKey(key, down: true);
+        keyboard.IsDown(PcjrKeyboard.FunctionKey).Should().BeTrue();
+        keyboard.IsDown(own).Should().BeTrue();
+        keyboard.IsDown(PcKey.Alt).Should().BeFalse();
+        keyboard.SetKey(key, down: false);
+        keyboard.IsDown(own).Should().BeFalse();
+        keyboard.IsDown(held).Should().BeTrue();
     }
 
     /// <summary>
@@ -352,8 +376,10 @@ public class PcjrMachineTests
         keyboard.Pending.Should().Be(1);
         keyboard.ReleaseAll();
         keyboard.IsDown(PcKey.A).Should().BeFalse();
-        for (int press = 0; press < 20; press++) { keyboard.SetKey(PcKey.B, down: (press & 1) == 0); }
-        keyboard.Pending.Should().BeLessThanOrEqualTo(PcjrKeyboard.BufferSize + 1);
+        for (int press = 0; press < 40; press++) { keyboard.SetKey(PcKey.B, down: (press & 1) == 0); }
+
+        // The one being sent, sixteen, and the code that says there were more.
+        keyboard.Pending.Should().Be(PcjrKeyboard.BufferSize + 2);
     }
 
     /// <summary>
@@ -409,12 +435,24 @@ public class PcjrMachineTests
         adapter.Interrupt.Should().BeFalse();
         for (int clock = 0; clock < 100; clock++) { adapter.Clock(); }
         adapter.WritePort(0xF2, 0xA1);
-        for (int clock = 0; clock < PcjrDisketteAdapter.WatchdogClocks - 1; clock++) { adapter.Clock(); }
+
+        // A second trigger doesn't start the time again.
+        adapter.WritePort(0xF2, 0xE1);
+        adapter.WritePort(0xF2, 0xA1);
+        for (int clock = 0; clock < PcjrDisketteAdapter.WatchdogClocks - 101; clock++) { adapter.Clock(); }
         adapter.Interrupt.Should().BeFalse();
         adapter.Clock();
         adapter.Interrupt.Should().BeTrue();
         adapter.WritePort(0xF2, 0x80);
         adapter.Interrupt.Should().BeFalse();
+
+        // Its reset ends the time, and keeps a trigger from starting it.
+        adapter.WritePort(0xF2, 0xE0);
+        adapter.WritePort(0xF2, 0xA0);
+        adapter.Interrupt.Should().BeFalse();
+        adapter.WritePort(0xF2, 0xC0);
+        adapter.WritePort(0xF2, 0xA0);
+        adapter.Interrupt.Should().BeTrue();
     }
 
     /// <summary>

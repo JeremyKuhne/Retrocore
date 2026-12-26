@@ -10,14 +10,15 @@ namespace Retrocore.Machines.Pc;
 /// <remarks>
 ///  <para>
 ///   From "Cordless Keyboard" and "Keyboard Encoding" in the <i>IBM PCjr Technical Reference</i> (November 1983). A key
-///   sends its position's number when pressed and that with bit 7 when let go, and the last one pressed repeats, the
-///   shift keys too. Sixteen codes wait their turn, and more are lost. A code is 21 cells of 440 µs: a start bit, eight
+///   sends its code when pressed and that with bit 7 when let go, and the last one pressed repeats, the
+///   shift keys too. Sixteen codes wait their turn; more are lost, and FFh, "keyboard
+///   buffer full", follows the sixteen. A code is 21 cells of 440 µs: a start bit, eight
 ///   bits of data from the lowest, a bit that makes their parity odd, and eleven stop bits. A 1 is high for the cell's
 ///   first half and low for the other, a 0 the other way around, and a stop bit is low. The start bit is a 1. The
 ///   machine has no hardware for any of it: a line that goes high makes an NMI, whose routine times the cells.
 ///  </para>
 ///  <para>
-///   The keys have the numbers of those of the PC's keyboard, and <see cref="FunctionKey"/> is a new one. What the PC
+///   The keys have the codes of those of the PC's keyboard, and <see cref="FunctionKey"/> is a new one. What the PC
 ///   has and this keyboard doesn't comes from two or three keys together, which <see cref="SetKey"/> presses for it, as
 ///   the manual's table has them. The line is infrared light or a cable, which look the same from here; the machine is
 ///   told that there is no cable.
@@ -43,6 +44,7 @@ public sealed class PcjrKeyboard
     /// </summary>
     internal const int HalfCellClocks = (int)(PcTiming.ClockHertz * 220L / 1_000_000);
 
+    private const byte BufferFull = 0xFF;
     private const int DataBits = 8;
     private const int StopBits = 11;
     private const int HalfCells = 2 * (1 + DataBits + 1 + StopBits);
@@ -163,9 +165,11 @@ public sealed class PcjrKeyboard
     {
         PcKey.Backquote => [PcKey.Alt, IsShifted ? PcKey.RightBracket : PcKey.Quote],
         PcKey.Backslash => [PcKey.Alt, IsShifted ? PcKey.LeftBracket : PcKey.Slash],
-        PcKey.PrintScreen => [FunctionKey, PcKey.P],
+        PcKey.PrintScreen => IsControl
+            ? [FunctionKey, PcKey.E]
+            : IsShifted ? [FunctionKey, PcKey.P] : [PcKey.Alt, PcKey.Period],
         >= PcKey.F1 and <= PcKey.F10 => [FunctionKey, PcKey.D1 + (byte)(key - PcKey.F1)],
-        PcKey.NumLock => [PcKey.Alt, FunctionKey, PcKey.N],
+        PcKey.NumLock => IsControl ? [FunctionKey, PcKey.Q] : [PcKey.Alt, FunctionKey, PcKey.N],
         PcKey.ScrollLock => [FunctionKey, PcKey.S],
         PcKey.Keypad7 => [FunctionKey, PcKey.Keypad8],
         PcKey.Keypad9 => [FunctionKey, PcKey.Keypad4],
@@ -177,6 +181,8 @@ public sealed class PcjrKeyboard
         >= PcKey.Escape and <= FunctionKey => [key],
         _ => []
     };
+
+    private bool IsControl => IsDown(PcKey.Control);
 
     private bool IsShifted => IsDown(PcKey.LeftShift) || IsDown(PcKey.RightShift);
 
@@ -197,6 +203,13 @@ public sealed class PcjrKeyboard
 
     private void Add(byte code)
     {
-        if (_codes.Count < BufferSize) { _codes.Enqueue(code); }
+        if (_codes.Count < BufferSize)
+        {
+            _codes.Enqueue(code);
+        }
+        else if (_codes.Count == BufferSize)
+        {
+            _codes.Enqueue(BufferFull);
+        }
     }
 }

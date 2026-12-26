@@ -6,7 +6,7 @@ namespace Retrocore.Machines.Pc;
 
 /// <summary>
 ///  Types characters on the IBM PC's, AT's or PCjr's keyboard in the order given: each key goes down and up again,
-///  with Shift or Ctrl around it if it needs one, and the next waits until the BIOS has room for it.
+///  with Shift, Ctrl or the PCjr's Alt around it if it needs one, and the next waits until the BIOS has room for it.
 /// </summary>
 /// <remarks>
 ///  <para>

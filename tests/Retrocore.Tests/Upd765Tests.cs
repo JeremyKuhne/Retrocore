@@ -659,6 +659,8 @@ public class Upd765Tests
         Upd765FloppyDrives drives = new(Clock, new Upd765DriveKind(LastCylinder: 79, RotationsPerMinute: 360));
         drives.Select(0);
         drives.SetMotor(0, on: true);
+
+        // The drive's READY is seen first, whose interrupt the first command forgets.
         drives.Controller.Advance(Clock / 100);
         Run(drives, 0x03, 0xDF, 0x02);
         foreach ((int sectors, int rate) in new[] { (15, 500_000), (9, 300_000) })

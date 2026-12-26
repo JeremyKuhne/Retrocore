@@ -41,6 +41,13 @@ namespace Retrocore.Machines.Chips;
 ///   </item>
 ///   <item>
 ///    <description>
+///     The sheets' table of the sector a command's result names is for a command that Terminal Count ends. One that runs
+///     past its last sector without Terminal Count names that last sector: the PCjr's BIOS, whose board has no Terminal
+///     Count, counts the sectors it moved from it, and takes another cylinder for the end of a whole track.
+///    </description>
+///   </item>
+///   <item>
+///    <description>
 ///     A sector that ends a command by its data mark leaves the result's sector number as it was, and one that is skipped
 ///     sets the control mark bit, both as in the table in Intel's data sheet for the later 82077.
 ///    </description>
@@ -69,13 +76,6 @@ namespace Retrocore.Machines.Chips;
 ///    <description>
 ///     READY is looked at as a command starts, at each step of a seek and between commands, but not while data moves,
 ///     where the sheets end the command when it changes. IBM's boards tie it active.
-///    </description>
-///   </item>
-///   <item>
-///    <description>
-///     The sheets' table of the sector a command's result names is for a command that Terminal Count ends. One that runs
-///     past its last sector without Terminal Count names that last sector: the PCjr's BIOS, whose board has no Terminal
-///     Count, counts the sectors it moved that way.
 ///    </description>
 ///   </item>
 ///  </list>

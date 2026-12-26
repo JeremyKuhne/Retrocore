@@ -14,15 +14,17 @@ namespace Retrocore.Machines.Pc;
 /// <remarks>
 ///  <para>
 ///   From "IBM PCjr Diskette Drive Adapter" and its diagrams in the <i>IBM PCjr Technical Reference</i> (November 1983).
-///   The controller's interrupt and its DMA lines go nowhere, its terminal count is held low and its drive is always
-///   ready, so a transfer ends only at the last sector of the track or with an error. The adapter doesn't see A3, and
+///   The controller's interrupt goes nowhere, its DMA lines go to the I/O channel, where nothing answers, its terminal
+///   count is held low and its drive is always ready, so a transfer ends only at the last sector of the track or with
+///   an error. The adapter doesn't see A3, and
 ///   looks at A1 for the controller and at A2 for the register, so both are there more than once.
 ///  </para>
 ///  <para>
 ///   The register's bit 0 selects the drive and turns its motor, whichever unit the controller names. Bit 7 while 0
-///   resets the controller. Bit 6 fires the watchdog, an LM555 whose output stays on for three seconds after that bit
-///   goes back to 0. Bit 5 lets the watchdog interrupt, which it does whenever its output is off: also when it was
-///   never fired, as the BIOS's test expects.
+///   resets the controller. Bit 6 fires the watchdog, an LM555 whose output stays on for three seconds, and for as
+///   long as the bit is 1. Bit 5 while 0 holds the LM555 in its reset, and while 1 lets the watchdog interrupt, which it
+///   does whenever its output is off: also when it was never fired. The three seconds are the manual's block diagram's;
+///   its text says one to three.
 ///  </para>
 /// </remarks>
 public sealed class PcjrDisketteAdapter
@@ -83,7 +85,7 @@ public sealed class PcjrDisketteAdapter
     /// <summary>
     ///  Gets interrupt 6, the watchdog's.
     /// </summary>
-    public bool Interrupt => (Control & WatchdogEnable) != 0 && _watchdog == 0;
+    public bool Interrupt => (Control & (WatchdogEnable | WatchdogStrobe)) == WatchdogEnable && _watchdog == 0;
 
     /// <summary>
     ///  Reads one of the ports <c>F0h</c> to <c>FFh</c>.
@@ -114,7 +116,7 @@ public sealed class PcjrDisketteAdapter
     internal void Clock()
     {
         Drives.Controller.Advance(1);
-        if (_watchdog > 0 && (Control & WatchdogStrobe) == 0) { _watchdog--; }
+        if (_watchdog > 0) { _watchdog--; }
     }
 
     /// <summary>
@@ -124,11 +126,21 @@ public sealed class PcjrDisketteAdapter
 
     private void Write(byte value)
     {
+        // One trigger that goes on has its three seconds once, and one while they run changes nothing.
+        const int Trigger = WatchdogEnable | WatchdogStrobe;
+        bool isStrobed = (value & Trigger) == Trigger && (Control & Trigger) != Trigger;
         Control = value;
         bool isDriven = (value & DriveEnable) != 0;
         Drives.SetMotor(0, isDriven);
         Drives.Select(isDriven ? 0 : -1);
         Drives.Controller.ResetLine = (value & NotReset) == 0;
-        if ((value & WatchdogStrobe) != 0) { _watchdog = WatchdogClocks; }
+        if ((value & WatchdogEnable) == 0)
+        {
+            _watchdog = 0;
+        }
+        else if (isStrobed && _watchdog == 0)
+        {
+            _watchdog = WatchdogClocks;
+        }
     }
 }

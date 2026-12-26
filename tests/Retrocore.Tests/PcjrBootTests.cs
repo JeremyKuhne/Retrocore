@@ -77,8 +77,7 @@ public class PcjrBootTests
     }
 
     /// <summary>
-    ///  The power-on tests pass, which they do only with the wait states, the keyboard's link, the serial port and the
-    ///  6845 near the real ones, and Cassette BASIC runs what is typed. All of ASCII comes through the keyboard.
+    ///  After the power-on tests Cassette BASIC runs what is typed, the characters that need Alt too.
     /// </summary>
     /// <param name="kilobytes">The RAM.</param>
     /// <param name="free">What BASIC has left.</param>

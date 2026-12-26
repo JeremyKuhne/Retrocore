@@ -98,7 +98,8 @@ public sealed class PcSerialAdapter : IPcCard
     ///  <para>
     ///   From "Serial Port (RS232)" and the system board's diagrams in the <i>IBM PCjr Technical Reference</i> (November
     ///   1983). Its clock is an eighth of the 14.31818 MHz one, so its divisors aren't the PC's, and the diagram has the
-    ///   chip's interrupt go straight to the controller, with OUT 2 left open. DOS calls it COM1, as the BIOS finds no
+    ///   chip's interrupt go straight to the controller, and nothing on OUT 2. The manual's text agrees where it
+    ///   describes the output, though it asks for that bit where it describes the interrupt. DOS calls it COM1, as the BIOS finds no
     ///   modem before it.
     ///  </para>
     /// </remarks>
@@ -107,6 +108,8 @@ public sealed class PcSerialAdapter : IPcCard
         firstPort: 0x2F8,
         interruptLine: 3,
         isGated: false,
+
+        // An eighth of the dots, of which a clock has three.
         crystalStep: PcTiming.DotsPerClock,
         clockStep: 8,
         "PCjr serial port",

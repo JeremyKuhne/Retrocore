@@ -127,7 +127,8 @@ internal static class StSdkModules
             {
                 SourceResolver = new FileAssemblySourceResolver(),
                 PredefinedSymbols = symbols ?? new Dictionary<string, long>()
-            });
+            },
+            cacheImage: true);
 
         return result.Success
             ? result

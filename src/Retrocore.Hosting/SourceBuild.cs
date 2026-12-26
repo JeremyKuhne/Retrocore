@@ -93,8 +93,21 @@ internal static class SourceBuild
     /// </summary>
     /// <param name="source">The firmware or patch source.</param>
     /// <param name="options">The machine's assembly options.</param>
+    /// <param name="cacheImage">Whether this consumer needs only ROM sections and optional symbols while off.</param>
+    /// <param name="symbols">Whether to include BASIC symbols in a cached image.</param>
     /// <returns>The assembly result or an unsupported CPU diagnostic.</returns>
-    internal static AssemblyResult AssembleForMachine(AssemblySource source, AssemblyOptions options)
+    internal static AssemblyResult AssembleForMachine(
+        AssemblySource source,
+        AssemblyOptions options,
+        bool cacheImage = false,
+        bool symbols = false)
+    {
+        return cacheImage
+            ? SdkRomImageScope.Assemble(source, options, AssembleUnbanked, symbols: symbols)
+            : AssembleUnbanked(source, options);
+    }
+
+    private static AssemblyResult AssembleUnbanked(AssemblySource source, AssemblyOptions options)
     {
         AssemblyParseResult parsed = Assembler.Assembler.Parse(source, options);
         if (!parsed.Success) { return Assembler.Assembler.Failed(parsed); }

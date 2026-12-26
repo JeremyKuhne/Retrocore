@@ -384,7 +384,8 @@ internal sealed partial class MacDebugTarget
             {
                 SourceResolver = new FileAssemblySourceResolver(),
                 PredefinedSymbols = predefined
-            });
+            },
+            cacheImage: true);
     }
 
     // The revision of a Macintosh Plus's ROM, by the checksum that it starts with; another ROM counts as the third.

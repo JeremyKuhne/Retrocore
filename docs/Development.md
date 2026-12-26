@@ -363,7 +363,11 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 The machines whose launch takes `roms`, which are all but the [OSI 400](Osi400.md), the Xerox Alto and the [IMSAI
 8080](Imsai8080.md), choose between dumps and the SDK's build by one rule,
 [`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
-never decide for themselves. The launch's `roms` is `auto` (the default), `sdk` or `dumps`. The dumps come from:
+never decide for themselves. The launch's `roms` is `auto` (the default), `sdk` or `dumps`.
+Off-machine rebuilds can reuse recent SDK ROM images in the same process. The SDK root and assembly options must
+match, and the source and its includes are checked by content, so an edit still takes effect on the next rebuild.
+
+The dumps come from:
 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;

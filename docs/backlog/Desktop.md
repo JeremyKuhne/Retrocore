@@ -316,15 +316,15 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
   section counts disks changed and not saved, as the extension's badge does) and a message line (what of the saved
   cards and media could not be put back). The library and the settings have VS Code's 35 pixel title.
 - **The machine picker** (`MachinePicker`), which New Machine and Start Machine share in place of the
-  extension's quick pick, as the catalog outgrew one list: the makers on the left, with **Recent** (the machine shown
-  and the recent quick starts') first, and the chosen maker's machines on the right, each with its processor and
-  memory. It opens on Recent once that has two machines, and until then on the shown machine's maker. The versions of
+  extension's quick pick, as the catalog outgrew one list: the groups on the left, by maker or family (Apple, IBM PC,
+  Color Computer), with **Recent** (the machine shown and the recent quick starts') first, and the chosen group's
+  machines on the right, each with its processor and memory. It opens on Recent once that has two machines, and until then on the shown machine's group. The versions of
   a machine, such as the enhanced and original IIe, are buttons on one row (under it in a narrow or zoomed window),
   and the selected one's full description is at the bottom. The search takes nicknames and words in any order,
-  whatever their punctuation (`c64`, `mac plus`, `trs80 level 1`). Among the makers' machines Up and Down go on from
-  one maker to the next, and Tab and Page Up and Page Down go by maker; in what a search found, the arrows and page
-  keys go by rows. Left and Right choose a version. `MachineDirectory` has the makers, summaries and nicknames, and a
-  test checks that it has every machine of the catalog.
+  whatever their punctuation (`c64`, `mac plus`, `trs80 level 1`). Among the groups' machines Up and Down go on from
+  one group to the next, and Tab and Page Up and Page Down go by group; in what a search found, the arrows and page
+  keys go by rows. Left and Right choose a version. `MachineDirectory` has the groups, summaries and nicknames, and
+  tests check that it has every machine of the catalog and the groups of the extension's quick picks (`machineGroups`).
 - **VS Code's own widgets**: the quick pick (a setting's values, and cards, until 2026-12-23), the modal dialog (Save over
   an image, Remove with disks in the drives, Reset Saved Machine), and error and information notifications at the bottom
   right.

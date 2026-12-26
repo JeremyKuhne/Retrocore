@@ -102,6 +102,21 @@ inherited affinity; otherwise they retain the inherited mask. Desktop benchmark 
 arguments use invariant culture. Run `.\tools\Test-IIePerformance.ps1` to check measurement parsing,
 odd/even medians, and the affinity fallback without running benchmarks.
 
+## Assessing baselines
+
+Small slowdowns add up, and gains elsewhere can hide them. Compare every machine with an earlier commit from time to time:
+after several machines or devices have been added, before a profile refresh, and when a machine seems slower than the
+[ledger](../../../docs/backlog/CoreOptimization.md) says.
+
+- Publish the Desktop (Release, `win-x64`) from both commits, each to its own folder, and run each machine with
+  `retrocore-desktop --machine '{"machine":"c64"}' --benchmark 1`. Interleave and pin as above.
+- Compare with a build measured in the same session, not with numbers recorded earlier.
+- Confirm a surprising result with a second copy of the executable. One copy ran the CoCo 2 at 33 MHz and an identical
+  one at 48, probably because of the memory Windows loaded it into; more rounds of the same copy don't show that.
+- For a confirmed slowdown, publish the commits in between to find the one that caused it.
+- Default hardware idling at its prompt is only a sample. Add disks, cards or programs when the change concerns them.
+- Record the results in the ledger, including machines that got slower.
+
 ## Test-suite time
 
 `dotnet test` without `-c` is Debug, which is unoptimized: CPU-heavy tests run about 5 times slower

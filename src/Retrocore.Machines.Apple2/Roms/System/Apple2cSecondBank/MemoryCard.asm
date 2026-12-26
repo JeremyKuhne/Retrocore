@@ -223,8 +223,8 @@ ROUTINE_PAGE = $D8
     beq ReadBlock::Perform
 .endproc
 
-;; SmartPort's `ReadBlock` and `WriteBlock`. For a block below $4000, the block times 512 is the address on the card, and
-;; the buffer is in the memory that the program has switched in, to write for a read and to read for a write.
+;; SmartPort's `ReadBlock` and `WriteBlock`. For a block below $4000, the block times 512 is the address on the card,
+;; and the buffer is in the memory that the program has switched in, to write for a read and to read for a write.
 ;;
 ;; A block from $4000 to $7FFF is taken for the one $4000 lower with a buffer in auxiliary memory, whatever is switched
 ;; in, as the address's bit 23 is <MemoryCard::AUX_BUFFER>.

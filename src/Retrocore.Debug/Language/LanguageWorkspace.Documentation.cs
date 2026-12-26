@@ -238,12 +238,16 @@ internal sealed partial class LanguageWorkspace
             [.. Deprecated(analysis), .. HistoricalNames(analysis, replacements), .. AssemblyLint.Warnings(analysis.Result)];
 
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string[]> lines = [with(StringComparer.Ordinal)];
         foreach (DocumentationDiagnostic diagnostic in ResolverFor(analysis).Lint(own, DocumentationRules.NameRules))
         {
             string path = Path.GetFullPath(diagnostic.Path);
             if (!byFile.TryGetValue(path, out List<Diagnostic>? list)) { byFile[path] = list = []; }
+            if (!lines.TryGetValue(path, out string[]? text)) { lines[path] = text = LinesOf(path); }
+            int line = diagnostic.Line;
+            int length = line < text.Length ? text[line].Length : 0;
             (string Name, string? Alternative)? fix = replacements.TryGetValue(diagnostic, out var found) ? found : null;
-            list.Add(LintEditor.ToDiagnostic(diagnostic, LineRange(path, diagnostic.Line, 0), fix?.Name, fix?.Alternative));
+            list.Add(LintEditor.ToDiagnostic(diagnostic, new LspRange(line, 0, line, length), fix?.Name, fix?.Alternative));
         }
 
         return byFile;

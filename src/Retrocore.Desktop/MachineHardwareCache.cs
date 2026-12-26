@@ -11,7 +11,7 @@ namespace Retrocore.Desktop;
 /// <param name="Model">The machine's model name, or null.</param>
 /// <param name="MouseSlot">The Apple II mouse card slot, or 0 without one.</param>
 /// <param name="SteppingMouseButtons">
-///  The stepping mouse button count (3 for the Alto, 2 for the Atari ST and the IBM PC, 1 for the others', or 0).
+///  The stepping mouse button count (3 for the Alto, 2 for the Atari ST, the IBM PC and the 1351, 1 for the others', or 0).
 /// </param>
 /// <param name="LightPen">Whether the machine has a light pen for the pointer to be.</param>
 /// <param name="KoalaPad">Whether a KoalaPad is connected, whose stylus the pointer is.</param>

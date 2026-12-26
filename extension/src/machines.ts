@@ -100,6 +100,19 @@ const gamePort = controllerType("Game port", "Game controllers", "KoalaPad",
 const controlPort = (joysticks: string, port: string): MachineChoice => controllerType("Controllers", joysticks, "KoalaPad",
     `In ${port}: the pointer over the picture is the pad's stylus, and the left and right mouse buttons its own`);
 
+// The 64's and the 128's, which Commodore's mouse plugs into too.
+const mousePort = (joysticks: string): MachineChoice => {
+    const choice = controlPort(joysticks, "port 1");
+    return {
+        ...choice,
+        values: [
+            ...choice.values,
+            { label: "1351 mouse", detail: "Commodore's mouse, in port 1, for GEOS and other programs that know it", value: "mouse1351" },
+            { label: "1351 mouse as a joystick", detail: "Its joystick mode, for programs that know no mouse", value: "mouse1351Joystick" }
+        ]
+    };
+};
+
 const touchPad = controllerType("Controllers", "A joystick in each port", "TRS-80 Touch Pad",
     "Koala's KoalaPad, as the right joystick: the pointer over the picture is its stylus, and the mouse buttons press the joystick's");
 
@@ -2220,7 +2233,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["crt", "bin"],
         basicDialects: ["cbmbasic"],
         dos: false,
-        choices: [c64Video, c64Sid, ...serialBusPrinting, controlPort("Game controllers, or the numeric keypad", "port 1"), c64Sound]
+        choices: [c64Video, c64Sid, ...serialBusPrinting, mousePort("Game controllers, or the numeric keypad"), c64Sound]
     },
     // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1571 (or 1541) as device 8 and a tape in the Datasette.
@@ -2234,7 +2247,7 @@ export const machines: readonly Machine[] = [
         programFormats: ["prg", "bin"],
         basicDialects: ["basic7"],
         dos: false,
-        choices: [c128RomYear, c128Display, c128DiskModel, ...serialBusPrinting, controlPort("A joystick in each port", "port 1"), c128Sound]
+        choices: [c128RomYear, c128Display, c128DiskModel, ...serialBusPrinting, mousePort("A joystick in each port"), c128Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.

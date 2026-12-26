@@ -162,6 +162,12 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
     public byte[] Paddles { get; } = [0xFF, 0xFF, 0xFF, 0xFF];
 
     /// <summary>
+    ///  Gets or sets the 1351 mouse in control port 1, or null: it sets that port's paddles and joystick as the SID
+    ///  reads them.
+    /// </summary>
+    internal Commodore1351Mouse? Mouse { get; set; }
+
+    /// <summary>
     ///  Gets CIA 1, at <c>$DC00</c>: the keyboard, the jiffy timer and the cassette's read line.
     /// </summary>
     public Cia6526 Cia1 { get; }
@@ -477,6 +483,7 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
         // The SID reads its paddles every 512 cycles, so they are routed to it just before.
         if (Sid.ReadsPaddlesNext)
         {
+            if (Mouse is { } mouse) { Joystick1 = mouse.Read(Paddles); }
             UpdatePaddles();
         }
 

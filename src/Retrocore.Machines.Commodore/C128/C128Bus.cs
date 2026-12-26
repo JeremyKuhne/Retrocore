@@ -223,6 +223,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     public byte[] Paddles { get; } = [0xFF, 0xFF, 0xFF, 0xFF];
 
     /// <summary>
+    ///  Gets or sets the 1351 mouse in control port 1, or null: it sets that port's paddles and joystick as the SID
+    ///  reads them.
+    /// </summary>
+    internal Commodore1351Mouse? Mouse { get; set; }
+
+    /// <summary>
     ///  Gets or sets the switches of the joystick in control port 1, which pull CIA 1's port B lines 0-4 low, the
     ///  keyboard's rows: up, down, left, right and the fire button, as on the 64.
     /// </summary>
@@ -739,7 +745,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         }
 
         // The SID reads its paddles every 512 cycles, so they are routed to it just before.
-        if (Sid.ReadsPaddlesNext) { ControlPortPaddles.Route(Sid, Cia1.PortA, Paddles); }
+        if (Sid.ReadsPaddlesNext)
+        {
+            if (Mouse is { } mouse) { Joystick1 = mouse.Read(Paddles); }
+            ControlPortPaddles.Route(Sid, Cia1.PortA, Paddles);
+        }
+
         Sid.Tick();
         Vdc.Tick();
         Keyboard.Tick();

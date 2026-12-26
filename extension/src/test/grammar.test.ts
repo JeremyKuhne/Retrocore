@@ -80,7 +80,7 @@ test("native directives, processor names and ROM declarations have dedicated sco
         assertScope(`  .${directive} operand`, "." + directive, scope.directive);
         assertScope(`Here: .${directive.toUpperCase()} operand`, "." + directive.toUpperCase(), scope.directive);
     }
-    for (const cpu of ["Mos6502", "Wdc65C02", "Rockwell65C02", "65SC02"]) {
+    for (const cpu of ["Mos6502", "Wdc65C02", "Rockwell65C02", "Ncr65C02", "65SC02"]) {
         assertScope(`.cpu ${cpu}`, cpu, "constant.language.processor.retrocore");
     }
     for (const directive of [".a8", ".A16", ".i8", ".I16"]) {

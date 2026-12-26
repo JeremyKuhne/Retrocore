@@ -23,6 +23,7 @@ internal static partial class OpcodeTable
             ProcessorVariant.Mos6502 => Mos6502,
             ProcessorVariant.Wdc65C02 => Wdc65C02,
             ProcessorVariant.Rockwell65C02 => Rockwell65C02,
+            ProcessorVariant.Ncr65C02 => Ncr65C02,
             _ => throw new ArgumentOutOfRangeException(nameof(variant))
         });
 }

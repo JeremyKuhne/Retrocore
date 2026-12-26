@@ -32,9 +32,8 @@ it by SHA-256, and against the dump when it is there. The Monitor of the same RO
   the switches, for ever. It never turns on writes to the language card's RAM, as it writes the switches where only reads
   do that.
 - `IN#5` gives a program's `INPUT` the names of three people as if they were typed, kept as codes in `Names::NameCodes`.
-- The entries at `$C500` and `$C700` start with `$FF`, which does nothing on the 65C02 that the ROM was written for. On
-  Rockwell's, which Retrocore's IIc has, it is a `bbs7` that takes the next two bytes as its operands, so `IN#5` and
-  `PR#7` don't work in the emulator yet.
+- The entries at `$C500` and `$C700` start with `$FF`, which is no instruction on the IIc's 65C02, NCR's, and does nothing.
+  On Rockwell's it is a `bbs7` that takes the next two bytes as its operands.
 - The serial ports' status for Pascal looks at whether the other end is ready, but by a mistake in the test that never
   changes the answer.
 - `SwitchRomIn` does not see whether the language card's RAM could be written, so `RestoreLanguageCard` leaves writes on.

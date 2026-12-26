@@ -814,7 +814,7 @@ public class InstructionEffectsTests
         IsaDescription description = M6502Isa.Description;
         int decimalBit = Flag(description, "decimal");
         Effects(M6502Isa.Get(ProcessorVariant.Mos6502), 0x00).FlagsCleared.Should().Be(0);
-        foreach (string name in new[] { "Wdc65C02", "Rockwell65C02", "65SC02" })
+        foreach (string name in new[] { "Wdc65C02", "Rockwell65C02", "Ncr65C02", "65SC02" })
         {
             Effects(description.InstructionSets[name], 0x00).FlagsCleared.Should().Be((byte)(1 << decimalBit), name);
         }
@@ -845,6 +845,7 @@ public class InstructionEffectsTests
     [DataRow(ProcessorVariant.Mos6502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
+    [DataRow(ProcessorVariant.Ncr65C02)]
     public void M6502EffectsMatchExecution(ProcessorVariant variant)
     {
         InstructionSet set = M6502Isa.Get(variant);

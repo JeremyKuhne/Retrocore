@@ -387,16 +387,17 @@ public class Apple2MachineTests
     ///  Verifies both model selections and cycle-synchronized reset-vector acquisition.
     /// </summary>
     /// <param name="model">The machine model.</param>
+    /// <param name="processor">Its processor.</param>
     [TestMethod]
-    [DataRow(Apple2Model.IIe)]
-    [DataRow(Apple2Model.IIeEnhanced)]
-    public void MachineClocksDevicesWithCpu(Apple2Model model)
+    [DataRow(Apple2Model.IIe, ProcessorVariant.Mos6502)]
+    [DataRow(Apple2Model.IIeEnhanced, ProcessorVariant.Rockwell65C02)]
+    public void MachineClocksDevicesWithCpu(Apple2Model model, ProcessorVariant processor)
     {
         Apple2Machine machine = new(model, Roms());
         machine.Run(cycles: 7);
         machine.Processor.Registers.ProgramCounter.Should().Be(0xAAAA);
         machine.Bus.CycleCount.Should().Be(machine.Processor.CycleCount);
-        machine.Processor.Variant.Should().Be(model == Apple2Model.IIe ? ProcessorVariant.Mos6502 : ProcessorVariant.Rockwell65C02);
+        machine.Processor.Variant.Should().Be(processor);
     }
 
     private static Apple2Bus Bus() => new(Roms());

@@ -36,6 +36,8 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
             or Instruction.RMB
             or Instruction.SMB;
 
+    // INC and DEC absolute,X take 7 cycles on WDC's and Rockwell's parts, by their test vectors. NCR's data sheet gives 6,
+    // and 7 across a page; there are no vectors for it here, and it takes 7 too.
     private bool IndexedExtra =>
         (_state.Address & 0xFF00) != (_state.BaseAddress & 0xFF00)
             || IsStore
@@ -109,7 +111,8 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
             _state.Continuation = ProcessorContinuation.Data;
             if (_state.Instruction.AddressMode == AddressMode.Immediate)
             {
-                // The pinned bus profiles expose different idle addresses for decimal ADC immediate.
+                // The pinned bus profiles expose different idle addresses for decimal ADC immediate. NCR's part has no
+                // profile and goes by Rockwell's.
                 _state.Address = _state.Instruction.Instruction != Instruction.ADC ? (ushort)0
                     : Variant == ProcessorVariant.Wdc65C02 ? (ushort)0x7F : (ushort)0x59;
             }
@@ -146,6 +149,11 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
         {
             Write(_state.Address, Modify(_state.Data));
             Complete();
+        }
+        else if (_state.Phase is >= 246 and < 250)
+        {
+            Read((ushort)(_state.Registers.ProgramCounter - 1));
+            if (++_state.Phase == 250) { Complete(); }
         }
         else
         {

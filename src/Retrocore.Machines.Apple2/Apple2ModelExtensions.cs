@@ -42,12 +42,18 @@ public static class Apple2ModelExtensions
     public static bool IsEnhanced(this Apple2Model model) => model == Apple2Model.IIeEnhanced;
 
     /// <summary>
-    ///  Gets the model's processor: the 65C02 in the enhanced IIe, the IIc and the IIc Plus, an NMOS 6502 in the others.
+    ///  Gets the model's processor: Rockwell's 65C02 in the enhanced IIe, NCR's in the IIc and the IIc Plus, an NMOS 6502 in the
+    ///  others.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The processor.</returns>
     public static ProcessorVariant Processor(this Apple2Model model) =>
-        model.IsEnhanced() || model.IsIIc() ? ProcessorVariant.Rockwell65C02 : ProcessorVariant.Mos6502;
+        model switch
+        {
+            Apple2Model.IIc or Apple2Model.IIcPlus => ProcessorVariant.Ncr65C02,
+            Apple2Model.IIeEnhanced => ProcessorVariant.Rockwell65C02,
+            _ => ProcessorVariant.Mos6502
+        };
 
     /// <summary>
     ///  Gets whether this version emulates the model: every model of the family.

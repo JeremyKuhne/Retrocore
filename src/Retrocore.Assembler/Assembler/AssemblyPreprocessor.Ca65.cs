@@ -25,6 +25,7 @@ internal sealed partial class AssemblyPreprocessor
         name switch
         {
             _ when string.Equals(name, "65SC02", StringComparison.OrdinalIgnoreCase) => 18,
+            _ when string.Equals(name, "Ncr65C02", StringComparison.OrdinalIgnoreCase) => 18,
             _ when string.Equals(name, "Rockwell65C02", StringComparison.OrdinalIgnoreCase) => 50,
             _ when string.Equals(name, "Wdc65C02", StringComparison.OrdinalIgnoreCase) => 4146,
             _ when string.Equals(name, "W65C816", StringComparison.OrdinalIgnoreCase) => Ca65Cpu65816,

@@ -22,5 +22,11 @@ public enum ProcessorVariant : byte
     /// <summary>
     ///  The Rockwell R65C02.
     /// </summary>
-    Rockwell65C02
+    Rockwell65C02,
+
+    /// <summary>
+    ///  The NCR 65C02, which has neither Rockwell's bit instructions nor WDC's <c>WAI</c> and <c>STP</c>: their op
+    ///  codes do nothing, in one byte and one cycle.
+    /// </summary>
+    Ncr65C02
 }

@@ -763,8 +763,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A 6502 waiting in WAI for an interrupt. The enhanced IIe's and the IIc's Rockwell 65C02 has no WAI, and the
-    ///   other models' NMOS 6502 none either, so it is never idle; the check keeps the stop rule the other 6502 targets have.
+    ///   A 6502 waiting in WAI for an interrupt. The enhanced IIe's Rockwell 65C02 has no WAI, nor have the IIc's NCR
+    ///   65C02 and the other models' NMOS 6502, so it is never idle; the check keeps the stop rule the other 6502 targets have.
     ///  </para>
     /// </remarks>
     public override bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;

@@ -37,7 +37,7 @@ internal sealed class ProjectCpu
     internal static ProjectCpu Mos6502 { get; } = new("6502", "Mos6502");
 
     /// <summary>
-    ///  Gets the CMOS instructions every 65C02 has, the 65SC02's.
+    ///  Gets the CMOS instructions every 65C02 has, the 65SC02's. The NCR part of the IIc and IIc Plus has no more.
     /// </summary>
     internal static ProjectCpu Cmos65C02 { get; } = new("65c02", "65SC02", "6502");
 
@@ -130,7 +130,8 @@ internal sealed class ProjectCpu
     /// <returns>The CPU, or null for a name that is neither.</returns>
     internal static ProjectCpu? Find(string name) => All.FirstOrDefault(cpu =>
         string.Equals(cpu.Name, name, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(cpu.AssemblerName, name, StringComparison.OrdinalIgnoreCase));
+            || string.Equals(cpu.AssemblerName, name, StringComparison.OrdinalIgnoreCase)
+            || (cpu == Cmos65C02 && string.Equals(name, nameof(ProcessorVariant.Ncr65C02), StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     ///  Finds a CPU by the name a project gives it, exactly as the schema lists it.

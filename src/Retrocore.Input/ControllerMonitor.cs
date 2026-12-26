@@ -63,6 +63,7 @@ public sealed class ControllerMonitor : DisposableBase
             // The host has no window, so it never has focus; without this SDL would ignore every controller.
             lock (SdlSubsystems.Gate)
             {
+                SdlSubsystems.LeaveTimingToHost();
                 SDL.SetHint(SDL.Hints.JoystickAllowBackgroundEvents, "1");
                 if (!SDL.Init(SDL.InitFlags.Gamepad))
                 {

@@ -187,6 +187,7 @@ internal sealed class SdlAudio(Func<int, int, IntPtr> open) : DisposableBase
         {
             lock (SdlSubsystems.Gate)
             {
+                SdlSubsystems.LeaveTimingToHost();
                 if (!SDL.InitSubSystem(SDL.InitFlags.Audio)) { return IntPtr.Zero; }
             }
 

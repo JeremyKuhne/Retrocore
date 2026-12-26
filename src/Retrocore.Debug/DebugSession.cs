@@ -3209,7 +3209,17 @@ internal sealed partial class DebugSession
         CancellationTokenSource source = new();
         _run = source;
         CancellationToken token = source.Token;
-        _ = Task.Run(async () =>
+        if (OperatingSystem.IsWindows())
+        {
+            _ = Task.Factory.StartNew(
+                RunMachine, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+        }
+        else
+        {
+            _ = Task.Run(RunMachine);
+        }
+
+        async Task RunMachine()
         {
             bool first = !check;
             long paceTime = Stopwatch.GetTimestamp();
@@ -3217,6 +3227,7 @@ internal sealed partial class DebugSession
             long nextFrame = paceTime + framePeriod;
             try
             {
+                using FineTimer timer = new();
                 ulong paceCycles;
                 lock (_gate)
                 {
@@ -3243,6 +3254,7 @@ internal sealed partial class DebugSession
                             return;
                         }
 
+                        timer.SetRunning(_speed != 0);
                         // Each slice runs until it has kept up with the machine's clock, or for a few milliseconds.
                         long slice = Stopwatch.GetTimestamp();
 
@@ -3324,12 +3336,18 @@ internal sealed partial class DebugSession
                         }
                     }
 
-                    // Ahead of the clock, the loop sleeps; Windows rounds the millisecond up to its 15.6 ms timer tick,
-                    // which pacing absorbs. Behind it, or at max, sleeping would idle most of the time, so the loop only
-                    // lets go of the lock, for requests such as pause, and runs the next slice.
+                    // Task.Delay uses the coarse Windows clock even when the process requests fine waits.
+                    // A cancellable wait on the dedicated Windows thread uses the requested resolution.
                     if (ahead)
                     {
-                        await Task.Delay(millisecondsDelay: 1, token).ConfigureAwait(continueOnCapturedContext: false);
+                        if (OperatingSystem.IsWindows())
+                        {
+                            token.WaitHandle.WaitOne(1);
+                        }
+                        else
+                        {
+                            await Task.Delay(millisecondsDelay: 1, token).ConfigureAwait(continueOnCapturedContext: false);
+                        }
                     }
                     else
                     {
@@ -3339,7 +3357,7 @@ internal sealed partial class DebugSession
                             Thread.Yield();
                         }
 
-                        await Task.Yield();
+                        if (!OperatingSystem.IsWindows()) { await Task.Yield(); }
                     }
                 }
             }
@@ -3373,7 +3391,7 @@ internal sealed partial class DebugSession
                     source.Dispose();
                 }
             }
-        });
+        }
     }
 
     /// <summary>

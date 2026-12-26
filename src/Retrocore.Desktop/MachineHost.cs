@@ -2056,6 +2056,7 @@ internal sealed class MachineHost : DisposableBase
 
     private void Run()
     {
+        using FineTimer timer = new();
         long paceTime = 0;
         ulong paceCycles = 0;
         double paceClock = 0;
@@ -2114,8 +2115,7 @@ internal sealed class MachineHost : DisposableBase
                 }
 
                 _accelerated = accelerated;
-                // As fast as it can, the machine runs whole slices and never sleeps: a sleep of a millisecond lasts
-                // as long as 15.6 at Windows' default timer resolution, which held it to a fraction of its speed.
+                // As fast as it can, the machine runs whole slices and never sleeps for pacing.
                 ulong due = speed == 0 || accelerated
                     ? ulong.MaxValue
                     : paceCycles + (ulong)(Stopwatch.GetElapsedTime(paceTime).TotalSeconds * clock * speed);
@@ -2188,6 +2188,7 @@ internal sealed class MachineHost : DisposableBase
 
                 Volatile.Write(ref _publishedCycles, _target.CycleCount);
 
+                timer.SetRunning(speed != 0 && _stopped is null && _target.CycleCount < holdAt);
                 // Held once the count it stops at is published, so the waiter reads it.
                 if (_target.CycleCount >= holdAt) { _held.Set(); }
                 Measure();
@@ -2206,6 +2207,8 @@ internal sealed class MachineHost : DisposableBase
 
         WaitForAudio:
             // Leave the gate free, and recheck Stop or a change of sound settings without waiting for the driver.
+            timer.SetRunning(running: false);
+
             opening.Wait(millisecondsTimeout: 10);
         }
     }

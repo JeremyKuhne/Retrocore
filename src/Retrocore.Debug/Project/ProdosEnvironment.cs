@@ -26,7 +26,7 @@ namespace Retrocore.Debug.Project;
 ///   <c>JMP</c>, as under SOS. The disk is <c>&lt;name&gt;.po</c>, in ProDOS's block order, and the binary is the
 ///   program's file's bytes. Without ProDOS 2.4.3 the build fails naming it, as a launch does, or with
 ///   <c>--allow-missing-media</c> writes the binary and leaves the disk out. <c>"image": false</c> leaves the disk out.
-///   A launch boots the disk in slot 6, drive 1.
+///   A launch boots the disk in slot 6, drive 1, or in the Apple IIc's built-in drive.
 ///  </para>
 ///  <para>
 ///   A target whose <c>image</c> gives <c>"boot": "basic"</c> is the BIN form instead: the disk has ProDOS's own
@@ -154,9 +154,10 @@ internal sealed class ProdosEnvironment : TargetEnvironment
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, which boots it as the machine powers on. ProDOS needs
-    ///   64K: the II Plus's language card, in slot 0, which its launch has by default, and the IIe's own. The launch
-    ///   fails, naming ProDOS 2.4.3, when the build found no ProDOS to put on the disk.
+    ///   The disk goes in slot 6's Disk II, the SDK's firmware's, or the Apple IIc's built-in drive, which boots it as the
+    ///   machine powers on. ProDOS needs 64K: the II Plus's language card, in slot 0, which its launch has by default, and
+    ///   the IIe's and the IIc's own. The launch fails, naming ProDOS 2.4.3, when the build found no ProDOS to put on the
+    ///   disk.
     ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
@@ -168,22 +169,12 @@ internal sealed class ProdosEnvironment : TargetEnvironment
                 $"{where}: ProDOS needs 64K, which the II Plus has with its language card in slot 0, so a prodos target's options and its launch cannot give 'slot0' {slot0}.");
         }
 
-        foreach (string option in (string[])["diskImage", "diskController", "diskBootRom", "diskSequencerRom", "sequencerLayout", "diskSectors"])
-        {
-            if (launch.ContainsKey(option))
-            {
-                throw new ProjectException(
-                    $"{where}: a prodos target boots its own disk in slot 6's 16-sector Disk II, so its options and its launch cannot give '{option}'.");
-            }
-        }
-
+        Dos33Environment.FitBootDrive(target, launch);
         if (target.BuildsImage && Find(target) is null)
         {
             BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, BootSet);
             throw new ProjectException($"{where}: it boots its ProDOS disk, but {BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage))}.");
         }
-
-        launch["diskController"] = "diskII";
     }
 
     /// <inheritdoc/>

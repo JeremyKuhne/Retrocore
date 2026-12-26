@@ -40,7 +40,7 @@ StatementTable:
     .word Home - 1                          ; $97 HOME
     .word Statements::Rot - 1               ; $98 ROT=
     .word Statements::Scale - 1             ; $99 SCALE=
-.if APPLE2GS
+.if DOUBLE_LOW_RES
     .word AmpersandJump - 1                 ; $9A SHLOAD, which goes to the ampersand vector
 .else
     .word Statements::ShLoad - 1            ; $9A SHLOAD
@@ -57,7 +57,7 @@ StatementTable:
     .word Statements::LoMem - 1             ; $A4 LOMEM:
     .word Statements::OnErr - 1             ; $A5 ONERR
     .word Statements::Resume - 1            ; $A6 RESUME
-.if APPLE2GS
+.if DOUBLE_LOW_RES
     ; No cassette port: these go to the ampersand vector, for a program to take.
     .word AmpersandJump - 1                 ; $A7 RECALL
     .word AmpersandJump - 1                 ; $A8 STORE
@@ -78,7 +78,7 @@ StatementTable:
     .word Statements::Stop - 1              ; $B3 STOP
     .word Statements::On - 1                ; $B4 ON
     .word Statements::Wait - 1              ; $B5 WAIT
-.if APPLE2GS
+.if DOUBLE_LOW_RES
     .word AmpersandJump - 1                 ; $B6 LOAD
     .word AmpersandJump - 1                 ; $B7 SAVE
 .else

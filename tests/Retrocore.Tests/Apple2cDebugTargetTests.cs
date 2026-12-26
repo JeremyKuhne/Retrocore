@@ -1,0 +1,342 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
+using Retrocore.Media;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Apple IIc under the debugger: its launch, ROM versions, disks, mouse, hardware list and AppleSoft. Synthetic ROMs
+///  stand in for Apple's but where a test says it needs them.
+/// </summary>
+[TestClass]
+public sealed class Apple2cDebugTargetTests
+{
+    private const int BasicThread = 2;
+    private const ushort Entry = 0xFA62;
+
+    /// <summary>
+    ///  Makes a folder of synthetic IIc ROMs, in MAME's sets' folders, whose reset handler is a loop at $FA62.
+    /// </summary>
+    /// <returns>The folder, for the caller to delete.</returns>
+    internal static string RomFolder()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-iic-").FullName;
+        Write("apple2c", "a2c.128", version: 0xFF, banks: 1);
+        Write("apple2c0", "3420033a.256", version: 0, banks: 2);
+        Write("apple2c4", "3410445b.256", version: 4, banks: 2);
+        return folder;
+
+        void Write(string set, string name, byte version, int banks)
+        {
+            byte[] rom = new byte[banks * 0x4000];
+            byte[] loop = [0x4C, unchecked((byte)Entry), Entry >> 8];
+            loop.CopyTo(rom, Entry - 0xC000);
+            loop[1..].CopyTo(rom, 0x3FFC);
+            rom[0xFBBF - 0xC000] = version;
+            if (banks == 2) { rom[^1] = 0xA5; }
+            Directory.CreateDirectory(Path.Join(folder, set));
+            File.WriteAllBytes(Path.Join(folder, set, name), rom);
+            File.WriteAllBytes(Path.Join(folder, set, "341-0265-a.chr"), new byte[4096]);
+        }
+    }
+
+    private static void WithRoms(Action<JsonObject, string> test)
+    {
+        string folder = RomFolder();
+        try
+        {
+            test(new JsonObject { ["model"] = "iic", ["romDirectory"] = folder, ["controllers"] = false }, folder);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static HardwareRow Row(Apple2DebugTarget target, string id) => target.Hardware().Single(row => row.Id == id);
+
+    /// <summary>
+    ///  The launch takes the newest ROM there is unless it names one, and lists the machine's ports, with no slots.
+    /// </summary>
+    [TestMethod]
+    public void LaunchTakesTheNewestRom() => WithRoms((args, folder) =>
+    {
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            target.IsInstructionBoundary.Should().BeTrue();
+            target.ProgramCounter.Should().Be(Entry);
+            target.ThreadName.Should().Be("IIc CPU");
+            Row(target, "rom").Value.Should().StartWith("version 4,");
+            target.Regions.Should().NotContain(region => region.Name.Contains("Slot", StringComparison.Ordinal));
+            target.Regions.Single(region => region.Start == 0xC100).Length.Should().Be(0xF00);
+            string[] rows = ["model", "rom", "memory", "builtIn", "gamePort", "disk", "serial", "printer"];
+            target.Hardware().Select(row => row.Id).Should().Equal(rows);
+            target.Cards().Should().BeNull();
+            target.Screens.Should().Contain("rgb");
+            string[] banks = ["main", "aux", "bank1", "auxbank1", "rom", "rom2"];
+            target.Banks.Select(bank => bank.Name).Should().Equal(banks);
+            target.Banks.Single(bank => bank.Name == "rom").Peek(0xFFFF).Should().NotBe(0xA5);
+            target.Banks.Single(bank => bank.Name == "rom2").Peek(0xFFFF).Should().Be(0xA5);
+            Action add = () => target.HardwareAction("slot4", "addMouse", []);
+            add.Should().Throw<ArgumentException>().WithMessage("The Apple IIc has no slots*");
+        }
+
+        args["romVersion"] = "255";
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "rom").Value.Should().StartWith("version 255,");
+            target.Banks.Select(bank => bank.Name).Should().NotContain("rom2");
+        }
+
+        args["romVersion"] = "0";
+        args["romDirectory"] = Path.Join(folder, "apple2c0");
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "rom").Value.Should().StartWith("version 0,");
+        }
+    });
+
+    /// <summary>
+    ///  A wrong option, or one for a slot, is refused with what it takes.
+    /// </summary>
+    /// <param name="option">The option.</param>
+    /// <param name="value">Its value, as JSON.</param>
+    /// <param name="message">What the message starts with.</param>
+    [TestMethod]
+    [DataRow("romVersion", "\"5\"", "romVersion must be auto, 255, 0, 3 or 4.")]
+    [DataRow("romVersion", "\"3\"", "342-0445-a.256 is missing")]
+    [DataRow("mouse", "4", "mouse is not the Apple IIc's, which has no slots.")]
+    [DataRow("mockingboard", "true", "mockingboard is not the Apple IIc's, which has no slots.")]
+    [DataRow("diskController", "\"blockController\"", "diskController is not the Apple IIc's, which has no slots.")]
+    [DataRow("sound", "\"mockingboard\"", "The Apple IIc's sound is off or speaker.")]
+    [DataRow("dos", "\"3.2\"", "The Apple IIc starts disks of 16 sectors: dos must be 3.3.")]
+    [DataRow("dos", "\"3.4\"", "The Apple IIc starts disks of 16 sectors: dos must be 3.3.")]
+    [DataRow("monitor", "\"original\"", "monitor is the II's: original or autostart.")]
+    [DataRow("programmersAid", "true", "programmersAid is the II's*")]
+    [DataRow("boardRevision", "0", "boardRevision is the II's: 0 or 1.")]
+    [DataRow("diskSectors", "13", "diskSectors is not the Apple IIc's, which has no slots.")]
+    [DataRow("ramKilobytes", "16", "ramKilobytes is the II's and II Plus's.")]
+    [DataRow("controllerType", "\"paddles\"", "An Apple IIc's controllerType must be mouse, joystick or koalaPad.")]
+    [DataRow("disks", "[\"a.dsk\",\"b.dsk\",\"c.dsk\"]", "disks names at most 2 disks")]
+    public void WrongOptionsAreRefused(string option, string value, string message) => WithRoms((args, _) =>
+    {
+        args[option] = JsonNode.Parse(value);
+        Action launch = () => Apple2DebugTarget.Launch(args);
+        launch.Should().Throw<ArgumentException>().WithMessage($"{message}*");
+    });
+
+    /// <summary>
+    ///  The IIc's own options are refused by the models with slots.
+    /// </summary>
+    /// <param name="option">The option.</param>
+    /// <param name="value">Its value, as JSON.</param>
+    [TestMethod]
+    [DataRow("romVersion", "\"0\"")]
+    [DataRow("disks", "[\"a.dsk\"]")]
+    [DataRow("controllerType", "\"mouse\"")]
+    public void OtherModelsRefuseItsOptions(string option, string value)
+    {
+        JsonObject args = new() { ["roms"] = "sdk", ["sdkRoms"] = BasicNames.Inputs, [option] = JsonNode.Parse(value) };
+        Action launch = () => Apple2DebugTarget.Launch(args);
+        launch.Should().Throw<ArgumentException>().WithMessage($"{option}*the Apple IIc's*");
+    }
+
+    /// <summary>
+    ///  <c>retrocore test</c> asks after the ROMs, which are missing where the folder lacks them.
+    /// </summary>
+    [TestMethod]
+    public void MissingRomsAreFound() => WithRoms((args, _) =>
+    {
+        Apple2DebugTarget.MissingRoms(args).Should().BeNull();
+        args.Remove("romDirectory");
+        args["roms"] = "sdk";
+        Apple2DebugTarget.MissingRoms(args).Should().Contain("RETROCORE_IIC_ROMS");
+    });
+
+    /// <summary>
+    ///  Disks go in the disk port's drives at launch and while the machine runs, and a 3.5-inch one is refused.
+    /// </summary>
+    [TestMethod]
+    public void DisksGoInThePortsDrives() => WithRoms((args, folder) =>
+    {
+        string first = Path.Join(folder, "first.dsk");
+        string big = Path.Join(folder, "big.po");
+        File.WriteAllBytes(first, new byte[35 * 16 * 256]);
+        File.WriteAllBytes(big, new byte[1600 * 512]);
+        args["disks"] = new JsonArray(null, first);
+        using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
+        IDevice[] drives = [.. target.InstalledDevices.Where(device => device.Kind == DeviceKind.FloppyDrive)];
+        drives.Select(drive => ((IMediumSlot)drive).Medium is not null).Should().Equal(false, true);
+        target.BootDrive.Should().BeSameAs(drives[0]);
+        Row(target, "disk").Devices.Should().Equal(drives.Select(drive => drive.Id));
+
+        target.DeviceAction(drives[0], "insert", new() { ["path"] = first });
+        drives[0].Media?.Label.Should().Contain("first");
+        args["dos"] = "3.3";
+        args["diskImage"] = first;
+        Action both = () => Apple2DebugTarget.Launch(args);
+        both.Should().Throw<ArgumentException>().WithMessage("Give dos or diskImage, not both.");
+        target.DeviceAction(drives[0], "writeProtect", new() { ["writeProtected"] = true });
+        drives[0].Media?.WriteProtected.Should().BeTrue();
+        Action wrong = () => target.DeviceAction(drives[1], "insert", new() { ["path"] = big });
+        wrong.Should().Throw<ArgumentException>().WithMessage("big.po is not a 5.25-inch disk*");
+        ((IMediumSlot)drives[1]).Medium.Should().NotBeNull("the disk stays");
+        target.DeviceAction(drives[1], "eject", []);
+        ((IMediumSlot)drives[1]).Medium.Should().BeNull();
+        target.Accelerated.Should().BeFalse("no motor turns");
+    });
+
+    /// <summary>
+    ///  The mouse is in the connector that it shares with a joystick unless the launch says otherwise. It moves a count for
+    ///  two dots across in 40 columns, and is there for a host by its own request.
+    /// </summary>
+    [TestMethod]
+    public void MouseIsInItsPort() => WithRoms((args, _) =>
+    {
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "gamePort").Value.Should().Be("Mouse");
+            target.DeviceState().Bool("mouse").Should().BeTrue();
+            target.Requests.Should().ContainKey("apple2c/mouse");
+            Func<JsonObject, JsonObject> move = target.Requests["apple2c/mouse"];
+            move(new() { ["dx"] = 3, ["dy"] = 2, ["pressed"] = true }).Bool("on").Should().BeFalse();
+            target.Peek(0xC063).Should().BeLessThan(128, "the button is down");
+            OffMachine.Off(target.Hardware(), []).Single(row => row.Id == "gamePort").Value.Should().Be("Mouse");
+        }
+
+        args["controllerType"] = "joystick";
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "gamePort").Value.Should().Be("Controllers off");
+            target.DeviceState().Bool("mouse").Should().BeFalse();
+            target.Requests.Should().NotContainKey("apple2c/mouse");
+        }
+
+        args["controllerType"] = "koalaPad";
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "gamePort").Value.Should().Be("KoalaPad");
+            target.DeviceState().Bool("mouse").Should().BeFalse();
+        }
+    });
+
+    /// <summary>
+    ///  The 80/40 switch is a setting of the hardware, and serial port 1 takes the launch's printer.
+    /// </summary>
+    [TestMethod]
+    public void SwitchAndPrinterAreHardware() => WithRoms((args, _) =>
+    {
+        args["printer"] = "imagewriter";
+        using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
+        Row(target, "printer").Value.Should().Contain("ImageWriter");
+        target.InstalledDevices.Select(device => device.Kind).Should().Contain(DeviceKind.Printer);
+        Row(target, "builtIn").Settings?.Single().Value.Should().BeFalse();
+        target.HardwareAction("builtIn", "setSetting", new() { ["setting"] = "fortyColumns", ["value"] = true });
+        Row(target, "builtIn").Settings?.Single().Value.Should().BeTrue();
+    });
+
+    /// <summary>
+    ///  With Apple's ROMs, a launch goes from the firmware's request for a disk to AppleSoft, loads the program and runs it
+    ///  by the line, and an error is AppleSoft's.
+    /// </summary>
+    /// <param name="version">The ROM's version.</param>
+    [TestMethod]
+    [DataRow("255")]
+    [DataRow("0")]
+    [DataRow("3")]
+    [DataRow("4")]
+    public void ProgramsDebugByTheLine(string version)
+    {
+        string program = Path.Join(Path.GetTempPath(), $"retrocore-iic-{Guid.NewGuid():N}.bas");
+        File.WriteAllText(program, "10 A=1:B=2\n20 FOR I=1 TO 3:A=A+I:NEXT I\n30 PRINT A;B\n40 GOTO 999\n");
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = DebugMachines.Apple2,
+                ["model"] = "iic",
+                ["romDirectory"] = Apple2cRoms.FolderOrSkip(),
+                ["romVersion"] = version,
+                ["sdkRoms"] = BasicNames.Inputs,
+                ["basic"] = program,
+                ["stopOnEntry"] = true,
+                ["speed"] = "max"
+            });
+
+            client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
+            client.Request("configurationDone", []);
+            Stop(client, "entry");
+            FirstFrame(client).String("name").Should().Be("10: A=1");
+            client.Request("next", new() { ["threadId"] = BasicThread });
+            Stop(client, "step");
+            FirstFrame(client).String("name").Should().Be("10: B=2");
+            client.Request("continue", new() { ["threadId"] = BasicThread });
+            Stop(client, "exception").String("description").Should().StartWith("?UNDEF'D STATEMENT ERROR in 40");
+            JsonObject arguments = new()
+            {
+                ["expression"] = "A",
+                ["frameId"] = FirstFrame(client).Int("id"),
+                ["context"] = "watch"
+            };
+
+            client.Request("evaluate", arguments).String("result").Should().Be("7");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  With Apple's ROM, a program goes on a DOS disk in the built-in drive, which the machine starts.
+    /// </summary>
+    [TestMethod]
+    public void DosDiskStartsInTheBuiltInDrive()
+    {
+        JsonObject args = new()
+        {
+            ["model"] = "iic",
+            ["romDirectory"] = Apple2cRoms.FolderOrSkip(),
+            ["sdkRoms"] = BasicNames.Inputs,
+            ["dos"] = "3.3",
+            ["controllers"] = false
+        };
+
+        using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
+
+        // LDA #"A" ORA #$80, STA $0400, and a loop.
+        target.LoadOnDosDisk(0x6000, [0xA9, 0xC1, 0x8D, 0x00, 0x04, 0x4C, 0x05, 0x60], "PROGRAM");
+        bool isFast = false;
+        for (int i = 0; i < 30 && target.ProgramCounter != 0x6005; i++)
+        {
+            ulong end = target.CycleCount + 1_020_484;
+            while (target.CycleCount < end) { target.StepCycle(); }
+            isFast |= target.Accelerated;
+        }
+
+        target.ProgramCounter.Should().Be(0x6005);
+        target.Peek(0x0400).Should().Be(0xC1);
+        isFast.Should().BeTrue("the disk port's motor turned");
+    }
+
+    private static JsonObject FirstFrame(DapTestClient client)
+    {
+        JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = BasicThread });
+        return (trace["stackFrames"] as JsonArray)?.OfType<JsonObject>().First()
+            ?? throw new AssertFailedException("BASIC has no frame.");
+    }
+
+    private static JsonObject Stop(DapTestClient client, string reason)
+    {
+        JsonObject stop = client.Event("stopped");
+        stop.String("reason").Should().Be(reason, stop.ToJsonString());
+        return stop;
+    }
+}

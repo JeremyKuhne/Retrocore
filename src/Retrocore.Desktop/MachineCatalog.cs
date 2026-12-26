@@ -31,6 +31,22 @@ internal static class MachineCatalog
         new("KoalaPad", "koalaPad", "The pointer over the picture is the pad's stylus, and the left and right mouse buttons its own"),
     ], "joystick");
 
+    private static readonly MachineChoice s_iicPort = new("controllerType", "Mouse and joystick port",
+    [
+        new("Mouse", "mouse", "The pointer over the picture moves it"),
+        new("Joystick", "joystick", "Game controllers"),
+        s_gamePort.Values[1],
+    ], "mouse");
+
+    private static readonly MachineChoice s_iicRom = new("romVersion", "ROM",
+    [
+        new("Newest there is", "auto"),
+        new("Version 255", "255", "The first Apple IIc's, 16 KB"),
+        new("Version 0", "0", "For the UniDisk 3.5"),
+        new("Version 3", "3", "For the memory expansion card"),
+        new("Version 4", "4", "The revised one for the memory expansion card"),
+    ], "auto");
+
     private static readonly MachineChoice s_controlPort = new("controllerType", "Controllers",
     [
         new("Joysticks", "joystick", "Game controllers, or the arrow keys or numeric keypad"),
@@ -58,6 +74,9 @@ internal static class MachineCatalog
         new("Speaker and Mockingboard", "mockingboard", "Puts the Mockingboard in slot 4"),
         new("Off", "off"),
     ], "speaker");
+
+    private static readonly MachineChoice s_iicSound =
+        new("sound", "Sound", [new("Speaker", "speaker"), new("Off", "off")], "speaker");
 
     private static readonly MachineChoice s_ram = new("ramKilobytes", "Memory",
         [new("48 KB", 48), new("32 KB", 32), new("16 KB", 16)], 48);
@@ -838,6 +857,8 @@ internal static class MachineCatalog
             Options(("machine", "apple2"), ("model", "iie-enhanced")), [s_gamePort, s_sound]),
         new("apple2-iie", "Apple IIe", "6502, 128 KB and 80 columns",
             Options(("machine", "apple2"), ("model", "iie")), [s_gamePort, s_sound]),
+        new("apple2-iic", "Apple IIc", "65C02, 128 KB, two serial ports, a mouse and the built-in drive",
+            Options(("machine", "apple2"), ("model", "iic")), [s_iicRom, s_iicPort, .. s_iigsPrinting, s_iicSound]),
         new("apple2-iiplus", "Apple II Plus", "6502, AppleSoft and the Autostart Monitor, 48 KB and a language card",
             Options(("machine", "apple2"), ("model", "iiplus")), [Slot0("languageCard"), s_ram, s_gamePort, s_sound]),
         new("apple2-ii", "Apple II", "6502, Integer BASIC and the original Monitor, 48 KB",
@@ -1303,6 +1324,7 @@ internal static class MachineCatalog
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
+    private static readonly string[] s_iicDisks = ["dsk", "do", "po", "woz", "nib", "a2r", "scp", "raw"];
     private static readonly string[] s_iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz", "nib", "a2r", "scp", "raw"];
     private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "hfe", "a2r", "scp", "raw"];
@@ -1346,6 +1368,7 @@ internal static class MachineCatalog
     {
         ["apple2-iie-enhanced"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-iie"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
+        ["apple2-iic"] = new(s_iicDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-iiplus"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-ii"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple3"] = new(["dsk", "do", "po", "woz", "nib", "a2r", "scp", "raw"], [], [], []),
@@ -1591,7 +1614,7 @@ internal static class MachineCatalog
             };
 
             // Slot 7's controller takes a compressed hard disk too, and an Atari ST's drive a preserved disk.
-            IReadOnlyList<string> formats = kind is "apple2" or "apple2gs"
+            IReadOnlyList<string> formats = media.Disks != s_iicDisks && kind is "apple2" or "apple2gs"
                 ? [.. media.Disks, "chd"]
                 : media.Disks == s_stDisks ? [.. s_stDisks, "ipf"] : media.Disks;
 

@@ -20,7 +20,8 @@ ROMs byte for byte, with the VIC-20's root a ninth, V20, and with the 64's a ten
 | C64B | Commodore 64 BASIC 2 | `C64/Basic.asm`, REVISION = 1, 2 or 3 (the kernal chip 901227-01, -02 or -03) |
 
 The Apple IIgs's AppleSoft, `AppleSoft.asm` with ENHNCD = 1 and APPLE2GS = 1, came after the conversion too, over IIeE's
-modules, and has no tag: its own routines, for double low resolution, have no historical names to log.
+modules, and has no tag: its own routines, for double low resolution, have no historical names to log. The IIc's, with
+APPLE2C, is the same but for a few bytes.
 
 "AS" is the three AppleSoft builds, "PET" the five PET builds, "all" the eight before the VIC-20 (V20). The unconverted
 sources keep Microsoft's six-letter names. This log covers steps 1 to 3 of [the method](../ConvertingSources.md): the

@@ -27,8 +27,11 @@ internal sealed partial class Apple2DebugTarget : IControllerTarget
     /// <inheritdoc/>
     public void ReadControllers()
     {
-        // The game port has one connector, so nothing else drives it with the pad there.
-        if (_pad is null) { _controllers ??= new(states => _machine.Bus.GamePort.Apply(states)); }
+        // The game port has one connector, so nothing else drives it with the pad or the IIc's mouse there.
+        if (_pad is null && _machine.Bus.Ports?.Mouse.IsConnected != true)
+        {
+            _controllers ??= new(states => _machine.Bus.GamePort.Apply(states));
+        }
     }
 
     private void ConnectPad() => _pad = Pad(_machine.Bus.GamePort);

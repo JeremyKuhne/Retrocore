@@ -82,6 +82,20 @@ internal static class Apple2Loader
     }
 
     /// <summary>
+    ///  Inserts an image of a 5.25-inch disk in one of a disk port's drives, as in a Disk II's.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <param name="path">The image's full path.</param>
+    internal static void Insert(DiskPort525Drive drive, string path)
+    {
+        byte[] bytes = KryoFluxImage.ReadFile(path, out byte[] own);
+        LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
+        drive.Eject();
+        MediaActions.Register(loaded.Disk, path, loaded.Codec, own);
+        drive.Insert(loaded.Disk, path, loaded.Format);
+    }
+
+    /// <summary>
     ///  Inserts a 3.5-inch disk image (<c>.po</c>, <c>.2mg</c>, <c>.hdv</c>, <c>.img</c> or <c>.dsk</c>) in a 3.5
     ///  drive, in place of any disk there; as for a Disk II, the image is read and checked before that disk comes out.
     /// </summary>

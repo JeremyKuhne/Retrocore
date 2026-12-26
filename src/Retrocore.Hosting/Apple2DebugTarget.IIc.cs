@@ -1,0 +1,433 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Machines;
+using Retrocore.Machines.Apple2;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+// The Apple IIc: its launch, and its ports where the other models have slots.
+internal sealed partial class Apple2DebugTarget
+{
+    // The name by which a host knows that the machine's mouse moves by steps, as a mouse card's does not. Its movements
+    // are the same as apple2/mouse's.
+    private const string SteppingMouseRequest = "apple2c/mouse";
+
+    /// <summary>
+    ///  The hardware row's value for the mouse on the Apple IIc's connector.
+    /// </summary>
+    internal const string PortMouse = "Mouse";
+
+    // The launch's controllerType for the mouse, which shares its connector with a joystick.
+    private const string MouseType = "mouse";
+
+    // The longest that the ROM takes from power-on to asking for a disk, or to BASIC with a disk that starts it.
+    private const double StartupSeconds = 60;
+    private const double StartupLookSeconds = 0.1;
+    private const string CheckDrive = "Check Disk Drive";
+
+    // The options that put something in a slot or say how it is.
+    private static readonly string[] s_slotOptions =
+    [
+        "slot0", "firmwareCardRoms", "diskController", "diskBootRom", "diskSequencerRom", "sequencerLayout", "diskSectors", "mockingboard",
+        "mouse", "disk35", "disk35Images", "disk35Mode", "proFiles", "superSerialCards", "grapplerCards", "scsiCards", "softCard"
+    ];
+
+    private static readonly DebugRegion[] s_portRegions =
+    [
+        .. AppleRegions().Where(region => region.Start is < 0xC100 or >= 0xD000),
+        new("Firmware of the ports and the 80-column display", 0xC100, 0xF00, "rom")
+    ];
+
+    // A half count of the mouse left over, as two of the picture's dots across are one of its counts.
+    private int _mouseDot;
+
+    /// <summary>
+    ///  Gets whether the machine is an Apple IIc, which with no disk stops to ask for one instead of starting BASIC.
+    /// </summary>
+    internal bool IsIIc => _model.IsIIc();
+
+    /// <summary>
+    ///  Launches an Apple IIc from a launch request's arguments.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The ROMs are dumps, as MAME names them, as the SDK has no build of them yet: in <c>romDirectory</c>,
+    ///   <c>RETROCORE_IIC_ROMS</c> or the cache's <c>apple2c-roms/extract</c> folder. <c>romVersion</c> chooses one of the
+    ///   IIc's four by the number that Apple gives it, or else the newest there is.
+    ///  </para>
+    ///  <para>
+    ///   <c>disks</c> are the 5.25-inch disks in the built-in drive and the external one, <c>diskImage</c> the built-in
+    ///   drive's alone, and <c>dos</c> a disk with the program. <c>controllerType</c> is what the mouse and joystick
+    ///   connector holds, a mouse unless it says a joystick or a KoalaPad, and <c>printer</c> what serial port 1 does.
+    ///  </para>
+    /// </remarks>
+    /// <param name="args">The arguments.</param>
+    /// <param name="basicSource">The AppleSoft listing the launch asks for.</param>
+    /// <param name="sdk">The SDK's ROM sources the launch names, or null.</param>
+    /// <returns>The target, reset and past its first cycles.</returns>
+    /// <exception cref="ArgumentException">An argument is missing or invalid.</exception>
+    private static Apple2DebugTarget LaunchIIc(JsonObject args, BasicSourceKind basicSource, string? sdk)
+    {
+        foreach (string option in s_slotOptions)
+        {
+            if (IsGiven(args[option]))
+            {
+                throw new ArgumentException($"{option} is not the Apple IIc's, which has no slots.");
+            }
+        }
+
+        if (basicSource != BasicSourceKind.Native)
+        {
+            throw new ArgumentException("basicSource macro10 has no Apple IIc's AppleSoft.");
+        }
+
+        if (args.String("monitor") is not null)
+        {
+            throw new ArgumentException("monitor is the II's: original or autostart.");
+        }
+
+        if (args.Bool("programmersAid") ?? false)
+        {
+            throw new ArgumentException("programmersAid is the II's: Programmer's Aid #1 is a chip for its D0 socket.");
+        }
+
+        if (args.Int("boardRevision") is not (null or 1))
+        {
+            throw new ArgumentException("boardRevision is the II's: 0 or 1.");
+        }
+
+        string? dos = args.String("dos");
+        if (dos is not (null or "3.3"))
+        {
+            throw new ArgumentException("The Apple IIc starts disks of 16 sectors: dos must be 3.3.");
+        }
+
+        if (args.Int("dosYear") is not (null or 1983 or 1980))
+        {
+            throw new ArgumentException("dosYear must be 1983 or 1980.");
+        }
+
+        if (args.String("sound") == "mockingboard")
+        {
+            throw new ArgumentException("The Apple IIc's sound is off or speaker.");
+        }
+
+        if (args.Int("ramKilobytes") is not (null or 48))
+        {
+            throw new ArgumentException("ramKilobytes is the II's and II Plus's.");
+        }
+
+        (Apple2Roms roms, string? dumps) = RomsIIc(args);
+        Apple2Machine machine = new(Apple2Model.IIc, roms);
+        Apple2cPorts ports = machine.Bus.Ports ?? throw new InvalidOperationException("The Apple IIc has no ports.");
+        LaunchPrinter.ConnectApple(
+            args,
+            ((IMachineClock)machine).ReferenceHertz,
+            "serial port 1",
+            printer => machine.Bus.ConnectSerial(1, printer),
+            takesOthers: true);
+
+        Apple2DebugTarget target = new(machine, Apple2Model.IIc)
+        {
+            SdkRoms = sdk,
+            Dos = dos,
+            DosYear = args.Int("dosYear") ?? 1983,
+            Autostart = true,
+            RomDumps = dumps
+        };
+
+        target.InsertPortDisks(args);
+        machine.Run(cycles: 7);
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
+        target.SetSound(args.String("sound") ?? "speaker");
+        target.FastDisk = args.Bool("fastDisk") ?? true;
+        switch (args.String("controllerType") ?? MouseType)
+        {
+            case MouseType:
+                target.ConnectMouse();
+                break;
+            case "joystick":
+                ports.Mouse.IsConnected = false;
+                target.StartControllers(args);
+                break;
+            case KoalaPad.TypeName:
+                ports.Mouse.IsConnected = false;
+                target.ConnectPad();
+                break;
+            default:
+                throw new ArgumentException("An Apple IIc's controllerType must be mouse, joystick or koalaPad.");
+        }
+
+        return target;
+
+        // Whether a launch gives an option, and not its value for nothing there.
+        static bool IsGiven(JsonNode? value) => value switch
+        {
+            null => false,
+            JsonArray list => list.Count != 0,
+            _ => value.GetValueKind() switch
+            {
+                JsonValueKind.False or JsonValueKind.Null => false,
+                JsonValueKind.Number => value.GetValue<double>() != 0,
+                _ => true
+            }
+        };
+    }
+
+    // The IIc's ROM and character generator, always dumps.
+    private static (Apple2Roms Roms, string? Dumps) RomsIIc(JsonObject args)
+    {
+        byte? version = args.String("romVersion") switch
+        {
+            null or "auto" => null,
+            "255" => 0xFF,
+            "0" => 0,
+            "3" => 3,
+            "4" => 4,
+            _ => throw new ArgumentException("romVersion must be auto, 255, 0, 3 or 4.")
+        };
+
+        return LaunchRoms.Choose(
+            args,
+            RomVariable(Apple2Model.IIc),
+            RomFolder(Apple2Model.IIc),
+            folder => LaunchRoms.Load(
+                () => Apple2Roms.LoadIIc(folder, version),
+                "MAME's apple2c, apple2c0, apple2c3 or apple2c4 set unzipped, in its folder or alone"),
+            () => throw new MissingRomsException(
+                "The Apple IIc needs its ROMs, one of MAME's apple2c, apple2c0, apple2c3 and apple2c4 sets, as the SDK has no "
+                    + "build of them: set romDirectory or RETROCORE_IIC_ROMS to a folder with 341-0265-a.chr and a2c.128, "
+                    + "3420033a.256, 342-0445-a.256 or 3410445b.256, or with a folder named for the set that has them."));
+    }
+
+    /// <summary>
+    ///  Says why a launch would find no ROMs for an Apple IIc.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    internal static string? MissingRoms(JsonObject args)
+    {
+        try
+        {
+            RomsIIc(args);
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
+    // The disk port's drives, the built-in one first.
+    private DiskPort525Drive[] PortDrives => [.. (_machine.Bus.Ports?.Disks.Devices ?? []).OfType<DiskPort525Drive>()];
+
+    private void InsertPortDisks(JsonObject args)
+    {
+        DiskPort525Drive[] drives = PortDrives;
+        string?[] disks = args.ImagePaths("disks", "System.dsk");
+        if (disks.Length > drives.Length)
+        {
+            throw new ArgumentException("disks names at most 2 disks: the built-in drive's and the external one's.");
+        }
+
+        string? image = args.FullPath("diskImage");
+        if (image is not null && disks.Length != 0 && disks[0] is not null)
+        {
+            throw new ArgumentException("Give diskImage or the first of disks, not both: each is the built-in drive's.");
+        }
+
+        if (Dos is not null && disks.Length != 0 && disks[0] is not null)
+        {
+            throw new ArgumentException("Give dos or the first of disks, not both: each is the built-in drive's.");
+        }
+
+        if (Dos is not null && image is not null) { throw new ArgumentException("Give dos or diskImage, not both."); }
+        for (int i = 0; i < disks.Length; i++)
+        {
+            if (disks[i] is { } path) { InsertPortDisk(drives[i], Path.GetFullPath(path)); }
+        }
+
+        if (image is not null) { InsertPortDisk(drives[0], image); }
+    }
+
+    private static void InsertPortDisk(DiskPort525Drive drive, string path)
+    {
+        if (File.Exists(path) && ProFileMedia.IsBlockImage(path) && !Apple2gsDebugTarget.Is525(path))
+        {
+            throw new ArgumentException($"{Path.GetFileName(path)} is not a 5.25-inch disk, the only kind the Apple IIc's drives take.");
+        }
+
+        Apple2Loader.Insert(drive, path);
+    }
+
+    private void ConnectMouse() => _requests[SteppingMouseRequest] = Mouse;
+
+    // apple2/mouse on a IIc: moves the mouse by dx and dy of the picture's dots, and sets its button when pressed is given.
+    // Two dots across are one of the mouse's counts, or in 80 columns one.
+    private JsonObject MoveMouse(Apple2cMousePort mouse, JsonObject args)
+    {
+        if (!mouse.IsConnected) { return []; }
+        int across = args.Int("dx") ?? 0;
+        if ((_machine.Bus.Switches & Apple2Switches.Column80) == 0)
+        {
+            across += _mouseDot;
+            _mouseDot = across % 2;
+            across /= 2;
+        }
+
+        mouse.Move(across, args.Int("dy") ?? 0);
+        if (args.Bool("pressed") is { } pressed) { mouse.Button = pressed; }
+        return new JsonObject { ["on"] = mouse.IsMovementEnabled };
+    }
+
+    /// <summary>
+    ///  Runs an Apple IIc from power-on to AppleSoft's prompt: with no disk to start, the ROM stops and asks for one, and
+    ///  Control-Reset goes from there to BASIC.
+    /// </summary>
+    internal void StartBasic()
+    {
+        ulong end = CycleCount + (ulong)(StartupSeconds * ClockHertz);
+        ulong look = CycleCount;
+        while (CycleCount < end)
+        {
+            _machine.StepCycle();
+            if (!IsInstructionBoundary) { continue; }
+            if (ProgramCounter == _appleSoft.Rom?.Prompt && _machine.Bus.ReadArea((ushort)ProgramCounter) == Apple2MemoryArea.SystemRom)
+            {
+                break;
+            }
+
+            if (CycleCount < look) { continue; }
+            look = CycleCount + (ulong)(StartupLookSeconds * ClockHertz);
+            if (Enumerable.Range(0, 24).Any(row => TextRow(row, columns: 40).Contains(CheckDrive, StringComparison.Ordinal)))
+            {
+                ((IMachineLifecycle)_machine).Reset(ResetKind.Warm);
+                break;
+            }
+        }
+
+        _calls.Reset();
+        _appleSoft.Forget();
+    }
+
+    // The AppleSoft of the machine's ROM, which the debugger steps through and finds BASIC's places in, and the DOS and
+    // Integer BASIC a disk loads into RAM.
+    private void AddModulesIIc(DebugInfo debug, string? directory)
+    {
+        string path = SdkModules.AppleSoftPath(directory);
+        if (File.Exists(path))
+        {
+            AssemblyResult basic = SdkModules.AssembleApple2cAppleSoft(path, _machine.Bus.Roms.Version);
+            debug.Add(new SourceMapModule(basic, Apple2MemoryArea.SystemRom, collapseSingleStatementMacros: true));
+            _appleSoft.SetSource(basic.SymbolsWithHistoricalNames);
+        }
+
+        AssemblyResult? integer = SdkModules.AddLoadedTo(debug, directory);
+        _integerRom = IntegerBasicRom(integer?.SymbolsWithHistoricalNames);
+    }
+
+    private string RomNameIIc => _machine.Bus.Roms.Version switch
+    {
+        0xFF => "version 255, the first, 16 KB",
+        0x00 => "version 0, for the UniDisk 3.5, 32 KB",
+        0x03 => "version 3, for the memory expansion card, 32 KB",
+        0x04 => "version 4, the revised one for the memory expansion card, 32 KB",
+        byte version => $"version {version}, {_machine.Bus.Roms.System.Length / 1024} KB"
+    };
+
+    private IReadOnlyList<HardwareRow> PortHardware(Apple2cPorts ports) =>
+    [
+        new("model", _model.DisplayName(), "65C02", "The launch's model: iic, a IIe with a disk drive and ports in place of slots."),
+        new(
+            "rom",
+            "ROMs",
+            RomNameIIc,
+            "MAME's apple2c, apple2c0, apple2c3 or apple2c4 set, from romDirectory, RETROCORE_IIC_ROMS or the cache's "
+                + "apple2c-roms/extract folder. The launch's romVersion chooses one, or else it is the newest there is."),
+        new("memory", "Memory", "128 KB", "Built in: 64 KB of main memory and 64 KB of auxiliary memory."),
+        new(
+            "builtIn",
+            "Built in",
+            "Speaker, keyboard, 80-column display",
+            "The speaker, the keyboard with its Open Apple and Solid Apple keys, and the switch above it.",
+            Settings:
+            [
+                new(
+                    "fortyColumns",
+                    "80/40 switch down",
+                    ports.Is40Columns,
+                    "The switch above the keyboard, down for 40 columns. Programs read it to choose how wide to show their text, "
+                        + "and some don't look.")
+            ]),
+        PortRow(ports.Mouse.IsConnected),
+        new(
+            "disk",
+            "Disk port",
+            "The built-in 5.25-inch drive and an external one",
+            "The IWM's drives, which answer as slot 6. The launch's disks are the two drives', and its diskImage the built-in drive's alone.",
+            [.. PortDrives.Select(drive => drive.Id)]),
+        new(
+            "serial",
+            "Serial ports",
+            "Two 6551s: port 1 for a printer and port 2 for a modem, slots 1 and 2",
+            "Each port sends to a file named with Record, holding what it sends until there is one, but port 1 to the launch's "
+                + "printer when there is one.",
+            [.. ports.SerialPorts.Select(port => port.Device.Id)]),
+        LaunchPrinter.SerialRow(ports.SerialPorts[0].Printer, "serial port 1")
+    ];
+
+    private HardwareRow PortRow(bool hasMouse)
+    {
+        const string Name = "Mouse and joystick port";
+        return hasMouse
+            ? new(
+                "gamePort",
+                Name,
+                PortMouse,
+                "Apple's mouse, which the pointer over the picture moves. The launch's controllerType option puts a joystick or "
+                    + "a KoalaPad there instead.")
+            : GamePortRow() with { Name = Name };
+    }
+
+    private static void SetPortSetting(Apple2cPorts ports, string id, JsonObject args)
+    {
+        if (id != "builtIn" || args.String("setting") != "fortyColumns")
+        {
+            throw new ArgumentException($"The {id} hardware has no setting '{args.String("setting")}'.");
+        }
+
+        ports.Is40Columns = args.Bool("value") ?? throw new ArgumentException("value is required.");
+    }
+
+    // The two halves of a later IIc's ROM, of which the CPU sees one at a time.
+    private DebugMemoryBank RomBank(string name, string label, bool second) => new(
+        name,
+        label,
+        [Apple2MemoryArea.SystemRom],
+        [(0xC100, 0x3F00)],
+        address => address < 0xC100 ? null : _machine.Bus.Roms.System[address - 0xC000 + (second ? 0x4000 : 0)],
+        Poke: null,
+        ReadsHere: address => _machine.Bus.IsSecondRomBank == second
+            && _machine.Bus.ReadArea(address) == Apple2MemoryArea.SystemRom);
+
+    // apple2/disk for the disk port, whose IWM has no latch to show.
+    private JsonObject PortDiskState() => new()
+    {
+        ["installed"] = true,
+        ["drives"] = PortDrives.Select(drive => new JsonObject
+        {
+            ["drive"] = drive.Drive,
+            ["track"] = drive.Head.Track,
+            ["motor"] = drive.Head.Motor,
+            ["mounted"] = drive.Disk is not null,
+            ["writeProtected"] = drive.Media?.WriteProtected ?? false,
+            ["dirty"] = drive.Media?.Changed ?? false
+        }).ToJsonArray()
+    };
+}

@@ -39,7 +39,7 @@ public sealed class BasicAppleConversionTests
         "INVERSE_MASK_FLASH", "FLASH_MASK_FLASH", "HIGH_RES_PAGE1", "HIGH_RES_PAGE2", "PIXELS_PER_BYTE",
         "HIGH_RES_ROW_BYTES", "HIGH_RES_COLUMNS", "HIGH_RES_ROWS", "HIGH_RES_COLORS", "FIRST_PIXEL_MASK",
         "LAST_PIXEL_MASK", "SHAPE_PLOT_BIT", "COMMA_LIMIT_40", "COMMA_LIMIT_80", "ENHNCD", "APLPLS",
-        "APPLE2GS", "FIRST_COORDINATE_LIMIT", "HighRes::SetColor", "HighRes::PixelMask", "HighRes::ByteAddress",
+        "APPLE2GS", "APPLE2C", "DOUBLE_LOW_RES", "FIRST_COORDINATE_LIMIT", "SECOND_COORDINATE_LIMIT", "HighRes::SetColor", "HighRes::PixelMask", "HighRes::ByteAddress",
         "HighRes::ByteAddressHigh", "Statements::ReadLowResLine::Order", "Statements::ReadShapeNumber::Reject"
     ];
 

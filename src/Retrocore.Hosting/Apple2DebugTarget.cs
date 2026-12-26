@@ -26,6 +26,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
 
     private readonly Apple2Machine _machine;
+    private readonly Dictionary<string, Func<JsonObject, JsonObject>> _requests;
     private ApplePascalRuntime? _pascal;
     private ILanguageRuntime[]? _runtimes;
     private readonly Apple2Model _model;
@@ -62,7 +63,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _model = model;
         _calls = new(machine.Bus);
         _appleSoft = new(this);
-        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        _requests = new()
         {
             ["apple2/text"] = _ => TextFrame(),
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? false),
@@ -74,6 +75,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             ["apple2/fastDisk"] = FastDiskRequest,
             [KoalaPad.RequestName] = args => KoalaPad.Request(_pad, args)
         };
+
+        Requests = _requests;
     }
 
     /// <inheritdoc/>
@@ -103,7 +106,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         (0xD000, 0x10000),
         extended: false,
         () => 0,
-        () => _machine.Drives.Select(drive => drive.Disk).OfType<WozDisk>(),
+        () => _model.IsIIc()
+            ? PortDrives.Select(drive => drive.Disk).OfType<WozDisk>()
+            : _machine.Drives.Select(drive => drive.Disk).OfType<WozDisk>(),
         () => CycleCount,
         () => (_machine.Bus.Switches & Apple2Switches.RamRead) != 0 ? (byte)1 : (byte)0);
 
@@ -149,6 +154,22 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         };
 
         string? sdk = args.FullPath("sdkRoms");
+        if (model.IsIIc()) { return LaunchIIc(args, basicSource, sdk); }
+        if (args.String("romVersion") is not (null or "auto"))
+        {
+            throw new ArgumentException("romVersion is the Apple IIc's.");
+        }
+
+        if (args["disks"] is JsonArray { Count: > 0 })
+        {
+            throw new ArgumentException("disks is the Apple IIc's: use diskImage.");
+        }
+
+        if (args.String("controllerType") == MouseType)
+        {
+            throw new ArgumentException("controllerType mouse is the Apple IIc's: mouse puts a mouse card in a slot.");
+        }
+
         string? diskImage = args.String("diskImage");
         string? dos = args.String("dos");
         if (dos is not (null or "3.3" or "3.2")) { throw new ArgumentException("dos must be 3.3 or 3.2."); }
@@ -339,13 +360,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>
-    ///  <c>RETROCORE_IIE_ROMS</c> for the IIe models, <c>RETROCORE_IIPLUS_ROMS</c> for the II Plus and
-    ///  <c>RETROCORE_II_ROMS</c> for the II.
+    ///  <c>RETROCORE_IIE_ROMS</c> for the IIe models, <c>RETROCORE_IIPLUS_ROMS</c> for the II Plus,
+    ///  <c>RETROCORE_II_ROMS</c> for the II and <c>RETROCORE_IIC_ROMS</c> for the IIc.
     /// </returns>
     internal static string RomVariable(Apple2Model model) => model switch
     {
         Apple2Model.IIPlus => "RETROCORE_IIPLUS_ROMS",
         Apple2Model.II => "RETROCORE_II_ROMS",
+        Apple2Model.IIc => "RETROCORE_IIC_ROMS",
         _ => "RETROCORE_IIE_ROMS"
     };
 
@@ -356,12 +378,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <returns>
     ///  <c>apple2-roms/APPLE IIe</c> for the IIe models, which holds the unenhanced and enhanced chips side by side,
     ///  <c>apple2-roms/APPLE II+</c> for the II Plus and <c>apple2-roms/APPLE II</c> for the II, as the dumps' archive
-    ///  names them.
+    ///  names them, and <c>apple2c-roms/extract</c> for the IIc, which holds a folder for each of MAME's sets.
     /// </returns>
     internal static string RomFolder(Apple2Model model) => model switch
     {
         Apple2Model.IIPlus => "apple2-roms/APPLE II+",
         Apple2Model.II => "apple2-roms/APPLE II",
+        Apple2Model.IIc => "apple2c-roms/extract",
         _ => "apple2-roms/APPLE IIe"
     };
 
@@ -462,7 +485,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     ///  Gets whether the machine's BASIC in ROM is Integer BASIC: a II's, unless its AppleSoft firmware card answers,
     ///  or a II Plus's Integer BASIC firmware card when it answers.
     /// </summary>
-    internal bool RunsIntegerBasic => (_model == Apple2Model.II) != _machine.Bus.FirmwareCardActive && !_model.IsIIe();
+    internal bool RunsIntegerBasic => (_model == Apple2Model.II) != _machine.Bus.FirmwareCardActive && !_model.HasIIeFeatures();
 
     /// <summary>
     ///  Starts Integer BASIC at its cold start, $E000, once the Monitor's reset has set up the screen: the original
@@ -487,8 +510,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     internal string? RomDumps { get; init; }
 
     /// <summary>
-    ///  Gets the model a launch's <c>model</c> names: <c>ii</c>, <c>iiplus</c>, <c>iie</c> or <c>iie-enhanced</c>
-    ///  (the default), or the IIe's older names <c>original</c> and <c>enhanced</c>.
+    ///  Gets the model a launch's <c>model</c> names: <c>ii</c>, <c>iiplus</c>, <c>iie</c>, <c>iie-enhanced</c>
+    ///  (the default) or <c>iic</c>, or the IIe's older names <c>original</c> and <c>enhanced</c>.
     /// </summary>
     /// <param name="name">The launch's <c>model</c>, or null.</param>
     /// <returns>The model.</returns>
@@ -499,7 +522,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         "iie" or "original" => Apple2Model.IIe,
         "iiplus" => Apple2Model.IIPlus,
         "ii" => Apple2Model.II,
-        _ => throw new ArgumentException("model must be ii, iiplus, iie or iie-enhanced.")
+        "iic" => Apple2Model.IIc,
+        _ => throw new ArgumentException("model must be ii, iiplus, iie, iie-enhanced or iic.")
     };
 
     // apple2/button: presses or releases Open Apple (0), Closed Apple (1) or the game port's third button (2).
@@ -513,9 +537,10 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
     // apple2/mouse: moves the mouse card's mouse by dx and dy, or puts it at x and y, each a fraction from 0 to 1 of
     // the bounds the program set, and sets its button when pressed is given; it says whether the program has the
-    // mouse on. Without the card, nothing happens.
+    // mouse on. Without the card, nothing happens. The IIc's own mouse only moves.
     private JsonObject Mouse(JsonObject args)
     {
+        if (_machine.Bus.Ports is { } ports) { return MoveMouse(ports.Mouse, args); }
         if (_machine.Bus.MouseSlot == 0) { return []; }
         Apple2MouseCard mouse = _machine.Bus.Mouse;
         if (args.Double("x") is { } across && args.Double("y") is { } down)
@@ -534,10 +559,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IDisplay.Monitors"/>
     /// <remarks>
     ///  <para>
-    ///   The IIe adds an RGB monitor, through an RGB card in its auxiliary slot.
+    ///   The IIe adds an RGB monitor, through an RGB card in its auxiliary slot, and the IIc through an adapter on its video
+    ///   expansion connector.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<string> Screens => _model.IsIIe() ? DebugScreens.WithRgb : DebugScreens.WithComposite;
+    public override IReadOnlyList<string> Screens => _model.HasIIeFeatures() ? DebugScreens.WithRgb : DebugScreens.WithComposite;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     /// <remarks>
@@ -682,6 +708,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         Apple2Model.II => "II CPU",
         Apple2Model.IIPlus => "II Plus CPU",
+        Apple2Model.IIc => "IIc CPU",
         _ => "IIe CPU"
     };
 
@@ -715,8 +742,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A 6502 waiting in WAI for an interrupt. The enhanced IIe's Rockwell 65C02 has no WAI, and the other models'
-    ///   NMOS 6502 none either, so it is never idle; the check keeps the stop rule the other 6502 targets have.
+    ///   A 6502 waiting in WAI for an interrupt. The enhanced IIe's and the IIc's Rockwell 65C02 has no WAI, and the
+    ///   other models' NMOS 6502 none either, so it is never idle; the check keeps the stop rule the other 6502 targets have.
     ///  </para>
     /// </remarks>
     public override bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;
@@ -759,8 +786,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   With fast disk on, while any slot's Disk II has a drive motor turning: reading or writing, and the second or
-    ///   so the drive takes to stop. Only the pacing changes; the machine runs the same cycles.
+    ///   With fast disk on, while any slot's Disk II or the IIc's disk port has a drive motor turning: reading or writing,
+    ///   and the second or so the drive takes to stop. Only the pacing changes; the machine runs the same cycles.
     ///  </para>
     /// </remarks>
     public override bool Accelerated
@@ -768,6 +795,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         get
         {
             if (!FastDisk) { return false; }
+            if (_model.IsIIc()) { return PortDrives.Any(drive => drive.Head.Motor); }
             for (int slot = 1; slot <= 7; slot++)
             {
                 if (_machine.Bus.DiskIIIn(slot) is { } card && (card.State(drive: 1).Motor || card.State(drive: 2).Motor))
@@ -805,7 +833,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
     /// <inheritdoc/>
     public override IReadOnlyList<DebugRegion> Regions =>
-        _machine.Bus.MockingboardInstalled ? s_mockingboardRegions : s_regions;
+        IsIIc ? s_portRegions : _machine.Bus.MockingboardInstalled ? s_mockingboardRegions : s_regions;
 
     private static readonly DebugRegion[] s_regions = AppleRegions();
 
@@ -1106,7 +1134,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 with { PartAt = address => RamPart(auxiliary: false, address) }
         ];
 
-        if (_model.IsIIe())
+        if (_model.HasIIeFeatures())
         {
             banks.Add(Bank(
                 "aux",
@@ -1117,7 +1145,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
 
         banks.Add(Bank("bank1", "Main language card bank 1", [(0xD000, 0x1000)], Apple2MemoryArea.MainLanguageCardBank1));
-        if (_model.IsIIe())
+        if (_model.HasIIeFeatures())
         {
             banks.Add(Bank(
                 "auxbank1",
@@ -1125,7 +1153,15 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 [(0xD000, 0x1000)],
                 Apple2MemoryArea.AuxiliaryLanguageCardBank1));
 
-            banks.Add(Bank("rom", "System ROM", [(0xC100, 0x3F00)], Apple2MemoryArea.SystemRom));
+            if (_machine.Bus.Roms.HasSecondBank)
+            {
+                banks.Add(RomBank("rom", "System ROM, main bank", second: false));
+                banks.Add(RomBank("rom2", "System ROM, alternate bank", second: true));
+            }
+            else
+            {
+                banks.Add(Bank("rom", "System ROM", [(0xC100, 0x3F00)], Apple2MemoryArea.SystemRom));
+            }
         }
         else
         {
@@ -1164,11 +1200,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     // The part of main or auxiliary RAM an address is in, by the soft switch that puts it in the CPU's view: on the
-    // IIe, ALTZP the zero page, stack and language card, 80STORE with PAGE2 the display pages, and RAMRD and RAMWRT
+    // IIe and IIc, ALTZP the zero page, stack and language card, 80STORE with PAGE2 the display pages, and RAMRD and RAMWRT
     // the rest; on the II and II Plus, the language card's own switches.
     private string? RamPart(bool auxiliary, ushort address)
     {
-        if (!_model.IsIIe())
+        if (!_model.HasIIeFeatures())
         {
             return address switch
             {
@@ -1237,6 +1273,12 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        if (_model.IsIIc())
+        {
+            AddModulesIIc(debug, directory);
+            return;
+        }
+
         if (directory is not null || SdkModules.DefaultDirectory is not null) { _launchRomSources = null; }
 
         _appleSoft.SetSource(
@@ -1333,7 +1375,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// </remarks>
     public override BasicDialect? Basic => IntegerActive ? BasicDialect.Integer : _model switch
     {
-        Apple2Model.IIeEnhanced => BasicDialect.AppleSoft,
+        Apple2Model.IIeEnhanced or Apple2Model.IIc => BasicDialect.AppleSoft,
         Apple2Model.II when !_machine.Bus.FirmwareCardInstalled => null,
         _ => BasicDialect.AppleSoftOriginal
     };
@@ -1491,6 +1533,15 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         switch (device, action)
         {
+            case (DiskPort525Drive drive, "insert"):
+                InsertPortDisk(drive, Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required.")));
+                break;
+            case (DiskPort525Drive drive, "eject"):
+                drive.Eject();
+                break;
+            case (DiskPort525Drive drive, "writeProtect"):
+                drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+                break;
             case (Apple2Disk35Drive drive, "insert"):
                 string image = Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required."));
                 Apple2Loader.Insert(drive, image);
@@ -1594,7 +1645,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         ["disk"] = DiskState(),
         ["mockingboard"] = _machine.Bus.MockingboardInstalled,
-        ["mouse"] = _machine.Bus.MouseSlot,
+        ["mouse"] = _machine.Bus.Ports is { } ports ? ports.Mouse.IsConnected : _machine.Bus.MouseSlot,
         ["koalaPad"] = _pad is not null,
         ["fastDisk"] = FastDisk
     };
@@ -1684,17 +1735,26 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             ? SectorDiskConverter.ConvertThirteenSector(disk)
             : SectorDiskConverter.Convert(disk, proDosOrder: false);
 
-        _machine.Drives[0].Insert(media, $"DOS {Dos} disk with {name}", thirteen ? "D13" : "DSK");
+        InsertBootDisk(media, $"DOS {Dos} disk with {name}", thirteen ? "D13" : "DSK");
     }
 
     /// <summary>
-    ///  Gets slot 6's drive 1, the drive the Disk II's firmware boots.
+    ///  Gets the drive that the firmware boots: slot 6's drive 1, or the IIc's built-in drive.
     /// </summary>
-    internal Apple2FloppyDrive BootDrive => _machine.Drives[0];
+    internal IDevice BootDrive => _model.IsIIc() ? PortDrives[0] : _machine.Drives[0];
+
+    /// <summary>
+    ///  Inserts a disk in <see cref="BootDrive"/>.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="label">Where it came from.</param>
+    /// <param name="format">Its format, such as <c>DSK</c>.</param>
+    internal void InsertBootDisk(WozDisk disk, string label, string format) => ((IMediumSlot)BootDrive).Mount(disk, label, format);
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
+        if (_machine.Bus.Ports is { } ports) { return PortHardware(ports); }
         if (!_model.IsIIe()) { return BoardHardware(); }
         bool enhanced = _model == Apple2Model.IIeEnhanced;
         return
@@ -1958,6 +2018,17 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IDeviceService.HardwareAction"/>
     public override void HardwareAction(string id, string action, JsonObject args)
     {
+        if (_machine.Bus.Ports is { } ports)
+        {
+            if (action != "setSetting")
+            {
+                throw new ArgumentException($"The Apple IIc has no slots, so {action} has nowhere to go.");
+            }
+
+            SetPortSetting(ports, id, args);
+            return;
+        }
+
         int slot = id is ['s', 'l', 'o', 't', >= '0' and <= '7' and var digit] ? digit - '0' : -1;
         switch (action)
         {
@@ -2107,6 +2178,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IDeviceService.Cards"/>
     public override JsonObject? Cards()
     {
+        if (_model.IsIIc()) { return null; }
         JsonObject cards = [];
         ReadOnlySpan<int> slots = _model.IsIIe() ? [1, 2, 4, 5, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
         foreach (int slot in slots) { cards[$"{slot}"] = CardIn(slot); }
@@ -2338,7 +2410,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         };
     }
 
-    private JsonObject DiskState() => new JsonObject
+    private JsonObject DiskState() => _model.IsIIc() ? PortDiskState() : new JsonObject
     {
         ["installed"] = _machine.Bus.DiskII.IsInstalled,
         ["dataLatch"] = _machine.Bus.DiskII.DataLatch,

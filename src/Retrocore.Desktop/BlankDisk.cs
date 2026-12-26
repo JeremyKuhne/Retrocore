@@ -49,6 +49,8 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
 
         string[] kinds = machine switch
         {
+            // The IIc has no slot for a SoftCard.
+            "apple2" when model == "iic" => ["dos33", "prodos", "pascal"],
             "apple2" => ["dos33", "prodos", "pascal", "cpm-softcard"],
             "apple2gs" => ["prodos", "dos33", "pascal"],
             "apple3" => ["prodos", "pascal"],

@@ -36,6 +36,7 @@ internal sealed partial class DebugSession
         "apple2/sound",
         "apple2/button",
         "apple2/mouse",
+        "apple2c/mouse",
         "apple2/fastDisk",
         "apple3/beam",
         "apple3/disk",
@@ -1818,6 +1819,7 @@ internal sealed partial class DebugSession
             // Apple-1 BASIC is loaded with the machine: E000R starts it.
             if (Target is Apple1DebugTarget apple1) { apple1.StartBasic(); }
             if (Target is Apple2gsDebugTarget apple2gs) { apple2gs.StartBasic(); }
+            if (Target is Apple2DebugTarget { IsIIc: true } iic) { iic.StartBasic(); }
 
             LaunchBasic(basicFile, args.Bool("run") ?? true);
         }

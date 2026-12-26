@@ -3,15 +3,16 @@
 ;
 ; Shape loading and array transfer use each model's cassette support: the enhanced IIe calls the AppleSoft cassette
 ; code in its internal slot 5 ROM, and the II Plus and IIe have their own copies here. The enhanced IIe's space
-; instead holds its uppercase tokenizing and 80-column PRINT helpers. The Apple IIgs has no cassette port: its space
-; holds double low-resolution graphics. The array lookup and HTAB, with the Apple IIgs's column helper between them,
-; finish the ROM. InterpreterEnd follows the image, at the Monitor's $F800. This module follows
+; instead holds its uppercase tokenizing and 80-column PRINT helpers. The IIc and the Apple IIgs have no cassette port:
+; their space holds double low-resolution graphics. The array lookup and HTAB, with those two's column helper between
+; them, finish the ROM. InterpreterEnd follows the image, at the Monitor's $F800. This module follows
 ; AppleSoft.HighResolution.asm.
 ;
 ; The builds' code shares only a few instructions at the same addresses, so each build's is written whole.
 
-.if APPLE2GS
-; The Apple IIgs: double low-resolution lines and points, in the space of the enhanced IIe's tokenizing helpers
+.if DOUBLE_LOW_RES
+; The IIc and the Apple IIgs: double low-resolution lines and points, in the space of the enhanced IIe's tokenizing
+; helpers
 
 ;; Checks a low-resolution column against the width of the mode the switches are in: <DOUBLE_LOW_RES_COLUMNS>, or
 ;; <LOW_RES_COLUMNS> outside double low resolution.
@@ -31,8 +32,8 @@
     rts
 .endproc
 
-;; Checks a vertical line's bottom row, which <ReadLowResCoordinates> lets through up to 79 as the first coordinate,
-;; and falls into <DrawLowResColumn>.
+;; Checks a vertical line's bottom row, which <ReadLowResCoordinates> lets through up to 79 as the first coordinate, or
+;; on the IIc as either, and falls into <DrawLowResColumn>.
 ;; In: A = the top row, Y = the column, VerticalLineEnd = the bottom row
 ;; Errors: ILLEGAL QUANTITY for a bottom row of 48 or more
 .proc DrawVerticalLine
@@ -345,7 +346,7 @@
 
 .endif
 
-.if .not APPLE2GS
+.if .not DOUBLE_LOW_RES
 ; Array lookup
 
 .scope Statements continued
@@ -394,7 +395,7 @@
     bcc DistanceToColumn::Done
     tax
     jsr PrintNewline
-    .if APPLE2GS
+    .if DOUBLE_LOW_RES
     bra NextLine
     .else
     bne NextLine

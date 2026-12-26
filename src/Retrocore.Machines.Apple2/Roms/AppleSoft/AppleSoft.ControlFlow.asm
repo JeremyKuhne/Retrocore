@@ -1,9 +1,10 @@
 ; retrocore: style=strict
 ; APPLESOFT: STATEMENT DISPATCH AND CONTROL FLOW
 ;
-; The statement dispatcher, FOR and GOSUB frames, program transfers and cassette commands. The Apple IIgs, which has no
-; cassette port, has its input helpers and the clearing of low resolution in their space. The FOR stack search and NEXT
-; are in other modules; LET and PRINT follow in AppleSoft.Assignment.asm and AppleSoft.Print.asm.
+; The statement dispatcher, FOR and GOSUB frames, program transfers and cassette commands. The IIc and the Apple IIgs,
+; which have no cassette port, have their input helpers and the clearing of low resolution in the cassette commands'
+; space. The FOR stack search and NEXT are in other modules; LET and PRINT follow in AppleSoft.Assignment.asm
+; and AppleSoft.Print.asm.
 
 .include "../Microsoft6502Basic/MsBasic.For.asm"
 .include "../Microsoft6502Basic/MsBasic.ProgramTransfers.asm"
@@ -190,8 +191,8 @@ KEYBOARD_CONTROL_C = CONTROL_C | $80
 
     StopAndContinue 1, 0
 
-.if APPLE2GS
-; The Apple IIgs has no cassette port, and its `SAVE` and `LOAD` go to <AmpersandJump>. Their space holds the
+.if DOUBLE_LOW_RES
+; The IIc and the Apple IIgs have no cassette port, and `SAVE` and `LOAD` go to <AmpersandJump>. Their space holds the
 ; enhanced IIe's input helpers and what `GR` calls for either width of the screen.
 
 .include "AppleSoft.InputHelpers.asm"

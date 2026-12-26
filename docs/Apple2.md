@@ -1,7 +1,8 @@
 # The Apple II family
 
 Retrocore's Apple II is [`Apple2Machine`](../src/Retrocore.Machines.Apple2/Apple2Machine.cs): one machine for the
-Apple II, the II Plus and the IIe, original and enhanced, chosen by [`Apple2Model`](../src/Retrocore.Machines.Apple2/Apple2Model.cs).
+Apple II, the II Plus, the IIe, original and enhanced, and the IIc, chosen by
+[`Apple2Model`](../src/Retrocore.Machines.Apple2/Apple2Model.cs).
 This guide covers how the models differ, the cards they take, their ROMs and the SDK's sources of them, and how to
 debug on each. [DiskII.md](DiskII.md) and [Dos.md](Dos.md) cover the disk controller and DOS.
 
@@ -13,12 +14,13 @@ debug on each. [DiskII.md](DiskII.md) and [Dos.md](Dos.md) cover the disk contro
 | Apple II Plus | `iiplus` | 6502 | AppleSoft and the Autostart Monitor, $D000-$FFFF | 16, 32 or 48 KB, and a language card in slot 0 | |
 | Apple IIe | `iie` | 6502 | AppleSoft, the Monitor and the internal firmware, $C100-$FFFF | 64 KB and the extended 80-column card's 64 KB | |
 | Enhanced Apple IIe | `iie-enhanced` | 65C02 | As the IIe, enhanced, with MouseText | As the IIe | The default |
+| Apple IIc (1984) | `iic` | 65C02 | AppleSoft, the Monitor and the ports' firmware, 16 or 32 KB, in one of four versions | 128 KB | A disk drive and [ports](#the-apple-iic) in place of slots; needs ROM dumps |
 
-All four share the 6502 bus, the text, lo-res and hi-res video and its timing, the speaker, the game port and slots 1
-to 7. A launch names the family with `"machine": "apple2"`; launch configurations written for the IIe alone, with
+They share the 6502 bus, the text, lo-res and hi-res video and its timing, the speaker and the game port, and all but
+the IIc have slots 1 to 7. A launch names the family with `"machine": "apple2"`; launch configurations written for the IIe alone, with
 `"machine": "apple2e"` and `model` `enhanced` or `original`, still work.
 
-**What only the IIe has.** The IIe adds soft switches at $C000-$C00F and $C011-$C01F, auxiliary memory, 80-column text
+**What only the IIe and IIc have.** The IIe adds soft switches at $C000-$C00F and $C011-$C01F, auxiliary memory, 80-column text
 and double hi-res, MouseText on the enhanced IIe, lowercase, the Open Apple and Closed Apple keys, and the built-in
 firmware at $C100-$CFFF, whose 80-column part answers in slot 3. On the II and II Plus, $C000-$C01F is all keyboard
 (any access to $C010-$C01F clears the keyboard strobe), slot 3 takes a card like the others, the keyboard types only
@@ -43,7 +45,7 @@ a revision 0 board, and none on a full screen of text, as the 1979 reference man
 colors on all three. The dots, their colors and the burst are the 1979 reference manual's and the IIe technical reference
 manual's; how soft **Color TV** is follows from NTSC's bandwidths and hasn't been checked against a real set.
 
-**RGB.** A IIe can drive an RGB monitor through an RGB card in its auxiliary slot (`"screen": "rgb"`, or **Color
+**RGB.** A IIe can drive an RGB monitor through an RGB card in its auxiliary slot, and a IIc through an adapter on its video connector (`"screen": "rgb"`, or **Color
 RGB** in the panel's Screen menu). Without a composite signal there is no color fringing: in hi-res a dot lit beside
 another is white, to the run's exact edges; a lone dot is the even dot's violet or blue or the odd dot's green or
 orange, as bit 7 of its byte says; and the gap between two lone dots is filled with their color, so a colored area
@@ -53,7 +55,49 @@ of its dots is alone. Text is white on black. Lo-res and double hi-res draw the 
 **Memory.** The II and II Plus came with 16, 32 or 48 KB on the board (`ramKilobytes`). Past it, reads see the
 floating bus and writes go nowhere, so BASIC finds the top of memory where the RAM ends.
 
+## The Apple IIc
+
+The IIc (`"model": "iic"`) is an enhanced IIe with 128 KB, 80 columns, a 5.25-inch drive, two serial ports and a connector
+for a mouse or a joystick, all built in. Its firmware answers where a card's would, so programs find the serial ports in
+slots 1 and 2, the 80-column display in 3 and the disk in 6. Nothing can be added in a slot, so the options that put cards
+there are refused.
+
+```json
+{ "type": "retrocore", "request": "launch", "name": "Apple IIc", "machine": "apple2", "model": "iic", "disks": ["system.dsk"] }
+```
+
+**Its ROMs are dumps**, as the SDK has no source of them yet: `341-0265-a.chr`, the character generator, and one of the
+four below, from MAME's sets, in a folder or in subfolders named for the sets. `romVersion` chooses the version, by the number
+that Apple gives it at `$FBBF`. Without it, the launch runs the newest one that is there.
+
+| `romVersion` | MAME's set | File | What it added |
+| --- | --- | --- | --- |
+| `255` | `apple2c` | `a2c.128` | The first, 16 KB |
+| `0` | `apple2c0` | `3420033a.256` | 32 KB: the UniDisk 3.5, a test of the machine and the Mini-Assembler |
+| `3` | `apple2c3` | `342-0445-a.256` | The memory expansion card |
+| `4` | `apple2c4` | `3410445b.256` | Corrections to version 3 |
+
+**Starting.** With no disk to start, the ROM stops at *Check Disk Drive.* **Reset** goes from there to BASIC. A launch of a BASIC program does this by itself.
+
+**Disks.** `disks` names the 5.25-inch disks in the built-in drive and the external one, and `diskImage` the built-in drive's
+alone. They are WOZ, NIB, `.dsk`, `.do`, `.po` and flux images, with 16 sectors to a track. `PR#7` starts the external drive's disk
+with the first ROM.
+
+**The mouse** is connected unless `controllerType` puts a `joystick` or a [`koalaPad`](KoalaPad.md) on its connector. A click on the display
+captures the pointer, and Escape releases it. Programs reach it as they do the mouse card, in slot 4 with versions 255 and 0
+and in slot 7 with 3 and 4.
+
+**The serial ports.** What programs send to port 1 (`PR#1`) goes to `printer`, one of [the printers](Printers.md), or to
+a file. Port 2 is for a modem, and what is sent there goes to a file.
+
+**The 80/40 switch** above the keyboard is a setting of the built-in hardware's row in the Machine view, **80/40 switch down**. Programs read
+it at `$C060`; it is up, for 80 columns, unless changed.
+
+The memory expansion card, the UniDisk 3.5 and saving a IIc's state are [still to come](backlog/Apple2c.md).
+
 ## Slots and cards
+
+The IIc has none of these.
 
 | Slot | II and II Plus | IIe |
 | --- | --- | --- |
@@ -437,6 +481,7 @@ machines' common rule](Development.md#roms-dumps-or-the-sdks-build). The launch'
 | II | `RETROCORE_II_ROMS` | `apple2-roms\APPLE II` | Integer BASIC 341-0001 to 341-0003 and the original Monitor 341-0004; the 7341-0036 character generator and the Autostart Monitor 341-0020 come from an `APPLE II+` folder beside them when they are not there |
 | II Plus | `RETROCORE_IIPLUS_ROMS` | `apple2-roms\APPLE II+` | AppleSoft 341-0011 to 341-0015, the Autostart Monitor 341-0020 and the 7341-0036 character generator |
 | IIe | `RETROCORE_IIE_ROMS` | `apple2-roms\APPLE IIe` | The CD and EF system ROMs and the video ROM, original or enhanced, side by side |
+| IIc | `RETROCORE_IIC_ROMS` | `apple2c-roms\extract` | [MAME's sets](#the-apple-iic): the 341-0265-A video ROM and one of the four system ROMs. The SDK has no build |
 
 Programmer's Aid #1 in the II's D0 socket is the dump (341-0016) in the II's dumps' folder when the board's ROMs are
 dumps and it is there, and otherwise the SDK's build; one that is the wrong size or cannot be read refuses the launch
@@ -481,7 +526,7 @@ the tests pin every build by digest.
 | [`Apple2gsMicrocontroller.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMicrocontroller.asm) | The firmware of the [Apple IIgs](AppleIIgs.md#the-keyboard-microcontroller)'s keyboard microcontroller: `ROM_VERSION` 1 (the default), the 341S0345 of ROMs 00 and 01, or 3, the 341S0632-2 of ROM 03 |
 | [`IntegerBasic.asm`](../src/Retrocore.Machines.Apple2/Roms/IntegerBasic/IntegerBasic.asm) | The II's Integer BASIC ROM, $E000-$F7FF (341-0001 to 341-0003), with the floating point, the Mini-Assembler and SWEET16; `FORFIX` 1 for the 1983 DOS 3.3 System Master's INTBASIC, which fixes FOR to shift both bytes of an enclosing loop's token address (the ROM shifts the low byte twice) |
 | [`ProgrammersAid.asm`](../src/Retrocore.Machines.Apple2/Roms/ProgrammersAid/ProgrammersAid.asm) | Programmer's Aid #1, $D000-$D7FF (341-0016), the II's D0-socket ROM of Integer BASIC utilities: hi-res graphics, renumber and append, relocate, tape verify, a RAM test and music; `RAMTESTFIX` 1 for the 1983 DOS 3.3 System Master's INTBASIC, whose RAM test prints the bad byte where the chip jumps to $02CB |
-| [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) and its modules | AppleSoft II, fully documented in Retrocore's native assembly; shared interpreter and floating-point routines are in [`Microsoft6502Basic`](../src/Retrocore.Basic/Roms/Microsoft6502Basic). `APLPLS` 1 selects the II Plus (341-0011 to 341-0015), whose AppleSoft differs from the original IIe only in its last byte; `ENHNCD` selects the enhanced IIe, and `APPLE2GS` with it the [Apple IIgs](AppleIIgs.md#applesoft). The launch option `basicSource: "macro10"` selects the retained [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac) overlay and Microsoft's original source for ROM assembly and debugger mapping. |
+| [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) and its modules | AppleSoft II, fully documented in Retrocore's native assembly; shared interpreter and floating-point routines are in [`Microsoft6502Basic`](../src/Retrocore.Basic/Roms/Microsoft6502Basic). `APLPLS` 1 selects the II Plus (341-0011 to 341-0015), whose AppleSoft differs from the original IIe only in its last byte; `ENHNCD` selects the enhanced IIe, `APPLE2GS` with it the [Apple IIgs](AppleIIgs.md#applesoft), and `APPLE2C` with it the IIc, 1 for its first ROM, 2 for the three after it and 3 for the IIc Plus. The launch option `basicSource: "macro10"` selects the retained [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac) overlay and Microsoft's original source for ROM assembly and debugger mapping. |
 | [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm) | `IIBOARD` 1: the II and II Plus's 7341-0036; `IIGS` 1: the Apple IIgs's 344S0047, with eight languages' fonts; else the IIe's video ROM, with `ENHANCED` |
 | [`Firmware.Original.asm`, `Firmware.Enhanced.asm`](../src/Retrocore.Machines.Apple2/Roms/System) | The IIe's internal firmware, $C100-$CFFF |
 | [`BlockController.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/BlockController.rom.asm) | The Retrocore Block Controller's firmware, $C700-$C7FF |
@@ -516,11 +561,13 @@ AppleSoft ROM bytes from the image Apple built it from. `SystemMasterBasicTests`
 Each model is in the Run and Debug dropdown, and **Retrocore: Start Machine…** starts one with a program, a BASIC
 file, a disk or a source on a fresh DOS disk, all without a launch.json; the extension README's
 [Starting a machine](../extension/README.md#starting-a-machine) explains both. The launch options for the family, besides those every machine has (`source`, `program`, `basic`, `speed` and the
-rest, in the [extension README](../extension/README.md)):
+rest, in the [extension README](../extension/README.md)), are below. *With slots* is every model but the [IIc](#the-apple-iic):
 
 | Option | Models | What it does |
 | --- | --- | --- |
-| `model` | all | `ii`, `iiplus`, `iie` or `iie-enhanced` (the default) |
+| `model` | all | `ii`, `iiplus`, `iie`, `iie-enhanced` (the default) or `iic` |
+| `romVersion` | IIc | `auto` (the default), `255`, `0`, `3` or `4`: which of [its ROMs](#the-apple-iic) |
+| `disks` | IIc | The 5.25-inch disks in the built-in drive and the external one |
 | `monitor` | II | `original` (the default) or `autostart` |
 | `boardRevision` | II | 1 (the default) or 0, the first boards' four hi-res colors |
 | `programmersAid` | II | `true` puts Programmer's Aid #1 in the D0 socket, from the II's dumps' folder when its ROMs are dumps, or the SDK's build (`false` by default) |
@@ -529,22 +576,22 @@ rest, in the [extension README](../extension/README.md)):
 | `firmwareCardRoms` | II, II Plus | The other model's dumps for the firmware card |
 | `roms` | all | `auto` (the default), `sdk` or `dumps`: whether the ROMs are the model's dumps or the SDK's build (see [ROMs](#roms)) |
 | `romDirectory` | all | A folder of the model's ROM dumps, in place of its variable and its folder in the cache |
-| `mockingboard`, `sound` | all | The Mockingboard in slot 4 (defaulting on when `sound` is `mockingboard`), and what the panel plays (`speaker`, `mockingboard` or `off`; `speaker` by default) |
-| `mouse` | all | The mouse card in that slot, 1 to 7 (none by default) |
-| `disk35`, `disk35Images`, `disk35Mode` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), the disks in its drives 1 and 2, and whether it answers calls itself (`simple`, the default) or runs Apple's firmware (`hardware`) |
-| `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
-| `superSerialCards` | all | Super Serial Cards, each `{ "slot": 2, "mode": "communications", "baud": 1200, "imageWriter": false }`; only the slot is required (none by default) |
-| `grapplerCards` | all | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) with a parallel port, `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
-| `printer`, `printerSpeed`, `printerLayout`, `printerPaper`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, on the first Grappler+ that names no printer, or on one that it brings in slot 1; and, for the printers on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, pages that start at the `margin` (the default) or the `perforation`, and the Centronics 779's characters to the inch |
-| `scsiCards` | all | Apple II SCSI Cards, each `{ "slot": 7, "disks": ["hard.hda"], "rom": "341-0437-A.bin" }`; only the slot is required, the disks are images for the SCSI IDs from 6 down (none by default), and `rom` is a dump of the card's ROM to run in place of the SDK's source |
-| `screen` | all | The monitor: `color` (the default), `composite` (patterns of dots as solid colors), `tv` (a television, with colored fringes), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
-| `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv`, `.2mg` and `.chd` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
-| `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
-| `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)) |
+| `mockingboard`, `sound` | all | The Mockingboard in slot 4 of a model with slots (defaulting on when `sound` is `mockingboard`), and what the panel plays (`speaker`, `mockingboard` or `off`; `speaker` by default) |
+| `mouse` | with slots | The mouse card in that slot, 1 to 7 (none by default) |
+| `disk35`, `disk35Images`, `disk35Mode` | with slots | The 3.5 disk controller in that slot, 1 to 7 (none by default), the disks in its drives 1 and 2, and whether it answers calls itself (`simple`, the default) or runs Apple's firmware (`hardware`) |
+| `proFiles` | with slots | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
+| `superSerialCards` | with slots | Super Serial Cards, each `{ "slot": 2, "mode": "communications", "baud": 1200, "imageWriter": false }`; only the slot is required (none by default) |
+| `grapplerCards` | with slots | Grappler+ cards, each `{ "slot": 1, "printer": "fx80", "sevenBits": false, "rom": "grappler.bin" }`; only the slot is required, `printer` is one of [the printers](Printers.md) with a parallel port, `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or a kind of printer, and `rom` is a dump to run instead of the SDK's firmware (none by default) |
+| `printer`, `printerSpeed`, `printerLayout`, `printerPaper`, `printerDensity` | all | [A printer](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, on the IIc's serial port 1, or on the first Grappler+ that names no printer, or one that it brings in slot 1; and, for that printer and those on every Grappler+ that the launch puts in, `real` (the default) or `full` speed, `flowing` (the default) or `printed` Word documents, pages that start at the `margin` (the default) or the `perforation`, and the Centronics 779's characters to the inch |
+| `scsiCards` | with slots | Apple II SCSI Cards, each `{ "slot": 7, "disks": ["hard.hda"], "rom": "341-0437-A.bin" }`; only the slot is required, the disks are images for the SCSI IDs from 6 down (none by default), and `rom` is a dump of the card's ROM to run in place of the SDK's source |
+| `screen` | all | The monitor: `color` (the default), `composite` (patterns of dots as solid colors), `tv` (a television, with colored fringes), `rgb` on a IIe or IIc (a color monitor on an RGB card or adapter, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
+| `diskImage`, `diskController`, `diskSectors` | all, but the IIc has `diskImage` alone, for its built-in drive | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv`, `.2mg` and `.chd` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
+| `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | with slots | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
+| `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)); the IIc starts 3.3 alone |
 | `diskSpeed` | all | [Normal, Fast or Skip](Devices.md#media-speed) in the display's **Disk speed** control. Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `controllers` | all | Game controllers on the game port (`true` by default), or `false` for none |
-| `controllerType` | all | `joystick` (the default), or `koalaPad` for a [KoalaPad](KoalaPad.md) in the game port, which the pointer over the picture touches |
-| `softCard` | all | The Z80 SoftCard in a free slot, 1 to 7 (the manual uses 4); none by default |
+| `controllerType` | all | `joystick` (the default), `mouse` for the IIc's (its default), or `koalaPad` for a [KoalaPad](KoalaPad.md) in the game port, which the pointer over the picture touches |
+| `softCard` | with slots | The Z80 SoftCard in a free slot, 1 to 7 (the manual uses 4); none by default |
 
 **Game controllers** drive the game port on every model. SDL reads Xbox,
 PlayStation, Switch Pro and most other controllers, and the first one connected is the Apple joystick:
@@ -601,6 +648,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | --- | --- |
 | `SystemSourceTests`, `AppleSoftTests`, `Apple2SourceTests` | Every Apple II, II Plus and IIe ROM source's digest, the ROMs built from them against the dumps, and each model starting BASIC |
 | `Apple2MachineTests`, `Apple2PlusTests`, `Apple2IITests`, `Apple2SlotTests`, `Apple2GamePortTests` | The IIe's soft switches and auxiliary memory, the hardware the II and II Plus lack next to the IIe, slot 0 and peripheral cards, memory sizes, the keyboard, the game port, both Monitors, revision 0, and booting from dumps |
+| `Apple2cTests`, `Apple2cDebugTargetTests` | The IIc: each ROM starting, its mouse, serial and disk ports, Apple's diagnostics (from `RETROCORE_IIC_DISKS`), and the launch, its options, stepping through BASIC on each ROM and a DOS disk. What runs Apple's firmware needs the dumps; the launch's options and ports are checked without |
 | `Apple2VideoTests`, `Apple2VideoOracleTests`, `Apple2AudioTests`, `Apple2MockingboardTests` | Text, lo-res, hi-res and double hi-res video (including against apple2ts), the speaker and the Mockingboard |
 | `Apple2Disk35Tests` | Apple's 3.5 controller EPROM's source against its digest and the dump (from `superdrive-roms` under `RETROCORE_CACHE`, or `RETROCORE_SUPERDRIVE_ROMS`), the emulator's firmware's identification against Apple's slot page, booting through the startup scan and a failed boot, SmartPort and ProDOS calls run on the CPU, and ProDOS 8 booting from A2DeskTop's 800K disk (from `<cache>\disks\a2desktop`) |
 | `Apple2SuperDriveTests`, `SwimTests` | Apple's 3.5 controller EPROM, built from its source, run on the card's own processor: its self-test, its calls against the `simple` card's, reading, writing and formatting each kind of disk, booting, its diagnostics, a reset, and the host's window on the card's RAM; the SWIM's registers and its switch between the IWM and the ISM |

@@ -2,8 +2,8 @@
 ; APPLESOFT II ($D000-$F7FF)
 ;
 ; Apple's floating-point BASIC, derived from Microsoft 6502 BASIC 1.1. This hand-maintained native listing assembles
-; the II Plus, original IIe, enhanced IIe and Apple IIgs ROMs byte for byte. The original Microsoft source and its
-; license are in Microsoft6502Basic; the selectable MACRO-10 overlay applesoft.mac remains here.
+; the II Plus, original IIe, enhanced IIe, IIc, IIc Plus and Apple IIgs ROMs byte for byte. The original Microsoft
+; source and its license are in Microsoft6502Basic; the selectable MACRO-10 overlay applesoft.mac remains here.
 ;
 ; Memory. ProgramStart points to the first program line, and VariablesStart to the simple variables after the
 ; program. A line has a two-byte link to the next line, a two-byte line number, tokenized text and a zero terminator;
@@ -25,8 +25,9 @@
 ;
 ; ENHNCD selects the enhanced IIe changes when 1 (the default); APLPLS selects the II Plus final ROM byte when 1
 ; (default 0). Set APLPLS only with ENHNCD = 0. APPLE2GS selects the Apple IIgs's changes to the enhanced IIe's when 1
-; (default 0): double low-resolution graphics, and no cassette. Set it only with ENHNCD = 1. ROMs 00, 01 and 03 of the
-; Apple IIgs have the same AppleSoft, at $FF/D000.
+; (default 0): double low-resolution graphics, and no cassette. ROMs 00, 01 and 03 of the Apple IIgs have the same
+; AppleSoft, at $FF/D000. APPLE2C selects the same changes as the IIc has them: 1 for its first ROM, 2 for its later
+; ones and 3 for the IIc Plus (default 0). Set either only with ENHNCD = 1, and not both.
 
 .cpu Mos6502
 
@@ -53,9 +54,21 @@ APLPLS = 0
 ;; 1 for the Apple IIgs ROM, with ENHNCD = 1; 0, the default, for the others.
 APPLE2GS = 0
 .endif
+.ifndef APPLE2C
+;; 1 for the IIc's first ROM, 2 for its later ones and 3 for the IIc Plus's, with ENHNCD = 1; 0, the default, for the
+;; others.
+APPLE2C = 0
+.endif
 .assert APPLE2GS = 0 || ENHNCD = 1, "The Apple IIgs's AppleSoft is the enhanced IIe's: APPLE2GS needs ENHNCD = 1."
-.if APPLE2GS
-; The Apple IIgs's 65C816 runs it in emulation mode; it uses only what the 65C02 has.
+.assert APPLE2C = 0 || ENHNCD = 1, "The IIc's AppleSoft is the enhanced IIe's: APPLE2C needs ENHNCD = 1."
+.assert APPLE2C = 0 || APPLE2GS = 0, "APPLE2C and APPLE2GS select different ROMs."
+.assert APPLE2C >= 0 && APPLE2C <= 3, "APPLE2C must be 0 to 3."
+
+;; Whether the ROM is of a machine without a cassette port, the IIc or the Apple IIgs, whose AppleSoft has double
+;; low-resolution graphics in the cassette commands' space.
+DOUBLE_LOW_RES = APPLE2GS || (APPLE2C != 0)
+.if DOUBLE_LOW_RES
+; The 65C02 of the IIc has these instructions, and the Apple IIgs's 65C816 has them in emulation mode.
 .cpu Wdc65C02
 .endif
 

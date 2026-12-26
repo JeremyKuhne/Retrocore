@@ -150,7 +150,7 @@ dotnet artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll buil
 
 Hardware details, system sources, media formats, and launch options are covered in each platform's guide:
 
-- **MOS 6502 / 65C02:** [Apple-1](docs/Apple1.md) · [Apple II, II Plus, and IIe (original and enhanced)](docs/Apple2.md) ·
+- **MOS 6502 / 65C02:** [Apple-1](docs/Apple1.md) · [Apple II, II Plus, IIe (original and enhanced), and IIc](docs/Apple2.md) ·
   [Apple III](docs/Apple3.md) ([SOS](docs/Sos.md), [Business BASIC](docs/BusinessBasic.md)) ·
   [Commodore PET 2001 and 4032](docs/Pet.md) · [Commodore VIC-20](docs/Vic20.md) · [Commodore 64](docs/C64.md) ·
   [Commodore 128](docs/C128.md) ·

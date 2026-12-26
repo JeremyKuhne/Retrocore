@@ -220,7 +220,7 @@ const addedHardwareOptions = [
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
     "printer", "printerSpeed", "printerLayout", "printerPaper", "printerDensity", "superSerialCards", "printerUnit", "startProm",
     "printerLineFeeds", "cartridgeBoard", "floppyDrives", "displayAdapter", "cgaVersion", "egaKilobytes", "cartridge2",
-    "cartridge2Board", "processorMegahertz", "extendedKilobytes", "serialPort"
+    "cartridge2Board", "processorMegahertz", "extendedKilobytes", "serialPort", "romVersion"
 ] as const;
 
 /**

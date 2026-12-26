@@ -33,7 +33,9 @@ DisplayFunctions:
 ;;     light pen, 5 to show a page, 6 to scroll up, 7 to scroll down, 8 to read a character, 9 to write one with its
 ;;     attribute, 10 to write one alone, 11 to set colors, 12 to write a dot, 13 to read a dot, 14 to write like a
 ;;     terminal, 15 to read the mode, 19 to write a string
-;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES (but a function may give something back in one)
+;; Keeps: SI, DI, BP, DS, ES
+;;
+;; BX, CX and DX stay too, except by functions 3, 4 and 15, which give something back in them.
 ;; Also: VIDEO_IO_1 (PCAT86)
 .proc DisplayServices
     sti

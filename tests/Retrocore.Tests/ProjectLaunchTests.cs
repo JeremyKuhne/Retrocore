@@ -1809,16 +1809,6 @@ public sealed class ProjectLaunchTests
               "targets": { "t": { "machine": "ibmpc", "environment": "bare", "options": { "serialPort": "file" } } } }
             """);
 
-        // Each call is its interrupt, and AX, BX, CX and DX.
-        string[] video =
-        [
-            "$0100, 0, $0607, 0", "$0200, 0, 0, $1805", "$0300, 0, 0, 0", "$0400, 0, 0, 0", "$0500, 0, 0, 0",
-            "$0601, $0700, 0, $184F", "$0702, 0, $0101, $0A0A", "$0800, 0, 0, 0", "$0941, 1, 3, 0", "$0A42, 1, 2, 0",
-            "$0B00, 1, 0, 0", "$0B01, $0100, 0, 0", "$0C01, 0, 20, 30", "$0C81, 0, 20, 30", "$0D00, 0, 20, 30",
-            "$0E43, 1, 0, 0", "$0E0D, 1, 0, 0", "$0E0A, 1, 0, 0", "$0E08, 1, 0, 0", "$0F00, $0100, 0, 0",
-            "$1000, 0, 0, 0"
-        ];
-
         string[] others =
         [
             "$10, $0E07, 1, 0, 0", "$11, 0, 0, 0, 0", "$12, 0, 0, 0, 0", "$13, 0, 0, 0, 0", "$13, $0100, 0, 0, 0",
@@ -1828,18 +1818,99 @@ public sealed class ProjectLaunchTests
             "$17, $0100, 0, 0, 0", "$17, $0200, 0, 0, 0", "$1A, 0, 0, 0, 0", "$1A, $0100, 0, 0, 0"
         ];
 
-        IEnumerable<string> calls = new[] { 4, 6, 3 }
-            .SelectMany(mode => video.Prepend($"{mode}, 0, 0, 0").Select(call => $"$10, {call}"))
-            .Concat(others);
+        CheckContracts(Launch("t"), VideoCalls().Concat(others));
+    }
 
+    /// <summary>
+    ///  The services of the PC AT's BIOS keep the registers that the SDK's source says they do, with its settings, its
+    ///  diskettes and a fixed disk, in both of the versions that a launch without dumps runs.
+    /// </summary>
+    /// <param name="megahertz">The machine's speed, which chooses the BIOS.</param>
+    [TestMethod]
+    [DataRow(6)]
+    [DataRow(8)]
+    public void TheAtsServicesKeepWhatTheySay(int megahertz)
+    {
+        string diskette = Path.Join(_folder, "blank.img");
+        File.WriteAllBytes(diskette, new byte[80 * 2 * 15 * 512]);
+        string hardDisk = Path.Join(_folder, "hard.img");
+        File.WriteAllBytes(hardDisk, new byte[615 * 4 * 17 * 512]);
+
+        string[] others =
+        [
+            "$10, $0E07, 1, 0, 0", "$10, $1300, 7, 3, 0", "$10, $1303, 7, 3, 0", "$11, 0, 0, 0, 0", "$12, 0, 0, 0, 0",
+            "$13, 0, 0, 0, 0", "$13, $0100, 0, 0, 0", "$13, $0201, $2000, 1, 0", "$13, $0301, $2000, 1, 0",
+            "$13, $0401, $2000, 1, 0", "$13, $0201, $2000, 1, 1", "$13, $0201, $2000, $6001, 0", "$13, $0800, 0, 0, 0",
+            "$13, $0800, 0, 0, 1", "$13, $1500, 0, 0, 0", "$13, $1600, 0, 0, 0", "$13, $1703, 0, 0, 0",
+            "$13, $1800, 0, $4F0F, 0", "$13, $0220, $FF00, 1, 0", "$13, $0700, 0, 0, 0",
+            "$13, 0, 0, 0, $80", "$13, $0100, 0, 0, $80", "$13, $0201, $2000, 1, $80", "$13, $0301, $2000, 1, $80",
+            "$13, $0401, 0, 1, $80", "$13, $0800, 0, 0, $80", "$13, $0900, 0, 0, $80", "$13, $0A01, $2000, 1, $80",
+            "$13, $0B01, $2000, 1, $80", "$13, $0C00, 0, $0501, $80", "$13, $0D00, 0, 0, $80", "$13, $1000, 0, 0, $80",
+            "$13, $1100, 0, 0, $80", "$13, $1400, 0, 0, $80", "$13, $1500, 0, 0, $80", "$13, $0201, $2000, 1, $81",
+            "$13, $0201, $2000, 0, $80", "$13, $0600, 0, 0, $80",
+            "$14, $00E3, 0, 0, 0", "$14, $0141, 0, 0, 0", "$14, $0300, 0, 0, 0", "$14, $0300, 0, 0, 1",
+            "$15, 0, 0, 0, 0", "$15, $8000, 0, 0, 0", "$15, $8100, 0, 0, 0", "$15, $8200, 0, 0, 0",
+            "$15, $8300, $3000, 0, 5000", "$15, $8301, 0, 0, 0", "$15, $8400, 0, 0, 0", "$15, $8400, 0, 0, 1",
+            "$15, $8500, 0, 0, 0", "$15, $8600, 0, 0, 5000", "$15, $8700, 0, 16, 0", "$15, $8800, 0, 0, 0",
+            "$15, $9000, 0, 0, 0", "$15, $9100, 0, 0, 0", "$15, $C000, 0, 0, 0",
+            "$16, $0100, 0, 0, 0", "$16, $0200, 0, 0, 0", "$16, $0305, $0101, 0, 0", "$16, $0500, 0, $1E61, 0",
+            "$16, $1100, 0, 0, 0", "$16, $1200, 0, 0, 0", "$17, $0041, 0, 0, 0", "$17, $0100, 0, 0, 0",
+            "$17, $0200, 0, 0, 0", "$1A, 0, 0, 0, 0", "$1A, $0100, 0, 0, 0", "$1A, $0200, 0, 0, 0",
+            "$1A, $0300, 0, $1234, $5600", "$1A, $0400, 0, 0, 0", "$1A, $0500, 0, $1985, $1115",
+            "$1A, $0600, 0, $1300, 0", "$1A, $0700, 0, 0, 0", "$1A, $0900, 0, 0, 0"
+        ];
+
+        CheckContracts(
+            new()
+            {
+                ["machine"] = "ibmpc",
+                ["model"] = "5170",
+                ["source"] = Path.Join(_folder, "main.s"),
+                ["processorMegahertz"] = megahertz,
+                ["extendedKilobytes"] = 512,
+                ["disks"] = new JsonArray(diskette),
+                ["hardDisks"] = new JsonArray(hardDisk),
+                ["controllers"] = false,
+                ["sound"] = "off"
+            },
+            VideoCalls().Concat(others));
+    }
+
+    // Calls of the display's services, in text and in graphics.
+    private static IEnumerable<string> VideoCalls()
+    {
+        string[] calls =
+        [
+            "$0100, 0, $0607, 0", "$0200, 0, 0, $1805", "$0300, 0, 0, 0", "$0400, 0, 0, 0", "$0500, 0, 0, 0",
+            "$0601, $0700, 0, $184F", "$0702, 0, $0101, $0A0A", "$0800, 0, 0, 0", "$0941, 1, 3, 0", "$0A42, 1, 2, 0",
+            "$0B00, 1, 0, 0", "$0B01, $0100, 0, 0", "$0C01, 0, 20, 30", "$0C81, 0, 20, 30", "$0D00, 0, 20, 30",
+            "$0E43, 1, 0, 0", "$0E0D, 1, 0, 0", "$0E0A, 1, 0, 0", "$0E08, 1, 0, 0", "$0F00, $0100, 0, 0",
+            "$1000, 0, 0, 0"
+        ];
+
+        return new[] { 4, 6, 3 }
+            .SelectMany(mode => calls.Prepend($"{mode}, 0, 0, 0").Select(call => $"$10, {call}"));
+    }
+
+    /// <summary>
+    ///  Runs a program that calls services of the BIOS, on the SDK's build of it, and wants no routine to change a
+    ///  register that its source says it keeps.
+    /// </summary>
+    /// <param name="launch">The machine's launch, of <c>main.s</c>.</param>
+    /// <param name="calls">The calls: each its interrupt, and AX, BX, CX and DX.</param>
+    private void CheckContracts(JsonObject launch, IEnumerable<string> calls)
+    {
         string main = Write("main.s", $$"""
+            {{(launch.String("project") is null ? "    .cpu I80286\nBASE = $10000" : "BASE = 0")}}
             Start:
-                mov  si,Calls
+                push cs
+                pop  ds
+                mov  si,Calls-BASE
             Next:
-                cmp  si,End
-                jae  Done
+                cmp  si,End-BASE
+                je   Done
                 lodsw
-                mov  [Call + 1],al
+                mov  [Call-BASE+1],al
                 lodsw
                 push ax
                 lodsw
@@ -1853,6 +1924,7 @@ public sealed class ProjectLaunchTests
                 push ds
                 push cs
                 pop  es
+                mov  si,Blocks-BASE
             Call:
                 int  0
                 pop  ds
@@ -1863,12 +1935,18 @@ public sealed class ProjectLaunchTests
             Calls:
             {{string.Join('\n', calls.Select(call => $"    .word {call}"))}}
             End:
+
+            ; For the AT's function $87: 64K from $020000 to $030000.
+            Blocks:
+                .res 16
+                .word $FFFF, 0, $9302, 0
+                .word $FFFF, 0, $9303, 0
+                .res 16
             """);
 
         int done = Array.IndexOf(File.ReadAllLines(main), "Done:") + 2;
         using DapTestClient client = new();
         client.Request("initialize", []);
-        JsonObject launch = Launch("t");
         (launch["checkContracts"], launch["stopOnEntry"], launch["roms"], launch["speed"]) = ("stop", true, "sdk", "max");
         client.Request("launch", launch);
         client.Request("setBreakpoints", new JsonObject

@@ -376,7 +376,10 @@
 ;;     = the cylinder's low byte, CL = the first sector, with the cylinder's bits 8 and 9 in bits 6 and 7, DH = the
 ;;     head, DL = the disk, $80 or $81, ES:BX = the memory
 ;; Out: AH = <DiskStatus>, carry = set after an error
-;; Keeps: BX, CX, DX, SI, DI, DS, ES (but <ReadDiskMeasures> and <ReadDiskKind> change some)
+;; Keeps: SI, DS
+;;
+;; BX, CX, DX, DI and ES stay too, unless <ReadDiskMeasures>, <ReadDiskKind> or a diskette's <DisketteServices> gives
+;; something back in them.
 ;; Also: DISK_IO (PCAT86)
 .proc DiskServices
     cmp dl, $80

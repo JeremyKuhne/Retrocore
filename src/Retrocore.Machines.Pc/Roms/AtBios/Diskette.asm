@@ -96,7 +96,9 @@ Medium1440K:
 ;;     = the number of sectors, CH = the track, CL = the first sector, DH = the head, DL = the drive, 0 or 1, ES:BX =
 ;;     the memory
 ;; Out: AH = <DisketteStatus>, carry = set after an error, AL = the sectors that were moved
-;; Keeps: BX, CX, DX, SI, DI, BP, DS (but <ReadDriveParameters> and <SetFormatMedium> change some)
+;; Keeps: SI, BP, DS
+;;
+;; BX, CX, DX, DI and ES stay too, unless <ReadDriveParameters> or <SetFormatMedium> gives something back in them.
 ;;
 ;; Inside, BP points at the caller's CX, BX, DX, DI and BP, in this order, DI is the drive, and SI has the number of
 ;; sectors in its low byte and the head in its high one.

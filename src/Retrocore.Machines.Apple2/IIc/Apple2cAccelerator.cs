@@ -11,26 +11,26 @@ namespace Retrocore.Machines.Apple2;
 /// <remarks>
 ///  <para>
 ///   A read of RAM or ROM that is in the cache takes a quarter of a microsecond. One that is not waits for the
-///   machine's clock and puts the byte there. A write goes to the cache and to memory; the processor goes on meanwhile unless
-///   another write comes within 12 of its cycles [1 ch. 11]. The switches and the ports are never in the cache.
+///   machine's clock and puts the byte there. A write goes to the cache and to memory; the processor goes on meanwhile
+///   unless another write comes within 12 of its cycles [1 ch. 11]. The switches and the ports are never in the cache.
 ///  </para>
 ///  <para>
 ///   An access to a slow port's registers keeps the processor at 1.02 MHz for 50 ms, and one to the speaker or to
 ///   <c>$C070</c> for 5 ms [2 part 2]. The ports are 1, 2, 5 and 6 unless a program changes them.
 ///  </para>
 ///  <para>
-///   Apple documents the registers only as its firmware's calls [1 app. H]. The ROM, at <c>$FD00</c> in the second bank, shows them
-///   at <c>$C05A</c> to <c>$C05F</c>: four writes of <c>$5A</c> to <c>$C05A</c> unlock them and one of <c>$A5</c> locks them,
-///   another value there turns the accelerator off, and a write to <c>$C05B</c> turns it on. <c>$C05C</c> has a 1 for
-///   each part that is slow, in bit 0 the speaker and in bits 1 to 7 the ports: the ROM's own <c>$67</c> has to be so,
-///   and the word that [2] gives to speed up ports 1 and 2 is <c>$61</c>, though the table of the word in [1] has the ports
-///   from bit 0, the speaker in bit 7 and 1 for fast. Bit 6 of <c>$C05F</c> is the paddles'. What the ROM
-///   writes to <c>$C05D</c> and <c>$C05E</c> does nothing here.
+///   Apple documents the registers only as its firmware's calls [1 app. H]. The ROM, at <c>$FD00</c> in the second
+///   bank, shows them at <c>$C05A</c> to <c>$C05F</c>: four writes of <c>$5A</c> to <c>$C05A</c> unlock them and one of
+///   <c>$A5</c> locks them, another value there turns the accelerator off, and a write to <c>$C05B</c> turns it on.
+///   <c>$C05C</c> has a 1 for each part that is slow, in bit 0 the speaker and in bits 1 to 7 the ports: the ROM's own
+///   <c>$67</c> has to be so, and the word that [2] gives to speed up ports 1 and 2 is <c>$61</c>, though the table of
+///   the word in [1] has the ports from bit 0, the speaker in bit 7 and 1 for fast. Bit 6 of <c>$C05F</c> is the
+///   paddles'. What the ROM writes to <c>$C05D</c> and <c>$C05E</c> does nothing here.
 ///  </para>
 ///  <para>
-///   The cache is taken to have a place for each value of an address's low 13 bits, from its two chips of 8 KB, one with the bytes and the
-///   other saying where they came from. The bytes themselves always come from memory here, which is the same,
-///   as every write reaches both.
+///   The cache is taken to have a place for each value of an address's low 13 bits, from its two chips of 8 KB, one
+///   with the bytes and the other saying where they came from. The bytes themselves always come from memory here, which
+///   is the same, as every write reaches both.
 ///  </para>
 ///  <para>
 ///   References: [1] <em>Apple IIc Technical Reference Manual</em>, second edition (Apple, 1989). [2] <em>IIc Plus

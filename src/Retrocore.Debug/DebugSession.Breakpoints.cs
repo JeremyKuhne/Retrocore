@@ -1337,12 +1337,14 @@ internal sealed partial class DebugSession
 
             // A bank's watch sees only the accesses the memory map sends to it; the map has not changed since, as
             // only accesses to soft switches change it.
-            if (!own
-                && watch.Bank is { } bank
-                && !bank.Areas.Contains((ownCycle is { } reached ? taker?.AreaOf(reached, write) : null)
-                    ?? (write ? Target.Processor.WriteArea(cycle.Address) : Target.Processor.ReadArea(cycle.Address))))
+            if (!own && watch.Bank is { } bank)
             {
-                continue;
+                Enum? reachedArea = ownCycle is { } reached ? taker?.AreaOf(reached, write) : null;
+                Enum area = reachedArea ?? (write ? Target.Processor.WriteArea(cycle.Address) : Target.Processor.ReadArea(cycle.Address));
+                if (!bank.Areas.Contains(area)) { continue; }
+
+                // Of banks that share an area, such as the halves of an Apple IIc's ROM, only the one that is there.
+                if (reachedArea is null && !bank.IsMapped(cycle.Address)) { continue; }
             }
 
             int address = (int)(watch.Port && watch.Start + watch.Length <= 0x100 ? cycle.Address & 0xFF : cycle.Address);

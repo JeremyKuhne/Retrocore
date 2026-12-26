@@ -658,7 +658,10 @@ internal sealed partial class Apple2DebugTarget
         address => address < 0xC100 ? null : _machine.Bus.Roms.System[address - 0xC000 + (second ? 0x4000 : 0)],
         Poke: null,
         ReadsHere: address => _machine.Bus.IsSecondRomBank == second
-            && _machine.Bus.ReadArea(address) == Apple2MemoryArea.SystemRom);
+            && _machine.Bus.ReadArea(address) == Apple2MemoryArea.SystemRom)
+    {
+        SharesAreas = true
+    };
 
     // The memory expansion card, by its own 20-bit addresses.
     private static DebugMemoryBank CardBank(Apple2cMemoryCard card) => new(

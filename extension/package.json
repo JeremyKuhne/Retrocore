@@ -3367,6 +3367,11 @@
                 "default": false,
                 "description": "BBC Micro: hold SHIFT as the machine starts, as SHIFT-BREAK does, so the filing system boots the disk in drive 0 (its !BOOT) or, without a disk interface, the tape. Atari 400, 800, XL and XE: hold START as the machine starts and press RETURN, so the OS boots the tape in the recorder."
               },
+              "pasteSpeed": {
+                "type": "string",
+                "enum": ["normal", "fast"],
+                "description": "Paste speed: normal (the default) honors machine speed; fast unthrottles while typing pasted text without changing guest keystroke timing."
+              },
               "tapeSpeed": {
                 "type": "string",
                 "enum": ["normal", "fast", "skip"],
@@ -3456,6 +3461,11 @@
                 "type": "string",
                 "enum": ["normal", "fast", "skip"],
                 "description": "Disk speed: normal honors machine speed, fast unthrottles without changing guest timing, and skip skips supported operations or falls back to fast. See the Devices and media guide for Skip support."
+              },
+              "printSpeed": {
+                "type": "string",
+                "enum": ["normal", "fast"],
+                "description": "Print and serial speed: normal (the default) honors machine speed; fast unthrottles while the printer works or a serial send makes progress without changing device timing."
               },
               "fastDisk": {
                 "type": "boolean",

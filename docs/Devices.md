@@ -133,6 +133,12 @@ On the Altair, disk activity for pacing expires one revolution after the last di
 still running. A loaded head alone does not keep the host unthrottled.
 On the BBC, CoCo and TRS-80 cassettes, stopping the tape restores pacing even if the motor relay remains on.
 
+With a printer or a serial port that can send files, Desktop's **Print and serial** speed offers **Normal** (the default)
+or **Fast**. Set `printSpeed` to `normal` or `fast` in a machine file or debug launch. Fast unthrottles the machine
+while the printer works or a host serial send is making progress, with a short grace period between bursts. A
+stalled serial send returns to the selected machine speed. Fast does not change the printer's mechanism or the
+serial baud rate. `printerSpeed: full` is separate and changes printer timing.
+
 Skip supports project `LOAD` on cassette 1 and interactive `LOAD` on either cassette of a PET 4032 with BASIC 4
 (graphics or business keyboard) or a PET 2001 with BASIC 2. Skip assumes the model's own ROMs; it checks the machine's
 state at the ROM's tape entry but not the ROM bytes. No disk unit or tape in the other cassette may be connected. The
@@ -170,6 +176,10 @@ booleans are still accepted (`false` selects Normal; `true` selects Fast), inclu
 An explicit new setting wins. Project boot remains unpaced unless Normal is selected. The
 [debug adapter guide](DebugAdapter.md#media-speed) describes the effective-mode reports. The
 [backlog](backlog/MediaSpeed.md) tracks support for additional drives.
+
+Desktop's **Paste** speed offers **Normal** (the default) or **Fast**. Set `pasteSpeed` to `normal` or `fast` in a
+machine file or debug launch. Fast unthrottles the machine while its paste queue has keys; the guest still sees
+the same time between keystrokes.
 
 ## The debug protocol
 

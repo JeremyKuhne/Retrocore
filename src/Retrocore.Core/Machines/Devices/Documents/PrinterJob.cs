@@ -76,6 +76,9 @@ public sealed class PrinterJob : IPrintJob
     public bool KeepsLines { get; set; }
 
     /// <inheritdoc/>
+    public bool IsPrinting => _printer.IsPrinting;
+
+    /// <inheritdoc/>
     public ReadOnlySpan<byte> Unsaved => CollectionsMarshal.AsSpan(_characters)[_saved..];
 
     /// <summary>

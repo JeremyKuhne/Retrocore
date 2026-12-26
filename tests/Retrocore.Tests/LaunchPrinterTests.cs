@@ -346,6 +346,51 @@ public partial class LaunchPrinterTests
     }
 
     /// <summary>
+    ///  Fast follows serial progress at 50 baud, but not a queue whose receiver has not started or has stopped.
+    /// </summary>
+    /// <param name="stall">Whether the receiver stops after the first byte.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void FastPrintPacesSerialProgressButNotStalledSends(bool stall)
+    {
+        using Apple2DebugTarget target = Apple2DebugTarget.Launch(new()
+        {
+            ["roms"] = "sdk",
+            ["superSerialCards"] = new JsonArray(new JsonObject { ["slot"] = 2 })
+        });
+
+        MediaSpeedPolicy pacing = new(target) { FastPrint = true };
+        OutputDevice port = target.Devices.Installed.OfType<OutputDevice>().Single(device => device.Input is not null);
+        ISerialInput input = port.Input ?? throw new AssertFailedException("No serial sender.");
+        input.Send("HI"u8);
+        pacing.Accelerated.Should().BeFalse("enqueueing is not receiver progress");
+        target.RunCycles(target.ClockHertz / 2);
+        input.Pending.Should().Be(2);
+        pacing.Accelerated.Should().BeFalse("the receiver is still disabled");
+
+        var bus = target.Machine.Bus;
+        bus.Write(0xC0AB, 0x91); // Slot 2: 50 baud, internal receive clock, 8 data bits and two stop bits.
+        bus.Write(0xC0AA, 0x0B);
+        target.RunCycles(1_000);
+        input.Pending.Should().Be(1);
+        pacing.Accelerated.Should().BeTrue("the receiver took the first byte");
+        port.Activity.Should().Be(DeviceActivity.Idle);
+
+        if (!stall) { bus.Read(0xC0A8).Should().Be((byte)'H'); }
+        target.RunCycles(target.ClockHertz / 5);
+        input.Pending.Should().Be(1);
+        pacing.Accelerated.Should().BeTrue("the hold covers the gap between 50-baud characters");
+
+        target.RunCycles((target.ClockHertz / 20) + 1_000);
+        input.Pending.Should().Be(stall ? 1 : 0);
+        pacing.Accelerated.Should().Be(!stall);
+        if (!stall) { bus.Read(0xC0A8).Should().Be((byte)'I'); }
+        target.RunCycles(target.ClockHertz / 2);
+        pacing.Accelerated.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Level II prints on the printer that Radio Shack sold for it, at the printer's own speed, as its manual says: a
     ///  line feed is sent as a carriage return, so one at the start of the list is ignored, as an <c>LPRINT</c> of
     ///  nothing is, and code 11 is as many line feeds as the page has left.

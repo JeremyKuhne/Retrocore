@@ -1126,11 +1126,17 @@ in this repository.
 
 35. ymfm, Yamaha FM sound cores (https://github.com/aaronsgiles/ymfm)
 
-   src/Retrocore.Machines.Chips/Ym2413.cs takes from ymfm's ymfm_opl.cpp and ymfm_fm.ipp what Yamaha's application
+   src/Retrocore.Machines.Chips/Ym2413.cs, with FmWave.cs, takes from ymfm's ymfm_opl.cpp and ymfm_fm.ipp what Yamaha's application
    manual for the YM2413 leaves out: the sine's and the levels' precision, how strongly a modulator bends its carrier
    and itself, when a note damps the one before it, that a modulator holds its level after the key goes up, how the
    hi-hat and the tom-tom fade, the noise, the phases that make the rhythm sounds, the shapes and depths of the vibrato
    and the tremolo, and which key scale setting is 1.5 dB.
+
+   src/Retrocore.Machines.Chips/Ym2151.cs takes from ymfm's ymfm_opm.cpp and ymfm_fm.ipp what Yamaha's user manual for the
+   YM2151 leaves out: the steps of the notes and between them (from David Viens's analysis of the chip, as ymfm says), where
+   the first detune stops growing, how strongly a slot bends another and itself, which samples the envelopes step at and by
+   how much, that a rate of 0 holds whatever the key scale, how the oscillator runs and its depth moves a note, the noise's
+   shift register, its level and how it is sampled, and that timer B counts every sixteenth sample whenever it starts.
 
    BSD 3-Clause License
 

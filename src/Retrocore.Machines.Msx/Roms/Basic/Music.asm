@@ -614,7 +614,7 @@ NotePeriods:
     JR Z,HaveLength
     LD C,E
 
-    ; The time is 14400 / (length * tempo), in 60ths of a second.
+    ; The time is <TimeUnits> / (length * tempo), in interrupts.
     HaveLength:
     POP HL
     LD D,0
@@ -747,6 +747,10 @@ NotePeriods:
     JP NextMacroCommand
 .endproc
 
-;; 14400, the 60ths of a second in a whole note at a tempo of 1.
+;; The interrupts in a whole note at a tempo of 1: 14400, or 12000 where there are 50 a second.
 TimeUnits:
+    .if MODEL = MODEL_CX5M
+    .byte $00, $00, $45, $12
+    .else
     .byte $40, $00, $45, $14
+    .endif

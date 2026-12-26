@@ -125,9 +125,11 @@ internal sealed partial class MsxDebugTarget
         MsxModel.Cx5m => new(
             "rom",
             "ROM",
-            "BIOS and MSX BASIC 1.0 (32K)",
-            $"MAME's {(IsPal ? Cx5mSetName : Cx5muSetName)} set from romDirectory, RETROCORE_MSX_ROMS or the cache's "
-                + "msx-roms/extract folder. Slot 0."),
+            "BIOS and MSX BASIC 1.0 (32K)" + (SdkRoms ? ", from the SDK's source" : ""),
+            SdkRoms
+                ? "Built from the SDK's Msx.asm. Slot 0."
+                : $"MAME's {(IsPal ? Cx5mSetName : Cx5muSetName)} set from romDirectory, RETROCORE_MSX_ROMS or the cache's "
+                    + "msx-roms/extract folder. Slot 0."),
         MsxModel.Nms8250 => new(
             "rom",
             "ROM",

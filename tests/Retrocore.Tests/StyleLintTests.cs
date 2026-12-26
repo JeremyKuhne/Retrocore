@@ -241,6 +241,38 @@ public sealed class StyleLintTests
     }
 
     /// <summary>
+    ///  When the same source path is spelled two ways, the first parsed file controls strict prose lint.
+    /// </summary>
+    [TestMethod]
+    public void FirstFileSetsStrictnessForEquivalentPaths()
+    {
+        string text = Pragma + """
+            .cpu Mos6502
+            .org $0300
+
+            ;; Calls PrintLine twice.
+            .proc Start
+                rts
+            .endproc
+
+            ;; Prints a line.
+            .proc PrintLine
+                rts
+            .endproc
+            """;
+
+        DocumentationFile nonStrict = DocumentationParser.Parse("", Path.Join(".", "test.asm"));
+        DocumentationFile strict = DocumentationParser.Parse(text, Path.GetFullPath("test.asm"));
+        AssemblyResult result = Assemble(text);
+
+        new DocumentationResolver(DocumentationSet.Create([nonStrict, strict], result)).Check()
+            .Should().NotContain(diagnostic => diagnostic.Rule == DocumentationRules.UnlinkedName);
+
+        new DocumentationResolver(DocumentationSet.Create([strict, nonStrict], result)).Check()
+            .Should().ContainSingle(diagnostic => diagnostic.Rule == DocumentationRules.UnlinkedName);
+    }
+
+    /// <summary>
     ///  A plain capitalized word is no name of another module's definition, though a name that can't be English is; a
     ///  link to the word still reaches the definition.
     /// </summary>

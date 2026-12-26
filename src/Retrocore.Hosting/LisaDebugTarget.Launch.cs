@@ -135,7 +135,7 @@ internal sealed partial class LisaDebugTarget
             }
         }
 
-        bool loaded = args.FullPath("parameterMemory") is { } parameters && target.KeepParameterMemory(parameters);
+        bool loaded = MediaLibraries.MemoryFile(args, "parameterMemory") is { } parameters && target.KeepParameterMemory(parameters);
         DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
         target.SetSound(args.String("sound") ?? "speaker");
         target.PowerOn();
@@ -353,10 +353,7 @@ internal sealed partial class LisaDebugTarget
         ProFileImageCodec codec = ProFileImageCodec.For(Path.GetExtension(path))
             ?? throw new ArgumentException($"profile {Path.GetFileName(path)} is not there to read; a new ProFile is a .image or a .dc42.");
 
-        if (MediaLibraries.WritesIntoReadOnly(path))
-        {
-            throw new ArgumentException($"profile {path} is in a read-only library, into which no new ProFile is written.");
-        }
+        MediaLibraries.RefuseNew(path, "name a new ProFile somewhere else");
 
         byte[] image = codec.IsDiskCopy
             ? ProFileImage.ToDiskCopyImage(medium, codec.Name)

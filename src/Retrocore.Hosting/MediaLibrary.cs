@@ -5,6 +5,7 @@
 using System.IO.Enumeration;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Retrocore.Hosting;
 
@@ -32,7 +33,17 @@ namespace Retrocore.Hosting;
 /// <param name="Root">Its folder, a full path.</param>
 /// <param name="ReadOnly">Whether <c>locations.json</c> marks it read-only.</param>
 /// <param name="LoadLocked">Whether its <c>library.retrocore</c> loads its disks locked.</param>
-internal sealed record MediaLibrary(string Name, string? Id, string Root, bool ReadOnly = false, bool LoadLocked = false)
+/// <param name="Archive">
+///  Whether its <c>library.retrocore</c> makes it an archive, whose images no machine writes: each machine saves to a
+///  copy of its own. Otherwise it is shared, and a machine writes its images in place.
+/// </param>
+internal sealed partial record MediaLibrary(
+    string Name,
+    string? Id,
+    string Root,
+    bool ReadOnly = false,
+    bool LoadLocked = false,
+    bool Archive = false)
 {
     /// <summary>
     ///  The file at a library's root that names it.
@@ -57,8 +68,9 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
     ///  Where to say what is wrong: a <c>locations.json</c> or <c>library.retrocore</c> that cannot be read, or two
     ///  libraries of one name.
     /// </param>
+    /// <param name="unused">Where to put the libraries not used because another has their name, or null.</param>
     /// <returns>The libraries, each name once.</returns>
-    internal static List<MediaLibrary> Find(RetrocorePlaces places, List<string> problems)
+    internal static List<MediaLibrary> Find(RetrocorePlaces places, List<string> problems, List<MediaLibrary>? unused = null)
     {
         Locations locations;
         try
@@ -127,6 +139,7 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
                 problems.Add($"Two libraries are named {library.Name}: {first.Root} and {library.Root}. "
                     + $"Machines refer to a library by its name, so {library.Root} is not used until one is renamed.");
 
+                unused?.Add(library);
                 continue;
             }
 
@@ -186,45 +199,58 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
         try
         {
             return LibraryFile.Load(file) is { } read
-                ? new(read.Name ?? name, read.Id, root, readOnly, read.LoadLocked)
+                ? new(read.Name ?? name, read.Id, root, readOnly, read.LoadLocked, read.Archive)
                 : new(name, Id: null, root, readOnly);
         }
         catch (InvalidDataException exception)
         {
-            // A file whose format, loadLocked or items are wrong still names the library, as machines refer to it by that name.
-            (string? given, string? id) = NameOf(file);
+            // A file whose format, loadLocked or items are wrong still names the library, as machines refer to it by that
+            // name, and still makes it an archive, so no machine writes over its images meanwhile.
+            (string? given, string? id, bool archive) = NameOf(file);
             problems.Add($"{file} cannot be read, so the library is named {given ?? name}: {exception.Message}");
-            return new(given ?? name, id, root, readOnly);
+            return new(given ?? name, id, root, readOnly, Archive: archive);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            problems.Add($"{file} cannot be read, so the library is named {name}: {exception.Message}");
-            return new(name, Id: null, root, readOnly);
+            // It may be an archive's, whose images a save over them would lose; a machine's own copy loses nothing.
+            problems.Add($"{file} cannot be read, so the library is named {name} and is an archive until it can: {exception.Message}");
+            return new(name, Id: null, root, readOnly, Archive: true);
         }
     }
 
-    // The name and id of a library.retrocore that is JSON, whatever else it holds.
-    private static (string? Name, string? Id) NameOf(string file)
+    // The name and id of a library.retrocore that is JSON, whatever else it holds, and whether it is an archive, which
+    // one that is not JSON, as after a slip while editing it, still says.
+    private static (string? Name, string? Id, bool Archive) NameOf(string file)
     {
+        string contents = "";
         try
         {
+            contents = File.ReadAllText(file);
             JsonDocumentOptions strict = new() { AllowDuplicateProperties = false };
-            if (JsonNode.Parse(File.ReadAllText(file), documentOptions: strict) is not JsonObject read)
+            if (JsonNode.Parse(contents, documentOptions: strict) is not JsonObject read)
             {
-                return (null, null);
+                return (null, null, false);
             }
 
             string? name = read["name"] is JsonValue value && value.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text)
                 ? text.Trim()
                 : null;
 
-            return (name, read["id"] is JsonValue id && id.TryGetValue(out string? idText) ? idText : null);
+            return (name, read["id"] is JsonValue id && id.TryGetValue(out string? idText) ? idText : null,
+                read["archive"] is JsonValue archive && archive.TryGetValue(out bool flag) && flag);
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
-            return (null, null);
+            return (null, null, SaysArchive().IsMatch(contents));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return (null, null, true);
         }
     }
+
+    [GeneratedRegex(@"""archive""\s*:\s*true")]
+    private static partial Regex SaysArchive();
 
     /// <summary>
     ///  Browses the library's images: each file in it, with what it says of itself and what the user gives in

@@ -86,6 +86,7 @@ internal sealed partial class MsxDebugTarget
     // Each file is written whole, so two in one would lose the first.
     private static void RequireOwnFiles(JsonObject args)
     {
+        foreach (string option in s_memoryFiles) { MediaLibraries.MemoryFile(args, option); }
         string[] options = [.. s_memoryFiles.Where(option => args.FullPath(option) is not null)];
         for (int index = 1; index < options.Length; index++)
         {

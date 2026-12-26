@@ -12,12 +12,18 @@ namespace Retrocore.Hosting;
 /// </param>
 /// <param name="When">When they were found, in UTC.</param>
 /// <param name="Libraries">The libraries used.</param>
+/// <param name="Unused">The libraries not used because another has their name.</param>
 /// <param name="ReadOnlyRoots">
 ///  The full paths of the folders of the libraries <c>locations.json</c> marks read-only, and, for such a folder that is
 ///  reached through a link, of where the link leads.
+/// </param>
+/// <param name="RealRoots">
+///  Where a library's folder leads, by its path as written, for each reached through a link.
 /// </param>
 internal sealed record FoundLibraries(
     string Where,
     DateTime When,
     List<MediaLibrary> Libraries,
-    List<string> ReadOnlyRoots);
+    List<MediaLibrary> Unused,
+    List<string> ReadOnlyRoots,
+    Dictionary<string, string> RealRoots);

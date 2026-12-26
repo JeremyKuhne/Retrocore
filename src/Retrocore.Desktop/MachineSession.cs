@@ -439,7 +439,14 @@ internal sealed class MachineSession : DisposableBase
             string? kept = null;
             try
             {
-                Replace(file, Configuration, saved, between: () => kept = Move());
+                Replace(file, Configuration, saved, between: () =>
+                {
+                    kept = Move();
+
+                    // Its own disks are where its folder is now.
+                    RecoveryJournal.MovePaths(saved, Path.GetDirectoryName(file) ?? "", Path.GetDirectoryName(kept) ?? "");
+                    return kept;
+                });
             }
             catch (Exception exception) when (Expected(exception))
             {
@@ -540,8 +547,8 @@ internal sealed class MachineSession : DisposableBase
     /// </summary>
     /// <returns>The images left where they are, as their changes could not be saved whole to a copy.</returns>
     /// <exception cref="InvalidOperationException">
-    ///  The machine runs, is a quick start or keeps no file it writes, or another process has its recovery journal; or
-    ///  its file cannot be written.
+    ///  The machine runs or keeps no file it writes, or another process has its recovery journal; or its file cannot be
+    ///  written.
     /// </exception>
     /// <exception cref="IOException">
     ///  An image cannot be copied. The machine uses its images where they were, but for a changed disk already saved to
@@ -550,16 +557,15 @@ internal sealed class MachineSession : DisposableBase
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal IReadOnlyList<string> BringMedia()
     {
-        if (Host.Running) { throw new InvalidOperationException($"Stop {Name} before copying its disks."); }
+        if (Host.Running) { throw new InvalidOperationException($"Stop {Name} before checking out its disks."); }
         if (_start is not { Writes: true } start || Path.GetDirectoryName(start.Path) is not { } folder)
         {
             throw new InvalidOperationException($"{Name} has no machine file to keep copies with.");
         }
 
-        // A quick start's folder goes when newer ones take its place, and the only copy of a disk's changes with it.
-        if (IsQuickStart(start.Path))
+        if (start.Home is null)
         {
-            throw new InvalidOperationException($"Save {Name} as a machine before copying its disks.");
+            throw new InvalidOperationException($"{Name} is in an archive or a read-only library, into which machines write nothing. Save it somewhere else first.");
         }
 
         if (!Host.HasJournal)
@@ -588,7 +594,9 @@ internal sealed class MachineSession : DisposableBase
 
             try
             {
-                string copy = FreePath(Path.Join(folder, OwnMediaFolder(drive, path)), Path.GetFileName(path));
+                string own = Path.Join(folder, OwnMediaFolder(drive, path));
+                Directory.CreateDirectory(own);
+                string copy = MachineHome.FreePath(own, Path.GetFileName(path));
                 if (changed && drive is not null)
                 {
                     JsonObject save = new() { ["path"] = copy };
@@ -605,6 +613,13 @@ internal sealed class MachineSession : DisposableBase
                     plain.Add(path);
                     copies[path] = copy;
                     File.Copy(path, copy);
+
+                    // An archive's image may be marked read-only; the machine's own is to be written.
+                    FileAttributes attributes = File.GetAttributes(copy);
+                    if (attributes.HasFlag(FileAttributes.ReadOnly))
+                    {
+                        File.SetAttributes(copy, attributes & ~FileAttributes.ReadOnly);
+                    }
                 }
 
                 copies[path] = copy;
@@ -691,6 +706,14 @@ internal sealed class MachineSession : DisposableBase
             }
 
             if (file.Options is { } options) { LaunchMedia.ChangePaths(options, Named); }
+
+            // Each copy of an archive's image is known as one, so the image put in again is the copy.
+            foreach ((string original, string copy) in moved)
+            {
+                if (ImageHashes.Of(original) is { } sha256) { start.Home?.Add(copy, original, sha256); }
+            }
+
+            if (start.Home?.Copies is { } known) { (file.State ??= [])[MachineHome.Key] = known; }
             state = (JsonObject?)file.State?.DeepClone();
         });
 
@@ -725,19 +748,6 @@ internal sealed class MachineSession : DisposableBase
     private bool IsCartridge(string option, string path) => Configuration[option] is JsonValue cartridge
         && cartridge.TryGetValue(out string? given)
         && DesktopMachines.PathComparer.Equals(given, path);
-
-    // A file's path in a folder, which is made, with a number when its name is taken.
-    private static string FreePath(string folder, string name)
-    {
-        Directory.CreateDirectory(folder);
-        string path = Path.Join(folder, name);
-        for (int number = 2; File.Exists(path) || Directory.Exists(path); number++)
-        {
-            path = Path.Join(folder, $"{Path.GetFileNameWithoutExtension(name)} {number}{Path.GetExtension(name)}");
-        }
-
-        return path;
-    }
 
     // What the machine file had in drives that was not there as it was set up, until its drive has had another disk.
     private List<MissingMedium> _missing = [];
@@ -1402,13 +1412,22 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Forgets the cards and media kept for the machine, and sets it up again as its configuration gives it, off.
+    ///  Forgets the cards and media kept for the machine, and sets it up again as its configuration gives it, off. The
+    ///  copies it has of archives' disks stay its own, for when one is put in again.
     /// </summary>
     internal void ResetSaved()
     {
         if (Host.Running) { Host.SaveRecordings(); }
         // A file of a newer format is not written; its machine is reset here and set up from it as it is next time.
-        if (_start is { Writes: true } start) { ChangeFile(start.Path, file => file.State = null); }
+        if (_start is { Writes: true } start)
+        {
+            ChangeFile(start.Path, file =>
+            {
+                JsonNode? copies = start.Home?.Copies ?? file.State?[MachineHome.Key]?.DeepClone();
+                file.State = copies is null ? null : new JsonObject { [MachineHome.Key] = copies };
+            });
+        }
+
         Replace(MachineFile, Configuration, saved: null, forget: true);
     }
 
@@ -1561,7 +1580,7 @@ internal sealed class MachineSession : DisposableBase
 
         string id = start.File.Id;
         JsonObject? crashed = id == _recoveryId ? Crashed : RecoveryJournal.Crashed(id);
-        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path, RomFolders);
+        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path, RomFolders, start.Home);
         List<string> problems = [.. start.Problems];
         if (start.NotWritten() is { } notWritten) { problems.Add(notWritten); }
         Finish(host, saved, problems);

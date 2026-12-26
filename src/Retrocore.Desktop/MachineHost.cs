@@ -103,6 +103,7 @@ internal sealed class MachineHost : DisposableBase
     private RecoveryJournal? _journal;
     private readonly string? _name;
     private readonly string? _machineFile;
+    private readonly MachineHome? _home;
     private JournalCheckpoints? _checkpoints;
 
     // The machine's recovery id, which names the history of a disk its launch built.
@@ -142,15 +143,17 @@ internal sealed class MachineHost : DisposableBase
     ///  wherever it is opened; or null.
     /// </param>
     /// <param name="romFolders">The folders to look for its ROM files in first, in order, or null for none.</param>
+    /// <param name="home">The machine's own folder, for its copies of archives' disks, or null for none.</param>
     /// <param name="openAudio">An optional playback device opener for tests.</param>
     internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null,
-        string? machineFile = null, IReadOnlyList<string>? romFolders = null, Func<int, int, IntPtr>? openAudio = null)
+        string? machineFile = null, IReadOnlyList<string>? romFolders = null, MachineHome? home = null, Func<int, int, IntPtr>? openAudio = null)
     {
         _audio = openAudio is null ? new() : new(openAudio);
         Configuration = configuration;
         bool fastPrint = MediaSpeedPolicy.LaunchPrintSpeed(configuration) ?? false;
         _name = name;
         _machineFile = machineFile;
+        _home = home;
         FastPaste = MediaSpeedPolicy.LaunchPasteSpeed(configuration) ?? false;
         List<string> problems = [];
         JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
@@ -201,6 +204,7 @@ internal sealed class MachineHost : DisposableBase
             // A built disk's history is its drive's in this machine, whether or not it gets the journal.
             _recoveryId = recoveryId;
             MediaActions.MachineOf(_target.Devices.Installed, recoveryId);
+            MediaActions.HomeOf(_target.Devices.Installed, home);
         }
         catch
         {
@@ -1589,8 +1593,10 @@ internal sealed class MachineHost : DisposableBase
             bool commit = action != "createBlank";
             try
             {
+                MediaActions.UseCopy(device, action, args);
                 answer = MediaActions.Device(device, action, args, Act, _target.Devices.Installed);
                 if (answer is null) { _target.Devices.DeviceAction(device, action, args); }
+                MediaActions.ForgetCopy(device, action, args, answer);
                 commit |= answer?.String("outcome") != "changed";
                 _checkpoints?.History.Look(_target.Devices.Installed);
             }
@@ -1644,6 +1650,28 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Gets the machine's own copy of an archive's image, which a drive takes in its place.
+    /// </summary>
+    /// <param name="path">The image's full path.</param>
+    /// <returns>The copy's full path, or null when the machine has none.</returns>
+    internal string? OwnCopyOf(string path)
+    {
+        using (Gate())
+        {
+            return _home?.CopyOf(path) is { } copy && MediaLibraries.ArchiveOf(path) is not null ? copy : null;
+        }
+    }
+
+    /// <summary>
+    ///  Forgets that a file, just written with another disk, was the machine's own copy of an archive's image.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    internal void ForgetCopy(string path)
+    {
+        using (Gate()) { _home?.Add(path, original: null, sha256: null); }
+    }
+
+    /// <summary>
     ///  Changes the installed hardware, as <c>retro/hardware</c> does: adds or removes a card, or sets a switch.
     /// </summary>
     /// <param name="id">The hardware row's id, such as <c>slot5</c>.</param>
@@ -1666,6 +1694,7 @@ internal sealed class MachineHost : DisposableBase
                 _target.Devices.HardwareAction(id, action, args);
                 removed?.Invoke();
                 MediaActions.MachineOf(_target.Devices.Installed, _recoveryId);
+                MediaActions.HomeOf(_target.Devices.Installed, _home);
                 _checkpoints?.History.Look(_target.Devices.Installed);
             }
             finally

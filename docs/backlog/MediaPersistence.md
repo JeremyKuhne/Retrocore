@@ -273,6 +273,8 @@ Two things are kept apart:
 **The default lock depends on the source.** A read-only image loads locked, and so does any disk from a library set
 to load its disks locked, as one of master disks would be. Any other disk loads with the lock its image stores, and
 otherwise unlocked. Unlocking a read-only image is allowed: the machine writes its copy, which saves as a new file.
+Since 2026-12-26 a read-only image in an [archive](../Devices.md#archives) loads unlocked, as it saves to the machine's
+own copy.
 The machine's state keeps each drive's choice, and it wins over the default. This replaced the per-drive defaults,
 including the Disk II's loading every disk locked ([phase 4](#phases)).
 

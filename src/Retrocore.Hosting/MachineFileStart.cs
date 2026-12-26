@@ -63,6 +63,15 @@ internal sealed record MachineFileStart(
     internal bool Writes => !File.IsReadOnly && Overrides.Count == 0;
 
     /// <summary>
+    ///  Gets the machine's own folder, for its copies of archives' disks, or null when it does not write its file, which
+    ///  could then not name them, or its folder is itself in an archive or a read-only library.
+    /// </summary>
+    internal MachineHome? Home { get; } =
+        File.IsReadOnly || Overrides.Count != 0 || MediaLibraries.TakesNothing(Path)
+            ? null
+            : new MachineHome(System.IO.Path.GetDirectoryName(Path) ?? Path, File.State);
+
+    /// <summary>
     ///  Starts a launch that gives <c>machineFile</c>: reads the file and puts the launch's own options over the
     ///  file's, and, for a launch that writes the file, writes into it where an image no longer at its path in its
     ///  library was found by its hash. The launch adds the debugger's options, such as <c>stopOnEntry</c> and a <c>source</c>; an option that

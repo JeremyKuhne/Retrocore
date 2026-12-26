@@ -34,6 +34,12 @@ internal sealed record DiskSource(Guid Id, string Path, IImageCodec? Codec, File
     internal bool InReadOnlyLibrary { get; set; } = MediaLibraries.WritesIntoReadOnly(Path);
 
     /// <summary>
+    ///  Gets or sets the name of the archive the image is in, or links on its way lead into, or null: read when the source
+    ///  is made, as <see cref="InReadOnlyLibrary"/> is. A machine saves the disk as a copy of its own.
+    /// </summary>
+    internal string? Archive { get; set; } = MediaLibraries.ArchiveOf(Path)?.Name;
+
+    /// <summary>
     ///  Gets whether the file no longer matches the baseline: changed or deleted since the disk was read or saved.
     /// </summary>
     internal bool IsStale => !Baseline.SameAs(Check.Current);

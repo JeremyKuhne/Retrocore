@@ -8,8 +8,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  A library's <c>library.retrocore</c>, at its root: the library's name and id, whether it loads its disks locked,
-///  and what the user adds to or corrects of its images' own metadata, keyed by each image's path inside the library.
+///  A library's <c>library.retrocore</c>, at its root: the library's name and id, whether it is an archive and loads
+///  its disks locked, and what the user adds to or corrects of its images' own metadata, keyed by each image's path inside the library.
 /// </summary>
 /// <remarks>
 ///  <code>
@@ -17,6 +17,7 @@ namespace Retrocore.Hosting;
 ///     "format": 1,
 ///     "name": "Software",
 ///     "id": "5d2c…",
+///     "archive": true,
 ///     "loadLocked": true,
 ///     "items": {
 ///       "Apple II/Games/Lode Runner.woz": {
@@ -32,7 +33,7 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   What a later version writes and this one does not know, at the top or in an item, is kept as it was when the file is
 ///   written again. What it knows it writes as it holds it: the newest <c>format</c>; <c>name</c>, trimmed, and <c>id</c>
-///   and <c>kind</c>, each left out when it was not text or the name was blank; <c>loadLocked</c> only when true; and the
+///   and <c>kind</c>, each left out when it was not text or the name was blank; <c>archive</c> and <c>loadLocked</c> only when true; and the
 ///   items, where two keys name one path on this system, only the first. An item's <c>sha256</c> is its image's when the
 ///   item was last written, so an item can follow its image when the image moves within the library. Images keep their
 ///   own metadata (<see cref="ImageMetadata"/>); an item holds only what the user gives, which wins over the image's.
@@ -80,6 +81,12 @@ internal sealed class LibraryFile
     ///  Gets the library's id, made when the file is, or null when the file gives none.
     /// </summary>
     internal string? Id { get; private init; }
+
+    /// <summary>
+    ///  Gets or sets whether the library is an archive, whose images no machine writes: a machine that saves one gets a
+    ///  copy of its own. Without it the library is shared, and a machine's save writes its image in place.
+    /// </summary>
+    internal bool Archive { get; set; }
 
     /// <summary>
     ///  Gets or sets whether the library's disks load locked, as master disks would, though a machine can unlock one.
@@ -144,12 +151,8 @@ internal sealed class LibraryFile
             Format = format,
             Name = Text(read, "name")?.Trim() is { Length: > 0 } name ? name : null,
             Id = Text(read, "id"),
-            LoadLocked = read["loadLocked"] switch
-            {
-                null => false,
-                JsonValue value when value.TryGetValue(out bool flag) => flag,
-                _ => throw new InvalidDataException("Its loadLocked must be true or false."),
-            },
+            Archive = Flag(read, "archive"),
+            LoadLocked = Flag(read, "loadLocked"),
             Kind = Text(read, "kind"),
         };
 
@@ -199,6 +202,7 @@ internal sealed class LibraryFile
         Set(root, "name", Name);
         Set(root, "id", Id);
         Set(root, "kind", Kind);
+        if (Archive) { root["archive"] = true; } else { root.Remove("archive"); }
         if (LoadLocked) { root["loadLocked"] = true; } else { root.Remove("loadLocked"); }
         JsonObject items = [];
         foreach ((string key, JsonObject item) in Items.OrderBy(pair => pair.Key, StringComparer.Ordinal))
@@ -213,6 +217,14 @@ internal sealed class LibraryFile
     // A key's text, or null when it has none or it is not text.
     private static string? Text(JsonObject read, string name) =>
         read[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+
+    // Whether a key is true: false when it is not there.
+    private static bool Flag(JsonObject read, string name) => read[name] switch
+    {
+        null => false,
+        JsonValue value when value.TryGetValue(out bool flag) => flag,
+        _ => throw new InvalidDataException($"Its {name} must be true or false."),
+    };
 
     // Sets a key to text, or removes it for none.
     private static void Set(JsonObject root, string name, string? value)

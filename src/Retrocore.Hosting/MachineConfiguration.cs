@@ -31,6 +31,9 @@ namespace Retrocore.Hosting;
 ///   Hardware with switches adds <c>"settings": { "slot4": { "translation": true, "refresh": false } }</c>, by
 ///   row, restored after the cards.
 ///  </para>
+///  <para>
+///   A machine with a folder of its own adds <c>copies</c>, its copies of libraries' images (<see cref="MachineHome"/>).
+///  </para>
 /// </remarks>
 internal static class MachineConfiguration
 {
@@ -85,6 +88,8 @@ internal static class MachineConfiguration
         }
 
         if (settings.Count != 0) { configuration["settings"] = settings; }
+        MachineHome? home = target.Devices.Installed.Select(MediaActions.HomeOf).FirstOrDefault(known => known is not null);
+        if (home?.Copies is { } copies) { configuration[MachineHome.Key] = copies; }
         return configuration;
     }
 

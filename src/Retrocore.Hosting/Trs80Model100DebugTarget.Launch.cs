@@ -99,6 +99,7 @@ internal sealed partial class Trs80Model100DebugTarget
         if (args.String("ramImage") is { } image)
         {
             string path = Path.GetFullPath(image);
+            MediaLibraries.RefuseNew(path, "keep ramImage somewhere else");
             if (File.Exists(path) && args.Bool("coldStart") != true)
             {
                 byte[] ram = File.ReadAllBytes(path);

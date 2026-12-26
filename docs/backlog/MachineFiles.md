@@ -142,7 +142,10 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
     "disk35d1": { "library": "Software", "path": "Apple II/ProDOS/work.2mg", "sha256": "…" },
     "disk35d2": null,
     "blockController": null
-  }
+  },
+  "copies": [
+    { "path": "Disks/Quest 1.dsk", "of": { "library": "Games", "path": "Quest/Quest 1.dsk", "sha256": "…" } }
+  ]
 }
 ```
 
@@ -165,6 +168,8 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
   slot, the hardware's switches by row, and each drive's medium by device id, null for an empty drive. `lock` is there
   only where the drive's choice differs from the lock the disk loads with
   ([the default lock](MediaPersistence.md#write-protection)), and wins over it.
+- `copies` are the machine's own copies of an archive's images, each with the image it is `of`, so that image put in again
+  is the copy ([archives](../Devices.md#archives)). They stay when the disk leaves its drive.
 - **Media references** take three forms:
   - **in a library**: the library's name, the path inside it, and the image's SHA-256. Each PC's `locations.json`
     says where the library is, so the machine works on a PC whose library is on another drive. A path that no longer
@@ -229,6 +234,9 @@ A library is a folder of images, organized however its owner likes, with one `li
 - **Read-only libraries**, such as a mirror of an archive, are marked so in `locations.json`; their images are
   read-only images, which load locked and save only as new files, as an image in the cache does today
   (`MediaActions.IsReadOnlyImage`); the `readOnly` answer (`DeviceJson`) gains the reason `library`.
+- **Archives** (2026-12-26). A library whose `library.retrocore` says `"archive": true` is never written by a machine: a
+  save makes the machine's own copy ([archives](../Devices.md#archives)). Any other library is shared, and written in
+  place.
 - **Locked libraries.** A library can be set to load its disks locked (`"loadLocked": true` in `library.retrocore`),
   for master disks; the machine can still unlock one. This is the library's lock the media plan's phase 4 left here:
   it joins the source-aware default lock where the host records a disk's source (`MediaActions.Register`).
@@ -314,7 +322,7 @@ file both ways against a merge base; that was retired on 2026-12-16 as more than
   Machines view lists the last 10 under **Recent**, each with **Save as Machine...**, which moves it, with its unsaved
   media, into the default data folder. When a quick start stops with changed media, the stop notice adds **Save as
   Machine...**, since local data is not backed up. Starting an eleventh drops the oldest, unless its journal keeps
-  anything; those wait until saved or discarded.
+  anything, or its folder holds any file but its machine file; those wait until saved or discarded.
 - **Retrocore Desktop** ([its plan](Desktop.md)) opens `.machine.retrocore` files, by file association and from its own
   list of the data folders' machines and the recent quick starts, and writes them as the debug host does. Its Start
   Machine is a quick start, and so are the machine it shows and those it sets aside unless saved
@@ -433,7 +441,8 @@ configuration's recovery id only then, as the configuration no longer launches w
    their stars), `create` (a new machine in a folder of its own, numbered when its name is taken, or a quick start in
    local data's `Recent\<id>\`), `update` (its name, renaming its file and its own folder, description, setup, cards and
    media), `keep` (Save as Machine..., moving a quick start's folder into a data folder, its id kept), `used` and
-   `star`. The last ten quick starts are kept, and besides them any whose journal keeps anything.
+   `star`. The last ten quick starts are kept, and besides them any whose journal keeps anything
+   or, since 2026-12-26, whose folder holds any file but its machine file.
    [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs) keeps the stars in `settings.json`, keeping the
    keys it does not write. `MachineLibraryTests` checks them.
 

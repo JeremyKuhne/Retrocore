@@ -18,8 +18,8 @@ namespace Retrocore.Hosting;
 ///   machine file. A quick start is a machine file of its own in
 ///   <c>Recent\&lt;id&gt;\</c>, so it launches, keeps its journal and is shown as any machine is, without filling the
 ///   folder people browse and back up; the last <see cref="RecentCount"/> are kept, and besides them any whose journal
-///   keeps anything. <b>Save as Machine</b> moves one into a data folder. A machine is starred by its id in
-///   the roaming settings (<see cref="SharedSettings"/>).
+///   keeps anything or whose folder holds any file but its machine file. <b>Save as Machine</b> moves one into a
+///   data folder. A machine is starred by its id in the roaming settings (<see cref="SharedSettings"/>).
 ///  </para>
 ///  <para>
 ///   The language server answers <c>retrocore/machines/list</c>, <c>create</c>, <c>update</c>, <c>keep</c>,
@@ -29,7 +29,7 @@ namespace Retrocore.Hosting;
 internal sealed class MachineLibrary
 {
     /// <summary>
-    ///  The number of recent quick starts kept, besides any whose journals keep something.
+    ///  The number of recent quick starts kept, besides any whose journals keep something or that have disks of their own.
     /// </summary>
     internal const int RecentCount = 10;
 
@@ -268,6 +268,7 @@ internal sealed class MachineLibrary
             // Renamed before the new name is written, so a rename that fails leaves the file as it was; a write that fails
             // after it puts the file back where it was, so the same request can be made again.
             Rename(path, renamed);
+            RecoveryJournal.Moved(file.Id, FolderOf(path), FolderOf(renamed));
             try
             {
                 file.Save(renamed);
@@ -277,6 +278,7 @@ internal sealed class MachineLibrary
                 try
                 {
                     Rename(renamed, path);
+                    RecoveryJournal.Moved(file.Id, FolderOf(renamed), FolderOf(path));
                 }
                 catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
                 {
@@ -339,6 +341,7 @@ internal sealed class MachineLibrary
         string target = NewMachinePath(machines, file.Name);
         string folder = FolderOf(target);
         MoveFolder(from, folder);
+        RecoveryJournal.Moved(file.Id, from, folder);
         string moved = Path.Join(folder, Path.GetFileName(path));
         if (PathComparer.Equals(moved, target)) { return Entry(target, SharedSettings.Starred(_places.Settings)); }
         try
@@ -445,7 +448,13 @@ internal sealed class MachineLibrary
 
         if (withState && args["machineState"] is JsonObject state)
         {
+            // The copies the machine has stay known when a client that does not know of them gives its state.
+            JsonNode? copies = file.State?[MachineHome.Key]?.DeepClone();
             file.State = (JsonObject)state.DeepClone();
+            if (copies is not null && !file.State.ContainsKey(MachineHome.Key))
+            {
+                file.State[MachineHome.Key] = copies;
+            }
         }
     }
 
@@ -595,14 +604,15 @@ internal sealed class MachineLibrary
     }
 
     // Lets the oldest quick starts go past the last RecentCount; those whose journals keep anything wait, and do not
-    // count, until saved or discarded.
+    // count, until saved or discarded, and so does one with files of its own beside its machine file, such as its copies
+    // of an archive's disks, which are the only ones with what was saved on them.
     private void TrimRecent()
     {
         int kept = 0;
         foreach (string folder in RecentFolders())
         {
             string? id = MachineFiles(folder, depth: 0).FirstOrDefault() is { } file ? IdOf(file) : null;
-            if (id is null || _keeps(id) || ++kept <= RecentCount) { continue; }
+            if (id is null || _keeps(id) || HasFiles(folder) || ++kept <= RecentCount) { continue; }
             try
             {
                 Directory.Delete(folder, recursive: true);
@@ -611,6 +621,20 @@ internal sealed class MachineLibrary
             {
                 // One in use, as a running quick start's, goes on a later start.
             }
+        }
+    }
+
+    // Whether a quick start's folder holds any file but its machine file; one that cannot be read may.
+    private static bool HasFiles(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Any(file => !file.EndsWith(MachineFile.Extension, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
         }
     }
 

@@ -481,6 +481,90 @@ internal sealed partial class RecoveryJournal
     }
 
     /// <summary>
+    ///  Has a machine's journal name the disks in its folder where the folder is now, so what it keeps of a machine's
+    ///  own disk goes back over it. A journal another session has, or that cannot be written, stays as it is, and its
+    ///  disks are asked about when the machine starts.
+    /// </summary>
+    /// <param name="id">The machine's id.</param>
+    /// <param name="from">The folder's full path before.</param>
+    /// <param name="to">Its full path now.</param>
+    internal static void Moved(string id, string from, string to)
+    {
+        if (string.Equals(from, to, StringComparison.Ordinal) || !File.Exists(Path.Join(FolderOf(id), JournalFile)))
+        {
+            return;
+        }
+
+        try
+        {
+            if (Open(id, [], claim: false) is not { } journal) { return; }
+            try
+            {
+                JsonArray disks = [.. journal.Named.Select(disk => (JsonNode?)disk.DeepClone())];
+                if (MovePaths(disks, from, to)) { journal.WriteIndex(disks); }
+            }
+            finally
+            {
+                journal.Release();
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    /// <summary>
+    ///  Changes each full path in a moved folder that JSON gives, wherever it gives one, to where the file is now.
+    /// </summary>
+    /// <param name="node">The JSON.</param>
+    /// <param name="from">The folder's full path before.</param>
+    /// <param name="to">Its full path now.</param>
+    /// <returns>Whether any was changed.</returns>
+    internal static bool MovePaths(JsonNode? node, string from, string to)
+    {
+        bool changed = false;
+        if (node is JsonObject properties)
+        {
+            foreach ((string key, JsonNode? value) in properties.ToList())
+            {
+                if (Now(value) is { } now)
+                {
+                    properties[key] = now;
+                    changed = true;
+                }
+                else
+                {
+                    changed |= MovePaths(value, from, to);
+                }
+            }
+        }
+        else if (node is JsonArray items)
+        {
+            for (int index = 0; index < items.Count; index++)
+            {
+                if (Now(items[index]) is { } now)
+                {
+                    items[index] = now;
+                    changed = true;
+                }
+                else
+                {
+                    changed |= MovePaths(items[index], from, to);
+                }
+            }
+        }
+
+        return changed;
+
+        string? Now(JsonNode? value) => value is JsonValue text
+            && text.TryGetValue(out string? path)
+            && Path.IsPathFullyQualified(path)
+            && MediaLibrary.Inside(from, path) is { } inside
+                ? Path.Join(to, MediaReferences.Separated(inside))
+                : null;
+    }
+
+    /// <summary>
     ///  Takes a journal opened only to look at for a session, as <see cref="Open"/> does when it claims one: a launch
     ///  looks at it before it builds its machine, and holds it, so no other session takes it meanwhile.
     /// </summary>

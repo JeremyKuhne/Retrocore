@@ -30,6 +30,7 @@ internal sealed partial class Trs80Model100DebugTarget
         Trs80Model100DiskDrive drive = _machine.Bus.Serial.DiskDrive;
         if (Directory.Exists(full))
         {
+            MediaLibraries.RefuseServed(full);
             drive.Eject();
             drive.Insert(new TpddFolder(full));
             return;

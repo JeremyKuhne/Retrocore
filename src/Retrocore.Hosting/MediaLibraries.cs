@@ -28,6 +28,13 @@ namespace Retrocore.Hosting;
 ///   library known to be read-only. A library whose <c>library.retrocore</c> says <c>"loadLocked": true</c> loads its
 ///   disks locked, as master disks would be, though the machine can unlock one.
 ///  </para>
+///  <para>
+///   A library whose <c>library.retrocore</c> says <c>"archive": true</c> is an archive: machines use its images, and
+///   write none. A file marked read-only is no reason for a disk from one to load locked, and the machine's save makes a copy
+///   of its own (<see cref="MachineHome"/>), which it uses from then on. A person or an agent can still change the
+///   archive outside a machine, unless it is read-only too. This also holds when the library is not used because
+///   another has its name, and for a file reached through links that lead into one.
+///  </para>
 /// </remarks>
 internal static class MediaLibraries
 {
@@ -74,11 +81,112 @@ internal static class MediaLibraries
         IsReadOnly(path) || (Resolved(path) is { } target && IsReadOnly(target));
 
     /// <summary>
+    ///  Gets the archive a machine's write to a file would go into: the file is in one, or its own link or a
+    ///  folder's on the way leads into one. It reads the links, so it is for a load or a write, not a drive's state.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>The archive, or null when the file is in none.</returns>
+    internal static MediaLibrary? ArchiveOf(string path) => InArchive(path)?.Archive;
+
+    /// <summary>
+    ///  Gets the archive a file is in, as <see cref="ArchiveOf"/> does, and where in it.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>
+    ///  The archive, the file's path inside it, and whether the archive's name stands for it, which it does not when
+    ///  another library has the name; or null when the file is in none.
+    /// </returns>
+    internal static (MediaLibrary Archive, string Inside, bool Named)? InArchive(string path)
+    {
+        if (FullPath(path) is not { } full) { return null; }
+        FoundLibraries found = Found();
+        return In(full) ?? (RealPath(full) is { } target ? In(target) : null);
+
+        (MediaLibrary Archive, string Inside, bool Named)? In(string file)
+        {
+            // Of libraries one inside another, the innermost says: the one with the least of the path inside it. A
+            // library's folder may itself be reached through a link.
+            (MediaLibrary Library, string Inside)? innermost = null;
+            foreach (MediaLibrary library in found.Libraries.Concat(found.Unused))
+            {
+                string? inside = library.PathOf(file);
+                if (inside is null && found.RealRoots.TryGetValue(library.Root, out string? real))
+                {
+                    inside = MediaLibrary.Inside(real, file);
+                }
+
+                if (inside is not null && (innermost is not { } best || inside.Length < best.Inside.Length))
+                {
+                    innermost = (library, inside);
+                }
+            }
+
+            return innermost is { Library.Archive: true } archive
+                ? (archive.Library, archive.Inside, found.Libraries.Contains(archive.Library))
+                : null;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether machines write nothing where a file is: in a read-only library or an archive.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>True when they write nothing there.</returns>
+    internal static bool TakesNothing(string path) => WritesIntoReadOnly(path) || ArchiveOf(path) is not null;
+
+    /// <summary>
+    ///  Refuses a machine's new file, as a recording or a blank disk, in a library machines write nothing into.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="instead">What to do instead, such as <c>record somewhere else</c>.</param>
+    /// <exception cref="ArgumentException">The file is in a read-only library or an archive.</exception>
+    internal static void RefuseNew(string path, string instead)
+    {
+        if (WritesIntoReadOnly(path))
+        {
+            throw new ArgumentException($"{path} is in a read-only library, into which nothing is written; {instead}.");
+        }
+
+        if (ArchiveOf(path) is { } archive)
+        {
+            throw new ArgumentException($"{path} is in {archive.Name}, an archive, into which machines write nothing; {instead}.");
+        }
+    }
+
+    /// <summary>
+    ///  Refuses a folder a machine's drive would write into, as <see cref="RefuseNew"/> does a file, wherever the
+    ///  folder's own links lead.
+    /// </summary>
+    /// <param name="folder">The folder's full path.</param>
+    /// <exception cref="ArgumentException">The folder is, or is in, a read-only library or an archive.</exception>
+    internal static void RefuseServed(string folder)
+    {
+        const string Instead = "use a copy of the folder, as the drive writes into it";
+        RefuseNew(Path.Join(folder, "file"), Instead);
+        if (RealPath(folder) is { } real) { RefuseNew(Path.Join(real, "file"), Instead); }
+    }
+
+    /// <summary>
+    ///  Gets the file a launch gives for memory that a battery keeps, which the machine writes.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="name">The option, such as <c>batteryRam</c>.</param>
+    /// <returns>The file's full path, or null when the launch gives none.</returns>
+    /// <exception cref="ArgumentException">The file is in a read-only library or an archive.</exception>
+    internal static string? MemoryFile(JsonObject args, string name)
+    {
+        string? path = args.FullPath(name);
+        if (path is not null) { RefuseNew(path, $"keep {name} somewhere else"); }
+        return path;
+    }
+
+    /// <summary>
     ///  Gets whether an image is in a library that loads its disks locked.
     /// </summary>
     /// <param name="path">The image's full path.</param>
     /// <returns>True when it is.</returns>
-    internal static bool LoadsLocked(string path) => Of(path)?.LoadLocked == true;
+    internal static bool LoadsLocked(string path) =>
+        Of(path)?.LoadLocked == true || ArchiveOf(path)?.LoadLocked == true;
 
     /// <summary>
     ///  Keeps a saved image's hash in its library's <c>library.retrocore</c>, when the library has an item for it, so
@@ -147,7 +255,7 @@ internal static class MediaLibraries
     /// </summary>
     /// <param name="parameters">None are needed.</param>
     /// <returns>
-    ///  <c>{ "libraries": [{ "name", "id", "root", "readOnly", "loadLocked" }], "problems": [...] }</c>.
+    ///  <c>{ "libraries": [{ "name", "id", "root", "readOnly", "loadLocked", "archive" }], "problems": [...] }</c>.
     /// </returns>
     internal static JsonObject List(JsonObject parameters)
     {
@@ -167,6 +275,7 @@ internal static class MediaLibraries
                 ["root"] = library.Root,
                 ["readOnly"] = readOnly,
                 ["loadLocked"] = library.LoadLocked,
+                ["archive"] = library.Archive,
             });
         }
 
@@ -298,7 +407,18 @@ internal static class MediaLibraries
                 // Find says so, in the libraries' list.
             }
 
-            s_found = new FoundLibraries(where, DateTime.UtcNow, MediaLibrary.Find(places, []), readOnly);
+            List<MediaLibrary> unused = [];
+            List<MediaLibrary> libraries = MediaLibrary.Find(places, [], unused);
+            Dictionary<string, string> realRoots = [with(LibraryFile.PathComparer)];
+            foreach (MediaLibrary library in libraries.Concat(unused))
+            {
+                if (RealPath(library.Root) is { } leads && !string.Equals(leads, library.Root, LaunchMedia.PathComparison))
+                {
+                    realRoots[library.Root] = leads;
+                }
+            }
+
+            s_found = new FoundLibraries(where, DateTime.UtcNow, libraries, unused, readOnly, realRoots);
             return s_found;
         }
     }

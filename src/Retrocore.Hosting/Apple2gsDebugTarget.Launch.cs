@@ -91,7 +91,7 @@ internal sealed partial class Apple2gsDebugTarget
         };
 
         target.InsertLaunchDisks(args);
-        if (args.FullPath("batteryRam") is { } battery) { target.KeepBatteryRam(battery); }
+        if (MediaLibraries.MemoryFile(args, "batteryRam") is { } battery) { target.KeepBatteryRam(battery); }
         target.InstallLaunchCards(args);
         DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
         MacRealTimeClock clock = machine.Bus.MegaII.Vgc.RealTimeClock;

@@ -52,6 +52,16 @@ internal sealed record DeviceState(
     internal MediumRecovery? Recovery { get; init; }
 
     /// <summary>
+    ///  Gets the name of the archive the disk or tape's image is in, or null.
+    /// </summary>
+    internal string? Archive { get; init; }
+
+    /// <summary>
+    ///  Gets whether the machine has a folder of its own, where a disk from an archive is saved as its own copy.
+    /// </summary>
+    internal bool KeepsCopies { get; init; }
+
+    /// <summary>
     ///  Gets whether a cartridge is fixed at launch.
     /// </summary>
     internal bool LaunchOnly { get; init; }
@@ -107,6 +117,8 @@ internal sealed record DeviceState(
             device is IOutputDevice output ? (output.Held.Length, output.Written) : null)
         {
             CanBrowse = MediaActions.CanBrowse(device),
+            Archive = device is IMediumSlot { Medium: { } medium } ? MediaActions.Source(medium)?.Archive : null,
+            KeepsCopies = MediaActions.HomeOf(device) is not null,
             LaunchOnly = cartridge?.Capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly) == true,
             ResetRequired = cartridge?.ResetRequired == true,
             ResetOnChange = cartridge?.Capabilities.HasFlag(CartridgeSlotCapabilities.ResetRequired) == true,
@@ -212,6 +224,11 @@ internal sealed record DeviceState(
             }
             else if (Media is { } loaded && Output is null)
             {
+                if (Archive is { } archive)
+                {
+                    rows.Add(("Library", $"{archive} (archive; {(KeepsCopies ? "saves to this machine's own copy" : "use Save As")})"));
+                }
+
                 rows.Add(("Write protected", loaded.WriteProtected ? "yes" : "no"));
                 rows.Add(("Changed", loaded.Changed ? Kept ? "yes (from last run)" : "yes (unsaved)" : "no"));
                 if (loaded.Changed && RecoveryLine(DateTime.Now) is { } recovery) { rows.Add(("Recovery", recovery)); }

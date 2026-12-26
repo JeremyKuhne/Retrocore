@@ -1199,7 +1199,7 @@ internal static class MachineCatalog
                     new("None", Value: false),
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                     new("88-MDS Minidisk", AltairDebugTarget.Minidisk, "Four 5.25-inch drives, with MDBL at $FF00 to boot drive 0"),
-                    new("North Star MDS-A", AltairDebugTarget.NorthStar, "Three 5.25-inch drives, with its own PROM at $E900 to boot the first; needs that PROM's dump"),
+                    new("North Star MDS-A", AltairDebugTarget.NorthStar, "Three 5.25-inch drives, with its own PROM at $E900 to boot the first"),
                 ], Default: false),
                 new("startProm", "Starts at",
                 [

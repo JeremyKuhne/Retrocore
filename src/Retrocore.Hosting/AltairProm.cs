@@ -142,15 +142,7 @@ internal sealed record AltairProm(
     /// </summary>
     /// <param name="directory">The folder, or null for the SDK's.</param>
     /// <returns>The source's path.</returns>
-    internal string SourceIn(string? directory)
-    {
-        string sdk = Path.Join(AltairSdkModules.RomDirectory, Source);
-        if (directory is null) { return sdk; }
-        string own = Path.Join(directory, Source);
-
-        // A folder that is not there is a mistake, which reading the file reports.
-        return File.Exists(own) || !Directory.Exists(directory) ? own : sdk;
-    }
+    internal string SourceIn(string? directory) => AltairSdkModules.SourceIn(directory, Source);
 
     /// <summary>
     ///  Reads the PROM's dump, which must be the whole PROM: <see cref="AltairRoms"/> takes an empty one as no PROM.

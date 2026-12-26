@@ -195,7 +195,10 @@ device that sense switches A11-A8 name, skipping its leader and checksum loader.
   `J` and an address run a program. Retrocore has no 88-HDSK, so `L`, which boots it, shows
   `LOAD ERROR:7F`.
 
-All are documented sources that assemble byte-identically to the PROMs.
+All are documented sources that assemble byte-identically to the PROMs. So is
+[`NorthStarBoot.asm`](../src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm), the PROM on North Star's controller, whose
+names are the SDK's ([conversion log](conversions/NorthStarBoot.md)). It reads the first sector of the disk's DOS and
+runs it, and has the routine by which the DOS and CP/M read and write sectors.
 
 **Interrupts.** The serial boards' interrupt requests drive the 8080's INT line: on the 88-2SIO, a full receiver with
 control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO, 88-ACR and 88-C700, as their control
@@ -494,15 +497,14 @@ boot PROM, `$E900`, so the disk in the first drive boots:
     "name": "North Star DOS",
     "machine": "altair",
     "disks": ["${workspaceFolder}/NSDOS-51-SDC-ALTAIR.NSI"],
-    "romDirectory": "${workspaceFolder}/roms",
     "upperCase": true
 }
 ```
 
-`"diskController": "northStar"` fits it with the drives empty, or with a second disk alone. The boot PROM has no SDK
-source, so it needs the dump, `mds-a-boot.bin`: 256 bytes that start `31 14 21`, the two 4-bit PROMs of bitsavers' dump
-of the MDC-A4 board put together. It is looked for in `romDirectory`, `RETROCORE_ALTAIR_ROMS` and the cache's
-`altair-disk` folder.
+`"diskController": "northStar"` fits it with the drives empty, or with a second disk alone. The boot PROM is
+the SDK's build of [`NorthStarBoot.asm`](../src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm), or its dump,
+`mds-a-boot.bin`, chosen as MITS's PROMs are, by `roms`. The dump is 256 bytes that start `31 14 21`, the two 4-bit
+PROMs of bitsavers' dump of the MDC-A4 board put together.
 
 These images, by Mike Douglas, from deramp.com's `north_star_floppy_controllers/single_density_controller`, boot with
 their console on the 88-2SIO:
@@ -632,10 +634,11 @@ Screen**.
   sources by digest and against the dumps, and change memory and run a program with HDBL's monitor.
 - [`NorthStarTests`](../tests/Retrocore.Tests/NorthStarTests.cs) check North Star's controller by its manual: the
   window, sector and index holes, the motors' stop, stepping, reading and writing a sector byte by byte, write
-  protection, the waits under the debugger's and the front panel's steps, and the launches. With the boot PROM and the
-  two disks above in the `altair-disk` folder, as `mds-a-boot.bin`, `ns-dos-5.1-sd.nsi` and `ns-cpm22b-48k-sd.nsi`,
-  North Star DOS boots and BASIC saves a program that a second machine loads, and CP/M lists its disk and renames a
-  file.
+  protection, the waits under the debugger's and the front panel's steps, and the launches. With the two disks
+  above in the `altair-disk` folder, as `ns-dos-5.1-sd.nsi` and `ns-cpm22b-48k-sd.nsi`, North Star DOS boots and BASIC
+  saves a program that a second machine loads, and CP/M lists its disk and renames a file.
+- [`NorthStarBootSourceTests`](../tests/Retrocore.Tests/NorthStarBootSourceTests.cs) check the source of its boot PROM
+  by digest and against the dump, `mds-a-boot.bin`, boot a sector with it, and read sectors through its routine.
 - [`RecoveryJournalTests`](../tests/Retrocore.Tests/RecoveryJournalTests.cs) keep a changed Altair disk, bring it
   back into a new machine's drive with its codec, and save it with the change and its trailer.
 - The same programs, a greeting, an echo and a table of squares in decimal, print identically on SIMH's

@@ -73,7 +73,7 @@ $profiles.Add($trainingProfile)
 # The other machines shipped in the same binary, idling as a launch builds them, so that code they share is tuned for
 # them too and code of their own is tuned at all. Each needs only what its launch does without a disk or tape. The
 # machines slowest against their own clocks train for less of it. The CoCo 3 is left out: it shares the CoCo 2's code
-# over another bus, and training on both took 13% from the CoCo 2. The Macintosh, the Atari ST, the MSX2s, the IBM PCs and the Tandy 1000 are left
+# over another bus, and training on both took 13% from the CoCo 2. The Macintosh, the Atari ST, the MSX2s, the IBM PCs, the PCjr and the Tandy 1000 are left
 # out because their ROMs can't be built here, but for the Macintosh Plus's, the Dragon because it shares the CoCo 2's code
 # too, and the Macintosh Plus, the TI-99/4A, the SVI-728 and the IMSAI because the checked-in profile was trained before their ROMs
 # could be built or the IMSAI was here. The Lisa and the Model 100 have clocks that would otherwise

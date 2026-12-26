@@ -182,6 +182,11 @@ internal static class DebugMachines
     internal const string IbmPc = "ibmpc";
 
     /// <summary>
+    ///  An IBM PCjr.
+    /// </summary>
+    internal const string Pcjr = "pcjr";
+
+    /// <summary>
     ///  A Tandy 1000; the launch's <c>model</c> says which, the 1000 or the 1000 SX.
     /// </summary>
     internal const string Tandy1000 = "tandy1000";
@@ -232,6 +237,7 @@ internal static class DebugMachines
         Msx => Msx,
         Spectrum => Spectrum,
         IbmPc => IbmPc,
+        Pcjr => Pcjr,
         Tandy1000 => Tandy1000,
         null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
         _ => throw new ArgumentException(
@@ -239,6 +245,6 @@ internal static class DebugMachines
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", \"{Dragon}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Imsai}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", "
                 + $"\"{Atari}\", \"{AtariSt}\", \"{Lisa}\", \"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", "
-                + $"\"{Adam}\", \"{Alto}\", \"{Ti99}\", \"{Msx}\", \"{Spectrum}\", \"{IbmPc}\" and \"{Tandy1000}\".")
+                + $"\"{Adam}\", \"{Alto}\", \"{Ti99}\", \"{Msx}\", \"{Spectrum}\", \"{IbmPc}\", \"{Pcjr}\" and \"{Tandy1000}\".")
     };
 }

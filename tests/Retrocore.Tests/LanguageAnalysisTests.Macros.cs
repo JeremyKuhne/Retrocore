@@ -274,6 +274,9 @@ public sealed partial class LanguageAnalysisTests
             DocumentationTarget target = new DocumentationResolver(set).Resolve(set.Find("Echo") ?? throw new AssertFailedException("No Echo."), "OLDB");
             int comment = Array.FindIndex(lines, line => line.Contains(";; Another reader.", StringComparison.Ordinal));
             workspace.Href(target, path).Should().EndWith($"#L{comment + 1}");
+
+            // Publishing reads the bibliography, which has to be closed before the folder can go.
+            await client.Wait(DocumentUri.FromFileSystemPath(path), _ => true);
         }
         finally
         {
@@ -386,6 +389,9 @@ public sealed partial class LanguageAnalysisTests
             DocumentationTarget target = new DocumentationResolver(set).Resolve(echo, "COMBYT");
             int comment = Array.FindIndex(lines, line => line.Contains(opened, StringComparison.Ordinal));
             workspace.Href(target, path).Should().EndWith($"#L{comment + 1}");
+
+            // Publishing reads the bibliography, which has to be closed before the folder can go.
+            await client.Wait(DocumentUri.FromFileSystemPath(path), _ => true);
         }
         finally
         {

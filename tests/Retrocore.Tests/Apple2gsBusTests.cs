@@ -52,6 +52,74 @@ public class Apple2gsBusTests
     }
 
     /// <summary>
+    ///  Warm fast reads agree with the uncached map across each mapping change, including switches reached by reads
+    ///  or by writing the same registers through the slow banks.
+    /// </summary>
+    [TestMethod]
+    public void FastReadsFollowEveryMappingChange()
+    {
+        Apple2gsBus bus = Bus(Apple2gsRomVersion.Rom03);
+        Random random = new(816);
+        random.NextBytes(bus.FastRam);
+        random.NextBytes(bus.MegaII.Ram);
+        Write(bus, SpeedRegister, 0x80);
+        CheckPages();
+
+        Change(0xE0_C003); // RAMRD
+        Change(0xC009); // ALTZP
+        Change(0xC001); // 80STORE overrides RAMRD for text.
+        Change(0xC055, read: true); // PAGE2
+        Change(0xC002); // Main RAM outside the display pages.
+        Change(0xC057); // HIRES adds its first page to 80STORE.
+        Change(0xC080, read: true); // LC RAM, bank 2.
+        Change(0xC088); // LC RAM, bank 1.
+        Change(0xE1_C068, 0x08); // Restore main RAM and LC ROM through the State register.
+        Change(ShadowRegister, 0x40);
+        Change(0xE0_C035, 0);
+        Change(0xC068, 0xE4);
+        bus.Reset();
+        Write(bus, SpeedRegister, 0x80);
+        CheckPages();
+
+        ReadOnlySpan<uint> registers =
+        [
+            0xC000, 0xC001, 0xC002, 0xC003, 0xC008, 0xC009, 0xC054, 0xC055, 0xC056, 0xC057, 0xC068,
+            0xC080, 0xC081, 0xC088, 0xC089, ShadowRegister
+        ];
+
+        for (int i = 0; i < 24; i++)
+        {
+            Change(0xE0_0000 + registers[random.Next(registers.Length)], (byte)random.Next(256));
+        }
+
+        void Change(uint address, byte value = 0, bool read = false)
+        {
+            if (read) { Read(bus, address); }
+            else { Write(bus, address, value); }
+            CheckPages();
+        }
+
+        void CheckPages()
+        {
+            foreach (uint bank in (ReadOnlySpan<uint>)[0, 1, 0xE0, 0xE1, 0xFC, 0xFD, 0xFE, 0xFF])
+            {
+                for (uint page = 0; page < 256; page++)
+                {
+                    // I/O registers may have read effects and may return a different value than Peek.
+                    if (bank < 0xFC && page == 0xC0) { continue; }
+                    uint address = (bank << 16) | (page << 8) | 0x22;
+                    byte expected = bus.Peek(address);
+                    bus.Read(address, W65C816BusAccess.Data, out byte actual);
+                    if (actual != expected)
+                    {
+                        Assert.Fail($"Read ${address:X6}: expected ${expected:X2}, got ${actual:X2}.");
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
     ///  Each board has its RAM from bank <c>$00</c>, the expansion card's after it and its ROM at the top [1 ch. 3,
     ///  Figure 3-2]; ROM ignores writes, and a bank with no memory reads as its number.
     /// </summary>
@@ -442,6 +510,15 @@ public class Apple2gsBusTests
         Periods(bus, () => Read(bus, 0x1000)).Should().Be(14);
         Read(bus, motorOn - 1);
         bus.IsFast.Should().BeTrue();
+
+        Read(bus, 0xFE_1000);
+        Periods(bus, () => Read(bus, 0xFE_1000)).Should().Be(5);
+        Write(bus, motorOn, 0);
+        Periods(bus, () => Read(bus, 0xFE_1000)).Should().Be(14);
+        Write(bus, motorOn - 1, 0);
+        Periods(bus, () => Read(bus, 0xFE_1000)).Should().Be(5);
+        Write(bus, SpeedRegister, 0);
+        Periods(bus, () => Read(bus, 0xFE_1000)).Should().Be(14);
     }
 
     /// <summary>
@@ -509,6 +586,7 @@ public class Apple2gsBusTests
     {
         const W65C816BusAccess Vector = W65C816BusAccess.Data | W65C816BusAccess.VectorPull;
         Apple2gsBus bus = Bus();
+        Write(bus, SpeedRegister, 0x80);
         Read(bus, 0xC083);
         Read(bus, 0xC083);
         Write(bus, 0xFFFE, 0x77);

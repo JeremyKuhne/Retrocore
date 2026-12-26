@@ -24,6 +24,7 @@ public sealed partial class DocumentationResolver
     private readonly Func<string, bool> _isInstruction;
     private readonly Func<string, string?> _readText;
     private readonly string? _root;
+    private Dictionary<string, DocumentationTarget>? _external;
 
     /// <summary>
     ///  Creates a resolver.
@@ -69,6 +70,11 @@ public sealed partial class DocumentationResolver
     ///  Gets a predicate for directives that depend on the comment's source path and directive name.
     /// </summary>
     internal Func<string, string, bool>? IsDirectiveAt { get; init; }
+
+    /// <summary>
+    ///  Gets a name index covering every set the resolver can reach other than the current one.
+    /// </summary>
+    internal DocumentationNames? KnownNames { get; init; }
 
     /// <summary>
     ///  Maps a condition such as <c>ENHANCED</c> or <c>not ENHNCD</c> to the IIe model it selects.
@@ -197,7 +203,8 @@ public sealed partial class DocumentationResolver
     private DocumentationTarget Lookup(DocumentationTopic from, string name, string? module, string? model, DocumentationComment? comment)
     {
         if (name.Length == 0) { return new(DocumentationTargetKind.Unresolved, name); }
-        IEnumerable<DocumentationSet> sets = Sets(module, model);
+        bool unqualified = module is null && model is null;
+        IEnumerable<DocumentationSet> sets = unqualified ? _sets : Sets(module, model);
         if (name[0] == '$'
             && long.TryParse(name[1..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long address))
         {
@@ -214,15 +221,23 @@ public sealed partial class DocumentationResolver
             return new(DocumentationTargetKind.Directive, name);
         }
 
-        foreach (DocumentationSet set in sets)
+        if (unqualified && KnownNames is { } known && !known.ContainsFile(name))
         {
-            if (set.FindFile(name) is { } file) { return Found(file); }
+            if (Current.FindFile(name) is { } file) { return Found(file); }
+        }
+        else
+        {
+            foreach (DocumentationSet set in sets)
+            {
+                if (set.FindFile(name) is { } file) { return Found(file); }
+            }
         }
 
         // The assembler's scope rules, from the topic's scope outward, then the scopes the .using directives in
         // effect at the topic name, then historical names. Only what this build assembles counts: a name the source
         // defines only in another build's branch reaches nothing here, rather than a definition in another module.
-        if (module is null && SetsFor(model).Contains(Current))
+        string plain = name.StartsWith("::", StringComparison.Ordinal) ? name[2..] : name;
+        if (module is null && (model is null || SetsFor(model).Contains(Current)))
         {
             DocumentationTarget? elsewhere = null;
             foreach (string candidate in Scoped(from.Name, name))
@@ -235,17 +250,36 @@ public sealed partial class DocumentationResolver
                 return used;
             }
 
-            string plain = name.StartsWith("::", StringComparison.Ordinal) ? name[2..] : name;
             if (InBuild(Also(Current, plain), ref elsewhere) is { } also) { return also; }
             if (elsewhere is not null) { return elsewhere; }
         }
 
+        if (unqualified && KnownNames is { } names)
+        {
+            if (!names.ContainsDefinition(plain)) { return InstructionOrUnresolved(name); }
+
+            // Only the unqualified cross-module result is shared: the local scopes and using directives were
+            // checked separately for this occurrence.
+            Dictionary<string, DocumentationTarget> external = _external ??= [with(StringComparer.Ordinal)];
+            if (!external.TryGetValue(name, out DocumentationTarget? target))
+            {
+                external[name] = target = LookupExternal(sets, name, plain, module);
+            }
+
+            return target;
+        }
+
+        return LookupExternal(sets, name, plain, module);
+    }
+
+    private DocumentationTarget LookupExternal(IEnumerable<DocumentationSet> sets, string name, string plain, string? module)
+    {
         List<DocumentationTarget> matches = [];
         DocumentationTarget? otherBuild = null;
         foreach (DocumentationSet set in sets)
         {
             if (module is null && ReferenceEquals(set, Current)) { continue; }
-            DocumentationTarget? found = Match(set, name.StartsWith("::", StringComparison.Ordinal) ? name[2..] : name);
+            DocumentationTarget? found = Match(set, plain);
 
             // A link that names this source's own module means this build's definition, as a plain name does, before
             // another build's of the module; one only another build has it reaches only through that build's set.
@@ -263,7 +297,7 @@ public sealed partial class DocumentationResolver
             }
         }
 
-        if (matches.Count == 0 && otherBuild is not null) { return otherBuild; }
+        if (matches.Count == 0) { return otherBuild ?? InstructionOrUnresolved(name); }
 
         // The same model-dependent source documented in two builds is one definition.
         // An undocumented symbol with the same value in several modules (an equate such as KBD) is one definition.
@@ -271,11 +305,12 @@ public sealed partial class DocumentationResolver
 
         // Related machines' ROMs share names, so one that several folders' sources define means the nearest.
         if (distinct.Count > 1) { distinct = Nearest(distinct); }
-        if (distinct.Count == 1) { return distinct[0]; }
-        if (distinct.Count > 1) { return new(DocumentationTargetKind.Ambiguous, name); }
-        if (_isInstruction(name)) { return new(DocumentationTargetKind.Instruction, name.ToUpperInvariant()); }
-        return new(DocumentationTargetKind.Unresolved, name);
+        return distinct.Count == 1 ? distinct[0] : new(DocumentationTargetKind.Ambiguous, name);
     }
+
+    private DocumentationTarget InstructionOrUnresolved(string name) => _isInstruction(name)
+        ? new(DocumentationTargetKind.Instruction, name.ToUpperInvariant())
+        : new(DocumentationTargetKind.Unresolved, name);
 
     // The definitions in the folder of the source being checked, or in the nearest folder above it that has any. When
     // none has, those of the folder that holds all the others', and all of them when none does.

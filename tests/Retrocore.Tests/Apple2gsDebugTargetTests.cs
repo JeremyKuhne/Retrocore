@@ -666,4 +666,24 @@ public sealed class Apple2gsDebugTargetTests
         MachineCatalog.WithSetting(two, drives, 0).ToJsonString().Should().Be("""{"machine":"apple2gs","model":"rom01"}""");
         MachineCatalog.WithSetting(two, drives, 3).Int("uniDisks").Should().Be(3);
     }
+
+    /// <summary>
+    ///  A machine file's 3.5-inch disks are found from its folder, and one that is gone leaves its drive empty.
+    /// </summary>
+    /// <param name="option">The option that lists them.</param>
+    [TestMethod]
+    [DataRow("disk35Images")]
+    [DataRow("uniDiskImages")]
+    public void ThreeAndAHalfInchDisksGoWithTheMachineFile(string option)
+    {
+        string folder = Path.GetFullPath(Path.Join(Path.GetTempPath(), "machine"));
+        JsonObject launch = new() { ["machine"] = "apple2gs", [option] = new JsonArray(null, "gone.po") };
+        LaunchMedia.Place(launch, folder, workspace: null);
+        string gone = Path.Join(folder, "gone.po");
+        launch.Array(option)?[1]?.GetValue<string>().Should().Be(gone);
+
+        List<string> problems = [];
+        MachineCatalog.WithoutGoneMedia(launch, problems)[option]?.ToJsonString().Should().Be("[null,null]");
+        problems.Should().ContainSingle().Which.Should().StartWith(gone);
+    }
 }

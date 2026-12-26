@@ -49,9 +49,9 @@ public sealed partial class DocumentationResolver
         bool Checked(DocumentationExclusion exclusion) =>
             (!DocumentationRules.EditorRules.Contains(exclusion.Rule) || run.Contains(exclusion.Rule))
                 && !(DocumentationRules.TopicRules.Contains(exclusion.Rule) && skipped.Any(comment =>
-                    SamePath(comment.Path, exclusion.Path)
-                        && comment.Line <= exclusion.LastLine
-                        && exclusion.FirstLine <= comment.TargetLine));
+                    comment.Line <= exclusion.LastLine
+                        && exclusion.FirstLine <= comment.TargetLine
+                        && SamePath(comment.Path, exclusion.Path)));
 
         List<DocumentationDiagnostic> diagnostics = others is null ? Check() : [.. Check(), .. others];
         return DocumentationExclusions.Apply(diagnostics, Current.Files, Checked);
@@ -64,6 +64,26 @@ public sealed partial class DocumentationResolver
     public List<DocumentationDiagnostic> Check()
     {
         List<DocumentationDiagnostic> diagnostics = [.. Current.Files.SelectMany(file => file.Diagnostics)];
+        Dictionary<string, string> fullPaths = [with(StringComparer.Ordinal)];
+        Dictionary<string, bool>? files = null;
+
+        string FullPath(string path)
+        {
+            if (!fullPaths.TryGetValue(path, out string? full)) { fullPaths[path] = full = Path.GetFullPath(path); }
+            return full;
+        }
+
+        Dictionary<string, bool> Files()
+        {
+            if (files is not null) { return files; }
+            files = [with(StringComparer.OrdinalIgnoreCase)];
+            foreach (DocumentationFile file in Current.Files) { files.TryAdd(FullPath(file.Path), file.Strict); }
+            return files;
+        }
+
+        bool Strict(string path) =>
+            Current.Files.Count != 0 && Files().TryGetValue(FullPath(path), out bool strict) && strict;
+
         foreach (DocumentationTopic topic in Current.Topics)
         {
             // A definition in another build of a conditional source, such as a routine only one model has, is
@@ -75,13 +95,13 @@ public sealed partial class DocumentationResolver
                 continue;
             }
 
-            CheckTopic(topic, diagnostics);
+            CheckTopic(topic, diagnostics, Strict);
         }
 
         // An exported symbol is public API: it needs documentation, its own or as an entry of a routine.
         foreach ((string name, string path, int line) in Current.Exports)
         {
-            bool parsed = Current.Files.Any(file => SamePath(file.Path, path));
+            bool parsed = Current.Files.Count != 0 && Files().ContainsKey(FullPath(path));
             if (parsed && Current.FindRoutine(name) is null)
             {
                 diagnostics.Add(new(
@@ -99,7 +119,7 @@ public sealed partial class DocumentationResolver
     // Whether a topic documents a label or equate this assembly does not define: one in an .if branch it left out.
     private bool OtherBuilds(DocumentationTopic topic) => !Current.Assembles(topic);
 
-    private void CheckTopic(DocumentationTopic topic, List<DocumentationDiagnostic> diagnostics)
+    private void CheckTopic(DocumentationTopic topic, List<DocumentationDiagnostic> diagnostics, Func<string, bool> strict)
     {
         // Where macros' bodies share a topic, a section is reported in the file of the definition that wrote it, which
         // needn't be the topic's first: a branch's own section knows its origin, and one the definitions share is
@@ -169,13 +189,12 @@ public sealed partial class DocumentationResolver
 
         // In a file that follows the style guide, every documented definition the prose names is a link; where
         // macros' bodies share the topic, the file checked is each comment's own file.
-        bool Strict(string path) => Current.Files.FirstOrDefault(file => SamePath(file.Path, path)) is { Strict: true };
-        if (macros || Strict(topic.Path))
+        if (macros || strict(topic.Path))
         {
             CheckUnlinked(
                 topic,
                 entries,
-                comment => !macros || Strict(comment.Path),
+                comment => !macros || strict(comment.Path),
                 (comment, message, line, name) => In(comment, DocumentationRules.UnlinkedName, message, line, name));
         }
 
@@ -532,7 +551,7 @@ public sealed partial class DocumentationResolver
     }
 
     private static bool SamePath(string a, string b) =>
-        string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+        a == b || string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 
     // Every piece of a topic's own text, with the line it is on.
     private static IEnumerable<(string Text, int Line, DocumentationComment Comment)> Texts(DocumentationTopic topic)
@@ -714,23 +733,31 @@ public sealed partial class DocumentationResolver
         Action<DocumentationComment, string, int, string> warn)
     {
         HashSet<string> reported = [with(StringComparer.Ordinal)];
+        HashSet<string>.AlternateLookup<ReadOnlySpan<char>> entryNames = entries.GetAlternateLookup<ReadOnlySpan<char>>();
+        string last = LastName(topic.Name);
         // A name is reported once at each place; where macros' bodies share the topic, the place is in its own file.
         bool macros = topic.Comments.Any(comment => comment.Macro is not null);
         foreach ((string text, int line, DocumentationComment comment) in Prose(topic)
             .Where(item => !OtherBuildOutside(topic, item.Comment) && checks(item.Comment)))
         {
             string prose = NotProse().Replace(text, " ");
-            foreach (Match word in ProseName().Matches(prose))
+            foreach (ValueMatch word in ProseName().EnumerateMatches(prose))
             {
-                string name = word.Value;
-                if (name.Length < 2 || entries.Contains(name) || name == topic.Name || name == LastName(topic.Name))
+                ReadOnlySpan<char> candidate = prose.AsSpan(word.Index, word.Length);
+                if (candidate.Length < 2
+                    || entryNames.Contains(candidate)
+                    || candidate.SequenceEqual(topic.Name)
+                    || candidate.SequenceEqual(last))
                 {
                     continue;
                 }
 
                 // An instruction is not a definition to link, and a plain capitalized word that starts a sentence
                 // is more likely English than a name.
-                if (_isInstruction(name) || (StartsSentence(prose, word.Index) && IsPlainWord(name))) { continue; }
+                string name = candidate.ToString();
+                if (_isInstruction(name)) { continue; }
+                bool plain = IsPlainWord(candidate);
+                if (plain && StartsSentence(prose.AsSpan(0, word.Index))) { continue; }
 
                 DocumentationTarget resolved = Resolve(topic, name, comment);
                 if (resolved.Kind != DocumentationTargetKind.Topic || resolved.Topic is not DocumentationTopic target)
@@ -748,7 +775,7 @@ public sealed partial class DocumentationResolver
 
                 // A plain capitalized word ("Report", "Return", "Plus") is more likely English than another module's
                 // definition; otherwise a name added to one module could break the lint of any other.
-                if (!ReferenceEquals(target.Set, Current) && IsPlainWord(name)) { continue; }
+                if (!ReferenceEquals(target.Set, Current) && plain) { continue; }
 
                 // A historical name, found through an Also: section, is history or a plain word in prose ("the listing
                 // calls it RESET", "starts BASIC"), not the current name left unlinked.
@@ -763,15 +790,15 @@ public sealed partial class DocumentationResolver
         }
     }
 
-    private static bool StartsSentence(string text, int index)
+    private static bool StartsSentence(ReadOnlySpan<char> before)
     {
-        string before = text[..index].TrimEnd();
+        before = before.TrimEnd();
         return before.Length == 0 || before[^1] is '.' or '!' or '?' or ';';
     }
 
     // A word with one capital, at its start, and no digits or underscores: "Procedure", not "SysDirectory".
-    private static bool IsPlainWord(string name) =>
-        char.IsAsciiLetterUpper(name[0]) && name.Skip(1).All(char.IsAsciiLetterLower);
+    private static bool IsPlainWord(ReadOnlySpan<char> name) =>
+        char.IsAsciiLetterUpper(name[0]) && !name[1..].ContainsAnyExceptInRange('a', 'z');
 
     // A topic's prose: its summary, remarks, entries' meanings and free-text sections, not names in lists.
     private static IEnumerable<(string Text, int Line, DocumentationComment Comment)> Prose(DocumentationTopic topic)

@@ -22,6 +22,8 @@ internal sealed partial class C128DebugTarget
     ///   folder. <c>display</c> is <c>40</c> (the default) or <c>80</c>, which starts with the 40/80 DISPLAY key down,
     ///   so the screen editor starts on the VDC. <c>sound</c> is <c>speaker</c> (the default), which plays the SID, or
     ///   <c>off</c>. <c>printer</c> connects a printer to the serial bus; see <see cref="LaunchPrinter"/>.
+    ///   <c>ramExpansion</c> puts a RAM expansion unit in the expansion port: <c>1700</c>, <c>1764</c> or <c>1750</c>, or
+    ///   <c>none</c> (the default).
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -52,6 +54,7 @@ internal sealed partial class C128DebugTarget
 
         C128Machine machine = new(roms);
         machine.Mmu.Key4080Down = eighty;
+        if (RamExpansionUnit.Launched(args) is { } expansion) { machine.Bus.InsertRamExpansion(expansion); }
         C128DebugTarget target = new(machine)
         {
             RomYear = year,

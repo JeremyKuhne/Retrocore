@@ -72,6 +72,9 @@ internal sealed class AdbStandIn : IAdbController
     public bool HoldsReset { get; private set; }
 
     /// <inheritdoc/>
+    public ulong Next => _ready;
+
+    /// <inheritdoc/>
     public void Type(byte code) => _keys.Enqueue(code);
 
     /// <summary>

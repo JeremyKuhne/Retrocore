@@ -109,5 +109,10 @@ internal enum C128MemoryArea
     /// <summary>
     ///  The VDC's own 16K of RAM, which the 8502 reaches only through the VDC's registers, at no address of its own.
     /// </summary>
-    VdcRam
+    VdcRam,
+
+    /// <summary>
+    ///  A RAM expansion unit's RAM, which only its controller reaches, at no address of the processors'.
+    /// </summary>
+    ExpansionRam
 }

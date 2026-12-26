@@ -33,7 +33,8 @@ internal sealed partial class C64DebugTarget
                 "CIA 2",
                 () => views.CiaSummary(_machine.Cia2, 0xDD00),
                 () => views.CiaRegisters(_machine.Cia2, 0xDD00),
-                Io)
+                Io),
+            .. RamExpansionUnit.Chips(_machine.RamExpansion, Io)
         ];
     }
 }

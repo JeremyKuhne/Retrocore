@@ -96,16 +96,19 @@ internal sealed class C64Machine
     ///  A cartridge in the expansion port, or null. Its EXROM and GAME lines map its ROM in, and the kernal starts it
     ///  when its ROML holds <c>CBM80</c>.
     /// </param>
+    /// <param name="ramExpansion">A RAM expansion unit in the expansion port instead, or null.</param>
+    /// <exception cref="ArgumentException">Both a cartridge and a RAM expansion unit are given.</exception>
     public C64Machine(
         C64Roms roms,
         VicIIModel model = VicIIModel.Mos6567R8,
         SidModel sid = SidModel.Mos6581,
         Cia6526Revision cia = Cia6526Revision.Mos6526,
-        C64Cartridge? cartridge = null)
+        C64Cartridge? cartridge = null,
+        CommodoreRamExpansion? ramExpansion = null)
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
-        Bus = new(roms, model, sid, cia, cartridge);
+        Bus = new(roms, model, sid, cia, cartridge, ramExpansion);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Bus.ProgramCounter = () => Processor.Registers.ProgramCounter;
         Processor.Reset();
@@ -257,6 +260,11 @@ internal sealed class C64Machine
     public C64Cartridge? Cartridge => Bus.Cartridge;
 
     /// <summary>
+    ///  Gets the RAM expansion unit in the expansion port, or null.
+    /// </summary>
+    public CommodoreRamExpansion? RamExpansion => Bus.RamExpansion;
+
+    /// <summary>
     ///  Presses the cartridge's freeze button, as an Action Replay's or a Final Cartridge's: it pulls NMI and maps
     ///  itself in Ultimax, and its code takes over.
     /// </summary>
@@ -310,7 +318,8 @@ internal sealed class C64Machine
         bool nmi = _nmiBefore;
         _irqBefore = Bus.InterruptRequested;
         _nmiBefore = Bus.NonMaskableInterruptRequested;
-        bool stall = Bus.Vic.BusUnavailable;
+        CommodoreRamExpansion? unit = Bus.RamExpansion is { HasBus: true } ? Bus.RamExpansion : null;
+        bool stall = Bus.Vic.BusUnavailable || unit is not null;
         if (irq != _irq || nmi != _nmi || stall != _stall)
         {
             ProcessorSignals signals = Processor.Signals & ~DrivenSignals;
@@ -341,6 +350,13 @@ internal sealed class C64Machine
         if (HasSerialDevice)
         {
             StepSerialDevices();
+        }
+
+        // A RAM expansion unit has the bus in the processor's place, whenever the VIC-II leaves it.
+        Bus.ProcessorHeld = unit is not null;
+        if (!Bus.Vic.BusUnavailable)
+        {
+            unit?.StepCycle(Bus);
         }
 
         Processor.StepCycle();
@@ -617,7 +633,7 @@ internal sealed class C64Machine
         switch (Bus.Area((ushort)address))
         {
             case C64MemoryArea.Ram:
-                Bus.Write((ushort)address, value);
+                Bus.Load((ushort)address, [value]);
                 break;
             case C64MemoryArea.ColourRam:
                 Bus.ColourRam[(int)(address & 0x3FF)] = (byte)(value & 0x0F);
@@ -654,7 +670,7 @@ internal sealed class C64Machine
     private static MemoryKind Kind(C64MemoryArea area) => area switch
     {
         C64MemoryArea.None => MemoryKind.None,
-        C64MemoryArea.Ram => MemoryKind.Ram,
+        C64MemoryArea.Ram or C64MemoryArea.ExpansionRam => MemoryKind.Ram,
 
         C64MemoryArea.Basic or C64MemoryArea.Kernal => MemoryKind.Rom,
         C64MemoryArea.CharacterRom or C64MemoryArea.Cartridge => MemoryKind.Rom,

@@ -50,7 +50,7 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   does not hold, also get the RAM, and are not repeated.
 ///  </para>
 /// </remarks>
-internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
+internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionBus
 {
     // VICE's debug cartridge's register, in the SID's last mirror.
     private const ushort DebugCartridgeAddress = 0xD7FF;
@@ -102,14 +102,23 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
     /// <param name="sid">The SID.</param>
     /// <param name="cia">The CIAs' revision: the 6526 of the first 64s, or the 6526A or 8521 of later ones.</param>
     /// <param name="cartridge">The cartridge in the expansion port, or null.</param>
+    /// <param name="ramExpansion">The RAM expansion unit there instead, or null.</param>
+    /// <exception cref="ArgumentException">Both a cartridge and a RAM expansion unit are given.</exception>
     internal C64Bus(
         C64Roms roms,
         VicIIModel model,
         SidModel sid,
         Cia6526Revision cia = Cia6526Revision.Mos6526,
-        C64Cartridge? cartridge = null)
+        C64Cartridge? cartridge = null,
+        CommodoreRamExpansion? ramExpansion = null)
     {
+        if (cartridge is not null && ramExpansion is not null)
+        {
+            throw new ArgumentException("The expansion port takes a cartridge or a RAM expansion unit, not both.");
+        }
+
         Cartridge = cartridge;
+        RamExpansion = ramExpansion;
         Cia1 = new(_ciaClock, cia);
         Cia2 = new(_ciaClock, cia);
         _basic = roms.Basic.ToArray();
@@ -219,6 +228,17 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
     public C64Cartridge? Cartridge { get; }
 
     /// <summary>
+    ///  Gets the RAM expansion unit in the expansion port, or null: its registers are at I/O 2.
+    /// </summary>
+    public CommodoreRamExpansion? RamExpansion { get; }
+
+    /// <summary>
+    ///  Gets or sets whether the RAM expansion unit holds the processor off the bus in this cycle. A read it is held at
+    ///  then has no side effects, as it makes it again once it has the bus, and its writes don't reach memory.
+    /// </summary>
+    internal bool ProcessorHeld { get; set; }
+
+    /// <summary>
     ///  Gets the Datasette on the cassette port.
     /// </summary>
     public CommodoreDatasette Cassette { get; }
@@ -250,14 +270,14 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
     public int VideoBank => (~Cia2.PortAOutput & 3) << 14;
 
     /// <summary>
-    ///  Gets whether CIA 1 or the VIC-II asserts IRQ.
+    ///  Gets whether CIA 1, the VIC-II or a RAM expansion unit asserts IRQ.
     /// </summary>
     public bool InterruptRequested
     {
         get
         {
             LookAtCias();
-            return _cia1Interrupt || Vic.InterruptRequested;
+            return _cia1Interrupt || Vic.InterruptRequested || RamExpansion?.InterruptRequested == true;
         }
     }
 
@@ -283,7 +303,7 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
             UpdateLines();
         }
 
-        if (Vic.BusUnavailable)
+        if (Vic.BusUnavailable || ProcessorHeld)
         {
             return address >= 2 && _readMap[address >> 12] == C64Bank.Io
                 ? _ram[address]
@@ -303,6 +323,13 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
+        // A write that follows the one that gave a RAM expansion unit the bus, as a read-modify-write's second does,
+        // finds the processor's lines cut off (the 128 Programmer's Reference Guide, chapter 16, "DMA capability").
+        if (ProcessorHeld)
+        {
+            return;
+        }
+
         if (address < 2)
         {
             WritePort(address, value);
@@ -321,6 +348,34 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
             case C64Bank.RomL or C64Bank.RomH:
                 // Only in Ultimax: the cartridge's RAM may take it.
                 Cartridge?.WriteRom(address, value);
+                break;
+        }
+
+        // The unit sees the processor's address, whatever the PLA maps there.
+        if (address == 0xFF00)
+        {
+            RamExpansion?.FF00Written();
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The unit sees the PLA's map, but RAM at <c>$00</c> and <c>$01</c>, as the port there is inside the 6510.
+    ///  </para>
+    /// </remarks>
+    byte IRamExpansionBus.ReadForDma(ushort address) => ReadMapped(address, sideEffects: true);
+
+    /// <inheritdoc/>
+    void IRamExpansionBus.WriteForDma(ushort address, byte value)
+    {
+        switch (_writeMap[address >> 12])
+        {
+            case C64Bank.Ram:
+                _ram[address] = value;
+                break;
+            case C64Bank.Io:
+                WriteIo(address, value);
                 break;
         }
     }
@@ -452,6 +507,8 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
         Cia2.Reset();
         Sid.Reset();
         Cartridge?.Reset();
+        RamExpansion?.Reset();
+        ProcessorHeld = false;
         DebugExit = null;
         _portDirection = 0;
         _portData = 0;
@@ -682,6 +739,9 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
                 byte? io1 = Cartridge.ReadIo1(address, sideEffects);
                 FollowCartridge();
                 return io1 ?? Vic.LastFetch;
+            case 0xF when RamExpansion is not null:
+                // The unit does not answer itself while it has the bus (inferred).
+                return RamExpansion.HasBus ? Vic.LastFetch : RamExpansion.Read(address, sideEffects);
             case 0xF when Cartridge is not null:
                 byte? io2 = Cartridge.ReadIo2(address, sideEffects);
                 FollowCartridge();
@@ -720,6 +780,13 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
             case 0xE:
                 Cartridge?.WriteIo1(address, value);
                 FollowCartridge();
+                break;
+            case 0xF when RamExpansion is not null:
+                if (!RamExpansion.HasBus)
+                {
+                    RamExpansion.Write(address, value);
+                }
+
                 break;
             case 0xF:
                 Cartridge?.WriteIo2(address, value);

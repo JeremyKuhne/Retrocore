@@ -76,7 +76,7 @@ public sealed class AdbGlu
     /// <summary>
     ///  Gets whether the registers request an interrupt.
     /// </summary>
-    public bool InterruptRequest => (Status & (_enables << 1) & 0xA8) != 0;
+    public bool InterruptRequest => _enables != 0 && (Status & (_enables << 1) & 0xA8) != 0;
 
     /// <summary>
     ///  Gets the ADB Status register, <c>$C027</c>.

@@ -43,6 +43,12 @@ public sealed class CycleClock
     public void Advance() => Cycles++;
 
     /// <summary>
+    ///  Counts multiple cycles.
+    /// </summary>
+    /// <param name="cycles">The cycles to count.</param>
+    public void Advance(long cycles) => Cycles += cycles;
+
+    /// <summary>
     ///  Brings <see cref="NextEvent"/> to a count, if that is sooner.
     /// </summary>
     /// <param name="cycle">The count from which a chip may show something new.</param>

@@ -998,6 +998,19 @@ const c64Sid: MachineChoice = {
     default: "6581"
 };
 
+// The 64's and the 128's RAM expansion units, in the expansion port.
+const ramExpansionUnit: MachineChoice = {
+    option: "ramExpansion",
+    label: "RAM expansion",
+    values: [
+        { label: "None", detail: "No memory expansion in the expansion port", value: "none" },
+        { label: "1700, 128 KB", detail: "Commodore's smaller unit for the 128", value: "1700" },
+        { label: "1764, 256 KB", detail: "Commodore's unit for the 64", value: "1764" },
+        { label: "1750, 512 KB", detail: "Commodore's larger unit for the 128", value: "1750" }
+    ],
+    default: "none"
+};
+
 const c64Sound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -2302,7 +2315,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["crt", "bin"],
         basicDialects: ["cbmbasic"],
         dos: false,
-        choices: [c64Video, c64Sid, ...serialBusPrinting, mousePort("Game controllers, or the numeric keypad"), c64Sound]
+        choices: [c64Video, c64Sid, ramExpansionUnit, ...serialBusPrinting, mousePort("Game controllers, or the numeric keypad"), c64Sound]
     },
     // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1571 (or 1541) as device 8 and a tape in the Datasette.
@@ -2316,7 +2329,7 @@ export const machines: readonly Machine[] = [
         programFormats: ["prg", "bin"],
         basicDialects: ["basic7"],
         dos: false,
-        choices: [c128RomYear, c128Display, c128DiskModel, ...serialBusPrinting, mousePort("A joystick in each port"), c128Sound]
+        choices: [c128RomYear, c128Display, ramExpansionUnit, c128DiskModel, ...serialBusPrinting, mousePort("A joystick in each port"), c128Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.

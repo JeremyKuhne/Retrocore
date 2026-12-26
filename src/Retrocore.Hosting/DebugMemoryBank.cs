@@ -91,6 +91,12 @@ internal sealed record DebugMemoryBank(
     public WideBankBytes? Wide { get; init; }
 
     /// <summary>
+    ///  Gets whether no processor reads the bank at any address, only a chip through its registers, such as the RAM of a
+    ///  Commodore RAM expansion unit: its addresses then say nothing of the CPU's.
+    /// </summary>
+    public bool IsOffTheBus { get; init; }
+
+    /// <summary>
     ///  Gets the disassembly of a processor that writes its own instructions, or null for one whose
     ///  <see cref="InstructionSet"/> has their encodings.
     /// </summary>

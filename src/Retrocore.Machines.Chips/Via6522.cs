@@ -405,6 +405,16 @@ public sealed partial class Via6522
     private int ShiftMode => (_acr >> 2) & 7;
 
     /// <summary>
+    ///  Checks whether a port B access before the next event does nothing but synchronize the timers.
+    /// </summary>
+    /// <param name="write">Whether the access is a write.</param>
+    /// <param name="value">The byte written, if any.</param>
+    /// <returns>Whether no port, interrupt flag or handshake will change.</returns>
+    public bool IsInertPortBAccess(bool write, byte value) =>
+        (_ifr & (CB2Mode is 1 or 3 ? 16 : 24)) == 0
+            && (!write || (_orb == value && CB2Mode is not (4 or 5)));
+
+    /// <summary>
     ///  Reads a register, acknowledging the flags assigned to that access.
     /// </summary>
     /// <param name="register">The register number; low four bits are decoded.</param>

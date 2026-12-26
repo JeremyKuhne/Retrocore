@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Pc;
+
 namespace Retrocore.Hosting;
 
 /// <summary>
@@ -84,6 +86,18 @@ internal static class DebugScreens
         : throw new ArgumentException(screens.Count == 1
             ? $"screen must be {screens[0]} on this machine."
             : $"screen must be {string.Join(", ", screens.SkipLast(1))} or {screens[^1]} on this machine.");
+
+    /// <summary>
+    ///  Gets the monitor that the color/graphics adapter, the PCjr or the Tandy 1000 draws for.
+    /// </summary>
+    /// <param name="screen">The monitor's name.</param>
+    /// <returns>The monitor; the RGB one for a monochrome one, whose phosphor <see cref="Show"/> lights.</returns>
+    internal static CgaMonitor PcMonitor(string screen) => screen switch
+    {
+        Composite => CgaMonitor.Composite,
+        Television => CgaMonitor.Television,
+        _ => CgaMonitor.Rgb
+    };
 
     /// <summary>
     ///  Shows RGBA video on a monochrome monitor: each pixel lit in the phosphor's color by its brightness, so

@@ -42,7 +42,8 @@ internal sealed partial class C64DebugTarget
     ///   <c>.t64</c>) in the Datasette with PLAY down. <c>cartridge</c> puts one in the expansion port: a VICE
     ///   <c>.crt</c>, whose header says its hardware, or a raw ROM, 8K at <c>$8000</c> or 16K at <c>$8000-$BFFF</c>,
     ///   or with <c>cartridgeUltimax</c> a 4K or 8K Ultimax one at <c>$E000</c>, which starts from its own reset
-    ///   vector; one at <c>$8000</c> that signs itself starts at power-on.
+    ///   vector; one at <c>$8000</c> that signs itself starts at power-on. <c>ramExpansion</c> puts a RAM expansion
+    ///   unit there instead: <c>1700</c>, <c>1764</c> or <c>1750</c>, or <c>none</c> (the default).
     ///  </para>
     ///  <para>
     ///   BASIC's thread takes its addresses from the SDK's source of the 64's BASIC, <c>C64/Basic.asm</c>, beside the
@@ -102,7 +103,13 @@ internal sealed partial class C64DebugTarget
             () => BuildRoms(sdk, revision));
 
         (C64Cartridge? cartridge, string? cartridgeName) = LoadCartridge(args);
-        C64Machine machine = new(roms, model, sid, cia, cartridge);
+        CommodoreRamExpansion? expansion = RamExpansionUnit.Launched(args);
+        if (cartridge is not null && expansion is not null)
+        {
+            throw new ArgumentException("The expansion port takes a cartridge or a ramExpansion, not both.");
+        }
+
+        C64Machine machine = new(roms, model, sid, cia, cartridge, expansion);
         C64DebugTarget target = new(machine)
         {
             KernalRevision = revision,

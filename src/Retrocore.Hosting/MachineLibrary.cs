@@ -148,8 +148,8 @@ internal sealed class MachineLibrary
     ///  Makes a machine file: a new machine in a data folder, or a quick start among the recent ones.
     /// </summary>
     /// <param name="args">
-    ///  <c>name</c>; <c>machine</c>, its catalog machine; and as wanted <c>description</c>, <c>options</c>, <c>run</c>
-    ///  and <c>machineState</c>, as a machine file has them; <c>id</c>, to keep a recovery id the machine had; and
+    ///  <c>name</c>; <c>machine</c>, its catalog machine; and as wanted <c>description</c>, <c>title</c>,
+    ///  <c>options</c>, <c>run</c> and <c>machineState</c>, as a machine file has them; <c>id</c>, to keep a recovery id the machine had; and
     ///  <c>recent</c>, for a quick start, or <c>folder</c>, a <c>Machines</c> folder to make it in, else the default
     ///  data folder's.
     /// </param>
@@ -176,6 +176,7 @@ internal sealed class MachineLibrary
             file.Description = description.Trim();
         }
 
+        file.Title = MachineTitle.Read(args[MachineTitle.Key]);
         Apply(file, args, withState: false);
         string path;
         if (args.Bool("recent") == true)
@@ -330,6 +331,9 @@ internal sealed class MachineLibrary
 
         MachineFile file = MachineFile.Read(path);
         RefuseInUse(file);
+
+        // Its folder's time changes as it is saved, which is not using it.
+        DateTime used = Directory.GetLastWriteTimeUtc(from);
         if (args.String("name") is { } name)
         {
             if (string.IsNullOrWhiteSpace(name)) { throw new ArgumentException("A machine needs a name."); }
@@ -343,6 +347,15 @@ internal sealed class MachineLibrary
         MoveFolder(from, folder);
         RecoveryJournal.Moved(file.Id, from, folder);
         string moved = Path.Join(folder, Path.GetFileName(path));
+        try
+        {
+            if (TitledId(moved) is { } id) { Mark(id, used); }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Its place among the title's machines is not worth not saving it for.
+        }
+
         if (PathComparer.Equals(moved, target)) { return Entry(target, SharedSettings.Starred(_places.Settings)); }
         try
         {
@@ -358,12 +371,19 @@ internal sealed class MachineLibrary
     }
 
     /// <summary>
-    ///  Marks a recent quick start as started now, so it is the newest and the last to go.
+    ///  Marks a machine as started now: a recent quick start, so it is the newest and the last to go, or another that a
+    ///  library's title was started as, so that the title leads back to the one used last.
     /// </summary>
-    /// <param name="args"><c>path</c>, its machine file; any other file is left alone.</param>
+    /// <remarks>
+    ///  <para>
+    ///   A quick start's time is its folder's. Another's is that of an empty file of its id in local data, as its own
+    ///   folder can be shared or synchronized.
+    ///  </para>
+    /// </remarks>
+    /// <param name="args"><c>path</c>, its machine file, which is left alone.</param>
     /// <returns>Whether it is a recent quick start.</returns>
-    /// <exception cref="IOException">The folder's time cannot be set.</exception>
-    /// <exception cref="UnauthorizedAccessException">The folder's time cannot be set.</exception>
+    /// <exception cref="IOException">The time cannot be set.</exception>
+    /// <exception cref="UnauthorizedAccessException">The time cannot be set.</exception>
     internal JsonObject Used(JsonObject args)
     {
         string? path = args.FullPath("path");
@@ -373,7 +393,46 @@ internal sealed class MachineLibrary
             && Directory.Exists(folder);
 
         if (recent && folder is not null) { Directory.SetLastWriteTimeUtc(folder, DateTime.UtcNow); }
+        else if (path is not null && TitledId(path) is { } id) { Mark(id, DateTime.UtcNow); }
+
         return new JsonObject { ["recent"] = recent };
+    }
+
+    /// <summary>
+    ///  Gets when a machine that a library's title was started as was last used, as <see cref="Used"/> marked it.
+    /// </summary>
+    /// <param name="path">Its machine file.</param>
+    /// <param name="id">Its id.</param>
+    /// <returns>The time, in UTC. One in a data folder that was never marked has the time of its folder.</returns>
+    internal DateTime LastUsed(string path, string id)
+    {
+        string folder = Path.GetDirectoryName(path) ?? path;
+        bool recent = PathComparer.Equals(Path.GetDirectoryName(folder) ?? "", Path.GetFullPath(RecentFolder));
+        FileInfo mark = new(Path.Join(UsedFolder, id));
+        return !recent && RecoveryJournal.IsId(id) && mark.Exists ? mark.LastWriteTimeUtc : Directory.GetLastWriteTimeUtc(folder);
+    }
+
+    private string UsedFolder => Path.Join(_places.LocalData, "Used");
+
+    private void Mark(string id, DateTime used)
+    {
+        Directory.CreateDirectory(UsedFolder);
+        string mark = Path.Join(UsedFolder, id);
+        File.WriteAllBytes(mark, []);
+        File.SetLastWriteTimeUtc(mark, used);
+    }
+
+    // The id of a machine started from a title, or null for any other.
+    private static string? TitledId(string path)
+    {
+        try
+        {
+            return MachineFile.Read(path) is { Title: not null } file && RecoveryJournal.IsId(file.Id) ? file.Id : null;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

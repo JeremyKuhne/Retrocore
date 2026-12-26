@@ -12,4 +12,5 @@ namespace Retrocore.Desktop;
 /// <param name="Folder">Its folder, which Show Folder opens, or null for no such button.</param>
 /// <param name="Starts">Whether the selected row can be started, with a Start button.</param>
 /// <param name="Note">What to know before starting it, or null.</param>
-internal sealed record PlaceHeader(string Title, string Detail, string? Folder = null, bool Starts = false, string? Note = null);
+/// <param name="Entry">The title, whose machines Continue goes back to, or null.</param>
+internal sealed record PlaceHeader(string Title, string Detail, string? Folder = null, bool Starts = false, string? Note = null, TitleEntry? Entry = null);

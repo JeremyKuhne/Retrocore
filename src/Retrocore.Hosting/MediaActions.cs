@@ -721,10 +721,7 @@ internal static partial class MediaActions
             CassetteImage or WaveTape when device is CocoCassetteDrive => new CocoTapeCodec(extension),
             CassetteImage => new CassetteCodec(),
             AltairTape => new AltairTapeCodec(),
-            SpectrumTape => new SpectrumTapeCodec(
-                extension.TrimStart('.').Equals(SpectrumTapeCodec.Tap, StringComparison.OrdinalIgnoreCase)
-                    ? SpectrumTapeCodec.Tap
-                    : SpectrumTapeCodec.Tzx),
+            SpectrumTape => SpectrumTapeCodec.For(extension),
             Apple1Tape => new Apple1TapeCodec(),
             LevelTape => new LevelTapeCodec(),
             AdamDataPack => new AdamDataPackCodec(),

@@ -39,6 +39,18 @@ public sealed class SpectrumTapeCodec : IImageCodec
     public string Format { get; }
 
     /// <summary>
+    ///  Gets the codec for a file's extension or a format's name.
+    /// </summary>
+    /// <param name="format">The extension, with or without its dot, or the name.</param>
+    /// <returns>The codec, TZX's for one it doesn't know.</returns>
+    public static SpectrumTapeCodec For(string format) => new(format.TrimStart('.').ToUpperInvariant() switch
+    {
+        Tap => Tap,
+        Cdt => Cdt,
+        _ => Tzx
+    });
+
+    /// <summary>
     ///  Reads a tape image, TZX by its signature or else TAP.
     /// </summary>
     /// <param name="image">The file's bytes.</param>

@@ -14,7 +14,11 @@ namespace Retrocore.Machines.Cpc;
 ///   A record is 2048 1 bits, a 0 bit, and then bytes from bit 7 down. A bit is a period of low level and an equal one
 ///   of high, twice as long for a 1 as for a 0, at any speed from 700 to 2500 baud (<i>CPC 464/664/6128 Firmware</i>,
 ///   SOFT 968, 8.2, 8.3 and 8.5). The 1 bits of the leader say what the speed is. A record ends when the signal keeps
-///   one level for longer than any bit does. Anything else, such as a program's own way of writing, isn't kept.
+///   one level for longer than any bit does. A program's own way of writing is kept only if it is like this one.
+///  </para>
+///  <para>
+///   Port C has the opposite levels of the manual's, high and then low, and the image has the manual's. The firmware
+///   reads both.
 ///  </para>
 ///  <para>
 ///   The firmware makes the 1s in the data a little longer and the 0s shorter, against what a real recorder does to
@@ -36,7 +40,7 @@ internal sealed class CpcTapeListener(SpectrumTape tape)
     private const int ShortestOne = 2 * 120 * CyclesPerMicrosecond;
     private const int LongestOne = 2 * 500 * CyclesPerMicrosecond;
 
-    // The longest that a 1's pulse can be made is 255 microseconds more.
+    // CAS SET SPEED can make a 1's pulse up to 255 microseconds longer.
     private const int Rest = LongestOne + (300 * CyclesPerMicrosecond);
 
     private readonly List<byte> _bytes = [];
@@ -81,8 +85,9 @@ internal sealed class CpcTapeListener(SpectrumTape tape)
     /// </summary>
     public void End()
     {
-        // The last pulse has no edge after it when the signal then rests.
-        if (_firstPulse > 0) { Bit(_firstPulse * 2); }
+        // A bit's second period has no edge after it when the signal then rests. The firmware ends a record with a high
+        // level that lasts only until it sets the 8255's mode, which isn't a bit's first period but much shorter.
+        if ((long)_firstPulse * _pulses * 4 > _length) { Bit(_firstPulse * 2); }
         int lastBits = 8;
         if (_byte > 1)
         {
@@ -106,9 +111,12 @@ internal sealed class CpcTapeListener(SpectrumTape tape)
     private void Append(int lastBits)
     {
         long silence = (_started - _ended) / CyclesPerMillisecond;
-        if (silence > 0) { tape.AppendPause((int)Math.Min(silence, ushort.MaxValue)); }
+        for (; silence > 0; silence -= ushort.MaxValue)
+        {
+            tape.AppendPause((int)Math.Min(silence, ushort.MaxValue));
+        }
 
-        // The leader's first period, which is low, starts with the silence and so isn't counted.
+        // A leader is whole bits. If its first period has the level of the silence before, it isn't counted.
         ushort one = Units(_length / (double)_pulses);
         ushort zero = Units(_length / (2.0 * _pulses));
         int pulses = Math.Min((_pulses + 1) & ~1, ushort.MaxValue - 1);
@@ -136,8 +144,8 @@ internal sealed class CpcTapeListener(SpectrumTape tape)
 
         // Against the leader's mean, a pulse is one more of it, or half as long for the 0 bit. The firmware makes the
         // leader's last 1 longer, as one in the data.
-        long scaled = (long)length * _pulses;
-        if (_syncs == 0 && _pulses > 0 && Math.Abs(scaled - _length) * 4 < _length)
+        bool isLonger = (long)length * _pulses * 4 > _length * 5;
+        if (_syncs == 0 && _pulses > 0 && !IsZero(length) && (!isLonger || (_pulses >= LeaderPulses && length < Rest)))
         {
             _pulses++;
             _length += length;

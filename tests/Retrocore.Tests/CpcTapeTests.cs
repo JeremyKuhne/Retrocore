@@ -105,6 +105,8 @@ public class CpcTapeTests
 
         listener.End();
         recorded.Blocks.Select(block => block.Span[0]).Should().Equal([0x20, 0x11, 0x20, 0x11]);
+        BitConverter.ToUInt16(recorded.Blocks[0].Span[1..]).Should().BeCloseTo(500, 1);
+        BitConverter.ToUInt16(recorded.Blocks[2].Span[1..]).Should().BeCloseTo(20, 1);
         for (int block = 1; block < 4; block += 2)
         {
             ReadOnlySpan<byte> expected = tape.Blocks[block].Span;
@@ -136,6 +138,21 @@ public class CpcTapeTests
     }
 
     /// <summary>
+    ///  A <c>.cdt</c> image is a <c>.tzx</c> one by another name, which its codec keeps.
+    /// </summary>
+    [TestMethod]
+    public void CdtIsTzx()
+    {
+        SpectrumTape tape = Tape([0x20, 1, 0]);
+        SpectrumTapeCodec codec = SpectrumTapeCodec.For(".cdt");
+        codec.Format.Should().Be(SpectrumTapeCodec.Cdt);
+        codec.Encode(tape.Snapshot()).Bytes.Should().Equal(tape.ToTzx());
+        SpectrumTapeCodec.For("CDT").Format.Should().Be(SpectrumTapeCodec.Cdt);
+        SpectrumTapeCodec.For(".tap").Format.Should().Be(SpectrumTapeCodec.Tap);
+        SpectrumTapeCodec.For(".tzx").Format.Should().Be(SpectrumTapeCodec.Tzx);
+    }
+
+    /// <summary>
     ///  BASIC saves a program on a tape, at either of its speeds, that it loads and runs from the tape and from its
     ///  sound.
     /// </summary>
@@ -157,6 +174,15 @@ public class CpcTapeTests
         // "Press REC and PLAY then any key:".
         CpcSoftwareTests.Type(machine, " ", seconds: 20);
         tape.Blocks.Count(block => block.Span[0] == 0x11).Should().Be(2, "there are a header and the data");
+
+        // Each is the leader, the sync byte, 256 bytes with their CRC, and 32 1 bits.
+        foreach (ReadOnlyMemory<byte> block in tape.Blocks.Where(block => block.Span[0] == 0x11))
+        {
+            block.Length.Should().Be(0x13 + 1 + 256 + 2 + 4);
+            block.Span[0x0D].Should().Be(8);
+            block.Span[^4..].ToArray().Should().Equal(0xFF, 0xFF, 0xFF, 0xFF);
+        }
+
         machine.Bus.Cassette.IsMoving.Should().BeFalse();
 
         machine = CpcSoftwareTests.Start(model);

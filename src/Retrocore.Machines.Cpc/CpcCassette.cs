@@ -15,10 +15,10 @@ namespace Retrocore.Machines.Cpc;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The computer runs the motor, so with PLAY or RECORD pressed the tape moves while it has the motor on. The motor goes
-///   on for <see cref="MicrosecondsToStop"/> after: at every interrupt the firmware sets the 8255's mode, which clears
-///   port C and the motor's bit with it, and then sets the bit again. A tape that tells its player to
-///   stop doesn't, as the computer stops it.
+///   The computer runs the motor, so with PLAY or RECORD pressed the tape moves while it has the motor on. The motor
+///   goes on for <see cref="MicrosecondsToStop"/> after: each time the firmware reads the keyboard it sets the 8255's
+///   mode, which clears port C and the motor's bit with it, and then sets the bit again. A block that tells the player
+///   to stop doesn't stop the tape, as the computer does that.
 ///  </para>
 /// </remarks>
 public sealed class CpcCassette : ISpectrumTapeRecorder
@@ -33,11 +33,12 @@ public sealed class CpcCassette : ISpectrumTapeRecorder
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The firmware lets the motor come up to speed before it listens, and then needs a good part of a record's
-    ///   leader. A cassette starts with some blank tape, but some images of one start with the leader.
+    ///   The firmware lets the motor come up to speed for some 2.35 seconds, by its ROM, before it listens for a
+    ///   record's leader, which lasts little more than half of that at its faster speed. A cassette starts with some
+    ///   blank tape, but some images of one start with the leader.
     ///  </para>
     /// </remarks>
-    public const int MillisecondsBefore = 1000;
+    public const int MillisecondsBefore = 2400;
 
     private const int CyclesBefore = MillisecondsBefore * (CpcBus.ClockHertz / 1000);
     private const int CyclesToStop = MicrosecondsToStop * (CpcBus.ClockHertz / 1_000_000);

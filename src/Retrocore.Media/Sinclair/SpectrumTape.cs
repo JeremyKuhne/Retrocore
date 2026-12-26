@@ -149,11 +149,15 @@ public sealed class SpectrumTape : IMedium
     /// <param name="data">The data.</param>
     /// <param name="lastBits">The bits of the last byte that are recorded, 1 to 8, from bit 7 down.</param>
     /// <param name="timing">The timing.</param>
-    /// <exception cref="ArgumentOutOfRangeException">There are more than 16777215 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  There are more than 16777215 bytes, or <paramref name="lastBits"/> is out of range.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
     public void Append(ReadOnlySpan<byte> data, int lastBits, SpectrumTapeTiming timing)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(data.Length, 0xFF_FFFF, nameof(data));
+        ArgumentOutOfRangeException.ThrowIfLessThan(lastBits, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(lastBits, 8);
         byte[] block = new byte[0x13 + data.Length];
         block[0] = TzxFormat.TurboData;
         ReadOnlySpan<ushort> values =

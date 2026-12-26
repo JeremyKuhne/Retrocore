@@ -772,7 +772,11 @@ internal sealed partial class DebugSession
 
         // A key held down on a machine whose keys are not typed takes over from its startup script, as typing does. Letting
         // go of them all, as when the panel loses the keyboard, does not.
-        if (args.Bool("pressed") == true) { _startup = null; }
+        if (args.Bool("pressed") == true && (name.EndsWith("/key", StringComparison.Ordinal) || name == "alto/keyset"))
+        {
+            _startup = null;
+        }
+
         JsonObject result = handler(args);
 
         if (name is "apple2/fastDisk" or "apple3/fastDisk")

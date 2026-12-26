@@ -123,8 +123,9 @@ internal sealed class StartupRun(StartupScript script)
             // Atari BASIC says ERROR- and a number, and reads the next line without a READY (Roms/AtariBasic/Devices.asm).
             if (prompted && last.StartsWith("ERROR-", StringComparison.Ordinal)) { return Stop(); }
 
-            // The prompt that was answered shows, with nothing else new, until the answer does.
-            if (prompted && answered.Text is not null && step.Prompt == answered.Prompt && lines.SequenceEqual(_answeredAt))
+            // The prompt that was answered shows, with nothing else new, until the answer does. Once it has, an answer that
+            // clears the screen can leave it as it was.
+            if (prompted && !_shown && answered.Text is not null && step.Prompt == answered.Prompt && lines.SequenceEqual(_answeredAt))
             {
                 return null;
             }

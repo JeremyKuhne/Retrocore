@@ -98,7 +98,11 @@ public sealed class StartupScriptTests
     public void VariablesAreNotPutIn()
     {
         JsonNode options = JsonNode.Parse("""{ "disks": ["${env:X}/a.d64"], "startup": { "type": ["${env:X}"] } }""") ?? new JsonObject();
-        JsonNode read = MachineFile.WithVariables(options, PlaceFolders.System with { Variable = _ => "secret" }, workspaceFolder: null);
+        JsonNode read = MachineFile.WithVariables(options, PlaceFolders.System with
+        {
+            Variable = _ => "secret"
+        }, workspaceFolder: null);
+
         read["disks"]?[0]?.GetValue<string>().Should().Be("secret/a.d64");
         read["startup"]?["type"]?[0]?.GetValue<string>().Should().Be("${env:X}");
     }

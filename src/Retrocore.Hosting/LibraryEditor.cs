@@ -5,6 +5,7 @@
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Retrocore.Hosting.Catalog;
 
 namespace Retrocore.Hosting;
 
@@ -295,6 +296,155 @@ internal sealed class LibraryEditor(MediaLibrary library)
     }
 
     /// <summary>
+    ///  Says how a release starts: adds a start, or changes the one of that name.
+    /// </summary>
+    /// <param name="what">The release, its title when it has only one, or the start to change.</param>
+    /// <param name="to">How it starts.</param>
+    /// <returns>The start as it is now.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The entry is none that starts, or there is no such machine, image or setting, or the script cannot be understood.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The library is read-only or its file is of a newer format.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read or written.</exception>
+    internal JsonObject Start(string what, StartOf to)
+    {
+        LibraryFolders.RefuseReadOnly(library.Root);
+        return Change(file =>
+        {
+            (JsonObject release, JsonObject? start, _) = StartIn(file, what, to.Name);
+            if (start is null)
+            {
+                start = new JsonObject { ["id"] = LibraryTitles.NewId(), ["name"] = to.Name ?? "Start" };
+                ListIn(release, "starts").Add((JsonNode)start);
+            }
+            else if (to.Name is not null)
+            {
+                start["name"] = to.Name;
+            }
+
+            if (to.Machine is not null) { Give(start, "machine", LibraryStart.MachineNamed(to.Machine).Id, to.From); }
+            if (to.Images is not null)
+            {
+                IEnumerable<JsonNode> ids = to.Images.Select(named => Find(file, named) is (var image, _, "an image")
+                    && LibraryTitles.Images(release).Contains(image)
+                        ? (JsonNode)(LibraryTitles.Text(image, "id") ?? "")
+                        : throw new ArgumentException($"{named} is not an image of the release."));
+
+                Give(start, "images", new JsonArray([.. ids]), to.From);
+            }
+
+            if (to.Settings is null && to.Startup is null) { return start; }
+            CatalogMachine machine = LibraryStart.MachineNamed(LibraryTitles.Text(start, "machine")
+                ?? throw new ArgumentException("Say which machine the settings or the script are for."));
+
+            if (to.Settings is not null)
+            {
+                JsonObject settings = start["settings"]?.DeepClone() as JsonObject ?? [];
+                foreach ((string option, string value) in to.Settings)
+                {
+                    settings.Remove(option);
+                    if (value.Length != 0)
+                    {
+                        settings[option] = MachineCatalog.Node(LibraryStart.Setting(machine, option, value).Value);
+                    }
+                }
+
+                Give(start, "settings", settings.Count == 0 ? null : settings, to.From);
+            }
+
+            if (to.Startup is not null)
+            {
+                StartupScript.Read(new JsonObject
+                {
+                    ["machine"] = machine.Configuration["machine"],
+                    [StartupScript.Option] = to.Startup.DeepClone(),
+                });
+
+                Give(start, StartupScript.Option, to.Startup.DeepClone(), to.From);
+            }
+
+            return start;
+        });
+    }
+
+    /// <summary>
+    ///  Finds how something in a library starts.
+    /// </summary>
+    /// <param name="file">The library's file.</param>
+    /// <param name="what">A start, a release, one of its images, or a title with one release.</param>
+    /// <param name="name">The start's name, or null for the release's first.</param>
+    /// <returns>
+    ///  The release; its start, null when it has none, or none of that name; and the image when that is what was named.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    ///  Nothing or more than one entry is named so, or the title has not one release.
+    /// </exception>
+    internal static (JsonObject Release, JsonObject? Start, JsonObject? Image) StartIn(LibraryFile file, string what, string? name)
+    {
+        (JsonObject entry, _, string kind) = Find(file, what);
+        List<JsonObject> releases = [.. kind == "a title"
+            ? LibraryTitles.Releases(entry)
+            : file.Titles.SelectMany(LibraryTitles.Releases).Where(release => Within(release).Contains(entry))];
+
+        if (releases is not [JsonObject release])
+        {
+            throw new ArgumentException(releases.Count == 0
+                ? $"{what} has no releases."
+                : $"{what} has more than one release. Give the id of one: {string.Join(", ", releases.Select(each => LibraryTitles.Text(each, "id")))}.");
+        }
+
+        JsonObject? start = kind == "a start"
+            ? entry
+            : LibraryTitles.Starts(release).FirstOrDefault(each => name is null
+                || string.Equals(LibraryTitles.Text(each, "name"), name, StringComparison.OrdinalIgnoreCase));
+
+        return (release, start, kind == "an image" ? entry : null);
+    }
+
+    /// <summary>
+    ///  Works out how something in the library starts.
+    /// </summary>
+    /// <param name="what">A start, a release, one of its images, or a title with one release.</param>
+    /// <param name="name">
+    ///  The start's name, or null for the release's first, or what Retrocore chooses when it has none.
+    /// </param>
+    /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <param name="use">Gets the file to start with from an image's own, such as a copy of it.</param>
+    /// <returns>The machine and what to type.</returns>
+    /// <exception cref="ArgumentException">Nothing is named so, or it cannot start.</exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">A file is gone or cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">A file cannot be read.</exception>
+    internal LibraryStart Starting(string what, string? name, string localData, Func<string, string> use)
+    {
+        LibraryFile file = Read();
+        (JsonObject release, JsonObject? start, JsonObject? image) = StartIn(file, what, name);
+        if (start is null && name is not null) { throw new ArgumentException($"{what} has no start {name}."); }
+        LibraryIndex index = LibraryIndex.Refresh(library, localData);
+        return LibraryStart.Of(release, start, image, each => use(FileOf(each, index)));
+    }
+
+    // An image's file, wherever in the library it is now.
+    private string FileOf(JsonObject image, LibraryIndex index)
+    {
+        string? path = LibraryTitles.Text(image, "path");
+        if (path is null || !index.Images.ContainsKey(path))
+        {
+            path = LibraryTitles.Text(image, "sha256") is { } sha256
+                ? Own(index).FirstOrDefault(each => string.Equals(each.Value.Sha256, sha256, StringComparison.OrdinalIgnoreCase)).Key
+                : null;
+        }
+
+        return path is not null && library.FullPathOf(path) is { } full
+            ? full
+            : throw new FileNotFoundException($"{LibraryTitles.Text(image, "path")} is not in the library.");
+    }
+
+    /// <summary>
     ///  Checks the library: that its images are there and as they were, and that its titles have some.
     /// </summary>
     /// <param name="localData">Local data's folder, where the library's index is kept.</param>
@@ -349,6 +499,24 @@ internal sealed class LibraryEditor(MediaLibrary library)
             else
             {
                 problems.Add($"{name} is missing.");
+            }
+        }
+
+        foreach (JsonObject title in file.Titles)
+        {
+            foreach (JsonObject release in LibraryTitles.Releases(title))
+            {
+                foreach (JsonObject start in LibraryTitles.Starts(release))
+                {
+                    try
+                    {
+                        LibraryStart.Of(release, start, first: null, image => FileOf(image, index));
+                    }
+                    catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+                    {
+                        problems.Add($"{LibraryTitles.Text(title, "name")}: {LibraryTitles.Text(start, "name")} cannot start: {exception.Message}");
+                    }
+                }
             }
         }
 
@@ -461,15 +629,15 @@ internal sealed class LibraryEditor(MediaLibrary library)
     }
 
     /// <summary>
-    ///  Gets a title, a release or an image, with the entries in it.
+    ///  Gets a title, a release, an image or a start, with the entries in it.
     /// </summary>
     /// <param name="entry">The entry.</param>
     /// <returns>It and those in it.</returns>
     internal static IEnumerable<JsonObject> Within(JsonObject entry) =>
-        [entry, .. LibraryTitles.Releases(entry).SelectMany(Within), .. LibraryTitles.Images(entry)];
+        [entry, .. LibraryTitles.Releases(entry).SelectMany(Within), .. LibraryTitles.Images(entry), .. LibraryTitles.Starts(entry)];
 
     /// <summary>
-    ///  Finds a title, a release or an image.
+    ///  Finds a title, a release, an image or a start.
     /// </summary>
     /// <param name="file">The library's file.</param>
     /// <param name="what">Its id, the first characters of one, a title's name or an image's path.</param>
@@ -485,6 +653,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
             {
                 all.Add((release, LibraryTitles.ReleaseKeys, "a release"));
                 all.AddRange(LibraryTitles.Images(release).Select(image => (image, LibraryTitles.ImageKeys, "an image")));
+                all.AddRange(LibraryTitles.Starts(release).Select(start => (start, LibraryTitles.StartKeys, "a start")));
             }
         }
 
@@ -507,7 +676,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
             }
         }
 
-        throw new ArgumentException($"The library has no title, release or image {what}.");
+        throw new ArgumentException($"The library has no title, release, image or start {what}.");
 
         bool Is(JsonObject entry, string key) => string.Equals(LibraryTitles.Text(entry, key), what, StringComparison.OrdinalIgnoreCase);
     }
@@ -686,7 +855,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
         // The details come first in the file, then where they are from, then what is in the entry.
         entry.Remove("sources");
         if (sources.Count != 0) { entry["sources"] = sources; }
-        foreach (string inside in (string[])["releases", "images"])
+        foreach (string inside in (string[])["releases", "images", "starts"])
         {
             if (entry[inside] is not { } list) { continue; }
             entry.Remove(inside);

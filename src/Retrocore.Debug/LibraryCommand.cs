@@ -6,6 +6,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 
 namespace Retrocore.Debug;
 
@@ -33,6 +34,10 @@ internal static class LibraryCommand
                retrocore library find [<word>...] [--library <library>] [--platform <platform>] [--kind <kind>] [--json]
                retrocore library show <library> [<entry>] [--json]
                retrocore library set <library> [<entry>] <detail>=<value>... [--from <source>]
+               retrocore library start <library> <entry> [--name <name>] [--machine <machine>] [--image <image>]... [--setting <setting>=<value>]...
+                                       [--type <line>]... [--steps <file>] [--from <source>]
+               retrocore library test <library> <entry> [--name <name>] [--seconds <seconds>] [--picture <file>] [--roms <folder>] [--json]
+               retrocore library machines [<machine>] [--json]
                retrocore library accept <library> [<entry>]
                retrocore library remove <library> <entry>
                retrocore library check <library> [--json]
@@ -41,7 +46,11 @@ internal static class LibraryCommand
 
     // The options that take a value.
     private static readonly string[] s_valued =
-        ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from", "--library"];
+        ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from", "--library",
+        "--name", "--machine", "--image", "--setting", "--type", "--steps", "--seconds", "--picture", "--roms"];
+
+    // Those that can be given more than once, which are then in lines.
+    private static readonly string[] s_repeated = ["--image", "--setting", "--type"];
 
     // Which options each command takes.
     private static readonly Dictionary<string, string[]> s_options = new()
@@ -52,6 +61,9 @@ internal static class LibraryCommand
         ["find"] = ["--library", "--platform", "--kind", "--json"],
         ["show"] = ["--json"],
         ["set"] = ["--from"],
+        ["start"] = ["--name", "--machine", "--image", "--setting", "--type", "--steps", "--from"],
+        ["test"] = ["--name", "--seconds", "--picture", "--roms", "--json"],
+        ["machines"] = ["--json"],
         ["accept"] = [],
         ["remove"] = [],
         ["check"] = ["--json"],
@@ -92,7 +104,8 @@ internal static class LibraryCommand
 
             bool valued = s_valued.Contains(arg);
             if (!takes.Contains(arg) || (valued && index + 1 == args.Length)) { return Refused(error); }
-            options[arg] = valued ? args[++index] : "";
+            string value = valued ? args[++index] : "";
+            options[arg] = s_repeated.Contains(arg) && options.TryGetValue(arg, out string? before) ? $"{before}\n{value}" : value;
         }
 
         try
@@ -106,6 +119,10 @@ internal static class LibraryCommand
                 ("show", [var library]) => Show(Library(library), entry: null, options, output),
                 ("show", [var library, var entry]) => Show(Library(library), entry, options, output),
                 ("set", [var library, _, ..]) => Set(Library(library), names[1..], options, output),
+                ("start", [var library, var entry]) => Start(Library(library), entry, options, output),
+                ("test", [var library, var entry]) => Test(Library(library), entry, options, output, error),
+                ("machines", []) => Machines(options, output),
+                ("machines", [var machine]) => Machine(LibraryStart.MachineNamed(machine), options, output),
                 ("accept", [var library]) => Accept(Library(library), entry: null, output),
                 ("accept", [var library, var entry]) => Accept(Library(library), entry, output),
                 ("remove", [var library, var entry]) => Remove(Library(library), entry, output),
@@ -301,6 +318,170 @@ internal static class LibraryCommand
             : null;
     }
 
+    private static int Start(MediaLibrary library, string entry, Dictionary<string, string> options, TextWriter output)
+    {
+        string[]? lines = options.GetValueOrDefault("--type")?.Split('\n');
+        if (lines is not null && options.ContainsKey("--steps"))
+        {
+            throw new ArgumentException("Give either --type or --steps.");
+        }
+
+        JsonObject? startup = lines is not null
+            ? new JsonObject { ["type"] = lines.ToJsonArray() }
+            : options.TryGetValue("--steps", out string? file) ? Steps(file) : null;
+
+        Dictionary<string, string>? settings = null;
+        foreach (string setting in options.GetValueOrDefault("--setting")?.Split('\n') ?? [])
+        {
+            int equals = setting.IndexOf('=');
+            if (equals <= 0)
+            {
+                throw new ArgumentException($"{setting} is not a setting and its value, such as video=pal.");
+            }
+
+            (settings ??= [])[setting[..equals]] = setting[(equals + 1)..];
+        }
+
+        JsonObject start = new LibraryEditor(library).Start(entry, new StartOf(
+            options.GetValueOrDefault("--name"),
+            options.GetValueOrDefault("--machine"),
+            options.GetValueOrDefault("--image")?.Split('\n'),
+            settings,
+            startup,
+            options.GetValueOrDefault("--from")));
+
+        output.WriteLine(start.ToJsonString(s_json));
+        return 0;
+    }
+
+    // A script's file, which has the steps alone or the whole of what startup has.
+    private static JsonObject Steps(string file)
+    {
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(file)) switch
+            {
+                JsonArray steps => new JsonObject { ["steps"] = steps },
+                JsonObject startup => startup,
+                _ => throw new ArgumentException($"{file} has no list of steps."),
+            };
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"{file} is not JSON: {exception.Message}", exception);
+        }
+    }
+
+    private static int Test(MediaLibrary library, string entry, Dictionary<string, string> options, TextWriter output, TextWriter error)
+    {
+        double seconds = 30;
+        if (options.TryGetValue("--seconds", out string? given)
+            && (!double.TryParse(given, System.Globalization.CultureInfo.InvariantCulture, out seconds) || seconds is not (> 0 and <= LongestTest)))
+        {
+            throw new ArgumentException($"--seconds is a number up to {LongestTest}.");
+        }
+
+        // A machine can write a hard disk as it runs, so the test has copies.
+        string copies = Directory.CreateTempSubdirectory("retrocore-library-test-").FullName;
+        try
+        {
+            LibraryStart start = new LibraryEditor(library).Starting(entry, options.GetValueOrDefault("--name"), RetrocorePlaces.Current.LocalData, original =>
+            {
+                string folder = Directory.CreateDirectory(Path.Join(copies, Guid.NewGuid().ToString("N"))).FullName;
+                string copy = Path.Join(folder, Path.GetFileName(original));
+                File.Copy(original, copy);
+                File.SetAttributes(copy, FileAttributes.Normal);
+                return copy;
+            });
+
+            if (options.TryGetValue("--roms", out string? roms))
+            {
+                LaunchRoms.WithFolders(start.Configuration, [Path.GetFullPath(roms)]);
+            }
+
+            HeadlessRun run = HeadlessRun.Run(start.Configuration, start.Script, seconds, LongestTest);
+            string? picture = options.GetValueOrDefault("--picture");
+            if (picture is not null && run.Picture is { } png) { File.WriteAllBytes(picture, png); }
+            string[] rows = [.. run.Screen.Split('\n').Select(row => row.TrimEnd())];
+            if (options.ContainsKey("--json"))
+            {
+                output.WriteLine(new JsonObject
+                {
+                    ["machine"] = start.Machine.Id,
+                    ["typed"] = start.Script?.Steps.Select(step => step.Text).OfType<string>().ToJsonArray(),
+                    ["seconds"] = Math.Round(run.Seconds, 1),
+                    ["problem"] = run.Problem,
+                    ["screen"] = rows.ToJsonArray(),
+                    ["picture"] = picture is not null && run.Picture is not null ? Path.GetFullPath(picture) : null,
+                }.ToJsonString(s_json));
+            }
+            else
+            {
+                output.WriteLine($"{start.Machine.Label}, after {run.Seconds:0} seconds of its own time:");
+                foreach (string row in rows) { output.WriteLine(MediaCommand.Printable(row)); }
+                if (run.Problem is not null) { error.WriteLine(run.Problem); }
+            }
+
+            return run.Problem is null ? 0 : 1;
+        }
+        finally
+        {
+            Directory.Delete(copies, recursive: true);
+        }
+    }
+
+    // The most of a machine's own time that a test runs, in seconds.
+    private const int LongestTest = 1800;
+
+    private static int Machines(Dictionary<string, string> options, TextWriter output)
+    {
+        if (options.ContainsKey("--json"))
+        {
+            JsonNode[] machines = [.. MachineCatalog.Machines.Select(machine => new JsonObject
+            {
+                ["id"] = machine.Id, ["name"] = machine.Label
+            })];
+
+            output.WriteLine(new JsonArray(machines).ToJsonString(s_json));
+            return 0;
+        }
+
+        foreach (CatalogMachine machine in MachineCatalog.Machines)
+        {
+            output.WriteLine($"{machine.Id}  {machine.Label}");
+        }
+
+        return 0;
+    }
+
+    private static int Machine(CatalogMachine machine, Dictionary<string, string> options, TextWriter output)
+    {
+        if (options.ContainsKey("--json"))
+        {
+            output.WriteLine(new JsonObject
+            {
+                ["id"] = machine.Id,
+                ["name"] = machine.Label,
+                ["settings"] = new JsonArray([.. LibraryStart.Settings(machine).Select(setting => new JsonObject
+                {
+                    ["setting"] = setting.Option,
+                    ["name"] = setting.Label,
+                    ["values"] = new JsonArray([.. setting.Values.Select(value => MachineCatalog.Node(value.Value))]),
+                })]),
+            }.ToJsonString(s_json));
+
+            return 0;
+        }
+
+        output.WriteLine($"{machine.Id}  {machine.Label}");
+        foreach (MachineChoice setting in LibraryStart.Settings(machine))
+        {
+            output.WriteLine($"  {setting.Option}: {string.Join(", ", setting.Values.Select(value => MachineCatalog.Node(value.Value)))}  ({setting.Label})");
+        }
+
+        return 0;
+    }
+
     private static int Accept(MediaLibrary library, string? entry, TextWriter output)
     {
         int accepted = new LibraryEditor(library).Accept(entry);
@@ -383,6 +564,12 @@ internal static class LibraryCommand
                 string place = LibraryTitles.Place(image) is { } name ? $"{MediaCommand.Printable(name)}: " : "";
                 string missing = image["missing"] is null ? "" : "  (missing)";
                 output.WriteLine($"    {place}{Printable(image, "path")}  {Short(image)}{missing}");
+            }
+
+            foreach (JsonObject start in LibraryTitles.Starts(release))
+            {
+                string on = LibraryTitles.Text(start, "machine") is { } machine ? $" on {MediaCommand.Printable(MachineCatalog.ById(machine)?.Label ?? machine)}" : "";
+                output.WriteLine($"    starts: {Printable(start, "name")}{on}  {Short(start)}");
             }
         }
     }

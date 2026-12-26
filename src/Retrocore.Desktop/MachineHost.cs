@@ -678,18 +678,7 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>The keys typed and the characters left out.</returns>
     internal (int Typed, int Skipped) Type(string text, bool fast = false)
     {
-        List<int> codes = TypedText.Codes(
-            text,
-            out int skipped,
-            _target switch
-            {
-                BbcDebugTarget => BbcDebugTarget.Pound,
-                SpectrumDebugTarget => SpectrumDebugTarget.Pound,
-                CpcDebugTarget => CpcDebugTarget.Pound,
-                _ => null
-            },
-            (_target as CocoDebugTarget)?.SpanishLetters,
-            tabs: _target is not Ti99DebugTarget);
+        List<int> codes = TypedText.Codes(_target, text, out int skipped);
 
         using (Gate())
         {

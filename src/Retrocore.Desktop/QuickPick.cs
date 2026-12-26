@@ -11,6 +11,7 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Retrocore.Hosting;
 
 namespace Retrocore.Desktop;
 
@@ -39,13 +40,17 @@ internal static class QuickPick
     ///  All of the items, where finding them takes a while, shown in place of the first ones when they come; none picks
     ///  the first item, as there is then nothing else to pick. Or null.
     /// </param>
+    /// <param name="answer">Where to say what was typed and which keys picked the item, or null.</param>
+    /// <param name="hint">What the keys do, under the list, or null.</param>
     /// <returns>The item picked, or null when dismissed.</returns>
     internal static Task<QuickPickItem<T>?> Show<T>(
         Panel layer,
         IReadOnlyList<QuickPickItem<T>> items,
         string? title,
         string placeholder,
-        Task<IReadOnlyList<QuickPickItem<T>>>? coming = null)
+        Task<IReadOnlyList<QuickPickItem<T>>>? coming = null,
+        QuickPickAnswer? answer = null,
+        string? hint = null)
     {
         TaskCompletionSource<QuickPickItem<T>?> done = new();
         IInputElement? before = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
@@ -88,6 +93,16 @@ internal static class QuickPick
 
         box.Children.Add(filter);
         box.Children.Add(scroller);
+        if (hint is not null)
+        {
+            box.Children.Add(new Border
+            {
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Margin = new Thickness(0, 6, 0, 0),
+                Padding = new Thickness(11, 6, 11, 0),
+                Child = new TextBlock { Text = hint, FontSize = 11 }.Themed(TextBlock.ForegroundProperty, Palette.Dim)
+            }.Themed(Border.BorderBrushProperty, Palette.Border));
+        }
 
         Border frame = new Border
         {
@@ -119,6 +134,7 @@ internal static class QuickPick
             if (done.Task.IsCompleted) { return; }
             layer.Children.Remove(host);
             before?.Focus();
+            answer?.Text = filter.Text?.Trim() ?? "";
             done.SetResult(picked);
         }
 
@@ -232,18 +248,22 @@ internal static class QuickPick
             list.Children.Clear();
             shown.Clear();
             bool Matches(QuickPickItem<T> item) => query.Length == 0
-                || item.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                || (item.Description?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false)
-                || (item.Detail?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false);
+                || item.Typed is not null
+                || (item.Words is { } words
+                    ? LibrarySearch.HasWords(words, query)
+                    : item.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                        || (item.Description?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false)
+                        || (item.Detail?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false));
 
-            // A separator shows while any item under it matches; while filtering, VS Code leaves them out.
+            // A separator shows while any item under it matches; while filtering, VS Code leaves them out,
+            // and so does a list whose separators do not ask to be kept.
             int more = 0;
             for (int index = 0; index < items.Count; index++)
             {
                 QuickPickItem<T> item = items[index];
                 if (item.Separator)
                 {
-                    if (query.Length != 0) { continue; }
+                    if (query.Length != 0 && !item.Kept) { continue; }
                     bool any = items.Skip(index + 1).TakeWhile(next => !next.Separator).Any(Matches);
                     if (!any) { continue; }
                 }
@@ -254,7 +274,7 @@ internal static class QuickPick
 
                 if (shown.Count >= MostRows && !item.Last)
                 {
-                    more++;
+                    if (!item.Separator) { more++; }
                     continue;
                 }
 
@@ -264,7 +284,7 @@ internal static class QuickPick
                     more = 0;
                 }
 
-                Border row = Row(item, first: shown.Count == 0);
+                Border row = Row(item, item.Typed?.Invoke(query) ?? item.Label, first: shown.Count == 0);
                 int at = shown.Count;
                 shown.Add((item, row));
                 list.Children.Add(row);
@@ -295,7 +315,7 @@ internal static class QuickPick
         void AddMore(int count)
         {
             QuickPickItem<T> said = new() { Label = $"{count:N0} more. Type to find one.", Separator = true };
-            Border row = Row(said, first: false);
+            Border row = Row(said, said.Label, first: false);
             shown.Add((said, row));
             list.Children.Add(row);
         }
@@ -334,7 +354,9 @@ internal static class QuickPick
                     for (int step = 0; step < 10; step++) { Move(-1); }
                     break;
                 case Key.Enter:
-                    if (focused >= 0 && !shown[focused].Item.Separator) { Choose(shown[focused].Item); }
+                    if (focused < 0 || shown[focused].Item.Separator) { break; }
+                    answer?.WithControl = e.KeyModifiers == KeyModifiers.Control;
+                    Choose(shown[focused].Item);
                     break;
                 case Key.Right when focused >= 0 && groups.ContainsKey(shown[focused].Item):
                     Choose(shown[focused].Item);
@@ -363,8 +385,8 @@ internal static class QuickPick
         return done.Task;
     }
 
-    // A row: the icon, label and description on one line and the detail under them, or a separator's line and label.
-    private static Border Row<T>(QuickPickItem<T> item, bool first)
+    // A row: the icon, label and description on one line, with text at its right end, and the detail under them, or a separator's line and label.
+    private static Border Row<T>(QuickPickItem<T> item, string label, bool first)
     {
         if (item.Separator)
         {
@@ -394,7 +416,7 @@ internal static class QuickPick
 
         line.Children.Add(new TextBlock
         {
-            Text = item.Label,
+            Text = label,
             FontSize = 13,
             VerticalAlignment = VerticalAlignment.Center
         });
@@ -419,7 +441,23 @@ internal static class QuickPick
             });
         }
 
-        StackPanel content = new() { VerticalAlignment = VerticalAlignment.Center, Children = { line } };
+        Panel top = line;
+        if (!string.IsNullOrEmpty(item.Trailing))
+        {
+            TextBlock trailing = new()
+            {
+                Text = item.Trailing,
+                FontSize = 12,
+                Opacity = 0.7,
+                Margin = new Thickness(12, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            DockPanel.SetDock(trailing, Dock.Right);
+            top = new DockPanel { Children = { trailing, line } };
+        }
+
+        StackPanel content = new() { VerticalAlignment = VerticalAlignment.Center, Children = { top } };
         if (!string.IsNullOrEmpty(item.Detail))
         {
             content.Children.Add(new TextBlock
@@ -442,7 +480,7 @@ internal static class QuickPick
             Child = content,
         };
 
-        AutomationProperties.SetName(row, item.Label);
+        AutomationProperties.SetName(row, label);
         return row;
     }
 }

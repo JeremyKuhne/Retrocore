@@ -84,7 +84,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | BOOT and the BIOS of IMSAI's CP/M 1.31 (`src/Retrocore.Machines.Imsai/Roms/Cpm*.asm`) | Written in the style | [ImsaiCpm.md](ImsaiCpm.md) |
 | The IBM PC's BIOS, in three versions, and its display adapters' characters (`src/Retrocore.Machines.Pc/Roms/`) | Written in the style | [PcBios.md](PcBios.md) |
 | The ZX Spectrum 16K's and 48K's ROM (`src/Retrocore.Machines.Spectrum/Roms/`) | Written in the style | [Spectrum.md](Spectrum.md) |
-| The MSX's ROM, the BIOS and MSX BASIC 1.0 of the Spectravideo SVI-728 (`src/Retrocore.Machines.Msx/Roms/`) | Written in the style | [Msx.md](Msx.md) |
+| The MSX's ROM, the BIOS and MSX BASIC 1.0 of the Spectravideo SVI-728 and the Yamaha CX5M (`src/Retrocore.Machines.Msx/Roms/`) | Written in the style | [Msx.md](Msx.md) |
 | The Altair 8800's boot PROMs (`src/Retrocore.Machines.Altair/Roms/Dbl.asm`, `Mdbl.asm`, `Dbl33.asm`, `Mbl.asm`, `Hdbl.asm`) | Converted | [AltairProms.md](AltairProms.md) |
 | The boot PROM of North Star's MDS-A disk controller (`src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm`) | Written in the style | [NorthStarBoot.md](NorthStarBoot.md) |
 | The Sol-20's SOLOS 1.3 ROM (`src/Retrocore.Machines.Sol/Roms/Solos.asm`) | Written in the style | [Solos.md](Solos.md) |

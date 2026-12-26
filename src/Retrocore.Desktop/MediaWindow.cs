@@ -948,6 +948,7 @@ internal sealed partial class MediaWindow : Window
 
     private DockPanel Layout()
     {
+        FlatButton find = FlatButton.Icon("search", "Go To… (Ctrl+Shift+P)");
         FlatButton open = FlatButton.Icon("folder-opened", "Open Image… (Ctrl+O)");
         FlatButton make = FlatButton.Icon("new-file", "New Image… (Ctrl+N)");
         FlatButton save = FlatButton.Icon("save", "Save Image (Ctrl+S)");
@@ -956,6 +957,7 @@ internal sealed partial class MediaWindow : Window
         FlatButton copy = FlatButton.Icon("files", "Copy to the Other Pane (F5)");
         FlatButton panes = FlatButton.Icon("split-horizontal", "One Pane or Two (F9)");
         FlatButton view = FlatButton.Icon("screen-full", "Large Preview (F3)");
+        find.Click += (_, _) => GoToAsked?.Invoke(this, EventArgs.Empty);
         open.Click += (_, _) => _ = PickImage();
         make.Click += (_, _) => _ = PickNewImage();
         save.Click += (_, _) => _ = Save();
@@ -977,7 +979,7 @@ internal sealed partial class MediaWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 4,
-            Children = { open, make, save, undo, redo, copy, panes, view }
+            Children = { find, open, make, save, undo, redo, copy, panes, view }
         };
 
         StackPanel right = new() { Orientation = Orientation.Horizontal, Children = { _contents, _search } };
@@ -1726,6 +1728,34 @@ internal sealed partial class MediaWindow : Window
     internal void ShowTitles() => _ = OpenAsync(() => new TitlesLocation(), path: null);
 
     /// <summary>
+    ///  Shows the titles that have some words, in the active pane.
+    /// </summary>
+    /// <param name="words">The words, or none for every title.</param>
+    /// <returns>A task that completes once their tab is open, which may still be reading them.</returns>
+    internal async Task FindTitles(string words)
+    {
+        MediaPane pane = _active;
+        await OpenAsync(() => new TitlesLocation(), path: null, pane);
+        if (pane.Location is TitlesLocation) { pane.FilterBy(words); }
+    }
+
+    /// <summary>
+    ///  Shows a title's releases in the active pane.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    internal void OpenTitle(TitleEntry title) => _ = OpenAsync(title.Open, path: null);
+
+    /// <summary>
+    ///  Raised to show Go To over this window.
+    /// </summary>
+    internal event EventHandler? GoToAsked;
+
+    /// <summary>
+    ///  Gets the layer its dialogs show in.
+    /// </summary>
+    internal Panel Overlay => _overlay;
+
+    /// <summary>
     ///  Shows a library in the active pane: its titles, or its folder when it has none.
     /// </summary>
     /// <param name="root">The library's folder.</param>
@@ -1738,12 +1768,9 @@ internal sealed partial class MediaWindow : Window
 
     private async Task StartEntry(TitleEntry entry, string? name)
     {
-        if (entry.Startable is not { } release) { return; }
         try
         {
-            LibraryStart start = await Task.Run(() =>
-                new LibraryEditor(entry.Library).Starting(release, name, RetrocorePlaces.Current.LocalData, file => file));
-
+            LibraryStart start = await Task.Run(() => entry.Starting(name));
             StartAsked?.Invoke(this, (start, entry.Name));
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
@@ -2707,7 +2734,7 @@ internal sealed partial class MediaWindow : Window
     // Whether a key pressed in the editor is the window's own.
     private static bool IsEditorKey(KeyEventArgs e, FileEditor editor) => (e.Key, e.KeyModifiers) switch
     {
-        (Key.S, KeyModifiers.Control) or (Key.F4, KeyModifiers.None) => true,
+        (Key.S, KeyModifiers.Control) or (Key.F4, KeyModifiers.None) or (Key.P, KeyModifiers.Control | KeyModifiers.Shift) => true,
 
         // While the editor's own box finds text, F3 finds the next and Escape closes it.
         (Key.F3 or Key.Escape, KeyModifiers.None) => !editor.IsSearching,
@@ -2789,6 +2816,9 @@ internal sealed partial class MediaWindow : Window
                 break;
             case (Key.F, KeyModifiers.Control):
                 _active.FocusFilter();
+                break;
+            case (Key.P, KeyModifiers.Control | KeyModifiers.Shift):
+                GoToAsked?.Invoke(this, EventArgs.Empty);
                 break;
             case (Key.F, KeyModifiers.Control | KeyModifiers.Shift):
                 _search.Focus();

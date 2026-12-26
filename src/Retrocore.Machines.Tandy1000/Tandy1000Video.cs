@@ -408,37 +408,34 @@ public sealed class Tandy1000Video : IVideoSource
         if (beam.Dot == 0 && beam.IsInFrame) { frame.Bursts[beam.Line] = isColor ? yellow : (byte)0; }
         Span<byte> dots = beam.Dots(frame, width);
         if (dots.IsEmpty) { return; }
+        bool isGraphics = (Mode & Graphics) != 0;
+        int kind = (isColor ? 0 : CgaComposite.Monochrome) | (isGraphics ? 0 : CgaComposite.Text);
         if (!crtc.DisplayEnable || (Mode & Enable) == 0)
         {
-            dots.Fill((ModeControl & BorderEnable) != 0 ? Border : Color(OutsideColor));
+            dots.Fill((byte)(kind | ((ModeControl & BorderEnable) != 0 ? Border : Color(OutsideColor))));
         }
         else
         {
-            DrawPicture(dots, crtc);
+            DrawPicture(dots, crtc, kind, isGraphics);
         }
-
-        // The composite output tells black and white from color, and text from graphics.
-        int kind = (isColor ? 0 : CgaComposite.Monochrome) | ((Mode & Graphics) != 0 ? 0 : CgaComposite.Text);
-        if (kind == 0) { return; }
-        for (int dot = 0; dot < dots.Length; dot++) { dots[dot] |= (byte)kind; }
     }
 
-    private void DrawPicture(Span<byte> dots, Crtc6845 crtc)
+    private void DrawPicture(Span<byte> dots, Crtc6845 crtc, int kind, bool isGraphics)
     {
         int address = FetchAddress(crtc.Address, crtc.RowAddress);
         int first = Memory[address];
         int second = Memory[address + 1];
-        if ((Mode & Graphics) != 0)
+        if (isGraphics)
         {
-            DrawPixels(dots, first, second);
+            DrawPixels(dots, first, second, kind);
         }
         else
         {
-            DrawCharacter(dots, first, second, crtc.RowAddress, crtc.Cursor);
+            DrawCharacter(dots, first, second, crtc.RowAddress, crtc.Cursor, kind);
         }
     }
 
-    private void DrawCharacter(Span<byte> dots, int character, int attribute, int line, bool cursor)
+    private void DrawCharacter(Span<byte> dots, int character, int attribute, int line, bool cursor, int kind)
     {
         int shape = _characters[((line & 0x0F) << 8) | character];
         int background = attribute >> 4;
@@ -449,16 +446,12 @@ public sealed class Tandy1000Video : IVideoSource
         }
 
         if (cursor && (Crtc.Fields & 8) == 0) { shape = 0xFF; }
-        byte on = Color(attribute & 0x0F);
-        byte off = Color(background);
-        int shift = dots.Length >> 4;
-        for (int dot = 0; dot < dots.Length; dot++)
-        {
-            dots[dot] = (shape & (0x80 >> (dot >> shift))) != 0 ? on : off;
-        }
+        byte on = (byte)(kind | Color(attribute & 0x0F));
+        byte off = (byte)(kind | Color(background));
+        CgaFrame.DrawTextDots(dots, shape, on, off);
     }
 
-    private void DrawPixels(Span<byte> dots, int first, int second)
+    private void DrawPixels(Span<byte> dots, int first, int second, int kind)
     {
         int data = (first << 8) | second;
         if ((ModeControl & SixteenColor) != 0)
@@ -466,7 +459,7 @@ public sealed class Tandy1000Video : IVideoSource
             int span = dots.Length / 4;
             for (int pixel = 0; pixel < 4; pixel++)
             {
-                dots.Slice(pixel * span, span).Fill(Color((data >> (12 - (pixel * 4))) & 0x0F));
+                dots.Slice(pixel * span, span).Fill((byte)(kind | Color((data >> (12 - (pixel * 4))) & 0x0F)));
             }
 
             return;
@@ -479,7 +472,7 @@ public sealed class Tandy1000Video : IVideoSource
             {
                 int bit = 7 - pixel;
                 int color = ((first >> bit) & 1) | (((second >> bit) & 1) << 1);
-                dots.Slice(pixel * span, span).Fill(Color(color));
+                dots.Slice(pixel * span, span).Fill((byte)(kind | Color(color)));
             }
 
             return;
@@ -489,8 +482,8 @@ public sealed class Tandy1000Video : IVideoSource
         {
             // At the fast clock a dot is half a pixel's time, so the first of each two shows.
             int step = 16 / dots.Length;
-            byte on = Color(ColorSelect & 0x0F);
-            byte off = Color(0);
+            byte on = (byte)(kind | Color(ColorSelect & 0x0F));
+            byte off = (byte)(kind | Color(0));
             for (int dot = 0; dot < dots.Length; dot++)
             {
                 dots[dot] = (data & (0x8000 >> (dot * step))) != 0 ? on : off;
@@ -502,7 +495,7 @@ public sealed class Tandy1000Video : IVideoSource
         int width = dots.Length / 8;
         for (int pixel = 0; pixel < 8; pixel++)
         {
-            dots.Slice(pixel * width, width).Fill(Color(FourColor((data >> (14 - (pixel * 2))) & 3)));
+            dots.Slice(pixel * width, width).Fill((byte)(kind | Color(FourColor((data >> (14 - (pixel * 2))) & 3))));
         }
     }
 

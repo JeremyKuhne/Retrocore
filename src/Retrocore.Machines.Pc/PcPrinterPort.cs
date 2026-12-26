@@ -113,6 +113,13 @@ public sealed class PcPrinterPort
     }
 
     /// <summary>
+    ///  Preserves the divider's phase across clocks with no printer or acknowledge present.
+    /// </summary>
+    /// <param name="clocks">The skipped clocks.</param>
+    internal void CatchUpIdle(ulong clocks) =>
+        _clocks = (_clocks + (int)(clocks % AcknowledgeClocks)) % AcknowledgeClocks;
+
+    /// <summary>
     ///  Takes the channel's RESET DRV line, which clears the control latch.
     /// </summary>
     internal void Reset() => _control = 0;

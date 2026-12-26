@@ -41,6 +41,7 @@ public sealed class PcSerialAdapter : IPcCard
     private readonly int _clockStep;
 
     private int _phase;
+    private Action? _wake;
 
     // An access has ended the interrupt, which the channel sees for a clock even when the chip asks again at once.
     private bool _hasEnded;
@@ -169,6 +170,31 @@ public sealed class PcSerialAdapter : IPcCard
 
     private bool IsAsking => (!_isGated || Uart.Out2) && Uart.Interrupt;
 
+    /// <summary>
+    ///  Gets whether a clock can advance data or an interrupt pulse.
+    /// </summary>
+    internal bool IsActive => _hasEnded
+        || _isLow
+        || Uart.IsTransmitting
+        || (Mouse is { } mouse ? mouse.IsActive : !Sender.IsIdle);
+
+    /// <summary>
+    ///  Sets the callback for port accesses, host input and direct UART changes.
+    /// </summary>
+    /// <param name="wake">The bus's wake callback.</param>
+    internal void SetWake(Action wake)
+    {
+        _wake = Sender.Wake = Uart.Wake = wake;
+        if (Mouse is { } mouse) { mouse.Wake = wake; }
+    }
+
+    /// <summary>
+    ///  Advances the crystal divider without clocking the idle devices.
+    /// </summary>
+    /// <param name="ticks">The skipped CPU clocks on the PC, or dots on the Tandy.</param>
+    internal void CatchUpIdle(ulong ticks) =>
+        _phase = (_phase + (int)(ticks % (uint)_clockStep) * _crystalStep) % _clockStep;
+
     /// <inheritdoc/>
     public PcMemoryArea AreaAt(uint address) => PcMemoryArea.Empty;
 
@@ -196,6 +222,7 @@ public sealed class PcSerialAdapter : IPcCard
     {
         byte value = Uart.Read(port);
         _hasEnded |= !IsAsking;
+        _wake?.Invoke();
         return value;
     }
 
@@ -205,6 +232,7 @@ public sealed class PcSerialAdapter : IPcCard
         Uart.Write(port, value);
         SetMouseLines();
         _hasEnded |= !IsAsking;
+        _wake?.Invoke();
     }
 
     /// <inheritdoc/>

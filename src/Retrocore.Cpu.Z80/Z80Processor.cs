@@ -43,6 +43,12 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     private const BusOperation R800FetchActivity = (BusOperation)0xFE;
 
     private readonly bool _isR800;
+    private readonly Z80MachineCycle _fetchCycle;
+    private readonly Z80MachineCycle _haltCycle;
+    private readonly Z80MachineCycle _readCycle;
+    private readonly Z80MachineCycle _writeCycle;
+    private readonly Z80MachineCycle _inputCycle;
+    private readonly Z80MachineCycle _outputCycle;
 
     private TBus _bus;
     private Z80ExecutionState _state;
@@ -69,6 +75,12 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
 
         _bus = bus;
         _isR800 = model == Z80Model.R800;
+        _fetchCycle = _isR800 ? Z80MachineCycle.R800Fetch : Z80MachineCycle.Fetch;
+        _haltCycle = _isR800 ? Z80MachineCycle.R800Halt : Z80MachineCycle.HaltFetch;
+        _readCycle = _isR800 ? Z80MachineCycle.R800Read : Z80MachineCycle.Read;
+        _writeCycle = _isR800 ? Z80MachineCycle.R800Write : Z80MachineCycle.Write;
+        _inputCycle = _isR800 ? Z80MachineCycle.R800InputRead : Z80MachineCycle.InputRead;
+        _outputCycle = _isR800 ? Z80MachineCycle.R800OutputWrite : Z80MachineCycle.OutputWrite;
         _state.InterruptData = 0xFF;
         ResetRegisters();
     }
@@ -196,7 +208,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     public bool IsTakingInterrupt =>
         _state.Cycle is Z80MachineCycle.Acknowledge or Z80MachineCycle.NonMaskableFetch or Z80MachineCycle.R800Acknowledge
             || _state.Operation is Z80Operation.Interrupt or Z80Operation.NonMaskable
-            || (_isR800 && AcknowledgedInterrupt && !IsInstructionBoundary);
+            || (AcknowledgedInterrupt && _isR800 && !IsInstructionBoundary);
 
     /// <summary>
     ///  Gets whether the processor waits in <c>HALT</c> for an interrupt or reset, running refresh cycles, or an R800's idle
@@ -254,7 +266,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     public ushort? OutputSamplingWait =>
         _state.Cycle == Z80MachineCycle.OutputWrite && _state.T == 2
             ? _state.Bus
-            : _isR800 && R800NextCycle == Z80MachineCycle.R800OutputWrite ? _state.Address : null;
+            : _state.Cycle == Z80MachineCycle.R800OutputWrite && _isR800 && !_state.BusReleased ? _state.Address : null;
 
     // The cycle the R800's next clock runs, as each of its accesses is a cycle's first clock: between instructions, the
     // one it will begin, and an idle one while the bus is released. It doesn't foresee a RESET edge not sampled yet.
@@ -275,13 +287,17 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         }
     }
 
-    private Z80MemoryAccess R800Access => R800NextCycle switch
+    private Z80MemoryAccess R800Access
     {
-        Z80MachineCycle.R800Fetch => Z80MemoryAccess.OpcodeFetch,
-        Z80MachineCycle.R800Read => Z80MemoryAccess.Read,
-        Z80MachineCycle.R800Write => Z80MemoryAccess.Write,
-        _ => Z80MemoryAccess.None
-    };
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        get => R800NextCycle switch
+        {
+            Z80MachineCycle.R800Fetch => Z80MemoryAccess.OpcodeFetch,
+            Z80MachineCycle.R800Read => Z80MemoryAccess.Read,
+            Z80MachineCycle.R800Write => Z80MemoryAccess.Write,
+            _ => Z80MemoryAccess.None
+        };
+    }
 
     /// <summary>
     ///  Gets what the request lines do as the next T-state starts, for a machine that holds the Z80's clock instead of
@@ -548,9 +564,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         }
 
         _state.Status = _state.Halted ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.Running;
-        _state.Cycle = _state.Halted
-            ? _isR800 ? Z80MachineCycle.R800Halt : Z80MachineCycle.HaltFetch
-            : _isR800 ? Z80MachineCycle.R800Fetch : Z80MachineCycle.Fetch;
+        _state.Cycle = _state.Halted ? _haltCycle : _fetchCycle;
 
         _state.T = 0;
         if (!_state.Halted)
@@ -599,8 +613,8 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         _state.Operation = registers.InterruptMode == 0 ? Z80Operation.Decode : Z80Operation.Interrupt;
     }
 
-    // Runs the current T-state of the machine cycle, then continues the instruction when the cycle ends. One
-    // jump on the cycle kind and T-state chooses the work; each case is what that T-state does.
+    // One jump on the cycle kind and T-state chooses the Z80's work. Keep the R800's single-clock
+    // bus cycles out of this dispatch.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Tick()
     {
@@ -612,13 +626,6 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         const int Write = (int)Z80MachineCycle.Write << 3;
         const int InputRead = (int)Z80MachineCycle.InputRead << 3;
         const int OutputWrite = (int)Z80MachineCycle.OutputWrite << 3;
-        const int R800Fetch = (int)Z80MachineCycle.R800Fetch << 3;
-        const int R800Halt = (int)Z80MachineCycle.R800Halt << 3;
-        const int R800Acknowledge = (int)Z80MachineCycle.R800Acknowledge << 3;
-        const int R800Read = (int)Z80MachineCycle.R800Read << 3;
-        const int R800Write = (int)Z80MachineCycle.R800Write << 3;
-        const int R800InputRead = (int)Z80MachineCycle.R800InputRead << 3;
-        const int R800OutputWrite = (int)Z80MachineCycle.R800OutputWrite << 3;
 
         switch (((int)_state.Cycle << 3) | _state.T)
         {
@@ -707,51 +714,13 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
             case OutputWrite + 3:
                 EndCycle();
                 return;
-            case R800Fetch:
-                _state.Bus = _state.Registers.PC;
-                if (Stalled()) { return; }
-                _state.Value = _bus.Read(_state.Bus);
-                _state.Registers.PC++;
-                CountFetch();
-                EndR800Cycle(R800FetchActivity);
-                return;
-            case R800Halt:
-                _state.Activity = BusOperation.None;
-                _state.Cycle = Z80MachineCycle.None;
-                SampleBusRequest();
-                return;
-            case R800Acknowledge:
-                _state.Bus = _state.Registers.PC;
-                if (Stalled()) { return; }
-                _state.Value = _state.InterruptData;
-                CountFetch();
-                EndR800Cycle(BusOperation.InterruptAcknowledge);
-                return;
-            case R800Read:
-                _state.Bus = _state.Address;
-                if (Stalled()) { return; }
-                _state.Value = _bus.Read(_state.Bus);
-                EndR800Cycle(BusOperation.Read);
-                return;
-            case R800Write:
-                _state.Bus = _state.Address;
-                if (Stalled()) { return; }
-                _bus.Write(_state.Bus, _state.Value);
-                EndR800Cycle(BusOperation.Write);
-                return;
-            case R800InputRead:
-                _state.Bus = _state.Address;
-                if (Stalled()) { return; }
-                _state.Value = _bus.In(_state.Bus);
-                EndR800Cycle(BusOperation.IoRead);
-                return;
-            case R800OutputWrite:
-                _state.Bus = _state.Address;
-                if (Stalled()) { return; }
-                _bus.Out(_state.Bus, _state.Value);
-                EndR800Cycle(BusOperation.IoWrite);
-                return;
             default:
+                if (_state.Cycle != Z80MachineCycle.Internal)
+                {
+                    TickR800();
+                    return;
+                }
+
                 // An internal cycle holds the bus for its length; one of none still takes a T-state.
                 _state.Activity = BusOperation.None;
                 if (_state.T + 1 < _state.Length)
@@ -762,6 +731,58 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
 
                 if (_isR800) { EndR800Cycle(BusOperation.None); }
                 else { EndCycle(); }
+                return;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickR800()
+    {
+        switch (_state.Cycle)
+        {
+            case Z80MachineCycle.R800Fetch:
+                _state.Bus = _state.Registers.PC;
+                if (Stalled()) { return; }
+                _state.Value = _bus.Read(_state.Bus);
+                _state.Registers.PC++;
+                CountFetch();
+                EndR800Cycle(R800FetchActivity);
+                return;
+            case Z80MachineCycle.R800Halt:
+                _state.Activity = BusOperation.None;
+                _state.Cycle = Z80MachineCycle.None;
+                SampleBusRequest();
+                return;
+            case Z80MachineCycle.R800Acknowledge:
+                _state.Bus = _state.Registers.PC;
+                if (Stalled()) { return; }
+                _state.Value = _state.InterruptData;
+                CountFetch();
+                EndR800Cycle(BusOperation.InterruptAcknowledge);
+                return;
+            case Z80MachineCycle.R800Read:
+                _state.Bus = _state.Address;
+                if (Stalled()) { return; }
+                _state.Value = _bus.Read(_state.Bus);
+                EndR800Cycle(BusOperation.Read);
+                return;
+            case Z80MachineCycle.R800Write:
+                _state.Bus = _state.Address;
+                if (Stalled()) { return; }
+                _bus.Write(_state.Bus, _state.Value);
+                EndR800Cycle(BusOperation.Write);
+                return;
+            case Z80MachineCycle.R800InputRead:
+                _state.Bus = _state.Address;
+                if (Stalled()) { return; }
+                _state.Value = _bus.In(_state.Bus);
+                EndR800Cycle(BusOperation.IoRead);
+                return;
+            case Z80MachineCycle.R800OutputWrite:
+                _state.Bus = _state.Address;
+                if (Stalled()) { return; }
+                _bus.Out(_state.Bus, _state.Value);
+                EndR800Cycle(BusOperation.IoWrite);
                 return;
         }
     }

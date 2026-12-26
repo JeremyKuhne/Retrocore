@@ -171,6 +171,32 @@ internal static class LibraryTour
         Expect(session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal), "its program was loaded and run");
         session.Stop();
 
+        Task going = window.GoToAsync();
+        await Shot("l14-go-to");
+        window.GetLogicalDescendants().OfType<TextBox>().Last().Text = "adventure commodore";
+        await Shot("l15-go-to-typed");
+        Pick(window, "adventure commodore", KeyModifiers.Control);
+        await going;
+        await Settle();
+        Expect(session.Running && session.Name == "Sample Adventure on Commodore 64", "Go To starts a machine by the words of its name");
+        session.Stop();
+
+        media.OpenPath(library);
+        going = window.GoToAsync(media);
+        await ShotOf("l16-go-to-media");
+        Pick(media, "sample software quest");
+        await going;
+        await ShotOf("l17-gone-to");
+        Expect(media.Left.Location?.Title == "Sample Quest", "Go To opens a title in the media window");
+
+        going = window.GoToAsync(media);
+        await Settle();
+        Pick(media, "nothing has these words");
+        await going;
+        await media.Left.Settled;
+        await Settle();
+        Expect(media.Left.Location is TitlesLocation && !media.Left.Rows.Any(), "Go To filters All Titles by what was typed");
+
         async Task ShotOf(string name)
         {
             await Settle();
@@ -258,7 +284,7 @@ internal static class LibraryTour
         session.Host.DeviceStates().First(state => state.Id == drive).Media?.Label;
 
     // Types in the list that is open and takes what it then selects.
-    private static void Pick(MainWindow window, string typed)
+    private static void Pick(TopLevel window, string typed, KeyModifiers keys = KeyModifiers.None)
     {
         TextBox filter = window.GetLogicalDescendants().OfType<TextBox>().Last();
         filter.Text = typed;
@@ -267,6 +293,7 @@ internal static class LibraryTour
         {
             RoutedEvent = InputElement.KeyDownEvent,
             Key = Key.Enter,
+            KeyModifiers = keys,
             Source = filter,
         });
     }

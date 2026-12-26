@@ -9,14 +9,14 @@ public sealed partial class Z80Processor<TBus>
     // Schedules the next machine cycle of the instruction.
     private void Read(ushort address)
     {
-        _state.Cycle = _isR800 ? Z80MachineCycle.R800Read : Z80MachineCycle.Read;
+        _state.Cycle = _readCycle;
         _state.Address = address;
         _state.T = 0;
     }
 
     private void Write(ushort address, byte value)
     {
-        _state.Cycle = _isR800 ? Z80MachineCycle.R800Write : Z80MachineCycle.Write;
+        _state.Cycle = _writeCycle;
         _state.Address = address;
         _state.Value = value;
         _state.T = 0;
@@ -24,14 +24,14 @@ public sealed partial class Z80Processor<TBus>
 
     private void Input(ushort port)
     {
-        _state.Cycle = _isR800 ? Z80MachineCycle.R800InputRead : Z80MachineCycle.InputRead;
+        _state.Cycle = _inputCycle;
         _state.Address = port;
         _state.T = 0;
     }
 
     private void Output(ushort port, byte value)
     {
-        _state.Cycle = _isR800 ? Z80MachineCycle.R800OutputWrite : Z80MachineCycle.OutputWrite;
+        _state.Cycle = _outputCycle;
         _state.Address = port;
         _state.Value = value;
         _state.T = 0;
@@ -48,7 +48,7 @@ public sealed partial class Z80Processor<TBus>
 
     private void Fetch()
     {
-        _state.Cycle = _isR800 ? Z80MachineCycle.R800Fetch : Z80MachineCycle.Fetch;
+        _state.Cycle = _fetchCycle;
         _state.T = 0;
     }
 

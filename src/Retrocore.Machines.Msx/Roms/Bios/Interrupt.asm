@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; The interrupt, 60 times a second: the time, the music, the events BASIC traps, and the keyboard.
+;; The interrupt, 60 times a second, or 50: the time, the music, the events BASIC traps, and the keyboard.
 
 ; retrocore: ignore=keeps:AF',keeps:BC',keeps:DE',keeps:HL' -- on the stack between the two EXX
 ;; Every interrupt comes here; those of others than the video chip only call <HookInterrupt>.

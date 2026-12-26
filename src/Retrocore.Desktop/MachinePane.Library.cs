@@ -255,6 +255,28 @@ internal sealed partial class MachinePane
         if (!ReferenceEquals(_session.Host, before)) { _window.Reveal(PaneView.Machine); }
     }
 
+    /// <summary>
+    ///  Shows a machine file.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="start">Whether to start it too, when it is off.</param>
+    /// <returns>A task that completes once it is done or refused.</returns>
+    internal async Task OpenMachine(string path, bool start)
+    {
+        await ShowFromLibrary(path);
+        if (!start
+            || _session.Running
+            || _session.Crashed is not null
+            || _session.MachineFile is not { } shown
+            || !DesktopMachines.PathComparer.Equals(shown, Path.GetFullPath(path)))
+        {
+            return;
+        }
+
+        Try(_session.Start);
+        if (_session.Running) { _window.ShowScreen(); }
+    }
+
     // A machine from the library shown, and the machine's view with it, once it is the one shown.
     private async Task ShowFromLibrary(string path)
     {

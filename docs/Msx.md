@@ -33,9 +33,10 @@ source's build whatever dumps there are, and `dumps` refuses the launch without 
 The disk drives need a second ROM, which has no source: MAME's `fscf351` set, whose file is `fs_cf351.rom`, in the same
 places or an `fscf351` folder there.
 
-The CX5M's ROM has no source here either, so it needs MAME's `yis503f` set, in the same places or a `yis503f` folder there:
-`yis503f.rom`. With `video` `ntsc` it is the CX5MU, on the `cx5mu` set's `ym2301-23907.tmm23256p-2011`. Its FM unit needs
-`sfg05a.rom` of the `msx_cart_sfg05` set, there or in a `msx_cart_sfg05` folder.
+The CX5M's BIOS and BASIC are the same source with another `MODEL`, which the machine runs as the SVI-728 does, or MAME's
+`yis503f` set, in the same places or a `yis503f` folder there: `yis503f.rom`. With `video` `ntsc` it is the CX5MU, on the
+`cx5mu` set's `ym2301-23907.tmm23256p-2011`. Its FM unit has no source, and needs `sfg05a.rom` of the `msx_cart_sfg05` set,
+there or in a `msx_cart_sfg05` folder, unless `fmUnit` is `false`.
 
 The NMS 8250's ROMs have no source either, so it needs MAME's `nms8250` set, in the same places or an `nms8250` folder
 there: `d23c256eac.ic119`, the BIOS and BASIC, `d23128ec.ic118`, their extension, and `v1.08.ic117` for the drives.
@@ -392,7 +393,7 @@ What isn't here is as on the FS-A1WX, whose slots, video, music, Kanji and disk 
 
 ## How it is checked
 
-`MsxRomSourceTests` compare the source's build with the ROM: its hash, and with the dump at hand every byte. The tests that
+`MsxRomSourceTests` compare the source's builds with the ROMs: their hashes, and with the dumps at hand every byte. The tests that
 run the ROM take the build when there is no dump.
 
 `MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first 1.6

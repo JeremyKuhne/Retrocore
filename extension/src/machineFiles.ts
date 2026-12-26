@@ -13,7 +13,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { languageRequest } from "./languageClient";
 import { entryName, entrySetup, lastMachineKey, readEntry, setupFields, withFileMachine, type DataFolder, type MachineEntry, type MachineList } from "./machineEntry";
-import { machineById, machines } from "./machines";
+import { groupedMachines, machineById, type Machine } from "./machines";
 import { fileTarget, folder, folderOf, recoveryTargetPrefix, type OffMachine, type OffTarget } from "./offMachine";
 import { withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
@@ -378,8 +378,12 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 
     // New Machine...: a catalog machine in the default data folder, under a name; the tests give both.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machines.new", async (machineId?: unknown, given?: unknown) => {
+        const items = groupedMachines().flatMap((group): (vscode.QuickPickItem & { machine?: Machine })[] => [
+            { label: group.label, kind: vscode.QuickPickItemKind.Separator },
+            ...group.machines.map(machine => ({ label: machine.label, detail: machine.detail, machine }))
+        ]);
         const chosen = typeof machineId === "string" ? machineById(machineId)
-            : (await vscode.window.showQuickPick(machines.map(candidate => ({ label: candidate.label, detail: candidate.detail, machine: candidate })),
+            : (await vscode.window.showQuickPick(items,
                 { title: "New Machine", placeHolder: "Select a machine" }))?.machine;
         if (chosen === undefined) return undefined;
         const name = typeof given === "string" ? given

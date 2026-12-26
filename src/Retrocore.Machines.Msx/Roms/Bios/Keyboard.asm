@@ -137,7 +137,11 @@ KeyCharacters:
     ; Alone.
     .byte '0', '1', '2', '3', '4', '5', '6', '7'
     .byte '8', '9', '-', '=', $5C, '[', ']', ';'
+    .if MODEL = MODEL_CX5M
+    .byte $27, CURRENCY, ',', '.', '/', $FF, 'a', 'b'
+    .else
     .byte $27, '`', ',', '.', '/', $FF, 'a', 'b'
+    .endif
     .byte 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'
     .byte 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'
     .byte 's', 't', 'u', 'v', 'w', 'x', 'y', 'z'
@@ -168,7 +172,11 @@ KeyCharacters:
 
     ; With CODE.
     .byte $EB, $9F, $D9, $BF, $9B, $98, $E0, $E1
+    .if MODEL = MODEL_CX5M
+    .byte $E7, $87, $EE, $E9, '`', $ED, $DA, $B7
+    .else
     .byte $E7, $87, $EE, $E9, $00, $ED, $DA, $B7
+    .endif
     .byte $B9, $E5, $86, $A6, $A7, $FF, $84, $97
     .byte $8D, $8B, $8C, $94, $81, $B1, $A1, $91
     .byte $B3, $B5, $E6, $A4, $A2, $A3, $83, $93
@@ -524,8 +532,13 @@ PlainKeyCodes:
     .byte 0, 0, CHAR_ESCAPE, CHAR_TAB, 0, CHAR_BACKSPACE, CHAR_SELECT, CHAR_RETURN
     .byte " ", CHAR_CLEAR_SCREEN, CHAR_INSERT, CHAR_RUBOUT, CHAR_LEFT, CHAR_UP, CHAR_DOWN, CHAR_RIGHT
 
+    .if MODEL = MODEL_SVI728
     .byte "+-*/", 0, 0, 0, 0                              ; row 9: the keypad's four
     .byte 0, 0, 0, 0, 0, 0, 0, 0                          ; row 10
+    .else
+    .byte 0, 0, 0, "01234"                                ; row 9: a keypad's
+    .byte "56789-,."                                      ; row 10
+    .endif
 
 ;; Forgets the dead key, and goes on as <NextKeyPlace>.
 ;; Out: HL, A = as <NextKeyPlace> gives them

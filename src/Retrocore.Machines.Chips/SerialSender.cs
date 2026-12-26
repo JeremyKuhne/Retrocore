@@ -31,6 +31,11 @@ public sealed class SerialSender : ISerialInput
     private long _wait;
 
     /// <summary>
+    ///  Gets or sets the callback when characters are queued.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Creates a sender to a port.
     /// </summary>
     /// <param name="line">The port.</param>
@@ -55,7 +60,11 @@ public sealed class SerialSender : ISerialInput
     ///  Queues a character to send after those already queued.
     /// </summary>
     /// <param name="value">The character.</param>
-    public void Send(byte value) => _queue.Enqueue(value);
+    public void Send(byte value)
+    {
+        _queue.Enqueue(value);
+        Wake?.Invoke();
+    }
 
     /// <inheritdoc/>
     /// <remarks>
@@ -70,6 +79,7 @@ public sealed class SerialSender : ISerialInput
     {
         _queue.EnsureCapacity(_queue.Count + values.Length);
         foreach (byte value in values) { _queue.Enqueue(value); }
+        Wake?.Invoke();
     }
 
     /// <summary>

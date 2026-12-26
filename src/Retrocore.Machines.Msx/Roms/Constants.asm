@@ -2,6 +2,23 @@
 
 ; The constants and data layouts the BIOS and BASIC share.
 
+; The computers that `MODEL` chooses from.
+
+;; The Spectravideo SVI-728, for NTSC.
+MODEL_SVI728 = 0
+;; The Yamaha CX5MU, for NTSC.
+MODEL_CX5MU = 1
+;; The Yamaha CX5M, for PAL, with a British keyboard.
+MODEL_CX5M = 2
+
+.if MODEL = MODEL_CX5M
+;; BASIC's sign for money: the pound, which the British keyboard has a key for.
+CURRENCY = $9C
+.else
+;; BASIC's sign for money.
+CURRENCY = '$'
+.endif
+
 ; Ports of the video chip, a TMS9918A.
 
 ;; Video RAM's bytes, one after the other from the address set.

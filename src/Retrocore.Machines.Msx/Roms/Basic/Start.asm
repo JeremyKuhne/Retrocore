@@ -479,7 +479,11 @@ WorkAreaDefaults:
     .repeat 10
     .word IllegalFunctionCall ; UserFunctions: USR0 to USR9
     .endrepeat
+    .if MODEL = MODEL_CX5M
+    .byte 37, 29, 29, 24, 14 ; LineLength40, LineLength32, LineLength, ScreenLines, LastCommaColumn
+    .else
     .byte 39, 29, 29, 24, 14 ; LineLength40, LineLength32, LineLength, ScreenLines, LastCommaColumn
+    .endif
 
     ; The video chip's tables: names, colors, patterns, sprites and sprites' patterns.
     .word $0000, $0000, $0800, $0000, $0000 ; screen 0

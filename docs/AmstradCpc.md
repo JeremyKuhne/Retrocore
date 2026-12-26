@@ -105,9 +105,9 @@ runs. A 3-inch disk turned over is another image.
 - [`retrocore media`](DiskImages.md) and the media window list a disk's files and change them. AMSDOS's disks are CP/M's. A
   BASIC program or a binary file that AMSDOS saved starts with its header of 128 bytes, and one without a header is text to
   AMSDOS, so a listing saved as text can be put on a disk and run.
-- The Desktop opens a CPC's `.dsk` or `.ipf` on the 6128, and types what starts its program: `RUN"DISC"` or `RUN"DISK"` when
-  the disk has a program of that name, `|CPM` for a system disk with CP/M's commands, or `RUN"` and the name when `CAT` shows
-  just one program: a `.BAS`, or if there is none, one without a type, or if there is none, a `.BIN`. With more it
+- The Desktop opens a CPC's `.dsk` or `.ipf` on the 6128, and types what starts its program: `|CPM` for a system
+  disk with CP/M and its commands, else `RUN"DISC"` or `RUN"DISK"` when the disk has a program of that name, or `RUN"` and the
+  name when `CAT` shows just one program: a `.BAS`, or if there is none, one without a type, or if there is none, a `.BIN`. With more it
   leaves the choice to you. A `.dsk` whose first
   track has a sector 1 is a Spectrum +3's to it, unless it has just sectors 1 to 8, as the CPC's IBM format has.
 

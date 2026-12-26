@@ -17,8 +17,8 @@ namespace Retrocore.Media.Volumes;
 ///  </para>
 ///  <para>
 ///   AMSDOS doesn't check a directory, and games' makers put drawings in theirs, in names of control codes that move the
-///   cursor. CP/M can't have such an entry, and a change here could give its blocks away, so a disk with one is only
-///   read, and the entry left out.
+///   cursor. A change here could give such an entry's blocks away, so a disk with one is only read, and the entry left
+///   out. So is a disk with CP/M Plus's labels, times or passwords, which CP/M 2.2 and AMSDOS don't keep up.
 ///  </para>
 /// </remarks>
 internal static class CpcVolumes
@@ -32,28 +32,56 @@ internal static class CpcVolumes
     private const byte LastUser = 15;
 
     /// <summary>
-    ///  Reads the sides of a disk that are in the system or the data only format.
+    ///  Reads a disk that has a side in the system or the data only format, whose other can be in IBM's.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="make">Makes the image of the disk with a change, or null when the image is only read.</param>
-    /// <returns>A volume for each such side.</returns>
-    internal static IEnumerable<IMediaVolume> Read(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make) =>
-        Enumerable.Range(0, disk.Sides)
-            .Select(side => Side(disk, side, $"{Machine} data", CpmGeometry.CpcData, firstSector: 0xC1, make)
-                ?? Side(disk, side, $"{Machine} system", CpmGeometry.CpcSystem, firstSector: 0x41, make))
-            .OfType<IMediaVolume>();
+    /// <param name="fixedSectors">The cylinder, side and number of each sector that a change can't write.</param>
+    /// <returns>A volume for each side that has files or is blank, or none when neither format is there.</returns>
+    internal static IEnumerable<IMediaVolume> Read(
+        FloppyDisk disk,
+        Func<Action<FloppyDisk>, byte[]>? make,
+        IReadOnlySet<(int Cylinder, int Side, int Sector)> fixedSectors)
+    {
+        IMediaVolume?[] sides =
+        [
+            .. Enumerable.Range(0, disk.Sides).Select(side =>
+                Side(disk, side, $"{Machine} data", CpmGeometry.CpcData, firstSector: 0xC1, make, fixedSectors)
+                    ?? Side(disk, side, $"{Machine} system", CpmGeometry.CpcSystem, firstSector: 0x41, make, fixedSectors))
+        ];
+
+        return Array.TrueForAll(sides, side => side is null)
+            ? []
+            : sides.Select((volume, side) => volume ?? Ibm(disk, side, make, fixedSectors)).OfType<IMediaVolume>();
+    }
 
     /// <summary>
-    ///  Reads the sides of a disk that are in IBM's format, whose sectors' numbers are other systems' too.
+    ///  Reads a disk with one side in IBM's format, whose sectors' numbers are other systems' too. A PC's two-sided disks
+    ///  have other file systems.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="make">Makes the image of the disk with a change, or null when the image is only read.</param>
-    /// <returns>A volume for each such side.</returns>
-    internal static IEnumerable<IMediaVolume> ReadIbm(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make) =>
-        Enumerable.Range(0, disk.Sides)
-            .Where(side => disk.Track(CpmGeometry.CpcIbm.ReservedTracks, side).Count == PerTrack(CpmGeometry.CpcIbm))
-            .Select(side => Side(disk, side, $"{Machine} IBM", CpmGeometry.CpcIbm, firstSector: 1, make))
-            .OfType<IMediaVolume>();
+    /// <param name="fixedSectors">The cylinder, side and number of each sector that a change can't write.</param>
+    /// <returns>The volume, or null.</returns>
+    internal static IMediaVolume? ReadIbm(
+        FloppyDisk disk,
+        Func<Action<FloppyDisk>, byte[]>? make,
+        IReadOnlySet<(int Cylinder, int Side, int Sector)> fixedSectors)
+    {
+        return disk.Sides == 1 ? Ibm(disk, side: 0, make, fixedSectors) : null;
+    }
+
+    private static IMediaVolume? Ibm(
+        FloppyDisk disk,
+        int side,
+        Func<Action<FloppyDisk>, byte[]>? make,
+        IReadOnlySet<(int Cylinder, int Side, int Sector)> fixedSectors)
+    {
+        CpmGeometry geometry = CpmGeometry.CpcIbm;
+        return disk.Track(geometry.ReservedTracks, side).Count == PerTrack(geometry)
+            ? Side(disk, side, $"{Machine} IBM", geometry, firstSector: 1, make, fixedSectors)
+            : null;
+    }
 
     /// <summary>
     ///  Gets whether a volume is one of these.
@@ -68,7 +96,8 @@ internal static class CpcVolumes
         string format,
         CpmGeometry geometry,
         int firstSector,
-        Func<Action<FloppyDisk>, byte[]>? make)
+        Func<Action<FloppyDisk>, byte[]>? make,
+        IReadOnlySet<(int Cylinder, int Side, int Sector)> fixedSectors)
     {
         int count = Tracks * PerTrack(geometry);
         FloppySector?[] sectors = [.. Enumerable.Range(0, count).Select(index => Find(disk, side, index))];
@@ -81,21 +110,24 @@ internal static class CpcVolumes
         records.AsSpan().Fill(Unused);
         for (int index = 0; index < count; index++) { sectors[index]?.Data.CopyTo(records.AsSpan(index * SectorSize)); }
 
-        // The entries that CP/M can't have.
-        bool isAltered = false;
+        // A directory that a change can't write, or entries that aren't CP/M 2.2's files, make the disk only read.
+        bool isFixed = Enumerable.Range(start / SectorSize, directoryBytes / SectorSize).Any(IsFixed);
         for (int offset = start; offset < start + directoryBytes; offset += EntryBytes)
         {
             Span<byte> entry = records.AsSpan(offset, EntryBytes);
             if (entry[0] == Unused || IsEntry(entry, geometry)) { continue; }
+
+            // Only the other formats' numbers say whose the disk is.
+            if (firstSector == 1) { return null; }
             entry.Fill(Unused);
-            isAltered = true;
+            isFixed = true;
         }
 
         return CpmVolumes.Read(
             format,
             records,
             geometry,
-            make is null || isAltered ? null : changed => make(target => Write(target, changed)),
+            make is null || isFixed ? null : changed => make(target => Write(target, changed)),
             outside: null,
             IsBad);
 
@@ -107,10 +139,16 @@ internal static class CpcVolumes
                 && sector is { DoubleDensity: true, HasData: true, IdCrcError: false, Data.Length: SectorSize });
         }
 
-        // A protected disk lacks sectors, or has ones that don't read.
+        // A protected disk lacks sectors, or has ones that don't read or can't be written.
         bool IsBad(int block) => Enumerable
             .Range((start + (block * geometry.BlockSize)) / SectorSize, geometry.BlockSize / SectorSize)
-            .Any(index => sectors[index] is null or { CrcError: true });
+            .Any(index => sectors[index] is not { CrcError: false } || IsFixed(index));
+
+        bool IsFixed(int index)
+        {
+            (int track, int number) = Math.DivRem(index, PerTrack(geometry));
+            return fixedSectors.Contains((track, side, firstSector + number));
+        }
 
         void Write(FloppyDisk target, byte[] changed)
         {

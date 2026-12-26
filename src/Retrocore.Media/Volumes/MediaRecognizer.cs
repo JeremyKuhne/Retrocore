@@ -682,7 +682,8 @@ public static class MediaRecognizer
 
         // An ADFS disk says what it is in several places, and a CPC's in its sectors' numbers.
         if (AdfsVolumes.Read(disk, make) is { } adfs) { return [adfs]; }
-        List<IMediaVolume> found = [.. CpcVolumes.Read(disk, make)];
+        HashSet<(int Cylinder, int Side, int Sector)> fixedSectors = format == CpcDskFormat.Name ? CpcDskFormat.ProtectedSectors(image) : [];
+        List<IMediaVolume> found = [.. CpcVolumes.Read(disk, make, fixedSectors)];
         if (found.Count != 0) { return found; }
 
         // OS-9's, DragonDOS's and the Model II's disks say what they are, and what is on one can look like another's.
@@ -741,7 +742,7 @@ public static class MediaRecognizer
         }
 
         // PC DOS's disks of 160K have the same sectors, and are read as its own above.
-        if (found.Count == 0) { found.AddRange(CpcVolumes.ReadIbm(disk, make)); }
+        if (found.Count == 0 && CpcVolumes.ReadIbm(disk, make, fixedSectors) is { } cpc) { found.Add(cpc); }
         return found;
     }
 

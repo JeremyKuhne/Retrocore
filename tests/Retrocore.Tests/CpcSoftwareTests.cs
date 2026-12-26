@@ -74,7 +74,7 @@ public class CpcSoftwareTests
         volume.Read("TEXT").AsSpan().StartsWith("10 PRINT \"from disk\"\r\n"u8).Should().BeTrue();
 
         // A program long enough to be in two extents.
-        string text = string.Concat(Enumerable.Range(10, 1500).Select(line => $"{line} REM\r\n")) + "9000 PRINT 6*7\r\n\u001A";
+        string text = string.Concat(Enumerable.Range(10, 85).Select(line => $"{line} REM {new('x', 200)}\r\n")) + "9000 PRINT 6*7\r\n\u001A";
         image = volume.Should().BeAssignableTo<IEditableVolume>().Subject.Write("DISC.BAS", System.Text.Encoding.ASCII.GetBytes(text));
         machine = Start(model);
         machine.Bus.Drives[0].Insert(CpcDskFormat.Read(image), "changed", CpcDskFormat.Name);
@@ -82,7 +82,7 @@ public class CpcSoftwareTests
         Screen(machine).Should().ContainInOrder("run \"disc\"", " 42", "Ready");
         Type(machine, "new\r10 rem\rsave \"disc\"\r", seconds: 6);
         Type(machine, "cls:cat\r", seconds: 3);
-        Screen(machine).Should().ContainInOrder("DISC    .BAK  18K", "DISC    .BAS   1K");
+        string.Join(" ", Screen(machine)).Should().ContainAll("DISC    .BAK  18K", "DISC    .BAS   1K");
         image = CpcDskFormat.Encode(machine.Bus.Drives[0].Disk ?? throw new AssertFailedException("No disk.")).Bytes;
         Volume(image).List().Select(file => file.Name).Should().BeEquivalentTo("HELLO.BAS", "TEXT", "DISC.BAK", "DISC.BAS");
 

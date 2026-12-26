@@ -134,7 +134,7 @@ The image is written only once the whole change is made, and the one it replaces
 WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, though
 a copy of it [converted](#another-format) to sectors can be. A NIB or NBZ is only read, so
 convert it first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks stay
-as they were read, and a D64's error codes are kept. On a TRS-80, RS-DOS, DragonDOS, OS-9 or Commodore disk a sector
+as they were read, and a D64's error codes are kept. On a TRS-80, RS-DOS, DragonDOS, OS-9, Amstrad CPC or Commodore disk a sector
 that did not read, had a bad checksum, or that a D64's error codes mark is not given to a new file.
 
 - `put` takes the name from the file's, and for Apple's own systems, not CP/M, the type and address from a [copy's
@@ -825,15 +825,17 @@ only read: `convert` writes it as an STX, or a Spectrum's or CPC's as an [EDSK](
 
 The `.dsk` images of [Amstrad CPC](AmstradCpc.md#disks) disks are also what most [Spectrum +3](Spectrum.md#disks) disks come as. Their format
 is EDSK here, as other `.dsk` files are nothing like them. The +3 and the CPC take both kinds: the standard ones, which start with
-`MV - CPC`, and the extended ones, which hold copy-protected disks too. A changed disk saves as an extended one.
+`MV - CPC`, and the extended ones, which hold copy-protected disks too. A disk that is changed in
+a machine's drive saves as an extended one.
 
 - An extended image has each sector's ID, data mark and errors, sectors longer than the track, and several readings of a
   sector that doesn't read the same twice. It has no place for where the sectors are on a track or how long they take to
   read, so an IPF written as one loses that, which few +3 games look at.
 - A change to a file or a sector writes the changed sectors into the image, standard or extended, and leaves the rest of
-  it as it is. A sector whose length or readings are a protection's is not changed.
+  it as it is. One that needs a sector whose length, readings or ID are a protection's is refused, and a new file isn't
+  put there.
 - An Amstrad CPC disk whose directory has a drawing in it, as some games' have in entries of control codes, is only read,
-  and the drawing isn't listed.
+  and the drawing isn't listed. So is one with CP/M Plus's labels, passwords or times.
 - `convert` writes one of any disk with double-density sectors of 512 bytes but a D81's, as `edsk`.
 
 ## The media window
@@ -1205,7 +1207,7 @@ for a Lisa's ProFile (see [Sectors](#sectors)) and Acorn images: `.dsd` says tha
 image of another file system shows its format and no volumes.
 
 Nothing on most CP/M disks says that they are, so an image reads as CP/M only when it reads as nothing else, but for a
-Commodore's, and its whole directory could be CP/M's. A file of a user other than 0 has the user's number before its
+Commodore's and an Amstrad CPC's, whose sectors have numbers of their own, and its whole directory could be CP/M's. A file of a user other than 0 has the user's number before its
 name, as in `3:NAME.TYP`. The directory of a SoftCard disk with files can read in both sector orders, and then `info`
 shows both, the extension's first; only one gives the files' contents. A SoftCard III's disk without the system can have
 up to 12 more free blocks than are shown, as the image does not say which it is. Files are whole 128-byte records, so a

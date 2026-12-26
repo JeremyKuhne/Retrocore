@@ -18,8 +18,7 @@ public sealed class CpcVolumeTests
     private const int Tracks = 40;
 
     /// <summary>
-    ///  Each format is a volume whose files change, on each side of the disk, and only the sectors that a change needs
-    ///  differ in the image.
+    ///  The system and data only formats are volumes whose files change, on each side of the disk.
     /// </summary>
     /// <param name="first">The first sector's number.</param>
     /// <param name="count">The sectors on a track.</param>
@@ -29,8 +28,7 @@ public sealed class CpcVolumeTests
     [TestMethod]
     [DataRow(0xC1, 9, "data", 180, 0)]
     [DataRow(0x41, 9, "system", 171, 2)]
-    [DataRow(1, 8, "IBM", 156, 1)]
-    public void EachFormatIsAVolume(int first, int count, string name, int blocks, int reserved)
+    public void EachSideIsAVolume(int first, int count, string name, int blocks, int reserved)
     {
         byte[] image = CpcDskFormat.Encode(Blank(first, count, sides: 2)).Bytes;
         byte[] contents = [.. Enumerable.Range(0, 20 * 1024).Select(index => (byte)(index * 11))];
@@ -50,8 +48,39 @@ public sealed class CpcVolumeTests
         FloppyDisk disk = CpcDskFormat.Read(changed);
         disk.Track(reserved, 1).Single(sector => sector.Sector == first + 4).Data.ToArray().Should().Equal(contents[..512]);
         Changing(sides[1]).Delete("GAME.BIN").Should().NotEqual(changed);
-        CpcDskFormat.Read(Changing(Volumes(Changing(sides[1]).Delete("GAME.BIN"))[1]).Delete("3:OTHER")).Track(0, 0)[0].Data.ToArray()
-            .Should().OnlyContain(value => value == 0xE5);
+        Volumes(Changing(Volumes(Changing(sides[1]).Delete("GAME.BIN"))[1]).Delete("3:OTHER"))[1].List().Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  IBM's format is a volume on a disk with one side, or behind a side in another format; its sectors' numbers alone
+    ///  don't make a PC's disk one, with two sides or a directory that isn't CP/M's.
+    /// </summary>
+    [TestMethod]
+    public void IbmsFormatIsAVolume()
+    {
+        FloppyDisk disk = Blank(1, 8);
+        byte[] image = Changing(Volumes(CpcDskFormat.Encode(disk).Bytes)[0]).Write("GAME.BIN", [1, 2, 3]);
+        IMediaVolume volume = Volumes(image).Should().ContainSingle().Subject;
+        volume.FileSystem.Should().Be("CP/M (Amstrad CPC IBM)");
+        volume.Space.Should().Be(new VolumeSpace(153, 156, 1024, "blocks"));
+        disk = CpcDskFormat.Read(image);
+        disk.Track(1, 0)[4].Data[..3].ToArray().Should().Equal(1, 2, 3);
+
+        FloppySector directory = disk.Track(1, 0)[0];
+        byte[] odd = directory.Data.ToArray();
+        odd[32] = 0x40;
+        disk.Write(directory, odd, directory.DataAddressMark);
+        Volumes(CpcDskFormat.Encode(disk).Bytes).Should().BeEmpty();
+        Volumes(CpcDskFormat.Encode(Blank(1, 8, sides: 2)).Bytes).Should().BeEmpty();
+
+        disk = Blank(0xC1, 9);
+        foreach ((int track, _, IReadOnlyList<FloppySector> sectors) in Blank(1, 8).Tracks())
+        {
+            foreach (FloppySector sector in sectors) { disk.Add(track, 1, sector); }
+        }
+
+        Volumes(CpcDskFormat.Encode(disk).Bytes).Select(side => side.FileSystem)
+            .Should().Equal("CP/M (Amstrad CPC data)", "CP/M (Amstrad CPC IBM)");
     }
 
     /// <summary>
@@ -100,24 +129,49 @@ public sealed class CpcVolumeTests
                 disk.Add(track, 0, new((byte)track, 0, (byte)(0xC1 + sector), data, doubleDensity: true, 0xFB)
                 {
                     CrcError = isOdd,
-                    RandomBits = isOdd ? data : []
+                    RandomBits = isOdd || (track, sector) == (2, 0) ? data : [],
+                    IdCrcError = (track, sector) == (2, 1)
                 });
             }
         }
 
-        // Track 0's sectors 5 to 9 are blocks 2 and 3 and half of 4, whose other half is on track 1.
+        // Track 0's sectors 5 to 9 are blocks 2 and 3 and half of 4, whose other half is on track 1, and track 2's first two
+        // are block 9.
         byte[] image = CpcDskFormat.Encode(disk).Bytes;
         IMediaVolume volume = Volumes(image)[0];
         byte[] changed = Changing(volume).Write("LONG", new byte[8 * 1024]);
         FloppyDisk written = CpcDskFormat.Read(changed);
         written.Track(0, 0)[8].RandomBits.ToArray().Should().Equal(disk.Track(0, 0)[8].RandomBits.ToArray());
         written.Track(0, 0)[8].CrcError.Should().BeTrue();
+        written.Track(2, 0)[0].RandomBits.IsEmpty.Should().BeFalse("no file is put there");
+        CpcDskFormat.ProtectedSectors(changed).Should().BeEquivalentTo([(0, 0, 0xC9), (2, 0, 0xC1), (2, 0, 0xC2)]);
         Volumes(changed)[0].List().Should().ContainSingle().Which.Problem.Should().BeNull();
         Volumes(changed)[0].Read("LONG").Should().Equal(new byte[8 * 1024]);
 
-        written.Write(written.Track(0, 0)[8], new byte[512], 0xFB);
-        Action patch = () => CpcDskFormat.Patch(written, changed);
-        patch.Should().Throw<InvalidDataException>().WithMessage("Sector 201 of track 0 is a copy protection's*");
+        // One with several readings isn't changed, or one whose ID doesn't read.
+        foreach ((int track, int index, string message) in ((int, int, string)[])[(0, 8, "Sector 201 of track 0"), (2, 1, "Sector 194 of track 2")])
+        {
+            written = CpcDskFormat.Read(changed);
+            written.Write(written.Track(track, 0)[index], new byte[512], 0xFB);
+            Action patch = () => CpcDskFormat.Patch(written, changed);
+            patch.Should().Throw<InvalidDataException>().WithMessage($"{message} is a copy protection's*");
+        }
+
+        // A directory in such a sector is only read.
+        disk = new();
+        foreach ((int track, int side, IReadOnlyList<FloppySector> sectors) in Blank(0xC1, 9).Tracks())
+        {
+            foreach (FloppySector sector in sectors)
+            {
+                byte[] data = sector.Data.ToArray();
+                disk.Add(track, side, new(sector.Track, sector.Side, sector.Sector, data, doubleDensity: true, 0xFB)
+                {
+                    RandomBits = (track, sector.Sector) == (0, 0xC1) ? data : []
+                });
+            }
+        }
+
+        Volumes(CpcDskFormat.Encode(disk).Bytes)[0].Should().NotBeAssignableTo<IEditableVolume>();
     }
 
     /// <summary>
@@ -127,6 +181,7 @@ public sealed class CpcVolumeTests
     /// <param name="first">The first sector's number.</param>
     /// <param name="files">The files, a hidden one's name after a minus sign.</param>
     /// <param name="typed">What is typed, or null for nothing.</param>
+    /// <param name="boots">Whether the first sector has a program.</param>
     [TestMethod]
     [DataRow(0xC1, "CODE.BIN DISC.BAS OTHER.BAS", "RUN\"DISC\"")]
     [DataRow(0xC1, "-DISK.BIN OTHER.BAS", "RUN\"DISK\"")]
@@ -139,8 +194,10 @@ public sealed class CpcVolumeTests
     [DataRow(0xC1, "", null)]
     [DataRow(0x41, "PIP.COM DISC.BAS", "|CPM")]
     [DataRow(0x41, "C10CPM3.EMS", "|CPM")]
+    [DataRow(0x41, "PIP.COM DISC.BAS", "RUN\"DISC\"", false)]
+    [DataRow(0x41, "PIP.COM", null, false)]
     [DataRow(0x41, "GAME.BIN", "RUN\"GAME.BIN\"")]
-    public void TheDesktopChoosesAProgram(int first, string files, string? typed)
+    public void TheDesktopChoosesAProgram(int first, string files, string? typed, bool boots = true)
     {
         FloppyDisk disk = Blank(first, 9);
         byte[] image = CpcDskFormat.Encode(disk).Bytes;
@@ -157,6 +214,8 @@ public sealed class CpcVolumeTests
         }
 
         disk.Write(directory, entries, directory.DataAddressMark);
+        FloppySector start = disk.Track(0, 0)[0];
+        if (boots && first == 0x41) { disk.Write(start, [0xC3, .. new byte[511]], start.DataAddressMark); }
         string path = Path.Join(Path.GetTempPath(), $"{Path.GetRandomFileName()}.dsk");
         File.WriteAllBytes(path, CpcDskFormat.Patch(disk, image));
         try

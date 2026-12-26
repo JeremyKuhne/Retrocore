@@ -131,9 +131,9 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
         _ => null,
     };
 
-    // AMSDOS looks for a name without a type as it is, then as .BAS and .BIN (CPC6128 User Instructions,
-    // AMSDOS headers). A disk made to be started has DISC or DISK, or one program that the catalog shows; CP/M starts from the system
-    // tracks of a disk that has its commands or CP/M Plus itself.
+    // AMSDOS looks for a name without a type as it is, then as .BAS and .BIN (CPC6128 User Instructions, AMSDOS headers).
+    // A disk made to be started has DISC or DISK, or one program that the catalog shows; but a disk with CP/M's commands or
+    // CP/M Plus itself, and what starts them on its system tracks, is CP/M's.
     private static LoadScript? CpcDisk(string path)
     {
         if (StartFile.Volume(path) is not { } volume || !volume.FileSystem.Contains("Amstrad CPC", StringComparison.Ordinal))
@@ -142,7 +142,9 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
         }
 
         MediaFile[] files = [.. volume.List().Where(file => file.Path == file.Name)];
-        if (volume.FileSystem.EndsWith("CPC system)", StringComparison.Ordinal) && files.Any(file => file.Type is "COM" or "EMS"))
+        if (volume.FileSystem.EndsWith("CPC system)", StringComparison.Ordinal)
+            && files.Any(file => file.Type is "COM" or "EMS")
+            && StartFile.HasCpcBoot(path))
         {
             return new("|CPM", [new("Ready", "|CPM\n")]);
         }

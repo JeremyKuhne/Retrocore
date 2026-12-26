@@ -4,8 +4,8 @@
 ;;
 ;; The 16K ROM on the Enhanced Graphics Adapter for the IBM PC, XT and AT, part 6277356, dated September 13, 1984. The
 ;; PC's BIOS of October 1982 and later finds it at startup and calls it. It takes interrupt $10 over with
-;; <DisplayServices>, which drives the EGA, and hands what is for a second display adapter, a CGA or an MDA, to the
-;; PC's own services.
+;; <DisplayServices>, which drives the EGA, and in the text modes a second display adapter too, a CGA or an MDA. It
+;; hands the rest of what that needs to the PC's own services, such as setting its mode.
 ;;
 ;; On the adapter the chip's address lines are inverted, so a dump of the chip has the bytes in reverse order. Here
 ;; they are in the order in which the processor sees them.

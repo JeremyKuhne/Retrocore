@@ -265,7 +265,7 @@
     in al, dx
     test al, 8
     je WaitForRetrace
-    mov al, $25                         ; the mode's bits, without the one for a picture
+    mov al, $25                         ; mode 2's bits, without the one for a picture
     mov dl, <ColorModePort
     out dx, al
     pop ax

@@ -2,7 +2,7 @@
 
 ;; The characters' shapes: loading them for the text modes, and choosing them for the graphics modes.
 
-;; Loads shapes for the text modes into plane 2. The EGA goes into <LOADING_MODES> for it, which clears its registers:
+;; Loads shapes for the text modes into plane 2. The EGA goes into <LOADING_MODES> for it, which changes its registers:
 ;; the mode's own must be written afterwards.
 ;; In: AL = 0 for shapes that <LoadCharacters> takes, 1 for the ROM's of 14 lines, 2 for those of 8; BL = the block, 0
 ;;     to 3; and for AL = 0, the rest that <LoadCharacters> takes
@@ -117,7 +117,7 @@
     call OutIndexed
 
     ; The cursor is to get the last two lines. But <SetCursorShape> takes them for a CGA's, and with an Enhanced Color
-    ; Display it moves them below the character, so in modes 0 to 3 there is no cursor.
+    ; Display in modes 0 to 3 it moves them down, so there is no cursor when a character has more than 6 lines.
     dec al
     mov ch, al
     mov cl, al
@@ -175,7 +175,8 @@
     cmp al, 3
     jae NotLoad
 
-    ; AL = 0 to 2. The mode's values and the cursor's lines come back.
+    ; AL = 0 to 2. The mode's values come back. The cursor gets the mode's own lines, not those that the program had
+    ; set.
     call LoadCharacterSet
     call SetRegisters
     call ShowPictureAgain

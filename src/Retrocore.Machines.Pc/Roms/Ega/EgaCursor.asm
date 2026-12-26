@@ -2,8 +2,8 @@
 
 ;; The cursor, the light pen and the pages.
 
-;; Interrupt $10, AH = 1: sets the cursor's lines. Programs give them for a CGA's characters of 8 lines. With an
-;; Enhanced Color Display, a line below the fifth is moved down by five, to fit characters of 14.
+;; Interrupt $10, AH = 1: sets the cursor's lines. Programs give them for a CGA's characters of 8 lines. In modes 0 to 3
+;; with an Enhanced Color Display, a line below the fifth is moved down by five, to fit characters of 14.
 ;; In: CH = the first line, and $20 for no cursor; CL = the last line
 ;; Also: AH1 (EGATR84)
 .proc SetCursorShape
@@ -137,7 +137,7 @@
 
 ;; Interrupt $10, AH = 4: reads where the light pen is. On the other adapter, the PC's own services do it.
 ;; Out: AH = 1 when the pen saw the screen, 0 when not; and then DH = the character's row, DL = its column, BX = the
-;;     dot's column, and CX = the line, but in modes 4 to 6 CH = the line
+;;     dot's column, and CX = the line, but in modes 4 to 6, and on the other adapter, CH = the line
 ;; Also: AH4 (EGATR84)
 .proc ReadPen
     ; Modes above 7 are the EGA's, and of the others those for its monitor.
@@ -209,8 +209,8 @@ PenDelays:
     in al, dx
     mov ah, ch
 
-    ; Less the delay, and less half of where the page starts, as the CRT controller counts words. In modes 13 to 16 it
-    ; counts bytes, so on their other pages this is wrong.
+    ; Less the delay, and less half of where the page starts, as the CRT controller counts words. Where modes 13 to 16
+    ; have more than one page it counts bytes, so on the others this is wrong.
     mov bl, [DisplayMode]
     sub bh, bh
     cs
@@ -222,7 +222,7 @@ PenDelays:
     jns HaveAddress
     sub ax, ax
     HaveAddress:
-    mov cl, 3                           ; a character's 8 dots, as a shift
+    mov cl, 3                           ; a character's 8 dots, as a shift, in mode 7 too
 
     ; Text modes go to <Text>, and the EGA's own to <Planes>.
     cmp byte [DisplayMode], 4

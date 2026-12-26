@@ -2,8 +2,8 @@
 
 ;; The colors of a CGA's modes, and reading and writing dots.
 
-;; Interrupt $10, AH = 11: sets the background and the border as a CGA's color register would, or the set of colors in
-;; modes 4 and 5. In a monochrome mode it does nothing, and for a CGA the PC's own services do it.
+;; Interrupt $10, AH = 11: sets the background and the border as a CGA's color register would, or colors 1 to 3 in the
+;; graphics modes. In a monochrome mode it does nothing, and for a CGA the PC's own services do it.
 ;; In: BH = 0 for the background and the border, else for the set; BL = the color, 0 to 31, or the set, 0 or 1
 ;; Also: AHB (EGATR84)
 .proc SetColors

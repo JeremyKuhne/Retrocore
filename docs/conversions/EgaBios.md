@@ -46,16 +46,17 @@ These are in the code as it is, and the comments at their places say so.
   instruction that the same test in the PC's BIOS has is missing.
 - **A program's own font for text may get the wrong number of rows.** `INT $10` with `AH` 0 reads the rows from the font's
   segment, where its table's segment was meant.
-- **`INT $10` with `AX` `$1001` puts the border's color in the wrong byte** of a program's copy of the palette, the one after
-  its 17.
+- **`INT $10` with `AX` `$1001` puts the border's color in the wrong byte** of a program's copy of the palette, the one
+  after its 17.
 - **`INT $10` with `AX` `$1130` takes 6 and 7 in `BH`**, though its table ends at 5. They give a word of the code after the
   table as the address.
-- **With an Enhanced Color Display, loading a font that sets the height of the rows takes the cursor away** in modes 0 to 3.
-  The BIOS asks for the character's last two lines, and the service that sets the cursor moves them five lines down, as it
-  does for a program that means a CGA's lines.
-- The light pen is read wrong in modes 13 to 16 on a page other than the first: only half of the page's address is taken off.
-- `INT $10` with `AH` 6 or 7 leaves the mode register of the graphics controllers at `$10` in modes 13 and 14, where the
-  mode's own value is 0.
+- **With an Enhanced Color Display, loading a font that sets the height of the rows takes the cursor away** in modes 0 to 3,
+  when a character has more than 6 lines. The BIOS asks for the character's last two lines, and the service that sets the
+  cursor moves them five lines down, as it does for a program that means a CGA's lines.
+- The light pen is read wrong in modes 13 to 16 on a page other than the first: only half of the page's address is taken
+  off.
+- `INT $10` with `AH` 6 or 7, when it moves rows, leaves the mode register of the graphics controllers at `$10` in modes 13
+  and 14, where the mode's own value is 0.
 - When a new font for text sets the height of the rows in mode 7, the underline goes to a line below the character, so there
   is none.
 - The mode's values have no byte for the sequencer's register 5, which there isn't, but the loop writes it.

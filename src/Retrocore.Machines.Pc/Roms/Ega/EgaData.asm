@@ -84,7 +84,7 @@ LastRow = $0484
 ;; Also: POINTS (EGATR84)
 CharacterHeight = $0485
 
-;; What the EGA is doing. Bit 7: the last mode was set without clearing the memory; 5 and 6, <MEMORY_BITS>; 3,
+;; What the EGA is doing. Bit 7: its last mode was set without clearing the memory; 5 and 6, <MEMORY_BITS>; 3,
 ;; <OTHER_ADAPTER>; 2, <WAIT_FOR_RETRACE>; 1, <MONOCHROME_MONITOR>; 0, <PLAIN_CURSOR>.
 ;; Also: INFO (EGATR84)
 EgaState = $0487
@@ -104,7 +104,7 @@ PrintScreenState = $0500
 
 ; Their values.
 
-;; In <EgaState>: the last mode was set without clearing the memory.
+;; In <EgaState>: the EGA's last mode was set without clearing the memory.
 MEMORY_KEPT = $80
 
 ;; In <EgaState>: the EGA's memory: 0, 64K; $20, 128K; $40, 192K; $60, 256K.

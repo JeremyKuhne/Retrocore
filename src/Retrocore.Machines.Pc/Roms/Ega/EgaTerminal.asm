@@ -87,7 +87,8 @@
 .endproc
 
 ;; Interrupt $10, AH = 15: reads the mode.
-;; Out: AL = the mode, with bit 7 set when it was set without clearing the memory; AH = the columns, BH = the page shown
+;; Out: AL = the mode, with bit 7 set when the EGA's last mode was set without clearing the memory; AH = the columns, BH
+;;     = the page shown
 ;; Also: AHF (EGATR84)
 .proc ReadMode
     mov ah, [Columns]

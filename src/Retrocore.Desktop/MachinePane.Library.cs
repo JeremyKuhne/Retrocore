@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;

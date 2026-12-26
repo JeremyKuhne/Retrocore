@@ -5,6 +5,7 @@
 using Avalonia.Input;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;

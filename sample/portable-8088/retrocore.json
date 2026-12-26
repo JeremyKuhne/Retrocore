@@ -1,7 +1,7 @@
 // The SDK's portable macros on the 8088: one program, which writes, reads a line and a key, and ends through <rc.inc>,
 // built for each machine and environment the macros serve. `retrocore test` plays the transcripts in tests/ on every
-// target. The machines' ROMs and the DOS disks are the user's own. Without them `retrocore test --allow-missing-media`
-// skips a target, and `retrocore build --allow-missing-media` still builds its program. The project isn't named echo, as
+// target. The DOS disks are the user's own, and so are the machines' ROMs, but the IBM PC's, which the SDK builds.
+// Without them `retrocore test --allow-missing-media` skips a target, and `retrocore build --allow-missing-media` still builds its program. The project isn't named echo, as
 // DOS has an ECHO of its own.
 {
   "sdk": "1",

@@ -37,6 +37,9 @@ namespace Retrocore.Hosting;
 ///   <c>from</c> names; until <c>reviewed</c> is true nobody has accepted it. One with no entry is a person's own.
 ///  </para>
 ///  <para>
+///   A release's <c>starts</c> say how it starts (<see cref="Catalog.LibraryStart"/>).
+///  </para>
+///  <para>
 ///   Keys this version does not know are kept, at every level.
 ///  </para>
 /// </remarks>
@@ -60,13 +63,18 @@ internal static class LibraryTitles
     internal static IReadOnlyList<string> ImageKeys { get; } = ["label", "side", "use", "notes", "origin"];
 
     /// <summary>
+    ///  Gets the details a start can be given by <see cref="LibraryEditor.Set"/>; <see cref="LibraryEditor.Start"/> gives the rest.
+    /// </summary>
+    internal static IReadOnlyList<string> StartKeys { get; } = ["name", "notes"];
+
+    /// <summary>
     ///  Reads the titles, checking that they have the shape above.
     /// </summary>
     /// <param name="node">The file's <c>titles</c>, or null.</param>
     /// <returns>The titles, each a copy of its own.</returns>
     /// <exception cref="InvalidDataException">
-    ///  A title, release or image is not an object, has no id or one that another has, or an image names no path inside
-    ///  the library.
+    ///  A title, release, image or start is not an object, has no id or one that another has, or an image names no path
+    ///  inside the library.
     /// </exception>
     internal static List<JsonObject> Read(JsonNode? node)
     {
@@ -83,6 +91,7 @@ internal static class LibraryTitles
             foreach (JsonObject release in Children(title["releases"], "releases"))
             {
                 Identify(release, "release");
+                foreach (JsonObject start in Children(release["starts"], "starts")) { Identify(start, "start"); }
                 foreach (JsonObject image in Children(release["images"], "images"))
                 {
                     Identify(image, "image");
@@ -118,6 +127,13 @@ internal static class LibraryTitles
     internal static IEnumerable<JsonObject> Images(JsonObject release) => Objects(release["images"]);
 
     /// <summary>
+    ///  Gets how a release starts.
+    /// </summary>
+    /// <param name="release">The release.</param>
+    /// <returns>The starts, in order.</returns>
+    internal static IEnumerable<JsonObject> Starts(JsonObject release) => Objects(release["starts"]);
+
+    /// <summary>
     ///  Gets every image of the titles, with what each is of.
     /// </summary>
     /// <param name="titles">The titles.</param>
@@ -138,7 +154,7 @@ internal static class LibraryTitles
         entry[key] is JsonValue value && value.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text) ? text : null;
 
     /// <summary>
-    ///  Makes an id for a new title, release or image.
+    ///  Makes an id for a new title, release, image or start.
     /// </summary>
     /// <returns>The id, which no other has.</returns>
     internal static string NewId() => Guid.NewGuid().ToString("N");

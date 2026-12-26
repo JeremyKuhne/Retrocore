@@ -39,7 +39,7 @@
     Scroll:
     mov ah, 2
 .if VERSION <= 2
-    mov bh, 0
+    mov bh, 0                           ; so the cursor and the attribute are right for page 0 alone
 .endif
     int $10
 
@@ -105,8 +105,8 @@ PenCorrections:
     mov ah, 0
     mov dx, [CrtcPort]
     add dx, 6
-    in al, dx                           ; 0 when the switch is on
-    test al, 4
+    in al, dx
+    test al, 4                          ; 0 when the switch is on
     jnz ResetPen
     test al, 2
 .if VERSION = 3

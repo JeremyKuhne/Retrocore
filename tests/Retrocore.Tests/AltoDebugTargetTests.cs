@@ -4,8 +4,8 @@
 
 using Retrocore.Cpu.Alto;
 using Retrocore.Debug;
-using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Isa;
 using Retrocore.Machines.Alto;
 using System.Reflection;

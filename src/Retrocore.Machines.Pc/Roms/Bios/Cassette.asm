@@ -144,11 +144,11 @@
 
     ; Half a period of a 1 is 1,184 counts of the timer, which go by twos, and half a period of a 0 is 592.
     mov dx, $0378
-    mov cx, $0200                       ; this many 1s in a row are a leader
+    mov cx, $0200                       ; half periods: 256 1s in a row are a leader
     in al, InterruptMask                ; no timer's interrupt, which would take too long
     or al, 1
     out InterruptMask, al
-    NextLeaderBit:
+    NextLeaderHalf:
     test byte [BreakPressed], $80
     jnz NotFound
     push cx
@@ -157,11 +157,11 @@
     pop cx
     jz FindLeader
     cmp dx, bx                          ; carry = set for a 1
-    jcxz AfterLeaderBit                 ; the leader is long enough
+    jcxz AfterLeaderHalf                ; the leader is long enough
     jnc FindLeader                      ; a 0 came too soon
-    loop NextLeaderBit
-    AfterLeaderBit:
-    jc NextLeaderBit                    ; still the leader
+    loop NextLeaderHalf
+    AfterLeaderHalf:
+    jc NextLeaderHalf                   ; still the leader
     call ReadHalfPeriod                 ; the 0's other half
     call ReadTapeByte
     cmp al, $16

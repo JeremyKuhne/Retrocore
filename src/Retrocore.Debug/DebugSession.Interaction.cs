@@ -342,18 +342,7 @@ internal sealed partial class DebugSession
 
     private InputBatch NewInput(string text, bool guest, out int skipped)
     {
-        List<int> codes = TypedText.Codes(
-            text,
-            out skipped,
-            Target switch
-            {
-                BbcDebugTarget => BbcDebugTarget.Pound,
-                SpectrumDebugTarget => SpectrumDebugTarget.Pound,
-                CpcDebugTarget => CpcDebugTarget.Pound,
-                _ => null
-            },
-            (Target as CocoDebugTarget)?.SpanishLetters,
-            tabs: Target is not Ti99DebugTarget);
+        List<int> codes = TypedText.Codes(Target, text, out skipped);
 
         return _lastInput = new InputBatch(++_nextBatch, codes, skipped, guest);
     }

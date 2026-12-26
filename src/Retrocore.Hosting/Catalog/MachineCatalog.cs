@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Desktop;
+namespace Retrocore.Hosting.Catalog;
 
 /// <summary>
 ///  The machines Retrocore can start, with their settings, as the extension's catalog (<c>machines.ts</c>) has them.
@@ -902,7 +901,7 @@ internal static class MachineCatalog
         options.ToDictionary(option => option.Key, option => option.Value);
 
     /// <summary>
-    ///  Gets the machines, in the order the extension lists them; <see cref="MachineDirectory"/> has the picker's.
+    ///  Gets the machines, in the order the extension lists them; <c>MachineDirectory</c> has the picker's.
     /// </summary>
     internal static IReadOnlyList<CatalogMachine> Machines { get; } =
     [

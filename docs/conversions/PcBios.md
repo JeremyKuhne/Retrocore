@@ -59,4 +59,7 @@ Most of these are in the code as it is, and the comments at their places say so.
 - `INT $10` with `AH` 3 gives `$0067` as the cursor's shape until a program sets one, in the versions of 1981, where 6 and 7
   were meant to be a byte each.
 - The startup of 1982 leaves interrupt `$1F`, the font for characters 128 to 255, at `$F000:$0000`, not at 0.
-- The cassette's read tests for errors that can't be, with a mask of `$90`, so that jump is never taken.
+- The cassette's read of 1982 tests for errors that can't be, with a mask of `$90`, so that jump is never taken. The
+  versions of 1981 test with 3, which works.
+- The diskette services always return `AL` = 0, not the number of sectors that IBM's listing promises, as the last read of
+  the diskette's table clears it.

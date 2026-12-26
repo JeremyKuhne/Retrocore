@@ -4,6 +4,7 @@
 
 using Avalonia;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;

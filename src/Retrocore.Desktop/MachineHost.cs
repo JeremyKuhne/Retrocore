@@ -44,7 +44,7 @@ internal sealed class MachineHost : DisposableBase
     private readonly IDebugTarget _target;
     private readonly Lock _gate = new();
     private readonly Thread _thread;
-    private readonly SdlAudio _audio = new();
+    private readonly SdlAudio _audio;
     private readonly string _keyMapName;
     // The front panel's lights as of the newest frame, under the frame's lock, and its switches.
     private readonly byte[] _panelLevels;
@@ -140,8 +140,11 @@ internal sealed class MachineHost : DisposableBase
     ///  wherever it is opened; or null.
     /// </param>
     /// <param name="romFolders">The folders to look for its ROM files in first, in order, or null for none.</param>
-    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null, IReadOnlyList<string>? romFolders = null)
+    /// <param name="openAudio">An optional playback device opener for tests.</param>
+    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null,
+        string? machineFile = null, IReadOnlyList<string>? romFolders = null, Func<int, int, IntPtr>? openAudio = null)
     {
+        _audio = openAudio is null ? new() : new(openAudio);
         Configuration = configuration;
         _name = name;
         _machineFile = machineFile;
@@ -526,8 +529,7 @@ internal sealed class MachineHost : DisposableBase
         if (!_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)) { return; }
         if (_target is LisaDebugTarget lisa) { lisa.CreateMissingProfileImage(); }
 
-        // The machine was built off, which reads no game controllers. SDL sets them up here, before the run thread first
-        // opens the sound.
+        // The machine was built off, which reads no game controllers. Don't wait for device enumeration on the window.
         if (_target is IControllerTarget ports && ReadsControllers() && (Configuration.Bool("controllers") ?? true))
         {
             ports.ReadControllers();
@@ -2059,9 +2061,22 @@ internal sealed class MachineHost : DisposableBase
         double paceClock = 0;
         while (!_stopping)
         {
+            Task? opening;
             bool ahead;
             lock (_gate)
             {
+                IReadOnlyList<IAudioOutput> sources = _target.Audio;
+                if (SoundOn
+                    && _speed == 1
+                    && _stopped is null
+                    && _target.CycleCount < _holdAt
+                    && sources[0].Format is { } format
+                    && (opening = _audio.Prepare(format.Rate, format.Channels)) is not null)
+                {
+                    _paceAgain = true;
+                    goto WaitForAudio;
+                }
+
                 if (_paceAgain)
                 {
                     paceTime = Stopwatch.GetTimestamp();
@@ -2161,7 +2176,6 @@ internal sealed class MachineHost : DisposableBase
                 // Queued under the gate, so that a change of speed, which clears the sound under it, never finds a
                 // batch from the old speed queued after its clear.
                 // The main output plays; any others are not mixed in yet, so what they make is dropped.
-                IReadOnlyList<IAudioOutput> sources = _target.Audio;
                 if (sources[0].Take(out PcmBlock audio) && SoundOn && speed == 1 && !accelerated && _stopped is null)
                 {
                     _audio.Queue(audio, Smoke?.SoundQueue);
@@ -2187,6 +2201,12 @@ internal sealed class MachineHost : DisposableBase
 
             while (Volatile.Read(ref _waiting) != 0) { Thread.Yield(); }
             if (ahead) { Thread.Sleep(1); }
+
+            continue;
+
+        WaitForAudio:
+            // Leave the gate free, and recheck Stop or a change of sound settings without waiting for the driver.
+            opening.Wait(millisecondsTimeout: 10);
         }
     }
 

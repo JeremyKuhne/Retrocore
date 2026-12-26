@@ -4,6 +4,7 @@
 
 using Retrocore.Desktop;
 using SDL3;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace Retrocore.Tests;
@@ -14,6 +15,111 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class SdlAudioTests
 {
+    /// <summary>
+    ///  A new format supersedes a pending open before any PCM is queued.
+    /// </summary>
+    [TestMethod]
+    public void DoesNotUseAnObsoleteFormat()
+    {
+        ConcurrentQueue<(int Rate, int Channels)> opened = new();
+        IntPtr playback = IntPtr.Zero;
+        using SdlAudio audio = new((rate, channels) =>
+        {
+            opened.Enqueue((rate, channels));
+            SDL.AudioSpec spec = new() { Format = SDL.AudioFormat.AudioS16LE, Channels = channels, Freq = rate };
+            playback = SDL.CreateAudioStream(in spec, in spec);
+            return playback;
+        })
+        {
+            Volume = 1,
+        };
+
+        (audio.Prepare(44100, 1)?.Wait(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        (audio.Prepare(48000, 2)?.Wait(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        audio.Prepare(48000, 2).Should().BeNull();
+
+        byte[] firstFrame = [1, 1, 1, 1];
+        audio.Queue(new(48000, 2, [2000, 3000]), queueDepth: null);
+        opened.Should().Equal((44100, 1), (48000, 2));
+        SDL.GetAudioStreamData(playback, firstFrame, firstFrame.Length).Should().Be(firstFrame.Length);
+        firstFrame.Should().Equal(0xd0, 0x07, 0xb8, 0x0b);
+    }
+
+    /// <summary>
+    ///  Stopping the host does not wait for the driver to return.
+    /// </summary>
+    /// <returns>The asynchronous test.</returns>
+    [TestMethod]
+    public async Task StopDoesNotWaitForAnOpenInProgress()
+    {
+        TaskCompletionSource<bool> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        MachineHost host = new(new() { ["machine"] = "apple2", ["controllers"] = false }, openAudio: (_, _) =>
+        {
+            started.TrySetResult(result: true);
+            release.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            return IntPtr.Zero;
+        });
+
+        Task? disposing = null;
+        try
+        {
+            host.Start();
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            disposing = Task.Run(host.Dispose);
+            await disposing.WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        finally
+        {
+            release.TrySetResult(result: true);
+            if (disposing is null) { host.Dispose(); }
+            else { await disposing.WaitAsync(TimeSpan.FromSeconds(5)); }
+        }
+    }
+
+    /// <summary>
+    ///  The window can take the gate while Start waits, and the PCM from the very first cycles reaches playback.
+    /// </summary>
+    /// <returns>The asynchronous test.</returns>
+    [TestMethod]
+    public async Task SlowOpenLeavesTheGateFreeAndPlaysTheFirstBlock()
+    {
+        TaskCompletionSource<bool> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IntPtr playback = IntPtr.Zero;
+        int sampleRate = 0;
+
+        using MachineHost host = new(new() { ["machine"] = "apple2", ["controllers"] = false }, openAudio: Open);
+        ulong firstCycle = host.CycleCount;
+        ulong lastCycle = firstCycle + 20_000;
+        host.HoldAt(lastCycle);
+        try
+        {
+            host.Start();
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Run(() => host.WhilePaused(() => host.CycleCount.Should().Be(firstCycle))).WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        finally
+        {
+            release.TrySetResult(result: true);
+        }
+
+        await Task.Run(host.WaitHeld).WaitAsync(TimeSpan.FromSeconds(5));
+        host.CycleCount.Should().Be(lastCycle);
+        // The fake has no device; holding before the playback reserve is full lets us inspect all its PCM.
+        SDL.GetAudioStreamQueued(playback).Should().Be((int)(20_000L * sampleRate / host.MachineHertz) * sizeof(short));
+
+        IntPtr Open(int rate, int channels)
+        {
+            started.TrySetResult(result: true);
+            release.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            SDL.AudioSpec spec = new() { Format = SDL.AudioFormat.AudioS16LE, Channels = channels, Freq = rate };
+            sampleRate = rate;
+            playback = SDL.CreateAudioStream(in spec, in spec);
+            return playback;
+        }
+    }
+
     /// <summary>
     ///  Once SDL drains its playable audio, its resampler can still have input frames queued.
     /// </summary>

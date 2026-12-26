@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Input;
 using SDL3;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -11,19 +12,56 @@ using Touki;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Plays a machine's 16-bit PCM through SDL3, opening the device for the first sound's rate and channels.
+///  Plays a machine's 16-bit PCM through SDL3, opening the device before the machine makes sound.
 /// </summary>
-internal sealed class SdlAudio : DisposableBase
+/// <param name="open">Opens a paused stream at the specified rate and channel count.</param>
+internal sealed class SdlAudio(Func<int, int, IntPtr> open) : DisposableBase
 {
     private const double MaximumQueuedMilliseconds = 250;
 
     private IntPtr _stream;
+    private Task<IntPtr>? _opening;
     private AudioQueueFeedback _feedback;
     private int _rate;
     private int _channels;
     private bool _started;
     private bool _failed;
     private float _volume = 0.5f;
+
+    /// <summary>
+    ///  Creates a player for the default playback device.
+    /// </summary>
+    internal SdlAudio() : this(Open)
+    {
+    }
+
+    /// <summary>
+    ///  Opens or adopts the paused stream before a slice that can produce sound.
+    /// </summary>
+    /// <param name="rate">The sample frames per second.</param>
+    /// <param name="channels">The number of channels.</param>
+    /// <returns>The open to wait for outside the machine gate, or null when the machine can run.</returns>
+    internal Task? Prepare(int rate, int channels)
+    {
+        if (_failed) { return null; }
+        if (_opening is { } opening)
+        {
+            if (!opening.IsCompleted) { return opening; }
+            _stream = opening.GetAwaiter().GetResult();
+            _opening = null;
+            if (_stream == IntPtr.Zero)
+            {
+                _failed = true;
+                return null;
+            }
+
+            SDL.SetAudioStreamGain(_stream, _volume);
+        }
+
+        if (rate == _rate && channels == _channels) { return null; }
+        BeginOpen(rate, channels);
+        return _opening;
+    }
 
     /// <summary>
     ///  Gets whether the device is open.
@@ -57,9 +95,7 @@ internal sealed class SdlAudio : DisposableBase
     {
         int rate = audio.Rate;
         int channels = audio.Channels;
-        if (rate <= 0 || channels <= 0 || _failed) { return; }
-        if (rate != _rate || channels != _channels) { Open(rate, channels); }
-        if (_stream == IntPtr.Zero) { return; }
+        if (_stream == IntPtr.Zero || rate != _rate || channels != _channels) { return; }
 
         int bytesPerSecond = rate * channels * sizeof(short);
         int queued = SDL.GetAudioStreamQueued(_stream);
@@ -131,27 +167,36 @@ internal sealed class SdlAudio : DisposableBase
         }
     }
 
-    private void Open(int rate, int channels)
+    private void BeginOpen(int rate, int channels)
     {
-        Close();
-        if (!SDL.InitSubSystem(SDL.InitFlags.Audio))
-        {
-            _failed = true;
-            return;
-        }
-
-        SDL.AudioSpec spec = new() { Format = SDL.AudioFormat.AudioS16LE, Channels = channels, Freq = rate };
-        _stream = SDL.OpenAudioDeviceStream(SDL.AudioDeviceDefaultPlayback, in spec, callback: null, IntPtr.Zero);
-        if (_stream == IntPtr.Zero)
-        {
-            _failed = true;
-            Close();
-            return;
-        }
-
+        Pause();
+        IntPtr previous = _stream;
+        _stream = IntPtr.Zero;
         _rate = rate;
         _channels = channels;
-        SDL.SetAudioStreamGain(_stream, _volume);
+        _opening = Task.Run(() =>
+        {
+            if (previous != IntPtr.Zero) { SDL.DestroyAudioStream(previous); }
+            return open(rate, channels);
+        });
+    }
+
+    private static IntPtr Open(int rate, int channels)
+    {
+        try
+        {
+            lock (SdlSubsystems.Gate)
+            {
+                if (!SDL.InitSubSystem(SDL.InitFlags.Audio)) { return IntPtr.Zero; }
+            }
+
+            SDL.AudioSpec spec = new() { Format = SDL.AudioFormat.AudioS16LE, Channels = channels, Freq = rate };
+            return SDL.OpenAudioDeviceStream(SDL.AudioDeviceDefaultPlayback, in spec, callback: null, IntPtr.Zero);
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return IntPtr.Zero;
+        }
     }
 
     private void Close()
@@ -165,6 +210,18 @@ internal sealed class SdlAudio : DisposableBase
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { Close(); }
+        if (!disposing) { return; }
+        if (_opening is { } opening)
+        {
+            // A stopped host no longer needs this stream. Clean it up even if the driver is still opening it.
+            _ = opening.ContinueWith(static task =>
+            {
+                if (task.Result != IntPtr.Zero) { SDL.DestroyAudioStream(task.Result); }
+            }, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+
+            _opening = null;
+        }
+
+        Close();
     }
 }

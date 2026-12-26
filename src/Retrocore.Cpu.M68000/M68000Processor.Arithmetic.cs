@@ -71,13 +71,13 @@ public sealed partial class M68000Processor<TBus>
         {
             if (!IsDataAlterable(mode)) { return false; }
 
-            bool condition = Condition((opcode >> 8) & 15);
             if (mode == DataDirect)
             {
+                _cacheable = false;
                 Act(M68000Action.SetCondition, (opcode >> 8) & 15);
                 Act(M68000Action.StoreData, register, Byte);
                 Emit(M68000MicroKind.PrefetchLast);
-                if (condition) { Idle(2); }
+                if (Condition((opcode >> 8) & 15)) { Idle(2); }
                 return true;
             }
 

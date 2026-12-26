@@ -292,6 +292,60 @@ public sealed class Pic8259Tests
     }
 
     /// <summary>
+    ///  Both chips keep INT high between INTA pulses even after their request was taken or masked.
+    /// </summary>
+    [TestMethod]
+    public void ASlaveKeepsIntHighDuringAcknowledge()
+    {
+        (Pic8259 master, Pic8259 slave) = CreatePair();
+        Pulse(slave, 6);
+        master.Acknowledge().Should().Be(0xFF);
+        master.Interrupt.Should().BeTrue();
+        slave.Interrupt.Should().BeTrue();
+        slave.Write(1, 0xFF);
+        slave.Interrupt.Should().BeTrue();
+        master.Acknowledge().Should().Be(0x76);
+        master.Interrupt.Should().BeFalse();
+        slave.Interrupt.Should().BeFalse();
+
+        (master, slave) = CreatePair(masterModes: 0x11);
+        Random random = new(8259);
+        ulong hash = 14695981039346656037UL;
+        for (int step = 0; step < 10_000; step++)
+        {
+            Pic8259 chip = random.Next(2) == 0 ? master : slave;
+            switch (random.Next(8))
+            {
+                case 0 or 1:
+                    chip.SetRequest(random.Next(8), random.Next(2) != 0);
+                    break;
+                case 2:
+                    chip.Write(1, (byte)random.Next(256));
+                    break;
+                case 3:
+                    chip.Write(0, 0x20);
+                    break;
+                case 4:
+                    chip.Write(0, 0x0C);
+                    break;
+                case 5:
+                    Mix(chip.Read(random.Next(2)));
+                    break;
+                default:
+                    Mix(master.Acknowledge());
+                    break;
+            }
+
+            Mix((master.Interrupt ? 2 : 0) | (slave.Interrupt ? 1 : 0));
+            Mix(master.Requests);
+            Mix(slave.Requests);
+        }
+
+        hash.Should().Be(10274167770706974537UL);
+        void Mix(int value) => hash = (hash ^ (uint)value) * 1099511628211UL;
+    }
+
+    /// <summary>
     ///  In the special fully nested mode a slave's higher line interrupts its lower one.
     /// </summary>
     /// <param name="modes">The master's fourth word.</param>

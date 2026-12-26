@@ -281,6 +281,64 @@ public class Dma8237Tests
     }
 
     /// <summary>
+    ///  Reset keeps the mode even when idle; a canceled sample must not shorten the next request's latency.
+    /// </summary>
+    [TestMethod]
+    public void IdleStillSamplesTheLiveRequests()
+    {
+        Dma8237 dma = Create(channel: 2, Block | ToMemory, address: 0x1234, count: 0);
+        dma.Reset();
+        States(dma, 3).Should().Be("SI SI SI");
+        dma.Write(9, 0x06);
+        dma.Clock();
+        dma.HoldRequest.Should().BeFalse();
+        dma.Write(9, 0x02);
+        dma.Clock();
+        dma.Write(9, 0x06);
+        dma.Clock();
+        dma.HoldRequest.Should().BeFalse();
+        dma.Clock();
+        dma.HoldRequest.Should().BeTrue();
+        Transfers(dma, 8).Should().Be("2:1234*");
+        dma.State.Should().Be(Dma8237State.SI);
+        dma.EndOfProcess.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Pins, transfers and registers over a mixed run match the unoptimized controller clock for clock.
+    /// </summary>
+    [TestMethod]
+    public void MixedRequestsMatchTheOriginalTrace()
+    {
+        Dma8237 dma = new();
+        Random random = new(8237);
+        ulong hash = 14695981039346656037UL;
+        for (int clock = 0; clock < 60_000; clock++)
+        {
+            if (random.Next(16) == 0) { dma.Write(random.Next(16), (byte)random.Next(256)); }
+            if (random.Next(32) == 0) { dma.SetRequest(random.Next(4), random.Next(2) != 0); }
+            int read = random.Next(24);
+            if (read < 16) { Mix(dma.Read(read)); }
+            dma.HoldAcknowledge = random.Next(4) != 0;
+            dma.Ready = random.Next(3) != 0;
+            dma.ExternalEndOfProcess = random.Next(32) == 0;
+            dma.Clock();
+            Mix((int)dma.State);
+            Mix(dma.Address);
+            Mix(dma.AcknowledgedChannel);
+            Mix((int)dma.Transfer);
+            Mix(dma.HoldRequest ? 1 : 0);
+            Mix(dma.EndOfProcess ? 1 : 0);
+            Mix(dma.AddressEnable ? 1 : 0);
+            for (int channel = 0; channel < 4; channel++) { Mix(dma.Acknowledge(channel) ? 1 : 0); }
+            for (int register = 0; register < 16; register++) { Mix(dma.Peek(register)); }
+        }
+
+        hash.Should().Be(6935329871445992669UL);
+        void Mix(int value) => hash = (hash ^ (uint)value) * 1099511628211UL;
+    }
+
+    /// <summary>
     ///  A masked channel or a disabled chip doesn't ask for the bus, and a request that goes away before the bus comes
     ///  gives it back.
     /// </summary>

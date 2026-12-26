@@ -97,7 +97,7 @@ internal static class Apple2Loader
 
     /// <summary>
     ///  Inserts a 3.5-inch disk image (<c>.po</c>, <c>.2mg</c>, <c>.hdv</c>, <c>.img</c> or <c>.dsk</c>) in a 3.5
-    ///  drive, in place of any disk there; as for a Disk II, the image is read and checked before that disk comes out.
+    ///  controller's drive or a UniDisk 3.5, in place of any disk there; as for a Disk II, the image is read and checked before that disk comes out.
     /// </summary>
     /// <param name="drive">The drive.</param>
     /// <param name="path">The image's full path.</param>
@@ -105,6 +105,11 @@ internal static class Apple2Loader
     {
         byte[] bytes = File.ReadAllBytes(path);
         Disk35Disk disk = Disk35Disk.Load(bytes);
+        if (disk.IsMfm && drive is UniDisk35Drive)
+        {
+            throw new ArgumentException($"{drive.Info.Name} reads Apple's 400K and 800K disks; {path} is an MFM one.");
+        }
+
         drive.Eject();
         BlockImageCodec? codec = BlockImageCodec.ForImage(bytes, Path.GetExtension(path));
         MediaActions.Register(disk, path, codec, bytes);

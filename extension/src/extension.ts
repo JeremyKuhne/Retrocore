@@ -412,7 +412,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                 } else if (typeof input === "object" && input !== null && "mouse" in input
                     && typeof input.mouse === "object" && input.mouse !== null) {
                     // The mouse card's movement and button, or the Lisa's, the Alto's, the Macintosh's,
-                    // the Apple IIc's or IIgs's, the Atari ST's or the IBM PC's mouse's steps, or Commodore's 1351's,
+                    // the Apple IIc's or IIgs's, the Atari ST's, the IBM PC's or the Tandy 1000's mouse's steps, or Commodore's 1351's,
                     // from the display's locked pointer.
                     const mouse = input.mouse as Record<string, unknown>;
                     const args: Record<string, unknown> = {};
@@ -429,6 +429,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                             : displayMachine === "apple2gs" ? "apple2gs/mouse"
                             : displayMachine === "atarist" ? "atarist/mouse"
                             : displayMachine === "ibmpc" ? "ibmpc/mouse"
+                            : displayMachine === "tandy1000" ? "tandy1000/mouse"
                             : displayMachine === "c64" || displayMachine === "c128" ? "retro/mouse1351" : "apple2/mouse";
                         void displaySession.customRequest(request, args).then(undefined, showError);
                     }

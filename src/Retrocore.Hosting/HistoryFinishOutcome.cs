@@ -7,6 +7,6 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The immutable result captured when a session finishes its history keeper.
 /// </summary>
-/// <param name="Completed">Whether all queued work completed in time.</param>
-/// <param name="Failure">The unresolved failure at the finish boundary, if any.</param>
+/// <param name="Completed">Whether all queued version work completed in time.</param>
+/// <param name="Failure">The unresolved lookup or write failure, if any, excluding background maintenance.</param>
 internal readonly record struct HistoryFinishOutcome(bool Completed, string? Failure);

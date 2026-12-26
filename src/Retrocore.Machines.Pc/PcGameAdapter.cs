@@ -37,6 +37,7 @@ public sealed class PcGameAdapter : IPcCard
 
     // The outputs that are high, a bit to an axis.
     private int _outputs;
+    private int _connectedAxes;
 
     /// <summary>
     ///  Plugs in or moves a joystick.
@@ -46,14 +47,21 @@ public sealed class PcGameAdapter : IPcCard
     /// <param name="y">The vertical position, from 0 (up) to 1 (down).</param>
     /// <param name="button1">Whether the first button is pressed.</param>
     /// <param name="button2">Whether the second button is pressed.</param>
-    public void Set(int stick, float x, float y, bool button1, bool button2) =>
+    public void Set(int stick, float x, float y, bool button1, bool button2)
+    {
         _sticks[stick] = new(PulseOf(x), PulseOf(y), button1, button2);
+        _connectedAxes |= 3 << (stick * 2);
+    }
 
     /// <summary>
     ///  Unplugs a joystick.
     /// </summary>
     /// <param name="stick">0 for the first joystick, 1 for the second.</param>
-    public void Unplug(int stick) => _sticks[stick] = null;
+    public void Unplug(int stick)
+    {
+        _sticks[stick] = null;
+        _connectedAxes &= ~(3 << (stick * 2));
+    }
 
     /// <inheritdoc/>
     public bool IsReady => true;
@@ -108,7 +116,7 @@ public sealed class PcGameAdapter : IPcCard
     /// <inheritdoc/>
     public void Clock()
     {
-        if (_outputs == 0) { return; }
+        if ((_outputs & _connectedAxes) == 0) { return; }
         for (int axis = 0; axis < AxisCount; axis++)
         {
             if ((_outputs & (1 << axis)) == 0 || _sticks[axis / 2] is not { } stick) { continue; }

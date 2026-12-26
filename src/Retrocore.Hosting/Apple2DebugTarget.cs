@@ -160,6 +160,17 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             throw new ArgumentException("romVersion is the Apple IIc's.");
         }
 
+        if (args.Int("memoryCard") is not (null or 0))
+        {
+            throw new ArgumentException("memoryCard is the Apple IIc's.");
+        }
+
+        if (LaunchUniDisks.Count(args) != 0)
+        {
+            string option = args["uniDisks"] is null ? "uniDiskImages" : "uniDisks";
+            throw new ArgumentException($"{option} is the Apple IIc's and IIgs's, for their disk ports.");
+        }
+
         if (args["disks"] is JsonArray { Count: > 0 })
         {
             throw new ArgumentException("disks is the Apple IIc's: use diskImage.");
@@ -795,7 +806,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         get
         {
             if (!FastDisk) { return false; }
-            if (_model.IsIIc()) { return PortDrives.Any(drive => drive.Head.Motor); }
+            if (_machine.Bus.Ports is { } ports)
+            {
+                return ports.Disks.Devices.OfType<Machines.Devices.IDiskDrive>().Any(drive => drive.Head.Motor);
+            }
+
             for (int slot = 1; slot <= 7; slot++)
             {
                 if (_machine.Bus.DiskIIIn(slot) is { } card && (card.State(drive: 1).Motor || card.State(drive: 2).Motor))
@@ -1162,6 +1177,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             {
                 banks.Add(Bank("rom", "System ROM", [(0xC100, 0x3F00)], Apple2MemoryArea.SystemRom));
             }
+
+            if (_machine.Bus.Ports?.MemoryCard is { } card) { banks.Add(CardBank(card)); }
         }
         else
         {

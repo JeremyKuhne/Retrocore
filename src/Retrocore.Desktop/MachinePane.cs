@@ -690,9 +690,25 @@ internal sealed partial class MachinePane : ScrollViewer
     // Undo, pin or unpin it, or delete it.
     private async Task ShowHistory(DeviceState device)
     {
-        JsonObject? list = null;
-        Try(() => list = _session.Host.History(new JsonObject { ["id"] = device.Id }));
-        if (list is null) { return; }
+        MachineHost origin = _session.Host;
+        JsonObject request = new() { ["id"] = device.Id, ["generation"] = device.Generation };
+        JsonObject list;
+        try
+        {
+            list = await Task.Run(() => origin.History(request));
+        }
+        catch (Exception exception) when (exception is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or UnauthorizedAccessException
+            or NotSupportedException
+            or InvalidDataException)
+        {
+            if (ReferenceEquals(origin, _session.Host)) { _window.Notify(exception.Message); }
+            return;
+        }
+
+        if (!ReferenceEquals(origin, _session.Host)) { return; }
         List<QuickPickItem<JsonObject>> items = HistoryItems(list);
         if (items.Count == 0)
         {
@@ -709,13 +725,14 @@ internal sealed partial class MachinePane : ScrollViewer
             picked.Label,
             damaged ? "Damaged version (can only be deleted)" : "Select an action");
 
+        if (!ReferenceEquals(origin, _session.Host)) { return; }
         switch (action?.Value)
         {
             case "restore":
                 // Through media's answers: a changed disk the history does not keep is asked about first.
                 JsonObject? restored = null;
                 JsonObject restore = new() { ["version"] = id, ["generation"] = device.Generation };
-                bool done = await Send(args => restored = _session.Device(device.Id, "restoreVersion", args), restore);
+                bool done = await Send(args => restored = _session.Device(device.Id, "restoreVersion", args), restore, Still);
                 if (done && restored?["undo"]?.GetValue<string>() is { } undo)
                 {
                     _window.Notify($"Restored {device.Info.Name} to {picked.Label}.", "info",
@@ -731,7 +748,8 @@ internal sealed partial class MachinePane : ScrollViewer
 
                 break;
             case "delete":
-                if (await _window.Ask($"Delete {(damaged ? "damaged " : "")}version {picked.Label}?", ["Delete"]) == "Delete")
+                if (await _window.Ask($"Delete {(damaged ? "damaged " : "")}version {picked.Label}?", ["Delete"]) == "Delete"
+                    && Still())
                 {
                     Act(device, "deleteVersion", new JsonObject
                     {
@@ -741,6 +759,8 @@ internal sealed partial class MachinePane : ScrollViewer
 
                 break;
         }
+
+        bool Still() => ReferenceEquals(origin, _session.Host);
     }
 
     /// <summary>

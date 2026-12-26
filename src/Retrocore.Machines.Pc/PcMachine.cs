@@ -63,27 +63,20 @@ public sealed class PcMachine
                 break;
         }
 
-        List<IPcCard> cards = [display];
-        if (options.HasPrinterAdapter)
-        {
-            PcPrinterAdapter adapter = new();
-            Printer ??= adapter.Printer;
-            cards.Add(adapter);
-        }
+        PcPrinterAdapter? printer = options.HasPrinterAdapter ? new() : null;
+        Printer ??= printer?.Printer;
 
         if (options.HasGameAdapter)
         {
             Game = new();
-            cards.Add(Game);
         }
 
         if (options.HasSerialAdapter)
         {
             Serial = new(options.HasSerialMouse ? new PcSerialMouse() : null);
-            cards.Add(Serial);
         }
 
-        Bus = new(roms, options, [.. cards]);
+        Bus = new(roms, options, new(display, printer, Game, Serial));
         CassetteDrive = new(Bus.Cassette);
 
         Processor = new(I8086Model.I8088, Bus);
@@ -155,7 +148,8 @@ public sealed class PcMachine
     /// </summary>
     public void StepCycle()
     {
-        Processor.Signals = Bus.Signals;
+        I8086Signals signals = Bus.Signals;
+        if (Processor.Signals != signals) { Processor.Signals = signals; }
         Processor.StepCycle();
         Bus.Clock(
             Processor.BusState,

@@ -18,6 +18,8 @@ public sealed partial class M68000Processor<TBus>
             return false;
         }
 
+        // These actions append their remaining steps while executing, once the operand is known.
+        _cacheable = false;
         ReadOperand(mode, opcode & 7, Word);
         bool multiply = (opcode >> 12) == 0xC;
         Act(multiply ? M68000Action.Multiply : M68000Action.Divide, (opcode >> 8) & 1, (opcode >> 9) & 7);
@@ -33,6 +35,7 @@ public sealed partial class M68000Processor<TBus>
             return false;
         }
 
+        _cacheable = false;
         ReadOperand(mode, opcode & 7, Word);
         Act(M68000Action.CheckBounds, (opcode >> 9) & 7);
         return true;

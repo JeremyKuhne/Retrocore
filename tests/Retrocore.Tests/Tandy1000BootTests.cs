@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.I8086;
+using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
 using Retrocore.Media.Floppy;
 
@@ -37,7 +39,10 @@ public class Tandy1000BootTests
         return File.ReadAllBytes(path);
     }
 
-    private static Tandy1000Machine Create(Tandy1000Model model, string? disk)
+    private static Tandy1000Machine Create(
+        Tandy1000Model model,
+        string? disk,
+        Tandy1000Serial serial = Tandy1000Serial.None)
     {
         const string Roms = "RETROCORE_TANDY1000_ROMS";
         byte[] characters = LoadOrSkip(Roms, "t1000", "video-array.chr");
@@ -45,7 +50,7 @@ public class Tandy1000BootTests
             ? LoadOrSkip(Roms, "t1000", "v010100.f0")
             : LoadOrSkip(Roms, "t1000sx", "8040328.u41");
 
-        Tandy1000Machine machine = new(new(bios, characters), model, Memory256K);
+        Tandy1000Machine machine = new(new(bios, characters), model, Memory256K, serial);
         if (disk is not null)
         {
             machine.Bus.Floppy.Insert(0, StDiskFormat.Read(LoadOrSkip("RETROCORE_TANDY1000_MEDIA", disk)));
@@ -88,6 +93,15 @@ public class Tandy1000BootTests
         foreach (char character in text) { machine.Bus.Typing.Type(character).Should().BeTrue(); }
     }
 
+    private static void StartDos(Tandy1000Machine machine)
+    {
+        WaitFor(machine, "Enter new date", seconds: 30);
+        Type(machine, "\r");
+        WaitFor(machine, "Enter new time", seconds: 5);
+        Type(machine, "\r");
+        WaitFor(machine, "\nA>", seconds: 10);
+    }
+
     /// <summary>
     ///  Without a disk, the BIOS signs on.
     /// </summary>
@@ -114,11 +128,7 @@ public class Tandy1000BootTests
     public void MsDosRunsBasic(Tandy1000Model model)
     {
         Tandy1000Machine machine = Create(model, "msdos320-disk1.img");
-        WaitFor(machine, "Enter new date", seconds: 30);
-        Type(machine, "\r");
-        WaitFor(machine, "Enter new time", seconds: 5);
-        Type(machine, "\r");
-        WaitFor(machine, "\nA>", seconds: 10);
+        StartDos(machine);
         (machine.Bus.Video.Mode & 0x04).Should().Be(0, "the composite output is in color");
         Type(machine, "basic\r");
         WaitFor(machine, "\nOk", seconds: 15);
@@ -134,5 +144,102 @@ public class Tandy1000BootTests
         // The same color on the screen, dark red.
         int pixel = ((240 * machine.Bus.Video.Width) + 352) * 4;
         machine.Bus.Video.RenderBitmap().AsSpan(pixel, 3).ToArray().Should().Equal((byte)0xAA, (byte)0x00, (byte)0x00);
+    }
+
+    /// <summary>
+    ///  The BIOS finds the RS-232 board, and GW-BASIC sends and receives over it.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(Tandy1000Model.Tandy1000)]
+    [DataRow(Tandy1000Model.Tandy1000Sx)]
+    public void BasicUsesTheSerialPort(Tandy1000Model model)
+    {
+        Tandy1000Machine machine = Create(model, "msdos320-disk1.img", Tandy1000Serial.Line);
+        PcSerialAdapter serial = machine.Bus.Serial ?? throw new AssertFailedException("There is no board.");
+        StartDos(machine);
+        (machine.Bus.Peek(0x400) | (machine.Bus.Peek(0x401) << 8)).Should().Be(0x3F8);
+        ((machine.Bus.Peek(0x411) >> 1) & 7).Should().Be(1, "the equipment word counts one port");
+
+        // The 1000's BIOS sets the port up with INT 14h and then has it send what is in AL, the modem's state.
+        byte[] atStart = model == Tandy1000Model.Tandy1000 ? [0xB0] : [];
+        serial.Device.Held.ToArray().Should().Equal(atStart);
+        Type(machine, "basic\r");
+        WaitFor(machine, "\nOk", seconds: 15);
+        Line("10 open \"com1:9600,n,8,1\" as #1");
+        Line("20 print #1,\"HELLO, WORLD\"");
+        Line("30 input #1,a$,b$");
+        Line("40 print \"GOT \";b$;a$");
+        Line("run");
+        System.Text.Encoding.ASCII.GetString(serial.Device.Held[atStart.Length..])
+            .Should().Be("HELLO, WORLD\r", Screen(machine));
+
+        serial.Uart.Divisor.Should().Be(12);
+        serial.Sender.Send("AS IT SAYS,THE FAR END ANSWERS: \r"u8);
+        WaitFor(machine, "GOT THE FAR END ANSWERS:AS IT SAYS", seconds: 5);
+
+        void Line(string text)
+        {
+            Type(machine, text + "\r");
+            machine.RunTo(machine.Bus.Dots + (4 * DotsPerSecond));
+        }
+    }
+
+    /// <summary>
+    ///  Microsoft's mouse driver finds the mouse on the RS-232 board, and tells a program of its steps and buttons.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(Tandy1000Model.Tandy1000)]
+    [DataRow(Tandy1000Model.Tandy1000Sx)]
+    public void MicrosoftsDriverFindsTheMouse(Tandy1000Model model)
+    {
+        Tandy1000Machine machine = Create(model, "msdos320-disk1.img", Tandy1000Serial.Mouse);
+        PcSerialMouse mouse = machine.Bus.Serial?.Mouse ?? throw new AssertFailedException("There is no mouse.");
+        machine.Bus.Floppy.Insert(1, StDiskFormat.Read(LoadOrSkip("RETROCORE_IBMPC_MEDIA", "mouse400-disk1.img")));
+        StartDos(machine);
+        Type(machine, "b:mouse\r");
+        WaitFor(machine, "--- Installing MOUSE", seconds: 20);
+        machine.RunTo(machine.Bus.Dots + (3 * DotsPerSecond));
+        mouse.IsPowered.Should().BeTrue(Screen(machine));
+
+        // XOR AX,AX; INT 33h, which resets the driver, and MOV [200h],AX. Then, for good, MOV AX,3; INT 33h for the
+        // buttons, column and row, and MOV [202h],BX; MOV [204h],CX; MOV [206h],DX.
+        byte[] program =
+        [
+            0x31, 0xC0, 0xCD, 0x33, 0xA3, 0x00, 0x02,
+            0xB8, 0x03, 0x00, 0xCD, 0x33, 0x89, 0x1E, 0x02, 0x02, 0x89, 0x0E, 0x04, 0x02, 0x89, 0x16, 0x06, 0x02, 0xEB, 0xED
+        ];
+
+        const uint start = 0x2_0000;
+        for (int index = 0; index < program.Length; index++) { machine.Bus.Poke(start + (uint)index, program[index]); }
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        machine.Processor.Registers = machine.Processor.Registers with
+        {
+            CS = 0x2000,
+            DS = 0x2000,
+            SS = 0x2000,
+            SP = 0x1000,
+            IP = 0,
+            Flags = I8086Flags.InterruptEnable
+        };
+
+        machine.RunTo(machine.Bus.Dots + (2 * DotsPerSecond));
+        Word(0x200).Should().Be(0xFFFF, "the driver has its mouse");
+        (Word(0x202), Word(0x204), Word(0x206)).Should().Be((0, 320, 96), "the pointer starts in the middle");
+
+        // The driver doubles steps that come faster than 64 a second, so they come one by one: one of 640 dots for a
+        // step across, and one of 200 lines for two down.
+        for (int step = 0; step < 48; step++)
+        {
+            mouse.Move(1, -1);
+            machine.RunTo(machine.Bus.Dots + (DotsPerSecond / 20));
+        }
+
+        mouse.SetButtons(left: false, right: true);
+        machine.RunTo(machine.Bus.Dots + (DotsPerSecond / 10));
+        (Word(0x202), Word(0x204), Word(0x206)).Should().Be((2, 368, 72));
+
+        int Word(uint offset) => machine.Bus.Peek(start + offset) | (machine.Bus.Peek(start + offset + 1) << 8);
     }
 }

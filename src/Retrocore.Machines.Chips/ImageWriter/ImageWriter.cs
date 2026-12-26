@@ -209,6 +209,9 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
     public bool IsInstant { get; set; }
 
     /// <inheritdoc/>
+    bool IPagePrinter.IsPrinting => _now < _busyUntil || _buffer.Count != 0 || _repeats != 0;
+
+    /// <inheritdoc/>
     public bool KeepsLines
     {
         get => _job is { KeepsLines: true };

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Tandy1000;
 
 namespace Retrocore.Tests;
 
@@ -104,6 +105,70 @@ public class SoundMixExactnessTests
 
         changes.Should().BeGreaterThan(10_000, "the run should make sound");
         hash.Should().Be(16301396564006891839UL);
+    }
+
+    /// <summary>
+    ///  The Tandy's PCM bits through writes to the generator, timer and source switch, at either CPU speed.
+    /// </summary>
+    /// <param name="dots">Dots per CPU clock.</param>
+    /// <param name="expected">The PCM hash before sound runs were batched.</param>
+    [TestMethod]
+    [DataRow(2, 17497941110398378569UL)]
+    [DataRow(3, 2952429395380272041UL)]
+    public void TandySamplesAreUnchanged(int dots, ulong expected)
+    {
+        Tandy1000Sound sound = new(speakerSwitch: true);
+        HashingAudioSink sink = new();
+        sound.Sink = sink;
+        uint random = 0x4A49_65AE;
+        for (int cycle = 0; cycle < Cycles; cycle++)
+        {
+            if ((cycle & 0x7F) == 0)
+            {
+                uint value = Next(ref random);
+                sound.Write((byte)(value >> 8));
+                sound.Control = (byte)(value >> 16);
+            }
+
+            sound.Timer = (cycle & 0x40) != 0;
+            sound.Advance(dots);
+        }
+
+        sound.Flush();
+        sink.Changes.Should().BeGreaterThan(10_000);
+        sink.Hash.Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  Writes between generator steps keep the same PCM as integrating every CPU clock.
+    /// </summary>
+    /// <param name="dots">Dots per CPU clock.</param>
+    /// <param name="expected">The PCM hash of the eager integration.</param>
+    [TestMethod]
+    [DataRow(2, 6913140772401185835UL)]
+    [DataRow(3, 15073257305536173887UL)]
+    public void TandySoundWritesSplitRuns(int dots, ulong expected)
+    {
+        Tandy1000Sound sound = new(speakerSwitch: true);
+        HashingAudioSink sink = new();
+        sound.Sink = sink;
+        uint random = 0x789B_CDEF;
+        for (int cycle = 0; cycle < 200_000; cycle++)
+        {
+            if (cycle % 73 == 1)
+            {
+                uint value = Next(ref random);
+                sound.Write((byte)(value >> 8));
+                sound.Control = (byte)(value >> 16);
+            }
+
+            sound.Timer = (cycle & 63) < 19;
+            sound.Advance(dots);
+        }
+
+        sound.Flush();
+        sink.Changes.Should().BeGreaterThan(500);
+        sink.Hash.Should().Be(expected);
     }
 
     /// <summary>

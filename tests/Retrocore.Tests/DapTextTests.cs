@@ -158,6 +158,21 @@ public sealed class DapTextTests
     }
 
     /// <summary>
+    ///  A debug launch accepts normal and fast paste but not Skip.
+    /// </summary>
+    [TestMethod]
+    public void DebugLaunchValidatesPastePacing()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launch = Apple1(textOnly: true);
+        launch["pasteSpeed"] = "skip";
+        client.Fails("launch", launch).Should().Contain("pasteSpeed must be normal or fast.");
+        launch["pasteSpeed"] = "fast";
+        client.Request("launch", launch);
+    }
+
+    /// <summary>
     ///  Failing to construct a replacement machine invalidates the old media policy.
     /// </summary>
     [TestMethod]

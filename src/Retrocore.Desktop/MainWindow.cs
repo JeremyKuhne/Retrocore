@@ -1622,7 +1622,7 @@ internal sealed class MainWindow : Window
             if (snapshot.TapeSpeedFellBack) { parts.Add("tape: Fast (Skip not supported)"); }
             else if (snapshot.TapeRecentlySkipped) { parts.Add("last tape: Skip"); }
             if (snapshot.DiskSpeedFellBack) { parts.Add("disk: Fast (Skip not supported)"); }
-            if (host.Accelerated) { parts.Add("fast media"); }
+            if (host.Accelerated) { parts.Add("fast pacing"); }
             parts.Add($"{_screen.Stats.FramesPerSecond} fps");
             if (snapshot.Devices.FirstOrDefault(drive => drive.Activity != DeviceActivity.Idle) is { } busy)
             {

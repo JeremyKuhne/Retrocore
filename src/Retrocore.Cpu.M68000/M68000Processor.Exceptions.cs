@@ -51,6 +51,8 @@ public sealed partial class M68000Processor<TBus>
         get => _interruptLevel;
         set
         {
+            if (value == _interruptLevel && value == _sampledLevel && _levelChanges.Count == 0) { return; }
+
             ArgumentOutOfRangeException.ThrowIfNegative(value);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 7);
             SampleEveryChange();

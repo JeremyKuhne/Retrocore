@@ -22,6 +22,93 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     // run batch decodes and rebuilds the tape again.
     private (CommodoreTape Tape, long Version, PetTapeSkip? Transfer)? _cassette1;
     private (CommodoreTape Tape, long Version, PetTapeSkip? Transfer)? _cassette2;
+    private (ulong Active, ulong Observed)? _printPacing;
+    private Dictionary<ISerialInput, int>? _serialPending;
+
+    /// <summary>
+    ///  Gets or sets whether printing and serial sends can unthrottle the machine.
+    /// </summary>
+    internal bool FastPrint
+    {
+        get;
+        set
+        {
+            field = value;
+            ClearPrintPacing();
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether a printer or serial sender can use fast pacing.
+    /// </summary>
+    internal bool HasPrintOrSerial => target.Devices.Installed.Any(
+        device => device is OutputDevice { Job: not null } or OutputDevice { Input: not null });
+
+    /// <summary>
+    ///  Gets whether current print and serial work calls for unthrottled execution.
+    /// </summary>
+    internal bool PrintingAccelerated
+    {
+        get
+        {
+            if (!FastPrint) { return false; }
+            ulong now = target.MachineTicks;
+            bool active = false;
+            IReadOnlyList<IDevice> devices = target.Devices.Installed;
+            for (int index = 0; index < devices.Count; index++)
+            {
+                if (devices[index] is not OutputDevice output) { continue; }
+                active |= output.Job?.IsPrinting == true;
+                if (output.Input is { } input)
+                {
+                    _serialPending ??= [];
+                    int pending = input.Pending;
+                    // Enqueuing bytes is not progress: the receiver may never take them.
+                    active |= _serialPending.TryGetValue(input, out int previous) && pending < previous;
+                    _serialPending[input] = pending;
+                }
+            }
+
+            if (active)
+            {
+                _printPacing = (now, now);
+                return true;
+            }
+
+            // Bridge pauses between printed lines or serial characters, but return to normal if the receiver stops.
+            if (_printPacing is { } pacing && now >= pacing.Observed && now - pacing.Active < target.MachineHertz / 4)
+            {
+                _printPacing = (pacing.Active, now);
+                return true;
+            }
+
+            _printPacing = null;
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///  Forgets pacing carried over from a print or serial operation.
+    /// </summary>
+    internal void ClearPrintPacing()
+    {
+        _printPacing = null;
+        _serialPending?.Clear();
+    }
+
+    /// <summary>
+    ///  Reads the explicit launch preference for print and serial pacing.
+    /// </summary>
+    /// <param name="configuration">The launch arguments.</param>
+    /// <returns>Whether to run fast, or null if unspecified.</returns>
+    internal static bool? LaunchPrintSpeed(JsonObject configuration) => configuration["printSpeed"] is not { } value
+        ? null
+        : Read(value) switch
+        {
+            MediaSpeed.Fast => true,
+            MediaSpeed.Normal => false,
+            _ => throw new ArgumentException("printSpeed must be normal or fast.")
+        };
 
     /// <summary>
     ///  Gets whether the machine has a tape drive.
@@ -51,9 +138,14 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     internal MediaSpeed Boot(bool tape) => tape ? _tape : _disk;
 
     /// <summary>
+    ///  Gets whether a drive, printer, or serial send calls for unthrottled execution.
+    /// </summary>
+    internal bool Accelerated => DriveAccelerated | PrintingAccelerated;
+
+    /// <summary>
     ///  Gets whether current media work calls for unthrottled execution.
     /// </summary>
-    internal bool Accelerated
+    internal bool DriveAccelerated
     {
         get
         {
@@ -158,6 +250,20 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             null => null
         };
     }
+
+    /// <summary>
+    ///  Reads the explicit launch preference for paste pacing.
+    /// </summary>
+    /// <param name="configuration">The launch arguments.</param>
+    /// <returns>Whether to run fast, or null if unspecified.</returns>
+    internal static bool? LaunchPasteSpeed(JsonObject configuration) => configuration["pasteSpeed"] is not { } value
+        ? null
+        : Read(value) switch
+        {
+            MediaSpeed.Fast => true,
+            MediaSpeed.Normal => false,
+            _ => throw new ArgumentException("pasteSpeed must be normal or fast.")
+        };
 
     /// <summary>
     ///  Writes both settings, with null for a kind not installed.

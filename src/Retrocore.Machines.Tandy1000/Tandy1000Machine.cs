@@ -21,12 +21,14 @@ public sealed partial class Tandy1000Machine
     /// <param name="roms">The ROMs.</param>
     /// <param name="model">The model.</param>
     /// <param name="memory">The RAM in bytes: 128K to 640K, in steps of 128K.</param>
+    /// <param name="serial">The RS-232 board, none unless said.</param>
     /// <param name="drives">The floppy drives, or none for two 40-track 5¼-inch ones.</param>
     /// <exception cref="ArgumentOutOfRangeException">There can't be that much RAM or that many drives.</exception>
     public Tandy1000Machine(
         Tandy1000Roms roms,
         Tandy1000Model model = Tandy1000Model.Tandy1000,
         int memory = DefaultMemory,
+        Tandy1000Serial serial = Tandy1000Serial.None,
         params ReadOnlySpan<Upd765DriveKind> drives)
     {
         ArgumentNullException.ThrowIfNull(roms);
@@ -39,7 +41,7 @@ public sealed partial class Tandy1000Machine
         Upd765DriveKind floppy = new(LastCylinder: 41);
         Model = model;
         if (drives.IsEmpty) { drives = new([floppy, floppy]); }
-        Bus = new(model, roms, memory, drives);
+        Bus = new(model, roms, memory, serial, drives);
         FloppyDrive[] devices = new FloppyDrive[drives.Length];
         for (int number = 0; number < drives.Length; number++) { devices[number] = Drive(number, drives[number]); }
         Drives = devices;
@@ -69,7 +71,7 @@ public sealed partial class Tandy1000Machine
         I8086Signals signals = Bus.Interrupts.Interrupt ? I8086Signals.InterruptRequest : I8086Signals.None;
         Dma8237? dma = Bus.Dma;
         if (dma is { HoldRequest: true }) { signals |= I8086Signals.Hold; }
-        Processor.Signals = signals;
+        if (Processor.Signals != signals) { Processor.Signals = signals; }
         Processor.StepCycle();
         dma?.HoldAcknowledge = Processor.IsHoldAcknowledged;
         Bus.Tick();

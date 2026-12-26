@@ -111,9 +111,9 @@ public class Tandy1000PartsTests
     public void JackGetsTheChipFromSource3()
     {
         Tandy1000Sound sound = new(speakerSwitch: true);
-        sound.Chip.Write(0x8F);
-        sound.Chip.Write(0x3F);
-        sound.Chip.Write(0x90);
+        sound.Write(0x8F);
+        sound.Write(0x3F);
+        sound.Write(0x90);
         while (sound.Chip.Output == 0) { sound.Advance(64); }
         sound.Speaker.Should().Be(0.25f);
         sound.Jack.Should().Be(0);
@@ -133,9 +133,9 @@ public class Tandy1000PartsTests
     {
         CollectingAudioSink samples = new();
         Tandy1000Sound sound = new(speakerSwitch: true) { Sink = samples };
-        sound.Chip.Write(0x8E);     // Period 254: 440.4 Hz.
-        sound.Chip.Write(0x0F);
-        sound.Chip.Write(0x90);
+        sound.Write(0x8E);     // Period 254: 440.4 Hz.
+        sound.Write(0x0F);
+        sound.Write(0x90);
         for (int dots = 0; dots < Second; dots += step) { sound.Advance(step); }
         sound.Flush();
 
@@ -151,6 +151,26 @@ public class Tandy1000PartsTests
         }
 
         rises.Should().BeInRange(439, 442);
+    }
+
+    /// <summary>
+    ///  The sink receives a full block on the CPU clock that produces its last sample.
+    /// </summary>
+    /// <param name="dots">Dots in a CPU clock.</param>
+    [TestMethod]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void FullSoundBlockIsDeliveredOnTime(int dots)
+    {
+        Tandy1000Sound sound = new(speakerSwitch: true);
+        CollectingAudioSink sink = new();
+        sound.Sink = sink;
+        const long BlockPhase = 256 * 157_500_000L;
+        int clocks = (int)((BlockPhase + (dots * 528_000) - 1) / (dots * 528_000));
+        for (int clock = 1; clock < clocks; clock++) { sound.Advance(dots); }
+        sink.Samples.Length.Should().Be(0);
+        sound.Advance(dots);
+        sink.Samples.Length.Should().Be(512);
     }
 
     /// <summary>

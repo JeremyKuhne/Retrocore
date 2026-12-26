@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Isa;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
+using System.Reflection;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -76,12 +78,16 @@ public sealed class Tandy1000DebugTargetTests
             target.Machine.Drives.Should().HaveCount(2).And.OnlyContain(drive => drive.Info.Tracks == 40);
             IReadOnlyList<HardwareRow> hardware = target.Hardware();
             hardware.Select(row => row.Id).Should().Equal(
-                "model", "rom", "memory", "drive0", "drive1", "printer", "video", "sound", "joysticks");
+                "model", "rom", "memory", "drive0", "drive1", "printer", "serial", "video", "sound", "joysticks");
 
             hardware[0].Name.Should().Be("Tandy 1000");
             hardware[2].Value.Should().Be("640 KB of RAM");
             hardware[3].Value.Should().Be("empty");
             hardware[4].Value.Should().Be("dos.img");
+            hardware[6].Value.Should().Be("COM1, to a ready device");
+            target.InstalledDevices.Should().Contain(device => device.Id == "serial");
+            target.Requests.Should().NotContainKey("tandy1000/mouse");
+            ((bool?)target.MachineState()["mouse"]).Should().BeFalse();
             target.Accelerated.Should().BeFalse("no disk turns");
             JsonObject state = target.DisplayState(running: false);
             ((string?)state["machine"]).Should().Be("tandy1000");
@@ -104,6 +110,63 @@ public sealed class Tandy1000DebugTargetTests
     }
 
     /// <summary>
+    ///  A mouse takes the serial port's place, and the Desktop moves it: a step for a dot or a line of the picture's
+    ///  graphics, and 16 down for a row of text, of whatever height.
+    /// </summary>
+    [TestMethod]
+    public void TheMouseMoves()
+    {
+        using MachineHost host = new(new()
+        {
+            ["machine"] = "tandy1000",
+            ["romDirectory"] = _folder,
+            ["serialPort"] = "mouse"
+        });
+
+        host.SteppingMouseButtons.Should().Be(2);
+        Tandy1000DebugTarget target = (typeof(MachineHost)
+            .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.GetValue(host) as Tandy1000DebugTarget) ?? throw new AssertFailedException("No Tandy 1000 target.");
+
+        ((bool?)target.MachineState()["mouse"]).Should().BeTrue();
+        target.InstalledDevices.Should().NotContain(device => device.Id == "serial");
+        target.Hardware().Single(row => row.Id == "serial").Value.Should().Be("COM1, a mouse");
+
+        PcSerialAdapter board = target.Machine.Bus.Serial ?? throw new AssertFailedException("There is no board.");
+        target.Machine.Bus.Out(0x3D8, 0x0A);
+        board.WritePort(0x3FB, 0x82);
+        board.WritePort(0x3F8, PcSerialMouse.BaudDivisor);
+        board.WritePort(0x3FB, 0x02);
+        board.WritePort(0x3FC, 0x03);
+        Characters().Should().Equal((byte)'M');
+        host.StepMouse(5, -3, pressed: true, button: 2);
+        Characters().Should().Equal(0x5C, 0x05, 0x3D);
+        target.Requests["tandy1000/mouse"](new() { ["dx"] = 1, ["pressed"] = false, ["button"] = 2 });
+        Characters().Should().Equal(0x40, 0x01, 0x00);
+
+        // The BIOS's text on a monitor has rows of 9 lines, 18 of the picture's.
+        target.Machine.Bus.Out(0x3D8, 0x09);
+        target.Machine.Bus.Out(0x3D4, 0x09);
+        target.Machine.Bus.Out(0x3D5, 0x08);
+        target.Requests["tandy1000/mouse"](new() { ["dy"] = 9 });
+        Characters().Should().Equal(0x40, 0x00, 0x08);
+        target.Requests["tandy1000/mouse"](new() { ["dy"] = 18 });
+        Characters().Should().Equal(0x40, 0x00, 0x10);
+
+        byte[] Characters()
+        {
+            List<byte> characters = [];
+            for (int clock = 0; clock < 200_000; clock++)
+            {
+                board.Advance(3);
+                if (board.Uart.HasData) { characters.Add(board.ReadPort(0x3F8)); }
+            }
+
+            return [.. characters];
+        }
+    }
+
+    /// <summary>
     ///  Wrong options are refused, and a folder without the ROMs says which it lacks.
     /// </summary>
     [TestMethod]
@@ -117,6 +180,7 @@ public sealed class Tandy1000DebugTargetTests
             new() { ["floppyDrives"] = "360", ["disks"] = new JsonArray(null, "b.img") },
             "There are 2 disks for 1 floppy drives.");
 
+        Refused(new() { ["serialPort"] = "modem" }, "serialPort must be file or mouse, not modem.");
         Refused(new() { ["roms"] = "sdk" }, "The Tandy 1000 needs its ROMs, MAME's t1000 set*");
 
         Directory.Delete(Path.Join(_folder, "t1000"), recursive: true);

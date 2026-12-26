@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
@@ -74,7 +75,7 @@ public sealed class Apple2cDebugTargetTests
             Row(target, "rom").Value.Should().StartWith("version 4,");
             target.Regions.Should().NotContain(region => region.Name.Contains("Slot", StringComparison.Ordinal));
             target.Regions.Single(region => region.Start == 0xC100).Length.Should().Be(0xF00);
-            string[] rows = ["model", "rom", "memory", "builtIn", "gamePort", "disk", "serial", "printer"];
+            string[] rows = ["model", "rom", "memory", "memoryCard", "builtIn", "gamePort", "disk", "serial", "printer"];
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
             target.Cards().Should().BeNull();
             target.Screens.Should().Contain("rgb");
@@ -110,6 +111,8 @@ public sealed class Apple2cDebugTargetTests
     [TestMethod]
     [DataRow("romVersion", "\"5\"", "romVersion must be auto, 255, 0, 3 or 4.")]
     [DataRow("romVersion", "\"3\"", "342-0445-a.256 is missing")]
+    [DataRow("memoryCard", "128", "memoryCard must be 256, 512, 768 or 1024, or 0 for none.")]
+    [DataRow("uniDisks", "4", "uniDisks must be 0 to 3.")]
     [DataRow("mouse", "4", "mouse is not the Apple IIc's, which has no slots.")]
     [DataRow("mockingboard", "true", "mockingboard is not the Apple IIc's, which has no slots.")]
     [DataRow("diskController", "\"blockController\"", "diskController is not the Apple IIc's, which has no slots.")]
@@ -137,6 +140,9 @@ public sealed class Apple2cDebugTargetTests
     /// <param name="value">Its value, as JSON.</param>
     [TestMethod]
     [DataRow("romVersion", "\"0\"")]
+    [DataRow("memoryCard", "256")]
+    [DataRow("uniDisks", "1")]
+    [DataRow("uniDiskImages", "[\"a.po\"]")]
     [DataRow("disks", "[\"a.dsk\"]")]
     [DataRow("controllerType", "\"mouse\"")]
     public void OtherModelsRefuseItsOptions(string option, string value)
@@ -189,6 +195,78 @@ public sealed class Apple2cDebugTargetTests
         target.DeviceAction(drives[1], "eject", []);
         ((IMediumSlot)drives[1]).Medium.Should().BeNull();
         target.Accelerated.Should().BeFalse("no motor turns");
+    });
+
+    /// <summary>
+    ///  The launch's memory expansion card is among the hardware, with a memory view of its RAM, and needs a ROM that knows
+    ///  it.
+    /// </summary>
+    [TestMethod]
+    public void TheMemoryCardIsHardware() => WithRoms((args, _) =>
+    {
+        args["memoryCard"] = 256;
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "memoryCard").Value.Should().Be("256 KB");
+            WideBankBytes? wide = target.Banks.Single(bank => bank.Name == "card").Wide;
+            WideBankBytes card = wide ?? throw new AssertFailedException("The card's bank is narrow.");
+            card.Poke(0x3FFFF, 0x5A).Should().BeTrue();
+            card.Peek(0x3FFFF).Should().Be(0x5A);
+            card.CanPoke(0x40000).Should().BeFalse();
+            target.Peek(0xC0C2).Should().Be(0xF0);
+        }
+
+        args["memoryCard"] = 0;
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "memoryCard").Value.Should().Be("none");
+            target.Banks.Select(bank => bank.Name).Should().NotContain("card");
+        }
+
+        args["memoryCard"] = 256;
+        args["romVersion"] = "0";
+        Action early = () => Apple2DebugTarget.Launch(args);
+        early.Should().Throw<ArgumentException>().WithMessage("memoryCard needs a ROM of version 3 or 4, not 0.");
+    });
+
+    /// <summary>
+    ///  The launch's UniDisk 3.5 drives are on the disk port, as many as it says or as it has disks for, take only Apple's
+    ///  disks, and need a ROM that knows them.
+    /// </summary>
+    [TestMethod]
+    public void UniDisksAreOnTheDiskPort() => WithRoms((args, folder) =>
+    {
+        string image = Path.Join(folder, "disk.po");
+        string other = Path.Join(folder, "pc.img");
+        File.WriteAllBytes(image, new byte[800 * 1024]);
+        File.WriteAllBytes(other, new byte[1440 * 1024]);
+        args["uniDiskImages"] = new JsonArray(image);
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "disk").Devices.Should().Equal("disk1", "disk2", "unidisk1");
+            Row(target, "disk").Value.Should().EndWith("and a UniDisk 3.5");
+            UniDisk35Drive drive = target.Devices.Installed.OfType<UniDisk35Drive>().Single();
+            drive.Media.Should().Be(new MediaState(image, "PO", WriteProtected: false, Changed: false));
+            Action insert = () => target.DeviceAction(drive, "insert", new JsonObject { ["path"] = other });
+            insert.Should().Throw<ArgumentException>().WithMessage("UniDisk 3.5 1 reads Apple's*");
+            drive.Disk.Should().NotBeNull("the disk stays in");
+            target.DeviceAction(drive, "eject", []);
+            drive.Media.Should().BeNull();
+        }
+
+        args["uniDisks"] = 3;
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "disk").Value.Should().EndWith("and 3 UniDisk 3.5 drives");
+        }
+
+        args["uniDisks"] = 0;
+        Action fewer = () => Apple2DebugTarget.Launch(args);
+        fewer.Should().Throw<ArgumentException>().WithMessage("uniDiskImages names 1 disks for 0 drives.");
+        args["uniDisks"] = 1;
+        args["romVersion"] = "255";
+        Action early = () => Apple2DebugTarget.Launch(args);
+        early.Should().Throw<ArgumentException>().WithMessage("A UniDisk 3.5 needs a ROM of version 0, 3 or 4, not 255*");
     });
 
     /// <summary>

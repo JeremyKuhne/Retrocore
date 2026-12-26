@@ -30,6 +30,7 @@ public sealed partial class M68000Processor<TBus>
         int count;
         if ((opcode & 0x20) != 0)
         {
+            _cacheable = false;
             count = (int)(_registers[(opcode >> 9) & 7] & 63);
             Act(M68000Action.LoadRegister, (opcode >> 9) & 7);
         }
@@ -87,6 +88,7 @@ public sealed partial class M68000Processor<TBus>
         Act(M68000Action.LatchSource);
         if (mode == DataDirect)
         {
+            _cacheable = false;
             Act(M68000Action.LoadRegister, register);
             Act(M68000Action.BitOperation, operation, Long);
             if (operation != 0) { Act(M68000Action.StoreData, register, Long); }
@@ -136,6 +138,7 @@ public sealed partial class M68000Processor<TBus>
         }
 
         // The register list is the word after the opcode, in IRC as the instruction starts.
+        _cacheable = false;
         ushort list = _irc;
         int step = size == Long ? 4 : 2;
 

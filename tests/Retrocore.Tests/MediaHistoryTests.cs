@@ -66,6 +66,80 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  Independent chunks can flush together, but readers cannot see the version until both are in place.
+    /// </summary>
+    [TestMethod]
+    public void AParallelCheckpointPublishesOnlyAfterItsChunks()
+    {
+        using CountdownEvent staged = new(2);
+        using ManualResetEventSlim release = new();
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkWriteParallelism = 2,
+            ChunkStaged = _ =>
+            {
+                staged.Signal();
+                release.Wait();
+            },
+        };
+
+        Guid medium = Guid.NewGuid();
+        byte[] bytes = Bytes(2 * MediaHistory.ChunkSize - 3, seed: 72);
+        Task<HistoryVersion?> checkpoint = Task.Run(() => store.Add(medium, "Test", Snapshot(bytes), "checkpoint"));
+        try
+        {
+            staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+            new MediaHistory(store.Root).Versions(medium).Should().BeEmpty();
+        }
+        finally
+        {
+            release.Set();
+            checkpoint.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        }
+
+        MediaHistory reopened = new(store.Root);
+        HistoryVersion published = reopened.Versions(medium).Should().ContainSingle().Which;
+        reopened.Read(published).Image.ToArray().Should().Equal(bytes);
+    }
+
+    /// <summary>
+    ///  Every NTFS chunk stays private until the shared flush or its per-file fallback has completed.
+    /// </summary>
+    /// <param name="rejectDeviceFlush">Whether to force the normal device flush to fall back.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void NtfsChunksStayPrivateThroughTheFlushBoundary(bool rejectDeviceFlush)
+    {
+        string root = Path.Join(s_root, $"store-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        if (!NtfsChunkFlush.CanBatch([root])) { Assert.Inconclusive("The test store is not on a local NTFS drive."); }
+
+        Guid medium = Guid.NewGuid();
+        int deviceFlushes = 0;
+        MediaHistory store = new(root)
+        {
+            NativeChunkFlush = syncDevice =>
+            {
+                if (!syncDevice) { return true; }
+                Interlocked.Increment(ref deviceFlushes);
+                Directory.EnumerateFiles(Path.Join(root, "Chunks"), "*", SearchOption.AllDirectories)
+                    .Should().HaveCount(3).And.OnlyContain(path => path.EndsWith(".tmp", StringComparison.Ordinal));
+
+                new MediaHistory(root).Versions(medium).Should().BeEmpty();
+                return !rejectDeviceFlush;
+            },
+        };
+
+        byte[] bytes = Bytes(3 * MediaHistory.ChunkSize - 3, seed: 72);
+        store.Add(medium, "Test", Snapshot(bytes), "checkpoint");
+        Volatile.Read(ref deviceFlushes).Should().Be(1);
+        Chunks(store).Should().HaveCount(3).And.NotContain(path => path.EndsWith(".tmp", StringComparison.Ordinal));
+        MediaHistory reopened = new(root);
+        reopened.Read(reopened.Versions(medium).Should().ContainSingle().Which).Image.ToArray().Should().Equal(bytes);
+    }
+
+    /// <summary>
     ///  A returns after B as a genuinely new captured version; content dedup may compare only with B, not an older A.
     /// </summary>
     [TestMethod]
@@ -441,16 +515,21 @@ public sealed class MediaHistoryTests
         });
 
         compare.String("text").Should().Contain("Block 8").And.NotContain("Block 7");
-        JsonObject withDisk = MediaActions.History(drive, new JsonObject
+        JsonObject withDisk = MediaActions.HistoryRequest(new JsonObject
         {
+            ["id"] = drive.Id,
             ["compare"] = new JsonObject
             {
                 ["version"] = inserted,
                 ["with"] = "disk"
             }
+        }, capture =>
+        {
+            capture([drive]);
+            Write(drive, block: 9, 0x44);
         });
 
-        withDisk.Object("differences")?.String("summary").Should().Be("blocks 7-8");
+        withDisk.Object("differences")?.String("summary").Should().Be("blocks 7-8", "the comparison uses the disk as captured");
 
         // Restored to the first checkpoint, the disk is changed against its image, and Undo puts back the one it replaced.
         IMedium before = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
@@ -492,7 +571,7 @@ public sealed class MediaHistoryTests
         {
             ChunkStaged = _ =>
             {
-                if (Interlocked.Decrement(ref failures) >= 0)
+                if (Interlocked.Exchange(ref failures, 0) == 1)
                 {
                     throw new InvalidDataException("transient history write");
                 }
@@ -537,23 +616,30 @@ public sealed class MediaHistoryTests
         (Apple2Disk35Drive drive, _) = Drive("history-pending.po");
         using ManualResetEventSlim staged = new();
         using ManualResetEventSlim release = new();
-        using ManualResetEventSlim retryStaged = new();
-        using ManualResetEventSlim retryRelease = new();
         int attempts = 0;
+        int blocked = 0;
         bool armed = false;
         MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
         {
             ChunkStaged = _ =>
             {
                 if (!Volatile.Read(ref armed)) { return; }
-                if (Interlocked.Increment(ref attempts) != 1) { return; }
+                if (Interlocked.Exchange(ref blocked, 1) != 0) { return; }
                 staged.Set();
                 release.Wait();
                 throw new InvalidDataException("pending history write");
             }
         };
 
-        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store)
+        {
+            WriteStaged = () =>
+            {
+                if (Volatile.Read(ref armed)) { Interlocked.Increment(ref attempts); }
+            },
+            RetryStaged = () => Interlocked.Increment(ref attempts),
+        };
+
         keeper.Look([drive]);
         keeper.Flush();
         Volatile.Write(ref armed, value: true);
@@ -577,7 +663,7 @@ public sealed class MediaHistoryTests
         keeper.Flush();
 
         keeper.Failure.Should().BeNull("a failed in-flight version is eligible for the next checkpoint");
-        attempts.Should().BeGreaterThan(1, "the next checkpoint retries the version");
+        attempts.Should().Be(2, "the next checkpoint retries the version once");
     }
 
     /// <summary>
@@ -959,14 +1045,13 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
-    ///  A thinning failure after commit is maintenance failure, and Finish can clear it without retrying the commit.
+    ///  A thinning failure after commit is retried in maintenance, not reported as a failed Stop write.
     /// </summary>
     [TestMethod]
     public void ACommittedWriteIsNotRetriedWhenThinningFails()
     {
         (Apple2Disk35Drive drive, _) = Drive("history-thin-failure.po");
         bool failThin = false;
-        bool finishing = false;
         int thinStarting = 0;
         int addStarting = 0;
         int addAttempts = 0;
@@ -979,7 +1064,7 @@ public sealed class MediaHistoryTests
                 return;
             }
 
-            if (Volatile.Read(ref finishing) || Interlocked.Exchange(ref thinStarting, 0) == 1)
+            if (Interlocked.Exchange(ref thinStarting, 0) == 1)
             {
                 Interlocked.Increment(ref thinAttempts);
                 if (Volatile.Read(ref failThin)) { throw new IOException("thin failed after commit"); }
@@ -1009,9 +1094,9 @@ public sealed class MediaHistoryTests
         Volatile.Read(ref addAttempts).Should().Be(2, "the committed snapshot must not be retried");
 
         Volatile.Write(ref failThin, value: false);
-        Volatile.Write(ref finishing, value: true);
         keeper.Finish(TimeSpan.FromSeconds(10)).Should().BeTrue();
-        Volatile.Read(ref thinAttempts).Should().Be(3, "initial thinning, failed thinning, and final thinning run");
+        keeper.Flush();
+        Volatile.Read(ref thinAttempts).Should().Be(4, "initial thinning, two failed attempts, and final thinning");
         store.Versions(history).Should().HaveCount(2);
         Volatile.Read(ref addAttempts).Should().Be(2);
         keeper.Failure.Should().BeNull();
@@ -2008,6 +2093,45 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  An unrelated older manifest is not needed for an add, but a successor within the same millisecond is.
+    /// </summary>
+    [TestMethod]
+    public void AddIgnoresOlderManifestsButRepairsWithinTheSameMillisecond()
+    {
+        Guid history = Guid.NewGuid();
+        DateTime at = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        string? unrelated = null;
+        MediaHistory store = new(Path.Join(s_root, $"successor-millisecond-{Guid.NewGuid():N}"))
+        {
+            ManifestRead = path =>
+            {
+                if (Path.GetFileNameWithoutExtension(path) == unrelated)
+                {
+                    throw new IOException("The unrelated manifest is temporarily unreadable.");
+                }
+            }
+        };
+
+        HistoryVersion old = store.Add(history, "test", Snapshot(Bytes(512, 0)), "checkpoint", captured: at.AddSeconds(-2))
+            ?? throw new InvalidOperationException("The old version was not added.");
+
+        store.Add(history, "test", Snapshot(Bytes(512, 1)), "checkpoint", captured: at.AddSeconds(-1));
+        byte[] later = Bytes(512, 1);
+        later[0] = 2;
+        HistoryVersion successor = store.Add(history, "test", Snapshot(later), "checkpoint", captured: at.AddTicks(2))
+            ?? throw new InvalidOperationException("The successor was not added.");
+
+        unrelated = old.Id;
+
+        store.NewestCaptured(history).Should().Be(at.AddTicks(2));
+        byte[] earlier = Bytes(512, 1);
+        earlier[64] = 3;
+        store.Add(history, "test", Snapshot(earlier), "checkpoint", captured: at.AddTicks(1)).Should().NotBeNull();
+
+        store.Version(history, successor.Id).Differences?.String("summary").Should().Be("bytes 0, 64");
+    }
+
+    /// <summary>
     ///  If B is deleted after publication but before repair, no successor is rewritten against the missing version.
     /// </summary>
     [TestMethod]
@@ -2224,7 +2348,11 @@ public sealed class MediaHistoryTests
             }
         }
 
-        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkWriteParallelism = 1,
+            ChunkStaged = ChunkStaged,
+        };
         using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
         keeper.Look([first, second]);
         keeper.Flush();
@@ -2455,6 +2583,7 @@ public sealed class MediaHistoryTests
         bool armed = false;
         MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
         {
+            ChunkWriteParallelism = 1,
             ChunkStaged = _ =>
             {
                 if (Volatile.Read(ref armed) && Interlocked.Increment(ref attempts) <= 2)
@@ -2896,6 +3025,90 @@ public sealed class MediaHistoryTests
         List<string> reported = [];
         DebugSession.ReportStoppedHistoryFailure(keeper.FinishOutcome, reported.Add);
         reported.Should().ContainSingle().Which.Should().Contain("history writes did not finish within 0.02 seconds");
+    }
+
+    /// <summary>
+    ///  Stop does not wait for collection, and reopening the store respects its most recent completed pass.
+    /// </summary>
+    [TestMethod]
+    public void ABlockedThinningDoesNotDelayStopOrRunAgainImmediately()
+    {
+        DateTime now = new(2026, 9, 1, 14, 0, 0, DateTimeKind.Utc);
+        using ManualResetEventSlim collecting = new();
+        using ManualResetEventSlim release = new();
+        int passes = 0;
+        int reads = 0;
+        string root = Path.Join(s_root, $"store-{Guid.NewGuid():N}");
+        MediaHistory store = new(root, () => now)
+        {
+            ManifestRead = _ => Interlocked.Increment(ref reads),
+            CollectionStaged = () =>
+            {
+                Interlocked.Increment(ref passes);
+                collecting.Set();
+                release.Wait();
+            },
+        };
+
+        Guid medium = Guid.NewGuid();
+        byte[] bytes = Bytes(512, seed: 72);
+        store.Add(medium, "Test", Snapshot(bytes), "stopped");
+        Volatile.Write(ref reads, 0);
+        using HistoryKeeper first = new(recoveryId: null, machine: null, store);
+        try
+        {
+            first.Finish(TimeSpan.FromMilliseconds(50)).Should().BeTrue();
+            collecting.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+            first.FinishOutcome.Should().Be(new HistoryFinishOutcome(Completed: true, Failure: null));
+        }
+        finally
+        {
+            release.Set();
+            first.Flush();
+        }
+
+        Volatile.Read(ref reads).Should().Be(1, "collection reuses the chunk list for the valid manifest");
+        now = now.AddMinutes(9);
+        StopAgain();
+        Volatile.Read(ref passes).Should().Be(1);
+        now = now.AddMinutes(1);
+        StopAgain();
+        Volatile.Read(ref passes).Should().Be(2);
+        store.Read(store.Versions(medium).Should().ContainSingle().Which).Image.ToArray().Should().Equal(bytes);
+
+        void StopAgain()
+        {
+            MediaHistory reopened = new(root, () => now) { CollectionStaged = () => Interlocked.Increment(ref passes) };
+            using HistoryKeeper next = new(recoveryId: null, machine: null, reopened);
+            next.Finish(TimeSpan.FromMilliseconds(50)).Should().BeTrue();
+            next.Flush();
+        }
+    }
+
+    /// <summary>
+    ///  The first write of a short session services an overdue store without waiting for Stop.
+    /// </summary>
+    [TestMethod]
+    public void AFirstWriteThinsWithoutFinish()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-first-write-thin.po");
+        DateTime now = new(2026, 9, 1, 14, 0, 0, DateTimeKind.Utc);
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"), () => now);
+        Guid medium = Guid.NewGuid();
+        HistoryVersion older = store.Add(medium, "Test", Snapshot(Bytes(512, seed: 72)), "checkpoint", captured: now.AddHours(-3))
+            ?? throw new InvalidOperationException("No old version.");
+
+        HistoryVersion newer = store.Add(medium, "Test", Snapshot(Bytes(512, seed: 73)), "checkpoint")
+            ?? throw new InvalidOperationException("No new version.");
+
+        using HistoryKeeper keeper = new(recoveryId: null, machine: null, store) { ThinTarget = 1 };
+        keeper.Look([drive]);
+        keeper.Flush();
+
+        store.Versions(medium).Select(version => version.Id).Should().Equal(newer.Id);
+        store.Read(newer).Image.ToArray().Should().Equal(Bytes(512, seed: 73));
+        store.HasChunk(older.Chunks[0], length: 512).Should().BeTrue("the orphan is still in the collection grace window");
+        keeper.FinishOutcome.Should().BeNull();
     }
 
     /// <summary>

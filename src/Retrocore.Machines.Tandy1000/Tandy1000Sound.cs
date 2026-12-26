@@ -40,21 +40,28 @@ public sealed class Tandy1000Sound
 
     private readonly PcmIntegrator _pcm;
     private readonly bool _speakerSwitch;
+    private bool _timer;
+    private byte _control;
     private int _dots;
+    private int _sent;
+    private int _next = DotsPerStep;
+    private long _untilFlush = long.MaxValue;
 
     /// <summary>
     ///  Creates the sound circuit.
     /// </summary>
     /// <param name="speakerSwitch">Whether the speaker goes through the switch, as on all but the first 1000.</param>
-    /// <param name="sampleRate">The sample rate in hertz.</param>
-    public Tandy1000Sound(bool speakerSwitch, int sampleRate = 48000)
+    public Tandy1000Sound(bool speakerSwitch)
     {
         _speakerSwitch = speakerSwitch;
-        _pcm = new(sampleRate, Tandy1000Timing.Dots);
+
+        // At 48 kHz phase weights are multiples of 12000. Levels are multiples of 2^-30 and the integral
+        // is under 2^28, so weighted sums (multiples of 2^-25) stay exact in a double.
+        _pcm = new(48000, Tandy1000Timing.Dots);
     }
 
     /// <summary>
-    ///  Gets the sound generator, at port <c>C0h</c>.
+    ///  Gets the sound generator for inspection. Writes go through port <c>C0h</c> to settle the old level first.
     /// </summary>
     public Sn76489 Chip { get; } = new();
 
@@ -69,18 +76,42 @@ public sealed class Tandy1000Sound
     public IAudioSink? Sink
     {
         get => _pcm.Sink;
-        set => _pcm.Sink = value;
+        set
+        {
+            Send();
+            _pcm.Sink = value;
+            _untilFlush = _pcm.TicksUntilFlush;
+            UpdateNext();
+        }
     }
 
     /// <summary>
     ///  Gets or sets the timer's wave: the 8253's output 2 when port <c>61h</c> bit 1 lets it through.
     /// </summary>
-    internal bool Timer { get; set; }
+    internal bool Timer
+    {
+        get => _timer;
+        set
+        {
+            if (_timer == value) { return; }
+            Send();
+            _timer = value;
+        }
+    }
 
     /// <summary>
     ///  Gets or sets port <c>61h</c>, whose bits 4 to 6 are the sound control.
     /// </summary>
-    internal byte Control { get; set; }
+    internal byte Control
+    {
+        get => _control;
+        set
+        {
+            if (_control == value) { return; }
+            Send();
+            _control = value;
+        }
+    }
 
     /// <summary>
     ///  Gets the internal speaker's level, from 0 up.
@@ -111,7 +142,23 @@ public sealed class Tandy1000Sound
     /// <summary>
     ///  Sends buffered samples to the sink.
     /// </summary>
-    public void Flush() => _pcm.Flush();
+    public void Flush()
+    {
+        Send();
+        _pcm.Flush();
+        _untilFlush = _pcm.TicksUntilFlush;
+        UpdateNext();
+    }
+
+    /// <summary>
+    ///  Writes the byte on the sound generator's data bus, after integrating the old level.
+    /// </summary>
+    /// <param name="value">The byte.</param>
+    internal void Write(byte value)
+    {
+        Send();
+        Chip.Write(value);
+    }
 
     /// <summary>
     ///  Runs some dots of the 14.31818 MHz clock.
@@ -119,21 +166,33 @@ public sealed class Tandy1000Sound
     /// <param name="dots">The dots.</param>
     internal void Advance(int dots)
     {
-        while (_dots + dots >= DotsPerStep)
+        while (_dots + dots >= _next)
         {
-            int left = DotsPerStep - _dots;
-            Send(left);
-            dots -= left;
-            _dots = 0;
-            Chip.Tick();
+            dots -= _next - _dots;
+            _dots = _next;
+            Send();
+            if (_dots == DotsPerStep)
+            {
+                _dots = _sent = 0;
+                Chip.Tick();
+            }
+
+            UpdateNext();
         }
 
         _dots += dots;
-        Send(dots);
     }
 
-    private void Send(int dots)
+    // End the run before changing the chip output or delaying a synchronous write to the sink.
+    private void UpdateNext() => _next = _sent + (int)Math.Min(DotsPerStep - _sent, _untilFlush);
+
+    private void Send()
     {
-        if (dots > 0) { _pcm.Advance(dots, _pcm.Listening ? Level : 0); }
+        int dots = _dots - _sent;
+        if (dots == 0) { return; }
+        _sent = _dots;
+        _untilFlush -= dots;
+        _pcm.Advance(dots, _pcm.Listening ? Level : 0);
+        if (_untilFlush == 0) { _untilFlush = _pcm.TicksUntilFlush; }
     }
 }

@@ -17,6 +17,11 @@ internal sealed partial class SpectrumDebugTarget
     private const ushort RunOne = 0x1B29;
     private const ushort StatementFound = 0x1B3D;
 
+    // MainLoop, whose calls return to it; and where errors go in the editor and while StoreLine stores a line.
+    private const ushort MainLoop = 0x12A2;
+    private const ushort EditError = 0x107F;
+    private const ushort NoRoomForLine = 0x1555;
+
     // MainLoop::EditAgain; Report, which is also the address errors return to; ReportErrorInL; and the handlers of RUN and
     // CONTINUE.
     private const ushort EditAgain = 0x12AC;
@@ -26,7 +31,7 @@ internal sealed partial class SpectrumDebugTarget
     private const ushort ContinueProgram = 0x1E5F;
 
     // Where STOP's and BREAK's reports are shown to be, so that they aren't errors: in the middle of an instruction, where
-    // the Z80 never is. Reports that aren't stopped at here are at the address after.
+    // the Z80 never is. The program's end, and STOP at INPUT before its report, are at the address after.
     private const ushort Stopping = ReportErrorInL + 1;
     private const ushort Ending = ReportErrorInL + 2;
 
@@ -125,8 +130,9 @@ internal sealed partial class SpectrumDebugTarget
     /// <remarks>
     ///  <para>
     ///   A line that was typed runs as number -2, but the last line of a program stays the current one when the program
-    ///   ends. The main loop is running then: its stack is where the errors' address was, or has the editor's or the line
-    ///   check's return there, rather than INPUT's. <c>RUNNING</c> doesn't tell, as VAL turns it off for its own check.
+    ///   ends. The main loop is running then: its stack is where the errors' address was, or has the editor's return
+    ///   there or one to itself, but not for INPUT. <c>RUNNING</c> doesn't tell, as VAL turns it off for its own check, nor
+    ///   does another address there, as a program can move ERR_SP so that BREAK doesn't stop it.
     ///  </para>
     /// </remarks>
     public override bool BasicInDirectMode
@@ -137,7 +143,9 @@ internal sealed partial class SpectrumDebugTarget
             bool input = (Peek(AssignmentFlags) & InputMode) != 0;
             Z80Registers registers = _machine.Processor.Registers;
             int handler = Word(ErrorStack);
-            return registers.PC != Report && (registers.SP == handler + 2 || (Word(handler) != Report && !input));
+            return registers.PC != Report
+                && (registers.SP == handler + 2
+                    || (!input && Word(handler) is EditError or NoRoomForLine or (>= MainLoop and < Report)));
         }
     }
 
@@ -235,6 +243,11 @@ internal sealed partial class SpectrumDebugTarget
             ?? throw new ArgumentException($"There is no line {line}.");
 
         int address = textPointer + 1;
+        if (Peek((ushort)address) is (byte)':' or SpectrumBasicDialect.Enter)
+        {
+            throw new ArgumentException($"Line {line} has no statement there, so BASIC goes past it.");
+        }
+
         int statement = SpectrumBasicDialect.StatementStarts(text).FindLastIndex(offset => start + offset <= address);
         SetWord(LineNumber, line);
         SetWord(NextLine, start + text.Length + 1);

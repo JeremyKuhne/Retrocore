@@ -317,6 +317,7 @@ internal sealed class SpectrumBasicExpression
         List<byte> text = [];
         for (_at++; _at < _bytes.Length; _at++)
         {
+            if (_bytes[_at] == SpectrumBasicDialect.Enter) { break; }
             bool isQuote = _bytes[_at] == '"';
             if (isQuote && !(_at + 1 < _bytes.Length && _bytes[_at + 1] == '"'))
             {
@@ -520,13 +521,17 @@ internal sealed class SpectrumBasicExpression
             {
                 _bytes = line;
                 bool inString = false;
+                bool starts = true;
                 for (int at = 0; at < _bytes.Length; at += SpectrumBasicDialect.LengthAt(_bytes[at]))
                 {
                     byte value = _bytes[at];
                     if (value == '"') { inString = !inString; }
                     if (inString) { continue; }
-                    if (value == SpectrumBasicDialect.Instance.RemToken) { break; }
-                    if (value != SpectrumBasicDialect.DefineFunction) { continue; }
+
+                    // The ROM looks where statements start, after a colon in a REM too.
+                    bool found = starts && value == SpectrumBasicDialect.DefineFunction;
+                    starts = value is (byte)':' or SpectrumBasicDialect.Then || (starts && value == ' ');
+                    if (!found) { continue; }
                     _at = at + 1;
                     if (Name() == name) { return (_bytes, _at); }
                 }
@@ -556,7 +561,7 @@ internal sealed class SpectrumBasicExpression
     // A number as the ROM takes one for an address, a character or a place: the nearest whole one.
     private static int Integer(double number, int most)
     {
-        double whole = Math.Floor(number + 0.5);
+        double whole = (SpectrumNumber.FromDouble(number) + SpectrumNumber.FromDouble(0.5)).Floor().Value;
         return whole >= 0 && whole <= most
             ? (int)whole
             : throw new FormatException($"{OutOfRange} 0 to {most} is the range.");

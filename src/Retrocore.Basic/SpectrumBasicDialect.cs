@@ -131,7 +131,7 @@ internal sealed class SpectrumBasicDialect : BasicDialect
     private const int EmptyTokens = 0xA3 - FirstToken;
     private const int LineSize = 4;
 
-    // The other system variables that a new program changes, and CONTINUE's line.
+    // The other system variables that a new program changes, and the line for CONTINUE, which it doesn't.
     private const int EditedLine = 0x5C49;
     private const int NextLine = 0x5C55;
     private const int Cursor = 0x5C5B;

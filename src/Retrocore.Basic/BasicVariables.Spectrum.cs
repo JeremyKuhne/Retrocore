@@ -221,6 +221,12 @@ public sealed partial class BasicVariables
             throw new ArgumentException($"'{name}' {BadName}");
         }
 
+        // The ROM finds the array first.
+        if (isString && FindArray(plain) is not null)
+        {
+            throw new InvalidOperationException($"3 Subscript wrong: {plain} is an array of strings.");
+        }
+
         byte letter = (byte)(letters[0] & SpectrumLetter);
         List<byte> bytes = [];
         if (isString) { bytes.AddRange([(byte)(SpectrumString | letter), 0, 0]); }

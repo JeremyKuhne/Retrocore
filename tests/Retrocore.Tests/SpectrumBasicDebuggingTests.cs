@@ -157,7 +157,7 @@ public sealed class SpectrumBasicDebuggingTests
     {
         using DapTestClient client = Launch(
             """
-            10 LET a$="x": LET b=1: DIM c(2,2): DIM f$(4)
+            10 LET a$="x": LET b=1: DIM c(2,2): DIM f$(4): DIM g$(2,3)
             20 LET c$=a$
             30 PRINT c$;b;d;c(2,1): STOP
             40 LET b=b+1:  GO SUB 100: PRINT "back";b: STOP
@@ -175,6 +175,7 @@ public sealed class SpectrumBasicDebuggingTests
         Set(client, "d", "7").Should().Be("7");
         Set(client, "c(2,1)", "b*2").Should().Be("5");
         FluentActions.Invoking(() => Set(client, "e(1)", "1")).Should().Throw<Exception>().WithMessage("*DIM it first*");
+        FluentActions.Invoking(() => Set(client, "g$", "\"X\"")).Should().Throw<Exception>().WithMessage("*array of strings*");
         Set(client, "f$", "\"AB\"").Should().Be("\"AB  \"", "DIM gave it four characters");
         FluentActions.Invoking(() => Set(client, "f$(1)", "\"X\"")).Should().Throw<Exception>().WithMessage("*part of a string*");
         Continue(client);
@@ -287,6 +288,21 @@ public sealed class SpectrumBasicDebuggingTests
     }
 
     /// <summary>
+    ///  A program that moves ERR_SP, so that BREAK doesn't stop it, is still followed.
+    /// </summary>
+    [TestMethod]
+    public void AProgramThatRefusesBreakStops()
+    {
+        using DapTestClient client = Launch("10 POKE 23613,0\n20 LET a=1\n30 GO TO 20\n");
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        SetBreakpoint(client, 3);
+        Continue(client);
+        Stop(client, "breakpoint");
+        Frames(client).Should().Equal("30: GO TO 20");
+    }
+
+    /// <summary>
     ///  The addresses the debugger watches are the SDK source's.
     /// </summary>
     [TestMethod]
@@ -298,6 +314,10 @@ public sealed class SpectrumBasicDebuggingTests
         using SpectrumDebugTarget target = new(new(SpectrumModel.Spectrum48K, SpectrumMameTraces.LoadRoms()));
         BasicRom rom = target.BasicRom ?? throw new AssertFailedException("The ROM isn't known.");
         ((long)rom.StatementStart).Should().Be(symbols["STMT_L_1"]);
+        rom.Gone.Should().Be((ushort)(rom.StatementStart + 0x14), "it is in the same routine, without a name");
+        symbols["MAIN_EXEC"].Should().Be(0x12A2);
+        symbols["ED_ERROR"].Should().Be(0x107F);
+        symbols["REPORT_G"].Should().Be(0x1555);
         ((long)rom.Prompt).Should().Be(symbols["MAIN_2"]);
         ((long)rom.Error).Should().Be(symbols["ERROR_3"]);
         ((long)rom.Run).Should().Be(symbols["RUN"]);

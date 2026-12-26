@@ -276,7 +276,11 @@ internal readonly record struct SpectrumNumber
         if (at < text.Length && text[at] == '.')
         {
             at++;
-            if (text.Length < 2) { throw new FormatException("C Nonsense in BASIC: a point needs a digit."); }
+            if (at == 1 && !(text.Length > 1 && char.IsAsciiDigit(text[1])))
+            {
+                throw new FormatException("C Nonsense in BASIC: a point needs a digit.");
+            }
+
             SpectrumNumber place = new(1);
             while (at < text.Length && char.IsAsciiDigit(text[at]))
             {

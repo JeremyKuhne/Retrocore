@@ -288,8 +288,9 @@ public sealed class MsxDebugTargetTests
     }
 
     /// <summary>
-    ///  <c>model</c> <c>fsa1st</c> launches the MSX turbo R from its set's two ROMs, with its drive, its front switch and its
-    ///  battery's memory as the FS-A1WX has them, but no cassette, and with a PAUSE key; the rows say which processor runs.
+    ///  <c>model</c> <c>fsa1st</c> launches the MSX turbo R from its set's two ROMs, with its drive, its front switch
+    ///  and its battery's memory as the FS-A1WX has them, but no cassette, and with a PAUSE key; the rows say which
+    ///  processor runs.
     /// </summary>
     [TestMethod]
     public void TheFsA1stLaunchesFromItsSet()
@@ -324,6 +325,8 @@ public sealed class MsxDebugTargetTests
 
                 target.Hardware()[0].Name.Should().Be("FS-A1ST");
                 Hardware(target, "model").Should().Be("Z80A at 3.58 MHz");
+                target.Cpu.Should().Be("R800");
+                target.InstructionSet.Name.Should().Be("Z80");
                 Hardware(target, "video").Should().Be("V9958");
                 Hardware(target, "rom").Should().Contain("MSX-DOS2");
                 Hardware(target, "disks").Should().Be("A: empty");
@@ -338,6 +341,7 @@ public sealed class MsxDebugTargetTests
                 target.Boot(1);
                 target.CycleCount.Should().BeInRange(7_159_090, 7_159_200);
                 Hardware(target, "model").Should().Be("R800 at 7.16 MHz, the ROMs in RAM");
+                target.InstructionSet.Name.Should().Be("R800");
                 MsxS1990 system = target.Machine.Bus.SystemIc ?? throw new AssertFailedException("There is no system IC.");
                 IKeyboard keyboard = target.Machine;
                 keyboard.Type(MsxTyping.PauseKey).Should().BeTrue();
@@ -372,8 +376,8 @@ public sealed class MsxDebugTargetTests
     }
 
     /// <summary>
-    ///  Steps over, into and out of a routine that changes the FS-A1ST's processor follow it to the other and keep its call,
-    ///  and a line's cycles are the clock's on either.
+    ///  Steps over, into and out of a routine that changes the FS-A1ST's processor follow it to the other and keep
+    ///  its call, and a line's cycles are the clock's on either.
     /// </summary>
     [TestMethod]
     [Timeout(30000)]
@@ -422,8 +426,8 @@ public sealed class MsxDebugTargetTests
     }
 
     /// <summary>
-    ///  The FS-A1ST's PAUSE key holds the Z80 as a device does: a step waits for it a while and pauses, and goes on once the
-    ///  key is pressed again.
+    ///  The FS-A1ST's PAUSE key holds the Z80 as a device does: a step waits for it a while and pauses, and goes on
+    ///  once the key is pressed again.
     /// </summary>
     [TestMethod]
     [Timeout(60000)]
@@ -447,8 +451,8 @@ public sealed class MsxDebugTargetTests
         }
     }
 
-    // A BIOS that calls a routine at $0030 to change to the R800, which starts from 0 and returns for it from $0028, and again
-    // to change back. It then lets PAUSE hold the Z80, and loops.
+    // A BIOS that calls a routine at $0030 to change to the R800, which starts from 0 and returns for it from $0028,
+    // and again to change back. It then lets PAUSE hold the Z80, and loops.
     private static readonly byte[] s_changes =
     [
         0x3E, 0x06, 0xD3, 0xE4,             // 0000 LD A,6: OUT ($E4),A
@@ -1108,8 +1112,8 @@ public sealed class MsxDebugTargetTests
     }
 
     /// <summary>
-    ///  Puts stand-ins for the FS-A1ST's ROMs where MAME's are looked for: a BIOS that chooses the R800, which loops, and
-    ///  nothing else.
+    ///  Puts stand-ins for the FS-A1ST's ROMs where MAME's are looked for: a BIOS that chooses the R800, which loops,
+    ///  and nothing else.
     /// </summary>
     /// <param name="folder">The folder, which can have the others' too.</param>
     /// <param name="bios">Another BIOS, or null.</param>

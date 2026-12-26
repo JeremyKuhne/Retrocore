@@ -86,15 +86,14 @@ by an instruction.
    5. Typing kana, Execute and Cancel. Done: its keys, with which the built-in word processor writes kanji; `docs/Msx.md`.
 9. **The MSX turbo R**, Panasonic's FS-A1ST (1990), from its technical guide, which has the whole schematic:
    1. The R800 processor. Done: `Z80Processor` with `Z80Model.R800`, its times and multiplications from the handbook's
-      instruction table. The machine adds the waits of memory. The debugger's disassembly and the assembler don't know
-      `MULUB` and `MULUW` yet.
+      instruction table. The machine adds the waits of memory.
    2. The machine. Done: `MsxMachine.CreateFsA1st`, with both processors, one held while the other runs, the S1990 that
       switches them (`MsxS1990`), the R800's waits (`MsxR800Waits`), 256K of RAM that can stand in for the ROMs, the system
       timer, the PCM sound, the PAUSE key and MSX-DOS2's disk interface. The sound's filters, a microphone, the rapid-fire
       slider and the main RAM through the built-in programs' banks aren't modeled.
    3. VS Code, the Desktop and the guide. Done: `"model": "fsa1st"`, with BASIC's debugging, a debugger that follows
       whichever processor runs, the program switch, and the PAUSE key; `docs/Msx.md`.
-   4. `MULUB` and `MULUW` in the assembler and the disassembler.
+   4. `MULUB` and `MULUW` in the assembler, the disassembler and projects. Done: `.cpu R800`; `docs/NativeAssembly.md`.
 10. **More models**: other makers' memory layouts.
 
 ## Documents

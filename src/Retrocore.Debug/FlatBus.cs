@@ -7,12 +7,12 @@ using System.Numerics;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  RAM and nothing else, which <see cref="InstructionCycles"/> runs an instruction over.
+///  RAM, and ports with nothing at them, which <see cref="InstructionCycles"/> runs an instruction over.
 /// </summary>
 /// <typeparam name="TAddress">The address type.</typeparam>
 /// <typeparam name="TData">The data type.</typeparam>
 /// <param name="memory">The memory, one element for each address the CPU can reach.</param>
-internal readonly struct FlatBus<TAddress, TData>(TData[] memory) : IBus<TAddress, TData>
+internal readonly struct FlatBus<TAddress, TData>(TData[] memory) : IBus<TAddress, TData>, IPortBus<TAddress, TData>
     where TAddress : unmanaged, IBinaryInteger<TAddress>
     where TData : unmanaged, IBinaryInteger<TData>
 {
@@ -26,4 +26,10 @@ internal readonly struct FlatBus<TAddress, TData>(TData[] memory) : IBus<TAddres
 
     /// <inheritdoc/>
     public void Write(TAddress address, TData value) => Memory[int.CreateTruncating(address)] = value;
+
+    /// <inheritdoc/>
+    public TData In(TAddress port) => TData.Zero;
+
+    /// <inheritdoc/>
+    public void Out(TAddress port, TData value) { }
 }

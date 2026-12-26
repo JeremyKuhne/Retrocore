@@ -271,7 +271,9 @@ A program changes processors with the BIOS's `CHGCPU` at `$0180`: `A` is 0 for t
 where they are, and 2 for it with them in RAM, plus `$80` to change the front's light too. `GETCPU` at `$0183` tells which
 runs. The debugger has one thread, which follows the processor that runs through the change, so a step goes over a call to
 `CHGCPU`; the first of the machine's hardware rows says which it is. It counts the R800's clocks, two for each of the Z80's.
-The R800 runs the Z80's instructions, and `MULUB` and `MULUW` besides, which the disassembly shows as `NOP` so far.
+The R800 runs the Z80's instructions, and two of its own that multiply: `MULUB A,B` puts `A` times `B`, `C`, `D` or `E` in
+`HL`, and `MULUW HL,BC` puts `HL` times `BC` or `SP` in `DE` and `HL`. The assembler takes them in a project
+whose `cpu` is `r800`, and after `.cpu R800`. The disassembly shows them while the R800 runs; to the Z80 they do nothing.
 
 BASIC has what the FS-A1WX's has, and:
 

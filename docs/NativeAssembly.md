@@ -456,6 +456,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `65SC02` | The 65SC02: the WDC set without `WAI`, `STP` and the bit instructions. |
 | `W65C816` | The WDC 65C816, with [explicit immediate widths](#w65c816-tooling), 24-bit addresses, and a 16-bit program counter within each bank. The [Apple IIgs](AppleIIgs.md) runs it, from a launch or a [project](AppleIIgs.md#projects). |
 | `Z80` | The Z80, documented and undocumented instructions alike. |
+| `R800` | The R800 of the [MSX turbo R](Msx.md#the-msx-turbo-r): the Z80's instructions with `MULUB A,B` (or `C`, `D`, `E`), which multiplies `A` into `HL`, and `MULUW HL,BC` (or `SP`), which multiplies `HL` into `DE` and `HL`. |
 | `M6809` | The Motorola MC6809, with page-`$10` and page-`$11` instructions, indexed postbytes, register pairs and stack register lists. |
 | `HD6309` | The Hitachi HD6309: the MC6809's documented instructions and [its own](#hd6309-operands), with emulation mode's cycle counts. |
 | `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |

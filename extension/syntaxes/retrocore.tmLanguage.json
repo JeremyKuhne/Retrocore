@@ -879,8 +879,8 @@
       ]
     },
     "z80": {
-      "begin": "^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?i:Z80)(?=[\\s;]|$))",
-      "end": "^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?!(?i:Z80)(?=[\\s;]|$)))",
+      "begin": "^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?i:Z80|R800)(?=[\\s;]|$))",
+      "end": "^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?!(?i:Z80|R800)(?=[\\s;]|$)))",
       "patterns": [
         {
           "include": "#constant-definition"
@@ -946,7 +946,7 @@
           ]
         },
         {
-          "begin": "\\G[ \\t]*((?i:ADC|ADD|AND|BIT|CCF|CP|CPD|CPDR|CPI|CPIR|CPL|DAA|DEC|DI|EI|EX|EXX|IM|IN|INC|IND|INDR|INI|INIR|LD|LDD|LDDR|LDI|LDIR|NEG|NOP|OR|OTDR|OTIR|OUT|OUTD|OUTI|POP|PUSH|RES|RL|RLA|RLC|RLCA|RLD|RR|RRA|RRC|RRCA|RRD|SBC|SCF|SET|SLA|SLL|SRA|SRL|SUB|XOR))(?=[\\s;]|$)",
+          "begin": "\\G[ \\t]*((?i:ADC|ADD|AND|BIT|CCF|CP|CPD|CPDR|CPI|CPIR|CPL|DAA|DEC|DI|EI|EX|EXX|IM|IN|INC|IND|INDR|INI|INIR|LD|LDD|LDDR|LDI|LDIR|MULUB|MULUW|NEG|NOP|OR|OTDR|OTIR|OUT|OUTD|OUTI|POP|PUSH|RES|RL|RLA|RLC|RLCA|RLD|RR|RRA|RRC|RRCA|RRD|SBC|SCF|SET|SLA|SLL|SRA|SRL|SUB|XOR))(?=[\\s;]|$)",
           "beginCaptures": {
             "1": {
               "name": "keyword.other.opcode.retrocore"
@@ -1368,7 +1368,7 @@
               "include": "#comments"
             },
             {
-              "match": "\\b(?i:65SC02|GPL|HD6301|HD6309|I80286|I8080|I8085|I8086|M50740|M6800|M68000|M6801|M6809|Mos6502|Rockwell65C02|TMS9900|Wdc65C02|Z80)\\b",
+              "match": "\\b(?i:65SC02|GPL|HD6301|HD6309|I80286|I8080|I8085|I8086|M50740|M6800|M68000|M6801|M6809|Mos6502|R800|Rockwell65C02|TMS9900|Wdc65C02|Z80)\\b",
               "name": "constant.language.processor.retrocore"
             },
             {

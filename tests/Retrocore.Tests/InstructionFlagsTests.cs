@@ -207,6 +207,12 @@ public sealed class InstructionFlagsTests
         add.Should().Contain("Flags: H N C or all, by operands\n");
         add.Should().Contain("| `ADD HL,BC` | `09` | 11 | H N C |");
         add.Should().Contain("| `ADD A,B` | `80` | 4 | all |");
+        string multiply = InstructionDocs.Describe("MULUB", Z80Isa.InstructionSetR800) ?? "";
+        multiply.Should().Contain("| Operands | Opcode | Clocks | Flags |");
+        multiply.Should().Contain("| `MULUB A,B` | `ED C1` | 14 | S Z PV C |");
+        InstructionDocs.Describe("JR", Z80Isa.InstructionSetR800).Should().Contain("| 3/2 |").And.NotContain("| 12/7 |");
+        InstructionDocs.Describe("HALT", Z80Isa.InstructionSetR800).Should().Contain("| `76` | 2 |");
+        InstructionDocs.Describe("LD", Z80Isa.InstructionSetR800).Should().Contain("| `LD [IX+d],n` | `DD 36 d n` | 5 | none |");
         string tfr = InstructionDocs.Describe("TFR", M6809Isa.InstructionSet) ?? "";
         tfr.Should().Contain("Flags: none or all, by operands\n").And.Contain("| none or all |");
         InstructionDocs.Describe("PULS", M6809Isa.InstructionSet).Should().Contain("| none or all |");

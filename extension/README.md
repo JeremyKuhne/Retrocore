@@ -393,7 +393,7 @@ warning.
 
 - All three current CPU maps: MOS 6502, WDC 65C02 and Rockwell 65C02, including
   undocumented NMOS names and numbered `BBR`/`BBS`/`RMB`/`SMB` instructions.
-- From a `.cpu Z80` line to the next `.cpu` of another CPU, the Z80's mnemonics
+- From a `.cpu Z80` or `.cpu R800` line to the next `.cpu` of another CPU, the Z80's mnemonics
   (including `SLL`), its registers anywhere in an operand (`AF'` included) and
   the condition after a jump, call or return.
 - From a `.cpu M6800`, `.cpu M6801`, `.cpu HD6301`, `.cpu M6809`, `.cpu HD6309` or `.cpu M50740` line
@@ -550,7 +550,7 @@ The native dialect, Retrocore's own, is specified in
 
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
-- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `HD6301`, `M6809`,
+- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `R800`, `M6800`, `M6801`, `HD6301`, `M6809`,
   `HD6309`, `M50740`, `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
   [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
   completions; an Apple IIgs launch runs it, and a project targets it as `w65c816`. For standalone editor analysis of code above `$FFFF`, give it a section at

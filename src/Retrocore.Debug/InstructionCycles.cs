@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M6809;
+using Retrocore.Cpu.Z80;
 using Retrocore.Debug.Language;
 using Retrocore.Isa;
 
@@ -19,7 +20,8 @@ namespace Retrocore.Debug;
 ///   its own, over memory of zeros with the index registers zero, so no index crosses a page: once with the flags
 ///   clear and once with them set (the 6809's also with N alone, for a condition that compares N with V), so a branch
 ///   is taken in one and not the other; for the 65C02's bit branches, BBR
-///   and BBS, the byte they test is zero in one run and $FF in the other.
+///   and BBS, the byte they test is zero in one run and $FF in the other. The R800's description has the Z80's
+///   T-states, so it is run too, without the waits its machine adds.
 ///  </para>
 /// </remarks>
 internal static class InstructionCycles
@@ -33,6 +35,9 @@ internal static class InstructionCycles
     // N, Z, V and C all clear, all set, and N alone, so every condition, LBGE's N = V included, is both true and false.
     private static readonly byte[] s_m6809Flags = [0x00, 0x0F, 0x08];
 
+    // Every flag clear, and every one set.
+    private static readonly byte[] s_r800Flags = [0x00, 0xFF];
+
     // The 6502's flags a branch tests.
     private const StatusRegister Flags6502 =
         StatusRegister.Negative | StatusRegister.Overflow | StatusRegister.Zero | StatusRegister.Carry;
@@ -45,6 +50,7 @@ internal static class InstructionCycles
     public static (int Cycles, int Taken)? Of(in DisassembledInstruction instruction)
     {
         InstructionSet set = instruction.InstructionSet;
+        if (ReferenceEquals(set, Z80Isa.InstructionSetR800)) { return OfR800(instruction); }
         bool m6502 = ReferenceEquals(set.Description, M6502Isa.Description);
         bool m6809 = InstructionDocs.IsM6809(set);
         if (!m6502 && !m6809)
@@ -53,12 +59,7 @@ internal static class InstructionCycles
             return encoding.Cycles == 0 ? null : (encoding.Cycles, encoding.CyclesTaken);
         }
 
-        byte[] bytes = new byte[instruction.Size];
-        for (int index = 0; index < bytes.Length; index++)
-        {
-            bytes[index] = instruction.GetByte(index);
-        }
-
+        byte[] bytes = BytesOf(instruction);
         int? first;
         int? second;
         if (m6809)
@@ -125,6 +126,38 @@ internal static class InstructionCycles
         int? straight = Run6502(bytes, (ushort)instruction.Address, variant, flags: false, tested: null);
         int? crossed = Run6502(bytes, (ushort)instruction.Address, variant, flags: false, tested: null, across: true);
         return crossed > straight ? crossed : null;
+    }
+
+    private static byte[] BytesOf(in DisassembledInstruction instruction)
+    {
+        byte[] bytes = new byte[instruction.Size];
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            bytes[index] = instruction.GetByte(index);
+        }
+
+        return bytes;
+    }
+
+    // An R800 instruction's fewest and most clocks, which only a condition on the flags changes: DJNZ and the repeating
+    // instructions take as long the last time. HALT's are those before it waits.
+    private static (int Cycles, int Taken)? OfR800(in DisassembledInstruction instruction)
+    {
+        byte[] bytes = BytesOf(instruction);
+        ushort address = (ushort)instruction.Address;
+        int fewest = int.MaxValue;
+        int most = 0;
+        foreach (byte flags in s_r800Flags)
+        {
+            Z80Processor<FlatBus<ushort, byte>> processor = new(Holding(bytes, address), Z80Model.R800);
+            processor.Registers = new() { PC = address, SP = (ushort)(address + 0x8000), F = flags };
+            ProcessorExecutionResult result = processor.StepInstruction(MostCycles);
+            if (result.Stop != StepStop.InstructionRetired) { return null; }
+            fewest = Math.Min(fewest, (int)result.Cycles);
+            most = Math.Max(most, (int)result.Cycles);
+        }
+
+        return (fewest, most);
     }
 
     // Memory of zeros, or of $FF, holding the instruction at its address.

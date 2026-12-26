@@ -23,5 +23,10 @@ public static partial class Z80Isa
         ///  The instruction set.
         /// </summary>
         internal static readonly InstructionSet Set = Description.InstructionSets[Name];
+
+        /// <summary>
+        ///  The R800's instruction set.
+        /// </summary>
+        internal static readonly InstructionSet SetR800 = Description.InstructionSets[NameR800];
     }
 }

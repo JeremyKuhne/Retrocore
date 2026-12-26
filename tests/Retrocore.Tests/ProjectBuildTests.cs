@@ -100,6 +100,8 @@ public sealed class ProjectBuildTests
     [DataRow("osi400-6502", "6502", "rts", 0x0200)]
     [DataRow("osi400-6800", "6800", "rts", 0x0200)]
     [DataRow("trs80-model3", "z80", "ret", 0x7000)]
+    [DataRow("fsa1st", "r800", "mulub a,b", 0xC000, 2)]
+    [DataRow("fsa1st", "z80", "ret", 0xC000)]
     [DataRow("coco2", "6809", "rts", 0x3000)]
     [DataRow("lisa", "68000", "nop", 0x2_0000, 2)]
     [DataRow("mac128k", "68000", "nop", 0x1_0000, 2)]
@@ -176,6 +178,22 @@ public sealed class ProjectBuildTests
         File.ReadAllBytes(ProjectBuild.Build(project.Target("6809")).Binary).Should().Equal(0x39);
         Write("main.s", ".cpu HD6309\ntfm x+,y+\nrts");
         Error(() => ProjectBuild.Build(project.Target("6809"))).Should().Contain("its machine, coco2, runs 6809 code");
+    }
+
+    /// <summary>
+    ///  An MSX turbo R target whose CPU is the R800 builds its multiplications, finds the Z80's header and defines both CPUs.
+    /// </summary>
+    [TestMethod]
+    public void MsxTurboRTargetFindsTheZ80sHeader()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "r800", "sources": ["main.s"], "targets": {
+                "turbo": { "machine": "fsa1st", "environment": "bare" } } }
+            """);
+
+        Write("main.s", ".include <cpu.inc>\n.if .defined(RC_CPU_R800) && .defined(RC_CPU_Z80)\nmulub a,b\ncall NmiAddress\n.endif\nret");
+        byte[] built = File.ReadAllBytes(ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("turbo")).Binary);
+        built.Should().Equal(0xED, 0xC1, 0xCD, 0x66, 0x00, 0xC9);
     }
 
     /// <summary>

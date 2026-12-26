@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
+using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
 using System.Globalization;
 
@@ -47,6 +49,8 @@ internal static partial class InstructionDocs
         ["LDDR"] = "Repeats LDD until BC is zero.",
         ["LDI"] = "Copies [HL] to [DE], then increments HL and DE and decrements BC.",
         ["LDIR"] = "Repeats LDI until BC is zero.",
+        ["MULUB"] = "Multiplies A by a register into HL, unsigned (R800); the carry is set when the product passes a byte.",
+        ["MULUW"] = "Multiplies HL by a register pair into DE:HL, unsigned (R800); the carry is set when the product passes a word.",
         ["NEG"] = "Negates A (0 - A).",
         ["NOP"] = "Does nothing.",
         ["OR"] = "ORs the operand into A.",
@@ -76,7 +80,7 @@ internal static partial class InstructionDocs
         ["SCF"] = "Sets the carry.",
         ["SET"] = "Sets a bit of a register or memory.",
         ["SLA"] = "Shifts left; bit 7 goes to the carry and bit 0 is cleared.",
-        ["SLL"] = "Shifts left; bit 7 goes to the carry and bit 0 is set (undocumented).",
+        ["SLL"] = "Shifts left; bit 7 goes to the carry and bit 0 is set (undocumented); the R800 clears it, as `SLA` does.",
         ["SRA"] = "Shifts right; bit 0 goes to the carry and bit 7 is kept.",
         ["SRL"] = "Shifts right; bit 0 goes to the carry and bit 7 is cleared.",
         ["SUB"] = "Subtracts the operand from A.",
@@ -84,7 +88,8 @@ internal static partial class InstructionDocs
     };
 
     // Lists a Z80 mnemonic's canonical encodings: its operands, opcode bytes with their fields, and T-states.
-    private static string? DescribeZ80(string mnemonic, InstructionSet set) => DescribeEncoded(s_z80, mnemonic, set, "T-states");
+    private static string? DescribeZ80(string mnemonic, InstructionSet set) =>
+        DescribeEncoded(s_z80, mnemonic, set, ReferenceEquals(set, Z80Isa.InstructionSetR800) ? "Clocks" : "T-states");
 
     // Lists a mnemonic's canonical encodings from an instruction-set description: its operands, opcode bytes with
     // their fields, and clock cycles.
@@ -107,9 +112,8 @@ internal static partial class InstructionDocs
 
             OperandForm form = set.GetForm(value.Form);
             string operands = form.Patterns[0].Length == 0 ? "" : $" {form.Name}";
-            string cycles = value.Cycles == value.CyclesTaken
-                ? value.Cycles.ToString(CultureInfo.InvariantCulture)
-                : $"{value.CyclesTaken}/{value.Cycles}";
+            (int few, int most) = CyclesOf(set, value);
+            string cycles = few == most ? few.ToString(CultureInfo.InvariantCulture) : $"{most}/{few}";
 
             string note = value.Undocumented ? " (undocumented)" : "";
             string flags = EncodingFlags(set, encoding);
@@ -119,6 +123,24 @@ internal static partial class InstructionDocs
         string header = $"| Operands | Opcode | {cyclesHeading} | Flags |\n| --- | --- | --- | --- |";
         string table = rows.Count == 0 ? "" : $"\n\n{header}\n{string.Join('\n', rows)}";
         return $"**{mnemonic.ToUpperInvariant()}**: {summary}\n\nFlags: {MnemonicFlags(mnemonic, set)}{table}";
+    }
+
+    // An encoding's cycles as the description has them; the R800's, which it doesn't have, are those of the
+    // instruction with operands of zero.
+    private static (int Cycles, int Taken) CyclesOf(InstructionSet set, in IsaEncoding encoding)
+    {
+        (int, int) described = (encoding.Cycles, encoding.CyclesTaken);
+        if (!ReferenceEquals(set, Z80Isa.InstructionSetR800)) { return described; }
+        Span<byte> bytes = stackalloc byte[4];
+        bytes.Clear();
+        for (int index = 0; index < encoding.OpcodeLength; index++)
+        {
+            bytes[encoding.OpcodeBytePosition(index, operandSize: 1)] = encoding.OpcodeByte(index);
+        }
+
+        return Disassembler.TryDecode(bytes, address: 0, set, out DisassembledInstruction instruction)
+            ? InstructionCycles.Of(instruction) ?? described
+            : described;
     }
 
     // The opcode bytes in order with their operand fields: d a displacement, n a byte, nn a word, e a branch.

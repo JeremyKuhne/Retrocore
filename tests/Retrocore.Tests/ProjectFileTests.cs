@@ -253,6 +253,9 @@ public sealed class ProjectFileTests
         ProjectCpu.Cmos65C02.Runs(ProjectCpu.Mos6502).Should().BeTrue();
         ProjectCpu.Mos6502.Runs(ProjectCpu.Cmos65C02).Should().BeFalse();
         ProjectCpu.Z80.Runs(ProjectCpu.I8085).Should().BeFalse();
+        ProjectCpu.R800.Runs(ProjectCpu.Z80).Should().BeTrue();
+        ProjectCpu.R800.Runs(ProjectCpu.I8080).Should().BeTrue();
+        ProjectCpu.Z80.Runs(ProjectCpu.R800).Should().BeFalse();
         ProjectCpu.M6809.Runs(ProjectCpu.Mos6502).Should().BeFalse();
     }
 

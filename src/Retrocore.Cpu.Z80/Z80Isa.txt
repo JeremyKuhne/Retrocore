@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # See LICENSE file in the project root for full license information
 #
-# The Z80's instruction-set description: what the assembler, disassembler and tools know about it.
+# The Z80's and the R800's instruction-set description: what the assembler, disassembler and tools know about them.
 #
 # [isa] and [forms] describe the CPU (read by Retrocore.Isa.IsaParser). Each opcode line lists the opcode
 # bytes, the instruction and its operand form, optionally 'undocumented', and 't=' with the nominal T-states
@@ -27,6 +27,7 @@ flag P/V parity|overflow "Overflow after signed arithmetic, set when the result 
 flag N subtract "Set by a subtract, cleared by an add. DAA uses it to correct decimal results."
 flag C carry "Set when an add carries out of the top bit, or a subtract or compare borrows (A is less than the value). Shifts and rotates move bits through it."
 literal-forms
+prefer F9ED                         # ED F9, first byte lowest: the R800's MULUB A,A, whose A is 7 as elsewhere, over ED F1
 entry-points 0000 0008 0010 0018 0020 0028 0030 0038 0066    # reset, the restarts and NMI
 
 # Control flow, for disassembly and analysis. Mnemonic:Form entries override the mnemonic's own class. A
@@ -124,6 +125,8 @@ effects CPL                     reads A                 writes A Y half-carry=1 
 effects NEG                     reads A                 writes A F subtract=1
 effects SCF                     reads A X Y             writes Y=? half-carry=0 X=? subtract=0 carry=1
 effects CCF                     reads A X Y carry       writes Y=? half-carry X=? subtract=0 carry
+effects MULUB                   reads A $2              writes HL negative=0 zero overflow=0 carry
+effects MULUW                   reads HL $2             writes DE HL negative=0 zero overflow=0 carry
 effects NOP DI EI IM HALT none
 effects JP JR none
 effects JP:[HL] JP:[IX] JP:[IY] reads $1
@@ -1543,3 +1546,21 @@ FD CB * C4  SET   b,[IY+d],H      t=23      undocumented
 FD CB * C5  SET   b,[IY+d],L      t=23      undocumented
 FD CB * C6  SET   b,[IY+d]        t=23
 FD CB * C7  SET   b,[IY+d],A      t=23      undocumented
+
+# The R800 of the MSX turbo R: the Z80's instructions, and two that multiply in place of undocumented NOPs. The MSX turbo R
+# Technical Handbook guarantees MULUB with B, C, D and E and MULUW with BC and SP; Z80Processor multiplies with the others too.
+# Its clocks are not the Z80's T-states: the debugger runs an instruction to count them, and only these two have their own here.
+[R800 : Z80]
+ED C1       MULUB A,B             t=14
+ED C3       MULUW HL,BC           t=36
+ED C9       MULUB A,C             t=14
+ED D1       MULUB A,D             t=14
+ED D3       MULUW HL,DE           t=36      undocumented
+ED D9       MULUB A,E             t=14
+ED E1       MULUB A,H             t=14      undocumented
+ED E3       MULUW HL,HL           t=36      undocumented
+ED E9       MULUB A,L             t=14      undocumented
+# The register field's 6 is no register, and Z80Processor takes A for it.
+ED F1       MULUB A,A             t=14      undocumented
+ED F3       MULUW HL,SP           t=36
+ED F9       MULUB A,A             t=14      undocumented

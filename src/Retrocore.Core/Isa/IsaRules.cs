@@ -45,7 +45,8 @@ internal sealed class IsaRules
     internal HashSet<string> BitSuffix { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
-    ///  Gets the opcodes that win over earlier encodings of their mnemonic and form.
+    ///  Gets the opcodes, each a number with its first byte lowest, that win over earlier encodings of their mnemonic and
+    ///  form, except an undocumented one over a documented one.
     /// </summary>
     internal HashSet<uint> Preferred { get; } = [];
 

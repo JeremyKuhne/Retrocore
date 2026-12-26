@@ -643,7 +643,8 @@ write its file, has nowhere to keep a copy, so its save answers `readOnly` with 
 
 Nothing else a machine makes goes into an archive: a recording, a printer's output, a new blank image, a file for
 memory a battery keeps and Save As are refused there, and a drive does not serve a folder in one, which it would write
-into. A machine file in an archive or a read-only library launches, but keeps no copies. An image in a library inside
+into. A machine file in an archive or a read-only library launches and still keeps its own state, but makes no
+copies. An image in a library inside
 another belongs to the innermost, so a shared library can be inside an archive. A file whose own link, or a
 folder's on its way, leads into an archive is treated as the archive's. While a `library.retrocore` cannot be opened, its library is taken for an archive,
 and one that is not valid JSON is still an archive when its text says so.

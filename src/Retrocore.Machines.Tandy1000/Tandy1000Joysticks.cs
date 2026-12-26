@@ -36,6 +36,16 @@ public sealed class Tandy1000Joysticks
     private int _ramp = LastDot;
 
     /// <summary>
+    ///  Gets or sets the callback when a joystick changes.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
+    ///  Gets whether the ramp is still charging.
+    /// </summary>
+    internal bool IsActive => _ramp != LastDot;
+
+    /// <summary>
     ///  Plugs in or moves a joystick.
     /// </summary>
     /// <param name="stick">0 the right joystick, 1 the left.</param>
@@ -43,14 +53,21 @@ public sealed class Tandy1000Joysticks
     /// <param name="y">The vertical position, from 0 (up) to 1 (down).</param>
     /// <param name="button1">Whether the first button is pressed.</param>
     /// <param name="button2">Whether the second button is pressed.</param>
-    public void Set(int stick, float x, float y, bool button1, bool button2) =>
+    public void Set(int stick, float x, float y, bool button1, bool button2)
+    {
         _sticks[stick] = new(Voltage(x), Voltage(y), button1, button2);
+        Wake?.Invoke();
+    }
 
     /// <summary>
     ///  Unplugs a joystick.
     /// </summary>
     /// <param name="stick">0 the right joystick, 1 the left.</param>
-    public void Unplug(int stick) => _sticks[stick] = null;
+    public void Unplug(int stick)
+    {
+        _sticks[stick] = null;
+        Wake?.Invoke();
+    }
 
     /// <summary>
     ///  Restarts the ramp, as a write of anything does.

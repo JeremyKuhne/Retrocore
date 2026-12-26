@@ -245,8 +245,8 @@ public class SpectrumMachineTests
     }
 
     /// <summary>
-    ///  A shift is down for a frame before its key and until it is let go, so a scan that starts before it and ends after
-    ///  it can't find the key alone.
+    ///  A shift is down for a frame before its key and until it is let go, so the scan that first finds the key finds its
+    ///  shift.
     /// </summary>
     /// <param name="code">The character typed.</param>
     /// <param name="shift">Its shift.</param>

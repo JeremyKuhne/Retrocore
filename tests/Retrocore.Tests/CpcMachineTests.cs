@@ -409,7 +409,8 @@ public class CpcMachineTests
     }
 
     /// <summary>
-    ///  SHIFT is down for a frame before its key and until it is let go, so a scan can't find the key alone.
+    ///  SHIFT is down for a frame before its key and until it is let go, so the scan that first finds the key
+    ///  finds SHIFT.
     /// </summary>
     [TestMethod]
     public void AShiftIsTypedBeforeItsKey()

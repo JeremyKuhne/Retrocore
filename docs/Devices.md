@@ -454,7 +454,7 @@ saves (the Model 100's records only to WAV), lists what Record offers; without i
 as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2 images, and the
 ProFile to raw blocks too ([Lisa.md](Lisa.md)); the Macintosh's drives save to DiskCopy 4.2 images, MOOF ones and raw
 ones, and its hard disks, SCSI ones and Hard Disk 20s, to raw ones. Commodore's PET, VIC-20 and C64 floppy drives save
-G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro saves
+G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541), but a 1581 D81, IMD, DMK and HFE; the BBC Micro saves
 SSD/DSD/HFE, the Atari ATR/XFD, the Altair DSK, or NSI in North Star's drives, the IMSAI DSK (an 8-inch disk's sectors),
 IMD, DMK and HFE, and Kaypro IMG/IMD/DMK/HFE. The Model 100's TPDD saves a disk as its own PDD1 or PDD2 format. A drive that does not advertise
 `save` has no host save action.

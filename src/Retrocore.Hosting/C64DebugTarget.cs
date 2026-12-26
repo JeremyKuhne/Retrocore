@@ -563,7 +563,7 @@ internal sealed partial class C64DebugTarget
     /// <exception cref="InvalidOperationException">Device 8 is not a 1541.</exception>
     internal CommodoreFloppyDrive BootDiskDrive =>
         _machine.Disks.FirstOrDefault(unit => unit.Address == 8)?.Drive as CommodoreFloppyDrive
-            ?? throw new InvalidOperationException("The program's disk boots from a 1541 as device 8, and this launch has none there.");
+            ?? throw new InvalidOperationException("Device 8 has no 1541 for the program's disk to boot from.");
 
     /// <summary>
     ///  Lets go of the key held down once it has been held long enough.

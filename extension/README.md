@@ -1798,9 +1798,9 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   `cartridgeUltimax` for a raw 4K or 8K Ultimax one. Unsupported CRT hardware is refused; cartridges with volatile
   RAM or freezer state remain launch-only and are not saved back; EasyFlash's flash is read as ROM;
 - `diskUnits`, `disks` and `diskModel`: 1541s (the default) or 1581s on the serial bus as devices 8 to 11, and `.d64` or
-  `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
+  `.g64` images for the 1541s, as on the VIC-20 (the 64 takes no 1540), running MAME's
   `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
-  of its DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, which needs MAME's `c1581` set there;
+  of its DOS; a `.d81`, `.imd`, `.dmk` or `.hfe` is a 1581's, and a `.d81` puts a 1581 at its device whatever `diskModel` says, which needs MAME's `c1581` set there;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
@@ -1863,9 +1863,9 @@ configured by:
 - `ramExpansion`: a RAM expansion unit, as on the 64;
 - `sound`: `speaker` (the default; the SID) or `off`;
 - `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
-  (the default), 1541s or 1581s, and `.d64`, `.g64`, `.d71` or `.g71` images for them, running MAME's
+  (the default), 1541s or 1581s, and `.d64`, `.g64`, or on a 1571 `.d71` or `.g71`, images, running MAME's
   `c1571` or `c1541` set from `driveRomDirectory`, else beside the 128's dumps, else the SDK's
-  build of their DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, which needs MAME's `c1581` set;
+  build of their DOS; a `.d81`, `.imd`, `.dmk` or `.hfe` is a 1581's, and a `.d81` puts a 1581 at its device whatever `diskModel` says, which needs MAME's `c1581` set;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `screen`: `color` (the default), `tv` (a color television, the 40 columns), `white`, `green` or `amber`.

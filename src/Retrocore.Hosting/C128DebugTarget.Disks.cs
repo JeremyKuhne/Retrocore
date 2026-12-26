@@ -218,8 +218,7 @@ internal sealed partial class C128DebugTarget
             {
                 AddDisk(model, address);
             }
-            catch (Exception exception)
-                when (exception is IOException or InvalidDataException or UnauthorizedAccessException or MissingRomsException)
+            catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
             {
                 problems.Add($"Device {address}'s {card} has no ROMs: {exception.Message}");
             }

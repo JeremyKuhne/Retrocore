@@ -23,6 +23,9 @@ internal sealed partial class C64DebugTarget
 
     private Cbm1581Roms? _roms1581;
 
+    // Looks for the 1581's ROM as the launch says; run only once a drive needs it, so a bad chip stops no other launch.
+    private Func<Cbm1581Roms?>? _find1581;
+
     /// <summary>
     ///  Gets or sets the directory of the 1541's DOS source the drives run from when MAME's set is missing, or null
     ///  for the copy beside the host.
@@ -42,8 +45,8 @@ internal sealed partial class C64DebugTarget
     ///   901229-06) in <c>driveRomDirectory</c>, else the folders the 64's dumps are looked for in
     ///   (<see cref="LaunchRoms.Folders"/>), whichever ROMs it runs, or their <c>c64</c> folders, each searched as the
     ///   VIC-20 searches its own; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>. The
-    ///   1581's is MAME's <c>c1581</c> chip 318045-02 in the same folders, or in those of the 128's dumps; the SDK has no
-    ///   source of it.
+    ///   1581's is MAME's <c>c1581</c> chip 318045-02 in the same folders, or, without <c>romDirectory</c>, in those of the
+    ///   128's dumps; the SDK has no source of it.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -65,8 +68,9 @@ internal sealed partial class C64DebugTarget
 
         static Cbm1541Roms? Load(string? directory) => Vic20DebugTarget.LoadDiskRoms(directory).GetValueOrDefault(DiskModel);
 
-        // The 1581 came with the 128's drives in MAME's sets as in the cache, so those folders are looked in too.
-        _roms1581 = Cbm1581Drives.Load(args.String("driveRomDirectory"))
+        // The cache has the 1581's set beside the 128's, so unless romDirectory names the one folder to look in, the
+        // 128's are looked in too.
+        _find1581 = () => Cbm1581Drives.Load(args.String("driveRomDirectory"))
             ?? Dumped1581("RETROCORE_C64_ROMS", folders)
             ?? Dumped1581("RETROCORE_C128_ROMS", LaunchRoms.Folders(args, "RETROCORE_C128_ROMS", "c128-roms/extract"));
 
@@ -99,7 +103,7 @@ internal sealed partial class C64DebugTarget
 
     // Connects a drive of a model.
     private ISerialDrive AddDisk(string model, int address) => model == Cbm1581Drives.Model
-        ? _machine.AddDisk(_roms1581 ?? throw Cbm1581Drives.Missing("RETROCORE_C64_ROMS"), address)
+        ? _machine.AddDisk(_roms1581 ??= _find1581?.Invoke() ?? throw Cbm1581Drives.Missing("RETROCORE_C64_ROMS"), address)
         : _machine.AddDisk(Roms1541(), address);
 
     // The 1541's ROMs: MAME's set when the launch found it, else the SDK's build of 901229-06, assembled the first
@@ -203,8 +207,7 @@ internal sealed partial class C64DebugTarget
             {
                 AddDisk(model, address);
             }
-            catch (Exception exception)
-                when (exception is IOException or InvalidDataException or UnauthorizedAccessException or MissingRomsException)
+            catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
             {
                 problems.Add($"Device {address}'s {card} has no ROMs: {exception.Message}");
             }

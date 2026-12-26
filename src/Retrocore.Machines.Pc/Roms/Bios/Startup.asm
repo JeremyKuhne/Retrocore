@@ -263,10 +263,10 @@ ChecksumReturn:
     ; Falls into <TestLowMemory>.
 .endproc
 
-;; Tests the first 16K of memory, or leaves it after a warm start, and clears the rest that the switches tell of, whose
-;; parity bits are random until then.
+;; Tests the first 16K of memory, but not after a warm start. <ClearMemory> then clears all that the switches tell of,
+;; whose parity bits are random until then.
 .proc TestLowMemory
-    ; Turn the expansion unit on, and see whether this is a warm start, which leaves the first 16K as it is.
+    ; Turn the expansion unit on, and see whether this is a warm start, which skips the test.
     mov dx, ExpansionEnable
     mov al, 1
     out dx, al
@@ -389,7 +389,7 @@ ChecksumReturn:
     stosw
     loop NextVector
 
-    ; The two that the tests need, and the segment of Cassette BASIC.
+    ; Two that the table for interrupts 8 to $1F doesn't have, and the segment of Cassette BASIC.
     mov word [NmiVector], NmiInterrupt-ROM_BASE
     mov word [PrintScreenVector], PrintScreen-ROM_BASE
     mov word [BasicVector+2], $F600
@@ -498,7 +498,7 @@ ChecksumReturn:
     mov al, $FE
     out InterruptMask, al
     KeyboardOn:
-    mov al, $CC                         ; the keyboard on, and its data cleared
+    mov al, $CC                         ; its clock on, its data cleared
     out BoardControl, al
     ; Falls into <ReadSwitches>.
 .endproc
@@ -594,7 +594,9 @@ ChecksumReturn:
     rep
     stosw
 
-    ; The status port has a bit for each scan line and one for each frame. Bit 3 is tested first, and then bit 0.
+    ; Bits 3 and 0 of the status port have to change, in that order. On the color adapter they are the vertical retrace
+    ; and the display's blanking. On the monochrome adapter they are the dots, which the bar makes, and the horizontal
+    ; drive.
     pop ax
     push ax
     cmp ah, $30
@@ -650,7 +652,7 @@ ChecksumReturn:
     mov ax, [bx]
     push bx                             ; gives the bus time to settle
     pop bx
-    cmp ax, $AA55                       ; how each such ROM_BASE starts
+    cmp ax, $AA55                       ; how each such ROM starts
     jnz Skip
     call StartRom
     jmps IsLast
@@ -861,7 +863,7 @@ ChecksumReturn:
     call ReadHalfPeriod
     call ReadHalfPeriod
     jcxz CassetteError
-    cmp bx, $0540                       ; <TestCassette> allows 1,040 to 1,344 of the timer's counts
+    cmp bx, $0540                       ; <TestCassette> allows 1,040 to 1,343 of the timer's counts
     jnc CassetteError
     cmp bx, $0410
     jnc StartOptionRoms

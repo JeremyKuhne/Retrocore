@@ -239,7 +239,8 @@ ClearReturn:
     out Timer1, al
     out DmaReset, al
 
-    ; Write to the addresses and counts of all four channels, and read them back: all ones, then zeros.
+    ; Write ones to the addresses and counts of all four channels, and read them back. Zeros were to follow, but NOT
+    ; sets no flags, so the jump back to <NextPattern> is never taken.
     mov al, $FF
     NextPattern:
     mov bl, al
@@ -322,8 +323,8 @@ ClearReturn:
     ; Falls into <StartInterrupts>.
 .endproc
 
-;; Sets up the interrupt controller. If the keyboard's plug has the factory's test device, runs the program that it
-;; sends. Then it tests the first 16K of memory, unless this is a warm start.
+;; Sets up the interrupt controller. Unless this is a warm start, it then runs the program that the factory's test
+;; device sends, if the keyboard's plug has that, and tests the first 16K of memory.
 ;; Also: C21 (PCTR81)
 .proc StartInterrupts
     ; One controller, whose interrupts are edges, and are 8 to 15 for the 8088.
@@ -364,7 +365,7 @@ ClearReturn:
     jnz NextProgramByte
     int $3E                             ; the program's own vector
     TestFirst16K:
-    push cs                             ; the return address is in this ROM_BASE
+    push cs                             ; the return address is in this ROM
     pop ss
     cli
     mov sp, ClearReturn-ROM_BASE        ; <TestMemory16K> returns to <EndMemoryTest>
@@ -610,7 +611,7 @@ MemoryMessage:
     mov al, $FE
     out InterruptMask, al
     KeyboardOn:
-    mov al, $CC                         ; the keyboard on, and its data cleared
+    mov al, $CC                         ; its clock on, its data cleared
     out BoardControl, al
     ; Falls into <TestBasicRoms>.
 .endproc
@@ -703,7 +704,9 @@ MemoryMessage:
     rep
     stosw
 
-    ; The status port has a bit for each scan line and one for each frame. Bit 3 is tested first, and then bit 0.
+    ; Bits 3 and 0 of the status port have to change, in that order. On the color adapter they are the vertical retrace
+    ; and the display's blanking. On the monochrome adapter they are the dots, which the bar makes, and the horizontal
+    ; drive.
     pop ax
     push ax
     cmp ah, $30
@@ -836,7 +839,7 @@ MemoryMessage:
 
 ;; Shows a hexadecimal digit.
 ;; In: AL = the digit, 0 to 15
-;; Out: AH = $0E, BH = 0
+;; Out: AH = <DisplayMode>, BH = 0
 ;; Also: XLAT_PRINT_CODE (PCTR81)
 .proc PrintDigit
     push ds
@@ -969,7 +972,7 @@ HexDigits:
     call ReadHalfPeriod
     call ReadHalfPeriod
     jcxz CassetteError
-    cmp bx, $0540                       ; <TestCassette> allows 1,040 to 1,344 of the timer's counts
+    cmp bx, $0540                       ; <TestCassette> allows 1,040 to 1,343 of the timer's counts
     jnc CassetteError
     cmp bx, $0410
     jnc TestDiskette

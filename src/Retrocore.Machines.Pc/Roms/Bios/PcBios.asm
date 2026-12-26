@@ -25,7 +25,7 @@
 ;; - `Startup.asm` ($FE000), or `Startup1981.asm` for versions 1 and 2: the tests, and what the services need set up.
 ;; - `StartupHelpers.asm` ($FE5CF, or $FE630): the beeps, the messages, and starting from a diskette.
 ;; - `Serial.asm` ($FE729), `Keyboard.asm` ($FE82E), `Diskette.asm` ($FEC59) and `Printer.asm` ($FEFD2).
-;; - `Display.asm` ($FF045), `Graphics.asm` ($FF495) and `Terminal.asm` ($FF718): interrupt $10.
+;; - `Display.asm` ($FF045), `Graphics.asm` ($FF495, or $FF49E) and `Terminal.asm` ($FF718, or $FF722): interrupt $10.
 ;; - `Cassette.asm` ($FF841), `Font.asm` ($FFA6E) and `System.asm` ($FFE6E), with the clock, the printing of the screen
 ;;   and the vectors.
 ;;

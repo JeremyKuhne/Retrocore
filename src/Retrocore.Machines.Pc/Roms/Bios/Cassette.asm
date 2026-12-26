@@ -302,7 +302,7 @@
     ret
 .endproc
 
-;; Writes blocks of 256 bytes, as <ReadTape> reads them. The last byte is written again to fill the last block.
+;; Writes blocks of 256 bytes, as <ReadTape> reads them. The byte after the last one fills the last block.
 ;; In: ES:BX = the bytes, CX = how many
 ;; Out: AX = 0, BX = after the last byte, CX = 0
 ;; Also: WRITE_BLOCK (PCTR83)
@@ -398,7 +398,6 @@
 
 ;; Writes a bit: a period of about a millisecond for a 1, and half of that for a 0.
 ;; In: carry = the bit
-;; Out: AX = the period that was set
 ;; Also: WRITE_BIT (PCTR83)
 .proc WriteTapeBit
     mov ax, 1184

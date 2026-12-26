@@ -8,8 +8,8 @@
 ;;     format a track; for functions 2 to 5: DL = the drive, 0 to 3, DH = the head, CH = the track, CL = the first
 ;;     sector, AL = the number of sectors, ES:BX = the memory, and for function 5 the track, the head, the sector and
 ;;     its size for each sector on the track, a byte each
-;; Out: AH = <DisketteStatus>, carry = set when that is not 0, AL = the number of sectors that were moved, or the status
-;;     for function 1
+;; Out: AH = <DisketteStatus>, carry = set when that is not 0, AL = the number of sectors that were moved, when the
+;;     controller got to the operation's end, or the status for function 1
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS
 ;; Also: DISKETTE_IO (PCTR83)
 .proc DisketteServices
@@ -52,7 +52,7 @@
 ;; Does a function of <DisketteServices>.
 ;; In: AH = the function, AL = the number of sectors, CX = the track and the sector, DL = the drive, ES:BX = the memory,
 ;;     BP = where DX is on the stack
-;; Out: DisketteStatus = how it went, AL = the number of sectors that were moved
+;; Out: DisketteStatus = how it went, AL = the number of sectors that were moved, when the controller got to the end
 ;; Also: J1 (PCTR83)
 .proc DoFunction
     mov dh, al
@@ -197,7 +197,7 @@
 ;; Starts the motor, moves the head, gives the controller its command, and waits for the end.
 ;; In: AH = the command, CX = the track and the sector, DL = the drive, BP = where DX is on the stack, carry = set when
 ;;     <SetUpDma> failed
-;; Out: DisketteStatus = how it went, AL = the number of sectors that were moved
+;; Out: DisketteStatus = how it went, AL = the number of sectors that were moved, when the controller got to the end
 ;; Also: RW_OPN (PCTR83)
 .proc StartOperation
     jnc SelectDrive
@@ -247,7 +247,7 @@
     call MoveToTrack
     pop ax
     mov bh, ah
-    mov dh, 0                           ; no sectors yet, for an error
+    mov dh, 0
     jc Ended
 
     ; If the controller doesn't take a byte, <SendByte> returns to <Ended> with the carry set.
@@ -337,7 +337,7 @@
 ;; Gives the diskette controller a byte. After a time out it returns to its caller's caller.
 ;; In: AH = the byte
 ;; Out: carry = clear when the controller took it, DisketteStatus = the errors so far
-;; Keeps: AH, BX, CX, DX
+;; Keeps: BX, CX, DX
 ;; Also: NEC_OUTPUT (PCTR83)
 .proc SendByte
     push dx
@@ -446,7 +446,7 @@
 ;; Sets channel 2 of the DMA controller up.
 ;; In: AL = <DMA_DISKETTE_READ> or one of those after it, ES:BX = the memory, DH = the number of sectors
 ;; Out: carry = set when the memory crosses a boundary of 64K, AL = 2
-;; Keeps: AH, CX, DX
+;; Keeps: CX, DX
 ;; Also: DMA_SETUP (PCTR83)
 .proc SetUpDma
     push cx

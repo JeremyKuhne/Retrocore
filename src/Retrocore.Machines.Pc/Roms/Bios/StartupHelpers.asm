@@ -78,7 +78,7 @@
 
 ;; Shows a byte as two hexadecimal digits.
 ;; In: AL = the byte
-;; Out: AH = $0E, BH = 0, CL = 4
+;; Out: AH = <DisplayMode>, BH = 0, CL = 4
 ;; Also: XPC_BYTE (PCTR83)
 .proc PrintByte
     push ax
@@ -92,7 +92,7 @@
 
 ;; Shows a hexadecimal digit.
 ;; In: AL = the digit, 0 to 15
-;; Out: AH = $0E, BH = 0
+;; Out: AH = <DisplayMode>, BH = 0
 ;; Also: XLAT_PR (PCTR83)
 .proc PrintDigit
     add al, $90                         ; $90 to $99, or $9A and up, where DAA then carries
@@ -102,9 +102,9 @@
     ; Falls into <PrintCharacter>.
 .endproc
 
-;; Shows a character on page 0.
+;; Shows a character on the page that shows, which is page 0 in the tests.
 ;; In: AL = the character
-;; Out: AH = $0E, BH = 0
+;; Out: AH = <DisplayMode>, BH = 0
 ;; Also: PRT_HEX (PCTR83)
 .proc PrintCharacter
     mov ah, 14
@@ -161,7 +161,7 @@ PossiblePrintersEnd:
 .endproc
 
 ;; The timer's interrupt in the factory's tests: turns a light that hangs on the keyboard's clock on or off. In the 1981
-;; versions it only goes off for a moment.
+;; versions it only goes on for a moment.
 ;; Also: BLINK_INT (PCTR83)
 .proc BlinkInterrupt
     sti
@@ -177,7 +177,7 @@ PossiblePrintersEnd:
     and ah, %10111111
     or al, ah
 .else
-    ; Off, and on again after a quarter second.
+    ; On, and off again after a quarter second.
     and al, $BF
     out BoardControl, al
     sub cx, cx
@@ -252,7 +252,7 @@ PossiblePrintersEnd:
 .endif
     cmp byte [FactoryTest], 1
     jne NextCharacter
-    mov dh, 1                           ; one long beep, and as many short ones as DL says
+    mov dh, 1                           ; long beeps without end, as <ErrorBeeps> does in those tests
     jmp ErrorBeeps
     NextCharacter:
     cs
@@ -307,9 +307,9 @@ RomMessage:
 ;; drives, or after four tries, it is Cassette BASIC that starts.
 ;; Also: BOOT_STRAP (PCTR83)
 .proc BootServices
-    ; The diskette services take their table from its vector.
     sti
 .if VERSION = 3
+    ; The diskette services take their table from its vector.
     sub ax, ax
     mov ds, ax
     mov word [DisketteTableVector], DisketteTable-ROM_BASE

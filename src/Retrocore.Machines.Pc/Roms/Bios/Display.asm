@@ -121,7 +121,7 @@ ModeRegisters:
 
 ;; Sets the display's mode, and clears its memory. With the monochrome adapter it is always mode 7.
 ;; In: AL = the mode: 0 and 1, 40 columns; 2 and 3, 80 columns; 4 and 5, 320 by 200 dots; 6, 640 by 200 dots; 7, the
-;;     monochrome adapter. Modes 0, 2 and 5 send no color burst
+;;     monochrome adapter. Modes 0, 2, 5 and 6 send no color burst
 ;; Also: SET_MODE (PCTR83)
 .proc SetMode
     mov dx, COLOR_CRTC
@@ -199,12 +199,12 @@ ModeRegisters:
     Blanks:
     mov ax, ' '+7*256
 
-    ; The display on, and the mode's columns and page length.
     Clear:
     rep
     stosw
-.if VERSION = 3
+
     ; The display on, and the mode's columns and page length.
+.if VERSION = 3
     mov word [CursorShape], $0607
 .else
     mov word [CursorShape], $0067       ; 6 and 7 are meant, a byte each, as function 3 answers
@@ -606,7 +606,7 @@ ModeRegisters:
 .endproc
 
 ;; In: AH = the mode, BH = the page
-;; Out: AL = the character at the cursor, AH = its attribute
+;; Out: AL = the character at the cursor, AH = its attribute, in text
 ;; Also: READ_AC_CURRENT (PCTR83)
 .proc ReadCharacter
     cmp ah, 4

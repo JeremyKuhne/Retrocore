@@ -4,7 +4,8 @@
 
 ;; Writes a character at the cursor of the page that shows, and moves the cursor on, to a new line when it has to. The
 ;; last line's end scrolls the page. <BELL>, <BACKSPACE>, <LINE_FEED> and <CARRIAGE_RETURN> do what they say.
-;; In: AL = the character, BL = its color in graphics
+;; In: AL = the character, BL = its color in graphics, BH = the page that shows, in the 1981 versions, which take the
+;;     cursor's place from page BH
 ;; Also: WRITE_TTY (PCTR83)
 .proc WriteTerminal
     push ax
@@ -42,7 +43,7 @@
 .endif
     int $10
 
-    ; The new line gets the attribute of the character at its start, or 0 in graphics.
+    ; The new line gets the attribute of the character at the cursor, on the last line, or 0 in graphics.
     mov al, [DisplayMode]
     cmp al, 4
     jc ReadAttribute
@@ -133,10 +134,10 @@ PenCorrections:
     sub bh, bh
     cs
     mov bl, [bx+PenCorrections-ROM_BASE]
-    sub ax, bx                          ; the page's start, in characters
+    sub ax, bx
 .if VERSION = 3
     mov bx, [PageStart]
-    shr bx, 1
+    shr bx, 1                           ; in characters
     sub ax, bx
     jns HaveAddress
     sub ax, ax
@@ -156,8 +157,8 @@ PenCorrections:
     mov dl, 40
     div dl
     mov ch, al
-    add ch, ch
-    mov bl, ah                          ; an even one, or the odd one after it
+    add ch, ch                          ; an even one, or the odd one after it
+    mov bl, ah
     sub bh, bh
     cmp byte [DisplayMode], 6
     jne HaveScale

@@ -21,7 +21,8 @@ BaudDivisors:
 ;; In: AH = 0 to set the adapter up, 1 to send, 2 to receive, 3 to read the status, AL = the character to send, or how
 ;;     to set it up: bits 5 to 7, the speed, as a place in <BaudDivisors>; 0 to 4, the 8250's line control, DX = the
 ;;     adapter, 0 to 3
-;; Out: AH = the line's status, with bit 7 set after a time out, AL = the modem's status, or the character received
+;; Out: AH = the line's status; after a time out, the last status read, the line's or the modem's, with bit 7 set, AL =
+;;     the modem's status, or the character sent or received
 ;; Keeps: BX, CX, DX, SI, DI, DS
 ;; Also: RS232_IO (PCTR83)
 .proc SerialServices
@@ -159,7 +160,8 @@ BaudDivisors:
 ;; In: AH = 0 to set the adapter up, 1 to send, 2 to receive, 3 to read the status, AL = the character to send, or how
 ;;     to set it up: bits 5 to 7, the speed, as a place in <BaudDivisors>; 0 to 4, the 8250's line control, DX = the
 ;;     adapter, 0 to 3
-;; Out: AH = the line's status, AL = the modem's status, or the character received; after a time out, AH's bit 7 is set
+;; Out: AH = the line's status, or 0 after a character was sent; after a time out bit 7 is set, but not in version 1
+;;     when it is the modem that isn't ready to send, AL = the modem's status, or the character sent or received
 ;; Keeps: BX, CX, DX, SI, DI, DS
 ;; Also: RS232_IO (PCTR83)
 .proc SerialServices
@@ -223,9 +225,9 @@ BaudDivisors:
     add dx, 3
     mov al, ah
     and al, $1F                         ; the word length, the stop bits and the parity
-    out dx, al                          ; no interrupts
+    out dx, al
     sub dx, 2
-    mov al, 0
+    mov al, 0                           ; no interrupts
     out dx, al
     jmps ReadStatus
 

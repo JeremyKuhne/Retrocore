@@ -314,7 +314,7 @@ public class PcMachineTests
             disk.Add(0, 0, new(0, 0, (byte)sector, data, doubleDensity: true));
         }
 
-        PcMachine machine = Start(PcSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc")));
+        PcMachine machine = Start(SdkRoms());
         ((FloppyDrive)machine.Devices[0]).Insert(disk, "test", "img");
         RunUntil(machine, "Started from the disk");
     }
@@ -330,7 +330,7 @@ public class PcMachineTests
     [DataRow("pcdos210-disk1.img", "\r\r", "       23 File(s)")]
     public void DosStarts(string file, string date, string last)
     {
-        PcMachine machine = Start(Roms());
+        PcMachine machine = Start(DiskRoms());
         Insert(machine, 0, file);
         RunUntil(machine, "Enter ");
         foreach (char answer in date)
@@ -351,7 +351,7 @@ public class PcMachineTests
     [TestMethod]
     public void DemoTakesItForARealMachine()
     {
-        PcMachine machine = Start(Roms(), ram: 640);
+        PcMachine machine = Start(DiskRoms(), ram: 640);
         Insert(machine, 0, "pcdos210-disk1.img");
         Insert(machine, 1, "8088mph-final.img");
         RunUntil(machine, "Enter new date");
@@ -489,7 +489,7 @@ public class PcMachineTests
     public void MicrosoftsDriverFindsTheMouse()
     {
         PcMachine machine = Start(
-            Roms(),
+            DiskRoms(),
             new PcOptions() { RamKilobytes = 128, HasSerialAdapter = true, HasSerialMouse = true });
 
         PcSerialMouse mouse = machine.Serial?.Mouse ?? throw new AssertFailedException("There is no mouse.");
@@ -614,6 +614,12 @@ public class PcMachineTests
 
         ((FloppyDrive)machine.Devices[drive]).Insert(disk, file, "img");
     }
+
+    private static PcRoms SdkRoms() => PcSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"));
+
+    // The dumps, or without them the SDK's build, which is enough for a disk.
+    private static PcRoms DiskRoms() =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS")) ? SdkRoms() : Roms();
 
     private static PcRoms Roms() => Roms("1501476.u33", ["5000019.u29", "5000021.u30", "5000022.u31", "5000023.u32"]);
 

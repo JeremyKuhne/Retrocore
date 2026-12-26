@@ -291,7 +291,7 @@ KeypadScanCodes:
     cmp al, $80
     jae Return
 
-    ; Any key but Num Lock ends a pause, and does nothing else.
+    ; A key that comes here ends a pause, and does nothing else. Num Lock with Ctrl down, which began it, doesn't.
     test byte [ShiftKeysDown], PAUSED
     jz NotPaused
     cmp al, NUM_LOCK_KEY

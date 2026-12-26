@@ -53,6 +53,8 @@ Most of these are in the code as it is, and the comments at their places say so.
 - **The first version's diamond has a stray dot**, in the graphics modes' font.
 - The light pen's address is right only for page 0 in the versions of 1981: they take a page's start in bytes from an
   address in words.
+- The versions of 1981 were to test the DMA controller's registers with ones and then zeros. The zeros never come: the
+  jump back tests a flag that `NOT` doesn't set.
 - The versions of 1981 wait for a character from a serial adapter without a time out, until Ctrl and Break.
 - `INT $10` with `AH` 3 gives `$0067` as the cursor's shape until a program sets one, in the versions of 1981, where 6 and 7
   were meant to be a byte each.

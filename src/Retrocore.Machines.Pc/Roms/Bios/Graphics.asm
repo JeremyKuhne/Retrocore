@@ -296,9 +296,9 @@
     dec dh
     jnz NextWideRows
     jmps Match
-    nop                                 ; two bytes for a character
+    nop
     Medium:
-    shl si, 1
+    shl si, 1                           ; two bytes for a character
     mov dh, 4
     NextRows:
     call ReadMediumRow

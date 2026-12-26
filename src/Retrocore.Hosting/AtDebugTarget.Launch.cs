@@ -191,7 +191,7 @@ internal sealed partial class AtDebugTarget
                 },
                 $"MAME's {set} and {cardSet} sets unzipped, each in its folder or both alone"),
             () => throw new MissingRomsException(
-                $"The IBM PC AT needs its ROMs, MAME's {set} and {cardSet} sets, as the SDK has no build of them: set "
+                $"The IBM PC AT needs its ROMs, MAME's {set} and {cardSet} sets, as the SDK has no build of its BIOS: set "
                     + $"romDirectory or {PcLaunch.RomVariable} to a folder with {pairs[0].Even}, {pairs[0].Odd} and "
                     + $"{cardName}, or with folders {set} and {cardSet} that have them."));
 

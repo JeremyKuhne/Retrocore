@@ -126,14 +126,10 @@ public sealed partial class I80286Processor<TBus>
 
         registers.IP = words[0];
         registers.Flags = (I80286Flags)words[1] & AllFlags;
-        if (_state.Stage == InNewTask)
-        {
-            registers.Flags &= ~I80286Flags.NestedTask;
-        }
-        else if (_state.Stage == InNestedTask)
-        {
-            registers.Flags |= I80286Flags.NestedTask;
-        }
+
+        // After JMP, NT is what the new task's state says. The manual's table 8-2 has it cleared, but its SWITCH_TASKS
+        // doesn't, and neither does the processor (SPK286).
+        if (_state.Stage == InNestedTask) { registers.Flags |= I80286Flags.NestedTask; }
 
         for (int index = AX; index <= DI; index++) { registers.Words[index] = words[2 + index]; }
         for (int index = ES; index <= DS; index++)

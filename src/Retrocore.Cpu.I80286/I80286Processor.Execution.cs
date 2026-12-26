@@ -580,8 +580,8 @@ public sealed partial class I80286Processor<TBus>
 
     private void PushAll()
     {
-        // DI goes first, at the lowest address.
-        if (!CheckPush(8)) { return; }
+        // DI goes first, at the lowest address. Each word is checked only when its turn comes, so the words below a stack
+        // segment's limit are written before one past it faults (SPK286).
         ref I80286WordRegisters words = ref _state.Registers.Words;
         ushort pointer = (ushort)(words[SP] - 16);
         for (int index = DI; index >= AX; index--)

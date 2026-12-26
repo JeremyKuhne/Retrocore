@@ -5,6 +5,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
+using Retrocore.Hosting;
 using Retrocore.Machines.Spectrum;
 
 namespace Retrocore.Tests;
@@ -43,7 +44,23 @@ internal static class SpectrumMameTraces
     };
 
     /// <summary>
-    ///  Loads a model's ROMs, or ends the test inconclusive without them.
+    ///  Loads a model's ROMs' dumps. Without them the 48K's ROM is built from the SDK's source, and for another model the
+    ///  test ends inconclusive.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The ROMs.</returns>
+    public static SpectrumRoms LoadRoms(SpectrumModel model = SpectrumModel.Spectrum48K)
+    {
+        if (model != SpectrumModel.Spectrum48K) { return LoadRomsOrSkip(model); }
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_ROMS");
+        string? path = directory is null ? null : Path.Join(directory, "spectrum", "spectrum.rom");
+        return File.Exists(path)
+            ? new(File.ReadAllBytes(path))
+            : SpectrumSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs"));
+    }
+
+    /// <summary>
+    ///  Loads a model's ROMs' dumps, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The ROMs.</returns>

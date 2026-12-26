@@ -72,6 +72,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | M6502 | BASIC M6502 8K version 1.1 source (MACRO-10), published under the MIT license | 1978 | Microsoft | <https://github.com/microsoft/BASIC-M6502> |
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
+| SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS | April 1983 | IBM | |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
@@ -323,6 +324,12 @@ where the check found that the document gives that name for that thing:
   `ISCTTY`, `TTYIST`, `ST_INPUT` and `ST_READ` are cited the same way. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are
   descriptive spellings in that file, and `FAC_SIGN_TEMP` is the byte after the sign (`UNPACK` stores the sign at
   `FAC`+1), so none of them is cited. A name GW-BASIC also defines cites GWBAS.
+
+## How the Spectrum's document was checked
+
+- **SPECROM:** the names, in the archive's text, which was read from a scan. A script took each name with the address
+  beside it, and names it had wrong (`REPORT-O` for `REPORT-0`), or put at a wrong address, were settled by the listing's
+  jumps and calls to them. An address was used only where the ROM's code has a reference or an instruction there.
 
 ## How the MSX documents were checked
 

@@ -42,7 +42,8 @@ public class Tandy1000BootTests
     private static Tandy1000Machine Create(
         Tandy1000Model model,
         string? disk,
-        Tandy1000Serial serial = Tandy1000Serial.None)
+        Tandy1000Serial serial = Tandy1000Serial.None,
+        bool hasHardDiskCard = false)
     {
         const string Roms = "RETROCORE_TANDY1000_ROMS";
         byte[] characters = LoadOrSkip(Roms, "t1000", "video-array.chr");
@@ -50,7 +51,8 @@ public class Tandy1000BootTests
             ? LoadOrSkip(Roms, "t1000", "v010100.f0")
             : LoadOrSkip(Roms, "t1000sx", "8040328.u41");
 
-        Tandy1000Machine machine = new(new(bios, characters), model, Memory256K, serial);
+        byte[] card = hasHardDiskCard ? LoadOrSkip(Roms, "wd1002s-wx2", "wdbios.rom") : [];
+        Tandy1000Machine machine = new(new(bios, characters, card), model, Memory256K, serial);
         if (disk is not null)
         {
             machine.Bus.Floppy.Insert(0, StDiskFormat.Read(LoadOrSkip("RETROCORE_TANDY1000_MEDIA", disk)));
@@ -144,6 +146,64 @@ public class Tandy1000BootTests
         // The same color on the screen, dark red.
         int pixel = ((240 * machine.Bus.Video.Width) + 352) * 4;
         machine.Bus.Video.RenderBitmap().AsSpan(pixel, 3).ToArray().Should().Equal((byte)0xAA, (byte)0x00, (byte)0x00);
+    }
+
+    /// <summary>
+    ///  Tandy's MS-DOS sets up a new disk on the hard disk card with its FDISK and FORMAT, and starts from it with no
+    ///  floppy disk.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(Tandy1000Model.Tandy1000)]
+    [DataRow(Tandy1000Model.Tandy1000Sx)]
+    public void MsDosStartsFromAHardDisk(Tandy1000Model model)
+    {
+        Tandy1000Machine machine = Create(model, "msdos320-disk1.img", hasHardDiskCard: true);
+        machine.Bus.Floppy.Insert(1, StDiskFormat.Read(LoadOrSkip("RETROCORE_TANDY1000_MEDIA", "msdos320-disk2.img")));
+        XtFixedDisk drive = machine.Bus.FixedDisks?.Drives[0] ?? throw new AssertFailedException("There is no card.");
+        drive.Mount(drive.CreateBlank("20MB", size: null), "disk.img", "img");
+        StartDos(machine);
+
+        // A partition of 40 cylinders, as FORMAT reads all of it, and the active one.
+        Type(machine, "b:fdisk\r");
+        Answer("Enter Selection", "1\r");
+        Answer("use the entire hard", "n\r");
+        Answer("Enter partition size", "40\r");
+        Answer("Enter starting cylinder", "0\r");
+        Answer("Enter Selection", "2\r");
+        Answer("want to make active", "1\r");
+        WaitFor(machine, "Enter Selection", seconds: 20);
+
+        Restart();
+        StartDos(machine);
+        Type(machine, "format c:/s\r");
+        Answer("Proceed with Format (Y/N)?", "y\r");
+        WaitFor(machine, "System transferred", seconds: 60);
+        WaitFor(machine, "(Y/N)?", seconds: 10);
+
+        machine.Drives[0].Eject();
+        machine.Drives[1].Eject();
+        Restart();
+        WaitFor(machine, "Enter new date", seconds: 40);
+        Type(machine, "\r");
+        WaitFor(machine, "Enter new time", seconds: 5);
+        Type(machine, "\r");
+        WaitFor(machine, "\nC>", seconds: 10);
+        Type(machine, "dir\r");
+        WaitFor(machine, "COMMAND  COM", seconds: 5);
+
+        // The old screen goes away first, as its text would do for the new start's.
+        void Restart()
+        {
+            for (uint cell = 0; cell < 80 * 25; cell++) { machine.Bus.Poke(0xB8000 + (cell * 2), (byte)' '); }
+            machine.Reset();
+        }
+
+        void Answer(string question, string answer)
+        {
+            WaitFor(machine, question, seconds: 30);
+            Type(machine, answer);
+        }
     }
 
     /// <summary>

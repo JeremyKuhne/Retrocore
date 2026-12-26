@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Pc;
 
 namespace Retrocore.Machines.Tandy1000;
 
@@ -11,6 +12,7 @@ public sealed partial class Tandy1000Bus
 {
     private const int RefreshChannel = 0;
     private const int FloppyChannel = 2;
+    private const int FixedDiskChannel = 3;
 
     // The SX's DMA chip divides the 14.31818 MHz clock by three for its 8237 at either speed of the CPU, and the 1000's
     // CPU has the same clock.
@@ -26,6 +28,7 @@ public sealed partial class Tandy1000Bus
     private int _dmaWaits;
     private int _floppyRequestDots;
     private bool _floppyAcknowledged;
+    private bool _fixedDiskAcknowledged;
     private bool _refreshOutput;
     private bool _refreshRequest;
 
@@ -66,6 +69,7 @@ public sealed partial class Tandy1000Bus
     {
         dma.SetRequest(RefreshChannel, _refreshRequest);
         dma.SetRequest(FloppyChannel, _floppyRequestDots == FloppyRequestDelay);
+        dma.SetRequest(FixedDiskChannel, FixedDisks is { DataRequest: true } && !_fixedDiskAcknowledged);
         if (dma.IsIdle) { return; }
         dma.Clock();
         switch (dma.State)
@@ -80,6 +84,9 @@ public sealed partial class Tandy1000Bus
                     _floppyAcknowledged = true;
                     _floppyRequestDots = 0;
                 }
+
+                // The fixed disk adapter's too, which asks again when it ends.
+                if (channel == FixedDiskChannel) { _fixedDiskAcknowledged = true; }
 
                 DmaAddress = ((uint)_dmaPages[channel < 2 ? 3 : channel - 1] << 16) | dma.Address;
 
@@ -108,13 +115,17 @@ public sealed partial class Tandy1000Bus
     private void Transfer(Dma8237 dma)
     {
         bool isFloppy = dma.AcknowledgedChannel == FloppyChannel;
+        XtFixedDiskAdapter? disks = dma.AcknowledgedChannel == FixedDiskChannel ? FixedDisks : null;
         switch (dma.Transfer)
         {
             case Dma8237Transfer.DeviceToMemory:
-                Poke(DmaAddress, isFloppy ? Floppy.Controller.AcknowledgeRead() : OpenBus);
+                Poke(DmaAddress, isFloppy ? Floppy.Controller.AcknowledgeRead() : disks?.ReadData() ?? OpenBus);
                 break;
             case Dma8237Transfer.MemoryToDevice when isFloppy:
                 Floppy.Controller.AcknowledgeWrite(Peek(DmaAddress));
+                break;
+            case Dma8237Transfer.MemoryToDevice:
+                disks?.WriteData(Peek(DmaAddress));
                 break;
             case Dma8237Transfer.Verify when isFloppy:
                 // The controller has its acknowledge, and nothing takes the byte.
@@ -122,6 +133,8 @@ public sealed partial class Tandy1000Bus
                 break;
         }
 
+        // The fixed disk adapter counts its bytes itself, and has no use for the terminal count.
+        _fixedDiskAcknowledged = false;
         if (isFloppy)
         {
             _floppyAcknowledged = false;
@@ -132,6 +145,6 @@ public sealed partial class Tandy1000Bus
     private void ResetDma()
     {
         Dma?.Reset();
-        _refreshRequest = _floppyAcknowledged = false;
+        _refreshRequest = _floppyAcknowledged = _fixedDiskAcknowledged = false;
     }
 }

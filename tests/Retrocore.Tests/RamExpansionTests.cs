@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Commodore's RAM expansion units on the 64 and the 128, against the units' user's guides and <em>Mapping the
-///  Commodore 128</em>, Commodore's own test program for each, and BASIC 7's STASH, FETCH and SWAP.
+///  Commodore 128</em>, Commodore's own test programs for the 1764 and the 1700, and BASIC 7's STASH, FETCH and SWAP.
 /// </summary>
 [TestClass]
 public sealed class RamExpansionTests
@@ -83,7 +83,7 @@ public sealed class RamExpansionTests
 
     /// <summary>
     ///  A comparison stops one past the byte that differs, with the fault set and not the end of the block, and its length
-    ///  tells how many matched.
+    ///  less the bytes that matched.
     /// </summary>
     [TestMethod]
     public void AComparisonStopsAtTheByteThatDiffers()
@@ -98,7 +98,7 @@ public sealed class RamExpansionTests
         Set(unit, 0x1000, 0, 0x100);
         Run(unit, memory, Verify).Should().Be(0x43);
         unit.Read(0).Should().Be(0x30);
-        State(unit).Should().Be((0x1043, 0x43, 0x100 - 0x43));
+        State(unit).Should().Be((0x1043, 0x43, 0x100 - 0x42));
 
         // With bit 5 the registers come back, so where it stopped is lost.
         Set(unit, 0x1000, 0, 0x100);
@@ -120,7 +120,11 @@ public sealed class RamExpansionTests
     {
         CommodoreRamExpansion unit = new(kilobytes);
         RamExpansionMemory memory = new();
-        for (int offset = 0; offset < 0x10000; offset++) { memory.Bytes[offset] = (byte)(offset ^ (offset >> 8)); }
+        for (int offset = 0; offset < 0x10000; offset++)
+        {
+            memory.Bytes[offset] = (byte)(offset ^ (offset >> 8) ^ 0x5A);
+        }
+
         Set(unit, 0xFF00, (last << 16) | 0xFE00, 0);
         Run(unit, memory, Stash).Should().Be(0x10000);
         State(unit).Should().Be((0xFF00, 0xFE00, 1));
@@ -175,7 +179,8 @@ public sealed class RamExpansionTests
             unit.Ram.Clear();
             unit.Write(9, mask);
             Set(unit, 0x1000, 0, 1);
-            Run(unit, memory, command);
+            Run(unit, memory, command).Should().Be(1);
+            (unit.Read(0, sideEffects: false) & 0x60).Should().Be(command == Verify ? 0x20 : 0x40);
             unit.InterruptRequested.Should().Be(asserted, $"mask ${mask:X2}, command ${command:X2}");
             ((unit.Read(0) & 0x80) != 0).Should().Be(asserted);
             unit.InterruptRequested.Should().BeFalse();
@@ -203,10 +208,14 @@ public sealed class RamExpansionTests
         StartAtC000(machine);
         for (int instruction = 0; instruction < 3; instruction++) { machine.StepInstruction(); }
         ulong start = machine.Processor.CycleCount;
+        machine.Run(100);
+        ((IMemoryInspection)machine).Poke(0x4000, 0xA5);
+        bus.PeekRam(0x4000).Should().Be(0xA5, "a debugger writes while the 6510 is held");
         machine.StepInstruction(2000);
         (machine.Processor.CycleCount - start).Should().Be(1002, "the bytes, then the NOP's two cycles");
 
-        // With the screen on, 25 bad lines a frame take 40 cycles and up to three more.
+        // With the screen on, 25 bad lines a frame take 40 cycles and up to three more, and up to
+        // three bad lines more fall in the lines that adds to the frame's worth of bytes.
         bus.Write(0xD011, 0x1B);
         machine.Run(40_000);
         Setup(0x2000, 0, 17_095);
@@ -300,7 +309,7 @@ public sealed class RamExpansionTests
 
     /// <summary>
     ///  Commodore's test program for the 128 passes a 1700. It passes a 1750 too, whose size it tells by the status, but
-    ///  takes four times as long.
+    ///  takes longer.
     /// </summary>
     [TestMethod]
     public void CommodoresTestPassesA1700()
@@ -365,6 +374,8 @@ public sealed class RamExpansionTests
         (target.Machine.RamExpansion?.Ram[0x3_FFFF]).Should().Be(0x42);
         bank.PeekByte(0x3_FFFF).Should().Be(0x42);
         c128.Banks.Single(bank => bank.Name == "reu").AddressBits.Should().Be(17);
+        target.KindOf(C64MemoryArea.ExpansionRam).Should().Be("ram");
+        c128.KindOf(C128MemoryArea.ExpansionRam).Should().Be("ram");
 
         DebugChip chip = target.Chips.Single(chip => chip.Name == "RAM expansion controller");
         chip.Summary().Should().Be("idle");
@@ -403,6 +414,39 @@ public sealed class RamExpansionTests
         {
             File.Delete(cartridge);
         }
+    }
+
+    /// <summary>
+    ///  The Memory view says that no processor reads the unit's RAM, at any of its addresses.
+    /// </summary>
+    [TestMethod]
+    public void TheMemoryViewSaysTheCpuDoesNotReachIt()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "c64",
+            ["roms"] = "sdk",
+            ["ramExpansion"] = "1764",
+            ["stopOnEntry"] = true
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped");
+        JsonArray banks = client.Request("retro/memoryBanks", []).Array("banks") ?? [];
+        JsonNode? bank = banks.Single(bank => bank.String("name") == RamExpansionUnit.BankName);
+        bank.String("reads").Should().Be("nowhere");
+        bank.String("writes").Should().Be("nowhere");
+        bank.Int("addressDigits").Should().Be(5);
+        JsonObject arguments = new()
+        {
+            ["memoryReference"] = "reu:0x10000",
+            ["address"] = 0xA000
+        };
+
+        JsonObject inspected = client.Request("retro/memory/inspect", arguments);
+        inspected.ToJsonString().Should().Contain("The CPU reaches it only through a chip\\u0027s registers");
     }
 
     // Finishes the instruction and goes on at $C000.

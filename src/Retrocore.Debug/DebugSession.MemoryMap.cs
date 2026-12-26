@@ -90,6 +90,7 @@ internal sealed partial class DebugSession
         if (bank is null) { return (AreaName(read), Target.Processor.KindAt(inSpace), true, true); }
         uint address = inSpace;
         if (bank.AreaOf(address) is not { } area) { return ($"{bank.Label} has no byte here", "none", false, false); }
+        if (bank.IsOffTheBus) { return ($"{bank.Label}: only a chip reaches it", Target.KindOf(area), false, false); }
         bool reads = bank.ReadBy(Target.Processor, address), writes = bank.WrittenBy(Target.Processor, address);
         string part = bank.PartAt?.Invoke((ushort)address) ?? bank.Label;
         string access = (reads, writes) switch

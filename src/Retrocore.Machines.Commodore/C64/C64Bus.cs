@@ -233,8 +233,8 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionBu
     public CommodoreRamExpansion? RamExpansion { get; }
 
     /// <summary>
-    ///  Gets or sets whether the RAM expansion unit holds the processor off the bus in this cycle: its reads, which it
-    ///  makes again once it has the bus, then have no side effects, and its writes don't reach memory.
+    ///  Gets or sets whether the RAM expansion unit holds the processor off the bus in this cycle. A read it is held at
+    ///  then has no side effects, as it makes it again once it has the bus, and its writes don't reach memory.
     /// </summary>
     internal bool ProcessorHeld { get; set; }
 

@@ -407,8 +407,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     }
 
     /// <summary>
-    ///  Gets or sets whether the RAM expansion unit holds the processors off the bus in this cycle: the 8502's reads,
-    ///  which it makes again once it has the bus, then have no side effects, and its writes don't reach memory.
+    ///  Gets or sets whether the RAM expansion unit holds the processors off the bus in this cycle. A read the 8502
+    ///  is held at then has no side effects, as it makes it again once it has the bus, and its writes don't reach memory.
     /// </summary>
     internal bool ProcessorHeld { get; set; }
 
@@ -542,10 +542,10 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The unit sees the configuration register's map (<em>Mapping</em>, <c>$DF02</c>), but its RAM is the bank the RAM
+    ///   The unit sees the configuration register's map (<em>Mapping</em>, at <c>$DF02</c>), but its RAM is the bank the RAM
     ///   configuration register gives the VIC-IIe, all 64K of it, with no common RAM (<em>Mapping</em>, there) and no
     ///   page moved (inferred, as the MMU takes it for the VIC-IIe). It can't reach the MMU or the VDC (the guide,
-    ///   chapter 16, "The multiplexed address bus"), so <c>$FF00-$FF04</c> are what the map has around them.
+    ///   chapter 16, "The shared address bus"), so <c>$FF00-$FF04</c> are what the map has around them.
     ///  </para>
     /// </remarks>
     byte IRamExpansionBus.ReadForDma(ushort address)

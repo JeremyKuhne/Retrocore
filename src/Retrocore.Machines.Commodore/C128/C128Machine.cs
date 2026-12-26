@@ -791,7 +791,7 @@ internal sealed class C128Machine
     private static MemoryKind Kind(C128MemoryArea area) => area switch
     {
         C128MemoryArea.None => MemoryKind.None,
-        C128MemoryArea.Ram0 or C128MemoryArea.Ram1 => MemoryKind.Ram,
+        C128MemoryArea.Ram0 or C128MemoryArea.Ram1 or C128MemoryArea.ExpansionRam => MemoryKind.Ram,
         C128MemoryArea.Basic or C128MemoryArea.Kernal or C128MemoryArea.CharacterRom => MemoryKind.Rom,
         C128MemoryArea.InternalFunctionRom or C128MemoryArea.ExternalFunctionRom => MemoryKind.Rom,
         C128MemoryArea.C64Basic or C128MemoryArea.C64Kernal or C128MemoryArea.Cartridge => MemoryKind.Rom,

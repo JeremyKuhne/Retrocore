@@ -15,7 +15,8 @@ namespace Retrocore.Machines.Commodore;
 ///   User's Guide</em>, and COMPUTE!'s <em>Mapping the Commodore 128</em> (<c>$DF00</c>); no data sheet of the 8726 is
 ///   known. The registers are at I/O 2, <c>$DF00-$DF0A</c>: the status, whose bits 7-5 a read clears; the command; the
 ///   computer's address, the expansion's address and bank, and the length, each low byte first; the interrupt mask; and
-///   the address control. Bits that are not there read 1 (<em>Mapping</em>).
+///   the address control. They repeat every 32 addresses through the page, and what is not there reads 1
+///   (<em>Mapping</em>, <c>$DF0B</c> and <c>$DF20</c>).
 ///  </para>
 ///  <para>
 ///   A command with its execute bit set starts at once, or if its bit 4 is clear at the processor's next write to
@@ -28,14 +29,15 @@ namespace Retrocore.Machines.Commodore;
 ///  <para>
 ///   Each address moves on after each byte unless the address control fixes it: the computer's from <c>$FFFF</c> to
 ///   <c>$0000</c>, the expansion's into the next bank and from the last bank to the first. The length counts down to 1,
-///   not 0, and a length of 0 is 64K. A comparison stops at the first byte that differs, its addresses one past it.
+///   not 0, and a length of 0 is 64K. A comparison stops at the first byte that differs, its addresses one past it and its
+///   length less the bytes that matched (<em>Mapping</em>, <c>$DF07</c>).
 ///   With the command's bit 5 set, the addresses, the bank and the length go back to what was last written to them.
 ///  </para>
 ///  <para>
 ///   Read from the documents rather than in them: a byte written to an address or length register replaces that byte
-///   both in the register and in what bit 5 brings back; the registers repeat every 32 addresses through I/O 2; a bank
-///   past a 1700's or a 1764's last is one of those it has, by the bank's low bits; a comparison that fails at its last
-///   byte sets the fault only; and an interrupt is asserted while its mask and its flag are both set.
+///   both in the register and in what bit 5 brings back; a bank past a 1700's or a 1764's last is one of those it has,
+///   by the bank's low bits; a comparison that fails at its last byte sets the fault only; and an interrupt is asserted
+///   while its mask and its flag are both set.
 ///  </para>
 /// </remarks>
 internal sealed class CommodoreRamExpansion
@@ -296,7 +298,7 @@ internal sealed class CommodoreRamExpansion
         }
 
         bool last = _length == 1;
-        if (!last)
+        if (!last && matched)
         {
             _length = (_length - 1) & 0xFFFF;
         }

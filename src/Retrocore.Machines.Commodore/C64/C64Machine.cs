@@ -633,7 +633,7 @@ internal sealed class C64Machine
         switch (Bus.Area((ushort)address))
         {
             case C64MemoryArea.Ram:
-                Bus.Write((ushort)address, value);
+                Bus.Load((ushort)address, [value]);
                 break;
             case C64MemoryArea.ColourRam:
                 Bus.ColourRam[(int)(address & 0x3FF)] = (byte)(value & 0x0F);
@@ -670,7 +670,7 @@ internal sealed class C64Machine
     private static MemoryKind Kind(C64MemoryArea area) => area switch
     {
         C64MemoryArea.None => MemoryKind.None,
-        C64MemoryArea.Ram => MemoryKind.Ram,
+        C64MemoryArea.Ram or C64MemoryArea.ExpansionRam => MemoryKind.Ram,
 
         C64MemoryArea.Basic or C64MemoryArea.Kernal => MemoryKind.Rom,
         C64MemoryArea.CharacterRom or C64MemoryArea.Cartridge => MemoryKind.Rom,

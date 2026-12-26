@@ -63,6 +63,7 @@ internal static class RamExpansionUnit
             ReadsHere: _ => false,
             WritesHere: _ => false)
         {
+            IsOffTheBus = true,
             Wide = new(int.Log2(unit.Ram.Length), address => unit.Ram[(int)address], Poke, _ => true)
         };
 

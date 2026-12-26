@@ -79,6 +79,9 @@ internal sealed class MediaPane : Border
 
     private CancellationTokenSource? _reading;
 
+    // How many of a title's machines its page names, so that its releases stay in sight.
+    private const int MostMachines = 4;
+
     // While rows are put in the list, which drops the selection to make it again.
     private bool _filling;
     private int _asked;
@@ -223,6 +226,11 @@ internal sealed class MediaPane : Border
     internal event EventHandler<(TitleEntry Entry, string? Start)>? StartAsked;
 
     /// <summary>
+    ///  Raised when a machine started from a title before is to be gone back to.
+    /// </summary>
+    internal event EventHandler<(TitleEntry Title, StartedMachine Machine)>? ContinueAsked;
+
+    /// <summary>
     ///  Raised with a library's folder to show.
     /// </summary>
     internal event EventHandler<string>? FolderAsked;
@@ -325,6 +333,20 @@ internal sealed class MediaPane : Border
         if (Tab is { } shown && Shows(shown)) { await ReadAgain(); }
 
         bool Shows(MediaTab tab) => tab.Location is LocalLocation local && string.Equals(local.Folder, folder, LaunchMedia.PathComparison);
+    }
+
+    /// <summary>
+    ///  Has the titles read again wherever a tab shows them, as the machines started from them changed.
+    /// </summary>
+    /// <returns>When the tab shown has read them, if it shows any.</returns>
+    internal async Task TitlesChanged()
+    {
+        foreach (MediaTab tab in _tabs)
+        {
+            if (tab != Tab && tab.Location is TitlesLocation or TitleLocation) { tab.Refresh(tab.Location); }
+        }
+
+        if (Location is TitlesLocation or TitleLocation) { await ReadAgain(); }
     }
 
     /// <summary>
@@ -748,9 +770,22 @@ internal sealed class MediaPane : Border
         StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
         if (header.Starts)
         {
-            FlatButton start = FlatButton.Text("Start", primary: true, "Start the release selected (Ctrl+Enter)");
-            start.Click += (_, _) => StartSelected();
-            buttons.Children.Add(start);
+            // The machine used last takes the place of a new one.
+            if (header.Entry is { Machines: [{ } last, ..] } whole)
+            {
+                FlatButton again = FlatButton.Text("Continue", primary: true, $"Go back to {last.Name}, with what you saved in it");
+                again.Click += (_, _) => ContinueAsked?.Invoke(this, (whole, last));
+                buttons.Children.Add(again);
+                FlatButton another = FlatButton.Text("Start New", primary: false, "Start the release selected in a new machine");
+                another.Click += (_, _) => StartSelected(anew: true);
+                buttons.Children.Add(another);
+            }
+            else
+            {
+                FlatButton start = FlatButton.Text("Start", primary: true, "Start the release selected (Ctrl+Enter)");
+                start.Click += (_, _) => StartSelected();
+                buttons.Children.Add(start);
+            }
         }
 
         if (header.Folder is { } folder)
@@ -761,11 +796,37 @@ internal sealed class MediaPane : Border
         }
 
         _header.Children.Add(buttons);
-        if (header.Note is not { } note) { return; }
-        TextBlock said = Label(12, Palette.Dim);
-        said.Text = note;
-        said.TextWrapping = TextWrapping.Wrap;
-        _header.Children.Add(said);
+        if (header.Note is { } note)
+        {
+            TextBlock said = Label(12, Palette.Dim);
+            said.Text = note;
+            said.TextWrapping = TextWrapping.Wrap;
+            _header.Children.Add(said);
+        }
+
+        // One machine has its button above.
+        if (header.Entry is not { Machines.Count: > 1 } entry) { return; }
+        TextBlock heading = Label(12, Palette.Text);
+        heading.Text = "Your machines";
+        heading.Margin = new Thickness(0, 6, 0, 0);
+        _header.Children.Add(heading);
+        foreach (StartedMachine machine in entry.Machines.Take(MostMachines))
+        {
+            FlatButton go = FlatButton.Text("Continue", primary: false, $"Continue {machine.Name}");
+            AutomationProperties.SetName(go, $"Continue {machine.Name}");
+            go.Click += (_, _) => ContinueAsked?.Invoke(this, (entry, machine));
+            TextBlock name = Label(12, Palette.Text);
+            name.Text = machine.Name;
+            DockPanel.SetDock(go, Dock.Right);
+            _header.Children.Add(new DockPanel { Children = { go, name } });
+        }
+
+        if (entry.Machines.Count > MostMachines)
+        {
+            TextBlock more = Label(12, Palette.Dim);
+            more.Text = $"{entry.Machines.Count - MostMachines} more in the Machine Library.";
+            _header.Children.Add(more);
+        }
     }
 
     /// <summary>
@@ -781,13 +842,16 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
-    ///  Starts the title or release selected. A title with several releases opens, to choose one of them.
+    ///  Starts the title or release selected, or goes back to the machine last used of those started from it. A title
+    ///  with several releases and no machine opens, to choose one of them.
     /// </summary>
     /// <param name="start">Which of its starts, by name, or null for its first.</param>
-    internal void StartSelected(string? start = null)
+    /// <param name="anew">Whether to start a new machine though there is one to go back to.</param>
+    internal void StartSelected(string? start = null, bool anew = false)
     {
         if (Selected is not [{ Entry: { } entry } item, ..]) { return; }
-        if (entry.Startable is null) { OpenRow(item); }
+        if (!anew && start is null && entry.Machines is [{ } last, ..]) { ContinueAsked?.Invoke(this, (entry, last)); }
+        else if (entry.Startable is null) { OpenRow(item); }
         else { StartAsked?.Invoke(this, (entry, start)); }
     }
 

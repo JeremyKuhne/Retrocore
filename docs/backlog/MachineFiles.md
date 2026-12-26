@@ -133,6 +133,7 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
   "name": "Apple IIe for Work",
   "description": "ProDOS 2.4 with the 3.5 drive and a Mockingboard",
   "machine": "apple2-iie-enhanced",
+  "title": { "library": "Masters", "id": "…", "release": "…" },
   "options": { "sound": "mockingboard" },
   "cards": { "4": "mockingboard", "5": "disk35", "6": "diskII16", "7": "blockController" },
   "settings": { "slot4": { "…": true } },
@@ -164,6 +165,9 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
   Machine does now, with the hosts' copy of the catalog, `CatalogMachine`, which a test keeps the same as the
   extension's ([decided 2026-12-14](#decided-2026-12-14)). The variables a machine file's paths hold
   (`${workspaceFolder}`, `${userHome}`, `${env:NAME}`) are put in by the host, as VS Code puts them in a launch.
+- `title` is the [library's title](../Libraries.md#in-the-media-window) the machine was started from, by its id and its
+  release's, with the `start`'s name when one was chosen, so that the title can lead back to the machine. The library's
+  name in it is only for people.
 - `cards`, `settings` and `media` are today's saved machine, as `MachineConfiguration.Capture` writes it: the cards by
   slot, the hardware's switches by row, and each drive's medium by device id, null for an empty drive. `lock` is there
   only where the drive's choice differs from the lock the disk loads with

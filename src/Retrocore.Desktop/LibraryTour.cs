@@ -181,12 +181,31 @@ internal static class LibraryTour
         Expect(session.Running && session.Name == "Sample Adventure on Commodore 64", "Go To starts a machine by the words of its name");
         session.Stop();
 
+        // Its title leads back to it, and it loads its program again.
+        media.OpenLibrary(library);
+        await Settle();
+        await media.Left.Settled;
+        media.Left.Open(media.Left.Rows.First(row => row.Name == "Sample Adventure"));
+        await ShotOf("l16-continue");
+        FlatButton again = media.GetLogicalDescendants().OfType<FlatButton>().First(button => button.IsEffectivelyVisible
+            && AutomationProperties.GetName(button) is { } name
+            && name == "Continue");
+
+        again.Press();
+        for (int wait = 0; !(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal)) && wait < 300; wait++)
+        {
+            await Task.Delay(100);
+        }
+
+        Expect(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal), "Continue starts the machine and loads its program again");
+        session.Stop();
+
         media.OpenPath(library);
         going = window.GoToAsync(media);
-        await ShotOf("l16-go-to-media");
+        await ShotOf("l17-go-to-media");
         Pick(media, "sample software quest");
         await going;
-        await ShotOf("l17-gone-to");
+        await ShotOf("l18-gone-to");
         Expect(media.Left.Location?.Title == "Sample Quest", "Go To opens a title in the media window");
 
         going = window.GoToAsync(media);

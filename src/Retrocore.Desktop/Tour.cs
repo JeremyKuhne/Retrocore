@@ -68,7 +68,7 @@ internal static class Tour
                 TextBox search = MachineSearch(window);
                 search.Text = "apple-1";
                 search.Text = "";
-                for (int press = 0; press < 16; press++) { Press(search, Key.Down); }
+                for (int press = 0; press < 17; press++) { Press(search, Key.Down); }
                 Expect(ShowsText(window, "TRS-80 Model III"), "the machine picker goes from maker to maker");
 
                 // Up goes back to the Apples' last, which is below what the list shows at first.
@@ -185,6 +185,34 @@ internal static class Tour
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Light; }
             }),
             ("10-settings", () => window.ShowView(PaneView.Settings)),
+
+            // Settings has every speed, whatever the machine has, and it and the status bar's panel follow each other.
+            ("10-speeds", () =>
+            {
+                static ComboBox? Speed(ILogical within, string name) => within.GetLogicalDescendants()
+                    .OfType<ComboBox>()
+                    .FirstOrDefault(choice => AutomationProperties.GetName(choice) == name);
+
+                // The status bar's panel has lists of the same names, so only the section is searched.
+                ILogical section = window.GetLogicalDescendants().OfType<ViewSection>()
+                    .First(each => Speed(each, "Paste") is not null);
+
+                foreach (string name in new[] { "Machine", "Paste", "Tapes", "Disks", "Print / Serial" })
+                {
+                    Expect(Speed(section, name) is not null, $"Settings has the {name} speed");
+                }
+
+                if (Speed(section, "Paste") is not { } setting || Speed(window.Controls.Panels[0].Panel, "Paste") is not { } status)
+                {
+                    Expect(passed: false, "the paste speed is in Settings and the status bar's panel");
+                    return;
+                }
+
+                setting.SelectedIndex = 1;
+                Expect(session.Host.FastPaste && status.SelectedIndex == 1, "a speed changed in Settings changes in the status bar");
+                status.SelectedIndex = 0;
+                Expect(!session.Host.FastPaste && setting.SelectedIndex == 0, "and one changed there changes in Settings");
+            }),
 
             // Closed twice, as opening a disk or game with the pane already closed does, it opens as wide as it was.
             ("10-settings-again", () =>

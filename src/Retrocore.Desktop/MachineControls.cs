@@ -22,6 +22,8 @@ internal sealed class MachineControls : StackPanel
 {
     private const double RowMargin = 14;
 
+    private static readonly double[] s_speeds = [1, 2, 4, 8, 0];
+
     private readonly MainWindow _window;
     private readonly MachineSession _session;
     private readonly DesktopSettings _settings;
@@ -48,6 +50,10 @@ internal sealed class MachineControls : StackPanel
     }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
     private readonly FlatButton _mute = FlatButton.Icon("unmute", "Mute");
+
+    // The speeds' lists in the status bar's panel and in Settings, each with how it is set now.
+    private readonly List<(ComboBox Choice, Func<int> Now)> _panelSpeeds = [];
+    private readonly List<(ComboBox Choice, Func<int> Now)> _settingSpeeds = [];
 
     // What the panels were built for: the machine, with the sound modes and screens it offers.
     private string? _builtFor;
@@ -164,6 +170,7 @@ internal sealed class MachineControls : StackPanel
         {
             _builtFor = builtFor;
             BuildSpeed(host);
+            ShowSpeeds();
             BuildSound(host);
             BuildDisplay(host);
         }
@@ -247,25 +254,41 @@ internal sealed class MachineControls : StackPanel
         ToolTip.SetTip(_mute, name);
     }
 
+    /// <summary>
+    ///  Makes the Speed section of Settings: every speed there is, whatever the open machine has.
+    /// </summary>
+    /// <returns>The section's rows, kept in step with the status bar's.</returns>
+    internal StackPanel SpeedSettings()
+    {
+        StackPanel section = new() { Margin = new Thickness(0, 2, 0, 8) };
+        section.Children.AddRange(
+        [
+            MachineSpeedRow(_settingSpeeds),
+            PasteSpeedRow(_settingSpeeds),
+            MediaSpeedRow(_settingSpeeds, tape: true),
+            MediaSpeedRow(_settingSpeeds, tape: false),
+            PrintSpeedRow(_settingSpeeds),
+            Options.Hint("Status bar only shows currently applicable options."),
+        ]);
+
+        return section;
+    }
+
     private void BuildSpeed(MachineHost host)
     {
-        StackPanel panel = Panel("Speed");
-        double[] speeds = [1, 2, 4, 8, 0];
-        ComboBox speed = Options.Choice([.. speeds.Select(SpeedName)], Math.Max(0, Array.IndexOf(speeds, host.Speed)));
-        speed.SelectionChanged += (_, _) =>
-        {
-            _session.Host.Speed = speeds[Math.Max(0, speed.SelectedIndex)];
-            _speedText.Text = SpeedName(_session.Host.Speed);
-        };
+        _panelSpeeds.Clear();
+        List<Grid> rows = [MachineSpeedRow(_panelSpeeds), PasteSpeedRow(_panelSpeeds)];
+        if (host.HasMedia(tape: true)) { rows.Add(MediaSpeedRow(_panelSpeeds, tape: true)); }
+        if (host.HasMedia(tape: false)) { rows.Add(MediaSpeedRow(_panelSpeeds, tape: false)); }
+        if (host.HasPrintOrSerial) { rows.Add(PrintSpeedRow(_panelSpeeds)); }
 
-        panel.Children.Add(Row("Machine", speed, "Emulation speed. Audio plays only at 1×."));
-        panel.Children.Add(PasteSpeedRow(host));
-        foreach (bool tape in new[] { true, false })
+        StackPanel panel = Panel("Speed");
+        foreach (Grid row in rows)
         {
-            if (host.HasMedia(tape)) { panel.Children.Add(MediaSpeedRow(host, tape)); }
+            row.Margin = new Thickness(0, 3);
+            panel.Children.Add(row);
         }
 
-        if (host.HasPrintOrSerial) { panel.Children.Add(PrintSpeedRow(host)); }
         if (host.HasMedia(tape: true) || host.HasMedia(tape: false))
         {
             panel.Children.Add(new HyperlinkButton
@@ -279,86 +302,101 @@ internal sealed class MachineControls : StackPanel
         _speedPanel.SetContent(panel);
     }
 
-    private Grid PrintSpeedRow(MachineHost host)
-    {
-        ComboBox print = Options.Choice(["Normal", "Fast"], host.FastPrint ? 1 : 0);
-        print.SelectionChanged += (_, _) =>
+    private Grid MachineSpeedRow(List<(ComboBox Choice, Func<int> Now)> shown) => SpeedRow(
+        shown,
+        "Machine",
+        [.. s_speeds.Select(SpeedName)],
+        () => Math.Max(0, Array.IndexOf(s_speeds, _session.Host.Speed)),
+        picked => _session.Host.Speed = s_speeds[picked],
+        "Emulation speed, until Retrocore closes. Audio plays only at 1×.");
+
+    private Grid PasteSpeedRow(List<(ComboBox Choice, Func<int> Now)> shown) => SpeedRow(
+        shown,
+        "Paste",
+        ["Normal", "Fast"],
+        () => _session.Host.FastPaste ? 1 : 0,
+        picked =>
         {
-            if (print.SelectedIndex < 0) { return; }
-            bool fast = print.SelectedIndex == 1;
-            _settings.FastPrint = fast;
-            _session.Host.FastPrint = fast;
-            if (_session.Configuration["printSpeed"] is not null)
-            {
-                try
-                {
-                    _session.KeepOption("printSpeed", fast ? "fast" : "normal");
-                }
-                catch (InvalidOperationException exception)
-                {
-                    _window.Notify($"Retrocore: {exception.Message}");
-                }
-            }
+            _settings.FastPaste = _session.Host.FastPaste = picked == 1;
+            Keep("pasteSpeed", _session.Configuration["pasteSpeed"] is not null, picked == 1 ? "fast" : "normal");
+        },
+        "Unthrottle the machine while it types pasted text.");
 
-            _settings.Save();
-        };
-
-        return Row("Print and serial", print, "Unthrottle the machine while its printer works or a serial send is making progress.");
-    }
-
-    private Grid MediaSpeedRow(MachineHost host, bool tape)
-    {
-        ComboBox media = Options.Choice(["Normal", "Fast", "Skip"], (int)host.GetMediaSpeed(tape));
-        media.SelectionChanged += (_, _) =>
+    private Grid MediaSpeedRow(List<(ComboBox Choice, Func<int> Now)> shown, bool tape) => SpeedRow(
+        shown,
+        tape ? "Tapes" : "Disks",
+        ["Normal", "Fast", "Skip"],
+        () => (int)_session.Host.GetMediaSpeed(tape),
+        picked =>
         {
-            if (media.SelectedIndex < 0) { return; }
-            MediaSpeed mode = (MediaSpeed)media.SelectedIndex;
+            MediaSpeed mode = (MediaSpeed)picked;
             if (tape) { _settings.TapeSpeed = mode; }
             else { _settings.DiskSpeed = mode; }
             _session.Host.SetMediaSpeed(tape, mode);
-            if (MediaSpeedPolicy.LaunchMode(_session.Configuration, tape) is not null)
-            {
-                try
-                {
-                    _session.KeepOption(tape ? "tapeSpeed" : "diskSpeed", MediaSpeedPolicy.Name(mode));
-                }
-                catch (InvalidOperationException exception)
-                {
-                    _window.Notify($"Retrocore: {exception.Message}");
-                }
-            }
+            bool launched = MediaSpeedPolicy.LaunchMode(_session.Configuration, tape) is not null;
+            Keep(tape ? "tapeSpeed" : "diskSpeed", launched, MediaSpeedPolicy.Name(mode));
+        },
+        "Accelerate or skip supported drive operations.");
 
-            _settings.Save();
+    private Grid PrintSpeedRow(List<(ComboBox Choice, Func<int> Now)> shown) => SpeedRow(
+        shown,
+        "Print / Serial",
+        ["Normal", "Fast"],
+        () => _session.Host.FastPrint ? 1 : 0,
+        picked =>
+        {
+            _settings.FastPrint = _session.Host.FastPrint = picked == 1;
+            Keep("printSpeed", _session.Configuration["printSpeed"] is not null, picked == 1 ? "fast" : "normal");
+        },
+        "Unthrottle the machine while its printer works or a serial send is making progress.");
+
+    // A speed's row, listed so that it follows when the same speed is changed in the other place it is shown.
+    private Grid SpeedRow(
+        List<(ComboBox Choice, Func<int> Now)> shown,
+        string name,
+        string[] items,
+        Func<int> now,
+        Action<int> set,
+        string tooltip)
+    {
+        ComboBox choice = Options.Choice(items, now());
+        choice.SelectionChanged += (_, _) =>
+        {
+            int picked = choice.SelectedIndex;
+            if (picked < 0 || picked == now()) { return; }
+            set(picked);
+            ShowSpeeds();
         };
 
-        return Row(tape ? "Tapes" : "Disks", media, "Accelerate or skip supported drive operations.");
+        shown.Add((choice, now));
+        return Options.Row(name, choice, tooltip);
     }
 
-    private Grid PasteSpeedRow(MachineHost host)
+    // Saves a speed for every machine, and in this one's own configuration if that names the speed.
+    private void Keep(string option, bool isLaunched, string value)
     {
-        ComboBox paste = Options.Choice(["Normal", "Fast"], host.FastPaste ? 1 : 0);
-        paste.SelectionChanged += (_, _) =>
+        if (isLaunched)
         {
-            if (paste.SelectedIndex < 0) { return; }
-            bool fast = paste.SelectedIndex == 1;
-            _settings.FastPaste = fast;
-            _session.Host.FastPaste = fast;
-            if (_session.Configuration["pasteSpeed"] is not null)
+            try
             {
-                try
-                {
-                    _session.KeepOption("pasteSpeed", fast ? "fast" : "normal");
-                }
-                catch (InvalidOperationException exception)
-                {
-                    _window.Notify($"Retrocore: {exception.Message}");
-                }
+                _session.KeepOption(option, value);
             }
+            catch (InvalidOperationException exception)
+            {
+                _window.Notify($"Retrocore: {exception.Message}");
+            }
+        }
 
-            _settings.Save();
-        };
+        _settings.Save();
+    }
 
-        return Row("Paste", paste, "Unthrottle the machine while it types pasted text.");
+    private void ShowSpeeds()
+    {
+        _speedText.Text = SpeedName(_session.Host.Speed);
+        foreach ((ComboBox choice, Func<int> now) in _panelSpeeds.Concat(_settingSpeeds))
+        {
+            choice.SelectedIndex = now();
+        }
     }
 
     private void BuildSound(MachineHost host)

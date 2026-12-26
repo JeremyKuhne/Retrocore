@@ -37,6 +37,7 @@ internal static class KeyShortcuts
     internal static IReadOnlyList<KeyShortcut> Common { get; } =
     [
         new("Shift+Insert", "Paste"),
+        new("Ctrl+Shift+Insert", "Paste (fast)"),
         new("Ctrl+Shift+E", "Side pane or screen"),
         new("Alt+Enter", "Full screen, or out of it")
     ];

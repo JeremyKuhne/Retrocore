@@ -480,6 +480,23 @@ internal static class MachineCatalog
         new("Two 360K", "360,360"),
     ], "auto");
 
+    // The PCjr's memory, diskette drive and sound.
+    private static readonly MachineChoice s_pcjrRam = new("ramKilobytes", "Memory",
+    [
+        new("128 KB", 128, "With IBM's memory expansion, which 80 columns and 16 colors at 320x200 need"),
+        new("64 KB", 64, "The less expensive model's"),
+    ], 128);
+
+    private static readonly MachineChoice s_pcjrDrive = new("floppyDrives", "Diskette drive",
+    [
+        new("One", "auto", "360K, the most it takes"),
+        new("None", "none", "It starts a cartridge or Cassette BASIC"),
+    ], "auto");
+
+    private static readonly MachineChoice s_pcjrSound = new("sound", "Sound",
+        [new("On", "speaker", "The SN76496's three tones and noise, the timer's and the cassette"), new("Off", "off")],
+        "speaker");
+
     // The Tandy 1000's memory, disk drives and sound.
     private static readonly MachineChoice s_tandyRam = new("ramKilobytes", "Memory",
     [
@@ -1266,6 +1283,9 @@ internal static class MachineCatalog
             "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
             [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSound]),
+        new("pcjr", "IBM PCjr",
+            "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
+            Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
             Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
@@ -1403,6 +1423,7 @@ internal static class MachineCatalog
         ["spectrumplus3"] = new(s_spectrumDisks, s_spectrumTapes, [], s_spectrumSnapshots),
         ["ibmpc"] = new(s_pcDisks, ["wav"], [], []),
         ["ibmpcat"] = new(s_pcDisks, [], [], []),
+        ["pcjr"] = new(s_pcDisks, ["wav"], ["rom", "bin"], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),
         ["tandy1000sx"] = new(s_pcDisks, [], [], []),
     };
@@ -1537,6 +1558,7 @@ internal static class MachineCatalog
                 "atarist" => "Plugs it into the cartridge port, where TOS looks for one as it starts",
                 "msx" => "Plugs it into the cartridge slot, where the BIOS starts it; one over 64 KB is banked as its program expects",
                 "spectrum" => "Plugs it into the ZX Interface 2, in place of the Spectrum's own ROM",
+                "pcjr" => "Plugs it into the left cartridge slot, where the BIOS or Cassette BASIC starts it",
                 "ti99-4a" => "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB",
                 _ => "Plugs it into the cartridge slot",
             };

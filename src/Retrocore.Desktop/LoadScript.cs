@@ -70,7 +70,10 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
 
             // Cassette BASIC, which a PC without a disk starts, looks for the first program, whatever its name, and has
             // what the function keys type on the last line.
-            ("ibmpc", StartKind.Tape) => new("LOAD\"CAS1:\",R", [new("Ok", "LOAD\"CAS1:\",R\n")]) { Footer = "1LIST" },
+            ("ibmpc" or "pcjr", StartKind.Tape) => new("LOAD\"CAS1:\",R", [new("Ok", "LOAD\"CAS1:\",R\n")])
+            {
+                Footer = "1LIST"
+            },
             ("bbc", StartKind.Tape) => new("CHAIN\"\"", [new(">", "CHAIN\"\"\n")]),
             ("atari800", StartKind.Tape) when AtariTapeKind(path) == false =>
                 // The OS beeps for the recorder's PLAY to be pressed, and waits for RETURN.

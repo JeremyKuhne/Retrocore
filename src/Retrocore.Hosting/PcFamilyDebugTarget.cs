@@ -12,8 +12,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What debugging an IBM PC and a PC AT has in common: the display adapters, the diskettes and fixed disks, the
-///  PC's cassette, the keyboard, the joysticks and the speaker.
+///  What debugging an IBM PC, a PC AT and a PCjr has in common: the display adapters, the diskettes and fixed disks,
+///  the cassette, the keyboard, the joysticks and the sound.
 /// </summary>
 /// <typeparam name="TStepper">The stepper of its processor.</typeparam>
 internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStepper>, IControllerTarget
@@ -30,6 +30,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     private readonly Cga? _cga;
     private readonly Ega? _ega;
     private readonly Mda? _mda;
+    private readonly PcjrVideo? _pcjr;
     private readonly PcPrinterPort? _printer;
     private readonly PcGameAdapter? _game;
     private readonly PcSerialAdapter? _serial;
@@ -58,6 +59,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <param name="cassette">Its cassette recorder, or null for none.</param>
     /// <param name="diskettes">Its diskette drives.</param>
     /// <param name="hardDisks">Its places for fixed disks.</param>
+    /// <param name="cartridges">Its cartridge slots, or null for none.</param>
     protected PcFamilyDebugTarget(
         IMachine machine,
         IVideoSource video,
@@ -66,13 +68,15 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         PcSerialAdapter? serial,
         PcCassetteDrive? cassette,
         IReadOnlyList<FloppyDrive> diskettes,
-        IReadOnlyList<IDevice> hardDisks)
+        IReadOnlyList<IDevice> hardDisks,
+        IReadOnlyList<IDevice>? cartridges = null)
         : base(machine)
     {
         _video = video;
         _cga = video as Cga;
         _ega = video as Ega;
         _mda = video as Mda;
+        _pcjr = video as PcjrVideo;
         _printer = printer;
         _game = game;
         _serial = serial;
@@ -85,6 +89,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         [
             .. diskettes,
             .. hardDisks,
+            .. cartridges ?? [],
             .. cassette is null ? (IDevice[])[] : [cassette],
             .. printer is null ? (IDevice[])[] : [printer.Port.Device],
             .. serial is { Mouse: null } ? (IDevice[])[serial.Device] : []
@@ -94,7 +99,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         Screens = video switch
         {
             _ when _isMonochrome => DebugScreens.Monochrome,
-            Ega => DebugScreens.WithColor,
+            Ega or PcjrVideo => DebugScreens.WithColor,
             _ => DebugScreens.WithComposite
         };
 
@@ -177,6 +182,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             $"{drive.Info.Description}. The launch's floppyDrives option says how many there are.",
             [drive.Id])),
         .. HardDiskRows,
+        .. CartridgeRows,
         .. _cassette is { } cassette
             ? (HardwareRow[])
             [
@@ -209,17 +215,13 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
                     "serial",
                     "Serial port",
                     "COM1, to a ready device",
-                    "An Asynchronous Communications Adapter at port 3F8h. It sends to a file named with Record, holding "
+                    $"{SerialPortText}. It sends to a file named with Record, holding "
                         + "what it sends until there is one, and takes what the host sends at its rate.",
                     [serial.Device.Id])
             ]
             : [],
         VideoRow,
-        new(
-            "sound",
-            "Sound",
-            SoundMode == "off" ? "off" : "speaker",
-            "The timer's tones and what a program sends to port 61h; the launch's sound option: speaker or off."),
+        SoundRow,
         .. _game is null
             ? (HardwareRow[])[]
             :
@@ -228,7 +230,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
                     "joysticks",
                     "Joysticks",
                     $"{_joysticks.ControllersText}; first {Held(0)}, second {Held(1)}",
-                    "On the Game Control Adapter at port 201h. The first game controller is the first joystick and the "
+                    $"{JoystickPortText}. The first game controller is the first joystick and the "
                         + "second the other, unless the launch's controllers option is false. The display's keys can move "
                         + "them too.")
             ]
@@ -242,6 +244,11 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             $"Enhanced Graphics Adapter, {ega.Memory.PlaneSize * 4 / 1024} KB, {MonitorText(ega.Monitor)}",
             "Text, and 640×350 with 16 colors of 64 on the 5154, or 4 with 64 KB. The launch's displayAdapter, "
                 + "egaKilobytes and monitor options."),
+        PcjrVideo => new(
+            "video",
+            "Video",
+            "CGA modes and the PCjr's 16-color ones",
+            "160×200 and 320×200 with 16 colors and 640×200 with 4, from the RAM the CPU shares with it."),
         Mda => new(
             "video",
             "Video",
@@ -263,6 +270,35 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     ///  Gets the hardware rows of the fixed disks.
     /// </summary>
     protected virtual IReadOnlyList<HardwareRow> HardDiskRows => [];
+
+    /// <summary>
+    ///  Gets the hardware rows of the cartridge slots.
+    /// </summary>
+    protected virtual IReadOnlyList<HardwareRow> CartridgeRows => [];
+
+    /// <summary>
+    ///  Gets the hardware row of the sound.
+    /// </summary>
+    protected virtual HardwareRow SoundRow => new(
+        "sound",
+        "Sound",
+        SoundMode == "off" ? "off" : "speaker",
+        "The timer's tones and what a program sends to port 61h; the launch's sound option: speaker or off.");
+
+    /// <summary>
+    ///  Gets what the serial port is, without a full stop.
+    /// </summary>
+    protected virtual string SerialPortText => "An Asynchronous Communications Adapter at port 3F8h";
+
+    /// <summary>
+    ///  Gets where the joysticks are, without a full stop.
+    /// </summary>
+    protected virtual string JoystickPortText => "On the Game Control Adapter at port 201h";
+
+    /// <summary>
+    ///  Gets the launch's <c>machine</c>.
+    /// </summary>
+    protected virtual string MachineKind => DebugMachines.IbmPc;
 
     /// <inheritdoc/>
     public override bool HasPorts => true;
@@ -329,7 +365,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <inheritdoc/>
     public override JsonObject MachineState() => new()
     {
-        ["machine"] = DebugMachines.IbmPc,
+        ["machine"] = MachineKind,
         ["model"] = ModelName,
         ["mouse"] = _serial?.Mouse is not null,
         ["cycles"] = CycleCount
@@ -371,7 +407,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         }
 
         return new(
-            DebugMachines.IbmPc,
+            MachineKind,
             ModelName,
             page.IsShown ? "text" : "blank",
             page.Columns,
@@ -406,6 +442,16 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         {
             // The mode register's bits: the picture on, and the dot clock.
             return (Mda.MemoryAddress, Mda.MemorySize, mda.Crtc.StartAddress, 80, 80, 25, (mda.Mode & 0x09) == 0x09);
+        }
+
+        if (_pcjr is { } pcjr)
+        {
+            // The page is the 6845's, which the processor's window may not show.
+            int width = (pcjr.Mode & 0x01) != 0 ? 80 : 40;
+            uint page = (uint)pcjr.FetchAddress(address: 0, line: 0);
+            return (pcjr.Mode & 0x02) != 0
+                ? null
+                : (page, 0x4000, pcjr.Crtc.StartAddress, width, width, 25, (pcjr.Mode & 0x08) != 0);
         }
 
         // The mode register's bits: 80 columns, graphics, and the picture on.

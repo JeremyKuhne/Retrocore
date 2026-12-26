@@ -506,7 +506,7 @@ internal sealed class MainWindow : Window
         MachineHost host = _session.Host;
 
         // Most programs for a Color Computer, a Dragon, a BBC Micro or a computer with DOS read the arrows as keys.
-        if (!host.HasKeyJoystick || host.KeyMapName is "bbc" or "coco" or "dragon" or "ibmpc" or "tandy1000")
+        if (!host.HasKeyJoystick || host.KeyMapName is "bbc" or "coco" or "dragon" or "ibmpc" or "pcjr" or "tandy1000")
         {
             return 0;
         }
@@ -1555,7 +1555,7 @@ internal sealed class MainWindow : Window
                 "ti99-4a" => "Power Cycle",
                 _ => "Reset",
             },
-            machine is "ibmpc" or "tandy1000" ? "Ctrl+F12" : "Ctrl+F12 or Ctrl+Break",
+            machine is "ibmpc" or "pcjr" or "tandy1000" ? "Ctrl+F12" : "Ctrl+F12 or Ctrl+Break",
             host.Reset);
 
         _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model, host.HoldsKeys), keys);

@@ -171,6 +171,7 @@ internal static partial class MediaActions
             ["mountGeneration"] = slot.MountGeneration,
             ["resetRequired"] = slot.ResetRequired,
             ["resetOnChange"] = slot.Capabilities.HasFlag(CartridgeSlotCapabilities.ResetRequired),
+            ["resetsMachine"] = slot.Capabilities.HasFlag(CartridgeSlotCapabilities.ResetsMachine),
             ["launchOnly"] = slot.Capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly)
         };
     }

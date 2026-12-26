@@ -6,8 +6,8 @@ save-back, journal or Undo; it does not implement or require `IMedium`. A machin
 but that state is not persisted by this contract: the MSX host keeps a cartridge's battery-backed RAM in the launch's
 `cartridgeRam` file, and a second slot's in `cartridge2Ram`.
 
-`IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, MSX, ZX Spectrum, Atari ST, direct
-CoCo and the 8-bit Atari's left slot; `cartridge2` for the second slot of the MSX's CX5M without drives, NMS 8250, FS-A1WX and FS-A1ST; `rightCartridge` for the
+`IDevice.Id` names the physical slot, not the image: `cartridge` for C64, VIC-20, ColecoVision, MSX, ZX Spectrum, Atari ST, the PCjr's left slot, direct
+CoCo and the 8-bit Atari's left slot; `cartridge2` for the second slot of the MSX's CX5M without drives, NMS 8250, FS-A1WX and FS-A1ST, and the PCjr's right slot; `rightCartridge` for the
 Atari's right slot; `multiPakSlot1` through `multiPakSlot4` for CoCo's Multi-Pak. `CartridgeSlotIds` names these
 constants. The CoCo row describing the CTS-selected ROM is not a replacement target. The ID stays stable across mounts
 and rebuilt slots. `ICartridgeSlot.MountGeneration` is process-wide, shared with writable media drives, and changes
@@ -20,7 +20,9 @@ selection. `ICartridgeSlot.ResetRequired` is a pending requirement from a succes
 performed by Core: the caller acknowledges a reset that actually happened, optionally with the generation it was
 requested for so a stale acknowledgement cannot clear a newer mount's requirement. An active/selected cartridge
 requires reset; an unselected CoCo Multi-Pak slot need not. Failed replacement leaves the outgoing cartridge,
-metadata, generation and any already-pending reset untouched.
+metadata, generation and any already-pending reset untouched. The PCjr's slots reset the machine themselves, by their contacts, so they never
+ask for one: `CartridgeSlotCapabilities.ResetsMachine` says so, and `retro/device` then has the session follow the
+reset as `retro/reset` does.
 
 `CartridgeSlot<TCartridge>` owns the shared state. A machine supplies its own cartridge type and optional validation
 and selection predicate; it owns bus mapping and any board state. The mount also carries optional board, source and
@@ -28,13 +30,13 @@ source-hash metadata. A source can identify an in-memory overlay separately from
 or compute hashes. `IDevice.Media` reports the mount's label and format with `WriteProtected: true` and
 `Changed: false`.
 
-The CoCo, Dragon, ColecoVision, MSX, ZX Spectrum and Atari ST wire this contract through the hosts, DAP, Desktop's Machine pane and
+The CoCo, Dragon, ColecoVision, MSX, ZX Spectrum, Atari ST and PCjr wire this contract through the hosts, DAP, Desktop's Machine pane and
 VS Code's Drives view. Desktop's pane offers the change only while the machine is off, as the real cartridges were
 changed. `retro/devices` gives `mountGeneration` even for an empty slot; a mounted cartridge also gives
 `media.generation`.
 `retro/device` accepts `generation` (or `mountGeneration`) for insert and eject and refuses a stale mount before the
 machine acts. It returns `resetRequired` when a completed change still needs reset, and `resetOnChange` says whether a
-change now would need one. `launchOnly` is explicit; such a slot offers no runtime Insert or Eject. `board`, `source`
+change now would need one; `resetsMachine` says that a change resets the machine itself. `launchOnly` is explicit; such a slot offers no runtime Insert or Eject. `board`, `source`
 and `sourceHash` describe the ROM without implying save-back.
 
 Reset to Start sends the slot `id` and `generation` (also accepted as `mountGeneration`) to `retro/reset`. The host

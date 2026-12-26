@@ -27,6 +27,187 @@ namespace Retrocore.Tests;
 public class Vic20DiskTests
 {
     /// <summary>
+    ///  An idle drive catches up to the same cycle as a stepped drive, including when a serial edge wakes it.
+    /// </summary>
+    [TestMethod]
+    public void SleepingDriveTakesSerialEdgesAtTheRightCycle()
+    {
+        Cbm1541Roms roms = Cbm1541SdkModules.BuildRoms("1541");
+        SerialBus[] buses = [new(), new()];
+        Cbm1541[] units = [new(roms, buses[0]), new(roms, buses[1]) { IdleSleepEnabled = false }];
+        SerialPort[] hosts = [buses[0].Attach(), buses[1].Attach()];
+        Via6522 timer = units[1].Via2;
+        long time = 0;
+        Run(1_000_000);
+
+        foreach ((SerialLines line, int offset) in (ReadOnlySpan<(SerialLines, int)>)
+            [(SerialLines.Clock, 1), (SerialLines.Data, 37), (SerialLines.Atn, 467), (SerialLines.Srq, 1283)])
+        {
+            int cycles = 0;
+            while (units[0].IsAsleep && cycles++ < 50_000) { Run(1); }
+            while (cycles++ < 50_000)
+            {
+                Run(1);
+                if (units[0].IsAsleep && timer.NextEventCycle - (time / 2) > offset + 1) { break; }
+                while (units[0].IsAsleep && cycles++ < 50_000) { Run(1); }
+            }
+
+            units[0].IsAsleep.Should().BeTrue();
+            Run(offset);
+            units[0].IsAsleep.Should().BeTrue();
+
+            // Stamp the edge after the next cycle's sample (as the C64 can), then take two cycles.
+            for (int side = 0; side < 2; side++)
+            {
+                buses[side].Time = time + 2;
+                hosts[side].Pull(line, low: true);
+            }
+
+            Run(1);
+            units[0].ActivityLight.Should().Be(units[1].ActivityLight);
+            Run(1);
+            units[0].IsAsleep.Should().BeFalse("a sampled bus transition invalidates the repeat");
+            CheckDriveState(units[0], units[1]);
+            foreach (SerialPort host in hosts) { host.Pull(line, low: false); }
+            units[0].IdleSleepEnabled = true;
+            Run(30_000);
+        }
+
+        Processor<Cbm1541Bus> debuggerView = units[0].Processor;
+        debuggerView.CycleCount.Should().Be(units[1].Processor.CycleCount);
+        Run(20_000);
+        units[0].IsAsleep.Should().BeFalse("a retained debugger view must stay current");
+        debuggerView.CycleCount.Should().Be(units[1].Processor.CycleCount);
+
+        void Run(int cycles)
+        {
+            for (int cycle = 0; cycle < cycles; cycle++)
+            {
+                time += 2;
+                for (int side = 0; side < 2; side++)
+                {
+                    buses[side].Time = time;
+                    buses[side].ReadTime = time - 1;
+                    units[side].StepCycle();
+                }
+
+                if (buses[0].Low != buses[1].Low || !SameDriveLines(units[0], units[1]))
+                {
+                    Assert.Fail($"Serial output differs at {time}.");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///  A drive that sleeps during idle reads a directory and executes a DOS command like a never-sleeping drive.
+    /// </summary>
+    [TestMethod]
+    public void SleepingDriveKeepsUpWithLoadAndCommands()
+    {
+        Cbm1541Roms roms = Cbm1541SdkModules.BuildRoms("1541");
+        Vic20Machine[] machines = [Vic20MachineTests.Machine(), Vic20MachineTests.Machine()];
+        Cbm1541[] units = [machines[0].AddDisk(roms), machines[1].AddDisk(roms)];
+        units[1].IdleSleepEnabled = false;
+        bool slept = false;
+        Run(2_000_000);
+        slept.Should().BeTrue();
+        Observe();
+        for (int cycle = 0; cycle < 50_000 && !units[0].IsAsleep; cycle++) { Run(1); }
+
+        units[0].IsAsleep.Should().BeTrue();
+        Run(123);
+        units[0].IsAsleep.Should().BeTrue("insertion must wake a drive with deferred cycles");
+        byte[] disk = CbmDosDisk.Format("SLEEPTEST", "ST").ToD64();
+        foreach (Cbm1541 unit in units) { unit.Drive.Insert(D64Format.Read(disk), "sleep.d64", "D64"); }
+
+        Run(1);
+        units[0].IsAsleep.Should().BeFalse("mounting a disk invalidates the repeat");
+        Observe();
+        Type("LOAD\"$\",8\r");
+        Run(3_000_000);
+        Observe();
+        Type("LIST\r");
+        Run(1_000_000);
+        Observe();
+        machines[0].ReadTextScreen().Should().Contain(line => line.Contains("SLEEPTEST", StringComparison.Ordinal));
+
+        Type("NEW\r10 OPEN15,8,15,\"I\":INPUT#15,A,B$:PRINT\"RESULT\";A;B$:CLOSE15\rRUN\r");
+        for (int second = 0; second < 20; second++)
+        {
+            Run(1_000_000);
+            if (machines[0].ReadTextScreen().Any(line => line.Contains("RESULT 0 OK", StringComparison.Ordinal)))
+            {
+                break;
+            }
+        }
+
+        Observe();
+        machines[0].ReadTextScreen().Should().Contain(line => line.Contains("RESULT 0 OK", StringComparison.Ordinal));
+
+        void Type(string text)
+        {
+            foreach (Vic20Machine machine in machines)
+            {
+                foreach (char key in text) { machine.Keyboard.Type((byte)key).Should().BeTrue(); }
+            }
+        }
+
+        void Observe()
+        {
+            machines[0].Processor.Registers.Should().Be(machines[1].Processor.Registers);
+            machines[0].ReadTextScreen().Should().Equal(machines[1].ReadTextScreen());
+            CheckDriveState(units[0], units[1]);
+            units[0].IdleSleepEnabled = true;
+        }
+
+        void Run(int cycles)
+        {
+            for (int cycle = 0; cycle < cycles; cycle++)
+            {
+                machines[0].StepCycle();
+                machines[1].StepCycle();
+                slept |= units[0].IsAsleep;
+                if (machines[0].Bus.Serial.Low != machines[1].Bus.Serial.Low || !SameDriveLines(units[0], units[1]))
+                {
+                    Assert.Fail($"Serial output differs at {machines[0].Processor.CycleCount}.");
+                }
+            }
+        }
+    }
+
+    private static bool SameDriveLines(Cbm1541 first, Cbm1541 second) =>
+        first.Port.Low == second.Port.Low && first.Port.AtnAcknowledge == second.Port.AtnAcknowledge;
+
+    private static void CheckDriveState(Cbm1541 actual, Cbm1541 expected)
+    {
+        actual.Processor.CycleCount.Should().Be(expected.Processor.CycleCount);
+        actual.Processor.Registers.Should().Be(expected.Processor.Registers);
+        actual.Processor.Signals.Should().Be(expected.Processor.Signals);
+        actual.Processor.IsTakingInterrupt.Should().Be(expected.Processor.IsTakingInterrupt);
+        actual.Processor.IsInstructionBoundary.Should().Be(expected.Processor.IsInstructionBoundary);
+        actual.Processor.LastCycle.Should().Be(expected.Processor.LastCycle);
+        actual.Ram.SequenceEqual(expected.Ram).Should().BeTrue();
+        ViaState(actual.Via1).Should().Be(ViaState(expected.Via1));
+        ViaState(actual.Via2).Should().Be(ViaState(expected.Via2));
+        GateState(actual.GateArray).Should().Be(GateState(expected.GateArray));
+        (actual.Port.Low, actual.Port.AtnAcknowledge).Should().Be((expected.Port.Low, expected.Port.AtnAcknowledge));
+        (actual.Drive.Head, actual.Drive.Angle, actual.Drive.Activity).Should()
+            .Be((expected.Drive.Head, expected.Drive.Angle, expected.Drive.Activity));
+
+        static Via6522.State ViaState(Via6522 via)
+        {
+            _ = via.Peek(4);
+            Via6522.State state = via.CaptureState();
+            state.OutputVersion = 0;
+            return state;
+        }
+
+        static object GateState(Cbm1541GateArray gate) => (gate.WriteData, gate.Zone, gate.ReadSelect, gate.ByteReadyEnabled,
+            gate.Sync, gate.ByteReady, gate.ByteReadyChanges, gate.ReadData, gate.ByteData, gate.WriteProtect);
+    }
+
+    /// <summary>
     ///  Both serial drive models unpace only while the mounted mechanism runs.
     /// </summary>
     /// <param name="model">The drive model.</param>

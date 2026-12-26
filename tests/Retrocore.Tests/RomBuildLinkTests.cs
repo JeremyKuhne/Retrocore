@@ -77,6 +77,7 @@ public sealed class RomBuildLinkTests
     [DataRow((byte)0x00)]
     [DataRow((byte)0x03)]
     [DataRow((byte)0x04)]
+    [DataRow((byte)0x05)]
     public void Apple2cSecondBankLinksOnlyWhatItsBuildAssembles(byte romVersion)
     {
         AssemblyResult result = SdkModules.AssembleApple2cSecondBank(SdkModules.Apple2cSecondBankPath(s_inputs), romVersion);

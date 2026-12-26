@@ -1,13 +1,20 @@
 ; retrocore: style=strict
-;; SmartPort's memory and values in the later IIc ROMs' second bank.
+;; SmartPort's memory and values in the later IIc ROMs' second bank, the IIc Plus's too, by ROM_VERSION where they
+;; differ.
 
 .scope SmartPort
 
 ; The disk controller.
+.if ROM_VERSION = 5
+
+;; The controller's mode for the bus: an asynchronous handshake, no delay for the motor and 4-microsecond bits.
+IWM_MODE_BUS = $06
+.else
 
 ;; The controller's mode for the bus: latched data, an asynchronous handshake, no delay for the motor and 4-microsecond
 ;; bits.
 IWM_MODE_BUS = $07
+.endif
 
 ;; The mode that is written before the mode 0 when a call ends: latched data, an asynchronous handshake, a delay for the
 ;; motor, 2-microsecond bits, and bit 5, the controller's test mode.
@@ -30,6 +37,9 @@ DISK_SWITCHES = $60
 ;; The command `Status`.
 COMMAND_STATUS = 0
 
+;; The command `ReadBlock`.
+COMMAND_READ_BLOCK = 1
+
 ;; The command `WriteBlock`.
 COMMAND_WRITE_BLOCK = 2
 
@@ -38,6 +48,9 @@ COMMAND_CONTROL = 4
 
 ;; The command `Init`.
 COMMAND_INIT = 5
+
+;; The command `Read`.
+COMMAND_READ = 8
 
 ;; The command `Write`.
 COMMAND_WRITE = 9
@@ -81,6 +94,10 @@ ERROR_NO_DRIVE = $28
 ;; The disk cannot be written.
 ;; Also: NOWRITE (IIGSFR87)
 ERROR_WRITE_PROTECTED = $2B
+
+;; The disk doesn't have the block.
+;; Also: BADBLOCK (IIGSFR87)
+ERROR_BAD_BLOCK = $2D
 
 ;; There is no disk.
 ;; Also: OFFLINE (IIGSFR87)
@@ -129,6 +146,77 @@ SEND_TRIES = 3000
 RECEIVE_TRIES = 5
 
 ; Page zero in a call. The caller's comes back at its end.
+.if ROM_VERSION = 5
+
+;; A group's place while its bits 7 are collected.
+GroupIndex = $3A
+
+;; The return address, and then the call's list of parameters.
+ListPointer = $3B
+
+;; The exclusive OR of a packet's bytes.
+PacketChecksum = $40
+
+;; The bits 7 of the next group to send, the first byte's in bit 6, with bit 7 set.
+GroupHighBits = $41
+
+;; The bits 7 of the odd bytes still to come.
+OddHighBitsLeft = $41
+
+;; The command: ProDOS's, and the first byte of a command packet.
+Command = $42
+
+;; The unit, ProDOS's or the list's.
+CalledUnit = $43
+
+;; The command's count of parameters: in the list at first, and in a command packet.
+ParameterCount = $43
+
+;; The caller's buffer.
+Buffer = $44
+
+;; The parameters after the buffer: a block, a size or a code.
+Parameters = $46
+
+;; A packet's count of groups. The bytes from here to $51 get the header of a packet, last byte first.
+PacketGroups = $4B
+
+;; A packet's count of bytes before the groups.
+OddBytes = $4C
+
+;; The size of a packet to send, low byte first.
+PacketSize = $4D
+
+;; The status of the packet received.
+PacketStatus = $4D
+
+;; The contents of a packet.
+PacketPointer = $52
+
+;; The groups in the contents.
+GroupPointer = $54
+
+;; The port, 5.
+Port = $56
+
+;; The bits 7 of the odd bytes to send, the first byte's in bit 6, with bit 7 set.
+OddHighBits = $57
+
+;; The bits of the size still to divide.
+BitsLeft = $57
+
+;; The bits 7 of the group being received, and then the first byte of the checksum.
+GroupBits = $57
+
+;; The unit of the device. Until <SmartPort::DeviceCall> makes the command packet, its count of parameters.
+Unit = $58
+
+;; The type of the packet to send.
+PacketType = $59
+
+;; The next group to send.
+NextGroupPointer = $5A
+.else
 
 ;; The first byte of page zero that SmartPort uses.
 SavedPage = $40
@@ -207,6 +295,7 @@ Unit = $5A
 
 ;; The type of the packet to send.
 PacketType = $5B
+.endif
 
 ; The bytes in the screen holes. Those up to <SmartPort::DeviceCount> are indexed by the port, which is always 5.
 

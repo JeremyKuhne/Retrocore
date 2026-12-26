@@ -54,6 +54,7 @@ ROM_VERSION = 1
 .include "IIeEquates.asm"
 .include "MonitorEntries.asm"
 .include "Apple2gsMonitor/Equates.asm"
+.include "IwmSwitches.asm"
 .include "Apple2gsDisk35/Equates.asm"
 
 .if ROM_VERSION = 3

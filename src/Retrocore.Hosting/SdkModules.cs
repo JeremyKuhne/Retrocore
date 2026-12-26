@@ -988,8 +988,7 @@ internal static class SdkModules
         Path.Join(directory ?? RomDirectory, "System", "Apple2cSecondBank.asm");
 
     /// <summary>
-    ///  Assembles the second bank of an Apple IIc ROM that has two, byte-identical to its $C100-$FFFF. The IIc Plus's is
-    ///  not written.
+    ///  Assembles the second bank of an Apple IIc ROM that has two, byte-identical to its $C100-$FFFF.
     /// </summary>
     /// <param name="path">The <c>Apple2cSecondBank.asm</c> source.</param>
     /// <param name="romVersion">

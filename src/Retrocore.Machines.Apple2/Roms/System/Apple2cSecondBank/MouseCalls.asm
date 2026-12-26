@@ -43,7 +43,19 @@ HomeMouse:
 
 ;; <ResetMouse> for the first bank.
 ResetMouseCall:
+    .if ROM_VERSION = 5
+    .assert * = SecondBank::ResetMouse, "A mouse call must stay where SecondBank has it."
+    phx
+    jsr SwitchRomIn
+    phy
+    jsr ResetMouse
+
+;; Returns to the first bank, for <MemoryCard::Start> too.
+ReturnToFirst:
+    jmp ReturnWithLanguageCard
+    .else
     CallMouse SecondBank::ResetMouse, ResetMouse
+    .endif
 
 .endscope
 
@@ -84,10 +96,8 @@ ResetMouse:
 
 .endscope
 
-; retrocore: ignore=keeps:X -- the jump goes to the first bank, not to this bank's code at its address
 ;; Copies the interrupt vector to the language card's RAM, in the first bank: the write runs here, and then the first
-;; bank's jump, which has the same bytes.
-;; Keeps: X
+;; bank's jump, which has the same bytes. The first bank's code keeps X.
 .proc CopyInterruptVector
     sta RomBankToggle
     jmp CopyInterruptVectorInFirstBank
@@ -120,6 +130,37 @@ StartArrival:
 .endproc
 
 .endscope
+.if ROM_VERSION = 5
+
+.scope SelfTest continued
+
+;; Selects main memory, 40 columns, text and page one, and clears the page of the text screen that has the messages, for
+;; <SelfTest::Failed>, which goes on at <SelfTest::Failed::Cleared>.
+;; Keeps: X, carry
+.proc ClearFailureText
+    lda #' '
+    ldy #RESET_SPAN
+
+    ;; Turns a pair of switches off.
+    SwitchOff:
+    sta Store80Off - 2,y
+    sta AuxZeroPageOff - 2,y
+    dey
+    dey
+    bne SwitchOff
+    sta TextOn
+    sta Page2Off
+
+    ;; Clears the page.
+    ClearText:
+    sta TextPage1 + $100,y
+    iny
+    bne ClearText
+    jmp Failed::Cleared
+.endproc
+
+.endscope
+.endif
 
     ; Unused.
     .res $C780 - *

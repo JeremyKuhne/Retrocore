@@ -140,7 +140,7 @@ internal sealed class C128Machine
     }
 
     /// <summary>
-    ///  Gets the drives on the serial bus, 1541s and 1571s, by device number.
+    ///  Gets the drives on the serial bus, 1541s, 1571s and 1581s, by device number.
     /// </summary>
     public IReadOnlyList<ISerialDrive> Disks => _disks;
 

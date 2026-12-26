@@ -560,10 +560,10 @@ internal sealed partial class C64DebugTarget
     /// <summary>
     ///  Gets device 8's drive, which a <c>basic</c> target's disk boots from.
     /// </summary>
-    /// <exception cref="InvalidOperationException">No 1541 is connected as device 8.</exception>
+    /// <exception cref="InvalidOperationException">Device 8 is not a 1541.</exception>
     internal CommodoreFloppyDrive BootDiskDrive =>
         _machine.Disks.FirstOrDefault(unit => unit.Address == 8)?.Drive as CommodoreFloppyDrive
-            ?? throw new InvalidOperationException("No 1541 is connected as device 8.");
+            ?? throw new InvalidOperationException("The program's disk needs a 1541 as device 8, which this launch's diskUnits or diskModel leaves out.");
 
     /// <summary>
     ///  Lets go of the key held down once it has been held long enough.

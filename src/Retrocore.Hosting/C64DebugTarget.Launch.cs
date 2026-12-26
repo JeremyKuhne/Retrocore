@@ -36,7 +36,7 @@ internal sealed partial class C64DebugTarget
     ///   <c>mouse1351Joystick</c> one in its joystick mode.
     ///  </para>
     ///  <para>
-    ///   <c>diskUnits</c> and <c>disks</c> connect 1541s to the serial bus and put disks in them; see
+    ///   <c>diskUnits</c> and <c>disks</c> connect 1541s and 1581s to the serial bus and put disks in them; see
     ///   <see cref="LaunchDisks"/>. <c>printer</c> connects a printer to it; see <see cref="LaunchPrinter"/>.
     ///   <c>cassette</c> puts a tape (<c>.tap</c>, <c>.wav</c>, <c>.prg</c> or
     ///   <c>.t64</c>) in the Datasette with PLAY down. <c>cartridge</c> puts one in the expansion port: a VICE

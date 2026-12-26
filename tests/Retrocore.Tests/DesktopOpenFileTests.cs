@@ -168,6 +168,24 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  A 1581's disk goes to the 128 for its BASIC's programs, and otherwise to the 64, as no other machine takes one.
+    /// </summary>
+    /// <param name="address">Where its program loads.</param>
+    /// <param name="machine">The machine.</param>
+    [TestMethod]
+    [DataRow(0x0801, "c64")]
+    [DataRow(0x1001, "c64")]
+    [DataRow(0x0401, "c64")]
+    [DataRow(0x1C01, "c128")]
+    public void ADiskOfA1581GoesToAMachineThatTakesIt(int address, string machine)
+    {
+        byte[] image = NewImage.Create(NewImage.Kinds.First(each => each.Id == "commodore-1581"), ".d81");
+        IEditableVolume volume = (IEditableVolume)MediaRecognizer.Read(image, "d81")[0].Volumes[0];
+        byte[] program = [(byte)address, (byte)(address >> 8), 0, 0];
+        StartFile.Best(Write("where.d81", volume.Write("GAME", program)))?.Machine.Id.Should().Be(machine);
+    }
+
+    /// <summary>
     ///  A disk image any maker's machine may have goes by its file system.
     /// </summary>
     /// <param name="kind">The kind of disk made.</param>

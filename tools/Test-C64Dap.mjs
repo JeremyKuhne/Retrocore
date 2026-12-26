@@ -387,7 +387,7 @@ try {
             /diskUnits holds different device numbers, 8 to 11/);
         await assert.rejects(
             request("launch", { machine: "c64", controllers: false, ...drives, diskModel: "1540" }),
-            /diskModel is 1541 on the 64/);
+            /diskModel is 1541 or 1581 on the 64/);
     }
 
     await request("disconnect", {});

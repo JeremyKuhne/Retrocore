@@ -408,10 +408,12 @@ internal static class StartFile
     }
 
     // Where the first program loads: BASIC's start on each Commodore, else a 64's, which has most of the software.
+    // A 1581 joins only the 64 and the 128, so its disks go to one of them.
     private static string Commodore(string extension, byte[] image)
     {
         return FirstAddress(extension, image) switch
         {
+            not 0x1C01 when extension == "d81" => "c64",
             0x0401 => extension == "prg" ? "pet2001-basic2" : "pet4032",
             0x1001 or 0x1201 => "vic20",
             0x1C01 => "c128",

@@ -98,6 +98,7 @@ public class Cbm1581Tests
         drive.Bus.Write(0x6000, 0x48);
         for (int microsecond = 0; microsecond < 7_000; microsecond++) { drive.StepCycle(); }
         drive.Controller.Cylinder(0).Should().Be(1);
+        drive.Drive.Head.Track.Should().Be(2, "the DOS numbers tracks from 1");
         (Read(0) & 0x80).Should().Be(0x80);
         drive.Drive.Eject();
         drive.StepCycle();

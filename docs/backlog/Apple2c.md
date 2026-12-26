@@ -45,7 +45,7 @@ versions apart:
 | Mouse port | The mouse's movement and vertical blanking interrupt, through the IOU. A joystick goes in the same connector | `Apple2cMousePort` |
 | Disk port | An IWM, for the built-in 5.25-inch drive and one outside | `Iwm`, `DiskPort` |
 | Serial ports | Two 6551s, at `$C098` and `$C0A8` | `Apple2cSerialPort` |
-| ROM | 16K, or two banks of 16K that any access to `$C028` changes between | `Apple2Bus`, `Apple2Roms` |
+| ROM | 16K, or two banks of 16K that a program changes between at `$C028` | `Apple2Bus`, `Apple2Roms` |
 
 Where Apple's documents disagree, or are silent:
 

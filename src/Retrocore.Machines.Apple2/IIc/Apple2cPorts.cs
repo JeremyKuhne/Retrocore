@@ -13,9 +13,13 @@ namespace Retrocore.Machines.Apple2;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Built from [1] the <em>Apple IIc Technical Reference Manual</em>, second edition (Apple, 1989), chapter 11 and
-///   appendix B, the schematic 050-0093-A and the ROM. Each is where the firmware's port of the same number would have a
-///   card: the serial ports at <c>$C098</c> and <c>$C0A8</c>, and the IWM at <c>$C0E0</c>.
+///   Built from Apple's manual [1 ch. 11 and app. B], the schematic 050-0093-A and the ROM. Each is where the
+///   firmware's port of the same number would have a card: the serial ports at <c>$C098</c> and <c>$C0A8</c>, and the
+///   IWM at <c>$C0E0</c>.
+///  </para>
+///  <para>
+///   References: [1] <em>Apple IIc Technical Reference Manual</em>, second edition (Apple, 1989). [2] <em>The Apple IIc
+///   Reference Manual</em>, volume 2 (Apple, 1984).
 ///  </para>
 /// </remarks>
 public sealed class Apple2cPorts
@@ -86,7 +90,8 @@ public sealed class Apple2cPorts
     ///  <para>
     ///   A typed key goes down when its turn comes, and up again soon after a program takes it. The strobe line follows
     ///   it to serial port 2, whose 6551 can interrupt as it goes either way: the manual lists an interrupt as the strobe
-    ///   is cleared [1 ch. 3], and the ROM's handler expects the program that takes the key to clear Data Set Ready.
+    ///   is cleared [1 ch. 3], and the listing of the first ROM's handler [2 app. I] says that the program that takes
+    ///   the key must cause Data Set Ready to clear.
     ///  </para>
     /// </remarks>
     internal bool IsKeyDown { get; private set; }

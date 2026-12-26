@@ -179,7 +179,7 @@ public class Apple2cTests
         Flag(machine, 0xC063).Should().BeTrue();
         ports.Mouse.Button = true;
         Flag(machine, 0xC063).Should().BeFalse();
-        Flag(machine, 0xC061).Should().BeFalse("only the Apple key and a joystick's button set it");
+        Flag(machine, 0xC061).Should().BeFalse("a mouse's button does not set it");
         Flag(machine, 0xC06B).Should().BeFalse("A3 is not decoded");
 
         ports.Mouse.IsConnected = false;

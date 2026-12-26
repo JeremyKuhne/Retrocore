@@ -113,11 +113,6 @@ public sealed class DiskPort : IIwmDrives
     /// </summary>
     internal bool IsWriting => _iwm.IsWriting;
 
-    /// <summary>
-    ///  Gets whether a 5.25-inch drive is enabled, and so turning.
-    /// </summary>
-    internal bool IsAny525Enabled => IsEnabled525(1) || IsEnabled525(2);
-
     /// <inheritdoc/>
     public bool Sense
     {

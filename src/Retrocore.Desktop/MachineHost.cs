@@ -274,10 +274,7 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Gets whether the machine can accelerate printing or serial sends.
     /// </summary>
-    internal bool HasPrintOrSerial
-    {
-        get { using (Gate()) { return _mediaSpeed.HasPrintOrSerial; } }
-    }
+    internal bool HasPrintOrSerial => _hardwareCache.HasPrintOrSerial;
 
     /// <summary>
     ///  Gets or sets whether printing and serial sends can run faster than the selected machine speed.
@@ -293,10 +290,7 @@ internal sealed class MachineHost : DisposableBase
     /// </summary>
     /// <param name="tape">Whether to look for tape rather than disk.</param>
     /// <returns>Whether the machine has that kind of drive.</returns>
-    internal bool HasMedia(bool tape)
-    {
-        using (Gate()) { return tape ? _mediaSpeed.HasTape : _mediaSpeed.HasDisk; }
-    }
+    internal bool HasMedia(bool tape) => tape ? _hardwareCache.HasTape : _hardwareCache.HasDisk;
 
     /// <summary>
     ///  Gets the requested mode for one kind of media.
@@ -1902,7 +1896,10 @@ internal sealed class MachineHost : DisposableBase
             lightPen,
             koalaPad,
             soundModes,
-            _target.MainDisplay.Monitors);
+            _target.MainDisplay.Monitors,
+            _mediaSpeed.HasTape,
+            _mediaSpeed.HasDisk,
+            _mediaSpeed.HasPrintOrSerial);
     }
 
     /// <summary>

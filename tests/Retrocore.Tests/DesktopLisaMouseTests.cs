@@ -238,6 +238,31 @@ public sealed class DesktopLisaMouseTests
     }
 
     /// <summary>
+    ///  A drive or a printer's card added to an open machine changes what the Speed panel is built from, so its row
+    ///  appears, and goes again with the card.
+    /// </summary>
+    /// <param name="action">The action that adds the card.</param>
+    /// <param name="isDisk">Whether the card has a disk drive, rather than something that prints.</param>
+    [TestMethod]
+    [DataRow("addDiskII", true)]
+    [DataRow("addSuperSerialImageWriter", false)]
+    public void CardsAddedToAnOpenMachineChangeTheSpeedPanel(string action, bool isDisk)
+    {
+        using MachineHost host = new(new JsonObject { ["machine"] = "apple2" });
+        bool Has() => isDisk ? host.HasMedia(tape: false) : host.HasPrintOrSerial;
+        string before = MachineControls.Offers(host, hasBeam: true);
+        Has().Should().BeFalse();
+
+        host.HardwareAction("slot5", action, new JsonObject { ["sectors"] = 16 }).Should().BeNull();
+        Has().Should().BeTrue();
+        MachineControls.Offers(host, hasBeam: true).Should().NotBe(before);
+
+        host.HardwareAction("slot5", "removeCard", []).Should().BeNull();
+        Has().Should().BeFalse();
+        MachineControls.Offers(host, hasBeam: true).Should().Be(before);
+    }
+
+    /// <summary>
     ///  Cached mouse slot, sound modes, and refresh snapshots reflect card changes made through hardware actions.
     /// </summary>
     [TestMethod]

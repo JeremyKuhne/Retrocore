@@ -5,12 +5,13 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Machines.Altair;
+using Retrocore.Machines.S100;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Altair's boot PROMs as SDK sources: MITS's boot loaders for its disks (DBL, its early version, MDBL and HDBL) and
-///  multi-boot loader (MBL).
+///  multi-boot loader (MBL), and North Star's boot PROM, on its disk controller.
 /// </summary>
 internal static class AltairSdkModules
 {
@@ -40,6 +41,11 @@ internal static class AltairSdkModules
     internal const string HdblSource = "Hdbl.asm";
 
     /// <summary>
+    ///  The source of the boot PROM on North Star's disk controller.
+    /// </summary>
+    internal const string NorthStarSource = "NorthStarBoot.asm";
+
+    /// <summary>
     ///  Gets the folder of the sources in the SDK.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Altair");
@@ -54,6 +60,31 @@ internal static class AltairSdkModules
         proms.Aggregate(
             new AltairRoms(),
             (roms, prom) => prom.Fit(roms, prom.Assemble(prom.SourceIn(directory)).Sections[0].Bytes.ToArray()));
+
+    /// <summary>
+    ///  Gets a PROM's source in a folder of them, or the SDK's where the folder has none: a folder can hold only the
+    ///  sources someone edits.
+    /// </summary>
+    /// <param name="directory">The folder, or null for the SDK's.</param>
+    /// <param name="source">The source's file name.</param>
+    /// <returns>The source's path.</returns>
+    internal static string SourceIn(string? directory, string source)
+    {
+        string sdk = Path.Join(RomDirectory, source);
+        if (directory is null) { return sdk; }
+        string own = Path.Join(directory, source);
+
+        // A folder that is not there is a mistake, which reading the file reports.
+        return File.Exists(own) || !Directory.Exists(directory) ? own : sdk;
+    }
+
+    /// <summary>
+    ///  Assembles the boot PROM of North Star's disk controller.
+    /// </summary>
+    /// <param name="directory">A folder that may have its source, or null for the SDK's.</param>
+    /// <returns>The assembly, 256 bytes at $E900.</returns>
+    internal static AssemblyResult AssembleNorthStar(string? directory = null) =>
+        Assemble(SourceIn(directory, NorthStarSource), NorthStarController.BootAddress, NorthStarController.PromSize);
 
     /// <summary>
     ///  Assembles a PROM's source.

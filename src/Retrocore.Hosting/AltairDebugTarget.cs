@@ -40,8 +40,7 @@ namespace Retrocore.Hosting;
 ///   <c>altair-disk</c>, holding each PROM's <see cref="AltairProm.Dump"/>, such as <c>dbl.bin</c>.
 ///  </para>
 ///  <para>
-///   North Star's boot PROM has no SDK source, so its controller needs the dump, <c>mds-a-boot.bin</c>, in one of the
-///   same folders.
+///   North Star's boot PROM, on its controller, is the dump <c>mds-a-boot.bin</c> or the SDK's build, by the same rule.
 ///  </para>
 /// </remarks>
 internal sealed partial class AltairDebugTarget
@@ -122,13 +121,15 @@ internal sealed partial class AltairDebugTarget
         }
 
         (AltairRoms proms, bool sdkProms) = Proms(args, fitted, sdkRoms);
-        NorthStarController? card = northStar ? new(NorthStarProm(args), AltairTiming.ClockHertz) : null;
+        (byte[] cardProm, bool sdkCardProm) = northStar ? NorthStarProm(args, sdkRoms) : ([], false);
+        NorthStarController? card = northStar ? new(cardProm, AltairTiming.ClockHertz) : null;
         AltairMachine machine = new(configuration, proms, card);
         ConnectPrinter(args, machine);
         AltairDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,
-            SdkProms = sdkProms
+            SdkProms = sdkProms,
+            SdkCardProm = sdkCardProm
         };
 
         for (int drive = 0; drive < disks.Length; drive++)
@@ -489,6 +490,11 @@ internal sealed partial class AltairDebugTarget
     /// </summary>
     internal bool SdkProms { get; init; }
 
+    /// <summary>
+    ///  Gets whether North Star's boot PROM was built from the SDK's source; false without its controller.
+    /// </summary>
+    internal bool SdkCardProm { get; init; }
+
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  A PROM maps to its source only when the source assembles to its bytes, as MITS's dumps do, so other dumps get no
@@ -513,6 +519,27 @@ internal sealed partial class AltairDebugTarget
                 debug.Add(new SourceMapModule(assembly, AltairMemoryArea.Ram, range: (0, prom.Address - 1)));
             }
         }
+
+        AddNorthStarModule(debug, directory);
+    }
+
+    private void AddNorthStarModule(DebugInfo debug, string? directory)
+    {
+        if (_machine.Bus.Card is not NorthStarController card
+            || !File.Exists(AltairSdkModules.SourceIn(directory, AltairSdkModules.NorthStarSource)))
+        {
+            return;
+        }
+
+        const int Start = NorthStarController.BootAddress;
+        AssemblyResult assembly = AltairSdkModules.AssembleNorthStar(directory);
+        ReadOnlySpan<byte> bytes = assembly.Sections[0].Bytes.Span;
+        for (int offset = 0; offset < bytes.Length; offset++)
+        {
+            if (card.Peek((ushort)(Start + offset)) != bytes[offset]) { return; }
+        }
+
+        debug.Add(new SourceMapModule(assembly, AltairMemoryArea.CardRom, range: (Start, Start + bytes.Length - 1)));
     }
 
     /// <inheritdoc/>
@@ -686,7 +713,8 @@ internal sealed partial class AltairDebugTarget
                 "North Star MDS-A",
                 $"Floppy controller at $E800-$EBFF, {card.Drives.Count} 5.25-inch drives",
                 "The launch's diskController option, northStar, or an .nsi disk: Shugart SA-400 drives for .nsi images, "
-                    + "35 tracks of 10 256-byte sectors. Its boot PROM at $E900 starts drive 1.",
+                    + "35 tracks of 10 256-byte sectors. Its boot PROM at $E900 starts drive 1"
+                    + (SdkCardProm ? ", from the SDK's source." : "."),
                 [.. card.Drives.Select(drive => drive.Id)])
         ]
         : [];
@@ -822,29 +850,26 @@ internal sealed partial class AltairDebugTarget
         return (roms, dumps is null);
     }
 
-    // North Star's boot PROM, which has no SDK source: its dump, from the folders the other PROMs' dumps are looked for in.
-    private static byte[] NorthStarProm(JsonObject args)
+    // North Star's boot PROM, its dump or the SDK's build by the same rule. True when the SDK built it.
+    private static (byte[] Prom, bool Sdk) NorthStarProm(JsonObject args, string? directory)
     {
-        foreach (string folder in LaunchRoms.Folders(args, RomVariable, "altair-disk"))
-        {
-            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
-            byte[]? prom = LaunchRoms.LoadFrom(folder, named, NorthStarProm);
-            if (prom is not null) { return prom; }
-        }
+        (byte[] prom, string? dumps) = LaunchRoms.Choose(
+            args,
+            RomVariable,
+            "altair-disk",
+            folder => LaunchRoms.Load(() => ReadNorthStarDump(folder), $"North Star's boot PROM as {NorthStarDump}"),
+            () => AltairSdkModules.AssembleNorthStar(directory).Sections[0].Bytes.ToArray());
 
-        throw new MissingRomsException(
-            $"The North Star controller needs its boot PROM, {NorthStarDump}: set romDirectory or {RomVariable} to its folder.");
+        return (prom, dumps is null);
     }
 
     // The dump must be the whole PROM.
-    private static byte[]? NorthStarProm(string folder)
+    private static byte[] ReadNorthStarDump(string folder)
     {
-        string path = Path.Join(folder, NorthStarDump);
-        if (!File.Exists(path)) { return null; }
-        byte[] bytes = File.ReadAllBytes(path);
-        return bytes.Length == AltairRoms.PromSize
+        byte[] bytes = File.ReadAllBytes(Path.Join(folder, NorthStarDump));
+        return bytes.Length == NorthStarController.PromSize
             ? bytes
-            : throw new InvalidDataException($"{NorthStarDump} is {bytes.Length} bytes, not {AltairRoms.PromSize}.");
+            : throw new InvalidDataException($"{NorthStarDump} is {bytes.Length} bytes, not {NorthStarController.PromSize}.");
     }
 
     /// <summary>

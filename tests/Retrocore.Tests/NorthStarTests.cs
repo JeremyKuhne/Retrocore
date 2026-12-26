@@ -19,8 +19,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The boot tests need, in <c>RETROCORE_ALTAIR_DISK</c> or the external test data's <c>altair-disk</c> folder, the boot
-///   PROM's dump, <c>mds-a-boot.bin</c>, and Mike Douglas's disks for an Altair with an 88-2SIO from deramp.com:
+///   The boot tests boot the SDK's build of the PROM. They need, in <c>RETROCORE_ALTAIR_DISK</c> or the external test
+///   data's <c>altair-disk</c> folder, Mike Douglas's disks for an Altair with an 88-2SIO from deramp.com:
 ///   <c>ns-dos-5.1-sd.nsi</c> (NSDOS-51-SDC-ALTAIR.NSI) and <c>ns-cpm22b-48k-sd.nsi</c> (CPM22b14-48K-SDC-ALTAIR.NSI).
 ///   They are inconclusive without them.
 ///  </para>
@@ -636,7 +636,7 @@ public sealed class NorthStarTests
 
     private static AltairMachine Boot(NorthStarDisk disk)
     {
-        NorthStarController card = new(Fixture("mds-a-boot.bin"), AltairTiming.ClockHertz);
+        NorthStarController card = new(AltairSdkModules.AssembleNorthStar().Sections[0].Bytes.Span, AltairTiming.ClockHertz);
         card.Drives[0].Insert(disk, "disk.nsi", NorthStarDiskCodec.Name);
         AltairMachine machine = new(new() { RamKilobytes = 56 }, roms: null, card);
         machine.Processor.Registers = machine.Processor.Registers with { PC = NorthStarController.BootAddress };

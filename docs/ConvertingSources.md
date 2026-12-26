@@ -69,6 +69,7 @@ Emulators' sources are not documents to cite; when one may be read at all, and h
   1977 by Software Technology Corporation (the owner's decision, 2026-12-22), and those of the firmware of the IMSAI's
   floppy system, whose listing IMSAI published in its copyrighted manual, and of its video board, and of its SCS-1, its
   BASICs, and CP/M 1.31's BOOT and BIOS (the owner's plan of 2026-12-22).
+  Since 2026-12-26 this holds for every ROM a machine here runs: "We should have SDK sources for all ROMs" (the owner).
 
 ### 3. The rename table
 

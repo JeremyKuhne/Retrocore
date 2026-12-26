@@ -2635,7 +2635,7 @@ export const machines: readonly Machine[] = [
                     { label: "88-MDS Minidisk", detail: "Four 5.25-inch drives, with MDBL at $FF00 to boot drive 0", value: "minidisk" },
                     {
                         label: "North Star MDS-A",
-                        detail: "Three 5.25-inch drives, with its own PROM at $E900 to boot the first; needs that PROM's dump",
+                        detail: "Three 5.25-inch drives, with its own PROM at $E900 to boot the first",
                         value: northStarController
                     }
                 ],

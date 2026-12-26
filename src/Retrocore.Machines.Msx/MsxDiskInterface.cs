@@ -106,7 +106,7 @@ public sealed class MsxDiskInterface : IMsxDiskInterface
     ///  Creates the interface with its ROM and two empty drives.
     /// </summary>
     /// <param name="rom">The ROM, 16K.</param>
-    /// <param name="model">The MSX whose it is: the SVI-728's expansion, or the NMS 8250's own.</param>
+    /// <param name="model">The MSX it is in: the SVI-728, the CX5M, or the NMS 8250, whose own it is.</param>
     /// <exception cref="ArgumentException">The ROM is not 16K.</exception>
     public MsxDiskInterface(ReadOnlySpan<byte> rom, MsxModel model = MsxModel.Svi728)
     {
@@ -121,8 +121,8 @@ public sealed class MsxDiskInterface : IMsxDiskInterface
         Chip = new(MsxTiming.ClockHertz, wd179x: true, readyTied: !_nms);
         Drives =
         [
-            new(Chip, 0, Info(0, _nms)) { DskFormat = StDiskFormat.Name },
-            new(Chip, 1, Info(1, _nms)) { DskFormat = StDiskFormat.Name }
+            new(Chip, 0, Info(0, model)) { DskFormat = StDiskFormat.Name },
+            new(Chip, 1, Info(1, model)) { DskFormat = StDiskFormat.Name }
         ];
 
         Reset();
@@ -205,13 +205,18 @@ public sealed class MsxDiskInterface : IMsxDiskInterface
         Chip.Reset();
     }
 
-    private static DeviceInfo Info(int drive, bool nms) => new()
+    private static DeviceInfo Info(int drive, MsxModel model) => new()
     {
         Name = $"Drive {(char)('A' + drive)}",
         ShortName = $"{(char)('A' + drive)}",
         Description = "3½-inch floppy drive",
         FloppySize = FloppySize.Inch35,
-        Controller = nms ? "WD2793 in slot 3-3" : "FD1793 in slot 3",
+        Controller = model switch
+        {
+            MsxModel.Nms8250 => "WD2793 in slot 3-3",
+            MsxModel.Cx5m => "FD1793 in slot 2",
+            _ => "FD1793 in slot 3"
+        },
         Formats = ["dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"],
         SaveFormats = ["dsk", "imd", "dmk", "hfe"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,

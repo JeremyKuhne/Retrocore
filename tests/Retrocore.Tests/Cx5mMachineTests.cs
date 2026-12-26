@@ -67,12 +67,13 @@ public class Cx5mMachineTests
     {
         byte[] rom = new byte[0x4000];
         rom.AsSpan().Fill(0x33);
-        MsxMachine machine = MsxMachine.CreateCx5m(Roms(), Unit(), diskInterface: new(rom));
+        MsxMachine machine = MsxMachine.CreateCx5m(Roms(), Unit(), diskInterface: new(rom, MsxModel.Cx5m));
         machine.Bus.SecondCartridgeSlot.Should().BeNull();
         Select(machine.Bus, 0b1010);
         machine.Bus.AreaAt(0x4000).Should().Be(MsxMemoryArea.DiskInterface);
         machine.Bus.Read(0x4000).Should().Be(0x33);
         machine.Devices.Select(device => device.Id).Should().Contain("midi");
+        machine.Bus.DiskInterface?.Drives[0].Info.Controller.Should().Be("FD1793 in slot 2");
     }
 
     /// <summary>
@@ -85,6 +86,21 @@ public class Cx5mMachineTests
         MsxMachine.CreateCx5m(Roms(), fmUnit: null, Tms9918Model.Tms9918A).Bus.Tms9918?.LinesPerFrame.Should().Be(262);
         Action other = () => MsxMachine.CreateCx5m(Roms(), fmUnit: null, Tms9918Model.Tms9928A);
         other.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  The sound chip reads at <c>$A2</c> and <c>$A6</c>, and nothing at the odd ports beside them.
+    /// </summary>
+    [TestMethod]
+    public void SoundChipReadsAtEvenPorts()
+    {
+        MsxBus bus = Machine().Bus;
+        bus.Out(0xA0, 7);
+        bus.Out(0xA1, 0xB8);
+        bus.In(0xA2).Should().Be(0xB8);
+        bus.In(0xA6).Should().Be(0xB8);
+        bus.In(0xA3).Should().Be(0xFF);
+        bus.In(0xA7).Should().Be(0xFF);
     }
 
     /// <summary>

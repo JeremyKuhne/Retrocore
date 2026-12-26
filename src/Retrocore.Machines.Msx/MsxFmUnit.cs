@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Msx;
 ///  </para>
 ///  <para>
 ///   Some SFG-05s have a YM2164 in the YM2151's place, which isn't modeled, though Yamaha's schematic of it shows a
-///   YM2151. That chip's CT1 pin turns on a filter for the right channel, which isn't modeled either.
+///   YM2151. In either unit the YM2151's CT1 pin turns on a filter for the right channel, which isn't modeled either.
 ///  </para>
 /// </remarks>
 public sealed class MsxFmUnit
@@ -96,7 +96,8 @@ public sealed class MsxFmUnit
         OutputDevice.SerialPort("midi", "MIDI ports", "MIDI OUT and IN, 31,250 baud", "YM2148");
 
     /// <summary>
-    ///  Gets what is at MIDI IN, which sends the host's bytes.
+    ///  Gets what is at MIDI IN, which sends the host's bytes. Unlike a real MIDI cable it waits until the program has
+    ///  read the last one, so none is lost.
     /// </summary>
     public SerialSender MidiSender { get; }
 

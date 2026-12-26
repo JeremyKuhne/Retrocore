@@ -446,7 +446,8 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
                 return ReadPrinter();
             case 0x98 >> 3:
                 return ((low & 1) == 0 ? _tms9918?.ReadData() : _tms9918?.ReadStatus()) ?? OpenBus;
-            case 0xA0 >> 3 when (low & 2) != 0:
+            // Only the CX5M's board looks at A0 here.
+            case 0xA0 >> 3 when (low & 2) != 0 && (Model != MsxModel.Cx5m || (low & 1) == 0):
                 return ReadSound();
             case 0xA8 >> 3:
                 return ReadPpi(low);

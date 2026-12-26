@@ -304,8 +304,8 @@ public sealed class MsxMachine
 
     /// <summary>
     ///  Resets the Z80, which then runs, the FS-A1ST's R800, and what the board's reset line reaches; the RAM and the
-    ///  video display processor's memory keep what they hold. The SVI-728 has no reset button: only power-on does
-    ///  this there. The others have one.
+    ///  video display processor's memory keep what they hold. The SVI-728 and the CX5M have no reset button: only
+    ///  power-on does this there. The others have one.
     /// </summary>
     public void Reset()
     {

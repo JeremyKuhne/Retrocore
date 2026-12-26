@@ -22,6 +22,26 @@ internal static class TypedText
     private const int Tab = 9;
 
     /// <summary>
+    ///  Gets the key codes to type for the text on a machine, with the characters its own keys have.
+    /// </summary>
+    /// <param name="target">The machine.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="skipped">How many characters were left out.</param>
+    /// <returns>The codes.</returns>
+    public static List<int> Codes(IDebugTarget? target, string text, out int skipped) => Codes(
+        text,
+        out skipped,
+        target switch
+        {
+            BbcDebugTarget => BbcDebugTarget.Pound,
+            SpectrumDebugTarget => SpectrumDebugTarget.Pound,
+            CpcDebugTarget => CpcDebugTarget.Pound,
+            _ => null
+        },
+        (target as CocoDebugTarget)?.SpanishLetters,
+        tabs: target is not Ti99DebugTarget);
+
+    /// <summary>
     ///  Gets the key codes to type for the text: 0-127, and those of <paramref name="letters"/>.
     /// </summary>
     /// <param name="text">The text.</param>

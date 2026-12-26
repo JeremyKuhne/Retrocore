@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Hosting;
 using Retrocore.Machines.Msx;
 using Retrocore.Media;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Trs80;
 
-namespace Retrocore.Desktop;
+namespace Retrocore.Hosting.Catalog;
 
 /// <summary>
 ///  What to type on a machine that waits at its prompt to load what it starts with, as its manual has a person do it.

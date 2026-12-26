@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Desktop;
+namespace Retrocore.Hosting.Catalog;
 
 /// <summary>
 ///  A machine that can start with a file, and what the file is to it.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Volumes;
 

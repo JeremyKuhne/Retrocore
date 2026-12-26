@@ -4,6 +4,7 @@
 
 using Avalonia.Platform.Storage;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 

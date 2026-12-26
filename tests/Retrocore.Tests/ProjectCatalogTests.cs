@@ -20,6 +20,24 @@ public sealed partial class ProjectCatalogTests
     private static readonly string s_repository = RepositoryRoot();
 
     /// <summary>
+    ///  Only the machines that the SDK has no build of the ROMs of run on dumps alone, so that a new project's README and
+    ///  workflow say so for them and not for their siblings.
+    /// </summary>
+    /// <param name="id">The machine's catalog id.</param>
+    /// <param name="expected">Whether it runs only on dumps.</param>
+    [TestMethod]
+    [DataRow("spectrum", false)]
+    [DataRow("spectrum16", false)]
+    [DataRow("spectrum128", true)]
+    [DataRow("spectrumplus3", true)]
+    [DataRow("msx", false)]
+    [DataRow("nms8250", true)]
+    [DataRow("ibmpc", true)]
+    [DataRow("macplus", false)]
+    public void OnlyMachinesWithoutAnSdkBuildRunOnDumpsAlone(string id, bool expected) =>
+        CatalogMachine.All.Single(machine => machine.Id == id).RunsOnlyOnDumps.Should().Be(expected);
+
+    /// <summary>
     ///  Each catalog machine launches with the same <c>machine</c>, <c>model</c> and <c>rom</c> as the extension's
     ///  catalog gives it, which Start Machine spreads into its launch configuration.
     /// </summary>

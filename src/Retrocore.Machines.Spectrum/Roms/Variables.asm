@@ -6,6 +6,8 @@
 ;; <VARIABLE_KIND> says.
 
 ;; Looks for a variable by its name in the text, first among the arguments of a function that is being calculated.
+;;
+;; An argument that is a string goes on the calculator's stack here; for a number, HL = the byte before its value.
 ;; Out: carry = set if it isn't there; zero = set for an array, for a string among the variables, and for a string's
 ;; name or one letter with a `(` after it that isn't looked for or isn't there; C = the kind in bits 6 and 5, with the
 ;; letter, or with bit 7 set if the syntax is checked; HL = its first byte, or the last letter of a long name, or the

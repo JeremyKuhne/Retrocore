@@ -754,7 +754,6 @@ public sealed class C128DebugTargetTests
     [TestMethod]
     public void ADiskOfA1581BringsTheDrive()
     {
-        Cbm1581Tests.Roms();
         string image = Path.Join(Path.GetTempPath(), $"retrocore-c128-{Guid.NewGuid():N}.d81");
         File.WriteAllBytes(image, new byte[819200]);
         try

@@ -45,7 +45,7 @@ internal sealed partial class C128DebugTarget
     ///   <c>1541</c> or <c>1581</c>, and a <c>.d81</c>'s drive is a 1581 whatever it says. A 1571
     ///   runs MAME's <c>c1571</c> chip 310654-05, and a 1541 its <c>c1541</c> set, from <c>driveRomDirectory</c> or the folders the 128's dumps are in; without them, the SDK's build of the same
     ///   chips from <c>Serial/Dos1571.asm</c> and <c>Serial/Dos1541.asm</c>. A 1581 runs its <c>c1581</c> chip
-    ///   318045-02, found likewise, and the SDK has no source of it. A folder's set may be in the folder, in
+    ///   318045-02, found likewise, or the SDK's build from <c>Serial/Dos1581.asm</c>. A folder's set may be in the folder, in
     ///   its folder named for the set (<c>c1571</c>, <c>c1541</c> or <c>c1581</c>), or in that folder beside
     ///   it. <c>cassette</c> puts a tape in the Datasette.
     ///  </para>
@@ -88,9 +88,9 @@ internal sealed partial class C128DebugTarget
 
     private static bool IsModel(string? model) => model is Model1571 or Model1541 or Cbm1581Drives.Model;
 
-    // The 1581's ROM, MAME's chip.
+    // The 1581's ROM: MAME's chip where a folder has it, else the SDK's build of 318045-02.
     private Cbm1581Roms Roms1581() =>
-        Dumped(Cbm1581Drives.Load) ?? throw Cbm1581Drives.Missing("RETROCORE_C128_ROMS");
+        Dumped(Cbm1581Drives.Load) ?? Cbm1581Drives.BuildRoms(directory: SdkDosDirectory);
 
     // The 1571's ROM: MAME's chip where a folder has it, else the SDK's build of 310654-05.
     private Cbm1571Roms Roms1571()

@@ -508,7 +508,7 @@ EOIFLG = $F8
 MASK1 = $F8
 ;; The buffer whose job is set up or waited for.
 JOBNUM = $F9
-;; The channels, most recently used first.
+;; The channels, least recently used first.
 LRUTBL = $FA
 ;; The format speed test's counts, 255.
 MSCNT = $FF

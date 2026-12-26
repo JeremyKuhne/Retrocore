@@ -658,23 +658,12 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // A .d81 goes in a 1581, which such an image brings, with a stand-in for its ROM.
+            // A .d81 goes in a 1581, which such an image brings.
             if (family is "c64" or "c128")
             {
-                string rom = Path.Join(Path.GetTempPath(), $"retrocore-1581-{Guid.NewGuid():N}");
-                Directory.CreateDirectory(rom);
-                File.WriteAllBytes(Path.Join(rom, "318045-02.u2"), new byte[0x8000]);
-                try
-                {
-                    configuration["driveRomDirectory"] = rom;
-                    configuration["diskUnits"] = new JsonArray(8);
-                    configuration["diskModel"] = "1581";
-                    disks.UnionWith(Taken(Devices(configuration), DeviceKind.FloppyDrive));
-                }
-                finally
-                {
-                    Directory.Delete(rom, recursive: true);
-                }
+                configuration["diskUnits"] = new JsonArray(8);
+                configuration["diskModel"] = "1581";
+                disks.UnionWith(Taken(Devices(configuration), DeviceKind.FloppyDrive));
             }
 
             media.Disks.Except(disks).Should().BeEmpty($"{machine.Id}'s drives take {string.Join(", ", disks)}");

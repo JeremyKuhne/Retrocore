@@ -85,8 +85,6 @@ public sealed class DesktopBlankDiskTests
     [DataRow("ti99-4a", "diskController true", null, "ti99 ti99-double ti99-pascal ti99-pascal-ds")]
     public void EachDiskOfferedGoesIn(string id, string? setting, string? card, string kinds)
     {
-        // The 1581's DOS has no SDK build.
-        if (card?.Contains("1581", StringComparison.Ordinal) == true) { Cbm1581Tests.Roms(); }
         using MachineSession session = Session(id, setting, card);
         List<string> made = [];
         HashSet<string> tried = [];

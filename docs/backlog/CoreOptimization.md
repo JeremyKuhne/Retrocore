@@ -1826,5 +1826,43 @@ The two `wip` branches are local to the owner's PC.
   underruns with `SDL_GetAudioStreamAvailable`.
 - `filtrace` 0.10.0 names Native AOT frames from the published PDB (`--symbols`); 0.6.3 doesn't.
 
-The bundled profile wasn't retrained. The changes touch the 6502 machines, the 6801, the 1541 and the Desktop's run
-loop, all in its corpus, so retrain it once they are on main.
+The bundled profile was retrained once these were on main, below.
+
+### The Desktop's profile retrained, on five more machines
+
+Trained afresh on `65285c812`, with .NET SDK 11.0.101 and the SDK's own ROMs. The corpus gains the Mac Plus, TI-99/4A,
+SVI-728, IMSAI and Spectrum 48K, whose ROMs can be built here now. Same source, three profiles, five interleaved rounds
+on an idle Ryzen 7 9700X, host at max speed in MHz, medians. "Same" is the retrained profile without the five.
+
+| Machine | Old | Same | With the five | Change |
+| --- | ---: | ---: | ---: | ---: |
+| IMSAI | 100.1 | 99.7 | 218.0 | +118% |
+| SVI-728 | 50.9 | 51.5 | 81.2 | +60% |
+| Spectrum 48K | 53.9 | 53.8 | 84.1 | +56% |
+| Model 100 | 60.1 | 87.5 | 87.2 | +45% |
+| TI-99/4A | 189.0 | 189.3 | 263.8 | +40% |
+| Alto | 40.3 | 51.3 | 51.3 | +27% |
+| Mac Plus | 126.6 | 129.5 | 157.8 | +25% |
+| CoCo 2 | 38.9 | 49.0 | 48.3 | +24% |
+| Kaypro II | 71.9 | 87.4 | 87.1 | +21% |
+| Atari 800 | 16.9 | 20.0 | 19.7 | +16% |
+| BBC | 29.5 | 33.6 | 33.8 | +15% |
+| C128 | 14.3 | 15.6 | 16.0 | +12% |
+| C64 with a 1541 | 14.7 | 15.6 | 16.0 | +9% |
+| Adam | 17.0 | 18.2 | 18.1 | +7% |
+| IIe | 52.9 | 59.3 | 55.0 | +4% |
+| Model III | 104.0 | 110.0 | 102.2 | -2% |
+| Tandy 1000 | 23.8 | 24.0 | 23.0 | -3% |
+
+| Workload trained on, so not held out | Old | Same | With the five |
+| --- | ---: | ---: | ---: |
+| IIe math | 51.6 | 57.6 | 54.4 |
+| IIe graphics | 50.6 | 55.6 | 52.3 |
+| IIe Mockingboard | 32.4 | 35.7 | 34.6 |
+| IIe active Disk II | 36.0 | 39.7 | 37.8 |
+| C64 cartridge, PAL | 7.05 | 7.74 | 7.85 |
+
+Kept, with the five. The Altair gained 8%, and the other machines measured were within 5% of the old profile. Only the
+Tandy and the Model III were slower with ranges apart, the Model III's barely. The price is the IIe's: 4% faster, where the old corpus would have given it 12%. All 93 machines in
+the Desktop's catalog start, and their batched runs end where stepping does. The PCs, the ST and the MSX2s are still not
+trained, as their ROMs can't be built here.

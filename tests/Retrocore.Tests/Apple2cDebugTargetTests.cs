@@ -447,7 +447,7 @@ public sealed class Apple2cDebugTargetTests
 
     /// <summary>
     ///  A breakpoint in the second ROM bank stops the CPU there, where Retrocore Memory has the constants that only its
-    ///  source names.
+    ///  source names. The memory map says which bank is there.
     /// </summary>
     [TestMethod]
     public void SecondBankStopsWithItsNames()
@@ -483,6 +483,59 @@ public sealed class Apple2cDebugTargetTests
             .Where(label => label.Int("address") is 0xCE20 or 0xCEA0)
             .Select(label => label.String("name"))
             .Should().Equal("Mig::NextPage", "Mig::FirstPage");
+
+        // The memory map names the bank that is there.
+        Mapping("0xD000").Should().StartWith("Reads system ROM, alternate bank, writes main language card");
+        Mapping("rom:0xD000").Should().Be("Not mapped now: the CPU reads system ROM, alternate bank here");
+        string? Mapping(string place) => client.Request("retro/memory/inspect", new()
+        {
+            ["memoryReference"] = place,
+            ["address"] = 0xD000
+        }).String("mapped");
+    }
+
+    /// <summary>
+    ///  A data breakpoint in one ROM bank stops for reads of that bank alone, and names it.
+    /// </summary>
+    [TestMethod]
+    public void WatchTellsTheRomBanksApart()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-iic").FullName;
+        try
+        {
+            string source = Path.Join(folder, "banks.asm");
+            File.WriteAllLines(source, [".cpu Ncr65C02", "Start:", "    lda $E000", "    sta $C028", "    lda $E000", "Loop:", "    jmp Loop"]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = DebugMachines.Apple2,
+                ["model"] = "iic",
+                ["roms"] = "sdk",
+                ["sdkRoms"] = BasicNames.Inputs,
+                ["controllers"] = false,
+                ["source"] = source,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(
+                    new JsonObject { ["dataId"] = "bank:rom2:E000:1", ["accessType"] = "read" },
+                    new JsonObject { ["dataId"] = "bank:rom:E000:1", ["accessType"] = "read" })
+            });
+
+            client.Request("configurationDone", []);
+            Stop(client, "entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            Stop(client, "data breakpoint").String("description").Should().EndWith("from rom:$E000.");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            Stop(client, "data breakpoint").String("description").Should().EndWith("from rom2:$E000.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>

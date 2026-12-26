@@ -162,6 +162,19 @@ internal sealed record DebugMemoryBank(
         ReadsHere?.Invoke((ushort)address) ?? Areas.Contains(cpu.ReadArea(address));
 
     /// <summary>
+    ///  Gets whether another bank with the same areas can be at the bank's addresses, as with the halves of an Apple IIc's
+    ///  ROM, so that <see cref="ReadsHere"/> says which one is.
+    /// </summary>
+    internal bool SharesAreas { get; init; }
+
+    /// <summary>
+    ///  Gets whether the bank is the one there now, of those that share an area the CPU reaches.
+    /// </summary>
+    /// <param name="address">The CPU address.</param>
+    /// <returns>False when the bank <see cref="SharesAreas"/> and another one is there.</returns>
+    internal bool IsMapped(uint address) => !SharesAreas || ReadsHere?.Invoke((ushort)address) != false;
+
+    /// <summary>
     ///  Gets whether the CPU writes the bank's byte at an address now, which it can where it does not read it, such
     ///  as the IIe's auxiliary RAM with RAMWRT on and RAMRD off. A read-only bank is never written, and a bank whose
     ///  byte <see cref="ReadsHere"/> tells apart, such as an Apple III X-byte's view, is written where it is read, as

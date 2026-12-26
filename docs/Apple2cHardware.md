@@ -1,20 +1,9 @@
-# Backlog: the Apple IIc and IIc Plus
+# The Apple IIc and IIc Plus: documents and findings
 
-Status: **started, 2026-12-26.** Jeremy asked for the Apple IIc and IIc Plus. They run, in
-[`Retrocore.Machines.Apple2`](../../src/Retrocore.Machines.Apple2/IIc), with each of their ROMs, from the SDK's source or dumps,
-and start from launches, VS Code and Desktop ([guide](../Apple2.md#the-apple-iic)). The
-[decisions](#decisions) and the [phases](#phases) go ahead as written unless he changes them.
-
-The IIc (1984) is an enhanced IIe with 128K, and with a 5.25-inch drive, two serial ports, a mouse port and 80 columns built in
-where the IIe has slots. Later ROMs add the UniDisk 3.5, a memory card and corrections. The IIc Plus (1988) has a
-3.5-inch drive in the case and a 4 MHz processor with a cache.
-
-## Decisions
-
-1. **The order is the IIc, its launch and guide, the later ROMs' hardware, then the IIc Plus.**
-2. **They are models of the `apple2` machine**, `iic` and `iic-plus`, as most of their hardware and programs are the
-   IIe's. The ROM is an option of the IIc.
-3. **The American keyboard and character ROM**, 60 Hz.
+What Retrocore's Apple IIc and IIc Plus are built from, how their documents were read where they disagree or say nothing, and
+what was checked. The [guide](Apple2.md#the-apple-iic) has how to run them, and
+[Apple2cFirmware.md](conversions/Apple2cFirmware.md) what the source of their ROMs showed. The classes are in
+[`Retrocore.Machines.Apple2`](../src/Retrocore.Machines.Apple2/IIc), with a keyboard and characters of the American models, at 60 Hz.
 
 ## The documents
 
@@ -77,25 +66,14 @@ Where Apple's documents disagree, or are silent:
 
 ## Checks
 
-- Each ROM starts and asks for a disk, and the three that have a test of the machine say *System OK*.
+- Each ROM starts and asks for a disk, and the four that have a test of the machine say *System OK*.
 - Apple's System Utilities starts with each ROM. The first ROM's and the diagnostic's screens were compared with MAME 0.289's by eye.
 - Apple's service diagnostic for the IIc, 077-8125-A, passes its tests of the main board, with a cable between the serial
-  ports, and of the drive's speed, reading, writing and write protection.
+  ports, and of the drive's speed, reading and writing, up to where it
+  asks for a write-protected disk.
 - The IIc Plus starts from its own drive, an external 3.5-inch one of either kind and a 5.25-inch one, writes to its 3.5-inch
   ones, and shows Apple's tour of it. Its firmware's calls change its speed.
 - The firmware's mouse routines follow the mouse, and BASIC prints and reads through the serial ports.
 
 The diagnostic also showed that a 6551 whose transmitter has nothing to send asks for its interrupt again after each
 character's time, which none of the data sheets at hand says.
-
-## Phases
-
-1. **The IIc** (done): the hardware above.
-2. **Starting one** (done): the `iic` model in launches, VS Code and Desktop, with the mouse, ImageWriter, joystick and
-   80/40 switch, the debugger's hardware rows, and the guide in [Apple2.md](../Apple2.md).
-3. **The later ROMs' hardware** (done): the memory card of 256K to 1M in port 4, and the UniDisk 3.5 on the disk port, through the
-   firmware's SmartPort calls and packets (`SmartPortBus`).
-4. **The IIc Plus** (done): the built-in 3.5-inch drive with its MIG chip, and the accelerator, which slows down for the ports.
-5. **The ROMs as SDK source** (done), starting from the 1984 listing's names
-   ([what the conversion found](../conversions/Apple2cFirmware.md)). A launch without dumps runs them.
-6. **Saving a machine's state**, which refuses a IIc or IIc Plus so far.

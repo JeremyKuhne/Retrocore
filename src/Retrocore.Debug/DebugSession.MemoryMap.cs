@@ -87,7 +87,7 @@ internal sealed partial class DebugSession
     private (string Name, string Kind, bool Mapped, bool Written) MapArea(DebugMemoryBank? bank, uint inSpace)
     {
         Enum read = Target.Processor.ReadArea(inSpace);
-        if (bank is null) { return (AreaName(read), Target.Processor.KindAt(inSpace), true, true); }
+        if (bank is null) { return (AreaName(read, inSpace), Target.Processor.KindAt(inSpace), true, true); }
         uint address = inSpace;
         if (bank.AreaOf(address) is not { } area) { return ($"{bank.Label} has no byte here", "none", false, false); }
         if (bank.IsOffTheBus) { return ($"{bank.Label}: only a chip reaches it", Target.KindOf(area), false, false); }
@@ -98,9 +98,9 @@ internal sealed partial class DebugSession
             (true, true) => "the CPU reads and writes it here now",
             // A read-only bank's writes go nowhere, though the target names its own area as where they go.
             (true, false) when bank.Poke is null || bank.Areas.Contains(Target.Processor.WriteArea(address)) => "the CPU reads it here now",
-            (true, false) => $"the CPU reads it here now, and writes {AreaName(Target.Processor.WriteArea(address))}",
-            (false, true) => $"the CPU writes it here now, and reads {AreaName(read)}",
-            _ => $"the CPU reads {AreaName(read)} here now"
+            (true, false) => $"the CPU reads it here now, and writes {AreaName(Target.Processor.WriteArea(address), address)}",
+            (false, true) => $"the CPU writes it here now, and reads {AreaName(read, address)}",
+            _ => $"the CPU reads {AreaName(read, address)} here now"
         };
 
         return ($"{part}: {access}", Target.KindOf(area), reads, writes);

@@ -466,7 +466,7 @@ internal sealed partial class DebugSession
         Enum read = Target.Processor.ReadArea(address), write = Target.Processor.WriteArea(address);
         if (bank is null)
         {
-            return read.Equals(write) ? $"Reads and writes {AreaName(read)}" : $"Reads {AreaName(read)}, writes {AreaName(write)}";
+            return read.Equals(write) ? $"Reads and writes {ReadName()}" : $"Reads {ReadName()}, writes {WrittenName()}";
         }
 
         if (bank.AreaOf(address) is null) { return $"{bank.Label} has no byte here"; }
@@ -478,18 +478,23 @@ internal sealed partial class DebugSession
         return (reads, writes) switch
         {
             (true, true) => "The CPU reads and writes it here now",
-            (true, false) when elsewhere => $"The CPU reads it here now, and writes {AreaName(write)}",
+            (true, false) when elsewhere => $"The CPU reads it here now, and writes {WrittenName()}",
             (true, false) => "The CPU reads it here now",
-            (false, true) => $"The CPU writes it here now, and reads {AreaName(read)}",
-            _ => $"Not mapped now: the CPU reads {AreaName(read)} here"
+            (false, true) => $"The CPU writes it here now, and reads {ReadName()}",
+            _ => $"Not mapped now: the CPU reads {ReadName()} here"
         };
+
+        string ReadName() => AreaName(read, address);
+        string WrittenName() => AreaName(write, address);
     }
 
-    // An area as a sentence names it: the label of a bank that is that area alone, such as slot 6 ROM (Disk II boot);
-    // else its own name in words, such as main language card, as a bank of several areas names them all.
-    private string AreaName(Enum area)
+    // The area at an address as a sentence names it: the label of a bank that is that area alone, such as slot 6 ROM (Disk II
+    // boot), and of two that share it the one there now; else its own name in words, such as main language card, as a bank of
+    // several areas names them all.
+    private string AreaName(Enum area, uint address)
     {
-        if (Target.Banks.FirstOrDefault(bank => bank.Areas.Count == 1 && bank.Areas[0].Equals(area)) is { } owner)
+        IEnumerable<DebugMemoryBank> owners = Target.Banks.Where(bank => bank.Areas.Count == 1 && bank.Areas[0].Equals(area));
+        if ((owners.FirstOrDefault(bank => bank.IsMapped(address)) ?? owners.FirstOrDefault()) is { } owner)
         {
             string text = owner.Label;
             return text.Length > 1 && char.IsLower(text[1]) ? char.ToLowerInvariant(text[0]) + text[1..] : text;

@@ -1809,13 +1809,13 @@ public sealed class ProjectLaunchTests
               "targets": { "t": { "machine": "ibmpc", "environment": "bare", "options": { "serialPort": "file" } } } }
             """);
 
-        // Each call is its interrupt, a filler, and AX, BX, CX and DX.
+        // Each call is its interrupt, and AX, BX, CX and DX.
         string[] video =
         [
             "$0100, 0, $0607, 0", "$0200, 0, 0, $1805", "$0300, 0, 0, 0", "$0400, 0, 0, 0", "$0500, 0, 0, 0",
             "$0601, $0700, 0, $184F", "$0702, 0, $0101, $0A0A", "$0800, 0, 0, 0", "$0941, 1, 3, 0", "$0A42, 1, 2, 0",
             "$0B00, 1, 0, 0", "$0B01, $0100, 0, 0", "$0C01, 0, 20, 30", "$0C81, 0, 20, 30", "$0D00, 0, 20, 30",
-            "$0E43, 1, 0, 0", "$0E0D, 1, 0, 0", "$0E0A, 1, 0, 0", "$0E08, 1, 0, 0", "$0F00, 0, 0, 0",
+            "$0E43, 1, 0, 0", "$0E0D, 1, 0, 0", "$0E0A, 1, 0, 0", "$0E08, 1, 0, 0", "$0F00, $0100, 0, 0",
             "$1000, 0, 0, 0"
         ];
 

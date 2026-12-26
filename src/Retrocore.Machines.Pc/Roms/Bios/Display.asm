@@ -4,7 +4,7 @@
 
 ;; What <DisplayServices> jumps to, by AH. Each gets the caller's AL, BX, CX and DX, the mode in AH, the switches of the
 ;; display in DI, <BIOS_DATA> in DS and the display's memory in ES. They end at <ReturnFromDisplay>, or by themselves
-;; when they give something back in CX or DX.
+;; when they give something back in BX, CX or DX.
 ;; Also: M1 (PCTR83)
 DisplayFunctions:
     .word SetMode-ROM_BASE
@@ -24,8 +24,8 @@ DisplayFunctions:
     .word WriteTerminal-ROM_BASE
     .word ReadMode-ROM_BASE
 
-;; Interrupt $10: the display's services. An AH above 15 does nothing. BX, CX and DX are kept too, but by functions 3, 4
-;; and 15, which give something back in them.
+;; Interrupt $10: the display's services. An AH above 15 does nothing. BX, CX and DX are kept too, except by functions
+;; 3, 4 and 15, which give something back in them.
 ;; In: AH = 0 to set a mode, 1 to set the cursor's shape, 2 to move the cursor, 3 to read where it is, 4 to read the
 ;;     light pen, 5 to show a page, 6 to scroll up, 7 to scroll down, 8 to read a character, 9 to write one with its
 ;;     attribute, 10 to write one alone, 11 to set colors, 12 to write a dot, 13 to read a dot, 14 to write like a

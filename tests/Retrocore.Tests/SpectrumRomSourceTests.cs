@@ -4,7 +4,6 @@
 
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Retrocore.Assembler;
 using Retrocore.Hosting;
 using Retrocore.Machines.Spectrum;
@@ -21,7 +20,7 @@ namespace Retrocore.Tests;
 ///  </para>
 /// </remarks>
 [TestClass]
-public sealed partial class SpectrumRomSourceTests
+public sealed class SpectrumRomSourceTests
 {
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Spectrum");
 
@@ -71,35 +70,37 @@ public sealed partial class SpectrumRomSourceTests
     }
 
     /// <summary>
-    ///  The files in which a ROM names what it calls in another one have the addresses of that ROM's source.
+    ///  The addresses that a ROM's source gives for what it calls in another ROM are those of the other one's source.
     /// </summary>
-    /// <param name="file">The file.</param>
-    /// <param name="model">The model that has the other ROM.</param>
-    /// <param name="number">The other ROM's number in the machine.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="caller">The number of the ROM that calls.</param>
+    /// <param name="scope">The scope with the names.</param>
+    /// <param name="number">The other ROM's number.</param>
     [TestMethod]
-    [DataRow("Basic128/Basic48.asm", SpectrumModel.Spectrum128, 1)]
-    [DataRow("Basic128/Basic48.asm", SpectrumModel.Plus2, 1)]
-    [DataRow("Basic128/Basic48.asm", SpectrumModel.Plus3, 3)]
-    [DataRow("Plus3/EditorRom.asm", SpectrumModel.Plus3, 0)]
-    [DataRow("Plus3/SyntaxRom.asm", SpectrumModel.Plus3, 1)]
-    [DataRow("Plus3/Dos.asm", SpectrumModel.Plus3, 2)]
-    public void OtherRomsAddressesAreRight(string file, SpectrumModel model, int number)
+    [DataRow(SpectrumModel.Spectrum128, 0, "Basic48", 1)]
+    [DataRow(SpectrumModel.Plus2, 0, "Basic48", 1)]
+    [DataRow(SpectrumModel.Plus3, 0, "Basic48", 3)]
+    [DataRow(SpectrumModel.Plus3, 0, "SyntaxRom", 1)]
+    [DataRow(SpectrumModel.Plus3, 1, "EditorRom", 0)]
+    [DataRow(SpectrumModel.Plus3, 1, "Dos", 2)]
+    public void OtherRomsAddressesAreRight(SpectrumModel model, int caller, string scope, int number)
     {
-        IReadOnlyDictionary<string, long> symbols = Assemble(model, number).Symbols;
-        ReadOnlySpan<byte> rom = Assemble(model, number).Sections[0].Bytes.Span;
-        Dictionary<string, int> addresses = Equate().Matches(File.ReadAllText(Path.Join(Inputs, file)))
-            .ToDictionary(match => match.Groups["name"].Value, match => Convert.ToInt32(match.Groups["address"].Value, 16));
+        AssemblyResult other = Assemble(model, number);
+        ReadOnlySpan<byte> rom = other.Sections[0].Bytes.Span;
+        Dictionary<string, long> addresses = Assemble(model, caller).Symbols
+            .Where(symbol => symbol.Key.StartsWith($"{scope}::", StringComparison.Ordinal))
+            .ToDictionary(symbol => symbol.Key[(scope.Length + 2)..], symbol => symbol.Value);
 
         // This one is in the middle of a routine, where there is no name: the code that calls it is a leftover.
         addresses.Remove("ReadKeypadMore");
         addresses.Should().NotBeEmpty();
         List<string> wrong = [];
-        foreach ((string name, int address) in addresses)
+        foreach ((string name, long address) in addresses)
         {
             // Some are in a table of jumps to the routines of those names, as +3DOS's are.
-            int target = address < rom.Length && rom[address] == Jump ? rom[address + 1] | (rom[address + 2] << 8) : address;
-            string plain = Plain(name);
-            if (!symbols.Any(symbol => (symbol.Value == target || symbol.Value == address) && Plain(symbol.Key) == plain))
+            int start = (int)address;
+            int target = start < rom.Length && rom[start] == Jump ? rom[start + 1] | (rom[start + 2] << 8) : start;
+            if (!other.Symbols.Any(symbol => (symbol.Value == target || symbol.Value == address) && Plain(symbol.Key) == name))
             {
                 wrong.Add($"{name} = {address:X4}");
             }
@@ -172,9 +173,6 @@ public sealed partial class SpectrumRomSourceTests
     private static AssemblyResult Assemble(SpectrumModel model, int number) =>
         SpectrumSdkModules.Assemble(Path.Join(Inputs, SpectrumSdkModules.Sources(model)[number]), model);
 
-    // A name without the scope or the routine that it is in, as the files put those before it, without a sign.
+    // A name without the `::` between a routine and its label, as the callers' scopes have it.
     private static string Plain(string name) => name.Replace("::", "", StringComparison.Ordinal);
-
-    [GeneratedRegex(@"^\s*(?<name>\w+) = \$(?<address>[0-9A-F]{4})\r?$", RegexOptions.Multiline)]
-    private static partial Regex Equate();
 }

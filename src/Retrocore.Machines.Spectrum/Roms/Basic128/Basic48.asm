@@ -306,8 +306,12 @@ IsZero = $34E9
 ;; The keypad's scan, from its middle. An older ROM may have had another routine here.
 ReadKeypadMore = $3B01
 
+.if MODEL != MODEL_PLUS3
+
 ;; Shows the test picture, if SPACE is down with CAPS SHIFT.
 ShowTestPicture = $3C04
+
+.endif
 
 ;; The error in <PassedError>.
 ErrorRestart = $5B5D

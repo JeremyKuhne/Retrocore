@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.W65C816;
 using Retrocore.Debug;
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips;
@@ -590,6 +591,29 @@ public sealed class Apple2gsDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's UniDisk 3.5 drives join the disk port's own.
+    /// </summary>
+    [TestMethod]
+    public void UniDisksJoinTheDiskPort() => WithRoms((args, folder) =>
+    {
+        string image = Path.Join(folder, "disk.po");
+        File.WriteAllBytes(image, new byte[800 * 1024]);
+        args["uniDisks"] = 4;
+        args["uniDiskImages"] = new JsonArray(null, image);
+        using (Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args))
+        {
+            HardwareRow row = target.Hardware().Single(row => row.Id == "disk");
+            row.Value.Should().EndWith("and 4 UniDisk 3.5 drives");
+            row.Devices.Should().EndWith(["unidisk1", "unidisk2", "unidisk3", "unidisk4"]);
+            target.Machine.Bus.MegaII.Disks.UniDisks[1].Media?.Label.Should().Be(image);
+        }
+
+        args["uniDisks"] = 5;
+        Action launch = () => Apple2gsDebugTarget.Launch(args);
+        launch.Should().Throw<ArgumentException>().WithMessage("uniDisks must be 0 to 4.");
+    });
+
+    /// <summary>
     ///  A disk that the machine ejects is kept for the host with its image's name, and a disk's mount number changes
     ///  as it goes.
     /// </summary>
@@ -617,4 +641,49 @@ public sealed class Apple2gsDebugTargetTests
         ejected.Label.Should().Be(image);
         slot.HasEjected.Should().BeFalse();
     });
+
+    /// <summary>
+    ///  The Desktop's UniDisk setting is the drives that the launch's images bring, and fewer drives take images with them.
+    /// </summary>
+    [TestMethod]
+    public void TheUniDiskSettingFollowsTheImages()
+    {
+        JsonObject two = new()
+        {
+            ["machine"] = "apple2gs",
+            ["model"] = "rom01",
+            ["uniDiskImages"] = new JsonArray("a.po", null)
+        };
+
+        MachineChoice drives = (MachineCatalog.Find(two) ?? throw new AssertFailedException("No Apple IIgs."))
+            .Choices.Single(choice => choice.Option == "uniDisks");
+
+        MachineCatalog.Value(drives, new() { ["machine"] = "apple2gs", ["model"] = "rom01" }).Should().Be(0);
+        MachineCatalog.Value(drives, two).Should().Be(2);
+        MachineCatalog.WithSetting(two, drives, 1).ToJsonString()
+            .Should().Be("""{"machine":"apple2gs","model":"rom01","uniDiskImages":["a.po"]}""");
+
+        MachineCatalog.WithSetting(two, drives, 0).ToJsonString().Should().Be("""{"machine":"apple2gs","model":"rom01"}""");
+        MachineCatalog.WithSetting(two, drives, 3).Int("uniDisks").Should().Be(3);
+    }
+
+    /// <summary>
+    ///  A machine file's 3.5-inch disks are found from its folder, and one that is gone leaves its drive empty.
+    /// </summary>
+    /// <param name="option">The option that lists them.</param>
+    [TestMethod]
+    [DataRow("disk35Images")]
+    [DataRow("uniDiskImages")]
+    public void ThreeAndAHalfInchDisksGoWithTheMachineFile(string option)
+    {
+        string folder = Path.GetFullPath(Path.Join(Path.GetTempPath(), "machine"));
+        JsonObject launch = new() { ["machine"] = "apple2gs", [option] = new JsonArray(null, "gone.po") };
+        LaunchMedia.Place(launch, folder, workspace: null);
+        string gone = Path.Join(folder, "gone.po");
+        launch.Array(option)?[1]?.GetValue<string>().Should().Be(gone);
+
+        List<string> problems = [];
+        MachineCatalog.WithoutGoneMedia(launch, problems)[option]?.ToJsonString().Should().Be("[null,null]");
+        problems.Should().ContainSingle().Which.Should().StartWith(gone);
+    }
 }

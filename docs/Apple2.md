@@ -93,7 +93,18 @@ a file. Port 2 is for a modem, and what is sent there goes to a file.
 **The 80/40 switch** above the keyboard is a setting of the built-in hardware's row in the Machine view, **80/40 switch down**. Programs read
 it at `$C060`; it is up, for 80 columns, unless changed.
 
-The memory expansion card, the UniDisk 3.5 and saving a IIc's state are [still to come](backlog/Apple2c.md).
+**The memory expansion card** (`memoryCard`) has 256 KB to 1 MB of RAM. The ROM of version 3 or 4 makes a disk of it in
+slot 4, which ProDOS formats as `/RAM4` and DOS 3.3 takes over with `IN#4`. Once it has a system on it, Control-Open
+Apple-Reset starts from it. The memory view's `card` bank shows its bytes. A reset leaves them, but restarting the machine
+loses them.
+
+**UniDisk 3.5 drives** (`uniDisks`, up to three, or as many as `uniDiskImages` names) are on the disk port, between the computer
+and the external 5.25-inch drive. They take 400K or 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images, as `unidisk1` to
+`unidisk3`, and answer in slot 5 with a ROM of version 0, 3 or 4, which starts from the first one when the built-in drive has no
+disk. `PR#5` starts it too. Each has a controller that Apple's firmware talks to over the port's lines, and here it answers
+SmartPort's calls without its own 65C02: a program that loads a routine into the drive, as some copy programs do, gets an error.
+
+Saving a IIc's state is [still to come](backlog/Apple2c.md).
 
 ## Slots and cards
 
@@ -567,6 +578,8 @@ rest, in the [extension README](../extension/README.md)), are below. *With slots
 | --- | --- | --- |
 | `model` | all | `ii`, `iiplus`, `iie`, `iie-enhanced` (the default) or `iic` |
 | `romVersion` | IIc | `auto` (the default), `255`, `0`, `3` or `4`: which of [its ROMs](#the-apple-iic) |
+| `uniDisks`, `uniDiskImages` | IIc | How many [UniDisk 3.5 drives](#the-apple-iic) are on the disk port, 0 to 3 (as many as there are images, by default), and the disks in them |
+| `memoryCard` | IIc | 256, 512, 768 or 1024 for a [memory expansion card](#the-apple-iic) of that many kilobytes (0, none, by default) |
 | `disks` | IIc | The 5.25-inch disks in the built-in drive and the external one |
 | `monitor` | II | `original` (the default) or `autostart` |
 | `boardRevision` | II | 1 (the default) or 0, the first boards' four hi-res colors |

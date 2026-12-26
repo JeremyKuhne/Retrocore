@@ -58,6 +58,16 @@ test("an Alto's Trident packs bring their drives, which take the packs with them
     assert.deepEqual(withSetting({ machine: "alto", hardDisks: ["a.dsk80"] }, tridents, 2), { machine: "alto", hardDisks: ["a.dsk80"], tridentDrives: 2 });
 });
 
+test("an Apple IIgs's UniDisk images bring their drives, which take the disks with them", () => {
+    const drives = machineById("apple2gs")?.choices.find(choice => choice.option === "uniDisks");
+    assert.ok(drives !== undefined);
+    const two = { machine: "apple2gs", uniDiskImages: ["a.po", null] };
+    assert.equal(settingValue(drives, { machine: "apple2gs" }), 0);
+    assert.equal(settingValue(drives, two), 2);
+    assert.deepEqual(withSetting(two, drives, 1), { machine: "apple2gs", uniDiskImages: ["a.po"] });
+    assert.deepEqual(withSetting(two, drives, 0), { machine: "apple2gs" });
+});
+
 test("each choice sets a launch option to values it allows, and its default is one of them", () => {
     for (const machine of machines) {
         for (const choice of machine.choices) {

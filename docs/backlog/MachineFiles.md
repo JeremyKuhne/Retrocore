@@ -322,7 +322,7 @@ file both ways against a merge base; that was retired on 2026-12-16 as more than
   Machines view lists the last 10 under **Recent**, each with **Save as Machine...**, which moves it, with its unsaved
   media, into the default data folder. When a quick start stops with changed media, the stop notice adds **Save as
   Machine...**, since local data is not backed up. Starting an eleventh drops the oldest, unless its journal keeps
-  anything, or its folder holds disks or tapes of its own; those wait until saved or discarded.
+  anything, or its folder holds other files, as disks of its own; those wait until saved or discarded.
 - **Retrocore Desktop** ([its plan](Desktop.md)) opens `.machine.retrocore` files, by file association and from its own
   list of the data folders' machines and the recent quick starts, and writes them as the debug host does. Its Start
   Machine is a quick start, and so are the machine it shows and those it sets aside unless saved
@@ -441,7 +441,8 @@ configuration's recovery id only then, as the configuration no longer launches w
    their stars), `create` (a new machine in a folder of its own, numbered when its name is taken, or a quick start in
    local data's `Recent\<id>\`), `update` (its name, renaming its file and its own folder, description, setup, cards and
    media), `keep` (Save as Machine..., moving a quick start's folder into a data folder, its id kept), `used` and
-   `star`. The last ten quick starts are kept, and besides them any whose journal keeps anything.
+   `star`. The last ten quick starts are kept, and besides them any whose journal keeps anything
+   or, since 2026-12-26, whose folder holds disks of its own.
    [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs) keeps the stars in `settings.json`, keeping the
    keys it does not write. `MachineLibraryTests` checks them.
 

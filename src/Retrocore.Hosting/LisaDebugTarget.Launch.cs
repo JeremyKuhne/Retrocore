@@ -135,7 +135,7 @@ internal sealed partial class LisaDebugTarget
             }
         }
 
-        bool loaded = args.FullPath("parameterMemory") is { } parameters && target.KeepParameterMemory(parameters);
+        bool loaded = MediaLibraries.MemoryFile(args, "parameterMemory") is { } parameters && target.KeepParameterMemory(parameters);
         DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
         target.SetSound(args.String("sound") ?? "speaker");
         target.PowerOn();

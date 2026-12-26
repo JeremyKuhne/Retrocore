@@ -439,7 +439,14 @@ internal sealed class MachineSession : DisposableBase
             string? kept = null;
             try
             {
-                Replace(file, Configuration, saved, between: () => kept = Move());
+                Replace(file, Configuration, saved, between: () =>
+                {
+                    kept = Move();
+
+                    // Its own disks are where its folder is now.
+                    RecoveryJournal.MovePaths(saved, Path.GetDirectoryName(file) ?? "", Path.GetDirectoryName(kept) ?? "");
+                    return kept;
+                });
             }
             catch (Exception exception) when (Expected(exception))
             {
@@ -556,6 +563,11 @@ internal sealed class MachineSession : DisposableBase
             throw new InvalidOperationException($"{Name} has no machine file to keep copies with.");
         }
 
+        if (start.Home is null)
+        {
+            throw new InvalidOperationException($"{Name} is in an archive, into which machines write nothing. Save it somewhere else first.");
+        }
+
         if (!Host.HasJournal)
         {
             throw new InvalidOperationException($"Another Retrocore session is using {Name}.");
@@ -601,6 +613,13 @@ internal sealed class MachineSession : DisposableBase
                     plain.Add(path);
                     copies[path] = copy;
                     File.Copy(path, copy);
+
+                    // An archive's image may be marked read-only; the machine's own is to be written.
+                    FileAttributes attributes = File.GetAttributes(copy);
+                    if (attributes.HasFlag(FileAttributes.ReadOnly))
+                    {
+                        File.SetAttributes(copy, attributes & ~FileAttributes.ReadOnly);
+                    }
                 }
 
                 copies[path] = copy;

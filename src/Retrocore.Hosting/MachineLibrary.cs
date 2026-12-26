@@ -18,8 +18,8 @@ namespace Retrocore.Hosting;
 ///   machine file. A quick start is a machine file of its own in
 ///   <c>Recent\&lt;id&gt;\</c>, so it launches, keeps its journal and is shown as any machine is, without filling the
 ///   folder people browse and back up; the last <see cref="RecentCount"/> are kept, and besides them any whose journal
-///   keeps anything or whose folder holds disks or tapes of its own. <b>Save as Machine</b> moves one into a data folder. A machine is starred by its id in
-///   the roaming settings (<see cref="SharedSettings"/>).
+///   keeps anything or whose folder holds other files, as disks of its own. <b>Save as Machine</b> moves one into a
+///   data folder. A machine is starred by its id in the roaming settings (<see cref="SharedSettings"/>).
 ///  </para>
 ///  <para>
 ///   The language server answers <c>retrocore/machines/list</c>, <c>create</c>, <c>update</c>, <c>keep</c>,
@@ -268,6 +268,7 @@ internal sealed class MachineLibrary
             // Renamed before the new name is written, so a rename that fails leaves the file as it was; a write that fails
             // after it puts the file back where it was, so the same request can be made again.
             Rename(path, renamed);
+            RecoveryJournal.Moved(file.Id, FolderOf(path), FolderOf(renamed));
             try
             {
                 file.Save(renamed);
@@ -277,6 +278,7 @@ internal sealed class MachineLibrary
                 try
                 {
                     Rename(renamed, path);
+                    RecoveryJournal.Moved(file.Id, FolderOf(renamed), FolderOf(path));
                 }
                 catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
                 {
@@ -339,6 +341,7 @@ internal sealed class MachineLibrary
         string target = NewMachinePath(machines, file.Name);
         string folder = FolderOf(target);
         MoveFolder(from, folder);
+        RecoveryJournal.Moved(file.Id, from, folder);
         string moved = Path.Join(folder, Path.GetFileName(path));
         if (PathComparer.Equals(moved, target)) { return Entry(target, SharedSettings.Starred(_places.Settings)); }
         try
@@ -445,7 +448,13 @@ internal sealed class MachineLibrary
 
         if (withState && args["machineState"] is JsonObject state)
         {
+            // The copies the machine has stay known when a client that does not know of them gives its state.
+            JsonNode? copies = file.State?[MachineHome.Key]?.DeepClone();
             file.State = (JsonObject)state.DeepClone();
+            if (copies is not null && !file.State.ContainsKey(MachineHome.Key))
+            {
+                file.State[MachineHome.Key] = copies;
+            }
         }
     }
 

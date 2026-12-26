@@ -393,7 +393,7 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (DrivesWith(host, opened.Path).Any())
+        if (HasDisk(host, opened.Path))
         {
             _loading = (host, new LoadTyping(command));
         }
@@ -405,6 +405,10 @@ internal sealed partial class MachinePane
                 [("Start From It", () => _ = PutBack(host, opened.Path, command))]);
         }
     }
+
+    // Whether a drive has an image, or the machine's own copy of it.
+    private static bool HasDisk(MachineHost host, string path) =>
+        DrivesWith(host, path).Any() || (host.OwnCopyOf(path) is { } copy && DrivesWith(host, copy).Any());
 
     // Puts the file a machine was opened with back in the drive that has another of its disks, and loads it.
     private async Task PutBack(MachineHost host, string path, LoadScript command)
@@ -427,7 +431,7 @@ internal sealed partial class MachinePane
         }
 
         await Send(args => _session.Device(drive.Id, "insert", args), new JsonObject { ["path"] = path });
-        if (ReferenceEquals(host, _session.Host) && DrivesWith(host, path).Any())
+        if (ReferenceEquals(host, _session.Host) && HasDisk(host, path))
         {
             _loading = (host, new LoadTyping(command));
             _window.ShowScreen();

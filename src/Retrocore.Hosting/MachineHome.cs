@@ -14,7 +14,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   The machine file keeps the copies beside its media, as <c>copies</c>: each copy's <c>path</c> in the machine's
 ///   folder, and the image it was made <c>of</c>, as the file refers to a library's image. They stay when the disk leaves
-///   its drive, so side 1 put in again is the machine's side 1, with what was saved on it:
+///   its drive, so side 1 put in again is the machine's side 1, with what was saved on it. An archive whose name another
+///   library has is named by the image's full path instead:
 ///  </para>
 ///  <code>
 ///   "copies": [
@@ -79,26 +80,25 @@ internal sealed class MachineHome
     }
 
     /// <summary>
-    ///  Keeps that an image in the folder is the machine's copy of an image in a library, or of what another of its
-    ///  copies is a copy of. One outside the folder, and one of an image in no library, is not kept.
+    ///  Keeps that an image just written in the folder is the machine's copy of an image in an archive, or of what
+    ///  another of its copies is a copy of, and no longer of any other. One outside the folder, and one of an image in
+    ///  no archive, is not kept.
     /// </summary>
     /// <param name="copy">The copy's full path.</param>
-    /// <param name="original">The full path of the image it was made of.</param>
+    /// <param name="original">The full path of the image it was made of, or null for none.</param>
     /// <param name="sha256">The SHA-256 of that image as it was read.</param>
-    internal void Add(string copy, string original, string sha256)
+    internal void Add(string copy, string? original, string? sha256)
     {
         if (MediaLibrary.Inside(Folder, copy) is not { } inside) { return; }
-        JsonObject? of = Reference(original);
+        JsonObject? of = original is null ? null : Reference(original);
         if (of is not null)
         {
             of["sha256"] = sha256;
         }
-        else if (MediaLibrary.Inside(Folder, original) is { } earlier)
+        else if (original is not null && MediaLibrary.Inside(Folder, original) is { } earlier)
         {
             of = (JsonObject?)_copies.LastOrDefault(known => string.Equals(PathOf(known), earlier, LaunchMedia.PathComparison))?["of"]?.DeepClone();
         }
-
-        if (of is null) { return; }
 
         // The file at a path is one image's copy: one written over another's copy takes its place.
         for (int index = _copies.Count - 1; index >= 0; index--)
@@ -106,6 +106,7 @@ internal sealed class MachineHome
             if (string.Equals(PathOf(_copies[index]), inside, LaunchMedia.PathComparison)) { _copies.RemoveAt(index); }
         }
 
+        if (of is null) { return; }
         _copies.Add((JsonNode)new JsonObject { ["path"] = inside, ["of"] = of });
     }
 
@@ -139,12 +140,12 @@ internal sealed class MachineHome
 
     private static string? PathOf(JsonNode? copy) => copy is JsonObject entry ? entry.String("path") : null;
 
-    // How the machine's state names an image in a library: the library's name and the path inside it.
-    private static JsonObject? Reference(string image)
+    // How the machine's state names an image in an archive: the archive's name and the path inside it, or, when another
+    // library has that name, the full path.
+    private static JsonObject? Reference(string image) => MediaLibraries.InArchive(image) switch
     {
-        MediaLibrary? library = MediaLibraries.Of(image);
-        return library?.PathOf(Path.GetFullPath(image)) is { } inside
-            ? new() { ["library"] = library.Name, ["path"] = inside }
-            : null;
-    }
+        null => null,
+        { Named: true } found => new() { ["library"] = found.Archive.Name, ["path"] = found.Inside },
+        { } found => new() { ["path"] = found.Archive.FullPathOf(found.Inside) },
+    };
 }

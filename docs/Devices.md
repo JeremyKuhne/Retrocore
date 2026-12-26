@@ -430,8 +430,8 @@ recording nothing, if one is there.
 A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, any
 image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they came,
 which saves only as another file, or any image in a library `locations.json` marks read-only, into which nothing is
-written ([below](#libraries)). A disk from an [archive](#archives) does not load locked for either, since what the machine
-writes on it is saved to a copy of its own. A disk from a library whose `library.retrocore` says `"loadLocked": true` loads locked
+written ([below](#libraries)). A disk from an [archive](#archives) does not load locked for either, though it does for
+`loadLocked`. A disk from a library whose `library.retrocore` says `"loadLocked": true` loads locked
 too, as master disks would, though the library is not read-only and the machine can unlock it. Any other disk loads with
 the lock its image stores (a WOZ's write-protection flag, a 2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's
 header flags), and unlocked when its format stores none. A disk a `dos` launch builds still loads locked. The machine's saved
@@ -641,10 +641,12 @@ archive's image itself, and saving that makes another copy. Resetting the machin
 start that has any is not dropped when newer ones take its place. A machine with no machine file, or one that does not
 write its file, has nowhere to keep a copy, so its save answers `readOnly` with the reason `archive`.
 
-Nothing else a machine makes goes into an archive: a recording, a printer's output, a new blank image and Save As are
-refused there, and a drive does not serve a folder in one, which it would write into. An image in a library inside
+Nothing else a machine makes goes into an archive: a recording, a printer's output, a new blank image, a file for
+memory a battery keeps and Save As are refused there, and a drive does not serve a folder in one, which it would write
+into. A machine file in an archive launches, but keeps no copies. An image in a library inside
 another belongs to the innermost, so a shared library can be inside an archive. A file whose own link leads into an
-archive is treated as the archive's.
+archive is treated as the archive's. While a `library.retrocore` cannot be opened, its library is taken for an archive,
+and one that is not valid JSON is still an archive when its text says so.
 
 #### Reading and changing images
 
@@ -668,7 +670,8 @@ gives as `together`. It gives a `conflict` when a file is another than was read,
 then the changes are also kept in local data, and `retrocore/media/open` brings them back after the server stopped.
 `retrocore/media/kinds` lists the new images that `retrocore/media/create` makes.
 
-A library `locations.json` marks `readOnly` has nothing written into it: its images load locked, a save over one or a
+A library `locations.json` marks `readOnly` has nothing written into it: its images load locked, unless it is an
+archive, a save over one or a
 save as a new image in it answers `readOnly` with the reason `library`, a recording into it is refused, and its index is
 in local data. That holds for every file under its folder, even one in a writable library inside it, and even when the
 library is not used because another has its name, and a save or recording to a file whose own link leads into it is
@@ -871,7 +874,7 @@ keeping the file's changes as a backup (the row's button says it will ask); a re
 **Make Writable and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a
 launch built, offers **Save As...**, which is then the row's button. A disk from an [archive](#archives) is saved to the
 machine's own copy without asking, and a notification says so and offers **Use Original** when an insert put a copy in. Save As...'s dialog title says that a file it
-replaces is kept as a backup. For a machine file, but for a recent quick start,
+replaces is kept as a backup. For a machine file, a recent quick start's only for a disk from an archive,
 **Save As...** starts in the machine's `Disks` folder, or `Tapes` for a tape, and recording a tape in its `Tapes`
 folder; the folder is made for the dialog, and removed after when it is still empty and the file chosen is not in it. A
 machine file with no language server, or a launch's relative one with no folder, starts Save As... beside its image, and
@@ -940,7 +943,8 @@ a quick start, **Save as Machine...**, which moves it into the default data fold
 one shown is moved only while off, and the app then offers to copy the images it uses from elsewhere into its folder. A
 machine not saved yet, a quick start, has a dot after its name in the library and in the Machine view, and
 a save action in the library and in the Machine view's **...** menu. A machine left for another, running or not, is kept in its file as it is first.
-Save As and a tape's Record start in a machine file's `Disks` or `Tapes` folder, other than a quick start's, as the
+Save As and a tape's Record start in a machine file's `Disks` or `Tapes` folder, a quick start's only for a disk from an
+archive, as the
 extension's do. Saved has **Refresh**, and the **...** menu beside the machine's name has Open Machine File... and Save as
 Machine... too. The star is there too, as on the extension's Machine view.
 

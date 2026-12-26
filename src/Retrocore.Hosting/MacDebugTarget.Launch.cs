@@ -125,7 +125,11 @@ internal sealed partial class MacDebugTarget
             takesOthers: false);
 
         MacDebugTarget target = new(machine) { BuiltRom = built, _localTalkNetwork = localTalk };
-        if (args.FullPath("parameterMemory") is { } parameters) { target.KeepParameterMemory(parameters); }
+        if (MediaLibraries.MemoryFile(args, "parameterMemory") is { } parameters)
+        {
+            target.KeepParameterMemory(parameters);
+        }
+
         DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
         machine.Bus.RealTimeClock.Seconds = unchecked((uint)(long)(time - s_epoch).TotalSeconds);
         target.SetSound(args.String("sound") ?? "speaker");

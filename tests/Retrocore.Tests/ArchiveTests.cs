@@ -136,6 +136,17 @@ public sealed class ArchiveTests
             next.ResetSaved();
             Insert(next, original);
             State(next).Media?.Label.Should().Be(copy, "a reset forgets no saved game");
+
+            // Another disk saved over the copy is no copy of the original.
+            Insert(next, Woz(Path.Join(_root, "other.woz")));
+            string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(copy)));
+            byte[] kept = File.ReadAllBytes(copy);
+            JsonObject over = new() { ["path"] = copy };
+            over["overwrite"] = new JsonObject { ["sha256"] = hash };
+            next.Device(Drive, "save", over)?.String("outcome").Should().Be("saved");
+            Insert(next, original);
+            State(next).Media?.Label.Should().Be(original);
+            File.WriteAllBytes(copy, kept);
         }
 
         // Ten newer quick starts leave it, as its copies are the only ones.
@@ -152,6 +163,49 @@ public sealed class ArchiveTests
 
         File.Exists(copy).Should().BeTrue();
         File.Exists(file).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A quick start saved as a machine has its own copies in its drives from its new folder, one with changes that are
+    ///  not saved too.
+    /// </summary>
+    /// <param name="shown">Whether the machine saved is the one shown, or one set aside.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void ASavedQuickStartTakesItsCopiesAlong(bool shown)
+    {
+        string original = Woz(Path.Join(Archive, "quest.woz"));
+        DesktopUser user = new(DesktopSettings.Load(Path.Join(_root, "settings.json")), RetrocorePlaces.Current);
+        using MachineSession session = new(
+            user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, original));
+
+        Quiet(session);
+        Change(session);
+        session.Device(Drive, "save", [])?.String("outcome").Should().Be("saved");
+        Change(session);
+        string start = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        if (!shown)
+        {
+            session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "c64")));
+        }
+
+        string kept = session.SaveAsMachine(start, "Quest");
+        if (!shown) { session.Show(kept); }
+        string copy = Path.Join(Path.GetDirectoryName(kept), "Disks", "quest.woz");
+        (State(session).Media?.Label, State(session).Media?.Changed).Should().Be((copy, true));
+        session.Device(Drive, "save", [])?.String("outcome").Should().Be("saved");
+        Insert(session, original);
+        State(session).Media?.Label.Should().Be(copy);
+
+        // An editor that knows only of cards and media changes the machine: its copies stay known.
+        new MachineLibrary(RetrocorePlaces.Current).Update(new JsonObject
+        {
+            ["path"] = kept,
+            ["machineState"] = new JsonObject { ["media"] = new JsonObject { [Drive] = null } },
+        });
+
+        MachineFile.Read(kept).State?["copies"]?.AsArray().Count.Should().Be(1);
     }
 
     /// <summary>
@@ -228,6 +282,7 @@ public sealed class ArchiveTests
     public void CheckingOutMakesTheCopiesAtOnce()
     {
         string original = Woz(Path.Join(Archive, "quest.woz"));
+        File.SetAttributes(original, FileAttributes.ReadOnly);
         string shared = Woz(Path.Join(Shared, "work.woz"));
         byte[] before = File.ReadAllBytes(shared);
         DesktopUser user = new(DesktopSettings.Load(Path.Join(_root, "settings.json")), RetrocorePlaces.Current);
@@ -238,6 +293,7 @@ public sealed class ArchiveTests
         string folder = Path.Join(Path.GetDirectoryName(session.MachineFile), "Disks");
         session.BringMedia().Should().BeEmpty();
         State(session).Media?.Label.Should().Be(Path.Join(folder, "quest.woz"));
+        File.GetAttributes(Path.Join(folder, "quest.woz")).HasFlag(FileAttributes.ReadOnly).Should().BeFalse();
         Insert(session, shared);
         session.BringMedia().Should().BeEmpty();
         State(session).Media?.Label.Should().Be(Path.Join(folder, "work.woz"));
@@ -283,6 +339,80 @@ public sealed class ArchiveTests
         MediaLibraries.List([])["libraries"]?.AsArray()
             .Select(library => (library.String("name"), library.Bool("archive")))
             .Should().Equal(("Software", false), ("Games", true), ("Work disks", false), ("Mine", false));
+    }
+
+    /// <summary>
+    ///  A drive serves no folder of an archive, whose files the machine would write; memory a battery keeps is not
+    ///  kept in one; and a machine file in one has nowhere to keep copies.
+    /// </summary>
+    [TestMethod]
+    public void ALaunchWritesNothingIntoAnArchive()
+    {
+        foreach (string option in (string[])["tpdd", "ramImage"])
+        {
+            string path = option == "tpdd" ? Archive : Path.Join(Archive, "ram.bin");
+            Action launch = () => Trs80Model100DebugTarget.Launch(new JsonObject { [option] = path });
+            launch.Should().Throw<ArgumentException>().WithMessage("*Games, an archive*", option);
+        }
+
+        string file = Path.Join(Archive, "Quest", "Quest.machine.retrocore");
+        File.Copy(new MachineLibrary(RetrocorePlaces.Current).Create(new JsonObject
+        {
+            ["name"] = "Quest",
+            ["machine"] = "apple2-iiplus",
+        }).String("path") ?? "", file);
+
+        MachineFileStart.From(new JsonObject
+        {
+            ["machineFile"] = file
+        }, RetrocorePlaces.Current.Folders).Home.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A library whose file a slip left no JSON is an archive while its text says so, as is one that cannot be told
+    ///  apart, and an archive listed through a link is one wherever its images are reached from. Archives of one name
+    ///  keep their copies apart.
+    /// </summary>
+    [TestMethod]
+    public void AnArchiveIsOneHoweverItIsReached()
+    {
+        File.WriteAllText(Path.Join(Archive, MediaLibrary.FileName), """{ "name": "Games", "archive": true, }""");
+        File.WriteAllText(Path.Join(Shared, MediaLibrary.FileName), """{ "name": "Work", }""");
+        MediaLibrary.Read(Archive, "Games", readOnly: false, []).Archive.Should().BeTrue();
+        MediaLibrary.Read(Shared, "Work", readOnly: false, []).Archive.Should().BeFalse();
+
+        string second = Path.Join(_root, "Second");
+        Directory.CreateDirectory(second);
+        File.WriteAllText(Path.Join(Archive, MediaLibrary.FileName), """{ "name": "Games", "archive": true }""");
+        File.WriteAllText(Path.Join(second, MediaLibrary.FileName), """{ "name": "Games", "archive": true }""");
+        string link = Path.Join(_root, "Linked");
+        string file = Path.Join(_root, "loose.woz");
+        try
+        {
+            Directory.CreateSymbolicLink(link, Archive);
+            File.CreateSymbolicLink(file, Path.Join(link, "a.woz"));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Assert.Inconclusive($"This system will not make a link: {exception.Message}");
+        }
+
+        Locations locations = new();
+        locations.Libraries.Add(new LibraryLocation(link, ReadOnly: false, Read: null));
+        locations.Libraries.Add(new LibraryLocation(second, ReadOnly: false, Read: null));
+        locations.Save(RetrocorePlaces.Current.LocationsFile);
+        foreach (string path in (string[])[Path.Join(link, "a.woz"), Path.Join(Archive, "a.woz"), file])
+        {
+            (MediaLibraries.InArchive(path)?.Inside).Should().Be("a.woz", path);
+        }
+
+        MachineHome home = new(Path.Join(_root, "Machine"), state: null);
+        string mine = Path.Join(home.Folder, "a.woz");
+        Directory.CreateDirectory(home.Folder);
+        File.WriteAllText(mine, "");
+        home.Add(mine, Path.Join(second, "a.woz"), sha256: "");
+        home.CopyOf(Path.Join(second, "a.woz")).Should().Be(mine);
+        home.CopyOf(file).Should().BeNull("the other archive of that name has it");
     }
 
     private static void Quiet(MachineSession session)

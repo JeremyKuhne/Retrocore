@@ -17,9 +17,13 @@ namespace Retrocore.Hosting;
 ///  The full paths of the folders of the libraries <c>locations.json</c> marks read-only, and, for such a folder that is
 ///  reached through a link, of where the link leads.
 /// </param>
+/// <param name="RealRoots">
+///  Where a library's folder leads, by its path as written, for each reached through a link.
+/// </param>
 internal sealed record FoundLibraries(
     string Where,
     DateTime When,
     List<MediaLibrary> Libraries,
     List<MediaLibrary> Unused,
-    List<string> ReadOnlyRoots);
+    List<string> ReadOnlyRoots,
+    Dictionary<string, string> RealRoots);

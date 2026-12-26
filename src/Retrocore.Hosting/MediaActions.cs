@@ -168,8 +168,7 @@ internal static partial class MediaActions
     // Keeps where a disk came from, and watches its image, which is checked once its watch settles, as the file may
     // have changed between being read and being watched; a check that cannot read it is tried again.
     // The lock the disk loads with from there is the one it loaded with, or, when a save or a recovery gives it the
-    // image, the one it would: locked for a read-only image or one in a library that loads its disks locked, else the
-    // lock the image keeps, else unlocked.
+    // image, the one it would (LoadsLockedFrom), else the lock the image keeps, else unlocked.
     private static void Keep(IMedium medium, DiskSource source, bool? loaded = null)
     {
         s_sources.AddOrUpdate(medium, source);
@@ -247,7 +246,7 @@ internal static partial class MediaActions
 
         if (action == "insert" && args.String("path") is { } served && Directory.Exists(served))
         {
-            MediaLibraries.RefuseNew(served, "use a copy of the folder, as the drive writes into it");
+            MediaLibraries.RefuseServed(served);
         }
 
         if (device is OutputDevice output) { return Output(output, action, args, devices); }
@@ -396,6 +395,8 @@ internal static partial class MediaActions
                 throw new UnauthorizedAccessException($"{file} could not be written: {written.Reason}.");
         }
 
+        // A copy that was at the path before is no more.
+        HomeOf(device)?.Add(path, original: null, sha256: null);
         JsonObject insert = new() { ["path"] = path };
         try
         {
@@ -641,10 +642,7 @@ internal static partial class MediaActions
         else if (still())
         {
             // The machine remembers which image its copy is of, so the image put in again is the copy.
-            if (source is not null && (mine is null || copies))
-            {
-                HomeOf(device)?.Add(path, source.Path, source.Baseline.Sha256);
-            }
+            if (mine is null || copies) { HomeOf(device)?.Add(path, source?.Path, source?.Baseline.Sha256); }
 
             // Save As, and a machine's own copy, start a new history for the disk, which now follows the image just written.
             if (mine is null || copies) { s_histories.AddOrUpdate(disk, new StrongBox<Guid>(Guid.NewGuid())); }

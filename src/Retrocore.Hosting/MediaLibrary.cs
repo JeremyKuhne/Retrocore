@@ -5,6 +5,7 @@
 using System.IO.Enumeration;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Retrocore.Hosting;
 
@@ -36,7 +37,7 @@ namespace Retrocore.Hosting;
 ///  Whether its <c>library.retrocore</c> makes it an archive, whose images no machine writes: each machine saves to a
 ///  copy of its own. Otherwise it is shared, and a machine writes its images in place.
 /// </param>
-internal sealed record MediaLibrary(
+internal sealed partial record MediaLibrary(
     string Name,
     string? Id,
     string Root,
@@ -211,18 +212,22 @@ internal sealed record MediaLibrary(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            problems.Add($"{file} cannot be read, so the library is named {name}: {exception.Message}");
-            return new(name, Id: null, root, readOnly);
+            // It may be an archive's, whose images a save over them would lose; a machine's own copy loses nothing.
+            problems.Add($"{file} cannot be read, so the library is named {name} and is an archive until it can: {exception.Message}");
+            return new(name, Id: null, root, readOnly, Archive: true);
         }
     }
 
-    // The name and id of a library.retrocore that is JSON, and whether it is an archive, whatever else it holds.
+    // The name and id of a library.retrocore that is JSON, whatever else it holds, and whether it is an archive, which
+    // one that is not JSON, as after a slip while editing it, still says.
     private static (string? Name, string? Id, bool Archive) NameOf(string file)
     {
+        string contents = "";
         try
         {
+            contents = File.ReadAllText(file);
             JsonDocumentOptions strict = new() { AllowDuplicateProperties = false };
-            if (JsonNode.Parse(File.ReadAllText(file), documentOptions: strict) is not JsonObject read)
+            if (JsonNode.Parse(contents, documentOptions: strict) is not JsonObject read)
             {
                 return (null, null, false);
             }
@@ -234,11 +239,18 @@ internal sealed record MediaLibrary(
             return (name, read["id"] is JsonValue id && id.TryGetValue(out string? idText) ? idText : null,
                 read["archive"] is JsonValue archive && archive.TryGetValue(out bool flag) && flag);
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
-            return (null, null, false);
+            return (null, null, SaysArchive().IsMatch(contents));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return (null, null, true);
         }
     }
+
+    [GeneratedRegex(@"""archive""\s*:\s*true")]
+    private static partial Regex SaysArchive();
 
     /// <summary>
     ///  Browses the library's images: each file in it, with what it says of itself and what the user gives in

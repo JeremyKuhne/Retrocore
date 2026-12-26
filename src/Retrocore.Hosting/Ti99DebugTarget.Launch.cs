@@ -372,7 +372,7 @@ internal sealed partial class Ti99DebugTarget
         Play(machine.Cs1Drive, args.FullPath("cassette1"));
         Play(machine.Cs2Drive, args.FullPath("cassette2"));
         Ti99DebugTarget target = new(machine, model);
-        if (args.FullPath("cartridgeRam") is { } ram)
+        if (MediaLibraries.MemoryFile(args, "cartridgeRam") is { } ram)
         {
             target.KeepCartridgeRam(ram);
         }

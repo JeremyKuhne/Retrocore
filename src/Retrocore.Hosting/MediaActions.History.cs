@@ -121,28 +121,51 @@ internal static partial class MediaActions
     /// <param name="args">The request's arguments.</param>
     /// <returns>The answer.</returns>
     /// <exception cref="ArgumentException">There is no such device.</exception>
-    internal static JsonObject HistoryRequest(IReadOnlyList<IDevice> devices, JsonObject args)
+    internal static JsonObject HistoryRequest(IReadOnlyList<IDevice> devices, JsonObject args) =>
+        HistoryRequest(args, use => use(devices));
+
+    /// <summary>
+    ///  Answers a history request without holding the machine while listing or comparing persisted versions.
+    /// </summary>
+    /// <param name="args">The request's arguments.</param>
+    /// <param name="withDevices">Runs an action with access to the machine's devices.</param>
+    /// <returns>The answer.</returns>
+    internal static JsonObject HistoryRequest(JsonObject args, Action<Action<IReadOnlyList<IDevice>>> withDevices)
     {
         MediaHistory.Configure();
         MediaHistory store = new();
         JsonObject answer = [];
-        if (args.Bool("clearAll") == true)
+        bool clear = args.Bool("clearAll") == true;
+        string? id = args.String("id");
+        HistoryView? view = null;
+        withDevices(devices =>
         {
-            HashSet<HistoryKeeper> keepers = [.. devices.Select(KeeperOf).OfType<HistoryKeeper>()];
-            answer["cleared"] = keepers.Count == 0
-                ? store.Clear(medium: null)
-                : keepers.Sum(keeper => keeper.Clear(history: null));
-        }
+            if (clear)
+            {
+                HashSet<HistoryKeeper> keepers = [.. devices.Select(KeeperOf).OfType<HistoryKeeper>()];
+                answer["cleared"] = keepers.Count == 0
+                    ? store.Clear(medium: null)
+                    : keepers.Sum(keeper => keeper.Clear(history: null));
+            }
 
-        if (args.String("id") is not { } id)
+            if (id is not null)
+            {
+                IDevice device = devices.FirstOrDefault(device => device.Id == id)
+                    ?? throw new ArgumentException($"There is no device '{id}'.");
+
+                view = OpenHistory(device, args);
+            }
+        });
+
+        if (view is null)
         {
             answer["enabled"] = MediaHistory.Enabled;
             answer["total"] = store.Size(MediaHistory.TargetBytes).ToJson();
             return answer;
         }
 
-        IDevice device = devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
-        return WithAnswer(answer, History(device, args));
+        Guid history = ResolveHistory(view, store, resolve => withDevices(_ => resolve()));
+        return WithAnswer(answer, ReadHistory(view, history, store, args));
     }
 
     /// <summary>
@@ -162,10 +185,53 @@ internal static partial class MediaActions
     /// <exception cref="InvalidOperationException">The drive is empty, or the version is not its disk's.</exception>
     internal static JsonObject History(IDevice device, JsonObject args)
     {
-        IMedium disk = (device as IMediumSlot)?.Medium ?? throw new InvalidOperationException($"{device.Info.Name} is empty.");
-        Guid history = HistoryId(disk, device, MachineIdOf(device));
+        HistoryView view = OpenHistory(device, args);
         MediaHistory store = new();
-        if (args.Object("compare") is { } compare) { return Compare(device, disk, history, store, compare); }
+        return ReadHistory(view, ResolveHistory(view, store, static resolve => resolve()), store, args);
+    }
+
+    private static HistoryView OpenHistory(IDevice device, JsonObject args)
+    {
+        if (device is not IMediumSlot { Medium: { } disk } slot)
+        {
+            throw new InvalidOperationException($"{device.Info.Name} is empty.");
+        }
+
+        if (args.Int("generation") is { } generation && generation != slot.MountGeneration)
+        {
+            throw new InvalidOperationException($"The medium in {device.Info.Name} changed before its history was opened.");
+        }
+
+        DiskSource? source = Source(disk);
+        Guid? history = s_histories.TryGetValue(disk, out StrongBox<Guid>? known) ? known.Value
+            : source is null ? HistoryId(disk, device, MachineIdOf(device)) : null;
+
+        JsonObject? compare = args.Object("compare");
+        string? label = compare is null ? null : device.Media?.Label is { } named ? Path.GetFileName(named) : device.Info.Name;
+        MediumSnapshot? snapshot = compare is not null && (compare.String("with") ?? "disk") == "disk" ? disk.Snapshot() : null;
+        return new(device.Id, history, disk, source, KeeperOf(device), label, snapshot, disk.IsDirty);
+    }
+
+    private static Guid ResolveHistory(HistoryView view, MediaHistory store, Action<Action> withMachine)
+    {
+        if (view.History is { } history) { return history; }
+        DiskSource source = view.Source ?? throw new InvalidOperationException("The medium has no image.");
+        Guid found = store.Find(source.Path) ?? Guid.NewGuid();
+        withMachine(() =>
+        {
+            // Bind the result only to the source we looked up, not to a Save As that ran meanwhile.
+            if (ReferenceEquals(Source(view.Medium), source))
+            {
+                found = s_histories.GetValue(view.Medium, _ => new StrongBox<Guid>(found)).Value;
+            }
+        });
+
+        return found;
+    }
+
+    private static JsonObject ReadHistory(HistoryView view, Guid history, MediaHistory store, JsonObject args)
+    {
+        if (args.Object("compare") is { } compare) { return Compare(view, history, store, compare); }
 
         List<string> unreadable = [];
         List<(string Id, string Reason)> damaged = [];
@@ -182,10 +248,11 @@ internal static partial class MediaActions
             listed.Add((JsonNode)described);
         }
 
-        bool? own = KeeperOf(device)?.Own(history) ?? store.OwnChoice(history);
+        bool? own = view.Keeper?.Own(history) ?? store.OwnChoice(history);
+        (long size, HistorySize total) = store.ViewSize(history, versions, MediaHistory.TargetBytes);
         return new JsonObject
         {
-            ["device"] = device.Id,
+            ["device"] = view.Device,
             ["history"] = $"{history:N}",
             ["enabled"] = own ?? MediaHistory.Enabled,
             ["own"] = own,
@@ -197,8 +264,8 @@ internal static partial class MediaActions
                 ["when"] = HistoryVersion.TimeOf(entry.Id)?.ToString("O", CultureInfo.InvariantCulture),
                 ["reason"] = entry.Reason,
             })]),
-            ["size"] = store.SizeOf(history),
-            ["total"] = store.Size(MediaHistory.TargetBytes).ToJson(),
+            ["size"] = size,
+            ["total"] = total.ToJson(),
         };
     }
 
@@ -355,17 +422,17 @@ internal static partial class MediaActions
     }
 
     // Compares a version with the disk in the drive now, with the version before it, or with another.
-    private static JsonObject Compare(IDevice device, IMedium disk, Guid history, MediaHistory store, JsonObject compare)
+    private static JsonObject Compare(HistoryView view, Guid history, MediaHistory store, JsonObject compare)
     {
         HistoryVersion version = store.Version(history, compare.String("version"));
-        string label = device.Media?.Label is { } named ? Path.GetFileName(named) : device.Info.Name;
+        string? label = view.Label;
         byte[] older;
         byte[] newer;
         string title;
         switch (compare.String("with") ?? "disk")
         {
             case "disk":
-                MediumSnapshot now = disk.Snapshot();
+                MediumSnapshot now = view.Snapshot ?? throw new InvalidOperationException("No disk snapshot to compare.");
                 older = store.Read(version).Image.ToArray();
                 newer = now.Image.ToArray();
                 if (now.Kind != version.Kind)
@@ -373,7 +440,7 @@ internal static partial class MediaActions
                     throw new InvalidOperationException("That version is another kind of medium than the one in the drive.");
                 }
 
-                title = $"{label}: {Describe(version)} against now ({(disk.IsDirty ? "not saved" : "saved")})";
+                title = $"{label}: {Describe(version)} against now ({(view.Dirty ? "not saved" : "saved")})";
                 break;
             case "previous":
                 List<HistoryVersion> versions = store.Versions(history);
@@ -397,7 +464,7 @@ internal static partial class MediaActions
         HistoryComparison comparison = HistoryDifferences.Compare(version.Kind, older, newer);
         return new JsonObject
         {
-            ["device"] = device.Id,
+            ["device"] = view.Device,
             ["title"] = title,
             ["text"] = HistoryDifferences.Document(title, comparison),
             ["differences"] = HistoryDifferences.Summary(comparison),

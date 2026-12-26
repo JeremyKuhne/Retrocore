@@ -543,7 +543,11 @@ internal sealed partial class DebugSession
 
         // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; and clearAll, which empties every
         // medium's history. Each request reads the history's settings from settings.json again.
-        transport.On("retro/mediaHistory", args => Reply(() => MediaActions.HistoryRequest(Target.Devices.Installed, args)));
+        transport.On("retro/mediaHistory", args => MediaActions.HistoryRequest(args, action => Reply(() =>
+        {
+            action(Target.Devices.Installed);
+            return [];
+        })));
 
         // retro/speed: the speed running keeps to, from now on: 1, 2, 4 or 8 times the machine's clock, or "max".
         transport.On("retro/speed", args => Reply(() =>

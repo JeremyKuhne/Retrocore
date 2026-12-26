@@ -515,16 +515,21 @@ public sealed class MediaHistoryTests
         });
 
         compare.String("text").Should().Contain("Block 8").And.NotContain("Block 7");
-        JsonObject withDisk = MediaActions.History(drive, new JsonObject
+        JsonObject withDisk = MediaActions.HistoryRequest(new JsonObject
         {
+            ["id"] = drive.Id,
             ["compare"] = new JsonObject
             {
                 ["version"] = inserted,
                 ["with"] = "disk"
             }
+        }, capture =>
+        {
+            capture([drive]);
+            Write(drive, block: 9, 0x44);
         });
 
-        withDisk.Object("differences")?.String("summary").Should().Be("blocks 7-8");
+        withDisk.Object("differences")?.String("summary").Should().Be("blocks 7-8", "the comparison uses the disk as captured");
 
         // Restored to the first checkpoint, the disk is changed against its image, and Undo puts back the one it replaced.
         IMedium before = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");

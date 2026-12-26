@@ -144,17 +144,39 @@ internal sealed partial class MediaHistory
         Dictionary<string, long> chunks = [];
         foreach (Guid medium in Media())
         {
-            foreach (HistoryVersion version in Versions(medium))
-            {
-                for (int index = 0; index < version.Chunks.Count; index++)
-                {
-                    chunks.TryAdd(version.Chunks[index], Math.Min(ChunkSize, version.Length - ((long)index * ChunkSize)));
-                }
-            }
+            CountChunks(Versions(medium), chunks);
         }
 
         long size = chunks.Values.Sum();
         return new(size, target, Math.Max(0, size - target), 0);
+    }
+
+    /// <summary>
+    ///  Measures a history view and its total using the versions the view already listed.
+    /// </summary>
+    /// <param name="medium">The history the view listed.</param>
+    /// <param name="versions">The listed versions.</param>
+    /// <param name="target">The store's target size.</param>
+    /// <returns>The size of this history and the size of the whole store.</returns>
+    internal (long Size, HistorySize Total) ViewSize(Guid medium, List<HistoryVersion> versions, long target)
+    {
+        Dictionary<string, long> shown = [];
+        CountChunks(versions, shown);
+        Dictionary<string, long> chunks = [];
+        foreach (Guid other in Media())
+        {
+            if (other == medium)
+            {
+                foreach ((string hash, long length) in shown) { chunks.TryAdd(hash, length); }
+            }
+            else
+            {
+                CountChunks(Versions(other), chunks);
+            }
+        }
+
+        long total = chunks.Values.Sum();
+        return (shown.Values.Sum(), new(total, target, Math.Max(0, total - target), 0));
     }
 
     /// <summary>
@@ -165,7 +187,13 @@ internal sealed partial class MediaHistory
     internal long SizeOf(Guid medium)
     {
         Dictionary<string, long> chunks = [];
-        foreach (HistoryVersion version in Versions(medium))
+        CountChunks(Versions(medium), chunks);
+        return chunks.Values.Sum();
+    }
+
+    private static void CountChunks(List<HistoryVersion> versions, Dictionary<string, long> chunks)
+    {
+        foreach (HistoryVersion version in versions)
         {
             for (int index = 0; index < version.Chunks.Count; index++)
             {
@@ -173,7 +201,6 @@ internal sealed partial class MediaHistory
             }
         }
 
-        return chunks.Values.Sum();
     }
 
     // The histories in the store, by their ids.

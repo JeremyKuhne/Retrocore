@@ -1522,7 +1522,10 @@ internal sealed class MachineHost : DisposableBase
     /// <exception cref="ArgumentException">There is no such device.</exception>
     internal JsonObject History(JsonObject args)
     {
-        using (Gate()) { return MediaActions.HistoryRequest(_target.Devices.Installed, args); }
+        return MediaActions.HistoryRequest(args, action =>
+        {
+            using (Gate()) { action(_target.Devices.Installed); }
+        });
     }
 
     /// <summary>

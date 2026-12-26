@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  Types characters on the IBM PC's or AT's keyboard in the order given: each key goes down and up again, with Shift
-///  or Ctrl around it if it needs one, and the next waits until the BIOS has room for it.
+///  Types characters on the IBM PC's, AT's or PCjr's keyboard in the order given: each key goes down and up again,
+///  with Shift, Ctrl or the PCjr's Alt around it if it needs one, and the next waits until the BIOS has room for it.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -30,6 +30,7 @@ public sealed class PcTyping
     private readonly Func<int> _pending;
     private readonly Action<PcKey, bool> _setKey;
     private readonly Func<uint, byte> _peek;
+    private readonly Func<int, (PcKey Key, PcKey? With)?> _keyOf;
     private readonly Queue<(PcKey Key, PcKey? With)> _keys = [];
     private bool _lastReturn;
     private int _wait;
@@ -41,12 +42,19 @@ public sealed class PcTyping
     /// <param name="pending">Gets the codes that the keyboard hasn't sent.</param>
     /// <param name="setKey">Presses a key or lets it go.</param>
     /// <param name="peek">Reads memory with no side effect.</param>
-    internal PcTyping(int clockHertz, Func<int> pending, Action<PcKey, bool> setKey, Func<uint, byte> peek)
+    /// <param name="keyOf">Gets a character's keys, or null for <see cref="Key"/>.</param>
+    internal PcTyping(
+        int clockHertz,
+        Func<int> pending,
+        Action<PcKey, bool> setKey,
+        Func<uint, byte> peek,
+        Func<int, (PcKey Key, PcKey? With)?>? keyOf = null)
     {
         _gap = clockHertz / 100;
         _pending = pending;
         _setKey = setKey;
         _peek = peek;
+        _keyOf = keyOf ?? Key;
     }
 
     /// <summary>
@@ -70,7 +78,7 @@ public sealed class PcTyping
         bool lineFeedAfterReturn = _lastReturn && code == '\n';
         _lastReturn = code == '\r';
         if (lineFeedAfterReturn) { return true; }
-        if (Key(code) is not { } key) { return false; }
+        if (_keyOf(code) is not { } key) { return false; }
         _keys.Enqueue(key);
         return true;
     }

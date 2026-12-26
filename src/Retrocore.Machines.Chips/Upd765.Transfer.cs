@@ -509,6 +509,12 @@ public sealed partial class Upd765
     {
         bool last = _sectorNumber == _command[6];
         int step = IsScan ? _command[8] : 1;
+        if (last && !_terminated && !IsScan && (!IsMultiTrack || Head == 1))
+        {
+            Fail(EndOfCylinder);
+            return;
+        }
+
         if (!last)
         {
             _sectorNumber = (byte)(_sectorNumber + step);
@@ -531,14 +537,8 @@ public sealed partial class Upd765
         {
             if (!IsMultiTrack || Head == 1)
             {
-                if (IsScan)
-                {
-                    _status2 |= ScanNotSatisfied;
-                    Finish();
-                    return;
-                }
-
-                Fail(EndOfCylinder);
+                _status2 |= ScanNotSatisfied;
+                Finish();
                 return;
             }
 

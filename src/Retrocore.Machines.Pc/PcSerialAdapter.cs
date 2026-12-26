@@ -23,14 +23,21 @@ namespace Retrocore.Machines.Pc;
 ///   receiver at its rate, each once the last has been read. The far end is taken as a modem or terminal that is ready:
 ///   CTS, DSR and the carrier are on. A <see cref="PcSerialMouse"/> can be there in place of it.
 ///  </para>
+///  <para>
+///   <see cref="ForPcjr"/> gives the port on the PCjr's system board, which differs in its address, interrupt and clock.
+///  </para>
 /// </remarks>
 public sealed class PcSerialAdapter : IPcCard
 {
-    private const int FirstPort = 0x3F8;
-
     // 1.8432 MHz against the channel's clock of 105/22 MHz.
     private const int CrystalStep = 8448;
     private const int ClockStep = 21_875;
+
+    private readonly int _firstPort;
+    private readonly int _interruptBit;
+    private readonly bool _isGated;
+    private readonly int _crystalStep;
+    private readonly int _clockStep;
 
     private int _phase;
 
@@ -43,7 +50,34 @@ public sealed class PcSerialAdapter : IPcCard
     /// </summary>
     /// <param name="mouse">A mouse at the other end of the line, or null for the host's files.</param>
     public PcSerialAdapter(PcSerialMouse? mouse = null)
+        : this(
+            mouse,
+            firstPort: 0x3F8,
+            interruptLine: 4,
+            isGated: true,
+            CrystalStep,
+            ClockStep,
+            "IBM Asynchronous Communications Adapter",
+            "INS8250 at port 3F8h")
     {
+    }
+
+    private PcSerialAdapter(
+        PcSerialMouse? mouse,
+        int firstPort,
+        int interruptLine,
+        bool isGated,
+        int crystalStep,
+        int clockStep,
+        string description,
+        string controller)
+    {
+        _firstPort = firstPort;
+        _interruptBit = 1 << interruptLine;
+        _isGated = isGated;
+        _crystalStep = crystalStep;
+        _clockStep = clockStep;
+        Device = OutputDevice.SerialPort("serial", "Serial port (COM1)", description, controller);
         Mouse = mouse;
         if (mouse is null)
         {
@@ -55,6 +89,31 @@ public sealed class PcSerialAdapter : IPcCard
         Device.Input = Sender;
         Reset();
     }
+
+    /// <summary>
+    ///  Creates the serial port of the PCjr's system board, at <c>2F8h</c> to <c>2FFh</c> on IRQ 3.
+    /// </summary>
+    /// <returns>The port.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   From "Serial Port (RS232)" and the system board's diagrams in the <i>IBM PCjr Technical Reference</i> (November
+    ///   1983). Its clock is an eighth of the 14.31818 MHz one, so its divisors aren't the PC's, and the diagram has the
+    ///   chip's interrupt go straight to the controller, and nothing on OUT 2. The manual's text agrees where it
+    ///   describes the output, though it asks for that bit where it describes the interrupt. DOS calls it COM1, as the BIOS finds no
+    ///   modem before it.
+    ///  </para>
+    /// </remarks>
+    internal static PcSerialAdapter ForPcjr() => new(
+        mouse: null,
+        firstPort: 0x2F8,
+        interruptLine: 3,
+        isGated: false,
+
+        // An eighth of the dots, of which a clock has three.
+        crystalStep: PcTiming.DotsPerClock,
+        clockStep: 8,
+        "PCjr serial port",
+        "INS8250 at port 2F8h");
 
     /// <summary>
     ///  Gets the INS8250.
@@ -69,11 +128,7 @@ public sealed class PcSerialAdapter : IPcCard
     /// <summary>
     ///  Gets the port's output, which the host sends to a file, and which a mouse leaves without use.
     /// </summary>
-    public OutputDevice Device { get; } = OutputDevice.SerialPort(
-        "serial",
-        "Serial port (COM1)",
-        "IBM Asynchronous Communications Adapter",
-        "INS8250 at port 3F8h");
+    public OutputDevice Device { get; }
 
     /// <summary>
     ///  Gets the far end of the line, which sends the host's characters.
@@ -84,9 +139,9 @@ public sealed class PcSerialAdapter : IPcCard
     public bool IsReady => true;
 
     /// <inheritdoc/>
-    public int InterruptRequests => !_isLow && IsAsking ? 1 << 4 : 0;
+    public int InterruptRequests => !_isLow && IsAsking ? _interruptBit : 0;
 
-    private bool IsAsking => Uart.Out2 && Uart.Interrupt;
+    private bool IsAsking => (!_isGated || Uart.Out2) && Uart.Interrupt;
 
     /// <inheritdoc/>
     public PcMemoryArea AreaAt(uint address) => PcMemoryArea.Empty;
@@ -108,7 +163,7 @@ public sealed class PcSerialAdapter : IPcCard
     }
 
     /// <inheritdoc/>
-    public bool HasPort(int port) => (port & 0x3F8) == FirstPort;
+    public bool HasPort(int port) => (port & 0x3F8) == _firstPort;
 
     /// <inheritdoc/>
     public byte ReadPort(int port)
@@ -131,9 +186,9 @@ public sealed class PcSerialAdapter : IPcCard
     {
         _isLow = _hasEnded;
         _hasEnded = false;
-        _phase += CrystalStep;
-        if (_phase < ClockStep) { return; }
-        _phase -= ClockStep;
+        _phase += _crystalStep;
+        if (_phase < _clockStep) { return; }
+        _phase -= _clockStep;
         if (Mouse is { } mouse)
         {
             // The mouse sends whether or not the last character was read. A port at another rate would get errors, and

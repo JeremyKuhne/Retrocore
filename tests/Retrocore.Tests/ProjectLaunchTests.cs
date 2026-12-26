@@ -2024,7 +2024,7 @@ public sealed class ProjectLaunchTests
     public void MsdosProgramsRunUnderTheirDos(string machine, string options, string roms)
     {
         // The IBM PC runs the SDK's build without them, but not with an EGA.
-        if ((machine != "ibmpc" || options.Length > 0) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
+        if ((machine != "ibmpc" || options.Contains("ega")) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
         {
             Assert.Inconclusive($"{roms} isn't set.");
         }

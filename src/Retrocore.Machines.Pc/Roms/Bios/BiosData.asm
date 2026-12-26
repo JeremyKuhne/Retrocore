@@ -36,7 +36,7 @@ FactoryTest = $0012
 ;; Also: MEMORY_SIZE (PCTR83)
 MemorySize = $0013
 
-;; The kilobytes of memory on the expansion bus, which <ClearMemory> takes from the switches.
+;; The kilobytes of memory on the expansion bus, which the startup takes from the switches.
 ;; Also: IO_RAM_SIZE (PCTR83)
 AddedMemory = $0015
 

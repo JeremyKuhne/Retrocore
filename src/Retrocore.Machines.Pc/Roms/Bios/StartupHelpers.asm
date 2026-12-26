@@ -2,8 +2,8 @@
 
 ;; What the startup's tests share, and starting the system from a diskette.
 
-;; Beeps to tell of a fault, or that they are over. In the factory's tests, long beeps go on for ever, and the light
-;; that blinks stops.
+;; Beeps to tell of a fault, or that the startup's tests are over. In the factory's tests, long beeps go on for
+;; ever, and the light that blinks stops.
 ;; In: DH = the number of long beeps, DL = the number of short ones
 ;; Keeps: DS
 ;; Also: ERR_BEEP (PCTR83)

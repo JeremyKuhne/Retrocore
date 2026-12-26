@@ -194,7 +194,7 @@ public sealed class KoalaPadTests
             .Select(machine => machine.Id)
             .Should().BeEquivalentTo(
             [
-                "apple2-iie-enhanced", "apple2-iie", "apple2-iic", "apple2-iiplus", "apple2-ii", "apple2gs", "apple2gs-rom03",
+                "apple2-iie-enhanced", "apple2-iie", "apple2-iic", "apple2-iic-plus", "apple2-iiplus", "apple2-ii", "apple2gs", "apple2gs-rom03",
                 "coco1", "coco2", "coco3", "vic20", "c64", "c128",
                 "atari800", "atari400", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"
             ]);

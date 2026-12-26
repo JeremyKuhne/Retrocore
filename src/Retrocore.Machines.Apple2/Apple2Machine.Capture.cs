@@ -48,7 +48,7 @@ public sealed partial class Apple2Machine
     // The model or card whose state is not captured yet, if the machine has one.
     private string? UncapturedDevice()
     {
-        if (Model.IsIIc()) { return "The Apple IIc"; }
+        if (Model.IsIIc()) { return $"The {Model.DisplayName()}"; }
         if (!Model.IsIIe()) { return Model == Apple2Model.IIPlus ? "The Apple II Plus" : "The Apple II"; }
         if (Bus.SoftCard is not null) { return "The SoftCard"; }
         if (Bus.MouseSlot != 0) { return "The mouse card"; }

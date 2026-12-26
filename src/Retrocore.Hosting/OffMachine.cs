@@ -497,7 +497,7 @@ internal static class OffMachine
     ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image, unless the launch names the Disk
     ///  II, or gives its ROM dumps with no controller named. An Apple IIgs's <c>diskImage</c> that may be a hard disk
     ///  leaves an empty Retrocore Block Controller, as the size that would say which drive it was in is gone with it.
-    ///  An Apple IIc's drives are built in, and an Altair keeps the disk controller that its disks brought.
+    ///  An Apple IIc's or IIc Plus's drives are on its port, and an Altair keeps the disk controller that its disks brought.
     /// </returns>
     /// <remarks>
     ///  <para>
@@ -542,7 +542,7 @@ internal static class OffMachine
             return configuration;
         }
 
-        bool slotted = machine == DebugMachines.Apple2 && configuration.String("model") != "iic";
+        bool slotted = machine == DebugMachines.Apple2 && configuration.String("model") is not ("iic" or "iic-plus");
         JsonObject without = (JsonObject)configuration.DeepClone();
         foreach ((string name, JsonNode? node) in configuration)
         {

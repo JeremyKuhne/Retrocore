@@ -30,6 +30,7 @@ public sealed class Apple2cDebugTargetTests
         Write("apple2c", "a2c.128", version: 0xFF, banks: 1);
         Write("apple2c0", "3420033a.256", version: 0, banks: 2);
         Write("apple2c4", "3410445b.256", version: 4, banks: 2);
+        Write("apple2cp", "341-0625-a.256", version: 5, banks: 2);
         return folder;
 
         void Write(string set, string name, byte version, int banks)
@@ -322,12 +323,13 @@ public sealed class Apple2cDebugTargetTests
     ///  With Apple's ROMs, a launch goes from the firmware's request for a disk to AppleSoft, loads the program and runs it
     ///  by the line, and an error is AppleSoft's.
     /// </summary>
-    /// <param name="version">The ROM's version.</param>
+    /// <param name="version">The ROM's version, 5 being the IIc Plus's.</param>
     [TestMethod]
     [DataRow("255")]
     [DataRow("0")]
     [DataRow("3")]
     [DataRow("4")]
+    [DataRow("5")]
     public void ProgramsDebugByTheLine(string version)
     {
         string program = Path.Join(Path.GetTempPath(), $"retrocore-iic-{Guid.NewGuid():N}.bas");
@@ -339,9 +341,9 @@ public sealed class Apple2cDebugTargetTests
             client.Request("launch", new()
             {
                 ["machine"] = DebugMachines.Apple2,
-                ["model"] = "iic",
+                ["model"] = version == "5" ? "iic-plus" : "iic",
                 ["romDirectory"] = Apple2cRoms.FolderOrSkip(),
-                ["romVersion"] = version,
+                ["romVersion"] = version == "5" ? null : version,
                 ["sdkRoms"] = BasicNames.Inputs,
                 ["basic"] = program,
                 ["stopOnEntry"] = true,
@@ -373,14 +375,18 @@ public sealed class Apple2cDebugTargetTests
     }
 
     /// <summary>
-    ///  With Apple's ROM, a program goes on a DOS disk in the built-in drive, which the machine starts.
+    ///  With Apple's ROM, a program goes on a DOS disk in the IIc's built-in drive, or the IIc Plus's first 5.25-inch one,
+    ///  which the machine starts.
     /// </summary>
+    /// <param name="model">The model.</param>
     [TestMethod]
-    public void DosDiskStartsInTheBuiltInDrive()
+    [DataRow("iic")]
+    [DataRow("iic-plus")]
+    public void DosDiskStarts(string model)
     {
         JsonObject args = new()
         {
-            ["model"] = "iic",
+            ["model"] = model,
             ["romDirectory"] = Apple2cRoms.FolderOrSkip(),
             ["sdkRoms"] = BasicNames.Inputs,
             ["dos"] = "3.3",
@@ -402,6 +408,126 @@ public sealed class Apple2cDebugTargetTests
         target.ProgramCounter.Should().Be(0x6005);
         target.Peek(0x0400).Should().Be(0xC1);
         isFast.Should().BeTrue("the disk port's motor turned");
+    }
+
+    /// <summary>
+    ///  The IIc Plus has its accelerator among its hardware and no 80/40 switch, refuses a IIc's choice of ROM, and finds its
+    ///  own ROM in the folder with a IIc's.
+    /// </summary>
+    [TestMethod]
+    public void ThePlusHasItsHardware() => WithRoms((args, _) =>
+    {
+        args["model"] = "iic-plus";
+        Apple2DebugTarget.MissingRoms(args).Should().BeNull();
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            target.ProgramCounter.Should().Be(Entry);
+            target.ThreadName.Should().Be("IIc Plus CPU");
+            Row(target, "model").Name.Should().Be("Apple IIc Plus");
+            Row(target, "rom").Value.Should().Be("version 5, 32 KB");
+            Row(target, "accelerator").Value.Should().StartWith("4 MHz");
+            Row(target, "builtIn").Settings.Should().BeNullOrEmpty();
+            Row(target, "gamePort").Value.Should().Be("Mouse");
+            Row(target, "disk").Value.Should().Be("The built-in 3.5-inch drive, and two 5.25-inch drives");
+            JsonObject columns = new() { ["setting"] = "fortyColumns", ["value"] = true };
+            Action setting = () => target.HardwareAction("builtIn", "setSetting", columns);
+            setting.Should().Throw<ArgumentException>();
+            Action add = () => target.HardwareAction("slot4", "addMouse", []);
+            add.Should().Throw<ArgumentException>().WithMessage("The Apple IIc Plus has no slots*");
+        }
+
+        args["romVersion"] = "4";
+        Action version = () => Apple2DebugTarget.Launch(args);
+        version.Should().Throw<ArgumentException>().WithMessage("romVersion is the Apple IIc's*");
+        args.Remove("romVersion");
+        args["model"] = "iic";
+        args["accelerator"] = true;
+        Action other = () => Apple2DebugTarget.Launch(args);
+        other.Should().Throw<ArgumentException>().WithMessage("accelerator is the Apple IIc Plus's.");
+        args["model"] = "iie";
+        args["roms"] = "sdk";
+        args["sdkRoms"] = BasicNames.Inputs;
+        args.Remove("romDirectory");
+        other.Should().Throw<ArgumentException>().WithMessage("accelerator is the Apple IIc Plus's.");
+    });
+
+    /// <summary>
+    ///  The IIc Plus's launch puts disks in its 3.5-inch drives, with as many outside as the list has places for, and its 5.25-inch
+    ///  ones, and <c>diskImage</c> in the first of its size.
+    /// </summary>
+    [TestMethod]
+    public void ThePlusTakesBothSizesOfDisk() => WithRoms((args, folder) =>
+    {
+        string small = Path.Join(folder, "small.dsk");
+        string big = Path.Join(folder, "big.po");
+        File.WriteAllBytes(small, new byte[35 * 16 * 256]);
+        File.WriteAllBytes(big, new byte[1600 * 512]);
+        args["model"] = "iic-plus";
+        args["disk35Images"] = new JsonArray(null, big, null);
+        args["disks"] = new JsonArray(null, small);
+        args["uniDisks"] = 1;
+        args["diskImage"] = small;
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Row(target, "disk").Value.Should().StartWith("The built-in 3.5-inch drive and 2 external, and two 5.25-inch drives, and a UniDisk");
+            Full(target).Should().Equal(false, true, false, true, true, false);
+            Row(target, "disk").Devices.Should().Equal("disk35d1", "disk35d2", "disk35d3", "disk525d1", "disk525d2", "unidisk1");
+            IDevice drive = target.InstalledDevices.First(device => device.Kind == DeviceKind.FloppyDrive);
+            target.DeviceAction(drive, "insert", new() { ["path"] = big });
+            target.DeviceAction(drive, "writeProtect", new() { ["writeProtected"] = true });
+            drive.Media?.WriteProtected.Should().BeTrue();
+            target.DeviceAction(drive, "eject", []);
+            drive.Media.Should().BeNull();
+        }
+
+        args["diskImage"] = big;
+        using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+        {
+            Full(target).Should().Equal(true, true, false, false, true, false);
+        }
+
+        args["disk35Images"] = new JsonArray(big);
+        Action twice = () => Apple2DebugTarget.Launch(args);
+        twice.Should().Throw<ArgumentException>().WithMessage("Built-in drive already has a disk; diskImage goes there.");
+        args.Remove("diskImage");
+        args["dos"] = "3.3";
+        twice.Should().Throw<ArgumentException>().WithMessage("dos starts from the first 5.25-inch drive*");
+        args.Remove("dos");
+        args["disk35Images"] = new JsonArray(null, null, null, null);
+        twice.Should().Throw<ArgumentException>().WithMessage("disk35Images names at most 3 disks*");
+
+        static IEnumerable<bool> Full(Apple2DebugTarget target) => target.InstalledDevices
+            .Where(device => device.Kind == DeviceKind.FloppyDrive)
+            .Select(device => device.Media is not null);
+    });
+
+    /// <summary>
+    ///  With Apple's ROM the launch's <c>accelerator</c> false starts the IIc Plus at 1 MHz, and Control-Reset turns the
+    ///  accelerator on.
+    /// </summary>
+    [TestMethod]
+    public void ThePlusCanStartSlow()
+    {
+        JsonObject args = new()
+        {
+            ["model"] = "iic-plus",
+            ["romDirectory"] = Apple2cRoms.FolderOrSkip(),
+            ["controllers"] = false,
+            ["accelerator"] = false
+        };
+
+        using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
+        Run(target, 1);
+        Row(target, "accelerator").Value.Should().Be("off, 1 MHz");
+        target.Machine.Reset();
+        Run(target, 1);
+        Row(target, "accelerator").Value.Should().StartWith("4 MHz");
+
+        static void Run(Apple2DebugTarget target, int seconds)
+        {
+            ulong end = target.CycleCount + (ulong)(seconds * target.ClockHertz);
+            while (target.CycleCount < end) { target.StepCycle(); }
+        }
     }
 
     private static JsonObject FirstFrame(DapTestClient client)

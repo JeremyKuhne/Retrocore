@@ -493,7 +493,7 @@ configuration's recovery id only then, as the configuration no longer launches w
    it does not know and refusing to write a newer `format`; `MediaLibrary` takes its name, id and `loadLocked` from it.
    [`ImageMetadata`](../../src/Retrocore.Hosting/ImageMetadata.cs) reads what an image says of itself, without writing
    it: a WOZ's `META` (title, subtitle, publisher, developer, the year from its copyright, side, the machines by the
-   catalog's ids, and ids of the same form for the IIc Plus and IIgs it lacks, the memory, and
+   catalog's ids, and ids of the same form for the IIgs it lacks, the memory, and
    WOZ-A-Day's `genre` as a tag) and, without one, its `INFO` hardware and memory; a 2MG's comment and creator; and a
    disk's file system and volume from its catalog, DOS 3.3 and 3.2 by the VTOC, ProDOS and SOS by the volume directory
    in either sector order, and Pascal, from sector images, a 2MG's blocks and a 5.25-inch WOZ's decoded tracks.

@@ -197,7 +197,7 @@ internal sealed partial class Apple2gsDebugTarget
         string?[] disks525 = Images("disks", drives525.Length);
         for (int i = 0; i < disks35.Length; i++)
         {
-            if (disks35[i] is { } path) { Insert(drives35[i], Path.GetFullPath(path)); }
+            if (disks35[i] is { } path) { Apple2Loader.Insert(drives35[i], Path.GetFullPath(path)); }
         }
 
         for (int i = 0; i < disks525.Length; i++)
@@ -244,7 +244,7 @@ internal sealed partial class Apple2gsDebugTarget
         if (Is35(path))
         {
             RequireEmpty(drive35);
-            Insert(drive35, path);
+            Apple2Loader.Insert(drive35, path);
             return;
         }
 

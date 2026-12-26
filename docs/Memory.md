@@ -280,12 +280,12 @@ switched out.
 | Bank | Models | Holds | At |
 | --- | --- | --- | --- |
 | `main` | all | Main RAM, with the language card's bank 2 at $D000-$DFFF | $0000-$BFFF, $D000-$FFFF |
-| `aux` | IIe, IIc | Auxiliary RAM, with its language card's bank 2 | $0000-$BFFF, $D000-$FFFF |
+| `aux` | IIe, IIc, IIc Plus | Auxiliary RAM, with its language card's bank 2 | $0000-$BFFF, $D000-$FFFF |
 | `bank1` | all | Main RAM's language-card bank 1 | $D000-$DFFF |
-| `auxbank1` | IIe, IIc | Auxiliary RAM's language-card bank 1 | $D000-$DFFF |
-| `rom` | all | The system ROM (read-only): the IIe's internal firmware, AppleSoft and Monitor; on the II and II Plus, the board's ROM (or the slot-0 firmware card's while active); on the IIc, the ports' firmware, AppleSoft and Monitor, the main bank of a 32 KB ROM | $C100-$FFFF (IIe, IIc); $D000-$FFFF (II, II Plus) |
-| `rom2` | IIc with a 32 KB ROM | The ROM's other bank, which $C028 changes to and from (read-only) | $C100-$FFFF |
-| `card` | IIc with a memory expansion card | The card's RAM, by the card's own addresses | $00000-$FFFFF |
+| `auxbank1` | IIe, IIc, IIc Plus | Auxiliary RAM's language-card bank 1 | $D000-$DFFF |
+| `rom` | all | The system ROM (read-only): the IIe's internal firmware, AppleSoft and Monitor; on the II and II Plus, the board's ROM (or the slot-0 firmware card's while active); on the IIc and IIc Plus, the ports' firmware, AppleSoft and Monitor, the main bank of a 32 KB ROM | $C100-$FFFF (IIe, IIc, IIc Plus); $D000-$FFFF (II, II Plus) |
+| `rom2` | IIc with a 32 KB ROM, IIc Plus | The ROM's other bank, which $C028 changes to and from (read-only) | $C100-$FFFF |
+| `card` | IIc or IIc Plus with a memory expansion card | The card's RAM, by the card's own addresses | $00000-$FFFFF |
 | `slot1`-`slot7` | all with slots | A slot's ROM, while its card has one: a Disk II's boot ROM, the mouse, ProFile, 3.5 controller, Super Serial Card, Grappler+ or SCSI card's firmware, or the Retrocore Block Controller's in slot 7 (read-only) | $Cn00-$CnFF |
 | `z80` | all, with the SoftCard | Memory as the Z80 SoftCard's Z80 sees it, through the card's address translation; it disassembles as Z80 code | $0000-$FFFF |
 

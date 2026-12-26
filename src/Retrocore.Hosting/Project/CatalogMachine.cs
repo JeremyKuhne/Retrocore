@@ -90,6 +90,7 @@ internal sealed record CatalogMachine(
         Of("apple2-iie-enhanced", "apple2", "apple2", ProjectCpu.Rockwell65C02, 0x6000, model: "iie-enhanced", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
         Of("apple2-iie", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iie", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
         Of("apple2-iic", "apple2", "apple2", ProjectCpu.Rockwell65C02, 0x6000, model: "iic", ram: 48, screen: (40, 24), environments: ["dos33", "prodos"], header: true),
+        Of("apple2-iic-plus", "apple2", "apple2", ProjectCpu.Rockwell65C02, 0x6000, model: "iic-plus", ram: 48, screen: (40, 24), environments: ["dos33", "prodos"], header: true),
         Of("apple2-iiplus", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iiplus", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
         Of("apple2-ii", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "ii", ram: 48, screen: (40, 24), environments: ["dos33", "cpm"], header: true),
         Of("apple3", "apple3", "apple3", ProjectCpu.Mos6502, 0x2000, ram: 256, screen: (40, 24), environments: ["sos"], header: true),
@@ -201,7 +202,7 @@ internal sealed record CatalogMachine(
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari
     ///  ST, the MSX and the ZX Spectrum 48K and 16K do when the launch asks for them, and the MSX's disk drives and the
-    ///  machines of <see cref="RunsOnlyOnDumps"/>, the Apple IIc among them, always.
+    ///  machines of <see cref="RunsOnlyOnDumps"/>, the Apple IIc and IIc Plus among them, always.
     /// </summary>
     internal bool NeedsDumps => (Machine == DebugMachines.Apple2 && RunsOnlyOnDumps) || Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
@@ -218,11 +219,11 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the SDK has no build of the machine's ROMs, so that it runs only on their dumps: the MSXs but the
-    ///  SVI-728, the ZX Spectrums but the 48K and 16K, the IBM PC, the PCjr, the Tandy 1000 and the Apple IIc.
+    ///  SVI-728, the ZX Spectrums but the 48K and 16K, the IBM PC, the PCjr, the Tandy 1000 and the Apple IIc and IIc Plus.
     /// </summary>
     internal bool RunsOnlyOnDumps => Machine switch
     {
-        DebugMachines.Apple2 => Model == "iic",
+        DebugMachines.Apple2 => Model is "iic" or "iic-plus",
         DebugMachines.Msx => Model is not null,
         DebugMachines.Spectrum => Model is not (null or "16k"),
         DebugMachines.IbmPc or DebugMachines.Pcjr or DebugMachines.Tandy1000 => true,

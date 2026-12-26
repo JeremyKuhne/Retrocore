@@ -527,7 +527,7 @@ public sealed partial class DesktopStartMediaTests
                 {
                     configuration["diskUnits"] = new JsonArray(8);
                 }
-                else if (machine.Id == "apple2-iic")
+                else if (machine.Id is "apple2-iic" or "apple2-iic-plus")
                 {
                     // Its drives are always there.
                 }
@@ -551,7 +551,7 @@ public sealed partial class DesktopStartMediaTests
             // keep their launches quick.
             string? romFolder = family switch
             {
-                "apple2" when machine.Id == "apple2-iic" => Apple2cDebugTargetTests.RomFolder(),
+                "apple2" when machine.Id is "apple2-iic" or "apple2-iic-plus" => Apple2cDebugTargetTests.RomFolder(),
                 "apple2gs" => Apple2gsDebugTargetTests.RomFolder(),
                 "lisa" => LisaDebugTargetTests.RomFolder(),
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
@@ -610,8 +610,8 @@ public sealed partial class DesktopStartMediaTests
             HashSet<string> disks = Taken(devices, DeviceKind.FloppyDrive, DeviceKind.BlockStorage);
             HashSet<string> tapes = Taken(devices, DeviceKind.TapeDrive);
 
-            // An Apple II's larger images go in slot 7's block drive, which such an image brings; the IIc has no slots.
-            if (family == "apple2" && machine.Id != "apple2-iic")
+            // An Apple II's larger images go in slot 7's block drive, which such an image brings; the IIc and IIc Plus have no slots.
+            if (family == "apple2" && machine.Id is not ("apple2-iic" or "apple2-iic-plus"))
             {
                 configuration["diskController"] = "blockController";
                 disks.UnionWith(Taken(Devices(configuration), DeviceKind.BlockStorage));

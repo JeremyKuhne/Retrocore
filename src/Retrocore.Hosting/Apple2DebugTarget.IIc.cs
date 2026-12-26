@@ -5,12 +5,13 @@
 using Retrocore.Assembler;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Devices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
-// The Apple IIc: its launch, and its ports where the other models have slots.
+// The Apple IIc and IIc Plus: their launch, and their ports where the other models have slots.
 internal sealed partial class Apple2DebugTarget
 {
     // The name by which a host knows that the machine's mouse moves by steps, as a mouse card's does not. Its movements
@@ -33,7 +34,13 @@ internal sealed partial class Apple2DebugTarget
     // The most that Apple's manual has for the IIc with the memory expansion card's ROMs.
     private const int MaximumUniDisks = 3;
 
-    // The options that put something in a slot or say how it is.
+    // The IIc Plus's own 3.5-inch drive and the two that can be outside.
+    private const int MaximumDrives35 = 3;
+
+    // Held as the machine starts, it has the IIc Plus's ROM turn the accelerator off.
+    private const byte Escape = 0x1B;
+
+    // The options that put something in a slot or say how it is. disk35Images is the IIc Plus's too, whose disks it gives.
     private static readonly string[] s_slotOptions =
     [
         "slot0", "firmwareCardRoms", "diskController", "diskBootRom", "diskSequencerRom", "sequencerLayout", "diskSectors", "mockingboard",
@@ -50,12 +57,13 @@ internal sealed partial class Apple2DebugTarget
     private int _mouseDot;
 
     /// <summary>
-    ///  Gets whether the machine is an Apple IIc, which with no disk stops to ask for one instead of starting BASIC.
+    ///  Gets whether the machine is an Apple IIc or IIc Plus. With no disk the IIc stops to ask for one instead of
+    ///  starting BASIC, and the IIc Plus takes a while to look.
     /// </summary>
     internal bool IsIIc => _model.IsIIc();
 
     /// <summary>
-    ///  Launches an Apple IIc from a launch request's arguments.
+    ///  Launches an Apple IIc or IIc Plus from a launch request's arguments.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -70,25 +78,34 @@ internal sealed partial class Apple2DebugTarget
     ///   <c>uniDiskImages</c> are their disks (<see cref="LaunchUniDisks"/>). <c>controllerType</c> is what the mouse and joystick
     ///   connector holds, a mouse unless it says a joystick or a KoalaPad, and <c>printer</c> what serial port 1 does.
     ///  </para>
+    ///  <para>
+    ///   The IIc Plus has one ROM, and no 5.25-inch drive of its own: <c>disks</c> are two external ones'. <c>disk35Images</c> are
+    ///   the 3.5-inch disks in its built-in drive and up to two external Apple 3.5 Drives, which are connected when the list
+    ///   has a place for them, and <c>diskImage</c> goes in the first drive of its size. <c>accelerator</c> false starts it with
+    ///   Escape held, which leaves it at 1 MHz until a reset.
+    ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
+    /// <param name="model">Which of the two it is.</param>
     /// <param name="basicSource">The AppleSoft listing the launch asks for.</param>
     /// <param name="sdk">The SDK's ROM sources the launch names, or null.</param>
     /// <returns>The target, reset and past its first cycles.</returns>
     /// <exception cref="ArgumentException">An argument is missing or invalid.</exception>
-    private static Apple2DebugTarget LaunchIIc(JsonObject args, BasicSourceKind basicSource, string? sdk)
+    private static Apple2DebugTarget LaunchIIc(JsonObject args, Apple2Model model, BasicSourceKind basicSource, string? sdk)
     {
+        bool isPlus = model == Apple2Model.IIcPlus;
+        string name = model.DisplayName();
         foreach (string option in s_slotOptions)
         {
-            if (IsGiven(args[option]))
+            if (IsGiven(args[option]) && !(isPlus && option == "disk35Images"))
             {
-                throw new ArgumentException($"{option} is not the Apple IIc's, which has no slots.");
+                throw new ArgumentException($"{option} is not the {name}'s, which has no slots.");
             }
         }
 
         if (basicSource != BasicSourceKind.Native)
         {
-            throw new ArgumentException("basicSource macro10 has no Apple IIc's AppleSoft.");
+            throw new ArgumentException($"basicSource macro10 has no {name}'s AppleSoft.");
         }
 
         if (args.String("monitor") is not null)
@@ -109,7 +126,7 @@ internal sealed partial class Apple2DebugTarget
         string? dos = args.String("dos");
         if (dos is not (null or "3.3"))
         {
-            throw new ArgumentException("The Apple IIc starts disks of 16 sectors: dos must be 3.3.");
+            throw new ArgumentException($"The {name} starts disks of 16 sectors: dos must be 3.3.");
         }
 
         if (args.Int("dosYear") is not (null or 1983 or 1980))
@@ -119,7 +136,7 @@ internal sealed partial class Apple2DebugTarget
 
         if (args.String("sound") == "mockingboard")
         {
-            throw new ArgumentException("The Apple IIc's sound is off or speaker.");
+            throw new ArgumentException($"The {name}'s sound is off or speaker.");
         }
 
         if (args.Int("ramKilobytes") is not (null or 48))
@@ -127,9 +144,14 @@ internal sealed partial class Apple2DebugTarget
             throw new ArgumentException("ramKilobytes is the II's and II Plus's.");
         }
 
-        (Apple2Roms roms, string? dumps) = RomsIIc(args);
-        Apple2Machine machine = new(Apple2Model.IIc, roms);
-        Apple2cPorts ports = machine.Bus.Ports ?? throw new InvalidOperationException("The Apple IIc has no ports.");
+        if (!isPlus && args["accelerator"] is not null)
+        {
+            throw new ArgumentException("accelerator is the Apple IIc Plus's.");
+        }
+
+        (Apple2Roms roms, string? dumps) = RomsIIc(args, model);
+        Apple2Machine machine = new(model, roms);
+        Apple2cPorts ports = machine.Bus.Ports ?? throw new InvalidOperationException($"The {name} has no ports.");
         InstallMemoryCard(machine, args);
         if (LaunchUniDisks.Count(args) != 0 && roms.Version == 0xFF)
         {
@@ -144,7 +166,7 @@ internal sealed partial class Apple2DebugTarget
             printer => machine.Bus.ConnectSerial(1, printer),
             takesOthers: true);
 
-        Apple2DebugTarget target = new(machine, Apple2Model.IIc)
+        Apple2DebugTarget target = new(machine, model)
         {
             SdkRoms = sdk,
             Dos = dos,
@@ -153,8 +175,10 @@ internal sealed partial class Apple2DebugTarget
             RomDumps = dumps
         };
 
-        target.InsertPortDisks(args);
+        if (isPlus) { target.InsertPlusDisks(args); }
+        else { target.InsertPortDisks(args); }
         machine.Run(cycles: 7);
+        if (args.Bool("accelerator") == false) { machine.Bus.QueueKey(Escape); }
         if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
         target.FastDisk = args.Bool("fastDisk") ?? true;
@@ -172,7 +196,7 @@ internal sealed partial class Apple2DebugTarget
                 target.ConnectPad();
                 break;
             default:
-                throw new ArgumentException("An Apple IIc's controllerType must be mouse, joystick or koalaPad.");
+                throw new ArgumentException($"An {name}'s controllerType must be mouse, joystick or koalaPad.");
         }
 
         return target;
@@ -209,9 +233,29 @@ internal sealed partial class Apple2DebugTarget
         machine.Bus.InstallMemoryCard(new(kilobytes));
     }
 
-    // The IIc's ROM and character generator, always dumps.
-    private static (Apple2Roms Roms, string? Dumps) RomsIIc(JsonObject args)
+    // The IIc's or IIc Plus's ROM and character generator, always dumps.
+    private static (Apple2Roms Roms, string? Dumps) RomsIIc(JsonObject args, Apple2Model model)
     {
+        if (model == Apple2Model.IIcPlus)
+        {
+            if (args.String("romVersion") is not (null or "auto"))
+            {
+                throw new ArgumentException("romVersion is the Apple IIc's: the IIc Plus has one ROM.");
+            }
+
+            return LaunchRoms.Choose(
+                args,
+                RomVariable(model),
+                RomFolder(model),
+                folder => LaunchRoms.Load(
+                    () => Apple2Roms.LoadIIcPlus(folder),
+                    "MAME's apple2cp set unzipped, in its folder or alone"),
+                () => throw new MissingRomsException(
+                    "The Apple IIc Plus needs its ROMs, MAME's apple2cp set, as the SDK has no build of them: set romDirectory or "
+                        + "RETROCORE_IIC_ROMS to a folder with 341-0265-a.chr and 341-0625-a.256, or with a folder named "
+                        + "apple2cp that has them."));
+        }
+
         byte? version = args.String("romVersion") switch
         {
             null or "auto" => null,
@@ -236,7 +280,7 @@ internal sealed partial class Apple2DebugTarget
     }
 
     /// <summary>
-    ///  Says why a launch would find no ROMs for an Apple IIc.
+    ///  Says why a launch would find no ROMs for an Apple IIc or IIc Plus.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
@@ -245,7 +289,7 @@ internal sealed partial class Apple2DebugTarget
     {
         try
         {
-            RomsIIc(args);
+            RomsIIc(args, Model(args.String("model")));
             return null;
         }
         catch (MissingRomsException exception)
@@ -254,7 +298,7 @@ internal sealed partial class Apple2DebugTarget
         }
     }
 
-    // The disk port's drives, the built-in one first.
+    // The disk port's 5.25-inch drives, an IIc's built-in one first.
     private DiskPort525Drive[] PortDrives => [.. (_machine.Bus.Ports?.Disks.Devices ?? []).OfType<DiskPort525Drive>()];
 
     private void InsertPortDisks(JsonObject args)
@@ -286,12 +330,65 @@ internal sealed partial class Apple2DebugTarget
         if (image is not null) { InsertPortDisk(drives[0], image); }
     }
 
+    // The IIc Plus's: disk35Images from the built-in drive on, disks in the 5.25-inch drives, and diskImage in the first of
+    // its size.
+    private void InsertPlusDisks(JsonObject args)
+    {
+        DiskPort port = _machine.Bus.Ports?.Disks ?? throw new InvalidOperationException("The machine has no disk port.");
+        string?[] disks35 = args.ImagePaths("disk35Images", "System.2mg");
+        if (disks35.Length > MaximumDrives35)
+        {
+            throw new ArgumentException($"disk35Images names at most {MaximumDrives35} disks: the built-in drive's and two external ones'.");
+        }
+
+        if (disks35.Length > 1) { port.AddDrives35(disks35.Length - 1); }
+        DiskPort35Drive[] drives35 = [.. port.Devices.OfType<DiskPort35Drive>()];
+        DiskPort525Drive[] drives525 = PortDrives;
+        string?[] disks = args.ImagePaths("disks", "System.dsk");
+        if (disks.Length > drives525.Length)
+        {
+            throw new ArgumentException($"disks names at most {drives525.Length} disks, for the external 5.25-inch drives.");
+        }
+
+        string? image = args.FullPath("diskImage");
+        if (Dos is not null
+            && (image is not null
+                || (disks.Length != 0 && disks[0] is not null)
+                || port.UniDisks.Count != 0
+                || disks35.Any(path => path is not null)))
+        {
+            throw new ArgumentException(
+                "dos starts from the first 5.25-inch drive, which the Apple IIc Plus looks in after its 3.5-inch ones: leave out "
+                    + "diskImage, disk35Images, uniDisks and the first of disks.");
+        }
+
+        for (int i = 0; i < disks35.Length; i++)
+        {
+            if (disks35[i] is { } path) { Apple2Loader.Insert(drives35[i], Path.GetFullPath(path)); }
+        }
+
+        for (int i = 0; i < disks.Length; i++)
+        {
+            if (disks[i] is { } path) { Apple2Loader.Insert(drives525[i], Path.GetFullPath(path)); }
+        }
+
+        if (image is null) { return; }
+        IDevice drive = Apple2gsDebugTarget.Is525(image) ? drives525[0] : drives35[0];
+        if (drive.Media is not null)
+        {
+            throw new ArgumentException($"{drive.Info.Name} already has a disk; diskImage goes there.");
+        }
+
+        if (drive is DiskPort35Drive drive35) { Apple2Loader.Insert(drive35, image); }
+        else { Apple2Loader.Insert(drives525[0], image); }
+    }
+
     private static void InsertPortDisk(DiskPort525Drive drive, string path)
     {
         if (File.Exists(path) && ProFileMedia.IsBlockImage(path) && !Apple2gsDebugTarget.Is525(path))
         {
             throw new ArgumentException(
-                $"{Path.GetFileName(path)} is not a 5.25-inch disk, the only kind the Apple IIc's own drives take. "
+                $"{Path.GetFileName(path)} is not a 5.25-inch disk, the only kind {drive.Info.Name} takes. "
                     + "A UniDisk 3.5 takes 800K disks (uniDiskImages).");
         }
 
@@ -320,7 +417,7 @@ internal sealed partial class Apple2DebugTarget
 
     /// <summary>
     ///  Runs an Apple IIc from power-on to AppleSoft's prompt: with no disk to start, the ROM stops and asks for one, and
-    ///  Control-Reset goes from there to BASIC.
+    ///  Control-Reset goes from there to BASIC. A IIc Plus goes there by itself once it has looked in its drives.
     /// </summary>
     internal void StartBasic()
     {
@@ -370,48 +467,36 @@ internal sealed partial class Apple2DebugTarget
         0x00 => "version 0, for the UniDisk 3.5, 32 KB",
         0x03 => "version 3, for the memory expansion card, 32 KB",
         0x04 => "version 4, the revised one for the memory expansion card, 32 KB",
+        0x05 => "version 5, 32 KB",
         byte version => $"version {version}, {_machine.Bus.Roms.System.Length / 1024} KB"
     };
 
     private IReadOnlyList<HardwareRow> PortHardware(Apple2cPorts ports) =>
     [
-        new("model", _model.DisplayName(), "65C02", "The launch's model: iic, a IIe with a disk drive and ports in place of slots."),
+        new(
+            "model",
+            _model.DisplayName(),
+            ports.Accelerator is null ? "65C02" : "65C02 at up to 4 MHz",
+            "The launch's model: iic or iic-plus, a IIe with a disk drive and ports in place of slots."),
         new(
             "rom",
             "ROMs",
             RomNameIIc,
-            "MAME's apple2c, apple2c0, apple2c3 or apple2c4 set, from romDirectory, RETROCORE_IIC_ROMS or the cache's "
-                + "apple2c-roms/extract folder. The launch's romVersion chooses one, or else it is the newest there is."),
+            ports.Accelerator is null
+                ? "MAME's apple2c, apple2c0, apple2c3 or apple2c4 set, from romDirectory, RETROCORE_IIC_ROMS or the cache's "
+                    + "apple2c-roms/extract folder. The launch's romVersion chooses one, or else it is the newest there is."
+                : "MAME's apple2cp set, from romDirectory, RETROCORE_IIC_ROMS or the cache's apple2c-roms/extract folder."),
+        .. AcceleratorRow(ports),
         new("memory", "Memory", "128 KB", "Built in: 64 KB of main memory and 64 KB of auxiliary memory."),
         new(
             "memoryCard",
             "Memory expansion card",
             ports.MemoryCard is { } card ? $"{card.Kilobytes} KB" : "none",
-            "RAM that the firmware makes a disk of in port 4. The launch's memoryCard option puts it in, with a ROM of version 3 "
-                + "or 4."),
-        new(
-            "builtIn",
-            "Built in",
-            "Speaker, keyboard, 80-column display",
-            "The speaker, the keyboard with its Open Apple and Solid Apple keys, and the switch above it.",
-            Settings:
-            [
-                new(
-                    "fortyColumns",
-                    "80/40 switch down",
-                    ports.Is40Columns,
-                    "The switch above the keyboard, down for 40 columns. Programs read it to choose how wide to show their text, "
-                        + "and some don't look.")
-            ]),
+            "RAM that the firmware makes a disk of in port 4. The launch's memoryCard option puts it in"
+                + (ports.Accelerator is null ? ", with a ROM of version 3 or 4." : ".")),
+        BuiltInRow(ports),
         PortRow(ports.Mouse.IsConnected),
-        new(
-            "disk",
-            "Disk port",
-            "The built-in 5.25-inch drive and an external one" + LaunchUniDisks.Describe(ports.Disks),
-            "The IWM's drives, which answer as slot 6. The launch's disks are the two drives', and its diskImage the built-in "
-                + "drive's alone. Its uniDisks option puts UniDisk 3.5 drives there, which answer as slot 5, and uniDiskImages "
-                + "disks in them.",
-            [.. ports.Disks.Devices.Select(drive => drive.Id)]),
+        DiskRow(ports.Disks),
         new(
             "serial",
             "Serial ports",
@@ -421,6 +506,70 @@ internal sealed partial class Apple2DebugTarget
             [.. ports.SerialPorts.Select(port => port.Device.Id)]),
         LaunchPrinter.SerialRow(ports.SerialPorts[0].Printer, "serial port 1")
     ];
+
+    private static HardwareRow[] AcceleratorRow(Apple2cPorts ports) => ports.Accelerator is { } accelerator
+        ?
+        [
+            new(
+                "accelerator",
+                "Accelerator",
+                accelerator.IsEnabled ? "4 MHz from an 8 KB cache" : "off, 1 MHz",
+                "The processor waits for the machine's 1 MHz clock when the cache has not what it reads, and for a while after it uses "
+                    + "the disk or serial ports, the speaker or the paddles. The launch's accelerator option false, or Escape pressed "
+                    + "before Control-Reset, turns it off until the next reset.")
+        ]
+        : [];
+
+    // The IIc Plus has no 80/40 switch.
+    private static HardwareRow BuiltInRow(Apple2cPorts ports)
+    {
+        const string Name = "Built in";
+        const string Value = "Speaker, keyboard, 80-column display";
+        const string Keys = "The speaker and the keyboard with its Open Apple and Solid Apple keys";
+        return ports.Accelerator is not null
+            ? new("builtIn", Name, Value, $"{Keys}.")
+            : new(
+                "builtIn",
+                Name,
+                Value,
+                $"{Keys}, and the switch above it.",
+                Settings:
+                [
+                    new(
+                        "fortyColumns",
+                        "80/40 switch down",
+                        ports.Is40Columns,
+                        "The switch above the keyboard, down for 40 columns. Programs read it to choose how wide to show their text, "
+                            + "and some don't look.")
+                ]);
+    }
+
+    private static HardwareRow DiskRow(DiskPort port)
+    {
+        const string Id = "disk";
+        const string Name = "Disk port";
+        const string UniDisks = "Its uniDisks option puts UniDisk 3.5 drives there, which answer as slot 5, and uniDiskImages disks in them.";
+        string[] devices = [.. port.Devices.Select(drive => drive.Id)];
+        return port.Devices.OfType<DiskPort35Drive>().Count() switch
+        {
+            0 => new(
+                Id,
+                Name,
+                "The built-in 5.25-inch drive and an external one" + LaunchUniDisks.Describe(port),
+                "The IWM's drives, which answer as slot 6. The launch's disks are the two drives', and its diskImage the built-in "
+                    + $"drive's alone. {UniDisks}",
+                devices),
+            int count => new(
+                Id,
+                Name,
+                $"The built-in 3.5-inch drive{(count == 1 ? "" : $" and {count - 1} external")}, and two 5.25-inch drives"
+                    + LaunchUniDisks.Describe(port),
+                "The IWM's drives, the 3.5-inch ones slot 5's and the 5.25-inch ones slot 6's. The launch's disk35Images are the first, "
+                    + "with a drive outside for each after the built-in one's, its disks the others', and its diskImage goes in the "
+                    + $"first of its size. {UniDisks}",
+                devices)
+        };
+    }
 
     private HardwareRow PortRow(bool hasMouse)
     {
@@ -437,7 +586,7 @@ internal sealed partial class Apple2DebugTarget
 
     private static void SetPortSetting(Apple2cPorts ports, string id, JsonObject args)
     {
-        if (id != "builtIn" || args.String("setting") != "fortyColumns")
+        if (id != "builtIn" || ports.Accelerator is not null || args.String("setting") != "fortyColumns")
         {
             throw new ArgumentException($"The {id} hardware has no setting '{args.String("setting")}'.");
         }

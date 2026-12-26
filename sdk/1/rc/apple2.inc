@@ -11,6 +11,9 @@ HIGH_BIT = $80
 ;; What a letter loses to become a capital.
 CASE_BIT = $20
 
+;; Whether the machine is an Apple IIc or IIc Plus.
+IS_IIC = .defined(RC_MODEL_APPLE2_IIC) || .defined(RC_MODEL_APPLE2_IIC_PLUS)
+
 ;; Writes a character on the screen, through the Monitor's output hook.
 ;; In: A = the character, in ASCII; <RC_NEWLINE> ends the line
 ;; Keeps: A, X, Y
@@ -18,7 +21,7 @@ CASE_BIT = $20
     pha
     stx SavedX
     sty SavedY
-    .if .not (.defined(RC_MODEL_APPLE2_IIE) || .defined(RC_MODEL_APPLE2_IIE_ENHANCED) || .defined(RC_MODEL_APPLE2_IIC))
+    .if .not (.defined(RC_MODEL_APPLE2_IIE) || .defined(RC_MODEL_APPLE2_IIE_ENHANCED) || IS_IIC)
 
     ; A lowercase letter shows as its capital.
     cmp #'a'

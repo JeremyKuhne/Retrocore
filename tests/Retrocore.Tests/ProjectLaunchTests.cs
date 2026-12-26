@@ -487,6 +487,7 @@ public sealed class ProjectLaunchTests
     [DataRow("apple2-iie", "START")]
     [DataRow("apple2-iie-enhanced", "START")]
     [DataRow("apple2-iic", "START")]
+    [DataRow("apple2-iic-plus", "START")]
     public void Dos33LaunchBootsItsDisk(string machine, string entry)
     {
         SkipWithoutRoms(machine);
@@ -518,7 +519,7 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  A <c>prodos</c> target's launch boots its disk in slot 6, ProDOS 2.4.3's boot blocks and PRODOS found by the
-    ///  disk's hash, on the II Plus with its language card, both IIe models and the IIc: ProDOS starts the system file at its
+    ///  disk's hash, on the II Plus with its language card, both IIe models, the IIc and the IIc Plus: ProDOS starts the system file at its
     ///  first byte, whose <c>JMP</c> goes on to the entry, where the launch stops, with the program's data file on the
     ///  disk. Without ProDOS 2.4.3 the launch fails naming it, so the test is inconclusive.
     /// </summary>
@@ -528,6 +529,7 @@ public sealed class ProjectLaunchTests
     [DataRow("apple2-iie")]
     [DataRow("apple2-iie-enhanced")]
     [DataRow("apple2-iic")]
+    [DataRow("apple2-iic-plus")]
     public void ProdosLaunchBootsItsDisk(string machine)
     {
         SkipWithoutRoms(machine);
@@ -3280,7 +3282,7 @@ public sealed class ProjectLaunchTests
     // Ends a test of a machine whose ROMs are always dumps, as the SDK builds none, inconclusive without them.
     private static void SkipWithoutRoms(string machine)
     {
-        if (machine == "apple2-iic") { Apple2cRoms.FolderOrSkip(); }
+        if (machine is "apple2-iic" or "apple2-iic-plus") { Apple2cRoms.FolderOrSkip(); }
     }
 
     private JsonObject Launch(string target) => new()

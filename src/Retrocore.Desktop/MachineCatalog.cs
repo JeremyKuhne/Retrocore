@@ -58,6 +58,12 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice s_iicUniDisks = UniDisks(3);
 
+    private static readonly MachineChoice s_iicAccelerator = new("accelerator", "Accelerator",
+    [
+        new("4 MHz", Value: true, "Slower for its ports and the speaker, as the ROM sets it"),
+        new("Off, 1 MHz", Value: false, "As with Escape held at the start, until the next reset"),
+    ], Default: true);
+
     private static readonly MachineChoice s_iigsUniDisks = UniDisks(4);
 
     private static MachineChoice UniDisks(int most) => new(
@@ -890,6 +896,9 @@ internal static class MachineCatalog
             Options(("machine", "apple2"), ("model", "iie")), [s_gamePort, s_sound]),
         new("apple2-iic", "Apple IIc", "65C02, 128 KB, two serial ports, a mouse and the built-in drive",
             Options(("machine", "apple2"), ("model", "iic")), [s_iicRom, s_iicMemoryCard, s_iicUniDisks, s_iicPort, .. s_iigsPrinting, s_iicSound]),
+        new("apple2-iic-plus", "Apple IIc Plus", "65C02 at 4 MHz, 128 KB, two serial ports, a mouse and a built-in 3.5-inch drive",
+            Options(("machine", "apple2"), ("model", "iic-plus")),
+            [s_iicAccelerator, s_iicMemoryCard, s_iicUniDisks, s_iicPort, .. s_iigsPrinting, s_iicSound]),
         new("apple2-iiplus", "Apple II Plus", "6502, AppleSoft and the Autostart Monitor, 48 KB and a language card",
             Options(("machine", "apple2"), ("model", "iiplus")), [Slot0("languageCard"), s_ram, s_gamePort, s_sound]),
         new("apple2-ii", "Apple II", "6502, Integer BASIC and the original Monitor, 48 KB",
@@ -1356,6 +1365,7 @@ internal static class MachineCatalog
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
     private static readonly string[] s_iicDisks = ["dsk", "do", "po", "woz", "nib", "a2r", "scp", "raw"];
+    private static readonly string[] s_iicPlusDisks = ["2mg", "po", "img", "dsk", "do", "woz", "nib", "a2r", "scp", "raw"];
     private static readonly string[] s_iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz", "nib", "a2r", "scp", "raw"];
     private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "hfe", "a2r", "scp", "raw"];
     private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "hfe", "a2r", "scp", "raw"];
@@ -1400,6 +1410,7 @@ internal static class MachineCatalog
         ["apple2-iie-enhanced"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-iie"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-iic"] = new(s_iicDisks, [], [], [], DiskOption: "diskImage"),
+        ["apple2-iic-plus"] = new(s_iicPlusDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-iiplus"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple2-ii"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple3"] = new(["dsk", "do", "po", "woz", "nib", "a2r", "scp", "raw"], [], [], []),
@@ -1640,12 +1651,13 @@ internal static class MachineCatalog
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",
                 "spectrum" => "Puts it in drive A, and starts it with the menu's Loader",
+                "apple2" when media.Disks == s_iicPlusDisks => "Boots it from the first drive of its size",
                 "apple2gs" => "Boots it from the first drive of its size, or a hard disk from a controller in slot 7",
                 _ => "Boots it from the first drive",
             };
 
             // Slot 7's controller takes a compressed hard disk too, and an Atari ST's drive a preserved disk.
-            IReadOnlyList<string> formats = media.Disks != s_iicDisks && kind is "apple2" or "apple2gs"
+            IReadOnlyList<string> formats = media.Disks != s_iicDisks && media.Disks != s_iicPlusDisks && kind is "apple2" or "apple2gs"
                 ? [.. media.Disks, "chd"]
                 : media.Disks == s_stDisks ? [.. s_stDisks, "ipf"] : media.Disks;
 

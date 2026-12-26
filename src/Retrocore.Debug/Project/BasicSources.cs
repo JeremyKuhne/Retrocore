@@ -23,7 +23,7 @@ internal static class BasicSources
     internal static BasicDialect AppleDialect(ProjectTarget target) => target.Machine.Id switch
     {
         "apple2-ii" => BasicDialect.Integer,
-        "apple2-iie-enhanced" or "apple2-iic" => BasicDialect.AppleSoft,
+        "apple2-iie-enhanced" or "apple2-iic" or "apple2-iic-plus" => BasicDialect.AppleSoft,
         _ => BasicDialect.AppleSoftOriginal
     };
 

@@ -84,7 +84,7 @@ test("each choice sets a launch option to values it allows, and its default is o
             // The schema's defaults are the Apple II's; the TRS-80s' differ, as their own descriptions say.
             // So does the IIc's connector, which has its mouse.
             if (schema.default !== undefined && machine.configuration.machine === "apple2"
-                && !(machine.id === "apple2-iic" && choice.option === "controllerType")) {
+                && !(["apple2-iic", "apple2-iic-plus"].includes(machine.id) && choice.option === "controllerType")) {
                 assert.equal(choice.default, schema.default, `${machine.label}: ${choice.option} defaults as the debug host does`);
             }
         }
@@ -93,7 +93,7 @@ test("each choice sets a launch option to values it allows, and its default is o
 
 test("the machines are the ones agreed, each with its own id and name, in order", () => {
     assert.deepEqual(machines.map(machine => machine.label), [
-        "Apple IIe (enhanced)", "Apple IIe", "Apple IIc", "Apple II Plus", "Apple II", "Apple III", "Apple III Plus",
+        "Apple IIe (enhanced)", "Apple IIe", "Apple IIc", "Apple IIc Plus", "Apple II Plus", "Apple II", "Apple III", "Apple III Plus",
         "TRS-80 Model I (Level II)",
         "TRS-80 Model I (Level I)", "TRS-80 Model III", "TRS-80 Model III (Level I)", "TRS-80 Model 4", "TRS-80 Model 4P",
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
@@ -194,9 +194,10 @@ test("a machine's launch configuration boots it with the packaged debug host", (
 test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes, the Apple-1's tapes, and each BASIC", () => {
     for (const machine of machines) {
         if (machine.configuration.machine === "apple2") {
-            // The IIc has no slot for a hard disk's controller, and its ROM starts no 13-sector disks.
+            // The IIc and IIc Plus have no slot for a hard disk's controller, and their ROMs start no 13-sector disks.
             assert.deepEqual(machine.diskFormats, machine.id === "apple2-iic"
                 ? ["dsk", "do", "po", "woz", "nib", "a2r", "scp", "raw"]
+                : machine.id === "apple2-iic-plus" ? ["2mg", "po", "img", "dsk", "do", "woz", "nib", "a2r", "scp", "raw"]
                 : ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"]);
             assert.equal(machine.diskOption, "diskImage");
             assert.equal(machine.dos, true);
@@ -258,10 +259,10 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(pet?.choices.map(choice => choice.option), ["ramKilobytes", "sound"], "the 4032's board has no snow");
         assert.equal(pet?.choices[0].default, 32);
     }
-    for (const id of ["apple2-iie-enhanced", "apple2-iie", "apple2-iic", "apple2-iiplus", "apple2-ii", "apple2gs", "apple2gs-rom03", "coco1", "coco2", "coco3",
+    for (const id of ["apple2-iie-enhanced", "apple2-iie", "apple2-iic", "apple2-iic-plus", "apple2-iiplus", "apple2-ii", "apple2gs", "apple2gs-rom03", "coco1", "coco2", "coco3",
         "vic20", "c64", "c128", "atari800", "atari130xe"]) {
         const port = machineById(id)?.choices.find(choice => choice.option === "controllerType");
-        assert.equal(port?.default, id === "apple2-iic" ? "mouse" : "joystick", id);
+        assert.equal(port?.default, id.startsWith("apple2-iic") ? "mouse" : "joystick", id);
         assert.ok(port?.values.some(value => value.value === "koalaPad"), id);
     }
     const vic20 = machineById("vic20");

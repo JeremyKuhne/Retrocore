@@ -21,6 +21,7 @@ internal static class MachineDirectory
         .. Maker("Apple",
             Several("Apple IIe", "65C02 or 6502, 128 KB", "apple 2e\n//e", ("Enhanced", "apple2-iie-enhanced", ""), ("Original", "apple2-iie", "unenhanced")),
             One("apple2-iic", "Apple IIc", "65C02, 128 KB and a built-in drive", "apple 2c\n//c"),
+            One("apple2-iic-plus", "Apple IIc Plus", "65C02 at 4 MHz, 128 KB and a built-in 3.5-inch drive", "apple 2c plus\n//c+\niic+"),
             One("apple2-iiplus", "Apple II Plus", "6502, 48 KB", "apple 2 plus\n]["),
             One("apple2-ii", "Apple II", "6502, 48 KB", "apple 2\n]["),
             Several("Apple IIgs", "65C816, 4.25 or 5.125 MB", "apple 2gs\ngs", ("ROM 01", "apple2gs", "rom 1"), ("ROM 03", "apple2gs-rom03", "rom 3")),

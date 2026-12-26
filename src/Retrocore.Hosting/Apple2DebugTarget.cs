@@ -154,7 +154,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         };
 
         string? sdk = args.FullPath("sdkRoms");
-        if (model.IsIIc()) { return LaunchIIc(args, basicSource, sdk); }
+        if (model.IsIIc()) { return LaunchIIc(args, model, basicSource, sdk); }
         if (args.String("romVersion") is not (null or "auto"))
         {
             throw new ArgumentException("romVersion is the Apple IIc's.");
@@ -163,6 +163,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         if (args.Int("memoryCard") is not (null or 0))
         {
             throw new ArgumentException("memoryCard is the Apple IIc's.");
+        }
+
+        if (args["accelerator"] is not null)
+        {
+            throw new ArgumentException("accelerator is the Apple IIc Plus's.");
         }
 
         if (LaunchUniDisks.Count(args) != 0)
@@ -372,13 +377,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <param name="model">The model.</param>
     /// <returns>
     ///  <c>RETROCORE_IIE_ROMS</c> for the IIe models, <c>RETROCORE_IIPLUS_ROMS</c> for the II Plus,
-    ///  <c>RETROCORE_II_ROMS</c> for the II and <c>RETROCORE_IIC_ROMS</c> for the IIc.
+    ///  <c>RETROCORE_II_ROMS</c> for the II and <c>RETROCORE_IIC_ROMS</c> for the IIc and IIc Plus.
     /// </returns>
     internal static string RomVariable(Apple2Model model) => model switch
     {
         Apple2Model.IIPlus => "RETROCORE_IIPLUS_ROMS",
         Apple2Model.II => "RETROCORE_II_ROMS",
-        Apple2Model.IIc => "RETROCORE_IIC_ROMS",
+        Apple2Model.IIc or Apple2Model.IIcPlus => "RETROCORE_IIC_ROMS",
         _ => "RETROCORE_IIE_ROMS"
     };
 
@@ -389,13 +394,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <returns>
     ///  <c>apple2-roms/APPLE IIe</c> for the IIe models, which holds the unenhanced and enhanced chips side by side,
     ///  <c>apple2-roms/APPLE II+</c> for the II Plus and <c>apple2-roms/APPLE II</c> for the II, as the dumps' archive
-    ///  names them, and <c>apple2c-roms/extract</c> for the IIc, which holds a folder for each of MAME's sets.
+    ///  names them, and <c>apple2c-roms/extract</c> for the IIc and IIc Plus, which holds a folder for each of MAME's sets.
     /// </returns>
     internal static string RomFolder(Apple2Model model) => model switch
     {
         Apple2Model.IIPlus => "apple2-roms/APPLE II+",
         Apple2Model.II => "apple2-roms/APPLE II",
-        Apple2Model.IIc => "apple2c-roms/extract",
+        Apple2Model.IIc or Apple2Model.IIcPlus => "apple2c-roms/extract",
         _ => "apple2-roms/APPLE IIe"
     };
 
@@ -534,7 +539,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         "iiplus" => Apple2Model.IIPlus,
         "ii" => Apple2Model.II,
         "iic" => Apple2Model.IIc,
-        _ => throw new ArgumentException("model must be ii, iiplus, iie, iie-enhanced or iic.")
+        "iic-plus" => Apple2Model.IIcPlus,
+        _ => throw new ArgumentException("model must be ii, iiplus, iie, iie-enhanced, iic or iic-plus.")
     };
 
     // apple2/button: presses or releases Open Apple (0), Closed Apple (1) or the game port's third button (2).
@@ -720,6 +726,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         Apple2Model.II => "II CPU",
         Apple2Model.IIPlus => "II Plus CPU",
         Apple2Model.IIc => "IIc CPU",
+        Apple2Model.IIcPlus => "IIc Plus CPU",
         _ => "IIe CPU"
     };
 
@@ -1392,7 +1399,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// </remarks>
     public override BasicDialect? Basic => IntegerActive ? BasicDialect.Integer : _model switch
     {
-        Apple2Model.IIeEnhanced or Apple2Model.IIc => BasicDialect.AppleSoft,
+        Apple2Model.IIeEnhanced or Apple2Model.IIc or Apple2Model.IIcPlus => BasicDialect.AppleSoft,
         Apple2Model.II when !_machine.Bus.FirmwareCardInstalled => null,
         _ => BasicDialect.AppleSoftOriginal
     };
@@ -1552,6 +1559,15 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         {
             case (DiskPort525Drive drive, "insert"):
                 InsertPortDisk(drive, Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required.")));
+                break;
+            case (DiskPort35Drive drive, "insert"):
+                Apple2Loader.Insert(drive, Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required.")));
+                break;
+            case (DiskPort35Drive drive, "eject"):
+                drive.Eject();
+                break;
+            case (DiskPort35Drive drive, "writeProtect"):
+                drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
             case (DiskPort525Drive drive, "eject"):
                 drive.Eject();
@@ -1756,7 +1772,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     /// <summary>
-    ///  Gets the drive that the firmware boots: slot 6's drive 1, or the IIc's built-in drive.
+    ///  Gets the 5.25-inch drive that the firmware boots: slot 6's drive 1, the IIc's built-in drive, or the IIc Plus's
+    ///  first, which it comes to when its 3.5-inch ones are empty.
     /// </summary>
     internal IDevice BootDrive => _model.IsIIc() ? PortDrives[0] : _machine.Drives[0];
 
@@ -2039,7 +2056,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         {
             if (action != "setSetting")
             {
-                throw new ArgumentException($"The Apple IIc has no slots, so {action} has nowhere to go.");
+                throw new ArgumentException($"The {_model.DisplayName()} has no slots, so {action} has nowhere to go.");
             }
 
             SetPortSetting(ports, id, args);

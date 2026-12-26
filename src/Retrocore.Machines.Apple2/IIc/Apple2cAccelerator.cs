@@ -23,7 +23,8 @@ namespace Retrocore.Machines.Apple2;
 ///   at <c>$C05A</c> to <c>$C05F</c>: four writes of <c>$5A</c> to <c>$C05A</c> unlock them and one of <c>$A5</c> locks them,
 ///   another value there turns the accelerator off, and a write to <c>$C05B</c> turns it on. <c>$C05C</c> has a 1 for
 ///   each part that is slow, in bit 0 the speaker and in bits 1 to 7 the ports: the ROM's own <c>$67</c> has to be so,
-///   though the manual's table of the word has the bits the other way about. Bit 6 of <c>$C05F</c> is the paddles'. What the ROM
+///   and the word that [2] gives to speed up ports 1 and 2 is <c>$61</c>, though the table of the word in [1] has the ports
+///   from bit 0, the speaker in bit 7 and 1 for fast. Bit 6 of <c>$C05F</c> is the paddles'. What the ROM
 ///   writes to <c>$C05D</c> and <c>$C05E</c> does nothing here.
 ///  </para>
 ///  <para>

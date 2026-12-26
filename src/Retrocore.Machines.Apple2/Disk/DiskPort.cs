@@ -193,7 +193,7 @@ public sealed class DiskPort : IIwmDrives
     /// </summary>
     /// <param name="count">How many, one or two.</param>
     /// <exception cref="InvalidOperationException">It is another machine, or there are some already.</exception>
-    internal void AddDrives35(int count)
+    public void AddDrives35(int count)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 2);

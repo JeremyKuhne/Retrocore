@@ -52,7 +52,7 @@ internal sealed record MachineFileStart(
         "preLaunchTask", "postDebugTask", "presentation", "internalConsoleOptions", "debugServer",
         "suppressMultipleSessionWarning", "retrocoreTarget", "retrocoreOrigin", "mediaSpeedDefaults", "printSpeed",
         "speed", "ioMode", "textOnly", "bootSeconds", "screen", "tapeSpeed", "diskSpeed", "fastCassette", "fastDisk",
-        "pasteSpeed",
+        "pasteSpeed", StartupScript.Option,
         "command", "commandLine", "programFiles"
     ];
 

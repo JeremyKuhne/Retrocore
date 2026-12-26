@@ -419,7 +419,7 @@ were beside it are found with it. A machine that is running is asked about first
 moves only while it is off.
 
 **Load commands, 2026-12-23.** `LoadScript` has what to type for each machine, a prompt and an answer at a time, and
-`LoadTyping` types each when the screen's last line is its prompt: `LOAD` and `RUN` on the Commodores; `CLOAD` and
+`StartupRun` types each when the screen's last line is its prompt: `LOAD` and `RUN` on the Commodores; `CLOAD` and
 `RUN`, or `CLOADM` and `EXEC`, on the Color Computers and Dragons, by the type of the tape's first file; `RUN` or
 `LOADM` with the name of the only program on an RS-DOS disk; the TRS-80s' `Cass?` and `Memory Size?`, then `CLOAD` or
 `SYSTEM`; BASIC from the Model 100's menu, then `CLOAD`; `CHAIN""` on a BBC Micro, which starts a tape without the

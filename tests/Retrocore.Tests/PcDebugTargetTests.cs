@@ -470,7 +470,7 @@ public sealed class PcDebugTargetTests
         target.Boot(target.ReadySeconds);
         PcCassetteDrive drive = target.Machine.CassetteDrive;
         target.DeviceAction(drive, "record", new() { ["path"] = path });
-        LoadStep[] save = [new("Ok", "10 PRINT \"HEL\";\"LO\"\nSAVE\"HELLO\"\n"), new("Ok", "NEW\nCLS\n")];
+        StartupStep[] save = [new("Ok", "10 PRINT \"HEL\";\"LO\"\nSAVE\"HELLO\"\n"), new("Ok", "NEW\nCLS\n")];
         LoadScript saving = new("SAVE", save) { Footer = "1LIST" };
         Do(saving);
         LevelTape tape = drive.Eject() ?? throw new AssertFailedException("The recording is gone.");
@@ -488,7 +488,7 @@ public sealed class PcDebugTargetTests
 
         void Do(LoadScript script)
         {
-            LoadTyping typing = new(script);
+            StartupRun typing = new(script);
             for (int tenth = 0; tenth < 600 && !typing.Done; tenth++)
             {
                 target.RunCycles(target.ClockHertz / 10);

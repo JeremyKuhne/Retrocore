@@ -84,7 +84,15 @@ internal sealed class DesktopApp(
             }
             else if (start)
             {
-                session.Start();
+                try
+                {
+                    session.Start();
+                }
+                catch (ArgumentException exception)
+                {
+                    // Its startup script cannot be understood: it is shown, off.
+                    window.Opened += (_, _) => window.Notify(exception.Message);
+                }
             }
 
             // The machines set aside for another, with what their journals keep.

@@ -17,7 +17,7 @@ internal sealed partial class MachinePane
     private const int MostUngrouped = 8;
 
     // The load command being typed into a machine, until it is done, the person types or the machine is replaced.
-    private (MachineHost Host, LoadTyping Typing)? _loading;
+    private (MachineHost Host, StartupRun Typing)? _loading;
 
     // The file last opened, and the id of the machine it opened in, or null for one kept in no file, so a restart can load it again.
     private (string? Machine, string Path, LoadScript? Command)? _opened;
@@ -299,7 +299,7 @@ internal sealed partial class MachinePane
         LoadScript? command = null;
         Try(() => command = LoadScript.For(choice.Machine, choice.Kind, path));
         _opened = (_session.Id, path, command);
-        if (command is not null) { _loading = (host, new LoadTyping(command)); }
+        if (command is not null) { _loading = (host, new StartupRun(command)); }
         int port = _window.UseJoystick();
         _window.ShowScreen();
 
@@ -329,10 +329,11 @@ internal sealed partial class MachinePane
     }
 
     /// <summary>
-    ///  Types the load command of a file opened, when the machine is ready for it.
+    ///  Types the load command of a file opened, or the machine's startup script, when the machine is ready for it.
     /// </summary>
     internal void TypeLoad()
     {
+        if (_session.TakeStartup() is { } startup) { _loading = (_session.Host, startup); }
         if (_loading is not { } loading) { return; }
         if (!ReferenceEquals(loading.Host, _session.Host) || !loading.Host.Running || loading.Host.Stopped is not null)
         {
@@ -340,12 +341,14 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (loading.Typing.Next(loading.Host.ScreenText()) is { } text) { loading.Host.Type(text); }
-        if (loading.Typing.Done) { _loading = null; }
+        loading.Host.Type(loading.Typing);
+        if (!loading.Typing.Done) { return; }
+        _loading = null;
+        if (loading.Typing.Failure is { } failure) { _window.Notify(failure, "warning"); }
     }
 
     /// <summary>
-    ///  Stops typing a load command, as the person types.
+    ///  Stops typing a load command or a startup script, as the person types.
     /// </summary>
     internal void StopTyping() => _loading = null;
 
@@ -395,7 +398,7 @@ internal sealed partial class MachinePane
 
         if (HasDisk(host, opened.Path))
         {
-            _loading = (host, new LoadTyping(command));
+            _loading = (host, new StartupRun(command));
         }
         else
         {
@@ -433,7 +436,7 @@ internal sealed partial class MachinePane
         await Send(args => _session.Device(drive.Id, "insert", args), new JsonObject { ["path"] = path });
         if (ReferenceEquals(host, _session.Host) && HasDisk(host, path))
         {
-            _loading = (host, new LoadTyping(command));
+            _loading = (host, new StartupRun(command));
             _window.ShowScreen();
         }
     }

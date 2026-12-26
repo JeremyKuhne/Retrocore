@@ -262,6 +262,7 @@ internal sealed partial class DebugSession
 
             if (guest) { RequireGuestInput(); }
             batch = NewInput(text, guest, out _);
+            _startup = null;
         }
 
         ulong start = Target.CycleCount;
@@ -399,8 +400,23 @@ internal sealed partial class DebugSession
         return new JsonObject { ["delivered"] = Target.Input.Key(code) ? 1 : 0 };
     }
 
+    // The launch's startup script, until it is done, or the person types, or an automation run does.
+    private StartupRun? _startup;
+    private ulong _startupDue;
+
+    private void RunStartup()
+    {
+        if (_startup is not { } startup || Target.MachineTicks < _startupDue) { return; }
+        _startupDue = Target.MachineTicks + (ulong)(Target.MachineHertz * StartupRun.Pace);
+        if (startup.Next(Target, ReadDisplay, typing: _typing.Count != 0) is { } text) { TypeText(text); }
+        if (!startup.Done) { return; }
+        _startup = null;
+        if (startup.Failure is { } failure) { Say(failure); }
+    }
+
     private void CancelPhysicalInput()
     {
+        _startup = null;
         while (_typing.TryDequeue(out InputBatch? batch)) { batch.Cancel(); }
         _typingDue = 0;
     }

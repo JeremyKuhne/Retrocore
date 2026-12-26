@@ -2018,11 +2018,19 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            IDisplay display = _target.Displays[_shown];
-            return display.State()["rows"] is JsonArray rows
-                ? string.Join('\n', rows.Select(row => row?.GetValue<string>() ?? ""))
-                : string.Join('\n', display.ReadTextSurface("visibleText")?.Rows ?? []);
+            return StartupRun.ScreenText(_target.Displays[_shown]);
         }
+    }
+
+    /// <summary>
+    ///  Types what a startup script has to type now, if anything.
+    /// </summary>
+    /// <param name="startup">The script.</param>
+    internal void Type(StartupRun startup)
+    {
+        string? text;
+        using (Gate()) { text = startup.Next(_target, _target.Displays[_shown], typing: _typing.Count != 0); }
+        if (text is not null) { Type(text); }
     }
 
     /// <summary>

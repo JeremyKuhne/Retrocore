@@ -971,9 +971,24 @@ internal sealed class MachineSession : DisposableBase
         return note.StartsWith("The media history could not be written: ", StringComparison.Ordinal);
     }
 
+    // The startup script of the machine just started, until the window takes it.
+    private StartupRun? _startup;
+
     /// <summary>
-    ///  Starts the machine, if it is off.
+    ///  Takes the startup script of the machine just started.
     /// </summary>
+    /// <returns>The script, or null when it has none or it was taken.</returns>
+    internal StartupRun? TakeStartup()
+    {
+        StartupRun? startup = _startup;
+        _startup = null;
+        return startup;
+    }
+
+    /// <summary>
+    ///  Starts the machine, if it is off, with its startup script to be run.
+    /// </summary>
+    /// <exception cref="ArgumentException">Its startup script cannot be understood.</exception>
     internal void Start()
     {
         if (Host.Running) { return; }
@@ -984,7 +999,9 @@ internal sealed class MachineSession : DisposableBase
             Replace(MachineFile, Configuration, Host.Capture());
         }
 
+        StartupScript? script = StartupScript.Read(Configuration);
         Host.Start();
+        _startup = script is null ? null : new StartupRun(script);
 
         // The machine's session has the journal now; what the last one kept is its own unsaved state.
         Crashed = null;

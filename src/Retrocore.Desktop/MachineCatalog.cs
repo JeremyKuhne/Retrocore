@@ -2054,11 +2054,11 @@ internal static class MachineCatalog
             }
         }
 
-        // The Alto's Trident drives take their packs with them too.
-        if (choice.Option == "tridentDrives" && value is int drives && changed["hardDisks"] is JsonArray packs)
+        // The Alto's Trident drives take their packs with them too, and the UniDisks their disks.
+        if (DisksOf(choice) is { } images && value is int drives && changed[images] is JsonArray given)
         {
-            while (packs.Count > drives) { packs.RemoveAt(packs.Count - 1); }
-            if (packs.Count == 0) { changed.Remove("hardDisks"); }
+            while (given.Count > drives) { given.RemoveAt(given.Count - 1); }
+            if (given.Count == 0) { changed.Remove(images); }
         }
 
         if (Equals(value, Implied(choice, changed)))
@@ -2117,10 +2117,11 @@ internal static class MachineCatalog
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which for an
     ///  Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card its memory
     ///  expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the upper
-    ///  one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes
-    ///  BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns caps lock
-    ///  on. A Macintosh's former <c>imageWriter</c> option is its printer. A TI-99/4A's program for TI Extended BASIC
-    ///  brings that cartridge too, but only the program's file says so, and it isn't read here.
+    ///  one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs and an Apple IIc's or IIgs's
+    ///  <c>uniDiskImages</c> their drives, an Atari cartridge takes BASIC's place, an executable leaves an XL's or XE's
+    ///  built-in BASIC off, and an IMSAI's software turns caps lock on. A Macintosh's former <c>imageWriter</c> option is
+    ///  its printer. A TI-99/4A's program for TI Extended BASIC brings that cartridge too, but only the program's file
+    ///  says so, and it isn't read here.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
@@ -2144,7 +2145,7 @@ internal static class MachineCatalog
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
         if (choice.Option == "upperCase" && Text(configuration["software"]) is not (null or "none")) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
-        if (choice.Option == "tridentDrives" && configuration["hardDisks"] is JsonArray packs) { return packs.Count; }
+        if (DisksOf(choice) is { } images && configuration[images] is JsonArray disks) { return disks.Count; }
 
         bool basicOff = choice.Option == "basicCartridge"
             && (Text(configuration["cartridge"]) is not null
@@ -2162,6 +2163,14 @@ internal static class MachineCatalog
     private static bool StartsWithNorthStarDisk(JsonObject configuration) => Text(configuration["machine"]) == "altair"
         && configuration["disks"] is JsonArray disks
         && ".nsi".Equals(Path.GetExtension(disks.Select(Text).FirstOrDefault(disk => disk is not null)), StringComparison.OrdinalIgnoreCase);
+
+    // The option with the disks that bring a setting's drives, or null for another setting.
+    private static string? DisksOf(MachineChoice choice) => choice.Option switch
+    {
+        "tridentDrives" => "hardDisks",
+        "uniDisks" => "uniDiskImages",
+        _ => null
+    };
 
     // Whether a TI-99/4A starts with hard disks, which only Myarc's controller takes.
     private static bool BringsHardDiskController(MachineChoice choice, JsonObject configuration) =>

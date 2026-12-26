@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.W65C816;
 using Retrocore.Debug;
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Chips;
@@ -640,4 +641,29 @@ public sealed class Apple2gsDebugTargetTests
         ejected.Label.Should().Be(image);
         slot.HasEjected.Should().BeFalse();
     });
+
+    /// <summary>
+    ///  The Desktop's UniDisk setting is the drives that the launch's images bring, and fewer drives take images with them.
+    /// </summary>
+    [TestMethod]
+    public void TheUniDiskSettingFollowsTheImages()
+    {
+        JsonObject two = new()
+        {
+            ["machine"] = "apple2gs",
+            ["model"] = "rom01",
+            ["uniDiskImages"] = new JsonArray("a.po", null)
+        };
+
+        MachineChoice drives = (MachineCatalog.Find(two) ?? throw new AssertFailedException("No Apple IIgs."))
+            .Choices.Single(choice => choice.Option == "uniDisks");
+
+        MachineCatalog.Value(drives, new() { ["machine"] = "apple2gs", ["model"] = "rom01" }).Should().Be(0);
+        MachineCatalog.Value(drives, two).Should().Be(2);
+        MachineCatalog.WithSetting(two, drives, 1).ToJsonString()
+            .Should().Be("""{"machine":"apple2gs","model":"rom01","uniDiskImages":["a.po"]}""");
+
+        MachineCatalog.WithSetting(two, drives, 0).ToJsonString().Should().Be("""{"machine":"apple2gs","model":"rom01"}""");
+        MachineCatalog.WithSetting(two, drives, 3).Int("uniDisks").Should().Be(3);
+    }
 }

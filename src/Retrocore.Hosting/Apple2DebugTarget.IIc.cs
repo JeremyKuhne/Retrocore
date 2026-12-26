@@ -133,7 +133,7 @@ internal sealed partial class Apple2DebugTarget
         InstallMemoryCard(machine, args);
         if (LaunchUniDisks.Count(args) != 0 && roms.Version == 0xFF)
         {
-            throw new ArgumentException("uniDisks needs a ROM of version 0, 3 or 4, not 255, the first.");
+            throw new ArgumentException("A UniDisk 3.5 needs a ROM of version 0, 3 or 4, not 255, the first.");
         }
 
         LaunchUniDisks.Connect(ports.Disks, args, MaximumUniDisks);
@@ -292,7 +292,7 @@ internal sealed partial class Apple2DebugTarget
         {
             throw new ArgumentException(
                 $"{Path.GetFileName(path)} is not a 5.25-inch disk, the only kind the Apple IIc's own drives take. "
-                + "A UniDisk 3.5 takes 800K disks (uniDiskImages).");
+                    + "A UniDisk 3.5 takes 800K disks (uniDiskImages).");
         }
 
         Apple2Loader.Insert(drive, path);

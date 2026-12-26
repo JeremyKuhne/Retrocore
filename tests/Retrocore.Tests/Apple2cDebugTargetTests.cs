@@ -266,7 +266,7 @@ public sealed class Apple2cDebugTargetTests
         args["uniDisks"] = 1;
         args["romVersion"] = "255";
         Action early = () => Apple2DebugTarget.Launch(args);
-        early.Should().Throw<ArgumentException>().WithMessage("uniDisks needs a ROM of version 0, 3 or 4, not 255*");
+        early.Should().Throw<ArgumentException>().WithMessage("A UniDisk 3.5 needs a ROM of version 0, 3 or 4, not 255*");
     });
 
     /// <summary>

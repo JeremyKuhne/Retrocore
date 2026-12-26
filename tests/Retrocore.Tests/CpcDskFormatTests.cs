@@ -192,8 +192,16 @@ public class CpcDskFormatTests
 
         byte[] fm = Track(1, 0, ([1, 0, 1, 1, 0, 0], Pattern(256, 1)), ([1, 0, 2, 1, 1, 1], []));
         fm[0x13] = 1;
+        (byte[] Entry, byte[] Data)[] halves =
+        [
+            .. Enumerable.Range(1, 16).Select(sector => ((byte[])[3, 0, (byte)sector, 2, 0, 0], Pattern(512, sector)))
+        ];
+
+        byte[] fullFm = Track(3, 0, halves);
+        fullFm[0x13] = 1;
         byte[] badId = Track(2, 0, ([2, 0, 1, 6, 0x20, 0], Pattern(0x1800, 2)));
-        FloppyDisk disk = CpcDskFormat.Read(Extended(1, Track(0, 0, ids), fm, badId));
+        FloppyDisk disk = CpcDskFormat.Read(Extended(1, Track(0, 0, ids), fm, badId, fullFm));
+        disk.Track(3, 0).Should().HaveCount(16);
         disk.Track(0, 0).Should().HaveCount(16);
         disk.Track(2, 0)[0].IdCrcError.Should().BeTrue();
         disk.Track(2, 0)[0].LongCrcError.Should().BeFalse();
@@ -255,7 +263,7 @@ public class CpcDskFormatTests
         back.Extension.Should().Be("dsk");
         back.Image.Bytes.Should().Equal(image);
 
-        // A dsk of another disk is what it was before, and of one of these is refused.
+        // The extension alone means a JVC for other disks, and nothing for one that is an EDSK already.
         ImageConverter.Convert(imd, ".imd", MediaRecognizer.Read(imd, ".imd")[0], "dsk").Format.Should().Be("JVC");
         FluentActions.Invoking(() => ImageConverter.Convert(image, ".dsk", reading, "dsk")).Should().Throw<InvalidDataException>();
         Trs80DiskImage.ReadSpectrum(image, ".dsk").Format.Should().Be(CpcDskFormat.Name);

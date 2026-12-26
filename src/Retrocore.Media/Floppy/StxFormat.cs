@@ -112,7 +112,7 @@ public static class StxFormat
     private const int SnapshotLengthOffset = 9;
     private const int SnapshotRecordHeaderSize = SnapshotLengthOffset + 4;
 
-    // The flags of a whole sector's record.
+    // What comes before the field in a whole sector's record, and the record's flags.
     private const int WholeHeaderSize = 8;
     private const byte DoubleDensityFlag = 1;
     private const byte CrcErrorFlag = 2;
@@ -265,8 +265,9 @@ public static class StxFormat
 
     /// <summary>
     ///  Writes a disk's snapshot: its STX image, and after it what no STX has, the sectors'
-    ///  <see cref="FloppySector.LongData"/>, and all the sectors of a track that has any of single density or more than
-    ///  1024 bytes, which a machine other than an Atari ST can format on a disk.
+    ///  <see cref="FloppySector.LongData"/>, and all the sectors of a track that has any that an STX can't
+    ///  hold whole, such as one of single density or of more than 1024 bytes, which a machine other than an
+    ///  Atari ST can format on a disk.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -505,16 +506,13 @@ public static class StxFormat
     internal static bool IsNeeded(FloppyDisk disk) =>
         disk.TrackImages.Any() || disk.Tracks().Any(track => track.Sectors.Any(IsProtected));
 
-    // An Atari ST's disk has only double density. One of a CPC's .dsk can have the others' protection in single density.
-    private static bool IsProtected(FloppySector sector) => !sector.DoubleDensity
-        ? !sector.RandomBits.IsEmpty || !sector.LongData.IsEmpty || !sector.HasData || sector.IdCrcError
-        : (sector.Angle is not null
-            || !sector.HasData
-            || sector.IdCrcError
-            || sector.ReadTime is not null
-            || !sector.RandomBits.IsEmpty
-            || !sector.LongData.IsEmpty
-            || !sector.BlockTimes.IsEmpty);
+    private static bool IsProtected(FloppySector sector) => sector.Angle is not null
+        || !sector.HasData
+        || sector.IdCrcError
+        || sector.ReadTime is not null
+        || !sector.RandomBits.IsEmpty
+        || !sector.LongData.IsEmpty
+        || !sector.BlockTimes.IsEmpty;
 
     /// <summary>
     ///  Writes a disk, listing what an STX can't hold.

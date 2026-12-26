@@ -25,9 +25,10 @@ namespace Retrocore.Media.Floppy;
 ///  </para>
 ///  <para>
 ///   A sector of 8K or more is longer than its track, so it has its data as <see cref="FloppySector.LongData"/>, and
-///   the start of it as its own. So do 2K and 4K ones of a track whose sectors together are longer than it. Past what the image has of a sector come bytes of a gap, <c>$4E</c>. The definition
-///   has no place for the sectors' places on the track, so they are spread over it evenly; they overlap when they are
-///   together longer than it.
+///   the start of it as its own. So do 2K and 4K ones of a track whose sectors together are longer than it.
+///   Past what the image has of a sector come bytes of a gap, <c>$4E</c>. The definition has no field for a sector's
+///   place on the track. The sectors have none here either, but on a track with more of them than a disk holds one
+///   after another: those overlap, and are spread over it evenly.
 ///  </para>
 /// </remarks>
 public static class CpcDskFormat
@@ -87,10 +88,11 @@ public static class CpcDskFormat
     private const int TrackLength = 6250;
     private const int MostDoubleDensityData = TrackLength * 5 / 4;
 
-    // A track with more than this has its sectors placed, as the disk has no room for them one after another.
+    // A track with more double-density data than this, or half of it in single density, has its sectors placed, as a
+    // disk has no room for them one after another.
     private const int MostUnplacedData = 14_000;
 
-    // How far from its even place, in turns, a sector can be: about what an STX rounds it by.
+    // How far from its even place, in turns, a sector can be and be there still.
     private const double EvenPlace = 0.0002;
 
     // What a standard image has of an 8K sector.
@@ -164,7 +166,7 @@ public static class CpcDskFormat
         }
 
         int firstLong = total > TrackLength ? FirstOverlappingSize : FirstLongSize;
-        bool overlap = total > MostUnplacedData;
+        bool overlap = total > (isMfm ? MostUnplacedData : MostUnplacedData / 2);
         ReadOnlySpan<byte> rest = track[BlockSize..];
         for (int index = 0; index < count; index++)
         {
@@ -175,7 +177,8 @@ public static class CpcDskFormat
                 : trackSize == FirstLongSize ? StandardLongLength : Size(track[SizeOffset]);
 
             if (stored > rest.Length) { return false; }
-            disk.Add(cylinder, side, ReadSector(entry, rest[..stored], (entry[3] & 7) >= firstLong, isMfm, overlap ? (double)index / count : null));
+            double? angle = overlap ? (double)index / count : null;
+            disk.Add(cylinder, side, ReadSector(entry, rest[..stored], (entry[3] & 7) >= firstLong, isMfm, angle));
             rest = rest[stored..];
         }
 

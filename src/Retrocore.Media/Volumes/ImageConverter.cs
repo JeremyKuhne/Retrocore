@@ -102,8 +102,11 @@ public static class ImageConverter
             throw new InvalidDataException($"{target.Format} cannot hold this image. {exception.Message}", exception);
         }
 
-        // A dsk is an EDSK only of a disk that is known to be a Spectrum's; of others the format must be named.
-        bool IsMeant(ConversionTarget target) => target.Format != CpcDskFormat.Name || reading.Format == IpfFormat.Name;
+        // A dsk is an EDSK of a disk that is known to be a Spectrum's, which no other dsk is; for others an EDSK must be
+        // named.
+        bool IsMeant(ConversionTarget target) => target.Format == CpcDskFormat.Name
+            ? reading.Format == IpfFormat.Name
+            : target.Extension != "dsk" || reading.Format != CpcDskFormat.Name;
 
         string Refusal()
         {
@@ -145,7 +148,7 @@ public static class ImageConverter
             StxFormat.Name => Floppy(StxFormat.Read(image), []),
             IpfFormat.Name when IpfFormat.IsForSpectrum(image) => ProtectedSpectrum(IpfFormat.Read(image)),
             IpfFormat.Name => Protected(IpfFormat.Read(image)),
-            CpcDskFormat.Name => [.. Floppy(CpcDskFormat.Read(image), []).Where(target => target.Extension != "dsk")],
+            CpcDskFormat.Name => [.. Floppy(CpcDskFormat.Read(image), []).Where(target => target.Format != CpcDskFormat.Name)],
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
             "A2R" or ScpImage.Name or KryoFluxImage.Name => Flux(image, reading.Format),
@@ -559,11 +562,11 @@ public static class ImageConverter
     private static List<ConversionTarget> Protected(FloppyDisk disk) =>
         [new(StxFormat.Name, "stx", () => StxFormat.Encode(disk)), .. Floppy(disk, [])];
 
-    // A copy-protected Spectrum +3 disk's, whose dsk is an EDSK and not a JVC.
+    // A copy-protected Spectrum +3 disk's, whose dsk is an EDSK: it comes before JVC.
     private static List<ConversionTarget> ProtectedSpectrum(FloppyDisk disk) =>
     [
         new(CpcDskFormat.Name, "dsk", () => CpcDskFormat.Encode(disk)),
-        .. Protected(disk).Where(target => target.Extension != "dsk")
+        .. Protected(disk).Where(target => target.Format != CpcDskFormat.Name)
     ];
 
     // A disk of sectors. JVC comes before JV1, so it is what the extension dsk makes.

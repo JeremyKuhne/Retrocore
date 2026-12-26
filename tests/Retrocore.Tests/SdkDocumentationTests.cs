@@ -890,6 +890,10 @@ public class SdkDocumentationTests
             sets.Add(Set(result, module, modelName));
         }
 
+        // The first Apple IIc ROM's firmware.
+        AssemblyResult iicFirmware = SdkModules.AssembleApple2cFirmware(SdkModules.Apple2cFirmwarePath(s_inputs), 0xFF);
+        sets.Add(Set(iicFirmware, "Apple2cFirmware"));
+
         // The Apple IIgs's Monitor, 80-column firmware, functions, serial firmware, 3.5-inch disk firmware, SmartPort firmware,
         // self-test and slot pages, for the sources' default ROM, and ROM 03's tool sets.
         AssemblyResult iigsMonitor = SdkModules.AssembleApple2gsMonitor(SdkModules.Apple2gsMonitorPath(s_inputs), Apple2gsRomVersion.Rom01);

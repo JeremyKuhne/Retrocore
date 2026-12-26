@@ -15,7 +15,8 @@ one entry, and the last two points are notes without IDs.
 - F2. Apple's dotted and lower-case names are cited upper case with underscores: B_FUNC, F_CLREOP, X_FF.
 - F3. The firmware function numbers are in a shared `FirmwareFunctions.asm`, included by the Monitor and both
   firmware files, with `.assert`s tying each number to its handler table entry.
-- F4. One CONTROL_D ... CONTROL_UNDERSCORE set (bit 7 clear) in `FirmwareEquates.asm` for both models.
+- F4. One CONTROL_D ... CONTROL_UNDERSCORE set (bit 7 clear) in `ControlCodes.asm`, which `FirmwareEquates.asm` includes, for
+  both models and the IIc.
 - F5. The 80-column firmware's screen-hole variables are a scope `EightyColumns` (EightyColumns::CursorColumn,
   ::Mode ...); no digit-led identifiers. Its mode bits are per-model MODE_* constants in `FirmwareEquates.asm`,
   with Apple's M_ names.

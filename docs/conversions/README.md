@@ -24,6 +24,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Apple IIgs slot pages (`Roms/System/Apple2gsSlots.asm` and `Apple2gsSlots/`) | Written in the style | [Apple2gsSlots.md](Apple2gsSlots.md) |
 | The IIe's shared equates (`Roms/System/IIeEquates.asm`) | Converted | [IIeEquates.md](IIeEquates.md) |
 | The IIe internal firmware (`Roms/System/Firmware.*`) | Converted | [Firmware.md](Firmware.md) |
+| The Apple IIc's firmware (`Roms/System/Apple2cFirmware.asm` and `Apple2cFirmware/`), the first ROM's | Written in the style | [Apple2cFirmware.md](Apple2cFirmware.md) |
 | Microsoft 6502 BASIC (`src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.*`, with AppleSoft's `src/Retrocore.Machines.Apple2/Roms/AppleSoft` and PET BASIC's `src/Retrocore.Machines.Commodore/Roms/Basic`) | Converted | [Basic.md](Basic.md) |
 | DOS 3.3 and 3.2 (`Roms/Dos/`), with Boot13 and MasterCreate | Converted | [Dos.md](Dos.md) |
 | SoftCard CP/M 2.20 and 2.20B's boot sector, loader and BIOS, the 6502's half and the Z80's (`Roms/SoftCard/`) | Written in the style | [SoftCard.md](SoftCard.md) |

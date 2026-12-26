@@ -54,10 +54,10 @@ public class Tandy1000MachineTests
     /// <param name="mouse">Whether the mouse replaces the serial line.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(false, false, "5C8BBB0A06E10510")]
-    [DataRow(true, false, "AC96391723D5E25B")]
-    [DataRow(false, true, "AAA8E14BC15A3ED0")]
-    [DataRow(true, true, "37C94558C67536A2")]
+    [DataRow(false, false, "2B1F0DBDBBCA049F")]
+    [DataRow(true, false, "EA3651C1D692A77F")]
+    [DataRow(false, true, "45F06B821885935F")]
+    [DataRow(true, true, "4535397479F28A5E")]
     public void IdleDevicesMatchTheOriginalClockTrace(bool fast, bool mouse, string expected)
     {
         Tandy1000Bus bus = new Tandy1000Machine(
@@ -74,7 +74,7 @@ public class Tandy1000MachineTests
         bus.Out(0x3F9, 0x01);
         bus.Out(0x3FC, mouse ? (byte)0x0B : (byte)0x08);
         ulong trace = 0;
-        for (int clock = 0; clock < 530_000; clock++)
+        for (int clock = 0; clock < 600_000; clock++)
         {
             switch (clock)
             {
@@ -103,6 +103,19 @@ public class Tandy1000MachineTests
                     break;
                 case 344_097: bus.Out(0x3F8, 0xB8); break;
                 case 387_139: serial.Uart.Receive(0x23); break;
+                case 550_013: bus.Keyboard.SetKey(Tandy1000Key.CapsLock, down: true); break;
+                case 575_011: bus.Keyboard.SetKey(Tandy1000Key.NumLock, down: true); break;
+                case 590_000:
+                    bus.Out(0x37A, 0x10);
+                    bus.Out(0x37A, 0x11);
+                    break;
+                // Change speed without a port wake. The printer sees the divider's remainder on its first clock.
+                case 590_101: bus.Ppi.Write(2, fast ? (byte)0 : (byte)8); break;
+                case 590_130:
+                    SlowPrinter connected = new(fast ? 4 : 3);
+                    connected.Strobe(0x58);
+                    bus.PrinterPort.Connect(connected);
+                    break;
             }
 
             bus.Tick();

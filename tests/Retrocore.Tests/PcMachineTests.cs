@@ -29,8 +29,8 @@ public class PcMachineTests
     /// <param name="mouse">Whether the mouse replaces the serial line.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(false, "C36ADA2696DF886D")]
-    [DataRow(true, "C749617857E794DA")]
+    [DataRow(false, "93254C0DF4AD1AF4")]
+    [DataRow(true, "4E4FA845E895CCA3")]
     public void IdleDevicesMatchTheOriginalClockTrace(bool mouse, string expected)
     {
         PcMachine machine = new(EmptyRoms, new()
@@ -53,10 +53,10 @@ public class PcMachineTests
         Write(machine, 0x3FB, 0x83);
         Write(machine, 0x3F8, mouse ? (byte)96 : (byte)1);
         Write(machine, 0x3FB, 0x03);
-        Write(machine, 0x3F9, 0x01);
+        Write(machine, 0x3F9, mouse ? (byte)0x01 : (byte)0x09);
         Write(machine, 0x3FC, mouse ? (byte)0x0B : (byte)0x08);
         ulong trace = 0;
-        for (int clock = 0; clock < 325_000; clock++)
+        for (int clock = 0; clock < 661_000; clock++)
         {
             switch (clock)
             {
@@ -74,20 +74,21 @@ public class PcMachineTests
                 case 160_081: bus.Cassette.Play(tape); break;
                 case 166_119: bus.Cassette.Stop(); break;
                 case 175_213: bus.Typing.Type('b'); break;
-                case 241_889:
-                    if (serial.Mouse is { } pointer)
-                    {
-                        pointer.Move(21, -17);
-                        pointer.SetButtons(left: true, right: false);
-                    }
-                    else
-                    {
-                        serial.Sender.Send([0x33, 0x61]);
-                    }
-
-                    break;
+                case 241_889 when !mouse: serial.Sender.Send([0x33, 0x61]); break;
                 case 244_031: Write(machine, 0x3F8, 0xAC); break;
                 case 283_103: serial.Uart.Receive(0x72); break;
+                // Leave each host input enough time to finish before the next one can wake the bus.
+                case 350_117 when !mouse:
+                    serial.Uart.SetModemLines(clearToSend: false, dataSetReady: true, ring: false, carrier: true);
+                    break;
+                case 360_019 when !mouse: serial.Sender.Send(0x55); break;
+                case 360_019: serial.Mouse?.Move(21, -17); break;
+                case 520_009: serial.Mouse?.SetButtons(left: true, right: false); break;
+                case 660_013:
+                    SlowPrinter connected = new(37);
+                    connected.Strobe(0x58);
+                    printer.Port.Connect(connected);
+                    break;
             }
 
             Idle(machine, 1);

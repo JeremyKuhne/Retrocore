@@ -48,6 +48,9 @@ internal sealed record LibrarySearch(string? Text = null, string? Platform = nul
                 title["library"] = library.Name;
                 foreach (JsonObject image in LibraryTitles.Releases(title).SelectMany(LibraryTitles.Images))
                 {
+                    // Only what is found here says where an image is, not the library's own file.
+                    image.Remove("file");
+                    image.Remove("missing");
                     if ((files.GetValueOrDefault(LibraryTitles.Text(image, "path") ?? "")
                             ?? hashes.GetValueOrDefault(LibraryTitles.Text(image, "sha256") ?? "")) is { } file)
                     {
@@ -91,11 +94,25 @@ internal sealed record LibrarySearch(string? Text = null, string? Platform = nul
             && (Platform is null || LibraryTitles.Releases(title).Any(release => Same(release, "platform", Platform)))
             && HasWords(LibraryEditor.Within(title));
 
-    private bool HasWords(IEnumerable<JsonObject> entries)
+    private bool HasWords(IEnumerable<JsonObject> entries) =>
+        string.IsNullOrWhiteSpace(Text) || HasWords(string.Join('\n', entries.SelectMany(Said)), Text);
+
+    /// <summary>
+    ///  Gets what an entry of a library is found by, with those in it.
+    /// </summary>
+    /// <param name="entry">A title or a release.</param>
+    /// <returns>Its texts, such as names, publisher, platforms and tags.</returns>
+    internal static string Words(JsonObject entry) => string.Join('\n', LibraryEditor.Within(entry).SelectMany(Said));
+
+    /// <summary>
+    ///  Gets whether each word sought is in what an entry is found by.
+    /// </summary>
+    /// <param name="said">What <see cref="Words"/> gives.</param>
+    /// <param name="text">The words sought.</param>
+    /// <returns>Whether each is.</returns>
+    internal static bool HasWords(string said, string text)
     {
-        if (string.IsNullOrWhiteSpace(Text)) { return true; }
-        string said = string.Join('\n', entries.SelectMany(Said));
-        return Text
+        return text
             .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .All(word => said.Contains(word, StringComparison.CurrentCultureIgnoreCase));
     }

@@ -4,6 +4,7 @@
 
 using Avalonia.Platform.Storage;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -20,7 +21,7 @@ internal sealed partial class MachinePane
     private (MachineHost Host, StartupRun Typing)? _loading;
 
     // The file last opened, and the id of the machine it opened in, or null for one kept in no file, so a restart can load it again.
-    private (string? Machine, string Path, LoadScript? Command)? _opened;
+    private (string? Machine, string Path, StartupScript? Command)? _opened;
 
     /// <summary>
     ///  Asks for a disk, tape, cartridge or program, and opens it.
@@ -323,6 +324,43 @@ internal sealed partial class MachinePane
         if (said.Count != 0) { _window.Notify(string.Join(" ", said), "info", actions, brief: true); }
     }
 
+    /// <summary>
+    ///  Starts a title of a library in a new machine of its name, with its images in and what it needs typed.
+    /// </summary>
+    /// <param name="start">How it starts.</param>
+    /// <param name="title">The title's name.</param>
+    /// <returns>A task that completes once it is done or refused.</returns>
+    internal async Task StartTitle(LibraryStart start, string title)
+    {
+        string name = $"{title} on {start.Machine.Label}";
+        if (!await LeavesProgram(start.Machine.Label)) { return; }
+        foreach (string file in start.Files)
+        {
+            if (!await SavedForMachine(file)) { return; }
+        }
+
+        JsonObject configuration = (JsonObject)start.Configuration.DeepClone();
+        configuration["name"] = name;
+        bool started = false;
+        await Release("starting another machine", () =>
+        {
+            _session.Switch(configuration);
+            _session.Start();
+            started = true;
+        }, keeping: _session.KeepsMachines);
+
+        if (!started) { return; }
+
+        // The machine has the title's own script, and types it each time it starts. Without one, what loads the image is
+        // typed from here.
+        StartupScript? command = configuration[StartupScript.Option] is null ? start.Script : null;
+        _opened = (_session.Id, start.Files[0], command);
+        if (command is not null) { _loading = (_session.Host, new StartupRun(command)); }
+
+        _window.UseJoystick();
+        _window.ShowScreen();
+    }
+
     private async Task OpenInAnother(string path)
     {
         if (await PickMachine(path) is { } choice) { await OpenIn(choice, path, chosen: true); }
@@ -414,7 +452,7 @@ internal sealed partial class MachinePane
         DrivesWith(host, path).Any() || (host.OwnCopyOf(path) is { } copy && DrivesWith(host, copy).Any());
 
     // Puts the file a machine was opened with back in the drive that has another of its disks, and loads it.
-    private async Task PutBack(MachineHost host, string path, LoadScript command)
+    private async Task PutBack(MachineHost host, string path, StartupScript command)
     {
         string format = Path.GetExtension(path).TrimStart('.');
         if (!ReferenceEquals(host, _session.Host)

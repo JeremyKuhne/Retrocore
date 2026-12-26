@@ -2,8 +2,8 @@
 
 ;; What the startup's tests share, and starting the system from a diskette.
 
-;; Beeps to tell of a fault, or that all is well. In the factory's tests, long beeps go on for ever, and the light that
-;; blinks stops.
+;; Beeps to tell of a fault, or that the startup's tests are over. In the factory's tests, long beeps go on for
+;; ever, and the light that blinks stops.
 ;; In: DH = the number of long beeps, DL = the number of short ones
 ;; Keeps: DS
 ;; Also: ERR_BEEP (PCTR83)
@@ -97,8 +97,8 @@
 .proc PrintDigit
     add al, $90                         ; $90 to $99, or $9A and up, where DAA then carries
     daa
-    adc al, $40                         ; $30 and up, or with the carry $41 and up
-    daa
+    adc al, $40
+    daa                                 ; $30 and up, or with the carry $41 and up
     ; Falls into <PrintCharacter>.
 .endproc
 
@@ -199,7 +199,7 @@ PossiblePrintersEnd:
 
 ;; Checks the sum of an adapter's ROM, and calls its first instruction, which is after its two marks and its length.
 ;; In: DS = the ROM's segment, DX = the same, BX = 0
-;; Out: DX = the segment after the ROM, ES = <BIOS_DATA>
+;; Out: DX = the segment after the ROM
 ;; Also: ROM_CHECK (PCTR83)
 .proc StartRom
     mov ax, BIOS_DATA

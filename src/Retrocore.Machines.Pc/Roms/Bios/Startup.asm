@@ -152,7 +152,7 @@ ChecksumReturn:
     out DmaPage1, al
     mov dx, ColorMode
     out dx, al
-    inc al                              ; its high resolution bit has to stay on
+    inc al                              ; the monochrome adapter's high resolution bit stays on
     mov dl, $B8
     out dx, al
     mov al, $99                         ; A and C in, and B out
@@ -263,8 +263,8 @@ ChecksumReturn:
     ; Falls into <TestLowMemory>.
 .endproc
 
-;; Tests the first 16K of memory, but not after a warm start. <ClearMemory> then clears all that the switches tell of,
-;; whose parity bits are random until then.
+;; Tests the first 16K of memory, but not after a warm start. <ClearMemory> then clears the memory, whose
+;; parity bits are random until then.
 .proc TestLowMemory
     ; Turn the expansion unit on, and see whether this is a warm start, which skips the test.
     mov dx, ExpansionEnable
@@ -278,10 +278,10 @@ ChecksumReturn:
     jmp TestMemory16K
 .endproc
 
-;; Clears the board's memory, and then the memory on the expansion bus.
+;; Clears the board's memory, and then the memory on the expansion bus when that is 256K or more.
 ;; Also: C24 (PCTR83)
 .proc ClearMemory
-    je ClearBoard                       ; a warm start, or good memory
+    je ClearBoard                       ; good memory
     hlt
 
     ; Bits 2 and 3 of the switches have the board's memory: 16K, 32K, 48K or 64K.
@@ -305,7 +305,10 @@ ChecksumReturn:
     in al, BoardStatus
     and al, %00000001
     mov cl, 12
-    rol ax, cl                          ; bit 0 to bit 12, bit 4 of AH
+
+    ; Bit 0 goes to bit 12, bit 4 of AH. With less than 64K on the board AH isn't 0 before, and what it has goes to bits
+    ; 2 and 3, which adds to the memory that the switches tell of.
+    rol ax, cl
     mov al, $FC
     out BoardControl, al
     in al, BoardStatus
@@ -491,7 +494,7 @@ ChecksumReturn:
     nop
     nop
     in al, KeyboardData
-    and al, $FF                         ; its clock went, so there is a keyboard
+    and al, $FF                         ; a 1 came in, so there is no such plug
     jnz KeyboardOn
     inc byte [BIOS_DATA*16+FactoryTest]
     mov word [TimerVector], BlinkInterrupt-ROM_BASE ; a light that blinks
@@ -1051,7 +1054,7 @@ ChecksumReturn:
     out NmiMask, al
     cmp byte [FactoryTest], 1
     je StartSystem
-    mov dx, 1                           ; one short beep: all is well
+    mov dx, 1                           ; one short beep: the tests are over
     call ErrorBeeps
     StartSystem:
     int $19

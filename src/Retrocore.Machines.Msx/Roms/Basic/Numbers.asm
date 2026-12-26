@@ -504,7 +504,7 @@
     AND $10                             ; bit 4 asks for a leading $
     JR Z,AddSign
     DEC HL
-    LD [HL],'$'                         ; the $ goes just before the first digit
+    LD [HL],CURRENCY                    ; the sign goes just before the first digit
     AddSign:
     LD A,E
     AND $04                             ; bit 2 puts the sign after the number
@@ -672,7 +672,7 @@
     RET Z
     CP '+'
     RET Z
-    CP '$'
+    CP CURRENCY
     RET Z
     POP BC                              ; discard the return to SaveCharacter
     CP '0'                              ; only a leading 0 can be dropped to make room

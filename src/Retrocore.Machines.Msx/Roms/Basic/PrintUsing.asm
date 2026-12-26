@@ -124,7 +124,7 @@
     JR Z,ScanStringField
     CP [HL]                             ; the rest need a doubled character
     JR NZ,PrintFormatText
-    CP '$'                              ; $$ is a floating dollar sign
+    CP CURRENCY                         ; $$ is a floating dollar sign
     JR Z,DollarSign
     CP '*'                              ; ** fills leading spaces with asterisks
     JR NZ,PrintFormatText
@@ -133,7 +133,7 @@
     CP 2                                ; room for a $ after the **?
     JR C,AfterAsterisks
     LD A,[HL]                           ; **$ adds a dollar sign too
-    CP '$'
+    CP CURRENCY
 
     ;; Also: NOTSPC (GWBAS)
     AfterAsterisks:

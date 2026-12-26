@@ -197,7 +197,7 @@
     bcc LimitSpeed
     lda StepsDone
 
-    ;; A is the fewer of the steps done and the steps left.
+    ;; A is the fewer of the steps done and the steps left after this one.
     LimitSpeed:
     cmp #STEP_TIMES
     bcs Step

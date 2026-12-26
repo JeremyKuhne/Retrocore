@@ -299,8 +299,8 @@ PacketType = $5B
 
 ; The bytes in the screen holes. Those up to <SmartPort::DeviceCount> are indexed by the port, which is always 5.
 
-;; The kind of call: bit 7 is set for ProDOS's, and in the ROMs before the IIc Plus's
-;; bit 6 for one from this bank.
+;; The kind of call: bit 7 is set for ProDOS's, and in the second ROM ($00) bit 6 for one
+;; from this bank.
 CallKind = $0473
 
 ;; The tries that are left, the low byte's to send. At the end the error, before ProDOS's takes its place.

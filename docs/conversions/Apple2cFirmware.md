@@ -105,7 +105,8 @@ In the IIc Plus's second bank:
   the version are in the wrong place, and nine bytes of the code after it go with it (`SmartPort::GiveDevice`).
 - Resetting the drives writes to `$C840`, `$C880` and `$C8C0`, where nothing answers. The MIG's lines that these probably
   mean are at `$CC40`, `$CC80` and `$CCC0` (`SmartPort::StartOrReset`).
-- `Disk35::UnusedStartDrive` is a copy of `StartDrive` that nothing calls, and that would not return for a drive outside.
+- `Disk35::UnusedStartDrive` is a copy of the first part of `StartDrive`, which selects the drive. Nothing calls it, and
+  it would not return for a drive outside.
 - The bytes at `$E1CB` that nothing uses are text out of order: the letters of "aple computer.", then seven digits.
 - The accelerator's call to write the control word takes the word where the manual (IICTRM89, appendix H) has its address,
   and uses only its low byte (`Accelerator::TakeWord`). Every call leaves 0 in the program's byte `$00`

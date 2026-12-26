@@ -17,7 +17,7 @@
     jmp ReturnToOtherBank
 .endproc
 
-;; Waits as the Monitor's `Wait` does at 1 MHz, about (25A + 5A^2) / 2 microseconds: each turn reads a switch of
+;; Waits (50 + 25A + 5A^2) / 2 microseconds, near what the Monitor's `Wait` takes at 1 MHz: each turn reads a switch of
 ;; port 1, which keeps the accelerator slow.
 ;; In: A = the time
 ;; Out: A = 0, carry = set

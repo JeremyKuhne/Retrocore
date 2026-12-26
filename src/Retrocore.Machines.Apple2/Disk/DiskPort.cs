@@ -9,7 +9,8 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  The drives on an IWM's disk port: two 5.25-inch ones, with two 3.5-inch ones as well on an Apple IIgs.
+///  The drives on an IWM's disk port: two 5.25-inch ones, with two 3.5-inch ones as well on an Apple IIgs, and any
+///  UniDisk 3.5 drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -37,6 +38,11 @@ namespace Retrocore.Machines.Apple2;
 ///   counter is reset while the drive is selected, so that the second starts again each time. The array is followed,
 ///   with the 74LS123's time, as the rate of its clock is not given.
 ///  </para>
+///  <para>
+///   UniDisk 3.5 drives (<see cref="AddUniDisks"/>) are chained between the computer and the external 5.25-inch drives. With
+///   phases 1 and 3 on, they answer as the SmartPort bus (<see cref="SmartPortBus"/>), and hold back the enable line of the
+///   drives after them [2 ch. 7].
+///  </para>
 /// </remarks>
 public sealed class DiskPort : IIwmDrives
 {
@@ -53,10 +59,22 @@ public sealed class DiskPort : IIwmDrives
 
     private const int Strobe = 8;
 
+    // The phases that enable the SmartPort bus, and those that reset it. Phase 0 is REQ.
+    private const int BusEnable = 0b1010;
+    private const int BusReset = 0b0101;
+    private const int BusRequest = 0b0001;
+
+    /// <summary>
+    ///  The most UniDisk 3.5 drives there can be, by what the port's power supply can usually run.
+    /// </summary>
+    public const int MaximumUniDisks = 4;
+
     private readonly DiskIIDrive[] _drives = [new(), new()];
     private readonly SonyDrive[] _drives35;
     private readonly Iwm _iwm;
     private readonly Func<ulong> _now;
+    private readonly bool _isAppleIIc;
+    private SmartPortBus? _bus;
     private bool _is35;
     private bool _select;
     private int _phases;
@@ -78,6 +96,7 @@ public sealed class DiskPort : IIwmDrives
     {
         _iwm = iwm;
         _now = now;
+        _isAppleIIc = isAppleIIc;
         if (isAppleIIc)
         {
             _drives35 = [];
@@ -104,9 +123,14 @@ public sealed class DiskPort : IIwmDrives
 
     /// <summary>
     ///  Gets the drives as the host sees them: any 3.5-inch ones, a <see cref="DiskPort35Drive"/> each, then
-    ///  the two 5.25-inch ones, a <see cref="DiskPort525Drive"/> each.
+    ///  the two 5.25-inch ones, a <see cref="DiskPort525Drive"/> each, and then the <see cref="UniDisks"/>.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices { get; private set; }
+
+    /// <summary>
+    ///  Gets the UniDisk 3.5 drives, the nearest to the computer first.
+    /// </summary>
+    public IReadOnlyList<UniDisk35Drive> UniDisks { get; private set; } = [];
 
     /// <summary>
     ///  Gets whether the IWM is writing, to whichever drive is enabled.
@@ -119,8 +143,26 @@ public sealed class DiskPort : IIwmDrives
         get
         {
             if (Enabled35 is { } sony) { return sony.Sense; }
+            if (EnabledBus is { } bus) { return bus.Acknowledge; }
             return Enabled is not { } drive || IsPhase1On || (drive.Media?.IsWriteProtected ?? true);
         }
+    }
+
+    /// <summary>
+    ///  Connects UniDisk 3.5 drives, in a chain. The computer finds them as it starts.
+    /// </summary>
+    /// <param name="count">How many.</param>
+    /// <exception cref="InvalidOperationException">There are some already.</exception>
+    public void AddUniDisks(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaximumUniDisks);
+        if (_bus is not null) { throw new InvalidOperationException("The UniDisk 3.5 drives are already connected."); }
+        UniDisks = [.. Enumerable.Range(1, count).Select(drive => new UniDisk35Drive(drive, _now))];
+        Devices = [.. Devices, .. UniDisks];
+        _iwm.Run(_now());
+        _bus = new(UniDisks);
+        SetLines(_phases, _enabled);
     }
 
     /// <summary>
@@ -218,18 +260,20 @@ public sealed class DiskPort : IIwmDrives
     {
         if (is35 == _is35 && select == _select) { return; }
         _iwm.Run(_now());
-        if (is35 != _is35) { Enabled?.EndWrite(); }
+        DiskIIDrive? was = Enabled;
         _is35 = is35;
         _select = select;
+        if (Enabled != was) { was?.EndWrite(); }
         SetLines();
     }
 
     /// <inheritdoc/>
     public void SetLines(int phases, int drive)
     {
-        if (drive != _enabled) { Enabled?.EndWrite(); }
+        DiskIIDrive? was = Enabled;
         _phases = phases;
         _enabled = drive;
+        if (Enabled != was) { was?.EndWrite(); }
         SetLines();
     }
 
@@ -238,8 +282,16 @@ public sealed class DiskPort : IIwmDrives
     {
         SonyDrive? sony = Enabled35;
         pulse = false;
+        if (EnabledBus is { } bus)
+        {
+            int passed = bus.Read(clocks, out pulse);
+            WaitOthers(sony, (ulong)passed);
+            return passed;
+        }
+
         int turned = sony?.Read(clocks, out pulse) ?? Enabled?.Read(clocks, out pulse) ?? clocks;
         WaitOthers(sony, (ulong)turned);
+        _bus?.Wait((ulong)turned);
         return turned;
     }
 
@@ -250,11 +302,14 @@ public sealed class DiskPort : IIwmDrives
         sony?.Write(clocks, transition);
         Enabled?.Write(clocks, transition, isInhibited: IsPhase1On);
         WaitOthers(sony, (ulong)clocks);
+        if (EnabledBus is { } bus) { bus.Write(clocks, transition); }
+        else { _bus?.Wait((ulong)clocks); }
     }
 
     /// <inheritdoc/>
     public void Wait(ulong clocks)
     {
+        _bus?.Wait(clocks);
         if (_on is not null)
         {
             ulong held = Math.Min(clocks, _hold);
@@ -279,13 +334,19 @@ public sealed class DiskPort : IIwmDrives
 
     private bool IsPhase1On => (_phases & 2) != 0;
 
-    private DiskIIDrive? Enabled => _is35 || _enabled == 0 ? null : _drives[_enabled - 1];
+    private SmartPortBus? EnabledBus => !_is35 && (_phases & BusEnable) == BusEnable ? _bus : null;
+
+    // The bus holds back the enable of the drives after it, which the Apple IIc's built-in drive is not.
+    private DiskIIDrive? Enabled =>
+        _is35 || _enabled == 0 || (EnabledBus is not null && !(_isAppleIIc && _enabled == 1)) ? null : _drives[_enabled - 1];
 
     private SonyDrive? Enabled35 => !_is35 || _enabled == 0 ? null : _drives35[_enabled - 1];
 
     private void SetLines()
     {
         Enabled?.Attract((byte)_phases);
+        if (!_is35 && (_phases & (BusEnable | BusReset)) == BusReset) { _bus?.Reset(); }
+        _bus?.SetRequest(EnabledBus is not null && (_phases & BusRequest) != 0);
         SonyDrive? enabled = Enabled35;
         if (_enabled != 0)
         {

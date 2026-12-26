@@ -50,6 +50,7 @@ MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_
 | `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "fx80" }`, for slots 1 to 7, whose `printer` is one of [the printers](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or only a kind of printer. The launch's own `printer` goes on the printer port instead. The [Apple II's guide](Apple2.md) describes the card. |
 | `scsiCards` | Apple II SCSI Cards with their hard disks: an array of `{ "slot": 7, "disks": ["hard.hda"] }`, for slots 1 to 7. The machine starts from the first disk there is, and GS/OS needs its SCSI drivers on the disk it starts from. The [Apple II's guide](Apple2.md) describes the card. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img`, `.dsk` or `.woz` images, a [`.woz`](DiskImages.md#woz-and-moof-images-of-35-inch-disks) with a copy-protected disk's own tracks, or [flux captures](DiskImages.md#flux-captures), which are only read. |
+| `uniDisks`, `uniDiskImages` | How many UniDisk 3.5 drives are on the disk port besides those, 0 to 4 (as many as there are images, by default), and the disks in them: 400K or 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. They are `unidisk1` to `unidisk4`, and slot 5's devices after the two drives, so the machine doesn't start from one. GS/OS needs its `UniDisk3.5` driver, which System 6.0.1's 800K startup disk doesn't have, and stops to say so. The [Apple II's guide](Apple2.md#the-apple-iic) says what they don't do. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po`, `.woz` or `.nib` images, or [flux captures](DiskImages.md#flux-captures). |
 | `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed, and when a card goes in or out while the machine is off. Without it the firmware starts from its defaults. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
@@ -302,5 +303,5 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
-- Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, UniDisk 3.5s on the disk
-  port, MIDI on the serial ports and an ImageWriter II on a Super Serial Card.
+- Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, MIDI on the serial ports and an
+  ImageWriter II on a Super Serial Card.

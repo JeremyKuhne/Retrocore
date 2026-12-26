@@ -15,6 +15,7 @@ public sealed partial class Apple2gsMachine
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple2gsMemoryArea>();
     private IReadOnlyList<Devices.IDevice> _devices = [];
     private IReadOnlyList<Devices.IDevice>? _cardDevices;
+    private IReadOnlyList<Devices.IDevice>? _diskDevices;
 
     /// <summary>
     ///  Connects a printer to the printer port, before the machine starts.
@@ -87,12 +88,13 @@ public sealed partial class Apple2gsMachine
         get
         {
             MegaII megaII = Bus.MegaII;
-            if (!ReferenceEquals(_cardDevices, megaII.Slots.Devices))
+            if (!ReferenceEquals(_cardDevices, megaII.Slots.Devices) || !ReferenceEquals(_diskDevices, megaII.Disks.Devices))
             {
+                _diskDevices = megaII.Disks.Devices;
                 _cardDevices = megaII.Slots.Devices;
                 _devices =
                 [
-                    .. megaII.Disks.Devices,
+                    .. _diskDevices,
                     .. _cardDevices,
                     megaII.PrinterPort.Device,
                     megaII.ModemPort.Device,

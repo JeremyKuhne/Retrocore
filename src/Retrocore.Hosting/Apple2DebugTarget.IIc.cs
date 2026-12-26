@@ -30,6 +30,9 @@ internal sealed partial class Apple2DebugTarget
     private const double StartupLookSeconds = 0.1;
     private const string CheckDrive = "Check Disk Drive";
 
+    // The most that Apple's manual has for the IIc with the memory expansion card's ROMs.
+    private const int MaximumUniDisks = 3;
+
     // The options that put something in a slot or say how it is.
     private static readonly string[] s_slotOptions =
     [
@@ -58,11 +61,13 @@ internal sealed partial class Apple2DebugTarget
     ///  <para>
     ///   The ROMs are dumps, as MAME names them, as the SDK has no build of them yet: in <c>romDirectory</c>,
     ///   <c>RETROCORE_IIC_ROMS</c> or the cache's <c>apple2c-roms/extract</c> folder. <c>romVersion</c> chooses one of the
-    ///   IIc's four by the number that Apple gives it, or else the newest there is.
+    ///   IIc's four by the number that Apple gives it, or else the newest there is. <c>memoryCard</c> is the memory
+    ///   expansion card's kilobytes.
     ///  </para>
     ///  <para>
     ///   <c>disks</c> are the 5.25-inch disks in the built-in drive and the external one, <c>diskImage</c> the built-in
-    ///   drive's alone, and <c>dos</c> a disk with the program. <c>controllerType</c> is what the mouse and joystick
+    ///   drive's alone, and <c>dos</c> a disk with the program. <c>uniDisks</c> counts the UniDisk 3.5 drives, and
+    ///   <c>uniDiskImages</c> are their disks (<see cref="LaunchUniDisks"/>). <c>controllerType</c> is what the mouse and joystick
     ///   connector holds, a mouse unless it says a joystick or a KoalaPad, and <c>printer</c> what serial port 1 does.
     ///  </para>
     /// </remarks>
@@ -125,6 +130,13 @@ internal sealed partial class Apple2DebugTarget
         (Apple2Roms roms, string? dumps) = RomsIIc(args);
         Apple2Machine machine = new(Apple2Model.IIc, roms);
         Apple2cPorts ports = machine.Bus.Ports ?? throw new InvalidOperationException("The Apple IIc has no ports.");
+        InstallMemoryCard(machine, args);
+        if (LaunchUniDisks.Count(args) != 0 && roms.Version == 0xFF)
+        {
+            throw new ArgumentException("uniDisks needs a ROM of version 0, 3 or 4, not 255, the first.");
+        }
+
+        LaunchUniDisks.Connect(ports.Disks, args, MaximumUniDisks);
         LaunchPrinter.ConnectApple(
             args,
             ((IMachineClock)machine).ReferenceHertz,
@@ -177,6 +189,24 @@ internal sealed partial class Apple2DebugTarget
                 _ => true
             }
         };
+    }
+
+    // Puts in the launch's memoryCard, which gives its kilobytes.
+    private static void InstallMemoryCard(Apple2Machine machine, JsonObject args)
+    {
+        int kilobytes = args.Int("memoryCard") ?? 0;
+        if (kilobytes == 0) { return; }
+        if (kilobytes is not (256 or 512 or 768 or 1024))
+        {
+            throw new ArgumentException("memoryCard must be 256, 512, 768 or 1024, or 0 for none.");
+        }
+
+        if (machine.Bus.Roms.Version is < 3 or 0xFF)
+        {
+            throw new ArgumentException($"memoryCard needs a ROM of version 3 or 4, not {machine.Bus.Roms.Version}.");
+        }
+
+        machine.Bus.InstallMemoryCard(new(kilobytes));
     }
 
     // The IIc's ROM and character generator, always dumps.
@@ -352,6 +382,12 @@ internal sealed partial class Apple2DebugTarget
                 + "apple2c-roms/extract folder. The launch's romVersion chooses one, or else it is the newest there is."),
         new("memory", "Memory", "128 KB", "Built in: 64 KB of main memory and 64 KB of auxiliary memory."),
         new(
+            "memoryCard",
+            "Memory expansion card",
+            ports.MemoryCard is { } card ? $"{card.Kilobytes} KB" : "none",
+            "RAM that the firmware makes a disk of in port 4. The launch's memoryCard option puts it in, with a ROM of version 3 "
+                + "or 4."),
+        new(
             "builtIn",
             "Built in",
             "Speaker, keyboard, 80-column display",
@@ -369,9 +405,11 @@ internal sealed partial class Apple2DebugTarget
         new(
             "disk",
             "Disk port",
-            "The built-in 5.25-inch drive and an external one",
-            "The IWM's drives, which answer as slot 6. The launch's disks are the two drives', and its diskImage the built-in drive's alone.",
-            [.. PortDrives.Select(drive => drive.Id)]),
+            "The built-in 5.25-inch drive and an external one" + LaunchUniDisks.Describe(ports.Disks),
+            "The IWM's drives, which answer as slot 6. The launch's disks are the two drives', and its diskImage the built-in "
+                + "drive's alone. Its uniDisks option puts UniDisk 3.5 drives there, which answer as slot 5, and uniDiskImages "
+                + "disks in them.",
+            [.. ports.Disks.Devices.Select(drive => drive.Id)]),
         new(
             "serial",
             "Serial ports",
@@ -415,6 +453,33 @@ internal sealed partial class Apple2DebugTarget
         Poke: null,
         ReadsHere: address => _machine.Bus.IsSecondRomBank == second
             && _machine.Bus.ReadArea(address) == Apple2MemoryArea.SystemRom);
+
+    // The memory expansion card, by its own 20-bit addresses.
+    private static DebugMemoryBank CardBank(Apple2cMemoryCard card) => new(
+        "card",
+        "Memory expansion card",
+        [Apple2MemoryArea.MemoryCard],
+        [(0x0000, 0x10000)],
+        address => card.Ram[address],
+        (address, value) =>
+        {
+            card.Ram[address] = value;
+            return true;
+        },
+        ReadsHere: _ => false,
+        WritesHere: _ => false)
+    {
+        Wide = new(
+            Apple2cMemoryCard.AddressBits,
+            address => address < card.Ram.Length ? card.Ram[(int)address] : (byte)0xFF,
+            (address, value) =>
+            {
+                if (address >= card.Ram.Length) { return false; }
+                card.Ram[(int)address] = value;
+                return true;
+            },
+            address => address < card.Ram.Length)
+    };
 
     // apple2/disk for the disk port, whose IWM has no latch to show.
     private JsonObject PortDiskState() => new()

@@ -590,6 +590,29 @@ public sealed class Apple2gsDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's UniDisk 3.5 drives join the disk port's own.
+    /// </summary>
+    [TestMethod]
+    public void UniDisksJoinTheDiskPort() => WithRoms((args, folder) =>
+    {
+        string image = Path.Join(folder, "disk.po");
+        File.WriteAllBytes(image, new byte[800 * 1024]);
+        args["uniDisks"] = 4;
+        args["uniDiskImages"] = new JsonArray(null, image);
+        using (Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args))
+        {
+            HardwareRow row = target.Hardware().Single(row => row.Id == "disk");
+            row.Value.Should().EndWith("and 4 UniDisk 3.5 drives");
+            row.Devices.Should().EndWith(["unidisk1", "unidisk2", "unidisk3", "unidisk4"]);
+            target.Machine.Bus.MegaII.Disks.UniDisks[1].Media?.Label.Should().Be(image);
+        }
+
+        args["uniDisks"] = 5;
+        Action launch = () => Apple2gsDebugTarget.Launch(args);
+        launch.Should().Throw<ArgumentException>().WithMessage("uniDisks must be 0 to 4.");
+    });
+
+    /// <summary>
     ///  A disk that the machine ejects is kept for the host with its image's name, and a disk's mount number changes
     ///  as it goes.
     /// </summary>

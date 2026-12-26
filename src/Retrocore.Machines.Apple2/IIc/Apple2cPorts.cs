@@ -15,7 +15,7 @@ namespace Retrocore.Machines.Apple2;
 ///  <para>
 ///   Built from Apple's manual [1 ch. 11 and app. B], the schematic 050-0093-A and the ROM. Each is where the
 ///   firmware's port of the same number would have a card: the serial ports at <c>$C098</c> and <c>$C0A8</c>, and the
-///   IWM at <c>$C0E0</c>.
+///   IWM at <c>$C0E0</c>. The later boards have a connector for a memory expansion card, at <c>$C0C0</c>.
 ///  </para>
 ///  <para>
 ///   References: [1] <em>Apple IIc Technical Reference Manual</em>, second edition (Apple, 1989). [2] <em>The Apple IIc
@@ -32,7 +32,6 @@ public sealed class Apple2cPorts
     private const int KeyCycles = 512;
 
     private readonly Apple2cSerialPort[] _serialPorts;
-    private readonly IDevice[] _disks;
     private ulong _cycle;
     private int _keyTime;
 
@@ -44,7 +43,6 @@ public sealed class Apple2cPorts
     {
         _serialPorts = [new(1, hasCrystal), new(2, hasCrystal)];
         Disks = new(Iwm, () => IwmTime, isAppleIIc: true);
-        _disks = [.. Disks.Devices];
     }
 
     /// <summary>
@@ -68,6 +66,11 @@ public sealed class Apple2cPorts
     public Apple2cMousePort Mouse { get; } = new();
 
     /// <summary>
+    ///  Gets the memory expansion card on the main board's connector, or null without one.
+    /// </summary>
+    public Apple2cMemoryCard? MemoryCard { get; internal set; }
+
+    /// <summary>
     ///  Gets or sets whether the 80/40 switch above the keyboard is down, for 40 columns. Programs read it at
     ///  <c>$C060</c>; the hardware does nothing with it.
     /// </summary>
@@ -81,7 +84,7 @@ public sealed class Apple2cPorts
     /// <summary>
     ///  Gets the drives, then what is on the serial ports.
     /// </summary>
-    internal IEnumerable<IDevice> Devices => [.. _disks, .. _serialPorts.Select(port => port.Device)];
+    internal IEnumerable<IDevice> Devices => [.. Disks.Devices, .. _serialPorts.Select(port => port.Device)];
 
     /// <summary>
     ///  Gets whether a key is down, which reads in bit 7 of <c>$C010</c>.
@@ -148,6 +151,7 @@ public sealed class Apple2cPorts
     internal byte Read(ushort address, byte floatingBus)
     {
         if (Serial(address) is { } port) { return port.Acia.Read(address); }
+        if (OnMemoryCard(address) is { } card) { return card.Read(address & 3); }
         if (address is < 0xC0E0 or > 0xC0EF) { return floatingBus; }
         byte value = Iwm.Read(address & 15, IwmTime);
 
@@ -161,7 +165,8 @@ public sealed class Apple2cPorts
     /// <param name="address">The address, <c>$C090</c>-<c>$C0FF</c>.</param>
     /// <param name="floatingBus">What nothing answers with.</param>
     /// <returns>The byte.</returns>
-    internal byte Peek(ushort address, byte floatingBus) => Serial(address)?.Acia.Peek(address) ?? floatingBus;
+    internal byte Peek(ushort address, byte floatingBus) =>
+        Serial(address)?.Acia.Peek(address) ?? OnMemoryCard(address)?.Peek(address & 3) ?? floatingBus;
 
     /// <summary>
     ///  Writes one of the ports' registers.
@@ -171,8 +176,12 @@ public sealed class Apple2cPorts
     internal void Write(ushort address, byte value)
     {
         if (Serial(address) is { } port) { port.Acia.Write(address, value); }
+        else if (OnMemoryCard(address) is { } card) { card.Write(address & 3, value); }
         else if (address is >= 0xC0E0 and <= 0xC0EF) { Iwm.Write(address & 15, value, IwmTime); }
     }
+
+    // The card's manual gives four addresses, and says nothing of the twelve after them, which do nothing here.
+    private Apple2cMemoryCard? OnMemoryCard(ushort address) => (address & 0xFC) == 0xC0 ? MemoryCard : null;
 
     // The 6551s see A0 and A1 alone, below the A4 or A5 that picks one.
     private Apple2cSerialPort? Serial(ushort address) => (address & 0xF8) switch

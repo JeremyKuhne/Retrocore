@@ -30,7 +30,7 @@ public sealed partial class Apple2Machine
     // A card owns its drive wrappers; the cache must not keep a removed card alive.
     private readonly ConditionalWeakTable<DiskIIController, Apple2FloppyDrive[]> _slotDrives = [];
     private IDevice[]? _devices;
-    private (int Changes, bool Slot6) _devicesKey;
+    private (int Changes, bool Slot6, int UniDisks) _devicesKey;
 
     /// <summary>
     ///  Constructs a machine.
@@ -103,15 +103,15 @@ public sealed partial class Apple2Machine
     ///  <para>
     ///   The drives of each slot's Disk II card or the 3.5 controller, the ProFile on each slot's ProFile card, the hard
     ///   disks of its SCSI card, and the port or printer of its Super Serial Card or Grappler+, in slot order, then slot
-    ///   seven's Retrocore Block Controller. On a IIc, its two drives and what is on its serial ports. The list is made
-    ///   again only when a card goes in or comes out, or something else goes on a serial port.
+    ///   seven's Retrocore Block Controller. On a IIc, the disk port's drives and what is on its serial ports. The
+    ///   list is made again only when a card goes in or comes out, or something else goes on a port.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices
     {
         get
         {
-            (int, bool) key = (Bus.CardChanges, Bus.DiskII.IsInstalled);
+            (int, bool, int) key = (Bus.CardChanges, Bus.DiskII.IsInstalled, Bus.Ports?.Disks.UniDisks.Count ?? 0);
             if (_devices is null || key != _devicesKey)
             {
                 List<IDevice> devices = [];

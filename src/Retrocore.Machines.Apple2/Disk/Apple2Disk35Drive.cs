@@ -8,8 +8,8 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  One of the 3.5 controller's two drives: an Apple SuperDrive, which takes 400K and 800K Apple disks and 720K and
-///  1440K MFM disks.
+///  A 3.5-inch drive that moves whole blocks: one of the 3.5 controller's two, an Apple SuperDrive, which takes 400K and
+///  800K Apple disks and 720K and 1440K MFM disks, or a UniDisk 3.5 (<see cref="UniDisk35Drive"/>).
 /// </summary>
 public abstract class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
 {
@@ -47,7 +47,20 @@ public abstract class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
     }
 
     /// <summary>
-    ///  Gets the drive's number, one or two, which is its SmartPort unit.
+    ///  Creates a drive that is not the controller's.
+    /// </summary>
+    /// <param name="drive">Its number among those of its kind, from one.</param>
+    /// <param name="id">Its <see cref="IDevice.Id"/>.</param>
+    /// <param name="info">What it is.</param>
+    private protected Apple2Disk35Drive(int drive, string id, DeviceInfo info)
+    {
+        Drive = drive;
+        Id = id;
+        _info = info;
+    }
+
+    /// <summary>
+    ///  Gets the drive's number, from one, which on the controller is its SmartPort unit.
     /// </summary>
     public int Drive { get; }
 
@@ -67,14 +80,19 @@ public abstract class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
     {
         get
         {
-            string shortName = $"S{Slot},D{Drive}";
+            string shortName = ShortName;
             if (_info.ShortName != shortName) { _info = _info with { ShortName = shortName }; }
             return _info;
         }
     }
 
     /// <summary>
-    ///  Gets the slot the drive's card is in.
+    ///  Gets the drive's short name.
+    /// </summary>
+    private protected virtual string ShortName => $"S{Slot},D{Drive}";
+
+    /// <summary>
+    ///  Gets the slot the drive's card is in, or that the drive answers as.
     /// </summary>
     private protected abstract int Slot { get; }
 

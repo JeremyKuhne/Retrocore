@@ -47,6 +47,28 @@ internal static class MachineCatalog
         new("Version 4", "4", "The revised one for the memory expansion card"),
     ], "auto");
 
+    private static readonly MachineChoice s_iicMemoryCard = new("memoryCard", "Memory expansion card",
+    [
+        new("None", 0),
+        new("256 KB", 256, "A RAM disk in port 4"),
+        new("512 KB", 512, "A RAM disk in port 4"),
+        new("768 KB", 768, "A RAM disk in port 4"),
+        new("1 MB", 1024, "A RAM disk in port 4"),
+    ], 0);
+
+    private static readonly MachineChoice s_iicUniDisks = UniDisks(3);
+
+    private static readonly MachineChoice s_iigsUniDisks = UniDisks(4);
+
+    private static MachineChoice UniDisks(int most) => new(
+        "uniDisks",
+        "UniDisk 3.5 drives",
+        [
+            new("None", 0),
+            .. Enumerable.Range(1, most).Select(count => new ChoiceValue($"{count}", count, "800K drives on the disk port"))
+        ],
+        0);
+
     private static readonly MachineChoice s_controlPort = new("controllerType", "Controllers",
     [
         new("Joysticks", "joystick", "Game controllers, or the arrow keys or numeric keypad"),
@@ -858,7 +880,7 @@ internal static class MachineCatalog
         new("apple2-iie", "Apple IIe", "6502, 128 KB and 80 columns",
             Options(("machine", "apple2"), ("model", "iie")), [s_gamePort, s_sound]),
         new("apple2-iic", "Apple IIc", "65C02, 128 KB, two serial ports, a mouse and the built-in drive",
-            Options(("machine", "apple2"), ("model", "iic")), [s_iicRom, s_iicPort, .. s_iigsPrinting, s_iicSound]),
+            Options(("machine", "apple2"), ("model", "iic")), [s_iicRom, s_iicMemoryCard, s_iicUniDisks, s_iicPort, .. s_iigsPrinting, s_iicSound]),
         new("apple2-iiplus", "Apple II Plus", "6502, AppleSoft and the Autostart Monitor, 48 KB and a language card",
             Options(("machine", "apple2"), ("model", "iiplus")), [Slot0("languageCard"), s_ram, s_gamePort, s_sound]),
         new("apple2-ii", "Apple II", "6502, Integer BASIC and the original Monitor, 48 KB",
@@ -1219,10 +1241,10 @@ internal static class MachineCatalog
             Options(("machine", "kaypro2"), ("model", "4")), [.. s_printing, s_kayproSound]),
         new("apple2gs", "Apple IIgs (ROM 01)",
             "65C816 at 2.8 MHz, 4.25 MB, Super Hi-Res, the Ensoniq 5503, a mouse and 3.5-inch and 5.25-inch drives",
-            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), .. s_iigsPrinting, s_gamePort, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), s_iigsUniDisks, .. s_iigsPrinting, s_gamePort, s_iigsSound]),
         new("apple2gs-rom03", "Apple IIgs (ROM 03)",
             "The 1989 logic board: 65C816 at 2.8 MHz, 5.125 MB and Super Hi-Res",
-            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), .. s_iigsPrinting, s_gamePort, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), s_iigsUniDisks, .. s_iigsPrinting, s_gamePort, s_iigsSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",

@@ -48,7 +48,8 @@ internal sealed partial class Apple2gsDebugTarget
     ///   logic board's RAM and a memory expansion card's, which has 4 MB by default.
     ///  </para>
     ///  <para>
-    ///   <c>disk35Images</c> and <c>disks</c> are the disks in the disk port's 3.5-inch and 5.25-inch drives.
+    ///   <c>disk35Images</c> and <c>disks</c> are the disks in the disk port's 3.5-inch and 5.25-inch drives, and
+    ///   <c>uniDisks</c> and <c>uniDiskImages</c> its UniDisk 3.5 drives and theirs (<see cref="LaunchUniDisks"/>).
     ///   <c>diskImage</c> goes where it fits: a 5.25-inch disk or a 3.5-inch one in the first drive of its size, and
     ///   a larger ProDOS image in the Retrocore Block Controller, which it puts in slot 7. <c>diskController</c>
     ///   <c>blockController</c> puts that card in for an image of any size, or empty with none. <c>mockingboard</c>
@@ -204,6 +205,7 @@ internal sealed partial class Apple2gsDebugTarget
             if (disks525[i] is { } path) { Apple2Loader.Insert(drives525[i], Path.GetFullPath(path)); }
         }
 
+        LaunchUniDisks.Connect(port, args, DiskPort.MaximumUniDisks);
         string? image = args.FullPath("diskImage");
         if (args["diskController"] is not null)
         {

@@ -5,6 +5,7 @@
 using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
+using System.Security.Cryptography;
 
 namespace Retrocore.Tests;
 
@@ -567,6 +568,101 @@ public class BbcMachineTests
         CountColour(pixels, 0xFF, 0x00, 0x00).Should().BeGreaterThan(0);
         CountColour(pixels, 0x00, 0xFF, 0x00).Should().BeGreaterThan(0);
         pixels.Should().Equal(scannedFrame);
+    }
+
+    /// <summary>
+    ///  Preserves scanned and direct frame bytes, including the line where the palette, skew and ULA clock change.
+    /// </summary>
+    /// <param name="control">The starting ULA control byte.</param>
+    /// <param name="raster">The last raster line of each character row.</param>
+    /// <param name="expected">The original renderer's combined frame hash prefix.</param>
+    [TestMethod]
+    [DataRow(0xFC, 7, "2336EDBA15BA5B2427A61B6302B2613FF7173A47", DisplayName = "Mode 0")]
+    [DataRow(0xF8, 7, "6B962C37FCAC8F939A6B6B5BF9C61E9E897A2E58", DisplayName = "Mode 1")]
+    [DataRow(0xF4, 7, "99E61E7F2EBF76B70F7E5F9281AA3125A97EC7E8", DisplayName = "Mode 2")]
+    [DataRow(0xFC, 9, "184E8338CE1D1131A4F9E207C427EA6C3E29012C", DisplayName = "Mode 3")]
+    [DataRow(0xE8, 7, "AE081DEA9FAD44E60252F3B2130964A8BCA174FF", DisplayName = "Mode 4")]
+    [DataRow(0xE4, 7, "3C77C41A7A15B6F8AAF412CCA19256154CB4AA87", DisplayName = "Mode 5")]
+    [DataRow(0xE8, 9, "BB907911A8004170374AD1605CB7D53BED86CF4B", DisplayName = "Mode 6")]
+    [DataRow(0xEB, 18, "73931E5BD73BDC40A87BAC6708D3B8C7514517C4", DisplayName = "Mode 7")]
+    [DataRow(0xFB, 18, "76FAE2A661FF3C1154D2C6DA4A0A6271BC8FFAB1", DisplayName = "Fast teletext")]
+    [DataRow(0xE0, 7, "17E559F11DA40527853F01303D3E1009921FDB92", DisplayName = "2 MHz pixel clock")]
+    public void FramePixelsMatchBeforeAndAfterMidlineChanges(int control, int raster, string expected)
+    {
+        byte[] ram = new byte[0x8000];
+        byte[] rom = new byte[960];
+        Random random = new(6845);
+        random.NextBytes(ram);
+        random.NextBytes(rom);
+
+        BbcVideo video = new(ram, rom);
+        video.Write(0, (byte)control);
+        for (int index = 0; index < 16; index++)
+        {
+            video.Write(1, (byte)((index << 4) | (index ^ 7)));
+        }
+
+        bool teletext = video.Teletext;
+        byte startHigh = teletext ? (byte)0x28 : (byte)0x0C;
+        byte[] registers =
+        [
+            (byte)(video.FastClock ? 127 : 63), (byte)(video.FastClock ? 80 : 40),
+            (byte)(video.FastClock ? 102 : 51), (byte)(video.FastClock ? 0x28 : 0x24),
+            30, 2, 25, 28, (byte)(teletext ? 0x93 : 0x50), (byte)raster, 0, (byte)raster,
+            startHigh, 0, startHigh, 10
+        ];
+
+        for (int index = 0; index < registers.Length; index++)
+        {
+            video.Crtc.Write(0, (byte)index);
+            video.Crtc.Write(1, registers[index]);
+        }
+
+        for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 2; cycle++)
+        {
+            video.Tick((cycle & 1) != 0);
+        }
+
+        // Golden bytes come from the scalar renderer, before specializing character drawing.
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] frame = video.RenderBitmap();
+        hash.AppendData(frame);
+        video.Render(frame, scanned: false);
+        hash.AppendData(frame);
+
+        // Wait for a displayed character inside the frame, then change the registers before the next character.
+        int sinceSync = -BbcTiming.CyclesPerFrame;
+        bool horizontal = video.Crtc.HorizontalSync;
+        bool changed = false;
+        for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame; cycle++)
+        {
+            bool stepped = video.Tick((cycle & 1) != 0);
+            bool nextHorizontal = video.Crtc.HorizontalSync;
+            sinceSync = nextHorizontal && !horizontal ? 0 : sinceSync + 1;
+            horizontal = nextHorizontal;
+            if (sinceSync != 48 || !stepped || !video.Crtc.Displayed || (!teletext && (video.Crtc.RowAddress & 8) != 0))
+            {
+                continue;
+            }
+
+            video.Write(0, (byte)(control ^ 0x11));
+            video.Write(1, 0x02);
+            video.Crtc.Write(0, 8);
+            video.Crtc.Write(1, (byte)(registers[8] ^ 0x30));
+            for (int next = cycle + 1; next <= cycle + 24; next++)
+            {
+                if (next == cycle + 13) { video.Write(0, (byte)(control ^ 0x13)); }
+                video.Tick((next & 1) != 0);
+            }
+
+            changed = true;
+            break;
+        }
+
+        changed.Should().BeTrue("the ULA writes must occur while a line is being drawn");
+        video.Render(frame, scanned: true);
+        hash.AppendData(frame);
+        Convert.ToHexString(hash.GetHashAndReset().AsSpan(0, 20)).Should().Be(expected);
     }
 
     // The first column with a lit pixel, scanning the frame.

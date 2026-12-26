@@ -105,7 +105,7 @@ internal static class PetSdkModules
             PredefinedSymbols = symbols
         };
 
-        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(path), path), options));
+        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(path), path), options, cacheImage: true, symbols: true));
     }
 
     /// <summary>
@@ -219,12 +219,17 @@ internal static class PetSdkModules
         BasicSourceKind basicSource = BasicSourceKind.Native)
     {
         string roms = directory ?? RomDirectory;
+        AssemblyResult[] built = ParallelRomBuild.InOrder(
+            () => AssembleBasic(roms, model, original, basicSource),
+            () => AssembleEditor(roms, model),
+            () => AssembleKernal(roms, model),
+            () => AssembleCharacters(roms, model));
+
         byte[] image = new byte[0x10000 - PetRoms.Base];
-        AssemblyResult basic = AssembleBasic(roms, model, original, basicSource);
-        BasicImage(basic, model).Span.CopyTo(image.AsSpan(BasicOrigin(model) - PetRoms.Base));
-        EditorImage(basic, AssembleEditor(roms, model), model).CopyTo(image.AsSpan(EditorOrigin - PetRoms.Base));
-        AssembleKernal(roms, model).Sections[0].Bytes.Span.CopyTo(image.AsSpan(KernalOrigin - PetRoms.Base));
-        return new(image, AssembleCharacters(roms, model).Sections[0].Bytes.Span);
+        BasicImage(built[0], model).Span.CopyTo(image.AsSpan(BasicOrigin(model) - PetRoms.Base));
+        EditorImage(built[0], built[1], model).CopyTo(image.AsSpan(EditorOrigin - PetRoms.Base));
+        built[2].Sections[0].Bytes.Span.CopyTo(image.AsSpan(KernalOrigin - PetRoms.Base));
+        return new(image, built[3].Sections[0].Bytes.Span);
     }
 
     private static AssemblyResult Assemble(string path, int origin, int size, Dictionary<string, long> symbols)
@@ -236,7 +241,7 @@ internal static class PetSdkModules
             PredefinedSymbols = symbols
         };
 
-        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options));
+        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options, cacheImage: true));
     }
 
     private static AssemblyResult Checked(AssemblyResult result) => result.Success

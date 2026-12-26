@@ -119,6 +119,7 @@ public class Tandy1000BootTests
         WaitFor(machine, "Enter new time", seconds: 5);
         Type(machine, "\r");
         WaitFor(machine, "\nA>", seconds: 10);
+        (machine.Bus.Video.Mode & 0x04).Should().Be(0, "the composite output is in color");
         Type(machine, "basic\r");
         WaitFor(machine, "\nOk", seconds: 15);
 

@@ -5,6 +5,7 @@
 using Retrocore.Machines.Chips;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Retrocore.Machines.Acorn;
 
@@ -62,6 +63,12 @@ public sealed class BbcVideo : IVideoSource
     // the first, segment 1 (bit 6) the second, and segment 2 (bit 5) the third and fourth.
     private static readonly int[] s_cursorSegments = [0x80, 0x40, 0x20, 0x20];
     private static readonly uint[] s_rgbaColours = CreateRgbaColours();
+
+    // At 1 MHz the sixteen output pixels sample twelve teletext dots: bit 11 - ((pixel * 3) >> 2).
+    private static readonly Vector256<uint> s_teletextLeft =
+        Vector256.Create(0x800u, 0x800u, 0x400u, 0x200u, 0x100u, 0x100u, 0x080u, 0x040u);
+    private static readonly Vector256<uint> s_teletextRight =
+        Vector256.Create(0x020u, 0x020u, 0x010u, 0x008u, 0x004u, 0x004u, 0x002u, 0x001u);
 
     private readonly byte[] _ram;
     private readonly int _ramMask;
@@ -305,7 +312,20 @@ public sealed class BbcVideo : IVideoSource
 
             uint foreground = s_rgbaColours[(teletext.Foreground ^ (cursor ? 7 : 0)) & 7];
             uint background = s_rgbaColours[(teletext.Background ^ (cursor ? 7 : 0)) & 7];
-            int shift = FastClock ? 1 : 2;
+            if (width == 16 && Vector256.IsHardwareAccelerated)
+            {
+                Vector256<uint> dotVector = Vector256.Create((uint)dots);
+                Vector256<uint> fg = Vector256.Create(foreground);
+                Vector256<uint> bg = Vector256.Create(background);
+                ref uint pixels = ref MemoryMarshal.GetReference(row);
+                Vector256<uint> left = Vector256.Equals(dotVector & s_teletextLeft, s_teletextLeft);
+                Vector256<uint> right = Vector256.Equals(dotVector & s_teletextRight, s_teletextRight);
+                Vector256.ConditionalSelect(left, fg, bg).StoreUnsafe(ref pixels);
+                Vector256.ConditionalSelect(right, fg, bg).StoreUnsafe(ref pixels, 8);
+                return;
+            }
+
+            int shift = width == 8 ? 1 : 2;
             for (int pixel = 0; pixel < width; pixel++)
             {
                 int half = 11 - ((pixel * 3) >> shift);
@@ -316,29 +336,58 @@ public sealed class BbcVideo : IVideoSource
         }
 
         if (row.IsEmpty) { return; }
-        if (!display)
+        int invert = cursor ? 7 : 0;
+        if (!display || (line & 8) != 0)
         {
-            row.Fill(BlackRgba);
+            row.Fill(s_rgbaColours[display ? invert : 0]);
             return;
         }
 
-        int data = (line & 8) != 0 ? -1 : _ram[ScreenAddress(address, line)];
-
-        // A pixel lasts 8, 4, 2 or 1 of the frame's 16 MHz pixels at 2, 4, 8 or 16 MHz.
-        int span = 8 >> ((Control >> 2) & 3);
-        uint[] rgbaColours = s_rgbaColours;
-        for (int pixel = 0; pixel < width; pixel += span)
+        // The ULA shifts in ones after the memory byte. Place them below the byte so each pixel can tap its bits.
+        int data = (_ram[ScreenAddress(address, line)] << 16) | 0xFFFF;
+        int rate = (Control >> 2) & 3;
+        DrawBitmapOctet(row, data, rate, invert);
+        if (width == 16)
         {
-            int colour = data < 0
-                ? 0
-                : _colours[((data >> 4) & 8) | ((data >> 3) & 4) | ((data >> 2) & 2) | ((data >> 1) & 1)];
-
-            if (cursor) { colour ^= 7; }
-            uint rgba = rgbaColours[colour & 7];
-            int count = Math.Min(span, width - pixel);
-            row.Slice(pixel, count).Fill(rgba);
-            if (data >= 0) { data = ((data << 1) | 1) & 0xFF; }
+            DrawBitmapOctet(row[8..], data << (1 << rate), rate, invert);
         }
+    }
+
+    private void DrawBitmapOctet(Span<uint> row, int data, int rate, int invert)
+    {
+        switch (rate)
+        {
+            case 0:
+                row[0] = row[1] = row[2] = row[3] = row[4] = row[5] = row[6] = row[7] = BitmapColour(data, invert);
+                break;
+            case 1:
+                row[0] = row[1] = row[2] = row[3] = BitmapColour(data, invert);
+                row[4] = row[5] = row[6] = row[7] = BitmapColour(data << 1, invert);
+                break;
+            case 2:
+                row[0] = row[1] = BitmapColour(data, invert);
+                row[2] = row[3] = BitmapColour(data << 1, invert);
+                row[4] = row[5] = BitmapColour(data << 2, invert);
+                row[6] = row[7] = BitmapColour(data << 3, invert);
+                break;
+            default:
+                row[0] = BitmapColour(data, invert);
+                row[1] = BitmapColour(data << 1, invert);
+                row[2] = BitmapColour(data << 2, invert);
+                row[3] = BitmapColour(data << 3, invert);
+                row[4] = BitmapColour(data << 4, invert);
+                row[5] = BitmapColour(data << 5, invert);
+                row[6] = BitmapColour(data << 6, invert);
+                row[7] = BitmapColour(data << 7, invert);
+                break;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private uint BitmapColour(int data, int invert)
+    {
+        int logical = ((data >> 20) & 8) | ((data >> 19) & 4) | ((data >> 18) & 2) | ((data >> 17) & 1);
+        return s_rgbaColours[_colours[logical] ^ invert];
     }
 
     private static uint[] CreateRgbaColours()

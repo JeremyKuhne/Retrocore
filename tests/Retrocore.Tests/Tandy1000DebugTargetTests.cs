@@ -5,6 +5,7 @@
 using Retrocore.Hosting;
 using Retrocore.Isa;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
 using System.Text.Json.Nodes;
 
@@ -64,6 +65,14 @@ public sealed class Tandy1000DebugTargetTests
         {
             target.Machine.Model.Should().Be(Tandy1000Model.Tandy1000);
             target.ProgramCounter.Should().Be(0xF_FFF0);
+            target.Screens.Should().Equal(DebugScreens.WithComposite);
+            target.Machine.Bus.Video.Monitor.Should().Be(CgaMonitor.Rgb);
+            target.Screen = "tv";
+            target.Machine.Bus.Video.Monitor.Should().Be(CgaMonitor.Television);
+            target.Screen = "composite";
+            target.Machine.Bus.Video.Monitor.Should().Be(CgaMonitor.Composite);
+            target.Screen = "amber";
+            target.Machine.Bus.Video.Monitor.Should().Be(CgaMonitor.Rgb);
             target.Machine.Drives.Should().HaveCount(2).And.OnlyContain(drive => drive.Info.Tracks == 40);
             IReadOnlyList<HardwareRow> hardware = target.Hardware();
             hardware.Select(row => row.Id).Should().Equal(

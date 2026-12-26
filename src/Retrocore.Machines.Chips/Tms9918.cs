@@ -78,12 +78,14 @@ public sealed class Tms9918 : IVideoSource
 
     // The dot of a line where the picture starts, which is when the chip draws the line: MAME's HORZ_DISPLAY_START.
     private const int PictureStartDot = 2 + 14 + 8 + 13;
+    private const int DrawClock = PictureStartDot * ClocksPerDot;
 
     private const int Border = 12;
     private const int PictureWidth = 256;
     private const int PictureHeight = 192;
     private const int FrameWidth = PictureWidth + (2 * Border);
     private const int FrameHeight = PictureHeight + (2 * Border);
+    private const ulong RepeatByte = 0x0101010101010101UL;
 
     // MAME's palette, from TI's data manual's Y, R-Y and B-Y levels; colour 0 is transparent and shows the backdrop.
     private static readonly uint[] s_palette =
@@ -93,6 +95,7 @@ public sealed class Tms9918 : IVideoSource
     ];
 
     private static readonly uint[] s_rgbaPalette = CreateRgbaPalette();
+    private static readonly ulong[] s_patternMasks = CreatePatternMasks();
 
     // Bits each register keeps.
     private static readonly byte[] s_registerMasks = [0x03, 0xFB, 0x0F, 0xFF, 0x07, 0x7F, 0x07, 0xFF];
@@ -109,6 +112,7 @@ public sealed class Tms9918 : IVideoSource
     private byte _fifthSprite = 31;
     private int _line;
     private int _clock;
+    private int _nextStop = DrawClock;
 
     /// <summary>
     ///  Creates a chip as <see cref="Reset"/> leaves it, every register 0 and the screen off, but with the beam at the
@@ -200,7 +204,7 @@ public sealed class Tms9918 : IVideoSource
     /// <summary>
     ///  Gets whether the chip's INT output is asserted: the frame flag is set and register 1 enables the interrupt.
     /// </summary>
-    public bool InterruptRequest => (_status & 0x80) != 0 && (_registers[1] & 0x20) != 0;
+    public bool InterruptRequest { get; private set; }
 
     /// <summary>
     ///  Resets the chip: as MAME does, every register and the status 0 and the address and the control port's byte
@@ -211,12 +215,14 @@ public sealed class Tms9918 : IVideoSource
     {
         Array.Clear(_registers);
         _status = 0;
+        InterruptRequest = false;
         _fifthSprite = 31;
         _address = 0;
         _readAhead = 0;
         _secondByte = false;
         _line = 0;
         _clock = 0;
+        _nextStop = DrawClock;
     }
 
     /// <summary>
@@ -251,6 +257,7 @@ public sealed class Tms9918 : IVideoSource
     {
         byte value = _status;
         _status = _fifthSprite;
+        InterruptRequest = false;
         _secondByte = false;
         return value;
     }
@@ -273,7 +280,9 @@ public sealed class Tms9918 : IVideoSource
         if ((value & 0x80) != 0)
         {
             int register = value & 7;
-            _registers[register] = (byte)(_address & s_registerMasks[register]);
+            byte data = (byte)(_address & s_registerMasks[register]);
+            _registers[register] = data;
+            if (register == 1) { InterruptRequest = (_status & 0x80) != 0 && (data & 0x20) != 0; }
         }
         else if ((value & 0x40) == 0)
         {
@@ -285,23 +294,38 @@ public sealed class Tms9918 : IVideoSource
     ///  Runs the chip for master clocks, drawing each line as the beam reaches its picture.
     /// </summary>
     /// <param name="clocks">The master clocks.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Run(int clocks)
     {
-        const int DrawClock = PictureStartDot * ClocksPerDot;
-        while (clocks > 0)
+        if ((uint)clocks < (uint)(_nextStop - _clock))
         {
-            int toEnd = ClocksPerLine - _clock;
-            int step = Math.Min(clocks, toEnd);
-            if (_clock < DrawClock && _clock + step >= DrawClock)
+            _clock += clocks;
+            return;
+        }
+
+        RunToStops(clocks);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void RunToStops(int clocks)
+    {
+        // Run has always treated negative clock counts as a no-op.
+        if (clocks < 0) { return; }
+
+        int distance;
+        while (clocks >= (distance = _nextStop - _clock))
+        {
+            clocks -= distance;
+            if (_nextStop == DrawClock)
             {
+                _clock = DrawClock;
+                _nextStop = ClocksPerLine;
                 DrawLine();
             }
-
-            _clock += step;
-            clocks -= step;
-            if (_clock == ClocksPerLine)
+            else
             {
                 _clock = 0;
+                _nextStop = DrawClock;
                 if (++_line == LinesPerFrame)
                 {
                     _line = 0;
@@ -309,6 +333,8 @@ public sealed class Tms9918 : IVideoSource
                 }
             }
         }
+
+        _clock += clocks;
     }
 
     /// <inheritdoc/>
@@ -390,6 +416,7 @@ public sealed class Tms9918 : IVideoSource
         if (y == PictureHeight + 1)
         {
             _status |= 0x80;
+            InterruptRequest = (_registers[1] & 0x20) != 0;
         }
     }
 
@@ -478,7 +505,8 @@ public sealed class Tms9918 : IVideoSource
             }
 
             byte foreground = Resolve(colour >> 4, backdrop);
-            Spread(picture.Slice(column * 8, 8), pattern, foreground, Resolve(colour & 15, backdrop));
+            ulong background = Resolve(colour & 15, backdrop) * RepeatByte;
+            BinaryPrimitives.WriteUInt64LittleEndian(picture.Slice(column * 8, 8), Spread(pattern, foreground * RepeatByte, background));
         }
     }
 
@@ -486,7 +514,8 @@ public sealed class Tms9918 : IVideoSource
     {
         int names = NameTable + ((y >> 3) * 40);
         int patterns = PatternTable(graphics2);
-        byte foreground = Resolve(_registers[7] >> 4, backdrop);
+        ulong foreground = Resolve(_registers[7] >> 4, backdrop) * RepeatByte;
+        ulong background = backdrop * RepeatByte;
         picture[..6].Fill(backdrop);
         picture[246..].Fill(backdrop);
         for (int column = 0; column < 40; column++)
@@ -494,11 +523,8 @@ public sealed class Tms9918 : IVideoSource
             int character = _memory[(names + column) & (VideoMemorySize - 1)];
             if (graphics2) { character = (character + ((y >> 6) << 8)) & PatternMask; }
             byte pattern = _memory[patterns + (character << 3) + (y & 7)];
-            Span<byte> dots = picture.Slice(6 + (column * 6), 6);
-            for (int dot = 0; dot < 6; dot++, pattern <<= 1)
-            {
-                dots[dot] = (pattern & 0x80) != 0 ? foreground : backdrop;
-            }
+            // Stores overlap by two bytes; the last character spills only backdrop into the right margin.
+            BinaryPrimitives.WriteUInt64LittleEndian(picture.Slice(6 + (column * 6), 8), Spread(pattern & 0xFC, foreground, background));
         }
     }
 
@@ -528,12 +554,24 @@ public sealed class Tms9918 : IVideoSource
         }
     }
 
-    private static void Spread(Span<byte> dots, byte pattern, byte foreground, byte background)
+    private static ulong Spread(int pattern, ulong foreground, ulong background)
     {
-        for (int dot = 0; dot < 8; dot++, pattern <<= 1)
+        ulong mask = s_patternMasks[pattern];
+        return (mask & foreground) | (~mask & background);
+    }
+
+    private static ulong[] CreatePatternMasks()
+    {
+        ulong[] masks = new ulong[256];
+        for (int pattern = 0; pattern < masks.Length; pattern++)
         {
-            dots[dot] = (pattern & 0x80) != 0 ? foreground : background;
+            for (int dot = 0; dot < 8; dot++)
+            {
+                if ((pattern & (0x80 >> dot)) != 0) { masks[pattern] |= 0xFFUL << (dot * 8); }
+            }
         }
+
+        return masks;
     }
 
     private void DrawSprites(int y, Span<byte> picture, bool updateStatus)

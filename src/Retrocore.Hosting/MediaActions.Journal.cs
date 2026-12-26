@@ -441,7 +441,7 @@ internal static partial class MediaActions
             "atariTape" => new AtariTapeCodec(format.Length == 0 ? "CAS" : format),
             "cassette" => new CassetteCodec(),
             "altairTape" => new AltairTapeCodec(),
-            "spectrumTape" => new SpectrumTapeCodec(format == SpectrumTapeCodec.Tap ? format : SpectrumTapeCodec.Tzx),
+            "spectrumTape" => SpectrumTapeCodec.For(format),
             "apple1Tape" => new Apple1TapeCodec(),
             "ti99Tape" => new LevelTapeCodec(),
             "model100Tape" => new Trs80Model100TapeCodec(),

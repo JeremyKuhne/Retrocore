@@ -51,7 +51,12 @@ internal readonly record struct CgaCompositeOutput(
         new(750, 3000, 1000, 2000, 680, Inverter, Selection, Latch, Wave);
 
     /// <summary>
-    ///  Gets the PCjr's, whose signals all leave the gate array through one buffer.
+    ///  Gets the PCjr's and the first Tandy 1000's, whose signals all go from the video chip through one buffer.
     /// </summary>
     public static CgaCompositeOutput Pcjr { get; } = new(750, 3300, 1100, 2200, 750, 0, 0, 0, 0);
+
+    /// <summary>
+    ///  Gets the Tandy 1000 SX's, whose signals go through one buffer too.
+    /// </summary>
+    public static CgaCompositeOutput Tandy1000Sx { get; } = new(1200, 3300, 1100, 2200, 750, 0, 0, 0, 0);
 }

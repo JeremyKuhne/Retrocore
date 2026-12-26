@@ -10,7 +10,7 @@ namespace Retrocore.Tests;
 ///  The Tandy 1000's video in each mode, from the registers its technical reference manual gives.
 /// </summary>
 [TestClass]
-public class Tandy1000VideoTests
+public partial class Tandy1000VideoTests
 {
     private const int FrameDots = 912 * 262;
     private const int Black = 0x000000;
@@ -338,9 +338,9 @@ public class Tandy1000VideoTests
         rendered.AsSpan().SequenceEqual(scanned).Should().BeTrue();
     }
 
-    private static Tandy1000Video Create(byte[] crtc, byte mode, byte pages, byte[]? characters = null)
+    private static Tandy1000Video Create(byte[] crtc, byte mode, byte pages, byte[]? characters = null, bool isSx = false)
     {
-        Tandy1000Video video = new(characters ?? new byte[Tandy1000Video.CharacterSize], extended: false);
+        Tandy1000Video video = new(characters ?? new byte[Tandy1000Video.CharacterSize], extended: isSx);
         for (int register = 0; register < crtc.Length; register++) { SetRegister(video, register, crtc[register]); }
         video.Write(0x3D8, mode);
         video.Write(0x3DF, pages);

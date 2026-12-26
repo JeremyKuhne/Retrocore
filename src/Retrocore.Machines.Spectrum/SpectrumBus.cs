@@ -166,7 +166,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Audio = new(timing, Is128);
         Typing = new(Keyboard, timing.CyclesPerFrame);
         Cassette = new(timing, () => !Is128 || (BankRegister & Locked) != 0);
-        CassetteDrive = new(this);
+        CassetteDrive = new(Cassette);
         if (_hasGateArray) { PrinterPort = new(timing.ClockHertz, "port $0FFD"); }
         if (model == SpectrumModel.Plus3)
         {

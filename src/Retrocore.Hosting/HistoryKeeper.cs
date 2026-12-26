@@ -30,7 +30,7 @@ internal sealed class HistoryKeeper : DisposableBase
     private static readonly long s_retryTargetBytes = Math.Min(MediaHistory.TargetBytes, 256 * 1024 * 1024L);
     private const int RetryTargetCount = 64;
 
-    private readonly BlockingCollection<Action> _work = [];
+    private readonly BlockingCollection<Action?> _work = [];
     private readonly Thread _thread;
 
     // The version each medium was last kept as in each history, so a medium unchanged since is not kept again; only
@@ -61,7 +61,7 @@ internal sealed class HistoryKeeper : DisposableBase
 
     // Each history's own choice, as last read or set, so the store is not read for every look.
     private readonly ConcurrentDictionary<Guid, bool?> _own = [];
-    private long _thinnedAt = Environment.TickCount64;
+    private long _thinnedAt = Environment.TickCount64 - (long)s_thinEvery.TotalMilliseconds - 1;
     private int _pending;
     private volatile bool _disposed;
     private readonly object _failureLock = new();
@@ -510,14 +510,14 @@ internal sealed class HistoryKeeper : DisposableBase
     }
 
     /// <summary>
-    ///  Waits for the versions taken so far to be written, and thins the history, as the session ends.
+    ///  Waits for the versions taken so far to be written as the session ends, without waiting for maintenance.
     /// </summary>
     /// <param name="timeout">How long to wait.</param>
     /// <returns>True when every version was written in time.</returns>
     internal bool Finish(TimeSpan timeout)
     {
         if (_disposed) { return true; }
-        Enqueue(Thin);
+        QueueMaintenance();
         long deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
         while (Volatile.Read(ref _pending) > 0 && Environment.TickCount64 < deadline) { Thread.Sleep(10); }
         bool done = Volatile.Read(ref _pending) == 0;
@@ -535,7 +535,11 @@ internal sealed class HistoryKeeper : DisposableBase
             SetWriteFailure(_finishFailure, failure);
         }
 
-        FinishOutcome = new(done, done ? Failure : finishFailure);
+        lock (_failureLock)
+        {
+            FinishOutcome = new(done, done ? _writeFailure ?? _lookupFailure : finishFailure);
+        }
+
         if (!done && Volatile.Read(ref _pending) == 0)
         {
             ClearWriteFailure(_finishFailure);
@@ -546,11 +550,11 @@ internal sealed class HistoryKeeper : DisposableBase
     }
 
     /// <summary>
-    ///  Waits for the versions taken so far to be written, as the tests do.
+    ///  Waits for the accepted writes and any queued maintenance, as the tests do.
     /// </summary>
     internal void Flush()
     {
-        while (Volatile.Read(ref _pending) > 0 && !_disposed) { Thread.Sleep(5); }
+        while (Volatile.Read(ref _pending) > 0 || Volatile.Read(ref _maintenanceQueued) != 0) { Thread.Sleep(5); }
     }
 
     /// <summary>
@@ -683,22 +687,11 @@ internal sealed class HistoryKeeper : DisposableBase
                 Volatile.Write(ref write.Pending, 0);
             }
 
-            try
+            if (ThinStaged is not null
+                || _maintenanceFailure is not null
+                || Environment.TickCount64 - _thinnedAt > s_thinEvery.TotalMilliseconds)
             {
-                if (ThinStaged is not null)
-                {
-                    ThinStaged();
-                    Thin();
-                }
-                else if (_maintenanceFailure is not null
-                    || Environment.TickCount64 - _thinnedAt > s_thinEvery.TotalMilliseconds)
-                {
-                    Thin();
-                }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                SetMaintenanceFailure(exception.Message);
+                QueueMaintenance();
             }
         }
     }
@@ -708,6 +701,14 @@ internal sealed class HistoryKeeper : DisposableBase
         try
         {
             _thinnedAt = Environment.TickCount64;
+            bool force = ThinStaged is not null;
+            if (!force && !Store.ThinDue(s_thinEvery))
+            {
+                SetMaintenanceFailure(failure: null);
+                return;
+            }
+
+            ThinStaged?.Invoke();
             HashSet<(Guid Medium, string Id)> protectedVersions = [];
             foreach (LastRunWrite lastRun in _lastRuns.Values)
             {
@@ -730,7 +731,8 @@ internal sealed class HistoryKeeper : DisposableBase
                 }
             }
 
-            Store.Thin(ThinTarget, protectedVersions);
+            if (force) { Store.Thin(ThinTarget, protectedVersions); }
+            else { Store.ThinIfDue(ThinTarget, protectedVersions, s_thinEvery); }
             SetMaintenanceFailure(failure: null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -742,19 +744,14 @@ internal sealed class HistoryKeeper : DisposableBase
     private void QueueMaintenance()
     {
         if (Interlocked.CompareExchange(ref _maintenanceQueued, 1, 0) != 0) { return; }
-        if (Enqueue(ThinQueued)) { return; }
-        Volatile.Write(ref _maintenanceQueued, 0);
-
-        void ThinQueued()
+        try
         {
-            try
-            {
-                Thin();
-            }
-            finally
-            {
-                Volatile.Write(ref _maintenanceQueued, 0);
-            }
+            // Wake the writer for a due check without adding to the writes that Stop waits for.
+            _work.Add(item: null);
+        }
+        catch (InvalidOperationException)
+        {
+            Volatile.Write(ref _maintenanceQueued, 0);
         }
     }
 
@@ -1007,11 +1004,11 @@ internal sealed class HistoryKeeper : DisposableBase
     // The keeper's thread: each piece of work in turn, a failure said in Failure and the next tried.
     private void Write()
     {
-        foreach (Action work in _work.GetConsumingEnumerable())
+        foreach (Action? work in _work.GetConsumingEnumerable())
         {
             try
             {
-                work();
+                work?.Invoke();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -1019,9 +1016,22 @@ internal sealed class HistoryKeeper : DisposableBase
             }
             finally
             {
-                if (Interlocked.Decrement(ref _pending) == 0 && _finishTimedOut)
+                if (work is not null && Interlocked.Decrement(ref _pending) == 0 && _finishTimedOut)
                 {
                     ClearWriteFailure(_finishFailure);
+                }
+            }
+
+            // Service maintenance only after the accepted writes have drained.
+            if (Volatile.Read(ref _pending) == 0 && Volatile.Read(ref _maintenanceQueued) != 0)
+            {
+                try
+                {
+                    Thin();
+                }
+                finally
+                {
+                    Volatile.Write(ref _maintenanceQueued, 0);
                 }
             }
         }

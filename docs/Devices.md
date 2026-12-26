@@ -646,8 +646,11 @@ restore or a discard drops it (`reverted`, `restored`, `discarded`), as the medi
 (`rewritten`), as the machine ejects it (`ejected`), after each save (`saved`), and as a launch rebuilds a disk the last
 run changed (`rebuilt`, below); a disk put back from the journal is first kept as `recovered`. A version is a manifest
 of 4 KB chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions
-and media share it; a manifest is published in one step under a short store lock, which thinning and clearing take too,
-and a chunk no manifest names is removed only once it is an hour old. A version whose chunks are gone is listed with
+and media share it. New chunks are durable before moving them into place; then the manifest is published under a
+short store lock, which thinning and clearing take too. On local NTFS, the store can write the temporary chunks'
+data and metadata separately, then flush their shared device cache once. If that fails, it flushes each file before
+moving it. A chunk no manifest names
+is removed only once it is an hour old. A version whose chunks are gone is listed with
 `missing`, the count gone, and refused when read; the history is not failed by it. The history of an image follows its
 path, so a disk inserted again goes on with it; Save As starts a new one. The off machine reads the history and never
 adds to it.
@@ -675,7 +678,10 @@ disks for its machines, so it has no such notice.
 Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the last
 month and of each week before that; then, while the history is larger than its target (1 GB, or the `size` setting
 in megabytes), it drops the oldest it may. It never drops a pinned version, a medium's newest, or the newest that is its
-image as loaded or saved; what must be kept past the target is reported as `over`.
+image as loaded or saved; what must be kept past the target is reported as `over`. Stop waits for version writes, not
+for a queued cleanup pass. The first history write of a session checks whether cleanup is due, so short sessions
+do not leave it until Stop. The shared store records the last completed pass so hosts do not repeat a scan within
+ten minutes.
 
 The settings are Retrocore's roaming `settings.json`'s `media.history` (`enabled` and `size`), which owns them; VS Code
 has no settings of its own for them. Every host reads the file itself: a debug session as it launches and with each

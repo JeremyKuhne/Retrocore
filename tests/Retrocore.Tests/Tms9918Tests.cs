@@ -115,9 +115,46 @@ public class Tms9918Tests
 
         WriteRegister(vdp, 1, 0x60);
         vdp.InterruptRequest.Should().BeTrue();
+        WriteRegister(vdp, 1, 0x40);
+        vdp.InterruptRequest.Should().BeFalse();
+        (vdp.Status & 0x80).Should().Be(0x80);
+        WriteRegister(vdp, 1, 0x60);
+        vdp.InterruptRequest.Should().BeTrue();
         (vdp.ReadStatus() & 0x80).Should().Be(0x80);
         vdp.InterruptRequest.Should().BeFalse();
         (vdp.Status & 0x80).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The draw deadline samples VRAM at clock 74, even after a reset before line end.
+    /// </summary>
+    [TestMethod]
+    public void ALineSamplesItsPatternAtTheDrawClock()
+    {
+        Tms9918 vdp = new(Tms9918Model.Tms9928A);
+        vdp.Run(74);
+        vdp.Reset();
+        WriteRegister(vdp, 1, 0x40);
+        WriteRegister(vdp, 2, 0x06);
+        WriteRegister(vdp, 3, 0x80);
+        WriteRegister(vdp, 5, 0x36);
+        Load(vdp, 0x1B00, 208);
+        Load(vdp, 0x2000, 0xF4);
+
+        vdp.Run((PictureTop * Tms9918.ClocksPerLine) + 73);
+        Picture(vdp, 0, 0).Should().Be(0);
+        vdp.Run(-1);
+        Load(vdp, 0x0000, 0x80, 0x01);
+        vdp.Run(1);
+        Picture(vdp, 0, 0).Should().Be(15);
+        Load(vdp, 0x0000, 0x00);
+
+        vdp.Run(Tms9918.ClocksPerLine - 74);
+        vdp.Line.Should().Be(PictureTop + 1);
+        vdp.LineClock.Should().Be(0);
+        vdp.Run(74);
+        Picture(vdp, 0, 0).Should().Be(15);
+        Picture(vdp, 7, 1).Should().Be(15);
     }
 
     /// <summary>
@@ -283,10 +320,14 @@ public class Tms9918Tests
         WriteRegister(vdp, 7, 0xF4);    // White on dark blue.
         Load(vdp, 0x0800, 1, 1);
         Load(vdp, 0x0008, 0b1010_1100);
+        Load(vdp, 0x0800 + 39, 2);
+        Load(vdp, 0x0010, 0b0000_0111);
 
         vdp.Run(vdp.ClocksPerFrame);
         int[] dots = Enumerable.Range(0, 18).Select(x => Picture(vdp, x, 0)).ToArray();
         dots.Should().Equal(4, 4, 4, 4, 4, 4, 15, 4, 15, 4, 15, 15, 15, 4, 15, 4, 15, 15);
+        int[] lastDots = Enumerable.Range(240, 16).Select(x => Picture(vdp, x, 0)).ToArray();
+        lastDots.Should().Equal(4, 4, 4, 4, 4, 15, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4);
     }
 
     /// <summary>

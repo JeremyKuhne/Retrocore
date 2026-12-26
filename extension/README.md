@@ -1157,7 +1157,7 @@ for later sessions on machines that have it.
 
 **Color composite** shows patterns of fine dots as the solid colors composite video makes of them and leaves text
 sharp: on the Apple II family, the Color Computers (not on an RGB monitor), NTSC Atari 400, 800, XL and XE,
-the IBM PC's CGA and the PCjr.
+the IBM PC's CGA, the PCjr and the Tandy 1000.
 **Color TV** shows those machines, and the NTSC VIC-20, 64 and 128 (its 40 columns), as a television of the time did: text
 is softer, and color runs into its neighbors or fringes them. A machine without them, such as a PAL one, refuses them as
 a `screen` option and doesn't list them. The machines' own pages in `docs` say what each shows.

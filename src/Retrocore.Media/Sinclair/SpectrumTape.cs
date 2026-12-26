@@ -7,7 +7,7 @@ using System.Buffers.Binary;
 namespace Retrocore.Media.Sinclair;
 
 /// <summary>
-///  A Spectrum's cassette, as the blocks of a TZX image. A TAP image's blocks are TZX's standard ones, a second apart.
+///  A Spectrum's or an Amstrad CPC's cassette, as the blocks of a TZX image, which a CPC's <c>.cdt</c> is too. A TAP image's blocks are TZX's standard ones, a second apart.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -23,7 +23,7 @@ public sealed class SpectrumTape : IMedium
     public const string SnapshotKind = "spectrum-tzx";
 
     /// <summary>
-    ///  The milliseconds after a block of a TAP image, or one recorded: what the ROM leaves after a header.
+    ///  The milliseconds after a block of a TAP image, or one recorded as the ROM does: what it leaves after a header.
     /// </summary>
     public const int StandardPause = 1000;
 
@@ -45,6 +45,11 @@ public sealed class SpectrumTape : IMedium
     ///  Gets a view of the blocks as a TZX image has them, each from its ID, including later recordings.
     /// </summary>
     public IReadOnlyList<ReadOnlyMemory<byte>> Blocks { get; }
+
+    /// <summary>
+    ///  Gets the bytes of the blocks.
+    /// </summary>
+    public long Size => _blocks.Sum(block => (long)block.Length);
 
     /// <inheritdoc/>
     public long Version { get; private set; }
@@ -121,10 +126,61 @@ public sealed class SpectrumTape : IMedium
     /// <param name="data">The flag, the data and the checksum.</param>
     /// <exception cref="ArgumentOutOfRangeException">There are more than 65535 bytes.</exception>
     /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
-    public void Append(ReadOnlySpan<byte> data)
+    public void Append(ReadOnlySpan<byte> data) => Append(StandardBlock(data, StandardPause));
+
+    /// <summary>
+    ///  Records a silence after what is on the tape.
+    /// </summary>
+    /// <param name="milliseconds">How long, 1 to 65535.</param>
+    /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
+    public void AppendPause(int milliseconds)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(milliseconds, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(milliseconds, ushort.MaxValue);
+        byte[] block = new byte[3];
+        block[0] = TzxFormat.Pause;
+        BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(1), (ushort)milliseconds);
+        Append(block);
+    }
+
+    /// <summary>
+    ///  Records data with its own timing after what is on the tape, with no silence after it.
+    /// </summary>
+    /// <param name="data">The data.</param>
+    /// <param name="lastBits">The bits of the last byte that are recorded, 1 to 8, from bit 7 down.</param>
+    /// <param name="timing">The timing.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  There are more than 16777215 bytes, or <paramref name="lastBits"/> is out of range.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
+    public void Append(ReadOnlySpan<byte> data, int lastBits, SpectrumTapeTiming timing)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(data.Length, 0xFF_FFFF, nameof(data));
+        ArgumentOutOfRangeException.ThrowIfLessThan(lastBits, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(lastBits, 8);
+        byte[] block = new byte[0x13 + data.Length];
+        block[0] = TzxFormat.TurboData;
+        ReadOnlySpan<ushort> values =
+        [
+            timing.Pilot, timing.FirstSync, timing.SecondSync, timing.Zero, timing.One, timing.PilotPulses
+        ];
+
+        for (int i = 0; i < values.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(1 + (i * 2)), values[i]);
+        }
+
+        block[0x0D] = (byte)lastBits;
+        BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(0x10), (ushort)data.Length);
+        block[0x12] = (byte)(data.Length >> 16);
+        data.CopyTo(block.AsSpan(0x13));
+        Append(block);
+    }
+
+    private void Append(byte[] block)
     {
         if (_writeProtected) { throw new InvalidOperationException("The tape is write protected."); }
-        _blocks.Add(StandardBlock(data, StandardPause));
+        _blocks.Add(block);
         Version++;
         IsDirty = true;
     }

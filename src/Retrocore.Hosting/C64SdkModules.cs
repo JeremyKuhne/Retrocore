@@ -71,7 +71,8 @@ internal static class C64SdkModules
         Path.Join(directory, "Basic.asm"),
         BasicOrigin,
         0x10000 - BasicOrigin,
-        new Dictionary<string, long> { ["REVISION"] = revision });
+        new Dictionary<string, long> { ["REVISION"] = revision },
+        keepSymbols: true);
 
     /// <summary>
     ///  Builds BASIC's ROM bytes: the BASIC chip and BASIC's part of the kernal chip.
@@ -84,8 +85,13 @@ internal static class C64SdkModules
     internal static (byte[] Basic, byte[] KernalPart) BuildBasic(string directory, int revision)
     {
         int end = BasicEnd(revision);
+        return BuildBasic(AssembleBasic(directory, revision), end);
+    }
+
+    private static (byte[] Basic, byte[] KernalPart) BuildBasic(AssemblyResult assembled, int end)
+    {
         byte[] image = new byte[0x10000 - BasicOrigin];
-        foreach (AssemblySection section in AssembleBasic(directory, revision).Sections)
+        foreach (AssemblySection section in assembled.Sections)
         {
             section.Bytes.Span.CopyTo(image.AsSpan(section.Origin - BasicOrigin));
         }
@@ -129,11 +135,17 @@ internal static class C64SdkModules
     internal static C64Roms BuildRoms(int revision, string? directory = null)
     {
         string roms = directory ?? RomDirectory;
-        (byte[] basic, byte[] kernalPart) = BuildBasic(roms, revision);
+        int end = BasicEnd(revision);
+        AssemblyResult[] built = ParallelRomBuild.InOrder(
+            () => AssembleBasic(roms, revision),
+            () => AssembleKernal(roms, revision),
+            () => Assemble(Path.Join(roms, "CharacterGenerator.asm"), 0, CharacterRomSize, []));
+
+        (byte[] basic, byte[] kernalPart) = BuildBasic(built[0], end);
         byte[] kernal = new byte[ChipSize];
         kernalPart.CopyTo(kernal, 0);
-        AssembleKernal(roms, revision).Sections[0].Bytes.Span.CopyTo(kernal.AsSpan(BasicEnd(revision) - KernalChipOrigin));
-        return new(basic, kernal, AssembleCharacters(roms));
+        built[1].Sections[0].Bytes.Span.CopyTo(kernal.AsSpan(end - KernalChipOrigin));
+        return new(basic, kernal, built[2].Sections[0].Bytes.Span);
     }
 
     /// <summary>
@@ -152,9 +164,10 @@ internal static class C64SdkModules
     /// <param name="origin">The first address of the build.</param>
     /// <param name="size">The build's size.</param>
     /// <param name="symbols">The switches.</param>
+    /// <param name="keepSymbols">Whether the off machine also needs BASIC symbols.</param>
     /// <returns>The assembly.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult Assemble(string path, int origin, int size, Dictionary<string, long> symbols)
+    internal static AssemblyResult Assemble(string path, int origin, int size, Dictionary<string, long> symbols, bool keepSymbols = false)
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
@@ -164,7 +177,12 @@ internal static class C64SdkModules
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(
+            new AssemblySource(File.ReadAllText(full), full),
+            options,
+            cacheImage: true,
+            symbols: keepSymbols);
+
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

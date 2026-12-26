@@ -1752,7 +1752,7 @@ export function atariBasicDefault(configuration: Record<string, unknown>): strin
     return builtIn && String(configuration.model).endsWith("xl") ? "b" : "c";
 }
 
-/** The machines, in the order the dropdown and Start Machine list them. */
+/** The machines, in the order the dropdown lists them; the quick picks put them in groups ({@link groupedMachines}). */
 export const machines: readonly Machine[] = [
     {
         id: "apple2-iie-enhanced",
@@ -3648,3 +3648,26 @@ export function defaultValue(choice: MachineChoice, configuration: Record<string
     const { [choice.option]: _given, ...rest } = configuration;
     return impliedValue(choice, rest);
 }
+
+/**
+ * The groups the quick picks list the machines in, in order, by the machine option of their configurations. Retrocore
+ * Desktop's machine picker has the same groups (MachineDirectory.cs), which a test checks.
+ */
+export const machineGroups: readonly { label: string; machines: readonly string[] }[] = [
+    { label: "Apple", machines: ["apple1", "apple2", "apple2gs", "apple3", "lisa", "mac128k", "mac512k", "macplus", "macse"] },
+    { label: "Commodore", machines: ["pet", "vic20", "c64", "c128"] },
+    { label: "Atari", machines: ["atari800", "atarist"] },
+    { label: "IBM PC", machines: ["ibmpc", "pcjr", "tandy1000"] },
+    { label: "TRS-80", machines: ["trs80-model1", "trs80-model3", "trs80-model2", "trs80-model100"] },
+    { label: "Color Computer", machines: ["coco", "dragon"] },
+    { label: "Sinclair", machines: ["spectrum"] },
+    { label: "Amstrad", machines: ["cpc"] },
+    { label: "MSX", machines: ["msx"] },
+    { label: "Other makers", machines: ["altair", "imsai", "osi400", "kaypro2", "bbc", "colecovision", "adam", "ti99-4a", "alto"] }
+];
+
+/** Each group with its machines, in the order {@link machines} has them. */
+export const groupedMachines = (): { label: string; machines: Machine[] }[] => machineGroups.map(group => ({
+    label: group.label,
+    machines: machines.filter(machine => group.machines.includes(String(machine.configuration.machine)))
+}));

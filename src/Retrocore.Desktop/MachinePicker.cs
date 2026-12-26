@@ -15,19 +15,19 @@ using Avalonia.Threading;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Picks a machine: a search box over the makers, with the machines used lately first, and the chosen maker's machines
+///  Picks a machine: a search box over the groups, with the machines used lately first, and the chosen group's machines
 ///  beside them. A machine's versions are buttons on its row, and the selected one's full description is at the bottom.
 /// </summary>
 internal sealed class MachinePicker
 {
     private const string Lately = "Recent";
     private const double Width = 700;
-    private const double MakerWidth = 200;
+    private const double GroupWidth = 200;
 
-    // Below this width, in a narrow or zoomed window, the column of makers is narrower and versions go under their
+    // Below this width, in a narrow or zoomed window, the column of groups is narrower and versions go under their
     // machine: the PET 4032's name and its two keyboards no longer fit on one line.
     private const double NarrowWidth = 640;
-    private const double NarrowMakerWidth = 128;
+    private const double NarrowGroupWidth = 128;
     private const double BodyHeight = 396;
 
     // What the title, the search box and the description take, for a window too low for the whole list.
@@ -41,13 +41,13 @@ internal sealed class MachinePicker
     private readonly CatalogMachine? _current;
     private readonly IReadOnlyList<(PickerMachine Machine, int Variant)> _recent;
     private readonly TextBox _filter;
-    private readonly StackPanel _makers = new() { Margin = new Thickness(0, 6) };
+    private readonly StackPanel _groups = new() { Margin = new Thickness(0, 6) };
     private readonly StackPanel _list = new() { Margin = new Thickness(0, 6) };
     private readonly ScrollViewer _scroller;
     private readonly TextBlock _detail;
-    private readonly List<(string Name, Border Row)> _makerRows = [];
+    private readonly List<(string Name, Border Row)> _groupRows = [];
     private readonly List<MachinePickerRow> _shown = [];
-    private string _maker;
+    private string _group;
     private int _focused = -1;
 
     private MachinePicker(Panel layer, string title, CatalogMachine? current, IReadOnlyList<CatalogMachine> recent)
@@ -57,16 +57,16 @@ internal sealed class MachinePicker
         _recent = MachineDirectory.Recent(recent);
         _before = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
 
-        // With fewer than two machines used lately, a maker's give more to choose from: the shown machine's maker, or
+        // With fewer than two machines used lately, a group's give more to choose from: the shown machine's group, or
         // the first when the catalog lacks the machine shown.
-        _maker = MachineDirectory.Makers[0];
+        _group = MachineDirectory.Groups[0];
         if (_recent.Count > 1)
         {
-            _maker = Lately;
+            _group = Lately;
         }
         else if (current is not null)
         {
-            _maker = MachineDirectory.Find(current).Machine.Maker;
+            _group = MachineDirectory.Find(current).Machine.Group;
         }
 
         double width = Math.Clamp(layer.Bounds.Width - 32, 200, Width);
@@ -91,21 +91,21 @@ internal sealed class MachinePicker
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
 
-        ScrollViewer makers = new()
+        ScrollViewer groups = new()
         {
-            Content = _makers,
+            Content = _groups,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
 
         Border side = new Border
         {
             BorderThickness = new Thickness(0, 0, 1, 0),
-            Child = makers,
+            Child = groups,
         }.Themed(Border.BorderBrushProperty, Palette.WidgetBorder);
 
         Grid body = new()
         {
-            ColumnDefinitions = [new ColumnDefinition(new GridLength(_narrow ? NarrowMakerWidth : MakerWidth)), new ColumnDefinition(GridLength.Star)],
+            ColumnDefinitions = [new ColumnDefinition(new GridLength(_narrow ? NarrowGroupWidth : GroupWidth)), new ColumnDefinition(GridLength.Star)],
             Height = Math.Clamp(layer.Bounds.Height - AroundBody, 3 * MachinePickerRow.Height, BodyHeight),
             Children = { side, _scroller },
         };
@@ -162,13 +162,13 @@ internal sealed class MachinePicker
         };
 
         _host = new() { Children = { shade, frame } };
-        if (_recent.Count != 0) { AddMaker(Lately, _recent.Count); }
-        foreach (string maker in MachineDirectory.Makers)
+        if (_recent.Count != 0) { AddGroup(Lately, _recent.Count); }
+        foreach (string group in MachineDirectory.Groups)
         {
-            AddMaker(maker, MachineDirectory.Machines.Count(machine => machine.Maker == maker));
+            AddGroup(group, MachineDirectory.Machines.Count(machine => machine.Group == group));
         }
 
-        // TextChanged comes later, by when a maker clicked would have been shown over what the search found.
+        // TextChanged comes later, by when a group clicked would have been shown over what the search found.
         _filter.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty) { Fill(); }
@@ -208,7 +208,7 @@ internal sealed class MachinePicker
         _done.SetResult(picked);
     }
 
-    private void AddMaker(string name, int count)
+    private void AddGroup(string name, int count)
     {
         TextBlock label = new TextBlock
         {
@@ -237,24 +237,24 @@ internal sealed class MachinePicker
         };
 
         AutomationProperties.SetName(row, name);
-        row.PointerEntered += (_, _) => PaintMakers();
-        row.PointerExited += (_, _) => PaintMakers();
+        row.PointerEntered += (_, _) => PaintGroups();
+        row.PointerExited += (_, _) => PaintGroups();
         row.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(row).Properties.IsLeftButtonPressed) { return; }
             e.Handled = true;
-            ShowMaker(name, last: false);
+            ShowGroup(name, last: false);
             _filter.Focus();
         };
 
-        _makerRows.Add((name, row));
-        _makers.Children.Add(row);
+        _groupRows.Add((name, row));
+        _groups.Children.Add(row);
     }
 
-    // A maker's machines, in place of what a search found, from its first or its last.
-    private void ShowMaker(string name, bool last)
+    // A group's machines, in place of what a search found, from its first or its last.
+    private void ShowGroup(string name, bool last)
     {
-        _maker = name;
+        _group = name;
         if (Query.Length != 0)
         {
             // Changing the text fills the list.
@@ -268,12 +268,12 @@ internal sealed class MachinePicker
         Focus(last ? _shown.Count - 1 : 0);
     }
 
-    // The maker before or after the one shown, or false at either end.
-    private bool StepMaker(int step, bool last)
+    // The group before or after the one shown, or false at either end.
+    private bool StepGroup(int step, bool last)
     {
-        int next = _makerRows.FindIndex(row => row.Name == _maker) + step;
-        if (next < 0 || next >= _makerRows.Count) { return false; }
-        ShowMaker(_makerRows[next].Name, last);
+        int next = _groupRows.FindIndex(row => row.Name == _group) + step;
+        if (next < 0 || next >= _groupRows.Count) { return false; }
+        ShowGroup(_groupRows[next].Name, last);
         return true;
     }
 
@@ -282,22 +282,22 @@ internal sealed class MachinePicker
         bool searching = Query.Length != 0;
         IEnumerable<(PickerMachine Machine, int Variant)> rows = searching
             ? MachineDirectory.Search(Query)
-            : _maker == Lately
+            : _group == Lately
                 ? _recent
-                : MachineDirectory.Machines.Where(machine => machine.Maker == _maker).Select(machine => (machine, Usual(machine)));
+                : MachineDirectory.Machines.Where(machine => machine.Group == _group).Select(machine => (machine, Usual(machine)));
 
         _list.Children.Clear();
         _shown.Clear();
         _scroller.Offset = default;
         foreach ((PickerMachine machine, int variant) in rows)
         {
-            MachinePickerRow row = new(machine, variant, _current, showMaker: searching || _maker == Lately, _narrow, Close, Describe);
+            MachinePickerRow row = new(machine, variant, _current, showGroup: searching || _group == Lately, _narrow, Close, Describe);
             _shown.Add(row);
             _list.Children.Add(row.View);
         }
 
         _focused = -1;
-        PaintMakers();
+        PaintGroups();
         if (_shown.Count == 0)
         {
             Describe(machine: null);
@@ -329,11 +329,11 @@ internal sealed class MachinePicker
             ? $"{described.Label}: {described.Detail}"
             : "No machine matches.";
 
-    private void PaintMakers()
+    private void PaintGroups()
     {
-        foreach ((string name, Border row) in _makerRows)
+        foreach ((string name, Border row) in _groupRows)
         {
-            if (Query.Length == 0 && name == _maker)
+            if (Query.Length == 0 && name == _group)
             {
                 row.Themed(Border.BackgroundProperty, Palette.ListInactiveSelection);
             }
@@ -354,7 +354,7 @@ internal sealed class MachinePicker
         && _filter.CaretIndex == (_filter.Text?.Length ?? 0)
         && _shown[_focused].Step(step);
 
-    // Up and Down go through the machines, on into the next maker's; Tab and the page keys go from maker to maker,
+    // Up and Down go through the machines, on into the next group's; Tab and the page keys go from group to group,
     // though in what a search found the page keys go by rows and Tab does nothing. Left and Right
     // choose a version while the caret is at the end of what was typed, and move the caret otherwise.
     private void OnKey(object? sender, KeyEventArgs e)
@@ -364,15 +364,15 @@ internal sealed class MachinePicker
         {
             case Key.Down:
                 if (_focused < _shown.Count - 1) { Focus(_focused + 1); }
-                else if (!searching) { StepMaker(1, last: false); }
+                else if (!searching) { StepGroup(1, last: false); }
                 break;
             case Key.Up:
                 if (_focused > 0) { Focus(_focused - 1); }
-                else if (!searching) { StepMaker(-1, last: true); }
+                else if (!searching) { StepGroup(-1, last: true); }
                 break;
             case Key.Tab when e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift:
                 // The box keeps the keyboard, rather than give it to the window under it.
-                if (!searching) { StepMaker(e.KeyModifiers == KeyModifiers.Shift ? -1 : 1, last: false); }
+                if (!searching) { StepGroup(e.KeyModifiers == KeyModifiers.Shift ? -1 : 1, last: false); }
                 break;
             case Key.PageDown when searching:
                 Focus(Math.Min(_focused + 8, _shown.Count - 1));
@@ -381,10 +381,10 @@ internal sealed class MachinePicker
                 Focus(Math.Max(_focused - 8, 0));
                 break;
             case Key.PageDown:
-                StepMaker(1, last: false);
+                StepGroup(1, last: false);
                 break;
             case Key.PageUp:
-                StepMaker(-1, last: false);
+                StepGroup(-1, last: false);
                 break;
             case Key.Left or Key.Right when e.KeyModifiers == KeyModifiers.None && StepVersion(e.Key == Key.Left ? -1 : 1):
                 Describe(machine: null);

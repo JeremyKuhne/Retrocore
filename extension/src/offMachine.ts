@@ -13,7 +13,7 @@ import { keepResolved, resolveVariables } from "./launchVariables";
 import { changesFrom, fitting } from "./hardware";
 import type { Device } from "./drives";
 import { languageRequest } from "./languageClient";
-import { catalogMachine, hardDiskRefusal, launchConfiguration, machineById, dropsDoubleSidedDrive, holdsDoubleSidedDisk, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
+import { catalogMachine, hardDiskRefusal, launchConfiguration, machineById, dropsDoubleSidedDrive, groupedMachines, holdsDoubleSidedDisk, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
 import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
@@ -621,11 +621,13 @@ export class OffMachine {
                     target: { configuration, source: { kind: "launch", name, folder: workspace.uri.toString() } } });
             }
         }
-        items.push({ label: "Machines", kind: vscode.QuickPickItemKind.Separator });
-        for (const machine of machines) {
-            const setup: Setup = { machineId: machine.id, kind: "machine", options: {} };
-            items.push({ label: machine.label, detail: machine.detail,
-                target: { configuration: setupConfiguration(setup), source: { kind: "setup", setup } } });
+        for (const group of groupedMachines()) {
+            items.push({ label: group.label, kind: vscode.QuickPickItemKind.Separator });
+            for (const machine of group.machines) {
+                const setup: Setup = { machineId: machine.id, kind: "machine", options: {} };
+                items.push({ label: machine.label, detail: machine.detail,
+                    target: { configuration: setupConfiguration(setup), source: { kind: "setup", setup } } });
+            }
         }
         const current = this.name;
         for (const item of items) if (item.target?.configuration.name === current) item.description = "$(check) " + (item.description ?? "");

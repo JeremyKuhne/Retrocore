@@ -37,7 +37,7 @@ internal sealed class MachinePickerRow
     /// <param name="machine">The machine.</param>
     /// <param name="variant">The version chosen to start with.</param>
     /// <param name="current">The machine shown now, whose row has a check, or null.</param>
-    /// <param name="showMaker">Whether to say the maker, where several makers' machines are listed together.</param>
+    /// <param name="showGroup">Whether to say the group, where several groups' machines are listed together.</param>
     /// <param name="narrow">Whether the versions go under the machine, as there is no room beside it.</param>
     /// <param name="pick">Picks a machine.</param>
     /// <param name="describe">Describes the machine under the pointer, or, given null, the selected one.</param>
@@ -45,7 +45,7 @@ internal sealed class MachinePickerRow
         PickerMachine machine,
         int variant,
         CatalogMachine? current,
-        bool showMaker,
+        bool showGroup,
         bool narrow,
         Action<CatalogMachine?> pick,
         Action<CatalogMachine?> describe)
@@ -67,12 +67,14 @@ internal sealed class MachinePickerRow
         }
 
         // "Apple" beside "Apple IIe" says nothing, and neither does "Other makers". A narrow row has room for its name.
-        string named = machine.Maker.Split(' ')[0];
-        if (showMaker && !narrow && named != "Other" && !machine.Label.StartsWith(named, StringComparison.Ordinal))
+        if (showGroup
+            && !narrow
+            && machine.Group != MachineDirectory.OtherMakers
+            && !machine.Label.Contains(machine.Group, StringComparison.Ordinal))
         {
-            TextBlock maker = Block(machine.Maker, 12, 0.7);
-            maker.Margin = new Thickness(8, 0, 0, 0);
-            line.Children.Add(maker);
+            TextBlock group = Block(machine.Group, 12, 0.7);
+            group.Margin = new Thickness(8, 0, 0, 0);
+            line.Children.Add(group);
         }
 
         bool several = machine.Variants.Count > 1;

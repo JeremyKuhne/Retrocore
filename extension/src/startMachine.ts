@@ -12,7 +12,7 @@ import * as vscode from "vscode";
 import { entryName, entrySetup, lastMachineKey, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
 import { portable } from "./launchVariables";
 import { samePath } from "./machineFiles";
-import { machineById, machines, shownChoices, type Machine } from "./machines";
+import { groupedMachines, machineById, shownChoices, type Machine } from "./machines";
 import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 
 // How many recent quick starts Start Machine lists.
@@ -102,9 +102,9 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
     const recent = (list?.recent ?? []).filter(file => file.starred !== true && file.problem === undefined).slice(0, recentShown);
     if (starred.length !== 0) items.push({ label: "Starred", kind: vscode.QuickPickItemKind.Separator }, ...starred.map(file => entry("star-full", file)));
     if (recent.length !== 0) items.push({ label: "Recent", kind: vscode.QuickPickItemKind.Separator }, ...recent.map(file => entry("history", file)));
-    if (items.length !== 0) items.push({ label: "Machines", kind: vscode.QuickPickItemKind.Separator });
-
-    for (const machine of machines) items.push({ label: machine.label, detail: machine.detail, machine });
+    for (const group of groupedMachines()) {
+        items.push({ label: group.label, kind: vscode.QuickPickItemKind.Separator }, ...group.machines.map(machine => ({ label: machine.label, detail: machine.detail, machine })));
+    }
     const chosen = await vscode.window.showQuickPick(items, { title: "Start Machine", placeHolder: "Select a machine" });
     if (chosen === undefined) return undefined;
     if (chosen.file !== undefined) return { file: chosen.file };

@@ -45,6 +45,40 @@ internal sealed class PcCards
     internal IPcCard[] Slots { get; }
 
     /// <summary>
+    ///  Gets whether only the CGA needs clocks. EGA and MDA can change their request lines while clocking.
+    /// </summary>
+    internal bool CanSleep => _cga is not null
+        && (_printer is null || _printer.Printer.Port.IsIdle)
+        && _game is not { IsActive: true }
+        && _serial is not { IsActive: true };
+
+    /// <summary>
+    ///  Sets the callback for adapters whose host inputs can start work.
+    /// </summary>
+    /// <param name="wake">The bus's wake callback.</param>
+    internal void SetWake(Action wake)
+    {
+        if (_printer is { } printer) { printer.Printer.Port.Wake = wake; }
+        if (_game is { } game) { game.Wake = wake; }
+        _serial?.SetWake(wake);
+    }
+
+    /// <summary>
+    ///  Clocks only the CGA.
+    /// </summary>
+    internal void ClockCga() => _cga?.Clock();
+
+    /// <summary>
+    ///  Advances the idle adapters' dividers across skipped clocks.
+    /// </summary>
+    /// <param name="clocks">The skipped clocks.</param>
+    internal void CatchUpIdle(ulong clocks)
+    {
+        _printer?.Printer.CatchUpIdle(clocks);
+        _serial?.CatchUpIdle(clocks);
+    }
+
+    /// <summary>
     ///  Clocks the cards and samples each one's interrupt outputs.
     /// </summary>
     /// <returns>The combined request lines, a bit per line.</returns>

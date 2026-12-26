@@ -48,6 +48,99 @@ public class Tandy1000MachineTests
         bus.Write(port, s_portWrite, value).WaitClocks;
 
     /// <summary>
+    ///  Matches the clock trace of c83cf23bf, which clocks all adapters even when idle.
+    /// </summary>
+    /// <param name="fast">Whether testing primarily at the SX's faster speed.</param>
+    /// <param name="mouse">Whether the mouse replaces the serial line.</param>
+    /// <param name="expected">The original trace hash.</param>
+    [TestMethod]
+    [DataRow(false, false, "2B1F0DBDBBCA049F")]
+    [DataRow(true, false, "EA3651C1D692A77F")]
+    [DataRow(false, true, "45F06B821885935F")]
+    [DataRow(true, true, "4535397479F28A5E")]
+    public void IdleDevicesMatchTheOriginalClockTrace(bool fast, bool mouse, string expected)
+    {
+        Tandy1000Bus bus = new Tandy1000Machine(
+            Roms(),
+            Tandy1000Model.Tandy1000Sx,
+            Memory256K,
+            mouse ? Tandy1000Serial.Mouse : Tandy1000Serial.Line).Bus;
+
+        PcSerialAdapter serial = bus.Serial ?? throw new AssertFailedException("No serial board.");
+        if (fast) { bus.Out(0x62, 8); }
+        bus.Out(0x3FB, 0x83);
+        bus.Out(0x3F8, mouse ? (byte)96 : (byte)1);
+        bus.Out(0x3FB, 0x03);
+        bus.Out(0x3F9, 0x01);
+        bus.Out(0x3FC, mouse ? (byte)0x0B : (byte)0x08);
+        ulong trace = 0;
+        for (int clock = 0; clock < 600_000; clock++)
+        {
+            switch (clock)
+            {
+                case 910: bus.Keyboard.SetKey(Tandy1000Key.A, down: true); break;
+                case 974: bus.Keyboard.SetKey(Tandy1000Key.A, down: false); break;
+                case 20_039: bus.Joysticks.Set(0, 0.28f, 0.91f, button1: false, button2: true); break;
+                case 20_089: bus.Out(0x201, 0); break;
+                case 21_011: bus.Joysticks.Unplug(0); break;
+                case 32_011: bus.Out(0x37A, 0x10); break;
+                case 40_309: bus.Out(0x62, fast ? (byte)0 : (byte)8); break;
+                case 40_313: bus.PrinterPort.Strobe(0x57); break;
+                case 41_203: bus.Out(0x37A, 0x11); break;
+                case 43_713: bus.Out(0x62, fast ? (byte)8 : (byte)0); break;
+                case 49_073: bus.Typing.Type('a'); break;
+                case 341_803:
+                    if (serial.Mouse is { } pointer)
+                    {
+                        pointer.Move(-35, 14);
+                        pointer.SetButtons(left: false, right: true);
+                    }
+                    else
+                    {
+                        serial.Sender.Send([0xB7, 0x19]);
+                    }
+
+                    break;
+                case 344_097: bus.Out(0x3F8, 0xB8); break;
+                case 387_139: serial.Uart.Receive(0x23); break;
+                case 550_013: bus.Keyboard.SetKey(Tandy1000Key.CapsLock, down: true); break;
+                case 575_011: bus.Keyboard.SetKey(Tandy1000Key.NumLock, down: true); break;
+                case 590_000:
+                    bus.Out(0x37A, 0x10);
+                    bus.Out(0x37A, 0x11);
+                    break;
+                // Change speed without a port wake. The printer sees the divider's remainder on its first clock.
+                case 590_101: bus.Ppi.Write(2, fast ? (byte)0 : (byte)8); break;
+                case 590_130:
+                    SlowPrinter connected = new(fast ? 4 : 3);
+                    connected.Strobe(0x58);
+                    bus.PrinterPort.Connect(connected);
+                    break;
+            }
+
+            bus.Tick();
+            trace = (trace * 1_099_511_628_211) ^ bus.Interrupts.Requests;
+            trace = (trace * 1_099_511_628_211) ^ (uint)bus.Keyboard.Pending;
+            trace = (trace * 1_099_511_628_211) ^ bus.Keyboard.Data;
+            trace = (trace * 1_099_511_628_211) ^ (uint)bus.PrinterPort.Lines;
+            trace = (trace * 1_099_511_628_211) ^ (serial.Uart.IsTransmitting ? 1UL : 0);
+            if (bus.Keyboard.Interrupt && clock % 271 == 0)
+            {
+                bus.Out(0x61, 0x80);
+                bus.Out(0x61, 0);
+            }
+
+            if (serial.Uart.HasData) { trace = (trace * 1_099_511_628_211) ^ serial.ReadPort(0x3F8); }
+            if (clock is >= 20_089 and < 29_000 && clock % 13 == 0)
+            {
+                trace = (trace * 1_099_511_628_211) ^ bus.In(0x201);
+            }
+        }
+
+        Assert.AreEqual(expected, trace.ToString("X16"));
+    }
+
+    /// <summary>
     ///  Port A0h moves the shared RAM, which hides the CPU's own there, and the window at B8000h shows the page that
     ///  port 3DFh gives.
     /// </summary>

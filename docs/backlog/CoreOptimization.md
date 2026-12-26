@@ -1866,3 +1866,35 @@ Kept, with the five. The Altair gained 8%, and the other machines measured were 
 Tandy and the Model III were slower with ranges apart, the Model III's barely. The price is the IIe's: 4% faster, where the old corpus would have given it 12%. All 93 machines in
 the Desktop's catalog start, and their batched runs end where stepping does. The PCs, the ST and the MSX2s are still not
 trained, as their ROMs can't be built here.
+
+## 2026-12-26: machines slowed by features for others, and idle PC devices
+
+Two features had slowed machines that don't use them, and no test could see it. Native AOT Desktop on a Ryzen 7 9700X,
+pinned, host at max speed in MHz, medians of three interleaved rounds of 34 machines. "Before" is main at `c83cf23bf`.
+
+| Machine | Before | After | Change | Why |
+| --- | ---: | ---: | ---: | --- |
+| IBM PC | 22.0 | 32.5 | +48% | Idle devices sleep |
+| Tandy 1000 | 22.6 | 28.8 | +28% | Idle devices sleep, before the drawing change below |
+| Apple IIe | 50.4 | 57.8 | +15% | The IIc Plus's work (#1431) is off the shared path, which had cost 11% |
+| TRS-80 Model I | 138.2 | 156.3 | +13% | The R800's cycles (#1385) are out of the Z80's dispatch |
+| Model III | 101.7 | 109.3 | +8% | The same |
+| Model 4, Model II | 101.9, 87.9 | 107.3, 92.3 | +5% | The same |
+| ColecoVision | 114.0 | 118.2 | +4% | The same |
+
+- **IBM PC and Tandy.** The printer, game and serial adapters, cassette, keyboard and typist were asked every clock whether
+  they had work. One flag now takes them off the clocked path until a port access or host input wakes them. The PC's default
+  cards sleep for 99.8% of the time. Old and new matched through 1.9 billion clocks of random input and real BIOS runs.
+- **Tandy text drawn eight dots at a time:** a further +5.0% and +5.8%, from two build folders. No repeatable gain on the PC.
+- The bundled profile isn't retrained. The IIe is back to its speed with the present one, and the PC's and the Tandy's code
+  isn't in the corpus. Retraining may still help the Z80, whose `Tick` changed shape.
+
+| Tried | Result | Note |
+| --- | --- | --- |
+| The 8237's idle state kept in a field | PC +5.6% and +3.7%, Tandy -1.4% and -0.9% | Not kept. A form for the PC alone isn't measured. |
+| A short path for PC clocks with no wait, DMA or command edge | +1.5% and -0.7% | Didn't repeat. |
+
+**Trap:** one copy of an executable ran the CoCo 2 at 33 MHz, and an identical copy at 48. The slow one missed the L1
+instruction cache 40 times as often, and was fast again once Windows reloaded its image, so the likely cause is which
+physical pages held the code. More rounds of one copy can't show this. Confirm a surprising result with a second copy of
+the executable.

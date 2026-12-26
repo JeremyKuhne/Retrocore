@@ -38,6 +38,7 @@ internal static class KeyShortcuts
     [
         new("Shift+Insert", "Paste"),
         new("Ctrl+Shift+Insert", "Paste (fast)"),
+        new("Ctrl+Shift+P", "Go to a machine, title or image"),
         new("Ctrl+Shift+E", "Side pane or screen"),
         new("Alt+Enter", "Full screen, or out of it")
     ];

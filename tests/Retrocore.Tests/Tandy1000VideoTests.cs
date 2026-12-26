@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Security.Cryptography;
 using Retrocore.Machines.Tandy1000;
 
 namespace Retrocore.Tests;
@@ -23,6 +24,7 @@ public partial class Tandy1000VideoTests
     private const int BrightWhite = 0xFFFFFF;
 
     // From the manual's 6845 tables: 200-line text, the 16 KB graphics modes and the 32 KB ones.
+    private static readonly byte[] s_text40 = [0x38, 0x28, 0x2D, 0x08, 0x1F, 0x06, 0x19, 0x1C, 0x02, 0x07, 0x06, 0x07];
     private static readonly byte[] s_text80 = [0x71, 0x50, 0x5A, 0x0E, 0x1F, 0x06, 0x19, 0x1C, 0x02, 0x07, 0x06, 0x07];
     private static readonly byte[] s_graphics40 = [0x38, 0x28, 0x2D, 0x08, 0x7F, 0x06, 0x64, 0x70, 0x02, 0x01, 0x06, 0x07];
     private static readonly byte[] s_graphics80 = [0x71, 0x50, 0x5A, 0x0E, 0x3F, 0x06, 0x32, 0x38, 0x02, 0x03, 0x06, 0x07];
@@ -336,6 +338,53 @@ public partial class Tandy1000VideoTests
         byte[] rendered = new byte[scanned.Length];
         video.Render(rendered, scanned: false);
         rendered.AsSpan().SequenceEqual(scanned).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The RGB, composite and television inputs match the dots and bursts recorded before changing the draw loop.
+    /// </summary>
+    [TestMethod]
+    public void RandomizedDotsMatchTheOriginalFrames()
+    {
+        Random random = new(1000);
+        byte[] characters = new byte[Tandy1000Video.CharacterSize];
+        random.NextBytes(characters);
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        (byte Mode, byte Control)[] modes =
+        [
+            (0x28, 0), (0x29, 0), (0x2D, 0), (0x2A, 0), (0x1E, 0), (0x1F, 0),
+            (0x2E, 0x14), (0x2F, 0x18), (0x2F, 0x08), (0x2F, 0x04), (0x21, 0x04)
+        ];
+
+        foreach ((byte mode, byte control) in modes)
+        {
+            bool isFast = (mode & 1) != 0;
+            byte[] crtc = (mode & 2) != 0
+                ? (isFast ? s_graphics80 : s_graphics40)
+                : (isFast ? s_text80 : s_text40);
+
+            Tandy1000Video video = Create(crtc, mode, (byte)random.Next(256), characters);
+            random.NextBytes(video.Memory);
+            for (int color = 0; color < 16; color++) { WriteArray(video, (byte)(0x10 + color), (byte)random.Next(16)); }
+            WriteArray(video, 1, (byte)random.Next(16));
+            WriteArray(video, 2, (byte)random.Next(16));
+            WriteArray(video, 3, control);
+            video.Write(0x3D9, (byte)random.Next(64));
+            for (int field = 0; field < 3; field++)
+            {
+                int scroll = random.Next(0x2000);
+                int cursor = scroll + random.Next(40);
+                SetRegister(video, 12, (byte)(scroll >> 8));
+                SetRegister(video, 13, (byte)scroll);
+                SetRegister(video, 14, (byte)(cursor >> 8));
+                SetRegister(video, 15, (byte)cursor);
+                video.Advance(FrameDots * 8);
+                CgaTests.AppendScannedFrame(hash, video);
+            }
+        }
+
+        Assert.AreEqual("436438CBD7A4F695C8134CCEE99D83F5687B72CE50B9EE531D3F7116556EE579",
+            Convert.ToHexString(hash.GetHashAndReset()));
     }
 
     private static Tandy1000Video Create(byte[] crtc, byte mode, byte pages, byte[]? characters = null, bool isSx = false)

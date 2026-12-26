@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Reflection;
+using System.Security.Cryptography;
 using Retrocore.Machines.Pc;
 
 namespace Retrocore.Tests;
@@ -320,6 +322,55 @@ public partial class CgaTests
             video.Render(rendered, scanned: false);
             rendered.AsSpan().SequenceEqual(scanned).Should().BeTrue();
         }
+    }
+
+    /// <summary>
+    ///  The RGB, composite and television inputs match the dots and bursts recorded before changing the draw loop.
+    /// </summary>
+    [TestMethod]
+    public void RandomizedDotsMatchTheOriginalFrames()
+    {
+        Random random = new(5150);
+        byte[] characters = new byte[PcRoms.CharacterSize];
+        random.NextBytes(characters);
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (byte mode in new byte[] { 0x28, 0x29, 0x2D, 0x2A, 0x1E, 0x1F, 0x21 })
+        {
+            byte[] crtc = (mode & 2) != 0 ? s_graphics : (mode & 1) != 0 ? s_text80 : s_text40;
+            Cga video = Create(crtc, mode, characters);
+            random.NextBytes(video.Memory);
+            video.WritePort(0x3D9, (byte)random.Next(64));
+            for (int field = 0; field < 3; field++)
+            {
+                byte scroll = (byte)random.Next(256);
+                SetRegister(video, 12, (byte)random.Next(32));
+                SetRegister(video, 13, scroll);
+                SetRegister(video, 14, (byte)random.Next(32));
+                SetRegister(video, 15, (byte)(scroll + random.Next(40)));
+                Run(video, ClocksPerFrame * 8);
+                AppendScannedFrame(hash, video);
+            }
+        }
+
+        Assert.AreEqual("62663F6E7429951B21BD1BE27350ECABD42F5727248927F94CEF252C4564CA6E",
+            Convert.ToHexString(hash.GetHashAndReset()));
+    }
+
+    /// <summary>
+    ///  Adds the scanned frame's raw colors, mode bits and bursts to the trace.
+    /// </summary>
+    /// <param name="hash">The rolling frame hash.</param>
+    /// <param name="video">The adapter holding the frame.</param>
+    internal static void AppendScannedFrame(IncrementalHash hash, object video)
+    {
+        FieldInfo? field = video.GetType().GetField("_scanned", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field?.GetValue(video) is not CgaFrame frame)
+        {
+            throw new AssertFailedException("No scanned frame.");
+        }
+
+        hash.AppendData(frame.Dots);
+        hash.AppendData(frame.Bursts);
     }
 
     private static Cga Create(byte[] crtc, byte mode, byte[]? characters = null, CgaVersion version = CgaVersion.Old)

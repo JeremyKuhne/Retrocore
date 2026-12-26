@@ -1315,6 +1315,7 @@ internal sealed partial class MachinePane : ScrollViewer
             switch (answer?["outcome"]?.GetValue<string>())
             {
                 case null:
+                    SayCopy(args);
                     return true;
                 case "saved":
                     Said(answer, name, medium);
@@ -1425,6 +1426,7 @@ internal sealed partial class MachinePane : ScrollViewer
                         "file" => $"The image file for {name} is read-only.",
                         "cache" => $"The image in {name} is a built-in read-only boot image.",
                         "library" => $"The image in {name} is in a read-only library.",
+                        "archive" => $"The image in {name} is in an archive, which machines don't change.",
                         _ => $"The image for {name} is read-only.",
                     };
 
@@ -1478,6 +1480,35 @@ internal sealed partial class MachinePane : ScrollViewer
                 default:
                     return true;
             }
+        }
+    }
+
+    // Says when a drive took the machine's own copy of an archive's disk in place of the disk asked for, and offers that.
+    private void SayCopy(JsonObject args)
+    {
+        if (args["path"]?.GetValue<string>() is not { } asked
+            || args.Bool("original") == true
+            || _session.Host.OwnCopyOf(asked) is not { } copy
+            || _session.Host.DeviceStates().FirstOrDefault(device => device.Media?.Label is { } label
+                && DesktopMachines.PathComparer.Equals(label, copy)) is not { } drive)
+        {
+            return;
+        }
+
+        MachineHost host = _session.Host;
+        int? generation = drive.Generation;
+        _window.Notify(
+            $"{drive.Info.Name} has this machine's own copy of {Path.GetFileName(asked)}, with what you saved on it.",
+            "info",
+            [("Use Original", UseOriginal)],
+            brief: true);
+
+        void UseOriginal()
+        {
+            if (!ReferenceEquals(host, _session.Host)) { return; }
+            JsonObject original = new() { ["path"] = asked, ["original"] = true };
+            if (generation is not null) { original["mountGeneration"] = generation; }
+            Act(drive, "insert", original);
         }
     }
 
@@ -1995,6 +2026,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
         try
         {
+            MediaLibraries.RefuseNew(path, "make it somewhere else");
             NewImageFile.Write(path, disk.Kind, disk.VolumeName(path), kilobytes, system: null, overwrite: false);
         }
         catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
@@ -2062,6 +2094,14 @@ internal sealed partial class MachinePane : ScrollViewer
     private async Task Save(DeviceState device)
     {
         if (device.Media is not { } media) { return; }
+
+        // A disk from an archive replaces nothing: it is saved as the machine's own copy.
+        if (device.Archive is not null)
+        {
+            Act(device, "save");
+            return;
+        }
+
         string? answer = await _window.Ask($"Overwrite {media.Label} with changes from {device.Info.Name}?", ["Save"]);
         if (answer == "Save") { Act(device, "save"); }
     }
@@ -2079,9 +2119,10 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // The folder a machine's own media of a drive's kind go in by default: its Disks or Tapes, for a machine file that is
-    // not a recent quick start, whose folder is in local data, out of the person's sight; as the extension's are.
+    // not a recent quick start, whose folder is in local data, out of the person's sight; as the extension's are. A disk
+    // from an archive goes there from a quick start too, as its image's own folder takes nothing from a machine.
     private string? OwnFolder(DeviceState device) =>
-        _session.MachineFile is { } machineFile && !_session.IsQuickStart(machineFile)
+        _session.MachineFile is { } machineFile && (device.Archive is not null || !_session.IsQuickStart(machineFile))
             ? Path.Join(Path.GetDirectoryName(machineFile), device.Kind == DeviceKind.TapeDrive ? "Tapes" : "Disks")
             : null;
 

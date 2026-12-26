@@ -674,19 +674,6 @@ public sealed class DesktopMachineFileTests
     }
 
     /// <summary>
-    ///  A quick start's folder is not kept, so its disks are not copied there.
-    /// </summary>
-    [TestMethod]
-    public void AQuickStartTakesNoCopies()
-    {
-        DesktopUser user = DesktopUser.In(s_root);
-        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, Woz("quick.woz")));
-        Quiet(session);
-        session.IsQuickStart(session.MachineFile ?? "").Should().BeTrue();
-        session.Invoking(each => each.BringMedia()).Should().Throw<InvalidOperationException>().WithMessage("Save * as a machine*");
-    }
-
-    /// <summary>
     ///  An image in two drives, changed in one, stays where it is, as one copy cannot hold both.
     /// </summary>
     [TestMethod]

@@ -28,6 +28,13 @@ namespace Retrocore.Hosting;
 ///   library known to be read-only. A library whose <c>library.retrocore</c> says <c>"loadLocked": true</c> loads its
 ///   disks locked, as master disks would be, though the machine can unlock one.
 ///  </para>
+///  <para>
+///   A library whose <c>library.retrocore</c> says <c>"archive": true</c> is an archive: machines use its images, and
+///   write none. A disk from one loads unlocked, even from a file marked read-only, and the machine's save makes a copy
+///   of its own (<see cref="MachineHome"/>), which it uses from then on. A person or an agent can still change the
+///   archive outside a machine, unless it is read-only too. This also holds when the library is not used because
+///   another has its name, and for a file whose own link leads into one.
+///  </para>
 /// </remarks>
 internal static class MediaLibraries
 {
@@ -72,6 +79,46 @@ internal static class MediaLibraries
     /// <returns>True when it would.</returns>
     internal static bool WritesIntoReadOnly(string path) =>
         IsReadOnly(path) || (Resolved(path) is { } target && IsReadOnly(target));
+
+    /// <summary>
+    ///  Gets the archive a machine's write to a file would go into: the file is in one, or it is a link that leads into
+    ///  one, as a save follows. It reads the link, as <see cref="WritesIntoReadOnly"/> does.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>The archive, or null when the file is in none.</returns>
+    internal static MediaLibrary? ArchiveOf(string path)
+    {
+        if (FullPath(path) is not { } full) { return null; }
+        FoundLibraries found = Found();
+        if (InArchive(full) is { } archive) { return archive; }
+        return Resolved(full) is { } target ? InArchive(target) : null;
+
+        // Of libraries one inside another, the innermost says.
+        MediaLibrary? InArchive(string file) => found.Libraries.Concat(found.Unused)
+            .Where(library => library.PathOf(file) is not null)
+            .MaxBy(library => Path.TrimEndingDirectorySeparator(library.Root).Length) is { Archive: true } library
+                ? library
+                : null;
+    }
+
+    /// <summary>
+    ///  Refuses a machine's new file, as a recording or a blank disk, in a library machines write nothing into.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="instead">What to do instead, such as <c>record somewhere else</c>.</param>
+    /// <exception cref="ArgumentException">The file is in a read-only library or an archive.</exception>
+    internal static void RefuseNew(string path, string instead)
+    {
+        if (WritesIntoReadOnly(path))
+        {
+            throw new ArgumentException($"{path} is in a read-only library, into which nothing is written; {instead}.");
+        }
+
+        if (ArchiveOf(path) is { } archive)
+        {
+            throw new ArgumentException($"{path} is in {archive.Name}, an archive, into which machines write nothing; {instead}.");
+        }
+    }
 
     /// <summary>
     ///  Gets whether an image is in a library that loads its disks locked.
@@ -147,7 +194,7 @@ internal static class MediaLibraries
     /// </summary>
     /// <param name="parameters">None are needed.</param>
     /// <returns>
-    ///  <c>{ "libraries": [{ "name", "id", "root", "readOnly", "loadLocked" }], "problems": [...] }</c>.
+    ///  <c>{ "libraries": [{ "name", "id", "root", "readOnly", "loadLocked", "archive" }], "problems": [...] }</c>.
     /// </returns>
     internal static JsonObject List(JsonObject parameters)
     {
@@ -167,6 +214,7 @@ internal static class MediaLibraries
                 ["root"] = library.Root,
                 ["readOnly"] = readOnly,
                 ["loadLocked"] = library.LoadLocked,
+                ["archive"] = library.Archive,
             });
         }
 
@@ -298,7 +346,8 @@ internal static class MediaLibraries
                 // Find says so, in the libraries' list.
             }
 
-            s_found = new FoundLibraries(where, DateTime.UtcNow, MediaLibrary.Find(places, []), readOnly);
+            List<MediaLibrary> unused = [];
+            s_found = new FoundLibraries(where, DateTime.UtcNow, MediaLibrary.Find(places, [], unused), unused, readOnly);
             return s_found;
         }
     }

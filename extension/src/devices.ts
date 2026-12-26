@@ -55,7 +55,7 @@ interface MediaAnswer {
     losses?: string[];
     notes?: string[];
     backup?: string;
-    reason?: "noImage" | "format" | "file" | "cache" | "library" | "access";
+    reason?: "noImage" | "format" | "file" | "cache" | "library" | "archive" | "access";
     path?: string;
     baseline?: { length: number; written: string; sha256: string } | null;
     current?: { length: number; written: string; sha256: string } | null;
@@ -243,6 +243,8 @@ export function details(device: Device): [string, string][] {
         else if (source?.readOnly === "format" || (source?.kind === "image" && !source.saves)) image.push(`${device.media.format} (read-only format)`);
         else if (source?.readOnly === "cache") image.push("built-in cache (use Save As)");
         else if (source?.readOnly === "library") image.push("read-only library (use Save As)");
+        else if (source?.readOnly === "archive") image.push(`archive ${source.archive ?? ""} (use Save As)`);
+        else if (source?.archive) image.push(`archive ${source.archive} (Save makes this machine's own copy)`);
         if (image.length !== 0) rows.push(["Host image", image.join("; ")]);
     }
     if (device.head) {
@@ -1014,10 +1016,11 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
 
     // The folder a machine's own media of a kind go in by default: its Disks or Tapes, for a machine file that is not
     // a recent quick start, whose folder is in local data, out of the person's sight.
-    const ownFolder = async (machineFile: string | undefined, medium: "disk" | "tape" | "cartridge"): Promise<string | undefined> => {
+    // A disk from an archive goes there from a quick start too, as its image's own folder takes nothing from a machine.
+    const ownFolder = async (machineFile: string | undefined, medium: "disk" | "tape" | "cartridge", archive = false): Promise<string | undefined> => {
         // A relative one, a launch's with no folder to be of, has no folder of its own to start in.
         if (medium === "cartridge" || machineFile === undefined || !path.isAbsolute(machineFile)) return undefined;
-        const quick = await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true);
+        const quick = !archive && await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true);
         return quick ? undefined : mediaFolder(machineFile, medium);
     };
     const workspaceFor = (): string | undefined => {
@@ -1487,7 +1490,20 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         if (device.kind === "cartridge") {
             const sha256 = await cartridgeHash(file);
             if (sha256 !== undefined) await sendTo(on, "device", { id: device.id, action: "insert", path: file, generation, sha256 });
-        } else await sendTo(on, "device", { id: device.id, action: "insert", path: file });
+        } else if (await sendTo(on, "device", { id: device.id, action: "insert", path: file })) await saidCopy(on, device.id, file);
+    };
+    // Says when the drive took the machine's own copy of an archive's image in place of it, and offers the original.
+    const saidCopy = async (on: Target, id: string, file: string): Promise<void> => {
+        const device = on.devices().find(candidate => candidate.id === id);
+        const copy = device?.media?.source?.path;
+        if (device === undefined || copy === undefined || samePath(copy, file) || on.machineFile === undefined
+            || path.relative(path.dirname(on.machineFile), copy).startsWith("..")) return;
+        const generation = mountGeneration(device);
+        const choice = await vscode.window.showInformationMessage(
+            `Retrocore: ${device.name} has this machine's own copy of ${path.basename(file)}, with what you saved on it.`, "Use Original");
+        if (choice !== undefined && on.still()) {
+            await sendTo(on, "device", { id, action: "insert", path: file, original: true, mountGeneration: generation });
+        }
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", insert));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.replace", insert));
@@ -1701,7 +1717,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         if (!device.media && kept === undefined) return false;
         const own = kept?.label ?? device.media?.source?.path ?? device.media?.label ?? "";
         // A machine file's Save As starts in its Disks or Tapes folder.
-        const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
+        const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device), !!device.media?.source?.archive);
         const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
             title: kept === undefined ? saveAsTitle(`Save ${device.name} Image As`) : ejectedSaveTitle(device.name, kept),
             defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),
@@ -1750,7 +1766,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const device = on?.devices().find(candidate => candidate.id === id) ?? tree.devices.find(candidate => candidate.id === id);
         if (device === undefined) return false;
         const own = suggested ?? device.media?.source?.path ?? device.media?.label ?? "";
-        const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
+        const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device), !!device.media?.source?.archive);
         const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
             title: saveAsTitle(`Save this version of the ${mediumOf(device)} in ${device.name} as`),
             defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),

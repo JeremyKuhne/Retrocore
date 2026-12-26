@@ -31,6 +31,9 @@ internal static partial class MediaActions
     // or not the machine has a keeper.
     private static readonly ConditionalWeakTable<IDevice, string> s_machineIds = [];
 
+    // The folder of each device's machine, where it has one.
+    private static readonly ConditionalWeakTable<IDevice, MachineHome> s_homes = [];
+
     // What keeps each drive's history, in a host whose machine keeps a journal for its session.
     private static readonly ConditionalWeakTable<IDevice, HistoryKeeper> s_keepers = [];
 
@@ -63,6 +66,48 @@ internal static partial class MediaActions
     {
         if (recoveryId is null) { return; }
         foreach (IDevice device in devices) { s_machineIds.AddOrUpdate(device, recoveryId); }
+    }
+
+    /// <summary>
+    ///  Records the machine's own folder, where its copies of archives' disks go.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <param name="home">The folder, or null for a machine with none.</param>
+    internal static void HomeOf(IEnumerable<IDevice> devices, MachineHome? home)
+    {
+        if (home is null) { return; }
+        foreach (IDevice device in devices) { s_homes.AddOrUpdate(device, home); }
+    }
+
+    /// <summary>
+    ///  Gets the folder of the machine a device is in.
+    /// </summary>
+    /// <param name="device">The device.</param>
+    /// <returns>The folder, or null for a machine with none.</returns>
+    internal static MachineHome? HomeOf(IDevice device) => s_homes.TryGetValue(device, out MachineHome? home) ? home : null;
+
+    /// <summary>
+    ///  Has an insert of an archive's image put in the machine's own copy of it, when it has one, by changing the
+    ///  request's <c>path</c>. A request with <c>original</c> puts in the archive's image itself. Each host asks before
+    ///  it acts on a request; what else a machine puts in, as its saved media, is put in as it is named.
+    /// </summary>
+    /// <param name="device">The device.</param>
+    /// <param name="action">The action.</param>
+    /// <param name="args">Its arguments.</param>
+    /// <returns>The copy, now the request's <c>path</c>, or null when the request is as it was.</returns>
+    internal static string? UseCopy(IDevice device, string action, JsonObject args)
+    {
+        if (action != "insert"
+            || args.Bool("original") == true
+            || args.String("path") is not { } path
+            || HomeOf(device)?.CopyOf(path) is not { } copy
+            || MediaLibraries.ArchiveOf(path) is null)
+        {
+            return null;
+        }
+
+        args["path"] = copy;
+        return copy;
     }
 
     /// <summary>

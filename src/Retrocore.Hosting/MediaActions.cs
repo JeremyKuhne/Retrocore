@@ -64,10 +64,10 @@ internal static partial class MediaActions
     /// <param name="bytes">The image's bytes, as read.</param>
     /// <remarks>
     ///  <para>
-    ///   The default lock depends on the source: a disk from a read-only image (<see cref="IsReadOnlyImage"/>), or from a
-    ///   library that loads its disks locked (<see cref="MediaLibraries.LoadsLocked"/>), loads locked, and any other
-    ///   with the lock its image stores. A tape keeps its own, as its deck plays or records it. The machine's saved
-    ///   state keeps a drive's choice, which wins over the default.
+    ///   The default lock depends on the source: a disk from a read-only image (<see cref="IsReadOnlyImage"/>) that is
+    ///   not in an archive, or from a library that loads its disks locked (<see cref="MediaLibraries.LoadsLocked"/>),
+    ///   loads locked, and any other with the lock its image stores. A tape keeps its own, as its deck plays or records
+    ///   it. The machine's saved state keeps a drive's choice, which wins over the default.
     ///  </para>
     /// </remarks>
     internal static void Register(IMedium medium, string path, IImageCodec? codec, ReadOnlySpan<byte> bytes)
@@ -95,8 +95,10 @@ internal static partial class MediaActions
     internal static bool IsReadOnlyImage(string path) =>
         ImageCheck.IsReadOnly(path) || IsCached(path) || MediaLibraries.WritesIntoReadOnly(path);
 
-    // Whether a disk from an image loads locked: a read-only image, or one in a library that loads its disks locked.
-    private static bool LoadsLockedFrom(string path) => IsReadOnlyImage(path) || MediaLibraries.LoadsLocked(path);
+    // Whether a disk from an image loads locked: one in a library that loads its disks locked, or a read-only image,
+    // unless it is in an archive, as a machine saves what it writes there to a copy of its own.
+    private static bool LoadsLockedFrom(string path) =>
+        MediaLibraries.LoadsLocked(path) || (IsReadOnlyImage(path) && MediaLibraries.ArchiveOf(path) is null);
 
     /// <summary>
     ///  Gets whether an image is under <c>RETROCORE_CACHE</c>, which saves only as another file.
@@ -236,10 +238,16 @@ internal static partial class MediaActions
         Action<string, JsonObject>? machine = null,
         IReadOnlyList<IDevice>? devices = null)
     {
-        // Nothing at all is written into a read-only library, a recording or a printer's output among it.
-        if (action == "record" && args.String("path") is { } recording && MediaLibraries.WritesIntoReadOnly(recording))
+        // Nothing at all is written into a read-only library, nor by a machine into an archive, a recording or a
+        // printer's output among it, or what a drive writes into a folder it serves.
+        if (action == "record" && args.String("path") is { } recording)
         {
-            throw new ArgumentException($"{recording} is in a read-only library, into which nothing is written; record somewhere else.");
+            MediaLibraries.RefuseNew(recording, "record somewhere else");
+        }
+
+        if (action == "insert" && args.String("path") is { } served && Directory.Exists(served))
+        {
+            MediaLibraries.RefuseNew(served, "use a copy of the folder, as the drive writes into it");
         }
 
         if (device is OutputDevice output) { return Output(output, action, args, devices); }
@@ -336,10 +344,7 @@ internal static partial class MediaActions
                 $"{file} is not an image a blank {blank.Label} is made as; make it as {string.Join(", ", formats.Select(format => "." + format))}.");
         }
 
-        if (MediaLibraries.WritesIntoReadOnly(path))
-        {
-            throw new ArgumentException($"{path} is in a read-only library, into which nothing is written; make it somewhere else.");
-        }
+        MediaLibraries.RefuseNew(path, "make it somewhere else");
 
         if (records)
         {
@@ -567,7 +572,18 @@ internal static partial class MediaActions
         // An image under the cache is the SDK's, which a save writes over only as another file; nothing at all is written
         // into a read-only library.
         if (mine is not null && IsCached(path)) { return ReadOnly(device, "cache"); }
-        if (MediaLibraries.WritesIntoReadOnly(path))
+
+        // A machine writes nothing into an archive: its disk's own image is saved as a copy in the machine's folder, where
+        // it has one, and an older version of the disk as another file the person chooses.
+        MediaLibrary? archive = MediaLibraries.ArchiveOf(path);
+        bool copies = archive is not null && mine is not null && version is null && HomeOf(device) is not null;
+        if (archive is not null && !copies)
+        {
+            mine?.Archive = archive.Name;
+            return ReadOnly(device, "archive");
+        }
+
+        if (archive is null && MediaLibraries.WritesIntoReadOnly(path))
         {
             // A library marked read-only since the disk was read: its drive says so from now on.
             mine?.InReadOnlyLibrary = true;
@@ -586,15 +602,22 @@ internal static partial class MediaActions
         }
 
         // 3. The commit, over the revision the disk matches (for a new image, no file at all) or the one the user agreed
-        // to replace.
-        Overwrite? authorized = Authorized(args);
-        ImageWrite written = ImageWriter.Write(path, encoded.Bytes, mine?.Baseline, authorized, args.Bool("makeWritable") == true);
+        // to replace. The machine's own copy is always a new file.
+        Overwrite? authorized = copies ? null : Authorized(args);
+        FileRevision? expected = copies ? null : mine?.Baseline;
+        if (copies && HomeOf(device) is { } own)
+        {
+            path = own.NewPath(path, device.Kind == DeviceKind.TapeDrive);
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? own.Folder);
+        }
+
+        ImageWrite written = ImageWriter.Write(path, encoded.Bytes, expected, authorized, args.Bool("makeWritable") == true);
         switch (written.Outcome)
         {
             case "conflict":
                 JsonObject conflict = Answer(device, "conflict", source);
                 conflict["path"] = path;
-                conflict["baseline"] = mine?.Baseline.ToJson();
+                conflict["baseline"] = expected?.ToJson();
                 conflict["current"] = written.Revision?.ToJson();
                 return conflict;
             case "readOnly":
@@ -617,8 +640,14 @@ internal static partial class MediaActions
         }
         else if (still())
         {
-            // Save As starts a new history for the disk, which now follows the image just written.
-            if (mine is null) { s_histories.AddOrUpdate(disk, new StrongBox<Guid>(Guid.NewGuid())); }
+            // The machine remembers which image its copy is of, so the image put in again is the copy.
+            if (source is not null && (mine is null || copies))
+            {
+                HomeOf(device)?.Add(path, source.Path, source.Baseline.Sha256);
+            }
+
+            // Save As, and a machine's own copy, start a new history for the disk, which now follows the image just written.
+            if (mine is null || copies) { s_histories.AddOrUpdate(disk, new StrongBox<Guid>(Guid.NewGuid())); }
             Keep(disk, now);
             saved(path, codec.Format, encoded.IsLossless);
             // A lossy save's version is the whole disk, not the file it wrote; a disk the machine ejected is labelled by
@@ -629,8 +658,14 @@ internal static partial class MediaActions
 
         // A save changes the image's hash, which its library's item for it keeps.
         List<string> notes = [.. encoded.Notes];
-        if (MediaLibraries.Saved(path, mine?.Baseline.Sha256, now.Baseline.Sha256) is { } kept) { notes.Add(kept); }
+        if (MediaLibraries.Saved(path, expected?.Sha256, now.Baseline.Sha256) is { } kept) { notes.Add(kept); }
+        if (copies)
+        {
+            notes.Insert(0, $"{Path.GetFileName(path)} is this machine's own copy. The original in {archive?.Name} stays as it is.");
+        }
+
         JsonObject answer = Answer(device, "saved", now);
+        if (copies) { answer["copy"] = path; }
         if (notes.Count != 0) { answer["notes"] = notes.ToJsonArray(); }
         if (!encoded.IsLossless) { answer["losses"] = encoded.Losses.ToJsonArray(); }
         if (written.Backup is not null) { answer["backup"] = written.Backup; }
@@ -757,8 +792,8 @@ internal static partial class MediaActions
     };
 
     // The disk cannot be saved where it is asked to be: noImage (a disk no image gave), format (an image that can only
-    // be read), cache (its own image under RETROCORE_CACHE), library (in a read-only library), file (a read-only file)
-    // or access (where it cannot be written). Save as can, to somewhere else.
+    // be read), cache (its own image under RETROCORE_CACHE), library (in a read-only library), archive (in an archive,
+    // by a machine with no folder of its own), file (a read-only file) or access (where it cannot be written). Save as can, to somewhere else.
     private static JsonObject ReadOnly(IDevice device, string reason)
     {
         JsonObject answer = Answer(device, "readOnly", (device as IMediumSlot)?.Medium is { } disk ? Source(disk) : null);

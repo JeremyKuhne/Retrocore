@@ -141,6 +141,7 @@ internal static class OffMachine
                 });
             }
 
+            MediaActions.UseCopy(device, action, arguments);
             JsonObject? answer = MediaActions.Device(device, action, arguments, (what, with) => target.Devices.DeviceAction(device, what, with));
             if (answer is null) { target.Devices.DeviceAction(device, action, arguments); }
 
@@ -251,6 +252,7 @@ internal static class OffMachine
                 }
 
                 MediaActions.MachineOf(target.Devices.Installed, configuration.String("recoveryId"));
+                MediaActions.HomeOf(target.Devices.Installed, start?.Home);
                 if (journal is not null)
                 {
                     s_snapshots = Snapshots(journal);

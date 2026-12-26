@@ -222,7 +222,7 @@ internal static class DeviceJson
                 json["medium"] = source.MediumId;
                 // Read-only: format for an image that can only be read, cache for one under RETROCORE_CACHE and library
                 // for one in a read-only library or whose own link leads into one when its source was made, which save
-                // only as another file, and file for a file marked read-only. Stale: the file changed or went since the disk
+                // only as another file, archive for one in an archive when the machine has no folder for its own copy, and file for a file marked read-only. Stale: the file changed or went since the disk
                 // matched it, with the revision it matched and the one there now.
                 bool stale = source.IsStale;
                 json["source"] = new JsonObject
@@ -230,7 +230,8 @@ internal static class DeviceJson
                     ["kind"] = "image",
                     ["path"] = source.Path,
                     ["saves"] = source.Codec is not null,
-                    ["readOnly"] = ReadOnly(source),
+                    ["readOnly"] = ReadOnly(device, source),
+                    ["archive"] = source.Archive,
                     ["stale"] = stale,
                     ["baseline"] = stale ? source.Baseline.ToJson() : null,
                     ["current"] = stale ? source.Check.Current?.ToJson() : null,
@@ -248,10 +249,13 @@ internal static class DeviceJson
     }
 
     // Why a disk's image cannot be written, or null when it can.
-    private static string? ReadOnly(DiskSource source)
+    private static string? ReadOnly(IDevice device, DiskSource source)
     {
         if (source.Codec is null) { return "format"; }
         if (MediaActions.IsCached(source.Path)) { return "cache"; }
+
+        // A machine with a folder of its own saves an archive's disk as a copy there, so it needs no Save As.
+        if (source.Archive is not null) { return MediaActions.HomeOf(device) is null ? "archive" : null; }
         if (source.InReadOnlyLibrary) { return "library"; }
         return source.Check.ReadOnly ? "file" : null;
     }

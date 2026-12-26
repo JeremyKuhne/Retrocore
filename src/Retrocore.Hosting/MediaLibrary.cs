@@ -32,7 +32,17 @@ namespace Retrocore.Hosting;
 /// <param name="Root">Its folder, a full path.</param>
 /// <param name="ReadOnly">Whether <c>locations.json</c> marks it read-only.</param>
 /// <param name="LoadLocked">Whether its <c>library.retrocore</c> loads its disks locked.</param>
-internal sealed record MediaLibrary(string Name, string? Id, string Root, bool ReadOnly = false, bool LoadLocked = false)
+/// <param name="Archive">
+///  Whether its <c>library.retrocore</c> makes it an archive, whose images no machine writes: each machine saves to a
+///  copy of its own. Otherwise it is shared, and a machine writes its images in place.
+/// </param>
+internal sealed record MediaLibrary(
+    string Name,
+    string? Id,
+    string Root,
+    bool ReadOnly = false,
+    bool LoadLocked = false,
+    bool Archive = false)
 {
     /// <summary>
     ///  The file at a library's root that names it.
@@ -57,8 +67,9 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
     ///  Where to say what is wrong: a <c>locations.json</c> or <c>library.retrocore</c> that cannot be read, or two
     ///  libraries of one name.
     /// </param>
+    /// <param name="unused">Where to put the libraries not used because another has their name, or null.</param>
     /// <returns>The libraries, each name once.</returns>
-    internal static List<MediaLibrary> Find(RetrocorePlaces places, List<string> problems)
+    internal static List<MediaLibrary> Find(RetrocorePlaces places, List<string> problems, List<MediaLibrary>? unused = null)
     {
         Locations locations;
         try
@@ -127,6 +138,7 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
                 problems.Add($"Two libraries are named {library.Name}: {first.Root} and {library.Root}. "
                     + $"Machines refer to a library by its name, so {library.Root} is not used until one is renamed.");
 
+                unused?.Add(library);
                 continue;
             }
 
@@ -186,15 +198,16 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
         try
         {
             return LibraryFile.Load(file) is { } read
-                ? new(read.Name ?? name, read.Id, root, readOnly, read.LoadLocked)
+                ? new(read.Name ?? name, read.Id, root, readOnly, read.LoadLocked, read.Archive)
                 : new(name, Id: null, root, readOnly);
         }
         catch (InvalidDataException exception)
         {
-            // A file whose format, loadLocked or items are wrong still names the library, as machines refer to it by that name.
-            (string? given, string? id) = NameOf(file);
+            // A file whose format, loadLocked or items are wrong still names the library, as machines refer to it by that
+            // name, and still makes it an archive, so no machine writes over its images meanwhile.
+            (string? given, string? id, bool archive) = NameOf(file);
             problems.Add($"{file} cannot be read, so the library is named {given ?? name}: {exception.Message}");
-            return new(given ?? name, id, root, readOnly);
+            return new(given ?? name, id, root, readOnly, Archive: archive);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -203,26 +216,27 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
         }
     }
 
-    // The name and id of a library.retrocore that is JSON, whatever else it holds.
-    private static (string? Name, string? Id) NameOf(string file)
+    // The name and id of a library.retrocore that is JSON, and whether it is an archive, whatever else it holds.
+    private static (string? Name, string? Id, bool Archive) NameOf(string file)
     {
         try
         {
             JsonDocumentOptions strict = new() { AllowDuplicateProperties = false };
             if (JsonNode.Parse(File.ReadAllText(file), documentOptions: strict) is not JsonObject read)
             {
-                return (null, null);
+                return (null, null, false);
             }
 
             string? name = read["name"] is JsonValue value && value.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text)
                 ? text.Trim()
                 : null;
 
-            return (name, read["id"] is JsonValue id && id.TryGetValue(out string? idText) ? idText : null);
+            return (name, read["id"] is JsonValue id && id.TryGetValue(out string? idText) ? idText : null,
+                read["archive"] is JsonValue archive && archive.TryGetValue(out bool flag) && flag);
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
-            return (null, null);
+            return (null, null, false);
         }
     }
 

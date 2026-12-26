@@ -219,7 +219,7 @@ internal sealed partial class MachinePane
     private bool ShownIsUnsaved() => _session.MachineFile is { } file && _session.IsQuickStart(file);
 
     // The machine's menu items for machine files: Open Machine File..., and Save as Machine... for a quick start,
-    // which offers to copy its disks, or Copy Disks into Its Folder... for any other.
+    // which offers to check out its disks; and Check Out Disks..., which copies them into the machine's folder.
     private IEnumerable<IReadOnlyList<TreeAction>> MachineFileMenu()
     {
         if (!_session.KeepsMachines) { yield break; }
@@ -228,11 +228,8 @@ internal sealed partial class MachinePane
         {
             items.Add(new(Icon: null, "Save as Machine...", () => _ = SaveAsMachine(file, _session.Name)));
         }
-        else
-        {
-            items.Add(new(Icon: null, "Copy Disks into Its Folder...", () => _ = BringMedia(asked: true)));
-        }
 
+        items.Add(new(Icon: null, "Check Out Disks...", () => _ = BringMedia(asked: true)));
         yield return items;
     }
 
@@ -407,7 +404,7 @@ internal sealed partial class MachinePane
     {
         if (asked && _session.Running)
         {
-            _window.Notify($"Stop {_session.Name} before copying its disks into its folder.", "info");
+            _window.Notify($"Stop {_session.Name} before checking out its disks.", "info");
             return false;
         }
 
@@ -422,10 +419,10 @@ internal sealed partial class MachinePane
         string files = string.Join(", ", outside.Select(Path.GetFileName));
         bool one = outside.Count == 1;
         string? answer = await _window.Ask(
-            $"{_session.Name} uses {files} from {(one ? "another folder" : "other folders")}. Copy {(one ? "it" : "them")} into the machine's folder, so you can move or share it whole? The {(one ? "original stays as it is" : "originals stay as they are")}, and the machine uses {(one ? "the copy" : "the copies")}.",
-            ["Copy into Folder", "Leave Where They Are"]);
+            $"{_session.Name} uses {files} from {(one ? "another folder" : "other folders")}. Check out {(one ? "a copy" : "copies")} into the machine's folder, so you can move or share it whole? The {(one ? "original stays as it is" : "originals stay as they are")}, and the machine uses {(one ? "the copy" : "the copies")}.",
+            ["Check Out", "Leave Where They Are"]);
 
-        if (answer != "Copy into Folder") { return false; }
+        if (answer != "Check Out") { return false; }
         if (!ReferenceEquals(host, _session.Host) || _session.Running)
         {
             _window.Notify("The machine changed while you were asked, so nothing was copied.", "warning");
@@ -444,7 +441,7 @@ internal sealed partial class MachinePane
             return false;
         }
 
-        if (asked) { _window.Notify($"Copied {files} into {Path.GetDirectoryName(_session.MachineFile)}.", "info"); }
+        if (asked) { _window.Notify($"Checked out {files} to {Path.GetDirectoryName(_session.MachineFile)}.", "info"); }
         return true;
     }
 

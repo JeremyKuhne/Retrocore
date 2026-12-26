@@ -31,7 +31,8 @@ namespace Retrocore.Hosting;
 ///     "run": { "kind": "disk", "path": "C:\\Disks\\ProDOS.po" },
 ///     "cards": { "4": "mockingboard", "6": "diskII16" },
 ///     "settings": { "slot4": { "…": true } },
-///     "media": { "disk1": { "path": "C:\\Disks\\Work.po" }, "disk2": null }
+///     "media": { "disk1": { "path": "Disks/Work.po" }, "disk2": null },
+///     "copies": [ { "path": "Disks/Work.po", "of": { "library": "Masters", "path": "Work.po", "sha256": "…" } } ]
 ///   }
 ///  </code>
 ///  <para>
@@ -67,7 +68,7 @@ internal sealed partial class MachineFile
     private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
 
     // The keys this version reads; any other is kept as it was read.
-    private static readonly string[] s_stateParts = ["cards", "settings", "media", RecoveryJournal.BlankReplacementsKey];
+    private static readonly string[] s_stateParts = ["cards", "settings", "media", MachineHome.Key, RecoveryJournal.BlankReplacementsKey];
     private static readonly string[] s_keys = ["format", "id", "name", "description", "machine", "options", "run", .. s_stateParts];
 
     // The file as it was last read or written, for the keys this version does not know.
@@ -248,7 +249,8 @@ internal sealed partial class MachineFile
         JsonObject state = [];
         foreach (string part in s_stateParts)
         {
-            if (Object(read, part) is { } value) { state[part] = value.DeepClone(); }
+            JsonNode? value = part == MachineHome.Key ? Array(read, part) : Object(read, part);
+            if (value is not null) { state[part] = value.DeepClone(); }
         }
 
         if (state.Count != 0) { file.State = state; }
@@ -452,6 +454,12 @@ internal sealed partial class MachineFile
                 bool same = was is not null && JsonNode.DeepEquals(Substitute(was.DeepClone(), folders, workspaceFolder), value);
                 state[part] = same ? was?.DeepClone() : value?.DeepClone();
             }
+        }
+
+        // The copies the machine has stay known when a client that does not know of them gives its state.
+        if (!state.ContainsKey(MachineHome.Key) && State?[MachineHome.Key] is { } copies)
+        {
+            state[MachineHome.Key] = copies.DeepClone();
         }
 
         State = state;
@@ -689,6 +697,13 @@ internal sealed partial class MachineFile
         null => null,
         JsonObject value => value,
         _ => throw new InvalidDataException($"{name} must be an object."),
+    };
+
+    private static JsonArray? Array(JsonObject read, string key) => read[key] switch
+    {
+        null => null,
+        JsonArray value => value,
+        _ => throw new InvalidDataException($"{key} must be an array."),
     };
 
     [GeneratedRegex(@"\$\{(?<name>[^}]+)\}")]

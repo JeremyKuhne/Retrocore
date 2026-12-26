@@ -411,7 +411,7 @@ again.
 
 **A saved machine's disks, 2026-12-22.** Save as Machine... offers to copy the images the machine uses from elsewhere
 into its folder (`Disks`, `Tapes` and `Cartridges`), leaving the originals as they are and saving unsaved changes to
-the copies; the Machine section's **...** menu has **Copy Disks into Its Folder...** for later. The file then names them
+the copies; the Machine section's **...** menu has **Check Out Disks...** for later. The file then names them
 relative to its folder, in its drives, its `run` and its options, so the folder can be moved or copied whole. An image
 that is not where the file says is named in a notification with **Locate...**, also on its drive's row; the others that
 were beside it are found with it. A machine that is running is asked about first, with **Stop and Save**, as its folder

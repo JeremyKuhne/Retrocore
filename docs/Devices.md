@@ -350,7 +350,8 @@ software formats), how it is made ready (`creation`, `insert` or `record`) and, 
 `size` (`unit`, `minimum`, `maximum`, `default`); a drive that makes none has `blanks` null. `createBlank` writes a
 new image of the blank `blank` names, with `size` the whole units for one of a chosen size, to `path`, whose extension
 must be one of its `formats`, then inserts it or starts the machine's RECORD action as `creation` says. It needs the
-drive's `mountGeneration`, never writes over a file already there or into a read-only library, and refuses an image
+drive's `mountGeneration`, never writes over a file already there or into a read-only library or an
+[archive](#archives), and refuses an image
 format that cannot hold the blank whole. **New Blank Image...** on a drive's row in VS Code
 sends it; Desktop's **New Blank Disk...** makes the same blanks itself. The Lisa's ProFile makes
 5, 10, 16 and 32 MB drives and any whole number of megabytes up to 64 (`MB`), and its floppy drive a 400K
@@ -429,7 +430,8 @@ recording nothing, if one is there.
 A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, any
 image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they came,
 which saves only as another file, or any image in a library `locations.json` marks read-only, into which nothing is
-written ([below](#libraries)). A disk from a library whose `library.retrocore` says `"loadLocked": true` loads locked
+written ([below](#libraries)). A disk from an [archive](#archives) does not load locked for either, since what the machine
+writes on it is saved to a copy of its own. A disk from a library whose `library.retrocore` says `"loadLocked": true` loads locked
 too, as master disks would, though the library is not read-only and the machine can unlock it. Any other disk loads with
 the lock its image stores (a WOZ's write-protection flag, a 2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's
 header flags), and unlocked when its format stores none. A disk a `dos` launch builds still loads locked. The machine's saved
@@ -494,7 +496,7 @@ What a person decides on comes back as an answer beside the devices, not as an e
 | `changed` | An `eject`, an `insert` or `createBlank` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
 | `conflict` | The file at `path` is not the revision expected: it changed or went since the disk was read from it, or one is there that the person did not agree to replace (`baseline`, null for a save to another path, and `current`, null for no file: `length`, `written`, `sha256`) | Sends the save again with `overwrite.sha256` set to `current`'s and the `generation`, or saves as a new image |
 | `losses` | The image's `format` cannot hold all of the disk (`losses`) | Sends the save again with `acceptLosses: true` and the `generation`, and the disk stays changed, or saves as a new image |
-| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or whose own link leads into one, or a new one asked for in it), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
+| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or whose own link leads into one, or a new one asked for in it), `archive` (an image in an [archive](#archives), for a machine with no file of its own to keep a copy with, a new one asked for in it, or an older version of its disk), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
 
 Every answer gives the mount `generation` it is about (a number no other mount in the host has had, even in a drive
 whose card was put back in), and an answer holds only for that mount: a request whose `generation` is not the drive's
@@ -503,7 +505,9 @@ went in never saves or lets go of the new one. `discard: true` lets every change
 drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind` `image` with its `path`,
 or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read, `cache` for one under
 `RETROCORE_CACHE`, `library` for one in a read-only library or whose own link leads into one when the disk was read or
-last saved, or once a save was refused for it, or `file` for a file marked read-only, else null; and `stale`, true once
+last saved, or once a save was refused for it, `archive` for one in an archive when the machine has no copies of its
+own, or `file` for a file marked read-only, else null; `archive`, the name of the archive its image is in, else
+null; and `stale`, true once
 the file changed or went since the disk matched it, with its `baseline` revision and the `current` one (null for no
 file). The host watches each image a disk came from, and sends `retro/devices` when one changes, even while the machine
 is stopped.
@@ -604,7 +608,7 @@ journal in local data.
 ### Libraries
 
 A library is a folder of images with a `library.retrocore` at its root, written atomically by
-[LibraryFile.cs](../src/Retrocore.Hosting/LibraryFile.cs): `format`, `name`, `id`, `loadLocked`, and `items`, the user's
+[LibraryFile.cs](../src/Retrocore.Hosting/LibraryFile.cs): `format`, `name`, `id`, `archive`, `loadLocked`, and `items`, the user's
 metadata for its images by each one's path inside the library, with the image's `sha256`; keys it does not know are
 kept. Each library is indexed in local data (`Libraries\`, [LibraryIndex.cs](../src/Retrocore.Hosting/LibraryIndex.cs))
 by each file's path, length and time, and a file is read only when it is new or its length or time changed, for its
@@ -615,13 +619,36 @@ SOS, Pascal). A file whose bytes are in the cloud only, as OneDrive's files-on-d
 Browsing a library reads its index and `library.retrocore`, never its unchanged images; an item's keys go over what the
 image says. The language server answers `retrocore/libraries/list` with the libraries
 ([MediaLibraries.cs](../src/Retrocore.Hosting/MediaLibraries.cs)), each with its `name`, `id`, `root`, `readOnly`
-(marked so, or inside a library that is) and `loadLocked`, and `retrocore/libraries/images` with the
+(marked so, or inside a library that is), `archive` and `loadLocked`, and `retrocore/libraries/images` with the
 images a drive takes (`formats`, the extensions without their dot) that a catalog machine runs (`machine`: an image that
 names machines must name it), from every library or one (`library`), with each image given once, in its innermost
 library: each with its `library`, `path`, `file`, `title` (its file's name without its extension when nothing gives
 one), the metadata's keys, `sha256` once read, and `inCloud`.
 
-It also reads images for the extension's Disk Images view, any file by its full `path`, which needs no library
+#### Archives
+
+A library is **shared** or an **archive**. A machine writes a shared library's disk in place, so every machine that uses
+the disk sees what one saves; that is what a library is unless its `library.retrocore` says `"archive": true`. Machines
+never write an archive. Saving a disk from one writes the machine's own copy, in the `Disks` folder beside its machine
+file, or `Tapes`, and the disk follows that copy from then on. The save's answer gives the `copy`'s path, and says in
+`notes` that the original stays as it is. Only a machine is held to this: a person or an agent can still add, edit and
+remove an archive's images, unless `locations.json` marks the library `readOnly`.
+
+The machine file remembers which image each copy is of, in `copies`
+([MachineHome.cs](../src/Retrocore.Hosting/MachineHome.cs)), so an `insert` of the archive's image puts in the machine's
+newest copy of it. Side 1 of a game comes back with the saved game on it. An `insert` with `original: true` puts in the
+archive's image itself, and saving that makes another copy. Resetting the machine keeps its copies, and a recent quick
+start that has any is not dropped when newer ones take its place. A machine with no machine file, or one that does not
+write its file, has nowhere to keep a copy, so its save answers `readOnly` with the reason `archive`.
+
+Nothing else a machine makes goes into an archive: a recording, a printer's output, a new blank image and Save As are
+refused there, and a drive does not serve a folder in one, which it would write into. An image in a library inside
+another belongs to the innermost, so a shared library can be inside an archive. A file whose own link leads into an
+archive is treated as the archive's.
+
+#### Reading and changing images
+
+The language server also reads images for the extension's Disk Images view, any file by its full `path`, which needs no library
 ([MediaImages.cs](../src/Retrocore.Debug/Language/MediaImages.cs)): `retrocore/media/open` gives an image's `readings`,
 each with its `format`, `notes` and `volumes`; `retrocore/media/list` a directory's `files`, both as `retrocore media
 --json` gives them; `retrocore/media/view` a file's `text`; and `retrocore/media/copy` copies files of one or more images'
@@ -842,7 +869,8 @@ that cannot hold all of the disk lists what it would lose and offers **Save as W
 an image changed on disk since the disk was read says when, and offers **Save As...**, the default, or **Overwrite**,
 keeping the file's changes as a backup (the row's button says it will ask); a read-only file offers **Save As...** or
 **Make Writable and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a
-launch built, offers **Save As...**, which is then the row's button. Save As...'s dialog title says that a file it
+launch built, offers **Save As...**, which is then the row's button. A disk from an [archive](#archives) is saved to the
+machine's own copy without asking, and a notification says so and offers **Use Original** when an insert put a copy in. Save As...'s dialog title says that a file it
 replaces is kept as a backup. For a machine file, but for a recent quick start,
 **Save As...** starts in the machine's `Disks` folder, or `Tapes` for a tape, and recording a tape in its `Tapes`
 folder; the folder is made for the dialog, and removed after when it is still empty and the file chosen is not in it. A

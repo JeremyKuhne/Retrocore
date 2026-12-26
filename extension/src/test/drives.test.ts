@@ -126,6 +126,8 @@ test("the tooltip names the image, whether the disk changed, when the image chan
     assert.equal(tooltipLines(drive(false, { stale: true, current: null }), now)[1], "Not changed by the machine; its image is gone");
     assert.ok(tooltipLines(drive(false, { readOnly: "file" }), now).some(line => line.includes("Read-only file: Save As saves the disk under another name")));
     assert.ok(tooltipLines(drive(false, { readOnly: "cache" }), now).some(line => line.includes("In Retrocore's cache: Save As saves the disk under another name")));
+    assert.ok(tooltipLines(drive(false, { archive: "Games" }), now).some(line => line.includes("In the archive Games: Save makes this machine's own copy")));
+    assert.ok(tooltipLines(drive(false, { archive: "Games", readOnly: "archive" }), now).some(line => line.includes("In the archive Games: Save As")));
     assert.ok(tooltipLines(drive(false, { readOnly: "library" }), now).some(line => line.includes("In a read-only library: Save As saves the disk somewhere else")));
     assert.ok(tooltipLines(drive(false, {}, true), now).some(line => line.includes("Locked: the machine cannot write it")));
 });
@@ -433,6 +435,9 @@ test("the questions a save asks say what is off and offer the way out the plan d
     const library = readOnlyQuestion("master.dsk", "Drive 1", "DSK", "library");
     assert.equal(library.message, "master.dsk is in a read-only library");
     assert.deepEqual(library.buttons, ["Save As..."], "nothing is written into a read-only library");
+    const archive = readOnlyQuestion("master.dsk", "Drive 1", "DSK", "archive");
+    assert.equal(archive.message, "master.dsk is in an archive");
+    assert.deepEqual(archive.buttons, ["Save As..."], "a machine with no folder has nowhere for its own copy");
     assert.equal(readOnlyQuestion(undefined, "Drive 1", undefined, "noImage").message, "The disk in Drive 1 has no image of its own");
 
     assert.equal(savedMessage("work.woz", "Drive 1", true), "$(check) Saved work.woz from Drive 1; the version it replaced is kept");

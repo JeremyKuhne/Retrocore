@@ -111,6 +111,24 @@ internal static partial class MediaActions
     }
 
     /// <summary>
+    ///  Forgets that the file a recording or a blank image was just written to was the machine's copy of an archive's
+    ///  image. Each host calls it once it has acted on a request; one that wrote nothing changes nothing.
+    /// </summary>
+    /// <param name="device">The device.</param>
+    /// <param name="action">The action.</param>
+    /// <param name="args">Its arguments.</param>
+    internal static void ForgetCopy(IDevice device, string action, JsonObject args)
+    {
+        if (action is "record" or "createBlank"
+            && args.FullPath("path") is { } path
+            && (device as IMediumSlot)?.Medium is { } written
+            && string.Equals(Source(written)?.Path, path, LaunchMedia.PathComparison))
+        {
+            HomeOf(device)?.Add(path, original: null, sha256: null);
+        }
+    }
+
+    /// <summary>
     ///  Gets the history a disk belongs to: the one it was given, else its image's, found by the image's path, so a
     ///  disk inserted again, in this session or another, goes on with the same history; a new one for an image with
     ///  none. A disk a launch built has the history of its drive in that machine, so each build's disk is in one.

@@ -643,9 +643,9 @@ write its file, has nowhere to keep a copy, so its save answers `readOnly` with 
 
 Nothing else a machine makes goes into an archive: a recording, a printer's output, a new blank image, a file for
 memory a battery keeps and Save As are refused there, and a drive does not serve a folder in one, which it would write
-into. A machine file in an archive launches, but keeps no copies. An image in a library inside
-another belongs to the innermost, so a shared library can be inside an archive. A file whose own link leads into an
-archive is treated as the archive's. While a `library.retrocore` cannot be opened, its library is taken for an archive,
+into. A machine file in an archive or a read-only library launches, but keeps no copies. An image in a library inside
+another belongs to the innermost, so a shared library can be inside an archive. A file whose own link, or a
+folder's on its way, leads into an archive is treated as the archive's. While a `library.retrocore` cannot be opened, its library is taken for an archive,
 and one that is not valid JSON is still an archive when its text says so.
 
 #### Reading and changing images
@@ -670,8 +670,8 @@ gives as `together`. It gives a `conflict` when a file is another than was read,
 then the changes are also kept in local data, and `retrocore/media/open` brings them back after the server stopped.
 `retrocore/media/kinds` lists the new images that `retrocore/media/create` makes.
 
-A library `locations.json` marks `readOnly` has nothing written into it: its images load locked, unless it is an
-archive, a save over one or a
+A library `locations.json` marks `readOnly` has nothing written into it: its images load locked, but for an
+[archive](#archives)'s, whose saves are the machine's own copies; a save over one or a
 save as a new image in it answers `readOnly` with the reason `library`, a recording into it is refused, and its index is
 in local data. That holds for every file under its folder, even one in a writable library inside it, and even when the
 library is not used because another has its name, and a save or recording to a file whose own link leads into it is

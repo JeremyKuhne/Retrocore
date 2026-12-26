@@ -4,6 +4,7 @@
 
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
@@ -55,7 +56,13 @@ public sealed class ArchiveTests
     {
         Environment.SetEnvironmentVariable(RetrocorePlaces.DataFolderVariable, _dataBefore);
         Environment.SetEnvironmentVariable(RetrocorePlaces.LocalDataVariable, _localBefore);
-        foreach (string file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        EnumerationOptions unlinked = new()
+        {
+            RecurseSubdirectories = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+        };
+
+        foreach (string file in Directory.EnumerateFiles(_root, "*", unlinked))
         {
             File.SetAttributes(file, FileAttributes.Normal);
         }
@@ -390,6 +397,7 @@ public sealed class ArchiveTests
         try
         {
             Directory.CreateSymbolicLink(link, Archive);
+            Directory.CreateSymbolicLink(Path.Join(_root, "Folder"), Path.GetDirectoryName(Archive) ?? "");
             File.CreateSymbolicLink(file, Path.Join(link, "a.woz"));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -401,7 +409,7 @@ public sealed class ArchiveTests
         locations.Libraries.Add(new LibraryLocation(link, ReadOnly: false, Read: null));
         locations.Libraries.Add(new LibraryLocation(second, ReadOnly: false, Read: null));
         locations.Save(RetrocorePlaces.Current.LocationsFile);
-        foreach (string path in (string[])[Path.Join(link, "a.woz"), Path.Join(Archive, "a.woz"), file])
+        foreach (string path in (string[])[Path.Join(link, "a.woz"), Path.Join(Archive, "a.woz"), file, Path.Join(_root, "Folder", "Games", "a.woz")])
         {
             (MediaLibraries.InArchive(path)?.Inside).Should().Be("a.woz", path);
         }
@@ -413,6 +421,32 @@ public sealed class ArchiveTests
         home.Add(mine, Path.Join(second, "a.woz"), sha256: "");
         home.CopyOf(Path.Join(second, "a.woz")).Should().Be(mine);
         home.CopyOf(file).Should().BeNull("the other archive of that name has it");
+    }
+
+    /// <summary>
+    ///  A tape recorded over the machine's copy of an archive's tape is no copy of it, in the machine's file too.
+    /// </summary>
+    [TestMethod]
+    public void ARecordingOverACopyIsNoCopy()
+    {
+        string original = Path.Join(Archive, "adventure.cas");
+        string copy = Path.Join(_root, "Machine", "Tapes", "adventure.cas");
+        Directory.CreateDirectory(Path.GetDirectoryName(copy) ?? "");
+        MachineHome home = new(Path.Join(_root, "Machine"), state: null);
+        home.Copies.Should().BeNull();
+        home.Add(copy, original, sha256: "");
+        Trs80DebugTarget target = Trs80DebugTarget.Launch([]);
+        MediaActions.HomeOf(target.Devices.Installed, home);
+        IDevice recorder = target.Devices.Installed.First(device => device.Kind == DeviceKind.TapeDrive);
+        JsonObject args = new() { ["path"] = copy };
+        MediaActions.ForgetCopy(recorder, "record", args);
+        home.Copies?.Count.Should().Be(1, "nothing was recorded");
+
+        target.Devices.DeviceAction(recorder, "record", args);
+        File.Exists(copy).Should().BeTrue();
+        MediaActions.ForgetCopy(recorder, "record", args);
+        home.CopyOf(original).Should().BeNull();
+        (MachineConfiguration.Capture(target)["copies"]?.AsArray().Count).Should().Be(0, "an empty list replaces the file's");
     }
 
     private static void Quiet(MachineSession session)

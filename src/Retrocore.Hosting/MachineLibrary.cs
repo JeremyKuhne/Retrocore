@@ -18,7 +18,7 @@ namespace Retrocore.Hosting;
 ///   machine file. A quick start is a machine file of its own in
 ///   <c>Recent\&lt;id&gt;\</c>, so it launches, keeps its journal and is shown as any machine is, without filling the
 ///   folder people browse and back up; the last <see cref="RecentCount"/> are kept, and besides them any whose journal
-///   keeps anything or whose folder holds other files, as disks of its own. <b>Save as Machine</b> moves one into a
+///   keeps anything or whose folder holds any file but its machine file. <b>Save as Machine</b> moves one into a
 ///   data folder. A machine is starred by its id in the roaming settings (<see cref="SharedSettings"/>).
 ///  </para>
 ///  <para>

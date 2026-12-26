@@ -32,6 +32,9 @@ internal sealed class MachineHome
 
     private readonly JsonArray _copies;
 
+    // Whether the machine's state has a list, which is then kept when it empties, so it is not taken for one unknown.
+    private bool _listed;
+
     /// <summary>
     ///  Initializes a machine's folder.
     /// </summary>
@@ -41,6 +44,7 @@ internal sealed class MachineHome
     {
         Folder = folder;
         _copies = state?[Key] is JsonArray copies ? (JsonArray)copies.DeepClone() : [];
+        _listed = _copies.Count != 0;
     }
 
     /// <summary>
@@ -49,9 +53,9 @@ internal sealed class MachineHome
     internal string Folder { get; }
 
     /// <summary>
-    ///  Gets the copies as the machine's state keeps them, or null when it has none.
+    ///  Gets the copies as the machine's state keeps them, or null when it never had one.
     /// </summary>
-    internal JsonArray? Copies => _copies.Count == 0 ? null : (JsonArray)_copies.DeepClone();
+    internal JsonArray? Copies => _listed ? (JsonArray)_copies.DeepClone() : null;
 
     /// <summary>
     ///  Gets a path for a new copy of an image: under the image's name, numbered when that is taken, in the folder's
@@ -107,6 +111,7 @@ internal sealed class MachineHome
         }
 
         if (of is null) { return; }
+        _listed = true;
         _copies.Add((JsonNode)new JsonObject { ["path"] = inside, ["of"] = of });
     }
 

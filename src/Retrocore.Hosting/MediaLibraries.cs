@@ -33,7 +33,7 @@ namespace Retrocore.Hosting;
 ///   write none. A file marked read-only is no reason for a disk from one to load locked, and the machine's save makes a copy
 ///   of its own (<see cref="MachineHome"/>), which it uses from then on. A person or an agent can still change the
 ///   archive outside a machine, unless it is read-only too. This also holds when the library is not used because
-///   another has its name, and for a file whose own link leads into one.
+///   another has its name, and for a file reached through links that lead into one.
 ///  </para>
 /// </remarks>
 internal static class MediaLibraries
@@ -81,8 +81,8 @@ internal static class MediaLibraries
         IsReadOnly(path) || (Resolved(path) is { } target && IsReadOnly(target));
 
     /// <summary>
-    ///  Gets the archive a machine's write to a file would go into: the file is in one, or it is a link that leads into
-    ///  one, as a save follows. It reads the link, as <see cref="WritesIntoReadOnly"/> does.
+    ///  Gets the archive a machine's write to a file would go into: the file is in one, or its own link or a
+    ///  folder's on the way leads into one. It reads the links, so it is for a load or a write, not a drive's state.
     /// </summary>
     /// <param name="path">The file's full path.</param>
     /// <returns>The archive, or null when the file is in none.</returns>
@@ -100,7 +100,7 @@ internal static class MediaLibraries
     {
         if (FullPath(path) is not { } full) { return null; }
         FoundLibraries found = Found();
-        return In(full) ?? (Resolved(full) is { } target ? In(target) : null);
+        return In(full) ?? (RealPath(full) is { } target ? In(target) : null);
 
         (MediaLibrary Archive, string Inside, bool Named)? In(string file)
         {
@@ -126,6 +126,13 @@ internal static class MediaLibraries
                 : null;
         }
     }
+
+    /// <summary>
+    ///  Gets whether machines write nothing where a file is: in a read-only library or an archive.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>True when they write nothing there.</returns>
+    internal static bool TakesNothing(string path) => WritesIntoReadOnly(path) || ArchiveOf(path) is not null;
 
     /// <summary>
     ///  Refuses a machine's new file, as a recording or a blank disk, in a library machines write nothing into.
@@ -178,7 +185,8 @@ internal static class MediaLibraries
     /// </summary>
     /// <param name="path">The image's full path.</param>
     /// <returns>True when it is.</returns>
-    internal static bool LoadsLocked(string path) => Of(path)?.LoadLocked == true;
+    internal static bool LoadsLocked(string path) =>
+        Of(path)?.LoadLocked == true || ArchiveOf(path)?.LoadLocked == true;
 
     /// <summary>
     ///  Keeps a saved image's hash in its library's <c>library.retrocore</c>, when the library has an item for it, so

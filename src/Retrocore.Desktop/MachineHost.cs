@@ -1596,6 +1596,7 @@ internal sealed class MachineHost : DisposableBase
                 MediaActions.UseCopy(device, action, args);
                 answer = MediaActions.Device(device, action, args, Act, _target.Devices.Installed);
                 if (answer is null) { _target.Devices.DeviceAction(device, action, args); }
+                MediaActions.ForgetCopy(device, action, args);
                 commit |= answer?.String("outcome") != "changed";
                 _checkpoints?.History.Look(_target.Devices.Installed);
             }
@@ -1659,6 +1660,15 @@ internal sealed class MachineHost : DisposableBase
         {
             return _home?.CopyOf(path) is { } copy && MediaLibraries.ArchiveOf(path) is not null ? copy : null;
         }
+    }
+
+    /// <summary>
+    ///  Forgets that a file, just written with another disk, was the machine's own copy of an archive's image.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    internal void ForgetCopy(string path)
+    {
+        using (Gate()) { _home?.Add(path, original: null, sha256: null); }
     }
 
     /// <summary>

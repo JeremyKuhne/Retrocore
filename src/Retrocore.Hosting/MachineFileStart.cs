@@ -64,10 +64,10 @@ internal sealed record MachineFileStart(
 
     /// <summary>
     ///  Gets the machine's own folder, for its copies of archives' disks, or null when it does not write its file, which
-    ///  could then not name them, or its folder is itself in an archive.
+    ///  could then not name them, or its folder is itself in an archive or a read-only library.
     /// </summary>
     internal MachineHome? Home { get; } =
-        File.IsReadOnly || Overrides.Count != 0 || MediaLibraries.ArchiveOf(Path) is not null
+        File.IsReadOnly || Overrides.Count != 0 || MediaLibraries.TakesNothing(Path)
             ? null
             : new MachineHome(System.IO.Path.GetDirectoryName(Path) ?? Path, File.State);
 

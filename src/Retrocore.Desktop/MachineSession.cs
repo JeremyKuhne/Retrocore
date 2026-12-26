@@ -565,7 +565,7 @@ internal sealed class MachineSession : DisposableBase
 
         if (start.Home is null)
         {
-            throw new InvalidOperationException($"{Name} is in an archive, into which machines write nothing. Save it somewhere else first.");
+            throw new InvalidOperationException($"{Name} is in an archive or a read-only library, into which machines write nothing. Save it somewhere else first.");
         }
 
         if (!Host.HasJournal)
@@ -707,7 +707,7 @@ internal sealed class MachineSession : DisposableBase
 
             if (file.Options is { } options) { LaunchMedia.ChangePaths(options, Named); }
 
-            // Each copy of a library's image is known as one, so the image put in again is the copy.
+            // Each copy of an archive's image is known as one, so the image put in again is the copy.
             foreach ((string original, string copy) in moved)
             {
                 if (ImageHashes.Of(original) is { } sha256) { start.Home?.Add(copy, original, sha256); }

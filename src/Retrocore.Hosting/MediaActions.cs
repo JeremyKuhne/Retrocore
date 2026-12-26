@@ -395,8 +395,6 @@ internal static partial class MediaActions
                 throw new UnauthorizedAccessException($"{file} could not be written: {written.Reason}.");
         }
 
-        // A copy that was at the path before is no more.
-        HomeOf(device)?.Add(path, original: null, sha256: null);
         JsonObject insert = new() { ["path"] = path };
         try
         {
@@ -638,6 +636,9 @@ internal static partial class MediaActions
                 disk.MarkChanged();
                 KeeperOf(device)?.Restored(device, disk, device.Media?.Label ?? Path.GetFileName(path), version, encoded.IsLossless ? now : null);
             }
+
+            // The drive's disk does not follow it, so it is no copy to put in for an archive's image.
+            if (mine is null) { HomeOf(device)?.Add(path, original: null, sha256: null); }
         }
         else if (still())
         {

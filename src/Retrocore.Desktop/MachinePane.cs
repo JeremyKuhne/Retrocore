@@ -1458,6 +1458,7 @@ internal sealed partial class MachinePane : ScrollViewer
                     string discarded = outgoing ?? "the disk";
                     string from = answer["ejected"] is null ? $"from {name}" : $"ejected from {name}";
                     string message = $"Discarded the changes to {discarded} {from}.";
+                    SayCopy(args);
                     if (answer["undo"]?.GetValue<string>() is { } undo)
                     {
                         string back = answer["ejected"] is null ? $"to {name}" : $"to the disks ejected from {name}";
@@ -2028,6 +2029,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             MediaLibraries.RefuseNew(path, "make it somewhere else");
             NewImageFile.Write(path, disk.Kind, disk.VolumeName(path), kilobytes, system: null, overwrite: false);
+            host.ForgetCopy(path);
         }
         catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
         {

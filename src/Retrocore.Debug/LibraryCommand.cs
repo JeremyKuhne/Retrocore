@@ -418,7 +418,7 @@ internal static class LibraryCommand
             else
             {
                 output.WriteLine($"{start.Machine.Label}, after {run.Seconds:0} seconds of its own time:");
-                foreach (string row in rows) { output.WriteLine(MediaCommand.Printable(row)); }
+                foreach (string row in rows.AsSpan().TrimEnd("")) { output.WriteLine(MediaCommand.Printable(row)); }
                 if (run.Problem is not null) { error.WriteLine(run.Problem); }
             }
 

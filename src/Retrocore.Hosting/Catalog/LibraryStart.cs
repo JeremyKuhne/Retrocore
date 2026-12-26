@@ -20,8 +20,8 @@ namespace Retrocore.Hosting.Catalog;
 ///  <code>
 ///   "starts": [
 ///     {
-///       "id": "…", "name": "Play", "machine": "c64", "images": ["…"], "settings": { "video": "pal", "diskSpeed":
-///       "normal" },
+///       "id": "…", "name": "Start", "machine": "c64", "images": ["…"],
+///       "settings": { "video": "pal", "diskSpeed": "normal" },
 ///       "startup": { "type": ["LOAD\"GAME\",8,1", "RUN"] }
 ///     }
 ///   ]
@@ -29,8 +29,7 @@ namespace Retrocore.Hosting.Catalog;
 ///  <para>
 ///   Without a machine it is the first of the release's machines that takes the image, or the one the image is most
 ///   likely for. Without images it is the one whose use is <c>startup</c>, or the first; the others named go in the
-///   drives
-///   after. Without a script it is the load command that the image is known to need.
+///   drives after. Without a script it is the load command that the image is known to need.
 ///  </para>
 ///  <para>
 ///   The settings are only those that <see cref="Settings"/> gives, never a file, so what someone else's library starts

@@ -3,9 +3,12 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
+using Retrocore.Media.Commodore;
 
 namespace Retrocore.Tests;
 
@@ -492,6 +495,146 @@ public sealed class LibraryTitlesTests
 
     private LibraryFile Load(string? folder = null) =>
         LibraryFile.Load(Path.Join(folder ?? Library, MediaLibrary.FileName)) ?? throw new FileNotFoundException("There is no library.retrocore.");
+
+    /// <summary>
+    ///  A title's disk starts without a window on the machine it is for, and the library's own image is not touched.
+    /// </summary>
+    [TestMethod]
+    public void ATitleIsTested()
+    {
+        AddGame();
+        byte[] before = File.ReadAllBytes(Path.Join(Library, "Hello", "hello.d64"));
+        string picture = Path.Join(_root, "hello.png");
+
+        JsonNode result = JsonNode.Parse(Run("test", Library, "Hello", "--seconds", "2", "--picture", picture, "--json")) ?? new JsonObject();
+
+        At(result, "machine").ToString().Should().Be("c64");
+        LibraryTitles.Texts(result["screen"]).Should().Contain("HELLO FROM DISK");
+        result["problem"].Should().BeNull();
+        File.ReadAllBytes(picture)[..4].Should().Equal(0x89, (byte)'P', (byte)'N', (byte)'G');
+        File.ReadAllBytes(Path.Join(Library, "Hello", "hello.d64")).Should().Equal(before);
+    }
+
+    /// <summary>
+    ///  A release's own start gives the machine, its settings and what to type.
+    /// </summary>
+    [TestMethod]
+    public void AStartSaysWhatToType()
+    {
+        AddGame();
+        Run("start", Library, "Hello", "--name", "List", "--machine", "c64", "--setting", "video=pal", "--setting", "diskSpeed=normal",
+            "--type", "LOAD\"GAME\",8", "--type", "LIST");
+
+        string screen = Run("test", Library, "Hello", "--name", "list", "--seconds", "1");
+
+        screen.Should().Contain("10 PRINT\"HELLO FROM DISK\"").And.NotContain("RUN");
+        LibraryStart start = new LibraryEditor(Read()).Starting("Hello", name: null, Path.Join(_root, "Local"), file => file);
+        start.Configuration.String("video").Should().Be("pal");
+        start.Configuration.String("diskSpeed").Should().Be("normal");
+        Run("show", Library).Should().Contain("starts: List on Commodore 64");
+        Run("check", Library).Should().NotContain("cannot start");
+    }
+
+    /// <summary>
+    ///  A script that waits for what never comes fails the test, and says what it waits for.
+    /// </summary>
+    [TestMethod]
+    public void AScriptThatWaitsInVainFails()
+    {
+        AddGame();
+        string steps = Path.Join(_root, "steps.json");
+        File.WriteAllText(steps, """[{ "screen": "NEVER", "limit": 5 }, { "type": "RUN" }]""");
+        Run("start", Library, "Hello", "--machine", "c64", "--steps", steps);
+
+        (int code, string output, string error) = Command("test", Library, "Hello");
+
+        code.Should().Be(1);
+        output.Should().Contain("READY.");
+        error.Should().Contain("NEVER");
+    }
+
+    /// <summary>
+    ///  Naming a start again changes it, an empty value takes a setting back, and a start can be reviewed and removed.
+    /// </summary>
+    [TestMethod]
+    public void AStartIsChangedByItsName()
+    {
+        AddGame();
+        Run("start", Library, "Hello", "--name", "Two", "--machine", "c64", "--setting", "video=pal", "--from", "https://example.com/manual");
+        Run("start", Library, "Hello", "--name", "two", "--setting", "video=", "--setting", "speed=max", "--type", "RUN");
+
+        JsonObject start = LibraryTitles.Starts(LibraryTitles.Releases(Load().Titles[0]).First()).Should().ContainSingle().Subject;
+        At(start, "settings").ToJsonString().Should().Be("""{"speed":"max"}""");
+        LibraryTitles.Texts(At(start, "startup", "type")).Should().Equal("RUN");
+        ToReview().Should().Be(1);
+        Run("accept", Library);
+        ToReview().Should().Be(0);
+        Run("remove", Library, start.String("id") ?? "");
+        LibraryTitles.Starts(LibraryTitles.Releases(Load().Titles[0]).First()).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A start that no machine could follow is refused with what is wrong, and changes nothing.
+    /// </summary>
+    /// <param name="why">What the refusal says.</param>
+    /// <param name="args">What the start is given.</param>
+    [TestMethod]
+    [DataRow("no machine c65", "--machine", "c65")]
+    [DataRow("no setting romDirectory", "--machine", "c64", "--setting", "romDirectory=/etc")]
+    [DataRow("one of", "--machine", "c64", "--setting", "video=secam")]
+    [DataRow("which machine", "--type", "RUN")]
+    [DataRow("either --type or --steps", "--machine", "c64", "--type", "RUN", "--steps", "x.json")]
+    public void ABadStartIsRefused(string why, params string[] args)
+    {
+        AddGame();
+        byte[] before = File.ReadAllBytes(FilePath);
+
+        Fail(["start", Library, "Hello", .. args]).Should().Contain(why);
+
+        File.ReadAllBytes(FilePath).Should().Equal(before);
+    }
+
+    /// <summary>
+    ///  A start written into the file by hand reaches no file through its settings, and the library's check says so.
+    /// </summary>
+    [TestMethod]
+    public void AStartCannotNameAFile()
+    {
+        AddGame();
+        JsonObject file = JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject ?? [];
+        JsonObject release = (JsonObject)At(file, "titles", 0, "releases", 0);
+        release["starts"] = JsonNode.Parse("""[{ "id": "s1", "name": "Bad", "settings": { "hardDisk": "/etc/passwd" } }]""");
+        File.WriteAllText(FilePath, file.ToJsonString());
+        MediaLibraries.LookAgain();
+
+        Fail("test", Library, "Hello").Should().Contain("no setting hardDisk");
+        Command("check", Library).Output.Should().Contain("Bad cannot start");
+    }
+
+    /// <summary>
+    ///  The machines and what each can be set to are listed, for an agent to choose from.
+    /// </summary>
+    [TestMethod]
+    public void MachinesAreListed()
+    {
+        Run("machines").Should().Contain("c64  Commodore 64");
+        Run("machines", "c64").Should().Contain("video:").And.Contain("diskSpeed: normal, fast, skip");
+        At(JsonNode.Parse(Run("machines", "c64", "--json")), "settings").AsArray().Should().NotBeEmpty();
+        Fail("machines", "c65").Should().Contain("no machine c65");
+    }
+
+    // A library with a Commodore 64 disk that has 10 PRINT "HELLO FROM DISK".
+    private void AddGame()
+    {
+        byte[] text = Encoding.ASCII.GetBytes("\"HELLO FROM DISK\"");
+        int next = 0x0801 + 5 + text.Length + 1;
+        CbmDosDisk disk = CbmDosDisk.Format("GAME", "GA");
+        disk.AddProgram("GAME", [0x01, 0x08, (byte)next, (byte)(next >> 8), 10, 0, 0x99, .. text, 0, 0, 0]);
+        string path = Path.Join(_root, "hello.d64");
+        File.WriteAllBytes(path, disk.ToD64());
+        Run("create", Library);
+        Run("add", Library, path, "--title", "Hello");
+    }
 
     // What is at a path of keys and numbers, which must be there.
     private static JsonNode At(JsonNode? node, params object[] path)

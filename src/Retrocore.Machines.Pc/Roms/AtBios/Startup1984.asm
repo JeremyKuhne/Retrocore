@@ -915,8 +915,8 @@ AfterShutdown:
 .proc ShowErrorDigit
     add al, $90                         ; $90 to $99, or $9A and up, where DAA then carries
     daa
-    adc al, $40                         ; $30 and up, or with the carry $41 and up
-    daa
+    adc al, $40
+    daa                                 ; $30 and up, or with the carry $41 and up
     mov [di], al
     es
     mov [di], al

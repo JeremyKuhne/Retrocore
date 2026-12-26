@@ -229,6 +229,62 @@ public sealed class DesktopLibraryTests
         row?.Problem.Should().NotBeNull();
     }
 
+    /// <summary>
+    ///  Go To lists the machines, the titles and the images in no title, each found by any words of it.
+    /// </summary>
+    [TestMethod]
+    public void GoToListsMachinesTitlesAndImages()
+    {
+        LibraryEditor games = Add("Games", "maze.d64", new ImageOf
+        {
+            Title = "Maze", Platform = "Commodore 64", Release = "1.0"
+        });
+
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Apple II", Release = "1.1" });
+        Add("Games", "maze3.d64", new ImageOf { Title = "Maze", Platform = "VIC-20", Release = "1.2" });
+        games.Set("Maze", new Dictionary<string, JsonNode?>
+        {
+            ["publisher"] = "Example", ["year"] = "1983"
+        }, from: null);
+
+        string loose = Path.Join(_root, "Data", "Games", "loose.d64");
+        File.WriteAllBytes(loose, Disk("LOOSE"));
+        string recent = Path.Join(_root, "maze.d64");
+        JsonObject machines = new()
+        {
+            ["recent"] = new JsonArray(new JsonObject
+            {
+                ["path"] = "/m/a.retrocore", ["name"] = "My Machine", ["machine"] = "c64"
+            }),
+            ["dataFolders"] = new JsonArray(new JsonObject
+            {
+                ["machines"] = new JsonArray(
+                    new JsonObject { ["path"] = "/m/a.retrocore", ["name"] = "My Machine" },
+                    new JsonObject { ["path"] = "/m/b.retrocore", ["problem"] = "It cannot be read." })
+            })
+        };
+
+        IReadOnlyList<QuickPickItem<GoToChoice>> items = GoTo.Items(() => machines, [], [recent, loose, Path.Join(_root, "gone.d64")]);
+
+        items.Select(item => (item.Label, item.Trailing)).Should().Equal(
+            ("Your machines", null),
+            ("My Machine", "Commodore 64"),
+            ("Titles", null),
+            ("Maze", "Commodore 64, Apple II and 1 more"),
+            ("Images", null),
+            ("loose.d64", ""),
+            ("maze.d64", "Opened lately"),
+            ("Media window", null),
+            (TitlesLocation.All, null));
+
+        LibrarySearch.HasWords(items[3].Words ?? "", "vic-20 example maz").Should().BeTrue();
+        items[3].Value?.Entry?.Open().Title.Should().Be("Maze");
+        items[^1].Typed?.Invoke("zork").Should().Contain("zork");
+
+        // Machines that cannot be listed leave the rest.
+        GoTo.Items(() => throw new IOException("Gone."), [], []).Select(item => item.Label).Should().NotContain("Your machines").And.Contain("Maze");
+    }
+
     private LibraryEditor Add(string library, string file, ImageOf to)
     {
         string root = Path.Join(_root, "Data", library);

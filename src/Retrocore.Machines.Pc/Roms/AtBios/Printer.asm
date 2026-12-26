@@ -4,9 +4,9 @@
 
 ;; Interrupt $17: a printer's services. A printer that isn't there, or another function, gets no answer.
 ;; In: AH = 0 to print a character, 1 to reset the printer, 2 to read its status, AL = the character, DX = the printer,
-;; 0 to 3
+;;     0 to 3
 ;; Out: AH = the status: bit 0, a time out; 3, an error; 4, it is selected; 5, out of paper; 6, it acknowledges; 7, it
-;; is not busy
+;;     is not busy
 ;; Keeps: AL, BX, CX, DX, SI, DS
 ;; Also: PRINTER_IO_1 (PCAT86)
 .proc PrinterServices

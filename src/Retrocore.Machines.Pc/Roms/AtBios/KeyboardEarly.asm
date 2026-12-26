@@ -4,11 +4,11 @@
 
 ;; Interrupt $16: the keyboard's services.
 ;; In: AH = 0 to wait for a key and take it, 1 to look at the next key, 2 to read <ShiftState>; in the version of
-;; November 15, 1985 also 3 to set how fast keys repeat, 5 to put a key into the buffer, and $10 to $12, which are 0 to
-;; 2 for all of the enhanced keyboard's keys, AL = 5 for function 3, BH = the time before a key repeats, 0 to 3; BL =
-;; how fast it repeats, 0 to 31, CX = the key for function 5
+;;     November 15, 1985 also 3 to set how fast keys repeat, 5 to put a key into the buffer, and $10 to $12, which are 0
+;;     to 2 for all of the enhanced keyboard's keys, AL = 5 for function 3, BH = the time before a key repeats, 0 to 3;
+;;     BL = how fast it repeats, 0 to 31, CX = the key for function 5
 ;; Out: AX = the key: AH its scan code, and AL its character, zero = set by function 1 when there is no key; AL =
-;; <ShiftState> for function 2, or 0 for function 5, or 1 when the buffer is full
+;;     <ShiftState> for function 2, or 0 for function 5, or 1 when the buffer is full
 ;; Keeps: BX, DS
 ;; Also: KEYBOARD_IO_1 (PCAT86)
 .proc KeyboardServices
@@ -523,7 +523,7 @@ KeypadDigits:
 
 ;; A key while Alt is down, in <KeyboardInterrupt>.
 ;; In: AL = the scan code, AH = the same, ES = the BIOS's segment; in the version of November 15, 1985 also BL =
-;; <ShiftState>, BH = <KeyboardType>
+;;     <ShiftState>, BH = <KeyboardType>
 ;; Also: K31 (PCAT86)
 .proc AltKey
     cmp al, 57                          ; the space bar
@@ -578,7 +578,7 @@ KeypadDigits:
 ;; A key that is no shift key, without Alt, in <KeyboardInterrupt>. Turns it into a character and a scan code, and puts
 ;; them into the keyboard's buffer.
 ;; In: AL = the scan code, AH = the same, ES = the BIOS's segment; in the version of November 15, 1985 also BL =
-;; <ShiftState>, BH = <KeyboardType>
+;;     <ShiftState>, BH = <KeyboardType>
 ;; Also: K38 (PCAT86)
 .proc OtherKeys
     test byte [ShiftState], CTRL_DOWN

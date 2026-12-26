@@ -89,6 +89,9 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     private byte _printerData;
     private byte _printerControl;
     private int _printerDots;
+    private bool _adaptersAwake = true;
+    private ulong _asleepDots;
+    private int _lastClockDots = Tandy1000Timing.DotsPerSlowClock;
 
     /// <summary>
     ///  Creates the bus.
@@ -119,6 +122,9 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             Serial = PcSerialAdapter.ForTandy1000(serial == Tandy1000Serial.Mouse ? new() : null);
         }
 
+        Action wake = WakeAdapters;
+        Keyboard.Wake = Typing.Wake = Joysticks.Wake = PrinterPort.Wake = wake;
+        Serial?.SetWake(wake);
         if (!roms.FixedDisk.IsEmpty)
         {
             FixedDisks = new(roms.FixedDisk, (int)Math.Round(Tandy1000Timing.Dots.Hertz), FixedDiskLine);
@@ -353,14 +359,17 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             case 0x40 >> 3:
                 return Timer.Read(port);
             case 0x60 >> 3:
+                WakeAdapters();
                 Ppi.PortAInput = Keyboard.Data;
                 Ppi.PortCInput = (byte)(Timer.Output(2) ? 0x20 : 0);
                 return Ppi.Read(port);
             case 0x200 >> 3:
+                WakeAdapters();
                 return Joysticks.Read();
             case 0x320 >> 3 when FixedDisks is not null && (port & 4) == 0:
                 return FixedDisks.ReadPort(port);
             case 0x378 >> 3:
+                WakeAdapters();
                 return ReadPrinter(port);
             case 0x3D0 >> 3 or 0x3D8 >> 3 when VideoDecodes:
                 return Video.Read(port);
@@ -393,6 +402,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 Timer.Write(port, value);
                 break;
             case 0x60 >> 3:
+                WakeAdapters();
                 if (!_isSx || (port & 3) != 3) { Ppi.Write(port, value); }
                 PortsChanged();
                 break;
@@ -403,12 +413,14 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 Sound.Write(value);
                 break;
             case 0x200 >> 3:
+                WakeAdapters();
                 Joysticks.Write();
                 break;
             case 0x320 >> 3 when FixedDisks is not null && (port & 4) == 0:
                 FixedDisks.WritePort(port, value);
                 break;
             case 0x378 >> 3:
+                WakeAdapters();
                 WritePrinter(port, value);
                 break;
             case 0x3D0 >> 3 or 0x3D8 >> 3 when VideoDecodes:
@@ -502,6 +514,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 _printerControl = (byte)(value & 0x1F);
                 if (strobes)
                 {
+                    CatchUpAdapters();
                     _printerDots = 0;
                     PrinterPort.Strobe(_printerData);
                 }
@@ -526,6 +539,12 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     internal void Tick()
     {
         int dots = DotsPerClock;
+        if (dots != _lastClockDots)
+        {
+            CatchUpAdapters();
+            _lastClockDots = dots;
+        }
+
         Dots += (ulong)dots;
         _turnDots = (_turnDots + dots) & (DotsPerTurnPair - 1);
         _timerDots += dots;
@@ -542,6 +561,24 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
 
         Video.Advance(dots);
         Sound.Advance(dots);
+        if (_adaptersAwake)
+        {
+            TickAwake(dots);
+            return;
+        }
+
+        Floppy.Controller.Advance(dots);
+        AdvanceDma(dots);
+        SampleVideoAndFloppy();
+        _asleepDots += (uint)dots;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickAwake(int dots)
+    {
+        CatchUpAdapters();
+        // A device callback during this clock can ask for another sample.
+        _adaptersAwake = false;
         Joysticks.Advance(dots);
         if (Typing.IsActive) { Typing.Advance(dots); }
         if (Keyboard.IsActive) { Keyboard.Advance(dots); }
@@ -562,11 +599,40 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             Interrupts.SetRequest(FixedDiskLine, disks.Interrupt);
         }
 
-        Interrupts.SetRequest(VerticalSyncLine, Video.Crtc.VerticalSync);
-        Interrupts.SetRequest(FloppyLine, (_driveControl & 0x08) != 0 && Floppy.Controller.Interrupt);
+        SampleVideoAndFloppy();
         Interrupts.SetRequest(
             PrinterLine,
             (_printerControl & 0x10) != 0 && PrinterPort.Lines.HasFlag(PrinterLines.Acknowledge));
+
+        _adaptersAwake |= Joysticks.IsActive
+            || Typing.IsActive
+            || Keyboard.IsActive
+            || !PrinterPort.IsIdle
+            || Serial is { IsActive: true }
+            || FixedDisks is not null;
+    }
+
+    private void SampleVideoAndFloppy()
+    {
+        Interrupts.SetRequest(VerticalSyncLine, Video.Crtc.VerticalSync);
+        Interrupts.SetRequest(FloppyLine, (_driveControl & 0x08) != 0 && Floppy.Controller.Interrupt);
+    }
+
+    private void WakeAdapters() => _adaptersAwake = true;
+
+    private void CatchUpAdapters()
+    {
+        if (_asleepDots == 0) { return; }
+        Serial?.CatchUpIdle(_asleepDots);
+
+        // The printer counter resets to zero, not to the overshoot, at the first clock reaching 72 dots.
+        // A speed change can leave an uneven first interval; subsequent intervals divide evenly at either speed.
+        int firstReset = (AcknowledgeDots - _printerDots + _lastClockDots - 1) / _lastClockDots * _lastClockDots;
+        _printerDots = _asleepDots < (uint)firstReset
+            ? _printerDots + (int)_asleepDots
+            : (int)((_asleepDots - (uint)firstReset) % AcknowledgeDots);
+
+        _asleepDots = 0;
     }
 
     /// <summary>
@@ -575,6 +641,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     /// </summary>
     internal void Reset()
     {
+        WakeAdapters();
         Ppi.Reset();
         if (_isSx) { Ppi.Write(3, 0x98); }
         Ppi.PortBInput = 0;

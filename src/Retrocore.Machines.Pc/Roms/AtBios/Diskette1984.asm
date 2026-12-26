@@ -4,9 +4,9 @@
 
 ;; Interrupt $40, and $13 when there is no fixed disk: the diskettes' services.
 ;; In: AH = 0 to reset the adapter, 1 to read the last status, 2 to read sectors, 3 to write, 4 to verify, 5 to format a
-;; track, $15 to read a drive's kind, $16 to see whether the diskette was changed, $17 to set the kind of diskette to
-;; format, AL = the number of sectors, CH = the track, CL = the first sector, DH = the head, DL = the drive, 0 or 1,
-;; ES:BX = the memory
+;;     track, $15 to read a drive's kind, $16 to see whether the diskette was changed, $17 to set the kind of diskette
+;;     to format, AL = the number of sectors, CH = the track, CL = the first sector, DH = the head, DL = the drive, 0 or
+;;     1, ES:BX = the memory
 ;; Out: AH = <DisketteStatus>, or the drive's kind, carry = set after an error, AL = the sectors that were moved
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS
 ;;
@@ -334,7 +334,7 @@
 
 ;; Starts the motor, moves the head, gives the controller its command, and waits for the end.
 ;; In: AH = the command, CX = the track and the sector, DL = the drive, BP = where the caller's DX is, carry = set when
-;; <SetUpDma> failed
+;;     <SetUpDma> failed
 ;; Out: <DisketteStatus>, AL = the number of sectors that were moved
 ;; Also: RW_OPN (PCAT84)
 .proc StartOperation
@@ -1025,7 +1025,7 @@
 
 ;; Function $15.
 ;; Out: AH = 0 when there is no such drive, 1 for one that doesn't know that its diskette was changed, 2 for one that
-;; does
+;;     does
 ;; Also: DISK_TYPE (PCAT86)
 .proc ReadDriveKind
     test byte [DriveKinds], COMBINED_ADAPTER

@@ -55,6 +55,11 @@ public sealed class PcKeyboard
     private PcKey? _repeat;
 
     /// <summary>
+    ///  Gets or sets the callback when a key changes.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Gets the register, as port <c>60h</c> reads it: 0 once cleared.
     /// </summary>
     public byte Data { get; private set; }
@@ -117,6 +122,8 @@ public sealed class PcKeyboard
         {
             _repeat = null;
         }
+
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -133,7 +140,9 @@ public sealed class PcKeyboard
     /// <summary>
     ///  Gets whether a clock could reset, repeat, or send a key code.
     /// </summary>
-    internal bool IsActive => HoldClock || _held != 0 || _testing != 0 || _repeat.HasValue || _codes.Count != 0;
+    internal bool IsActive => HoldClock
+        ? _held < ResetClocks || _sending != 0
+        : _held != 0 || _testing != 0 || _repeat.HasValue || _codes.Count != 0;
 
     /// <summary>
     ///  Runs one of the processor's clocks.

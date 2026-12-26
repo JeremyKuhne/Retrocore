@@ -5,9 +5,9 @@
 
 ;; Interrupt $15.
 ;; In: AH = $80, $81 or $82 to open a device, close it, or end a program; $83 to have a byte marked when a time is over,
-;; $84 to read the joysticks; $85 for a press of the SysRq key; $86 to wait; $87 to move a block of memory; $88 to read
-;; how much memory there is over 1 MB; $89 to enter protected mode; $90 for a device that a program begins to wait for,
-;; $91 for one that is done; in the versions of 1985 also $C0 for where <SystemDescription> is
+;;     $84 to read the joysticks; $85 for a press of the SysRq key; $86 to wait; $87 to move a block of memory; $88 to
+;;     read how much memory there is over 1 MB; $89 to enter protected mode; $90 for a device that a program begins to
+;;     wait for, $91 for one that is done; in the versions of 1985 also $C0 for where <SystemDescription> is
 ;; Out: carry = set after an error, AH = $86 when there is no such function
 ;;
 ;; Nothing in the BIOS does more for $80, $81, $82, $85, $90 and $91 than return. An operating system that runs several
@@ -103,7 +103,7 @@
 
 ;; Function $83: has the clock's interrupt set bit 7 of a byte when a time is over, and returns at once.
 ;; In: CX:DX = the microseconds, 32 bits, which count by 976, ES:BX = the byte, in the versions of 1985 AL = 0, or 1 to
-;; stop a wait that was asked for
+;;     stop a wait that was asked for
 ;; Out: carry = set when another wait goes on
 ;; Also: EVENT_WAIT (PCAT86)
 .proc MarkLater
@@ -196,7 +196,7 @@
 ;; Function $84.
 ;; In: DX = 0 for the buttons, 1 for the sticks
 ;; Out: AL = the buttons in bits 4 to 7, 0 for one that is down, or AX, BX, CX and DX = the first stick's X and Y, and
-;; the second one's, 0 when there is none
+;;     the second one's, 0 when there is none
 ;; Also: JOY_STICK (PCAT86)
 .proc ReadJoysticks
     sti
@@ -409,9 +409,9 @@
 ;; Function $87: moves a block of memory, also over 1 MB, which takes protected mode. An 80286 only leaves that by a
 ;; reset, after which <CmosShutdown> has the startup come back to <MoveBlock::MovedBlock>.
 ;; In: ES:SI = a table of six descriptors, as in <MOVE_GDT>, of which <MOVE_SOURCE> and <MOVE_TARGET> are filled in and
-;; the rest is 0, CX = the number of words, up to $8000
+;;     the rest is 0, CX = the number of words, up to $8000
 ;; Out: AH = 0, or 1 after a parity error, 2 when something else went wrong in protected mode, 3 when address line 20
-;; doesn't work, in the versions of 1985 also carry = set after an error, and zero = set when all is well
+;;     doesn't work, in the versions of 1985 also carry = set after an error, and zero = set when all is well
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
 ;;
 ;; No interrupt can come in meanwhile, which is a long time for a large block.
@@ -737,7 +737,7 @@ MoveInterrupts:
 
 ;; Waits until the keyboard's controller has taken the last byte.
 ;; Out: AL = 0 and zero = set when it has, <INPUT_FULL> and zero = clear after a time out; in the versions of 1985 CX
-;; changes
+;;     changes
 ;; Keeps: AH
 ;; Also: EMPTY_8042 (PCAT86)
 .proc WaitUntilTaken
@@ -789,9 +789,9 @@ MoveInterrupts:
 ;; Function $89: goes into protected mode, and returns there. It is for the program to handle all interrupts then, as
 ;; the BIOS can't.
 ;; In: ES:SI = a table of eight descriptors, as in <ENTER_GDT>, of which the first and <ENTER_BIOS> are left for the
-;; BIOS, BH = the number of the first of eight interrupts for IRQ 0, BL = the same for IRQ 8
+;;     BIOS, BH = the number of the first of eight interrupts for IRQ 0, BL = the same for IRQ 8
 ;; Out: AH = 0, or $FF when address line 20 doesn't work, CS, DS, ES and SS = selectors of the table; all of the
-;; interrupts' lines are off
+;;     interrupts' lines are off
 ;;
 ;; AX, BX and BP change.
 ;; Also: X_VIRTUAL (PCAT86), SET_VMODE (PCAT86)

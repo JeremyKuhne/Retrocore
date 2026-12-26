@@ -45,7 +45,7 @@
 
 ;; In: DX = the row, CX = the column, AL = a color
 ;; Out: SI = the dot's offset, AH = the mask of its bits, CL = how far they are from the top, DH = how many there are,
-;; AL = the color at the top
+;;     AL = the color at the top
 ;; Also: R3 (PCAT86)
 .proc FindDot
 .if VERSION >= 2
@@ -105,7 +105,7 @@
 
 ;; <ScrollUp> in the graphics modes.
 ;; In: AL = the number of lines, or 0 to clear the window, CX = its top left corner, DX = its bottom right one, BH = the
-;; byte to clear with
+;;     byte to clear with
 ;; Also: GRAPHICS_UP (PCAT86)
 .proc ScrollGraphicsUp
     mov bl, al

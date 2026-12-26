@@ -648,7 +648,8 @@ NO_SNOW = $01
 ;; motors.
 DisketteControl = $03F2
 
-;; The diskette controller's status: bit 4, busy; 6, it has a byte to give; 7, it is ready for a byte.
+;; The diskette controller's status: bit 4, busy; 6, the next byte comes from it; 7, it is ready to pass
+;; a byte.
 DisketteState = $03F4
 
 ;; When written, the data rate: 0, 500,000 bits a second; 1, 300,000; 2, 250,000. When read, bit 7 is 1 after the

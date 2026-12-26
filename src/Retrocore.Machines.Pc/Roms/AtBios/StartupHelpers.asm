@@ -139,7 +139,7 @@ DataSegment:
 
 ;; Checks the sum of an adapter's ROM, and calls its fourth byte, which is after its two marks and its length.
 ;; In: DS = the ROM's segment, DX = the same, BX = 0
-;; Out: DX = the segment after the ROM, ES = <BIOS_DATA>
+;; Out: DX = the segment after the ROM
 ;; Also: ROM_CHECK (PCAT86)
 .proc StartRom
     mov ax, BIOS_DATA
@@ -333,7 +333,7 @@ DataSegment:
     ret
 .endproc
 
-;; Beeps to tell of a fault, or that all is well.
+;; Beeps to tell of a fault, or that the startup's tests are over.
 ;; In: DH = the number of long beeps, DL = the number of short ones
 ;; Keeps: DS, FLAGS
 ;; Also: ERR_BEEP (PCAT86)
@@ -533,8 +533,8 @@ DataSegment:
 .proc PrintDigit
     add al, $90                         ; $90 to $99, or $9A and up, where DAA then carries
     daa
-    adc al, $40                         ; $30 and up, or with the carry $41 and up
-    daa
+    adc al, $40
+    daa                                 ; $30 and up, or with the carry $41 and up
     ; Falls into <PrintCharacter>.
 .endproc
 
@@ -660,7 +660,7 @@ DataSegment:
 
 ;; Checks the sum of an adapter's ROM, and calls its fourth byte, which is after its two marks and its length.
 ;; In: DS = the ROM's segment, DX = the same, BX = 0
-;; Out: DX = the segment after the ROM, ES = <BIOS_DATA>
+;; Out: DX = the segment after the ROM
 ;; Also: ROM_CHECK (PCAT86)
 .proc StartRom
     mov ax, BIOS_DATA

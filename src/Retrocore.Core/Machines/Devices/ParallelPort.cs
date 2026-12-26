@@ -25,6 +25,11 @@ public sealed class ParallelPort
     private bool _acknowledges;
 
     /// <summary>
+    ///  Gets or sets the callback when an idle connector starts needing clocks.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Creates the port, with nothing but a file at its end.
     /// </summary>
     /// <param name="ticksPerSecond">How many of <see cref="Advance"/>'s ticks a second has.</param>
@@ -86,6 +91,7 @@ public sealed class ParallelPort
         if (Printer is not null) { throw new InvalidOperationException($"The port has the {Device.Info.Name}."); }
         Printer = printer;
         printer.LinesChanged = () => LinesChanged?.Invoke();
+        Wake?.Invoke();
         LinesChanged?.Invoke();
     }
 
@@ -105,6 +111,7 @@ public sealed class ParallelPort
         if (!_acknowledges)
         {
             _acknowledges = true;
+            Wake?.Invoke();
             LinesChanged?.Invoke();
         }
     }

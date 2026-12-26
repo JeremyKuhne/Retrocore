@@ -370,11 +370,11 @@
 ;; Interrupt $13 when there is a fixed disk: the disks' services. A diskette drive's number goes on to interrupt $40,
 ;; <DisketteServices>.
 ;; In: AH = 0 to reset the controller and the diskettes, 1 to read the last status, 2 to read sectors, 3 to write, 4 to
-;; verify, 5 to format a track, 8 to read a disk's measures, 9 to give them to the controller, 10 to read with the check
-;; bytes, 11 to write with them, 12 to seek, 13 to reset the disks, 16 to see whether a disk is ready, 17 to move the
-;; heads to cylinder 0, 20 to test the controller, 21 to read a disk's kind, AL = the number of sectors, CH = the
-;; cylinder's low byte, CL = the first sector, with the cylinder's bits 8 and 9 in bits 6 and 7, DH = the head, DL = the
-;; disk, $80 or $81, ES:BX = the memory
+;;     verify, 5 to format a track, 8 to read a disk's measures, 9 to give them to the controller, 10 to read with the
+;;     check bytes, 11 to write with them, 12 to seek, 13 to reset the disks, 16 to see whether a disk is ready, 17 to
+;;     move the heads to cylinder 0, 20 to test the controller, 21 to read a disk's kind, AL = the number of sectors, CH
+;;     = the cylinder's low byte, CL = the first sector, with the cylinder's bits 8 and 9 in bits 6 and 7, DH = the
+;;     head, DL = the disk, $80 or $81, ES:BX = the memory
 ;; Out: AH = <DiskStatus>, carry = set after an error
 ;; Keeps: BX, CX, DX, SI, DI, DS, ES (but <ReadDiskMeasures> and <ReadDiskKind> change some)
 ;; Also: DISK_IO (PCAT86)
@@ -716,7 +716,7 @@ DiskFunctions:
 
 ;; Function 21.
 ;; Out: AH = 3 for a fixed disk, with CX and DX = the number of its sectors, CX the high word, AX, CX and DX = 0 when
-;; there is no such disk, carry = clear
+;;     there is no such disk, carry = clear
 ;; Also: READ_DASD_TYPE (PCAT86), READ_D_T (PCAT86)
 .proc ReadDiskKind
     push ds
@@ -764,7 +764,7 @@ DiskFunctions:
 
 ;; Function 8.
 ;; Out: CH and CL = the last cylinder and the sectors of a track, as in <DiskServices>, DH = the last head, DL = the
-;; number of disks, AX = 0, after an error, carry = set, AH = <ERROR_PARAMETERS>, and CX and DX = 0
+;;     number of disks, AX = 0, after an error, carry = set, AH = <ERROR_PARAMETERS>, and CX and DX = 0
 ;; Also: GET_PARM_N (PCAT86)
 .proc ReadDiskMeasures
     push ds

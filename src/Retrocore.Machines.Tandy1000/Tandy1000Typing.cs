@@ -28,6 +28,11 @@ public sealed class Tandy1000Typing(Tandy1000Keyboard keyboard)
     private int _remaining;
 
     /// <summary>
+    ///  Gets or sets the callback when a key is queued.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Gets the characters typed whose codes the keyboard has not yet all sent.
     /// </summary>
     public int Pending => _codes.Count + (_key is null && keyboard.Pending == 0 ? 0 : 1);
@@ -49,6 +54,7 @@ public sealed class Tandy1000Typing(Tandy1000Keyboard keyboard)
         if (lineFeedAfterReturn) { return true; }
         if (Key(code, numLocked: false) is null) { return false; }
         _codes.Enqueue(code);
+        Wake?.Invoke();
         return true;
     }
 

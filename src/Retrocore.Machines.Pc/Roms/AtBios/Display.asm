@@ -4,7 +4,7 @@
 
 ;; What <DisplayServices> jumps to, by AH. Each gets the caller's AL, BX, CX and DX, the mode in AH, the switches of the
 ;; display in DI, <BIOS_DATA> in DS and the display's memory in ES. They end at <ReturnFromDisplay>, or by themselves
-;; when they have something to give back in a register.
+;; when they give something back in BX, CX or DX.
 ;; Also: M1 (PCAT86)
 DisplayFunctions:
     .word SetMode-ROM_BASE
@@ -30,9 +30,9 @@ DisplayFunctions:
 
 ;; Interrupt $10: the display's services. An AH above 19 does nothing, and neither do 16 to 18.
 ;; In: AH = 0 to set a mode, 1 to set the cursor's shape, 2 to move the cursor, 3 to read where it is, 4 to read the
-;; light pen, 5 to show a page, 6 to scroll up, 7 to scroll down, 8 to read a character, 9 to write one with its
-;; attribute, 10 to write one alone, 11 to set colors, 12 to write a dot, 13 to read a dot, 14 to write like a terminal,
-;; 15 to read the mode, 19 to write a string
+;;     light pen, 5 to show a page, 6 to scroll up, 7 to scroll down, 8 to read a character, 9 to write one with its
+;;     attribute, 10 to write one alone, 11 to set colors, 12 to write a dot, 13 to read a dot, 14 to write like a
+;;     terminal, 15 to read the mode, 19 to write a string
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES (but a function may give something back in one)
 ;; Also: VIDEO_IO_1 (PCAT86)
 .proc DisplayServices
@@ -118,7 +118,7 @@ DisplayFunctions:
 ;; Sets the display's mode, and clears its memory. With the monochrome adapter it is always mode 7. In the version of
 ;; November 15, 1985 mode 7 on the color adapter becomes mode 2, or mode 0 when <Equipment> says 40 columns.
 ;; In: AL = the mode: 0 and 1, 40 columns; 2 and 3, 80 columns; 4 and 5, 320 by 200 dots; 6, 640 by 200 dots; 7, the
-;; monochrome adapter. Modes 0, 2 and 5 send no color burst
+;;     monochrome adapter. Modes 0, 2 and 5 send no color burst
 ;; Also: SET_MODE (PCAT86)
 .proc SetMode
     mov dx, COLOR_CRTC
@@ -468,7 +468,7 @@ DisplayFunctions:
 .endproc
 
 ;; In: BH = 0 to set the background's color, or the border's in text, to BL, 0 to 31; else, BL's bit 0 is the palette of
-;; modes 4 and 5: 0 for green, red and brown, 1 for cyan, magenta and white
+;;     modes 4 and 5: 0 for green, red and brown, 1 for cyan, magenta and white
 ;; Also: SET_COLOR (PCAT86)
 .proc SetColors
     mov dx, [CrtcPort]
@@ -522,7 +522,7 @@ DisplayFunctions:
 
 ;; Moves lines up in a window of the page that shows, and clears those below.
 ;; In: AH = the mode, AL = the number of lines, or 0 to clear the window, CH = its top row, CL = its left column; DH =
-;; its bottom row, DL = its right column, BH = the attribute of the cleared lines
+;;     its bottom row, DL = its right column, BH = the attribute of the cleared lines
 ;; Also: SCROLL_UP (PCAT86)
 .proc ScrollUp
     call CheckLineCount
@@ -572,9 +572,9 @@ DisplayFunctions:
 ;; Prepares to scroll text. With 80 columns the color adapter would show snow, so the display goes off, at a vertical
 ;; retrace.
 ;; In: AX = a corner of the window, its row and its column, CX = the top left one, DX = the bottom right one, BL = the
-;; number of lines
+;;     number of lines
 ;; Out: DI = where the corner is, SI = the same, AX = the bytes in BL lines, BP = the bytes in a line, DH = the window's
-;; rows, DL = its columns, CH = 0, DS = ES, zero = set when BL is 0
+;;     rows, DL = its columns, CH = 0, DS = ES, zero = set when BL is 0
 ;; Also: SCROLL_POSITION (PCAT86)
 .proc PrepareScroll
 .if VERSION >= 2
@@ -837,8 +837,8 @@ DisplayFunctions:
 
 ;; In: BH = the page, in the versions of 1985 also AH = the mode, AL = a character, BL = its attribute
 ;; Out: in the versions of 1985 DI = the offset of the page's cursor in the display's memory, BP = the character and its
-;; attribute, BX = 0 in the lower half when the color adapter would show snow, DX = the port of the display's status; in
-;; the one of 1984 BX = the offset, CX = 0
+;;     attribute, BX = 0 in the lower half when the color adapter would show snow, DX = the port of the display's
+;;     status; in the one of 1984 BX = the offset, CX = 0
 ;; Also: FIND_POSITION (PCAT86)
 .proc FindCursor
 .if VERSION >= 2
@@ -884,7 +884,7 @@ DisplayFunctions:
 .endproc
 
 ;; In: AH = the mode, AL = the character, BL = its attribute, or its color in graphics, BH = the page, CX = how many to
-;; write, from the cursor on
+;;     write, from the cursor on
 ;; Also: WRITE_AC_CURRENT (PCAT86)
 .proc WriteWithAttribute
     cmp ah, 4
@@ -960,7 +960,7 @@ DisplayFunctions:
 
 ;; Writes characters, and leaves the attributes as they are.
 ;; In: AH = the mode, AL = the character, BL = its color in graphics, BH = the page, CX = how many to write, from the
-;; cursor on
+;;     cursor on
 ;; Also: WRITE_C_CURRENT (PCAT86)
 .proc WriteCharacter
     cmp ah, 4
@@ -1029,8 +1029,8 @@ DisplayFunctions:
 ;; Writes a string, each character as <WriteTerminal> does when it is <BELL>, <BACKSPACE>, <LINE_FEED> or
 ;; <CARRIAGE_RETURN>, and else with its attribute.
 ;; In: AL = 0 to leave the cursor, 1 to move it, 2 and 3 as those two when each character has its attribute after it,
-;; ES:BP = the string; CX = its characters; DX = where it goes, row and column; BH = the page; BL = the attribute for AL
-;; = 0 and 1
+;;     ES:BP = the string; CX = its characters; DX = where it goes, row and column; BH = the page; BL = the attribute
+;;     for AL = 0 and 1
 ;; Also: WRITE_STRING (PCAT86)
 .proc WriteString
     cmp al, 4

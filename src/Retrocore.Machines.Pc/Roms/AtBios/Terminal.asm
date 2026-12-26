@@ -123,14 +123,14 @@ PenCorrections:
 
 ;; Reads where the light pen is, and readies it for the next time.
 ;; Out: AH = 1 when it saw the display with its switch on, else 0, and then DH = the row, DL = the column, CH = the row
-;; of dots, BX = the column of dots
+;;     of dots, BX = the column of dots
 ;; Also: READ_LPEN (PCAT86)
 .proc ReadPen
     mov ah, 0
     mov dx, [CrtcPort]
     add dx, 6
-    in al, dx                           ; 0 when the switch is on
-    test al, 4
+    in al, dx
+    test al, 4                          ; 0 when the switch is on
     jz IsOn
     jmp ResetPen
     ;; Also: V6_A (PCAT86)

@@ -29,6 +29,11 @@ public sealed class PcCassette
     private long _remainder;
 
     /// <summary>
+    ///  Gets or sets the callback when a tape is inserted or removed.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Gets the tape in the recorder, or null.
     /// </summary>
     public LevelTape? Tape { get; private set; }
@@ -85,6 +90,7 @@ public sealed class PcCassette
         _frame = 0;
         _remainder = 0;
         Input = false;
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -116,5 +122,6 @@ public sealed class PcCassette
         Stop();
         Tape = tape;
         Mode = mode;
+        Wake?.Invoke();
     }
 }

@@ -229,12 +229,12 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the SVI-728's ROM alone.
+    ///   The SDK has the SVI-728's and the CX5M's BIOS and BASIC alone.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        if (_machine.Bus.Model == MsxModel.Svi728) { MsxSdkModules.Add(debug, directory, _machine.Bus.Bios); }
+        MsxSdkModules.Add(debug, directory, _machine.Bus.Model, _machine.Bus.Bios);
     }
 
     /// <inheritdoc/>

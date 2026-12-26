@@ -40,6 +40,16 @@ public sealed class PcGameAdapter : IPcCard
     private int _connectedAxes;
 
     /// <summary>
+    ///  Gets or sets the callback when a joystick or one-shot changes.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
+    ///  Gets whether a connected axis is still charging.
+    /// </summary>
+    internal bool IsActive => (_outputs & _connectedAxes) != 0;
+
+    /// <summary>
     ///  Plugs in or moves a joystick.
     /// </summary>
     /// <param name="stick">0 for the first joystick, 1 for the second.</param>
@@ -51,6 +61,7 @@ public sealed class PcGameAdapter : IPcCard
     {
         _sticks[stick] = new(PulseOf(x), PulseOf(y), button1, button2);
         _connectedAxes |= 3 << (stick * 2);
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -61,6 +72,7 @@ public sealed class PcGameAdapter : IPcCard
     {
         _sticks[stick] = null;
         _connectedAxes &= ~(3 << (stick * 2));
+        Wake?.Invoke();
     }
 
     /// <inheritdoc/>
@@ -111,6 +123,7 @@ public sealed class PcGameAdapter : IPcCard
         }
 
         _outputs = (1 << AxisCount) - 1;
+        Wake?.Invoke();
     }
 
     /// <inheritdoc/>

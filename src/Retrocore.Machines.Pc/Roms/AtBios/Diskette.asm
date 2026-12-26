@@ -91,9 +91,10 @@ Medium1440K:
 
 ;; Interrupt $40, and $13 when there is no fixed disk: the diskettes' services.
 ;; In: AH = 0 to reset the adapter, 1 to read the last status, 2 to read sectors, 3 to write, 4 to verify, 5 to format a
-;; track, 8 to read a drive's parameters, $15 to read its kind, $16 to see whether the diskette was changed, $17 to set
-;; the kind of diskette to format; in the version of November 15, 1985 also $18 to set the medium to format, AL = the
-;; number of sectors, CH = the track, CL = the first sector, DH = the head, DL = the drive, 0 or 1, ES:BX = the memory
+;;     track, 8 to read a drive's parameters, $15 to read its kind, $16 to see whether the diskette was changed, $17 to
+;;     set the kind of diskette to format; in the version of November 15, 1985 also $18 to set the medium to format, AL
+;;     = the number of sectors, CH = the track, CL = the first sector, DH = the head, DL = the drive, 0 or 1, ES:BX =
+;;     the memory
 ;; Out: AH = <DisketteStatus>, carry = set after an error, AL = the sectors that were moved
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS (but <ReadDriveParameters> and <SetFormatMedium> change some)
 ;;
@@ -367,7 +368,7 @@ DisketteFunctions:
 
 ;; Function 8.
 ;; Out: AX = 0, BL = the drive's type, CH = the last track, CL = the sectors of a track, DH = the last head, DL = the
-;; number of drives, ES:DI = the parameters for <DisketteTableVector>; all 0 when the drive isn't there
+;;     number of drives, ES:DI = the parameters for <DisketteTableVector>; all 0 when the drive isn't there
 ;;
 ;; A fixed disk's number is an error.
 ;; Also: DISK_PARMS (PCAT86)
@@ -570,7 +571,7 @@ DriveSizes:
 
 ;; Function $15.
 ;; Out: AH = 0 when there is no such drive, 1 for one that doesn't know that its diskette was changed, 2 for one that
-;; does
+;;     does
 ;; Also: DISK_TYPE (PCAT86)
 .proc ReadDriveKind
     call UnpackState
@@ -1166,7 +1167,7 @@ DriveSizes:
 ;; which takes a step of its head.
 ;; In: DI = the drive
 ;; Out: carry = set when it was changed, and <DisketteStatus> = <ERROR_CHANGED>, or <ERROR_TIME_OUT> when there is no
-;; diskette
+;;     diskette
 ;; Also: MED_CHANGE (PCAT86)
 .proc CheckChange
     call ReadChange
@@ -1658,7 +1659,7 @@ DriveSizes:
 ;; Reads a diskette drive's type from the settings.
 ;; In: DI = the drive
 ;; Out: AL = the type: 0 for no drive, 1 for 360K, 2 for 1.2 MB, 3 for 720K, 4 for 1.44 MB, carry = set when the
-;; settings are bad
+;;     settings are bad
 ;; Also: CMOS_TYPE (PCAT86)
 .proc ReadDriveType
     mov al, CmosDiagnostics

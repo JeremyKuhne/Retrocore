@@ -4,9 +4,9 @@
 
 ;; Interrupt $1A: the ticks since midnight, and the clock that has a battery.
 ;; In: AH = 0 to read the ticks, 1 to set them, 2 to read the time, 3 to set it, 4 to read the date, 5 to set it, 6 to
-;; set the alarm, 7 to turn it off; CX and DX as each function has them
+;;     set the alarm, 7 to turn it off; CX and DX as each function has them
 ;; Out: carry = set when the clock doesn't work, when the alarm is set already, or, in the versions of 1985, when there
-;; is no such function; CX and DX as each function has them, in the versions of 1985 AH = 0
+;;     is no such function; CX and DX as each function has them, in the versions of 1985 AH = 0
 ;; Keeps: DS
 ;; Also: TIME_OF_DAY_1 (PCAT86)
 .proc ClockServices
@@ -114,7 +114,7 @@ ClockFunctions:
 
 ;; Function 2.
 ;; Out: CH = the hours, CL = the minutes, DH = the seconds, all in BCD, DL = 1 when summer time is on, carry = set when
-;; the clock doesn't work
+;;     the clock doesn't work
 ;; Also: RTC_20 (PCAT86)
 .proc ReadTime
     call WaitForClock
@@ -170,7 +170,7 @@ ClockFunctions:
 
 ;; Function 4.
 ;; Out: CH = the century, CL = the year, DH = the month, DL = the day, all in BCD, carry = set when the clock doesn't
-;; work
+;;     work
 ;; Also: RTC_40 (PCAT86)
 .proc ReadDate
     call WaitForClock
@@ -382,7 +382,7 @@ ClockFunctions:
 
 ;; Function 4. Functions 5 to 7 come by its end.
 ;; Out: CH = the century, CL = the year, DH = the month, DL = the day, all in BCD, carry = set when the clock doesn't
-;; work
+;;     work
 ;; Also: RTC_GET_DATE (PCAT84), RTC_4 (PCAT84)
 .proc ReadDate
     call WaitForClock

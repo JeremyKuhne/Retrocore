@@ -27,6 +27,7 @@ internal sealed class DesktopMachines
     private const int MaximumRecentImages = 10;
 
     private readonly string? _path;
+    private string? _readText;
 
     private DesktopMachines(string? path, RetrocorePlaces places)
     {
@@ -90,7 +91,11 @@ internal sealed class DesktopMachines
         JsonObject? root = null;
         try
         {
-            if (File.Exists(path)) { root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; }
+            if (File.Exists(path))
+            {
+                machines._readText = File.ReadAllText(path);
+                root = JsonNode.Parse(machines._readText) as JsonObject;
+            }
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -146,12 +151,13 @@ internal sealed class DesktopMachines
     internal static DesktopMachines InMemory(RetrocorePlaces places) => new(path: null, places);
 
     /// <summary>
-    ///  Writes the machines kept.
+    ///  Writes the machines kept when they differ from the state just read from disk.
     /// </summary>
+    /// <param name="current">The most recent read, also used to pick up machines set aside by another instance.</param>
     /// <returns>
-    ///  Whether they were written: false when local data cannot be written, and they are kept in memory.
+    ///  Whether the state is on disk: false when local data cannot be written and they are kept in memory.
     /// </returns>
-    internal bool Save()
+    internal bool Save(DesktopMachines current)
     {
         if (_path is null) { return false; }
         JsonObject root = new()
@@ -165,7 +171,9 @@ internal sealed class DesktopMachines
 
         try
         {
-            AtomicFile.WriteAllText(_path, root.ToJsonString(s_indented));
+            string text = root.ToJsonString(s_indented);
+            if (text == current._readText) { return true; }
+            AtomicFile.WriteAllText(_path, text);
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

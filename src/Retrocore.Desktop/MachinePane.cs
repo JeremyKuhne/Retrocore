@@ -104,7 +104,13 @@ internal sealed partial class MachinePane : ScrollViewer
             Refresh();
         };
 
-        RefreshMachines();
+        window.Opened += (_, _) =>
+        {
+            _windowOpen = true;
+            RefreshMachines();
+        };
+
+        window.Closed += (_, _) => _windowOpen = false;
         Refresh();
     }
 

@@ -29,6 +29,11 @@ internal interface IAudioOutput
     string? Mode { get; }
 
     /// <summary>
+    ///  Gets the sample format before any PCM is produced; null when this output does not produce sound.
+    /// </summary>
+    (int Rate, int Channels)? Format { get; }
+
+    /// <summary>
     ///  Takes the audio the output made since the last call, for the panel to play while running.
     /// </summary>
     /// <returns>

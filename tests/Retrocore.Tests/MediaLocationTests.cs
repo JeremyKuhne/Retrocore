@@ -228,7 +228,7 @@ public class MediaLocationTests
         DesktopMachines machines = user.Machines;
         for (int index = 0; index < 12; index++) { machines.AddRecentImage(Image(index)); }
         machines.AddRecentImage(Image(5));
-        machines.Save().Should().BeTrue();
+        machines.Save(user.Machines).Should().BeTrue();
         user.Machines.RecentImages.Should().Equal(new[] { 5, 11, 10, 9, 8, 7, 6, 4, 3, 2 }.Select(Image));
 
         // A list that is not what it should be gives what of it is.

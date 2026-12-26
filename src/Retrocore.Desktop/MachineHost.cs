@@ -44,7 +44,8 @@ internal sealed class MachineHost : DisposableBase
     private readonly IDebugTarget _target;
     private readonly Lock _gate = new();
     private readonly Thread _thread;
-    private readonly SdlAudio _audio = new();
+    private readonly FineTimer _timer = new();
+    private readonly SdlAudio _audio;
     private readonly string _keyMapName;
     // The front panel's lights as of the newest frame, under the frame's lock, and its switches.
     private readonly byte[] _panelLevels;
@@ -68,6 +69,7 @@ internal sealed class MachineHost : DisposableBase
     // The cycle the run thread stops at and waits, for a measurement to start or end there; MaxValue for none.
     private ulong _holdAt = ulong.MaxValue;
     private readonly ManualResetEventSlim _held = new(initialState: false);
+    private readonly AutoResetEvent _wakeRun = new(initialState: false);
 
     // Pasted keys waiting their turn, and the machine tick the next one goes in at.
     private readonly Queue<int> _typing = new();
@@ -85,6 +87,7 @@ internal sealed class MachineHost : DisposableBase
     private int _frameWidth;
     private int _frameHeight;
     private long _frameNumber;
+    private long _framePublished;
     private volatile bool _frameColor;
     private volatile int _frameLines;
 
@@ -139,8 +142,11 @@ internal sealed class MachineHost : DisposableBase
     ///  wherever it is opened; or null.
     /// </param>
     /// <param name="romFolders">The folders to look for its ROM files in first, in order, or null for none.</param>
-    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null, IReadOnlyList<string>? romFolders = null)
+    /// <param name="openAudio">An optional playback device opener for tests.</param>
+    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null,
+        string? machineFile = null, IReadOnlyList<string>? romFolders = null, Func<int, int, IntPtr>? openAudio = null)
     {
+        _audio = openAudio is null ? new() : new(openAudio);
         Configuration = configuration;
         _name = name;
         _machineFile = machineFile;
@@ -209,7 +215,7 @@ internal sealed class MachineHost : DisposableBase
         _mediaSpeed = new(_target);
         _measureCycles = _target.CycleCount;
         RefreshHardwareCache();
-        _thread = new(Run) { IsBackground = true, Name = "Machine" };
+        _thread = new(RunThread) { IsBackground = true, Name = "Machine" };
     }
 
     /// <summary>
@@ -429,6 +435,11 @@ internal sealed class MachineHost : DisposableBase
     internal bool AudioOpen => _audio.IsOpen;
 
     /// <summary>
+    ///  Gets or sets the optional smoke measurements, enabled before the run thread starts.
+    /// </summary>
+    internal SmokeMetrics? Smoke { get; set; }
+
+    /// <summary>
     ///  Gets the names of the machine's displays, the main one first, such as the 128's 40 and 80 columns.
     /// </summary>
     internal IReadOnlyList<string> Displays
@@ -520,8 +531,7 @@ internal sealed class MachineHost : DisposableBase
         if (!_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)) { return; }
         if (_target is LisaDebugTarget lisa) { lisa.CreateMissingProfileImage(); }
 
-        // The machine was built off, which reads no game controllers. SDL sets them up here, before the run thread first
-        // opens the sound.
+        // The machine was built off, which reads no game controllers. Don't wait for device enumeration on the window.
         if (_target is IControllerTarget ports && ReadsControllers() && (Configuration.Bool("controllers") ?? true))
         {
             ports.ReadControllers();
@@ -1419,6 +1429,7 @@ internal sealed class MachineHost : DisposableBase
         _checkpoints?.History.Dispose();
         _checkpoints = null;
         _stopping = true;
+        _wakeRun.Set();
         if (_thread.IsAlive) { _thread.Join(); }
         _journal?.Release();
         _journal = null;
@@ -1938,6 +1949,11 @@ internal sealed class MachineHost : DisposableBase
         lock (_frameLock)
         {
             if (_frameNumber == seen || _frame.Length == 0) { return seen; }
+            if (Smoke is { } smoke && _framePublished != 0)
+            {
+                smoke.FrameAge.Add(Stopwatch.GetElapsedTime(_framePublished).TotalMilliseconds);
+            }
+
             copy(_frame, _frameWidth, _frameHeight);
             return _frameNumber;
         }
@@ -1956,6 +1972,7 @@ internal sealed class MachineHost : DisposableBase
         {
             _held.Reset();
             _holdAt = cycle;
+            _wakeRun.Set();
         }
     }
 
@@ -2032,10 +2049,22 @@ internal sealed class MachineHost : DisposableBase
     // Takes the gate for the window, telling the run thread to let it in.
     private Lock.Scope Gate()
     {
+        long requested = Smoke is null ? 0 : Stopwatch.GetTimestamp();
         Interlocked.Increment(ref _waiting);
         Lock.Scope scope = _gate.EnterScope();
         Interlocked.Decrement(ref _waiting);
+        if (requested != 0)
+        {
+            Smoke?.GateWait.Add(Stopwatch.GetElapsedTime(requested).TotalMilliseconds);
+        }
+
         return scope;
+    }
+
+    // Keep timer cleanup outside the hot loop's exception regions.
+    private void RunThread()
+    {
+        using (_timer) { Run(); }
     }
 
     private void Run()
@@ -2045,9 +2074,22 @@ internal sealed class MachineHost : DisposableBase
         double paceClock = 0;
         while (!_stopping)
         {
+            Task? opening;
             bool ahead;
             lock (_gate)
             {
+                IReadOnlyList<IAudioOutput> sources = _target.Audio;
+                if (SoundOn
+                    && _speed == 1
+                    && _stopped is null
+                    && _target.CycleCount < _holdAt
+                    && sources[0].Format is { } format
+                    && (opening = _audio.Prepare(format.Rate, format.Channels)) is not null)
+                {
+                    _paceAgain = true;
+                    goto WaitForAudio;
+                }
+
                 if (_paceAgain)
                 {
                     paceTime = Stopwatch.GetTimestamp();
@@ -2085,8 +2127,7 @@ internal sealed class MachineHost : DisposableBase
                 }
 
                 _accelerated = accelerated;
-                // As fast as it can, the machine runs whole slices and never sleeps: a sleep of a millisecond lasts
-                // as long as 15.6 at Windows' default timer resolution, which held it to a fraction of its speed.
+                // As fast as it can, the machine runs whole slices and never sleeps for pacing.
                 ulong due = speed == 0 || accelerated
                     ? ulong.MaxValue
                     : paceCycles + (ulong)(Stopwatch.GetElapsedTime(paceTime).TotalSeconds * clock * speed);
@@ -2108,12 +2149,13 @@ internal sealed class MachineHost : DisposableBase
                 bool everyFrame = _persistence != PicturePersistence.None && speed is > 0 and <= 1 && !accelerated;
 
                 // With no debugger attached, the machine runs without the debugger's tracking, in batches between
-                // looks at the clock.
+                // looks at the clock. End the slice at a batch boundary if the window is waiting for the gate.
                 try
                 {
                     while (_stopped is null
                         && _target.MachineTicks < due
                         && _target.CycleCount < holdAt
+                        && Volatile.Read(ref _waiting) == 0
                         && Stopwatch.GetElapsedTime(slice).TotalMilliseconds < SliceMilliseconds)
                     {
                         // Pasted keys go in as the machine reaches each one's time.
@@ -2146,10 +2188,9 @@ internal sealed class MachineHost : DisposableBase
                 // Queued under the gate, so that a change of speed, which clears the sound under it, never finds a
                 // batch from the old speed queued after its clear.
                 // The main output plays; any others are not mixed in yet, so what they make is dropped.
-                IReadOnlyList<IAudioOutput> sources = _target.Audio;
                 if (sources[0].Take(out PcmBlock audio) && SoundOn && speed == 1 && !accelerated && _stopped is null)
                 {
-                    _audio.Queue(audio);
+                    _audio.Queue(audio, Smoke?.SoundQueue);
                 }
 
                 for (int index = 1; index < sources.Count; index++)
@@ -2159,6 +2200,7 @@ internal sealed class MachineHost : DisposableBase
 
                 Volatile.Write(ref _publishedCycles, _target.CycleCount);
 
+                _timer.SetRunning(speed != 0 && _stopped is null && _target.CycleCount < holdAt);
                 // Held once the count it stops at is published, so the waiter reads it.
                 if (_target.CycleCount >= holdAt) { _held.Set(); }
                 Measure();
@@ -2171,7 +2213,16 @@ internal sealed class MachineHost : DisposableBase
             }
 
             while (Volatile.Read(ref _waiting) != 0) { Thread.Yield(); }
-            if (ahead) { Thread.Sleep(1); }
+            // A held machine has no fine timer request; releasing its hold must not wait for the coarse timer.
+            if (ahead) { _wakeRun.WaitOne(1); }
+
+            continue;
+
+        WaitForAudio:
+            // Leave the gate free, and recheck Stop or a change of sound settings without waiting for the driver.
+            _timer.SetRunning(running: false);
+
+            opening.Wait(millisecondsTimeout: 10);
         }
     }
 
@@ -2239,6 +2290,7 @@ internal sealed class MachineHost : DisposableBase
                 if (_frame.Length != length) { _frame = new byte[length]; }
                 _afterglow.Show(MemoryMarshal.Cast<byte, uint>(_frame), Stopwatch.GetTimestamp());
                 _frameNumber++;
+                if (Smoke is not null) { _framePublished = Stopwatch.GetTimestamp(); }
             }
 
             return;
@@ -2258,6 +2310,7 @@ internal sealed class MachineHost : DisposableBase
             _frameColor = IsColor(display.Monitor);
             _frameLines = display.ScanLines;
             _frameNumber++;
+            if (Smoke is not null) { _framePublished = Stopwatch.GetTimestamp(); }
         }
     }
 
@@ -2275,9 +2328,11 @@ internal sealed class MachineHost : DisposableBase
     {
         if (!disposing) { return; }
         _stopping = true;
+        _wakeRun.Set();
         if (_thread.IsAlive) { _thread.Join(); }
         _audio.Dispose();
         _held.Dispose();
+        _wakeRun.Dispose();
 
         // After the run thread has stopped, so nothing the machine sends can come after the files close, and the last
         // checkpoint keeps the machine as it stopped.

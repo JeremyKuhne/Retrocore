@@ -45,6 +45,27 @@ public sealed class DesktopMachineFileTests
     public static void Cleanup() => Directory.Delete(s_root, recursive: true);
 
     /// <summary>
+    ///  Showing the same machine at startup does not rewrite identical session state.
+    /// </summary>
+    [TestMethod]
+    public void ReopeningTheShownMachineLeavesSessionWriteTimeAlone()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using (MachineSession first = new(user.Settings, user.Machines))
+        {
+            first.MachineFile.Should().NotBeNull();
+        }
+
+        string state = DesktopMachines.FileFor(user.Places);
+        File.SetLastWriteTimeUtc(state, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        DateTime lastWrite = File.GetLastWriteTimeUtc(state);
+
+        using MachineSession reopened = new(user.Settings, user.Machines);
+        reopened.TakeOutputNotes().Should().BeEmpty();
+        File.GetLastWriteTimeUtc(state).Should().Be(lastWrite);
+    }
+
+    /// <summary>
     ///  A machine made in VS Code, in a data folder, whose debug session changed its disk and ended, opens in the app
     ///  with the disk in its drive, changed, and runs with it; stopped, its unsaved media stay in its recovery journal.
     /// </summary>

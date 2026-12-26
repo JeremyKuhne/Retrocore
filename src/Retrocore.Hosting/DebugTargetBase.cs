@@ -477,6 +477,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
         return frame;
     }
 
+    /// <inheritdoc cref="IAudioOutput.Format"/>
+    internal virtual (int Rate, int Channels)? AudioFormat => null;
+
     /// <inheritdoc cref="IAudioOutput.Take()"/>
     public virtual JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
 

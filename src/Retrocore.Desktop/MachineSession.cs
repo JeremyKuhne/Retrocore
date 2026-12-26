@@ -133,7 +133,8 @@ internal sealed class MachineSession : DisposableBase
     private void SaveMachines()
     {
         if (_machines is null) { return; }
-        foreach (string aside in DesktopMachines.Load(Places).SetAside)
+        DesktopMachines current = DesktopMachines.Load(Places);
+        foreach (string aside in current.SetAside)
         {
             if (!_machines.SetAside.Contains(aside, DesktopMachines.PathComparer)
                 && !DesktopMachines.PathComparer.Equals(aside, _machines.MachineFile)
@@ -145,7 +146,7 @@ internal sealed class MachineSession : DisposableBase
             }
         }
 
-        if (!_machines.Save())
+        if (!_machines.Save(current))
         {
             _outputNotes.Add($"Could not save session state to {DesktopMachines.FileFor(Places)}.");
         }

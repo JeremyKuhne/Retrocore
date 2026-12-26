@@ -20,7 +20,6 @@ public sealed class ControllerMonitor : DisposableBase
 
     private readonly Action<IReadOnlyList<ControllerState>> _changed;
     private readonly Thread _thread;
-    private readonly ManualResetEventSlim _started = new();
     private volatile bool _stopping;
     private string? _error;
     private string[] _names = [];
@@ -37,13 +36,12 @@ public sealed class ControllerMonitor : DisposableBase
         _changed = changed;
         _thread = new(Run) { IsBackground = true, Name = "Retrocore controllers" };
         _thread.Start();
-        _started.Wait();
     }
 
     /// <summary>
     ///  Gets why controllers can't be read, such as SDL's native library missing, or null when they can.
     /// </summary>
-    public string? Error => _error;
+    public string? Error => Volatile.Read(ref _error);
 
     /// <summary>
     ///  Gets the connected controllers' names, in the order they connected.
@@ -56,7 +54,6 @@ public sealed class ControllerMonitor : DisposableBase
         if (!disposing) { return; }
         _stopping = true;
         _thread.Join();
-        _started.Dispose();
     }
 
     private void Run()
@@ -64,21 +61,21 @@ public sealed class ControllerMonitor : DisposableBase
         try
         {
             // The host has no window, so it never has focus; without this SDL would ignore every controller.
-            SDL.SetHint(SDL.Hints.JoystickAllowBackgroundEvents, "1");
-            if (!SDL.Init(SDL.InitFlags.Gamepad))
+            lock (SdlSubsystems.Gate)
             {
-                _error = SDL.GetError();
-                return;
+                SdlSubsystems.LeaveTimingToHost();
+                SDL.SetHint(SDL.Hints.JoystickAllowBackgroundEvents, "1");
+                if (!SDL.Init(SDL.InitFlags.Gamepad))
+                {
+                    Volatile.Write(ref _error, SDL.GetError());
+                    return;
+                }
             }
         }
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
         {
-            _error = exception.Message;
+            Volatile.Write(ref _error, exception.Message);
             return;
-        }
-        finally
-        {
-            _started.Set();
         }
 
         try
@@ -107,7 +104,7 @@ public sealed class ControllerMonitor : DisposableBase
         }
         finally
         {
-            SDL.QuitSubSystem(SDL.InitFlags.Gamepad);
+            lock (SdlSubsystems.Gate) { SDL.QuitSubSystem(SDL.InitFlags.Gamepad); }
         }
     }
 }

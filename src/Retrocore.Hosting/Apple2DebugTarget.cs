@@ -608,6 +608,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _soundMode = mode;
     }
 
+    /// <inheritdoc/>
+    internal override (int Rate, int Channels)? AudioFormat => _sound?.Format;
+
     /// <inheritdoc cref="IAudioOutput.Take()"/>
     public override JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
 

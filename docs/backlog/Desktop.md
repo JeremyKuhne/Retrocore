@@ -204,10 +204,16 @@ A first build in `src/Retrocore.Desktop`, to prove the technology before the res
   extension has actions) and the status bar;
 - the screen, drawing frames from the main display's `Render` at the display's rate, sharp or fitted;
 - keys typed into the machine through `Key`, with the display panel's key map;
-- sound through SDL3 from the main audio output's `Take`;
+- sound through SDL3 from the main audio output's `Take`. At normal speed the player buffers 40 ms of machine
+  audio before starting playback and makes small playback-rate corrections (at most 0.5%) to hold it there, without
+  changing the machine's clock. If the queue exceeds 250 ms after a device stall, playback clears and primes again
+  rather than leaving sound far behind the picture;
 - a machine built with `OffMachine.Build` from a launch configuration, or the Apple IIe by default;
-- `--smoke-seconds n`, which runs for n seconds, prints frames drawn, frame-time spread, emulated speed and audio
-  underruns, and exits.
+- `--startup-report`, which follows ordinary startup and exits after the first display callback (or first machine
+  picture with `--start`). Its timestamps are cumulative milliseconds from process start. To measure with isolated
+  settings and machine files, set `RETROCORE_LOCAL_DATA`, `RETROCORE_SETTINGS` and `RETROCORE_DATA_FOLDER`.
+- `--smoke-seconds n`, which runs for n seconds after settling, prints frame times, emulated speed, audio underruns,
+  gate waits, published-frame age, queued audio and GC/memory statistics, and exits.
 
 It passes when, on Windows:
 1. **AOT:** `dotnet publish -r win-x64 -p:PublishAot=true` succeeds with no trimming or AOT warnings, and the app

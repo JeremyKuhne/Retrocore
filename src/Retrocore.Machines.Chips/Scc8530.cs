@@ -207,6 +207,18 @@ public sealed partial class Scc8530
     public ulong Now => _now;
 
     /// <summary>
+    ///  Advances the controller's time only if there is no event due by that tick.
+    /// </summary>
+    /// <param name="ticks">The tick to advance to.</param>
+    /// <returns>Whether no timed work was due.</returns>
+    public bool TryAdvanceWithoutEvent(ulong ticks)
+    {
+        if (ticks >= _nextEvent) { return false; }
+        if (ticks > _now) { _now = ticks; }
+        return true;
+    }
+
+    /// <summary>
     ///  Gets or sets what receives each character the transmitter sends, as its last bit leaves, with whether it was
     ///  channel B's.
     /// </summary>

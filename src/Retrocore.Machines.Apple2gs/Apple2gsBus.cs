@@ -98,6 +98,7 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IA
     private const byte PowerOnStatus = 0x40;
     private const byte ShadowAllBanks = 0x10;
     private const byte MotorDetectors = 0x0F;
+    private readonly int[] _readPages = new int[0x10000];
     private readonly byte[] _ram;
     private readonly byte[] _rom;
     private readonly int _firstRomBank;
@@ -198,7 +199,7 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IA
     ///  Gets whether the processor runs fast now: bit 7 of the Speed register, and no disk motor on in a slot whose
     ///  detector is enabled.
     /// </summary>
-    public bool IsFast => (Speed & FastSpeed) != 0 && (_motors & Speed & MotorDetectors) == 0;
+    public bool IsFast { get; private set; }
 
     /// <summary>
     ///  Resets the registers and switches, keeping the RAM and the time. The Speed register's power-on bit stays set,
@@ -210,8 +211,14 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IA
         Speed &= PowerOnStatus;
         DmaBank = 0;
         _motors = 0;
+        UpdateSpeed();
         MegaII.Reset();
     }
+
+    /// <summary>
+    ///  Clears the cached fast reads of banks <c>$00</c> and <c>$01</c>, the only fast banks whose mapping can change.
+    /// </summary>
+    internal void InvalidateReadPages() => Array.Clear(_readPages, 0, 2 * (BankSize >> 8));
 
     /// <summary>
     ///  Changes the RAM an address reads, with no time passing and no shadowing.
@@ -252,10 +259,40 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IA
     /// <inheritdoc/>
     public BusResponse Read(uint address, W65C816BusAccess access, out byte value)
     {
+        bool vector = (access & W65C816BusAccess.VectorPull) != 0;
+        if (IsFast && !vector)
+        {
+            int page = _readPages[address >> 8];
+            if (page != 0)
+            {
+                int low = (byte)address;
+                value = page > 0 ? _ram[(page - 1) + low] : _rom[~page + low];
+                _timed = true;
+                FastCycle(usesRam: page > 0);
+                return BusResponse.Acknowledged;
+            }
+        }
+
+        return ReadDecoded(address, vector, out value);
+    }
+
+    private BusResponse ReadDecoded(uint address, bool vector, out byte value)
+    {
         ushort offset = (ushort)address;
-        Apple2gsTarget target = DecodeRead(address, (access & W65C816BusAccess.VectorPull) != 0);
+        Apple2gsTarget target = DecodeRead(address, vector);
         bool slow = target.Slow || !IsFast;
         if (slow) { Clock.Synchronize(); }
+        else if (!vector && !target.InSlotSpace && (offset >> 8) != 0xC0)
+        {
+            // Only the $C0 page can mix I/O and memory. Slot ROMs also have access side effects.
+            _readPages[address >> 8] = target.Area switch
+            {
+                Apple2gsMemoryArea.FastRam => (target.Offset & ~0xFF) + 1,
+                Apple2gsMemoryArea.Rom => ~(target.Offset & ~0xFF),
+                _ => 0
+            };
+        }
+
         if (target.Area == Apple2gsMemoryArea.Io) { value = ReadIo(offset); }
         else
         {
@@ -534,8 +571,18 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IA
         DetectMotor(address);
         switch (address)
         {
-            case 0xC035: Shadow = value; break;
-            case 0xC036: Speed = value; break;
+            case 0xC035:
+                if (Shadow != value)
+                {
+                    Shadow = value;
+                    InvalidateReadPages();
+                }
+
+                break;
+            case 0xC036:
+                Speed = value;
+                UpdateSpeed();
+                break;
             case 0xC037: DmaBank = value; break;
             default: MegaII.Write(address, value); break;
         }
@@ -547,5 +594,8 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IA
         if (address < 0xC0C0 || (address & 0x0E) != 0x08) { return; }
         byte motor = (byte)(1 << (((address >> 4) & 0x0F) - 0x0C));
         _motors = (address & 1) != 0 ? (byte)(_motors | motor) : (byte)(_motors & ~motor);
+        UpdateSpeed();
     }
+
+    private void UpdateSpeed() => IsFast = (Speed & FastSpeed) != 0 && (_motors & Speed & MotorDetectors) == 0;
 }

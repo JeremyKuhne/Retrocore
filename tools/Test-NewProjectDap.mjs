@@ -92,10 +92,8 @@ const needs = {
     "kaypro-cpm": "the Kaypro II's CP/M disk",
     "apple2-cpm": "the SoftCard's CP/M disk",
     "ibmpc-dos": "PC DOS's disk",
-    "pcjr-bare": "the PCjr's ROMs",
-    "pcjr-dos": "the PCjr's ROMs and PC DOS's disk",
-    "tandy1000-bare": "the Tandy 1000's ROMs",
-    "tandy1000-dos": "the Tandy 1000's ROMs and MS-DOS's disk"
+    "pcjr-dos": "PC DOS's disk",
+    "tandy1000-dos": "MS-DOS's disk"
 };
 // Exit's name where the machine's own CPU does not run the program: the SoftCard's Z80, whose addresses a bare name
 // would give the 6502.

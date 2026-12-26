@@ -77,6 +77,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS of October 27, 1982 | April 1983 | IBM | |
+| JRTR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
 | AS82 | Applesoft source listing, May 26, 1982 (Roger Wagner Publishing's reference copy) | 1982 | Apple Computer | <https://archive.org/details/roger_wagner_applesoft_source> |
@@ -347,6 +348,8 @@ where the check found that the document gives that name for that thing:
   read from scans. A script went through each listing beside its ROM, instruction by instruction, so each label has its
   address, and a name that was misread in one place was settled by the others. PCTR81 is cited for the names of the
   version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
+- **JRTR83:** the names, in the text of the listing at <https://archive.org/details/pcjr-bios-transcription>, which was typed
+  in from the manual and assembles to the ROM. A script went through it beside the ROM as it did for the PC's.
 
 ## How the MSX documents were checked
 

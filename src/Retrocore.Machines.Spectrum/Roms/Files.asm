@@ -646,7 +646,11 @@
 ;; SAVE's message.
 TapeMessages:
     .byte LAST_CHARACTER                ; a table starts with the end of a message
+    .if MODEL >= MODEL_PLUS2
+    .byte "Press REC & PLAY, then any key"
+    .else
     .byte "Start tape, then press any key"
+    .endif
 
 ;; The kinds of files, as they show when a header is found. The table starts with the end of the message before.
 TapeFileTypes:

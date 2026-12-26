@@ -229,8 +229,12 @@ NOT_PRIORITY = 4
 .endenum
 
 ;; The words of BASIC, one byte each. <TokenWords> has their text.
+;;
+;; 128 BASIC has two more, whose codes are user graphics in 48 BASIC.
 .enum Token
-    RND = $A5     ;; `RND`
+    SPECTRUM = $A3 ;; `SPECTRUM`, in 128 BASIC
+    PLAY          ;; `PLAY`, in 128 BASIC
+    RND           ;; `RND`
     INKEY_STRING  ;; `INKEY$`
     PI            ;; `PI`
     FN            ;; `FN`

@@ -85,8 +85,13 @@
     LD A,B
     LD DE,ReportMessages
     CALL PrintMessage
+    .if MODEL = MODEL_48K
     XOR A
     LD DE,ReportComma
+    .else
+    CALL FinishReport                   ; in 128 BASIC it doesn't return
+    NOP                                 ; not used
+    .endif
     CALL PrintMessage
     LD BC,[LineNumber]
     CALL PrintLineNumber                ; the line, 0 for one without a number
@@ -167,7 +172,11 @@ ReportComma:
 CopyrightMessage:
     .byte ' ' | LAST_CHARACTER
     .byte $7F                           ; the copyright sign
+    .if MODEL >= MODEL_PLUS2
+    Word " 1982 Amstrad              "
+    .else
     Word " 1982 Sinclair Research Ltd"
+    .endif
 
 ;; Reports the error No room for line: the return address while a line goes into the program.
 ;; Also: REPORT_G (SPECROM)

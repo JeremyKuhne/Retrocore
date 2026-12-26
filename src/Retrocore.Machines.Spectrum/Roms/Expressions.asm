@@ -294,7 +294,11 @@ OperandCharacters:
     RES 6,[HL]
     BIT 7,[HL]
     JR Z,Done
+    .if MODEL = MODEL_48K
     CALL ScanKeys
+    .else
+    JP ReadInkey                        ; it does the same, and looks at the keypad too
+    .endif
     LD C,0                              ; an empty string
     JR NZ,Push
     CALL GetKeyCharacter
@@ -302,6 +306,8 @@ OperandCharacters:
     DEC D                               ; D = $FF: as in L mode
     LD E,A
     CALL DecodeKey
+    ;; Makes a string of the character in A.
+    Character:
     PUSH AF
     LD BC,1
     RST $30

@@ -288,8 +288,16 @@ internal sealed partial class StDebugTarget
 
         // Built out here, so that an error in a source isn't taken for one in the dumps.
         string? sources = args.FullPath("sdkRoms");
-        rom ??= tos == BootRom ? StSdkModules.BuildBootRom(sources) : StSdkModules.BuildTos(sources, tos);
+        if (rom is null && keyboard is null)
+        {
+            byte[][] built = ParallelRomBuild.InOrder(BuildSystem, () => StSdkModules.BuildKeyboard(sources));
+            return (built[0], built[1]);
+        }
+
+        rom ??= BuildSystem();
         return (rom, keyboard ?? StSdkModules.BuildKeyboard(sources));
+
+        byte[] BuildSystem() => tos == BootRom ? StSdkModules.BuildBootRom(sources) : StSdkModules.BuildTos(sources, tos);
     }
 
     // TOS's dump or the boot ROM's, or null for the SDK's build.

@@ -84,8 +84,13 @@ internal static class C64SdkModules
     internal static (byte[] Basic, byte[] KernalPart) BuildBasic(string directory, int revision)
     {
         int end = BasicEnd(revision);
+        return BuildBasic(AssembleBasic(directory, revision), end);
+    }
+
+    private static (byte[] Basic, byte[] KernalPart) BuildBasic(AssemblyResult assembled, int end)
+    {
         byte[] image = new byte[0x10000 - BasicOrigin];
-        foreach (AssemblySection section in AssembleBasic(directory, revision).Sections)
+        foreach (AssemblySection section in assembled.Sections)
         {
             section.Bytes.Span.CopyTo(image.AsSpan(section.Origin - BasicOrigin));
         }
@@ -129,11 +134,17 @@ internal static class C64SdkModules
     internal static C64Roms BuildRoms(int revision, string? directory = null)
     {
         string roms = directory ?? RomDirectory;
-        (byte[] basic, byte[] kernalPart) = BuildBasic(roms, revision);
+        int end = BasicEnd(revision);
+        AssemblyResult[] built = ParallelRomBuild.InOrder(
+            () => AssembleBasic(roms, revision),
+            () => AssembleKernal(roms, revision),
+            () => Assemble(Path.Join(roms, "CharacterGenerator.asm"), 0, CharacterRomSize, []));
+
+        (byte[] basic, byte[] kernalPart) = BuildBasic(built[0], end);
         byte[] kernal = new byte[ChipSize];
         kernalPart.CopyTo(kernal, 0);
-        AssembleKernal(roms, revision).Sections[0].Bytes.Span.CopyTo(kernal.AsSpan(BasicEnd(revision) - KernalChipOrigin));
-        return new(basic, kernal, AssembleCharacters(roms));
+        built[1].Sections[0].Bytes.Span.CopyTo(kernal.AsSpan(end - KernalChipOrigin));
+        return new(basic, kernal, built[2].Sections[0].Bytes.Span);
     }
 
     /// <summary>

@@ -61,7 +61,7 @@ internal sealed class Apple2gsRomSet
     internal AssemblyResult? Assembly(string path) => _assemblies.GetValueOrDefault(Path.GetFullPath(path));
 
     /// <summary>
-    ///  Builds the ROMs, a source on each processor at a time.
+    ///  Builds the ROMs from independent sources in parallel.
     /// </summary>
     /// <param name="version">The ROM.</param>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
@@ -87,14 +87,14 @@ internal sealed class Apple2gsRomSet
             .. sources.Select(source => (Func<AssemblyResult>)(() => source.Assemble(source.Path, version)))
         ];
 
-        AssemblyResult[] results = new AssemblyResult[assemblers.Length];
+        AssemblyResult[] results;
         try
         {
-            Parallel.For(0, results.Length, i => results[i] = assemblers[i]());
+            results = ParallelRomBuild.InOrder(assemblers);
         }
-        catch (AggregateException exception) when (exception.InnerException is InvalidDataException inner)
+        catch (InvalidDataException exception)
         {
-            throw new ArgumentException($"The SDK's ROM does not assemble: {inner.Message}", inner);
+            throw new ArgumentException($"The SDK's ROM does not assemble: {exception.Message}", exception);
         }
 
         byte[] rom = new byte[(version == Apple2gsRomVersion.Rom03 ? 4 : 2) * Apple2gsBus.BankSize];

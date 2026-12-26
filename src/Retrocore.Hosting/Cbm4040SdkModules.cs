@@ -151,10 +151,15 @@ internal static class Cbm4040SdkModules
     internal static Cbm4040Roms BuildRoms(int revision = 2, string? directory = null)
     {
         string folder = directory ?? RomDirectory;
+        AssemblyResult[] built = ParallelRomBuild.InOrder(
+            () => AssembleDos(folder, revision),
+            () => AssembleController(folder),
+            () => AssembleGcr(folder));
+
         return new(
-            AssembleDos(folder, revision).Sections[0].Bytes.Span,
-            AssembleController(folder).Sections[0].Bytes.Span,
-            AssembleGcr(folder).Sections[0].Bytes.Span);
+            built[0].Sections[0].Bytes.Span,
+            built[1].Sections[0].Bytes.Span,
+            built[2].Sections[0].Bytes.Span);
     }
 
     /// <summary>
@@ -169,12 +174,17 @@ internal static class Cbm4040SdkModules
     internal static Cbm4040Roms Build2040Roms(string? directory = null)
     {
         string folder = directory ?? RomDirectory;
+        AssemblyResult[] built = ParallelRomBuild.InOrder(
+            () => AssembleDos12(folder),
+            () => AssembleController(folder, 2040),
+            () => AssembleGcr(folder));
+
         byte[] dos = new byte[DosSize];
-        AssembleDos12(folder).Sections[0].Bytes.Span.CopyTo(dos.AsSpan(Dos12Origin - DosOrigin));
+        built[0].Sections[0].Bytes.Span.CopyTo(dos.AsSpan(Dos12Origin - DosOrigin));
         return new(
             dos,
-            AssembleController(folder, 2040).Sections[0].Bytes.Span,
-            AssembleGcr(folder).Sections[0].Bytes.Span,
+            built[1].Sections[0].Bytes.Span,
+            built[2].Sections[0].Bytes.Span,
             "2040");
     }
 

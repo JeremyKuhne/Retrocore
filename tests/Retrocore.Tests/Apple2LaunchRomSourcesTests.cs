@@ -22,6 +22,77 @@ public sealed class Apple2LaunchRomSourcesTests
     private const string EditedSource = ";; Returns.\n;; Keeps: Y\nNewer:\n    rts\n";
 
     /// <summary>
+    ///  When two independently built chips have errors, the first source's diagnostic is reported.
+    /// </summary>
+    [TestMethod]
+    public void ParallelBuildReportsTheFirstBadRom()
+    {
+        InSdk((folder, _, _) =>
+        {
+            Directory.CreateDirectory(Path.Join(folder, "System"));
+            File.WriteAllText(SdkModules.FirmwarePath(Model, folder), ".error \"first ROM error\"\n");
+            File.WriteAllText(Path.Join(folder, "System", "Monitor.asm"), ".error \"second ROM error\"\n");
+            InvalidDataException failure = Assert.ThrowsExactly<InvalidDataException>(() => SdkModules.BuildRoms(Model, folder));
+            failure.Message.Should().Be("first ROM error");
+        });
+    }
+
+    /// <summary>
+    ///  The Monitor precedes the loaded modules, and IIe firmware follows them; the IIc only adds the loaded modules.
+    /// </summary>
+    /// <param name="model">The Apple II model whose modules are installed.</param>
+    [TestMethod]
+    [DataRow(Apple2Model.II)]
+    [DataRow(Apple2Model.IIPlus)]
+    [DataRow(Apple2Model.IIe)]
+    [DataRow(Apple2Model.IIeEnhanced)]
+    [DataRow(Apple2Model.IIc)]
+    public void ParallelModulesKeepLaunchOrder(Apple2Model model)
+    {
+        InSdk((folder, _, _) =>
+        {
+            string system = Directory.CreateDirectory(Path.Join(folder, "System")).FullName;
+            Write(Path.Join(system, "Monitor.asm"), "MonitorEntry");
+            if (model.IsIIe()) { Write(SdkModules.FirmwarePath(model, folder), "FirmwareEntry"); }
+            Write(SdkModules.DosPath("Dos33.asm", folder), "DosEntry");
+            Write(SdkModules.DosPath("Dos32.asm", folder), "Dos32Entry");
+            Write(SdkModules.IntegerBasicPath(folder), "IntegerEntry");
+            Write(SdkModules.ProgrammersAidPath(folder), "AidEntry");
+
+            DebugInfo debug = new();
+            AssemblyResult? integer;
+            List<string> expected = [];
+            if (model == Apple2Model.IIc)
+            {
+                integer = SdkModules.AddLoadedTo(debug, folder);
+            }
+            else
+            {
+                SdkModules.AddTo(debug, model, folder, out integer, out _, out _);
+                expected.AddRange(["Entry", "MonitorEntry"]);
+            }
+
+            bool board = model is Apple2Model.II or Apple2Model.IIPlus;
+            expected.AddRange(["DosEntry", "DosEntry", "Dos32Entry", "IntegerEntry", "IntegerEntry"]);
+            if (board) { expected.Add("IntegerEntry"); }
+            expected.AddRange(["AidEntry", "AidEntry"]);
+            if (board) { expected.Add("AidEntry"); }
+            if (model.IsIIe()) { expected.Add("FirmwareEntry"); }
+
+            Assert.IsNotNull(integer);
+            Assert.IsTrue(integer.Symbols.ContainsKey("IntegerEntry"));
+            debug.Modules.Cast<SourceMapModule>()
+                .SelectMany(module => module.Labels.Select(label => label.Name)).Should().Equal(expected);
+
+            static void Write(string path, string label)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new AssertFailedException(path));
+                File.WriteAllText(path, $"{label}:\n    rts\n");
+            }
+        });
+    }
+
+    /// <summary>
     ///  The same successful assembly describes ROM, but not identical opcodes in language-card RAM.
     /// </summary>
     [TestMethod]

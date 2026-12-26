@@ -66,11 +66,12 @@ public class CpcSoftwareTests
     {
         CpcMachine machine = Start(model);
         machine.Bus.Drives[0].Insert(CpcDskFormat.Read(BlankImage()), "blank", CpcDskFormat.Name);
-        Type(machine, "10 print \"from disk\"\rsave \"hello\"\rsave \"text\",a\r", seconds: 10);
+        Type(machine, "10 print \"from disk\"\rsave \"hello\"\r", seconds: 5);
+        Type(machine, "save \"text\",a\r", seconds: 5);
         byte[] image = CpcDskFormat.Encode(machine.Bus.Drives[0].Disk ?? throw new AssertFailedException("No disk.")).Bytes;
         IMediaVolume volume = Volume(image);
-        volume.List().Select(file => file.Name).Should().Equal("HELLO.BAS", "TEXT.BAS");
-        volume.Read("TEXT.BAS").AsSpan().StartsWith("10 PRINT \"from disk\"\r\n"u8).Should().BeTrue();
+        volume.List().Select(file => file.Name).Should().Equal("HELLO.BAS", "TEXT");
+        volume.Read("TEXT").AsSpan().StartsWith("10 PRINT \"from disk\"\r\n"u8).Should().BeTrue();
 
         // A program long enough to be in two extents.
         string text = string.Concat(Enumerable.Range(10, 1500).Select(line => $"{line} REM\r\n")) + "9000 PRINT 6*7\r\n\u001A";
@@ -79,10 +80,11 @@ public class CpcSoftwareTests
         machine.Bus.Drives[0].Insert(CpcDskFormat.Read(image), "changed", CpcDskFormat.Name);
         Type(machine, "run \"disc\"\r", seconds: 25);
         Screen(machine).Should().ContainInOrder("run \"disc\"", " 42", "Ready");
-        Type(machine, "new\r10 rem\rsave \"disc\"\rcls:cat\r", seconds: 9);
+        Type(machine, "new\r10 rem\rsave \"disc\"\r", seconds: 6);
+        Type(machine, "cls:cat\r", seconds: 3);
         Screen(machine).Should().ContainInOrder("DISC    .BAK  18K", "DISC    .BAS   1K");
         image = CpcDskFormat.Encode(machine.Bus.Drives[0].Disk ?? throw new AssertFailedException("No disk.")).Bytes;
-        Volume(image).List().Select(file => file.Name).Should().BeEquivalentTo("HELLO.BAS", "TEXT.BAS", "DISC.BAK", "DISC.BAS");
+        Volume(image).List().Select(file => file.Name).Should().BeEquivalentTo("HELLO.BAS", "TEXT", "DISC.BAK", "DISC.BAS");
 
         static IMediaVolume Volume(byte[] image) => MediaRecognizer.Read(image, ".dsk")[0].Volumes.Should().ContainSingle().Subject;
     }

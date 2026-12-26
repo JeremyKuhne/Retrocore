@@ -119,6 +119,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Altair CP/M, 8-inch and Minidisk | Raw sectors |
 | Kaypro II and 4 CP/M | Raw sectors, DMK, IMD, HFE |
 | 8-inch CP/M in IBM's 3740 format, such as the IMSAI's | Raw sectors, DMK, IMD, HFE |
+| Amstrad CPC, AMSDOS and CP/M, in the system, data only and IBM formats, each side a volume | EDSK (`.dsk`), DMK, IMD, HFE |
 | TRS-80 Model 4 CP/M | DMK, JV3, IMD, HFE |
 | Commodore 64 CP/M; C128 CP/M Plus on one side, two, or a 1581's disk | D64, G64; D71, G71; D81, DMK, IMD, HFE |
 | Adam CP/M, on 160K disks and Data Packs | DSK, DDP |
@@ -435,7 +436,7 @@ a Lisa starts from, or by the size of Apple's 5 MB and 10 MB drives when the ext
 Nothing checks that the disk still makes sense. A sector with a bad checksum gets a good one when it is written,
 and one that a D64's, D71's or D81's error codes mark damaged is good again.
 
-ATX, Teledisk, STX, IPF, EDSK, NIB, NBZ and [flux](#flux-captures) images are only read. So
+ATX, Teledisk, STX, IPF, NIB, NBZ and [flux](#flux-captures) images are only read. So
 is a track that a WOZ or MOOF of a 3.5-inch disk keeps as the times of its transitions.
 
 ## A new image
@@ -829,6 +830,10 @@ is EDSK here, as other `.dsk` files are nothing like them. The +3 and the CPC ta
 - An extended image has each sector's ID, data mark and errors, sectors longer than the track, and several readings of a
   sector that doesn't read the same twice. It has no place for where the sectors are on a track or how long they take to
   read, so an IPF written as one loses that, which few +3 games look at.
+- A change to a file or a sector writes the changed sectors into the image, standard or extended, and leaves the rest of
+  it as it is. A sector whose length or readings are a protection's is not changed.
+- An Amstrad CPC disk whose directory has a drawing in it, as some games' have in entries of control codes, is only read,
+  and the drawing isn't listed.
 - `convert` writes one of any disk with double-density sectors of 512 bytes but a D81's, as `edsk`.
 
 ## The media window
@@ -1128,6 +1133,7 @@ only first   NOTES  T, 600 bytes.
 | TI-99/4A hard disks of Myarc's controller, with directories | A hard disk's sectors; CHD, which is only read |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG; NIB and [flux](#flux-captures), which are only read |
 | CP/M of the Altair's 8-inch disk and Minidisk, the standard (IBM 3740) 8-inch disk, the Kaypro II and 4 and the TRS-80 Model 4 | The Altair's, 8-inch disk's and Kaypro's sector images; JVC, JV3, DMK, IMD, HFE, Teledisk and [flux](#flux-captures) |
+| AMSDOS and CP/M of the Amstrad CPC, in its system, data only and IBM formats, each side a volume | EDSK (DSK), DMK, IMD, HFE; IPF, Teledisk and [flux](#flux-captures), which are only read |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; CHD and [flux](#flux-captures) of 400K, 720K, 800K and 1.4 MB disks, which are only read |
 | Lisa Office System and Workshop, with catalogs, in version 17 of the file system | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks or DiskCopy image |
 | CP/M 2.2 of the Commodore 64's cartridge | D64, G64; NIB, NBZ and [flux](#flux-captures), which are only read |

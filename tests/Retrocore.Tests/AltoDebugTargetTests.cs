@@ -114,6 +114,23 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  An untracked slice that stops inside the interrupt response still reports it.
+    /// </summary>
+    [TestMethod]
+    public void FreeRunPreservesTheInterruptInProgress()
+    {
+        AltoDebugTarget target = Start(out _);
+        target.Machine.Engine.R[4] = 0x0001;
+        for (int cycle = 0; cycle < 32 && target.IsInstructionBoundary; cycle++)
+        {
+            target.RunCycles(1);
+        }
+
+        target.IsTakingInterrupt.Should().BeTrue();
+        target.InInstruction.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  The Disassembly view writes the words in ASM's notation, one word an instruction, and lists back from an
     ///  address on word boundaries.
     /// </summary>

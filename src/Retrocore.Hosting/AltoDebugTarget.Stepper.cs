@@ -142,11 +142,33 @@ internal sealed partial class AltoDebugTarget
         /// <inheritdoc/>
         public void Run(int cycles)
         {
-            // Each cycle as Step runs it, so that a run ending within an interrupt's response says so.
+            if (cycles <= 0) { return; }
+
+            AltoEngine<AltoMachine> engine = _machine.Engine;
             for (int cycle = 0; cycle < cycles; cycle++)
             {
-                Step();
+                if (engine.InstructionAddress == _start
+                    && engine.InstructionTask == AltoTasks.Emulator
+                    && engine.InstructionBank == AltoMicrocodeBank.Rom0)
+                {
+                    bool interrupting = (short)engine.R[NwwRegister] > 0;
+                    _machine.Step();
+                    if (!engine.Suspended) { _responding = interrupting; }
+                }
+                else
+                {
+                    _machine.Step();
+                    if (engine.InstructionTask == AltoTasks.Emulator)
+                    {
+                        if (engine.InstructionBank != AltoMicrocodeBank.Rom0) { _mesa.Follow(trackCalls: false); }
+                        else { _mesa.LeaveBoundary(); }
+                    }
+                }
             }
+
+            _calls.Reset();
+            _left = false;
+            _mesa.EndUntrackedRun();
         }
     }
 }

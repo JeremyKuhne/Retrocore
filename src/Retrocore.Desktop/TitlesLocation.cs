@@ -110,11 +110,16 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
     {
         List<TitleEntry> titles = [];
         List<(MediaLibrary, JsonObject)> loose = [];
+        ILookup<string, StartedMachine> machines = StartedMachine.Find();
         foreach (MediaLibrary library in libraries)
         {
             cancellation.ThrowIfCancellationRequested();
             JsonObject found = new LibrarySearch().Find([library], RetrocorePlaces.Current.LocalData, problems);
-            titles.AddRange((found["titles"] as JsonArray ?? []).OfType<JsonObject>().Select(title => new TitleEntry(library, title, Release: null)));
+            titles.AddRange((found["titles"] as JsonArray ?? []).OfType<JsonObject>().Select(title => new TitleEntry(library, title, Release: null)
+            {
+                Machines = [.. machines[LibraryTitles.Text(title, "id") ?? ""]]
+            }));
+
             loose.AddRange((found["images"] as JsonArray ?? []).OfType<JsonObject>().Select(image => (library, image)));
         }
 

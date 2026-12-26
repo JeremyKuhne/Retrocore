@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
@@ -98,6 +99,8 @@ internal sealed partial class MachinePane : ScrollViewer
             (string? File, bool Running, int Aside) now = (session.MachineFile, session.Running, session.SetAsideFiles.Count);
             if (listed != now)
             {
+                // A machine shown or started is its title's last used, once the session has marked it so.
+                if (listed.File != now.File || now.Running) { Dispatcher.UIThread.Post(window.TitlesStarted); }
                 listed = now;
                 RefreshMachines();
             }

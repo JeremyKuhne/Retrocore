@@ -43,6 +43,11 @@ internal sealed record LibraryStart(CatalogMachine Machine, JsonObject Configura
     /// </summary>
     internal IReadOnlyList<string> Files { get; init; } = [];
 
+    /// <summary>
+    ///  Gets the title it is a start of, for the machine's file to keep, or null where that was not asked for.
+    /// </summary>
+    internal MachineTitle? Title { get; init; }
+
     // How fast the machine and its drives run, which every machine takes.
     private static readonly MachineChoice[] s_speeds =
     [

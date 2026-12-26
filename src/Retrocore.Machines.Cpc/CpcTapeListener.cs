@@ -11,10 +11,11 @@ namespace Retrocore.Machines.Cpc;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A record is 2048 1 bits, a 0 bit, and then bytes from bit 7 down. A bit is a period of low level and an equal one
-///   of high, twice as long for a 1 as for a 0, at any speed from 700 to 2500 baud (<i>CPC 464/664/6128 Firmware</i>,
-///   SOFT 968, 8.2, 8.3 and 8.5). The 1 bits of the leader say what the speed is. A record ends when the signal keeps
-///   one level for longer than any bit does. A program's own way of writing is kept only if it is like this one.
+///   A record is 2048 1 bits or one more, a 0 bit, and then bytes from bit 7 down. A bit is a period of low level and
+///   an equal one of high, twice as long for a 1 as for a 0, at any speed from 700 to 2500 baud (<i>CPC 464/664/6128
+///   Firmware</i>, SOFT 968, 8.2, 8.3 and 8.5). The 1 bits of the leader say what the speed is. A record ends when the
+///   signal keeps one level for longer than any bit does. A program's own way of writing is kept only if it is like
+///   this one.
 ///  </para>
 ///  <para>
 ///   Port C has the opposite levels of the manual's, high and then low, and the image has the manual's. The firmware

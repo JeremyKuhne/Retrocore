@@ -118,6 +118,7 @@ public sealed class CpcCassette : ISpectrumTapeRecorder
         _listener?.End();
         _recorded = null;
         _listener = null;
+        _sinceMotor = CyclesToStop;
         IsMoving = false;
     }
 

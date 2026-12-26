@@ -23,7 +23,7 @@ public sealed class SpectrumTape : IMedium
     public const string SnapshotKind = "spectrum-tzx";
 
     /// <summary>
-    ///  The milliseconds after a block of a TAP image, or one recorded: what the ROM leaves after a header.
+    ///  The milliseconds after a block of a TAP image, or one recorded as the ROM does: what it leaves after a header.
     /// </summary>
     public const int StandardPause = 1000;
 

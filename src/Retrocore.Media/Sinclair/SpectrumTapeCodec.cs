@@ -66,7 +66,7 @@ public sealed class SpectrumTapeCodec : IImageCodec
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.Kind != SpectrumTape.SnapshotKind)
         {
-            throw new ArgumentException($"A {Format} image holds a Spectrum tape, not a {snapshot.Kind} snapshot.", nameof(snapshot));
+            throw new ArgumentException($"A {Format} image holds a Spectrum's or CPC's tape, not a {snapshot.Kind} snapshot.", nameof(snapshot));
         }
 
         if (Format != Tap) { return new(snapshot.Image.ToArray(), []); }

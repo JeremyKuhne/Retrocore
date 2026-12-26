@@ -1669,6 +1669,10 @@ test("the CX5M's Piano button has the keys play its music keyboard", () => {
         assert.deepEqual(press("x", code, "keyup"), [{ matrix: { key: note, pressed: false } }], code);
     }
     assert.deepEqual(press("c", "KeyC", "keydown", true), [{ code: 3 }], "Ctrl+C is the computer's");
+    press("c", "KeyC", "keyup");
+    press("c", "KeyC");
+    assert.deepEqual(press("c", "KeyC", "keydown", true), [], "a repeat of the note isn't Ctrl+C");
+    press("c", "KeyC", "keyup");
     press("z", "KeyZ");
     piano.dispatch("click");
     assert.deepEqual(posted.splice(0), [{ matrix: { key: "12", pressed: false } }], "turning it off lets go");

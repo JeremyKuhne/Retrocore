@@ -541,7 +541,9 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
             return true;
         }
 
-        return (modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == KeyModifiers.None && Press(key, "msx");
+        // A note's repeats stay its own when Ctrl or Alt joins it.
+        return _down.ContainsKey(key)
+            || ((modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == KeyModifiers.None && Press(key, "msx"));
     }
 
     /// <summary>

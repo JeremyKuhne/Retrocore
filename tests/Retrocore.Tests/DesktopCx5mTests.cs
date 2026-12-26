@@ -52,6 +52,9 @@ public sealed class DesktopCx5mTests
                 keyboard.IsDown(note).Should().BeFalse();
             }
 
+            held.Press(PhysicalKey.C, host.KeyMapName);
+            held.PressMusic(PhysicalKey.C, KeyModifiers.Control).Should().BeTrue("a repeat of the note isn't CTRL+STOP");
+            held.Release(PhysicalKey.C);
             held.Press(PhysicalKey.Comma, host.KeyMapName);
             held.Press(PhysicalKey.Q, host.KeyMapName);
             held.Release(PhysicalKey.Comma);

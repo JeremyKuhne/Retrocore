@@ -866,7 +866,9 @@ const held=new Map();
 const latched=new Set();
 const piano=document.getElementById('msx-piano');
 const playsMusic=()=>piano.getAttribute('aria-pressed')==='true';
-const heldKey=event=>machine() in heldKeys&&(machine()!=='msx'||(playsMusic()&&!event.ctrlKey&&!event.altKey))&&ctrl.getAttribute('aria-pressed')!=='true'&&event.code in heldKeys[machine()];
+// With Ctrl or Alt an MSX's key is the computer's, but not the repeats of a note that was down before them.
+const heldKey=event=>machine() in heldKeys&&event.code in heldKeys[machine()]&&((machine()==='msx'&&held.has(event.code))
+    ||((machine()!=='msx'||(playsMusic()&&!event.ctrlKey&&!event.altKey))&&ctrl.getAttribute('aria-pressed')!=='true'));
 function hold(name,pressed){api.postMessage({matrix:{key:name,pressed}});}
 const isHeld=name=>latched.has(name)||[...held.values()].includes(name);
 function pressHeld(code){

@@ -370,6 +370,10 @@ public sealed class MsxDebugTargetTests
             Refused("programSwitch is*", model, ("programSwitch", true));
             File.Delete(Path.Join(folder, "msx_cart_sfg05", "sfg05a.rom"));
             Refused("The CX5M's FM unit needs its ROM, sfg05a.rom*fmUnit false leaves the unit out.", model);
+            JsonObject args = new() { ["romDirectory"] = folder, ["model"] = "cx5m" };
+            MsxDebugTarget.MissingRoms(args).Should().Contain("sfg05a.rom");
+            args["fmUnit"] = false;
+            MsxDebugTarget.MissingRoms(args).Should().BeNull();
         }
         finally
         {

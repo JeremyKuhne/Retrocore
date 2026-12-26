@@ -81,22 +81,26 @@ public sealed partial class Ay38910
         {
             if (!_outputDirty) { return _output; }
             float output = 0;
-            int mixer = _registers[7];
-            for (int channel = 0; channel < 3; channel++)
-            {
-                bool tone = _tones[channel] || (mixer & (1 << channel)) != 0;
-                bool noise = (_noise & 1) != 0 || (mixer & (8 << channel)) != 0;
-                int volume = _registers[8 + channel];
-                if (tone && noise)
-                {
-                    output += (volume & 16) == 0 ? _fixedLevels[volume & 15] : _envelopeLevels[_envelopeStep];
-                }
-            }
-
+            for (int channel = 0; channel < 3; channel++) { output += ChannelLevel(channel); }
             _output = output / 3;
             _outputDirty = false;
             return _output;
         }
+    }
+
+    /// <summary>
+    ///  Gets one channel's output, normalized from zero to one, for a machine that doesn't mix all three alike.
+    /// </summary>
+    /// <param name="channel">The channel, 0 for A to 2 for C.</param>
+    /// <returns>The level.</returns>
+    public float ChannelLevel(int channel)
+    {
+        int mixer = _registers[7];
+        bool tone = _tones[channel] || (mixer & (1 << channel)) != 0;
+        bool noise = (_noise & 1) != 0 || (mixer & (8 << channel)) != 0;
+        if (!tone || !noise) { return 0; }
+        int volume = _registers[8 + channel];
+        return (volume & 16) == 0 ? _fixedLevels[volume & 15] : _envelopeLevels[_envelopeStep];
     }
 
     /// <summary>

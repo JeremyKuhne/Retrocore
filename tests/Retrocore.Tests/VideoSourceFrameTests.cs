@@ -17,6 +17,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
+using Retrocore.Machines.Cpc;
 using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Lisa;
@@ -79,6 +80,8 @@ public class VideoSourceFrameTests
         [typeof(Apple2gsVideo)] = () =>
             new Apple2gsMachine(Apple2gsRomVersion.Rom01, new byte[0x2_0000]).Bus.Video,
         [typeof(Trs80Model100Lcd)] = () => new Trs80Model100Lcd(),
+        [typeof(CpcVideo)] = () =>
+            new CpcMachine(CpcModel.Cpc464, new CpcRoms(new byte[2 * CpcRoms.RomSize])).Bus.Video,
         [typeof(SpectrumUla)] = () =>
             new SpectrumMachine(SpectrumModel.Spectrum16K, new SpectrumRoms(new byte[0x4000])).Bus.Ula,
         [typeof(Ti99Video)] = () => new Ti99Video(new Tms9918(Tms9918Model.Tms9918A)),

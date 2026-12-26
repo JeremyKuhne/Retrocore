@@ -1,8 +1,23 @@
-# The ZX Spectrum's ROM: conversion log
+# The ZX Spectrums' ROMs: conversion log
 
 `src/Retrocore.Machines.Spectrum/Roms/Spectrum.asm`: the 16K ROM of the ZX Spectrum with 16K and 48K, MAME's
 `spectrum.rom`, with Sinclair BASIC. It includes the constants, the system variables and the ROM's parts, one file each,
-and its header lists their addresses. It assembles byte for byte to the ROM (`SpectrumRomSourceTests`).
+and its header lists their addresses. With `MODEL` it assembles to the later machines' ROM with 48 BASIC in it too. Their
+other ROMs have a source each, which take modules from each other:
+
+| Source | `MODEL` | ROM | MAME's file |
+| --- | --- | --- | --- |
+| `Spectrum.asm` | 0 | The 16K's and 48K's | `spectrum.rom` |
+| | 1 | The 128's ROM 1 | `zx128_1.rom` |
+| | 2 | The +2's ROM 1 | `zxp2_1.rom` |
+| | 3 | The +2A's and +3's ROM 3 | `40093.ic8`, second half |
+| `Spectrum128.asm` | 1 | The 128's ROM 0: the menu, the screen editor and 128 BASIC | `zx128_0.rom` |
+| | 2 | The +2's ROM 0 | `zxp2_0.rom` |
+| `Plus3Editor.asm` | 3 | The +2A's and +3's ROM 0: the menu, the editor and the factory's tests | `40092.ic7`, first half |
+| `Plus3Syntax.asm` | 3 | ROM 1: +3 BASIC | `40092.ic7`, second half |
+| `Plus3Dos.asm` | 3 | ROM 2: +3DOS | `40093.ic8`, first half |
+
+Each assembles byte for byte to its ROM (`SpectrumRomSourceTests`).
 
 Amstrad has the copyright of the ROM. Its Cliff Lawson wrote in 1999, on `comp.sys.sinclair`, that emulators may carry the
 Spectrum's ROMs, changed ones too, if the copyright messages stay as they are, and asked for this note: Amstrad have kindly
@@ -14,14 +29,18 @@ given their permission for the redistribution of their copyrighted material but 
   and system variables, with their addresses, which are in `Also:`. The names of the variables are the manual's.
 - Our own reading of the code, for everything else: how it works, all the comments and the names. The book's comments
   aren't used.
-- Not used: any other disassembly of the ROM.
+- **SPECP2** and **SPECP3**, Amstrad's manuals of the +2 and the +3: the names of the 128's and the +3's system variables,
+  and those of +3DOS's calls and errors, with what the calls take and give. They are in `Also:` too.
+- The service manual of the 128, for the keypad's signals.
+- Not used: any other disassembly of the ROMs.
 
 ## How it was done
 
 A script followed the code from the restarts, the interrupt and the tables of statements, characters and calculator
 operations, and read the calculator's operations after each `RST $28`. The book's names came from its text, which was
 read from a scan; each name was put at its address, and names that the scan had wrong were corrected by hand. The code was
-then read routine by routine, and a script wrote the first text from the names and comments. From here all of it is
+then read routine by routine, and a script wrote the first text from the names and comments. The later ROMs were done the same way: the parts that they share
+with the 48K's, or with each other, were found by comparing the code, and the rest was read. From here all of it is
 maintained by hand.
 
 ## Decisions
@@ -40,8 +59,16 @@ The IDs are SPECTRUM.
 - SPECTRUM-6. The font is drawn in rows of `#` and `.`, as the SDK's others are.
 - SPECTRUM-7. A part of `CalculatorCells` in which `PrintNumber` collects the digits has names of its own, `DigitBuffer`,
   `DigitCount` and `PointPlace`.
+- SPECTRUM-8. What a ROM calls in another one has a scope with that ROM's name (`Basic48`, `EditorRom`, `SyntaxRom`, `Dos`),
+  whose names are those of the other ROM's source, without the `::` of a label in a routine. A test compares the
+  addresses. The macros `CallBasic`, `CallEditor`, `CallSyntax` and `CallDos` make the calls.
+- SPECTRUM-9. A character that a name of the manuals has and a name can't, such as the spaces in `DOS SET 1346`, is written
+  `_` in `Also:`.
+- SPECTRUM-10. The +3's factory test of the disk drive is at the end of +3DOS's ROM and runs at `$6000`, so its labels
+  have the addresses there (`.logicalorg`).
+- SPECTRUM-11. Routines that nothing calls have `Stale` at the end of their names where another one has the plain name.
 
-## What was found
+## What was found in the 48K's
 
 Most of these are in the book too. They are in the code as it is, and the comments at their places say so.
 
@@ -55,3 +82,20 @@ Most of these are in the book too. They are in the code as it is, and the commen
 - `RND` is the seed's next value, `(seed+1)*75` mod 65537 less 1, over 65536.
 - `$386E` to `$3CFF` are `$FF`, which nothing uses. `$04AA` has a routine that nothing calls, which reads a name as the
   ZX81 does, and `$1988` and `$16D4` have more bytes that nothing uses.
+
+## What was found in the later ones
+
+- **ROM 1 of the 128 and +2 is the 48K's with additions**: the keypad, `SPECTRUM` and `PLAY` in the listings, and a table at
+  `$3C01`. It has the test picture that SPACE and CAPS SHIFT bring at a reset. The +2A's and +3's ROM 3 has neither the
+  keypad's work nor that picture, only its text, but the way to the printer's routines in ROM 1.
+- The 128's ROM 0 has routines that print a whole screen from a text of rows, with color codes, which nothing calls.
+- Its restart for the keypad calls the middle of the routine in ROM 1, so an older ROM may have had another one there.
+- **The +3's factory tests are still in ROM 0.** Q, A, Z, P, L and M together start them from the test picture. The sum
+  that they make of the ROMs takes ROM 2 twice and never ROM 3.
+- `COPY RANDOMIZE` shows a picture in +3 BASIC, which the manual doesn't mention, and ROM 0 has the names of those who
+  made the machine twice, in a code.
+- **+3DOS's search for time stamps never finds any**: it looks behind the entry that it has read.
+- **Clearing a new file's block clears one byte too many**, the next block's first.
+- **A file without a header can get the wrong length**: when +3DOS works it out from the directory, it doesn't clear the low
+  byte of `HighestRecord`, but the one above it twice.
+- The factory's test of the disk drive means to check every sector of a track, but checks sector 0 nine times.

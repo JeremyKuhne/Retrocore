@@ -307,7 +307,7 @@
     .byte CalcOp::RECALL+0
     .byte CalcOp::RECALL+2
     .byte CalcOp::MULTIPLY
-    .byte CalcOp::ADD                   ; x, y, yw, yw sin(f)+xw cos(f)
+    .byte CalcOp::ADD                   ; x, y, yw sin(f)+xw cos(f)
     .byte CalcOp::RECALL+1
     .byte CalcOp::EXCHANGE
     .byte CalcOp::STORE+1               ; memory 1 = that, the first line's x
@@ -436,7 +436,7 @@
 .endproc
 
 ;; Finds how many lines an arc needs, a multiple of 4 up to 252, and the angle's sines.
-;; In: CalculatorStack = the diameter, d; CalculatorCells = in 5 the angle, a
+;; In: CalculatorStack = DRAW's circle's diameter, or CIRCLE's radius, d; CalculatorCells = in 5 the angle, a
 ;; Out: B = the lines; CalculatorCells = in 0 the angle of one line, b, in 1 sin(b/2), in 3 cos(b), in 4 sin(b)
 ;; Also: CD_PRMS1 (SPECROM)
 .proc PrepareArc

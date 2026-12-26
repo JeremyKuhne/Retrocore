@@ -209,8 +209,8 @@ EditKeyOffsets:
     POP HL
     LD [ErrorStack],HL
     BIT NO_ERROR,[IY]
-    RET NZ                              ; an error goes on to its report
-    LD SP,HL
+    RET NZ                              ; no error: back to what called the editor
+    LD SP,HL                            ; an error goes on to its report
     RET
 .endproc
 
@@ -321,7 +321,7 @@ EditKeyOffsets:
 ;;
 ;; It shows the line and the cursor again first, if the mode has changed. It keeps the keys that change the mode or the
 ;; case to itself, and makes a color's key into two characters.
-;; Out: carry = set if A is a key; zero = clear with carry clear if there is nothing
+;; Out: carry = set if A is a key; zero = set with carry clear if there is nothing
 ;; Also: KEY_INPUT (SPECROM)
 .proc ReadKey
     BIT MODE_CHANGED,[IY+ScreenFlags-ErrorNumber]

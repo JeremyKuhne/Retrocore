@@ -104,7 +104,7 @@
     JR Z,WithLength                     ; a string or an array: its length follows
     ADD A,A
     JP M,NumberLength                   ; a number with a name of one letter
-    CCF                                 ; carry = clear if the name has more letters, set if it ends here; but
+    CCF                                 ; carry = clear: a longer name isn't a FOR loop's
     ;; Also: NEXT_O_1 (SPECROM)
     NumberLength:
     LD BC,NUMBER_SIZE

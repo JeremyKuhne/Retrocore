@@ -30,7 +30,7 @@
 
 ;; Changes the 14 pointers from <VariablesStart> to <CalculatorTop> that are past a place, as what follows it moves.
 ;; In: HL = the place; BC = by how much, which can be negative
-;; Out: DE = the place; HL = the old end of the calculator's stack; BC = the bytes from the one to the other, both
+;; Out: HL = the place; DE = the old end of the calculator's stack; BC = the bytes from the one to the other, both
 ;; included
 ;; Also: POINTERS (SPECROM)
 .proc MovePointers

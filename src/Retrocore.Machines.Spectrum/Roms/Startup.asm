@@ -127,7 +127,7 @@
     LD DE,Streams
     LD BC,14
     LDIR
-    SET TO_PRINTER,[IY+Flags-ErrorNumber] ; for the next call
+    SET TO_PRINTER,[IY+Flags-ErrorNumber] ; its place is the one that is set
     CALL ClearPrinterBuffer
     LD [IY+LowerLines-ErrorNumber],2
     CALL ClearScreen

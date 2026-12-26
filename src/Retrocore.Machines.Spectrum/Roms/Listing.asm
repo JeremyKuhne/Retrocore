@@ -4,9 +4,9 @@
 
 ;; Lists the program for the editor, with the current line on the screen.
 ;;
-;; <TopLine> goes down if the current line is above it, or if there are more than 704 bytes, a screen of 22 lines,
-;; between the two. The listing ends when the screen is full: <CheckScroll> takes the stack from <ListStack> and returns
-;; to what called this.
+;; <TopLine> becomes the current line if that is above it, and moves on if there are more than 704 bytes, a screen of 22
+;; lines, between the two. The listing ends when the screen is full: <CheckScroll> takes the stack from <ListStack>
+;; and returns to what called this.
 ;; Also: AUTO_LIST (SPECROM)
 .proc ListForEditor
     LD [ListStack],SP
@@ -16,7 +16,7 @@
     LD B,[IY+LowerLines-ErrorNumber]
     CALL ClearLines
     RES LOWER_SCREEN,[IY+ScreenFlags-ErrorNumber]
-    SET SCREEN_USED,[IY+MoreFlags-ErrorNumber] ; the next key is to clear the screen
+    SET SCREEN_USED,[IY+MoreFlags-ErrorNumber] ; the next line that runs clears it
     LD HL,[EditedLine]
     LD DE,[TopLine]
     AND A
@@ -52,7 +52,7 @@
     FromTop:
     LD HL,[TopLine]
     CALL FindLine
-    JR Z,List                           ; there is no such line: HL is the one after, DE the one before
+    JR Z,List                           ; it is there; else the one before is the first
     EX DE,HL
     ;; Also: AUTO_L_4 (SPECROM)
     List:
@@ -319,7 +319,7 @@
 
 ;; Prints a digit of a number, or for a 0 at its start what E says.
 ;; In: HL = the number; BC = the digit's place: -1000, -100 or -10; E = a space, `0` or $FF
-;; Out: HL = what is left; E = as it was
+;; Out: HL = what is left; E = `0` once a digit that is not a leading 0 was printed
 ;; Also: OUT_SP_NO (SPECROM)
 .proc PrintPlace
     XOR A

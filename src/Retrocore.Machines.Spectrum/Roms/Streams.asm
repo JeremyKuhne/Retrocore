@@ -31,7 +31,7 @@
 
 ;; Goes to the routine that closes a channel.
 ;; In: BC = the stream's data; HL = its address
-;; Out: DE = the address
+;; Out: HL = the address
 ;; Also: CLOSE_2 (SPECROM)
 .proc CloseChannel
     PUSH HL

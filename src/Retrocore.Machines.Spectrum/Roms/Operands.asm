@@ -73,7 +73,7 @@ OperandOffsets:
     EX DE,HL                            ; HL = the text
     ;; Also: VAR_A_3 (SPECROM)
     Store:
-    LD [StringLength],BC                ; or in C, for a new one, what LookForVariable found of its name
+    LD [StringLength],BC                ; or in C, for a new one, what LookUpVariable found of its name
     LD [AssignedVariable],HL
     RET
 .endproc

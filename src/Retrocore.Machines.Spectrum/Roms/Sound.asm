@@ -110,7 +110,7 @@
     CP [HL]
     JR NZ,IntegerOutOfRange
 
-    ; From -60 to 69 semitones: ten octaves and 9 of the eleventh, from middle C.
+    ; From -60 semitones, from middle C. Above 69, half a wave's length comes out below 0, which <GetWord> refuses.
     LD A,B
     ADD A,60
     JP P,InRange

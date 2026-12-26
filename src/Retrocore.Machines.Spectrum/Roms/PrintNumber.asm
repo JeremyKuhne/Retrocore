@@ -7,7 +7,7 @@
 
 ;; Prints a number.
 ;;
-;; Of a number from -1 to 1, a 0 stays on the calculator's stack. So `"2"+STR$ 0.5` isn't right.
+;; Of a number between -1 and 1, but for 0, a 0 stays on the calculator's stack. So `"2"+STR$ 0.5` isn't right.
 ;; In: CalculatorStack = the number
 ;; Also: PRINT_FP (SPECROM)
 .proc PrintNumber
@@ -49,7 +49,7 @@
     .byte CalcOp::STORE+2
     .byte CalcOp::SUBTRACT
     .byte CalcOp::RECALL+2
-    .byte CalcOp::EXCHANGE              ; its fraction, its whole part
+    .byte CalcOp::EXCHANGE              ; its whole part, its fraction
     .byte CalcOp::STORE+2
     .byte CalcOp::DELETE                ; the whole part, i; memory 2 = the fraction
     .byte CalcOp::END
@@ -79,7 +79,7 @@
     .byte CalcOp::RECALL+2              ; i = 0 stays below it
     .byte CalcOp::END
     LD A,[HL]
-    SUB $7E                             ; exponents of 1/4 and more: no zeros
+    SUB $7E                             ; 1/8's exponent: from there on there are no zeros
     CALL GetDigitsOfPower
     LD D,A
     LD A,[PointPlace]

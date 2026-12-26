@@ -111,7 +111,7 @@
     POP BC
     POP BC
     POP BC
-    LD A,LAST_CHARACTER                 ; the code after the last
+    LD A,$80                            ; the code after the last
     SUB B
     LD BC,1
     RST $30
@@ -729,7 +729,7 @@ Priorities:
     .byte ErrorCode::PARAMETER_ERROR
     ;; Also: SF_VALUE (SPECROM)
     GetValue:
-    POP DE                              ; the FN's `)`
+    POP DE                              ; the DEF FN's `)`
     EX DE,HL
     LD [TextPointer],HL                 ; the DEF FN's `)`
     LD HL,[FunctionArguments]

@@ -212,7 +212,7 @@
     EX DE,HL
     CALL PrepareToAdd
     LD C,A
-    CP B                                ; HL = the one with the smaller exponent
+    CP B                                ; HL = the one with the larger exponent
     JR NC,Shift
     LD A,B
     LD B,C
@@ -389,7 +389,7 @@
     PUSH HL
     CALL FetchTwo
     LD A,B
-    AND A                               ; A and HL' HL = the product so far
+    AND A                               ; A = the first number's lowest byte; HL' HL = the product, 0
     SBC HL,HL
     EXX
     PUSH HL
@@ -433,12 +433,12 @@
     ADD A,C
     JR NZ,HaveExponents
     AND A
-    ;; Finishes a product: A = the sum of the exponents, less 1.
+    ;; Finishes a product: A and carry = the sum of the exponents.
     ;; Also: MAKE_EXPT (SPECROM)
     HaveExponents:
     DEC A
     CCF
-    ;; Finishes a quotient or a product: A and carry = the exponent less 128.
+    ;; Finishes a quotient or a product: A and carry = the exponent less 129.
     ;; Also: DIVN_EXPT (SPECROM)
     SetExponent:
     RLA

@@ -162,7 +162,7 @@ ControlOffsets:
 
 ;; The output routine for a code's last operand: does what the code says.
 ;; In: A = the operand
-;; Errors: Integer out of range, Out of screen
+;; Errors: Integer out of range, Out of screen, Invalid colour
 ;; Also: PO_CONT (SPECROM)
 .proc OperandsDone
     LD DE,PrintCharacter
@@ -520,7 +520,8 @@ ControlOffsets:
     ADD A,A                             ; bit 7 is the last character's
     JR NC,NextCharacter
 
-    ; A = the last character, doubled. The words that end in a letter or $ get a space after them, but not RND, INKEY$
+    ; A = the last character, doubled. The words that end in a letter or $ get a space after them, but not RND,
+    ; INKEY$ and PI, the first three.
     POP DE
     CP 2*'$'
     JR Z,TrailingSpace
@@ -590,7 +591,7 @@ ControlOffsets:
     RET NZ                              ; there is a line left
     BIT AUTOMATIC_LIST,[IY+ScreenFlags-ErrorNumber]
     JR Z,CountLine
-    LD E,[IY+LoopCounter-ErrorNumber]   ; the lines that the listing can still scroll
+    LD E,[IY+LoopCounter-ErrorNumber]   ; 1 while the current line hasn't been shown
     DEC E
     JR Z,Scroll
     LD A,KEYBOARD_STREAM
@@ -647,7 +648,7 @@ ControlOffsets:
     PUSH BC
     CALL GetLineAddress
 
-    ; The new line's colors, which were the lower part's first, and the lower part's, which were $1F lines up, trade
+    ; The colors of the upper part's last line, which were the lower part's, and those of the screen's last line trade
     ; places.
     LD A,H
     RRCA

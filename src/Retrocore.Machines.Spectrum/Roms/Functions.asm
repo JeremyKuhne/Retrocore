@@ -15,7 +15,7 @@
     .byte CalcOp::INT                   ; n, q = int(n/m)
     .byte CalcOp::RECALL+0
     .byte CalcOp::EXCHANGE
-    .byte CalcOp::STORE+0               ; n, m; memory 0 = q
+    .byte CalcOp::STORE+0               ; n, m, q; memory 0 = q
     .byte CalcOp::MULTIPLY
     .byte CalcOp::SUBTRACT              ; n-mq
     .byte CalcOp::RECALL+0
@@ -58,7 +58,7 @@
 .proc Exponential
     RST $28
     .byte CalcOp::FULL_FORM
-    .byte CalcOp::NUMBER,$F1,$38,$AA,$3B,$29 ; 1.4426950411/ln 2
+    .byte CalcOp::NUMBER,$F1,$38,$AA,$3B,$29 ; 1.442695041 is 1/ln 2
     .byte CalcOp::MULTIPLY
     .byte CalcOp::DUPLICATE
     .byte CalcOp::INT
@@ -145,7 +145,7 @@
     ;; Also: GRE_8 (SPECROM)
     GetSeries:
     .byte CalcOp::EXCHANGE
-    .byte CalcOp::NUMBER,$F0,$31,$72,$17,$F8 ; 0.6931471806ln 2
+    .byte CalcOp::NUMBER,$F0,$31,$72,$17,$F8 ; 0.6931471806 is ln 2
     .byte CalcOp::MULTIPLY              ; m, n ln 2
     .byte CalcOp::EXCHANGE
     .byte CalcOp::HALF
@@ -182,7 +182,7 @@
 .proc GetArgument
     RST $28
     .byte CalcOp::FULL_FORM
-    .byte CalcOp::NUMBER,$EE,$22,$F9,$83,$6E ; 0.15915494311/(2 pi)
+    .byte CalcOp::NUMBER,$EE,$22,$F9,$83,$6E ; 0.1591549431 is 1/(2 pi)
     .byte CalcOp::MULTIPLY
     .byte CalcOp::DUPLICATE
     .byte CalcOp::HALF
@@ -245,7 +245,7 @@
     .byte CalcOp::DUPLICATE
     .byte CalcOp::ADD
     .byte CalcOp::ONE
-    .byte CalcOp::SUBTRACT              ; v, v, 2 v^2-1
+    .byte CalcOp::SUBTRACT              ; v, 2 v^2-1
     .byte CalcOp::SERIES+6
     .byte $14,$E6                       ; -3.346940503e-09
     .byte $5C,$1F,$0B                   ; 5.924812285e-07
@@ -387,7 +387,7 @@
     ;; Also: XISO (SPECROM)
     ZeroBase:
     .byte CalcOp::DELETE
-    .byte CalcOp::DUPLICATE             ; y
+    .byte CalcOp::DUPLICATE             ; y, y
     .byte CalcOp::NOT
     CalcJumpTrue IsOne                  ; 0 to the power of 0 is 1
     .byte CalcOp::ZERO

@@ -75,7 +75,7 @@
     ;; Also: SA_BIT_2 (SPECROM)
     SecondPulse:
     LD A,C
-    BIT 7,B                             ; zero = clear, as for the first
+    BIT 7,B                             ; zero = set, as B is 62: this is the second
     ;; Also: SA_BIT_1 (SPECROM)
     NextBit:
     DJNZ NextBit
@@ -90,7 +90,7 @@
     LD B,62
     JR NZ,SecondPulse                   ; the first pulse is written
     DEC B
-    XOR A                               ; zero = set, for the second pulse
+    XOR A                               ; zero = clear, for the next bit's first pulse
     INC A
     ;; Also: SA_8_BITS (SPECROM)
     ShiftByte:

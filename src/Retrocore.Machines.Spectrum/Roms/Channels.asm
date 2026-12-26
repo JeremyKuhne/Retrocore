@@ -34,8 +34,8 @@
     JR PrintDigit::Call
 .endproc
 
-;; Prints a digit, or a letter for numbers above it.
-;; In: A = the number, less the `0`
+;; Prints a digit, or the character that is A places after `0`.
+;; In: A = the digit
 ;; Also: OUT_CODE (SPECROM)
 .proc PrintDigit
     LD E,'0'

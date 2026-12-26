@@ -17,7 +17,7 @@ Constants:
     .byte $F1, $49, $0F, $DA, $A2       ; 1.570796327
     .byte $40, $B0, $00, $0A            ; 10
 
-;; The operations' routines, in the order of <CalcOp>. The first up to <CalcOp::VAL_STRING> take two operands, others
+;; The operations' routines, in the order of <CalcOp>. Those before <CalcOp::VAL_STRING> take two operands, others
 ;; one.
 OperationRoutines:
     .word JumpIfTrue                         ; JUMP_TRUE
@@ -157,7 +157,7 @@ OperationRoutines:
     PUSH DE
     EXX
     LD BC,[CalculatorTop+1]             ; B = LoopCounter
-    ;; The calculator's `DELETE`: the routines' DE is the operand before.
+    ;; The calculator's `DELETE`: the routines' DE, where the stack is to end, is the number to delete.
     ;; Also: DELETE (SPECROM)
     Drop:
     RET

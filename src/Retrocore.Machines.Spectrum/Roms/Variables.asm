@@ -6,9 +6,10 @@
 ;; <VARIABLE_KIND> says.
 
 ;; Looks for a variable by its name in the text, first among the arguments of a function that is being calculated.
-;; Out: carry = set if it isn't there; zero = set for an array or a string; C = the kind in bits 6 and 5 and the letter,
-;; and bit 7 set if the syntax is checked; HL = its first byte, or the last letter of a long name, or the name in the
-;; text if it isn't there; Flags = <IS_NUMBER> has its type
+;; Out: carry = set if it isn't there; zero = set for an array, for a string among the variables, and for any name with
+;; a `(` after it that isn't looked for or isn't there; C = the kind in bits 6 and 5, with the letter, or with bit 7 set
+;; if the syntax is checked; HL = its first byte, or the last letter of a long name, or the name in the text if it isn't
+;; there; Flags = <IS_NUMBER> has its type
 ;; Errors: Nonsense in BASIC
 ;; Also: LOOK_VARS (SPECROM)
 .proc LookUpVariable
@@ -191,7 +192,7 @@
 
 ;; Gets a string, or an element of an array, by the subscripts in the text. When the syntax is checked, reads them only.
 ;; In: HL, C = what <LookUpVariable> gave
-;; Out: HL = the byte before a number's value; CalculatorStack = a string; A = 1 for a whole string
+;; Out: HL = the byte before a number's value; CalculatorStack = a string
 ;; Errors: Subscript wrong, Nonsense in BASIC, Out of memory
 ;; Also: STK_VAR (SPECROM)
 .proc GetElement
@@ -461,7 +462,7 @@
 ;; Also: INT_EXP1 (SPECROM)
 .proc TakeSubscript
     XOR A
-    ;; Does it with the errors so far in A, 0 or $FF; they come back in A.
+    ;; Does it with the errors so far in A, 0 if there were none; they come back in A.
     ;; Also: INT_EXP2 (SPECROM)
     Also:
     PUSH DE
@@ -485,7 +486,7 @@
     ;; Also: I_CARRY (SPECROM)
     Collect:
     LD A,D
-    SBC A,0                             ; $FF for an error, now or before
+    SBC A,0                             ; not 0 for an error, now or before
     ;; Also: I_RESTORE (SPECROM)
     Restore:
     POP HL

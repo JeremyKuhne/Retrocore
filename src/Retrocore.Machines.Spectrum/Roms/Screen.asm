@@ -63,7 +63,8 @@
     LD [IY+LowerLines-ErrorNumber],2
 .endproc
 
-;; Makes the keyboard's channel the current one, with the ROM's routines, and puts its place at the lower part's start.
+;; Makes the keyboard's channel the current one, with the ROM's routines, and puts its place at the start of the lower
+;; part's second line.
 ;; Also: CL_CHAN (SPECROM)
 .proc ResetLowerChannel
     LD A,LOWER_STREAM

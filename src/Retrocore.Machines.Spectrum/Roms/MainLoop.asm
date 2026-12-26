@@ -66,7 +66,7 @@
     LD [IY+AssignmentFlags-ErrorNumber],H
     LD [IY+ErrorPosition+1-ErrorNumber],H
     LD [FunctionArguments],HL
-    LD HL,1                             ; the output of channel K
+    LD HL,1                             ; stream 0 is channel K
     LD [Streams+6],HL
     CALL ClearAfterProgram
     RES INPUT_MODE,[IY+AssignmentFlags-ErrorNumber]

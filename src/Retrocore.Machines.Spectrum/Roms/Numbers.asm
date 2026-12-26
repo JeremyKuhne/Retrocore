@@ -331,7 +331,7 @@
     LD B,A
     CALL PushPart::PushFive
     RST $28
-    .byte CalcOp::NUMBER,$EF,$1A,$20,$9A,$85 ; 0.3010299957log10(2)
+    .byte CalcOp::NUMBER,$EF,$1A,$20,$9A,$85 ; 0.3010299957 is log10(2)
     .byte CalcOp::MULTIPLY
     .byte CalcOp::INT
     .byte CalcOp::END

@@ -185,6 +185,10 @@ An explicit new setting wins. Project boot remains unpaced unless Normal is sele
 Desktop's **Paste** speed offers **Normal** (the default) or **Fast**. Set `pasteSpeed` to `normal` or `fast` in a
 machine file or debug launch. Fast unthrottles the machine while its paste queue has keys; the guest still sees
 the same time between keystrokes.
+**Paste (fast)**, on the screen's menu and Ctrl+Shift+Insert, does that for one paste whatever the setting.
+
+Desktop's **Settings** has every speed under **Speed**, whether or not the open machine has the device. The status bar's
+speed has the ones it can use. A speed changed in one place is changed in the other.
 
 ## The debug protocol
 

@@ -305,7 +305,7 @@ internal sealed class MainWindow : Window
         _screen.ContextMenu = ViewTree.Menu(ScreenMenu());
         _screen.ContextMenu.Opening += (_, _) => ViewTree.Fill(_screen.ContextMenu, ScreenMenu());
         _screen.ContextMenu.PlacementTarget = _overlay;
-        _screen.PasteRequested += (_, _) => Paste();
+        _screen.PasteRequested += Paste;
 
         // A click in the screen collapses the side pane, so the whole picture is the machine's.
         _screen.AddHandler(
@@ -474,7 +474,8 @@ internal sealed class MainWindow : Window
     private IReadOnlyList<IReadOnlyList<TreeAction>> ScreenMenu() =>
     [
         [
-            new(Icon: null, "Paste", Paste, new(Key.Insert, KeyModifiers.Shift)),
+            new(Icon: null, "Paste", () => Paste(fast: false), new(Key.Insert, KeyModifiers.Shift)),
+            new(Icon: null, "Paste (fast)", () => Paste(fast: true), new(Key.Insert, KeyModifiers.Control | KeyModifiers.Shift)),
             new(Icon: null, "Copy Screen Text", () => _ = CopyText()),
             new(Icon: null, "Copy Picture", () => _ = CopyPicture()),
         ],
@@ -1015,6 +1016,7 @@ internal sealed class MainWindow : Window
                 {
                     new ViewSection("Appearance", appearance),
                     new ViewSection("Sound and Controllers", InputSettings()),
+                    new ViewSection("Speed", _controls.SpeedSettings()),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("Saved Machines", SavedMachineSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("ROM Files", RomSettings()) { IsVisible = _session.KeepsMachines },
@@ -1422,10 +1424,10 @@ internal sealed class MainWindow : Window
     });
 
     // Pasting takes over from a load command being typed, as typing does.
-    private void Paste()
+    private void Paste(bool fast)
     {
         _machinePane.StopTyping();
-        _ = _screen.PasteAsync();
+        _ = _screen.PasteAsync(fast);
     }
 
     // The display a machine with more than one shows, as the 128's monitor switch picks it.

@@ -73,6 +73,9 @@ internal sealed class MachineHost : DisposableBase
 
     // Pasted keys waiting their turn, and the machine tick the next one goes in at.
     private readonly Queue<int> _typing = new();
+
+    // Whether what waits was pasted fast, whatever the setting, until the last of it is typed.
+    private bool _typingFast;
     private ulong _typingDue;
 
     // Why the CPU stopped, such as a 6502 jammed by an illegal opcode, or null while it runs; Reset clears it.
@@ -645,7 +648,7 @@ internal sealed class MachineHost : DisposableBase
                 || (code == 1 && KeyMapName is "trs80-model1" or "trs80-model3")
                 || (code == Ti99Typing.ClearKey && KeyMapName is "ti99-4a"))
             {
-                _typing.Clear();
+                ClearTyping();
             }
             else if (_typing.Count != 0)
             {
@@ -664,8 +667,11 @@ internal sealed class MachineHost : DisposableBase
     ///  queue, takes them at a steady typist's pace.
     /// </summary>
     /// <param name="text">The text.</param>
+    /// <param name="fast">
+    ///  Whether to unthrottle the machine until all that waits is typed, whatever <see cref="FastPaste"/> says.
+    /// </param>
     /// <returns>The keys typed and the characters left out.</returns>
-    internal (int Typed, int Skipped) Type(string text)
+    internal (int Typed, int Skipped) Type(string text, bool fast = false)
     {
         List<int> codes = TypedText.Codes(
             text,
@@ -683,6 +689,7 @@ internal sealed class MachineHost : DisposableBase
         using (Gate())
         {
             foreach (int code in codes) { _typing.Enqueue(code); }
+            _typingFast |= fast && codes.Count != 0;
         }
 
         return (codes.Count, skipped);
@@ -1940,9 +1947,15 @@ internal sealed class MachineHost : DisposableBase
         WasReset();
     }
 
-    private void WasReset()
+    private void ClearTyping()
     {
         _typing.Clear();
+        _typingFast = false;
+    }
+
+    private void WasReset()
+    {
+        ClearTyping();
         _stopped = null;
         _paceAgain = true;
         _mediaSpeed.ClearPrintPacing();
@@ -2084,6 +2097,7 @@ internal sealed class MachineHost : DisposableBase
     {
         if (_target.MachineTicks < _typingDue) { return; }
         int next = _typing.Dequeue();
+        if (_typing.Count == 0) { _typingFast = false; }
         _target.Input.Key(next);
 
         // Without a pace of its own, 30 keys a second and a quarter second for each line, which any of their
@@ -2162,7 +2176,7 @@ internal sealed class MachineHost : DisposableBase
 
                 // Fast operations unthrottle the machine. Pacing starts over once they finish.
                 bool accelerated = speed != 0 && (_mediaSpeed.Accelerated
-                    || (_fastPaste && _typing.Count != 0));
+                    || ((_fastPaste || _typingFast) && _typing.Count != 0));
 
                 if (accelerated)
                 {

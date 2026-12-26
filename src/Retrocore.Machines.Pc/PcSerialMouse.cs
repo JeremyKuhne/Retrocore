@@ -60,6 +60,17 @@ public sealed class PcSerialMouse
     private bool _isRequesting;
 
     /// <summary>
+    ///  Gets or sets the callback when host input changes.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
+    ///  Gets whether the mouse is powered and has something to send.
+    /// </summary>
+    internal bool IsActive => IsPowered
+        && (_next != _count || _right != 0 || _down != 0 || _changes.Count != 0 || _buttons != _reported);
+
+    /// <summary>
     ///  Gets whether RTS or DTR powers the mouse.
     /// </summary>
     public bool IsPowered { get; private set; }
@@ -74,6 +85,7 @@ public sealed class PcSerialMouse
         if (!IsPowered) { return; }
         _right = Math.Clamp(_right + right, short.MinValue, short.MaxValue);
         _down = Math.Clamp(_down + down, short.MinValue, short.MaxValue);
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -87,6 +99,7 @@ public sealed class PcSerialMouse
         if (buttons == _buttons) { return; }
         _buttons = buttons;
         if (IsPowered && _changes.Count < MostChanges) { _changes.Enqueue(buttons); }
+        Wake?.Invoke();
     }
 
     /// <summary>

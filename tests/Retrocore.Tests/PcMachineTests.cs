@@ -24,6 +24,97 @@ public class PcMachineTests
     internal static PcRoms EmptyRoms => new(new byte[PcRoms.BiosSize], [], new byte[PcRoms.CharacterSize]);
 
     /// <summary>
+    ///  Matches the clock trace of c83cf23bf, which clocks all adapters even when idle.
+    /// </summary>
+    /// <param name="mouse">Whether the mouse replaces the serial line.</param>
+    /// <param name="expected">The original trace hash.</param>
+    [TestMethod]
+    [DataRow(false, "93254C0DF4AD1AF4")]
+    [DataRow(true, "4E4FA845E895CCA3")]
+    public void IdleDevicesMatchTheOriginalClockTrace(bool mouse, string expected)
+    {
+        PcMachine machine = new(EmptyRoms, new()
+        {
+            HasGameAdapter = true,
+            HasPrinterAdapter = true,
+            HasSerialAdapter = true,
+            HasSerialMouse = mouse
+        });
+
+        PcBus bus = machine.Bus;
+        PcSerialAdapter serial = machine.Serial ?? throw new AssertFailedException("No serial adapter.");
+        PcGameAdapter game = machine.Game ?? throw new AssertFailedException("No game adapter.");
+        PcPrinterPort printer = machine.Printer ?? throw new AssertFailedException("No printer adapter.");
+        LevelTape tape = new();
+        tape.Append(100, high: true);
+        tape.Append(700, high: false);
+        Write(machine, 0x63, 0x99);
+        Write(machine, 0x61, 0x08);
+        Write(machine, 0x3FB, 0x83);
+        Write(machine, 0x3F8, mouse ? (byte)96 : (byte)1);
+        Write(machine, 0x3FB, 0x03);
+        Write(machine, 0x3F9, mouse ? (byte)0x01 : (byte)0x09);
+        Write(machine, 0x3FC, mouse ? (byte)0x0B : (byte)0x08);
+        ulong trace = 0;
+        for (int clock = 0; clock < 661_000; clock++)
+        {
+            switch (clock)
+            {
+                case 69_963: bus.Keyboard.SetKey(PcKey.A, down: true); break;
+                case 70_017: Write(machine, 0x61, 0x48); break;
+                case 75_921: bus.Keyboard.SetKey(PcKey.A, down: false); break;
+                case 110_003: Write(machine, 0x201, 0); break;
+                case 112_109: game.Set(0, 0.31f, 0.69f, button1: true, button2: false); break;
+                case 112_701: game.Unplug(0); break;
+                case 113_529: game.Set(0, 0.11f, 0.17f, button1: false, button2: true); break;
+                case 120_023: Write(machine, 0x37A, 0x10); break;
+                case 131_209: printer.Port.Strobe(0x57); break;
+                case 142_027: Write(machine, 0x37A, 0x11); break;
+                case 151_207: Write(machine, 0x61, 0x40); break;
+                case 160_081: bus.Cassette.Play(tape); break;
+                case 166_119: bus.Cassette.Stop(); break;
+                case 175_213: bus.Typing.Type('b'); break;
+                case 241_889 when !mouse: serial.Sender.Send([0x33, 0x61]); break;
+                case 244_031: Write(machine, 0x3F8, 0xAC); break;
+                case 283_103: serial.Uart.Receive(0x72); break;
+                // Leave each host input enough time to finish before the next one can wake the bus.
+                case 350_117 when !mouse:
+                    serial.Uart.SetModemLines(clearToSend: false, dataSetReady: true, ring: false, carrier: true);
+                    break;
+                case 360_019 when !mouse: serial.Sender.Send(0x55); break;
+                case 360_019: serial.Mouse?.Move(21, -17); break;
+                case 520_009: serial.Mouse?.SetButtons(left: true, right: false); break;
+                case 660_013:
+                    SlowPrinter connected = new(37);
+                    connected.Strobe(0x58);
+                    printer.Port.Connect(connected);
+                    break;
+            }
+
+            Idle(machine, 1);
+            trace = (trace * 1_099_511_628_211) ^ bus.Interrupts.Requests;
+            trace = (trace * 1_099_511_628_211) ^ (uint)bus.Keyboard.Pending;
+            trace = (trace * 1_099_511_628_211) ^ bus.Keyboard.Data;
+            trace = (trace * 1_099_511_628_211) ^ (ulong)bus.Cassette.Position;
+            trace = (trace * 1_099_511_628_211) ^ (uint)printer.Port.Lines;
+            trace = (trace * 1_099_511_628_211) ^ (serial.Uart.IsTransmitting ? 1UL : 0);
+            if (bus.Keyboard.Interrupt && clock % 317 == 0)
+            {
+                Write(machine, 0x61, 0xC8);
+                Write(machine, 0x61, 0x48);
+            }
+
+            if (serial.Uart.HasData) { trace = (trace * 1_099_511_628_211) ^ serial.ReadPort(0x3F8); }
+            if (clock is >= 110_003 and < 116_000 && clock % 7 == 0)
+            {
+                trace = (trace * 1_099_511_628_211) ^ Read(machine, 0x201);
+            }
+        }
+
+        Assert.AreEqual(expected, trace.ToString("X16"));
+    }
+
+    /// <summary>
     ///  The switches tell the BIOS the memory and the drives as the manual's tables have it: a switch that is off reads as
     ///  a one.
     /// </summary>

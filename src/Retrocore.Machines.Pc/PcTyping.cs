@@ -36,6 +36,11 @@ public sealed class PcTyping
     private int _wait;
 
     /// <summary>
+    ///  Gets or sets the callback when a key is queued.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Creates the typist.
     /// </summary>
     /// <param name="clockHertz">The rate of the clocks it is run by.</param>
@@ -80,6 +85,7 @@ public sealed class PcTyping
         if (lineFeedAfterReturn) { return true; }
         if (_keyOf(code) is not { } key) { return false; }
         _keys.Enqueue(key);
+        Wake?.Invoke();
         return true;
     }
 

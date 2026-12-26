@@ -27,6 +27,33 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
     internal string Name => LibraryTitles.Text(Title, "name") ?? "";
 
     /// <summary>
+    ///  Gets the platforms of the title's releases, each once.
+    /// </summary>
+    internal IEnumerable<string> Platforms =>
+        LibraryTitles.Releases(Title).Select(release => LibraryTitles.Text(release, "platform")).OfType<string>().Distinct();
+
+    /// <summary>
+    ///  Opens the title's page.
+    /// </summary>
+    /// <returns>The place.</returns>
+    internal TitleLocation Open() => new(Library.Root, Library.Name, LibraryTitles.Text(Title, "id") ?? "", Name);
+
+    /// <summary>
+    ///  Works out how the release starts, as its library is now. It reads the library, so not on the UI thread.
+    /// </summary>
+    /// <param name="start">Which of its starts, by name, or null for its first.</param>
+    /// <returns>How it starts.</returns>
+    /// <exception cref="ArgumentException">The title has several releases, or it cannot start.</exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">A file is gone or cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">A file cannot be read.</exception>
+    internal LibraryStart Starting(string? start) => new LibraryEditor(Library).Starting(
+        Startable ?? throw new ArgumentException($"{Name} has several releases."),
+        start,
+        RetrocorePlaces.Current.LocalData,
+        file => file);
+
+    /// <summary>
     ///  Gets the id of the release that is started, or null for a title with several, which opens to choose one.
     /// </summary>
     internal string? Startable => One is { } release ? LibraryTitles.Text(release, "id") : null;

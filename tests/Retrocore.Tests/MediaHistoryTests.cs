@@ -103,6 +103,43 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  Every NTFS chunk stays private until the shared flush or its per-file fallback has completed.
+    /// </summary>
+    /// <param name="rejectDeviceFlush">Whether to force the normal device flush to fall back.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void NtfsChunksStayPrivateThroughTheFlushBoundary(bool rejectDeviceFlush)
+    {
+        string root = Path.Join(s_root, $"store-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        if (!NtfsChunkFlush.CanBatch([root])) { Assert.Inconclusive("The test store is not on a local NTFS drive."); }
+
+        Guid medium = Guid.NewGuid();
+        int deviceFlushes = 0;
+        MediaHistory store = new(root)
+        {
+            NativeChunkFlush = syncDevice =>
+            {
+                if (!syncDevice) { return true; }
+                Interlocked.Increment(ref deviceFlushes);
+                Directory.EnumerateFiles(Path.Join(root, "Chunks"), "*", SearchOption.AllDirectories)
+                    .Should().HaveCount(3).And.OnlyContain(path => path.EndsWith(".tmp", StringComparison.Ordinal));
+
+                new MediaHistory(root).Versions(medium).Should().BeEmpty();
+                return !rejectDeviceFlush;
+            },
+        };
+
+        byte[] bytes = Bytes(3 * MediaHistory.ChunkSize - 3, seed: 72);
+        store.Add(medium, "Test", Snapshot(bytes), "checkpoint");
+        Volatile.Read(ref deviceFlushes).Should().Be(1);
+        Chunks(store).Should().HaveCount(3).And.NotContain(path => path.EndsWith(".tmp", StringComparison.Ordinal));
+        MediaHistory reopened = new(root);
+        reopened.Read(reopened.Versions(medium).Should().ContainSingle().Which).Image.ToArray().Should().Equal(bytes);
+    }
+
+    /// <summary>
     ///  A returns after B as a genuinely new captured version; content dedup may compare only with B, not an older A.
     /// </summary>
     [TestMethod]

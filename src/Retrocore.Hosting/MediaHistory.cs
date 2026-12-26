@@ -146,6 +146,11 @@ internal sealed partial class MediaHistory
     internal int ChunkWriteParallelism { get; init; } = 8;
 
     /// <summary>
+    ///  Gets the test hook that can decline a native flush, requiring a per-file fallback.
+    /// </summary>
+    internal Func<bool, bool>? NativeChunkFlush { get; init; }
+
+    /// <summary>
     ///  Gets or initializes what is called with an atomic file's temporary path before it is published; for tests.
     /// </summary>
     internal Action<string>? AtomicStaged { get; init; }
@@ -756,27 +761,106 @@ internal sealed partial class MediaHistory
             missing.Add((path, index));
         }
 
-        if (missing.Count < 2 || ChunkWriteParallelism == 1)
+        if (missing.Count > 1 && NtfsChunkFlush.CanBatch(folders))
         {
-            foreach ((string path, int index) in missing) { WriteChunk(path, ChunkAt(image.Span, index)); }
-            return;
+            WriteChunkBatch(missing, image);
         }
-
-        try
+        else
         {
-            ParallelOptions options = new() { MaxDegreeOfParallelism = ChunkWriteParallelism };
-            Parallel.For(0, missing.Count, options, Write);
-        }
-        catch (AggregateException failure) when (failure.InnerExceptions.All(IsChunkWriteFailure))
-        {
-            // The keeper retries store errors, not an AggregateException from the parallel loop.
-            ExceptionDispatchInfo.Throw(failure.InnerExceptions[0]);
+            RunChunkWrites(missing.Count, Write);
         }
 
         void Write(int entry)
         {
             (string path, int index) = missing[entry];
             WriteChunk(path, ChunkAt(image.Span, index));
+        }
+    }
+
+    private void WriteChunkBatch(List<(string Path, int Index)> missing, ReadOnlyMemory<byte> image)
+    {
+        string?[] staged = new string[missing.Count];
+        int last = staged.Length - 1;
+        bool[] needsSync = new bool[last];
+        try
+        {
+            RunChunkWrites(last, entry => needsSync[entry] = Stage(entry, syncDevice: false));
+            // NO_SYNC writes each file's data and metadata. The final normal flush synchronizes the same device
+            // cache (not just the last file): see Microsoft Learn, NtFlushBuffersFileEx and IRP_MJ_FLUSH_BUFFERS.
+            if (!Stage(last, syncDevice: true)) { RunChunkWrites(last, FlushStaged); }
+            RunChunkWrites(staged.Length, Publish);
+        }
+        finally
+        {
+            foreach (string? temporary in staged)
+            {
+                if (temporary is not null && File.Exists(temporary)) { TryDelete(temporary); }
+            }
+        }
+
+        bool Stage(int entry, bool syncDevice)
+        {
+            (string path, int index) = missing[entry];
+            string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+            int length = ChunkAt(image.Span, index).Length;
+            staged[entry] = temporary;
+            try
+            {
+                using FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                stream.Write(ChunkAt(image.Span, index));
+                stream.Flush();
+                bool flushed = NativeChunkFlush?.Invoke(syncDevice) != false
+                    && NtfsChunkFlush.TryFlush(stream.SafeFileHandle, syncDevice);
+
+                if (!flushed) { stream.Flush(flushToDisk: true); }
+                return flushed;
+            }
+            catch (Exception exception) when (OtherWriterWon(exception, path, length))
+            {
+                TryDelete(temporary);
+                staged[entry] = null;
+                return false;
+            }
+        }
+
+        void FlushStaged(int entry)
+        {
+            if (!needsSync[entry] || staged[entry] is not { } temporary) { return; }
+            using FileStream stream = new(temporary, FileMode.Open, FileAccess.Write, FileShare.None);
+            stream.Flush(flushToDisk: true);
+        }
+
+        void Publish(int entry)
+        {
+            if (staged[entry] is not { } temporary) { return; }
+            (string path, int index) = missing[entry];
+            try
+            {
+                PublishChunk(temporary, path);
+            }
+            catch (Exception exception) when (OtherWriterWon(exception, path, ChunkAt(image.Span, index).Length))
+            {
+            }
+        }
+    }
+
+    private void RunChunkWrites(int count, Action<int> write)
+    {
+        if (count < 2 || ChunkWriteParallelism == 1)
+        {
+            for (int index = 0; index < count; index++) { write(index); }
+            return;
+        }
+
+        try
+        {
+            ParallelOptions options = new() { MaxDegreeOfParallelism = ChunkWriteParallelism };
+            Parallel.For(0, count, options, write);
+        }
+        catch (AggregateException failure) when (failure.InnerExceptions.All(IsChunkWriteFailure))
+        {
+            // The keeper retries store errors, not an AggregateException from the parallel loop.
+            ExceptionDispatchInfo.Throw(failure.InnerExceptions[0]);
         }
 
         static bool IsChunkWriteFailure(Exception exception) =>
@@ -796,10 +880,9 @@ internal sealed partial class MediaHistory
                 stream.Flush(flushToDisk: true);
             }
 
-            ChunkStaged?.Invoke(temporary);
-            File.Move(temporary, path, overwrite: true);
+            PublishChunk(temporary, path);
         }
-        catch (Exception exception) when ((exception is IOException or UnauthorizedAccessException) && IsChunkFile(path, bytes.Length))
+        catch (Exception exception) when (OtherWriterWon(exception, path, bytes.Length))
         {
             // Another process wrote the same chunk first, or was writing it as this one moved: the chunk is there.
         }
@@ -809,6 +892,15 @@ internal sealed partial class MediaHistory
             if (File.Exists(temporary)) { TryDelete(temporary); }
         }
     }
+
+    private void PublishChunk(string temporary, string path)
+    {
+        ChunkStaged?.Invoke(temporary);
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    private static bool OtherWriterWon(Exception exception, string path, int length) =>
+        (exception is IOException or UnauthorizedAccessException) && IsChunkFile(path, length);
 
     /// <summary>
     ///  Reserves accepted association order before later fallible history I/O.

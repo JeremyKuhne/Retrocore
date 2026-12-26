@@ -646,8 +646,10 @@ restore or a discard drops it (`reverted`, `restored`, `discarded`), as the medi
 (`rewritten`), as the machine ejects it (`ejected`), after each save (`saved`), and as a launch rebuilds a disk the last
 run changed (`rebuilt`, below); a disk put back from the journal is first kept as `recovered`. A version is a manifest
 of 4 KB chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions
-and media share it. New chunks can be written concurrently, but each is flushed to disk and moved into place before
-the manifest is published under a short store lock, which thinning and clearing take too. A chunk no manifest names
+and media share it. New chunks are durable before moving them into place; then the manifest is published under a
+short store lock, which thinning and clearing take too. On local NTFS, the store can write the temporary chunks'
+data and metadata separately, then flush their shared device cache once. If that fails, it flushes each file before
+moving it. A chunk no manifest names
 is removed only once it is an hour old. A version whose chunks are gone is listed with
 `missing`, the count gone, and refused when read; the history is not failed by it. The history of an image follows its
 path, so a disk inserted again goes on with it; Save As starts a new one. The off machine reads the history and never

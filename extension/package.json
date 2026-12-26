@@ -3417,6 +3417,54 @@
                 "default": false,
                 "description": "BBC Micro: hold SHIFT as the machine starts, as SHIFT-BREAK does, so the filing system boots the disk in drive 0 (its !BOOT) or, without a disk interface, the tape. Atari 400, 800, XL and XE: hold START as the machine starts and press RETURN, so the OS boots the tape in the recorder."
               },
+              "startup": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "What to type as the machine starts, so that software loads and runs by itself. Typing yourself stops it.",
+                "properties": {
+                  "type": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Lines to type, each once the machine is at its prompt, with RETURN after it: such as LOAD\"*\",8,1 and RUN."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "Steps for software that needs more than lines at a prompt. Each waits for all it names, then types.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "prompt": {
+                          "type": "string",
+                          "description": "Wait until this is the screen's last line, without its cursor and in any case; several with | between them."
+                        },
+                        "screen": {
+                          "type": "string",
+                          "description": "Wait until this is anywhere on the screen, in any case."
+                        },
+                        "seconds": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "description": "Wait at least this long after the step before, in the machine's own time."
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "What to type. \\n is RETURN."
+                        },
+                        "limit": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "description": "Stop the script after waiting this long, in the machine's own time: 600 seconds more than the step's seconds when left out."
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "pasteSpeed": {
                 "type": "string",
                 "enum": ["normal", "fast"],

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Msx;
 using Retrocore.Media;
 using Retrocore.Media.Atari;
@@ -22,15 +23,10 @@ namespace Retrocore.Desktop;
 ///   one it needs, and a tape whose contents don't tell has none, so that nothing wrong is typed.
 ///  </para>
 /// </remarks>
-internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
+internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Steps) : StartupScript(Steps)
 {
     private const string BasicType = "BASIC";
     private const string MachineType = "machine";
-
-    /// <summary>
-    ///  Gets the start of a line that stays at the foot of the screen, below the prompt, or null when there is none.
-    /// </summary>
-    internal string? Footer { get; init; }
 
     /// <summary>
     ///  Gets what to type for what a machine starts with.
@@ -121,7 +117,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
     private static LoadScript Commodore(string command) => Basic("READY.", command, "RUN");
 
     // Loads at a prompt, then runs at it.
-    private static LoadScript Basic(string prompt, string load, string run, params IEnumerable<LoadStep> before) =>
+    private static LoadScript Basic(string prompt, string load, string run, params IEnumerable<StartupStep> before) =>
         new(load, [.. before, new(prompt, load + "\n"), new(prompt, run + "\n")]);
 
     private static LoadScript? ColorTape(MediaFile? file) => Kind(file) switch
@@ -165,7 +161,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
 
     private static LoadScript CpcTape(bool hasDisks) => new("RUN\"",
     [
-        .. hasDisks ? [new("Ready", "|TAPE\n")] : (IEnumerable<LoadStep>)[],
+        .. hasDisks ? [new("Ready", "|TAPE\n")] : (IEnumerable<StartupStep>)[],
         new("Ready", "RUN\"\n"),
         new("Press PLAY then any key:", " ")
     ]);
@@ -216,7 +212,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
         if (level1 || StartFile.Files(path).FirstOrDefault() is not { } file) { return null; }
 
         // The Model III and 4 ask for the tape's speed: a 1500 baud recording opens with $55, a 500 baud one with zeros.
-        List<LoadStep> before = [];
+        List<StartupStep> before = [];
         if (machine.Configuration["machine"] == "trs80-model3")
         {
             before.Add(new("Cass?|Cass ?", tape[0] == 0x55 ? "H" : "L"));
@@ -237,7 +233,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<LoadStep> Steps)
     {
         // The menu's cursor starts on BASIC.
         return StartFile.Extension(path) == "ba" || StartFile.Files(path).FirstOrDefault()?.Type == BasicType
-            ? Basic("Ok", "CLOAD", "RUN", new LoadStep("Select:", "\n", Starts: true, Again: true))
+            ? Basic("Ok", "CLOAD", "RUN", new StartupStep("Select:", "\n", Starts: true, Again: true))
             : null;
     }
 

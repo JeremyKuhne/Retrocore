@@ -473,7 +473,7 @@ public sealed class SpectrumDebugTargetTests
                 ? choice.Machine
                 : MachineCatalog.Machines.Single(listed => listed.Id == machine);
 
-            LoadTyping typing = new(LoadScript.For(started, choice.Kind, tape) ?? throw new AssertFailedException("No script."));
+            StartupRun typing = new(LoadScript.For(started, choice.Kind, tape) ?? throw new AssertFailedException("No script."));
             string screen = "";
             bool accelerated = false;
             for (int tenth = 0; tenth < 300 && !(typing.Done && screen.EndsWith(end, StringComparison.Ordinal)); tenth++)

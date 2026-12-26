@@ -190,6 +190,42 @@ the same time between keystrokes.
 Desktop's **Settings** has every speed under **Speed**, whether or not the open machine has the device. The status bar's
 speed has the ones it can use. A speed changed in one place is changed in the other.
 
+## Startup scripts
+
+Software that a machine does not start by itself needs its load and run commands typed. `startup` in a machine file or a
+debug launch types them as the machine starts, in Retrocore Desktop and the debugger. `type` has lines, each typed once the
+machine is at its prompt, with RETURN after it:
+
+```json
+"startup": { "type": ["LOAD\"*\",8,1", "RUN"] }
+```
+
+A program that starts itself never comes back to the prompt, so no line that is left is typed into it.
+
+`steps` is for software that asks for more. Each step waits for all it names, then types:
+
+```json
+"startup": {
+  "steps": [
+    { "prompt": "READY.", "type": "LOAD\"GAME\",8\n" },
+    { "prompt": "READY.", "type": "RUN\n" },
+    { "screen": "NUMBER OF PLAYERS", "type": "1" }
+  ]
+}
+```
+
+| In a step | What it does |
+| --- | --- |
+| `prompt` | Waits until this is the last line on the screen, without the cursor. `\|` between prompts takes any of them |
+| `screen` | Waits until this is anywhere on the screen |
+| `seconds` | Waits at least this long after the step before |
+| `type` | Types this. `\n` is RETURN |
+| `limit` | Stops the script after waiting this long, and says which step waited. 600 seconds more than `seconds` when left out |
+
+Text on the screen matches in any case, and times are the machine's own. Typing, a reset in the debugger, an error at a
+prompt or a machine that is stopped ends the script. The Lisa, the Macintosh and the Atari ST have no text that can be read from their
+screens, so their steps can only wait for `seconds`.
+
 ## The debug protocol
 
 `retro/devices` returns `{ devices: [...] }`, one object per device:

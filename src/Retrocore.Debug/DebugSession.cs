@@ -613,6 +613,7 @@ internal sealed partial class DebugSession
                 throw new ArgumentOutOfRangeException(nameof(args));
             }
 
+            _startup = null;
             return PhysicalKey(code);
         }));
 
@@ -621,6 +622,7 @@ internal sealed partial class DebugSession
         transport.On("retro/type", args => Reply(() =>
         {
             string text = args.String("text") ?? throw new ArgumentException("text is required.");
+            _startup = null;
             return TypeText(text);
         }));
 
@@ -1366,6 +1368,7 @@ internal sealed partial class DebugSession
         args = LaunchMedia.WithSaved(args, args["machineState"]);
         var mediaSpeed = MediaSpeedPolicy.LaunchModes(args);
         bool fastPaste = MediaSpeedPolicy.LaunchPasteSpeed(args) ?? false;
+        StartupScript? startup = StartupScript.Read(args);
         if (args["throttle"] is not null)
         {
             throw new ArgumentException("throttle is now speed: 1, 2, 4 or 8 times the machine's clock, or \"max\".");
@@ -1466,6 +1469,8 @@ internal sealed partial class DebugSession
         }
 
         _textOnly = textOnly;
+        _startup = startup is null ? null : new StartupRun(startup);
+        _startupDue = 0;
         _launchId++;
         ConfigureInteraction(args);
 
@@ -2869,6 +2874,8 @@ internal sealed partial class DebugSession
         Invalidate();
         _holdReleased = false;
         _steppedFinished = false;
+
+        if (_startup is not null) { RunStartup(); }
 
         // Pasted keys go in as the machine runs, whether continuing or stepping.
         if (_typing.Count != 0 || _interaction?.Input is { GuestDemand: false, Pending: > 0 }) { TypeNext(); }

@@ -72,6 +72,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Model 100/Tandy 102 | Portable Disk Drive | `tpdd` | A TPDD with a `.pdd1` disk or a TPDD-2 with a `.pdd2`, on the RS-232 connector while it holds one, or a folder on the host served as a TPDD's disk with **Insert Folder**. A disk saves in its own model's format, is journalled and can be undone; a folder takes the machine's writes as they come. See [Trs80Model100.md](Trs80Model100.md#the-disk-drive). |
 | Model 100/Tandy 102 | RS-232 port | `serial` | What the IM6402 UART sends on the RS-232 connector at the rate and format the ROM set, to a file as the printer's are (`.txt` or `.bin`); it takes what the host **sends**, at that rate, through RST 6.5; see [Trs80Model100.md](Trs80Model100.md#the-serial-port-and-printer). |
 | Apple IIgs | 3.5-inch drives | `disk35d1`, `disk35d2` | The disk port's Apple 3.5 Drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img`, `.dsk` and `.woz` images, with write protection, and [flux captures](DiskImages.md#flux-captures), which save only as another format, and saving as on the Apple II. A disk that the machine ejects is kept to be saved. |
+| Apple IIc, Apple IIgs | UniDisk 3.5 N | `unidisk1`-`unidisk4` (the IIc has up to 3) | The launch's `uniDisks` on the disk port: 400K or 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images, with write protection and saving as on the Apple II. A disk that the machine ejects is kept to be saved. |
 | Apple IIgs | 3.5 controller's drives | `slotNdisk35d1`, `slotNdisk35d2` | Present for each 3.5 controller with Apple's firmware, which **Add Card** puts in a slot. SuperDrives, as on the Apple II. |
 | Apple IIgs | 5.25-inch drives | `disk525d1`, `disk525d2` | The disk port's Apple 5.25 Drives, slot 6, taking the Apple II's `.dsk`, `.do`, `.po`, `.woz` and `.nib` disks and [flux captures](DiskImages.md#flux-captures). |
 | Apple IIgs | Disk II cards' drives | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | As on the Apple II, for each Disk II card that **Add Card** puts in a slot, besides the disk port's drives. |
@@ -90,6 +91,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | IBM PCjr | Cartridge slots | `cartridge`, `cartridge2` | The left and the right slot: a `.rom` or `.bin` image of up to 64 KB; a change resets the machine ([Pcjr.md](Pcjr.md#cartridges)). |
 | IBM PCjr | Serial port | `serial` | The board's own INS8250, as the IBM PC's COM1 is, with no mouse. |
 | Tandy 1000, 1000 SX | Floppy drives | `disk0`, `disk1` | Drives A and B, or A alone, as the launch's `floppyDrives` says: `.img`, `.ima`, IMD, Teledisk, DMK and [HFE](DiskImages.md#hfe-images) images of 160K to 720K disks, saved to their images but for Teledisk's, and [flux captures](DiskImages.md#flux-captures), which are only read ([Tandy1000.md](Tandy1000.md#disks)). |
+| Tandy 1000, 1000 SX | Serial port | `serial` | COM1, Tandy's RS-232 board, as the IBM PC's is, with `serialPort` too ([Tandy1000.md](Tandy1000.md#the-serial-port)). |
 | Atari ST, Mega ST, STacy, STE, Mega STE | Cartridge port | `cartridge` | A `.bin`, `.img` or `.rom` image of up to 128 KB; a change asks for a reset ([CartridgeSlots.md](CartridgeSlots.md)). |
 | MSX (CX5M) | MIDI ports | `midi` | What the FM unit sends, to a file; MIDI IN takes what the host **sends** ([Msx.md](Msx.md#the-cx5ms-music)). |
 | Atari ST | Printer, serial and MIDI ports | `printer`, `serial`, `midi` | What each port sends, to a file, but for a printer port with the launch's `printer`; the serial port and MIDI IN take what the host **sends**. |
@@ -132,6 +134,12 @@ On the Altair, disk activity for pacing expires one revolution after the last di
 still running. A loaded head alone does not keep the host unthrottled.
 On the BBC, CoCo and TRS-80 cassettes, stopping the tape restores pacing even if the motor relay remains on.
 
+With a printer or a serial port that can send files, Desktop's **Print and serial** speed offers **Normal** (the default)
+or **Fast**. Set `printSpeed` to `normal` or `fast` in a machine file or debug launch. Fast unthrottles the machine
+while the printer works or a host serial send is making progress, with a short grace period between bursts. A
+stalled serial send returns to the selected machine speed. Fast does not change the printer's mechanism or the
+serial baud rate. `printerSpeed: full` is separate and changes printer timing.
+
 Skip supports project `LOAD` on cassette 1 and interactive `LOAD` on either cassette of a PET 4032 with BASIC 4
 (graphics or business keyboard) or a PET 2001 with BASIC 2. Skip assumes the model's own ROMs; it checks the machine's
 state at the ROM's tape entry but not the ROM bytes. No disk unit or tape in the other cassette may be connected. The
@@ -169,6 +177,10 @@ booleans are still accepted (`false` selects Normal; `true` selects Fast), inclu
 An explicit new setting wins. Project boot remains unpaced unless Normal is selected. The
 [debug adapter guide](DebugAdapter.md#media-speed) describes the effective-mode reports. The
 [backlog](backlog/MediaSpeed.md) tracks support for additional drives.
+
+Desktop's **Paste** speed offers **Normal** (the default) or **Fast**. Set `pasteSpeed` to `normal` or `fast` in a
+machine file or debug launch. Fast unthrottles the machine while its paste queue has keys; the guest still sees
+the same time between keystrokes.
 
 ## The debug protocol
 
@@ -219,8 +231,8 @@ option, empty ones included. Each row names the devices on it, by id:
 | --- | --- |
 | IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 the Retrocore Block Controller when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, a SCSI card or the Z80 SoftCard) |
 | II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
-| IIc | `model`, `rom`, `memory`, `builtIn` (with its 80/40 switch), `gamePort` (the mouse, or what the launch put in its place), `disk` (the disk port with its two drives), `serial` (the two serial ports), `printer` (the one on port 1) |
-| Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives), `serial` (the two serial ports), `printer` (the one on port 1), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, a 3.5 controller, a Super Serial Card, a Grappler+, a SCSI card, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
+| IIc | `model`, `rom`, `memory`, `memoryCard` (the memory expansion card), `builtIn` (with its 80/40 switch), `gamePort` (the mouse, or what the launch put in its place), `disk` (the disk port with its two drives and any UniDisk 3.5 drives), `serial` (the two serial ports), `printer` (the one on port 1) |
+| Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives and any UniDisk 3.5 drives), `serial` (the two serial ports), `printer` (the one on port 1), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, a 3.5 controller, a Super Serial Card, a Grappler+, a SCSI card, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
 | Apple III | `model`, `video` (the Plus only, with its interlace switch), `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `joysticks` (the game controllers driving the joystick ports), `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
 | Model I | `model`, `rom`, `memory`, `cassette`, `expansion`, `printer` (the port and what is on it, with the Expansion Interface), `disk` (the controller and its doubler, with its drives), `lowercase` |
 | Color Computer | `model`, `cpu`, `rom`, `memory`, `video`, `cassette`, `cartridge` (the ROM CTS selects), `disk` (the disk controller, with its drives unless it is in a Multi-Pak), `serial` (the serial I/O port, and the RS-232 Pak's output unless it is in a Multi-Pak), `printer` (the one on the serial I/O port); with a Multi-Pak, `multiPak` (its switch and the slots SCS and CTS go to, as they are now) and `multiPakSlot1` to `multiPakSlot4`, each with its pak's devices (the disk controller's drives, or the RS-232 Pak's `rs232`) |

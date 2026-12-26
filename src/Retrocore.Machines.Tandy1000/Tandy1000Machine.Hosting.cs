@@ -31,9 +31,14 @@ public sealed partial class Tandy1000Machine
     public IReadOnlyList<FloppyDrive> Drives { get; }
 
     /// <summary>
-    ///  Gets the floppy drives and the printer.
+    ///  Gets the floppy drives, the printer, and the serial port unless a mouse has it.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices => [.. Drives, Bus.PrinterPort.Device];
+    public IReadOnlyList<IDevice> Devices =>
+    [
+        .. Drives,
+        Bus.PrinterPort.Device,
+        .. Bus.Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : []
+    ];
 
     /// <summary>
     ///  Gets the last clock, with the byte that the bus moved in it: a cycle's T3 moves it, however many wait states

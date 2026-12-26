@@ -115,6 +115,42 @@ public sealed class Apple2GrapplerTests
     }
 
     /// <summary>
+    ///  Fast printing changes host pacing, but not the raw output or the guest cycles used to print a page.
+    /// </summary>
+    [TestMethod]
+    public void FastPrintKeepsTheRawPageAndItsGuestTiming()
+    {
+        var normal = PrintPage(fast: false);
+        var fast = PrintPage(fast: true);
+        fast.Raw.Should().Equal(normal.Raw);
+        fast.Cycles.Should().Be(normal.Cycles);
+
+        static (byte[] Raw, ulong Cycles) PrintPage(bool fast)
+        {
+            using Apple2DebugTarget target = Apple2DebugTarget.Launch(new() { ["roms"] = "sdk", ["printer"] = "mx80" });
+            Apple2Machine machine = target.Machine;
+            MediaSpeedPolicy pacing = new(target) { FastPrint = fast };
+            IPrintJob job = target.Devices.Installed.OfType<OutputDevice>().Select(device => device.Job).OfType<IPrintJob>().Single();
+            Prompt(machine);
+            pacing.PrintingAccelerated.Should().BeFalse();
+            Type(machine, "10 PR#1:PRINT \"THE QUICK BROWN FOX\":PRINT \"JUMPS OVER THE LAZY DOG\":PRINT CHR$(12);:PR#0\rRUN\r");
+            bool unthrottled = false;
+            ulong limit = target.CycleCount + (ulong)target.ClockHertz * 15;
+            while (!job.Unsaved.Contains((byte)'\f') && target.CycleCount < limit)
+            {
+                Run(machine, 1_000);
+                unthrottled |= pacing.PrintingAccelerated;
+            }
+
+            byte[] raw = job.Save("prn");
+            raw.Should().Contain((byte)'\f');
+            Encoding.ASCII.GetString(raw).Should().Contain("JUMPS OVER THE LAZY DOG");
+            unthrottled.Should().Be(fast);
+            return (raw, target.CycleCount);
+        }
+    }
+
+    /// <summary>
     ///  What BASIC prints comes out on a printer's page, upright and with its lines a sixth of an inch apart, at the
     ///  printer's own speed too, and in the text file.
     /// </summary>

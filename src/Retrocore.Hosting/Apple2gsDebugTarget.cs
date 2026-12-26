@@ -344,9 +344,10 @@ internal sealed partial class Apple2gsDebugTarget
             new(
                 "disk",
                 "Disk port",
-                "Two 3.5-inch drives and two 5.25-inch ones",
+                "Two 3.5-inch drives and two 5.25-inch ones" + LaunchUniDisks.Describe(port),
                 "The IWM's drives, which answer as slots 5 and 6. The disk35Images and disks options put disks in them, "
-                    + "and diskImage a disk in the first of its size.",
+                    + "and diskImage a disk in the first of its size. The uniDisks option adds UniDisk 3.5 drives, which answer "
+                    + "as slot 5 too, and uniDiskImages puts disks in them.",
                 [.. port.Devices.Select(drive => drive.Id)])
         ];
 

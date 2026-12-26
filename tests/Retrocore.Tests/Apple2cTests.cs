@@ -422,6 +422,157 @@ public class Apple2cTests
         int Hole(int address) => machine.Bus.MainMemory[address + port] | (machine.Bus.MainMemory[address + 0x100 + port] << 8);
     }
 
+    /// <summary>
+    ///  The memory expansion card's address goes on after each byte, wraps, and reads with ones above its 20 bits; past
+    ///  the RAM there is nothing. A reset leaves its contents, and only the later boards take one.
+    /// </summary>
+    [TestMethod]
+    public void TheMemoryCardCountsItsAddress()
+    {
+        byte[] rom = new byte[32768];
+        rom[0xFBBF - 0xC000] = 4;
+        Apple2Machine machine = new(Apple2Model.IIc, new Apple2Roms(rom, new byte[4096]));
+        machine.Bus.InstallMemoryCard(new Apple2cMemoryCard(512));
+        Address(0x7FFFE);
+        foreach (byte value in (byte[])[1, 2, 3]) { machine.Bus.Write(0xC0C3, value); }
+        (machine.Bus.Read(0xC0C0), machine.Bus.Read(0xC0C1), machine.Bus.Read(0xC0C2)).Should().Be(((byte)1, (byte)0, (byte)0xF8));
+        Address(0x7FFFE);
+        machine.Bus.Peek(0xC0C3).Should().Be(1);
+        machine.Reset();
+        machine.Bus.Read(0xC0C3).Should().Be(1);
+        machine.Bus.Read(0xC0C3).Should().Be(2);
+        machine.Bus.Read(0xC0C3).Should().Be(0xFF, "there is no RAM there");
+        Address(0xFFFFF);
+        machine.Bus.Read(0xC0C3);
+        (machine.Bus.Read(0xC0C0), machine.Bus.Read(0xC0C1), machine.Bus.Read(0xC0C2)).Should().Be(((byte)0, (byte)0, (byte)0xF0));
+
+        Action first = () => Bare().Bus.InstallMemoryCard(new Apple2cMemoryCard(256));
+        first.Should().Throw<InvalidOperationException>();
+        Action odd = () => _ = new Apple2cMemoryCard(128);
+        odd.Should().Throw<ArgumentOutOfRangeException>();
+
+        void Address(int address)
+        {
+            for (int i = 0; i < 3; i++) { machine.Bus.Write((ushort)(0xC0C0 + i), (byte)(address >> (8 * i))); }
+        }
+    }
+
+    /// <summary>
+    ///  The firmware finds the memory expansion card's size, reads and writes its blocks by ProDOS's calls to slot 4, and
+    ///  after Control-Open Apple-Reset starts from it.
+    /// </summary>
+    /// <param name="set">MAME's name for the machine.</param>
+    /// <param name="kilobytes">The card's size.</param>
+    [TestMethod]
+    [DataRow("apple2c3", 256)]
+    [DataRow("apple2c3", 1024)]
+    [DataRow("apple2c4", 256)]
+    [DataRow("apple2c4", 768)]
+    public void TheMemoryCardIsADisk(string set, int kilobytes)
+    {
+        Apple2cMemoryCard card = new(kilobytes);
+        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
+        machine.Bus.InstallMemoryCard(card);
+        machine.Run(CyclesPerSecond / 2);
+        machine.Reset();
+        RunUntil(machine, "]", seconds: 5);
+
+        // STATUS gives the blocks in X and Y.
+        Call(command: 0, number: 0);
+        (machine.Bus.MainMemory[0x320] & 1).Should().Be(0, "the carry is clear");
+        (machine.Bus.MainMemory[0x321] | (machine.Bus.MainMemory[0x322] << 8)).Should().Be(kilobytes * 2);
+
+        // A boot block that prints an A and stops, written, then read somewhere else.
+        byte[] boot = [0x01, 0xA9, 0xC1, 0x20, 0xED, 0xFD, 0x4C, 0x06, 0x08];
+        byte[] block = [.. boot, .. Enumerable.Range(boot.Length, 512 - boot.Length).Select(i => (byte)i)];
+        Store(0x2000, block);
+        int last = (kilobytes * 2) - 1;
+        Call(command: 2, number: last);
+        Call(command: 2, number: 0);
+        card.Ram[..boot.Length].SequenceEqual(boot).Should().BeTrue();
+        card.Ram[((last * 512) + 511)..].ToArray().Should().Equal(0xFF);
+        machine.Bus.SetRam(auxiliary: false, 0x20FF, 0);
+        Call(command: 1, number: last);
+        machine.Bus.MainMemory[0x20FF].Should().Be(0xFF);
+
+        machine.Bus.SetButton(0, pressed: true);
+        machine.Reset();
+        machine.Run(CyclesPerSecond);
+        machine.Bus.SetButton(0, pressed: false);
+        machine.Run(CyclesPerSecond);
+        ((int)machine.Processor.Registers.ProgramCounter).Should().BeInRange(0x801, 0x809);
+
+        void Call(int command, int number)
+        {
+            byte entry = machine.Bus.Peek(0xC4FF);
+            byte[] program =
+            [
+                0xA9, (byte)command, 0x85, 0x42, 0xA9, 0x40, 0x85, 0x43, 0xA9, 0x00, 0x85, 0x44, 0xA9, 0x20, 0x85, 0x45,
+                0xA9, (byte)number, 0x85, 0x46, 0xA9, (byte)(number >> 8), 0x85, 0x47,
+                0x20, entry, 0xC4, 0x4C, 0x30, 0x03
+            ];
+
+            Store(0x300, program);
+            Store(0x330, [0x08, 0x68, 0x8D, 0x20, 0x03, 0x8E, 0x21, 0x03, 0x8C, 0x22, 0x03, 0x60]);
+            Type(machine, "CALL 768\r");
+            machine.Run(CyclesPerSecond);
+        }
+
+        void Store(int address, byte[] bytes)
+        {
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                machine.Bus.SetRam(auxiliary: false, (ushort)(address + i), bytes[i]);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  The ROMs from version 0 find UniDisk 3.5 drives over the disk port's lines, and start one's disk when the built-in
+    ///  drive has none.
+    /// </summary>
+    /// <param name="set">MAME's name for the machine.</param>
+    [TestMethod]
+    [DataRow("apple2c0")]
+    [DataRow("apple2c3")]
+    [DataRow("apple2c4")]
+    public void AUniDiskStarts(string set)
+    {
+        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip(set);
+        DiskPort port = Ports(machine).Disks;
+        port.AddUniDisks(2);
+
+        // The first block leaves a mark and stops.
+        Disk35Disk disk = Disk35Disk.Blank(Disk35Format.Gcr800);
+        byte[] boot = new byte[512];
+        byte[] program = [0x01, 0xA9, 0x5A, 0x85, 0x06, 0x4C, 0x05, 0x08];
+        program.CopyTo(boot, 0);
+        disk.WriteBlock(0, boot);
+        port.UniDisks[0].Insert(disk, "test", "PO");
+        machine.Run(CyclesPerSecond * 8);
+        machine.Bus.MainMemory[6].Should().Be(0x5A, Screen(machine));
+        port.UniDisks.Select(drive => drive.Unit).Should().Equal(1, 2);
+    }
+
+    /// <summary>
+    ///  ProDOS starts from a UniDisk 3.5: Apple's tour of the IIc Plus, on an 800K disk.
+    /// </summary>
+    [TestMethod]
+    public void ProDosStartsFromAUniDisk()
+    {
+        Apple2Machine machine = Apple2cRoms.LoadMachineOrSkip("apple2c4");
+        DiskPort port = Ports(machine).Disks;
+        port.AddUniDisks(1);
+        byte[] image = Apple2cRoms.LoadDiskOrSkip("your-tour-of-the-apple-iic-plus-disk-1.po");
+        port.UniDisks[0].Insert(Disk35Disk.Load(image), "tour", "PO");
+        machine.Run(CyclesPerSecond * 40L);
+
+        // Its pictures are double high resolution, drawn by a program from past the first side's tracks.
+        machine.Bus.Switches.Should().HaveFlag(Apple2Switches.HiRes | Apple2Switches.DoubleHiRes);
+        machine.Bus.MainMemory[0xBF00].Should().Be(0x4C, "ProDOS is there");
+        port.UniDisks[0].Head.Side.Should().Be(1);
+    }
+
     private static void Insert(Apple2Machine machine, string file) => Ports(machine).Disks.Mount525(
         drive: 1,
         DiskIIImage.Load(Apple2cRoms.LoadDiskOrSkip(file), Path.GetExtension(file), writable: true).Disk);

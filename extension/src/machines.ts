@@ -124,6 +124,27 @@ const iicRom: MachineChoice = {
     default: "auto"
 };
 
+const uniDisks = (most: number): MachineChoice => ({
+    option: "uniDisks",
+    label: "UniDisk 3.5 drives",
+    values: [
+        { label: "None", value: 0 },
+        ...Array.from({ length: most }, (_, i) => ({ label: `${i + 1}`, detail: "800K drives on the disk port", value: i + 1 }))
+    ],
+    default: 0
+});
+
+const iicMemoryCard: MachineChoice = {
+    option: "memoryCard",
+    label: "Memory expansion card",
+    values: [
+        { label: "None", value: 0 },
+        ...[256, 512, 768].map(kilobytes => ({ label: `${kilobytes} KB`, detail: "A RAM disk in port 4", value: kilobytes })),
+        { label: "1 MB", detail: "A RAM disk in port 4", value: 1024 }
+    ],
+    default: 0
+};
+
 const iicSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1295,7 +1316,7 @@ const pcSerialPort: MachineChoice = {
     option: "serialPort",
     label: "Serial port",
     values: [
-        { label: "Ready device", detail: "What the PC sends goes to a file, and it takes what the host sends", value: "file" },
+        { label: "Ready device", detail: "What the machine sends goes to a file, and it takes what the host sends", value: "file" },
         { label: "Mouse", detail: "A mouse of two buttons like Microsoft's, which DOS needs a driver for", value: "mouse" }
     ],
     default: "file"
@@ -1726,7 +1747,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: true,
-        choices: [iicRom, iicPort, ...iigsPrinting, iicSound]
+        choices: [iicRom, iicMemoryCard, uniDisks(3), iicPort, ...iigsPrinting, iicSound]
     },
     {
         id: "apple2-iiplus",
@@ -2754,7 +2775,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: false,
-        choices: [iigsRam(256), ...iigsPrinting, gamePort, iigsSound]
+        choices: [iigsRam(256), uniDisks(4), ...iigsPrinting, gamePort, iigsSound]
     },
     {
         id: "apple2gs-rom03",
@@ -2766,7 +2787,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: false,
-        choices: [iigsRam(1152), ...iigsPrinting, gamePort, iigsSound]
+        choices: [iigsRam(1152), uniDisks(4), ...iigsPrinting, gamePort, iigsSound]
     },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
     // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
@@ -3164,7 +3185,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, ...printing, tandySound]
+        choices: [tandyRam, tandyDrives, ...printing, pcSerialPort, tandySound]
     },
     {
         id: "tandy1000sx",
@@ -3176,7 +3197,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, ...printing, tandySound]
+        choices: [tandyRam, tandyDrives, ...printing, pcSerialPort, tandySound]
     }
 ];
 
@@ -3425,6 +3446,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (choice.option === "rs232Card" && hasPrinter(configuration)) return true;
     // The Alto has a Trident drive for each pack given.
     if (choice.option === "tridentDrives" && Array.isArray(configuration.hardDisks)) return configuration.hardDisks.length;
+    // So has an Apple IIc or IIgs a UniDisk for each disk given.
+    if (choice.option === "uniDisks" && Array.isArray(configuration.uniDiskImages)) return configuration.uniDiskImages.length;
     // An IMSAI's SCS-1 and BASICs know only capitals.
     if (choice.option === "upperCase" && runsSoftware(configuration)) return true;
     if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
@@ -3497,10 +3520,14 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
             if (choice.option === "externalDrive") changed.disks = disks.length > 2 ? [disks[0], null, disks[2]] : disks.slice(0, 1);
             else if (choice.option === "upperDrive") changed.disks = disks.slice(0, 2);
         }
-        // The Alto's Trident drives take their packs with them.
+        // The Alto's Trident drives take their packs with them, and the UniDisks their disks.
         if (choice.option === "tridentDrives" && typeof value === "number" && Array.isArray(changed.hardDisks)) {
             changed.hardDisks = changed.hardDisks.slice(0, value);
             if (value === 0) delete changed.hardDisks;
+        }
+        if (choice.option === "uniDisks" && typeof value === "number" && Array.isArray(changed.uniDiskImages)) {
+            changed.uniDiskImages = changed.uniDiskImages.slice(0, value);
+            if (value === 0) delete changed.uniDiskImages;
         }
     }
 

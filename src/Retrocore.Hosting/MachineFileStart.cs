@@ -50,8 +50,9 @@ internal sealed record MachineFileStart(
         "checkUses", "memoryGuard", "breakpoints", "sdkRoms", "project", "target", "recoveryId", "source", "program", "debugFile",
         "basic", "basicSource", "executable", "run", "dialect", "linkerConfiguration", "loadAddress", "entryAddress",
         "preLaunchTask", "postDebugTask", "presentation", "internalConsoleOptions", "debugServer",
-        "suppressMultipleSessionWarning", "retrocoreTarget", "retrocoreOrigin", "mediaSpeedDefaults",
+        "suppressMultipleSessionWarning", "retrocoreTarget", "retrocoreOrigin", "mediaSpeedDefaults", "printSpeed",
         "speed", "ioMode", "textOnly", "bootSeconds", "screen", "tapeSpeed", "diskSpeed", "fastCassette", "fastDisk",
+        "pasteSpeed",
         "command", "commandLine", "programFiles"
     ];
 

@@ -44,8 +44,9 @@ versions apart:
 | CPU | A 65C02 at the IIe's 1.02 MHz | `Retrocore.Cpu.M6502` |
 | MMU, IOU and video | The IIe's memory, switches and picture, without its switches for slots | `Apple2Bus`, `Apple2Video` |
 | Mouse port | The mouse's movement and vertical blanking interrupt, through the IOU. A joystick goes in the same connector | `Apple2cMousePort` |
-| Disk port | An IWM, for the built-in 5.25-inch drive and one outside | `Iwm`, `DiskPort` |
+| Disk port | An IWM, for the built-in 5.25-inch drive, one outside and up to three UniDisk 3.5 drives | `Iwm`, `DiskPort`, `SmartPortBus`, `UniDisk35Drive` |
 | Serial ports | Two 6551s, at `$C098` and `$C0A8` | `Apple2cSerialPort` |
+| Memory expansion card | 256K to 1M behind an address and a data register, at `$C0C0` | `Apple2cMemoryCard` |
 | ROM | 16K, or two banks of 16K that a program changes between at `$C028` | `Apple2Bus`, `Apple2Roms` |
 
 Where Apple's documents disagree, or are silent:
@@ -81,8 +82,8 @@ character's time, which none of the data sheets at hand says.
 1. **The IIc** (done): the hardware above.
 2. **Starting one** (done): the `iic` model in launches, VS Code and Desktop, with the mouse, ImageWriter, joystick and
    80/40 switch, the debugger's hardware rows, and the guide in [Apple2.md](../Apple2.md).
-3. **The later ROMs' hardware**: the memory card of 256K to 1M in port 4, and the UniDisk 3.5 on the disk port, through the
-   firmware's SmartPort calls and packets.
+3. **The later ROMs' hardware**: the memory card of 256K to 1M in port 4 (done), and the UniDisk 3.5 on the disk port, through the
+   firmware's SmartPort calls and packets (done, `SmartPortBus`).
 4. **The IIc Plus**: the built-in 3.5-inch drive with its MIG chip, and the accelerator, which slows down for the ports.
 5. **The ROMs as SDK source**, starting from the 1984 listing's names.
 

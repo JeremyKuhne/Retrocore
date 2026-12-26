@@ -16,6 +16,11 @@ namespace Retrocore.Machines.Devices;
 public interface IPrintJob
 {
     /// <summary>
+    ///  Gets whether the job's printer is still working.
+    /// </summary>
+    bool IsPrinting { get; }
+
+    /// <summary>
     ///  Gets the characters that the printer was sent since the last file that has them all was closed.
     /// </summary>
     ReadOnlySpan<byte> Unsaved { get; }

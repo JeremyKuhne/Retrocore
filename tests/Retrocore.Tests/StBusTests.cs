@@ -150,11 +150,39 @@ public class StBusTests
     public void Waits(int clock, int memory, int acia)
     {
         StBus bus = StBoard.Create();
+        bus.WriteByte(0xFF_8001, 5);
         bus.RunTo((ulong)clock);
         bus.Read(0x1000, s_supervisor, out _).Should().Be(BusResponse.AcknowledgedAfter(memory));
         bus.Read(0xFF_8240, s_supervisor, out _).Should().Be(BusResponse.AcknowledgedAfter(memory));
         bus.Read(0xFC_0000, s_supervisor, out _).Should().Be(BusResponse.Acknowledged);
         bus.Read(0xFF_FC00, s_supervisor, out _).Should().Be(BusResponse.Peripheral.Delayed(acia));
+    }
+
+    /// <summary>
+    ///  Direct RAM and ROM reads ignore unused address lines and report the original address and strobes.
+    /// </summary>
+    [TestMethod]
+    public void DirectReadsReportTheActualBusCycle()
+    {
+        StBus bus = StBoard.Create();
+        bus.WriteByte(0xFF_8001, 5);
+        bus.WriteWord(0x800, 0x1234);
+        bus.ReadWord(0).Should().Be(0);
+        M68000BusAccess lower = new(M68000FunctionCode.UserProgram, M68000DataStrobes.Lower);
+        Check(0x1200_0801, 0x1234);
+        Check(0x12FC_0011, 8);
+        bus.Read(0x7FF, lower, out _).Ending.Should().Be(BusEnding.BusError);
+        bus.LastValue.Should().Be(0xFFFF);
+
+        void Check(uint address, ushort expected)
+        {
+            bus.Read(address, lower, out ushort value).Ending.Should().Be(BusEnding.Acknowledged);
+            value.Should().Be(expected);
+            bus.LastAddress.Should().Be(address);
+            bus.LastValue.Should().Be(expected);
+            bus.LastStrobes.Should().Be(M68000DataStrobes.Lower);
+            bus.LastWasProgram.Should().BeTrue();
+        }
     }
 
     /// <summary>

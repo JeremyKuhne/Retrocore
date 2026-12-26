@@ -202,6 +202,23 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
+    ///  Puts a memory expansion card in an Apple IIc, in place of any there.
+    /// </summary>
+    /// <param name="card">The card, or null for none.</param>
+    /// <exception cref="InvalidOperationException">The machine is not a IIc whose ROM knows the card.</exception>
+    public void InstallMemoryCard(Apple2cMemoryCard? card)
+    {
+        // Version 3 is the first for the boards with the connector, whose numbers go up from there.
+        if (Ports is null || Roms.Version is < 3 or 0xFF)
+        {
+            throw new InvalidOperationException("Only an Apple IIc with a ROM of version 3 or 4 takes a memory expansion card.");
+        }
+
+        Ports.MemoryCard = card;
+        CardChanges++;
+    }
+
+    /// <summary>
     ///  Gets the Retrocore Block Controller in slot 7, or null when the bus was made without it.
     /// </summary>
     public RetrocoreBlockController? BlockController { get; }

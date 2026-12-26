@@ -104,6 +104,18 @@ public sealed class StMemoryController
     public Span<byte> Ram => _ram;
 
     /// <summary>
+    ///  Gets the exclusive limit of the RAM addresses that map directly to the chips.
+    /// </summary>
+    internal uint DirectLimit => _direct;
+
+    /// <summary>
+    ///  Reads a word of RAM at an address known to be below <see cref="DirectLimit"/>.
+    /// </summary>
+    /// <param name="address">The byte address; bit 0 is not used.</param>
+    /// <returns>The word.</returns>
+    internal ushort ReadDirect(uint address) => BinaryPrimitives.ReadUInt16BigEndian(_ram.AsSpan((int)(address & AddressMask)));
+
+    /// <summary>
     ///  Gets the configuration register, <c>$FF8001</c>.
     /// </summary>
     public byte Configuration

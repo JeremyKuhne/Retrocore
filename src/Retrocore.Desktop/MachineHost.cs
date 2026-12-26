@@ -148,8 +148,10 @@ internal sealed class MachineHost : DisposableBase
     {
         _audio = openAudio is null ? new() : new(openAudio);
         Configuration = configuration;
+        bool fastPrint = MediaSpeedPolicy.LaunchPrintSpeed(configuration) ?? false;
         _name = name;
         _machineFile = machineFile;
+        FastPaste = MediaSpeedPolicy.LaunchPasteSpeed(configuration) ?? false;
         List<string> problems = [];
         JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
 
@@ -212,7 +214,7 @@ internal sealed class MachineHost : DisposableBase
 
         _panelLevels = new byte[FrontPanel?.Lights.Count ?? 0];
         _panelSwitches = _target.Devices.Panel?.Switches ?? 0;
-        _mediaSpeed = new(_target);
+        _mediaSpeed = new(_target) { FastPrint = fastPrint };
         _measureCycles = _target.CycleCount;
         RefreshHardwareCache();
         _thread = new(RunThread) { IsBackground = true, Name = "Machine" };
@@ -256,7 +258,35 @@ internal sealed class MachineHost : DisposableBase
         }
     }
 
+    /// <summary>
+    ///  Gets or sets whether queued paste keys unthrottle the machine.
+    /// </summary>
+    internal bool FastPaste
+    {
+        get => _fastPaste;
+        set => _fastPaste = value;
+    }
+
+    private volatile bool _fastPaste;
+
     private readonly MediaSpeedPolicy _mediaSpeed;
+
+    /// <summary>
+    ///  Gets whether the machine can accelerate printing or serial sends.
+    /// </summary>
+    internal bool HasPrintOrSerial
+    {
+        get { using (Gate()) { return _mediaSpeed.HasPrintOrSerial; } }
+    }
+
+    /// <summary>
+    ///  Gets or sets whether printing and serial sends can run faster than the selected machine speed.
+    /// </summary>
+    internal bool FastPrint
+    {
+        get { using (Gate()) { return _mediaSpeed.FastPrint; } }
+        set { using (Gate()) { _mediaSpeed.FastPrint = value; } }
+    }
 
     /// <summary>
     ///  Gets whether the machine has a drive of the selected kind.
@@ -881,13 +911,15 @@ internal sealed class MachineHost : DisposableBase
 
     /// <summary>
     ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Alto's, the Macintosh's, the
-    ///  Apple IIc's and IIgs's, the Atari ST's, the IBM PC's and Commodore's 1351 do, rather than a mouse card's.
+    ///  Apple IIc's and IIgs's, the Atari ST's, the IBM PC's, the Tandy 1000's and Commodore's
+    ///  1351 do, rather than a mouse card's.
     /// </summary>
     internal bool HasSteppingMouse => SteppingMouseButtons != 0;
 
     /// <summary>
     ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's, the Apple IIc's and IIgs's and the
-    ///  Macintosh's one, the Atari ST's, the IBM PC's and the 1351's two, the Alto's three (red, yellow and blue, left to right), or
+    ///  Macintosh's one, the Atari ST's, the IBM PC's, the Tandy 1000's and the 1351's two, the Alto's
+    ///  three (red, yellow and blue, left to right), or
     ///  0 for a machine without one.
     /// </summary>
     internal int SteppingMouseButtons => _hardwareCache.SteppingMouseButtons;
@@ -908,15 +940,15 @@ internal sealed class MachineHost : DisposableBase
     };
 
     /// <summary>
-    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIc's or IIgs's, the Atari ST's or the IBM PC's mouse, or
-    ///  Commodore's 1351, by steps, and presses or lets go of a button when given.
+    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIc's or IIgs's, the Atari ST's, the IBM PC's or
+    ///  the Tandy 1000's mouse, or Commodore's 1351, by steps, and presses or lets go of a button when given.
     /// </summary>
     /// <param name="right">The steps to the right; negative to the left.</param>
     /// <param name="down">The steps down; negative up.</param>
     /// <param name="pressed">Whether the button is down, or null to leave it.</param>
     /// <param name="button">
-    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST, the IBM PC
-    ///  and the 1351 have 0 and 2, and the others only 0.
+    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST, the IBM PC,
+    ///  the Tandy 1000 and the 1351 have 0 and 2, and the others only 0.
     /// </param>
     /// <param name="place">The pointer's place in the frame, to which the Atari ST's goes when it can.</param>
     internal void StepMouse(int right, int down, bool? pressed = null, int button = 0, (int X, int Y)? place = null)
@@ -926,6 +958,7 @@ internal sealed class MachineHost : DisposableBase
             bool hasButtons = _target.Devices.Requests.TryGetValue(AltoMouseRequest, out Func<JsonObject, JsonObject>? mouse)
                 || _target.Devices.Requests.TryGetValue(StMouseRequest, out mouse)
                 || _target.Devices.Requests.TryGetValue(IbmPcMouseRequest, out mouse)
+                || _target.Devices.Requests.TryGetValue(Tandy1000MouseRequest, out mouse)
                 || _target.Devices.Requests.TryGetValue(Mouse1351.RequestName, out mouse);
 
             if (mouse is null
@@ -1841,7 +1874,11 @@ internal sealed class MachineHost : DisposableBase
             || HasRequest(IicMouseRequest);
 
         int steppingButtons = oneButton ? 1 : 0;
-        bool twoButtons = HasRequest(StMouseRequest) || HasRequest(IbmPcMouseRequest) || HasRequest(Mouse1351.RequestName);
+        bool twoButtons = HasRequest(StMouseRequest)
+            || HasRequest(IbmPcMouseRequest)
+            || HasRequest(Tandy1000MouseRequest)
+            || HasRequest(Mouse1351.RequestName);
+
         if (twoButtons) { steppingButtons = 2; }
         else if (HasRequest(AltoMouseRequest)) { steppingButtons = 3; }
 
@@ -1910,6 +1947,7 @@ internal sealed class MachineHost : DisposableBase
         _typing.Clear();
         _stopped = null;
         _paceAgain = true;
+        _mediaSpeed.ClearPrintPacing();
     }
 
     /// <summary>
@@ -2016,7 +2054,8 @@ internal sealed class MachineHost : DisposableBase
     private const string IbmPcMouseRequest = "ibmpc/mouse";
     private const string IbmPcKeyRequest = "ibmpc/key";
 
-    // The Tandy 1000's keys, held too (Tandy1000DebugTarget).
+    // The Tandy 1000's mouse and keys, as the PC's (Tandy1000DebugTarget).
+    private const string Tandy1000MouseRequest = "tandy1000/mouse";
     private const string Tandy1000KeyRequest = "tandy1000/key";
 
     // The Alto's keyset, whose keys are held; its keyboard's are typed.
@@ -2121,9 +2160,10 @@ internal sealed class MachineHost : DisposableBase
                     paceClock = clock;
                 }
 
-                // While a drive is busy with fast drives on, the machine runs as fast as it can, and its pacing
-                // starts over from wherever it is once the drive is done, rather than waiting for the clock.
-                bool accelerated = speed != 0 && _mediaSpeed.Accelerated;
+                // Fast operations unthrottle the machine. Pacing starts over once they finish.
+                bool accelerated = speed != 0 && (_mediaSpeed.Accelerated
+                    || (_fastPaste && _typing.Count != 0));
+
                 if (accelerated)
                 {
                     paceTime = slice;
@@ -2173,6 +2213,8 @@ internal sealed class MachineHost : DisposableBase
                         if (_typing.Count != 0) { TypeNext(); }
                         int maximum = (int)Math.Min((ulong)BatchCycles, holdAt - _target.CycleCount);
                         ulong until = everyFrame ? Math.Min(due, FrameDue()) : due;
+                        // Stop at the next key's guest time even when a fast slice could run past it.
+                        if (_typing.Count != 0) { until = Math.Min(until, _typingDue); }
                         if (_mediaSpeed.RunWithinMachineTicks(
                             until - _target.MachineTicks, maximum, allowSkip: _typing.Count == 0) is ITapeDrive)
                         {

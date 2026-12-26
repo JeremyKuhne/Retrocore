@@ -11,6 +11,8 @@ public sealed partial class Mk68901
     private readonly Timer _timerC = new(TimerCChannel, 0);
     private readonly Timer _timerD = new(TimerDChannel, 0);
     private readonly Timer[] _timers;
+    private long _nextTimeout = long.MaxValue;
+    private long _deferredClocks;
 
     /// <summary>
     ///  Gets or sets the level on TAI, timer A's input.
@@ -52,6 +54,7 @@ public sealed partial class Mk68901
 
     private void ResetTimers()
     {
+        SettleTimers();
         foreach (Timer timer in _timers)
         {
             timer.SetControl(0);
@@ -59,13 +62,16 @@ public sealed partial class Mk68901
         }
 
         GateTimers();
+        FindNextTimeout();
     }
 
     private void SetTimerInput(Timer timer, bool level)
     {
         if (timer.Input == level) { return; }
+        SettleTimers();
         timer.Input = level;
         GateTimers();
+        FindNextTimeout();
         DetectEdges();
     }
 
@@ -74,9 +80,32 @@ public sealed partial class Mk68901
         // Bit 4 forces the output low during the write.
         if ((value & 0x10) != 0) { timer.Output = false; }
         timer.SetControl(value & 0x0F);
+        FindNextTimeout();
 
         // Entering or leaving the pulse width mode can itself make an edge.
         DetectEdges();
+    }
+
+    private byte ReadTimer(Timer timer)
+    {
+        SettleTimers();
+        return (byte)timer.Counter;
+    }
+
+    private void FindNextTimeout() =>
+        _nextTimeout = Math.Min(
+            Math.Min(_timerA.ClocksToTimeout, _timerB.ClocksToTimeout),
+            Math.Min(_timerC.ClocksToTimeout, _timerD.ClocksToTimeout));
+
+    // Deferred time ends strictly before any timer time-out, so applying it cannot change an output or interrupt.
+    private void SettleTimers()
+    {
+        long clocks = _deferredClocks;
+        if (clocks == 0) { return; }
+
+        _deferredClocks = 0;
+        foreach (Timer timer in _timers) { timer.Advance(clocks); }
+        if (_nextTimeout != long.MaxValue) { _nextTimeout -= clocks; }
     }
 
     // Takes the timers' inputs through their edge bits: the level lets a timer in pulse width mode run, and in event

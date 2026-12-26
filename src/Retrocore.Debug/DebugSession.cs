@@ -57,6 +57,7 @@ internal sealed partial class DebugSession
         "ibmpc/key",
         "ibmpc/mouse",
         "tandy1000/key",
+        "tandy1000/mouse",
         "mac/key",
         "mac/mouse",
         "alto/mouse",
@@ -683,6 +684,7 @@ internal sealed partial class DebugSession
         CancelPhysicalInput();
         // A reset abandons every call in progress, even where it keeps the stack pointer and RAM, as the 8080's does.
         reset();
+        MediaSpeedSettings.ClearPrintPacing();
         NotifyDevices();
 
         // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints and the
@@ -1359,12 +1361,14 @@ internal sealed partial class DebugSession
 
         args = LaunchMedia.WithSaved(args, args["machineState"]);
         var mediaSpeed = MediaSpeedPolicy.LaunchModes(args);
+        bool fastPaste = MediaSpeedPolicy.LaunchPasteSpeed(args) ?? false;
         if (args["throttle"] is not null)
         {
             throw new ArgumentException("throttle is now speed: 1, 2, 4 or 8 times the machine's clock, or \"max\".");
         }
 
         double speed = Speed(args["speed"]);
+        bool fastPrint = MediaSpeedPolicy.LaunchPrintSpeed(args) ?? false;
         string machine = DebugMachines.Require(args.String("machine"));
         string? sourceFile = args.String("source");
         string? program = args.String("program");
@@ -1400,6 +1404,7 @@ internal sealed partial class DebugSession
         CloseJournal();
         ReleaseTarget();
         _speed = speed;
+        _fastPaste = fastPaste;
         _target = null;
         _mediaSpeed = null;
         ForgetBoundaries();
@@ -1449,6 +1454,7 @@ internal sealed partial class DebugSession
         };
 
         ConfigureMediaSpeed(mediaSpeed);
+        MediaSpeedSettings.FastPrint = fastPrint;
         if (!Target.Input.SetFastIo(fastIo))
         {
             throw new ArgumentException($"Fast I/O is not supported for machine '{machine}'.", nameof(args));
@@ -3495,7 +3501,8 @@ internal sealed partial class DebugSession
             paceCycles = Target.MachineTicks;
         }
 
-        if (MediaSpeedSettings.Accelerated)
+        bool mediaAccelerated = MediaSpeedSettings.Accelerated;
+        if (mediaAccelerated || (_fastPaste && _typing.Count != 0))
         {
             // Pacing starts over once the acceleration ends, rather than waiting for the clock to catch up.
             paceTime = Stopwatch.GetTimestamp();
@@ -3554,7 +3561,7 @@ internal sealed partial class DebugSession
         JsonObject speed = new()
         {
             ["setting"] = _speed == 0 ? "max" : (JsonNode)_speed,
-            ["accelerated"] = running && _speed != 0 && MediaSpeedSettings.Accelerated
+            ["accelerated"] = running && _speed != 0 && MediaSpeedSettings.DriveAccelerated
         };
 
         bool measured = running && !double.IsNaN(_measured);

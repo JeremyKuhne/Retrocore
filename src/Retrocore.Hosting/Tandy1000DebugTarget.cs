@@ -12,7 +12,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Tandy 1000 or 1000 SX: its 8088, memory and ports, screen, floppy disks, sound, joysticks and printer.
+///  Debugs a Tandy 1000 or 1000 SX: its 8088, memory and ports, screen, floppy disks, sound, joysticks, printer and
+///  serial port.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -55,7 +56,7 @@ internal sealed partial class Tandy1000DebugTarget
         Stepper = new(new Core(machine), this);
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         _joysticks = new(count: 2, first: 1, SetJoystick);
-        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        Dictionary<string, Func<JsonObject, JsonObject>> requests = new()
         {
             ["retro/media"] = Media,
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
@@ -67,6 +68,22 @@ internal sealed partial class Tandy1000DebugTarget
                 return new JsonObject { ["mode"] = SoundMode };
             }
         };
+
+        if (machine.Bus.Serial?.Mouse is { } wired)
+        {
+            PcMouse mouse = new(wired);
+            requests["tandy1000/mouse"] = args => mouse.Request(args, across: (1, 1), down: MouseSteps());
+        }
+
+        Requests = requests;
+    }
+
+    // The mouse's steps down for some of the picture's lines. A row of text is 8 of the driver's lines. The BIOS gives it
+    // 8 or 9 scan lines, and each is two of the picture's.
+    private (int Steps, int Lines) MouseSteps()
+    {
+        Tandy1000Video video = _machine.Bus.Video;
+        return (video.Mode & GraphicsBit) != 0 ? (1, 1) : (16, 2 * ((video.Crtc.Registers[0x09] & 0x1F) + 1));
     }
 
     /// <summary>
@@ -262,6 +279,7 @@ internal sealed partial class Tandy1000DebugTarget
     {
         ["machine"] = DebugMachines.Tandy1000,
         ["model"] = ModelName,
+        ["mouse"] = _machine.Bus.Serial?.Mouse is not null,
         ["cycles"] = CycleCount
     };
 
@@ -305,6 +323,9 @@ internal sealed partial class Tandy1000DebugTarget
             $"{drive.Info.Description}. The launch's floppyDrives option chooses the drives: 360 or 720 each.",
             [drive.Id])),
         LaunchPrinter.Row(_machine.Bus.PrinterPort),
+        .. _machine.Bus.Serial is { } serial
+            ? (HardwareRow[])[PcLaunch.SerialRow(serial, "Tandy's RS-232 board at port 3F8h")]
+            : [],
         new(
             "video",
             "Video",

@@ -47,6 +47,28 @@ internal static class MachineCatalog
         new("Version 4", "4", "The revised one for the memory expansion card"),
     ], "auto");
 
+    private static readonly MachineChoice s_iicMemoryCard = new("memoryCard", "Memory expansion card",
+    [
+        new("None", 0),
+        new("256 KB", 256, "A RAM disk in port 4"),
+        new("512 KB", 512, "A RAM disk in port 4"),
+        new("768 KB", 768, "A RAM disk in port 4"),
+        new("1 MB", 1024, "A RAM disk in port 4"),
+    ], 0);
+
+    private static readonly MachineChoice s_iicUniDisks = UniDisks(3);
+
+    private static readonly MachineChoice s_iigsUniDisks = UniDisks(4);
+
+    private static MachineChoice UniDisks(int most) => new(
+        "uniDisks",
+        "UniDisk 3.5 drives",
+        [
+            new("None", 0),
+            .. Enumerable.Range(1, most).Select(count => new ChoiceValue($"{count}", count, "800K drives on the disk port"))
+        ],
+        0);
+
     private static readonly MachineChoice s_controlPort = new("controllerType", "Controllers",
     [
         new("Joysticks", "joystick", "Game controllers, or the arrow keys or numeric keypad"),
@@ -470,7 +492,7 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice s_pcSerialPort = new("serialPort", "Serial port",
     [
-        new("Ready device", "file", "What the PC sends goes to a file, and it takes what the host sends"),
+        new("Ready device", "file", "What the machine sends goes to a file, and it takes what the host sends"),
         new("Mouse", "mouse", "A mouse of two buttons like Microsoft's, which DOS needs a driver for"),
     ], "file");
 
@@ -867,7 +889,7 @@ internal static class MachineCatalog
         new("apple2-iie", "Apple IIe", "6502, 128 KB and 80 columns",
             Options(("machine", "apple2"), ("model", "iie")), [s_gamePort, s_sound]),
         new("apple2-iic", "Apple IIc", "65C02, 128 KB, two serial ports, a mouse and the built-in drive",
-            Options(("machine", "apple2"), ("model", "iic")), [s_iicRom, s_iicPort, .. s_iigsPrinting, s_iicSound]),
+            Options(("machine", "apple2"), ("model", "iic")), [s_iicRom, s_iicMemoryCard, s_iicUniDisks, s_iicPort, .. s_iigsPrinting, s_iicSound]),
         new("apple2-iiplus", "Apple II Plus", "6502, AppleSoft and the Autostart Monitor, 48 KB and a language card",
             Options(("machine", "apple2"), ("model", "iiplus")), [Slot0("languageCard"), s_ram, s_gamePort, s_sound]),
         new("apple2-ii", "Apple II", "6502, Integer BASIC and the original Monitor, 48 KB",
@@ -1228,10 +1250,10 @@ internal static class MachineCatalog
             Options(("machine", "kaypro2"), ("model", "4")), [.. s_printing, s_kayproSound]),
         new("apple2gs", "Apple IIgs (ROM 01)",
             "65C816 at 2.8 MHz, 4.25 MB, Super Hi-Res, the Ensoniq 5503, a mouse and 3.5-inch and 5.25-inch drives",
-            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), .. s_iigsPrinting, s_gamePort, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), s_iigsUniDisks, .. s_iigsPrinting, s_gamePort, s_iigsSound]),
         new("apple2gs-rom03", "Apple IIgs (ROM 03)",
             "The 1989 logic board: 65C816 at 2.8 MHz, 5.125 MB and Super Hi-Res",
-            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), .. s_iigsPrinting, s_gamePort, s_iigsSound]),
+            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), s_iigsUniDisks, .. s_iigsPrinting, s_gamePort, s_iigsSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
@@ -1326,10 +1348,10 @@ internal static class MachineCatalog
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
-            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
+            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, .. s_printing, s_pcSerialPort, s_tandySound]),
         new("tandy1000sx", "Tandy 1000 SX",
             "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
-            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyDrives, .. s_printing, s_tandySound]),
+            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyDrives, .. s_printing, s_pcSerialPort, s_tandySound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
@@ -2042,11 +2064,11 @@ internal static class MachineCatalog
             }
         }
 
-        // The Alto's Trident drives take their packs with them too.
-        if (choice.Option == "tridentDrives" && value is int drives && changed["hardDisks"] is JsonArray packs)
+        // The Alto's Trident drives take their packs with them too, and the UniDisks their disks.
+        if (DisksOf(choice) is { } images && value is int drives && changed[images] is JsonArray given)
         {
-            while (packs.Count > drives) { packs.RemoveAt(packs.Count - 1); }
-            if (packs.Count == 0) { changed.Remove("hardDisks"); }
+            while (given.Count > drives) { given.RemoveAt(given.Count - 1); }
+            if (given.Count == 0) { changed.Remove(images); }
         }
 
         if (Equals(value, Implied(choice, changed)))
@@ -2105,10 +2127,11 @@ internal static class MachineCatalog
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which for an
     ///  Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card its memory
     ///  expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the upper
-    ///  one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs their drives, an Atari cartridge takes
-    ///  BASIC's place, an executable leaves an XL's or XE's built-in BASIC off, and an IMSAI's software turns caps lock
-    ///  on. A Macintosh's former <c>imageWriter</c> option is its printer. A TI-99/4A's program for TI Extended BASIC
-    ///  brings that cartridge too, but only the program's file says so, and it isn't read here.
+    ///  one, a TI-99/4A's hard disks Myarc's controller, an Alto's Trident packs and an Apple IIc's or IIgs's
+    ///  <c>uniDiskImages</c> their drives, an Atari cartridge takes BASIC's place, an executable leaves an XL's or XE's
+    ///  built-in BASIC off, and an IMSAI's software turns caps lock on. A Macintosh's former <c>imageWriter</c> option is
+    ///  its printer. A TI-99/4A's program for TI Extended BASIC brings that cartridge too, but only the program's file
+    ///  says so, and it isn't read here.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
@@ -2132,7 +2155,7 @@ internal static class MachineCatalog
         if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
         if (choice.Option == "upperCase" && Text(configuration["software"]) is not (null or "none")) { return true; }
         if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
-        if (choice.Option == "tridentDrives" && configuration["hardDisks"] is JsonArray packs) { return packs.Count; }
+        if (DisksOf(choice) is { } images && configuration[images] is JsonArray disks) { return disks.Count; }
 
         bool basicOff = choice.Option == "basicCartridge"
             && (Text(configuration["cartridge"]) is not null
@@ -2150,6 +2173,14 @@ internal static class MachineCatalog
     private static bool StartsWithNorthStarDisk(JsonObject configuration) => Text(configuration["machine"]) == "altair"
         && configuration["disks"] is JsonArray disks
         && ".nsi".Equals(Path.GetExtension(disks.Select(Text).FirstOrDefault(disk => disk is not null)), StringComparison.OrdinalIgnoreCase);
+
+    // The option with the disks that bring a setting's drives, or null for another setting.
+    private static string? DisksOf(MachineChoice choice) => choice.Option switch
+    {
+        "tridentDrives" => "hardDisks",
+        "uniDisks" => "uniDiskImages",
+        _ => null
+    };
 
     // Whether a TI-99/4A starts with hard disks, which only Myarc's controller takes.
     private static bool BringsHardDiskController(MachineChoice choice, JsonObject configuration) =>

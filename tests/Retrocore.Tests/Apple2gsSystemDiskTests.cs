@@ -146,6 +146,26 @@ public class Apple2gsSystemDiskTests
     }
 
     /// <summary>
+    ///  ProDOS 16 finds a UniDisk 3.5 beside the drive that it starts from, and its Finder shows the disk there.
+    /// </summary>
+    [TestMethod]
+    public void SystemShowsAUniDisk()
+    {
+        const string Desktop = "BED0517355D0EEF6F8362B7CBF64E9FD97BBAB33BACA0BCFEB4154DABF34049E";
+        Apple2gsMachine machine = Apple2gsRoms.LoadMachineOrSkip(Apple2gsRomVersion.Rom01, ExpansionRam);
+        DiskPort port = machine.Bus.MegaII.Disks;
+        port.AddUniDisks(1);
+
+        // The Finder takes no two disks of one name, which is in the volume directory's first entry, past the 2MG's header.
+        byte[] other = [.. LoadOrSkip("system-1.0.2mg")];
+        "OTHER.DISKS"u8.CopyTo(other.AsSpan(64 + (2 * 512) + 5));
+        port.UniDisks[0].Insert(Disk35Disk.Load(other), "other", "2MG");
+        port.Drive35(drive: 1).Insert(Disk35Disk.Load(LoadOrSkip("system-3.2.2mg")));
+        for (int i = 0; i < 120 && Picture(machine) != Desktop; i++) { machine.Run(seconds: 1); }
+        Picture(machine).Should().Be(Desktop);
+    }
+
+    /// <summary>
     ///  GS/OS starts to the same desktop from a System 6.0.1 disk whose extended files, its Finder among what they start,
     ///  Retrocore has read, deleted and written again in the opposite order, so that their blocks are others.
     /// </summary>

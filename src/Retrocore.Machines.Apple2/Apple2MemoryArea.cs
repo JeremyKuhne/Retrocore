@@ -101,5 +101,10 @@ public enum Apple2MemoryArea
     ///  A card's ROM at $C800-$CFFF, while that card has the space, such as a Super Serial Card's, or the SCSI card's at
     ///  $CC00-$CFFF.
     /// </summary>
-    CardRom
+    CardRom,
+
+    /// <summary>
+    ///  The RAM of an Apple IIc's memory expansion card, which the CPU reaches only through the card's registers.
+    /// </summary>
+    MemoryCard
 }

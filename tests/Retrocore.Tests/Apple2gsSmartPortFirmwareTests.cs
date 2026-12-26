@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
+using Retrocore.Media;
 using static Retrocore.Tests.Apple2gsSlotFirmwareTests;
 
 namespace Retrocore.Tests;
@@ -116,6 +118,66 @@ public class Apple2gsSmartPortFirmwareTests
             byte[] information = Bytes(machine, Buffer, 21);
             return Encoding.ASCII.GetString(information, 5, information[4]).TrimEnd();
         }
+    }
+
+    /// <summary>
+    ///  UniDisk 3.5 drives on the disk port are found over its lines and get the units after the port's own drives, and
+    ///  the firmware's calls reach each.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom00)]
+    [DataRow(Apple2gsRomVersion.Rom01)]
+    [DataRow(Apple2gsRomVersion.Rom03)]
+    public void UniDisksAreOnTheBus(Apple2gsRomVersion version)
+    {
+        Apple2gsMachine machine = Applesoft(version);
+        DiskPort port = machine.Bus.MegaII.Disks;
+        port.AddUniDisks(2);
+        Disk35Disk disk = Disk35Disk.Blank(Disk35Format.Gcr800);
+        port.UniDisks[1].Insert(disk, "test", "PO");
+        Poke(machine, List, [1, 0]);
+        CallList(machine, Init).Should().Be((0, false));
+        Call(machine, Status, unit: 0, [0]).Should().Be((0, false));
+        byte count = Bytes(machine, Buffer, 1)[0];
+        byte first = (byte)(count - 1);
+        count.Should().Be(4);
+
+        Call(machine, Status, first, [3]).Should().Be((0, false));
+        machine.Processor.Registers.X.Should().Be(25);
+        byte[] information = [0xE8, 0, 0, 0, 8, .. "DISK 3.5        "u8, 1, 0, 0, 0];
+        Bytes(machine, Buffer, 25).Should().Equal(information);
+        Call(machine, Status, count, [0]).Should().Be((0, false));
+        Bytes(machine, Buffer, 4).Should().Equal(0xF8, 0x40, 0x06, 0);
+        Call(machine, Status, count, [1]).Should().Be((0x21, true));
+        Call(machine, Status, count, [5]).Should().Be((0, false));
+        Bytes(machine, Buffer, 7).Should().Equal(0, 0, 0, 0, 0, 0, 0xFF);
+
+        // An extended call sends its data all the same, and the drive says that it doesn't know the command.
+        Call(machine, Extended | WriteBlock, count, [0, 0, 0, 0, 0, 0]).Should().Be((0x01, true));
+
+        byte[] block = [.. Enumerable.Range(0, 512).Select(i => (byte)((i * 7) ^ (i >> 8)))];
+        Poke(machine, Buffer, block);
+        Call(machine, WriteBlock, first, [5, 0, 0]).Should().Be((0x2F, true));
+        Call(machine, WriteBlock, count, [0x3F, 0x06, 0]).Should().Be((0, false));
+        byte[] written = new byte[512];
+        disk.ReadBlock(0x63F, written);
+        written.Should().Equal(block);
+        Poke(machine, Buffer, new byte[512]);
+        Call(machine, ReadBlock, count, [0x3F, 0x06, 0]).Should().Be((0, false));
+        Bytes(machine, Buffer, 512).Should().Equal(block);
+        Call(machine, ReadBlock, count, [0x40, 0x06, 0]).Should().Be((0x2D, true));
+
+        // Read, of a block with the tags of a Macintosh's.
+        Call(machine, command: 8, count, [0x0C, 0x02, 0x3F, 0x06, 0]).Should().Be((0, false));
+        Bytes(machine, Buffer, 524).Should().Equal([.. new byte[12], .. block]);
+
+        disk.IsReadOnly = true;
+        Call(machine, WriteBlock, count, [0, 0, 0]).Should().Be((0x2B, true));
+        Poke(machine, Buffer, [0, 0]);
+        Call(machine, Control, count, [4]).Should().Be((0, false));
+        port.UniDisks[1].Disk.Should().BeNull();
+        port.UniDisks[1].TakeEjected().Should().ContainSingle();
     }
 
     /// <summary>

@@ -550,6 +550,7 @@ public sealed partial class M68000Processor<TBus>
 
     private void DecrementAndBranch(ushort opcode)
     {
+        _cacheable = false;
         int register = opcode & 7;
         FaultProgramCounter(0);
         Act(M68000Action.TakeExtension);

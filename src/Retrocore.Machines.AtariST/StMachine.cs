@@ -135,7 +135,12 @@ public sealed class StMachine
             return;
         }
 
-        Processor.SetInterruptLevel(Bus.InterruptLevel, ProcessorClock(Bus.InterruptClock));
+        int interrupt = Bus.InterruptLevel;
+        if (interrupt != Processor.InterruptLevel)
+        {
+            Processor.SetInterruptLevel(interrupt, ProcessorClock(Bus.InterruptClock));
+        }
+
         if (Bus.BusHeldUntil > Clock) { Processor.BusHeldUntil = ProcessorClock(Bus.BusHeldUntil); }
         if (Bus.Accelerator is { } accelerator)
         {

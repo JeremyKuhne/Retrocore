@@ -24,7 +24,8 @@ namespace Retrocore.Machines.Pc;
 ///   CTS, DSR and the carrier are on. A <see cref="PcSerialMouse"/> can be there in place of it.
 ///  </para>
 ///  <para>
-///   <see cref="ForPcjr"/> gives the port on the PCjr's system board, which differs in its address, interrupt and clock.
+///   <see cref="ForPcjr"/> gives the port on the PCjr's system board, which differs in its address, interrupt and clock,
+///   and <see cref="ForTandy1000"/> Tandy's board for its 1000, which is this one on another machine's clock.
 ///  </para>
 /// </remarks>
 public sealed class PcSerialAdapter : IPcCard
@@ -116,6 +117,31 @@ public sealed class PcSerialAdapter : IPcCard
         "INS8250 at port 2F8h");
 
     /// <summary>
+    ///  Creates the Tandy 1000's RS-232 board, at <c>3F8h</c> to <c>3FFh</c> on IRQ 4, for <see cref="Advance"/> to run
+    ///  by the machine's dots.
+    /// </summary>
+    /// <param name="mouse">A mouse at the other end of the line, or null for the host's files.</param>
+    /// <returns>The board.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   From "Tandy 1000 PLUS RS-232 Interface Board" in the <i>Tandy 1000 SX Technical Reference Manual</i>. It is the
+    ///   domestic board as it is jumpered for the primary address, with a WD8250 on the same crystal as IBM's, whose OUT 2
+    ///   lets the interrupt onto the bus. Like IBM's it looks at address lines A3 to A9 alone.
+    ///  </para>
+    /// </remarks>
+    internal static PcSerialAdapter ForTandy1000(PcSerialMouse? mouse) => new(
+        mouse,
+        firstPort: 0x3F8,
+        interruptLine: 4,
+        isGated: true,
+        CrystalStep,
+
+        // Three dots to a clock of the PC's.
+        clockStep: ClockStep * PcTiming.DotsPerClock,
+        "Tandy 1000 RS-232 board",
+        "WD8250 at port 3F8h");
+
+    /// <summary>
     ///  Gets the INS8250.
     /// </summary>
     public Ins8250 Uart { get; } = new();
@@ -182,11 +208,19 @@ public sealed class PcSerialAdapter : IPcCard
     }
 
     /// <inheritdoc/>
-    public void Clock()
+    public void Clock() => Advance(1);
+
+    /// <summary>
+    ///  Runs the port, whose <see cref="InterruptRequests"/> hold until the next call.
+    /// </summary>
+    /// <param name="ticks">
+    ///  The ticks, no more than one cycle of the crystal lasts: the CPU's clocks, or for the Tandy 1000's board dots.
+    /// </param>
+    internal void Advance(int ticks)
     {
         _isLow = _hasEnded;
         _hasEnded = false;
-        _phase += _crystalStep;
+        _phase += _crystalStep * ticks;
         if (_phase < _clockStep) { return; }
         _phase -= _clockStep;
         if (Mouse is { } mouse)

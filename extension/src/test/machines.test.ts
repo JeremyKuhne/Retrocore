@@ -58,6 +58,16 @@ test("an Alto's Trident packs bring their drives, which take the packs with them
     assert.deepEqual(withSetting({ machine: "alto", hardDisks: ["a.dsk80"] }, tridents, 2), { machine: "alto", hardDisks: ["a.dsk80"], tridentDrives: 2 });
 });
 
+test("an Apple IIgs's UniDisk images bring their drives, which take the disks with them", () => {
+    const drives = machineById("apple2gs")?.choices.find(choice => choice.option === "uniDisks");
+    assert.ok(drives !== undefined);
+    const two = { machine: "apple2gs", uniDiskImages: ["a.po", null] };
+    assert.equal(settingValue(drives, { machine: "apple2gs" }), 0);
+    assert.equal(settingValue(drives, two), 2);
+    assert.deepEqual(withSetting(two, drives, 1), { machine: "apple2gs", uniDiskImages: ["a.po"] });
+    assert.deepEqual(withSetting(two, drives, 0), { machine: "apple2gs" });
+});
+
 test("each choice sets a launch option to values it allows, and its default is one of them", () => {
     for (const machine of machines) {
         for (const choice of machine.choices) {
@@ -402,7 +412,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const [id, model] of [["tandy1000", undefined], ["tandy1000sx", "1000sx"]] as const) {
         const tandy = machineById(id);
         assert.deepEqual(tandy?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
-        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["floppyDrives", "auto"], ...printing, ["sound", "speaker"]], "as the launch defaults them");
+        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["sound", "speaker"]], "as the launch defaults them");
         assert.equal(catalogMachine({ machine: "tandy1000", model })?.id, id);
     }
     assert.equal(catalogMachine({ machine: "tandy1000", model: "1000" })?.id, "tandy1000", "the 1000, named");

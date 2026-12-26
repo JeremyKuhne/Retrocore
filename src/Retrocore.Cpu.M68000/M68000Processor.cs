@@ -34,12 +34,18 @@ namespace Retrocore.Cpu.M68000;
 /// </remarks>
 public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint, ushort, M68000BusAccess>
 {
-    private const int ProgramCapacity = 128;
+    private const int ScratchCapacity = 128;
+    private const int OpcodeCount = 1 << 16;
+    private const int BranchProgramCount = 6;
     private const int Byte = 0;
     private const int Word = 1;
     private const int Long = 2;
 
-    private readonly M68000Micro[] _program = new M68000Micro[ProgramCapacity];
+    // The first slots are scratch for decoding and exceptions. Cached programs after them are never modified.
+    private M68000Micro[] _program = new M68000Micro[ScratchCapacity];
+    private readonly int[] _decodedPrograms = new int[OpcodeCount + BranchProgramCount];
+    private int _programEnd = ScratchCapacity;
+    private bool _cacheable;
     private TBus _bus;
     private M68000RegisterFile _registers;
     private uint _otherStackPointer;
@@ -388,7 +394,39 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _irdAddress = _pc - 4;
         _instructionEnd = _irdAddress + 2;
         _faultPc = _irdAddress + 2;
+
+        int key = _ird;
+        if ((key >> 12) == 6)
+        {
+            // Only the branch path and displacement size change the program. The actions use the live displacement.
+            int condition = (key >> 8) & 15;
+            int path = condition == 1 ? 4 : Condition(condition) ? 0 : 2;
+            key = OpcodeCount + path + ((key & 0xFF) == 0 ? 0 : 1);
+        }
+
+        int decoded = _decodedPrograms[key];
+        if (decoded != 0)
+        {
+            _index = decoded >>> 8;
+            _count = _index + (decoded & 0xFF);
+            return;
+        }
+
+        _cacheable = true;
         Decode(_ird);
+        if (_cacheable) { CacheProgram(key); }
+    }
+
+    private void CacheProgram(int key)
+    {
+        if (_programEnd + _count > _program.Length)
+        {
+            Array.Resize(ref _program, _program.Length * 2);
+        }
+
+        Array.Copy(_program, 0, _program, _programEnd, _count);
+        _decodedPrograms[key] = (_programEnd << 8) | _count;
+        _programEnd += _count;
     }
 
     private void Emit(M68000MicroKind kind, M68000Action action = default, int first = 0, int second = 0, M68000Access access = 0)

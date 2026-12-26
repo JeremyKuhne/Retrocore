@@ -2365,7 +2365,8 @@ The **Machines** view lists your machines, each a file of its own (`.machine.ret
 runs, and its cards and disks: the starred ones; those in your data folder, `Documents\Retrocore`, each in a folder
 of its own under `Machines`; the machine files in the workspace, shared with its project; and under **Recent** the
 quick starts Start Machine made lately. Clicking a machine sets it up off in the Machine and Drives views, and its ▶
-starts it. **New Machine...** (the + button) makes one in your data folder. **Save as Machine...** keeps a quick
+starts it. **New Machine...** (the + button) makes one in your data folder, from a list grouped by maker or family, as Start Machine's and
+Switch Machine's are. **Save as Machine...** keeps a quick
 start there, under a name you give, or saves the machine shown as one; a launch configuration's machine can then be
 launched from the file, if you say so, unless its entry runs what only a launch resolves, such as `${file}`. A
 machine's menu edits its description, renames it (its folder too), opens or reveals its file, and removes it, to the

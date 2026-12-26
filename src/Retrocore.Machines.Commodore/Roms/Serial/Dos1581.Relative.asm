@@ -190,7 +190,7 @@ SSP20:
 
 ;; Reads a side sector into buffer A and waits. Its track and sector are at (DIRBUF),Y. The write version after the
 ;; branch is reached by nothing.
-;; In: A = the buffer's number, X = the channel, DIRBUF, Y = where the track and sector are
+;; In: A = the buffer's number, DIRBUF, Y = where the track and sector are
 ;; Out: JOBNUM = the buffer
 IBRD:
     STA JOBNUM
@@ -310,8 +310,8 @@ ADDLIT:
 ;; sector of group GRPNUM is read in first. The exits are: negative and overflow clear, the entry is in the buffer and
 ;; used; negative clear and overflow set, the side sector exists but is not in the buffer; negative set, past the end.
 ;; In: SSNUM, SSIND = the entry
-;; Out: negative = set when the entry is past the file's end, overflow = set when the side sector exists but is not in
-;; the buffer
+;; Out: negative = set when the entry is past the file's end, overflow = set when the side sector is not in the
+;; buffer: with negative clear it exists, and with negative set it doesn't
 SSTEST:
     JSR HUGEREL
     BNE ST50
@@ -591,10 +591,11 @@ RELP20:
     RTS
 
 ;; Takes a byte sent to a relative channel. It puts the byte in the record, adding blocks first past the file's end.
-;; At EOI it fills the record's rest with zeros, moves to the next record, and reports 51 RECORD OVERFLOW if it was
+;; At EOI it fills the record's rest with zeros, moves to the next record, and reports 51 OVERFLOW IN RECORD if it was
 ;; too long. A byte past the record's end without EOI is dropped.
 ;; In: DATA = the byte, EOIFLG = 0 at EOI
-;; Errors: 51 RECORD OVERFLOW at EOI after a record that was too long, and the errors of ADDREL (52, 50, 67, 72, 71).
+;; Errors: 51 OVERFLOW IN RECORD at EOI after a record that was too long, and the errors of ADDREL (52, 50, 67, 72,
+;; 71).
 WRTREL:
     LDA #LRF+OVRFLO
     JSR TSTFLG
@@ -868,9 +869,9 @@ BREAK:
 
 ; The P (position) command. Sets the channel on the secondary address in the command to the record and byte given,
 ; through the side sectors. The command buffer holds the secondary address at 1, the record number at 2 and 3 and the
-; byte offset at 4. Past the end it reports 50 RECORD NOT PRESENT, and 51 RECORD OVERFLOW for a byte past the record's
-; size. Errors: 70 NO CHANNEL, 64 FILE TYPE MISMATCH, 50 RECORD NOT PRESENT, 51 RECORD OVERFLOW, 67 ILLEGAL TRACK OR
-; SECTOR.
+; byte offset at 4. Past the end it reports 50 RECORD NOT PRESENT, and 51 OVERFLOW IN RECORD for a byte past the
+; record's size. Errors: 70 NO CHANNEL, 64 FILE TYPE MISMATCH, 50 RECORD NOT PRESENT, 51 OVERFLOW IN RECORD, 67
+; ILLEGAL TRACK OR SECTOR.
 RECORD:
     JSR CMDSET
     LDA CMDBUF+1
@@ -911,7 +912,7 @@ R30:
     LDA #0
 
 ;; Sets the offset in the record, RECPTR: the command's offset less 1 (0 if it gave none or 1) when that is inside the
-;; record, else 0 after 51 RECORD OVERFLOW is noted in ERWORD. Then finds the record and its side sector (FNDREL,
+;; record, else 0 after 51 OVERFLOW IN RECORD is noted in ERWORD. Then finds the record and its side sector (FNDREL,
 ;; SSPOS).
 R40:
     STA RECPTR
@@ -938,7 +939,7 @@ R60:
 ;; the record, and the record's first wanted byte readied (RD15). Also reached after ADDREL has extended the file.
 ;; In: DIRBUF = the side-sector entry for the record's block, RELPTR = the place of the wanted byte in its block,
 ;; RECPTR = the offset wanted in the record Errors: 67 ILLEGAL TRACK OR SECTOR (BREAK), if the record size is under
-;; RECPTR. The code after the jump to RD15 is dead: it would end the command with 51 RECORD OVERFLOW.
+;; RECPTR. The code after the jump to RD15 is dead: it would end the command with 51 OVERFLOW IN RECORD.
 POSITN:
     JSR POSBUF
     LDA RELPTR
@@ -966,8 +967,8 @@ P30:
     JSR CMDERR
 
 ;; Makes the active buffer hold the data block the side-sector pointer names, and the other buffer the block after. If
-;; the block is already there nothing is read. If the wanted block is the buffer's next, it swaps buffers and frees
-;; the old one, reading nothing after. Otherwise it reads.
+;; the block is already there nothing is read. If the other buffer holds the wanted block, it swaps to it, and the
+;; block after that, if there is one, is read into the buffer it left. Otherwise it reads both.
 ;; In: DIRBUF = the side-sector entry (the block's track and sector)
 POSBUF:
     LDA DIRBUF
@@ -1016,7 +1017,7 @@ BHERE:
     RTS
 
 ;; The track matches: compares the sector. If bit 4 of RELSW is set, the channel has moved on to a new block since the
-;; last test: the bit is cleared and the answer is no, so the block is read again.
+;; bit was last cleared: the bit is cleared and the answer is no, so the block is read again.
 BH10:
     INY
     LDA (R3),Y
@@ -1383,8 +1384,8 @@ NEWSS1:
     SBC #2
     STA R4
 
-;; Its own track and sector are put in the table and into R1 and R2; the link is 0 and the last byte used the table's
-;; end. It is written.
+;; Its own track and sector are put in the table and into R1 and R2; the link is 0 and the last byte used 17, the end
+;; of the first block's entry. It is written.
 NEWSS2:
     LDA TRACK
     STA R1
@@ -1566,9 +1567,10 @@ RDLG1:
     BNE RDLG1
     RTS
 
-;; Reads the first side sector of a group into the channel's side-sector buffer, unless SSSGRP says it is there.
+;; Reads the first side sector of a group into the channel's side-sector buffer, unless SSSGRP says that one of the
+;; group's is there.
 ;; In: A = the group
-;; Out: A = 0 and zero set when it is there, or $FF when there is no such group
+;; Out: zero = set when the group exists, clear when there is no such group, with A = $FF
 RDSS1:
     LDX LINDX
     CMP SSSGRP,X

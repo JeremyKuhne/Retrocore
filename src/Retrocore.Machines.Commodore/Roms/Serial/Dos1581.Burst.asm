@@ -1091,8 +1091,9 @@ UPINST:
 SHFTSIZ:
     .byte $00,$10,$20,$30
 
-;; HSKRD's ATN check: goes to TSTATN, which goes on to the ATN server when ATN is pulled. It is a jump, not a call: if
-;; TSTATN returns, HSKRD's byte is still on the stack, and the return goes to a wrong address.
+;; HSKRD's ATN check: goes to TSTATN, which goes on to the ATN server when ATN is pulled and not being served already.
+;; It is a jump, not a call: if TSTATN returns, HSKRD's byte is still on the stack, and the return goes to a wrong
+;; address.
 HSKTST:
     JMP TSTATN
 
@@ -1170,8 +1171,9 @@ STBRET:
     JSR STROBE_CONTROLLER
     JMP WATJOB
 
-;; Writes the changed track cache to the disk, with one try and then as many more as bits 0 to 5 of REVCNT say. An
-;; error is reported unless XJOBRTN or JOBRTN asks for a return. JDUMPTRK is its entry for programs in the drive.
+;; Writes the changed track cache to the disk, with one try and then as many more as bits 0 to 5 of REVCNT say (256
+;; for 0). An error is reported unless XJOBRTN or JOBRTN asks for a return. JDUMPTRK is its entry for programs in the
+;; drive.
 ;; In: X = the job
 ;; Out: A = the job's result code
 DUMPTRK:

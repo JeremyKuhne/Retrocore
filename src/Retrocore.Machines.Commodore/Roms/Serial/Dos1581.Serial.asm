@@ -335,7 +335,7 @@ CMDSEC:
     STA SECINC
     RTS
 
-;; U0>R: sets the number of read retries, REVCNT, from the command's fifth byte (CMDBUF+4).
+;; U0>R: sets REVCNT, how often a failed job is tried again, from the command's fifth byte (CMDBUF+4).
 CMDRET:
     LDA CMDBUF+4
     STA REVCNT
@@ -696,8 +696,8 @@ A8:
     BIT PB
     BMI A3
 
-;; ATN has ended: releases the ATN acknowledge and goes on as listener, talker, or to ILERR. A listener whose computer
-;; uses the fast bus first sends a byte on it, to say that the drive can too (DRQ).
+;; ATN has ended: sets ATNA again, so that the gate answers the next ATN, and goes on as listener, talker, or to
+;; ILERR. A listener whose computer uses the fast bus first sends a byte on it, to say that the drive can too (DRQ).
 A2:
     LDA FSFLAG
     AND #ALL-BIT1

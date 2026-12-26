@@ -93,9 +93,10 @@ PBYTE:
     BEQ L42
     BNE L40
 
-; Takes the byte the bus has received for the current secondary address. Bytes for secondary address 15 go into the
-; command buffer, until it is full, and the last of them (EOIFLG clear) tells the main loop a command is waiting
-; (CMDWAT). Other bytes go into the file: a sequential file's, a relative file's record or a direct channel's buffer.
+; Takes the byte the bus has received for the current secondary address. Bytes for secondary address 15, and those of
+; a name after an OPEN (bit 7 of ORGSA set), go into the command buffer, until it is full, and the last of them
+; (EOIFLG clear) tells the main loop a command is waiting (CMDWAT). Other bytes go into the file: a sequential file's,
+; a relative file's record or a direct channel's buffer.
 ; In: DATA = the byte, ORGSA = the secondary address as the bus received it, EOIFLG = 0 for the last byte
 ; Uses: A, X, Y, LINDX
 PUT:
@@ -179,9 +180,9 @@ INTDRV:
 INTDRV_NO_BOOT:
     JMP ENDCMD
 
-;; Tries the disk: looks for the header of track DIRTRK, sector 0 with the controller's SEEKHD_DV job, in a free
-;; buffer that is given back at once (FB2 flips its bit). It also asks whether the disk is write protected, into
-;; WPSTAT.
+;; Tries the disk: has the controller read any header that passes, on the track where the head is (SEEKHD_DV), in a
+;; free buffer that is given back at once (FB2 flips its bit). The job's header is set to track DIRTRK, sector 0, for
+;; the read that INITDR does next. It also asks whether the disk is write protected, into WPSTAT.
 ;; Out: A = the job's result code, JOBNUM = the buffer
 ITRIAL:
     JSR GETBUF
@@ -832,7 +833,7 @@ GBF2:
     RTS
 
 ;; Finds the first free buffer in BUFUSE, from buffer 7 down, and marks it used.
-;; Out: A = the buffer's number, X = the same, negative when none is free
+;; Out: X = the buffer's number, negative when none is free, A = the same when one is
 FNDBUF:
     LDX #7
 
@@ -855,7 +856,8 @@ FB2:
     TXA
     RTS
 
-;; Frees the current channel's inactive buffer, if it has one, which empties its slot. Relative files use it.
+;; Frees the current channel's inactive buffer, if it has one. When that is BUF1, the code empties BUF0's slot, the
+;; active buffer's, instead: a slip, as the 1571 moves X on first. Nothing calls it here.
 ;; In: LINDX = the channel
 ;; Uses: A, X, Y
 FREIAC:
@@ -891,7 +893,7 @@ FREB2:
     DEX
     BPL FREB1
 
-;; The end of the three routines above.
+;; Returns; FREIAC ends here when there is nothing to free.
 FREB3:
     RTS
 
@@ -932,7 +934,8 @@ CLD2:
     RTS
 
 ;; Takes an inactive buffer from a channel, trying the least recently used channels first (LRUTBL). Only a buffer
-;; whose job finished without an error, or with code 15 (no disk), is taken; its slot is emptied.
+;; whose job finished without an error, or with code 15 (the older drives' no disk, which this controller doesn't
+;; give; its own is 3), is taken; its slot is emptied.
 ;; Out: A = the buffer's number, negative (A = $FF) when there is none
 ;; Keeps: T0
 STLBUF:
@@ -948,7 +951,8 @@ STL05:
     CMP #$FF
     BNE STL30
 
-;; Its second buffer.
+;; Meant for its second buffer, but the step is one too long, as BUF1 is MXCHNS places after BUF0: this is the second
+;; buffer of the next channel up.
 STL10:
     TXA
     CLC
@@ -1069,8 +1073,8 @@ GET1:
     CMP #4
     BCC SEQGET
 
-;; A direct channel's next byte; after the last the pointer wraps. Only the direct type (7) gets here: a user channel
-;; (type 3) takes SEQGET.
+;; A direct channel's next byte; after the last the pointer wraps. The direct type (7) gets here, and a partition
+;; opened as a file (type 5); a user channel (type 3) takes SEQGET.
 RNDGET:
     JSR GETPRE
     LDA BUFTAB,X
@@ -1083,8 +1087,8 @@ RNDGET:
 RNGET1:
     INC BUFTAB,X
 
-;; The byte at the pointer goes into CHNDAT, and the channel is marked ready, with EOI at LSTCHR (PUT and the block
-;; commands enter here).
+;; The byte at the pointer goes into CHNDAT. At LSTCHR the channel is marked ready with EOI; before it CHNRDY is left
+;; as it is (PUT and the block commands enter here).
 RNGET2:
     LDA (BUFTAB,X)
     STA CHNDAT,Y
@@ -1446,8 +1450,9 @@ WATJOB:
     PLA
     RTS
 
-;; Tests job X's result. Below 2 it has worked. Codes 3 (no sync), 8 (write protected), 11 (ID mismatch) and 15 (no
-;; disk) are not tried again; the others go to RECOV.
+;; Tests job X's result. Below 2 it has worked. Codes 3 (no disk, or the drive isn't ready) and 8 (write protected)
+;; are not tried again, nor are 11 and 15, the older drives' ID mismatch and no disk, which this controller doesn't
+;; give; the others go to RECOV.
 ;; In: X = the job
 ;; Out: carry = clear, A = the job's result code
 TSTJOB:
@@ -1486,7 +1491,8 @@ RECOV:
     BIT REVCNT
     BPL REC7
 
-;; Recovery failed. The test for a write is left from the older drives: here the byte on the stack is a result code.
+;; Recovery failed. The test for a write is left from the older drives: here the byte on the stack is the first tries'
+;; result code or, straight from RECOV, the Y kept there.
 QUIT:
     PLA
     CMP #WRTSD_DV
@@ -1748,7 +1754,9 @@ AF50:
 
 ; OPEN, for a secondary address other than 15: takes the name sent, looks it up in the directory and opens a channel
 ; for it, by the mode and type the name gives. "*" loads the last program, "$" the directory and "#" a direct channel;
-; anything else is read, write, replace (with "@"), append or modify. The command ends through ENDCMD.
+; anything else is read, write, replace (with "@"), append or modify. A file opened to read, write, replace or modify
+; ends through ENDSAV, the others and append through ENDCMD, but for the directory as a program (LOADIR), which just
+; returns.
 ; In: SA = the secondary address, CMDBUF = the name, as sent
 ; Errors: error 30, BADSYN, for more than a drive before the colon; error 33, BADFN, for a pattern to write; error 50,
 ; NOREC, for a record size that differs; error 60, FILOPN, for a file not closed; error 62, FLNTFD, for a file to read
@@ -2481,8 +2489,8 @@ CLSD6:
     JMP FNDWCH
 
 ;; Opens a read channel with one buffer on TRACK and SECTOR, of file type TYPE; the first block is read and its first
-;; byte made ready. A relative file also gets read-write mode, its record size, its side sector read and its first
-;; record.
+;; byte made ready. If it is also the last block, LSTCHR = its link's sector, the last byte's place. A relative file
+;; also gets read-write mode, its record size, its side sector read and its first record.
 ;; In: TRACK = the first block's track, SECTOR = its sector, TYPE = the type, REC = the record size for a relative
 ;; file, SA = the secondary address
 OPNRCH:
@@ -2500,7 +2508,8 @@ OPNRCH:
     LDA SECTOR
     STA LSTCHR,X
 
-;; In the last block LSTCHR = the link's sector, the last byte's place.
+;; A relative file: read-write mode (bit 6 in LINTAB), the record size, and a buffer for the side sector. Other types
+;; go on to OR30.
 OR10:
     PLA
     CMP #RELTYP

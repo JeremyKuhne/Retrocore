@@ -225,7 +225,7 @@ DIAGRTN:
 
 ;; Sets the drive's tables up: the device number, 8 to 11, from its two switches into TLKADR and LSNADR; then DSKIN0
 ;; on.
-;; Out: A = the result of the controller's restore job
+;; Out: A = the result of the controller's restore job, when its reset worked
 RESTORE:
     LDA PA
     AND #DEV_SEL1+DEV_SEL2
@@ -281,7 +281,8 @@ DSKIN1:
 ;; Frees each channel's buffers. Then the command and error channels take theirs; secondary address 15 is the command
 ;; channel (for writing, bit 7), the internal address 16 the error channel; the command channel is ready to listen and
 ;; the error channel to talk. BUFUSE leaves the first seven buffers free. The other defaults follow, and the
-;; controller is reset and the head restored. An error there is 76 CONTROLLER ERROR.
+;; controller is reset and, if that worked, the head restored. A reset that fails sets the message 76 CONTROLLER
+;; ERROR; the result of the restore isn't looked at.
 DSKIN2:
     STA BUF0,X
     STA BUF1,X

@@ -162,7 +162,7 @@ ERR10:
 
 ;; Makes a number below 100 BCD by counting up in decimal mode, with interrupts off, then puts its digits like BCDDEC.
 ;; In: A = a number from 0 to 99, Y = the offset into the message being built, at (CB+2)
-;; Out: A = the low digit's character, X = the BCD, Y = advanced by 2, decimal = clear
+;; Out: A = the low digit's character, X = the BCD, Y = advanced by 2
 HEXDEC:
     PHP
     SEI

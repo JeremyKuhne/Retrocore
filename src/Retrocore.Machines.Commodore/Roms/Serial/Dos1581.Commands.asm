@@ -51,7 +51,7 @@ PS10:
     DEX
     BPL PS10
 
-;; 31 SYNTAX ERROR. A drive number other than 0 and a directory line that cannot be come here too.
+;; 31 SYNTAX ERROR, for a letter that is no command. Drive number 1 and an impossible directory line come here too.
 BCERR:
     LDA #BADCMD
     JMP CMDERR
@@ -72,15 +72,16 @@ PS30:
     STA TEMP+1
     JMP (TEMP)
 
-;; Ends a command successfully. It clears WBAM, then ends as ENDSAV does. On entry: ENDSAV is where OPEN ends, with
-;; WBAM left as it is; SCREND is where the scratch command ends, with its count in TRACK; SCREN1 is where CLOSE ends,
-;; with no message. Errors: CMDERR runs instead when ERWORD holds an error.
+;; Ends a command successfully. It clears WBAM, then ends as ENDSAV does. On entry: ENDSAV is where the OPEN of a file
+;; ends, with WBAM left as it is; SCREND is where the scratch command ends, with its count in TRACK; SCREN1 is where
+;; CLOSE ends when an error is held, so that its message stays. Errors: CMDERR runs instead when ERWORD holds an
+;; error.
 ENDCMD:
     LDA #0
     STA WBAM
 
-;; OPEN ends here, like ENDCMD but with WBAM left as it is. If ERWORD holds an error, CMDERR ends the command;
-;; otherwise the message is 00, OK, with track 0 and sector 0.
+;; The OPEN of a file, but for append, B-A and B-F end here, like ENDCMD but with WBAM left as it is. If ERWORD holds
+;; an error, CMDERR ends the command; otherwise the message is 00, OK, with track 0 and sector 0.
 ENDSAV:
     LDA ERWORD
     BEQ ENDSAV_OK
@@ -102,7 +103,8 @@ PARTEND:
     JSR ERRMSG
     JSR ERROFF
 
-;; CLOSE ends here, with no message: NODRV is cleared, CMDBUF is cleared and both internal channels are freed.
+;; CLOSE ends here when an error is held (ERWORD), so that its message stays: NODRV is cleared, CMDBUF is cleared and
+;; both internal channels are freed.
 SCREN1:
     LDA #0
     STA NODRV
@@ -615,7 +617,7 @@ LK26:
     BMI LK20
     BPL LK25
 
-;; The end of the directory: if not all are found, the other drive.
+;; The end of the directory: if not all are found, on to LK10, which ends the search, as there is no other drive.
 LK30:
     LDA FOUND
     BEQ LK10
@@ -686,7 +688,7 @@ COMPAR:
     JSR CMPCHK
     BEQ CP10
 
-;; Every name found: returns.
+;; Every name found, or no name left to compare with this entry: returns.
 CP02:
     RTS
 
@@ -950,8 +952,8 @@ SR50:
     RTS
 
 ;; Gets a changed disk (bit 0 of WPSW) ready, unless AUTOFG turns that off: the default track and sector sizes are set
-;; (PSETDEF, SETDEF) and the first block is tried (ITRIAL). A try that finds no disk (job results 2, 3 and $0F) sets
-;; NODRV instead of initializing.
+;; (PSETDEF, SETDEF) and a header is read (ITRIAL). A try that finds no disk (job results 2, 3 and $0F) sets NODRV
+;; instead of initializing.
 ;; Out: A = NODRV, zero set when there is a usable disk
 AUTOI:
     LDA AUTOFG
@@ -1015,13 +1017,13 @@ TN10:
     DEX
     BNE TN10
 
-;; Returns; the name filled the field.
+;; Returns; the field is full.
 TN20:
     RTS
 
 ;; Sets DIRBUF to the pointer of buffer Y and copies CMDBUF from X up to LIMIT there, 256 characters at most.
 ;; In: X = the place in CMDBUF, Y = the buffer's number
-;; Out: Y = the characters copied
+;; Out: Y = the characters copied, 0 for 256
 TRCMBF:
     TYA
     ASL
@@ -1126,8 +1128,8 @@ GN051:
     SEC
     RTS
 
-;; A file's line: the blocks (entry bytes 28 and 29) as its line number in NBTEMP, and X where the name ends, one
-;; place less for 10 or more blocks and another for 100 or more, so the names line up.
+;; A file's line: the blocks (entry bytes 28 and 29) as its line number in NBTEMP, and X where the file type ends, one
+;; place less for 10 or more blocks and another for 100 or more, so that the columns line up.
 GN10:
     LDX #DIRLEN
     LDY #29
@@ -1588,7 +1590,8 @@ CY30:
     JMP CLSCHN
 
 ;; Opens source F2PTR for reading on the internal channel: its entry (the directory track, ENTSEC, ENTIND), TYPE from
-;; PATTYP, then OPREAD. The pointer is set to its first data byte (1 for a relative file, 2 for others).
+;; PATTYP, then OPREAD. The pointer is set to 2, the first data byte, or for a relative file to 1, as RDREL moves it
+;; on before it reads.
 OPIRFL:
     LDX F2PTR
     LDA DIRTRK
@@ -1819,8 +1822,9 @@ MEMWRT:
     RTS
 
 ;; U: U0 is a burst command. Its third character goes into SWITCH and its low five bits pick the routine from CMDTBB,
-;; which runs with interrupts off and FSFLAG's clock bit cleared. A command of two characters only goes to USRINT. Any
-;; other letter runs its entry in the user jump table (USREXC). Then ENDCMD.
+;; which runs with interrupts off and FSFLAG's clock bit cleared. A command of two characters only goes to USRINT,
+;; which returns without ENDCMD. Any other letter runs its entry in the user jump table (USREXC). These end with
+;; ENDCMD.
 USER:
     LDY CMDBUF+1
     CPY #'0'
@@ -2487,7 +2491,8 @@ DIV120:
     .byte SKIP2
 
 ;; Divides RESULT by 6, the side sectors in a group, or by the divisor that DIV254 or DIV120 has loaded. It is a long
-;; division of 24 steps, where the older drives took the divisor off again and again.
+;; division of 24 steps, where the older drives took out whole 256s (128s for 120) and added back what each was over
+;; the divisor.
 ;; In: RESULT = the dividend, three bytes
 ;; Out: RESULT = the quotient, ACCUM+1 = the remainder
 DIV006:
@@ -2602,8 +2607,8 @@ LRUEXT:
 
 ;; Makes the current channel's other buffer the active one, and waits for that buffer's job. A channel with one buffer
 ;; first gets a second, error 70 if none is free. The block the active buffer links to is then read into the second
-;; buffer, so that it is ready, unless the file's last block has no link; a file being written only swaps. Relative
-;; files use this throughout.
+;; buffer, so that it is ready, unless the file's last block has no link; a file being written that isn't relative
+;; only swaps. Relative files use this throughout.
 ;; In: LINDX = the channel
 ;; Out: A = the job's result code
 ;; Keeps: TRACK, SECTOR

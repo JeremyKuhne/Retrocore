@@ -59,7 +59,7 @@ MXFILS = $05
 PARTYP = $05
 ;; The error channel's number, 6.
 ERRCHN = $06
-;; The most side sectors a relative file has, 6.
+;; The side sectors in a group, 6: the most a relative file has without a super side sector.
 NSSL = $06
 ;; The six letters of the file type tables.
 NTYPES = $06
@@ -123,7 +123,7 @@ LENF = $12
 MAXSA = $12
 ;; The length of the NEW command that a burst format of a DOS disk runs.
 FLENF = $14
-;; The directory line's column after the block count, 24.
+;; The column where the file type ends in the directory line of a file under 10 blocks, 24.
 DIRLEN = $18
 ;; The directory line's text blanked before each entry, 27.
 NBSIZ = $1B
@@ -177,7 +177,8 @@ SECINC = $2E
 FTNUM = $2F
 ;; Error 30, SYNTAX ERROR.
 BADSYN = $30
-;; A failed job's recovery count and flags.
+;; How often a failed job is tried again (bits 0-5), with bit 7 set to leave out the head restore and the second round
+;; of tries.
 REVCNT = $30
 ;; Error 31, SYNTAX ERROR: no such command.
 BADCMD = $31
@@ -335,9 +336,9 @@ NODRIV = $74
 NUMSEC = $75
 ;; Error 76, the controller's: its set-up failed.
 CNTRER = $76
-;; The serial bus's flags: bit 7 talking, 6 listening, 5 a byte has come in on the fast bus, 4 the slow timing (UI+
-;; and UI-), 3 fast bytes are let in, 2 the state of CLK for the burst handshake, 1 ATN's bytes are being taken, 0 ATN
-;; has come.
+;; The serial bus's flags: bit 7 talking, 6 listening, 5 a byte has come in on the fast bus, 4 the slow bus's shorter
+;; delays (UI+ and UI- were meant to choose, but nothing sets it), 3 fast bytes are let in, 2 the state of CLK for the
+;; burst handshake, 1 ATN's bytes are being taken, 0 ATN has come.
 FSFLAG = $76
 ;; Error 77, a partition that can't be used.
 ILLPAR = $77
@@ -395,7 +396,7 @@ RDYTLK = $88
 DKANDMASK = $89
 ;; CHNRDY for a two-way channel with more to send.
 RNDRDY = $89
-;; The bits set in it.
+;; The bits set in a status byte to send. Bit 7 also says that the disk isn't in the DOS's own format.
 DKORAMASK = $8A
 ;; The track cache's address.
 CACHE = $8B
@@ -478,7 +479,7 @@ BUF0 = $D1
 INIT_PRT_PB = $D5
 ;; Each channel's second buffer number.
 BUF1 = $D8
-;; The channels, most recently used first.
+;; The channels, least recently used first.
 LRUTBL = $DF
 ;; Each name's directory sector.
 ENTSEC = $E5
@@ -693,7 +694,7 @@ PATFLG = $02A1
 IMAGE = $02A2
 ;; The drives still to search.
 DRVCNT = $02A3
-;; Set while the search goes on to the other drive.
+;; Set in the older drives while a search goes on to the other drive; 0 here.
 DRVFLG = $02A4
 ; Set once every name is found.
 FOUND = $02A5

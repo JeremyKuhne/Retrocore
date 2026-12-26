@@ -1380,8 +1380,8 @@ WDBUSY_WAIT:
     .res $CD00-*,$FF
 
 ;; Reads the next sector header that passes. With bit 6 of IOBYTE set, as it is after a reset, CRCHEADER has the last
-;; word: a header that could not be read ends the job with error 9, and only a drive that isn't ready comes back with
-;; carry set, and A = 3.
+;; word: a header whose CRC does not come to 0 ends the job with error 9, and one whose CRC does comes back with carry
+;; clear, whatever the chip reported. Only a drive that isn't ready then comes back with carry set, and A = 3.
 ;; Out: carry = set on an error, A = its code, HEADER = the track, the side, the sector, the size code and the CRC
 SEEKHDR:
     LDX #5

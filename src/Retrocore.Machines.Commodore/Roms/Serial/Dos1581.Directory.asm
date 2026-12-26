@@ -4,9 +4,10 @@
 
 ;; Lists the directory as a BASIC program for LOAD "$", through a read channel with one buffer. The program's first
 ;; two bytes are its load address, $0401. Then each line is a link word (1 and 1, a placeholder, since BASIC links the
-;; lines again after the load), the line number, the line's 27 bytes of text from NAMBUF and a 0, 32 bytes with the
-;; line number's two bytes, so a buffer holds eight lines. The first line is the disk's header, which the caller has
-;; built; the others come from GETNAM, until the BLOCKS FREE line, then the three zero bytes that end the program.
+;; lines again after the load), the line number, the line's 27 bytes of text from NAMBUF (25 in the first and the
+;; BLOCKS FREE line) and a 0, 32 bytes with the line number's two bytes, so a buffer holds eight lines. The first line
+;; is the disk's header, which the caller has built; the others come from GETNAM, until the BLOCKS FREE line, then the
+;; three zero bytes that end the program.
 ;; In: NBTEMP = the header line's number, NAMBUF = its text, with the first matching entry already found
 ;; Out: A = DATA, the channel's first buffer full, or holding all of the listing, with its pointer at 0 and the
 ;; channel ready to talk
@@ -249,7 +250,7 @@ MRK1:
     JMP MRK2
 
 ;; Counts a partition's blocks down in LO and HI, and moves TRACK and SECTOR on to the next block. Errors: 67 =
-;; ILLEGAL SYSTEM T OR S, the partition runs over the directory's track.
+;; ILLEGAL TRACK OR SECTOR, the partition runs over the directory's track.
 ;; Out: A = 0 and zero set after the last block, carry = set when TRACK moved on to a new track
 CALCPAR:
     LDA LO
@@ -318,7 +319,7 @@ NEW:
     LDA #BADFN
     JMP CMDERR
 
-;; An ID: it goes into DSKID, every channel is freed, and the disk is formatted.
+;; An ID: it goes into DSKID, the channels of secondary addresses 1 to 14 are freed, and the disk is formatted.
 N10:
     LDA #0
     STA NODRV
@@ -799,7 +800,7 @@ SETBP2:
     STA BMPNT
     RTS
 
-;; Copies the count of free blocks into NBTEMP, for the directory listing and the messages.
+;; Copies the count of free blocks into NBTEMP, for the directory listing and for adding to a relative file (ADDR1).
 ;; Out: NBTEMP = the count, low byte then high
 NUMFRE:
     LDA NDBL
@@ -910,7 +911,7 @@ FNDN2:
 
 ;; Allocates the first block of a new file: the free block of the track nearest the directory's, from sector 0. The
 ;; tracks are tried in turn below the directory first and then above it, 39, 41, 38, 42 and on, those that do not
-;; exist skipped. The block is marked used. Errors: 67 ILLEGAL SYSTEM T OR S, when the tracks above the directory's
+;; exist skipped. The block is marked used. Errors: 67 ILLEGAL TRACK OR SECTOR, when the tracks above the directory's
 ;; run out; 71 DIR ERROR, when the BAM counts a free block that the bits do not show.
 ;; Out: TRACK = the block's track, SECTOR = its sector
 INTTS:
@@ -1118,7 +1119,7 @@ PART_SELECTED:
     JMP PARTEND
 
 ;; Checks that every block of a partition to be made is free and off track SYSTRACK, by marking each used and free
-;; again; the counts and WBAM are kept. Errors: 67 = ILLEGAL SYSTEM T OR S.
+;; again; the counts and WBAM are kept. Errors: 67 = ILLEGAL TRACK OR SECTOR.
 SCANPART:
     LDA WBAM
     PHA
@@ -1155,7 +1156,8 @@ SCANPART_USED:
     JMP CMDER2
 
 ;; Tells whether the command goes on after the name in it.
-;; Out: carry = set when four or more characters follow, LIMIT = the name's end
+;; Out: carry = set when four or more characters follow, LIMIT = the name's end, 17 at most, as the drive number
+;; counts in FNDLMT's 16 characters
 TESTLIMIT:
     LDX #1
     JSR FNDLMT

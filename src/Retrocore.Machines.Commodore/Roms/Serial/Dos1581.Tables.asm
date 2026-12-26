@@ -3,7 +3,7 @@
 ; The commands' and file types' tables, four patches, the copyright message, the jump table at $FF00 with the vectors
 ; that it goes through, and the processor's vectors.
 
-;; The burst commands' handlers, by the command's number (bits 4-0 of its second byte): read, write, seek, format,
+;; The burst commands' handlers, by the command's number (bits 4-0 of its third byte): read, write, seek, format,
 ;; sector interleave, query disk format, status and the copy of the track cache (DUPLC1), each for drives 0 and 1. The
 ;; same with bit 4 set, but for the interleave (UNUSED) and the cache's dump (DUMPBUF). Then the U0> utilities and the
 ;; fast load. There is no drive 1.
@@ -118,7 +118,8 @@ ER2:
 ER3:
     .byte $FF
 
-; The head offsets the error recovery steps through, 1, -1, -1, 1, ended by 0.
+; The head offsets that the older drives' error recovery steps through, 1, -1, -1, 1, ended by 0. Nothing here uses
+; them.
 OFFSET:
     .byte 1,$FF,$FF,1,0
 

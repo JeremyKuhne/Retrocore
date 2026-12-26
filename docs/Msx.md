@@ -14,8 +14,8 @@ each, and Yamaha's music computer, built from their makers' schematics:
 | `fsa1wx` | Panasonic FS-A1WX (1988), an MSX2+ for Japan | MSX BASIC 3.0, 64 KB of RAM, a V9958 with 128 KB, FM music, Kanji, a clock that keeps its settings, a disk drive and built-in programs |
 | `fsa1st` | Panasonic FS-A1ST (1990), an MSX turbo R for Japan | An R800 beside the Z80, MSX BASIC 4.0 and MSX-DOS2, 256 KB of RAM, PCM sound and what the FS-A1WX has, but no cassette port |
 
-[`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs them all, from the
-[documents](#documents) of their makers.
+[`MsxMachine`](../src/Retrocore.Machines.Msx/MsxMachine.cs) runs them all. The [documents](#documents)
+it follows are listed at the end.
 
 ## The ROM
 
@@ -428,7 +428,8 @@ in `RetroCore/assets/msx-roms`, and MAME's cartridges, cassettes and MSX-DOS dis
 - The SVI-728: Spectravideo's *SVI-728 Service and Technical Manual*, which also covers the SVI-707 disk drive.
 - The CX5M: Yamaha's CX5M and CX5MU service manuals, the FM units' circuit diagrams, and the YM2151's manual.
 - The NMS 8250: Philips's service manual, and Yamaha's *V9938 MSX-VIDEO Technical Data Book*.
-- The FS-A1WX: Panasonic's schematics, the *MSX turbo R Technical Handbook* for the V9958 and Kanji BASIC, and Yamaha's
+- The FS-A1WX: its schematic, redrawn, the *MSX turbo R Technical Handbook* for the V9958 and Kanji BASIC, and Yamaha's
   YM2413 application manual and catalogs.
-- The FS-A1ST: Panasonic's technical guide, with the whole schematic, and the *MSX turbo R Technical Handbook*.
+- The FS-A1ST: Panasonic's technical guide, with the whole schematic, the *MSX turbo R Technical Handbook*, and
+  volume 3 of ASCII's *MSX-Datapack*.
 - What every MSX has in common: the *MSX Technical Data Book* and the *MSX2 Technical Handbook*.

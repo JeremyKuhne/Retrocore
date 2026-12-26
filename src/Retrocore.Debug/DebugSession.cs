@@ -3212,8 +3212,9 @@ internal sealed partial class DebugSession
         _ = Task.Run(async () =>
         {
             bool first = !check;
-            long frameTime = Stopwatch.GetTimestamp();
-            long paceTime = frameTime;
+            long paceTime = Stopwatch.GetTimestamp();
+            long framePeriod = Stopwatch.Frequency / 30;
+            long nextFrame = paceTime + framePeriod;
             try
             {
                 ulong paceCycles;
@@ -3298,7 +3299,7 @@ internal sealed partial class DebugSession
 
                         // A disk the machine ejected is kept in the journal as it goes, not at the next checkpoint.
                         if (HasEjected()) { CheckpointSoon(); }
-                        if (!backpressured && Stopwatch.GetElapsedTime(frameTime).TotalMilliseconds >= 33)
+                        if (!backpressured && Stopwatch.GetTimestamp() >= nextFrame)
                         {
                             AddLoadedModules();
                             Measure();
@@ -3316,7 +3317,10 @@ internal sealed partial class DebugSession
                             NotifyStatus();
                             NotifyRunningMemory();
                             NotifyTextChanges();
-                            frameTime = Stopwatch.GetTimestamp();
+                            // Keep the cadence across short waits, without sending a burst after a stall.
+                            nextFrame += framePeriod;
+                            long now = Stopwatch.GetTimestamp();
+                            if (nextFrame <= now) { nextFrame = now + framePeriod; }
                         }
                     }
 

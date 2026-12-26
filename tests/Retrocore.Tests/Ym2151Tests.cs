@@ -62,7 +62,7 @@ public class Ym2151Tests
     }
 
     /// <summary>
-    ///  The chip's G sharp is a little below 100 cents under its A, which a step more than its own would not be.
+    ///  The chip's G sharp in octave 4 moves the phase by 4 x 1,946 a sample, which is 0.24 cents under the tuning.
     /// </summary>
     [TestMethod]
     public void GSharpHasTheChipsStep()
@@ -79,7 +79,7 @@ public class Ym2151Tests
     /// <param name="detune">DT1.</param>
     /// <param name="octave">The octave.</param>
     /// <param name="note">The note's top two bits.</param>
-    /// <param name="hertz">The figure's difference.</param>
+    /// <param name="hertz">The figure's difference, or the chip's where that stops growing.</param>
     [TestMethod]
     [DataRow(1, 0, 3, 0.000)]
     [DataRow(1, 1, 0, 0.053)]
@@ -203,7 +203,7 @@ public class Ym2151Tests
     }
 
     /// <summary>
-    ///  The second decay goes on at its own rate, which can be 0.
+    ///  The second decay goes on at its own rate, and a rate of 0 holds it.
     /// </summary>
     [TestMethod]
     public void SecondDecayHasItsRate()

@@ -328,7 +328,7 @@ public sealed partial class CartridgeSlotTests
         CartridgeSlotCapabilities conflict = CartridgeSlotCapabilities.LaunchOnly | CartridgeSlotCapabilities.Insert;
         Action launchAndInsert = () => new FakeSlot(capabilities: conflict);
         launchAndInsert.Should().Throw<ArgumentException>().WithMessage("*launch-only*");
-        Action unknown = () => new FakeSlot(capabilities: (CartridgeSlotCapabilities)16);
+        Action unknown = () => new FakeSlot(capabilities: (CartridgeSlotCapabilities)32);
         unknown.Should().Throw<ArgumentOutOfRangeException>();
 
         DeviceInfo save = Info() with { SaveFormats = ["rom"] };

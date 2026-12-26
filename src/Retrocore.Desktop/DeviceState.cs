@@ -67,6 +67,11 @@ internal sealed record DeviceState(
     internal bool ResetOnChange { get; init; }
 
     /// <summary>
+    ///  Gets whether a change to the cartridge slot resets the machine itself.
+    /// </summary>
+    internal bool ResetsMachine { get; init; }
+
+    /// <summary>
     ///  Gets the cartridge's board, when known.
     /// </summary>
     internal string? Board { get; init; }
@@ -105,6 +110,7 @@ internal sealed record DeviceState(
             LaunchOnly = cartridge?.Capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly) == true,
             ResetRequired = cartridge?.ResetRequired == true,
             ResetOnChange = cartridge?.Capabilities.HasFlag(CartridgeSlotCapabilities.ResetRequired) == true,
+            ResetsMachine = cartridge?.Capabilities.HasFlag(CartridgeSlotCapabilities.ResetsMachine) == true,
             Board = cartridge?.Board,
             Source = cartridge?.Source,
             SourceHash = cartridge?.SourceHash
@@ -200,7 +206,7 @@ internal sealed record DeviceState(
                 }
 
                 rows.Add(("Reset", ResetRequired ? "reset to start" : LaunchOnly ? "launch-only; restart to change it"
-                    : ResetOnChange ? "required after a change" : "not required"));
+                    : ResetOnChange ? "required after a change" : ResetsMachine ? "a change resets the machine" : "not required"));
 
                 rows.Add(("Save", "ROM-only; not saved back"));
             }

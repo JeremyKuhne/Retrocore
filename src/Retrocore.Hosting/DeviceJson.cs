@@ -117,6 +117,7 @@ internal static class DeviceJson
                 result["launchOnly"] = capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly);
                 result["resetRequired"] = cartridge.ResetRequired;
                 result["resetOnChange"] = capabilities.HasFlag(CartridgeSlotCapabilities.ResetRequired);
+                result["resetsMachine"] = capabilities.HasFlag(CartridgeSlotCapabilities.ResetsMachine);
                 result["board"] = cartridge.Board;
                 result["source"] = cartridge.Source;
                 result["sourceHash"] = cartridge.SourceHash;

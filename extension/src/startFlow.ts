@@ -117,6 +117,9 @@ export function runChoices(machine: Machine): RunChoice[] {
             case "spectrum":
                 detail = "Plugs it into the ZX Interface 2, in place of the Spectrum's own ROM";
                 break;
+            case "pcjr":
+                detail = "Plugs it into the left cartridge slot, where the BIOS or Cassette BASIC starts it";
+                break;
             case "ti99-4a":
                 detail = "Plugs it in the cartridge port: a .rpk package, or a ROM image, banked when over 8 KB";
                 break;
@@ -143,7 +146,7 @@ export function runChoices(machine: Machine): RunChoice[] {
         const commodore = ["pet", "vic20", "c64", "c128"].includes(machine.configuration.machine);
         const player = commodore ? "the Datasette, with PLAY down"
             : machine.configuration.machine === "ti99-4a" ? "CS1, played once the console reads it with the motor on"
-            : machine.configuration.machine === "ibmpc" ? "the cassette recorder; LOAD\"CAS1:\",R starts it from Cassette BASIC"
+            : machine.configuration.machine === "ibmpc" || machine.configuration.machine === "pcjr" ? "the cassette recorder; LOAD\"CAS1:\",R starts it from Cassette BASIC"
             : "the cassette player";
         choices.push(machine.configuration.machine === "adam"
             ? {

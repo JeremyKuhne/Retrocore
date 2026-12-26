@@ -111,6 +111,7 @@ export interface Device {
     launchOnly?: boolean;
     resetRequired?: boolean;
     resetOnChange?: boolean;
+    resetsMachine?: boolean;
     board?: string | null;
     source?: string | null;
     sourceHash?: string | null;
@@ -401,6 +402,7 @@ export function tooltipLines(device: Device, now: Date = new Date(), changes?: s
         if (device.launchOnly) lines.push("Launch-only: restart to change it");
         else if (device.resetRequired) lines.push("Reset to start the cartridge");
         else if (device.resetOnChange) lines.push("A change requires reset to start");
+        else if (device.resetsMachine) lines.push("A change resets the machine");
         lines.push("ROM-only; not saved back");
         return lines;
     }

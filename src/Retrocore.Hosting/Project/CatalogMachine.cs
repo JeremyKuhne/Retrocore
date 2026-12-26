@@ -192,6 +192,8 @@ internal sealed record CatalogMachine(
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         // No project names the 80286 yet, so none targets this one.
         Of("ibmpcat", "ibmpc", "ibmpc", cpu: null, 0x1_0000, model: "5170", ram: 640, screen: (80, 25)),
+        // The SDK has no header for the PCjr yet, so no project targets it.
+        Of("pcjr", "pcjr", "pcjr", cpu: null, 0x1_0000, ram: 128, screen: (40, 25)),
         Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), environments: ["msdos"], header: true)
     ];
@@ -211,25 +213,26 @@ internal sealed record CatalogMachine(
         or DebugMachines.Msx
         or DebugMachines.Spectrum
         or DebugMachines.IbmPc
+        or DebugMachines.Pcjr
         or DebugMachines.Tandy1000;
 
     /// <summary>
     ///  Gets whether the SDK has no build of the machine's ROMs, so that it runs only on their dumps: the MSXs but the
-    ///  SVI-728, the ZX Spectrums but the 48K and 16K, the IBM PC and the Tandy 1000.
+    ///  SVI-728, the ZX Spectrums but the 48K and 16K, the IBM PC, the PCjr and the Tandy 1000.
     /// </summary>
     internal bool RunsOnlyOnDumps => Machine switch
     {
         DebugMachines.Msx => Model is not null,
         DebugMachines.Spectrum => Model is not (null or "16k"),
-        DebugMachines.IbmPc or DebugMachines.Tandy1000 => true,
+        DebugMachines.IbmPc or DebugMachines.Pcjr or DebugMachines.Tandy1000 => true,
         _ => false
     };
 
     /// <summary>
     ///  Gets how much of <see cref="RamKilobytes"/>, or of the target's own, the BIOS keeps for the screen, at its end:
-    ///  16K on the Tandy 1000.
+    ///  16K on the PCjr and the Tandy 1000.
     /// </summary>
-    internal int VideoKilobytes => Machine == DebugMachines.Tandy1000 ? 16 : 0;
+    internal int VideoKilobytes => Machine is DebugMachines.Pcjr or DebugMachines.Tandy1000 ? 16 : 0;
 
     /// <summary>
     ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.

@@ -690,8 +690,8 @@ internal sealed class MachineHost : DisposableBase
     internal bool HoldsKeys => KeyRequest() is not null;
 
     /// <summary>
-    ///  Presses or lets go of a key of the Apple IIgs's, the Macintosh's, the Atari ST's, the IBM PC's or the Tandy 1000's
-    ///  keyboard, of the Alto's keyset or of the CX5M's music keyboard; nothing on another machine.
+    ///  Presses or lets go of a key of the Apple IIgs's, the Macintosh's, the Atari ST's, the IBM PC's, the PCjr's or
+    ///  the Tandy 1000's keyboard, of the Alto's keyset or of the CX5M's music keyboard; nothing on another machine.
     /// </summary>
     /// <param name="code">
     ///  The key's Apple Desktop Bus code, the ST's, the PC's or the Tandy's scan code, or the keyset or music
@@ -729,7 +729,7 @@ internal sealed class MachineHost : DisposableBase
         "vic20" => HasKoalaPad ? [] : [1],
         "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
         "c64" or "c128" => [2, 1],
-        "atari800" or "atarist" or "ti99-4a" or "msx" or "ibmpc" or "tandy1000" or "coco" or "dragon" => [1, 2],
+        "atari800" or "atarist" or "ti99-4a" or "msx" or "ibmpc" or "pcjr" or "tandy1000" or "coco" or "dragon" => [1, 2],
         "spectrum" when _target is SpectrumDebugTarget { Joysticks: var count } => [.. Enumerable.Range(1, count)],
         "bbc" when _target is BbcDebugTarget { Machine.Bus.Analogue: not null } => [1, 2],
         _ => []

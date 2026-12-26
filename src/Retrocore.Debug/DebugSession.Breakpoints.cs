@@ -212,7 +212,7 @@ internal sealed partial class DebugSession
             DebugMachines.Spectrum => basic ? [reset, .. checks, .. BasicFilters] : [reset, .. checks],
 
             // The debugger reads neither BASICA's or GW-BASIC's lines nor INT 3 as a stop.
-            DebugMachines.IbmPc or DebugMachines.Tandy1000 => [reset, .. checks],
+            DebugMachines.IbmPc or DebugMachines.Pcjr or DebugMachines.Tandy1000 => [reset, .. checks],
 
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],

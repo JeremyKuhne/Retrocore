@@ -6,6 +6,7 @@ using Retrocore.Cpu.I8086;
 using Retrocore.Isa;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
 using System.Text.Json.Nodes;
 
@@ -76,6 +77,16 @@ internal sealed partial class Tandy1000DebugTarget
         }
 
         Requests = requests;
+        Regions =
+        [
+            new("Interrupt vectors", 0x0_0000, 0x400, "ram"),
+            new("BIOS data", 0x0_0400, 0x100, "ram"),
+            new("Video window", 0xB_8000, 0x8000, "ram"),
+            .. machine.Bus.FixedDisks is null
+                ? (DebugRegion[])[]
+                : [new("Hard disk card ROM", 0xC_8000, XtFixedDiskAdapter.RomSize, "rom")],
+            new("BIOS ROM", 0xF_0000, Tandy1000Roms.BiosSpace, "rom")
+        ];
     }
 
     // The mouse's steps down for some of the picture's lines. A row of text is 8 of the driver's lines. The BIOS gives it
@@ -92,7 +103,7 @@ internal sealed partial class Tandy1000DebugTarget
     internal Tandy1000Machine Machine => _machine;
 
     /// <summary>
-    ///  Gets or sets whether running outpaces the clock while the floppy controller is busy.
+    ///  Gets or sets whether running outpaces the clock while a disk controller is busy.
     /// </summary>
     internal bool FastDisk { get; set; } = true;
 
@@ -164,10 +175,11 @@ internal sealed partial class Tandy1000DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The machine runs as fast as it can while the floppy controller is busy, unless the launch asks not to.
+    ///   The machine runs as fast as it can while a disk controller is busy, unless the launch asks not to.
     ///  </para>
     /// </remarks>
-    public override bool Accelerated => FastDisk && _machine.Bus.Floppy.IsBusy;
+    public override bool Accelerated =>
+        FastDisk && (_machine.Bus.Floppy.IsBusy || _machine.Bus.FixedDisks is { IsBusy: true });
 
     /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => DefaultAddress;
@@ -193,13 +205,7 @@ internal sealed partial class Tandy1000DebugTarget
     public override (string Name, ushort Start, int Length) MemoryScope => ("BIOS data", 0x0400, 0x100);
 
     /// <inheritdoc/>
-    public override IReadOnlyList<DebugRegion> Regions { get; } =
-    [
-        new("Interrupt vectors", 0x0_0000, 0x400, "ram"),
-        new("BIOS data", 0x0_0400, 0x100, "ram"),
-        new("Video window", 0xB_8000, 0x8000, "ram"),
-        new("BIOS ROM", 0xF_0000, Tandy1000Roms.BiosSpace, "rom")
-    ];
+    public override IReadOnlyList<DebugRegion> Regions { get; }
 
     /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
@@ -322,6 +328,7 @@ internal sealed partial class Tandy1000DebugTarget
             Path.GetFileName(drive.Media?.Label) ?? "empty",
             $"{drive.Info.Description}. The launch's floppyDrives option chooses the drives: 360 or 720 each.",
             [drive.Id])),
+        .. HardDiskRows,
         LaunchPrinter.Row(_machine.Bus.PrinterPort),
         .. _machine.Bus.Serial is { } serial
             ? (HardwareRow[])[PcLaunch.SerialRow(serial, "Tandy's RS-232 board at port 3F8h")]
@@ -343,6 +350,18 @@ internal sealed partial class Tandy1000DebugTarget
             "The first game controller is the right joystick and the second the left, unless the launch's controllers "
                 + "option is false. The display's keys can move them too.")
     ];
+
+    private IEnumerable<HardwareRow> HardDiskRows => (_machine.Bus.FixedDisks?.Drives ?? []).Select(
+        static (disk, number) => new HardwareRow(
+            $"hardDisk{number}",
+            disk.Info.Name,
+            Path.GetFileName(disk.Media?.Label) ?? "none",
+            disk.IsConnected
+                ? $"{disk.Cylinders} cylinders, {disk.Heads} heads, 17 sectors a track, on Western Digital's WD1002S-WX2 "
+                    + "card. The card's BIOS looks for drives when the machine starts."
+                : "No drive is there without an image. The launch's hardDisks option, or an image inserted, connects one, "
+                    + "which the card's BIOS finds at the next start.",
+            [disk.Id]));
 
     /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     /// <remarks>

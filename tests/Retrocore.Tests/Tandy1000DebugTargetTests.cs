@@ -48,6 +48,17 @@ public sealed class Tandy1000DebugTargetTests
         }
     }
 
+    // Adds the hard disk card's BIOS, one that only returns, in the folder that the plans repository has it in.
+    private string AddCard(string name = "hard.img")
+    {
+        string card = Path.Join(_folder, "wd1002s-wx2");
+        Directory.CreateDirectory(card);
+        File.WriteAllBytes(Path.Join(card, "wdbios.rom"), XtFixedDiskTests.Rom());
+        string disk = Path.Join(_folder, name);
+        File.WriteAllBytes(disk, new byte[615 * 4 * 17 * 512]);
+        return disk;
+    }
+
     /// <summary>
     ///  Deletes the folder.
     /// </summary>
@@ -167,6 +178,74 @@ public sealed class Tandy1000DebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's hard disks bring their card, which the hardware list, the memory areas and the time to start show.
+    ///  Without them the card is there only when asked for.
+    /// </summary>
+    [TestMethod]
+    public void HardDisksBringTheirCard()
+    {
+        string disk = AddCard();
+        using (Tandy1000DebugTarget without = Launch([]))
+        {
+            without.Machine.Bus.FixedDisks.Should().BeNull();
+            without.ReadySeconds.Should().Be(9);
+            without.Regions.Should().NotContain(region => region.Start == 0xC_8000);
+        }
+
+        using (Tandy1000DebugTarget empty = Launch(new() { ["hardDiskCard"] = true, ["model"] = "1000sx" }))
+        {
+            empty.ReadySeconds.Should().Be(38);
+            HardwareRow row = empty.Hardware().Single(row => row.Id == "hardDisk0");
+            row.Value.Should().Be("none");
+            row.Description.Should().StartWith("No drive is there without an image.");
+        }
+
+        using Tandy1000DebugTarget target = Launch(new() { ["hardDisks"] = new JsonArray(disk) });
+        target.ReadySeconds.Should().Be(16);
+        target.Regions.Should().ContainSingle(region => region.Start == 0xC_8000).Which.Length.Should().Be(0x2000);
+        IReadOnlyList<HardwareRow> hardware = target.Hardware();
+        hardware.Select(row => row.Id).Should().ContainInConsecutiveOrder("drive1", "hardDisk0", "hardDisk1");
+        hardware.Single(row => row.Id == "hardDisk0").Value.Should().Be("hard.img");
+        hardware.Single(row => row.Id == "hardDisk0").Description.Should().StartWith("615 cylinders, 4 heads, 17 sectors a track");
+        target.InstalledDevices.Select(device => device.Id).Should().Contain(["hd0", "hd1"]);
+
+        // The machine hurries while the card works too.
+        target.Accelerated.Should().BeTrue("the self-test runs");
+        target.Boot(0.1);
+        target.Accelerated.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A hard disk goes in and comes out through <c>retro/media</c> and its device, while the machine runs.
+    /// </summary>
+    [TestMethod]
+    public void HardDisksChange()
+    {
+        string disk = AddCard();
+        using Tandy1000DebugTarget target = Launch(new() { ["hardDiskCard"] = true });
+        XtFixedDisk place = target.Machine.Bus.FixedDisks?.Drives[1]
+            ?? throw new AssertFailedException("There is no card.");
+
+        Func<JsonObject, JsonObject> media = target.Requests["retro/media"];
+        JsonObject insert = new() { ["action"] = "insert", ["device"] = "hardDisk", ["drive"] = 1, ["path"] = disk };
+        JsonObject state = media(insert);
+        ((bool?)state["hardDisks"]?[0]?["mounted"]).Should().BeFalse();
+        ((string?)state["hardDisks"]?[1]?["path"]).Should().Be(disk);
+        place.IsConnected.Should().BeTrue();
+        target.Hardware().Single(row => row.Id == "hardDisk1").Value.Should().Be("hard.img");
+        target.DeviceAction(place, "eject", []);
+        place.IsConnected.Should().BeFalse();
+
+        using Tandy1000DebugTarget without = Launch([]);
+        Action none = () => without.Requests["retro/media"](
+            new() { ["action"] = "eject", ["device"] = "hardDisk", ["drive"] = 0 });
+
+        none.Should().Throw<ArgumentException>().WithMessage("device must be disk;*");
+        JsonObject floppy = new() { ["action"] = "eject", ["device"] = "disk", ["drive"] = 0 };
+        without.Requests["retro/media"](floppy).Should().NotContainKey("hardDisks");
+    }
+
+    /// <summary>
     ///  Wrong options are refused, and a folder without the ROMs says which it lacks.
     /// </summary>
     [TestMethod]
@@ -181,6 +260,23 @@ public sealed class Tandy1000DebugTargetTests
             "There are 2 disks for 1 floppy drives.");
 
         Refused(new() { ["serialPort"] = "modem" }, "serialPort must be file or mouse, not modem.");
+        Refused(
+            new() { ["hardDiskCard"] = true },
+            "*wdbios.rom, the hard disk card's BIOS*");
+
+        string hard = AddCard();
+        Refused(
+            new() { ["hardDiskCard"] = false, ["hardDisks"] = new JsonArray(hard) },
+            "hardDisks needs the hard disk card, which hardDiskCard false leaves out.");
+
+        Refused(
+            new() { ["ramKilobytes"] = 128, ["hardDisks"] = new JsonArray(hard) },
+            "The hard disk card needs DMA, which a Tandy 1000 has with more than 128 KB: set ramKilobytes to 256 or more.");
+
+        Refused(
+            new() { ["hardDisks"] = new JsonArray(hard, null, null) },
+            "The Tandy 1000's hard disk card takes 2 hard disks, not 3.");
+
         Refused(new() { ["roms"] = "sdk" }, "The Tandy 1000 needs its ROMs, MAME's t1000 set*");
 
         Directory.Delete(Path.Join(_folder, "t1000"), recursive: true);

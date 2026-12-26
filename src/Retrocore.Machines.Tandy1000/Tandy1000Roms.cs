@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Pc;
+
 namespace Retrocore.Machines.Tandy1000;
 
 /// <summary>
-///  A Tandy 1000's ROMs: its BIOS and the video array's character generator.
+///  A Tandy 1000's ROMs: its BIOS and the video array's character generator, and its fixed disk adapter's BIOS.
 /// </summary>
 public sealed class Tandy1000Roms
 {
@@ -21,8 +23,14 @@ public sealed class Tandy1000Roms
     /// <param name="characters">
     ///  The character generator, copied: at least the 4K of its first font, all 256 characters' first line first.
     /// </param>
+    /// <param name="fixedDisk">
+    ///  The BIOS of an <see cref="XtFixedDiskAdapter"/>, copied, or empty for a machine without one.
+    /// </param>
     /// <exception cref="ArgumentException">A ROM has another size.</exception>
-    public Tandy1000Roms(ReadOnlySpan<byte> bios, ReadOnlySpan<byte> characters)
+    public Tandy1000Roms(
+        ReadOnlySpan<byte> bios,
+        ReadOnlySpan<byte> characters,
+        ReadOnlySpan<byte> fixedDisk = default)
     {
         if (bios.Length is not (BiosSpace or (BiosSpace / 2)))
         {
@@ -36,6 +44,7 @@ public sealed class Tandy1000Roms
 
         Bios = bios.ToArray();
         Characters = characters.ToArray();
+        FixedDisk = fixedDisk.ToArray();
     }
 
     /// <summary>
@@ -47,4 +56,9 @@ public sealed class Tandy1000Roms
     ///  Gets the character generator.
     /// </summary>
     public ReadOnlyMemory<byte> Characters { get; }
+
+    /// <summary>
+    ///  Gets the fixed disk adapter's BIOS, which is empty without the adapter.
+    /// </summary>
+    public ReadOnlyMemory<byte> FixedDisk { get; }
 }

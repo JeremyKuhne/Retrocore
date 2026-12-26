@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Media.Commodore;
@@ -32,7 +33,7 @@ public class C128DiskTests
         Cbm1541 drive = machine.AddDisk(C64DiskTests.DriveRoms());
         machine.Mmu.WriteIo(5, 0xF7);
         C128TapeTests.WaitForReady(machine);
-        FormatSaveAndLoad(machine, drive);
+        FormatSaveAndLoad(machine, drive.Drive);
     }
 
     /// <summary>
@@ -46,7 +47,7 @@ public class C128DiskTests
         // BASIC's start-up calls PHOENIX, which looks for an auto-boot disk in device 8 (the guide's chapter 13,
         // PHOENIX and BOOT CALL) before READY.
         C128TapeTests.WaitForReady(machine);
-        FormatSaveAndLoad(machine, drive);
+        FormatSaveAndLoad(machine, drive.Drive);
     }
 
     /// <summary>
@@ -96,11 +97,11 @@ public class C128DiskTests
     ///  Formats a blank disk in the drive, then saves a program, loads it back and runs it.
     /// </summary>
     /// <param name="machine">The machine, at READY.</param>
-    /// <param name="drive">The drive, device 8.</param>
-    internal static void FormatSaveAndLoad(C128Machine machine, ISerialDrive drive)
+    /// <param name="drive">Device 8's drive.</param>
+    internal static void FormatSaveAndLoad(C128Machine machine, CommodoreFloppyDrive drive)
     {
         CommodoreDisk disk = CommodoreDisk.Blank();
-        drive.Drive.Insert(disk, "blank", "G64", changed: true);
+        drive.Insert(disk, "blank", "G64", changed: true);
         StringAssert.Contains(Command(machine, "N0:RETROCORE,RC"), "RESULT 0 OK");
         SaveAndLoad(machine);
     }

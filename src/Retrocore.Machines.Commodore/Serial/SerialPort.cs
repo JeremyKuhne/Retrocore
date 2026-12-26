@@ -23,19 +23,32 @@ public sealed class SerialPort
     ///  Creates a port on a bus, which it tells when its lines change.
     /// </summary>
     /// <param name="bus">The bus.</param>
-    /// <param name="answersAtn">Whether the device has an ATN acknowledge gate.</param>
-    internal SerialPort(SerialBus bus, bool answersAtn)
+    /// <param name="gate">The device's ATN acknowledge gate.</param>
+    internal SerialPort(SerialBus bus, AtnGate gate)
     {
         _bus = bus;
-        AnswersAtn = answersAtn;
+        Gate = gate;
     }
 
     /// <summary>
-    ///  Gets whether the device answers ATN in hardware, as a 1541's XOR gate does: it pulls DATA while ATN is held and
-    ///  <see cref="AtnAcknowledge"/> is not set, or while ATN is let go and it is. The bus works the gate out from ATN
-    ///  as either changes, so every device sees the answer as ATN changes, not when the drive next runs.
+    ///  Gets how the device answers ATN in hardware: a 1541's exclusive-or gate pulls DATA while ATN is held and
+    ///  <see cref="AtnAcknowledge"/> is not set, or while ATN is let go and it is; a 1581's pulls it while ATN is held
+    ///  and it is set. The bus works the gate out from ATN as either changes, so every device sees the answer as ATN
+    ///  changes, not when the drive next runs.
     /// </summary>
-    public bool AnswersAtn { get; }
+    public AtnGate Gate { get; }
+
+    /// <summary>
+    ///  Gets whether the device's gate pulls DATA.
+    /// </summary>
+    /// <param name="atn">Whether ATN is held.</param>
+    /// <returns>Whether it does.</returns>
+    internal bool Answers(bool atn) => Gate switch
+    {
+        AtnGate.Differs => _atnAcknowledge != atn,
+        AtnGate.Both => _atnAcknowledge && atn,
+        _ => false
+    };
 
     /// <summary>
     ///  Gets or sets ATNA, the level the device's ATN acknowledge gate compares with ATN held; a device without the
@@ -49,7 +62,7 @@ public sealed class SerialPort
             if (value != _atnAcknowledge)
             {
                 _atnAcknowledge = value;
-                if (AnswersAtn) { _bus?.Update(); }
+                if (Gate != AtnGate.None) { _bus?.Update(); }
             }
         }
     }

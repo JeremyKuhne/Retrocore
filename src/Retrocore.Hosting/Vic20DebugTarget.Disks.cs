@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Serial;
+using Retrocore.Machines.Devices;
+using Retrocore.Media;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using System.Text.Json;
@@ -285,25 +288,36 @@ internal sealed partial class Vic20DebugTarget
     }
 
     /// <summary>
-    ///  Puts a disk in a serial-bus drive, a G64 or D64 image, which saves back to its file, or a NIB or NBZ or
-    ///  flux captures, which save only as another. The image is read before the disk in the drive comes out, so a file that cannot be read
+    ///  Puts a disk in a serial-bus drive, a G64 or D64 image (a D81 in a 1581), which saves back to its file, or a NIB or
+    ///  NBZ or flux captures, which save only as another. The image is read before the disk in the drive comes out, so a file that cannot be read
     ///  leaves it in.
     /// </summary>
     /// <param name="drive">The drive.</param>
     /// <param name="path">The image's path.</param>
-    internal static void Insert(CommodoreFloppyDrive drive, string path)
+    internal static void Insert(IDiskDrive drive, string path)
     {
+        if (drive is FloppyDrive floppy)
+        {
+            FloppyMedia.Insert(floppy, path, FloppyFamily.Commodore1581);
+            return;
+        }
+
+        if (drive is not CommodoreFloppyDrive gcr)
+        {
+            throw new ArgumentException($"{drive.Info.Name} takes no disk image.");
+        }
+
         string full = Path.GetFullPath(path);
         byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
         (CommodoreDisk disk, CommodoreDiskCodec? codec, string format) = CommodoreDiskCodec.LoadAny(bytes);
-        if (!drive.Takes(format))
+        if (!gcr.Takes(format))
         {
             string formats = string.Join(" or ", drive.Info.Formats.Select(taken => "." + taken));
             throw new ArgumentException($"{drive.Info.Name} takes {formats} images, not .{format.ToLowerInvariant()}.");
         }
 
-        drive.Eject();
-        drive.Insert(disk, full, format);
+        gcr.Eject();
+        gcr.Insert(disk, full, format);
         MediaActions.Register(disk, full, codec, own);
     }
 
@@ -314,7 +328,7 @@ internal sealed partial class Vic20DebugTarget
     /// <param name="action">The action.</param>
     /// <param name="args">The action's arguments: <c>path</c> or <c>writeProtected</c>.</param>
     /// <exception cref="ArgumentException">The action or its arguments are invalid.</exception>
-    internal static void DriveAction(CommodoreFloppyDrive drive, string action, JsonObject args)
+    internal static void DriveAction(IDiskDrive drive, string action, JsonObject args)
     {
         switch (action)
         {
@@ -322,10 +336,12 @@ internal sealed partial class Vic20DebugTarget
                 Insert(drive, args.String("path") ?? throw new ArgumentException("path is required."));
                 break;
             case "eject":
-                drive.Eject();
+                (drive as IMediumSlot)?.Unmount();
                 break;
             case "writeProtect":
-                drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+                bool isProtected = args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required.");
+                (drive as CommodoreFloppyDrive)?.SetWriteProtected(isProtected);
+                (drive as FloppyDrive)?.SetWriteProtected(isProtected);
                 break;
             default:
                 throw new ArgumentException($"{drive.Info.Name} does not support {action}.");
@@ -344,9 +360,9 @@ internal sealed partial class Vic20DebugTarget
         {
             ["device"] = drive.Id,
             ["path"] = drive.Media?.Label,
-            ["mounted"] = drive.Disk is not null,
-            ["writeProtected"] = drive.Disk?.IsWriteProtected ?? false,
+            ["mounted"] = drive.Media is not null,
+            ["writeProtected"] = drive.Media?.WriteProtected ?? false,
             ["track"] = drive.Head.Track,
-            ["motor"] = drive.Motor
+            ["motor"] = drive.Head.Motor
         }).ToJsonArray();
 }

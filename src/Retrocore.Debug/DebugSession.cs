@@ -2119,7 +2119,7 @@ internal sealed partial class DebugSession
     private static Tandy1000DebugTarget LaunchTandy1000(JsonObject args, bool loads)
     {
         Tandy1000DebugTarget target = Tandy1000DebugTarget.Launch(args);
-        target.Boot(args.Double("bootSeconds") ?? (loads ? Tandy1000DebugTarget.ReadySeconds : 0));
+        target.Boot(args.Double("bootSeconds") ?? (loads ? target.ReadySeconds : 0));
         return target;
     }
 

@@ -107,7 +107,7 @@ const cpmDisk = join(tmpdir(), `retrocore-c128-cpm-${process.pid}.d64`);
 try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
     await assert.rejects(request("launch", { machine: "c128", sdkRoms, display: "60" }), /display must be 40 or 80/);
-    await assert.rejects(request("launch", { machine: "c128", sdkRoms, diskModel: "1581" }), /diskModel is 1571 or 1541/);
+    await assert.rejects(request("launch", { machine: "c128", sdkRoms, diskModel: "1540" }), /diskModel is 1571, 1541 or 1581/);
 
     // Boot: BASIC 7.0's banner and READY. on the 40-column screen; the VDC's screen is the frame's second display.
     await launch({});

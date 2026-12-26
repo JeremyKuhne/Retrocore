@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Media.Trs80;
@@ -190,6 +191,23 @@ public static class Trs80DiskImage
             _ when ImdFormat.IsImd(image) => (ImdFormat.Read(image), "IMD"),
             _ when TelediskFormat.IsTeledisk(image) && !PcDiskFormat.IsImage(image) => (TelediskFormat.Read(image), "TD0"),
             _ => (PcDiskFormat.Read(image), PcDiskFormat.Name)
+        };
+
+    /// <summary>
+    ///  Reads a Commodore 1581's disk image: IMD or DMK by its extension, or else a D81's sectors
+    ///  (<see cref="D81Format"/>).
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <param name="extension">The file's extension, such as <c>.d81</c>.</param>
+    /// <returns>The disk and its format's name, <c>D81</c>, <c>IMD</c> or <c>DMK</c>.</returns>
+    /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
+    public static (FloppyDisk Disk, string Format) Read1581(ReadOnlySpan<byte> image, string? extension) =>
+        (extension ?? "").ToLowerInvariant() switch
+        {
+            ".imd" => (ImdFormat.Read(image), "IMD"),
+            ".dmk" => (DmkFormat.Read(image), "DMK"),
+            _ when ImdFormat.IsImd(image) => (ImdFormat.Read(image), "IMD"),
+            _ => (D81Format.Read(image), D81Format.Name)
         };
 
     /// <summary>

@@ -52,5 +52,10 @@ internal enum FloppyFamily
     /// <summary>
     ///  A Spectrum +3's or an Amstrad CPC's: a CPC emulator's <c>.dsk</c>, IPF, IMD and DMK.
     /// </summary>
-    Spectrum
+    Spectrum,
+
+    /// <summary>
+    ///  A Commodore 1581's: D81, IMD and DMK.
+    /// </summary>
+    Commodore1581
 }

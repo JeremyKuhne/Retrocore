@@ -25,8 +25,8 @@ namespace Retrocore.Hosting;
 ///   breakpoint at <c>basic:$A7AE</c> stops only while BASIC is mapped, and one at <c>ram:$A7AE</c> only while RAM is.
 ///  </para>
 ///  <para>
-///   1541s join the serial bus as devices 8-11, from the launch or the Machine view's Add Card. The Datasette's keys
-///   and tape work through the device actions and the launch's cassette option, and the session's media speed runs it
+///   1541s and 1581s join the serial bus as devices 8-11, from the launch or the Machine view's Add Card. The
+///   Datasette's keys and tape work through the device actions and the launch's cassette option, and the session's media speed runs it
 ///   Fast. The launch's cartridge goes in the expansion port, and a freezer's button is a key.
 ///  </para>
 /// </remarks>
@@ -560,10 +560,10 @@ internal sealed partial class C64DebugTarget
     /// <summary>
     ///  Gets device 8's drive, which a <c>basic</c> target's disk boots from.
     /// </summary>
-    /// <exception cref="InvalidOperationException">No drive is connected as device 8.</exception>
+    /// <exception cref="InvalidOperationException">Device 8 is not a 1541.</exception>
     internal CommodoreFloppyDrive BootDiskDrive =>
-        _machine.Disks.FirstOrDefault(unit => unit.Address == 8)?.Drive
-            ?? throw new InvalidOperationException("No disk drive is connected as device 8.");
+        _machine.Disks.FirstOrDefault(unit => unit.Address == 8)?.Drive as CommodoreFloppyDrive
+            ?? throw new InvalidOperationException("Device 8 has no 1541 for the program's disk to boot from.");
 
     /// <summary>
     ///  Lets go of the key held down once it has been held long enough.

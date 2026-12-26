@@ -62,6 +62,7 @@ internal static partial class ExpansionCatalog
         new("ibmpc", "printer", ParallelPort, Name: null, "printer"),
         new("pcjr", "printer", ParallelPort, Name: null, "printer"),
         new("tandy1000", "printer", ParallelPort, Name: null, "printer"),
+        new("tandy1000", "hardDiskCard", "Expansion slots", Name: null, "hardDisk0", "hardDisk1"),
         new("trs80-model3", "diskController", "Drive bays", "Disk drives", "disk"),
         new("atari800", "diskDrives", "Serial bus", "Disk drives", "disk"),
         new("bbc", "diskInterface", "Main board", "Disk interface", "disk"),

@@ -1,0 +1,625 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Changes what a library holds and says: adds images to its titles, sets details, accepts the ones an agent filled in,
+///  checks the library, and packs it to give to someone. Each change reads and writes <c>library.retrocore</c> under
+///  its lock, so two programs that change one library do not lose each other's changes.
+/// </summary>
+/// <param name="library">The library.</param>
+internal sealed class LibraryEditor(MediaLibrary library)
+{
+    private string FilePath => Path.Join(library.Root, MediaLibrary.FileName);
+
+    /// <summary>
+    ///  Reads the library's file, or a new one for a library that has none.
+    /// </summary>
+    /// <returns>The file.</returns>
+    /// <exception cref="InvalidDataException">The file cannot be understood.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
+    internal LibraryFile Read() => LibraryFile.Load(FilePath) ?? new(library.Name);
+
+    /// <summary>
+    ///  Adds images to a release of a title, making either when the library has none. An image outside the library is
+    ///  copied into it, unless the library has the same image already, which is used.
+    /// </summary>
+    /// <param name="files">The images' full paths.</param>
+    /// <param name="to">What they are of.</param>
+    /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <returns>What was added.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The title or release named could be more than one, or an image is none that a library can have.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The library is read-only or its file is of a newer format.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">A file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">A file cannot be read or written.</exception>
+    internal AddedImages Add(IReadOnlyList<string> files, ImageOf to, string localData)
+    {
+        LibraryFolders.RefuseReadOnly(library.Root);
+        if (files.Count != 1 && (to.Label is not null || to.Side is not null))
+        {
+            throw new ArgumentException("A label or side is for one image at a time.");
+        }
+
+        LibraryIndex index = LibraryIndex.Refresh(library, localData);
+        Dictionary<string, string> paths = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach ((string path, IndexedImage image) in Own(index))
+        {
+            if (image.Sha256 is { } known) { paths.TryAdd(known, path); }
+        }
+
+        List<string> copied = [];
+        try
+        {
+            return Change(file =>
+            {
+                JsonObject says = Says(files[0]);
+                string name = to.Title ?? LibraryTitles.Text(says, "title") ?? Path.GetFileNameWithoutExtension(files[0]);
+                JsonObject title = TitleFor(file, name, to, says);
+                JsonObject release = ReleaseFor(title, to, says);
+                string folder = to.Folder ?? FolderFor(LibraryTitles.Text(title, "name") ?? name);
+                List<JsonObject> images = [];
+                List<string> already = [];
+                foreach (string source in files)
+                {
+                    string sha256 = ImageHashes.Of(source) ?? throw new IOException($"{source} cannot be read.");
+                    string path = library.PathOf(source) ?? paths.GetValueOrDefault(sha256) ?? Copy(source, folder);
+                    paths.TryAdd(sha256, path);
+                    if (LibraryTitles.Images(release).Any(image => LibraryFile.PathComparer.Equals(LibraryTitles.Text(image, "path"), path)))
+                    {
+                        already.Add(path);
+                        continue;
+                    }
+
+                    JsonObject image = new() { ["id"] = LibraryTitles.NewId(), ["path"] = path, ["sha256"] = sha256 };
+                    Give(image, "label", to.Label, to.From);
+                    Give(image, "side", to.Side, to.From);
+                    Give(image, "use", to.Use, to.From);
+                    Give(image, "origin", to.Origin, to.From);
+                    ListIn(release, "images").Add((JsonNode)image);
+                    images.Add(image);
+                }
+
+                return new AddedImages(title, release, images, already);
+            });
+        }
+        catch
+        {
+            // The library does not say what they are, so they are not left in it.
+            foreach (string copy in copied) { File.Delete(copy); }
+            throw;
+        }
+
+        JsonObject Says(string source) =>
+            library.PathOf(source) is { } inside && index.Images.TryGetValue(inside, out IndexedImage? indexed)
+                ? indexed.Metadata
+                : Describe(source);
+
+        string Copy(string source, string folder)
+        {
+            string name = Path.GetFileName(source);
+            string stem = Path.GetFileNameWithoutExtension(name);
+            for (int number = 2; ; number++)
+            {
+                string inside = $"{folder.Trim('/')}/{name}";
+                string full = library.FullPathOf(inside) ?? throw new ArgumentException($"{folder} is not a folder inside the library.");
+                if (!Path.Exists(full))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(full) ?? library.Root);
+                    File.Copy(source, full);
+                    copied.Add(full);
+                    File.SetAttributes(full, File.GetAttributes(full) & ~FileAttributes.ReadOnly);
+                    return library.PathOf(full) ?? inside;
+                }
+
+                name = $"{stem} {number}{Path.GetExtension(source)}";
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Sets details of a title, a release or an image, or of the library itself.
+    /// </summary>
+    /// <param name="what">
+    ///  The entry's id, the first characters of one, a title's name or an image's path; or null for the library.
+    /// </param>
+    /// <param name="details">The details by key, each null to take it out.</param>
+    /// <param name="from">
+    ///  Where an agent or a program found them, which then wait to be reviewed; or null for a person's own.
+    /// </param>
+    /// <returns>The entry as it is now; for the library, its details.</returns>
+    /// <exception cref="ArgumentException">
+    ///  Nothing or more than one entry is named so, or a detail is none it can have.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The library is read-only or its file is of a newer format.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read or written.</exception>
+    internal JsonObject Set(string? what, IReadOnlyDictionary<string, JsonNode?> details, string? from)
+    {
+        LibraryFolders.RefuseReadOnly(library.Root);
+        return Change(file =>
+        {
+            if (what is null)
+            {
+                foreach ((string key, JsonNode? value) in details)
+                {
+                    Refuse(key, LibraryKeys, "the library");
+                    file[key] = value is null ? null : Said(key, value);
+                }
+
+                return Describe(file);
+            }
+
+            (JsonObject entry, IReadOnlyList<string> keys, string kind) = Find(file, what);
+            foreach ((string key, JsonNode? value) in details)
+            {
+                Refuse(key, keys, kind);
+                if (value is null && key == "name" && kind == "a title")
+                {
+                    throw new ArgumentException("A title must have a name.");
+                }
+
+                Give(entry, key, value is null ? null : Checked(key, value), from);
+            }
+
+            return (JsonObject)entry.DeepClone();
+        });
+    }
+
+    /// <summary>
+    ///  Accepts details that an agent or a program filled in.
+    /// </summary>
+    /// <param name="what">
+    ///  The entry, as <see cref="Set"/> takes it, with all in it; or null for the whole library.
+    /// </param>
+    /// <returns>How many details were accepted.</returns>
+    /// <exception cref="ArgumentException">Nothing or more than one entry is named so.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The library is read-only or its file is of a newer format.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read or written.</exception>
+    internal int Accept(string? what)
+    {
+        LibraryFolders.RefuseReadOnly(library.Root);
+        return Change(file =>
+        {
+            int accepted = 0;
+            IEnumerable<JsonObject> entries = what is null ? file.Titles.SelectMany(Within) : Within(Find(file, what).Entry);
+            foreach (JsonObject source in entries.SelectMany(Unreviewed).Select(each => each.Source))
+            {
+                source["reviewed"] = true;
+                accepted++;
+            }
+
+            return accepted;
+        });
+    }
+
+    /// <summary>
+    ///  Takes a title, a release or an image out of the library's file. The images' files stay in the library, as images
+    ///  of no title.
+    /// </summary>
+    /// <param name="what">The entry, as <see cref="Set"/> takes it.</param>
+    /// <returns>What was taken out.</returns>
+    /// <exception cref="ArgumentException">Nothing or more than one entry is named so.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The library is read-only or its file is of a newer format.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read or written.</exception>
+    internal JsonObject Remove(string what)
+    {
+        LibraryFolders.RefuseReadOnly(library.Root);
+        return Change(file =>
+        {
+            JsonObject entry = Find(file, what).Entry;
+            if (!file.Titles.Remove(entry)) { (entry.Parent as JsonArray)?.Remove(entry); }
+            return entry;
+        });
+    }
+
+    /// <summary>
+    ///  Checks the library: that its images are there and as they were, and that its titles have some.
+    /// </summary>
+    /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <returns>What is wrong, and how many details wait to be reviewed.</returns>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
+    internal LibraryCheck Check(string localData)
+    {
+        LibraryFile file = Read();
+        LibraryIndex index = LibraryIndex.Refresh(library, localData);
+        List<KeyValuePair<string, IndexedImage>> own = Own(index);
+        List<string> problems = [];
+        foreach (JsonObject title in file.Titles)
+        {
+            if (!LibraryTitles.Releases(title).SelectMany(LibraryTitles.Images).Any())
+            {
+                problems.Add($"{LibraryTitles.Text(title, "name")} has no images.");
+            }
+        }
+
+        foreach ((JsonObject title, _, JsonObject image) in LibraryTitles.All(file.Titles))
+        {
+            string name = $"{LibraryTitles.Text(title, "name")}: {LibraryTitles.Text(image, "path")}";
+            string? sha256 = LibraryTitles.Text(image, "sha256");
+            if (LibraryTitles.Text(image, "path") is { } path && index.Images.TryGetValue(path, out IndexedImage? found))
+            {
+                // The index does not read a large image, so it is read here.
+                string? now = found.Sha256 ?? (found.InCloud || library.FullPathOf(path) is not { } full ? null : ImageHashes.Of(full));
+                if (sha256 is null)
+                {
+                    problems.Add($"{name} has no hash, so it cannot be found again if it moves.");
+                }
+                else if (now is not null && !string.Equals(now, sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    problems.Add($"{name} is not the image it was: its hash is {now}, not {sha256}.");
+                }
+            }
+            else if (sha256 is not null && index.Images.FirstOrDefault(each =>
+                string.Equals(each.Value.Sha256, sha256, StringComparison.OrdinalIgnoreCase)).Key is { } moved)
+            {
+                problems.Add($"{name} is now at {moved}.");
+            }
+            else
+            {
+                problems.Add($"{name} is missing.");
+            }
+        }
+
+        foreach (IGrouping<string?, string> same in own
+            .Where(image => image.Value.Sha256 is not null)
+            .GroupBy(image => image.Value.Sha256, image => image.Key)
+            .Where(group => group.Count() > 1))
+        {
+            problems.Add($"These are one image: {string.Join(", ", same.Order(StringComparer.Ordinal))}.");
+        }
+
+        Dictionary<string, (JsonObject Title, JsonObject Release, JsonObject Image)> titled = MediaLibrary.Titled(file.Titles, index);
+        return new(
+            problems,
+            file.Titles.SelectMany(Within).SelectMany(Unreviewed).Count(),
+            own.Count(image => !titled.ContainsKey(image.Key)));
+    }
+
+    /// <summary>
+    ///  Packs the library as a zip of its folder, with its images or only its details and their hashes.
+    /// </summary>
+    /// <param name="zip">The zip's full path, outside the library.</param>
+    /// <param name="detailsOnly">Whether the images are left out.</param>
+    /// <param name="overwrite">Whether a file already there is replaced.</param>
+    /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <returns>How many images it has, or for only details, how many it describes.</returns>
+    /// <exception cref="ArgumentException">The zip would be in the library.</exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">A file cannot be read or written, or the zip is there already.</exception>
+    /// <exception cref="UnauthorizedAccessException">A file cannot be read or written.</exception>
+    internal int Pack(string zip, bool detailsOnly, bool overwrite, string localData)
+    {
+        if (library.PathOf(zip) is not null)
+        {
+            throw new ArgumentException("The pack cannot be in the library it is of.");
+        }
+
+        if (!overwrite && Path.Exists(zip)) { throw new IOException($"{zip} is there already."); }
+        LibraryFile file = Read();
+        LibraryIndex index = LibraryIndex.Refresh(library, localData);
+
+        List<KeyValuePair<string, IndexedImage>> own = Own(index);
+
+        // An image of no title is known to whoever gets only the details by its item's hash.
+        Dictionary<string, (JsonObject Title, JsonObject Release, JsonObject Image)> titled = MediaLibrary.Titled(file.Titles, index);
+        foreach ((string path, IndexedImage image) in own)
+        {
+            if (!detailsOnly || titled.ContainsKey(path) || (image.Sha256 ?? ImageHashes.Of(Path.Join(library.Root, path))) is not { } sha256)
+            {
+                continue;
+            }
+
+            if (!file.Items.TryGetValue(path, out JsonObject? item))
+            {
+                file.Items[path] = item = (JsonObject)image.Metadata.DeepClone();
+            }
+
+            item["sha256"] = sha256;
+        }
+
+        string making = $"{zip}.{Guid.NewGuid():N}.saving";
+        try
+        {
+            using (ZipArchive archive = new(new FileStream(making, FileMode.CreateNew), ZipArchiveMode.Create))
+            {
+                string described = Path.GetTempFileName();
+                try
+                {
+                    file.Save(described);
+                    archive.CreateEntryFromFile(described, MediaLibrary.FileName);
+                }
+                finally
+                {
+                    File.Delete(described);
+                }
+
+                if (!detailsOnly)
+                {
+                    foreach (string path in own.Select(image => image.Key).Order(StringComparer.Ordinal))
+                    {
+                        archive.CreateEntryFromFile(Path.Join(library.Root, path), path);
+                    }
+                }
+            }
+
+            File.Move(making, zip, overwrite);
+        }
+        catch
+        {
+            File.Delete(making);
+            throw;
+        }
+
+        return own.Count;
+    }
+
+    /// <summary>
+    ///  Gets the details that were filled in by an agent or a program and that nobody has accepted.
+    /// </summary>
+    /// <param name="entry">The title, release or image.</param>
+    /// <returns>Each detail's key and its entry in <c>sources</c>.</returns>
+    internal static IEnumerable<(string Key, JsonObject Source)> Unreviewed(JsonObject entry)
+    {
+        if (entry["sources"] is not JsonObject sources) { yield break; }
+        foreach ((string key, JsonNode? node) in sources)
+        {
+            if (node is JsonObject source && source["reviewed"]?.GetValueKind() != JsonValueKind.True)
+            {
+                yield return (key, source);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Gets a title, a release or an image, with the entries in it.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>It and those in it.</returns>
+    internal static IEnumerable<JsonObject> Within(JsonObject entry) =>
+        [entry, .. LibraryTitles.Releases(entry).SelectMany(Within), .. LibraryTitles.Images(entry)];
+
+    /// <summary>
+    ///  Finds a title, a release or an image.
+    /// </summary>
+    /// <param name="file">The library's file.</param>
+    /// <param name="what">Its id, the first characters of one, a title's name or an image's path.</param>
+    /// <returns>The entry, the details it can have, and what it is.</returns>
+    /// <exception cref="ArgumentException">Nothing or more than one entry is named so.</exception>
+    internal static (JsonObject Entry, IReadOnlyList<string> Keys, string Kind) Find(LibraryFile file, string what)
+    {
+        List<(JsonObject Entry, IReadOnlyList<string> Keys, string Kind)> all = [];
+        foreach (JsonObject title in file.Titles)
+        {
+            all.Add((title, LibraryTitles.TitleKeys, "a title"));
+            foreach (JsonObject release in LibraryTitles.Releases(title))
+            {
+                all.Add((release, LibraryTitles.ReleaseKeys, "a release"));
+                all.AddRange(LibraryTitles.Images(release).Select(image => (image, LibraryTitles.ImageKeys, "an image")));
+            }
+        }
+
+        // Names first, as a title can be named like the start of an id.
+        foreach (Func<(JsonObject Entry, IReadOnlyList<string> Keys, string Kind), bool> named in
+            (Func<(JsonObject Entry, IReadOnlyList<string> Keys, string Kind), bool>[])
+            [
+                each => Is(each.Entry, "id"),
+                each => each.Kind == "a title" && Is(each.Entry, "name"),
+                each => LibraryFile.PathComparer.Equals(LibraryTitles.Text(each.Entry, "path"), what),
+                each => what.Length >= 4 && LibraryTitles.Text(each.Entry, "id")?.StartsWith(what, StringComparison.OrdinalIgnoreCase) == true,
+            ])
+        {
+            List<(JsonObject Entry, IReadOnlyList<string> Keys, string Kind)> found = [.. all.Where(named)];
+            if (found.Count == 1) { return found[0]; }
+            if (found.Count > 1)
+            {
+                string ids = string.Join(", ", found.Select(each => LibraryTitles.Text(each.Entry, "id")));
+                throw new ArgumentException($"{what} is more than one entry. Give the id of one: {ids}.");
+            }
+        }
+
+        throw new ArgumentException($"The library has no title, release or image {what}.");
+
+        bool Is(JsonObject entry, string key) => string.Equals(LibraryTitles.Text(entry, key), what, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///  Gets the details a library itself can be given.
+    /// </summary>
+    internal static IReadOnlyList<string> LibraryKeys { get; } = ["author", "version", "origin", "rights", "notes"];
+
+    // The library's images, without those in another library inside it, which are that one's.
+    private List<KeyValuePair<string, IndexedImage>> Own(LibraryIndex index)
+    {
+        Dictionary<string, bool> inner = [with(LibraryFile.PathComparer)];
+        return [.. index.Images.Where(image => !IsInner(Path.GetDirectoryName(image.Key) ?? ""))];
+
+        bool IsInner(string folder)
+        {
+            if (folder.Length == 0) { return false; }
+            if (!inner.TryGetValue(folder, out bool known))
+            {
+                inner[folder] = known = File.Exists(Path.Join(library.Root, folder, MediaLibrary.FileName))
+                    || IsInner(Path.GetDirectoryName(folder) ?? "");
+            }
+
+            return known;
+        }
+    }
+
+    private T Change<T>(Func<LibraryFile, T> change)
+    {
+        using FileStream _ = ImageWriter.Lock(MediaLibraries.RealPath(FilePath) ?? FilePath);
+        LibraryFile file = Read();
+        T result = change(file);
+        file.Save(FilePath);
+        MediaLibraries.LookAgain();
+        return result;
+    }
+
+    private static JsonObject TitleFor(LibraryFile file, string name, ImageOf to, JsonObject says)
+    {
+        List<JsonObject> found = [.. file.Titles.Where(title =>
+            string.Equals(LibraryTitles.Text(title, "name"), name, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(LibraryTitles.Text(title, "id"), name, StringComparison.OrdinalIgnoreCase))];
+
+        if (found.Count > 1)
+        {
+            throw new ArgumentException($"The library has more than one title named {name}. Give the id of one.");
+        }
+
+        if (found.Count == 1)
+        {
+            // One accepted already is not reviewed again for being given again.
+            if (to.Kind is not null && to.Kind != LibraryTitles.Text(found[0], "kind"))
+            {
+                Give(found[0], "kind", to.Kind, to.From);
+            }
+
+            return found[0];
+        }
+
+        JsonObject made = new() { ["id"] = LibraryTitles.NewId() };
+        Give(made, "name", name, to.Title is null ? "image" : to.From);
+        foreach (string key in (string[])["publisher", "developer", "year"])
+        {
+            if (says[key] is { } value) { Give(made, key, value.DeepClone(), "image"); }
+        }
+
+        Give(made, "kind", to.Kind, to.From);
+        made["releases"] = new JsonArray();
+        file.Titles.Add(made);
+        return made;
+    }
+
+    // The release named, or the title's only one when none is, or a new one.
+    private static JsonObject ReleaseFor(JsonObject title, ImageOf to, JsonObject says)
+    {
+        List<JsonObject> found = [.. LibraryTitles.Releases(title).Where(release => Fits(release, "name", to.Release) && Fits(release, "platform", to.Platform))];
+        if (found.Count > 1)
+        {
+            throw new ArgumentException($"{LibraryTitles.Text(title, "name")} has more than one such release. Say which with its name and platform.");
+        }
+
+        if (found.Count == 1) { return found[0]; }
+        JsonObject made = new() { ["id"] = LibraryTitles.NewId() };
+        Give(made, "name", to.Release, to.From);
+        Give(made, "platform", to.Platform, to.From);
+        if ((says["hardware"] as JsonObject)?["machines"] is JsonArray { Count: > 0 } machines)
+        {
+            Give(made, "machines", machines.DeepClone(), "image");
+        }
+
+        made["images"] = new JsonArray();
+        ListIn(title, "releases").Add((JsonNode)made);
+        return made;
+
+        static bool Fits(JsonObject release, string key, string? wanted) =>
+            wanted is null || string.Equals(LibraryTitles.Text(release, key), wanted, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Sets a detail and where it is from, or takes both out.
+    private static void Give(JsonObject entry, string key, JsonNode? value, string? from)
+    {
+        if (value is null && entry[key] is null) { return; }
+        JsonObject sources = entry["sources"] as JsonObject ?? [];
+        sources.Remove(key);
+        if (value is null)
+        {
+            entry.Remove(key);
+        }
+        else
+        {
+            entry[key] = value;
+            if (from is not null) { sources[key] = new JsonObject { ["from"] = from }; }
+        }
+
+        // The details come first in the file, then where they are from, then what is in the entry.
+        entry.Remove("sources");
+        if (sources.Count != 0) { entry["sources"] = sources; }
+        foreach (string inside in (string[])["releases", "images"])
+        {
+            if (entry[inside] is not { } list) { continue; }
+            entry.Remove(inside);
+            entry[inside] = list;
+        }
+    }
+
+    private static JsonArray ListIn(JsonObject entry, string key)
+    {
+        if (entry[key] is not JsonArray list) { entry[key] = list = []; }
+        return list;
+    }
+
+    private static void Refuse(string key, IReadOnlyList<string> keys, string kind)
+    {
+        if (!keys.Contains(key))
+        {
+            throw new ArgumentException($"{key} is not a detail of {kind}. It can have {string.Join(", ", keys)}.");
+        }
+    }
+
+    // A value as its key has it: a year a number, tags and machines lists of text, and the others text.
+    private static JsonNode Checked(string key, JsonNode value) => key switch
+    {
+        "year" => value.GetValueKind() == JsonValueKind.Number || int.TryParse(Said(key, value), out int _)
+            ? int.Parse(value.ToString(), System.Globalization.CultureInfo.InvariantCulture)
+            : throw new ArgumentException($"A year is a number, not {value}."),
+        "tags" or "machines" => value is JsonArray list && list.All(each => each?.GetValueKind() == JsonValueKind.String)
+            ? list.DeepClone()
+            : new JsonArray([.. Said(key, value).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(each => (JsonNode)each)]),
+        _ => Said(key, value),
+    };
+
+    private static string Said(string key, JsonNode value) => value is JsonValue one && one.TryGetValue(out string? text)
+        ? text
+        : throw new ArgumentException($"{key} must be text.");
+
+    private static JsonObject Describe(LibraryFile file)
+    {
+        JsonObject described = new() { ["name"] = file.Name, ["id"] = file.Id, ["archive"] = file.Archive };
+        foreach (string key in LibraryKeys)
+        {
+            if (file[key] is { } text) { described[key] = text; }
+        }
+
+        return described;
+    }
+
+    // What an image outside the library says of itself. One as large as a hard disk says nothing.
+    private static JsonObject Describe(string path) => new FileInfo(path).Length > LibraryIndex.MostRead
+        ? []
+        : ImageMetadata.Read(Path.GetExtension(path), File.ReadAllBytes(path));
+
+    // A title's folder in the library, with only what every system allows in a name.
+    private static string FolderFor(string name)
+    {
+        string folder = new([.. name.Select(each => char.IsControl(each) || "<>:\"/\\|?*".Contains(each) ? '-' : each)]);
+        folder = folder.Trim().TrimEnd('.');
+        return folder.Length == 0 ? "Images" : folder;
+    }
+}

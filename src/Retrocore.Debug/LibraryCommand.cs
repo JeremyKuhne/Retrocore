@@ -1,0 +1,398 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Retrocore.Hosting;
+
+namespace Retrocore.Debug;
+
+/// <summary>
+///  Builds libraries of disks and tapes: makes one, adds images to its titles, finds them, sets what the library says of
+///  them, checks it and packs it to give to someone.
+/// </summary>
+/// <remarks>
+///  <para>
+///   A library is named by its name or its folder. A title, release or image is named by its id, the first characters of
+///   one, a title's name or an image's path.
+///  </para>
+///  <para>
+///   <c>--from</c> says where an agent found a detail, such as the web page it read. A detail given with it waits to be
+///   reviewed, until <c>accept</c>, or until a person sets it with no <c>--from</c>.
+///  </para>
+/// </remarks>
+internal static class LibraryCommand
+{
+    private const string Usage = """
+        Usage: retrocore library [list] [--json]
+               retrocore library create <folder> [--shared]
+               retrocore library add <library> <image>... [--title <title>] [--kind <kind>] [--release <name>] [--platform <platform>]
+                                     [--label <label>] [--side <side>] [--use <use>] [--origin <address>] [--folder <folder>] [--from <source>]
+               retrocore library find [<word>...] [--library <library>] [--platform <platform>] [--kind <kind>] [--json]
+               retrocore library show <library> [<entry>] [--json]
+               retrocore library set <library> [<entry>] <detail>=<value>... [--from <source>]
+               retrocore library accept <library> [<entry>]
+               retrocore library remove <library> <entry>
+               retrocore library check <library> [--json]
+               retrocore library pack <library> <zip> [--details-only] [--overwrite]
+        """;
+
+    // The options that take a value.
+    private static readonly string[] s_valued =
+        ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from", "--library"];
+
+    // Which options each command takes.
+    private static readonly Dictionary<string, string[]> s_options = new()
+    {
+        ["list"] = ["--json"],
+        ["create"] = ["--shared"],
+        ["add"] = ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from"],
+        ["find"] = ["--library", "--platform", "--kind", "--json"],
+        ["show"] = ["--json"],
+        ["set"] = ["--from"],
+        ["accept"] = [],
+        ["remove"] = [],
+        ["check"] = ["--json"],
+        ["pack"] = ["--details-only", "--overwrite"],
+    };
+
+    private static readonly JsonSerializerOptions s_json = new()
+    {
+        WriteIndented = true,
+
+        // For a terminal or a program, not a web page, so a name's letters are written as they are.
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>
+    ///  Runs the command.
+    /// </summary>
+    /// <param name="args">The arguments after <c>library</c>.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where problems go.</param>
+    /// <returns>
+    ///  The process exit code: 0, 1 when something failed, was not found or is wrong, or 2 for arguments it does not take.
+    /// </returns>
+    internal static int Run(string[] args, TextWriter output, TextWriter error)
+    {
+        string command = args.Length == 0 || args[0].StartsWith("--", StringComparison.Ordinal) ? "list" : args[0];
+        if (!s_options.TryGetValue(command, out string[]? takes)) { return Refused(error); }
+        List<string> names = [];
+        Dictionary<string, string> options = [];
+        for (int index = args.Length != 0 && args[0] == command ? 1 : 0; index < args.Length; index++)
+        {
+            string arg = args[index];
+            if (!arg.StartsWith("--", StringComparison.Ordinal))
+            {
+                names.Add(arg);
+                continue;
+            }
+
+            bool valued = s_valued.Contains(arg);
+            if (!takes.Contains(arg) || (valued && index + 1 == args.Length)) { return Refused(error); }
+            options[arg] = valued ? args[++index] : "";
+        }
+
+        try
+        {
+            return (command, names) switch
+            {
+                ("list", []) => List(options, output, error),
+                ("create", [var folder]) => Create(folder, options, output),
+                ("add", [var library, _, ..]) => Add(Library(library), names[1..], options, output),
+                ("find", _) => Find(string.Join(' ', names), options, output, error),
+                ("show", [var library]) => Show(Library(library), entry: null, options, output),
+                ("show", [var library, var entry]) => Show(Library(library), entry, options, output),
+                ("set", [var library, _, ..]) => Set(Library(library), names[1..], options, output),
+                ("accept", [var library]) => Accept(Library(library), entry: null, output),
+                ("accept", [var library, var entry]) => Accept(Library(library), entry, output),
+                ("remove", [var library, var entry]) => Remove(Library(library), entry, output),
+                ("check", [var library]) => Check(Library(library), options, output),
+                ("pack", [var library, var zip]) => Pack(Library(library), Path.GetFullPath(zip), options, output),
+                _ => Refused(error),
+            };
+        }
+        catch (Exception exception) when (exception is InvalidDataException
+            or IOException
+            or NotSupportedException
+            or UnauthorizedAccessException
+            or InvalidOperationException
+            or ArgumentException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    private static int Refused(TextWriter error)
+    {
+        error.WriteLine(Usage);
+        return 2;
+    }
+
+    private static int List(Dictionary<string, string> options, TextWriter output, TextWriter error)
+    {
+        JsonObject found = MediaLibraries.List([]);
+        if (options.ContainsKey("--json"))
+        {
+            output.WriteLine(found.ToJsonString(s_json));
+            return 0;
+        }
+
+        foreach (JsonObject library in Objects(found["libraries"]))
+        {
+            string kind = library["archive"]?.GetValue<bool>() == true ? "archive" : "shared";
+            if (library["readOnly"]?.GetValue<bool>() == true) { kind += ", read-only"; }
+            output.WriteLine($"{Printable(library, "name")} ({kind})  {Printable(library, "root")}");
+        }
+
+        Say(LibraryTitles.Texts(found["problems"]), error);
+        return 0;
+    }
+
+    private static int Create(string folder, Dictionary<string, string> options, TextWriter output)
+    {
+        string root = Directory.CreateDirectory(Path.GetFullPath(folder)).FullName;
+        MediaLibrary added = LibraryFolders.Add(RetrocorePlaces.Current, root, archive: !options.ContainsKey("--shared"));
+        output.WriteLine($"{added.Name} is {(added.Archive ? "an archive" : "a shared library")} at {added.Root}.");
+        return 0;
+    }
+
+    private static int Add(MediaLibrary library, List<string> images, Dictionary<string, string> options, TextWriter output)
+    {
+        foreach (string image in images)
+        {
+            if (!File.Exists(image)) { throw new FileNotFoundException($"{image} is not there."); }
+        }
+
+        AddedImages added = new LibraryEditor(library).Add(
+            [.. images.Select(Path.GetFullPath)],
+            new ImageOf(
+                Title: options.GetValueOrDefault("--title"),
+                Kind: options.GetValueOrDefault("--kind"),
+                Release: options.GetValueOrDefault("--release"),
+                Platform: options.GetValueOrDefault("--platform"),
+                Label: options.GetValueOrDefault("--label"),
+                Side: options.GetValueOrDefault("--side"),
+                Use: options.GetValueOrDefault("--use"),
+                Origin: options.GetValueOrDefault("--origin"),
+                Folder: options.GetValueOrDefault("--folder"),
+                From: options.GetValueOrDefault("--from")),
+            RetrocorePlaces.Current.LocalData);
+
+        output.WriteLine($"{Printable(added.Title, "name")}  {Printable(added.Title, "id")}");
+        output.WriteLine($"  {Edition(added.Release)}  {Printable(added.Release, "id")}");
+        foreach (JsonObject image in added.Images)
+        {
+            output.WriteLine($"    {Printable(image, "path")}  {Printable(image, "id")}");
+        }
+
+        foreach (string path in added.Already)
+        {
+            output.WriteLine($"    {MediaCommand.Printable(path)} was there already");
+        }
+
+        return 0;
+    }
+
+    private static int Find(string text, Dictionary<string, string> options, TextWriter output, TextWriter error)
+    {
+        List<string> problems = [];
+        List<MediaLibrary> libraries = options.TryGetValue("--library", out string? named)
+            ? [Library(named)]
+            : MediaLibrary.Find(RetrocorePlaces.Current, problems);
+
+        JsonObject found = new LibrarySearch(text, options.GetValueOrDefault("--platform"), options.GetValueOrDefault("--kind"))
+            .Find(libraries, RetrocorePlaces.Current.LocalData, problems);
+
+        Say(problems, error);
+        List<JsonObject> titles = Objects(found["titles"]);
+        List<JsonObject> images = Objects(found["images"]);
+        if (options.ContainsKey("--json"))
+        {
+            output.WriteLine(found.ToJsonString(s_json));
+        }
+        else
+        {
+            foreach (JsonObject title in titles) { Write(title, output, library: true); }
+            foreach (JsonObject image in images)
+            {
+                output.WriteLine($"{Printable(image, "path")}  (in no title, {Printable(image, "library")})");
+            }
+        }
+
+        return titles.Count + images.Count == 0 ? 1 : 0;
+    }
+
+    private static int Show(MediaLibrary library, string? entry, Dictionary<string, string> options, TextWriter output)
+    {
+        LibraryFile file = new LibraryEditor(library).Read();
+        JsonObject shown = entry is not null
+            ? LibraryEditor.Find(file, entry).Entry
+            : new JsonObject
+            {
+                ["name"] = library.Name,
+                ["id"] = file.Id,
+                ["root"] = library.Root,
+                ["archive"] = library.Archive,
+                ["titles"] = new JsonArray([.. file.Titles.Select(title => title.DeepClone())]),
+            };
+
+        if (entry is null)
+        {
+            foreach (string key in LibraryEditor.LibraryKeys)
+            {
+                if (file[key] is { } value) { shown[key] = value; }
+            }
+        }
+
+        if (entry is not null || options.ContainsKey("--json"))
+        {
+            output.WriteLine(shown.ToJsonString(s_json));
+            return 0;
+        }
+
+        output.WriteLine($"{MediaCommand.Printable(library.Name)} ({(library.Archive ? "archive" : "shared")})  {MediaCommand.Printable(library.Root)}");
+        foreach (string key in LibraryEditor.LibraryKeys)
+        {
+            if (file[key] is { } value) { output.WriteLine($"{key}: {MediaCommand.Printable(value)}"); }
+        }
+
+        foreach (JsonObject title in file.Titles) { Write(title, output, library: false); }
+        return 0;
+    }
+
+    private static int Set(MediaLibrary library, List<string> names, Dictionary<string, string> options, TextWriter output)
+    {
+        // The first is the entry unless it is a detail, for the library itself. An image's path can have an equals sign.
+        string? entry = Detail(names[0]) is null ? names[0] : null;
+        Dictionary<string, JsonNode?> details = [];
+        foreach (string name in entry is null ? names : names[1..])
+        {
+            (string key, string value) = Detail(name) ?? throw new ArgumentException($"{name} is not a detail and its value, such as year=1983.");
+            details[key] = value.Length == 0 ? null : JsonValue.Create(value);
+        }
+
+        if (details.Count == 0) { throw new ArgumentException("Give a detail to set, such as year=1983."); }
+        JsonObject now = new LibraryEditor(library).Set(entry, details, options.GetValueOrDefault("--from"));
+        now.Remove("releases");
+        now.Remove("images");
+        output.WriteLine(now.ToJsonString(s_json));
+        return 0;
+
+        static (string Key, string Value)? Detail(string name) => name.IndexOf('=') is var at and > 0 && name[..at].All(char.IsAsciiLetter)
+            ? (name[..at], name[(at + 1)..].Trim())
+            : null;
+    }
+
+    private static int Accept(MediaLibrary library, string? entry, TextWriter output)
+    {
+        int accepted = new LibraryEditor(library).Accept(entry);
+        output.WriteLine($"Accepted {Count(accepted, "detail")}.");
+        return 0;
+    }
+
+    private static int Remove(MediaLibrary library, string entry, TextWriter output)
+    {
+        JsonObject removed = new LibraryEditor(library).Remove(entry);
+        output.WriteLine($"Took {Printable(removed, "name") ?? Printable(removed, "path") ?? Printable(removed, "id")} out of {MediaCommand.Printable(library.Name)}. Its images are still in the folder.");
+        return 0;
+    }
+
+    private static int Check(MediaLibrary library, Dictionary<string, string> options, TextWriter output)
+    {
+        LibraryCheck check = new LibraryEditor(library).Check(RetrocorePlaces.Current.LocalData);
+        if (options.ContainsKey("--json"))
+        {
+            output.WriteLine(new JsonObject
+            {
+                ["problems"] = check.Problems.ToJsonArray(),
+                ["toReview"] = check.ToReview,
+                ["untitled"] = check.Untitled,
+            }.ToJsonString(s_json));
+        }
+        else
+        {
+            foreach (string problem in check.Problems) { output.WriteLine(MediaCommand.Printable(problem)); }
+            output.WriteLine($"{Count(check.Problems.Count, "problem")}, {Count(check.ToReview, "detail")} to review, {Count(check.Untitled, "image")} in no title.");
+        }
+
+        return check.Problems.Count == 0 ? 0 : 1;
+    }
+
+    private static int Pack(MediaLibrary library, string zip, Dictionary<string, string> options, TextWriter output)
+    {
+        bool detailsOnly = options.ContainsKey("--details-only");
+        int images = new LibraryEditor(library).Pack(zip, detailsOnly, options.ContainsKey("--overwrite"), RetrocorePlaces.Current.LocalData);
+        output.WriteLine(detailsOnly
+            ? $"Packed the details of {Count(images, "image")}, without the images, in {zip}."
+            : $"Packed {Count(images, "image")} in {zip}.");
+
+        return 0;
+    }
+
+    // A library by its name or its folder, which can be one that is not listed on this PC.
+    private static MediaLibrary Library(string named)
+    {
+        List<MediaLibrary> found = MediaLibrary.Find(RetrocorePlaces.Current, []);
+        if (found.FirstOrDefault(library => string.Equals(library.Name, named, StringComparison.OrdinalIgnoreCase)) is { } one)
+        {
+            return one;
+        }
+
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(named));
+        if (found.FirstOrDefault(library => LibraryFile.PathComparer.Equals(library.Root, root)) is { } listed)
+        {
+            return listed;
+        }
+
+        if (!LibraryFolders.IsLibrary(root))
+        {
+            throw new ArgumentException($"There is no library {named}. Make one with retrocore library create.");
+        }
+
+        return MediaLibrary.Read(root, Path.GetFileName(root), readOnly: false, []);
+    }
+
+    private static void Write(JsonObject title, TextWriter output, bool library)
+    {
+        string?[] about = [Printable(title, "publisher"), title["year"]?.ToString(), Printable(title, "kind"), library ? Printable(title, "library") : null];
+        string said = string.Join(", ", about.OfType<string>());
+        output.WriteLine($"{Printable(title, "name")}{(said.Length == 0 ? "" : $" ({said})")}  {Short(title)}");
+        foreach (JsonObject release in LibraryTitles.Releases(title))
+        {
+            output.WriteLine($"  {Edition(release)}  {Short(release)}");
+            foreach (JsonObject image in LibraryTitles.Images(release))
+            {
+                string place = LibraryTitles.Place(image) is { } name ? $"{MediaCommand.Printable(name)}: " : "";
+                string missing = image["missing"] is null ? "" : "  (missing)";
+                output.WriteLine($"    {place}{Printable(image, "path")}  {Short(image)}{missing}");
+            }
+        }
+    }
+
+    private static string Edition(JsonObject release) =>
+        string.Join(", ", ((string?[])[Printable(release, "platform"), Printable(release, "name")]).OfType<string>()) is
+            {
+            Length: > 0
+        } edition
+            ? edition
+            : "Release";
+
+    // The start of an id, which names the entry as the whole one does.
+    private static string? Short(JsonObject entry) => Printable(entry, "id") is { } id ? id[..Math.Min(id.Length, 8)] : null;
+
+    private static string? Printable(JsonObject entry, string key) =>
+        LibraryTitles.Text(entry, key) is { } text ? MediaCommand.Printable(text) : null;
+
+    private static string Count(int count, string what) => $"{count} {what}{(count == 1 ? "" : "s")}";
+
+    private static List<JsonObject> Objects(JsonNode? node) => [.. (node as JsonArray ?? []).OfType<JsonObject>()];
+
+    private static void Say(IEnumerable<string> problems, TextWriter error)
+    {
+        foreach (string problem in problems) { error.WriteLine(problem); }
+    }
+}

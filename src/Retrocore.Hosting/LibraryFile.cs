@@ -32,11 +32,15 @@ namespace Retrocore.Hosting;
 ///  </code>
 ///  <para>
 ///   What a later version writes and this one does not know, at the top or in an item, is kept as it was when the file is
-///   written again. What it knows it writes as it holds it: the newest <c>format</c>; <c>name</c>, trimmed, and <c>id</c>
+///   written again. What it knows it writes as it holds it: the <c>format</c>; <c>name</c>, trimmed, and <c>id</c>
 ///   and <c>kind</c>, each left out when it was not text or the name was blank; <c>archive</c> and <c>loadLocked</c> only when true; and the
 ///   items, where two keys name one path on this system, only the first. An item's <c>sha256</c> is its image's when the
 ///   item was last written, so an item can follow its image when the image moves within the library. Images keep their
 ///   own metadata (<see cref="ImageMetadata"/>); an item holds only what the user gives, which wins over the image's.
+///  </para>
+///  <para>
+///   Format 2 adds <c>titles</c> (<see cref="LibraryTitles"/>), which say what the images are. A file with none stays
+///   format 1, which earlier versions of Retrocore write too.
 ///  </para>
 /// </remarks>
 internal sealed class LibraryFile
@@ -44,7 +48,7 @@ internal sealed class LibraryFile
     /// <summary>
     ///  The newest <c>format</c> this version reads and writes.
     /// </summary>
-    internal const int CurrentFormat = 1;
+    internal const int CurrentFormat = 2;
 
     private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
 
@@ -60,7 +64,7 @@ internal sealed class LibraryFile
     /// <param name="name">The library's name, or null to leave it named by its folder.</param>
     internal LibraryFile(string? name = null) : this([])
     {
-        Format = CurrentFormat;
+        Format = 1;
         Name = name;
         Id = Guid.NewGuid().ToString("N");
     }
@@ -105,6 +109,23 @@ internal sealed class LibraryFile
     internal Dictionary<string, JsonObject> Items { get; } = [with(PathComparer)];
 
     /// <summary>
+    ///  Gets the titles, which say what the images are; none for a library that only has images.
+    /// </summary>
+    internal List<JsonObject> Titles { get; private init; } = [];
+
+    /// <summary>
+    ///  Gets or sets one of the texts that say what the library is and where it is from: <c>author</c>,
+    ///  <c>version</c>, <c>origin</c>, <c>rights</c> or <c>notes</c>.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <returns>The text, or null when it has none.</returns>
+    internal string? this[string key]
+    {
+        get => Text(_read, key);
+        set => Set(_read, key, value);
+    }
+
+    /// <summary>
     ///  Gets whether the file is of a newer format than this version knows, which it reads but does not write.
     /// </summary>
     internal bool IsNewer => Format > CurrentFormat;
@@ -141,7 +162,7 @@ internal sealed class LibraryFile
 
         int format = read["format"] switch
         {
-            null => CurrentFormat,
+            null => 1,
             JsonValue value when value.TryGetValue(out int number) && number >= 1 => number,
             _ => throw new InvalidDataException("Its format must be a whole number, 1 or more."),
         };
@@ -154,6 +175,7 @@ internal sealed class LibraryFile
             Archive = Flag(read, "archive"),
             LoadLocked = Flag(read, "loadLocked"),
             Kind = Text(read, "kind"),
+            Titles = format > CurrentFormat ? [] : LibraryTitles.Read(read["titles"]),
         };
 
         switch (read["items"])
@@ -198,7 +220,7 @@ internal sealed class LibraryFile
         }
 
         JsonObject root = (JsonObject)_read.DeepClone();
-        root["format"] = CurrentFormat;
+        root["format"] = Titles.Count == 0 ? Format : CurrentFormat;
         Set(root, "name", Name);
         Set(root, "id", Id);
         Set(root, "kind", Kind);
@@ -211,6 +233,11 @@ internal sealed class LibraryFile
         }
 
         root["items"] = items;
+        if (Titles.Count != 0 || root.ContainsKey("titles"))
+        {
+            root["titles"] = new JsonArray([.. Titles.Select(title => title.DeepClone())]);
+        }
+
         AtomicFile.WriteAllText(path, root.ToJsonString(s_indented));
     }
 

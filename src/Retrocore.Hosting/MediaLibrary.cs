@@ -269,9 +269,14 @@ internal sealed partial record MediaLibrary(
     {
         LibraryIndex index = LibraryIndex.Refresh(this, localData, open);
         Dictionary<string, JsonObject> items = [with(LibraryFile.PathComparer)];
+        List<JsonObject> titles = [];
         try
         {
-            if (LibraryFile.Load(Path.Join(Root, FileName)) is { } file) { items = file.Items; }
+            if (LibraryFile.Load(Path.Join(Root, FileName)) is { } file)
+            {
+                items = file.Items;
+                titles = file.Titles;
+            }
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -288,12 +293,18 @@ internal sealed partial record MediaLibrary(
             }
         }
 
+        Dictionary<string, (JsonObject Title, JsonObject Release, JsonObject Image)> titled = Titled(titles, index);
         List<JsonObject> images = [];
         foreach ((string path, IndexedImage image) in index.Images.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
         {
             JsonObject entry = (JsonObject)image.Metadata.DeepClone();
             JsonObject? item = items.GetValueOrDefault(path)
                 ?? (image.Sha256 is { } hash ? moved.GetValueOrDefault(hash) : null);
+
+            if (titled.TryGetValue(path, out (JsonObject Title, JsonObject Release, JsonObject Image) of))
+            {
+                LibraryTitles.Over(entry, of.Title, of.Release, of.Image);
+            }
 
             if (item is not null) { Over(entry, item); }
             if (entry["title"] is not JsonValue title || !title.TryGetValue(out string? text) || text.Length == 0)
@@ -311,6 +322,37 @@ internal sealed partial record MediaLibrary(
         }
 
         return images;
+    }
+
+    /// <summary>
+    ///  Gets which title each image is of: the one that names its path, else one that names its hash at a path where
+    ///  there is no image, as after the image was moved. An image of several is given its first.
+    /// </summary>
+    /// <param name="titles">The titles.</param>
+    /// <param name="index">The library's index.</param>
+    /// <returns>What each image is of, by the image's path; an image of no title is left out.</returns>
+    internal static Dictionary<string, (JsonObject Title, JsonObject Release, JsonObject Image)> Titled(
+        IReadOnlyList<JsonObject> titles,
+        LibraryIndex index)
+    {
+        Dictionary<string, (JsonObject Title, JsonObject Release, JsonObject Image)> found = [with(LibraryFile.PathComparer)];
+        ILookup<string?, string> hashes = index.Images.ToLookup(image => image.Value.Sha256, image => image.Key, StringComparer.OrdinalIgnoreCase);
+        foreach ((JsonObject title, JsonObject release, JsonObject image) in LibraryTitles.All(titles))
+        {
+            if (LibraryTitles.Text(image, "path") is { } path && index.Images.ContainsKey(path))
+            {
+                found[path] = found.TryGetValue(path, out (JsonObject Title, JsonObject Release, JsonObject Image) first)
+                    && LibraryFile.PathComparer.Equals(LibraryTitles.Text(first.Image, "path"), path)
+                        ? first
+                        : (title, release, image);
+            }
+            else if (LibraryTitles.Text(image, "sha256") is { } sha256 && hashes[sha256].FirstOrDefault() is { } moved)
+            {
+                found.TryAdd(moved, (title, release, image));
+            }
+        }
+
+        return found;
     }
 
     // Puts what the user gives over what the image says, key by key, and the hardware's keys one by one.

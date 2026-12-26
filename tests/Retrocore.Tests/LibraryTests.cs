@@ -73,7 +73,7 @@ public sealed class LibraryTests
         (written?["items"]?["Apple II/prodos.po"]?["tags"]?[0]?.GetValue<string>()).Should().Be("system");
         Directory.GetFiles(Library).Should().Equal(path);
 
-        File.WriteAllText(path, """{ "format": 2, "name": "Later" }""");
+        File.WriteAllText(path, """{ "format": 3, "name": "Later" }""");
         LibraryFile newer = LibraryFile.Load(path) ?? throw new AssertFailedException("The file is gone.");
         newer.IsNewer.Should().BeTrue();
         newer.Invoking(file => file.Save(path)).Should().Throw<InvalidOperationException>();

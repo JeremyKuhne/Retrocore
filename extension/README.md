@@ -1422,8 +1422,8 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given),
   `minidisk`, the 88-MDS in its place (the default when the first of the `disks` is a
   Minidisk), or `northStar` for North Star's at `$E800` (the default when the first is an
-  `.nsi`), which needs its boot PROM's dump, `mds-a-boot.bin`, where the other PROMs' are
-  looked for ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
+  `.nsi`), whose boot PROM is the dump `mds-a-boot.bin` or the SDK's build, as `roms`
+  chooses ([North Star's disks](../docs/Altair8800.md#north-stars-disks));
 - `printer`: a printer on the 88-C700 interface at ports `$02` and `$03`, which it brings,
   and `printerLineFeeds`, `computer` for CP/M
   ([Printing](../docs/Altair8800.md#printing)); `linePrinter` fits the interface alone;

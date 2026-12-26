@@ -83,6 +83,10 @@ public sealed class NorthStarBootSourceTests
     {
         byte[] image = Image();
         AltairMachine machine = Machine(NorthStarDisk.Load(image));
+
+        // From track 0 to 3, which the PROM then no longer knows: it steps out until the drive says track 0.
+        IsZero(Transfer(machine, sectors: 1, track: 3, sector: 0, address: 0x3000)).Should().BeTrue();
+        Drive(machine).Track.Should().Be(3);
         machine.Bus.Write(0x2000, 0x59);
         I8080Registers registers = Transfer(machine, sectors: 3, track: 7, sector: 5, address: 0x3000);
         IsZero(registers).Should().BeTrue();

@@ -13,8 +13,9 @@
 ;; The card has no ports. A program works it by reading memory: the address says what to do, and the byte read is the
 ;; card's status or a byte from the disk. Reading a byte from the disk stops the CPU until the card has one.
 ;;
-;; The drives turn 5 times a second and a disk has 10 sectors to a track, so a sector goes by in 20 milliseconds, which
-;; is the PROM's only clock: each delay is a count of sectors.
+;; The PROM times its waits for the drives by counting the starts of sectors. The drives turn 5 times a second and a
+;; disk has 10 sectors to a track, so one comes every 20 milliseconds. With no drive selected, or no disk in it, the
+;; card makes a start of its own about every 33.
 ;;
 ;; No listing of the PROM is known, so the names are the SDK's.
 
@@ -100,7 +101,7 @@ SECTOR_MASK = $0F
 ;; <Transfer> writes sectors.
 COMMAND_WRITE = 0
 
-;; <Transfer> reads sectors. A higher command compares them with memory.
+;; <Transfer> reads sectors. The next command, 2, compares them with memory.
 COMMAND_READ = 1
 
 ;; <Transfer>: the sector's sync character did not come.
@@ -121,13 +122,14 @@ TRIES = 10
 ;; How many times <Transfer> looks for a sector's sync character: for about 3 milliseconds at 2 MHz.
 SYNC_TRIES = 140
 
-;; The sectors that go by in the second that the motors take to come up to speed.
+;; The starts of sectors to wait for as the motors come up to speed, which the manual says takes a second. No drive is
+;; selected yet, so these are the card's own, and take about 1.6 seconds.
 MOTOR_SECTORS = 50
 
-;; The sectors that go by, 260 milliseconds, after a drive is selected.
+;; The starts of sectors to wait for after a drive is selected: up to 260 milliseconds.
 SELECT_SECTORS = 13
 
-;; The sectors that go by, 40 milliseconds, after a step.
+;; The starts of sectors to wait for after a step: up to 40 milliseconds.
 STEP_SECTORS = 2
 
 .org $E900
@@ -155,10 +157,10 @@ STEP_SECTORS = 2
 
 ;; Reads, writes or compares sectors of 256 bytes, all on one track.
 ;;
-;; The DOS and CP/M for this controller call it here, at $E91E. A command of 0 goes to <DosWrite> and one above 1 to
+;; The DOS and CP/M for this controller call it here, at $E91E. A command of 0 goes to <DosWrite> and one of 2 to
 ;; <DosVerify>, with B the first sector's number, HL the address and the count of sectors on the stack.
 ;; In: A = how many sectors, B = the track, C = the drive, D = the first sector, E = <COMMAND_WRITE>, <COMMAND_READ> or
-;;     higher to compare, HL = the address in memory
+;;     2 to compare, HL = the address in memory
 ;; Out: zero = set if all went well, A = <ERROR_NO_SYNC> or <ERROR_CHECK> when reading didn't, HL = the address after
 ;;      the last byte read
 .proc Transfer

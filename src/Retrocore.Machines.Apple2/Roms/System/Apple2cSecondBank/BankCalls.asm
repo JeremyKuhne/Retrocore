@@ -50,13 +50,14 @@ HandleInterruptForBank = $C804
 
 ;; Points both hooks at the video firmware, in the first bank.
 ;;
-;; At $C797. The jump here is for the first bank's `SmartPort::CallInSecondBank`.
+;; At $C797. The jump here is for the first bank's `SmartPort::CallInSecondBank`, which the IIc Plus doesn't use: there
+;; it goes to <SmartPort::SendZero>, at the same address, and nothing uses it.
 ;; Keeps: carry
 .proc SetBothHooks
     .assert * = $C797, "SetBothHooks must stay at $C797."
     sta RomBankToggle
     .if ROM_VERSION = 5
-    jmp SetTerminalModeForFirst
+    jmp SmartPort::SendZero
     .else
     jmp SmartPort::Perform
     .endif

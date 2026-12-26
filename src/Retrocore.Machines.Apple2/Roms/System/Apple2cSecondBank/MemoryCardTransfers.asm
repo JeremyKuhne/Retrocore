@@ -304,7 +304,11 @@ Routines:
     phy
     sty LanguageCardSwitch
     jsr ReadBootBlock
+    .if ROM_VERSION = 5
+    bra MouseCalls::ReturnToFirst
+    .else
     jmp ReturnWithLanguageCard
+    .endif
 .endproc
 
 .endscope

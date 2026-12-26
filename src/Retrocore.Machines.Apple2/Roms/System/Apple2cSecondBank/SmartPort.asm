@@ -1,6 +1,6 @@
 ; retrocore: style=strict
-;; SmartPort in the later IIc ROMs' second bank, from $C880 on: the calls to the devices on the disk port, whose bus
-;; the UniDisk 3.5 is on.
+;; SmartPort in the second bank of the IIc's ROMs 0, 3 and 4, from $C880 on: the calls to the devices on the disk port,
+;; whose bus the UniDisk 3.5 is on.
 
 .include "SmartPortEquates.asm"
 

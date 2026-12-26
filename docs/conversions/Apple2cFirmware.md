@@ -8,9 +8,10 @@ the Enhanced IIe and the first Apple II (the mini-assembler, the step command) h
 `SystemSourceTests` checks each ROM by SHA-256, and against the dumps when they are there. The Monitor of the same ROMs
 is [`Monitor.asm`](Monitor.md) with `MONITOR` 3.
 
-`Apple2cSecondBank.asm` and its folder are the second bank of ROMs 0, 3 and 4, `$C100`-`$FFFF`. The memory card's
-routines there have their `Also:` names from the map of the ROM in the card's manual (IICMEM87). The IIc Plus's second
-bank is not written.
+`Apple2cSecondBank.asm` and its folder are the second bank of the later ROMs, `$C100`-`$FFFF`. The memory card's
+routines there have their `Also:` names from the map of the ROM in the card's manual (IICMEM87). What only the IIc Plus
+has is in `Apple2cPlus/`: the drivers of its 3.5-inch and 5.25-inch drives, SmartPort around them, the accelerator's
+calls and the test of the ROM. Its names are Retrocore's, as no listing of it was found.
 
 ## Decisions
 
@@ -34,7 +35,10 @@ bank is not written.
   `AuxiliaryMoves.asm`, `MouseRoutines.asm`, `ReadMouseLine.asm`, `WriteNumber.asm` and `SerialSettings.asm`.
 - N8. Where the two banks have the same bytes at the same address, so that a write to `$C028` can go on in the other, each
   bank's source names only what runs in it.
-- N9. The memory card's test runs at `$2000`, so its source is assembled for there (`.logicalorg`).
+- N9. The memory card's test runs at `$2000`, so its source is assembled for there (`.logicalorg`). So are the IIc Plus's
+  code that starts a disk, at `$0300`, and its test of the ROM, at `$0008`.
+- N10. The IIc Plus's SmartPort keeps the routines' names of the earlier ROMs where they do the same, though its page zero
+  is another. The IWM's switches are in `IwmSwitches.asm`, which the Apple IIgs's 3.5-inch driver has too.
 
 ## Found in the code
 
@@ -86,3 +90,28 @@ In the second bank:
 - ROM 3 says that there is a card when there is none (`MemoryCard::PortStatus`).
 - The card's test takes the serial buffer from the port that has it. Started by `CALL 50186`, it never returns to its
   caller: it ends in the Monitor, at a BRK that it comes to by chance (`MemoryCardTest::Run`).
+
+In the IIc Plus's second bank:
+
+- SmartPort's `Read` of a block with its tags fails on a protected 3.5-inch disk, as the check of the disk lets only
+  `ReadBlock` have one (`Disk35::CheckDisk`).
+- Units 6 and up go to the bus with a number one too low; a device among the first four units has its own. What unit 5 is
+  comes from the byte that has the track of the first 5.25-inch drive's head (`SmartPort::Perform`).
+- The 3.5-inch drives' `ReadBlock` and `WriteBlock` don't refuse every block past the disk's 1,600: the check compares the
+  low byte alone, so `$0700`-`$073F`, `$0800`-`$083F` and so on get through (`Disk35::PrepareBlock`).
+- When there are devices on the bus, the entry after the last one's in the table of units is not cleared, so what it had
+  stays (`Disk35::FindDrives`).
+- What `Status` says a 5.25-inch drive is has the name without the spaces that would make it 16 characters, so the type and
+  the version are in the wrong place, and nine bytes of the code after it go with it (`SmartPort::GiveDevice`).
+- Resetting the drives writes to `$C840`, `$C880` and `$C8C0`, where nothing answers. The MIG's lines that these probably
+  mean are at `$CC40`, `$CC80` and `$CCC0` (`SmartPort::StartOrReset`).
+- `Disk35::UnusedStartDrive` is a copy of the first part of `StartDrive`, which selects the drive. Nothing calls it, and
+  it would not return for a drive outside.
+- The bytes at `$E1CB` that nothing uses are text out of order: the letters of "aple computer.", then seven digits.
+- The accelerator's call to write the control word takes the word where the manual (IICTRM89, appendix H) has its address,
+  and uses only its low byte (`Accelerator::TakeWord`). Every call leaves 0 in the program's byte `$00`
+  (`Accelerator::Perform`).
+- The self-test gives its result on the disk port's phase 0 and 1 lines too, a byte with a clock. A bad switch gives 0
+  there, as a pass does (`SelfTest::Failed`).
+- The test of the ROM leaves out `$DD00`-`$DFFF` of this bank, besides the MIG's pages and its own sum
+  (`SelfTest::RomParts`). The sum in the dump, `$E6B2` and `$60`, is right.

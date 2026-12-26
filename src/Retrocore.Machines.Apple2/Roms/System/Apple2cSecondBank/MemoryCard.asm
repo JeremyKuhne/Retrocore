@@ -774,6 +774,10 @@ TRACK17 = 17 * 32
 .endproc
 
 ;; Where the test is in the ROM.
+.if ROM_VERSION = 5
+TestProgram = $F800
+.else
 TestProgram = $DC00
+.endif
 
 .endscope

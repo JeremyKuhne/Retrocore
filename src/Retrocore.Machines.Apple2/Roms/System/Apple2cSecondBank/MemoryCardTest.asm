@@ -1,6 +1,6 @@
 ; retrocore: style=strict
-;; The memory expansion card's test in the IIc's ROMs 3 and 4, $DC00-$DF3C, which the call at $C40A copies to
-;; <MemoryCardTest::PROGRAM> and runs there in the first bank.
+;; The memory expansion card's test in the IIc's ROMs 3 and 4, $DC00-$DF3C, and in the IIc Plus's, $F800-$FB3C, which
+;; the call at $C40A copies to <MemoryCardTest::PROGRAM> and runs there in the first bank.
 
 ;; The memory expansion card's test. It shows the card's size and how long a pass takes, and tests the card until it
 ;; fails or ESC is pressed. The card's contents are lost.

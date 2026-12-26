@@ -1,7 +1,7 @@
 ; retrocore: style=strict
-;; The later IIc ROMs' self-test, $C3C6-$C57F, after its start (SelfTestStart.asm): the main and auxiliary RAM and the
-;; soft switches, with a message in the middle of the text screen when a test fails and when all pass. It is the
-;; Enhanced IIe's, with the IIc's switches.
+;; The later IIc ROMs' self-test, $C3C6-$C57F, or -$C571 in the IIc Plus, after its start (SelfTestStart.asm): the main
+;; and auxiliary RAM and the soft switches, with a message in the middle of the text screen when a test fails and when
+;; all pass. It is the Enhanced IIe's, with the IIc's switches.
 
 ;; The self-test, which never returns: <SelfTest::Run> starts it.
 .scope SelfTest
@@ -49,6 +49,17 @@ RAM_TEXT_LENGTH = 4
 
 ;; The bits of a byte, each shown in two columns.
 BYTE_BITS = 8
+
+; The IIc Plus's results, which it sends on the disk port.
+
+;; The test passed.
+RESULT_PASS = 0
+
+;; The main RAM is bad.
+RESULT_MAIN_RAM = 10
+
+;; The auxiliary RAM is bad.
+RESULT_AUX_RAM = 11
 
 ; The soft switch test.
 
@@ -241,6 +252,9 @@ RerunSeed = $FF
 ;; It first selects main memory and 40 columns, text and page one, and clears the text page. A failure of the RAM shows
 ;; "RAM" (the start of <SelfTest::RamZeroPageText>), one of page zero "RAM ZP", after a "*" when auxiliary memory was
 ;; being tested, then the bits from 7 down to 0 as "0" or "1", 1 for a bad bit. A failure of a switch shows its chip.
+;;
+;; The IIc Plus only clears the page of the screen that has the messages. It doesn't hang but sends the result to the
+;; disk port, and both Apple keys run the test again.
 ;; In: A = the bad bits
 ;; Entry:
 ;;   ZeroPage = a failure of page zero: A = the bad bits, carry = clear
@@ -261,6 +275,12 @@ RerunSeed = $FF
 
     ;; A failure of a switch, from <SelfTest::SwitchTest>. A blank is in A while the switches turn off.
     Switches:
+    .if ROM_VERSION = 5
+    jmp ClearFailureText
+
+    ;; <SelfTest::ClearFailureText> comes back here.
+    Cleared:
+    .else
     lda #' '
     ldy #RESET_SPAN
 
@@ -282,10 +302,17 @@ RerunSeed = $FF
     sta TextPage1 + $300,y
     iny
     bne ClearText
+    .endif
 
     ; "RAM" or "RAM ZP", after a "*" for auxiliary memory.
     txa
     beq ShowChip
+    .if ROM_VERSION = 5
+
+    ; X counts the result to send, from the "RAM" of main memory.
+    phx
+    ldx #RESULT_MAIN_RAM - 2
+    .endif
     ldy #RAM_TEXT_LENGTH - 1
     bcs MarkAux
     ldy #MmuText - RamZeroPageText - 1
@@ -293,8 +320,15 @@ RerunSeed = $FF
     ;; Marks a failure of auxiliary memory.
     MarkAux:
     lda #'*'
+    .if ROM_VERSION = 5
+    inx
+    inx
+    .endif
     bvc ShowRam
     sta MessageLine + AUX_MARK_COLUMN
+    .if ROM_VERSION = 5
+    inx
+    .endif
 
     ;; Shows "RAM" or "RAM ZP".
     ShowRam:
@@ -305,6 +339,11 @@ RerunSeed = $FF
 
     ; The bits, from bit 0 in the last column, every other column.
     ldy #BYTE_BITS * 2
+    .if ROM_VERSION = 5
+    pla
+    phx
+    tax
+    .endif
 
     ;; Shows a bit.
     ShowBit:
@@ -317,10 +356,15 @@ RerunSeed = $FF
     dey
     dey
     bne ShowBit
+    .if ROM_VERSION = 5
+    pla
+    bra End
+    .else
 
     ;; Hangs.
     Hang:
     beq Hang
+    .endif
 
     ;; Shows the chip of a failing switch, by its index and the carry.
     ShowChip:
@@ -354,10 +398,22 @@ RerunSeed = $FF
     sta MessageLine + RESULT_COLUMN,x
     dex
     bpl ShowLetter
+    .if ROM_VERSION = 5
+
+    ; This gives 0, the result of a pass, for a bad switch: the loop has left X at $FF.
+    inx
+    txa
+
+    ;; Sends the result in A, and waits.
+    End:
+    jsr SendResult
+    jmp ShowOk::WaitKeys
+    .else
 
     ;; Hangs.
     HangChip:
     bmi HangChip
+    .endif
 .endproc
 
 ;; Tests the soft switches, then goes on to <SelfTest::Passed>: for each pattern from $7F down to $00, sets each switch
@@ -441,6 +497,9 @@ RerunSeed = $FF
 ;; Ends a self-test that passed: repeats <SelfTest::SwitchTest> while shifting <SelfTest::SwitchPasses> right leaves
 ;; bits, clears the text page, then waits: both Apple keys held run <SelfTest::Run> again, otherwise <SelfTest::ShowOk>
 ;; shows "System OK".
+;;
+;; The IIc Plus only clears the page of the screen that has the messages, and then tests the ROM. When that is wrong it
+;; shows "ROM" instead, and either way waits for both Apple keys after it.
 ;; Entry:
 ;;   CheckKeys = the key check, which <SelfTest::ShowOk> goes back to
 .proc Passed
@@ -448,6 +507,17 @@ RerunSeed = $FF
     bne SwitchTest
     lda #' '
     ldy #0
+    .if ROM_VERSION = 5
+
+    ;; Clears the page of the text screen that has the messages, and tests the ROM.
+    ClearScreen:
+    sta TextPage1 + $100,y
+    iny
+    bne ClearScreen
+    jsr TestRom
+    bcc ShowOk
+    jmp ShowRomFailed
+    .else
 
     ;; Clears the text page.
     ClearScreen:
@@ -457,6 +527,7 @@ RerunSeed = $FF
     sta TextPage1 + $300,y
     iny
     bne ClearScreen
+    .endif
 
     ;; The key check, which <SelfTest::ShowOk> goes back to. Both Apple keys run the test again, from the next
     ;; <SelfTest::RerunSeed>.
@@ -472,6 +543,10 @@ RerunSeed = $FF
 
 ;; Shows "System OK" (<SelfTest::SystemOkText>) on the text page and goes back to <SelfTest::Passed::CheckKeys>.
 .proc ShowOk
+    .if ROM_VERSION = 5
+    lda #RESULT_PASS
+    jsr SendResult
+    .endif
     lda TextOn
     ldy #SYSTEM_OK_LENGTH - 1
 
@@ -481,7 +556,17 @@ RerunSeed = $FF
     sta MessageLine + RESULT_COLUMN,y
     dey
     bpl NextLetter
+    .if ROM_VERSION = 5
+
+    ;; Waits until both Apple keys are down.
+    WaitKeys:
+    lda Button0
+    and Button1
+    bpl WaitKeys
+    bra Passed::CheckKeys
+    .else
     bmi Passed::CheckKeys
+    .endif
 .endproc
 
 .endscope

@@ -735,6 +735,7 @@ public class SdkDocumentationTests
     [DataRow((byte)0x00)]
     [DataRow((byte)0x03)]
     [DataRow((byte)0x04)]
+    [DataRow((byte)0x05)]
     public void SecondBankBuildsForTheIIcAreClean(byte romVersion)
     {
         string path = Path.GetFullPath(SdkModules.Apple2cSecondBankPath(s_inputs));

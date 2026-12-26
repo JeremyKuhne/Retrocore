@@ -83,18 +83,12 @@ public sealed partial class PcBus
 
         ClockDma();
         if (++_timerPhase == PcTiming.ClocksPerTimerClock) { ClockTimer(); }
-        Keyboard.Clock();
+        if (Keyboard.IsActive) { Keyboard.Clock(); }
         Interrupts.SetRequest(1, Keyboard.Interrupt);
-        Typing.Clock();
+        if (Typing.Pending != 0) { Typing.Clock(); }
         Speaker.Clock();
-        Cassette.Clock(Timer.Output(2));
-        int requests = 0;
-        foreach (IPcCard card in _cards)
-        {
-            card.Clock();
-            requests |= card.InterruptRequests;
-        }
-
+        if (Cassette.Tape is not null) { Cassette.Clock(Timer.Output(2)); }
+        int requests = _channel.Clock();
         Interrupts.SetRequest(2, (requests & 0x04) != 0);
         Interrupts.SetRequest(4, (requests & 0x10) != 0);
         Interrupts.SetRequest(7, (requests & 0x80) != 0);
@@ -114,7 +108,7 @@ public sealed partial class PcBus
         UpdatePortB();
         IsNmiEnabled = false;
         Diskettes.Reset();
-        foreach (IPcCard card in _cards) { card.Reset(); }
+        foreach (IPcCard card in Cards) { card.Reset(); }
     }
 
     // The 8288 gives a cycle's command from T2 on, unless AEN BRD is on, and then once that has gone.
@@ -154,6 +148,7 @@ public sealed partial class PcBus
     {
         Dma.HoldAcknowledge = _holdAcknowledge;
         Dma.Ready = !_wait && !_waitSeen;
+        if (Dma.IsIdle) { return; }
         Dma.Clock();
         switch (Dma.State)
         {
@@ -230,17 +225,24 @@ public sealed partial class PcBus
     private void ClockTimer()
     {
         _timerPhase = 0;
-        for (int counter = 0; counter < Pit8253.CounterCount; counter++) { Timer.Clock(counter); }
-        if (_timerWrite >= 0) { WriteTimer(); }
-        Interrupts.SetRequest(0, Timer.Output(0));
+        bool sample = Timer.Clock();
+        if (_timerWrite >= 0)
+        {
+            WriteTimer();
+            sample = true;
+        }
 
-        // Counter 1's output going high asks for a refresh, until the 8237 acknowledges it.
-        bool refresh = Timer.Output(1);
-        if (refresh && !_refreshOutput) { _refreshRequest = true; }
-        _refreshOutput = refresh;
-        Dma.SetRequest(0, _refreshRequest);
+        if (sample)
+        {
+            Interrupts.SetRequest(0, Timer.Output(0));
 
-        Speaker.IsDriven = (Parallel.PortB & 0x02) != 0 && Timer.Output(2);
+            // Counter 1's output going high asks for a refresh, until the 8237 acknowledges it.
+            bool refresh = Timer.Output(1);
+            if (refresh && !_refreshOutput) { _refreshRequest = true; }
+            _refreshOutput = refresh;
+            Dma.SetRequest(0, _refreshRequest);
+            Speaker.IsDriven = (Parallel.PortB & 0x02) != 0 && Timer.Output(2);
+        }
 
         Diskettes.Drives.Controller.Advance(PcTiming.ClocksPerTimerClock);
         Interrupts.SetRequest(6, Diskettes.Interrupt);

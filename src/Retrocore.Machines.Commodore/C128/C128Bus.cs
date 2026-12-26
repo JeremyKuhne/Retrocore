@@ -190,8 +190,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     public Cia6526 Cia2 { get; }
 
     /// <summary>
-    ///  Gets the serial bus, where <see cref="C128Machine.AddDisk(Serial.Cbm1541Roms, int)"/> connects 1541s and
-    ///  <see cref="C128Machine.AddDisk(Serial.Cbm1571Roms, int)"/> 1571s.
+    ///  Gets the serial bus, where <see cref="C128Machine.AddDisk(Serial.Cbm1541Roms, int)"/> connects 1541s,
+    ///  <see cref="C128Machine.AddDisk(Serial.Cbm1571Roms, int)"/> 1571s and
+    ///  <see cref="C128Machine.AddDisk(Serial.Cbm1581Roms, int)"/> 1581s.
     /// </summary>
     public SerialBus Serial { get; } = new();
 

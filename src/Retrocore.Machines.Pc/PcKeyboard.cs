@@ -131,6 +131,11 @@ public sealed class PcKeyboard
     }
 
     /// <summary>
+    ///  Gets whether a clock could reset, repeat, or send a key code.
+    /// </summary>
+    internal bool IsActive => HoldClock || _held != 0 || _testing != 0 || _repeat.HasValue || _codes.Count != 0;
+
+    /// <summary>
     ///  Runs one of the processor's clocks.
     /// </summary>
     internal void Clock()

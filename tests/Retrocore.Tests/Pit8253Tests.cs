@@ -12,6 +12,87 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Pit8253Tests
 {
+    /// <summary>
+    ///  Quiet runs match individual clocks through wraps, output edges, gates and partially written or latched counts.
+    /// </summary>
+    /// <param name="is8254">Whether to test the 8254's counter and read-back behavior.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void SharedClocksMatchIndividualClocks(bool is8254)
+    {
+        Pit8253 expected = new(is8254);
+        Pit8253 actual = new(is8254);
+        Random random = new(8253);
+        Write(3, 0x30);
+        Write(0, 0);
+        Write(0, 0);
+        Write(3, 0x74);
+        Write(1, 18);
+        Write(1, 0);
+        Write(3, 0xB6);
+        Write(2, 0);
+        Write(2, 0);
+        for (int clock = 0; clock < 250_000; clock++)
+        {
+            if (clock > 140_000 && random.Next(64) == 0)
+            {
+                int counter = random.Next(3);
+                byte value = (byte)random.Next(256);
+                switch (random.Next(7))
+                {
+                    case 0:
+                        Write(3, value);
+                        break;
+                    case 1 or 2:
+                        Write(counter, value);
+                        break;
+                    case 3:
+                        bool level = (value & 1) != 0;
+                        expected.SetGate(counter, level);
+                        actual.SetGate(counter, level);
+                        break;
+                    case 4:
+                        expected.Clock(counter);
+                        actual.Clock(counter);
+                        break;
+                    case 5:
+                        Write(3, (byte)(counter << 6));
+                        break;
+                    default:
+                        actual.Read(counter).Should().Be(expected.Read(counter), $"counter {counter}, clock {clock}");
+                        break;
+                }
+            }
+
+            int before = Levels(expected);
+            for (int counter = 0; counter < 3; counter++) { expected.Clock(counter); }
+            bool sample = actual.Clock();
+            int after = Levels(expected);
+            if (after != Levels(actual) || (after != before && !sample))
+            {
+                Assert.Fail($"Output mismatch at clock {clock}");
+            }
+
+            if (clock % 197 == 17)
+            {
+                for (int counter = 0; counter < 3; counter++)
+                {
+                    actual.Peek(counter).Should().Be(expected.Peek(counter), $"counter {counter}, clock {clock}");
+                    actual.Read(counter).Should().Be(expected.Read(counter), $"counter {counter}, clock {clock}");
+                }
+            }
+        }
+
+        void Write(int register, byte value)
+        {
+            expected.Write(register, value);
+            actual.Write(register, value);
+        }
+
+        static int Levels(Pit8253 timer) => (timer.Output(0) ? 1 : 0) | (timer.Output(1) ? 2 : 0) | (timer.Output(2) ? 4 : 0);
+    }
+
     // The output after each of a number of clocks of counter 0: H or L.
     private static string Outputs(Pit8253 timer, int clocks)
     {

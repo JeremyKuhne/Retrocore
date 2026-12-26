@@ -4,6 +4,7 @@
 
 using System.Text.RegularExpressions;
 using Retrocore.Hosting;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Media;
@@ -85,7 +86,7 @@ public partial class Cbm1571Tests
         Cbm1571 drive = machine.AddDisk(Roms());
         machine.Mmu.WriteIo(5, 0xF7);
         C128TapeTests.WaitForReady(machine);
-        C128DiskTests.FormatSaveAndLoad(machine, drive);
+        C128DiskTests.FormatSaveAndLoad(machine, drive.Drive);
         Assert.IsFalse(drive.FastMode);
     }
 
@@ -115,7 +116,7 @@ public partial class Cbm1571Tests
         C128Machine machine = C128MachineTests.Machine();
         Cbm1571 drive = machine.AddDisk(Roms());
         C128TapeTests.WaitForReady(machine);
-        C128DiskTests.FormatSaveAndLoad(machine, drive);
+        C128DiskTests.FormatSaveAndLoad(machine, drive.Drive);
         Assert.IsTrue(drive.FastMode);
 
         CommodoreDisk disk = drive.Drive.Disk ?? throw new AssertFailedException("The drive has no disk.");
@@ -370,7 +371,7 @@ public partial class Cbm1571Tests
     private static void Insert(ISerialDrive drive, byte[] image)
     {
         (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(image);
-        drive.Drive.Insert(disk, "disk", codec.Format, changed: true);
+        ((CommodoreFloppyDrive)drive.Drive).Insert(disk, "disk", codec.Format, changed: true);
     }
 
     // Puts a program file on the disk: its blocks on track 19 from sector 0 and its entry first in the directory.

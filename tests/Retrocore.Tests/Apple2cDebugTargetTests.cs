@@ -562,7 +562,7 @@ public sealed class Apple2cDebugTargetTests
         Run(target, 1);
         Row(target, "accelerator").Value.Should().StartWith("4 MHz");
 
-        // To BASIC, which gets no key either.
+        // To BASIC, for which the ROM takes the key too.
         using Apple2DebugTarget basic = Apple2DebugTarget.Launch(args);
         basic.StartBasic();
         Run(basic, 1);

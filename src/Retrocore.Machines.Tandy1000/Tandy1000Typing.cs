@@ -53,6 +53,11 @@ public sealed class Tandy1000Typing(Tandy1000Keyboard keyboard)
     }
 
     /// <summary>
+    ///  Gets whether a key or the pause after it is still in progress, or another character is waiting.
+    /// </summary>
+    internal bool IsActive => _remaining > 0 || _key.HasValue || _codes.Count != 0;
+
+    /// <summary>
     ///  Runs some dots of the 14.31818 MHz clock.
     /// </summary>
     /// <param name="dots">The dots.</param>

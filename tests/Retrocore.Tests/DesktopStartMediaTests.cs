@@ -101,7 +101,7 @@ public sealed partial class DesktopStartMediaTests
             if (media.Cartridges.Count != 0) { expected.Add(StartKind.Cartridge); }
             if (media.Disks.Count != 0) { expected.Add(StartKind.Disk); }
             string kind = machine.Configuration["machine"];
-            if (kind is "macplus" or "macse" or "atarist" || machine.Id == "ibmpcat")
+            if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id == "ibmpcat")
             {
                 expected.Add(StartKind.HardDisk);
             }
@@ -132,6 +132,29 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Value(tiController, tiDisk).Should().Be(expected: true, "a disk brings the disk controller");
         MachineCatalog.Refusal("TI-99/4A", tiDisk, tiController, value: false)
             .Should().Be("TI-99/4A starts with disks in its drives, so it keeps its disk controller.");
+
+        // A Tandy 1000's hard disk brings its card, which takes the disk along when it goes.
+        JsonObject tandyDisk = MachineCatalog.Configuration(Machine("tandy1000sx"), StartKind.HardDisk, "dos.hda");
+        ((string?)tandyDisk["hardDisks"]?[0]).Should().Be("dos.hda");
+        Choice("tandy1000", StartKind.HardDisk).Detail.Should().Be("Boots it as fixed disk 0, drive C");
+        MachineChoice tandyCard = Machine("tandy1000sx").Choices.Single(choice => choice.Option == "hardDiskCard");
+        MachineCatalog.Value(tandyCard, tandyDisk).Should().Be(expected: true);
+        JsonObject noCard = MachineCatalog.WithSetting(tandyDisk, tandyCard, value: false);
+        noCard.Should().NotContainKey("hardDisks").And.NotContainKey("hardDiskCard");
+        MachineCatalog.Value(tandyCard, noCard).Should().Be(expected: false);
+        ((bool?)MachineCatalog.WithSetting(noCard, tandyCard, value: true)["hardDiskCard"]).Should().BeTrue();
+
+        // The first 1000's card needs DMA, which it hasn't with 128 KB, and the SX has.
+        foreach ((string id, bool isRefused) in new[] { ("tandy1000", true), ("tandy1000sx", false) })
+        {
+            CatalogMachine tandy = Machine(id);
+            MachineChoice memory = tandy.Choices.Single(choice => choice.Option == "ramKilobytes");
+            JsonObject small = MachineCatalog.WithSetting(MachineCatalog.Configuration(tandy), memory, value: 128);
+            (MachineCatalog.Refusal("Tandy", small, tandyCard, value: true) is not null).Should().Be(isRefused);
+            JsonObject carded = MachineCatalog.Configuration(tandy, StartKind.HardDisk, "dos.hda");
+            (MachineCatalog.Refusal("Tandy", carded, memory, value: 128) is not null).Should().Be(isRefused);
+            MachineCatalog.Refusal("Tandy", carded, memory, value: 256).Should().BeNull();
+        }
 
         // Another maker's card takes the disk too.
         MachineCatalog.Refusal("TI-99/4A", tiDisk, tiController, "myarc").Should().BeNull();
@@ -268,7 +291,7 @@ public sealed partial class DesktopStartMediaTests
         Choice("coco2", StartKind.Tape).Detail.Should().Be("Puts it in the cassette player");
         Choice("vic20", StartKind.Disk).Detail.Should().Be("Puts it in a 1541 on the serial bus as device 8");
         Choice("vic20", StartKind.Disk).Formats.Should().Equal("d64", "g64", "nib", "nbz", "a2r", "scp", "raw");
-        Choice("c64", StartKind.Disk).Formats.Should().Equal("d64", "g64", "nib", "nbz", "a2r", "scp", "raw");
+        Choice("c64", StartKind.Disk).Formats.Should().Equal("d64", "g64", "d81", "nib", "nbz", "a2r", "scp", "raw");
         Choice("pet4032", StartKind.Disk).Detail.Should().Be("Puts it in drive 0 of the 4040 at device 8");
         Choice("pet4032", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
         Choice("pet4032-business", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64", "a2r", "scp", "raw");
@@ -632,6 +655,25 @@ public sealed partial class DesktopStartMediaTests
                 finally
                 {
                     Directory.Delete(prom, recursive: true);
+                }
+            }
+
+            // A .d81 goes in a 1581, which such an image brings, with a stand-in for its ROM.
+            if (family is "c64" or "c128")
+            {
+                string rom = Path.Join(Path.GetTempPath(), $"retrocore-1581-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(rom);
+                File.WriteAllBytes(Path.Join(rom, "318045-02.u2"), new byte[0x8000]);
+                try
+                {
+                    configuration["driveRomDirectory"] = rom;
+                    configuration["diskUnits"] = new JsonArray(8);
+                    configuration["diskModel"] = "1581";
+                    disks.UnionWith(Taken(Devices(configuration), DeviceKind.FloppyDrive));
+                }
+                finally
+                {
+                    Directory.Delete(rom, recursive: true);
                 }
             }
 

@@ -48,7 +48,8 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     private readonly byte[] _ram;
     private readonly byte[] _extended;
     private readonly byte[] _rom;
-    private readonly IPcCard[] _cards;
+    private readonly PcCards _channel;
+    private IPcCard[] Cards => _channel.Slots;
     private readonly byte[] _pages = new byte[16];
     private byte _portB;
     private int _clockAddress;
@@ -60,7 +61,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     /// <param name="options">What the machine has.</param>
     /// <param name="cards">The cards in its slots.</param>
     /// <exception cref="ArgumentOutOfRangeException">The machine can't have what the options say.</exception>
-    internal AtBus(AtRoms roms, AtOptions options, params ReadOnlySpan<IPcCard> cards)
+    internal AtBus(AtRoms roms, AtOptions options, PcCards cards)
     {
         if (options.RamKilobytes is not (256 or 512 or 640))
         {
@@ -86,7 +87,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         // The top 128K of the 16 megabytes is the ROM's, and the BIOS looks for no memory there.
         _extended = new byte[options.ExtendedKilobytes * 1024];
         _rom = roms.System.ToArray();
-        _cards = cards.ToArray();
+        _channel = cards;
         Diskettes = new([.. options.Drives]);
         FixedDisks = new(WriteFixedDiskTypes);
         Keyboard = new(options.ClockHertz)
@@ -300,7 +301,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     private IPcCard? PortCardAt(int port)
     {
         if (port < 0x100) { return null; }
-        foreach (IPcCard card in _cards)
+        foreach (IPcCard card in Cards)
         {
             if (card.HasPort(port) && card.SelectPort(port)) { return card; }
         }
@@ -312,7 +313,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     private IPcCard? CardAt(uint address)
     {
         if (address >= RomStart || address < _ram.Length) { return null; }
-        foreach (IPcCard card in _cards)
+        foreach (IPcCard card in Cards)
         {
             if (card.AreaAt(address) != PcMemoryArea.Empty) { return card; }
         }
@@ -356,7 +357,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
             port &= 0x3FF;
             if ((port & 0x3F8) == 0x3F0) { return Diskettes.ReadPort(port); }
             if ((port & 0x3F8) == 0x1F0) { return FixedDisks.ReadPort(port); }
-            foreach (IPcCard card in _cards)
+            foreach (IPcCard card in Cards)
             {
                 if (card.HasPort(port)) { return card.ReadPort(port); }
             }
@@ -413,7 +414,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
                 return;
             }
 
-            foreach (IPcCard card in _cards)
+            foreach (IPcCard card in Cards)
             {
                 if (card.HasPort(port)) { card.WritePort(port, value); }
             }

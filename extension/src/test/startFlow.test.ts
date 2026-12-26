@@ -86,11 +86,11 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(cartridge.cartridge, "game.crt");
     assert.equal(cartridge.basicCartridge, undefined, "the 64's BASIC stays in its own ROM beside a cartridge");
     assert.equal(setupConfiguration({ machineId: "c64", kind: "tape", path: "game.tap", options: {} }).cassette, "game.tap");
-    assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.detail, "Puts it in a 1541 on the serial bus as device 8");
-    assert.deepEqual(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.extensions, ["d64", "g64", "nib", "nbz", "a2r", "scp", "raw"]);
+    assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.detail, "Puts it in a 1541, or a .d81 in a 1581, on the serial bus as device 8");
+    assert.deepEqual(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.extensions, ["d64", "g64", "d81", "nib", "nbz", "a2r", "scp", "raw"]);
     assert.match(runChoices(machine("c64")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 2 \(64\)/);
     assert.deepEqual(kinds("c128"), ["machine", "source", "program", "basic", "disk", "tape"]);
-    assert.equal(runChoices(machine("c128")).find(choice => choice.kind === "disk")?.detail, "Puts it in the drive on the serial bus as device 8");
+    assert.equal(runChoices(machine("c128")).find(choice => choice.kind === "disk")?.detail, "Puts it in the drive, or a .d81 in a 1581, on the serial bus as device 8");
     assert.equal(runChoices(machine("c128")).find(choice => choice.kind === "tape")?.detail, "Puts it in the Datasette, with PLAY down");
     assert.match(runChoices(machine("c128")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 7\.0 \(128\)/);
     assert.deepEqual(runChoices(machine("coco2")).find(choice => choice.kind === "program")?.extensions, ["bin"], "other machines load binaries");
@@ -128,6 +128,13 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(setupConfiguration(tiDisk).disks, ["volume.dsk"]);
     assert.equal(optionValue(machine("ti99-4a"), tiDisk, "diskController"), true, "a disk brings the disk controller");
     assert.match(refusal(machine("ti99-4a"), tiDisk, "diskController", false) ?? "", /keeps its disk controller/);
+    for (const [id, refused] of [["tandy1000", true], ["tandy1000sx", false]] as const) {
+        const small: Setup = { machineId: id, kind: "machine", options: { ramKilobytes: 128 } };
+        const carded: Setup = { machineId: id, kind: "machine", options: { hardDiskCard: true } };
+        assert.equal(refusal(machine(id), small, "hardDiskCard", true) !== undefined, refused, `${id}'s hard disk card needs DMA`);
+        assert.equal(refusal(machine(id), carded, "ramKilobytes", 128) !== undefined, refused);
+        assert.equal(refusal(machine(id), carded, "ramKilobytes", 256), undefined);
+    }
     assert.equal(setupFromConfiguration({ machine: "ti99-4a", disks: ["volume.dsk"] })?.options.diskController, true);
     const corComp = setupConfiguration({ ...tiDisk, options: { diskController: "corcomp" } });
     assert.equal(corComp.diskController, "corcomp", "another maker's card takes the disk");
@@ -167,6 +174,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"], externalDrive: false })?.options, {});
     assert.deepEqual(setupFromConfiguration({ machine: "macse", disks: ["a.img", null, "c.img"], externalDrive: false })?.options, { upperDrive: true });
     assert.deepEqual(setupFromConfiguration({ machine: "alto", hardDisks: ["a.dsk80", "b.dsk300"] })?.options, { tridentDrives: 2 }, "an Alto's Trident drives stay");
+    assert.deepEqual(setupFromConfiguration({ machine: "tandy1000", hardDisks: ["a.img"] })?.options, { hardDiskCard: true }, "a Tandy 1000's hard disk card stays");
+    assert.deepEqual(setupFromConfiguration({ machine: "tandy1000" })?.options, {});
     assert.deepEqual(setupFromConfiguration({ machine: "macse", disks: [null, null, "c.img"] }),
         { machineId: "macse", kind: "machine", options: { externalDrive: true, upperDrive: true } }, "a disk in the upper drive doesn't move to the lower");
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });

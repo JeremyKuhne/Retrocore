@@ -10,6 +10,8 @@ namespace Retrocore.Machines.Chips;
 /// <param name="is8254">Whether the timer is an 8254.</param>
 internal sealed class Pit8253Counter(bool is8254)
 {
+    private const int FullPeriod = 0x10000;
+
     // The control word's low six bits: which bytes, the mode and whether the count is decimal.
     private byte _control;
     private int _mode;
@@ -36,6 +38,7 @@ internal sealed class Pit8253Counter(bool is8254)
 
     // Whether mode 3 took an odd count last.
     private bool _odd;
+    private int _quietStep;
 
     private bool _readsHigh;
     private bool _countLatched;
@@ -212,6 +215,44 @@ internal sealed class Pit8253Counter(bool is8254)
                 break;
         }
     }
+
+    /// <summary>
+    ///  Prepares to batch clocks that can change only the count.
+    /// </summary>
+    /// <returns>The clocks until the next edge, load or reload, not including that clock.</returns>
+    internal int PrepareQuietClocks()
+    {
+        _quietStep = 0;
+        if (!_written
+            || (_mode == 0 && (_lowByte >= 0 || (!_isNew && (!_counting || !Gate))))
+            || (_mode is 2 or 3 && _counting && !Gate))
+        {
+            return FullPeriod;
+        }
+
+        if (_decimal || !_counting || !Gate) { return 0; }
+        int count = _count == 0 ? FullPeriod : _count;
+        switch (_mode)
+        {
+            case 0:
+                _quietStep = 1;
+                return _pending ? count - 1 : FullPeriod;
+            case 2 when count > 2:
+                _quietStep = 1;
+                return count - 2;
+            case 3 when !_odd && count > 2:
+                _quietStep = 2;
+                return (count - 2) / 2;
+            default:
+                return 0;
+        }
+    }
+
+    /// <summary>
+    ///  Applies the elapsed clocks that could only change the count.
+    /// </summary>
+    /// <param name="elapsed">The clocks to settle.</param>
+    internal void SettleQuietClocks(int elapsed) => _count = (ushort)(_count - (elapsed * _quietStep));
 
     // Mode 0: the output rises when the count runs out.
     private void ClockEventCount()

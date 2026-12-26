@@ -740,7 +740,35 @@ public sealed class C128DebugTargetTests
             });
 
             with1541.Machine.Disks.Should().ContainSingle().Which.Should().BeOfType<Cbm1541>();
-            FluentActions.Invoking(() => Launch(new() { ["diskModel"] = "1581" })).Should().Throw<ArgumentException>();
+            FluentActions.Invoking(() => Launch(new() { ["diskModel"] = "1540" })).Should().Throw<ArgumentException>();
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    ///  A <c>.d81</c> brings a 1581, which the hardware actions and saved cards connect too.
+    /// </summary>
+    [TestMethod]
+    public void ADiskOfA1581BringsTheDrive()
+    {
+        Cbm1581Tests.Roms();
+        string image = Path.Join(Path.GetTempPath(), $"retrocore-c128-{Guid.NewGuid():N}.d81");
+        File.WriteAllBytes(image, new byte[819200]);
+        try
+        {
+            using C128DebugTarget target = Launch(new()
+            {
+                ["sound"] = "off", ["disks"] = new JsonArray(null, image)
+            });
+
+            target.Machine.Disks.Select(unit => unit.Model).Should().Equal("1571", "1581");
+            target.HardwareAction("serial11", "add1581", []);
+            target.Cards()?["11"]?.GetValue<string>().Should().Be("1581");
+            target.RestoreCards(new() { ["8"] = "1581", ["11"] = "empty" }).Should().BeEmpty();
+            target.Hardware().Single(row => row.Id == "serial8").Value.Should().Be("1581 disk drive");
         }
         finally
         {

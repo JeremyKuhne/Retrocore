@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Machines.Commodore.Serial;
@@ -125,7 +126,7 @@ public sealed class Cbm1571 : ISerialDrive
         roms.Rom.CopyTo(_rom);
         _bus = bus;
         Address = address;
-        Port = bus.Attach(answersAtn: true);
+        Port = bus.Attach(AtnGate.Differs);
         Drive = new(
             $"disk{address}",
             $"Drive {address}",
@@ -150,13 +151,21 @@ public sealed class Cbm1571 : ISerialDrive
     }
 
     /// <inheritdoc/>
+    public string Model => "1571";
+
+    /// <inheritdoc/>
     public int Address { get; }
 
     /// <inheritdoc/>
     public SerialPort Port { get; }
 
-    /// <inheritdoc/>
+    /// <summary>
+    ///  Gets the mechanism.
+    /// </summary>
     public CommodoreFloppyDrive Drive { get; }
+
+    /// <inheritdoc/>
+    IDiskDrive ISerialDrive.Drive => Drive;
 
     /// <summary>
     ///  Gets the 40-pin gate array's read and write logic.

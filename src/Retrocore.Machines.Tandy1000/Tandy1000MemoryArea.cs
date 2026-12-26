@@ -30,6 +30,11 @@ public enum Tandy1000MemoryArea
     Rom,
 
     /// <summary>
+    ///  The fixed disk adapter's BIOS, at <c>C8000h</c>-<c>C9FFFh</c>.
+    /// </summary>
+    AdapterRom,
+
+    /// <summary>
     ///  Nothing.
     /// </summary>
     Empty

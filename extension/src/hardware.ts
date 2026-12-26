@@ -167,6 +167,10 @@ export const cards: Card[] = [
         args: { action: "add1541" }, slots: serialDevices, machines: ["vic20", "c64", "c128"]
     },
     {
+        label: "1581 disk drive", detail: "Commodore's 3.5-inch drive on the serial bus, which needs its ROM, MAME's c1581 set; insert .d81, .imd, .dmk or .hfe disks",
+        args: { action: "add1581" }, slots: serialDevices, machines: ["c64", "c128"]
+    },
+    {
         label: "1540 disk drive", detail: "The 1541's forerunner, timed for the VIC-20's serial bus alone; insert .d64 or .g64 disks",
         args: { action: "add1540" }, slots: serialDevices, machines: ["vic20"]
     }
@@ -221,7 +225,7 @@ const addedHardwareOptions = [
     "printer", "printerSpeed", "printerLayout", "printerPaper", "printerDensity", "superSerialCards", "printerUnit", "startProm",
     "printerLineFeeds", "cartridgeBoard", "floppyDrives", "displayAdapter", "cgaVersion", "egaKilobytes", "cartridge2",
     "cartridge2Board", "processorMegahertz", "extendedKilobytes", "serialPort", "romVersion", "memoryCard",
-    "uniDisks", "uniDiskImages", "accelerator"
+    "uniDisks", "uniDiskImages", "hardDiskCard", "accelerator"
 ] as const;
 
 /**

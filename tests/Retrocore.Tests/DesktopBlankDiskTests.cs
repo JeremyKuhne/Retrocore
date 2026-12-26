@@ -61,6 +61,8 @@ public sealed class DesktopBlankDiskTests
     [DataRow("pet2001-basic2", null, "ieee8 add2040", "commodore-2040")]
     [DataRow("c64", null, "serial8 add1541", "commodore")]
     [DataRow("c128", null, "serial8 add1571", "commodore commodore-1571 cpm-c128 cpm-c128-ds")]
+    [DataRow("c64", null, "serial8 add1581", "commodore-1581")]
+    [DataRow("c128", null, "serial8 add1581", "commodore-1581 cpm-c128-1581")]
     [DataRow("bbcb", null, null, "acorn")]
     [DataRow("atari800", "diskDrives 1", null, "atari mydos")]
     [DataRow("atarist", null, null, "atarist atarist-360")]
@@ -83,6 +85,8 @@ public sealed class DesktopBlankDiskTests
     [DataRow("ti99-4a", "diskController true", null, "ti99 ti99-double ti99-pascal ti99-pascal-ds")]
     public void EachDiskOfferedGoesIn(string id, string? setting, string? card, string kinds)
     {
+        // The 1581's DOS has no SDK build.
+        if (card?.Contains("1581", StringComparison.Ordinal) == true) { Cbm1581Tests.Roms(); }
         using MachineSession session = Session(id, setting, card);
         List<string> made = [];
         HashSet<string> tried = [];

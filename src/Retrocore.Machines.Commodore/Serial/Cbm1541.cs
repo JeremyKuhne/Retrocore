@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Commodore.Serial;
 
@@ -21,7 +22,7 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///   and PB6 read the device number's jumpers, and PB7 and CA1 read ATN, whose rise (the line falling) interrupts.
 ///   The bus's inputs are inverted, so a 1 is a line held low. While ATNA differs from whether ATN is held, set with
 ///   ATN let go or clear with it held, an XOR gate pulls DATA, so every device answers ATN in hardware; the bus works
-///   the gate out from ATN and ATNA as either changes (<see cref="SerialPort.AnswersAtn"/>).
+///   the gate out from ATN and ATNA as either changes (<see cref="SerialPort.Gate"/>).
 ///  </para>
 ///  <para>
 ///   VIA 2 (<c>$1C00</c>) is the disk: port A is the gate array's byte, PB0 and PB1 the stepper's phases, PB2 the
@@ -94,7 +95,7 @@ public sealed partial class Cbm1541 : ISerialDrive
         _bus = bus;
         Address = address;
         Model = roms.Model;
-        Port = bus.Attach(answersAtn: true);
+        Port = bus.Attach(AtnGate.Differs);
         Drive = new(
             $"disk{address}",
             $"Drive {address}",
@@ -129,6 +130,9 @@ public sealed partial class Cbm1541 : ISerialDrive
     ///  Gets the mechanism.
     /// </summary>
     public CommodoreFloppyDrive Drive { get; }
+
+    /// <inheritdoc/>
+    IDiskDrive ISerialDrive.Drive => Drive;
 
     /// <summary>
     ///  Gets the gate array.

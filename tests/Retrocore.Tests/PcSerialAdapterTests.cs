@@ -43,6 +43,25 @@ public sealed class PcSerialAdapterTests
     }
 
     /// <summary>
+    ///  An idle transmitter still sees its free-running crystal phase when it next gets a byte.
+    /// </summary>
+    [TestMethod]
+    public void ATransmissionStartsOnTheNextCrystalEdgeAfterIdle()
+    {
+        PcSerialAdapter card = Ready();
+        Clock(card, 1000);
+        card.WritePort(Data, 0x55);
+        const int CrystalStep = 8448;
+        const int ClockStep = 21_875;
+        int phase = 1000 * CrystalStep % ClockStep;
+        int end = ((1921 * ClockStep) - phase + CrystalStep - 1) / CrystalStep;
+        Clock(card, end - 1);
+        card.Device.Held.Length.Should().Be(0);
+        card.Clock();
+        card.Device.Held.ToArray().Should().Equal((byte)0x55);
+    }
+
+    /// <summary>
     ///  OUT 2 lets the interrupt onto the channel.
     /// </summary>
     [TestMethod]
@@ -55,6 +74,31 @@ public sealed class PcSerialAdapterTests
         card.WritePort(ModemControl, 0x08);
         Clock(card, 2);
         card.InterruptRequests.Should().Be(Irq4);
+    }
+
+    /// <summary>
+    ///  Clocking the channel keeps the printer's timed IRQ 7 and the UART's IRQ 4 independent.
+    /// </summary>
+    [TestMethod]
+    public void ChannelSamplesBothInterruptsAfterClocking()
+    {
+        PcPrinterAdapter printer = new();
+        PcSerialAdapter serial = Ready();
+        PcCards channel = new(new Cga(new byte[PcRoms.CharacterSize]), printer, game: null, serial);
+        serial.WritePort(InterruptEnable, 0x02);
+        serial.WritePort(ModemControl, 0x08);
+        printer.WritePort(0x37A, 0x11);
+
+        const int Irq7 = 0x80;
+        const int AcknowledgeClocks = PcTiming.ClockHertz / 200_000;
+        for (int clock = 1; clock < AcknowledgeClocks; clock++)
+        {
+            (channel.Clock() & Irq7).Should().Be(Irq7);
+        }
+
+        channel.Clock().Should().Be(Irq4);
+        serial.WritePort(ModemControl, 0);
+        channel.Clock().Should().Be(0);
     }
 
     /// <summary>

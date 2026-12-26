@@ -18,12 +18,15 @@ public sealed partial class Tandy1000Machine
     /// <summary>
     ///  Creates the machine, its RAM cleared and its drives empty.
     /// </summary>
-    /// <param name="roms">The ROMs.</param>
+    /// <param name="roms">The ROMs. The fixed disk adapter is there when its BIOS is.</param>
     /// <param name="model">The model.</param>
     /// <param name="memory">The RAM in bytes: 128K to 640K, in steps of 128K.</param>
     /// <param name="serial">The RS-232 board, none unless said.</param>
     /// <param name="drives">The floppy drives, or none for two 40-track 5¼-inch ones.</param>
     /// <exception cref="ArgumentOutOfRangeException">There can't be that much RAM or that many drives.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The fixed disk adapter is in a 1000 with 128K, which has no DMA controller for it, or its BIOS is another.
+    /// </exception>
     public Tandy1000Machine(
         Tandy1000Roms roms,
         Tandy1000Model model = Tandy1000Model.Tandy1000,
@@ -35,6 +38,13 @@ public sealed partial class Tandy1000Machine
         if (memory is < MemoryStep or > DefaultMemory || memory % MemoryStep != 0)
         {
             throw new ArgumentOutOfRangeException(nameof(memory), "The RAM is 128K to 640K, in steps of 128K.");
+        }
+
+        if (!roms.FixedDisk.IsEmpty && model == Tandy1000Model.Tandy1000 && memory == MemoryStep)
+        {
+            throw new ArgumentException(
+                "The fixed disk adapter needs DMA, which the 1000 has with more than 128K.",
+                nameof(memory));
         }
 
         ArgumentOutOfRangeException.ThrowIfGreaterThan(drives.Length, 2, nameof(drives));
@@ -71,7 +81,7 @@ public sealed partial class Tandy1000Machine
         I8086Signals signals = Bus.Interrupts.Interrupt ? I8086Signals.InterruptRequest : I8086Signals.None;
         Dma8237? dma = Bus.Dma;
         if (dma is { HoldRequest: true }) { signals |= I8086Signals.Hold; }
-        Processor.Signals = signals;
+        if (Processor.Signals != signals) { Processor.Signals = signals; }
         Processor.StepCycle();
         dma?.HoldAcknowledge = Processor.IsHoldAcknowledged;
         Bus.Tick();

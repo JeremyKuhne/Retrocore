@@ -36,6 +36,9 @@ public sealed class Pit8253
     public const int CounterCount = 3;
 
     private readonly Pit8253Counter[] _counters;
+    private int _quiet;
+    private int _startOfQuiet;
+    private bool _wiringDirty = true;
 
     /// <summary>
     ///  Creates the timer, its gates high and no counter programmed.
@@ -72,13 +75,69 @@ public sealed class Pit8253
     /// </summary>
     /// <param name="counter">The counter, 0-2.</param>
     /// <param name="level">Whether the gate is high.</param>
-    public void SetGate(int counter, bool level) => _counters[counter].SetGate(level);
+    public void SetGate(int counter, bool level)
+    {
+        EndQuietRun();
+        _counters[counter].SetGate(level);
+    }
 
     /// <summary>
     ///  Runs one clock pulse of a counter.
     /// </summary>
     /// <param name="counter">The counter, 0-2.</param>
-    public void Clock(int counter) => _counters[counter].Clock();
+    public void Clock(int counter)
+    {
+        if (!_wiringDirty) { EndQuietRun(); }
+        _counters[counter].Clock();
+    }
+
+    /// <summary>
+    ///  Runs one clock on all three counters.
+    /// </summary>
+    /// <returns>
+    ///  Whether to sample outputs, because they changed or an intervening write or clock may have changed them.
+    /// </returns>
+    public bool Clock()
+    {
+        if (_quiet == 0) { return ClockEvent(); }
+        _quiet--;
+        return false;
+    }
+
+    private bool ClockEvent()
+    {
+        Settle();
+        int levels = Levels;
+        _counters[0].Clock();
+        _counters[1].Clock();
+        _counters[2].Clock();
+        _quiet = _startOfQuiet = Math.Min(
+            _counters[0].PrepareQuietClocks(),
+            Math.Min(_counters[1].PrepareQuietClocks(), _counters[2].PrepareQuietClocks()));
+
+        bool changed = _wiringDirty || levels != Levels;
+        _wiringDirty = false;
+        return changed;
+    }
+
+    private int Levels => (_counters[0].Output ? 1 : 0) | (_counters[1].Output ? 2 : 0) | (_counters[2].Output ? 4 : 0);
+
+    private void Settle()
+    {
+        int elapsed = _startOfQuiet - _quiet;
+        if (elapsed == 0) { return; }
+        _counters[0].SettleQuietClocks(elapsed);
+        _counters[1].SettleQuietClocks(elapsed);
+        _counters[2].SettleQuietClocks(elapsed);
+        _startOfQuiet = _quiet;
+    }
+
+    private void EndQuietRun()
+    {
+        Settle();
+        _quiet = _startOfQuiet = 0;
+        _wiringDirty = true;
+    }
 
     /// <summary>
     ///  Reads a register.
@@ -88,14 +147,22 @@ public sealed class Pit8253
     ///  The next byte of the counter's latched status or count, or else of the count it has now; <c>$FF</c> for the control
     ///  register, which drives nothing.
     /// </returns>
-    public byte Read(int register) => (register & 3) == 3 ? (byte)0xFF : _counters[register & 3].Read();
+    public byte Read(int register)
+    {
+        Settle();
+        return (register & 3) == 3 ? (byte)0xFF : _counters[register & 3].Read();
+    }
 
     /// <summary>
     ///  Gets what <see cref="Read"/> would read, without unlatching it or going on to the next byte.
     /// </summary>
     /// <param name="register">The register; only bits 0 and 1 count.</param>
     /// <returns>The byte.</returns>
-    public byte Peek(int register) => (register & 3) == 3 ? (byte)0xFF : _counters[register & 3].Peek();
+    public byte Peek(int register)
+    {
+        Settle();
+        return (register & 3) == 3 ? (byte)0xFF : _counters[register & 3].Peek();
+    }
 
     /// <summary>
     ///  Writes a register.
@@ -104,6 +171,7 @@ public sealed class Pit8253
     /// <param name="value">The byte.</param>
     public void Write(int register, byte value)
     {
+        EndQuietRun();
         if ((register & 3) != 3)
         {
             _counters[register & 3].Write(value);

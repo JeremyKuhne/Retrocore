@@ -68,8 +68,9 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             "dragon" => ["dragondos", "dragondos-360", "dragondos-720", "os9-180", "os9-360", "os9-720"],
             // A 2040's DOS 1 writes only its own disks.
             "pet" => info.Description.Contains("2040", StringComparison.Ordinal) ? ["commodore-2040"] : ["commodore"],
-            "vic20" or "c64" => ["commodore"],
-            "c128" => ["commodore-1571", "commodore", "cpm-c128-ds", "cpm-c128", "cpm-c128-1581"],
+            "vic20" => ["commodore"],
+            "c64" => ["commodore", "commodore-1581"],
+            "c128" => ["commodore-1571", "commodore", "cpm-c128-ds", "cpm-c128", "commodore-1581", "cpm-c128-1581"],
             "adam" => ["adam", "cpm-adam"],
             // North Star's drives take only .nsi images, which none of these are saved as.
             "altair" when info.Formats.Contains("nsi") => [],

@@ -182,7 +182,7 @@ which it needs too. It takes a `cartridge` and a `cartridge2`, a disk in `disks`
 otherwise ([the guide](../docs/Pcjr.md)). A [project](#projects) targets it as `pcjr`, in the `bare` or, with your own PC DOS 2.10 disk, `msdos` environment.
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
 `RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, which they need, as the SDK has no source for them.
-They take up to two `disks`, whose drives `floppyDrives` can name, `ramKilobytes`, a `printer`, a mouse as the PC does, game controllers as the two
+They take up to two `disks`, whose drives `floppyDrives` can name, `hardDisks` on a hard disk card (`hardDiskCard`), `ramKilobytes`, a `printer`, a mouse as the PC does, game controllers as the two
 joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](../docs/Tandy1000.md)). A
 [project](#projects) targets them as `tandy1000` and `tandy1000sx`, in the `bare` or, with your own MS-DOS 3.20 disk, `msdos` environment.
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
@@ -272,7 +272,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      from; on the Adam, with SmartBASIC's Data Pack; on the Altair, with BASIC's memory image or a
      Disk BASIC disk);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
-     the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
+     the VIC-20 and the 64, in a 1541 as device 8, or a `.d81` on the 64 in a 1581; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of
      its size, a larger one in slot 7; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy, on the Macintosh a raw one too; on the Adam, its first disk drive,
      which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box;
@@ -312,7 +312,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
 SID and sound, the Apple IIc's ROM and the IIc Plus's accelerator, and both's memory expansion card, UniDisk 3.5 drives and what is on their mouse and joystick port, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, a 1351 mouse and a RAM expansion unit on the 64 and the 128, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
-memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s and MSX turbo R's program switch and sound, the ZX Spectrum's joystick interface, sound and printer, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the PCjr's memory, diskette drive, printer and sound, the Tandy 1000s' memory, disk drives and sound, the Apple IIgs's memory, UniDisk 3.5 drives and sound, the Kaypros' and the Lisa's sound, the Macintosh's
+memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s and MSX turbo R's program switch and sound, the ZX Spectrum's joystick interface, sound and printer, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the PCjr's memory, diskette drive, printer and sound, the Tandy 1000s' memory, disk drives, hard disk card and sound, the Apple IIgs's memory, UniDisk 3.5 drives and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
 goes back.
@@ -1799,10 +1799,10 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   Action Replay, the Final Cartridges and EasyFlash) or a raw 8K or 16K ROM, with
   `cartridgeUltimax` for a raw 4K or 8K Ultimax one. Unsupported CRT hardware is refused; cartridges with volatile
   RAM or freezer state remain launch-only and are not saved back; EasyFlash's flash is read as ROM;
-- `diskUnits` and `disks`: 1541s on the serial bus as devices 8 to 11, and `.d64` or
-  `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
+- `diskUnits`, `disks` and `diskModel`: 1541s (the default) or 1581s on the serial bus as devices 8 to 11, and `.d64` or
+  `.g64` images for the 1541s, as on the VIC-20 (the 64 takes no 1540), running MAME's
   `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
-  of its DOS;
+  of its DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, a 1581 takes `.imd`, `.dmk` and `.hfe` too, and it needs MAME's `c1581` set in one of those folders;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
@@ -1840,7 +1840,7 @@ push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. As on a
 either port shares the keyboard's lines, so typing while it is held reads extra keys.
 
 The Machine view lists the Datasette, whose keys and tape work from its row in the Drives
-view, and the cartridge; its **Add Card** puts a 1541 on a free device, 8 to 11.
+view, and the cartridge; its **Add Card** puts a 1541 or a 1581 on a free device, 8 to 11.
 **Start Machine** takes a tape, a cartridge or a disk for the 64 too.
 
 ## Debugging on the Commodore 128
@@ -1865,9 +1865,9 @@ configured by:
 - `ramExpansion`: a RAM expansion unit, as on the 64;
 - `sound`: `speaker` (the default; the SID) or `off`;
 - `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
-  (the default) or 1541s, and `.d64`, `.g64`, `.d71` or `.g71` images for them, running MAME's
+  (the default), 1541s or 1581s, and `.d64`, `.g64`, or on a 1571 `.d71` or `.g71`, images, running MAME's
   `c1571` or `c1541` set from `driveRomDirectory`, else beside the 128's dumps, else the SDK's
-  build of their DOS;
+  build of their DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, a 1581 takes `.imd`, `.dmk` and `.hfe` too, and it needs MAME's `c1581` set;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `screen`: `color` (the default), `tv` (a color television, the 40 columns), `white`, `green` or `amber`.
@@ -1896,7 +1896,7 @@ The keys are the 64's, with **Tab** the 128's TAB. The key bar has **Run/Stop**,
 Lock** and **40/80** (which lock down until pressed again), **Clr**, **Home**, **C= Shift**,
 **f1** to **f8** and **Reset**.
 
-The Machine view lists the Datasette and the drives; its **Add Card** puts a 1571 or a 1541 on
+The Machine view lists the Datasette and the drives; its **Add Card** puts a 1571, a 1541 or a 1581 on
 a free device, 8 to 11. **Start Machine** takes a tape or a disk for the 128 too.
 
 ## Debugging on the Atari 400, 800, XL and XE

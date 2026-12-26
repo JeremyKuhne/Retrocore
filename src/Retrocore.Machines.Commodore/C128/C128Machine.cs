@@ -140,7 +140,7 @@ internal sealed class C128Machine
     }
 
     /// <summary>
-    ///  Gets the drives on the serial bus, 1541s and 1571s, by device number.
+    ///  Gets the drives on the serial bus, 1541s, 1571s and 1581s, by device number.
     /// </summary>
     public IReadOnlyList<ISerialDrive> Disks => _disks;
 
@@ -157,8 +157,7 @@ internal sealed class C128Machine
     {
         TakeAddress(address);
         Cbm1541 added = new(roms, Bus.Serial, address);
-        _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
-        UpdateDevices();
+        Connect(added);
         return added;
     }
 
@@ -176,9 +175,30 @@ internal sealed class C128Machine
     {
         TakeAddress(address);
         Cbm1571 added = new(roms, Bus.Serial, address);
+        Connect(added);
+        return added;
+    }
+
+    /// <summary>
+    ///  Connects a 1581 to the serial bus, as plugging one in and switching it on does. In C128 mode it answers on the
+    ///  fast bus, as a 1571 does; in C64 mode on the slow one.
+    /// </summary>
+    /// <param name="roms">The drive's ROM.</param>
+    /// <param name="address">Its device number, 8-11.</param>
+    /// <returns>The drive.</returns>
+    /// <exception cref="ArgumentException">A drive already has the number.</exception>
+    public Cbm1581 AddDisk(Cbm1581Roms roms, int address = 8)
+    {
+        TakeAddress(address);
+        Cbm1581 added = new(roms, Bus.Serial, address);
+        Connect(added);
+        return added;
+    }
+
+    private void Connect(ISerialDrive added)
+    {
         _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
         UpdateDevices();
-        return added;
     }
 
     // Checks that no drive has the number, and starts the cycles afresh for the first device on the bus.

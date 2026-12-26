@@ -109,6 +109,12 @@ internal sealed record Card(
             Slots: ["serial8", "serial9", "serial10", "serial11"],
             Machines: ["vic20", "c64", "c128"]),
         new(
+            "1581 disk drive",
+            "Commodore's 3.5-inch drive on the serial bus, which needs its ROM, MAME's c1581 set; insert .d81, .imd, .dmk or .hfe disks",
+            "add1581",
+            Slots: ["serial8", "serial9", "serial10", "serial11"],
+            Machines: ["c64", "c128"]),
+        new(
             "1540 disk drive",
             "The 1541's forerunner, timed for the VIC-20's serial bus alone; insert .d64, .g64, .nib or .nbz disks",
             "add1540",

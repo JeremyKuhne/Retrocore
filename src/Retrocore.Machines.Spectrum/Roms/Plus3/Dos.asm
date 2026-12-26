@@ -218,6 +218,12 @@ StartMotorTimer = $0199
 ;; Also: DD L OFF MOTOR (SPECP3)
 MotorOff = $019C
 
+;; Asks what to do about an error, for <SetMessage>. It isn't in the jump table.
+AskAboutError = $244E
+
+;; Asks for a disk to be put in drive A for the other drive, for <MapDriveB>. It isn't in the jump table.
+AskForDisk = $2455
+
 .endscope
 
 ;; Calls a routine of +3DOS from ROM 1, which comes back with that in place. <UseDosStack> has been called before.

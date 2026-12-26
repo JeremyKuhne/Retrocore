@@ -26,22 +26,7 @@
     .res $0066 - *                      ; not used
 .endproc
 
-;; What a non-maskable interrupt does, as in 48 BASIC: goes to <NmiRoutine>, if it isn't 0.
-;; In: NmiRoutine = the routine
-;; Keeps: BC, DE, IX, IY
-.proc RestartNmi
-    PUSH AF
-    PUSH HL
-    LD HL,[NmiRoutine]
-    LD A,H
-    OR L
-    JR Z,Done
-    JP [HL]
-    Done:
-    POP HL
-    POP AF
-    RETN
-.endproc
+.include "RestartNmi.asm"
 
 ;; Counts <MotorTimer> down at every second interrupt, and stops the disk drives' motor when it comes to 0.
 ;;
@@ -259,6 +244,8 @@
     RES 7,[HL]
     LD HL,CopyLineFeed
     LD [HL],9                           ; 9/216 of an inch
+    ;; NEW comes here, from ROM 1: what is above <LastRamByte> stays as it is.
+    KeepingUserArea:
     LD HL,BASIC_FONT-' '*8
     LD [FontBase],HL
     IM 1

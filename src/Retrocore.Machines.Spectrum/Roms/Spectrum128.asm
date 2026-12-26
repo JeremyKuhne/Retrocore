@@ -31,6 +31,7 @@ THIS_ROM = 0
 .include "Basic128/PrintText.asm"
 .include "Basic128/Channels128.asm"
 .include "Basic128/Errors.asm"
+.include "Basic128/CallSerial.asm"
 .include "Basic128/Serial.asm"
 .include "Basic128/PrintScreen.asm"
 .include "Basic128/Play.asm"

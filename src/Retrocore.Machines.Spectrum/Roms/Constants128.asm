@@ -32,6 +32,10 @@ ROM_HIGH_BIT = 2
 MOTOR_ON = $08
 ;; The printer's strobe: the printer takes a character when it goes back to 1.
 PRINTER_STROBE = $10
+;; <PRINTER_STROBE>'s number.
+PRINTER_STROBE_BIT = 4
+;; Reads the state of the printer, 0 in bit 0 when it can take a character. Writes a character for it.
+PrinterDataPort = $0FFD
 .endif
 
 ; The sound chip, an AY-3-8912.
@@ -59,12 +63,13 @@ SoundDataPort = $BFFD
 ;; The port's bits that are read, not put out.
 SOUND_PORT_INPUTS = $F0
 
+;; The port's line to the keypad, or to MIDI instruments.
+KEYPAD_OUT = $01
+
 .if MODEL != MODEL_PLUS3
 
 ; The keypad.
 
-;; The port's line to the keypad.
-KEYPAD_OUT = $01
 ;; The port's line from the keypad.
 KEYPAD_IN = $20
 ;; <KEYPAD_IN>'s number.

@@ -257,7 +257,14 @@
     CALL EndOfStatement
 .endproc
 
-.if MODEL != MODEL_PLUS3
+.if MODEL = MODEL_PLUS3
+
+;; The 128's statement MOVE, which does nothing. Nothing comes here: +3 BASIC has its own.
+.proc MoveStatement128
+    RET
+.endproc
+
+.else
 
 ;; The statement MOVE: does nothing.
 .proc MoveStatement

@@ -24,6 +24,15 @@ Beep = $03B5
 ;; BEEP.
 BeepStatement = $03F8
 
+;; Writes a block to the tape, with the routine's return for its end on the stack already.
+SaveBlockWithReturn = $04C6
+
+;; Ends the tape's work, and stops the program if SPACE is down.
+TapeDone = $053F
+
+;; Reads a block from the tape, or compares it.
+LoadBlock = $0556
+
 ;; LOAD, VERIFY and MERGE, with the header made.
 TapeStatementFromTape = $0761
 
@@ -66,6 +75,12 @@ ClearInput = $1097
 ;; The keys that change the mode.
 ReadKeyCapsLockOrMode = $10DB
 
+;; Waits for a key.
+WaitForKey = $15D4
+
+;; Makes the error `Invalid I/O device`.
+InvalidDevice = $15C4
+
 ;; Prints a digit or a letter for a number.
 PrintDigit = $15EF
 
@@ -107,6 +122,9 @@ ListStatementFromNumber = $1825
 
 ;; Skips a number's five bytes.
 SkipNumber = $18B6
+
+;; Prints a digit of a number, by subtracting the digit's place.
+PrintPlace = $192A
 
 ;; Finds a program line.
 FindLine = $196E

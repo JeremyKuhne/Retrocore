@@ -2,10 +2,6 @@
 
 ;; The constants of the factory's tests, and of the editor ROM's start on the +2A and +3.
 
-;; Reads the state of the printer, 0 in bit 0 when it can take a character. Writes a character for it.
-PrinterDataPort = $0FFD
-;; <PRINTER_STROBE>'s number.
-PRINTER_STROBE_BIT = 4
 ;; <OTHER_SCREEN>'s number.
 OTHER_SCREEN_BIT = 3
 ;; <SPEAKER>'s number.

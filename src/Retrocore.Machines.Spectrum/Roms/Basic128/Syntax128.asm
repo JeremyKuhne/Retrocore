@@ -283,7 +283,11 @@ CloseSyntax:
 ;; The syntax of FORMAT.
 FormatSyntax:
     .byte SyntaxClass::SPECIAL_HERE
+    .if MODEL = MODEL_PLUS3
+    .word DiskFormatStatement
+    .else
     .word FormatStatement
+    .endif
 
 ;; The syntax of MOVE.
 MoveSyntax:

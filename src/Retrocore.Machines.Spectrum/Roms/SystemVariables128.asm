@@ -238,6 +238,8 @@ PRINT_SERIAL = 3
 HAS_DISK = 4
 ;; Bit 5 of <MachineFlags>. There is a drive B.
 HAS_DRIVE_B = 5
+;; Bit 6 of <MachineFlags>. CAT shows the files' attributes, and the files with `S` too.
+CAT_EXPANDED = 6
 ;; Bit 7 of <MachineFlags>. +3DOS is set up.
 DOS_STARTED = 7
 

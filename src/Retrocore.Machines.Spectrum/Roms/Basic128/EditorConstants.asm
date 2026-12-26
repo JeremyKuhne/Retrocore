@@ -97,6 +97,12 @@ BASIC_PRINTER_OUTPUT = $3A05
 BASIC_PRINTER_INPUT = $3A00
 ;; Where ROM 1 comes back to after those two. It is <CallSyntaxRom::Back>.
 BASIC_PRINTER_DONE = $3A1B
+;; The kinds of files on a tape, as messages. It is <TapeFileTypes>.
+BASIC_TAPE_FILE_TYPES = $09C0
+;; SAVE's message. It is <TapeMessages>.
+BASIC_TAPE_MESSAGES = $09A1
+;; Where <Start48BasicCode> runs.
+BASIC_48_START = $6000
 .endif
 ;; The words of BASIC, from `RND` on.
 BASIC_WORDS = $0096

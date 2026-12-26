@@ -19,7 +19,7 @@
 
 ;; Waits (50 + 25A + 5A^2) / 2 microseconds, near what the Monitor's `Wait` takes at 1 MHz: each turn reads a switch of
 ;; port 1, which keeps the accelerator slow.
-;; In: A = the time
+;; In: A = the time, 1 to 255, or 0 for 256
 ;; Out: A = 0, carry = set
 ;; Keeps: X, Y
 .proc Wait

@@ -11,8 +11,8 @@ namespace Retrocore.Machines.Msx;
 /// <remarks>
 ///  <para>
 ///   Eight lines select six keys each, and each key answers with a 0 on its own line, bits 0 to 2 and 4 to 6 from the
-///   lowest up. The lowest C is on bit 7 of the first line's. That is how the FM unit's program reads them. Three
-///   or more keys together never seem to press another here, whether or not the real one has the diodes for that.
+///   lowest up. The lowest C is on bit 7 of the first line's. That is how the FM unit's program reads them. No
+///   keys held together press another here. The keyboard's own circuit, which may differ, isn't in the documents.
 ///  </para>
 /// </remarks>
 public sealed class MsxMusicKeyboard

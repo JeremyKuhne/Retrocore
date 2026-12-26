@@ -204,6 +204,28 @@ public class Cx5mMachineTests
     }
 
     /// <summary>
+    ///  Two accesses in a row wait once, since the unit's flip-flops aren't ready for the second, unless the Z80 takes a
+    ///  T-state between them.
+    /// </summary>
+    /// <param name="opcode">The instruction's first byte, with <c>$3FF0</c> after it and in HL.</param>
+    /// <param name="clocks">Its clocks, the fetch's one and the registers' among them.</param>
+    [TestMethod]
+    [DataRow(0x22, 18, DisplayName = "LD [$3FF0],HL")]
+    [DataRow(0x2A, 18, DisplayName = "LD HL,[$3FF0]")]
+    [DataRow(0x34, 14, DisplayName = "INC [HL]")]
+    public void RegistersInARowWaitOnce(int opcode, int clocks)
+    {
+        MsxMachine machine = Machine();
+        Select(machine.Bus, UnitInPage0);
+        new byte[] { (byte)opcode, 0xF0, 0x3F }.CopyTo(machine.Bus.Ram);
+        for (int run = 0; run < 2; run++)
+        {
+            machine.Processor.Registers = machine.Processor.Registers with { PC = 0x8000, HL = 0x3FF0 };
+            machine.StepInstruction().Cycles.Should().Be((ulong)clocks);
+        }
+    }
+
+    /// <summary>
     ///  In interrupt mode 2 the unit gives the vector for its own interrupts, and another for the rest.
     /// </summary>
     /// <param name="midi">Whether MIDI interrupts, or else the YM2151's timer.</param>
@@ -287,15 +309,14 @@ public class Cx5mMachineTests
     {
         MsxMachine machine = Machine();
         MsxFmUnit unit = machine.Bus.FmUnit ?? throw new AssertFailedException("There is no unit.");
-        List<byte> sent = [];
-        unit.Interface.Transmitted = sent.Add;
         Select(machine.Bus, UnitInPage0);
         machine.Bus.Write(0x3FF6, 0x01);
         machine.Bus.Write(0x3FF5, 0xF8);
         machine.Run(1145);
-        sent.Should().BeEmpty();
+        unit.Midi.Held.IsEmpty.Should().BeTrue();
         machine.Run(1);
-        sent.Should().Equal(0xF8);
+        unit.Midi.Held.SequenceEqual<byte>([0xF8]).Should().BeTrue();
+        unit.Midi.Input.Should().BeSameAs(unit.MidiSender);
     }
 
     /// <summary>

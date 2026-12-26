@@ -55,8 +55,15 @@ public sealed class MsxMachine
     private readonly Z80Processor<MsxBus>? _r800;
     private readonly MsxR800Waits? _waits;
 
+    // The FM unit's two flip-flops need a falling clock edge each after an access before they can make another wait. An
+    // access that follows at once samples WAIT three T-states after the last one did, and gives them only one.
+    private const int FmRearmClocks = 3;
+
     private Z80Processor<MsxBus> _lastRan;
     private bool _waited;
+
+    // The T-states until the FM unit can make the Z80 wait again.
+    private int _fmRearming;
 
     // The time in the R800's clocks, and whether half of one of the Z80's has passed since the board last ran.
     private ulong _clocks;
@@ -268,20 +275,28 @@ public sealed class MsxMachine
         if (Bus.FmUnit is { } unit) { _z80.InterruptData = unit.Interface.InterruptData; }
     }
 
-    // Whether WAIT holds the Z80's next T-state: once in each opcode fetch and each access to the CX5M's FM unit's
+    // Whether WAIT holds the Z80's next T-state: once in each opcode fetch, once in an access to the CX5M's FM unit's
     // registers, and while PAUSE does.
     private bool BoardWaits()
     {
         if (Bus.SystemIc?.HoldsZ80 == true) { return true; }
+        bool rearming = _fmRearming > 0;
+        if (rearming) { _fmRearming--; }
         Z80MemoryAccess access = Processor.AccessSamplingWait;
-        if (access != Z80MemoryAccess.OpcodeFetch
-            && (access == Z80MemoryAccess.None || !Bus.ReachesFmRegisters(Processor.NextAddress)))
+        if (access == Z80MemoryAccess.OpcodeFetch)
+        {
+            _waited = !_waited;
+            return _waited;
+        }
+
+        if (access == Z80MemoryAccess.None || !Bus.ReachesFmRegisters(Processor.NextAddress))
         {
             _waited = false;
             return false;
         }
 
-        _waited = !_waited;
+        _waited = !_waited && !rearming;
+        if (!_waited) { _fmRearming = FmRearmClocks; }
         return _waited;
     }
 
@@ -318,6 +333,7 @@ public sealed class MsxMachine
         // The NMS 8250's goes on through a reset.
         if (Bus.Model != MsxModel.Nms8250) { StartVideo(); }
         _waited = false;
+        _fmRearming = 0;
     }
 
     // The video display processor starts a Z80 clock on, so that an interrupt raised within an instruction's last

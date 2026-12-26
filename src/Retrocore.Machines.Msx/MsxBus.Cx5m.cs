@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Msx;
 ///   Yamaha's gate array, the YM5214, selects the slots and the ports, and is given A3 to A7 alone of a port's
 ///   address, so each port repeats through its eight, as the SVI-728's do; but the sound chip's gates (page 29) let it
 ///   be read at <c>$A2</c> and <c>$A6</c> alone. From a reset until the 8255 is written it shows slot 0, and it makes
-///   a wait state in each opcode fetch (the YIS503's manual, sections 2-4-11 to 2-4-14). Resistors
+///   a wait state in each opcode fetch (the YIS503's manual, figures 2-4-11 to 2-4-14). Resistors
 ///   pull the data bus up, so an address where nothing answers reads <c>$FF</c>.
 ///  </para>
 /// </content>

@@ -20,7 +20,8 @@ namespace Retrocore.Machines.Msx;
 ///   The unit has no A14 and A15, so all this repeats in every 16K, but that the SFG-05's program, 32K, takes A14.
 ///  </para>
 ///  <para>
-///   A pair of flip-flops (IC113) holds the Z80's <c>WAIT</c> for a clock when it reaches a register. Either chip pulls
+///   A pair of flip-flops (IC113) holds the Z80's <c>WAIT</c> for a clock when it reaches a register, but not when it
+///   reached one just before, as the second byte of <c>LD [$3FF0],HL</c> does. Either chip pulls
 ///   <c>INT</c>, and the YM2148 answers every interrupt's acknowledge, the video display processor's too, with a vector.
 ///  </para>
 ///  <para>

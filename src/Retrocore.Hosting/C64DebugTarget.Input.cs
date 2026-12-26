@@ -18,6 +18,7 @@ internal sealed partial class C64DebugTarget : IControllerTarget
 
     private readonly CommodoreJoystick[] _keyJoysticks = new CommodoreJoystick[2];
     private readonly CommodoreJoystick[] _controllerJoysticks = new CommodoreJoystick[2];
+    private readonly Dictionary<string, Func<JsonObject, JsonObject>> _requests;
     private ControllerMonitor? _controllers;
 
     /// <summary>
@@ -44,6 +45,13 @@ internal sealed partial class C64DebugTarget : IControllerTarget
         });
 
         Pad.Connect();
+    }
+
+    // The mouse is in port 1, as Commodore's demonstration and GEOS expect, and the one game controller left drives port 2.
+    private void ConnectMouse(CommodoreController controller)
+    {
+        ControllerPort = 2;
+        _machine.Bus.Mouse = Mouse1351.Connect(controller, _machine.Vic.CpuHertz, _requests);
     }
 
     /// <summary>
@@ -117,7 +125,12 @@ internal sealed partial class C64DebugTarget : IControllerTarget
 
     private void ApplyJoysticks()
     {
-        _machine.Bus.Joystick1 = Pad?.Switches ?? (_keyJoysticks[0] | _controllerJoysticks[0]);
+        // The mouse, when there is one, closes port 1's switches itself.
+        if (_machine.Bus.Mouse is null)
+        {
+            _machine.Bus.Joystick1 = Pad?.Switches ?? (_keyJoysticks[0] | _controllerJoysticks[0]);
+        }
+
         _machine.Bus.Joystick2 = _keyJoysticks[1] | _controllerJoysticks[1];
     }
 
@@ -152,7 +165,8 @@ internal sealed partial class C64DebugTarget : IControllerTarget
             { } monitor => string.Join("; ", monitor.Names)
         };
 
-        string pad = Pad is null ? "" : KoalaPad.InPort1;
+        string? taken = _machine.Bus.Mouse is { } mouse ? Mouse1351.Text(mouse) : Pad is null ? null : KoalaPad.Name;
+        string pad = taken is null ? "" : taken + KoalaPad.InPort1;
         return $"{pad}{controllers}; port 1 {Switches(_machine.Bus.Joystick1)}, port 2 {Switches(_machine.Bus.Joystick2)}";
     }
 

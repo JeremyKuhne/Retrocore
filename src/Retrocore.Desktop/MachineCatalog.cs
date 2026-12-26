@@ -37,6 +37,14 @@ internal static class MachineCatalog
         s_koalaPad,
     ], "joystick");
 
+    // The 64's and the 128's, which Commodore's mouse plugs into too.
+    private static readonly MachineChoice s_mousePort = new("controllerType", "Controllers",
+    [
+        .. s_controlPort.Values,
+        new("1351 mouse", "mouse1351", "Commodore's mouse, in the first port, for GEOS and other programs that know it"),
+        new("1351 mouse as a joystick", "mouse1351Joystick", "Its joystick mode, for programs that know no mouse"),
+    ], "joystick");
+
     private static readonly MachineChoice s_touchPad = new("controllerType", "Controllers",
     [
         new("Joysticks", "joystick", "Game controllers, or the arrow keys or numeric keypad"),
@@ -1025,11 +1033,11 @@ internal static class MachineCatalog
             [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, s_controlPort, s_vic20Sound]),
         new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
             Options(("machine", "c64")),
-            [s_c64Video, s_c64Sid, .. s_serialBusPrinting, s_controlPort, s_c64Sound]),
+            [s_c64Video, s_c64Sid, .. s_serialBusPrinting, s_mousePort, s_c64Sound]),
         new("c128", "Commodore 128",
             "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
             Options(("machine", "c128")),
-            [s_c128RomYear, s_c128Display, s_c128DiskModel, .. s_serialBusPrinting, s_controlPort, s_c128Sound]),
+            [s_c128RomYear, s_c128Display, s_c128DiskModel, .. s_serialBusPrinting, s_mousePort, s_c128Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [

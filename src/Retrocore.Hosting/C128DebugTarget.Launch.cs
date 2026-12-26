@@ -61,7 +61,9 @@ internal sealed partial class C128DebugTarget
 
         if (args.String("screen") is { } screen) { target.ShowOn(screen); }
         target.SetSound(args.String("sound") ?? "speaker");
-        if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
+        CommodoreController controller = Mouse1351.Launched(args);
+        if (controller == CommodoreController.KoalaPad) { target.ConnectPad(); }
+        else if (controller != CommodoreController.Joystick) { target.ConnectMouse(controller); }
         target.SetBasicSymbols(sdk);
         target.SetBasic64Symbols(sixtyFour);
 

@@ -105,7 +105,7 @@ internal sealed class ScreenView : Control
             InvalidateVisual();
         };
 
-        // A right click over a running Alto's or Atari ST's picture is its mouse's, not the screen's menu.
+        // A right click over a running Alto's or Atari ST's picture, or another's with a mouse of two buttons, is its mouse's, not the screen's menu.
         AddHandler(ContextRequestedEvent, KeepRightButton, RoutingStrategies.Tunnel);
         session.Changed += (_, _) =>
         {

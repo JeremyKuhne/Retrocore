@@ -37,9 +37,9 @@ internal sealed class KoalaPad(
     internal const string Name = "KoalaPad";
 
     /// <summary>
-    ///  What the 64's joysticks row begins with when the pad is in port 1.
+    ///  What follows the name of what is in port 1 at the start of the 64's joysticks row, the pad or the 1351 mouse.
     /// </summary>
-    internal const string InPort1 = "KoalaPad in port 1; ";
+    internal const string InPort1 = " in port 1; ";
 
     /// <summary>
     ///  The request that moves the stylus and presses the buttons.

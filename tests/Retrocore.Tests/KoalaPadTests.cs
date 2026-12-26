@@ -179,7 +179,7 @@ public sealed class KoalaPadTests
         JsonObject args = Pad();
         args["controllerType"] = "paddles";
         Action wrong = () => C64DebugTarget.Launch(args).Dispose();
-        wrong.Should().Throw<ArgumentException>().WithMessage("controllerType must be joystick or koalaPad.");
+        wrong.Should().Throw<ArgumentException>().WithMessage("controllerType must be joystick, koalaPad, mouse1351 or mouse1351Joystick.");
     }
 
     /// <summary>

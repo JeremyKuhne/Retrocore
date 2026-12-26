@@ -722,12 +722,13 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Gets the ports the keys can be a joystick in, the one most games read first: the 64's and 128's second, which
     ///  the keyboard does not share lines with, and the others' first. A VIC-20 has one, a BBC Micro Model A none, and
-    ///  a KoalaPad takes the first of any.
+    ///  a KoalaPad or a 1351 mouse takes the first of any.
     /// </summary>
     internal IReadOnlyList<int> KeyJoystickPorts => KeyMapName switch
     {
         "vic20" => HasKoalaPad ? [] : [1],
         "c64" or "c128" or "atari800" or "coco" when HasKoalaPad => [2],
+        "c64" or "c128" when HasSteppingMouse => [2],
         "c64" or "c128" => [2, 1],
         "atari800" or "atarist" or "ti99-4a" or "msx" or "ibmpc" or "tandy1000" or "coco" or "dragon" => [1, 2],
         "spectrum" when _target is SpectrumDebugTarget { Joysticks: var count } => [.. Enumerable.Range(1, count)],
@@ -870,13 +871,13 @@ internal sealed class MachineHost : DisposableBase
 
     /// <summary>
     ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Alto's, the Macintosh's, the
-    ///  Apple IIgs's, the Atari ST's and the IBM PC's do, rather than a mouse card's.
+    ///  Apple IIgs's, the Atari ST's, the IBM PC's and Commodore's 1351 do, rather than a mouse card's.
     /// </summary>
     internal bool HasSteppingMouse => SteppingMouseButtons != 0;
 
     /// <summary>
     ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's, the Apple IIgs's and the
-    ///  Macintosh's one, the Atari ST's and the IBM PC's two, the Alto's three (red, yellow and blue, left to right), or
+    ///  Macintosh's one, the Atari ST's, the IBM PC's and the 1351's two, the Alto's three (red, yellow and blue, left to right), or
     ///  0 for a machine without one.
     /// </summary>
     internal int SteppingMouseButtons => _hardwareCache.SteppingMouseButtons;
@@ -897,15 +898,15 @@ internal sealed class MachineHost : DisposableBase
     };
 
     /// <summary>
-    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIgs's, the Atari ST's or the IBM PC's mouse by steps, and
-    ///  presses or lets go of a button when given.
+    ///  Moves the Lisa's, the Alto's, the Macintosh's, the Apple IIgs's, the Atari ST's or the IBM PC's mouse, or
+    ///  Commodore's 1351, by steps, and presses or lets go of a button when given.
     /// </summary>
     /// <param name="right">The steps to the right; negative to the left.</param>
     /// <param name="down">The steps down; negative up.</param>
     /// <param name="pressed">Whether the button is down, or null to leave it.</param>
     /// <param name="button">
-    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST and the IBM PC
-    ///  have 0 and 2, and the others only 0.
+    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Atari ST, the IBM PC
+    ///  and the 1351 have 0 and 2, and the others only 0.
     /// </param>
     /// <param name="place">The pointer's place in the frame, to which the Atari ST's goes when it can.</param>
     internal void StepMouse(int right, int down, bool? pressed = null, int button = 0, (int X, int Y)? place = null)
@@ -914,7 +915,8 @@ internal sealed class MachineHost : DisposableBase
         {
             bool hasButtons = _target.Devices.Requests.TryGetValue(AltoMouseRequest, out Func<JsonObject, JsonObject>? mouse)
                 || _target.Devices.Requests.TryGetValue(StMouseRequest, out mouse)
-                || _target.Devices.Requests.TryGetValue(IbmPcMouseRequest, out mouse);
+                || _target.Devices.Requests.TryGetValue(IbmPcMouseRequest, out mouse)
+                || _target.Devices.Requests.TryGetValue(Mouse1351.RequestName, out mouse);
 
             if (mouse is null
                 && !_target.Devices.Requests.TryGetValue(LisaMouseRequest, out mouse)
@@ -1820,7 +1822,8 @@ internal sealed class MachineHost : DisposableBase
         bool HasRequest(string request) => _target.Devices.Requests.ContainsKey(request);
         bool oneButton = HasRequest(LisaMouseRequest) || HasRequest(MacMouseRequest) || HasRequest(IigsMouseRequest);
         int steppingButtons = oneButton ? 1 : 0;
-        if (HasRequest(StMouseRequest) || HasRequest(IbmPcMouseRequest)) { steppingButtons = 2; }
+        bool twoButtons = HasRequest(StMouseRequest) || HasRequest(IbmPcMouseRequest) || HasRequest(Mouse1351.RequestName);
+        if (twoButtons) { steppingButtons = 2; }
         else if (HasRequest(AltoMouseRequest)) { steppingButtons = 3; }
 
         JsonObject state = _target.Devices.State();

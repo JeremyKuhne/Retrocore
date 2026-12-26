@@ -66,6 +66,7 @@ internal sealed partial class C128DebugTarget
 
     private readonly C128Machine _machine;
     private readonly JoystickPorts _joysticks;
+    private readonly Dictionary<string, Func<JsonObject, JsonObject>> _requests;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
 
@@ -93,7 +94,7 @@ internal sealed partial class C128DebugTarget
         Processors = [this, Z80];
         Chips = CreateChips();
         _joysticks = new(count: 2, first: 2, SetJoystick);
-        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        _requests = new()
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/media"] = Media,
@@ -105,6 +106,8 @@ internal sealed partial class C128DebugTarget
                 return new JsonObject { ["mode"] = SoundMode };
             }
         };
+
+        Requests = _requests;
     }
 
     /// <summary>
@@ -141,6 +144,12 @@ internal sealed partial class C128DebugTarget
         });
 
         Pad.Connect();
+    }
+
+    private void ConnectMouse(CommodoreController controller)
+    {
+        _joysticks.TakenPort = 1;
+        _machine.Bus.Mouse = Mouse1351.Connect(controller, _machine.Vic.CpuHertz, _requests);
     }
 
     /// <inheritdoc/>
@@ -440,6 +449,7 @@ internal sealed partial class C128DebugTarget
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.C128,
+        ["mouse"] = _machine.Bus.Mouse is not null,
         ["standard"] = "ntsc",
         ["startDisplay"] = StartDisplayId,
         ["cycles"] = CycleCount
@@ -551,6 +561,7 @@ internal sealed partial class C128DebugTarget
             "The Datasette on the cassette port.",
             [_machine.Cassette.Id]),
         .. KoalaPad.Row(Pad, "Control port 1"),
+        .. Mouse1351.Row(_machine.Bus.Mouse),
         LaunchPrinter.Row(_machine.Printer),
         .. DiskRows()
     ];

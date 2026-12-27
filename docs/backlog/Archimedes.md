@@ -227,7 +227,8 @@ In the plans repository's `RetroCore/assets`, with sources in each `README.txt`.
     IOEB.
 17. `a5000-circuit-diagram-1of4` to `-4of4`, with its backplane's: from its technical reference manual.
 18. `expansion-card-specification-issue-5-1994`: *Acorn Enhanced Expansion Card Specification*, 0472,200, July 1994.
-19. `io-podule-guide-1987`: the user port, 1 MHz bus and analogue podule, August 1987.
+19. `io-podule-guide-1987`: the I/O Expansion Podule, with a 1 MHz bus, a user port and an analogue converter,
+    August 1987.
 20. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
     and the keyboard's 8051. Acorn's copyright, never shipped.
 

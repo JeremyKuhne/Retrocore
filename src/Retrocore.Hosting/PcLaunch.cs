@@ -153,9 +153,9 @@ internal static class PcLaunch
         }
 
         throw new MissingRomsException(
-            $"{VgaName} is missing, or isn't 24K or 32K; a VGA needs its BIOS, MAME's {VgaSet} set unzipped, in the cache's "
-                + $"{RomFolder}, or with the machine's own ROMs in romDirectory or {RomVariable}, as the SDK doesn't "
-                + "build it.");
+            $"{VgaName} is missing, or isn't 24K or 32K; a VGA needs its BIOS, MAME's {VgaSet} set unzipped, where the "
+                + $"machine's other dumps go: romDirectory, else {RomVariable}, else the cache's {RomFolder}. The SDK "
+                + "doesn't build it.");
     }
 
     // MAME's file has 8K of zeros after the 24K.

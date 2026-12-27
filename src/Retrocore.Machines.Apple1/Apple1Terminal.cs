@@ -69,6 +69,9 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
     private bool _lastStrobe = true;
     private int _acknowledge;
 
+    // The cycle in the scanline: 0-39 are the characters shown.
+    private int _column;
+
     /// <summary>
     ///  Creates the terminal on the PIA's port B.
     /// </summary>
@@ -115,6 +118,17 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
     ///  Gets the frames completed.
     /// </summary>
     public ulong Frames { get; private set; }
+
+    /// <summary>
+    ///  Gets the clock's cycles since the machine was made, the RAM's refresh cycles included.
+    /// </summary>
+    internal ulong Cycles => (Frames * Apple1Timing.CyclesPerFrame) + (ulong)CycleInFrame;
+
+    /// <summary>
+    ///  Gets whether the RAM's refresh has the cycle about to run: the last of each ten characters of a scanline's 40,
+    ///  while the 6502 waits with phase 2 held low.
+    /// </summary>
+    internal bool IsRefreshCycle { get; private set; }
 
     /// <summary>
     ///  Gets whether the blinking cursor shows its <c>@</c> now.
@@ -200,7 +214,11 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
         {
             CycleInFrame = 0;
             Frames++;
+            _column = 0;
         }
+        else if (++_column == Apple1Timing.CyclesPerLine) { _column = 0; }
+
+        IsRefreshCycle = _column is 9 or 19 or 29 or 39;
     }
 
     // Port B's pins: what the PIA drives on its outputs, and what the outside drives on its inputs.

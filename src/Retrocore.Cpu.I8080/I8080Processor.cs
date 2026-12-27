@@ -473,7 +473,10 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
     {
         I8080Signals asserted = _state.Signals & ~_state.PreviousSignals;
         _state.PreviousSignals = _state.Signals;
-        _state.PendingTrap |= (asserted & I8080Signals.Trap) != 0;
+
+        // TRAP's edge is latched, but the line must also stay high until it is taken.
+        _state.PendingTrap = (_state.Signals & I8080Signals.Trap) != 0
+            && (_state.PendingTrap || (asserted & I8080Signals.Trap) != 0);
         _state.PendingRestart75 |= (asserted & I8080Signals.Restart75) != 0;
         if ((asserted & I8080Signals.Reset) != 0) { Reset(); }
         if ((_state.Signals & I8080Signals.Hold) != 0 || _state.HoldLatch || _state.BusReleased)

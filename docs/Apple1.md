@@ -26,8 +26,10 @@ give a program, not the chips or the card: `RamKilobytes` 16 or 32 is RAM contig
 and the 4K bank at $E000 stays where it is, so BASIC still loads and runs there. A real upgrade's rows could be
 jumpered elsewhere; Retrocore does not model the jumpers.
 
-**CPU.** The NMOS 6502 runs at 1.0227 MHz (1,022,727 Hz), the 14.31818 MHz crystal divided by fourteen. The
-clock stretching the board uses to refresh its dynamic RAM is not emulated.
+**CPU.** The NMOS 6502's clock is 1.0227 MHz (1,022,727 Hz), the 14.31818 MHz crystal divided by fourteen. The
+board takes four cycles of every scanline's 65 to refresh its dynamic RAM and holds the 6502 for them, so it runs
+0.960 million cycles a second, as the manual's specifications say. They come at the 10th, 20th, 30th and 40th
+characters (schematic 00101, `H6` and `H10`).
 
 **PIA.** The 6821 has both ports, their direction and control registers, the C1 flags and edges, and C2 as an
 output in its handshake, pulse and manual modes. Its interrupt outputs are not connected, as on the board. RESET
@@ -196,5 +198,3 @@ to the start of the 1/44,100 second sample it falls in, which the ACI reads the 
 `Basic.asm`'s modules debug as source in the $E000 bank while BASIC is there. The exception filters add **BASIC
 errors** and **Program stops**: a key typed while the program runs stops it as `A key in` its line.
 [`Test-Apple1BasicDap.mjs`](../tools/Test-Apple1BasicDap.mjs) runs the debugger through these.
-
-**Not emulated yet:** the RAM refresh's clock stretching.

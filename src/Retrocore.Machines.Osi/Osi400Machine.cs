@@ -22,6 +22,10 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Osi400MemoryArea>();
 
+    // Half microseconds run, and whether the devices are half a microsecond behind them.
+    private ulong _ticks;
+    private bool _half;
+
     /// <summary>
     ///  Builds the board; the CPU's class then builds the CPU and calls <see cref="Start"/>.
     /// </summary>
@@ -92,8 +96,18 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
     /// <inheritdoc/>
     public void StepCycle()
     {
-        StepProcessor();
+        if (!StepProcessor())
+        {
+            _ticks += 2;
+            Bus.Tick();
+            return;
+        }
+
+        // The devices' clock runs on through a long cycle: two of those are three of its microseconds.
+        _ticks += 3;
         Bus.Tick();
+        _half = !_half;
+        if (!_half) { Bus.Tick(); }
     }
 
     /// <summary>
@@ -120,7 +134,8 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
     /// <summary>
     ///  Runs the CPU one cycle.
     /// </summary>
-    private protected abstract void StepProcessor();
+    /// <returns>Whether the board's clock stretched the cycle by half.</returns>
+    private protected abstract bool StepProcessor();
 
     /// <summary>
     ///  Starts the CPU's reset.
@@ -160,16 +175,17 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
     void IMachine.QueueKey(byte code) => Terminal.Type(code);
 
     /// <inheritdoc/>
-    ulong IMachineClock.Ticks => CycleCount;
+    ulong IMachineClock.Ticks => _ticks;
 
     /// <inheritdoc/>
-    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(Osi400Timing.ClockHertz);
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(Osi400Timing.TickHertz);
 
     /// <inheritdoc/>
     int IMachineClock.ReferenceHertz => Osi400Timing.ClockHertz;
 
     /// <inheritdoc/>
-    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
+        IMachineClock.OneCycleATick(ticks / 2, maximum);
 
     /// <inheritdoc/>
     ResetKind IMachineLifecycle.Supported => ResetKind.Warm;

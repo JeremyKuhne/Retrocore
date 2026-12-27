@@ -86,7 +86,11 @@ public sealed class Osi400M6502Machine : Osi400Machine
     }
 
     /// <inheritdoc/>
-    private protected override void StepProcessor() => Processor.StepCycle();
+    private protected override bool StepProcessor()
+    {
+        Processor.StepCycle();
+        return false;
+    }
 
     /// <inheritdoc/>
     private protected override void ResetProcessor() => Processor.Reset();

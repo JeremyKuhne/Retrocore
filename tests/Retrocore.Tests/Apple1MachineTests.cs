@@ -155,6 +155,31 @@ public sealed class Apple1MachineTests
     }
 
     /// <summary>
+    ///  The RAM's refresh takes four cycles of each scanline from the 6502, at every tenth character of the 40.
+    /// </summary>
+    [TestMethod]
+    public void RefreshHoldsTheCpuFourCyclesALine()
+    {
+        Apple1Machine machine = new(new(), Roms);
+        IMachineClock clock = machine;
+        List<ulong> refreshes = [];
+        while (clock.Ticks < Apple1Timing.CyclesPerLine * 2)
+        {
+            ulong before = clock.Ticks;
+            machine.StepCycle();
+            if (clock.Ticks - before == 2) { refreshes.Add(before + 1); }
+        }
+
+        refreshes.Should().Equal(9, 19, 29, 39, 74, 84, 94, 104);
+        machine.Processor.CycleCount.Should().Be(2 * 61);
+
+        // The frame rate is the video's, and the CPU's the manual's 0.960 MHz.
+        machine.RunFor(TimeSpan.FromSeconds(1));
+        machine.Terminal.Frames.Should().Be(60);
+        machine.Processor.CycleCount.Should().BeCloseTo(959_790 + 122, 2);
+    }
+
+    /// <summary>
     ///  The memory map: RAM, the high bank, the PIA and the Monitor through their mirrors, and the cassette
     ///  interface.
     /// </summary>

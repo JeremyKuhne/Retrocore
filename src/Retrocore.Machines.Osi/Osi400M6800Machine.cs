@@ -94,7 +94,13 @@ public sealed class Osi400M6800Machine : Osi400Machine
     }
 
     /// <inheritdoc/>
-    private protected override void StepProcessor() => Processor.StepCycle();
+    private protected override bool StepProcessor()
+    {
+        Processor.StepCycle();
+
+        // The 74123 doubles phase 2 while A15 is high.
+        return Processor.LastCycle.Address > 0x7FFF;
+    }
 
     /// <inheritdoc/>
     private protected override void ResetProcessor() => Processor.Reset();

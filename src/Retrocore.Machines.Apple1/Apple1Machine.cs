@@ -91,19 +91,22 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
     public void ClearScreen() => Bus.Terminal.ClearScreen();
 
     /// <summary>
-    ///  Advances the CPU and the devices one cycle; <see cref="LastCycle"/> then describes the CPU's bus activity.
+    ///  Advances the CPU one cycle and the devices with it; <see cref="LastCycle"/> then describes the CPU's bus
+    ///  activity. A cycle that the RAM's refresh follows takes the refresh's cycle too, as the board holds the 6502's
+    ///  clock for it.
     /// </summary>
     public void StepCycle()
     {
         Processor.StepCycle();
         Bus.Tick();
+        if (Terminal.IsRefreshCycle) { Bus.Tick(); }
     }
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
-    ///  Runs an exact number of cycles.
+    ///  Runs an exact number of CPU cycles.
     /// </summary>
     /// <param name="cycles">The cycles.</param>
     public void Run(ulong cycles)
@@ -172,7 +175,7 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
     void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
 
     /// <inheritdoc/>
-    ulong IMachineClock.Ticks => Processor.CycleCount;
+    ulong IMachineClock.Ticks => Terminal.Cycles;
 
     /// <inheritdoc/>
     ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(Apple1Timing.ClockHertz);

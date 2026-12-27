@@ -95,12 +95,26 @@ internal static class MsxMameTraces
     /// <returns>The interface, with no disks.</returns>
     public static MsxDiskInterface LoadDiskInterface()
     {
-        string? folder = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
-        string? path = folder is null ? null : Path.Join(folder, "fscf351", "fs_cf351.rom");
+        string? path = DiskInterfacePath;
         return new(File.Exists(path)
             ? File.ReadAllBytes(path)
             : MsxSdkModules.BuildDiskRom(Path.Join(AppContext.BaseDirectory, "Inputs"), MsxModel.Svi728));
     }
+
+    /// <summary>
+    ///  Ends the test inconclusive without the dump of the disk interface's ROM, which MAME needs.
+    /// </summary>
+    public static void SkipWithoutDiskInterface()
+    {
+        if (!File.Exists(DiskInterfacePath))
+        {
+            Assert.Inconclusive("Set RETROCORE_MSX_ROMS to a folder with MAME's fscf351 set unzipped.");
+        }
+    }
+
+    private static string? DiskInterfacePath => Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS") is { } folder
+        ? Path.Join(folder, "fscf351", "fs_cf351.rom")
+        : null;
 
     /// <summary>
     ///  Loads an MSX-DOS disk from MAME's software list, or ends the test inconclusive without it.

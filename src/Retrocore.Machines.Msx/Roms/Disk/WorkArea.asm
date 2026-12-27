@@ -43,7 +43,8 @@ LineColumn = $F238
 ;; Not 0 while characters typed go between those of the last line.
 ConsoleInsertMode = $F239
 
-;; Where the last forgotten line ended: part of what shows the authors' names. See <ReadConsoleLine>.
+;; The line's length when control J last started a new line on the screen: part of what shows the authors' names. See
+;; <ReadConsoleLine>.
 ForgottenLength = $F23A
 
 ;; Not 0 while the printer prints what the console shows, after control P.
@@ -131,7 +132,7 @@ HookFindDrive = $F26A
 ;; Called by <WriteChangedFats>.
 HookWriteFats = $F26D
 
-;; Called by <ReadSectors>.
+;; Called by <ReadDiskSectors>.
 HookReadSectors = $F270
 
 ;; Called by <DiskError>.
@@ -140,7 +141,7 @@ HookDiskError = $F273
 ;; Called by <WriteChangedDirectory>, when the sector has changes.
 HookWriteDirectory = $F276
 
-;; Called by <WriteSectors>.
+;; Called by <WriteDiskSectors>.
 HookWriteSectors = $F279
 
 ;; Called by <Multiply>.
@@ -289,8 +290,8 @@ ConsoleNext = $F300
 ;; The number of clusters on the disk, plus 1.
 ClusterLimit = $F302
 
-;; Not 0 for a function that returns HL, 0 for one that returns A and B, which then go to L and H too.
-ReturnsHl = $F306
+;; Not 0 for a function that returns A and B, which then go to L and H too, 0 for one that returns HL itself.
+ResultGoesToHl = $F306
 
 ;; The control block of the last search for a first file, for a search for the next.
 SearchBlock = $F307
@@ -333,7 +334,7 @@ HookFunctions = $F331
 
 ; The keyboard and the clock.
 
-;; $FF while <KeyAhead> has a key.
+;; Not 0 while <KeyAhead> has a key.
 HasKeyAhead = $F336
 
 ;; A key that was read ahead.
@@ -414,7 +415,7 @@ DriveTables = $F355
 ;; Reads the primary slots into A: `IN A,[SlotSelect]` and a return, in RAM.
 ReadPrimarySlots = $F365
 
-; Jumps in high memory. Each is a return until MSX-DOS runs, since BASIC never needs RAM in place of the ROM.
+; Jumps in high memory. The first three are returns until MSX-DOS runs, since BASIC never needs RAM in place of the ROM.
 
 ;; Puts the disk ROM at $4000.
 SelectDiskRom = $F368
@@ -422,7 +423,7 @@ SelectDiskRom = $F368
 ;; Puts RAM at $4000.
 SelectRam = $F36B
 
-;; Copies BC bytes from HL to DE with RAM at $4000. Without MSX-DOS it only copies.
+;; Copies BC bytes from HL to DE with RAM at $4000. Without MSX-DOS it does nothing.
 ;; Also: XFER (MSXTDB)
 CopyWithRam = $F36E
 

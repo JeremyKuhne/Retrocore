@@ -4,7 +4,7 @@
 
 ;; Finds how many of a file's sectors follow each other on the disk, for one transfer.
 ;;
-;; It moves <NextAddress> and <ClusterPosition> past them.
+;; It moves <NextAddress> past them, and <Cluster>, <ClusterPosition> and <SectorInCluster> to the last one.
 ;; In: HL = the first sector's cluster, A = the sector in it, BC = the number of sectors wanted, IX = the <DriveTable>
 ;; Out: A = the number of sectors in the run, DE = the first one, HL = their place in memory, BC = the cluster after the
 ;;   run's last one, carry = clear if the <DataBuffer>'s sector is in the run
@@ -200,12 +200,12 @@
     EX DE,HL
     POP DE
     JR NC,LookAfter
-    LD A,E
+    LD A,E                              ; out of clusters in both directions?
     OR D
     JR NZ,LookBefore
 
     ; The disk is full: give back what the file got.
-    POP HL                              ; out of clusters in both directions?
+    POP HL
     POP HL
     POP HL
     LD BC,CLUSTER_LAST
@@ -227,7 +227,7 @@
 .endproc
 
 ;; Takes a cluster if it is free, and then goes on in <AllocateClusters> in place of a return.
-;; In: HL = the cluster
+;; In: HL = the cluster, IX = the <DriveTable>, IY = the control block
 ;; Keeps: DE, HL
 .proc TryCluster
     PUSH HL

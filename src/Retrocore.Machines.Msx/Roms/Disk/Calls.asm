@@ -6,7 +6,7 @@
 ;;
 ;; <PutFileNameJump> leads here.
 ;; In: HL = the name in the control block, DE = where it goes
-;; Out: carry = set for a wrong name. HL = the byte after the name, which also goes to <SearchExtent>
+;; Out: carry = set for a wrong name, or else HL = the byte after the name, which also goes to <SearchExtent>
 .proc PutFileName
     LD A,[HL]
     CP ' '
@@ -153,12 +153,12 @@ ACCENT_CAPITALS = * - AccentCapitals
 
 ;; Calls a function of MSX-DOS.
 ;; In: C = the function, DE and more = what it takes
-;; Out: A = its result. HL = the same, with B in H, but for functions that return HL, and
-;;   those past the last one, which leave it
+;; Out: A = its result. HL = the same, with B in H, but for functions that return HL, and those past the last one, which
+;;   leave it
 .proc CallFunction
     EI
     LD A,1                              ; for programs from CP/M, records are 128 bytes long and HL has the result
-    LD [ReturnsHl],A
+    LD [ResultGoesToHl],A
     LD A,C
     CP DOS_DPARM
     JR NC,NoFunction
@@ -193,7 +193,7 @@ ACCENT_CAPITALS = * - AccentCapitals
 ;; Gives a function's result in HL too, unless it returned something there.
 .proc PutResult
     PUSH AF
-    LD A,[ReturnsHl]
+    LD A,[ResultGoesToHl]
     OR A
     JR Z,Done
     POP AF

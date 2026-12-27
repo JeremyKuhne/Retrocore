@@ -6,7 +6,8 @@
 ;; The rest of the disk ROM calls the ten entries that every driver has, <DriverStart>, <DriverCountDrives>,
 ;; <DriverInitialize>, <DriverTransfer>, <DriverCheckChange>, <DriverMakeTable>, <DriverMenu>, <DriverFormat>,
 ;; <DriverStopMotors> and <DriverStatement>, and the driver calls <GetDriverWork> and a few more of the ROM's. The MSX
-;; Technical Data Book describes them, and gives the errors: an error comes back as carry set and a code in A.
+;; Technical Data Book describes them, but for <DriverStopMotors>, and gives the errors: an error comes back as carry
+;; set and a code in A.
 ;;
 ;; The program moves each byte of a sector itself, in time: the controller asks for one every 32 microseconds.
 
@@ -85,7 +86,7 @@ STATUS_READ_ERRORS = %10011100
 ;; After a write: also write protected, and a fault.
 STATUS_WRITE_ERRORS = %11111100
 
-;; After writing a track: write protected, and the rest.
+;; After writing a track: write protected, and the rest but for not ready.
 STATUS_TRACK_ERRORS = %01111100
 
 ;; After a command for the head: the index hole is passing.
@@ -183,8 +184,8 @@ TRIES = 11
 ;; Reads or writes sectors. After a write, it reads them again to compare them if <VerifyWrites> isn't 0.
 ;; In: A = the drive, B = the number of sectors, C = the media descriptor, DE = the first sector, HL = the address,
 ;;   carry = set to write
-;; Out: carry = set on an error, A = the error's code, B = the number of sectors left, but the whole number
-;;   after a write that fails or isn't checked
+;; Out: carry = set on an error, A = the error's code, B = the number of sectors left, but the whole number after a
+;;   write that fails or isn't checked
 .proc DriverTransfer
     EI
     PUSH AF
@@ -286,7 +287,7 @@ TRIES = 11
 
 ;; Writes one sector, with a few tries.
 ;; In: HL = the address, C = the track, D = the drive's value for <DiskControl> with the media descriptor's lowest two
-;;   bits in bits 6 and 7
+;;   bits in bits 6 and 7, IX = the <DriverWork>
 ;; Out: carry = set on an error, A = the error's code
 ;; Keeps: BC, D, HL
 .proc WriteSector
@@ -693,7 +694,7 @@ TRIES = 11
 .endproc
 
 ;; Goes on to the next sector: its place on the disk and in memory.
-;; In: HL = the address, C = the track, D = as from <Prepare>
+;; In: HL = the address, C = the track, D = as from <Prepare>, IX = the <DriverWork>
 ;; Out: HL = the next address, C and D = its track and side
 ;; Keeps: B, E
 .proc GoToNextSector
@@ -736,7 +737,7 @@ TRIES = 11
 .endproc
 
 ;; Goes to track 0 and back before every second try.
-;; In: E = the tries left, C = the track
+;; In: E = the tries left, C = the track, IX = the <DriverWork>
 ;; Keeps: BC, DE, HL
 .proc SeekAgain
     BIT 0,E
@@ -781,6 +782,7 @@ TRIES = 11
 .endproc
 
 ;; Goes to track 0.
+;; In: IX = the <DriverWork>
 ;; Keeps: BC, DE, HL
 .proc Recalibrate
     CALL WaitForController
@@ -803,7 +805,6 @@ TRIES = 11
 
 ;; Stops the drives' motors.
 ;; Keeps: BC, DE, HL
-;; Also: MTOFF (MSXTDB)
 .proc DriverStopMotors
     XOR A
     LD [DiskControl],A
@@ -965,7 +966,7 @@ TRIES = 11
 
 ;; Fills in the parameters of a disk from its media descriptor.
 ;; In: B = the media descriptor, HL = the <DriveTable>
-;; Out: the 18 bytes from HL+1 are set, carry = set for a descriptor below $F8
+;; Out: carry = set for a descriptor below $F8, or else the 18 bytes from HL+1 are set
 .proc DriverMakeTable
     EI
     EX DE,HL
@@ -1761,7 +1762,7 @@ BootTwoSides:
 ;; Makes a whole track in memory, as the controller wants it, and writes it.
 ;;
 ;; The controller turns $F5 into a mark of the format, $F6 into the mark before the index, and $F7 into a checksum.
-;; In: HL = the memory, IY = the <FormatWork>, IX = the <DriverWork>, with the head on the track
+;; In: HL = the memory, IY = the <FormatWork>, with the head on the track
 ;; Out: carry = set on an error, A = the error's code
 .proc FormatTrack
     LD D,1                              ; the sector

@@ -6,7 +6,8 @@
 ;; The rest of the disk ROM calls the ten entries that every driver has, <DriverStart>, <DriverCountDrives>,
 ;; <DriverInitialize>, <DriverTransfer>, <DriverCheckChange>, <DriverMakeTable>, <DriverMenu>, <DriverFormat>,
 ;; <DriverStopMotors> and <DriverStatement>, and the driver calls <GetDriverWork> and a few more of the ROM's. The MSX
-;; Technical Data Book describes them, and gives the errors: an error comes back as carry set and a code in A.
+;; Technical Data Book describes them, but for <DriverStopMotors>, and gives the errors: an error comes back as carry
+;; set and a code in A.
 ;;
 ;; The program moves each byte of a sector itself, in time: the controller asks for one every 32 microseconds. For
 ;; memory below $8000, where the ROM is in the way, the driver puts a copy of its own routine together in RAM.
@@ -791,7 +792,7 @@ FIRST_BYTE_LOOKS = 93 << 8
     PUSH AF
     DI
 
-    ; Remember in B whether the drive was ready, in bit 7, and whether the motors ran, in bit 0.
+    ; Remember in B whether the drive wasn't ready, in bit 7, and whether the motors ran, in bit 0.
     LD A,[DiskStatus]
     AND STATUS_NOT_READY
     LD B,A
@@ -1006,7 +1007,6 @@ FIRST_BYTE_LOOKS = 93 << 8
 .endproc
 
 ;; Stops the drives' motors.
-;; Also: MTOFF (MSXTDB)
 .proc DriverStopMotors
     CALL GetDriverWork
     ;; Stops them, with IX = the <DriverWork>.
@@ -1205,7 +1205,7 @@ FIRST_BYTE_LOOKS = 93 << 8
 
 ;; Fills in the parameters of a disk from its media descriptor.
 ;; In: B = the media descriptor, HL = the <DriveTable>
-;; Out: the 18 bytes from HL+1 are set, carry = set for a descriptor that the driver doesn't have
+;; Out: carry = set for a descriptor that the driver doesn't have, or else the 18 bytes from HL+1 are set
 .proc DriverMakeTable
     EX DE,HL
     INC DE                              ; leaves the drive

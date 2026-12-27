@@ -3,7 +3,7 @@
 ;; MSX-DOS's reads and writes of records, for files and devices ($4AA8-$4E47).
 
 ;; Reads from `CON`: hands out a line that the user edits, piece by piece as the program asks for it.
-;; In: HL = the rest of the line, DE = where the bytes go, BC = their number
+;; In: HL = the rest of the line, DE = where the bytes go, BC = their number, IY = the control block
 .proc ReadConsoleText
     LD A,[HL]
     LDI
@@ -21,7 +21,8 @@
     PutNext:
     LD [ConsoleNext],HL
 
-    ; End the read, and after a control Z mark the file as at its end.
+    ; End the read, and after a control Z mark the file as at its end. When the program's bytes run out before the line
+    ; does, zero is set too: the file is at its end then as well, and the rest of the line is lost.
     EndDevice:
     LD [NextAddress],DE
     JP NZ,ReadRecords::Finish
@@ -211,7 +212,7 @@
     LD C,L
     LD B,H
     LD DE,$0080
-    LD A,[ReturnsHl]
+    LD A,[ResultGoesToHl]
     OR A
     JR NZ,CountRecords
     LD E,[IY+ControlBlock::RECORD_SIZE]
@@ -266,7 +267,7 @@
 ;; In: A = the device, BC = the number of bytes
 .proc WriteDevice
     LD HL,[TransferAddress]
-    OR $40                              ; keeps the devices' codes as they are
+    OR $40                              ; the bit that a read's end clears
     INC A
     JR Z,ToConsole
     INC A
@@ -309,7 +310,7 @@
     JR ReadRecords::LastRecord
 .endproc
 
-;; Goes on with a write that starts in a cluster the file has, past the one in use.
+;; Goes on with a write that starts in a cluster the file has and ends in a later one.
 .proc ExtendFile
     ; Go on to it, and add the clusters that are lacking.
     LD C,E

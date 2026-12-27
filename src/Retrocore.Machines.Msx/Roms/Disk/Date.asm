@@ -144,7 +144,7 @@ YearParts:
 ;; Out: HL = the year, D = the month, E = the day, A = the day of the week, 0 for Sunday
 .proc GetDate
     XOR A
-    LD [ReturnsHl],A
+    LD [ResultGoesToHl],A
     CALL GetDateAndTime
     LD HL,[Year]
     LD DE,FIRST_YEAR
@@ -258,7 +258,7 @@ YearParts:
 ;; Out: H = the hour, L = the minute, D = the second, E = 0
 .proc GetTime
     XOR A
-    LD [ReturnsHl],A
+    LD [ResultGoesToHl],A
     CALL GetDateAndTime
     LD H,B
     LD L,C

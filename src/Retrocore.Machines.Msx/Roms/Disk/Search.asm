@@ -4,7 +4,8 @@
 
 ;; Function $11: looks for the first file that a name matches.
 ;; In: DE = the control block
-;; Out: A = 0, with the drive and the file's entry at the <TransferAddress>, or $FF if there is none
+;; Out: A = 0, with the drive and the file's entry at the <TransferAddress>, or $FF if there is none, or if the file
+;;   doesn't reach the extent asked for
 .proc SearchFirst
     CALL FindFile
 
@@ -133,7 +134,7 @@
 ;;   <DriveTable>, IY = the FAT; or A = $FF for a drive that isn't there
 .proc GetDiskSpace
     XOR A
-    LD [ReturnsHl],A
+    LD [ResultGoesToHl],A
     LD A,E
     CALL ChooseDrive
     LD A,$FF

@@ -20,7 +20,8 @@
 .endproc
 
 ;; Takes `LEN=` after the file's number in `OPEN`, for <HookOpenNumber>.
-;; In: HL = the text, BASIC's stack = the mode and the device
+;; In: HL = the text, E = the file's number, BASIC's stack = the mode and the device
+;; Out: A = the file's number
 ;; Errors: Syntax error, Illegal function call for a length that isn't 1 to 256
 .proc OpenNumberHook
     EI
@@ -174,7 +175,7 @@
     CP FILE_RANDOM
     JR Z,Done
 
-    ; For input, look at the first byte, but not when a program is loaded.
+    ; For input, look at the first byte, but not for `BLOAD`.
     PUSH HL
     LD HL,ProgramLoadFlag
     XOR A
@@ -264,7 +265,7 @@
     LD BC,ControlBlock::RECORD-ControlBlock::RECORD_SIZE-1
     ADD HL,BC
     LD C,5                              ; the record and the random record
-    ;; Clears C bytes at HL.
+    ;; Clears C bytes at HL, with B = 0.
     ClearNext:
     LD [HL],B
     INC HL
@@ -362,7 +363,7 @@
 .proc ReturnByteHook
     EI
 
-    ; Return to where BASIC restores its registers.
+    ; Return to where BASIC goes on once it put the character back.
     PUSH HL
     LD A,[DiskRomSlot]
     ADD A,A
@@ -565,11 +566,12 @@
     AND A
     RET NZ
 
-    ; `RUN` with a name goes on with a `CLEAR`, which empties the variables, and the program.
+    ; <Basic::EndLoad> runs the program if it is to run. A `LOAD` alone goes on with a line with a `CLEAR`, which
+    ; empties the variables, and ends at the prompt.
     LD [LoadFlags],A
-    LD HL,RunLine
+    LD HL,ClearLine
     LD DE,StatementBlock
-    LD BC,RUN_LINE_BYTES
+    LD BC,CLEAR_LINE_BYTES
     PUSH DE
     LDIR
     POP HL
@@ -578,11 +580,11 @@
 .endproc
 
 ;; `:CLEAR` in tokens.
-RunLine:
+ClearLine:
     .byte ':', TOKEN_CLEAR, 0, 0, 0
 
-;; The bytes of the <RunLine>.
-RUN_LINE_BYTES = * - RunLine
+;; The bytes of the <ClearLine>.
+CLEAR_LINE_BYTES = * - ClearLine
 
 ;; Writes a word to file 0.
 ;; In: HL = the word, DE = file 0's control block
@@ -611,7 +613,7 @@ RUN_LINE_BYTES = * - RunLine
 .proc ReadByte
     LD BC,ReadRecordBlock
 
-    ; The byte goes through the stack: A is on top of it.
+    ; The byte goes through the stack: A is the second byte from its top.
     Transfer:
     PUSH AF
     LD HL,1

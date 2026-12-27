@@ -202,7 +202,8 @@ FormatDoneText:
     RET
 .endproc
 
-;; Sets the hook by which BASIC tells that its high memory changed, if a cartridge uses the hook after it.
+;; Sets <HookDefaultTypes> to call <SetFileSpace>, if a cartridge uses <HookClearVariables>, which BASIC calls just
+;; before it.
 ;; Out: A = the ROM's slot
 .proc SetTypeHook
     LD A,[HookClearVariables]

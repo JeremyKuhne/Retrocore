@@ -225,7 +225,7 @@ START_HOOK_BYTES = * - StartHook
 .proc StartSystem
     ; Only once, and only if there is an interface that works.
     LD HL,HookClearForRun
-    LD B,5                              ; 5
+    LD B,5                              ; the hook's bytes
     ClearHook:
     LD [HL],$C9
     INC HL
@@ -730,7 +730,6 @@ StartErrorEntry:
     .byte 0
 
     ; Go to BASIC with the command as if it was typed. The main ROM must be back in page 1 for that, so the last steps
-
     ; are on the stack: <Bios::SelectSlot> returns to two instructions in RAM, which take HL and go on in BASIC.
     LD HL,Basic::HaveLine
     PUSH HL

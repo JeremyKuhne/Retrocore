@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; MSX-DOS's functions that read and write a file's records, and the same for devices ($4775-$4E47).
+;; MSX-DOS's functions that read and write a file's records, and the same for devices ($4775-$4AA7).
 ;;
 ;; A transfer of any number of bytes from any place has up to three parts: the end of a first sector, through the
 ;; <DataBuffer>; whole sectors, straight to or from memory, as many at once as follow each other on the disk; and the
@@ -65,7 +65,7 @@
 ;; Out: A = 0, or 1 if the file ended; HL = the number of records read, the last perhaps with zeros after the file's end
 .proc ReadRecordBlock
     XOR A
-    LD [ReturnsHl],A
+    LD [ResultGoesToHl],A
     CALL GetRandomRecord::GetNumber
     CALL ReadRecords
     JR WriteRecordBlock::Finish
@@ -78,7 +78,7 @@
 ;; Out: A = 0, or 1 if the disk is full; HL = the number of records written
 .proc WriteRecordBlock
     XOR A
-    LD [ReturnsHl],A
+    LD [ResultGoesToHl],A
     CALL GetRandomRecord::GetNumber
     CALL WriteRecords
     Finish:
@@ -247,7 +247,7 @@
 
     ; Records are of 128 bytes, but for functions $26 and $27, for which the control block has their size, 0 for 128.
     LD DE,$0080
-    LD A,[ReturnsHl]
+    LD A,[ResultGoesToHl]
     OR A
     JR NZ,HasSize
     LD A,[IY+ControlBlock::RECORD_SIZE]
@@ -441,18 +441,18 @@
     LD A,B
     SBC A,D
     LD B,A
-    JR NC,FromFirst
+    JR NC,GoOn
     POP BC
     LD DE,0
     LD L,[IY+ControlBlock::FIRST_CLUSTER]
     LD H,[IY+ControlBlock::FIRST_CLUSTER+1]
     PUSH AF
-    FromFirst:
+    GoOn:
     POP AF
 .endproc
 
 ;; Goes on in a file by a number of clusters. It gives what <FindCluster> gives.
-;; In: HL = a cluster, DE = its place, BC = the number to go on by
+;; In: HL = a cluster, DE = its place, BC = the number to go on by, IX = the <DriveTable>
 .proc SkipClusters
     CALL HookSkipClusters
     LD A,B
@@ -544,6 +544,7 @@
 .endproc
 
 ;; Reads a part of a sector, if there is one.
+;; In: IX = the <DriveTable>
 .proc ReadPart
     CALL HookReadPart
     LD HL,[FirstBytes]
@@ -556,6 +557,7 @@
 .endproc
 
 ;; Writes a part of a sector, if there is one, into the <DataBuffer>.
+;; In: IX = the <DriveTable>
 .proc WritePart
     CALL HookWritePart
     LD HL,[FirstBytes]
@@ -581,6 +583,7 @@
 .endproc
 
 ;; Makes the last sector's part the next one to transfer.
+;; In: IX = the <DriveTable>
 ;; Out: carry = set if there is none, or the file ends before it
 .proc PrepareLastPart
     LD HL,0
@@ -594,6 +597,7 @@
 .endproc
 
 ;; Goes to the next sector of a file, unless the transfer hasn't touched any yet.
+;; In: IX = the <DriveTable>
 ;; Out: carry = set if it was past the file's last cluster already
 ;; Keeps: IX, IY
 .proc AdvanceSector

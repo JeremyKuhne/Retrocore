@@ -256,8 +256,8 @@ RamSlotsAddresses:
     EX [SP],HL
     PUSH BC
     CALL RamWriteSlot
-    ;; Puts the slots back, for <RamReadSlot> too: B = the primary slots before, C = the slot's bits for page 3, and on
-    ;; the stack the secondary slots before.
+    ;; Puts the slots back, for <RamReadSlot> too. On the stack: BC, with the primary slots before in B and the slot's
+    ;; bits for page 3 in C, and under it the secondary slots before.
     Restore:
     POP BC
     EX [SP],HL
@@ -544,7 +544,7 @@ RamSlotsAddresses:
 ;; The part of <RamSelectSecondary> that must not be in page 3, since it changes that page. The start copies it to
 ;; <SecondaryInPage0>, where nothing else of the BIOS's is needed.
 ;; In: A = the primary slots with the slot's in page 3, B = the primary slots, H = the mask, D = the bits
-;; Out: L = the register before, A = what it is now
+;; Out: L = the register before
 .proc RamSecondary
     OUT [SlotSelect],A
     LD A,[SecondarySlotRegister]

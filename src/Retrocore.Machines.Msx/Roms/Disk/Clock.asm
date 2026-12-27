@@ -75,7 +75,7 @@
 .endproc
 
 ;; Sets the clock's date, or keeps the date if there is no clock.
-;; In: HL = the days since 1980 began; <Year>, <Month> and Day = the same date
+;; In: HL = the days since 1980 began; <Year>, <Month> and <Day> = the same date
 .proc SetClockDate
     LD [StoredDate],HL
     LD A,[HasClock]
@@ -197,8 +197,8 @@
 .proc ReadClockNumber
     XOR A
     CALL AddClockDigit
-    ADD A,A                             ; ten times the tens
-    ADD A,A                             ; five times
+    ADD A,A                             ; ten times the tens: four times, and once more, and twice that
+    ADD A,A
     ADD A,D
     ADD A,A
 .endproc

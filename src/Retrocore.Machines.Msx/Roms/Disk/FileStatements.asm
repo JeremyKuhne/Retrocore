@@ -326,7 +326,7 @@ FORBIDDEN_CHARACTERS = * - ForbiddenCharacters
     .byte $11                           ; LD DE,nn: skips the next two bytes
 .endproc
 
-;; Gives `LOC`, for <HookLocFunction>: the number of the next record.
+;; Gives `LOC`, for <HookLocFunction>: the number of the last record, or of the next one counted from 0.
 ;; Errors: File not open, Illegal function call
 .proc PositionHook
     LD BC,$0021

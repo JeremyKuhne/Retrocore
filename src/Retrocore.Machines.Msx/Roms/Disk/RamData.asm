@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; What the start copies to RAM, and the formats of disks ($7397-$7404).
+;; What the start copies to RAM ($7397-$7404).
 
 ;; Prints a text up to a dollar sign, for a program that may have the text in any page. It runs at <PrintTextInRam>, and
 ;; all to <RamRoutinesEnd> is copied with it.

@@ -120,7 +120,7 @@ ATTRIBUTES_SPECIAL = $1E
     ATTRIBUTES .byte
     ;; Not used.
     UNUSED .res 10
-    ;; The time of the last change, in the form of function $2C: hours, minutes and seconds by 2 in 5, 6 and 5 bits.
+    ;; The time of the last change, as <PackDate> makes it: hours, minutes and seconds by 2 in 5, 6 and 5 bits.
     TIME .word
     ;; The date of the last change: years since 1980, month and day in 7, 4 and 5 bits.
     DATE .word
@@ -298,7 +298,7 @@ INTERRUPT_STACK_BYTES = $A0
 MODIFIER_ROW = 6
 
 ;; Four bytes in the main ROM that say which characters start one of two bytes, as those of Japanese do: two ranges,
-;; each its first and last. They are 0 in an MSX without such characters.
+;; each its first and the one after its last. They are 0 in an MSX without such characters.
 MainRomWideCharacters = $0034
 
 ; Disk BASIC.

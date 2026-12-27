@@ -70,7 +70,7 @@
     POP BC
     PUSH AF
 
-    ; Write the memory as one record.
+    ; Write the memory, as records of one byte.
     LD [TransferAddress],BC
     LD HL,[SaveEnd]
     AND A

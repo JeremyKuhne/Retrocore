@@ -166,7 +166,8 @@
     RET
 .endproc
 
-;; Finds a control block's file, and makes its records 128 bytes long. It gives what <FindByBlock> gives.
+;; Finds a control block's file, and clears the low byte of its record size, for records of 128 bytes. It gives what
+;; <FindByBlock> gives.
 ;; In: DE = the control block
 ;; Keeps: DE
 .proc FindFile
@@ -197,8 +198,8 @@
 ;;
 ;; A question mark matches any character. Entries for hidden and system files, folders and the disk's name are passed
 ;; over unless <SearchKind> has bit 7 set. The first free entry met goes to <FreeEntry>.
-;; Out: carry = set if there is none. Otherwise HL and IY = the entry, and zero = set but for a special entry that
-;;   <FindSpecial> let through
+;; Out: carry = set if there is none, or a sector wasn't read. Otherwise HL and IY = the entry, and zero = set but for a
+;;   special entry that <FindSpecial> let through
 .proc FindNextEntry
     CALL HookFindEntry
     CALL ReadNextEntry
@@ -256,7 +257,7 @@
 .endproc
 
 ;; Reads the directory entry after <EntryNumber>.
-;; Out: carry = set after the last one, HL = the entry, C = the directory's sector
+;; Out: carry = set after the last one, or if its sector wasn't read, HL = the entry, C = the directory's sector
 ;; Keeps: IX, IY
 .proc ReadNextEntry
     LD A,[EntryNumber]
@@ -302,7 +303,7 @@
 
 ;; Goes to the next directory entry.
 ;; In: HL = the entry, C = its sector within the directory
-;; Out: carry = set after the last one, HL = the next entry, C = its sector
+;; Out: carry = set after the last one, or if its sector wasn't read, HL = the next entry, C = its sector
 ;; Keeps: IX, IY
 .proc NextDirectoryEntry
     CALL HookNextEntry
@@ -431,7 +432,7 @@
 
 ;; Takes the drive and the name from a control block, to <Drive>, <SearchKind> and <SearchName>.
 ;; In: DE = the control block
-;; Out: carry = set for a wrong drive or name, HL = the control block's byte after the name
+;; Out: carry = set for a wrong drive or name, or else HL = the control block's byte after the name
 .proc ParseControlBlock
     CALL HookParseBlock
     XOR A
@@ -449,7 +450,7 @@
 
 ;; Makes a drive the one at hand.
 ;; In: A = 0 for the current drive, or the drive from 1
-;; Out: carry = set if there is no such drive, A = the drive from 0, also in <Drive>
+;; Out: carry = set if there is no such drive, or else A = the drive from 0, also in <Drive>
 ;; Keeps: B, DE, HL, IX, IY
 .proc ChooseDrive
     LD C,A
@@ -602,7 +603,6 @@
     CALL SetDriveTable
 
     ; Read the FAT if the disk was changed, or none is in memory. Don't if it is the same, or if the FAT in memory has
-
     ; changes that the disk lacks.
     LD L,[IX+DriveTable::FAT]
     LD H,[IX+DriveTable::FAT+1]
@@ -722,7 +722,8 @@
 
 ;; Function $10: closes a file, and brings its directory entry up to date if it was written to.
 ;; In: DE = the control block
-;; Out: A = 0, or $FF if the disk isn't the one with the file
+;; Out: A = 0, or $FF for a wrong drive or name, if the disk isn't the one with the file, or if the FAT in memory was
+;;   forgotten
 .proc CloseFile
     PUSH DE
     POP IY
@@ -857,7 +858,7 @@
     CALL ParseControlBlock
     JR C,Fail
 
-    ; The records are 128 bytes long, and the name must have no question mark.
+    ; Clear the low byte of the record size, for records of 128 bytes, and see that the name has no question mark.
     INC HL
     INC HL
     LD [HL],0
@@ -901,9 +902,7 @@
     CALL WriteChangedFats::WriteFats
 
     ; Make its entry: the name, no attributes, or those of a hidden system file if bit 7 is set before the name, the
-    ; date
-
-    ; and the time.
+    ; date and the time.
     FillEntry:
     PUSH IY
     POP DE

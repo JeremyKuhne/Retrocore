@@ -17,7 +17,7 @@ same source with `MSXDOS2` as 1.
 
 ## Sources and citations
 
-- **MSXTDB**, the MSX Technical Data Book: the driver's ten entries with what each takes and gives, the drive's table and
+- **MSXTDB**, the MSX Technical Data Book: nine of the driver's ten entries with what each takes and gives, the drive's table and
   the disks' parameters, and the entries of the ROM and the work area.
 - **MSXDOS2F** and **MSXDOS2P**, MSX-DOS 2's Function Specification and Program Interface Specification: the functions'
   numbers and names, of which MSX-DOS 1 has those up to `$30`, and the errors' (`Disk/Functions.asm`).

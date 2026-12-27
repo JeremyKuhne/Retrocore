@@ -63,7 +63,7 @@
 
 ;; Goes past the sectors that were transferred, and hands an error to the program's routine for them.
 ;; In: A = the error's code, B = the sectors not done, C = the sectors asked for, HL = the address, DE = the first
-;;   sector
+;;   sector, IX = the <DriveTable>
 ;; Out: A = 0 to go on without the sectors, 1 to try again; HL, DE and B = what is left to do
 .proc DiskError
     PUSH AF
@@ -137,6 +137,7 @@
 .endproc
 
 ;; Writes the <DirectoryBuffer> to the disk, if it has changes.
+;; In: IX = the <DriveTable>
 .proc WriteChangedDirectory
     LD A,[DirectoryChanged]
     OR A

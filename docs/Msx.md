@@ -44,7 +44,7 @@ The NMS 8250's BIOS has no source, so it needs MAME's `nms8250` set, in the same
 `d23c256eac.ic119`, the BIOS and BASIC, and `d23128ec.ic118`, their extension. `v1.08.ic117`, for the drives, has a source,
 whose build stands in for it.
 
-Nor have the FS-A1WX's, MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios.rom`, the BIOS and BASIC,
+The FS-A1WX's have none either, MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios.rom`, the BIOS and BASIC,
 `a1wxext.rom`, their extension, `a1wxkdr.rom`, the Kanji driver, `a1wxmusp.rom`, FM music's statements, `a1wxfirm.rom`, the
 built-in programs, and `a1wxkfn.rom`, the Kanji's shapes. `a1wxdisk.rom`, for the drive, has a source.
 

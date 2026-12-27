@@ -74,9 +74,9 @@ $profiles.Add($trainingProfile)
 # them too and code of their own is tuned at all. Each needs only what its launch does without a disk or tape. The
 # machines slowest against their own clocks train for less of it. The CoCo 3 is left out: it shares the CoCo 2's code
 # over another bus, and training on both took 13% from the CoCo 2. So is the Dragon, for the same reason. The other
-# Macintoshes, the Atari ST, the MSX2s, the IBM PCs, the PCjr and the Tandy 1000, whose ROMs the SDK builds, aren't in
-# the list yet. The Lisa and the Model 100 have clocks that would otherwise start at the host's time; the Apple III's
-# always reads it, which no launch setting changes.
+# Macintoshes and the FS-A1WX, whose ROMs the SDK builds, aren't in the list yet. The Lisa, the Model 100 and the PC AT
+# have clocks that would otherwise start at the host's time; the Apple III's always reads it, which no launch setting
+# changes.
 $time = '2026-01-01T00:00:00'
 $others = @(
     @{ machine = 'apple1' }, @{ machine = 'apple3' }, @{ machine = 'pet' }, @{ machine = 'vic20' }, @{ machine = 'c128' }
@@ -85,10 +85,15 @@ $others = @(
     @{ machine = 'trs80-model100'; time = $time }, @{ machine = 'altair' }, @{ machine = 'kaypro2' }, @{ machine = 'coco' }
     @{ machine = 'colecovision' }, @{ machine = 'adam' }, @{ machine = 'lisa'; time = $time }, @{ machine = 'alto' }
     @{ machine = 'macplus' }, @{ machine = 'ti99-4a' }, @{ machine = 'msx' }, @{ machine = 'imsai' }, @{ machine = 'spectrum' }
+    @{ machine = 'atarist' }, @{ machine = 'apple2gs' }, @{ machine = 'ibmpc' }, @{ machine = 'ibmpc'; displayAdapter = 'ega' }
+    @{ machine = 'ibmpc'; model = '5170'; time = $time }, @{ machine = 'pcjr' }, @{ machine = 'tandy1000' }
+    @{ machine = 'msx'; model = 'nms8250' }, @{ machine = 'msx'; model = 'fsa1st' }
 )
-$slow = @('adam', 'lisa', 'alto')
+$slow = @(
+    'adam', 'lisa', 'alto', 'atarist', 'apple2gs', 'ibmpc', 'ibmpc-ega', 'ibmpc-5170', 'pcjr', 'tandy1000', 'msx-fsa1st'
+)
 foreach ($configuration in $others) {
-    $machine = $configuration.machine
+    $machine = @($configuration.machine, $configuration.model, $configuration.displayAdapter | Where-Object { $_ }) -join '-'
     $trainingProfile = Join-Path $output "$machine.mibc"
     & (Join-Path $PSScriptRoot 'Update-DesktopPgo.ps1') -OutputDirectory (Join-Path $output $machine) -PgoTool $PgoTool `
         -OutputProfile $trainingProfile -Configuration ($configuration | ConvertTo-Json -Compress) `

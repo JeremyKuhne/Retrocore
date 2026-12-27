@@ -1099,8 +1099,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 return (ushort)(0xFF00 | MemoryController.ReadRegister(offset | 1));
             case StMemoryArea.Shifter:
                 return Shifter.Read(offset);
+            case StMemoryArea.Dma when (offset & 2) == 0:
+                // A blitter read can acknowledge a disk without the processor read's input sample.
+                WakePorts();
+                return (ushort)(0xFF00 | Dma.ReadData());
             case StMemoryArea.Dma:
-                return (ushort)(0xFF00 | ((offset & 2) == 0 ? Dma.ReadData() : Dma.Status));
+                return (ushort)(0xFF00 | Dma.Status);
 
             // A1 is the sound chip's BC1 for a read: without it the chip isn't read.
             case StMemoryArea.Sound:

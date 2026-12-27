@@ -73,10 +73,10 @@ $profiles.Add($trainingProfile)
 # The other machines shipped in the same binary, idling as a launch builds them, so that code they share is tuned for
 # them too and code of their own is tuned at all. Each needs only what its launch does without a disk or tape. The
 # machines slowest against their own clocks train for less of it. The CoCo 3 is left out: it shares the CoCo 2's code
-# over another bus, and training on both took 13% from the CoCo 2. So is the Dragon, for the same reason. The other
-# Macintoshes, the Atari ST, the MSX2s are left out because their ROMs can't be built here. The
-# IBM PCs, the PCjr and the Tandy 1000, whose ROMs the SDK builds, aren't in the list yet. The Lisa and the Model 100 have clocks that would otherwise start at the host's time; the Apple III's
-# always reads it, which no launch setting changes.
+# over another bus, and training on both took 13% from the CoCo 2. So is the Dragon, for the same reason. The MSX2s are
+# left out because their ROMs can't be built here. The other Macintoshes, the Atari ST, the IBM PCs, the PCjr and the
+# Tandy 1000, whose ROMs the SDK builds, aren't in the list yet. The Lisa and the Model 100 have clocks that would
+# otherwise start at the host's time; the Apple III's always reads it, which no launch setting changes.
 $time = '2026-01-01T00:00:00'
 $others = @(
     @{ machine = 'apple1' }, @{ machine = 'apple3' }, @{ machine = 'pet' }, @{ machine = 'vic20' }, @{ machine = 'c128' }

@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; The work area at the top of RAM, $F380 to $FFFF: what the BIOS and BASIC keep, and the hooks, which they call for
-;; cartridges to change what they do. One entry of the disk's is just below it.
+;; cartridges to change what they do. One of the disk's names from below it, <FunctionsJump>, is here too.
 
 ; The disk's.
 

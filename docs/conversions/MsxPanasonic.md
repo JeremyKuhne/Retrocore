@@ -11,7 +11,8 @@ in `src/Retrocore.Machines.Msx/Roms/` beside [the BIOS's and BASIC's](Msx.md), a
 | `KanjiCharacters.asm`, `Characters/` | The shapes of 8,192 characters, 256K behind ports `$D8`-`$DB` | `a1wxkfn.rom` | `a1stkfn.rom`, the same |
 
 `MODEL` chooses the version of the first two, 4 (`MODEL_FSA1WX`) or 5 (`MODEL_FSA1ST`). They share `Constants.asm`,
-`WorkArea.asm`, `BiosCalls.asm` and `BasicCalls.asm`, and `Logo.asm`, which each computer has in another of the two.
+`WorkArea.asm`, `BiosCalls.asm` and `BasicCalls.asm`, and `Logo.asm`, which is in the FS-A1WX's Kanji driver and the
+FS-A1ST's FM music.
 
 ## Sources and citations
 

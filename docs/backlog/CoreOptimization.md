@@ -1898,3 +1898,55 @@ pinned, host at max speed in MHz, medians of three interleaved rounds of 34 mach
 instruction cache 40 times as often, and was fast again once Windows reloaded its image, so the likely cause is which
 physical pages held the code. More rounds of one copy can't show this. Confirm a surprising result with a second copy of
 the executable.
+
+### The slowest machines, and the profile trained on the PCs, the ST, the IIgs and the MSX2s
+
+Host at max speed in MHz, Native AOT on a Ryzen 7 9700X, pinned, medians of three interleaved rounds, each machine idling
+as a launch builds it. "Main" is `b2b8d3536`; "Code" is #1498, #1499 and #1506 with the old profile, timed against it. "Old
+profile", "Same" (retrained without the nine new configurations) and "With" are another run, which also has the Adam's change
+(#1500).
+
+| Machine | Main | Code | Old profile | Same | With |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PCjr | 20.7 | 34.9 | 35.1 | 35.7 | 51.4 |
+| IBM PC, EGA | 18.6 | 30.7 | 31.4 | 31.1 | 41.0 |
+| IBM PC, MDA | 18.9 | 27.8 | 28.5 | 28.5 | 34.3 |
+| IBM PC, CGA | 32.6 | 33.0 | 33.6 | 34.3 | 47.4 |
+| PC AT, CGA | 16.6 | 26.6 | 26.5 | 26.7 | 36.4 |
+| PC AT, EGA | 16.0 | 25.7 | 25.9 | 25.8 | 33.0 |
+| Tandy 1000 | 29.6 | 29.4 | 30.0 | 29.7 | 49.2 |
+| FS-A1ST | 44.3 | 71.6 | 72.3 | 72.2 | 85.4 |
+| FS-A1WX | 37.2 | 54.9 | 55.4 | 58.7 | 62.4 |
+| NMS 8250 | 47.8 | 53.0 | 53.4 | 56.4 | 60.6 |
+| SVI-728 | 79.6 | 76.1 | 75.6 | 85.9 | 80.3 |
+| Atari ST | 34.7 | 38.5 | 38.9 | 38.9 | 49.3 |
+| Apple IIgs | 18.5 | 18.9 | 18.8 | 18.8 | 24.8 |
+| Lisa | 48.5 | 57.8 | 58.1 | 57.9 | 57.8 |
+| TI-99/4A | 215.9 | 242.6 | 241.7 | 271.9 | 270.5 |
+| Mac Plus | 151.0 | 161.1 | 159.1 | 163.9 | 157.7 |
+| Adam | 18.0 | 18.0 | 20.4 | 21.2 | 20.7 |
+| IIe | 57.7 | 57.5 | 57.4 | 59.9 | 59.1 |
+| Model II | 114.9 | 113.7 | 113.6 | 99.2 | 99.9 |
+| Apple-1 | 123.8 | 124.7 | 124.7 | 104.8 | 118.1 |
+| OSI 400 | 146.0 | 147.9 | 149.8 | 138.2 | 142.1 |
+
+The profile with the nine is kept. The owner accepted the Model II's loss, which comes from retraining and not from the nine.
+All 97 machines in the Desktop's catalog start with it, and their batched runs end where stepping does. An FS-A1ST's short
+run counts its Z80 start; over three seconds the code took it from 25.4 to about 46.
+
+| Tried | Result | Note |
+| --- | --- | --- |
+| Matching load and store widths in the 8088's and 80286's `Transfer` | No difference | The disassembly changed as meant. A line's samples don't prove a stall. |
+| The timer's quiet run on the PCjr | 32.4 to 31.2 | It gains 4% on the AT, where it is kept. |
+| Counting the WD1772's spin-up with no disk in bulk | ST +9%, +4% over a longer run | Only while the ST looks for a missing disk. |
+| Sleeping the ST's keyboard processor | not built | 0.25% of its cycles can be skipped. |
+| A table of the 6801's opcode shapes | Adam +4%, ST -3% | |
+| The SDK index on several threads | 9.9 to 7.0 s, CPU +70% | One runtime setting gives 7.4 s with less CPU (#1502). |
+
+**Traps**
+
+- A sleeping device must stay asleep in the product, not only in the benchmark. The PCjr's floppy batching was turned off
+  by Desktop's first check of a busy drive, which `--benchmark` never makes.
+- A change to a machine that the profile was trained on loses its tuning. The SVI-728 read 5% slower, and was level when
+  both sides were built without a profile (`-p:RetrocorePgoProfile=`).
+- Many experiments timing themselves starve each other. Build and test each apart, and time all the builds in one run.

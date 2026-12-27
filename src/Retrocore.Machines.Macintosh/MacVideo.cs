@@ -236,6 +236,24 @@ public sealed class MacVideo : IVideoSource
     }
 
     /// <summary>
+    ///  Gets the clock of vertical sync's last fall or rise, or 0 before the first.
+    /// </summary>
+    internal ulong LastSyncEdge
+    {
+        get
+        {
+            ulong phase = _clock % ClocksPerFrame;
+            ulong frame = _clock - phase;
+            return phase switch
+            {
+                >= VerticalSyncEnd => frame + VerticalSyncEnd,
+                >= VerticalSyncStart => frame + VerticalSyncStart,
+                _ => frame == 0 ? 0 : frame - ClocksPerFrame + VerticalSyncEnd
+            };
+        }
+    }
+
+    /// <summary>
     ///  Sets the video clock when no video event is due.
     /// </summary>
     /// <param name="clock">The 68000 clock.</param>

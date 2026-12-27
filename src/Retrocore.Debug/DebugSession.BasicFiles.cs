@@ -218,7 +218,7 @@ internal sealed partial class DebugSession
         HashSet<string> kept = [];
         List<JsonObject> responses = [];
         BasicFile? file = File.Exists(full) ? Load(full) : null;
-        bool inSync = file is not null && Same(InSyncFile()?.Path, full);
+        bool inSync = file is not null && !BasicProgramAway() && Same(InSyncFile()?.Path, full);
         BasicView? view = inSync ? View() : null;
         foreach (JsonObject breakpoint in (args["breakpoints"] as JsonArray ?? []).OfType<JsonObject>())
         {
@@ -233,7 +233,9 @@ internal sealed partial class DebugSession
             BasicSourceLine? source = file?.Source.NumberedLines.FirstOrDefault(found => found.Line >= line - 1);
             if (view is null || file is null)
             {
-                state.Problem ??= "This file does not match the BASIC program in memory.";
+                state.Problem ??= BasicProgramAway()
+                    ? ProgramAwayMessage
+                    : "This file does not match the BASIC program in memory.";
             }
             else if (source is null || view.Line(source.Number) is not { } stored)
             {

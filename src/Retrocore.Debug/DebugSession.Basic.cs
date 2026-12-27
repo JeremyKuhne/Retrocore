@@ -100,13 +100,20 @@ internal sealed partial class DebugSession
         IBasicMemory memory = Interpreter.Memory;
         string text = "";
         string? error = null;
-        try
+        if (BasicProgramAway())
         {
-            text = BasicProgram.Read(dialect, memory).ToText();
+            error = ProgramAwayMessage;
         }
-        catch (InvalidDataException exception)
+        else
         {
-            error = exception.Message;
+            try
+            {
+                text = BasicProgram.Read(dialect, memory).ToText();
+            }
+            catch (InvalidDataException exception)
+            {
+                error = exception.Message;
+            }
         }
 
         return new JsonObject
@@ -182,6 +189,7 @@ internal sealed partial class DebugSession
     private JsonObject ExportBasic(string path, string? format, string? name)
     {
         BasicDialect dialect = Basic;
+        RequireBasicProgram();
         BasicProgram program = BasicProgram.Read(dialect, Interpreter.Memory);
         format ??= Path.GetExtension(path).ToLowerInvariant() switch
         {
@@ -212,6 +220,7 @@ internal sealed partial class DebugSession
     // Writes the program as a file on a disk image, as BASIC's SAVE does.
     private JsonObject ExportBasicToDisk(string image, int? volume, string file, bool overwrite)
     {
+        RequireBasicProgram();
         BasicProgram program = BasicProgram.Read(Basic, Interpreter.Memory);
         string? note = BasicDiskFiles.Write(image, volume, file, program, overwrite);
         return new JsonObject
@@ -276,6 +285,7 @@ internal sealed partial class DebugSession
             }
         }
 
+        RequireBasicProgram();
         program.Write(memory);
         if (prompt is not null)
         {
@@ -361,10 +371,11 @@ internal sealed partial class DebugSession
                 ["message"] = diagnostic.Message
             }).ToJsonArray();
 
-    // Sends retro/basic/changed when the program's bytes have changed since the last one sent.
+    // Sends retro/basic/changed when the program's bytes have changed since the last one sent. While the machine has other
+    // memory in the program's place, its bytes are not the program's, whose breakpoints would go with it.
     private void NotifyBasic()
     {
-        if (BasicRuntime?.Dialect is null) { return; }
+        if (BasicRuntime is not { Dialect: not null, ProgramPagedIn: true }) { return; }
         string version = BasicVersion();
         if (version == _basicVersion) { return; }
         _basicVersion = version;

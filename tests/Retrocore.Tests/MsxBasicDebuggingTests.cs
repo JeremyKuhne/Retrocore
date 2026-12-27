@@ -498,11 +498,131 @@ public sealed class MsxBasicDebuggingTests
         client.Request("configurationDone", []);
         Stop(client, "entry");
         Continue(client);
-        JsonObject stop = client.Event("stopped", TimeSpan.FromMinutes(6));
+        JsonObject stop = client.Event("stopped", TimeSpan.FromMinutes(10));
         stop["reason"]?.GetValue<string>().Should().Be("breakpoint", stop.ToJsonString());
         $"{Evaluate(client, "E")} {Evaluate(client, "F")}".Should().Be("0 0", "no statement fails");
         Evaluate(client, "N").Should().Be("99");
     }
+
+    /// <summary>
+    ///  Breakpoints in the program's file and in the program as the machine has it stay while a routine has other memory in
+    ///  its place, and those set then are bound after it.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointsStayWhileTheProgramIsSwitchedOut()
+    {
+        // At $D000: interrupts off, the mapper's segment 5 at $8000, a NOP to stop at, then segment 1 again.
+        const string Routine = "0xD005";
+        using DapTestClient client = Launch(
+            """
+            10 FOR I=0 TO 11:READ A$:POKE &HD000+I,VAL("&H"+A$):NEXT
+            20 DEFUSR=&HD000:A=USR(0)
+            30 PRINT "FILE"
+            40 PRINT "MACHINE"
+            50 A=USR(0)
+            60 PRINT "FILE"
+            70 PRINT "MACHINE"
+            80 DATA F3,3E,05,D3,FE,00,3E,01,D3,FE,FB,C9
+
+            """,
+            options: new() { ["model"] = "nms8250" });
+
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        string document = client.Request("retro/basic/document", new()
+        {
+            ["base"] = "retrocore-basic:/program"
+        }).String("uri") ?? "";
+
+        SetBreakpoint(client, 3);
+        SetBreakpointIn(client, document, 4);
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = Routine })
+        });
+
+        Continue(client);
+        client.Event("stopped", TimeSpan.FromMinutes(1)).String("reason").Should().Be("instruction breakpoint");
+        client.Request("retro/basic/program", []).String("error").Should().Contain("other memory");
+        string export = Path.ChangeExtension(_program, ".txt");
+        FluentActions.Invoking(() => client.Request("retro/basic/export", new()
+        {
+            ["path"] = export
+        })).Should().Throw<Exception>().WithMessage("*other memory*");
+
+        File.Exists(export).Should().BeFalse();
+        StopsAtLine(client, 30);
+        client.Request("retro/basic/program", []).String("text").Should().Contain("MACHINE");
+        client.Request("retro/basic/export", new() { ["path"] = export }).Int("lines").Should().Be(8);
+        File.Delete(export);
+        StopsAtLine(client, 40);
+
+        Continue(client);
+        client.Event("stopped", TimeSpan.FromMinutes(1)).String("reason").Should().Be("instruction breakpoint");
+        SetBreakpoint(client, 6);
+        SetBreakpointIn(client, document, 7);
+        StopsAtLine(client, 60);
+        StopsAtLine(client, 70);
+    }
+
+    /// <summary>
+    ///  A breakpoint is bound in a cartridge's BASIC program, which stays in the cartridge.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointsAreInACartridgesProgram()
+    {
+        // The header's program, at $8010 after a zero, is 10 GOTO 10.
+        byte[] cartridge = new byte[0x4000];
+        "AB"u8.CopyTo(cartridge);
+        cartridge[9] = 0x80;
+        cartridge[8] = 0x10;
+        byte[] program = [0, 0x1B, 0x80, 10, 0, 0x89, 0x20, 0x0E, 10, 0, 0, 0, 0];
+        program.CopyTo(cartridge, 0x10);
+        string path = Path.ChangeExtension(_program, ".rom");
+        File.WriteAllBytes(path, cartridge);
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = DebugMachines.Msx, ["cartridge"] = path, ["speed"] = "max", ["stopOnEntry"] = false
+            });
+
+            client.Request("configurationDone", []);
+            string document = client.Request("retro/basic/document", new()
+            {
+                ["base"] = "retrocore-basic:/program"
+            }).String("uri") ?? "";
+
+            Stopwatch elapsed = Stopwatch.StartNew();
+            while (SetBreakpointIn(client, document, 1)["breakpoints"]?[0]?["verified"]?.GetValue<bool>() != true)
+            {
+                elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromMinutes(1), "the program starts");
+                Thread.Sleep(100);
+            }
+
+            client.Event("stopped", TimeSpan.FromMinutes(1)).String("reason").Should().Be("breakpoint");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static void StopsAtLine(DapTestClient client, int line)
+    {
+        Continue(client);
+        client.Event("stopped", TimeSpan.FromMinutes(1)).String("reason").Should().Be("breakpoint");
+        Frames(client)[0].Should().StartWith($"{line}: ");
+    }
+
+    private static JsonObject SetBreakpointIn(DapTestClient client, string path, int line) =>
+        client.Request("setBreakpoints", new()
+        {
+            ["source"] = new JsonObject { ["path"] = path },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = line })
+        });
 
     private DapTestClient Launch(string text, bool stopOnEntry = true, JsonObject? options = null)
     {

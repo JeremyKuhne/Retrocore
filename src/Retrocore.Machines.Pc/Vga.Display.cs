@@ -215,7 +215,7 @@ public sealed partial class Vga
             return border;
         }
 
-        if (IsPlain && target.Length == count && PanningAt(crtc) == (count == 9 ? 8 : 0))
+        if (IsPlain && target.Length == count && PanningAt(crtc) == (0, count == 9 ? 8 : 0))
         {
             return DrawPlain(target, crtc);
         }
@@ -318,8 +318,10 @@ public sealed partial class Vga
     }
 
     // The lower part of a split screen can have a 0 of its own.
-    private int PanningAt(VgaCrtc crtc) =>
-        crtc.IsSplit && (_attributes[AttributeMode] & PanningCompatibility) != 0 ? 0 : _attributes[Panning];
+    private (int Characters, int Dots) PanningAt(VgaCrtc crtc) =>
+        crtc.IsSplit && (_attributes[AttributeMode] & PanningCompatibility) != 0
+            ? (0, 0)
+            : (crtc.BytePanning, _attributes[Panning]);
 
     // The panning moves the picture to the left, so that the next character's first pixels come in at the right.
     private void DrawCells(Span<byte> pixels, VgaCrtc crtc)
@@ -327,15 +329,18 @@ public sealed partial class Vga
         // With 9 dots 8 is none, and 0 is one. With 8 dots IBM leaves 8 and above undefined, and here they are as 0 to
         // 7. In 256 colors it leaves the odd values undefined, which are as the even ones before them, as Video Seven
         // has it.
-        int panning = PanningAt(crtc);
+        // IBM has the byte panning for serializers that load at every second or fourth character. Video Seven says that it
+        // moves the picture by whole characters, without a condition.
+        (int characters, int panning) = PanningAt(crtc);
+        int cell = crtc.Cell + characters;
         int count = pixels.Length;
         bool isWide = (_attributes[AttributeMode] & WidePixel) != 0;
         int shift = count == 9 ? (panning >= 8 ? 0 : panning + 1) : panning & (isWide ? 6 : 7);
-        DrawCell(pixels, crtc, crtc.Cell);
+        DrawCell(pixels, crtc, cell);
         if (shift == 0) { return; }
         Span<byte> next = stackalloc byte[MaximumPixels];
         next = next[..count];
-        DrawCell(next, crtc, crtc.Cell + 1);
+        DrawCell(next, crtc, cell + 1);
         pixels[shift..].CopyTo(pixels);
         next[..shift].CopyTo(pixels[(count - shift)..]);
     }

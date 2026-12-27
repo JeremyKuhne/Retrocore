@@ -172,7 +172,9 @@ public sealed class MsxMachine
     ///  Creates an FS-A1ST with its ROMs, empty slots, RAM cleared but for the built-in programs', and its
     ///  program switch off.
     /// </summary>
-    /// <param name="roms">Its ROMs, from <see cref="MsxRoms.CreateFsA1st"/>.</param>
+    /// <param name="roms">
+    ///  Its ROMs, from <see cref="MsxRoms.CreateFsA1st"/> or <see cref="MsxRoms.CreateFsA1stWithoutPrograms"/>.
+    /// </param>
     /// <param name="hasDisks">
     ///  Whether it has its disk interface, whose ROM takes some of BASIC's memory. The machine was never sold without.
     /// </param>

@@ -133,22 +133,20 @@ internal sealed partial class MsxDebugTarget
         MsxModel.Nms8250 => new(
             "rom",
             "ROM",
-            "BIOS and MSX BASIC 2.1 (48K)",
-            "MAME's nms8250 set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. 32K in "
-                + "slot 0 and 16K in slot 3-0."),
+            "BIOS and MSX BASIC 2.1 (48K)" + (SdkRoms ? ", from the SDK's source" : ""),
+            RomsText(NmsSetName) + "32K in slot 0 and 16K in slot 3-0."),
         MsxModel.FsA1wx => new(
             "rom",
             "ROM",
-            "BIOS and MSX BASIC 3.0 (48K), Kanji, FM music and 2 MB of programs",
-            "MAME's fsa1wx set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. BASIC is in "
-                + "slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1 and the programs in 3-3."),
+            "BIOS and MSX BASIC 3.0 (48K), Kanji, FM music and " + (SdkRoms ? "no programs" : "2 MB of programs"),
+            $"{RomsText(WxSetName)}BASIC is in slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1 and "
+                + $"{ProgramsText}."),
         MsxModel.FsA1st => new(
             "rom",
             "ROM",
-            $"BIOS and MSX BASIC 4.0 (48K), {(HasDisks ? "MSX-DOS2, " : "")}Kanji, FM music and programs",
-            "MAME's fsa1st set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. BASIC is in "
-                + "slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1, "
-                + $"{(HasDisks ? "MSX-DOS2's in 3-2 " : "")}and the programs in 3-3."),
+            $"BIOS and MSX BASIC 4.0 (48K), {(HasDisks ? "MSX-DOS2, " : "")}Kanji, FM music and {(SdkRoms ? "no " : "")}programs",
+            $"{RomsText(StSetName)}BASIC is in slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1, "
+                + $"{(HasDisks ? "MSX-DOS2's in 3-2 " : "")}and {ProgramsText}."),
         _ => new(
             "rom",
             "ROM",
@@ -157,6 +155,12 @@ internal sealed partial class MsxDebugTarget
                 ? "Built from the SDK's Msx.asm. Slot 0."
                 : "MAME's dump from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. Slot 0.")
     };
+
+    private string ProgramsText => SdkRoms ? "nothing in 3-3, where Panasonic's programs are" : "the programs in 3-3";
+
+    private string RomsText(string set) => SdkRoms
+        ? "Built from the SDK's sources. "
+        : $"MAME's {set} set from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. ";
 
     private IEnumerable<HardwareRow> FmUnitRows() => _machine.Bus.Model != MsxModel.Cx5m
         ? []
@@ -193,7 +197,8 @@ internal sealed partial class MsxDebugTarget
                 "Program switch",
                 isOn ? "on" : "off",
                 "The launch's programSwitch option: the switch on the front. The machine starts Panasonic's built-in "
-                    + "programs with it on, and MSX BASIC or a disk with it off.")
+                    + "programs with it on, and MSX BASIC or a disk with it off."
+                    + (SdkRoms ? " The SDK's build of the ROMs has no programs, so it stays off." : ""))
         ];
 
     private bool? ProgramSwitch => _machine.Bus.PanasonicPorts?.ProgramSwitch ?? _machine.Bus.SystemIc?.ProgramSwitch;

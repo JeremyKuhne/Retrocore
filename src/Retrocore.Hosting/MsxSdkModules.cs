@@ -160,15 +160,53 @@ internal static class MsxSdkModules
         AssembleSource(path, "Z80", origin: 0, MsxRoms.SubRomSize, "MODEL", ModelNumber(model, pal: false));
 
     /// <summary>
-    ///  Builds the ROM of an MSX from the SDK's source: the BIOS and BASIC, which are all the SVI-728 and the CX5M have.
+    ///  Builds a computer's ROMs from the SDK's sources: all but the Panasonics' built-in programs, which have no source,
+    ///  and the disk interface's, of which it builds the FS-A1ST's and <see cref="BuildDiskRom"/> the others.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="model">The computer, as for <see cref="Assemble"/>.</param>
     /// <param name="pal">Whether a CX5M is the PAL one.</param>
-    /// <returns>The ROM.</returns>
-    /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static MsxRoms Build(string? directory, MsxModel model = MsxModel.Svi728, bool pal = false) =>
-        new(Assemble(Path.Join(SourceDirectory(directory), Source), model, pal).Sections[0].Bytes.Span);
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static MsxRoms Build(string? directory, MsxModel model = MsxModel.Svi728, bool pal = false)
+    {
+        string folder = SourceDirectory(directory);
+
+        // The characters take longer than all the rest together, so they are built beside it.
+        Task<AssemblyResult>? kanji = model is MsxModel.FsA1wx or MsxModel.FsA1st
+            ? Task.Run(() => AssembleKanjiCharacters(Path.Join(folder, KanjiCharactersSource)))
+            : null;
+
+        ReadOnlySpan<byte> bios = Bytes(Assemble(Path.Join(folder, Source), model, pal));
+        if (model is MsxModel.Svi728 or MsxModel.Cx5m) { return new(bios); }
+
+        ReadOnlySpan<byte> extension = Bytes(AssembleExtensionRom(Path.Join(folder, ExtensionSource), model));
+        if (kanji is null) { return new(bios, extension); }
+
+        ReadOnlySpan<byte> kanjiDriver = Bytes(AssembleKanjiDriver(Path.Join(folder, KanjiDriverSource), model));
+        ReadOnlySpan<byte> music = Bytes(AssembleMusic(Path.Join(folder, MusicSource), model));
+        if (model == MsxModel.FsA1wx)
+        {
+            return MsxRoms.CreateFsA1wxWithoutPrograms(
+                bios,
+                extension,
+                kanjiDriver,
+                music,
+                Bytes(kanji.GetAwaiter().GetResult()));
+        }
+
+        // MSX-DOS2's three banks, then MSX-DOS 1's.
+        ReadOnlySpan<byte> diskRom =
+        [
+            .. Bytes(AssembleDos2(Path.Join(folder, Dos2Source))),
+            .. Bytes(AssembleDiskRom(Path.Join(folder, DiskSource), model))
+        ];
+
+        ReadOnlySpan<byte> characters = Bytes(kanji.GetAwaiter().GetResult());
+        return MsxRoms.CreateFsA1stWithoutPrograms(bios, extension, kanjiDriver, music, diskRom, characters);
+
+        static ReadOnlySpan<byte> Bytes(AssemblyResult result) => result.Sections[0].Bytes.Span;
+    }
 
     /// <summary>
     ///  Builds the CX5M's FM unit with the ROM from the SDK's source.
@@ -188,16 +226,6 @@ internal static class MsxSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static byte[] BuildDiskRom(string? directory, MsxModel model) =>
         AssembleDiskRom(Path.Join(SourceDirectory(directory), DiskSource), model).Sections[0].Bytes.ToArray();
-
-    /// <summary>
-    ///  Builds the extension ROM of an MSX2 or later from the SDK's source.
-    /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
-    /// <param name="model">The computer, as for <see cref="AssembleExtensionRom"/>.</param>
-    /// <returns>The 16K ROM.</returns>
-    /// <exception cref="InvalidDataException">The source has errors, or the computer has no extension ROM.</exception>
-    internal static byte[] BuildExtensionRom(string? directory, MsxModel model) =>
-        AssembleExtensionRom(Path.Join(SourceDirectory(directory), ExtensionSource), model).Sections[0].Bytes.ToArray();
 
     /// <summary>
     ///  Adds the disk interface's source to a session's debug information when its ROM is the one it assembles to.

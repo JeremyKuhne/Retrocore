@@ -139,7 +139,6 @@ public sealed class MsxBasicDebuggingTests
     [TestMethod]
     public void TheNms8250sBasicDebugs()
     {
-        MsxMameTraces.LoadNmsOrSkip();
         using DapTestClient client = Launch(
             """
             10 SCREEN 0:WIDTH 80:COLOR=(1,7,0,0)
@@ -181,7 +180,6 @@ public sealed class MsxBasicDebuggingTests
     [DataRow(data: false)]
     public void TheFsA1wxsBasicDebugs(bool drive)
     {
-        MsxMameTraces.LoadWxOrSkip();
         using DapTestClient client = Launch(
             """
             10 SCREEN 12:SET SCROLL 8,4,1,0:LINE (0,0)-(255,211),64,BF
@@ -214,8 +212,6 @@ public sealed class MsxBasicDebuggingTests
     [DataRow(data: false)]
     public void TheFsA1stsBasicDebugs(bool drive)
     {
-        MsxMameTraces.LoadStOrSkip();
-
         // The machine code is INC HL twice and LD A,(HL), which is USR's integer, and a JP to CHGCPU: 0 is the Z80's mode
         // and 2 the R800's with the ROMs in RAM.
         using DapTestClient client = Launch(
@@ -366,9 +362,6 @@ public sealed class MsxBasicDebuggingTests
     [DataRow("fsa1st")]
     public void ThePanasonicsRoutinesKeepWhatTheySay(string model)
     {
-        if (model == "fsa1wx") { MsxMameTraces.LoadWxOrSkip(); }
-        else { MsxMameTraces.LoadStOrSkip(); }
-
         using DapTestClient client = Launch(
             """
             10 CLEAR 1000:DEFINT A-Z
@@ -461,7 +454,7 @@ public sealed class MsxBasicDebuggingTests
 
     /// <summary>
     ///  The statements and functions that an MSX2 and later has run in the extension ROM without a routine that breaks its
-    ///  <c>Keeps:</c> promise. It needs the dumps, as a launch of these computers does.
+    ///  <c>Keeps:</c> promise.
     /// </summary>
     /// <param name="model">The computer, which is MAME's set too.</param>
     [TestMethod]
@@ -470,12 +463,6 @@ public sealed class MsxBasicDebuggingTests
     [DataRow("fsa1st")]
     public void TheExtensionRomsRoutinesKeepWhatTheySay(string model)
     {
-        if (Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS") is not { } directory
-            || !Directory.Exists(Path.Join(directory, model)))
-        {
-            Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {model} set unzipped.");
-        }
-
         using DapTestClient client = Launch(
             """
             10 MAXFILES=2:DIM B%(600):E=0:ON ERROR GOTO 500
@@ -505,12 +492,7 @@ public sealed class MsxBasicDebuggingTests
             510 END
 
             """,
-            options: new()
-            {
-                ["model"] = model,
-                ["roms"] = "dumps",
-                ["checkContracts"] = "stop"
-            });
+            options: new() { ["model"] = model, ["checkContracts"] = "stop" });
 
         SetBreakpoint(client, 23, 25);
         client.Request("configurationDone", []);

@@ -103,8 +103,7 @@ These placeholders in the text files are filled in: `{{name}}`, `{{cpu}}`, `{{ve
 (` --project <folder>` when the project is below the repository's root), `{{projectFolder}}` (that folder and a
 `/`), `{{notes}}` and `{{example}}` (the template's), `{{buildOptions}}` (` --allow-missing-media` when a target needs
 files of the user's own, which a CI runner has not: the boot media a `prodos`, `trsdos`, `cpm` or `msdos` image is built
-on, or a machine's ROMs) and
-`{{media}}` (the README's paragraphs naming those targets, or nothing).
+on) and `{{media}}` (the README's paragraph naming those targets, or nothing).
 
 | File | `retrocore new` | `retrocore init` |
 | --- | --- | --- |
@@ -121,8 +120,7 @@ folder when there is none; `retrocore new` makes a repository of its own, so its
 file with comments is never rewritten, as that would lose them: the command says what to add.
 
 The workflow restores the pinned tool, runs `dotnet retrocore build --all` and `dotnet retrocore test`, each with
-`--allow-missing-media` where a target needs the user's own boot media or ROMs, then keeps `artifacts/`. Until
-the tool is
+`--allow-missing-media` where a target needs the user's own boot media, then keeps `artifacts/`. Until the tool is
 published to a feed, `dotnet tool restore` needs a source holding its package: on the developer's machine, the folder
 feed `tools/Publish-LocalFeed.ps1` makes and adds as a NuGet source of the user, or `--add-source` with a folder
 holding the package. A workflow on GitHub can reach neither, so its restore fails until then.

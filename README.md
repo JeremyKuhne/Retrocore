@@ -181,8 +181,8 @@ So are the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, t
 and 99/4, which run on dumps or the SDK's build. The Xerox Alto II and I are in both, and always run the SDK's
 microcode. The MSX, with its disk drives, and the ZX Spectrum 48K, 16K, 128, +2, +2A and +3 are in both, on dumps or the
 SDK's build, and so are the Yamaha CX5M, with its FM unit's ROM, the Amstrad CPC 464, 664 and 6128, the IBM PC, the PC
-AT, the PCjr and the Tandy 1000 and 1000 SX. The Philips NMS 8250 and the Panasonic FS-A1WX and FS-A1ST are in both, and
-need their ROMs' dumps.
+AT, the PCjr, the Tandy 1000 and 1000 SX, the Philips NMS 8250 and the Panasonic FS-A1WX and FS-A1ST. Only the
+Panasonics' built-in programs need the dumps.
 
 ## Documentation
 

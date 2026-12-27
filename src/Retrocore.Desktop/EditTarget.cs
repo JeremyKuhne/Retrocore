@@ -9,7 +9,7 @@ namespace Retrocore.Desktop;
 /// <summary>
 ///  What of an image a <see cref="FileEditor"/> edits.
 /// </summary>
-/// <param name="on">Where in the media window it is.</param>
+/// <param name="on">Where in the image explorer it is.</param>
 /// <param name="name">What tells it from others of its kind there.</param>
 internal abstract class EditTarget(ImageLocation on, string name)
 {

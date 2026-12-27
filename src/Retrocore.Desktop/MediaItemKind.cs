@@ -5,7 +5,7 @@
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  What a row of the media window's lists is.
+///  What a row of the media windows' lists is.
 /// </summary>
 internal enum MediaItemKind
 {

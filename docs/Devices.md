@@ -702,7 +702,7 @@ and one that is not valid JSON is still an archive when its text says so.
 #### Adding a library
 
 Retrocore Desktop lists a folder as a library with **Add Library...**, which is in its Settings view's **Libraries**, at
-the end of a drive's Insert list and beside **Libraries** in the media window
+the end of a drive's Insert list and beside **Libraries** in the media library
 ([LibraryFolders.cs](../src/Retrocore.Hosting/LibraryFolders.cs)). It asks whether a folder with no `library.retrocore`
 is an archive or shared, and writes one that says so, named for the folder, with a number when another library has that
 name. A folder that has its own `library.retrocore` is added as it is, unless another library has its name, which is
@@ -760,7 +760,7 @@ disk's load or last save found, or `library` once a save is refused for one, unt
 Every disk and tape keeps a history of versions in local data, under `History\`, as Time Machine keeps a file's. A
 session that keeps a recovery journal adds a version of each medium as it goes in (`inserted`, or `built` for a disk the
 launch built), at each checkpoint that changed it (`checkpoint`), as the session stops (`stopped`), before a revert, a
-restore or a discard drops it (`reverted`, `restored`, `discarded`), as the media window replaces it with its own
+restore or a discard drops it (`reverted`, `restored`, `discarded`), as the image explorer replaces it with its own
 (`rewritten`), as the machine ejects it (`ejected`), after each save (`saved`), and as a launch rebuilds a disk the last
 run changed (`rebuilt`, below); a disk put back from the journal is first kept as `recovered`. A version is a manifest
 of 4 KB chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions

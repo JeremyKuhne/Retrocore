@@ -7,7 +7,7 @@ using Retrocore.Hosting;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A search's results in the media window: the files found on images, by name or by what they hold.
+///  A search's results in the image explorer: the files found on images, by name or by what they hold.
 /// </summary>
 /// <param name="text">The text sought.</param>
 /// <param name="place">The image, or the folder of images, searched.</param>

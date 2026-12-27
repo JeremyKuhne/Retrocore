@@ -1,7 +1,7 @@
 # Disk images
 
 `retrocore media` shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
-It also [changes the files](#changing-an-image) on some. Retrocore Desktop's [media window](#the-media-window) does the
+It also [changes the files](#changing-an-image) on some. Retrocore Desktop's [image explorer](#the-image-explorer) does the
 same, with images beside your folders, and VS Code's [Disk Images view](../extension/README.md#disk-images) shows and
 changes images beside your code. From a build of this repository, run the command as `Retrocore.Debug media`.
 
@@ -404,7 +404,7 @@ file copied from a tape gets the extension that a disk needs:
   of the next one for its own once the recording is a CAS image, which the conversion says. BASIC's programs have no
   checksum, so one whose sound drops out for just a byte or more can read as whole.
 
-In the [media window](#the-media-window) **Map** shows the tape's files along its length, and a click on one selects
+In the [image explorer](#the-image-explorer) **Map** shows the tape's files along its length, and a click on one selects
 it. Under them a WAV recording's sound is drawn, also of one that no files read from. **Move Earlier on the Tape** and
 **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down, move it.
 
@@ -611,7 +611,7 @@ Apple partition map, 40,960 blocks, 20 MB
 The disk has no driver, and a Macintosh shows no volume of a disk without one.
 ```
 
-The [window](#the-media-window)'s and [VS Code](../extension/README.md#disk-images)'s **Partitions…** make the same changes.
+The [image explorer](#the-image-explorer)'s and [VS Code](../extension/README.md#disk-images)'s **Partitions…** make the same changes.
 
 `media partitions <image>` lists them where they are on the disk, with the free space between, and `--json` gives the
 same to a program. It reads three tables: Apple's partition map, of a Macintosh's SCSI disk and an Apple II's, that of
@@ -787,7 +787,7 @@ Atari's drive takes any.
 | KryoFlux streams (`track00.0.raw`, `track00.1.raw` and so on) | KryoFlux, and other programs that write its format |
 
 A KryoFlux disk is a file for each track, named for its cylinder and side. Give any one of them, and the others of its
-name in the folder are read with it; or a ZIP file with one disk's. In a folder, the media window and `media find` take
+name in the folder are read with it; or a ZIP file with one disk's. In a folder, the image explorer and `media find` take
 the first of its files for the disk.
 
 These images are only read. A disk from one saves or [converts](#another-format) to another format, such as DMK or IMD,
@@ -853,16 +853,15 @@ a machine's drive saves as an extended one.
   and the drawing isn't listed. So is one with CP/M Plus's labels, passwords or times.
 - `convert` writes one of any disk with double-density sectors of 512 bytes but a D81's, as `edsk`.
 
-## The media window
+## The image explorer
 
-The files button in Retrocore Desktop's activity bar opens the media window, **Browse Files** in a drive's menu opens it
-on that drive's disk or tape, and `retrocore-desktop --media <image or folder>` opens it on a path. Two panes each show
-a folder, an image or a drive in tabs, with the selected file's preview below.
+Retrocore Desktop's image explorer is a window that shows what is on an image. **Explore Files** in a drive's menu opens it
+on that drive's disk or tape, **Explore Files** on an image in the [media library](Libraries.md#in-the-media-library) opens it
+on that image, and `retrocore-desktop --media <image or folder>` opens it on a path. [Go To](Libraries.md#go-to)
+(Ctrl+Shift+P) finds images too, those opened lately among them.
 
-- **Places** on the left are your folders and drives, the media libraries, the machine's drives with a disk or tape in
-  them, and the images opened last.
-- **Libraries** open as [their titles](Libraries.md#in-the-media-window), and **All Titles** lists every library's.
-  [Go To](Libraries.md#go-to) (Ctrl+Shift+P) finds a title, an image or a machine.
+- **It opens with the image's files alone.** Selecting one shows its preview below, and F9 adds a second pane, at the
+  folder that the image is in, to copy files to and from. Each pane shows folders, images and drives in tabs.
 - **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
@@ -885,8 +884,8 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
 - **Convert…** in an image's menu lists [the other formats](#another-format) with what each would lose, asks again
   before it writes one that loses something, and opens it if its files read. Changes
   that are not saved are in the new image too.
-- **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved** in the places lists such
-  images. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
+- **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved**, on the left, lists such
+  images that no tab shows. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
   about what is not saved, and if Retrocore stops without that, as when the PC loses power, the window offers those
   changes the next time it opens. Those brought back together are one change to undo, but for an image whose file was
   changed since, or cannot be read, which has nothing to undo them to. When something else changed the file meanwhile,
@@ -901,7 +900,7 @@ a folder, an image or a drive in tabs, with the selected file's preview below.
   the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
   changed, and is saved to that image from the drive's row in the Machine view. If the machine wrote to the disk
   meanwhile, Save asks before it replaces that, and then offers to put the machine's back. A disk with changes that are
-  not in the drive yet stays shown, and under **Unsaved**, though the drive has another image's disk by then; it is
+  not in the drive yet stays shown, or under **Unsaved** once its tab is closed, though the drive has another image's disk by then; it is
   saved once it is put back.
   - A program that has a file open, or a system that keeps the directory in memory, can write old data over the change,
     so leave it to a moment when the machine does nothing with the disk.
@@ -1014,7 +1013,7 @@ Macintosh volume they are the disk's blocks of 512 bytes, though a file can be g
 
 ### Checking and repairing
 
-`media check`, or **Check for Damage…** in a row's menu in the media window, lists what is wrong with a volume: a file
+`media check`, or **Check for Damage…** in a row's menu in the image explorer, lists what is wrong with a volume: a file
 or directory that does not read, a sector that more than one file has or that a file has and the directory needs, a
 file's sectors that the disk says are free, and sectors that the disk says are in use but no file has. Only the systems
 with a [map](#the-disk-map) have their sectors checked. `media check` ends with the exit code 1 when anything is wrong.
@@ -1045,7 +1044,7 @@ DOS 3.3 volume 254, 459 of 560 sectors free
 
 ### Recovering deleted files
 
-`media deleted`, or **Recover Deleted Files…** in a row's menu in the media window, lists the deleted files that are
+`media deleted`, or **Recover Deleted Files…** in a row's menu in the image explorer, lists the deleted files that are
 still whole: the disk still says where all of the file was, and nothing has been written there since. `media recover`
 with a file's number puts it back, and so does picking it in the window, where it is one change to undo and is not saved
 until you save it. It comes back with its own name, or with a number after it when another file has that now;
@@ -1102,7 +1101,7 @@ Recovered: SOS.KERNEL.
 
 ### Comparing two images
 
-`media compare`, or **Compare the Two Panes…** in a row's menu in the media window, lists what differs between two
+`media compare`, or **Compare the Two Panes…** in a row's menu in the image explorer, lists what differs between two
 volumes: the files that only one has, that are not the same on both, or that only have another name. A file or
 directory that does not read on either is named, and is no difference. Picking a file in the window shows it in both
 panes. `media compare` ends with the exit code 1 when anything differs, and `--volume` is the number of the volume in

@@ -11,7 +11,7 @@ using Touki.Text;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  An image the media window has open, read once: its volumes, over every way it reads, numbered as
+///  An image the image explorer has open, read once: its volumes, over every way it reads, numbered as
 ///  <c>retrocore media</c> numbers them.
 /// </summary>
 internal sealed class MediaImage

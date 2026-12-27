@@ -7,7 +7,7 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  An image in the media window: its list of volumes when it has several, or a directory on one.
+///  An image in the image explorer: its list of volumes when it has several, or a directory on one.
 /// </summary>
 /// <param name="image">The image.</param>
 /// <param name="volume">

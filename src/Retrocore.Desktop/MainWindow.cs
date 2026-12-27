@@ -42,7 +42,8 @@ internal sealed partial class MainWindow : Window
     private readonly ScreenView _screen;
     private readonly MachinePane _machinePane;
     private readonly DockPanel _root = new();
-    private MediaWindow? _media;
+    private MediaWindow? _mediaLibrary;
+    private MediaWindow? _explorer;
     private FrontPanelWindow? _frontPanel;
     private PaperWindow? _paper;
 
@@ -112,7 +113,6 @@ internal sealed partial class MainWindow : Window
     private readonly Control _libraryView;
     private readonly Control _machineView;
     private Control? _settingsView;
-    private readonly ActivityButton _goToButton;
     private readonly ActivityButton _libraryButton;
     private readonly ActivityButton _machineButton;
     private readonly ActivityButton _mediaButton;
@@ -188,7 +188,9 @@ internal sealed partial class MainWindow : Window
         this.Themed(BackgroundProperty, Palette.Editor);
 
         _machinePane = new MachinePane(this, session, settings);
-        _libraryView = SideView("Machine Library", _machinePane.Library);
+        FlatButton goTo = FlatButton.Icon("search", "Go To… (Ctrl+Shift+P)");
+        goTo.Click += (_, _) => _ = GoToAsync();
+        _libraryView = SideView("Machine Library", _machinePane.Library, goTo);
         _machineView = SideView(title: null, _machinePane);
         _view = first == PaneView.Library && !session.KeepsMachines ? PaneView.Machine : first;
         _paneZoom.Child = ViewOf(_view);
@@ -231,23 +233,22 @@ internal sealed partial class MainWindow : Window
         BuildOff();
         BuildCrash();
 
-        _goToButton = new ActivityButton(Codicon.Create("search", Palette.ActivityInactive, 24), "Go To (Ctrl+Shift+P)");
-        _goToButton.Click += (_, _) => _ = GoToAsync();
         _libraryButton = new ActivityButton(Codicon.Create("library-computer", Palette.ActivityInactive, 24), "Machine Library")
         {
             IsVisible = session.KeepsMachines
         };
 
         _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Machine");
-        _mediaButton = new ActivityButton(Codicon.Create("folder-disk", Palette.ActivityInactive, 24), "Media Window");
+        _mediaButton = new ActivityButton(Codicon.Create("library-disk", Palette.ActivityInactive, 24), "Media Library");
         _driveBar = new DriveBar(_machinePane);
         _settingsButton = new ActivityButton(Codicon.Create("settings-gear", Palette.ActivityInactive, 24), "Settings");
         _libraryButton.Click += (_, _) => ShowView(PaneView.Library);
         _machineButton.Click += (_, _) => ShowView(PaneView.Machine);
-        _mediaButton.Click += (_, _) => ShowMedia();
+        _mediaButton.Click += (_, _) => ShowMediaLibrary();
         Closed += (_, _) =>
         {
-            _media?.Close();
+            _mediaLibrary?.Close();
+            _explorer?.Close();
             _frontPanel?.Close();
             _paper?.Close();
         };
@@ -639,7 +640,7 @@ internal sealed partial class MainWindow : Window
     /// <summary>
     ///  Shows Go To, which finds a machine, a title, an image or a drive's disk, and goes to the one picked.
     /// </summary>
-    /// <param name="over">The media window to show it over, or null for this one.</param>
+    /// <param name="over">The media library or image explorer to show it over, or null for this one.</param>
     /// <returns>A task that completes once it is done or dismissed.</returns>
     internal async Task GoToAsync(MediaWindow? over = null)
     {
@@ -692,20 +693,20 @@ internal sealed partial class MainWindow : Window
                 await _machinePane.StartTitle(start, entry.Name);
                 break;
             case { Entry: { } entry }:
-                ShowMedia().OpenTitle(entry);
+                ShowMediaLibrary().OpenTitle(entry);
                 break;
             case { Kind: GoToKind.Image } when answer.WithControl:
                 ComeForward();
                 await _machinePane.OpenFile(choice.Target, ask: false);
                 break;
             case { Kind: GoToKind.Image }:
-                ShowMedia().OpenPath(choice.Target);
+                ShowExplorer().OpenPath(choice.Target);
                 break;
             case { Kind: GoToKind.Drive }:
-                ShowMedia().OpenDrive(choice.Target);
+                ShowExplorer().OpenDrive(choice.Target);
                 break;
             default:
-                await ShowMedia().FindTitles(answer.Text);
+                await ShowMediaLibrary().FindTitles(answer.Text);
                 break;
         }
     }
@@ -717,9 +718,9 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    ///  Has the media window read its titles again, as the machines started from them changed.
+    ///  Has the media library read its titles again, as the machines started from them changed.
     /// </summary>
-    internal void TitlesStarted() => _media?.TitlesStarted();
+    internal void TitlesStarted() => _mediaLibrary?.TitlesStarted();
 
     /// <summary>
     ///  Brings the window to the front, as another window has it do something.
@@ -731,28 +732,14 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    ///  Shows the media window, making it the first time and after it is closed.
+    ///  Shows the media library, making its window the first time and after it is closed.
     /// </summary>
     /// <returns>The window.</returns>
-    internal MediaWindow ShowMedia()
+    internal MediaWindow ShowMediaLibrary()
     {
-        if (_media is { } open)
-        {
-            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
-            open.Activate();
-            return open;
-        }
-
-        MediaWindow media = _media = new MediaWindow(_session, _settings);
-        LibrariesChanged += media.FindPlaces;
-        media.LibraryAdded += () => LibrariesChanged?.Invoke();
-        media.Closed += (_, _) =>
-        {
-            LibrariesChanged -= media.FindPlaces;
-            _media = null;
-        };
-
-        media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
+        if (Raise(_mediaLibrary) is { } open) { return open; }
+        MediaWindow media = _mediaLibrary = Make(MediaWindowKind.Library);
+        media.Closed += (_, _) => _mediaLibrary = null;
         media.StartAsked += (_, asked) =>
         {
             ComeForward();
@@ -762,9 +749,48 @@ internal sealed partial class MainWindow : Window
         media.ContinueAsked += (_, asked) => _ = ContinueTitle(asked.Title, asked.Machine);
         media.CheckOutAsked += (_, entry) => _ = _machinePane.CheckOut(entry, media);
         media.InsertAsked += (_, entry) => _ = _machinePane.InsertTitle(entry, media);
+        media.ExploreAsked += (_, location) => ShowExplorer().Show(location);
+        media.Show();
+        return media;
+    }
+
+    /// <summary>
+    ///  Shows the image explorer, making its window the first time and after it is closed. What to show in it is asked
+    ///  of it then.
+    /// </summary>
+    /// <returns>The window.</returns>
+    internal MediaWindow ShowExplorer()
+    {
+        if (Raise(_explorer) is { } open) { return open; }
+        MediaWindow media = _explorer = Make(MediaWindowKind.Explorer);
+        media.Closed += (_, _) => _explorer = null;
+        media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
+        media.AddAsked += (_, asked) =>
+        {
+            MediaWindow library = ShowMediaLibrary();
+            _ = asked.Root is { } root ? library.AddImages(root, asked.Paths) : library.AddToLibrary(asked.Paths);
+        };
+
+        media.Show();
+        return media;
+    }
+
+    private static MediaWindow? Raise(MediaWindow? window)
+    {
+        if (window is null) { return null; }
+        if (window.WindowState == WindowState.Minimized) { window.WindowState = WindowState.Normal; }
+        window.Activate();
+        return window;
+    }
+
+    private MediaWindow Make(MediaWindowKind kind)
+    {
+        MediaWindow media = new(kind, _session, _settings);
+        LibrariesChanged += media.FindPlaces;
+        media.LibraryAdded += () => LibrariesChanged?.Invoke();
+        media.Closed += (_, _) => LibrariesChanged -= media.FindPlaces;
         media.GoToAsked += (_, _) => _ = GoToAsync(media);
         media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
-        media.Show();
         return media;
     }
 
@@ -847,11 +873,11 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    ///  Saves an image changed in the media window.
+    ///  Saves an image changed in the image explorer.
     /// </summary>
     /// <param name="edit">The image.</param>
     /// <returns>Whether it was written.</returns>
-    internal async Task<bool> SaveMedia(ImageEdit edit) => _media is { } media && await media.Save(edit);
+    internal async Task<bool> SaveMedia(ImageEdit edit) => _explorer is { } explorer && await explorer.Save(edit);
 
     /// <summary>
     ///  Shows the machine's view in the side pane, where its disks and tapes are, as Review does.
@@ -898,7 +924,8 @@ internal sealed partial class MainWindow : Window
         if (percent == _settings.Zoom) { return; }
         _settings.Zoom = percent;
         ApplyZoom();
-        _media?.ApplyZoom();
+        _mediaLibrary?.ApplyZoom();
+        _explorer?.ApplyZoom();
         _paper?.ApplyZoom();
         _settings.Save();
     }
@@ -1053,14 +1080,13 @@ internal sealed partial class MainWindow : Window
     private Border ActivityBar()
     {
         DockPanel bar = new() { Width = 48 };
-        DockPanel.SetDock(_goToButton, Dock.Top);
         DockPanel.SetDock(_libraryButton, Dock.Top);
         DockPanel.SetDock(_machineButton, Dock.Top);
         DockPanel.SetDock(_mediaButton, Dock.Top);
         DockPanel.SetDock(_settingsButton, Dock.Bottom);
         DockPanel.SetDock(_driveBar, Dock.Top);
         // Settings is placed before the drives, so a short window cuts off the drives, not it.
-        bar.Children.AddRange([_goToButton, _libraryButton, _machineButton, _mediaButton, _settingsButton, _driveBar, new Panel()]);
+        bar.Children.AddRange([_machineButton, _libraryButton, _mediaButton, _settingsButton, _driveBar, new Panel()]);
         _activityZoom.Child = bar;
         _activityZoom.VerticalAlignment = VerticalAlignment.Stretch;
         return new Border { Child = _activityZoom, BorderThickness = new Thickness(0, 0, 1, 0) }
@@ -1070,7 +1096,7 @@ internal sealed partial class MainWindow : Window
 
     // A view of the side pane: its title in capitals, 35 pixels tall as VS Code's side bar title is, over its sections.
     // The machine's has none, as the machine's name is at its top.
-    private static Control SideView(string? title, Control content)
+    private static Control SideView(string? title, Control content, Control? action = null)
     {
         if (title is null) { return content; }
         TextBlock caption = new TextBlock
@@ -1081,7 +1107,15 @@ internal sealed partial class MainWindow : Window
             Margin = new Thickness(20, 0, 8, 0),
         }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
-        Border header = new() { Height = 35, Child = caption };
+        DockPanel row = new() { Margin = new Thickness(0, 0, 12, 0) };
+        if (action is not null)
+        {
+            DockPanel.SetDock(action, Dock.Right);
+            row.Children.Add(action);
+        }
+
+        row.Children.Add(caption);
+        Border header = new() { Height = 35, Child = row };
         DockPanel.SetDock(header, Dock.Top);
         return new DockPanel { Children = { header, content } };
     }

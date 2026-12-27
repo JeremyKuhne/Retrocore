@@ -5,7 +5,7 @@
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The column a list in the media window is sorted by.
+///  The column a list in a media window is sorted by.
 /// </summary>
 internal enum MediaSort
 {

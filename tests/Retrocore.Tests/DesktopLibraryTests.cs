@@ -11,7 +11,7 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The libraries' titles in the media window.
+///  The libraries' titles in the media library.
 /// </summary>
 [TestClass]
 [DoNotParallelize]
@@ -548,7 +548,7 @@ public sealed class DesktopLibraryTests
             ("Images", null),
             ("loose.d64", ""),
             ("maze.d64", "Opened lately"),
-            ("Media window", null),
+            ("Media library", null),
             (TitlesLocation.All, null));
 
         LibrarySearch.HasWords(items[3].Words ?? "", "vic-20 example maz").Should().BeTrue();

@@ -41,7 +41,7 @@ internal sealed record DeviceState(
     internal bool Kept { get; init; }
 
     /// <summary>
-    ///  Gets whether the media window can open what is in the drive.
+    ///  Gets whether the image explorer can open what is in the drive.
     /// </summary>
     internal bool CanBrowse { get; init; }
 

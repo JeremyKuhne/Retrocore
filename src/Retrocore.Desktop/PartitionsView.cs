@@ -15,7 +15,7 @@ using Retrocore.Media.Partitions;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A hard disk's partitions over the media window: the disk to scale, the list of them, and what can be done with the
+///  A hard disk's partitions over the image explorer: the disk to scale, the list of them, and what can be done with the
 ///  selected one. It only asks for each change (<see cref="Asked"/>, <see cref="Resized"/>), and shows the disk again
 ///  once that is made.
 /// </summary>

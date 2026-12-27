@@ -23,7 +23,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Walks the media window through what it does, and saves a picture of it at each step: a folder and an image side by
+///  Walks the image explorer through what it does, and saves a picture of it at each step: a folder and an image side by
 ///  side, the previews, files copied out and in, changes undone and saved, a search, the machine's disk, one pane, the large preview and the dark theme.
 ///  It presses the window's keys for what has one, checks what comes of each step, and ends
 ///  the app with exit code 1 when a check fails: <c>--media-tour folder</c>.
@@ -75,14 +75,30 @@ internal static class MediaTour
             ],
             16));
 
-        MediaWindow window = main.ShowMedia();
+        MediaWindow window = main.ShowExplorer();
         async Task Shot(string name)
         {
             await Settle(window);
             Save(window, Path.Join(folder, name + ".png"));
         }
 
+        window.OpenPath(disk);
+        await Shot("m00-one-view");
+        Expect(window.Left.Rows.Select(item => item.Name).SequenceEqual(["HELLO", "MAZE", "README"]), "an image opens with its files");
+        Expect(!window.Right.IsVisible && !window.ShowsPreview, "it opens with nothing beside or under them");
+        window.Left.SelectRow("MAZE");
+        await Shot("m00a-picked");
+        Expect(window.ShowsPreview && window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "a file picked shows its preview");
+        Press(window, Key.F9);
+        await Settle(window);
+        Expect(window.Right.IsVisible && window.Right.Location?.Path == disks, "F9 has a second pane, at the image's folder");
+
+        // The image is opened from its folder from here on.
+        window.Left.OpenTab(new LocalLocation(folder));
         window.Left.OpenTab(new LocalLocation(disks));
+        window.Left.NextTab(1);
+        window.Left.CloseTab();
+        window.Left.NextTab(1);
         window.Right.OpenTab(new LocalLocation(copies));
         await Settle(window);
         window.Left.SelectRow("tour.dsk");
@@ -1103,7 +1119,7 @@ internal static class MediaTour
         Press(window, Key.OemPlus, KeyModifiers.Control);
         Press(window, Key.OemPlus, KeyModifiers.Control);
         await shot("m04d2-losses-zoomed");
-        Expect(Math.Abs(window.DialogScale - 1.5) < 0.001, "Ctrl+= zooms the media window with its dialog");
+        Expect(Math.Abs(window.DialogScale - 1.5) < 0.001, "Ctrl+= zooms the image explorer with its dialog");
         Press(window, Key.D0, KeyModifiers.Control);
         Expect(window.DialogScale == 1, "Ctrl+0 puts it back to 100%");
         Press(window, Key.Escape);

@@ -19,7 +19,7 @@ using Retrocore.Hosting.Catalog;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The images to add to a library, over the media window: the titles they would be, to look at, change, group, split or
+///  The images to add to a library, over the media library: the titles they would be, to look at, change, group, split or
 ///  leave out, and the files that are not added. It asks for them to be added (<see cref="AddAsked"/>) and shows what is
 ///  left after that.
 /// </summary>

@@ -39,7 +39,7 @@ internals. Its types are internal, visible to the two hosts, the tests and the p
 
 - **Avalonia 12** for the window, the panes, the trees and the status bar, with compiled bindings only, no XAML
   loaded at run time, as its [Native AOT guidance](https://docs.avaloniaui.net/docs/deployment/native-aot) asks. The
-  controls are Avalonia's own, and AvaloniaEdit where the media window edits text.
+  controls are Avalonia's own, and AvaloniaEdit where the image explorer edits text.
 - **The screen** is a control that draws the machine's latest frame with Skia on the GPU: the frame's pixels are
   copied into a bitmap the control owns, and drawn scaled, sharp (whole pixels), fitted, or in the shape a
   period monitor gave it, with or without scan lines and a color tube's mask, which Skia runtime effects draw.
@@ -77,11 +77,12 @@ closing or dragging it never moves or resizes the machine's picture.
 └───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The activity bar** has, at the top, the magnifying glass for [Go To](../Libraries.md#go-to), then the library icon for the **Machine Library** and the machine icon (the same
-  small computer as the extension's) for the shown machine. Those two open their views in the side pane, as VS Code's
-  activity bar does; clicking the open view's icon collapses the pane. The files icon under them opens the
-  [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
-- **The machine's drives** are in the activity bar too, under the files icon and a thin divider: a 5¼-inch, 3½-inch or
+- **The activity bar** has, from the top, the machine icon (the same small computer as the extension's) for the shown machine and the library
+  icon for the **Machine Library**, whose title row has a magnifying glass for [Go To](../Libraries.md#go-to). Those two
+  open their views in the side pane, as VS Code's activity bar does; clicking the open view's icon collapses the pane. The
+  same library with a floppy disk opens the [media library](../Libraries.md#in-the-media-library), a window of its own, and
+  a gear at the bottom opens the settings.
+- **The machine's drives** are in the activity bar too, under the media library's icon and a thin divider: a 5¼-inch, 3½-inch or
   8-inch floppy or a cassette, each over the few characters the machine's commands name the
   drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click on an
   empty one offers what its row's **+** does, and on another inserts; an image dropped on one goes in that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
@@ -110,7 +111,7 @@ closing or dragging it never moves or resizes the machine's picture.
     insert, eject, lock and save actions as the extension's Drives view. An empty drive's
     **+** lists the ways to fill it: **Insert a Disk...**, what it held last (**Insert game.dsk Again**), remembered by
     machine and drive in local data's `desktop.json`, and **New Blank Disk...**, which makes a formatted disk of a system
-    the machine runs, as the media window's New Image does, or one of the drive's own blanks. None is offered where no
+    the machine runs, as the image explorer's New Image does, or one of the drive's own blanks. None is offered where no
     disk made would do: a 13-sector Disk II, a 2040, a Dragon, or a Model I without a doubler;
   - **Expansions**: what was added to the machine: cards, cartridges that add hardware, and devices on its ports. Its
     **+** asks which device, then where it goes when there is more than one place;
@@ -145,8 +146,8 @@ closing or dragging it never moves or resizes the machine's picture.
     typed in it. The keys and the wheel go from a typed one to the next of the list.
   - Menus, tooltips and drop-down lists are as large as what they open from. On Windows 11 the system rounds
     their corners, as the low-latency swap chain has no transparency for them to draw their own.
-  - The media window has the same zoom, with its dialogs and notifications; the keys and the wheel in either window change
-    both.
+  - The media library and the image explorer have the same zoom, with their dialogs and notifications; the keys and the
+    wheel in any of the windows change all.
 
   **Sharp keeps the picture's whole-pixel size independent of UI zoom. Fit always shows the complete picture**
   inside the actual space left by the activity bar and status bar, preserving its aspect ratio as the window or
@@ -311,7 +312,7 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
   Shift+F10 as VS Code's lists take them.
 - **The icons**: the program, its title bar and its taskbar button have an old monitor with lines of text
   (`Assets/app.ico`, which `tools/New-DesktopIcon.ps1` draws on whole pixels at each size, so that it is sharp). The
-  media window's title bar has the files icon of the button that opens it, in the theme's color (`TitleIcon`).
+  media library's title bar has the icon of the button that opens it, and the image explorer's a folder with a disk, in the theme's color (`TitleIcon`).
 - **The sections**: headers in capitals with their actions on hover, an ellipsis menu, a count badge (the disks'
   section counts disks changed and not saved, as the extension's badge does) and a message line (what of the saved
   cards and media could not be put back). The library and the settings have VS Code's 35 pixel title.
@@ -353,7 +354,7 @@ frames run, a file locked by another handle (on Windows) shows on the row as not
 those bytes, eject closes the file with its bytes, and stopping the machine says the bytes held for no file in a
 notification. It opens a `.d64` it makes as Open a Disk or Game does, and checks that a 64 loads and runs its program,
 that the program's crash is explained, and that Restart as PAL loads it again. A failed check ends the tour with exit
-code 1. `--media-tour folder` walks the [media window](../DiskImages.md#the-media-window) the same way, and `--library-tour
+code 1. `--media-tour folder` walks the [image explorer](../DiskImages.md#the-image-explorer) the same way, and `--library-tour
 folder` the [libraries](../Devices.md#adding-a-library): a folder added as an archive, a disk inserted from it, saved as
 the machine's own copy and put in again, then a title made of the images, found in All Titles and started on a machine
 of its own, which Go To then finds. That tour keeps its data folder and settings in a new `places` folder in `folder`. The smoke run

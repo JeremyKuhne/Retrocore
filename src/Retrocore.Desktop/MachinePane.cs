@@ -510,7 +510,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
         if (device.CanBrowse)
         {
-            other.Add(new("files", "Browse Files", () => _window.ShowMedia().OpenDrive(device.Id)));
+            other.Add(new("files", "Explore Files", () => _window.ShowExplorer().OpenDrive(device.Id)));
         }
 
         if (device.Media is { } mounted && device.Can(MediaOperations.WriteProtect))
@@ -1745,13 +1745,13 @@ internal sealed partial class MachinePane : ScrollViewer
         return datasette ? [.. device.Info.Formats, "prg"] : device.Info.Formats;
     }
 
-    // A machine reads an image's file, without the changes the media window has not saved to it, so they are asked about
+    // A machine reads an image's file, without the changes the image explorer has not saved to it, so they are asked about
     // before it goes in. False stops what asked.
     private async Task<bool> SavedForMachine(string path)
     {
         if (ImageEdits.Find(path) is not { IsChanged: true } edit) { return true; }
         string? answer = await _window.Ask(
-            $"{edit.Name} has changes in the media window that are not saved. Without saving them first, the machine gets the image without them.",
+            $"{edit.Name} has changes in the image explorer that are not saved. Without saving them first, the machine gets the image without them.",
             ["Save First", "Use Without Them"]);
 
         return answer switch
@@ -1763,11 +1763,11 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     /// <summary>
-    ///  Says which of the machine's drives still hold an image as it was before the media window wrote its file, and
+    ///  Says which of the machine's drives still hold an image as it was before the image explorer wrote its file, and
     ///  offers to read it again.
     /// </summary>
     /// <param name="path">The image's path.</param>
-    /// <param name="media">The media window, which says it.</param>
+    /// <param name="media">The image explorer, which says it.</param>
     internal void ImageWritten(string path, MediaWindow media)
     {
         MachineHost host = _session.Host;

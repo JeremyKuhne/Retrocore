@@ -8,7 +8,7 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A local folder in the media window.
+///  A local folder in the image explorer.
 /// </summary>
 /// <param name="folder">Its full path.</param>
 internal sealed class LocalLocation(string folder) : MediaLocation

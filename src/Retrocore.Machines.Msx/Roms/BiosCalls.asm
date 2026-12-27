@@ -459,6 +459,7 @@ ReadResetStatus = $017A
 ;; Notes that the computer has started, in an MSX2+ and after.
 ;; Also: WRRES (MSXDP)
 WriteResetStatus = $017D
+
 ; The MSX turbo R's own.
 
 ;; Turns the Z80 or the R800 on.

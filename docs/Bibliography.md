@@ -376,7 +376,7 @@ where the check found that the document gives that name for that thing:
   handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which the first
   MSX's ROM lacks, and those of the extension ROM, whose addresses are that ROM's entries of the same work. They are cited
   in the later computers' builds and in `ExtensionCalls.asm`.
-- **MSXDP:** the archive's text of volumes 1 and 2 (<https://archive.org/details/MSXDatapackVolume2>), read from a scan,
+- **MSXDP:** the archive's text of volume 1, as linked above, and 2 (<https://archive.org/details/MSXDatapackVolume2>), read from a scan,
   and of volume 3 (<https://archive.org/details/MSXDatapackVolume31991OCRTabajara>), for the MSX turbo R: the Kanji driver
   and its extended BIOS, the FM BIOS's entries, its song data and `PLAY`'s commands, the statements of both, and the BIOS's
   entries of the turbo R and for the reset's status, which MSXTRH describes without their names. The names cited were

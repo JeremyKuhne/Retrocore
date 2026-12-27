@@ -40,8 +40,8 @@ The IDs are FMU.
   enumerations `SetupCall` and `RealtimeCall`.
 - FMU-3. The program's variables, in the memory that BASIC has for `PLAY`, are names in `Equates.asm`; the driver's
   blocks, whose addresses programs choose, are structures.
-- FMU-4. Jumps into the middle of an instruction, `LD HL,nn` hiding two bytes, are a `.byte` with a comment on what it
-  skips, as in the MSX's source (MSX-5).
+- FMU-4. Jumps into the middle of an instruction, `LD HL,nn` hiding two bytes or `LD D,n` one, are a `.byte` with a
+  comment on what it skips, as in the MSX's source (MSX-5).
 - FMU-5. The last 128 bytes of each half are hidden by the unit's registers. They are in the source, as they are in
   the ROM.
 
@@ -61,4 +61,11 @@ The IDs are FMU.
 - `SetUpScreen` copies the characters past the end of the video RAM.
 - `TakeError` tests for a full queue the wrong way round, so it does nothing for one.
 - `ClearReceived` clears the wrong bit, so a buffer of received MIDI that was full stays marked full.
+- `LoadClockA` and `CountClockA` take clock A's low two bits from bits 2 and 3 of a byte, where the manual has bits 6
+  and 7.
+- `RecordEvent` counts its room down wrongly: it stops up to 256 bytes early, or not at all with a room under 256.
+- `GetVoice` clears the voice before it looks if there is an instrument, and then clears 64 bytes elsewhere.
+- `LinkKeyboard` can't stop the notes that sound in operating mode 2.0, as it has locked the channels, and its test
+  for a rhythm that waits looks at the wrong register.
+- `ClockNewTracks` records a long time twice.
 - `ShowChosenName` and `WriteSprite` are never called.

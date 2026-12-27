@@ -242,13 +242,13 @@ StatementText:
 .endproc
 
 ;; Writes a word of 0 to the cassette.
-;; Out: carry = set for an error
+;; Out: carry = set for an error in the second byte
 .proc WriteTapeZero
     LD HL,0
 .endproc
 
 ;; Writes HL to the cassette.
-;; Out: carry = set for an error
+;; Out: carry = set for an error in the second byte
 .proc WriteTapeWord
     LD A,L
     CALL WriteTapeByte
@@ -288,7 +288,7 @@ StatementText:
     XOR A
     LD [BinaryRun],A
 
-    ; With bit 0 of <LoadFlags>, BASIC shows no names of the files it passes.
+    ; Set bit 0 of <LoadFlags>, as BASIC has it while it loads a program.
     LD HL,LoadFlags
     LD A,[HL]
     PUSH AF
@@ -427,7 +427,8 @@ StatementText:
     INC HL
     LD [HL],D
 
-    ; Without a disk interface the hook has `RET`, but the test finds that any other than 0 is a disk's.
+    ; Without a disk interface the hook has `RET`, but any byte that shares a bit with that, as it does
+    ; itself, passes for a disk's.
     LD A,[HookDiskSectors]
     AND OPCODE_RET
     JR Z,GetBasic

@@ -153,7 +153,7 @@
     POP AF
     RET
 
-    ; Find how many data bytes it has.
+    ; Find what comes next, as in <MidiExpected>: 0 leaves the message out.
     Status:
     LD A,D
     AND %11110000

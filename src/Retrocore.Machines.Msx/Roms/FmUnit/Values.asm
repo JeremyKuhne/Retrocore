@@ -91,14 +91,14 @@ ValueRoutines:
     .word ShowChannel1::Channel2, ShowChannel1::Channel3, ShowChannel1::Channel4
 
 ;; Draws the name of the chords' voice: none, or one of the ROM's.
-;; In: A = the value
+;; In: A, C = the value
 .proc ShowChordVoice
     LD B,CHORD_VOICES
     JR ShowBassVoice::Show
 .endproc
 
 ;; Draws the name of the bass's voice.
-;; In: A = the value
+;; In: A, C = the value
 .proc ShowBassVoice
     LD B,BASS_VOICES
     Show:
@@ -308,7 +308,7 @@ SoloNotesText:
 .endproc
 
 ;; Draws the choices of a setting with the chosen one lit.
-;; In: A = the value
+;; In: C = the value; IX = the <Row>
 .proc ShowChoice
     PUSH BC
     LD HL,TwoChoiceBoxes

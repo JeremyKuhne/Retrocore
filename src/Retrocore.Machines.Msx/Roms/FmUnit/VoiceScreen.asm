@@ -50,7 +50,8 @@ VoiceKeys:
     .word PointRightVoices, PointLeftVoices, PointUpVoices, PointDownVoices
     .word ChooseVoice
 
-;; Changes which of the two voices the pointer chooses, for SELECT. SELECT held down changes the library.
+;; Changes which of the two voices the pointer chooses, for SELECT. SELECT pressed twice quickly changes the
+;; library.
 .proc SwitchVoice
     CALL WaitComputerKeyEntry
     CALL ReadComputerKeyEntry
@@ -446,7 +447,7 @@ VoiceKeys:
     CP 17
     JR C,NextLine
 
-    ; Mark all of the screen's voices as changed.
+    ; Mark a voice as changed, for which <ShowChoices> shows both.
     LD A,[Modes]
     RRCA
     JR NC,Poly

@@ -76,7 +76,7 @@
     LD C,Sound::CLOCK_A
     CALL WriteSound
     LD A,E
-    RRCA                                ; the low two bits are in bits 6 and 7
+    RRCA                                ; the manual has the low two bits in bits 6 and 7, but these are 2 and 3
     RRCA
     AND 3
     INC C
@@ -253,7 +253,7 @@
 
 ;; Works out how much an operator's level changes along the keyboard: a value of <ScalingCurves> times the depth.
 ;; In: A = the pitch in semitones; C = the depth in bits 0 to 3; D and E are kept
-;; Out: A = what to add to the attenuation, 0 to 31
+;; Out: A = what to add to the attenuation, 0 to 29
 ;; Keeps: C, DE
 .proc ScaleLevel
     LD B,C
@@ -272,7 +272,8 @@
     LD H,C
     CALL Multiply
     LD B,A
-    ;; Goes on with half of the work done, for the speech: the value is on the stack, B is that half and C the factor.
+    ;; Goes on with half of the work done: the value is on the stack, B is that half and C the factor. Nothing jumps
+    ;; here.
     MultiplyBoth:
     POP AF
     LD H,C

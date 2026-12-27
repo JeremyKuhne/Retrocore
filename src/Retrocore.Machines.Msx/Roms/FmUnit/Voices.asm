@@ -8,7 +8,8 @@
 .proc GetVoice
     CALL FindVoiceAndInstrument
 
-    ; Clear the voice and the 16 bytes after it.
+    ; Clear the voice and the 16 bytes after it. Carry isn't checked first, so without the instrument or the voice it
+    ; clears 64 bytes at another address.
     PUSH AF
     PUSH BC
     PUSH DE
@@ -156,7 +157,8 @@
     AND $7F
     LD [HL],A
 
-    ; Stop the notes, and take the oscillator's and the noise's settings if the voice has them.
+    ; Stop the notes, and take the oscillator's settings if the voice has them, and the noise's
+    ; for channel 7.
     Load:
     CALL StopChannels
     BIT 7,[IY+Idb::VOICE+Voice::TREMOLO]
@@ -229,7 +231,7 @@
     RLCA
     AND 3
     LD B,A
-    LD A,[IX+Midb::LFO_WAVE]            ; bit 6 is the speech mode, as the chip's CT1
+    LD A,[IX+Midb::LFO_WAVE]            ; bit 6 is the chip's CT1, on for the speech
     AND $C0
     OR B
     LD [IX+Midb::LFO_WAVE],A
@@ -390,7 +392,7 @@
     RET
 .endproc
 
-;; Gives an instrument's channels its number, its operators and levels to start with.
+;; Gives each of an instrument's channels its own number with the voice's operators, and levels to start with.
 ;; In: B = the instrument; IY = its <Idb>
 .proc PrepareChannels
     PUSH BC

@@ -23,9 +23,9 @@ KeyboardRow = $AA
 
 ;; The low byte of the address.
 CartridgeAddress = $B0
-;; The high byte of the address or the bank, and the cartridge's control lines.
+;; The high byte of the address, and the cartridge's control lines.
 CartridgeControl = $B1
-;; The byte read or written.
+;; The byte read or written, or the number of the bank.
 CartridgeData = $B2
 ;; Whether the data port reads or writes.
 CartridgeMode = $B3
@@ -138,7 +138,7 @@ StopTapeWrite = $00F0
 SOUND_LFO_RESET = 2
 ;; All four operators, for <Sound::KEY>.
 SOUND_ALL_ON = $78
-;; The first two operators for <Sound::KEY>, which make one sound of the speech.
+;; The first two operators for <Sound::KEY>, which make one sound of the percussion.
 SOUND_FIRST_PAIR = $18
 ;; The other two.
 SOUND_SECOND_PAIR = $60
@@ -254,7 +254,7 @@ BASS_QUEUE = 9
 DRUM_QUEUE = 10
 ;; The bit of <EventQueue::STATUS> for a queue without events.
 QUEUE_EMPTY = 1
-;; The bit of <EventQueue::STATUS> to stop its notes at the next clock.
+;; The bit of <EventQueue::STATUS> to stop its notes at the next <Play>.
 QUEUE_STOP = 2
 ;; The bytes before the events in the event buffer.
 EVENT_HEADER_SIZE = $20
@@ -294,9 +294,9 @@ PART_CHORD_RHYTHM = 8
 
 ; The music keyboard and its chords.
 
-;; The highest key an instrument can play.
+;; The number of the first bit that the music keyboard gives, above its highest key.
 HIGHEST_KEY = $5F
-;; The highest key of the chord half.
+;; What <ScanKeyboard> counts the chord half's bits down from: the low four bits are the key's note.
 HIGHEST_CHORD_KEY = $17
 ;; How many bits of the chord half's rows <ScanKeyboard> looks at for the chord's note, from <HIGHEST_CHORD_KEY> down.
 CHORD_KEY_BITS = $13
@@ -341,8 +341,8 @@ SPRITE_VOICE_POINTER = 1
 SPRITE_BEAT = 2
 ;; The first of the 8 sprites that mark the keys that are down.
 SPRITE_KEYS = 3
-;; The sprite that marks the split.
-SPRITE_SPLIT = $0B
+;; The sprite of the cursor in the file's name.
+SPRITE_CURSOR = $0B
 ;; How many sprites there are.
 SPRITES = $0C
 ;; The place down the screen of a sprite that is hidden, below the last point.
@@ -366,7 +366,7 @@ TRAP_ERROR = 2
 TRAP_CHORD = 3
 ;; The error of a queue without room.
 ERROR_QUEUE_FULL = $10
-;; The error of an event buffer that is full.
+;; The end of a recording, as the event buffer is full or the queue was stopped.
 ERROR_RECORDING_END = $20
 ;; The end of the events played back.
 ERROR_PLAYBACK_END = $21
@@ -377,7 +377,7 @@ ERROR_PLAYBACK_END = $21
 SETUP_BUSY = 1
 ;; The number of that bit.
 SETUP_BUSY_BIT = 0
-;; A note is being started or stopped.
+;; The P-call, <Play>.
 PLAY_BUSY = 2
 ;; The number of that bit.
 PLAY_BUSY_BIT = 1
@@ -410,11 +410,11 @@ BUSY_FOR_INTERRUPT = $79
 
 ; The speech.
 
-;; The bit of a frame's first byte for the last frame of a pattern.
+;; The bit of <Speech::FLAGS> for the last frame of a pattern.
 SPEECH_LAST_FRAME = $80
-;; The bit for the last pattern.
+;; The bit of <Speech::FLAGS> for the last pattern.
 SPEECH_LAST_PATTERN = $40
-;; The bit of <Midb::LFO_WAVE> for the chip's speech mode.
+;; The bit of <Midb::LFO_WAVE> for the chip's output CT1, which turns the filter on for the speech.
 SPEECH_MODE_BIT = 6
 
 ;; What the file driver does, in <FileRequest::ACTION>.
@@ -1017,15 +1017,16 @@ NO_CHANNEL = $10
 ;; Master Instrument Definition Block. Programs change some of them directly, before the call that uses them. The names
 ;; in backquotes are the manual's (MBIOSM).
 .struct Midb
-    ;; The time between interrupts of clock A, its low two bits in bits 6 and 7 of the first byte, `m.clka`.
+    ;; Clock A's value, higher for a shorter time between interrupts: the high byte is the second. The manual has the
+    ;; low two bits in bits 6 and 7 of the first, but the code takes bits 2 and 3. `m.clka`.
     CLOCK_A .res 2
-    CLOCK_B .res 2                  ;; The time between interrupts of clock B in the second byte, `m.clkb`.
+    CLOCK_B .res 2                  ;; Clock B's in the second byte, `m.clkb`.
     TRANSPOSITION .word             ;; What is added to every note's pitch, in 256ths of a semitone, `m.trns`.
     .res 10
     LFO_RATE .byte                  ;; The low frequency oscillator's frequency, `m.lfo`.
     TREMOLO .byte                   ;; How much the oscillator changes the level, `m.amd`.
     VIBRATO .byte                   ;; How much the oscillator changes the pitch, `m.pmd`.
-    LFO_WAVE .byte                  ;; The oscillator's waveform, and in bit 6 the speech mode, `m.ctrl`.
+    LFO_WAVE .byte                  ;; The oscillator's waveform, and in bit 6 the output CT1, `m.ctrl`.
     NOISE .byte                     ;; The noise, on with bit 7, and its frequency, `m.nois`.
     .res 3
     START_MODE .byte                ;; What <Reset> was given last.
@@ -1036,7 +1037,7 @@ NO_CHANNEL = $10
     PLAYED_QUEUE .byte              ;; The queue that is played back into, as <StartPlayback> takes it.
     TIMER_CONTROL .byte             ;; Which of the clocks interrupt, in bits 2 and 3, for register $14.
     .res 1
-    KEYBOARD_MODE .byte             ;; Bit 0 for a music keyboard whose lowest 19 keys are for the chord.
+    KEYBOARD_MODE .byte             ;; Bit 0 for a music keyboard whose low keys choose the chord.
     KEYBOARD_QUEUE .byte            ;; The queue the music keyboard's notes go to, with bit 7 set, or 0 for none.
     KEYBOARD_VELOCITY .byte         ;; The velocity of the music keyboard's notes.
     ;; The chord of the accompaniment, `m.chrd`: the note in bits 0 to 3, minor in 4, seventh in 5, on in 7.
@@ -1100,7 +1101,7 @@ NO_CHANNEL = $10
     MIDI_MESSAGE .res 3             ;; A message to send.
 .endstruct
 
-;; The storage of the file driver. While it speaks, the driver's speech keeps its samples here instead.
+;; The storage of the file driver. While it speaks, the driver's speech keeps a frame's levels and pitches here.
 .struct FileBlock
     DRIVE .byte                     ;; The file control block of the MSX-DOS calls: its drive.
     NAME .res 11                    ;; The name and extension.
@@ -1187,7 +1188,7 @@ NO_CHANNEL = $10
     MIDI_CHANNEL .byte              ;; The solo mode's MIDI channel, 16 for none.
     POLY_VOICES .res 4              ;; The poly mode's four voices.
     POLY_VOLUMES .res 4             ;; Their volumes.
-    POLY_SUSTAIN .byte              ;; Their sustain.
+    POLY_SUSTAIN .byte              ;; The sustain of the first, and of the second in split and dual mode.
     PLAY_MODE .byte                 ;; 0 single, 1 split, 2 dual.
     POLY_DETUNE .byte               ;; The detune of the second voice in dual mode.
     POLY_OCTAVES .res 2             ;; The octaves of the first two.
@@ -1338,7 +1339,7 @@ SentRead = $F9A2
 SentWritten = $F9A3
 ;; Bit 1 when <ReceiveBuffer> is full, and the MIDI chip's errors in <MIDI_ERRORS>.
 ReceiveStatus = $F9A4
-;; What was last written to <MidiControl>.
+;; The command of the MIDI chip, but for the bits that are only written for a moment.
 MidiCommand = $F9A5
 ;; The interrupts of clock A that wait to be served.
 ClockACount = $F9A6
@@ -1358,11 +1359,11 @@ SpeechPitch = $F9AE
 DiskBusy = $F9B0
 ;; The bytes moved.
 TransferSize = $F9B1
-;; The clocks that interrupted before the file driver stopped them, bit 0 for A and bit 1 for B.
+;; The clocks that interrupted before the file driver stopped that, bit 0 for A and bit 1 for B.
 SavedClocks = $F9B3
 ;; The slots of pages 0, 1 and 2 before the file driver changed them.
 PageSlots = $F9B4
-;; A and the flags for a call of BASIC's ROM.
+;; A and the flags for a call of MSX-DOS.
 SavedAf = $F9B7
 ;; BC for it.
 SavedBc = $F9B9
@@ -1382,7 +1383,7 @@ LevelVelocity = $F9C6
 PlayedChord = $F9C7
 ;; The queue played.
 PlayedQueue = $F9C8
-;; The 8 bytes of a character's pattern, for the printer.
+;; The 8 colors and the 8 bytes of a character's pattern, for the printer.
 PrinterLine = $F9C9
 ;; A bit for each color that prints black, color 0's the highest.
 PrintedDarkColors = $F9D9
@@ -1450,13 +1451,13 @@ RingFlags = $FA23
 ShownKeys = $FA24
 ;; The address in <ShownKeys> of a place without a key, while <TakeKeyMark> looks for one.
 FreeMark = $FA2C
-;; The last key of the music keyboard, for the choice of the split; 0 for none yet.
+;; The last key of the music keyboard or of the first voice's MIDI, for the choice of the split; 0 for none yet.
 SplitKey = $FA2E
 ;; The lowest key of the first voice in split mode. The second has those below.
 SplitState = $FA2F
 ;; Counts the pointer's blinks.
 BlinkClock = $FA30
-;; Counts the screen's interrupts.
+;; Counts clock A's interrupts.
 Ticks = $FA31
 ;; The computer's key to handle, or 0.
 FoundKey = $FA33

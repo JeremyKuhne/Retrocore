@@ -314,7 +314,8 @@ PlayModeRows:
     .byte $00, $0A, $0B, $FF
 
 ;; Gives the poly mode's instruments the sound chip's channels: all to the first voice, but two to each other voice that
-;; has a MIDI channel, and in split and dual mode the second voice has half of them.
+;; has a MIDI channel, and in split and dual mode the first and the second
+;; voice share the rest equally.
 ;; In: A = the play mode
 .proc AssignPolyChannels
     PUSH AF

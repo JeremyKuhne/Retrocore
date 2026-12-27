@@ -3,8 +3,8 @@
 ;; The driver's calls, how it starts, and what keeps interrupts from disturbing them.
 ;;
 ;; A call with a number finds its routine in a table. In operating mode 2.0 interrupts stay on, and <BusyFlags> keep a
-;; call out while another that would clash is at work; all but the R-call then return an error. In the other modes
-;; interrupts are off during a call, but for the K-call and the P-call.
+;; call out while another that would clash is at work; all but the R-call and the F-call then return an error. In the
+;; other modes interrupts are off during a call, but for the K-call and the P-call.
 
 ;; The routines of the <RealtimeCall> values.
 RealtimeCalls:

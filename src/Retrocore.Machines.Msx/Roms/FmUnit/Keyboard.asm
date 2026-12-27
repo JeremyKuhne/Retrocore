@@ -12,7 +12,7 @@
     PUSH DE
     PUSH BC
 
-    ; End the notes and the chord of before.
+    ; End the notes and the chord of before. In operating mode 2.0 the notes go on: <LockChannels> keeps the R-call out.
     LD IX,[MidbPointer]
     LD A,[IX+Midb::KEYBOARD_QUEUE]
     BIT 7,A
@@ -38,7 +38,8 @@
     BIT 0,[IX+Midb::KEYBOARD_MODE]
     CALL NZ,ClearChord
 
-    ; A rhythm that waits, waits for a key or for a chord as the keyboard is now.
+    ; A rhythm that waits should now wait for a key or for a chord as the keyboard is, but the test takes A, which is 0
+    ; after the calls above, for B.
     LD B,[IX+Midb::RHYTHM_STATE]
     AND RHYTHM_WAITS
     JR Z,Done
@@ -69,7 +70,7 @@
     RET
 .endproc
 
-;; Ends the accompaniment's chord, and leaves E as its note.
+;; Ends the accompaniment's chord, and leaves C as its note.
 .proc ClearChord
     LD C,0
     CALL SetChord

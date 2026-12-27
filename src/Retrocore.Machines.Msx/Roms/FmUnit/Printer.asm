@@ -5,7 +5,7 @@
 ;; Prints the screen, in graphics mode 2. The keys CTRL and STOP together end it.
 ;; In: A = the printer's type: 0 for an MSX printer, 2 for an Epson, and 1 more for one dot in place of two for each
 ;;   point of the screen; DE = the address in video RAM of the screen's characters
-;; Out: carry = set if it was ended
+;; Out: carry = set if it was ended in the zeros at the start, or if the keys are still down at the end
 .proc PrintScreen
     LD [PrintedNames],DE
     LD HL,%0100110000000000             ; black and the two darker blues

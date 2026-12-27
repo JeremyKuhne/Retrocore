@@ -59,7 +59,7 @@ MonitorVectors:
     .word TakeVideoInterrupt, TakeMidiBytes, TakeKeyboardTrap, TakeError
 
 ;; Counts the time, scans the music keyboard and plays the queues: the routine for clock A's interrupts.
-;; In: A = the interrupts that came meanwhile and still wait: with some, it only counts the time
+;; In: A = 0 as the driver calls it; with another value, it only counts the time
 .proc TakeClockA
     DI
     PUSH AF
@@ -88,7 +88,7 @@ MonitorVectors:
 .endproc
 
 ;; Counts <KeyWait> down and scans the computer's keyboard: the routine for the video chip's interrupts.
-;; In: A = the interrupts that came meanwhile and still wait: with some, it doesn't scan
+;; In: A = 0 as the driver calls it; with another value, it doesn't scan
 .proc TakeVideoInterrupt
     PUSH AF
     LD HL,KeyWait

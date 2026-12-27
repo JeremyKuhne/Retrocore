@@ -133,7 +133,7 @@ HardwareType:
 UnusedType:
     .byte $00
 
-;; The driver's version: $10 for the SFG-05's, 0 for the SFG-01's.
+;; The driver's version: $10 for the SFG-05's, less for the SFG-01's.
 SoftwareVersion:
     .byte $10
     .res 7, $00

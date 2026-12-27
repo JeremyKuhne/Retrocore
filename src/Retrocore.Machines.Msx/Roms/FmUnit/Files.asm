@@ -2,9 +2,9 @@
 
 ;; Reaching the cassette and MSX-DOS, whose routines need the other slots in their pages.
 ;;
-;; The entries $4010 to $4028 of SlotSwitch.asm do the work in page 1, while BASIC's ROM is in page 0.
+;; The entries $401F to $4025 of SlotSwitch.asm do the work in page 1, while BASIC's ROM is in page 0.
 
-;; Stops the clocks and MIDI and notes the slots of the pages, before a call of BASIC's ROM.
+;; Stops the clocks' interrupts and MIDI and notes the slots of the pages, before a call of BASIC's ROM.
 ;; Out: PageSlots = the slots, SavedClocks = the clocks that interrupted
 .proc LeaveDriver
     DI

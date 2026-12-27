@@ -2,8 +2,8 @@
 
 ;; The macros of the drawing programs and of the lines of the settings.
 ;;
-;; A color has the points' in its high half and the background's in its low half, 0 for a half that the operation leaves
-;; as it is.
+;; A color has the points' in its high half and the background's in its low half, 0 in the half that
+;; the operation isn't for, which stays as it is.
 
 ; The operations of <RunDrawing>, on the whole screen.
 

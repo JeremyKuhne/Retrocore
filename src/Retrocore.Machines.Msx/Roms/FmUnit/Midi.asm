@@ -91,8 +91,8 @@
 
 ;; Stores a byte received, for <TakeMidiInterrupt>.
 ;;
-;; <Midb::RECEIVE_VECTOR> gets it first, in C, and sets carry to keep it. A message of one byte from $F8 on is also
-;; sent on if <Midb::MIDI_THRU> says so.
+;; <Midb::RECEIVE_VECTOR> gets it first, in C, and sets carry to keep it out of the buffer. A message of one byte from
+;; $F8 on is also sent on if <Midb::MIDI_THRU> says so.
 .proc StoreReceivedByte
     PUSH HL
     PUSH DE

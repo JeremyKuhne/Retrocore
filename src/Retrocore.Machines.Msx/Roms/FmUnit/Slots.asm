@@ -355,6 +355,7 @@
     RET
 .endproc
 
-;; The version, which the monitor's file screen shows: a drawing program (see <RunDrawing>) of a text of 9 characters.
+;; The version, which TAB shows on all screens but the file screen: a drawing program (see <RunDrawing>) of a text of 9
+;; characters.
 VersionProgram:
     .byte Drawing::TEXT, $10, $C1, $91, 9, "M5.00.013"

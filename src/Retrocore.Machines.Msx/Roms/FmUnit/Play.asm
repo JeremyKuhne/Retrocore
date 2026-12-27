@@ -60,7 +60,7 @@
     POP BC
     JR NextEvent
 
-    ; Stop all notes of the instruments that play this queue.
+    ; Stop all notes of those of the first 8 instruments that play this queue.
     StopAll:
     CALL StopRecorded
     LD BC,$0800
@@ -96,7 +96,7 @@
     JR NextEvent
 .endproc
 
-;; Plays an event on all instruments that play a queue.
+;; Plays an event on those of the first 8 instruments that play a queue.
 ;; In: DE = the event; <PlayedQueue>
 .proc PlayOnInstruments
     XOR A
@@ -220,7 +220,7 @@
     JR PressKey::Start
 .endproc
 
-;; Stops a channel's note, with its voice's release.
+;; Stops a channel's note, with the instrument's release.
 ;; In: IX = the <Channel>
 .proc StopChannel
     CALL LockChannels

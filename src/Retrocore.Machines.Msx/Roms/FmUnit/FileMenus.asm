@@ -134,7 +134,7 @@ NameMenuBox:
 DirectoryBox:
     ScreenColor $F4, $90, $30, $D8, $36
 
-;; The clear box of the name while the pointer is in it.
+;; The clear box of the name while the pointer is in it or in the directory.
 LitNameBox:
     ScreenClear $1B, $70, $18, $D7, $1F
 

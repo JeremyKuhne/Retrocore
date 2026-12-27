@@ -624,7 +624,7 @@
 
 ;; Draws a character's points over what is there.
 ;; In: A = the color of the points; B, C = the top's Y and the left side's X; E = the character
-;; Out: carry = set if it isn't on the screen
+;; Out: carry = set and nothing drawn from Y $B8 or X $F8 on
 .proc DrawCharacter
     LD [DrawingColor],A
     LD HL,(LAST_Y-8)<<8|LAST_X-8

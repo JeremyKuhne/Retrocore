@@ -124,7 +124,7 @@ TremoloText:
 FirstVoiceText:
     RowText $F0, $18, "VOICE  #1"
 
-;; The box of a value that is a number and a name.
+;; The two boxes of a value that is a number and a text.
 WideBox:
     RowColor 4, $60, 0, $70, 7
     RowColor 4, $78, 0, $C7, 7

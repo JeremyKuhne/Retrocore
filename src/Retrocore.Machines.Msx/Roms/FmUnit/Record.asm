@@ -79,7 +79,8 @@
     LD [IY+Work::RECORD_TIME],L
     LD [IY+Work::RECORD_TIME+1],H
 
-    ; Take 4 from the room, and stop when it ends.
+    ; Take 4 from the room, and stop when it ends: too early by up to 256 bytes, as the high byte is counted down when
+    ; the low one gets to 0, and not at all for a room under 256.
     LD L,[IY+Work::EVENT_ROOM]
     LD H,[IY+Work::EVENT_ROOM+1]
     LD B,4

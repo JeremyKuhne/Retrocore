@@ -62,7 +62,7 @@
     RLCA
     JP NC,StopChord
 
-    ; End the last one at once.
+    ; Let the last one end at once if it was stopped. One that still sounds goes on with the new pitch.
     LD D,$0F
     CALL LoadChordRelease
     PUSH IX

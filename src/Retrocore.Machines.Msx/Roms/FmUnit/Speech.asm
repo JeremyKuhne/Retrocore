@@ -8,7 +8,8 @@
 ;; A frame has the pitch for clock A, whose first byte has bit 7 set in the pattern's last frame, then four levels and
 ;; four key codes.
 
-;; Loads the next frame's tones when clock A runs out, or ends the speech after the last one.
+;; Loads the next frame's tones when clock A runs out, or ends the speech when the last frame has been read, whose tones
+;; aren't loaded.
 ;; In: IX = the <Midb>; IY = the <Speech>
 .proc LoadFrame
     LD A,$9F

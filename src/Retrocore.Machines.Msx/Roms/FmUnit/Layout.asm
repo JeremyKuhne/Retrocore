@@ -7,7 +7,8 @@ MonitorLayout:
     ScreenColor 1, 8, $78, $FF, $BE
     ScreenColor 4, $18, $7E, $F0, $7F
 
-;; The box of INS, whose operation has the color that <SetModes> gives it.
+;; The box of INS. <SetModes> takes the corners from its first operation, as from the other boxes', and gives it another
+;; color.
 PlayBox:
     ScreenColor 3, $20, $84, $3F, $8C
     ScreenSmallText $E0, $0D, $85, "INS"
@@ -99,7 +100,7 @@ FileLabel:
     ScreenSmallText $10, $D0, $91, "file"
     ScreenEnd
 
-;; The box of F4 while it prints.
+;; The clear box of F4 for the printer's name or the ROM's version.
 PrinterBox:
     ScreenClear 5, $C0, $90, $F7, $98
 

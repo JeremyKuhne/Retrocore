@@ -378,7 +378,7 @@ WhiteKeys:
     .byte $00, $01, $01, $02, $00, $02, $03, $04
     .byte $00, $04, $05, $05, $00, $06, $06, $07
 
-;; Draws the keys of the music keyboard, and in another color those that choose the chord, if they do.
+;; Colors the keys of the music keyboard white, and those that choose the chord, if they do, in another color.
 .proc DrawKeyboard
     LD DE,KeyboardLayout
     CALL RunDrawingStep

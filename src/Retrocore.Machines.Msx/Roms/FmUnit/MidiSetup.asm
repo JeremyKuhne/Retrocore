@@ -48,7 +48,7 @@
     LD [SendBuffer],HL
 .endproc
 
-;; Resets the MIDI chip, and starts its interrupts for the buffers there are: S-call $0C.
+;; Resets the MIDI chip, and starts its receive interrupt if there is a buffer for it: S-call $0C.
 ;; Out: A = 0, carry = clear
 .proc StartMidi
     DI

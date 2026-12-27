@@ -3,8 +3,8 @@
 ;; The recorder of the monitor, and the clock that it and the rhythm share.
 ;;
 ;; The clock is the computer's, from the sound chip's clock B, or MIDI's. A start waits for the next clock. The recorder
-;; has two tracks of <TrackEvent> events and MIDI messages: the first has the notes and controllers, and the second,
-;; which is only recorded on the solo screen with chords from the keyboard, the chords.
+;; has two tracks of <TrackEvent> events and MIDI messages: the first has the notes, and the second the chords, only on
+;; the solo screen and with chords from the keyboard.
 
 ;; Starts the clock from the beginning, for <MIDI_START>.
 .proc StartByMidi
@@ -352,7 +352,7 @@
     POP DE
     CALL StartFirstTrack
 
-    ; Keep what the tracks start with, for <EndTracks>. By now that is the new start, but a track starts the same
+    ; Keep what the tracks start with, for <EndTracks>. By now that is the new start.
     LD HL,[FirstTrack]
     LD E,[HL]
     INC HL
@@ -421,7 +421,8 @@
     BIT RECORDER_WROTE_BIT,A
     JR NZ,WriteEnds
 
-    ; Nothing was recorded, so go back to the old tracks. Their events are still there, but for the first bytes.
+    ; Nothing was recorded, so go back to the old tracks. That works if they start at the same addresses: the word put
+    ; back is the new start, so otherwise an old track has lost what was there.
     LD HL,[SecondTrack]
     LD A,L
     OR H
@@ -621,7 +622,7 @@
     CALL EndNotes
     LD DE,0
     LD [FirstTrack+Track::TIME],DE
-    LD [SecondTrack+Track::TIME],HL     ; HL has no time any more, but the recorder is about to stop
+    LD [SecondTrack+Track::TIME],HL     ; HL isn't a time, but the recorder is about to stop
     LD HL,Requests
     SET STOP_REQUEST_BIT,[HL]
     LD HL,EndOfTrack
@@ -632,7 +633,8 @@
 EndOfTrack:
     .byte TrackEvent::END
 
-;; Adds a clock to the time since the last events recorded. The time is recorded when it gets large.
+;; Adds a clock to the time since the last events recorded. The time is recorded when it gets
+;; large, but twice: <RecordMessage> and <RecordChord> put it before their event, which is the time too.
 .proc ClockNewTracks
     LD HL,[FirstTrack+Track::TIME]
     LD DE,CLOCK_TIME

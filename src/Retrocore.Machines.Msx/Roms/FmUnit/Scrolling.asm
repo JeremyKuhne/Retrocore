@@ -215,7 +215,7 @@
     RET
 .endproc
 
-;; Clears the list and draws its frame.
+;; Clears the list and draws its lower edge.
 ;; Keeps: AF
 .proc ClearRows
     PUSH AF
@@ -239,8 +239,7 @@
     LD HL,[PointerY]
     PUSH HL
 
-    ; Put the pointer's place at the last line of the list, where the lines come in. Nothing that <ShowNextRow> calls
-    ; reads it.
+    ; Put the pointer's place at the line above the list's last. Nothing that <ShowNextRow> calls reads it.
     LD HL,$2070
     LD [PointerY],HL
     LD B,8

@@ -98,7 +98,7 @@
     LD A,E
     CALL StoreTwo
     CALL Damp
-    LD DE,%1111111                      ; the queues of <Play>
+    LD DE,%1111111                      ; the queues 0 to 6
     CALL Play
 
     ; Find each instrument's channels.

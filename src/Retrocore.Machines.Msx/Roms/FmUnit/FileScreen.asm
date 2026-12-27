@@ -496,7 +496,7 @@ OperationChoices:
 ;; Keeps: AF
 .proc UsePointer
     PUSH AF
-    LD A,SPRITE_SPLIT
+    LD A,SPRITE_CURSOR
     CALL HideSprite
     LD A,SPRITE_POINTER
     LD [PointerSprite],A
@@ -510,7 +510,7 @@ OperationChoices:
     PUSH AF
     LD A,SPRITE_POINTER
     CALL HideSprite
-    LD A,SPRITE_SPLIT
+    LD A,SPRITE_CURSOR
     LD [PointerSprite],A
     CALL MoveNameCursor
     POP AF

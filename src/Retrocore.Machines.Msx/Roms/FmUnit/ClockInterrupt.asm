@@ -170,7 +170,8 @@
     JR Finished
 .endproc
 
-;; Serves an interrupt of clock A: moves the portamento on and calls <Midb::CLOCK_A_VECTOR>, with <ServeMidi> between.
+;; Serves an interrupt of clock A: moves the portamento on and calls <Midb::CLOCK_A_VECTOR>, with <ServeMidi> before,
+;; between and after.
 .proc ServeClockA
     CALL ServeMidi
     EI

@@ -116,7 +116,7 @@
 
 ;; Runs the program for one that uses the driver in operating mode 1.0, and returns to it. It can't use disks.
 ;;
-;; It takes the driver's storage as it is, and the event buffer as its memory (<FindRecordMemory>).
+;; It uses the driver's storage where it is, but clears it, and the event buffer as its memory (<FindRecordMemory>).
 ;; Errors: carry = set if there isn't enough memory
 .proc StartIn10
     DI
@@ -177,7 +177,7 @@
     LD IY,[MidbPointer]
     CALL LayOutMonitorEntry
     CALL SetUpVideo
-    LD D,0                              ; black
+    LD D,0                              ; transparent, so that the gray border shows
     CALL SetUpScreen
     CALL SetDefaultsEntry
     LD A,[Modes]
@@ -212,7 +212,7 @@
     JP StopEntry
 .endproc
 
-;; Draws the screen's fixed parts, puts the sprites but the split's in their places and hides them, and reads the
+;; Draws the screen's fixed parts, puts the sprites but the cursor's in their places and hides them, and reads the
 ;; beat's bytes into the pointer's variables.
 .proc DrawMonitor
     LD DE,MonitorLayout
@@ -265,7 +265,7 @@
     DJNZ NextRow
     POP HL
     LD [RowPointer],HL
-    ;; Does nothing: for settings, keys and events without a routine.
+    ;; Does nothing: for settings, values, drawings and events without a routine.
     DoNothing:
     RET
 .endproc
@@ -419,8 +419,8 @@ SettingsKeys:
     RET
 .endproc
 
-;; Makes clock A's interrupts rare while the screen changes. It leaves an address on the stack, where the caller puts
-;; $80 to end that.
+;; Makes clock A's interrupts half as frequent while the screen changes. It leaves an address on the stack, where the
+;; caller puts $80 to end that.
 .proc SlowClock
     LD A,Midb::CLOCK_A+1
     LD HL,[MidbPointer]
@@ -444,8 +444,8 @@ SettingsKeys:
     JR LowerFast::RestoreClock
 .endproc
 
-;; Prints the screen, for HOME: shows the printer at F4, and the next one with each other HOME. HOME held down prints
-;; and STOP ends it.
+;; Prints the screen, for HOME: shows the printer at F4, and the next one with each other HOME. HOME pressed
+;; twice quickly prints, and STOP ends it.
 .proc AskToPrint
     CALL WaitComputerKeyEntry
     CALL ReadComputerKeyEntry
@@ -561,7 +561,8 @@ SettingsKeys:
 .endproc
 
 ;; Chooses the split of the keyboard on the poly screen, for SELECT: the next key on the music keyboard is the first
-;; voice's lowest. STOP ends it, and SELECT held down changes the voices with <ChangeLibrary>.
+;; voice's lowest. STOP ends it, and SELECT pressed twice quickly changes the voices with
+;; <ChangeLibrary>. A note from MIDI for the first voice chooses the split too.
 .proc ChooseSplit
     CALL WaitComputerKeyEntry
     CALL ReadComputerKeyEntry

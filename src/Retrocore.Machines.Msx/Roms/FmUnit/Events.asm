@@ -314,7 +314,8 @@ EventRoutines:
 .endproc
 
 ;; Takes a key from <KeyRing>.
-;; Out: carry = clear if there is none; otherwise A = 0 and D = the key, or A = $FF if all marks are to go
+;; Out: carry = clear if there is none, or if the ring is full, until <PutKey> clears it; otherwise A = 0 and D = the
+;;   key, or A = $FF if all marks are to go
 .proc TakeKeyFromRing
     DI
     LD A,[RingFlags]

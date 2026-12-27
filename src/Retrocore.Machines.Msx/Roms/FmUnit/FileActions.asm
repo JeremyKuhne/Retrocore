@@ -146,7 +146,7 @@
     RET
 .endproc
 
-;; Deletes a file of a disk, and shows the directory again as far as it was shown.
+;; Deletes a file of a disk, and shows the directory's names that were on the screen again, or the first ones.
 .proc KillFile
     LD A,[EntryType]
     BIT ENTRY_DISK_BIT,A
@@ -251,9 +251,9 @@
     JP ShowMessage
 .endproc
 
-;; Checks if the tracks that were read from a cassette have the name that was typed. No name fits all.
-;; Out: carry = clear if they have, and the name is shown as typed; otherwise carry = set, A = 1 for another name or 2
-;;   for something else than tracks
+;; Checks if the tracks that were read from a cassette have the name that was typed. An empty name fits all.
+;; Out: carry = clear if they have, and <TypedName> = the file's name; otherwise carry = set, A = 1 for another name or
+;;   2 for something else than tracks
 .proc CheckTracksName
     LD HL,[RecordMemory]
     PUSH HL
@@ -313,7 +313,7 @@
     RET
 .endproc
 
-;; Checks if the voices that were read have the name that was typed. No name fits all.
+;; Checks if the voices that were read have the name that was typed. An empty name fits all.
 ;; Out: carry = set if not
 .proc CheckVoicesName
     LD DE,[UserVoices]

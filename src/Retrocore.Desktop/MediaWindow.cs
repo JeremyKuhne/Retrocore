@@ -69,7 +69,7 @@ internal sealed partial class MediaWindow : Window
         ResizeDirection = GridResizeDirection.Columns, Background = Brushes.Transparent
     };
 
-    // The list on the left, which the image explorer has only for images with changes that no visible tab shows.
+    // The list on the left, which the image explorer has only for images with changes that no tab of a pane shown has.
     private readonly ColumnDefinition _placesColumn = new(new GridLength(PlacesWidth)) { MinWidth = LeastPlaces };
     private Control[] _placesParts = [];
 
@@ -1215,11 +1215,18 @@ internal sealed partial class MediaWindow : Window
         return button;
     }
 
+    // Whether the active pane shows an image with no volume that reads. It has only its sectors or its sound to show,
+    // whatever form is chosen for files.
+    private bool IsBare => _active.Location is ImageLocation { Image.Volumes.Count: 0 };
+
     private void PaintForms()
     {
-        foreach ((FilePreviewKind? kind, FlatButton button) in _forms) { button.Down = !_isMap && kind == _form; }
-        _mapForm.Down = _isMap && !_isRaw;
-        _sectorsForm.Down = _isRaw;
+        bool isSound = _active.Location is ImageLocation { Image.IsRecording: true };
+        bool isMap = _isMap || IsBare;
+        bool isRaw = _isRaw || (IsBare && !isSound);
+        foreach ((FilePreviewKind? kind, FlatButton button) in _forms) { button.Down = !isMap && kind == _form; }
+        _mapForm.Down = isMap && !isRaw;
+        _sectorsForm.Down = isRaw;
     }
 
     /// <summary>
@@ -1825,8 +1832,8 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
-    // What is on the left: the libraries, or in the image explorer the images with changes that no visible tab shows, which
-    // have no other way back to them. Drawing the same again draws nothing, so this runs each second too.
+    // What is on the left: the libraries, or in the image explorer the images with changes that no tab of a pane
+    // shown has, which have no other way back to them. Drawing the same again draws nothing, so this runs each second too.
     private void ShowPlaces()
     {
         if (IsExplorer)
@@ -2127,9 +2134,8 @@ internal sealed partial class MediaWindow : Window
         int asked = ++_previews;
         if (IsExplorer) { ShowPlaces(); }
 
-        // An image with no volume that reads has only its sectors or its sound to show, whatever form is chosen for files.
-        bool isBare = _active is { Tab.Listing: not null, Location: ImageLocation { Image.Volumes.Count: 0 } };
-        if (_hidesPreview && isBare)
+        PaintForms();
+        if (_hidesPreview && IsBare)
         {
             RevealPreview();
             return;
@@ -2140,7 +2146,7 @@ internal sealed partial class MediaWindow : Window
 
         // What a library says of a title has one form only.
         _formButtons.IsVisible = selected is not [{ Describe: not null }, ..];
-        if ((_isMap || isBare) && _formButtons.IsVisible)
+        if ((_isMap || IsBare) && _formButtons.IsVisible)
         {
             await ShowMap(asked, selected);
             return;

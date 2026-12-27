@@ -887,7 +887,7 @@ on that image, and `retrocore-desktop --media <image or folder>` opens it on a p
   before it writes one that loses something, and opens it if its files read. Changes
   that are not saved are in the new image too.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved**, on the left, lists such
-  images that no visible tab shows. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
+  images that no tab of a pane shown has. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
   about what is not saved, and if Retrocore stops without that, as when the PC loses power, the window offers those
   changes the next time it opens. Those brought back together are one change to undo, but for an image whose file was
   changed since, or cannot be read, which has nothing to undo them to. When something else changed the file meanwhile,

@@ -7,8 +7,8 @@ using Retrocore.Machines.Lisa;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Lisa 2's boot ROM against MAME: from reset, the 68000 must run the same instructions in the same clocks, until
-///  the boot ROM first waits on the I/O board's COP.
+///  The Lisa 2's boot ROM against MAME: from reset, the 68000 must run the same instructions until the boot ROM first
+///  waits on the I/O board's COP, and in the same clocks until it first accesses a VIA.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -18,8 +18,9 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   The boot ROM checks the ROM, the MMU, sizes and tests memory, sets up the SCC and tests the parallel port VIA, and
 ///   then sends the COP its first command, at <c>$FE0956</c>, waiting at <c>$FE097C</c> for the COP to take it. Up
-///   to there the two must agree on every instruction and on the clocks between them, which checks the 68000's timing
-///   and the 4-clock memory cycles. MAME counts 4 clocks fewer for the reset exception (36, where the 68000's manual
+///   to there the two must agree on every instruction, and up to the first access of a VIA on the clocks between them,
+///   which checks the 68000's timing and the 4-clock memory cycles. MAME's 68000 doesn't wait for the E clock in a VIA's
+///   cycle, as the chip does and ours, so the clocks part there. MAME counts 4 clocks fewer for the reset exception (36, where the 68000's manual
 ///   gives 40), so its clocks are compared from its first instruction. How long the COP takes then depends on how
 ///   MAME interleaves the processors, so the comparison stops there.
 ///  </para>
@@ -49,10 +50,18 @@ public class LisaBootRomOracleTests
         expected = expected[..(end + 1)];
 
         List<(uint Address, ulong Clocks)> actual = [];
+        int firstVia = int.MaxValue;
         ulong limit = LisaMachine.ClocksPerSecond;
         while (actual.Count < expected.Count && machine.Clock < limit)
         {
             machine.Step();
+            if (firstVia == int.MaxValue
+                && machine.Bus.LastOperation != BusOperation.None
+                && (machine.Bus.LastAddress & 0xFF_F800) == 0xFC_D800)
+            {
+                firstVia = actual.Count;
+            }
+
             if (machine.IsRunning && machine.Processor.IsInstructionBoundary && !machine.Processor.IsHalted)
             {
                 actual.Add((machine.Processor.Registers.ProgramCounter, machine.Processor.Clocks));
@@ -60,11 +69,12 @@ public class LisaBootRomOracleTests
         }
 
         actual.Count.Should().Be(expected.Count, "ours ran as far");
+        firstVia.Should().BeInRange(80_000, expected.Count, "the memory test comes before the VIAs");
         for (int i = 0; i < expected.Count; i++)
         {
             ulong expectedClocks = expected[i].Clocks - expected[0].Clocks;
             ulong actualClocks = actual[i].Clocks - actual[0].Clocks;
-            if (actual[i].Address != expected[i].Address || actualClocks != expectedClocks)
+            if (actual[i].Address != expected[i].Address || (i < firstVia && actualClocks != expectedClocks))
             {
                 int first = Math.Max(0, i - 8);
                 string context = string.Join(

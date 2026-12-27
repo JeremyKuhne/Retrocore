@@ -32,17 +32,17 @@ public class LisaViaTests
         LisaBus bus = MappedBus();
 
         // DDRA, register 3, of each.
-        Write(bus, 0xDD87, 0x5A).Should().Be(BusResponse.Peripheral);
+        Write(bus, 0xDD87, 0x5A).Ending.Should().Be(BusEnding.Peripheral);
         bus.KeyboardVia.Read(3).Should().Be(0x5A);
-        Write(bus, 0xD919, 0xA5).Should().Be(BusResponse.Peripheral);
+        Write(bus, 0xD919, 0xA5).Ending.Should().Be(BusEnding.Peripheral);
         bus.ParallelVia.Read(3).Should().Be(0xA5);
 
-        bus.Read(0xFC_DD86, s_word, out ushort value).Should().Be(BusResponse.Peripheral);
+        bus.Read(0xFC_DD86, s_word, out ushort value).Ending.Should().Be(BusEnding.Peripheral);
         (value & 0xFF).Should().Be(0x5A);
-        bus.Read(0xFC_D918, s_lower, out value).Should().Be(BusResponse.Peripheral);
+        bus.Read(0xFC_D918, s_lower, out value).Ending.Should().Be(BusEnding.Peripheral);
         (value & 0xFF).Should().Be(0xA5);
 
-        bus.Write(0xFC_DD86, s_upper, 0x1111).Should().Be(BusResponse.Peripheral);
+        bus.Write(0xFC_DD86, s_upper, 0x1111).Ending.Should().Be(BusEnding.Peripheral);
         bus.KeyboardVia.Read(3).Should().Be(0x5A, "the high byte doesn't reach the VIA");
 
         // IER, register 14, of the parallel VIA is at $D971.
@@ -50,17 +50,38 @@ public class LisaViaTests
         bus.ParallelVia.Read(14).Should().Be(0xC0);
 
         // DDRA again, 32 bytes on in the keyboard VIA's block and 128 on in the parallel VIA's.
-        bus.Read(0xFC_DDA6, s_lower, out value).Should().Be(BusResponse.Peripheral);
+        bus.Read(0xFC_DDA6, s_lower, out value).Ending.Should().Be(BusEnding.Peripheral);
         (value & 0xFF).Should().Be(0x5A);
-        bus.Read(0xFC_DC06, s_lower, out value).Should().Be(BusResponse.Peripheral);
+        bus.Read(0xFC_DC06, s_lower, out value).Ending.Should().Be(BusEnding.Peripheral);
         (value & 0xFF).Should().Be(0x5A);
-        bus.Read(0xFC_D998, s_lower, out value).Should().Be(BusResponse.Peripheral);
+        bus.Read(0xFC_D998, s_lower, out value).Ending.Should().Be(BusEnding.Peripheral);
         (value & 0xFF).Should().Be(0xA5);
-        bus.Read(0xFC_D818, s_lower, out value).Should().Be(BusResponse.Peripheral);
+        bus.Read(0xFC_D818, s_lower, out value).Ending.Should().Be(BusEnding.Peripheral);
         (value & 0xFF).Should().Be(0xA5);
 
         bus.Read(0xFC_D400, s_word, out _).Should().Be(BusResponse.BusError);
         bus.Read(0xFC_D7FE, s_word, out _).Should().Be(BusResponse.BusError);
+    }
+
+    /// <summary>
+    ///  A VIA's cycle ends with the first fall of E, a multiple of ten clocks, at least ten after the memory cycle it starts
+    ///  with, and the boards run to the start of E's last cycle in it.
+    /// </summary>
+    /// <param name="clock">The clock the cycle starts at.</param>
+    /// <param name="wait">The clocks it waits.</param>
+    [TestMethod]
+    [DataRow(0, 6)]
+    [DataRow(1, 15)]
+    [DataRow(8, 8)]
+    [DataRow(10, 16)]
+    [DataRow(13, 13)]
+    [DataRow(20, 6)]
+    public void CyclesEndWithTheEClock(int clock, int wait)
+    {
+        LisaBus bus = MappedBus();
+        bus.RunTo((ulong)clock);
+        bus.Read(0xFC_DD86, s_word, out _).WaitClocks.Should().Be((byte)wait);
+        bus.ViaClock.Cycles.Should().Be((clock + wait + 4) / 10 - 1);
     }
 
     /// <summary>
@@ -84,6 +105,29 @@ public class LisaViaTests
 
         bus.Reset();
         bus.InterruptLevel.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A timer's interrupt is from the VIAs' last cycle's end, and one that an edge on a pin brings from the step's end.
+    /// </summary>
+    [TestMethod]
+    public void InterruptsAreFromACyclesEndOrAPinsEdge()
+    {
+        LisaBus bus = MappedBus();
+        bus.KeyboardVia.Write(14, 0x82);
+        bus.RunTo(1004);
+        bus.KeyboardVia.CA1 = !bus.KeyboardVia.CA1;
+        bus.KeyboardVia.CA1 = !bus.KeyboardVia.CA1;
+        bus.InterruptLevel.Should().Be(2);
+        bus.InterruptClock(1000 - 4).Should().Be(1004);
+
+        bus.KeyboardVia.Write(13, 0x7F);
+        StartTimer(bus, start: 0xDD81, spacing: 2, count: 3);
+        while (bus.InterruptLevel == 0) { bus.RunTo(bus.Video.Clock + 1); }
+        ulong raised = bus.Video.Clock;
+        (raised % LisaBus.ClocksPerViaCycle).Should().Be(0);
+        bus.RunTo(raised + 3);
+        bus.InterruptClock(raised - 1).Should().Be(raised);
     }
 
     /// <summary>

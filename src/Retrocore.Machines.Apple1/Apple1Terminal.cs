@@ -60,6 +60,9 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
     // Cycles CB1's one-shot holds its pulse: about 3.5 microseconds.
     private const int AcknowledgeCycles = 4;
 
+    // The characters, a cycle each, from one of a scanline's refreshes of the RAM to the next.
+    private const int RefreshSpacing = 10;
+
     private static readonly uint s_on = Rgba(0xF0, 0xF0, 0xF0);
     private static readonly uint s_off = Rgba(0x10, 0x10, 0x10);
 
@@ -69,8 +72,8 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
     private bool _lastStrobe = true;
     private int _acknowledge;
 
-    // The cycle in the scanline: 0-39 are the characters shown.
-    private int _column;
+    // The cycle in the frame that the RAM's next refresh has.
+    private int _nextRefresh = RefreshSpacing - 1;
 
     /// <summary>
     ///  Creates the terminal on the PIA's port B.
@@ -128,7 +131,7 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
     ///  Gets whether the RAM's refresh has the cycle about to run: the last of each ten characters of a scanline's 40,
     ///  while the 6502 waits with phase 2 held low.
     /// </summary>
-    internal bool IsRefreshCycle { get; private set; }
+    internal bool IsRefreshCycle => CycleInFrame == _nextRefresh;
 
     /// <summary>
     ///  Gets whether the blinking cursor shows its <c>@</c> now.
@@ -214,11 +217,29 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
         {
             CycleInFrame = 0;
             Frames++;
-            _column = 0;
         }
-        else if (++_column == Apple1Timing.CyclesPerLine) { _column = 0; }
+    }
 
-        IsRefreshCycle = _column is 9 or 19 or 29 or 39;
+    /// <summary>
+    ///  Gets the cycles before the RAM's next refresh.
+    /// </summary>
+    internal int CyclesToRefresh
+    {
+        get
+        {
+            int cycles = _nextRefresh - CycleInFrame;
+            return cycles < 0 ? cycles + Apple1Timing.CyclesPerFrame : cycles;
+        }
+    }
+
+    /// <summary>
+    ///  Finds the refresh after the one about to run: ten cycles on, or in the next scanline after its 40 characters.
+    /// </summary>
+    internal void TakeRefresh()
+    {
+        bool isLast = _nextRefresh % Apple1Timing.CyclesPerLine == Columns - 1;
+        _nextRefresh += isLast ? Apple1Timing.CyclesPerLine - Columns + RefreshSpacing : RefreshSpacing;
+        if (_nextRefresh >= Apple1Timing.CyclesPerFrame) { _nextRefresh -= Apple1Timing.CyclesPerFrame; }
     }
 
     // Port B's pins: what the PIA drives on its outputs, and what the outside drives on its inputs.

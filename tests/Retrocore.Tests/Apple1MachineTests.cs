@@ -177,6 +177,19 @@ public sealed class Apple1MachineTests
         machine.RunFor(TimeSpan.FromSeconds(1));
         machine.Terminal.Frames.Should().Be(60);
         machine.Processor.CycleCount.Should().BeCloseTo(959_790 + 122, 2);
+
+        // Many cycles at a time end where single ones do, across the end of a frame.
+        Apple1Machine single = new(new(), Roms);
+        Apple1Machine together = new(new(), Roms);
+        for (ulong cycles = 0; cycles < 260; cycles++)
+        {
+            together.Run(cycles);
+            for (ulong cycle = 0; cycle < cycles; cycle++) { single.StepCycle(); }
+            ((IMachineClock)together).Ticks.Should().Be(((IMachineClock)single).Ticks);
+        }
+
+        together.Terminal.Frames.Should().BeGreaterThan(1);
+        together.Processor.CycleCount.Should().Be(single.Processor.CycleCount);
     }
 
     /// <summary>

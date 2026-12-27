@@ -99,7 +99,14 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
     {
         Processor.StepCycle();
         Bus.Tick();
-        if (Terminal.IsRefreshCycle) { Bus.Tick(); }
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        if (!Terminal.IsRefreshCycle) { return; }
+        Terminal.TakeRefresh();
+        Bus.Tick();
     }
 
     /// <inheritdoc/>
@@ -111,7 +118,19 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
     /// <param name="cycles">The cycles.</param>
     public void Run(ulong cycles)
     {
-        for (ulong index = 0; index < cycles; index++) { StepCycle(); }
+        while (cycles > 0)
+        {
+            // Up to the next refresh nothing holds the 6502, so there is nothing to check.
+            int free = (int)Math.Min(cycles, (ulong)Terminal.CyclesToRefresh);
+            for (int index = 0; index < free; index++)
+            {
+                Processor.StepCycle();
+                Bus.Tick();
+            }
+
+            cycles -= (ulong)free;
+            Refresh();
+        }
     }
 
     /// <summary>

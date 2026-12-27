@@ -94,12 +94,23 @@ public sealed class Osi400M6800Machine : Osi400Machine
     }
 
     /// <inheritdoc/>
+    public override void Run(ulong cycles)
+    {
+        for (ulong index = 0; index < cycles; index++)
+        {
+            Processor.StepCycle();
+            Advance(IsStretched);
+        }
+    }
+
+    // The 74123 doubles phase 2 while A15 is high.
+    private bool IsStretched => Processor.BusAddress > 0x7FFF;
+
+    /// <inheritdoc/>
     private protected override bool StepProcessor()
     {
         Processor.StepCycle();
-
-        // The 74123 doubles phase 2 while A15 is high.
-        return Processor.LastCycle.Address > 0x7FFF;
+        return IsStretched;
     }
 
     /// <inheritdoc/>

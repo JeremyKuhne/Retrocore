@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using System.Runtime.CompilerServices;
 
 namespace Retrocore.Machines.Osi;
 
@@ -94,18 +95,20 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
     }
 
     /// <inheritdoc/>
-    public void StepCycle()
+    public void StepCycle() => Advance(StepProcessor());
+
+    /// <summary>
+    ///  Runs the devices for a cycle that the CPU has run.
+    /// </summary>
+    /// <param name="isStretched">Whether the board's clock stretched the cycle by half.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private protected void Advance(bool isStretched)
     {
-        if (!StepProcessor())
-        {
-            _ticks += 2;
-            Bus.Tick();
-            return;
-        }
+        _ticks += isStretched ? 3UL : 2UL;
+        Bus.Tick();
+        if (!isStretched) { return; }
 
         // The devices' clock runs on through a long cycle: two of those are three of its microseconds.
-        _ticks += 3;
-        Bus.Tick();
         _half = !_half;
         if (!_half) { Bus.Tick(); }
     }
@@ -114,10 +117,7 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
     ///  Runs an exact number of cycles.
     /// </summary>
     /// <param name="cycles">The cycles.</param>
-    public void Run(ulong cycles)
-    {
-        for (ulong index = 0; index < cycles; index++) { StepCycle(); }
-    }
+    public abstract void Run(ulong cycles);
 
     /// <inheritdoc/>
     public abstract ProcessorExecutionResult StepInstruction(int maximumCycles);

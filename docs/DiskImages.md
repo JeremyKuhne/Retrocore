@@ -916,7 +916,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | F3 | The preview over both panes, and back |
 | F4 | Edits the selected file, as text or in hex |
 | Alt+Shift+Up, Alt+Shift+Down | Moves the selected file earlier or later on its [tape](#tapes) |
-| F5, F6 | Copies or moves the selected files to the other pane. In a library, F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |
+| F5, F6 | Copies or moves the selected files to the other pane. In a library, F5 [copies titles to another](Libraries.md#copying-titles-between-libraries), and F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |
 | F7 | Makes a directory |
 | F8, Delete | Deletes the selected files from their image |
 | F9 | One pane, with a tree of its folders, or two |

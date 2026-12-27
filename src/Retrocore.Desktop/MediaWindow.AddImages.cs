@@ -272,13 +272,6 @@ internal sealed partial class MediaWindow
             view.CancelAsked -= Stop;
         }
 
-        // The files not to take from under a machine, nor from under changes that are not saved.
-        IReadOnlySet<string> InUse() => new HashSet<string>(
-            InDrives().Select(drive => drive.Path)
-                .Concat(_session.Host.UnsavedEjected().Select(disk => disk.Label))
-                .Concat(ImageEdits.Unsaved.Select(edit => edit.Path)),
-            LibraryFile.PathComparer);
-
         void Stop(object? sender, EventArgs e) => stop.Cancel();
     }
 
@@ -311,6 +304,13 @@ internal sealed partial class MediaWindow
             OpenLibrary(root);
         }
     }
+
+    // The files not to take from under a machine, nor from under changes that are not saved.
+    private HashSet<string> InUse() => new(
+        InDrives().Select(drive => drive.Path)
+            .Concat(_session.Host.UnsavedEjected().Select(disk => disk.Label))
+            .Concat(ImageEdits.Unsaved.Select(edit => edit.Path)),
+        LibraryFile.PathComparer);
 
     // The files in the machine's drives.
     private IEnumerable<(string Name, string Path)> InDrives() => _session.Host.DeviceStates()

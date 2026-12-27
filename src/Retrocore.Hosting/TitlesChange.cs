@@ -20,7 +20,16 @@ internal sealed record TitlesChange(
     IReadOnlyList<string> Order)
 {
     /// <summary>
+    ///  Gets the library's items that changed (<see cref="LibraryFile.Items"/>), by path, as they were and as they became,
+    ///  null for none.
+    /// </summary>
+    internal IReadOnlyList<(string Path, JsonObject? Was, JsonObject? Now)> Items { get; init; } = [];
+
+    /// <summary>
     ///  Gets the change that takes this one back.
     /// </summary>
-    internal TitlesChange Back => new(Now, Was, Order, OrderWas);
+    internal TitlesChange Back => new(Now, Was, Order, OrderWas)
+    {
+        Items = [.. Items.Select(item => (item.Path, item.Now, item.Was))]
+    };
 }

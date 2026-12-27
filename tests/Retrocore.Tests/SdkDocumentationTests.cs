@@ -539,8 +539,8 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The IBM PC's sources, its BIOS, its adapters' characters and the EGA's BIOS, pass the lint as the editor runs it, and the BIOS does
-    ///  as each of its versions.
+    ///  The IBM PC's sources, its BIOS, its adapters' characters, the EGA's BIOS, the PCjr's and the hard disk card's,
+    ///  pass the lint as the editor runs it, and the BIOS does as each of its versions.
     /// </summary>
     [TestMethod]
     public void PcDocumentationIsCleanInTheEditor()

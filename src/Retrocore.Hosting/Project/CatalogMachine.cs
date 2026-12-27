@@ -205,7 +205,8 @@ internal sealed record CatalogMachine(
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari
     ///  ST, the MSX, the ZX Spectrum 48K and 16K, the IBM PC, the PCjr, the Tandy 1000 and the Apple IIc and IIc Plus
-    ///  do when the launch asks for them, and the MSX's disk drives, the IBM PC's EGA and the machines of <see cref="RunsOnlyOnDumps"/> always.
+    ///  do when the launch asks for them, and the MSX's disk drives and the machines of
+    ///  <see cref="RunsOnlyOnDumps"/> always.
     /// </summary>
     internal bool NeedsDumps => (Machine == DebugMachines.Apple2 && Model is "iic" or "iic-plus") || Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

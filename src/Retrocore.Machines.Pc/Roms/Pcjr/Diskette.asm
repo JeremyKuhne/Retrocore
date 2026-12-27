@@ -175,9 +175,10 @@
     jmps Done
 .endproc
 
-;; Asks the controller, until it has an answer, how a move of the head went. After a time out of <SendByte> its
-;; return address is gone from the stack, so a later end returns to the end of <MoveToTrack> instead, with BX and SI
-;; changed.
+;; Asks the controller, until it has an answer, how a move of the head went. A time out of <SendByte> takes the
+;; address that is pushed for it here from the stack. If no other follows, a later end returns to the end of
+;; <MoveToTrack> instead, with BX and SI changed. A second one returns to the SI that was saved, which is no code's
+;; address.
 ;; Out: carry = set when it failed, DisketteStatus = the errors so far
 ;; Keeps: BX, SI
 ;; Also: CHK_STAT_2 (PCJR83)

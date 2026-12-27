@@ -653,11 +653,11 @@ SpriteTable = $F928
 
 ; Graphics.
 
-;; The video RAM address of the current pixel.
+;; The video RAM address of the current pixel, or on the screens from 5 up its X.
 ;; Also: CLOC (MSXTDB)
 PixelAddress = $F92A
 
-;; The current pixel's bits in its byte.
+;; The current pixel's bits in its byte, or on the screens from 5 up its Y.
 ;; Also: CMASK (MSXTDB)
 PixelMask = $F92C
 
@@ -1053,7 +1053,8 @@ KeyboardLayout = $FCAD
 ;; Also: FLBMEM (MSXTDB)
 ProgramLoadFlag = $FCAE
 
-;; The screen's mode, 0 to 3, or to 8 in an MSX2 and after. Screens 10 to 12 of an MSX2+ are 8 here too.
+;; The screen's mode: 0 to 3 in the first MSXs, and 0 to 8 in an MSX2 and after. Screens 10 to 12 of an MSX2+ are 8 here
+;; too.
 ;; Also: SCRMOD (MSXTDB)
 ScreenMode = $FCAF
 

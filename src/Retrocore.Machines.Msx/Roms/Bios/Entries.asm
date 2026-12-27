@@ -207,7 +207,7 @@ Nmi:
 ClearSprites:
     JP ::ClearSprites
 
-;; Sets screen 0 up, 40 characters to a line: <::StartScreen0>.
+;; Sets screen 0 up, 40 characters to a line, or 80 in an MSX2 and after: <::StartScreen0>.
 ;; Also: INITXT (MSX2TH)
 StartScreen0:
     JP ::StartScreen0
@@ -402,7 +402,7 @@ TouchPad:
 Paddle:
     JP ::Paddle
 
-;; Starts the cassette and finds a header, or fails without one.
+;; Starts the cassette and finds a header. A turbo R, without a cassette, fails.
 ;; Also: TAPION (MSX2TH)
 StartTapeRead:
     .if MODEL < MODEL_FSA1ST
@@ -411,7 +411,7 @@ StartTapeRead:
     JP ::NoCassette
     .endif
 
-;; Reads a byte from tape, or fails without one.
+;; Reads a byte from tape. A turbo R, without a cassette, fails.
 ;; Also: TAPIN (MSX2TH)
 ReadTape:
     .if MODEL < MODEL_FSA1ST
@@ -420,7 +420,7 @@ ReadTape:
     JP ::NoCassette
     .endif
 
-;; Stops the cassette after reading, or fails without one.
+;; Stops the cassette after reading. A turbo R, without a cassette, fails.
 ;; Also: TAPIOF (MSX2TH)
 StopTapeRead:
     .if MODEL < MODEL_FSA1ST
@@ -429,7 +429,7 @@ StopTapeRead:
     JP ::NoCassette
     .endif
 
-;; Starts the cassette and writes a header, or fails without one.
+;; Starts the cassette and writes a header. A turbo R, without a cassette, fails.
 ;; Also: TAPOON (MSX2TH)
 StartTapeWrite:
     .if MODEL < MODEL_FSA1ST
@@ -438,7 +438,7 @@ StartTapeWrite:
     JP ::NoCassette
     .endif
 
-;; Writes a byte to tape, or fails without one.
+;; Writes a byte to tape. A turbo R, without a cassette, fails.
 ;; Also: TAPOUT (MSX2TH)
 WriteTape:
     .if MODEL < MODEL_FSA1ST
@@ -447,7 +447,7 @@ WriteTape:
     JP ::NoCassette
     .endif
 
-;; Stops the cassette after writing, or fails without one.
+;; Stops the cassette after writing. A turbo R, without a cassette, fails.
 ;; Also: TAPOOF (MSX2TH)
 StopTapeWrite:
     .if MODEL < MODEL_FSA1ST
@@ -456,7 +456,7 @@ StopTapeWrite:
     JP ::NoCassette
     .endif
 
-;; Starts or stops the cassette's motor: <::SetMotor>.
+;; Starts or stops the cassette's motor, but does nothing in a turbo R: <::SetMotor>.
 ;; Also: STMOTR (MSX2TH)
 SetMotor:
     JP ::SetMotor
@@ -646,7 +646,7 @@ GoToExtension:
 CallExtension:
     JP ::CallExtension
 
-;; Starts the ROMs that have an extension's header, "CD" at $0000, and then the cartridges: <::StartExtensions>.
+;; Starts the extension ROMs, and then the cartridges: <::StartExtensions>.
 StartExtensions:
     JP ::StartExtensions
 

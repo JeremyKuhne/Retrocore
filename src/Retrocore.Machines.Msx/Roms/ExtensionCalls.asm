@@ -17,8 +17,10 @@ PsetStatement = $006D
 ;; `LINE` on the screens from 5 up.
 LineStatement = $0075
 
-;; BASIC's drawing past <Bios::ClipPoint>, on the screens from 5 up.
-ClipToScreen = $0085
+;; Draws a line, on the screens from 5 up: <::DrawLine>'s work there.
+;; In: BC, DE = the X and Y of one end; <GraphicX>, <GraphicY> = the other's
+;; Keeps: BC, DE, HL
+DrawLine = $0085
 
 ;; Draws a character on the screens from 5 up.
 ;; In: A = the character
@@ -36,32 +38,32 @@ ReadPixel = $0095
 ;; Draws the current pixel in <DrawColor>.
 SetPixel = $009D
 
-;; Moves the current pixel right unless it is at the edge.
+;; Moves the current pixel right, on screen 3, unless it is at the edge.
 ;; Out: carry = set at the edge
 MoveRightInside = $00A1
 
-;; Moves the current pixel right.
+;; Moves the current pixel right, on screen 3.
 MoveRight = $00A5
 
 ;; Moves the current pixel left unless it is at the edge.
 ;; Out: carry = set at the edge
 MoveLeftInside = $00A9
 
-;; Moves the current pixel left.
+;; Moves the current pixel left, on screen 3.
 MoveLeft = $00AD
 
 ;; Moves the current pixel down unless it is at the bottom.
 ;; Out: carry = set at the bottom
 MoveDownInside = $00B1
 
-;; Moves the current pixel down.
+;; Moves the current pixel down, on screen 3.
 MoveDown = $00B5
 
 ;; Moves the current pixel up unless it is at the top.
 ;; Out: carry = set at the top
 MoveUpInside = $00B9
 
-;; Moves the current pixel up.
+;; Moves the current pixel up, on screen 3.
 MoveUp = $00BD
 
 ;; Paints to the right of the current pixel.
@@ -169,7 +171,7 @@ ShowPrompt = $0181
 ;; Sets the screen up at the start, with what the clock chip kept.
 StartScreen = $0185
 
-;; Shows the title before `Ok`.
+;; Sets the screen up with what the clock chip kept, and shows the title.
 ShowTitle = $0189
 
 ;; The COPY statements for the screen.

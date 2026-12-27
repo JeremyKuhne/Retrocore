@@ -2,7 +2,7 @@
 
 ;; Small services of the BIOS.
 
-;; Starts or stops the cassette's motor.
+;; Starts or stops the cassette's motor. A turbo R has none, and does nothing.
 ;; In: A = 0 to stop it, 1 to start it, 255 for the other than now
 .proc SetMotor
     .if MODEL < MODEL_FSA1ST

@@ -5,13 +5,16 @@
 ;; The current pixel is kept as the address of its byte in the pattern table and its mask there. Screen 2 has a bit for
 ;; each pixel, and its colors in the color table's byte $2000 further on; screen 3 has four bits for each block.
 ;;
-;; An MSX2 and after have screen 3's part in the extension ROM. Screen 4 is as screen 2 here, and from screen 5 up the
-;; current pixel is kept as its X and Y, in the address's place and the mask's; only <SetPixel> draws there itself.
+;; An MSX2 and after have most of screen 3's part in the extension ROM. Screen 4 is as screen 2 here, and from screen 5
+;; up the current pixel is kept as its X and Y, in the address's place and the mask's. Of that, <SetPixel> draws here,
+;; and the extension ROM reads and paints, but <MoveRight>, <MoveRightInside>, <MoveLeft>, <MoveDown>, <MoveUp> and
+;; <SetPixels> work only on the screens up to 4: BASIC doesn't use them on the others.
 
 ;; Draws a character on a graphic screen at <GraphicCursorX> and <GraphicCursorY>, and moves them. On screen 3 each of
-;; its pixels is a block. Only the return key's code does anything of the control codes.
+;; its pixels is a block. Only the return key's code does anything of the control codes. The flags stay as they were in
+;; the first MSXs alone.
 ;; In: A = the character
-;; Keeps: AF, BC, DE, HL
+;; Keeps: A, BC, DE, HL
 .proc GraphicCharacterOut
     .if MODEL >= MODEL_NMS8250
     CALL CheckBitmapScreen

@@ -119,7 +119,7 @@ Unused3FD:
 ;;
 ;; Each processor has registers of its own, so they go on the stack here, and the other processor, which goes on after
 ;; the change it made itself, takes them from there. The R800 made its first change at the start: <StartProcessors>.
-;; Interrupts are on when it returns, unless A is wrong.
+;; Interrupts are on when it returns. With another number in A it returns at once, and they stay as they are.
 ;; In: A = 0 for the Z80, 1 for the R800 with the ROMs, 2 for the R800 with their copies in RAM; bit 7 set to have the
 ;;   light show it
 ;; Keeps: AF, BC, DE, HL, IX, IY, AF', BC', DE', HL'

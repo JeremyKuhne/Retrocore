@@ -171,7 +171,7 @@ UnusedColor:
 .proc BeginDrawLine
     CALL Bios::CheckBitmapScreen
     JR C,FirstScreens
-    LD IX,Extension::ClipToScreen
+    LD IX,Extension::DrawLine
     JP Bios::CallExtension
     FirstScreens:
     CALL Bios::ClipPoint

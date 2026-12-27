@@ -3,10 +3,11 @@
 ;; The interrupt, 60 times a second, or 50: the time, the music, the events BASIC traps, and the keyboard.
 
 ; retrocore: ignore=keeps:AF',keeps:BC',keeps:DE',keeps:HL' -- on the stack between the two EXX
-;; Every interrupt comes here; those of others than the video chip only call <HookInterrupt>.
+;; Every interrupt comes here; those of others than the video chip only call <HookInterrupt>, and in an MSX2 and MSX2+
+;; note the light pen, or in a turbo R wait while the PAUSE key has it paused.
 ;;
 ;; Every <KEY_SCAN_PERIOD> times the keyboard and the buttons are read. A key held down comes again after
-;; <KEY_REPEAT_START> of those, and then every <KEY_REPEAT>, as long as the program has read the last.
+;; <KEY_REPEAT_START> of those readings, and then every <KEY_REPEAT>, as long as the program has read the last.
 ;; Keeps: AF, BC, DE, HL, IX, IY, AF', BC', DE', HL'
 .proc Interrupt
     PUSH HL

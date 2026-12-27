@@ -393,8 +393,8 @@
 ;; The PUT SPRITE statement: sets a sprite's place, color and pattern.
 ;;
 ;; In: HL = the text, at SPRITE's token, B = $80 for PUT, 0 for GET
-;; Errors: Syntax error, Illegal function call for GET, screen 0, a sprite over 31, a color over 15 or a pattern that
-;;   isn't there
+;; Errors: Syntax error, Illegal function call for GET, screen 0, a sprite over 31, a color over 15, or over 127 on the
+;;   screens from 4 up, or a pattern that isn't there
 .proc PutSpriteStatement
     DEC B
     JP M,IllegalFunctionCall            ; GET

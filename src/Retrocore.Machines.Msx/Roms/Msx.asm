@@ -54,7 +54,8 @@
 ;;
 ;; The later computers' own modules, which those include or stand beside:
 ;;
-;; - `Bios/Msx2Screen.asm`, in place of `Bios/Screen.asm`, `Msx2Slots.asm` and `Helpers.asm`.
+;; - `Bios/Msx2Slots.asm`; and `Msx2Screen.asm`, in place of `Screen.asm`. `Helpers.asm` comes earlier than in the
+;;   first.
 ;; - `Bios/KanaKey.asm`, `JapaneseKeys.asm`, `JapaneseCharacters.asm` and `JapaneseFont.asm`.
 ;; - `Bios/Msx2PlusServices.asm`; and for the turbo R, `StartProcessors.asm`, `TurboRStart.asm` and `TurboRTape.asm`, in
 ;;   place of `Tape.asm`.

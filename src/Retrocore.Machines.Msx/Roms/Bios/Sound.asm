@@ -22,7 +22,7 @@
     RET
 .endproc
 
-;; Reads the sound chip's port A, which has the joysticks and the cassette's input.
+;; Reads the sound chip's port A, which has the joysticks and, but for a turbo R, the cassette's input.
 ;; Out: A = the byte
 ;; Keeps: BC, DE, HL
 .proc ReadPortA

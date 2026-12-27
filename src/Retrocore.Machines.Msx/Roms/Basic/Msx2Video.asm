@@ -212,7 +212,7 @@ UnusedBase:
     JR ShowTitleLines::ToExtension
 .endproc
 
-;; Shows the first lines of the title, for <ShowTitle>.
+;; Sets the screen up again as the clock's memory has it, and shows the first lines of the title, for <ShowTitle>.
 .proc ShowTitleLines
     LD IX,Extension::ShowTitle
     ToExtension:

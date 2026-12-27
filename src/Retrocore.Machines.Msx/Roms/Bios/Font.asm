@@ -21,7 +21,7 @@
 
 ;; The character font: 256 characters of 8 bytes, a line each from the top. Text shows the 6 pixels at the left on
 ;; screen 0, and all 8 on screen 1. The Japanese one has suits, circles and hiragana from $80, and katakana from $A0,
-;; which leaves the hiragana from na on for $E0 and after.
+;; which leaves the hiragana from ta on for $E0 and after.
 Font:
     GLYPH $00
     ROW "........"

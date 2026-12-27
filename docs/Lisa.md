@@ -190,8 +190,8 @@ No software seen needs these:
   PB7.
 - **The 6504's timing.** It runs at a fixed 2 MHz, as in MAME. The manual (6.2.3) has its timing counter run 8 or 9 states
   of 16 MHz, by whether the 68000 is locked out of the shared RAM, and hold while the 68000 accesses it. It gives the 8
-  states to the RAM being shared, but the circuit it goes on to describe gives them to the lockout, in which the program
-  needs exactly 2 MHz to keep up with the disk.
+  states to the RAM being shared, but the circuit it goes on to describe gives them to the 68000 keeping away, as in the
+  lockout, when the program writes a byte every eight bits of the disk.
 - **The floppy disk's speed.** The tachometer follows the speed byte, so the program's speed check and adjustment run as
   on the Lisa, but the bits pass the head at the middle speed of the program's window.
 

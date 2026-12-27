@@ -248,9 +248,16 @@ internal sealed class ImageSorter : DisposableBase
             || (MediaLibraries.RealPath(other.Root) is { } root && MediaLibrary.Inside(root, path) is not null);
     }
 
-    // Deletes a file that the library has a copy of, unless the two are one file, which a link or another name for a drive
-    // can give a second path: the copy can then not be read once this one is renamed.
-    private static bool Remove(string path, string copy)
+    /// <summary>
+    ///  Deletes a file that a library has a copy of, unless the two are one file, which a link or another name for a drive
+    ///  can give a second path: the copy can then not be read once this one is renamed.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="copy">The copy of it.</param>
+    /// <returns>Whether it was deleted.</returns>
+    /// <exception cref="IOException">It cannot be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static bool Remove(string path, string copy)
     {
         string aside = $"{path}.{Guid.NewGuid():N}";
         File.Move(path, aside);

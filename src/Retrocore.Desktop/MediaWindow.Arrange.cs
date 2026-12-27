@@ -28,7 +28,7 @@ internal sealed partial class MediaWindow
 
         if (LibraryFolders.IsReadOnly(library.Root))
         {
-            Notify($"{library.Name} is read-only, so nothing in it can be moved.", "info");
+            Notify($"{library.Name} is read-only, so nothing in it can be moved. F5 copies titles from it.", "info");
             return;
         }
 
@@ -46,21 +46,35 @@ internal sealed partial class MediaWindow
         }
 
         if (_overlay.Children.Count != 0) { return; }
+        bool titles = keys == LibraryTitles.TitleKeys;
+        if (titles)
+        {
+            // The library in the other pane is likely where they go. The others come last.
+            List<QuickPickItem<string>> libraries = LibrariesBut(library.Root);
+            places.InsertRange(0, libraries.Where(place => place.Value == OtherLibrary(library.Root)));
+            places.AddRange(libraries.Where(place => place.Value != OtherLibrary(library.Root)));
+        }
+
         if (places.Count == 0)
         {
             Notify($"{library.Name} has no other title to move this into.", "info");
             return;
         }
 
-        bool titles = keys == LibraryTitles.TitleKeys;
         bool images = keys == LibraryTitles.ImageKeys;
         string what = entries.Count == 1 ? entries[0].Name : $"{entries.Count:N0} {(titles ? "Titles" : images ? "Images" : "Releases")}";
         if ((await QuickPick.Show(
             _overlay,
             places,
             $"Move {what} To",
-            titles ? entries.Count == 1 ? "Select the title it becomes part of" : "Select the title they become part of" : images ? "Select the release" : "Select the title"))?.Value is not { } into)
+            titles ? entries.Count == 1 ? "Select the title it becomes part of, or another library" : "Select the title they become part of, or another library" : images ? "Select the release" : "Select the title"))?.Value is not { } into)
         {
+            return;
+        }
+
+        if (titles && _libraries.Exists(place => place.Path == into))
+        {
+            await CopyTitles(entries, into, move: true);
             return;
         }
 

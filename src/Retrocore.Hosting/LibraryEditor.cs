@@ -650,8 +650,16 @@ internal sealed class LibraryEditor(MediaLibrary library)
         return ([.. KryoFluxImage.OnePerDisk(files)], problems);
     }
 
-    // An image's file, wherever in the library it is now.
-    private string FileOf(JsonObject image, LibraryIndex index, bool cloud = true)
+    /// <summary>
+    ///  Finds a release's image's file, wherever in the library it is now.
+    /// </summary>
+    /// <param name="image">The image, as the release has it.</param>
+    /// <param name="index">The library's index.</param>
+    /// <param name="cloud">Whether it can be one whose bytes are in the cloud only.</param>
+    /// <returns>The file's full path.</returns>
+    /// <exception cref="FileNotFoundException">It is not in the library.</exception>
+    /// <exception cref="IOException">It is a link, or in the cloud only.</exception>
+    internal string FileOf(JsonObject image, LibraryIndex index, bool cloud = true)
     {
         string? path = LibraryTitles.Text(image, "path");
         if (path is null || !index.Images.ContainsKey(path))
@@ -916,12 +924,20 @@ internal sealed class LibraryEditor(MediaLibrary library)
     /// </summary>
     internal static IReadOnlyList<string> LibraryKeys { get; } = ["author", "version", "origin", "rights", "notes"];
 
-    // The library's images, without those in another library inside it, which are that one's.
-    private List<KeyValuePair<string, IndexedImage>> Own(LibraryIndex index) =>
+    /// <summary>
+    ///  Gets the library's images, without those in another library inside it, which are that one's.
+    /// </summary>
+    /// <param name="index">The library's index.</param>
+    /// <returns>The images, by their paths inside the library.</returns>
+    internal List<KeyValuePair<string, IndexedImage>> Own(LibraryIndex index) =>
         [.. index.Images.Where(image => !library.IsInner(image.Key))];
 
-    // An image's hash, reading one that is too large for the index, but none whose bytes are in the cloud only.
-    private string? HashOf(KeyValuePair<string, IndexedImage> image) => image.Value.Sha256
+    /// <summary>
+    ///  Gets an image's hash, reading one that is too large for the index, but none whose bytes are in the cloud only.
+    /// </summary>
+    /// <param name="image">The image, by its path inside the library.</param>
+    /// <returns>Its SHA-256, or null when it is not known.</returns>
+    internal string? HashOf(KeyValuePair<string, IndexedImage> image) => image.Value.Sha256
         ?? (image.Value.InCloud || library.FullPathOf(image.Key) is not { } full ? null : ImageHashes.Of(full));
 
     // Gives each image of no title an item with its hash, by which whoever gets only the details knows it. The count is of
@@ -965,9 +981,13 @@ internal sealed class LibraryEditor(MediaLibrary library)
         return described;
     }
 
-    // Refuses a folder whose files would not be this library's images: one in another library, a hidden one, or one
-    // reached through a link, which listing the library does not follow.
-    private void RefuseFolder(string folder)
+    /// <summary>
+    ///  Refuses a folder whose files would not be this library's images: one in another library, a hidden one, or one
+    ///  reached through a link, which listing the library does not follow.
+    /// </summary>
+    /// <param name="folder">The folder's full path.</param>
+    /// <exception cref="ArgumentException">It is such a folder.</exception>
+    internal void RefuseFolder(string folder)
     {
         for (string? each = folder; each is not null && library.PathOf(each) is not null; each = Path.GetDirectoryName(each))
         {
@@ -1213,8 +1233,12 @@ internal sealed class LibraryEditor(MediaLibrary library)
         ? []
         : ImageMetadata.Read(Path.GetExtension(path), File.ReadAllBytes(path));
 
-    // A title's folder in the library, with a name that every system allows and that is not hidden.
-    private static string FolderFor(string name)
+    /// <summary>
+    ///  Gets a title's folder in a library, with a name that every system allows and that is not hidden.
+    /// </summary>
+    /// <param name="name">The title's name.</param>
+    /// <returns>The folder's name.</returns>
+    internal static string FolderFor(string name)
     {
         string folder = new([.. name.Select(each => char.IsControl(each) || "<>:\"/\\|?*".Contains(each) ? '-' : each)]);
         folder = folder.Trim(' ', '.');

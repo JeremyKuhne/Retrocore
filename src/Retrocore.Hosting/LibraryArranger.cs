@@ -20,9 +20,6 @@ namespace Retrocore.Hosting;
 /// <param name="library">The library.</param>
 internal sealed class LibraryArranger(MediaLibrary library)
 {
-    // What a release has of its title unless it says otherwise.
-    private static readonly string[] s_ofTitle = ["publisher", "year"];
-
     // What a new title or release takes from the one it is made of, which is as true of it.
     private static readonly string[] s_shared = ["publisher", "developer", "year", "kind", "system", "tags", "platform", "machines", "version", "language"];
 
@@ -30,6 +27,11 @@ internal sealed class LibraryArranger(MediaLibrary library)
     private static readonly string[] s_telling = ["name", "platform", "machines", "version", "language"];
 
     private readonly LibraryEditor _editor = new(library);
+
+    /// <summary>
+    ///  Gets the details that a release has of its title unless it says otherwise.
+    /// </summary>
+    internal static IReadOnlyList<string> OfTitle { get; } = ["publisher", "year"];
 
     /// <summary>
     ///  Moves titles into another, which keeps its name and what it says, and takes from them what it does not say.
@@ -154,7 +156,7 @@ internal sealed class LibraryArranger(MediaLibrary library)
             LibraryEditor.ListIn(title, "releases").Remove(release);
 
             // Nor is the publisher or year that it has of its title.
-            Fill(to.Release, release, [.. s_telling, .. s_ofTitle.Where(key => to.Title[key] is not null)]);
+            Fill(to.Release, release, [.. s_telling, .. OfTitle.Where(key => to.Title[key] is not null)]);
             if (!LibraryTitles.Releases(title).Any()) { Leave(file, title, to.Title); }
         }
 
@@ -167,12 +169,12 @@ internal sealed class LibraryArranger(MediaLibrary library)
     });
 
     /// <summary>
-    ///  Puts titles back as they were before a change, or as they were after it.
+    ///  Puts titles and items back as they were before a change, or as they were after it.
     /// </summary>
     /// <param name="change">
     ///  The change to make, which is another's <see cref="TitlesChange.Back"/> to take it back.
     /// </param>
-    /// <returns>Whether it was made. It is not when any of the titles has changed since.</returns>
+    /// <returns>Whether it was made. It is not when any of them has changed since.</returns>
     /// <exception cref="ArgumentException">The library cannot say that.</exception>
     /// <inheritdoc cref="MoveTitles(IReadOnlyList{string}, string)"/>
     internal bool Put(TitlesChange change)
@@ -181,9 +183,10 @@ internal sealed class LibraryArranger(MediaLibrary library)
         return _editor.Exists && _editor.Change(file =>
         {
             HashSet<string?> before = [.. change.Was.Select(Id)];
-            Dictionary<string, JsonObject> now = file.Titles.ToDictionary(title => Id(title) ?? "");
+            Dictionary<string, JsonObject> now = ById(file.Titles);
             if (!change.Was.All(title => now.TryGetValue(Id(title) ?? "", out JsonObject? there) && JsonNode.DeepEquals(title, there))
-                || change.Now.Any(title => !before.Contains(Id(title)) && now.ContainsKey(Id(title) ?? "")))
+                || change.Now.Any(title => !before.Contains(Id(title)) && now.ContainsKey(Id(title) ?? ""))
+                || change.Items.Any(item => !JsonNode.DeepEquals(item.Was, file.Items.GetValueOrDefault(item.Path))))
             {
                 return false;
             }
@@ -201,6 +204,11 @@ internal sealed class LibraryArranger(MediaLibrary library)
                 }
             }
 
+            foreach ((string path, _, JsonObject? item) in change.Items)
+            {
+                if (item is null) { file.Items.Remove(path); } else { file.Items[path] = (JsonObject)item.DeepClone(); }
+            }
+
             HashSet<string?> after = [.. change.Now.Select(Id)];
             file.Titles.RemoveAll(title => before.Contains(Id(title)) && !after.Contains(Id(title)));
 
@@ -213,33 +221,49 @@ internal sealed class LibraryArranger(MediaLibrary library)
         });
     }
 
-    private TitlesChange Change(Action<LibraryFile> change)
+    /// <summary>
+    ///  Changes a library's titles and items, and says what changed.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <returns>What changed.</returns>
+    /// <exception cref="ArgumentException">The library cannot say what it was changed to.</exception>
+    /// <inheritdoc cref="MoveTitles(IReadOnlyList{string}, string)"/>
+    internal TitlesChange Change(Action<LibraryFile> change)
     {
         LibraryFolders.RefuseReadOnly(library.Root);
         return _editor.Change(file =>
         {
             List<JsonObject> before = [.. file.Titles.Select(title => (JsonObject)title.DeepClone())];
+            Dictionary<string, JsonObject> items = file.Items.ToDictionary(item => item.Key, item => (JsonObject)item.Value.DeepClone(), LibraryFile.PathComparer);
             change(file);
+            Dictionary<string, JsonObject> were = ById(before);
+            Dictionary<string, JsonObject> are = ById(file.Titles);
             return new TitlesChange(
-                [.. before.Where(title => !file.Titles.Exists(each => JsonNode.DeepEquals(each, title)))],
-                [.. file.Titles.Where(title => !before.Exists(each => JsonNode.DeepEquals(each, title))).Select(title => (JsonObject)title.DeepClone())],
+                [.. before.Where(title => IsOther(title, are))],
+                [.. file.Titles.Where(title => IsOther(title, were)).Select(title => (JsonObject)title.DeepClone())],
                 [.. before.Select(title => Id(title) ?? "")],
-                [.. file.Titles.Select(title => Id(title) ?? "")]);
+                [.. file.Titles.Select(title => Id(title) ?? "")])
+            {
+                Items =
+                [
+                    .. items.Keys.Union(file.Items.Keys, LibraryFile.PathComparer)
+                        .Select(path => (Path: path, Was: items.GetValueOrDefault(path), Now: file.Items.GetValueOrDefault(path)))
+                        .Where(item => !JsonNode.DeepEquals(item.Was, item.Now))
+                        .Select(item => (item.Path, item.Was, (JsonObject?)item.Now?.DeepClone()))
+                ]
+            };
         });
+
+        static bool IsOther(JsonObject title, Dictionary<string, JsonObject> among) =>
+            !among.TryGetValue(Id(title) ?? "", out JsonObject? there) || !JsonNode.DeepEquals(title, there);
     }
+
+    private static Dictionary<string, JsonObject> ById(IEnumerable<JsonObject> titles) => titles.ToDictionary(title => Id(title) ?? "");
 
     // Moves a release to another title, or its images into the release there that it is the same as.
     private static void MoveRelease(JsonObject release, JsonObject from, JsonObject to)
     {
-        // What it had of its title is not what the other says.
-        foreach (string key in s_ofTitle)
-        {
-            if (release[key] is null && from[key] is not null && !JsonNode.DeepEquals(from[key], to[key]))
-            {
-                Take(release, from, key);
-            }
-        }
-
+        KeepOfTitle(release, from, to);
         LibraryEditor.ListIn(from, "releases").Remove(release);
         JsonObject? same = LibraryTitles.Starts(release).Any()
             ? null
@@ -255,12 +279,29 @@ internal sealed class LibraryArranger(MediaLibrary library)
         Fill(same, release, []);
     }
 
+    /// <summary>
+    ///  Has a release say what it had of its title, where another title says something else.
+    /// </summary>
+    /// <param name="release">The release.</param>
+    /// <param name="from">The title it had.</param>
+    /// <param name="to">The one it is to have.</param>
+    internal static void KeepOfTitle(JsonObject release, JsonObject from, JsonObject to)
+    {
+        foreach (string key in OfTitle)
+        {
+            if (release[key] is null && from[key] is not null && !JsonNode.DeepEquals(from[key], to[key]))
+            {
+                Take(release, from, key);
+            }
+        }
+    }
+
     // Whether two releases are one whose disks were taken for two: alike in what tells releases apart, and in what else
     // both say. One that says nothing of its publisher or year has its title's.
     private static bool IsSame(JsonObject one, JsonObject other, JsonObject title) => LibraryTitles.ReleaseKeys.All(key =>
     {
-        JsonNode? first = one[key] ?? (s_ofTitle.Contains(key) ? title[key] : null);
-        JsonNode? second = other[key] ?? (s_ofTitle.Contains(key) ? title[key] : null);
+        JsonNode? first = one[key] ?? (OfTitle.Contains(key) ? title[key] : null);
+        JsonNode? second = other[key] ?? (OfTitle.Contains(key) ? title[key] : null);
         return JsonNode.DeepEquals(first, second) || (!s_telling.Contains(key) && (first is null || second is null));
     });
 
@@ -284,8 +325,13 @@ internal sealed class LibraryArranger(MediaLibrary library)
         file.Titles.Remove(title);
     }
 
-    // Has an entry say what another does, where it says nothing itself: what this version does not know too.
-    private static void Fill(JsonObject to, JsonObject from, IReadOnlyList<string> except)
+    /// <summary>
+    ///  Has an entry say what another does, where it says nothing itself: what this version does not know too.
+    /// </summary>
+    /// <param name="to">The entry.</param>
+    /// <param name="from">The other.</param>
+    /// <param name="except">The details to leave.</param>
+    internal static void Fill(JsonObject to, JsonObject from, IReadOnlyList<string> except)
     {
         foreach (string key in from.Select(each => each.Key).Except(["id", "sources", "releases", "images", "starts", .. except]).ToList())
         {
@@ -293,8 +339,13 @@ internal sealed class LibraryArranger(MediaLibrary library)
         }
     }
 
-    // A detail with where it was found.
-    private static void Take(JsonObject to, JsonObject from, string key)
+    /// <summary>
+    ///  Has an entry say a detail as another does, with where it was found.
+    /// </summary>
+    /// <param name="to">The entry.</param>
+    /// <param name="from">The other.</param>
+    /// <param name="key">The detail's key.</param>
+    internal static void Take(JsonObject to, JsonObject from, string key)
     {
         LibraryDetail detail = LibraryEditor.DetailOf(from, id: null, key);
         LibraryEditor.Give(to, key, detail.Value, detail.Source);
@@ -324,14 +375,7 @@ internal sealed class LibraryArranger(MediaLibrary library)
     {
         LibraryEditor.ListIn(from, "starts").Remove(start);
 
-        // Without a machine of its own it starts the one that its release is for.
-        if (start["machine"] is null
-            && LibraryTitles.Texts(from["machines"]).ToList() is [string machine]
-            && !JsonNode.DeepEquals(from["machines"], to["machines"]))
-        {
-            start["machine"] = machine;
-        }
-
+        KeepMachine(start, from, to);
         string name = LibraryTitles.Text(start, "name") ?? "Start";
         string numbered = name;
         for (int number = 2; LibraryTitles.Starts(to).Any(each => Named(each, numbered)); number++)
@@ -345,8 +389,28 @@ internal sealed class LibraryArranger(MediaLibrary library)
         static bool Named(JsonObject each, string name) => string.Equals(LibraryTitles.Text(each, "name"), name, StringComparison.OrdinalIgnoreCase);
     }
 
-    // The image that a start which names none begins with, as LibraryStart takes it.
-    private static JsonObject? First(JsonObject release) =>
+    /// <summary>
+    ///  Has a start without a machine of its own name the one that its release is for, when another release is for others.
+    /// </summary>
+    /// <param name="start">The start.</param>
+    /// <param name="from">The release it was of.</param>
+    /// <param name="to">The other.</param>
+    internal static void KeepMachine(JsonObject start, JsonObject from, JsonObject to)
+    {
+        if (start["machine"] is null
+            && LibraryTitles.Texts(from["machines"]).ToList() is [string machine]
+            && !JsonNode.DeepEquals(from["machines"], to["machines"]))
+        {
+            start["machine"] = machine;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the image that a start which names none begins with, as <see cref="Catalog.LibraryStart"/> takes it.
+    /// </summary>
+    /// <param name="release">The release.</param>
+    /// <returns>The image, or null when the release has none.</returns>
+    internal static JsonObject? First(JsonObject release) =>
         LibraryTitles.Images(release).FirstOrDefault(image => string.Equals(LibraryTitles.Text(image, "use"), "startup", StringComparison.OrdinalIgnoreCase))
             ?? LibraryTitles.Images(release).FirstOrDefault();
 

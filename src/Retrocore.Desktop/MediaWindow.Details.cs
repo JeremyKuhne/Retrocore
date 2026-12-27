@@ -166,6 +166,14 @@ internal sealed partial class MediaWindow
         Stack<LibraryStep> to = redo ? _detailsDone : _detailsUndone;
         if (_overlay.Children.Count != 0 || from.Count == 0 || IsWorking()) { return; }
         LibraryStep made = from.Pop();
+        if (made.Copy is { } copied)
+        {
+            (LibraryStep? undone, bool again) = await UndoCopy(made, copied, redo);
+            if (undone is not null) { to.Push(undone); }
+            else if (again) { from.Push(made); }
+            return;
+        }
+
         if (made is { Library: { } library, Titles: { } titles })
         {
             await UndoTitles(made, library, titles);

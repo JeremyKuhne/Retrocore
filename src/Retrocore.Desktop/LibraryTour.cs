@@ -427,6 +427,53 @@ internal static class LibraryTour
         await Settle();
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles && media.Left.Rows.Any(row => row.Name == "letters"), "Undo puts both titles back");
+        await Between(media, library, shotOf);
+    }
+
+    // Titles are copied to a second library, which has two of them, one with another year, and then taken back.
+    private static async Task Between(MediaWindow media, string library, Func<string, Task> shotOf)
+    {
+        string folder = Path.Join(Path.GetDirectoryName(library), "My Library");
+        Directory.CreateDirectory(folder);
+        LibraryFolders.Add(RetrocorePlaces.Current, folder, archive: false);
+        MediaLibraries.LookAgain();
+        LibraryEditor editor = new(MediaLibrary.Read(folder, "My Library", readOnly: false, []));
+        foreach ((string title, string file, int year) in ((string, string, int)[])
+        [
+            ("Sample Adventure", "adventure.d64", 1984), ("Sample Quest", "quest.dsk", 1983)
+        ])
+        {
+            editor.Add([Path.Join(Path.GetDirectoryName(library), file)], new ImageOf
+            {
+                Title = title, Release = "1.0", Platform = title == "Sample Quest" ? "Apple II" : "Commodore 64", Publisher = "Example Software", Year = year, IsExact = true
+            }, RetrocorePlaces.Current.LocalData);
+        }
+
+        if (!media.Right.IsVisible) { media.ToggleSinglePane(); }
+        media.Activate(media.Right);
+        media.OpenLibrary(folder);
+        await Settle();
+        await media.Right.Settled;
+        media.Activate(media.Left);
+        await Settle();
+        int titles = media.Left.Rows.Count();
+        media.Left.SelectAll();
+        Task copying = media.CopyTitles();
+        for (int wait = 0; media.CopyingTitles is null && wait < 200; wait++) { await Task.Delay(50); }
+        CopyTitlesView view = media.CopyingTitles ?? throw new TourCheckException("Expected the titles to copy.");
+        await shotOf("l34-copy-titles");
+        Expect(view.Titles.Count(title => title.Same is not null) == 2 && view.Titles.Sum(title => title.Differences.Count) == 1, "two titles are in both libraries");
+        view.ChooseForEach();
+        await shotOf("l35-choose-for-each");
+        view.Copy();
+        await copying;
+        await media.Right.Settled;
+        await shotOf("l36-copied");
+        Expect(media.Right.Rows.Count() == titles, "the other library has the titles");
+        await media.Undo();
+        await media.Right.Settled;
+        await shotOf("l37-copy-undone");
+        Expect(media.Right.Rows.Count() == 2, "Undo takes the titles back");
     }
 
     // Titles for the system disks, and two games, one on a disk that a Commodore 64 loads.

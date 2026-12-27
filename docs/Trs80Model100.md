@@ -289,7 +289,7 @@ known about the real drives is in [the backlog](backlog/Trs80Model100.md#known-g
 
 TS-DOS 4.10, installed over the line as its loader is (`RUN "COM:98N1E"`), lists, loads from and saves to a `.pdd1`
 disk, a `.pdd2` disk and a folder (`Trs80Model100TpddTests`, which need TS-DOS's loader and are inconclusive without
-it). Its other paths are untested. The media window and the `media` commands read and change the disks' files too
+it). Its other paths are untested. The image explorer and the `media` commands read and change the disks' files too
 ([DiskImages.md](DiskImages.md)).
 
 ## The ROM's source

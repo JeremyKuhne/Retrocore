@@ -23,7 +23,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Walks the media window through what it does, and saves a picture of it at each step: a folder and an image side by
+///  Walks the image explorer through what it does, and saves a picture of it at each step: a folder and an image side by
 ///  side, the previews, files copied out and in, changes undone and saved, a search, the machine's disk, one pane, the large preview and the dark theme.
 ///  It presses the window's keys for what has one, checks what comes of each step, and ends
 ///  the app with exit code 1 when a check fails: <c>--media-tour folder</c>.
@@ -75,14 +75,30 @@ internal static class MediaTour
             ],
             16));
 
-        MediaWindow window = main.ShowMedia();
+        MediaWindow window = main.ShowExplorer();
         async Task Shot(string name)
         {
             await Settle(window);
             Save(window, Path.Join(folder, name + ".png"));
         }
 
+        window.OpenPath(disk);
+        await Shot("m00-one-view");
+        Expect(window.Left.Rows.Select(item => item.Name).SequenceEqual(["HELLO", "MAZE", "README"]), "an image opens with its files");
+        Expect(!window.Right.IsVisible && !window.ShowsPreview, "it opens with nothing beside or under them");
+        window.Left.SelectRow("MAZE");
+        await Shot("m00a-picked");
+        Expect(window.ShowsPreview && window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "a file picked shows its preview");
+        Press(window, Key.F9);
+        await Settle(window);
+        Expect(window.Right.IsVisible && window.Right.Location?.Path == disks, "F9 has a second pane, at the image's folder");
+
+        // The image is opened from its folder from here on.
+        window.Left.OpenTab(new LocalLocation(folder));
         window.Left.OpenTab(new LocalLocation(disks));
+        window.Left.NextTab(1);
+        window.Left.CloseTab();
+        window.Left.NextTab(1);
         window.Right.OpenTab(new LocalLocation(copies));
         await Settle(window);
         window.Left.SelectRow("tour.dsk");
@@ -422,6 +438,20 @@ internal static class MediaTour
         await shot("m12b-unreadable");
         Expect(window.Map is { IsRaw: true }, "the disk's sectors show once its volume is gone");
         Expect(window.Left.Location is ImageLocation { Volume: null }, "and the pane says that it has none");
+
+        // They show without Map or Sectors chosen too, and a sector looked at goes back to them.
+        window.ShowAs(kind: null);
+        await Settle(window);
+        map.View.Focus();
+        map.View.Select(0);
+        Press(window, Key.Enter);
+        await Settle(window);
+        Expect(window.Editor is HexFileEditor, "a sector of a disk with no volume opens in whatever form files show");
+        Press(window, Key.Escape);
+        await Settle(window);
+        Expect(window.Editor is null && map.IsRaw && map.View.IsFocused, "and Escape goes back to the disk's sectors");
+        window.ShowMap();
+        await Settle(window);
         await window.Undo();
         await Settle(window);
         Expect(window.Map is { IsRaw: false }, "the volume's map is back");
@@ -633,8 +663,6 @@ internal static class MediaTour
 
         File.WriteAllBytes(tape, tone);
         window.OpenPath(tape);
-        await Settle(window);
-        window.ShowMap();
         await shot("m13c-sound");
         Expect(window.Tape?.Signal is not null && window.Tape.Times.StartsWith("0:00:04 of sound", StringComparison.Ordinal), "a recording that no files read from shows its sound");
         window.ShowAs(kind: null);
@@ -1103,7 +1131,7 @@ internal static class MediaTour
         Press(window, Key.OemPlus, KeyModifiers.Control);
         Press(window, Key.OemPlus, KeyModifiers.Control);
         await shot("m04d2-losses-zoomed");
-        Expect(Math.Abs(window.DialogScale - 1.5) < 0.001, "Ctrl+= zooms the media window with its dialog");
+        Expect(Math.Abs(window.DialogScale - 1.5) < 0.001, "Ctrl+= zooms the image explorer with its dialog");
         Press(window, Key.D0, KeyModifiers.Control);
         Expect(window.DialogScale == 1, "Ctrl+0 puts it back to 100%");
         Press(window, Key.Escape);

@@ -9,7 +9,7 @@ using Retrocore.Machines.Devices;
 
 namespace Retrocore.Desktop;
 
-// What the media window's titles do with their images: check copies of them out, and insert them in the machine shown.
+// What the media library's titles do with their images: check copies of them out, and insert them in the machine shown.
 internal sealed partial class MachinePane
 {
     /// <summary>
@@ -17,7 +17,7 @@ internal sealed partial class MachinePane
     ///  or in a folder.
     /// </summary>
     /// <param name="entry">The release, or a title with one.</param>
-    /// <param name="media">The media window, which asks.</param>
+    /// <param name="media">The media library, which asks.</param>
     /// <returns>A task that completes once they are made or refused.</returns>
     internal async Task CheckOut(TitleEntry entry, MediaWindow media)
     {
@@ -84,10 +84,10 @@ internal sealed partial class MachinePane
 
         async Task ToFolder()
         {
-            // A copy is of the file, without what the media window has not saved to it.
+            // A copy is of the file, without what the image explorer has not saved to it.
             if (files.FirstOrDefault(file => ImageEdits.Find(file) is { IsChanged: true }) is { } changed)
             {
-                media.Notify($"{Path.GetFileName(changed)} has changes that are not saved. Save it first.", "info");
+                media.Notify($"{Path.GetFileName(changed)} has changes in the image explorer that are not saved. Save it there first.", "info");
                 return;
             }
 
@@ -120,7 +120,7 @@ internal sealed partial class MachinePane
     ///  Inserts a release's image in a drive of the machine shown, asking which when there is a choice.
     /// </summary>
     /// <param name="entry">The release, or a title with one.</param>
-    /// <param name="media">The media window, which asks.</param>
+    /// <param name="media">The media library, which asks.</param>
     /// <returns>A task that completes once it is in or refused.</returns>
     internal async Task InsertTitle(TitleEntry entry, MediaWindow media)
     {
@@ -229,7 +229,7 @@ internal sealed partial class MachinePane
             .Select(drive => (drive, file)));
     }
 
-    // Asks over the media window, which shows one question at a time.
+    // Asks over the media library, which shows one question at a time.
     private static async Task<Func<Task>?> Pick(
         IReadOnlyList<QuickPickItem<Func<Task>>> items,
         string title,

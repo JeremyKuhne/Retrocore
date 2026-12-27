@@ -5,7 +5,7 @@
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  What a place in the media window holds, as it was read.
+///  What a place in a media window holds, as it was read.
 /// </summary>
 /// <param name="Items">Its rows, in the place's own order.</param>
 /// <param name="Summary">What it is and its room, for the line under the list.</param>

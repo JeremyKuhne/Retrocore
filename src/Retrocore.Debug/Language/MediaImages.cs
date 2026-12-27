@@ -22,7 +22,7 @@ namespace Retrocore.Debug.Language;
 /// </remarks>
 internal sealed partial class MediaImages : DisposableBase
 {
-    // As Retrocore Desktop's media window: the largest image made is an Alto's T-300 pack, of 276 MB.
+    // As Retrocore Desktop's image explorer: the largest image made is an Alto's T-300 pack, of 276 MB.
     private const long Longest = 288 * 1024 * 1024;
 
     private readonly Dictionary<string, OpenMediaImage> _open = [with(StringComparer.FromComparison(LaunchMedia.PathComparison))];

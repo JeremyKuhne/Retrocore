@@ -88,7 +88,7 @@ is the text, PDF or picture that its name says, and `check` says which are not. 
 library does not list one that no title has. `pack` puts all of them in the pack, and with `--details-only` only the cheat
 sheets, as the others are large and can be someone else's.
 
-In Retrocore Desktop's media window a title's page shows its box, or else a screenshot, a label or a map, and under **With it** a link to each of
+In Retrocore Desktop's media library a title's page shows its box, or else a screenshot, a label or a map, and under **With it** a link to each of
 the files. **Attach…** adds more. A cheat sheet or a picture opens over the window, and a PDF in your PDF viewer. A picture of
 more than 150 million pixels is not opened. In a cheat sheet, headings, lists, tables, bold, italic and code show as Markdown has them. Its links are
 only words, and nothing it names is fetched. A table with two columns and no headings suits keys and commands:
@@ -126,7 +126,7 @@ be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file na
 `volume name`, or `Retrocore` for a platform it guessed from the image's contents and extension. With `--json`, an agent
 can read the whole list. KryoFlux captures, which have a file for each track, are left out.
 
-In Retrocore Desktop, **Add Images…** on a library in the media window sorts files, a folder, the library's own images in no
+In Retrocore Desktop, **Add Images…** in the media library's toolbar or on a library's row sorts files, a folder, the library's own images in no
 title, or the disk in a drive. So does dropping files or folders on the library, and **Add to a Library…** on files in a folder.
 It lists the titles before any is added: those that are ready, those that need a look and why, and the files that are
 skipped. There a title can be renamed, given another release, platform, publisher, year or labels, grouped with others as one, split
@@ -164,10 +164,10 @@ A title's name is enough while it has one release. A start is refused when the m
 take its image or has no such setting. Settings are only those `machines` lists, and never a file on the PC or a network,
 so another person's library can start only its own images, which can't be links to other files.
 
-### In the media window
+### In the media library
 
-In Retrocore Desktop's [media window](DiskImages.md#the-media-window), **All Titles** under **Libraries** lists the
-titles of every library with their publisher, year and platforms, and a library lists its own. A library with no titles
+The floppy disk in front of books, in Retrocore Desktop's activity bar, opens the media library, a window of the
+libraries and their titles. **All Titles** lists the titles of every library with their publisher, year and platforms, and a library lists its own. A library with no titles
 opens as its folder, and **Show Folder** opens the folder of one that has them, with the images that no title has yet.
 **Filter** takes words in any order from what describes a title, such as its names, publisher, year, platforms and tags,
 as `retrocore library find` does: `infocom commodore`.
@@ -202,7 +202,8 @@ not known.
 **Insert…** puts the release's image in a drive of the machine shown: the library's own, or the copy that the machine has
 of an archive's. It asks which drive and image when there is more than one of either.
 
-A release opens to its images, and those open like any image.
+A release opens to its images, and **Explore Files**, or Enter, on one shows its files in the [image
+explorer](DiskImages.md#the-image-explorer).
 
 ### In VS Code
 
@@ -213,15 +214,15 @@ image, unless it has a startup script of its own. Retrocore Desktop types it wit
 
 ### Go To
 
-**Go To** (Ctrl+Shift+P, or the magnifying glass at the top) is one box, in Retrocore Desktop's main window and its media
-window, that finds your machines, the libraries' titles, and images: those in the libraries that no title has, in the
+**Go To** (Ctrl+Shift+P, or the magnifying glass over the Machine Library and in the media library's toolbar) is one box, in Retrocore
+Desktop's main window, media library and image explorer, that finds your machines, the libraries' titles, and images: those in the libraries that no title has, in the
 machine's drives, and opened lately. Words can be in any order, so `infocom apple` lists Infocom's titles for the Apple
 II.
 
 - **Enter** shows a machine, a title's releases or an image.
 - **Ctrl+Enter** starts it: a machine, a title with one release, or an image in the machine it is most likely for. A
   title that has a machine continues it. One with none and several releases opens to choose one, and a disk or tape in a drive opens.
-- **Show All Titles With**, the last row, lists the titles that have the words in the media window.
+- **Show All Titles With**, the last row, lists the titles that have the words in the media library.
 
 ## Testing a start
 
@@ -255,7 +256,7 @@ software only shows an error, so read the screen. The machine has copies of the 
 
 ## Moving titles, releases and images
 
-**Move To…**, or F6, on what is selected in the media window changes what is part of what in one library. Ctrl+Z takes it back.
+**Move To…**, or F6, on what is selected in the media library changes what is part of what in one library. Ctrl+Z takes it back.
 
 - **Titles** become part of another, for disks that were taken for two titles. The other keeps its name and all it says, and
   takes from them only what it does not say.
@@ -272,8 +273,8 @@ started from what was moved is still listed for **Continue** with the title it w
 
 ## Copying titles between libraries
 
-**Copy to Another Library…**, or F5, on titles selected in the media window copies them to the library that the other pane
-shows, or to one picked from a list. They go with their releases, images, starts and details. Dragging them onto the other
+**Copy to Another Library…**, or F5, on titles selected in the media library copies them to the library that the other pane
+shows (F9 adds one), or to one picked from a list. They go with their releases, images, starts and details. Dragging them onto the other
 pane does the same, and moves them with Shift. **Move To…**, or F6, lists the other libraries too. Titles are not moved from a read-only library.
 
 A page says first how many are new and how many the library has already: a title that was copied there before, or one of the
@@ -309,11 +310,11 @@ that is done, and when the new file is damaged, what it held before is used, and
 its folder, with two files of one name, or for which the disk has no room is refused. **Remove from List** leaves the .zip file. What
 was unpacked is deleted once it has been on no list for a week, as a machine can still have a disk of it.
 
-**Make Pack…** on a library in the media window asks whether the pack has the images or only the details, by which someone who has the
+**Make Pack…** in the media library's toolbar or a library's menu asks whether the pack has the images or only the details, by which someone who has the
 images can find them, and for its name and version. It says how many images are missing and how many details nobody has
 [reviewed](#what-an-agent-fills-in), which stay marked so in the pack. The library keeps the version for the next pack.
 
-**Extract to Folder…** on a pack in the media window, or `extract`, makes a folder of it that can be changed like any other
+**Extract to Folder…** on a pack in the media library, or `extract`, makes a folder of it that can be changed like any other
 library. The folder takes the pack's place and is an archive too. Machines find their disks and their own copies, as it has the pack's name. When both are
 in the list, the folder is used.
 
@@ -326,7 +327,7 @@ yours.
 
 A pack of only details, or a library whose images were moved or deleted, says how many are missing. **Find Missing Images…** looks for them in folders of
 yours and the .zip files in them, and copies those it finds to where the library says they are. It knows an image by its SHA-256, whatever its
-file is called, so only the very same image is found. In the media window, a pack is extracted to a folder first; `fill` refuses one. Your own files stay as they are.
+file is called, so only the very same image is found. In the media library, a pack is extracted to a folder first; `fill` refuses one. Your own files stay as they are.
 
 ## What an agent fills in
 
@@ -335,7 +336,7 @@ given with it waits to be reviewed, as do the ones `add` reads from an image its
 entry or `--json` gives each one's source, and `accept` accepts them. A detail that a person sets, without `--from`,
 needs no review, and one an agent changes later waits again.
 
-In Retrocore Desktop's media window, **To Review** under **Libraries** lists every detail that waits, with where it was
+In Retrocore Desktop's media library, **To Review** under **Libraries** lists every detail that waits, with where it was
 found, and is there while any do. **Review Details…** in a title's menu lists that title's alone. **Filter** takes words of the
 title, the detail, its value, its source or the library, so all that came from one place can be selected together with Ctrl+A.
 

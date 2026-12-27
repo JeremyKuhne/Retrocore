@@ -40,6 +40,11 @@ internal sealed class DesktopSettings
     internal const int MinimumPaneOpacity = 50;
 
     /// <summary>
+    ///  How loud every machine is unless set, in percent.
+    /// </summary>
+    internal const int DefaultVolume = 50;
+
+    /// <summary>
     ///  How opaque the side pane is unless set, in percent: just enough that the machine shows faintly through it.
     /// </summary>
     internal const int DefaultPaneOpacity = 95;
@@ -150,7 +155,7 @@ internal sealed class DesktopSettings
             field = value;
             VolumeChanged?.Invoke(this, EventArgs.Empty);
         }
-    } = 100;
+    } = DefaultVolume;
 
     /// <summary>
     ///  Raised when <see cref="Volume"/> is set, by the status bar or the settings.
@@ -257,7 +262,7 @@ internal sealed class DesktopSettings
         string theme = "system";
         int zoom = 100;
         int paneOpacity = DefaultPaneOpacity;
-        int volume = 100;
+        int volume = DefaultVolume;
         bool controllers = true;
         bool cheatSheets = true;
         bool tractorEdges = false;

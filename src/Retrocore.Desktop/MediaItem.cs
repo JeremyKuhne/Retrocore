@@ -9,7 +9,7 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A row of the media window's lists: a local file or folder, a file or directory on an image, or an image's volume.
+///  A row of the media windows' lists: a local file or folder, a file or directory on an image, or an image's volume.
 /// </summary>
 /// <param name="Kind">What it is.</param>
 /// <param name="Name">Its name.</param>

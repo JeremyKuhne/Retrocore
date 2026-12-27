@@ -11,7 +11,7 @@ using Touki.Text;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  An image the media window has open, read once: its volumes, over every way it reads, numbered as
+///  An image the image explorer has open, read once: its volumes, over every way it reads, numbered as
 ///  <c>retrocore media</c> numbers them.
 /// </summary>
 internal sealed class MediaImage
@@ -32,6 +32,7 @@ internal sealed class MediaImage
     ];
 
     private readonly Func<MediaImage> _again;
+    private bool? _isRecording;
 
     /// <summary>
     ///  Reads an image.
@@ -74,7 +75,7 @@ internal sealed class MediaImage
     /// <summary>
     ///  Gets whether it is a recording of sound.
     /// </summary>
-    internal bool IsRecording => WaveSignal.Read(Bytes, parts: 1) is not null;
+    internal bool IsRecording => _isRecording ??= WaveSignal.Read(Bytes, parts: 1) is not null;
 
     /// <summary>
     ///  Gets the disk when it is one in a machine's drive, or null for a file.

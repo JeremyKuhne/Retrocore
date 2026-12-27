@@ -9,7 +9,7 @@ using Retrocore.Hosting.Catalog;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  What a row of the media window is of in a library: a title, or one release of it.
+///  What a row of the media library is of in a library: a title, or one release of it.
 /// </summary>
 /// <param name="Library">The library.</param>
 /// <param name="Title">The title.</param>

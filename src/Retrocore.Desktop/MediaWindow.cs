@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -23,11 +22,15 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The media window: the files of disk images, of whatever computer, beside those of local folders. It has the places
-///  to open on the left, two panes of tabs and a preview of the selected file under them. It copies files into images
-///  and out of them, and changes those on them.
+///  A window of media, one of two. The media library has the libraries on the left and their titles, to start, describe and
+///  sort. The image explorer has the files of disk images, of whatever computer, and of local folders; it copies files
+///  into images and out of them, and changes those on them.
 /// </summary>
 /// <remarks>
+///  <para>
+///   Both open with one pane of tabs, and have a second to copy to. Whatever would show an image's files in the media
+///   library shows them in the image explorer, so the changes to images that are not saved are in one window.
+///  </para>
 ///  <para>
 ///   Images are read whole as they open. Files copied to one, deleted, renamed and so on change the window's own copy,
 ///   which each tab on the image shows, until Save writes it; Undo takes any change back, those saved too. A machine's
@@ -39,6 +42,10 @@ internal sealed partial class MediaWindow : Window
 {
     // As much of a preview as is shown: laying out more takes longer than anyone waits for a glance.
     private const int LongestPreview = 256 * 1024;
+
+    // How wide the list on the left is at first, and at least.
+    private const double PlacesWidth = 210;
+    private const double LeastPlaces = 120;
 
     private static readonly FontFamily s_fixed = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace");
 
@@ -61,6 +68,10 @@ internal sealed partial class MediaWindow : Window
     {
         ResizeDirection = GridResizeDirection.Columns, Background = Brushes.Transparent
     };
+
+    // The list on the left, which the image explorer has only for images with changes that no tab of a pane shown has.
+    private readonly ColumnDefinition _placesColumn = new(new GridLength(PlacesWidth)) { MinWidth = LeastPlaces };
+    private Control[] _placesParts = [];
 
     private readonly Grid _body = new();
     private readonly GridSplitter _split = new()
@@ -113,6 +124,10 @@ internal sealed partial class MediaWindow : Window
 
     // The preview, or the editor in its place.
     private readonly Panel _previewed = new();
+    private readonly Border _previewPart = new() { BorderThickness = new Thickness(0, 1, 0, 0) };
+
+    // Whether the preview has not been asked for yet, so that an image opens with its files alone.
+    private bool _hidesPreview;
     private FileEditor? _editor;
 
     // The map, or null text in its place on a volume that has none, when the preview is asked for it.
@@ -141,7 +156,7 @@ internal sealed partial class MediaWindow : Window
     private int _previews;
     private bool _finding;
     private bool _findAgain;
-    private List<(string Label, string Path, string Icon)> _local = [];
+    private Task _found = Task.CompletedTask;
     private List<(string Label, string Path, string Icon, MediaLibrary Library)> _libraries = [];
 
     // While files are copied or an image is changed or saved, which are done one at a time, and before the window closes.
@@ -149,25 +164,27 @@ internal sealed partial class MediaWindow : Window
     private bool _closing;
 
     /// <summary>
-    ///  Creates the window, at the home folder in both panes.
+    ///  Creates the window: the media library at every title, or the image explorer with nothing open yet.
     /// </summary>
+    /// <param name="kind">Which of the two it is.</param>
     /// <param name="session">The machine whose drives it shows, and the images opened last.</param>
     /// <param name="settings">The zoom.</param>
-    internal MediaWindow(MachineSession session, DesktopSettings settings)
+    internal MediaWindow(MediaWindowKind kind, MachineSession session, DesktopSettings settings)
     {
+        Kind = kind;
         _session = session;
         _settings = settings;
         _active = _left;
         _left.Active = true;
-        Title = "Retrocore Media";
+        Title = IsExplorer ? ExplorerTitle : "Retrocore Media Library";
         Width = 1180;
         Height = 780;
         MinWidth = 480;
         MinHeight = 320;
         this.Themed(BackgroundProperty, Palette.Editor);
 
-        // The icon of the activity bar's button that opens it.
-        TitleIcon.Follow(this, "folder-disk");
+        // The media library's is that of the activity bar's button that opens it.
+        TitleIcon.Follow(this, IsExplorer ? "folder-disk" : "library-disk");
 
         foreach (MediaPane pane in new[] { _left, _right })
         {
@@ -177,6 +194,12 @@ internal sealed partial class MediaWindow : Window
                 if (pane == _active) { ShowPreview(); }
             };
 
+            pane.Picked += (_, _) =>
+            {
+                if (pane == _active) { RevealPreview(); }
+            };
+
+            pane.Elsewhere = GoesElsewhere;
             pane.Failed += (_, message) => Notify(message);
             pane.ImageOpened += (_, path) => OpenedImage(path);
             pane.Viewed += (_, _) =>
@@ -225,7 +248,7 @@ internal sealed partial class MediaWindow : Window
         ApplyZoom();
         Content = new Panel { Children = { _zoom, _overlayZoom } };
 
-        // The zoom is the main window's too, so it is asked to change both, over a dialog as well.
+        // The zoom is the main window's too, so it is asked to change every window, over a dialog as well.
         AddHandler(
             KeyDownEvent,
             (_, e) =>
@@ -248,10 +271,10 @@ internal sealed partial class MediaWindow : Window
 
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
 
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        LocalLocation start = new(home.Length == 0 ? Path.GetFullPath(".") : home);
-        _left.OpenTab(start);
-        _right.OpenTab(start);
+        _right.IsVisible = _between.IsVisible = false;
+        _panes.ColumnDefinitions[2].Width = new GridLength(0);
+        if (IsExplorer) { HidePreview(); }
+        else { _left.OpenTab(new TitlesLocation()); }
         PaintForms();
         ShowPlaces();
         _refresh.Tick += (_, _) =>
@@ -264,10 +287,10 @@ internal sealed partial class MediaWindow : Window
         {
             _refresh.Start();
             _active.FocusList();
-            _ = Recover();
+            if (IsExplorer) { _ = Recover(); }
         };
 
-        // The folders and libraries, as they are each time the window comes to the front.
+        // The libraries, as they are each time the window comes to the front.
         Activated += (_, _) =>
         {
             FindPlaces();
@@ -281,10 +304,32 @@ internal sealed partial class MediaWindow : Window
             _left.Stop();
             _right.Stop();
             _closed.Cancel();
-            ImageEdits.Clear();
+
+            // The media library changes no images, and the image explorer can still have some with changes.
+            if (IsExplorer) { ImageEdits.Clear(); }
             _kept.Discard();
         };
     }
+
+    private const string ExplorerTitle = "Retrocore Image Explorer";
+
+    /// <summary>
+    ///  Gets which of the two windows it is.
+    /// </summary>
+    internal MediaWindowKind Kind { get; }
+
+    private bool IsExplorer => Kind == MediaWindowKind.Explorer;
+
+    /// <summary>
+    ///  Raised by the media library with an image, or a search of images, to show in the image explorer.
+    /// </summary>
+    internal event EventHandler<MediaLocation>? ExploreAsked;
+
+    /// <summary>
+    ///  Raised by the image explorer with files and folders to add to a library: the library's folder, or null to ask
+    ///  which, and their paths.
+    /// </summary>
+    internal event EventHandler<(string? Root, IReadOnlyList<string> Paths)>? AddAsked;
 
     /// <summary>
     ///  Raised with an image's path once this window has written its file, as a machine's drive may hold the disk as it
@@ -293,7 +338,7 @@ internal sealed partial class MediaWindow : Window
     internal event EventHandler<string>? ImageWritten;
 
     /// <summary>
-    ///  Raised with a zoom asked for here, in percent, by Ctrl with =, -, 0 or the mouse wheel, for both windows.
+    ///  Raised with a zoom asked for here, in percent, by Ctrl with =, -, 0 or the mouse wheel, for every window.
     /// </summary>
     internal event EventHandler<int>? ZoomAsked;
 
@@ -316,6 +361,11 @@ internal sealed partial class MediaWindow : Window
     ///  Gets the editor open in the preview's place, for the tour, or null.
     /// </summary>
     internal FileEditor? Editor => _editor;
+
+    /// <summary>
+    ///  Gets whether there is a preview, for the tour: the image explorer opens without one.
+    /// </summary>
+    internal bool ShowsPreview => !_hidesPreview;
 
     /// <summary>
     ///  Gets the preview's text, for the tour.
@@ -368,6 +418,20 @@ internal sealed partial class MediaWindow : Window
     internal void OpenPath(string path) => _ = OpenAsync(() => MediaLocation.Of(path), path);
 
     /// <summary>
+    ///  Shows a place in the active pane.
+    /// </summary>
+    /// <param name="location">The place.</param>
+    internal void Show(MediaLocation location) => _ = OpenAsync(() => location, (location as ImageLocation)?.Image.Path);
+
+    // Has the image explorer show what the media library doesn't: an image's files, and what a search finds on images.
+    private bool GoesElsewhere(MediaLocation location)
+    {
+        if (IsExplorer || location is not (ImageLocation or SearchLocation)) { return false; }
+        ExploreAsked?.Invoke(this, location);
+        return true;
+    }
+
+    /// <summary>
     ///  Opens the disk or tape in one of the machine's drives in the active pane.
     /// </summary>
     /// <param name="id">The drive's id.</param>
@@ -406,8 +470,10 @@ internal sealed partial class MediaWindow : Window
             return;
         }
 
+        SearchLocation search = new(text, place, contents);
+        if (GoesElsewhere(search)) { return; }
         ShowPanes();
-        _active.OpenTab(new SearchLocation(text, place, contents));
+        _active.OpenTab(search);
         _active.FocusList();
     }
 
@@ -423,6 +489,11 @@ internal sealed partial class MediaWindow : Window
         MediaPane from = _active;
         IReadOnlyList<MediaItem> items = from.Selected;
         if (items.Count == 0 || IsWorking()) { return; }
+        if (!IsExplorer)
+        {
+            Notify("Select titles to copy to another library. Files are copied in the image explorer.", "info");
+            return;
+        }
 
         // The place as it is now, as the pane can show another before the copy is done.
         ImageLocation? source = move ? from.Location as ImageLocation : null;
@@ -642,6 +713,7 @@ internal sealed partial class MediaWindow : Window
     // Shows an editor in the preview's place.
     private void Open(FileEditor editor)
     {
+        RevealPreview();
         _editor = editor;
         _previews++;
         if (editor is HexFileEditor hex)
@@ -750,7 +822,7 @@ internal sealed partial class MediaWindow : Window
         bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
         bool onTape = _active.Location is ImageLocation on && (on.Volume is ITapeVolume || (on.Volume is null && on.Image.IsRecording));
         bool isAsked = !_panes.IsVisible || (focused && editor.Target is SectorTarget);
-        bool onMap = _isMap && !onTape && isAsked && _map.On is not null;
+        bool onMap = (_isMap || IsBare) && !onTape && isAsked && _map.On is not null;
         editor.Stop();
         _editor = null;
         if (onMap)
@@ -834,9 +906,16 @@ internal sealed partial class MediaWindow : Window
     }
 
     // The image that the active pane shows, or whose row in a folder is selected there, as one with no files is changed.
-    private string? ActiveImage => _active.Location is ImageLocation on
-        ? on.Image.Key
-        : _active.Selected is [{ Kind: MediaItemKind.Image, LocalPath: { } path }] ? path : null;
+    // The media library changes none.
+    private string? ActiveImage
+    {
+        get
+        {
+            if (!IsExplorer) { return null; }
+            if (_active.Location is ImageLocation on) { return on.Image.Key; }
+            return _active.Selected is [{ Kind: MediaItemKind.Image, LocalPath: { } path }] ? path : null;
+        }
+    }
 
     /// <summary>
     ///  Takes back the last change to the image the active pane shows, or else to libraries in a library's list: to
@@ -888,12 +967,13 @@ internal sealed partial class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Shows only the active pane, with the folders of its place in the tree, or both.
+    ///  Shows only the active pane, or both.
     /// </summary>
     internal void ToggleSinglePane()
     {
         ShowPanes();
         bool single = TwoPanes;
+        if (!single && Other.Tab is null) { Other.OpenTab(Beside()); }
         Other.IsVisible = !single;
         _between.IsVisible = !single;
         int hidden = Other == _left ? 0 : 2;
@@ -902,11 +982,45 @@ internal sealed partial class MediaWindow : Window
         _active.FocusList();
     }
 
+    // What the second pane shows at first: the folder that the image shown is in, or every title.
+    private MediaLocation Beside()
+    {
+        if (!IsExplorer) { return new TitlesLocation(); }
+        if (_active.Location is LocalLocation local) { return local; }
+        string? image = (_active.Location as ImageLocation)?.Image.Path;
+        return Path.GetDirectoryName(image) is { } folder ? new LocalLocation(folder) : Home();
+    }
+
+    private static LocalLocation Home()
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return new(home.Length == 0 ? Path.GetFullPath(".") : home);
+    }
+
+    private void HidePreview()
+    {
+        _hidesPreview = true;
+        _previewPart.IsVisible = _split.IsVisible = false;
+        _body.RowDefinitions[2].Height = new GridLength(0);
+    }
+
+    // Shows the preview once something is picked that it can show.
+    private void RevealPreview()
+    {
+        if (!_hidesPreview) { return; }
+        _hidesPreview = false;
+        _previewPart.IsVisible = true;
+        _split.IsVisible = _panes.IsVisible;
+        _body.RowDefinitions[2].Height = new GridLength(2, GridUnitType.Star);
+        ShowPreview();
+    }
+
     /// <summary>
     ///  Gives the preview the panes' room, or gives it back.
     /// </summary>
     internal void TogglePreview()
     {
+        RevealPreview();
         bool grow = _panes.IsVisible;
         _panes.IsVisible = !grow;
         _split.IsVisible = !grow;
@@ -959,6 +1073,7 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal void ShowMap()
     {
+        RevealPreview();
         (_isMap, _isRaw) = (true, false);
         PaintForms();
         ShowPreview();
@@ -969,6 +1084,7 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal void ShowSectors()
     {
+        RevealPreview();
         (_isMap, _isRaw) = (true, true);
         PaintForms();
         ShowPreview();
@@ -982,12 +1098,18 @@ internal sealed partial class MediaWindow : Window
         FlatButton save = FlatButton.Icon("save", "Save Image (Ctrl+S)");
         FlatButton undo = FlatButton.Icon("discard", "Undo (Ctrl+Z)");
         FlatButton redo = FlatButton.Icon("redo", "Redo (Ctrl+Y)");
-        FlatButton copy = FlatButton.Icon("files", "Copy to the Other Pane (F5)");
+        FlatButton addLibrary = FlatButton.Icon("add", "Add Library…");
+        FlatButton addImages = FlatButton.Icon("new-file", "Add Images…");
+        FlatButton makePack = FlatButton.Icon("archive", "Make Pack…");
+        FlatButton copy = FlatButton.Icon("files", IsExplorer ? "Copy to the Other Pane (F5)" : "Copy to Another Library… (F5)");
         FlatButton panes = FlatButton.Icon("split-horizontal", "One Pane or Two (F9)");
         FlatButton view = FlatButton.Icon("screen-full", "Large Preview (F3)");
         find.Click += (_, _) => GoToAsked?.Invoke(this, EventArgs.Empty);
         open.Click += (_, _) => _ = PickImage();
         make.Click += (_, _) => _ = PickNewImage();
+        addLibrary.Click += (_, _) => _ = AddLibraryFolder();
+        addImages.Click += (_, _) => _ = PickImages();
+        makePack.Click += (_, _) => _ = MakePack();
         save.Click += (_, _) => _ = Save();
         undo.Click += (_, _) => _ = Undo();
         redo.Click += (_, _) => _ = Undo(redo: true);
@@ -1006,9 +1128,12 @@ internal sealed partial class MediaWindow : Window
         StackPanel left = new()
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 4,
-            Children = { find, open, make, save, undo, redo, copy, panes, view }
+            Spacing = 4
         };
+
+        left.Children.AddRange(IsExplorer
+            ? [open, make, save, undo, redo, copy, panes, view]
+            : [find, addLibrary, addImages, makePack, open, undo, redo, copy, panes, view]);
 
         StackPanel right = new() { Orientation = Orientation.Horizontal, Children = { _contents, _search } };
         DockPanel tools = new() { Height = 38, Margin = new Thickness(10, 0) };
@@ -1023,7 +1148,8 @@ internal sealed partial class MediaWindow : Window
         _panes.Children.AddRange([_left, _between, _right]);
 
         _previewTitle.Themed(TextBlock.ForegroundProperty, Palette.Text);
-        _formButtons.Children.AddRange([.. _forms.Select(form => form.Button), _mapForm, _sectorsForm]);
+        _formButtons.Children.AddRange([.. _forms.Select(form => form.Button)]);
+        if (IsExplorer) { _formButtons.Children.AddRange([_mapForm, _sectorsForm]); }
         _done.MinWidth = 0;
         _done.Height = 22;
         _done.Padding = new Thickness(8, 0);
@@ -1045,14 +1171,14 @@ internal sealed partial class MediaWindow : Window
         DockPanel.SetDock(heading, Dock.Top);
         _previewed.Children.AddRange([_preview, _map, _tape]);
         preview.Children.AddRange([heading, _previewed]);
-        Border previewed = new Border { Child = preview, BorderThickness = new Thickness(0, 1, 0, 0) }
-            .Themed(Border.BorderBrushProperty, Palette.Border);
+        _previewPart.Child = preview;
+        _previewPart.Themed(Border.BorderBrushProperty, Palette.Border);
 
         _body.RowDefinitions = RowDefinitions.Parse("3*,Auto,2*");
         _split.Height = 5;
         Grid.SetRow(_split, 1);
-        Grid.SetRow(previewed, 2);
-        _body.Children.AddRange([_panes, _split, previewed]);
+        Grid.SetRow(_previewPart, 2);
+        _body.Children.AddRange([_panes, _split, _previewPart]);
 
         Border places = new Border
         {
@@ -1067,15 +1193,13 @@ internal sealed partial class MediaWindow : Window
 
         Grid middle = new()
         {
-            ColumnDefinitions = [new(new GridLength(210))
-            {
-                MinWidth = 120
-            }, new(GridLength.Auto), new(GridLength.Star)]
+            ColumnDefinitions = [_placesColumn, new(GridLength.Auto), new(GridLength.Star)]
         };
 
         Grid.SetColumn(side, 1);
         Grid.SetColumn(_body, 2);
         middle.Children.AddRange([places, side, _body]);
+        _placesParts = [places, side];
 
         DockPanel.SetDock(tools, Dock.Top);
         return new DockPanel { Children = { tools, middle } };
@@ -1091,11 +1215,19 @@ internal sealed partial class MediaWindow : Window
         return button;
     }
 
+    // Whether the active pane shows an image with no volume that reads. It has only its sectors or its sound to show,
+    // whatever form is chosen for files.
+    private bool IsBare => _active.Location is ImageLocation { Image.Volumes.Count: 0 };
+
     private void PaintForms()
     {
-        foreach ((FilePreviewKind? kind, FlatButton button) in _forms) { button.Down = !_isMap && kind == _form; }
-        _mapForm.Down = _isMap && !_isRaw;
-        _sectorsForm.Down = _isRaw;
+        // Whether it is a recording is asked only of an image with no volume, as that reads its sound.
+        bool isSound = IsBare && _active.Location is ImageLocation { Image.IsRecording: true };
+        bool isMap = _isMap || IsBare;
+        bool isRaw = !isSound && (_isRaw || IsBare);
+        foreach ((FilePreviewKind? kind, FlatButton button) in _forms) { button.Down = !isMap && kind == _form; }
+        _mapForm.Down = isMap && !isRaw;
+        _sectorsForm.Down = isRaw;
     }
 
     /// <summary>
@@ -1130,6 +1262,7 @@ internal sealed partial class MediaWindow : Window
         try
         {
             MediaLocation location = await Task.Run(open);
+            if (GoesElsewhere(location)) { return; }
             if (path is not null && location is ImageLocation) { OpenedImage(Path.GetFullPath(path)); }
             bool last = pane.IsLast(asked);
 
@@ -1148,6 +1281,9 @@ internal sealed partial class MediaWindow : Window
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
             Notify(exception.Message);
+
+            // A window opened for it still has somewhere to go on from.
+            if (pane.Tab is null && pane.IsLast(asked)) { pane.OpenTab(Home()); }
         }
     }
 
@@ -1697,15 +1833,20 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
-    // The places on the left. Drawing the same ones again draws nothing, so this runs each second for the drives.
+    // What is on the left: the libraries, or in the image explorer the images with changes that no tab of a pane
+    // shown has, which have no other way back to them. Drawing the same again draws nothing, so this runs each second too.
     private void ShowPlaces()
     {
-        List<TreeNode> roots = [];
-        if (!TwoPanes && _active.Location is not SearchLocation) { roots.Add(Folders()); }
-        List<TreeNode> unsaved = [.. ImageEdits.Unsaved.Select(UnsavedNode)];
-        if (unsaved.Count != 0) { roots.Add(Section("unsaved", "Unsaved", unsaved)); }
-        roots.Add(Section("local", "Local", Nodes("local", _local)));
-        roots.Add(new()
+        if (IsExplorer)
+        {
+            Title = _active.Location is { } shown ? $"{shown.Title} · {ExplorerTitle}" : ExplorerTitle;
+            List<TreeNode> unsaved = [.. ImageEdits.Unsaved.Where(edit => !Shows(_left, edit) && !Shows(_right, edit)).Select(UnsavedNode)];
+            ShowSide(unsaved.Count != 0);
+            _places.Show(unsaved.Count == 0 ? [] : [Section("unsaved", "Unsaved", unsaved)]);
+            return;
+        }
+
+        _places.Show([new()
         {
             Id = "libraries",
             Label = "Libraries",
@@ -1713,32 +1854,18 @@ internal sealed partial class MediaWindow : Window
             Children = LibraryNodes(),
             Inline = [new("add", "Add Library...", () => _ = AddLibraryFolder())],
             ShowsActions = true,
-        });
-
-        MachineHost host = _session.Host;
-        List<TreeNode> drives =
-        [
-            .. host.DeviceStates()
-                .Where(device => device.CanBrowse)
-                .Select(device => new TreeNode
-                {
-                    Id = $"drive/{device.Id}",
-                    Label = device.Info.Name,
-                    Description = device.Media is { } media ? Path.GetFileName(media.Label) : null,
-                    Icon = "device-desktop",
-                    RefreshKey = $"{RuntimeHelpers.GetHashCode(host)}",
-                    Command = () => OpenDrive(device.Id)
-                })
-        ];
-
-        if (drives.Count != 0) { roots.Add(Section("machine", host.Name, drives)); }
-        List<TreeNode> recent = [.. _session.RecentImages.Select(path => PathNode("recent", Path.GetFileName(path), path, "save"))];
-        if (recent.Count != 0) { roots.Add(Section("recent", "Recent", recent)); }
-        _places.Show(roots);
+        }]);
     }
 
-    private List<TreeNode> Nodes(string kind, IReadOnlyList<(string Label, string Path, string Icon)> places) =>
-        [.. places.Select(place => PathNode(kind, place.Label, place.Path, place.Icon))];
+    private static bool Shows(MediaPane pane, ImageEdit edit) => pane.IsVisible && pane.HasImage(edit.Path);
+
+    private void ShowSide(bool show)
+    {
+        if (_placesParts is not [{ } first, ..] || first.IsVisible == show) { return; }
+        foreach (Control part in _placesParts) { part.IsVisible = show; }
+        _placesColumn.MinWidth = show ? LeastPlaces : 0;
+        _placesColumn.Width = new GridLength(show ? PlacesWidth : 0);
+    }
 
     private List<TreeNode> ReviewNodes()
     {
@@ -1879,9 +2006,21 @@ internal sealed partial class MediaWindow : Window
     }
 
     // An image with changes that are not saved: a file's path, or a drive.
-    private TreeNode UnsavedNode(ImageEdit edit) => edit.Drive is not { } drive
-        ? PathNode("unsaved", edit.Name, edit.Path, "save")
-        : new()
+    private TreeNode UnsavedNode(ImageEdit edit)
+    {
+        if (edit.Drive is not { } drive)
+        {
+            return new()
+            {
+                Id = $"unsaved/{edit.Path}",
+                Label = edit.Name,
+                Icon = "save",
+                Tooltip = Tip.Escape(edit.Path),
+                Command = () => OpenPath(edit.Path)
+            };
+        }
+
+        return new()
         {
             Id = $"unsaved/{drive.Key}",
             Label = drive.Name,
@@ -1893,6 +2032,7 @@ internal sealed partial class MediaWindow : Window
                 () => ImageLocation.Of(new(drive.Name, drive, edit.Bytes, () => ReadDrive(drive.Machine, drive.Id))),
                 path: null)
         };
+    }
 
     // Reads a drive that a pane shows again once the machine has written to it, or has another disk there, and has then
     // left it alone for a moment. One with changes made here stays as it is.
@@ -1928,19 +2068,25 @@ internal sealed partial class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Looks for the folders, drives and libraries again. It does so off the window's thread, as a network drive that is
-    ///  gone can take seconds to say so.
+    ///  Looks for the libraries again. It does so off the window's thread, as a network drive that is gone can take
+    ///  seconds to say so.
     /// </summary>
-    internal async void FindPlaces()
+    internal void FindPlaces() => _ = FindLibraries();
+
+    // Asked meanwhile, it looks once more, as what it found may be from before a library was added.
+    private Task FindLibraries()
     {
-        // Asked meanwhile, it looks once more, as what it found may be from before a library was added.
         _findAgain = _finding;
-        if (_finding) { return; }
+        return _finding ? _found : _found = Find();
+    }
+
+    private async Task Find()
+    {
         _finding = true;
         do
         {
             _findAgain = false;
-            (_local, (_libraries, _toReview)) = await Task.Run(() => (Local(), Libraries()));
+            (_libraries, _toReview) = await Task.Run(Libraries);
         }
         while (_findAgain);
 
@@ -1979,103 +2125,29 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
-    private static List<(string Label, string Path, string Icon)> Local()
-    {
-        List<(string Label, string Path, string Icon)> places = [];
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        void Add(string label, string path, string icon = "folder")
-        {
-            if (path.Length != 0 && places.All(place => place.Path != path) && Directory.Exists(path))
-            {
-                places.Add((label, path, icon));
-            }
-
-        }
-
-        Add("Home", home);
-        Add("Desktop", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-        Add("Documents", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-        if (home.Length != 0) { Add("Downloads", Path.Join(home, "Downloads")); }
-        foreach (string drive in Environment.GetLogicalDrives())
-        {
-            // Elsewhere than Windows these are every file system mounted, all under the root.
-            if (OperatingSystem.IsWindows() || drive == "/") { Add(drive, drive, "database"); }
-        }
-
-        return places;
-    }
-
-    // The folders over the active pane's place, down to it, and the folders in it.
-    private TreeNode Folders()
-    {
-        List<MediaItem> inside = [.. (_active.Tab?.Listing?.Items ?? []).Where(item => item.Kind is MediaItemKind.Folder or MediaItemKind.Volume)];
-        IReadOnlyList<TreeNode> children =
-        [
-            .. inside.Select(item => new TreeNode
-            {
-                Id = $"folder/{_active.Location?.Path}/{item.Name}",
-                Label = item.Name,
-                Icon = item.Kind == MediaItemKind.Volume ? "database" : "folder",
-                RefreshKey = RuntimeHelpers.GetHashCode(item).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Command = () =>
-                {
-                    ShowPanes();
-                    _active.Open(item);
-                }
-            })
-        ];
-
-        for (MediaLocation? at = _active.Location; at is not null; at = at.Parent?.Location)
-        {
-            MediaLocation here = at;
-            string label = here.Parent is { } parent ? parent.Name : here.Title;
-            children =
-            [
-                new TreeNode
-                {
-                    Id = $"folder/{here.Path}",
-                    Label = label,
-                    Icon = here == _active.Location ? "folder-opened" : here.Icon,
-                    State = children.Count == 0 ? TreeState.None : TreeState.Expanded,
-                    Children = children,
-                    RefreshKey = RuntimeHelpers.GetHashCode(_active.Location).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    Command = () =>
-                    {
-                        ShowPanes();
-                        if (here != _active.Location) { _active.Go(here); }
-                    }
-                }
-
-            ];
-        }
-
-        return Section("folders", "Folders", children);
-    }
-
     private static TreeNode Section(string id, string label, IReadOnlyList<TreeNode> children) =>
         new() { Id = id, Label = label, State = TreeState.Expanded, Children = children };
-
-    private TreeNode PathNode(string kind, string label, string path, string icon) => new()
-    {
-        Id = $"{kind}/{path}",
-        Label = label,
-        Icon = icon,
-        Tooltip = Tip.Escape(path),
-        Command = () => OpenPath(path)
-    };
 
     // Shows the active pane's first selected file, read off the window's thread. Of several asked for in turn, only the
     // last shows.
     private async void ShowPreview()
     {
         int asked = ++_previews;
-        if (!TwoPanes) { ShowPlaces(); }
-        if (_editor is not null) { return; }
+        if (IsExplorer) { ShowPlaces(); }
+
+        PaintForms();
+        if (_hidesPreview && IsBare)
+        {
+            RevealPreview();
+            return;
+        }
+
+        if (_editor is not null || _hidesPreview) { return; }
         IReadOnlyList<MediaItem> selected = _active.Selected;
 
         // What a library says of a title has one form only.
         _formButtons.IsVisible = selected is not [{ Describe: not null }, ..];
-        if (_isMap && _formButtons.IsVisible)
+        if ((_isMap || IsBare) && _formButtons.IsVisible)
         {
             await ShowMap(asked, selected);
             return;
@@ -2201,7 +2273,8 @@ internal sealed partial class MediaWindow : Window
         List<IReadOnlyList<TreeAction>> menu = [];
         if (selected is [{ Open: not null } item])
         {
-            menu.Add([new(Icon: null, "Open", () => _active.Open(item), new(Key.Enter))]);
+            string open = !IsExplorer && item.Kind == MediaItemKind.Image ? "Explore Files" : "Open";
+            menu.Add([new(Icon: null, open, () => _active.Open(item), new(Key.Enter))]);
         }
 
         if (selected is [{ Entry: { Machines: [{ } last, ..] } }])
@@ -2279,7 +2352,7 @@ internal sealed partial class MediaWindow : Window
             menu.Add([new(Icon: null, "Add to a Library…", () => _ = AddToLibrary(paths))]);
         }
 
-        if (selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])
+        if (IsExplorer && selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])
         {
             menu.Add([new(Icon: null, "Convert…", () => _ = PickConversion(() => MediaImage.Open(local), volume: null)),
                 new(Icon: null, "Edit Image Bytes", () => _ = EditImage(() => MediaImage.Open(local)))]);
@@ -2407,14 +2480,30 @@ internal sealed partial class MediaWindow : Window
         return menu;
     }
 
-    // A local folder takes files dragged from an image in the other pane, and an image takes any; either pane opens
-    // images and folders dropped from the system, but for an image's files, which they are copied among, and a library,
-    // which they are added to, as are those of a folder in the other pane.
-    private bool CanDrop(MediaPane pane, IDataTransfer data) => data.TryGetValue(MediaPane.Dragged) is { } from
-        ? from != pane && ((IsFiles(pane) && !IsInTitles(from))
+    /// <summary>
+    ///  Gets whether a pane takes what is dragged over it.
+    /// </summary>
+    /// <param name="pane">The pane, one of this window's.</param>
+    /// <param name="data">What is dragged.</param>
+    /// <returns>Whether it can be dropped there.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A local folder takes files dragged from an image in the other pane, and an image takes any; either pane opens
+    ///   images and folders dropped from the system, but for an image's files, which they are copied among, and a library,
+    ///   which they are added to, as are those of a folder in the other pane. From the other window's panes only local
+    ///   files are taken, as this window's commands are for its own.
+    ///  </para>
+    /// </remarks>
+    internal bool CanDrop(MediaPane pane, IDataTransfer data)
+    {
+        if (data.TryGetValue(MediaPane.Dragged) is not { } from) { return data.Contains(DataFormat.File); }
+        if (!IsOwn(from)) { return LocalPaths(from).Length != 0 && (IsFiles(pane) || LibraryOf(pane) is not null); }
+        return from != pane && ((IsFiles(pane) && !IsInTitles(from))
             || (pane.Location is LocalLocation && from.Selected.All(item => item.File is not null))
-            || (LibraryOf(pane) is { } library && (LocalPaths(from).Length != 0 || HasTitles(from, library))))
-        : data.Contains(DataFormat.File);
+            || (LibraryOf(pane) is { } library && (LocalPaths(from).Length != 0 || HasTitles(from, library))));
+    }
+
+    private bool IsOwn(MediaPane pane) => pane == _left || pane == _right;
 
     private static bool IsFiles(MediaPane pane) => pane.Location is ImageLocation { CanChange: true };
 
@@ -2427,8 +2516,9 @@ internal sealed partial class MediaWindow : Window
         && !titles.Exists(title => string.Equals(title.Library.Root, library, LaunchMedia.PathComparison));
 
     // Files dragged from an image with Shift are moved, as are titles.
-    private static bool IsMove(DragEventArgs e) => e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+    private bool IsMove(DragEventArgs e) => e.KeyModifiers.HasFlag(KeyModifiers.Shift)
         && e.DataTransfer.TryGetValue(MediaPane.Dragged) is { } from
+        && IsOwn(from)
         && (from.Location is ImageLocation { CanChange: true } || IsInTitles(from));
 
     private void Drop(MediaPane pane, IDataTransfer data, bool move)
@@ -2440,6 +2530,13 @@ internal sealed partial class MediaWindow : Window
             {
                 Activate(pane);
                 _ = AddImages(to, files);
+                return;
+            }
+
+            if (!IsOwn(from))
+            {
+                Activate(pane);
+                if (pane.Location is ImageLocation image) { _ = CopyIn([], LocalPaths(from), image, source: null); }
                 return;
             }
 
@@ -2470,7 +2567,7 @@ internal sealed partial class MediaWindow : Window
     {
         if (IsWorking()) { return null; }
         if (_active.Location is ImageLocation on && on.Number is not null) { return on; }
-        Notify($"{what} on an image here. Open one first.", "info");
+        Notify(IsExplorer ? $"{what} on an image here. Open one first." : $"{what} on an image, in the image explorer.", "info");
         return null;
     }
 
@@ -2644,7 +2741,7 @@ internal sealed partial class MediaWindow : Window
             if (!_notKept) { still = changed; }
             if (changed.Count != images.Count)
             {
-                Notify($"The changes to {NamesOf(images.Except(changed))} are back, not saved yet. The images are under Unsaved.", "info");
+                Notify($"The changes to {NamesOf(images.Except(changed))} are back, not saved yet. A dot marks the tabs that show them, and the others are under Unsaved.", "info");
             }
 
             if (changed.Count != 0)
@@ -2827,17 +2924,20 @@ internal sealed partial class MediaWindow : Window
             return;
         }
 
-        if (_closing || (!_working && ImageEdits.Unsaved.Count == 0 && _editor is not { IsChanged: true })) { return; }
+        if (_closing || (!_working && Unsaved.Count == 0 && _editor is not { IsChanged: true })) { return; }
         e.Cancel = true;
         if (_overlay.Children.Count != 0) { return; }
         if (!IsWorking()) { _ = CloseAsync(); }
     }
 
+    // The images that closing this window loses the changes of.
+    private IReadOnlyList<ImageEdit> Unsaved => IsExplorer ? ImageEdits.Unsaved : [];
+
     // Asks what to do about the images with changes, and closes the window unless that is to stay.
     private async Task CloseAsync()
     {
         if (!await LeaveEditor()) { return; }
-        IReadOnlyList<ImageEdit> unsaved = ImageEdits.Unsaved;
+        IReadOnlyList<ImageEdit> unsaved = Unsaved;
         if (unsaved.Count == 0)
         {
             _closing = true;
@@ -3023,7 +3123,7 @@ internal sealed partial class MediaWindow : Window
             case (Key.O, KeyModifiers.Control):
                 _ = PickImage();
                 break;
-            case (Key.N, KeyModifiers.Control):
+            case (Key.N, KeyModifiers.Control) when IsExplorer:
                 _ = PickNewImage();
                 break;
             case (Key.F, KeyModifiers.Control):

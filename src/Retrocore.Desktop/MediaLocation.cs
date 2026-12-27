@@ -5,7 +5,7 @@
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A place a tab of the media window shows: a local folder, an image or a directory on it, a search's results, or a
+///  A place a tab of a media window shows: a local folder, an image or a directory on it, a search's results, or a
 ///  library's titles, one of them or a release.
 /// </summary>
 internal abstract class MediaLocation

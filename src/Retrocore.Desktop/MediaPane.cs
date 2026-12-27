@@ -22,7 +22,7 @@ using Avalonia.VisualTree;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A pane of the media window: its tabs, the path and filter over the list, the list, and what the place is under it.
+///  A pane of a media window: its tabs, the path and filter over the list, the list, and what the place is under it.
 /// </summary>
 internal sealed class MediaPane : Border
 {
@@ -211,6 +211,7 @@ internal sealed class MediaPane : Border
             if (_filling) { return; }
             Tab?.Selected = Selected;
             SelectionChanged?.Invoke(this, EventArgs.Empty);
+            Picked?.Invoke(this, EventArgs.Empty);
         };
 
         _list.DoubleTapped += (_, e) =>
@@ -264,6 +265,17 @@ internal sealed class MediaPane : Border
     ///  Raised when other rows are selected, or the tab shows another place.
     /// </summary>
     internal event EventHandler? SelectionChanged;
+
+    /// <summary>
+    ///  Raised when the user picks a row, also the one selected already, and not when a place's first row is selected as
+    ///  it opens.
+    /// </summary>
+    internal event EventHandler? Picked;
+
+    /// <summary>
+    ///  Gets or sets what shows a place somewhere else than here, and gives whether it did.
+    /// </summary>
+    internal Func<MediaLocation, bool>? Elsewhere { get; set; }
 
     /// <summary>
     ///  Raised with what went wrong when a place does not open.
@@ -511,6 +523,14 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
+    ///  Gets whether a tab shows an image, or a directory on it.
+    /// </summary>
+    /// <param name="path">The image's path, or a drive's key.</param>
+    /// <returns>Whether one does.</returns>
+    internal bool HasImage(string path) =>
+        _tabs.Exists(tab => tab.Location is ImageLocation { Image.Key: { } key } && ImageEdits.IsSame(key, path));
+
+    /// <summary>
     ///  Marks that a place is asked for, which shows once it has been read unless something else was asked for by then.
     /// </summary>
     /// <returns>The mark, for <see cref="IsLast"/>.</returns>
@@ -631,7 +651,7 @@ internal sealed class MediaPane : Border
 
             if (!IsLast(asked)) { return; }
             if (document) { Viewed?.Invoke(this, EventArgs.Empty); }
-            if (to is null) { return; }
+            if (to is null || Elsewhere?.Invoke(to) == true) { return; }
             if (item.LocalPath is { } path && to is ImageLocation) { ImageOpened?.Invoke(this, path); }
             Go(to);
             await Settled;
@@ -1481,6 +1501,9 @@ internal sealed class MediaPane : Border
     private void OnReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (_alone is { } item) { _list.SelectedItem = item; }
+
+        // A click, as a drag has let go of it. The row can be selected already, which changes no selection.
+        if (_pressed is not null) { Picked?.Invoke(this, EventArgs.Empty); }
         _alone = null;
         _pressed = null;
     }

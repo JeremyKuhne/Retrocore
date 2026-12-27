@@ -9,7 +9,7 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Writes images to new files, such as <see cref="NewImage"/> makes, for the command line and the media window.
+///  Writes images to new files, such as <see cref="NewImage"/> makes, for the command line and the image explorer.
 /// </summary>
 internal static class NewImageFile
 {

@@ -1,7 +1,8 @@
 # Backlog: the VGA for the IBM PC and PC AT
 
-Status: **proposed 2026-12-27.** Nothing here is built. Jeremy asked for a plan for VGA support on the IBM PC
-compatible machines. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
+Status: **started 2026-12-27.** Phase 1's parts are built and tested; no machine has them yet. Jeremy asked for a plan
+for VGA support on the IBM PC compatible machines, and then for the work to start. The
+[proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
 IBM sold its Video Graphics Array twice in 1987: on the system boards of the PS/2 models 50, 60 and 80, and on a card
 for the machines Retrocore has, the *PS/2 Display Adapter*, an 8-bit card with a BIOS of its own [7]. IBM calls the two
@@ -59,7 +60,8 @@ give the picture with its border:
 | 640×350 | 800 × 449 | 656 × 362 |
 | 640×480 | 800 × 525 | 656 × 496 |
 
-The modes of 40 columns, but for mode 13h, have no border.
+The modes of 40 columns, but for mode 13h, have no border, IBM says. Read as the other modes' are, the BIOS's values for
+them give one of a character on each side, so phase 2 has to choose.
 
 **What IBM's manuals leave out.** They describe the VGA on a PS/2's board, and no manual of the card itself is in hand
 ([question 1](#questions-for-phase-0)). Its BIOS and Video Seven's manual of its own VGA chip [8] show some of the rest:
@@ -122,7 +124,7 @@ Each phase is one pull request, unless it says.
 | Phase | Work | Done when |
 | --- | --- | --- |
 | 0. Documents | Answer the [questions](#questions-for-phase-0). The documents and the BIOS are in the plans repository already | Each has a cited answer, or an estimate that the code says is one |
-| 1. The parts | `ImsG171`, `VgaMemory` and `VgaCrtc`, with the shared plane arithmetic | Unit tests cover the sequencer's, the graphics controller's, the CRT controller's and the DAC's registers: every write and read mode, chain 4, line compare, protection, reading back, and the DAC's sequences. The timing tests give the table above. The EGA's tests pass untouched, and its machines' speed is the same, measured |
+| 1. The parts (done) | `ImsG171`, `VgaMemory` and `VgaCrtc`, with the shared plane arithmetic | Unit tests cover the sequencer's, the graphics controller's, the CRT controller's and the DAC's registers: every write and read mode, chain 4, line compare, protection, reading back, and the DAC's sequences. The timing tests give the table above. The EGA's tests pass untouched, and its machines' speed is the same, measured |
 | 2. The card | `Vga` with the general registers, the attribute controller, its picture and the BIOS, in the PC and the AT, and whole port addresses for cards | Both machines get through the BIOS's test without an error and start PC DOS 3.30, with each of the AT's three BIOSes. Every mode of the BIOS, 0 to 7 and 0Dh to 13h, shows the right picture on both monitors |
 | 3. Launch and debugger | The launch options, the hardware row, the text of the screen in 25, 28, 43 and 50 rows, the DAC and planes in the memory view, VS Code, the Desktop, the mouse's scale, and the guides | F5 starts each machine with a VGA; the display resizes cleanly in both clients, with screen effects on and off; `Test-IbmPcDap.mjs` covers it |
 | 4. The BIOS as a source | `Roms/Vga/VgaBios.asm`, by the [EGA BIOS's method](../conversions/EgaBios.md) | It builds to the dump's 24 KB; a VGA machine starts without dumps, so CI runs phase 2's tests |

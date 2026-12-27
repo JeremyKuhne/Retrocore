@@ -46,6 +46,98 @@ public class LisaMachineTests
     }
 
     /// <summary>
+    ///  An interrupt less than two clocks before the end of an instruction's last bus cycle waits for the next
+    ///  instruction, as the 68000 samples it there. The keyboard VIA's timer raises it as the VIA's cycle ends, every ten
+    ///  clocks, among <c>NOP</c>s of four clocks.
+    /// </summary>
+    /// <param name="count">What the timer counts from, which moves the interrupt among the <c>NOP</c>s.</param>
+    [TestMethod]
+    [DataRow(0x40)]
+    [DataRow(0x41)]
+    [DataRow(0x42)]
+    [DataRow(0x43)]
+    public void ALateInterruptWaitsForAnInstruction(int count)
+    {
+        LisaMachine machine = Machine($"""
+                    LEA [Done + $FE0000].L,A0
+                    MOVE.L A0,[$0068].L          ; the level 2 autovector
+                    MOVE.B #$C0,[$FCDD9D].L      ; IER: timer 1
+                    MOVE.B #{count},[$FCDD89].L
+                    MOVE.B #0,[$FCDD8B].L
+                    ANDI #$F8FF,SR
+                    .repeat 500
+                    NOP
+                    .endrepeat
+            Done:   BRA Done
+            """);
+
+        for (int i = 0; i < SetupInstructions + 6; i++) { machine.StepInstruction(); }
+        while (machine.Bus.InterruptLevel == 0)
+        {
+            machine.StepInstruction().Cycles.Should().Be(4, "a NOP");
+            machine.Bus.RunTo(machine.Clock);
+        }
+
+        ulong raised = machine.Clock - (machine.Clock % LisaBus.ClocksPerViaCycle);
+        if (machine.Clock - raised < 2) { machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired); }
+        machine.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
+    }
+
+    /// <summary>
+    ///  The <c>RESET</c> instruction resets the boards, a VIA's registers and the latches, and the 68000 goes on.
+    /// </summary>
+    [TestMethod]
+    public void TheResetInstructionResetsTheBoards()
+    {
+        LisaMachine machine = Machine("""
+                    MOVE.B #$FF,[$FCDD85].L      ; the keyboard VIA's DDRB
+                    RESET
+            Done:   BRA Done
+            """);
+
+        for (int i = 0; i < SetupInstructions + 1; i++) { machine.StepInstruction(); }
+        machine.Bus.Mmu.IsSetup.Should().BeFalse();
+        machine.Bus.KeyboardVia.Peek(2).Should().Be((byte)0xFF);
+        machine.StepInstruction();
+        machine.Bus.Mmu.IsSetup.Should().BeTrue();
+        machine.Bus.KeyboardVia.Peek(2).Should().Be((byte)0);
+        machine.IsRunning.Should().BeTrue();
+    }
+
+    // The instructions of Machine's setup, with the reset sequence.
+    private const int SetupInstructions = 9;
+
+    // A machine whose power comes on at once, with a boot program that maps memory and I/O, leaves setup mode and goes on
+    // with `source`; stepped to the 68000's reset.
+    private static LisaMachine Machine(string source)
+    {
+        const string Setup = """
+                    .cpu M68000
+                    .org 0
+                    .dbyt $0000, $8000
+                    .dbyt $0000, Start
+            Start:  JMP [Mapped + $FE0000].L
+            Mapped: MOVE.W #$0700,[$008000].L    ; segment 0: memory
+                    MOVE.W #$0000,[$008008].L
+                    MOVE.W #$0900,[$FC8000].L    ; segment 126: I/O
+                    MOVE.W #$0000,[$FC8008].L
+                    MOVE.W #$0F00,[$FE8000].L    ; segment 127: special I/O
+                    MOVE.W #$0000,[$FE8008].L
+                    TST.W [$FCE012].L            ; leave setup mode
+
+            """;
+
+        byte[] rom = LisaBusTests.Rom(Setup + source);
+        LisaMachine machine = new(rom, LisaVideoProms.Synthetic, LisaVideoProms.PowerOnCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
+        while (!machine.Bus.Cops.PowerOn)
+        {
+            machine.Step();
+        }
+
+        return machine;
+    }
+
+    /// <summary>
     ///  The COP turns the power on about 75 ms after power-up; the 68000 then takes its reset exception, in step with
     ///  the memory cycles, and starts at the boot ROM's entry.
     /// </summary>

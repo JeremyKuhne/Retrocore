@@ -207,6 +207,12 @@ public sealed partial class Scc8530
     public ulong Now => _now;
 
     /// <summary>
+    ///  Gets the tick of the last timed work <see cref="RunTo"/> did, such as a character's end, which can request an
+    ///  interrupt.
+    /// </summary>
+    public ulong LastEvent { get; private set; }
+
+    /// <summary>
     ///  Advances the controller's time only if there is no event due by that tick.
     /// </summary>
     /// <param name="ticks">The tick to advance to.</param>
@@ -256,6 +262,7 @@ public sealed partial class Scc8530
         while (_nextEvent <= ticks)
         {
             _now = _nextEvent;
+            LastEvent = _now;
             for (int channel = 0; channel < ChannelCount; channel++)
             {
                 Channel state = _channels[channel];

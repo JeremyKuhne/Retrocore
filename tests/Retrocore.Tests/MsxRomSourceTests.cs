@@ -11,12 +11,13 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's MSX sources assemble to the ROMs of the SVI-728, of the CX5M and its FM unit, and of every model's disk
-///  interface, and the debugger shows them where the machine runs one of them.
+///  The SDK's MSX sources assemble to every model's BIOS and BASIC, to the ROM of the CX5M's FM unit, to every model's disk
+///  interface's ROM, and to the Kanji driver, FM music and characters of the FS-A1WX and the FS-A1ST, and the debugger shows
+///  them where the machine runs one of them.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The dumps are in <c>RETROCORE_MSX_ROMS</c> (<see cref="MsxMameTraces"/>); the test that compares them is
+///   The dumps are in <c>RETROCORE_MSX_ROMS</c> (<see cref="MsxMameTraces"/>); the tests that compare them are
 ///   inconclusive without them.
 ///  </para>
 /// </remarks>
@@ -32,7 +33,7 @@ public sealed class MsxRomSourceTests
         MsxSdkModules.AssembleDiskRom(Path.Join(Inputs, MsxSdkModules.DiskSource), model);
 
     /// <summary>
-    ///  The source assembles to each ROM's 32K: the SVI-728's, the CX5MU's and the CX5M's.
+    ///  The source assembles to each computer's 32K, the CX5MU's and the CX5M's among them.
     /// </summary>
     /// <param name="model">The computer.</param>
     /// <param name="pal">Whether it is the PAL one.</param>
@@ -41,6 +42,9 @@ public sealed class MsxRomSourceTests
     [DataRow(MsxModel.Svi728, false, "5F3A500F92C2A13FF7CE17F893B110065BD0CABF11AC283C9ACB63E06E2BD008")]
     [DataRow(MsxModel.Cx5m, false, "1C2F4719ADD50AEC8D9173AE638D1D3854671D91FD06514C4B9F7E04FE1043D8")]
     [DataRow(MsxModel.Cx5m, true, "EFB1547EB341B36526243F506D57E651F06C91F45778CC0C0C189A31EAA8BA85")]
+    [DataRow(MsxModel.Nms8250, true, "4BC4AE85CA5F28246CD3E7B7E017D298DDD375603657F84EF2C7954BC2D9B919")]
+    [DataRow(MsxModel.FsA1wx, false, "CA45B50D49A8199A2B8F74300556367A776DF1BB28BF8AF24D33E65F0FE37A99")]
+    [DataRow(MsxModel.FsA1st, false, "D25EC11A437AEC55CCD763CA1BEC83884456ED88B2C1FF0C4D67C8A54239576F")]
     public void SourceMatchesTheRom(MsxModel model, bool pal, string hash)
     {
         AssemblySection section = Assemble(model, pal).Sections[0];
@@ -131,11 +135,15 @@ public sealed class MsxRomSourceTests
     /// <param name="pal">Whether it is the PAL one.</param>
     /// <param name="set">MAME's set.</param>
     /// <param name="file">The ROM's file in it.</param>
+    /// <param name="offset">Where the 32K is in the file.</param>
     [TestMethod]
-    [DataRow(MsxModel.Svi728, false, "svi728", "728bios.rom")]
-    [DataRow(MsxModel.Cx5m, false, "cx5mu", "ym2301-23907.tmm23256p-2011")]
-    [DataRow(MsxModel.Cx5m, true, "yis503f", "yis503f.rom")]
-    public void SourceMatchesTheDump(MsxModel model, bool pal, string set, string file)
+    [DataRow(MsxModel.Svi728, false, "svi728", "728bios.rom", 0)]
+    [DataRow(MsxModel.Cx5m, false, "cx5mu", "ym2301-23907.tmm23256p-2011", 0)]
+    [DataRow(MsxModel.Cx5m, true, "yis503f", "yis503f.rom", 0)]
+    [DataRow(MsxModel.Nms8250, true, "nms8250", "d23c256eac.ic119", 0)]
+    [DataRow(MsxModel.FsA1wx, false, "fsa1wx", "a1wxbios.rom", 0)]
+    [DataRow(MsxModel.FsA1st, false, "fsa1st", "a1stfirm.rom", 0x5_0000)]
+    public void SourceMatchesTheDump(MsxModel model, bool pal, string set, string file, int offset)
     {
         string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
         string? path = directory is null ? null : Path.Join(directory, set, file);
@@ -144,10 +152,192 @@ public sealed class MsxRomSourceTests
             Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {set} set unzipped.");
         }
 
-        byte[] dump = File.ReadAllBytes(path);
+        ReadOnlySpan<byte> dump = File.ReadAllBytes(path).AsSpan(offset, MsxRoms.BiosSize);
         Assemble(model, pal).Sections[0].Bytes.Span.CommonPrefixLength(dump).Should().Be(
             dump.Length,
             "the source is the ROM's");
+    }
+
+    /// <summary>
+    ///  The sources of the Panasonics' Kanji driver and FM music assemble to each computer's ROM.
+    /// </summary>
+    /// <param name="model">The computer.</param>
+    /// <param name="kanjiDriver">The SHA-256 of its Kanji driver.</param>
+    /// <param name="music">The SHA-256 of its FM music.</param>
+    [TestMethod]
+    [DataRow(
+        MsxModel.FsA1wx,
+        "01F43988D825D48A46915199B6CD42AE1505BDF83D642511204C50ECDF95C741",
+        "29325437196EC7FC7B39B25A87F6981805BD8CB302ACF4708F504FB1FB89108B")]
+    [DataRow(
+        MsxModel.FsA1st,
+        "B058AE1A9A5110F089B470BFDA01CA58968DD019DA38551F45D036652E49DEF4",
+        "62C287C03695832FA0C7105229274C52E90EA25D8F6ABC301925DE5CA8EAA49D")]
+    public void SourcesMatchThePanasonicsRoms(MsxModel model, string kanjiDriver, string music)
+    {
+        AssemblySection driver = KanjiDriver(model).Sections[0];
+        driver.Origin.Should().Be(0x4000);
+        driver.Bytes.Length.Should().Be(MsxRoms.KanjiDriverSize);
+        Convert.ToHexString(SHA256.HashData(driver.Bytes.Span)).Should().Be(kanjiDriver);
+
+        AssemblySection fm = Music(model).Sections[0];
+        fm.Origin.Should().Be(0x4000);
+        fm.Bytes.Length.Should().Be(MsxRoms.MusicSize);
+        Convert.ToHexString(SHA256.HashData(fm.Bytes.Span)).Should().Be(music);
+    }
+
+    /// <summary>
+    ///  The source of the Kanji characters assembles to the ROM that both Panasonics have.
+    /// </summary>
+    [TestMethod]
+    public void CharactersMatchTheRom()
+    {
+        AssemblySection section = MsxSdkModules.AssembleKanjiCharacters(
+            Path.Join(Inputs, MsxSdkModules.KanjiCharactersSource)).Sections[0];
+
+        section.Origin.Should().Be(0);
+        section.Bytes.Length.Should().Be(MsxKanjiRom.Size);
+        Convert.ToHexString(SHA256.HashData(section.Bytes.Span)).Should().Be(
+            "D87CE758A7171870A2A3E7893E09CBBA2BD68EE70B4D0F0E49DD2ECD60AAFDD1");
+    }
+
+    /// <summary>
+    ///  With the dumps present, the Panasonics' sources are byte for byte their ROMs, or the first offset that differs
+    ///  is named.
+    /// </summary>
+    /// <param name="model">The computer.</param>
+    [TestMethod]
+    [DataRow(MsxModel.FsA1wx)]
+    [DataRow(MsxModel.FsA1st)]
+    public void SourcesMatchThePanasonicsDumps(MsxModel model)
+    {
+        MsxRoms roms = model == MsxModel.FsA1wx ? MsxMameTraces.LoadWxOrSkip().Roms : MsxMameTraces.LoadStOrSkip();
+        KanjiDriver(model).Sections[0].Bytes.Span.CommonPrefixLength(roms.KanjiDriver.Span).Should().Be(
+            roms.KanjiDriver.Length,
+            "the source is the Kanji driver's");
+
+        Music(model).Sections[0].Bytes.Span.CommonPrefixLength(roms.Music.Span).Should().Be(
+            roms.Music.Length,
+            "the source is the FM music's");
+    }
+
+    /// <summary>
+    ///  The debugger maps the Panasonics' Kanji driver and FM music where each ROM shows, which is at the same
+    ///  addresses in different slots, and maps neither when the machine has another ROM.
+    /// </summary>
+    /// <param name="model">The computer.</param>
+    [TestMethod]
+    [DataRow(MsxModel.FsA1wx)]
+    [DataRow(MsxModel.FsA1st)]
+    public void TheDebuggerShowsThePanasonicsSources(MsxModel model)
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-msx").FullName;
+        try
+        {
+            ReadOnlySpan<byte> driver = KanjiDriver(model).Sections[0].Bytes.Span;
+            ReadOnlySpan<byte> music = Music(model).Sections[0].Bytes.Span;
+            if (model == MsxModel.FsA1wx)
+            {
+                MsxDebugTargetTests.WriteWxRoms(folder);
+                File.WriteAllBytes(Path.Join(folder, "fsa1wx", "a1wxkdr.rom"), driver);
+                File.WriteAllBytes(Path.Join(folder, "fsa1wx", "a1wxmusp.rom"), music);
+            }
+            else
+            {
+                MsxDebugTargetTests.WriteStRoms(folder);
+                string path = Path.Join(folder, "fsa1st", "a1stfirm.rom");
+                byte[] firmware = File.ReadAllBytes(path);
+                driver.CopyTo(firmware.AsSpan(0x7_4000));
+                music.CopyTo(firmware.AsSpan(0x7_C000));
+                File.WriteAllBytes(path, firmware);
+            }
+
+            using (MsxDebugTarget target = LaunchPanasonic(model, folder))
+            {
+                DebugInfo debug = new();
+                target.AddSdkModules(debug, Inputs);
+                debug.Modules.Should().HaveCount(2);
+
+                // The FM BIOS's first entry in slot 0-2, where slot 3-1 has other code of the driver.
+                const ushort Entry = 0x4110;
+                MsxBus bus = target.Machine.Bus;
+                bus.Out(0xAB, 0x82);
+                bus.Out(0xA8, 0b00_00_00_00);
+                bus.Write(0xFFFF, 0b00_00_10_00);
+                bus.AreaAt(Entry).Should().Be(MsxMemoryArea.Music);
+                debug.Modules[0].Position(target, Entry).Should().BeNull();
+                FileAt(debug.Modules[1], target, Entry).Should().Be("Start.asm");
+
+                bus.Out(0xA8, 0b11_11_11_00);
+                bus.Write(0xFFFF, 0b00_01_01_00);
+                bus.AreaAt(0x4737).Should().Be(MsxMemoryArea.KanjiDriver);
+                debug.Modules[1].Position(target, 0x4737).Should().BeNull();
+                FileAt(debug.Modules[0], target, 0x4737).Should().NotBeNull();
+                FileAt(debug.Modules[0], target, 0x8000).Should().Be("Converter.asm");
+            }
+
+            if (model == MsxModel.FsA1wx) { MsxDebugTargetTests.WriteWxRoms(folder); }
+            else { MsxDebugTargetTests.WriteStRoms(folder); }
+            using MsxDebugTarget other = LaunchPanasonic(model, folder);
+            DebugInfo none = new();
+            other.AddSdkModules(none, Inputs);
+            none.Modules.Should().BeEmpty("the sources are not those ROMs'");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static MsxDebugTarget LaunchPanasonic(MsxModel model, string folder) => MsxDebugTarget.Launch(new()
+    {
+        ["model"] = model == MsxModel.FsA1wx ? "fsa1wx" : "fsa1st",
+        ["romDirectory"] = folder,
+        ["controllers"] = false,
+        ["sound"] = "off"
+    });
+
+    private static string? FileAt(IDebugModule module, MsxDebugTarget target, ushort address) =>
+        Path.GetFileName(module.Position(target, address)?.Chain[0].Path);
+
+    private static AssemblyResult KanjiDriver(MsxModel model) =>
+        MsxSdkModules.AssembleKanjiDriver(Path.Join(Inputs, MsxSdkModules.KanjiDriverSource), model);
+
+    private static AssemblyResult Music(MsxModel model) =>
+        MsxSdkModules.AssembleMusic(Path.Join(Inputs, MsxSdkModules.MusicSource), model);
+
+    /// <summary>
+    ///  With the dumps present, the debugger shows the source in the BIOS and BASIC that the MSX2 and later run.
+    /// </summary>
+    /// <param name="model">The launch's <c>model</c>, and MAME's set.</param>
+    [TestMethod]
+    [DataRow("nms8250")]
+    [DataRow("fsa1wx")]
+    [DataRow("fsa1st")]
+    public void TheDebuggerShowsTheLaterComputersSource(string model)
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        if (directory is null || !Directory.Exists(Path.Join(directory, model)))
+        {
+            Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {model} set unzipped.");
+        }
+
+        using MsxDebugTarget target = MsxDebugTarget.Launch(new()
+        {
+            ["model"] = model,
+            ["romDirectory"] = directory,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+
+        // The Panasonics have the Kanji driver and the FM music too, and the FS-A1ST's disk interface MSX-DOS2's three banks.
+        debug.Modules.Should().HaveCount(model switch { "fsa1st" => 7, "fsa1wx" => 4, _ => 2 });
+        target.Boot(1);
+        while ((target.ProgramCounter & 0xC000) != 0) { target.Machine.StepCycle(); }
+        Path.GetFileName(debug.Modules[0].Position(target, 0x01B6)?.Chain[0].Path).Should().Be("Msx2Slots.asm");
     }
 
     /// <summary>

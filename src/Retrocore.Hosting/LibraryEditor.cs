@@ -28,6 +28,11 @@ internal sealed class LibraryEditor(MediaLibrary library)
     private string FilePath => Path.Join(library.Root, MediaLibrary.FileName);
 
     /// <summary>
+    ///  Gets whether the library has a file.
+    /// </summary>
+    internal bool Exists => File.Exists(FilePath);
+
+    /// <summary>
     ///  Reads the library's file, or a new one for a library that has none.
     /// </summary>
     /// <returns>The file.</returns>
@@ -273,6 +278,84 @@ internal sealed class LibraryEditor(MediaLibrary library)
             return accepted;
         });
     }
+
+    /// <summary>
+    ///  Puts details in place of others, such as those a person accepts, corrects or clears, or puts back.
+    /// </summary>
+    /// <param name="details">The details as they were seen, and as they are to be, of one entry and key each.</param>
+    /// <param name="restore">
+    ///  Whether they were in the file before and go back just as they were. Otherwise a value with no source is one that
+    ///  someone typed, which is made what its key has.
+    /// </param>
+    /// <returns>
+    ///  Those that were changed. One that is not as it was seen, or whose entry is gone, as another program changed it, is
+    ///  left as it is.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    ///  A detail is none its entry can have, or a title or the library would have no name.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The library is read-only or its file is of a newer format.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read or written.</exception>
+    internal IReadOnlyList<(LibraryDetail Was, LibraryDetail Now)> Replace(
+        IReadOnlyList<(LibraryDetail Was, LibraryDetail Now)> details,
+        bool restore = false)
+    {
+        LibraryFolders.RefuseReadOnly(library.Root);
+
+        // A file that is gone has none of them, and is not made again.
+        if (!Exists) { return []; }
+        return Change(file =>
+        {
+            List<(LibraryDetail Was, LibraryDetail Now)> changed = [];
+            foreach ((LibraryDetail was, LibraryDetail now) in details)
+            {
+                // Only the entry of that very id, as Find also takes names and the start of an id.
+                string? id = now.Entry;
+                if (id is not null && !file.Titles.SelectMany(Within).Any(each => LibraryTitles.Text(each, "id") == id))
+                {
+                    continue;
+                }
+
+                (JsonObject entry, IReadOnlyList<string> keys, string kind) = id is null
+                    ? (file.Details, LibraryKeys, "a library")
+                    : Find(file, id);
+
+                if (!DetailOf(entry, id, now.Key).IsAs(was)) { continue; }
+
+                JsonNode? value = now.Value?.DeepClone();
+                if (!restore && now is { Value: not null, Source: null } && !JsonNode.DeepEquals(value, was.Value))
+                {
+                    Refuse(now.Key, keys, kind);
+                    value = Checked(now.Key, now.Value);
+                    if (value is JsonArray { Count: 0 }) { value = null; }
+                }
+
+                if (value is null && now.Key == "name" && kind is ("a title" or "a library"))
+                {
+                    throw new ArgumentException($"{char.ToUpperInvariant(kind[0])}{kind[1..]} must have a name, so it can be changed but not cleared.");
+                }
+
+                Give(entry, now.Key, value, now.Source?.DeepClone());
+                changed.Add((was, DetailOf(entry, now.Entry, now.Key)));
+            }
+
+            return changed;
+        });
+    }
+
+    /// <summary>
+    ///  Gets a detail of an entry.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="id">Its id, or null for the library itself.</param>
+    /// <param name="key">The detail's key.</param>
+    /// <returns>The detail, whose value is null when the entry has none.</returns>
+    internal static LibraryDetail DetailOf(JsonObject entry, string? id, string key) =>
+        new(id, key, entry[key]?.DeepClone(), (entry["sources"] as JsonObject)?[key]?.DeepClone());
 
     /// <summary>
     ///  Takes a title, a release or an image out of the library's file. The images' files stay in the library, as images
@@ -901,7 +984,18 @@ internal sealed class LibraryEditor(MediaLibrary library)
 
     private static IEnumerable<JsonObject> Everything(LibraryFile file) => [file.Details, .. file.Titles.SelectMany(Within)];
 
-    private T Change<T>(Func<LibraryFile, T> change)
+    /// <summary>
+    ///  Reads the library's file, changes it and writes it, under its lock.
+    /// </summary>
+    /// <typeparam name="T">What the change gives.</typeparam>
+    /// <param name="change">The change.</param>
+    /// <returns>What it gave.</returns>
+    /// <exception cref="ArgumentException">The library cannot say what it was changed to.</exception>
+    /// <exception cref="InvalidOperationException">The file is of a newer format.</exception>
+    /// <exception cref="InvalidDataException">The file cannot be understood.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read or written.</exception>
+    internal T Change<T>(Func<LibraryFile, T> change)
     {
         using FileStream _ = ImageWriter.Lock(MediaLibraries.RealPath(FilePath) ?? FilePath);
         LibraryFile file = Read();
@@ -1022,11 +1116,20 @@ internal sealed class LibraryEditor(MediaLibrary library)
             : string.Equals(LibraryTitles.Text(release, key), wanted, StringComparison.OrdinalIgnoreCase);
     }
 
-    // Sets a detail and where it is from, or takes both out.
-    private static void Give(JsonObject entry, string key, JsonNode? value, string? from)
+    private static void Give(JsonObject entry, string key, JsonNode? value, string? from) =>
+        Give(entry, key, value, from is null || value is null ? null : new JsonObject { ["from"] = from });
+
+    /// <summary>
+    ///  Sets a detail and its source, or takes both out.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="key">The detail's key.</param>
+    /// <param name="value">What it is, or null for none.</param>
+    /// <param name="source">Its entry in <c>sources</c>, or null for a person's own.</param>
+    internal static void Give(JsonObject entry, string key, JsonNode? value, JsonNode? source)
     {
-        if (value is null && entry[key] is null) { return; }
         JsonObject sources = entry["sources"] as JsonObject ?? [];
+        if (value is null && source is null && entry[key] is null && !sources.ContainsKey(key)) { return; }
         sources.Remove(key);
         if (value is null)
         {
@@ -1035,8 +1138,9 @@ internal sealed class LibraryEditor(MediaLibrary library)
         else
         {
             entry[key] = value;
-            if (from is not null) { sources[key] = new JsonObject { ["from"] = from }; }
         }
+
+        if (source is not null) { sources[key] = source; }
 
         // The details come first in the file, then where they are from, then what is in the entry.
         entry.Remove("sources");
@@ -1049,7 +1153,13 @@ internal sealed class LibraryEditor(MediaLibrary library)
         }
     }
 
-    private static JsonArray ListIn(JsonObject entry, string key)
+    /// <summary>
+    ///  Gets a list in an entry, such as a title's releases, making it when there is none.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="key">The list's key.</param>
+    /// <returns>The list.</returns>
+    internal static JsonArray ListIn(JsonObject entry, string key)
     {
         if (entry[key] is not JsonArray list) { entry[key] = list = []; }
         return list;

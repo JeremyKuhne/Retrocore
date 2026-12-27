@@ -56,6 +56,19 @@ internal abstract class MediaLocation
     internal abstract string DetailHeading { get; }
 
     /// <summary>
+    ///  Gets the title or release of a library that the place shows, by its library's folder and its id, a
+    ///  release's after its title's and a slash, or null.
+    /// </summary>
+    internal virtual (string Root, string Id)? Shown => null;
+
+    /// <summary>
+    ///  Gets the widths of the name, type, size and detail columns in a pane, where the place has its own.
+    /// </summary>
+    /// <param name="width">The pane's width.</param>
+    /// <returns>The widths, or null for those of its kind of place.</returns>
+    internal virtual string? ColumnsFor(double width) => null;
+
+    /// <summary>
     ///  Gets the place this one is in, with the name of this one's row there, or null at the top.
     /// </summary>
     internal virtual (MediaLocation Location, string Name)? Parent => null;

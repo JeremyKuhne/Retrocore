@@ -441,21 +441,11 @@ LoadBinaryJump = $F377
 ;; Saves memory in a binary file, for `BSAVE`: see <RamSaveBinary>.
 SaveBinaryJump = $F37A
 
-;; Calls the function of MSX-DOS whose number is C, from Disk BASIC.
-FunctionsJump = $F37D
-;; What the extended BIOS has set up: bit 0 is set once its hook, <HookExtended>, can be called.
-HooksReady = $FB20
-
 ;; Up to four disk interfaces: the number of drives and the slot of each.
 Interfaces = $FB21
 
 ;; What was at <HookTimer> before each interface set it: a slot and an address, 0 for none.
 TimerCalls = $FB29
-
-;; The entry of the extended BIOS, by which programs reach a cartridge's services: five bytes, as for the hooks after
-;; it.
-;; Also: FCALL (MSX2TH)
-HookExtended = $FFCA
 
 ;; Called before a disk transfer that needs the interrupts off for long.
 ;; Also: DISINT (MSX2TH)

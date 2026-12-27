@@ -37,6 +37,7 @@ The IDs are PCJR.
 - PCJR-3. Some displacements take a word where a byte would do, as IBM's assembler hadn't seen their variables' values
   yet. The source defines those variables at its end, since the SDK's assembler does the same.
 - PCJR-4. Cassette BASIC is another ROM's source, which the PC has too. The BIOS starts it, but takes nothing from it.
+  A build of the machine's ROMs puts `../Basic/CassetteBasic.asm` with `VERSION` 3 in place of the zeros.
 
 ## What was found
 

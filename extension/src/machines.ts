@@ -3069,7 +3069,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [cx5mVideo, cx5mFmUnit, msxDisk, ...printing, cx5mSound]
     },
-    // The first MSX2: MAME's nms8250 set, which the SDK can't build.
+    // The first MSX2: MAME's nms8250 set, which the SDK can only build in part.
     {
         id: "nms8250",
         label: "Philips NMS 8250 (MSX2)",
@@ -3082,7 +3082,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, msxSound]
     },
-    // The first MSX2+: MAME's fsa1wx set, which the SDK can't build.
+    // The first MSX2+: MAME's fsa1wx set, which the SDK can only build in part.
     {
         id: "fsa1wx",
         label: "Panasonic FS-A1WX (MSX2+)",
@@ -3095,7 +3095,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [msxProgramSwitch, ...printing, msxPlusSound]
     },
-    // The first MSX turbo R: MAME's fsa1st set, which the SDK can't build. It has no cassette port.
+    // The first MSX turbo R: MAME's fsa1st set, which the SDK can only build in part. It has no cassette port.
     {
         id: "fsa1st",
         label: "Panasonic FS-A1ST (MSX turbo R)",
@@ -3248,8 +3248,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSerialPort, pcSound]
     },
-    // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the BIOS and the characters. It starts a cartridge, PC DOS
-    // from a disk, or with the dumps Cassette BASIC.
+    // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
+    // or Cassette BASIC.
     {
         id: "pcjr",
         label: "IBM PCjr",

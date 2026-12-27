@@ -54,39 +54,45 @@
     JR ScanFormat
 .endproc
 
-;; Scans a \...\ string field after its opening backslash, its width the backslashes and the spaces between.
+;; Scans a \...\ string field after its opening <STRING_FIELD>, its width the two signs and the spaces between. A
+;; Japanese ROM has the field as &...&.
 ;;
-;; In: HL = the format after the backslash, B = the characters left
+;; In: HL = the format after the sign, B = the characters left
 ;; Also: BGSTRF (GWBAS)
 .proc ScanStringField
     LD E,B                              ; E = the characters left, in case no field forms
-    PUSH HL                             ; save the position after the backslash
-    LD C,2                              ; a \ \ field is at least two wide
+    PUSH HL                             ; save the position after the sign
+    LD C,2                              ; such a field is at least two wide
 
     ;; Also: LPSTRF (GWBAS)
     NextCharacter:
     LD A,[HL]
     INC HL
-    CP '\'
-    JP Z,PrintStringField               ; a closing backslash completes the field
+    CP STRING_FIELD
+    JP Z,PrintStringField               ; a closing sign completes the field
     CP ' '
     JR NZ,NoField
     INC C                               ; widen the field
     DJNZ NextCharacter
 
-    ;; Prints the backslash of an unfinished string field as text and resumes the scan.
+    ;; Prints the sign of an unfinished string field as text and resumes the scan.
     ;; Also: NOSTRF (GWBAS)
     NoField:
-    POP HL                              ; back to just after the backslash
+    POP HL                              ; back to just after the sign
     LD B,E                              ; restore the count of characters left
-    LD A,'\'                            ; print the backslash as text
+    LD A,STRING_FIELD                   ; print the sign as text
 .endproc
 
 ;; Prints the format character in A as text, after any pending +, then scans for the next field.
 ;; Also: NEWUCH (GWBAS)
 .proc PrintFormatText
+    .if MODEL < MODEL_FSA1ST
     CALL PrintPendingPlus
     RST $18                             ; PrintCharacter
+    .else
+    JP PrintFormatCharacter
+    .byte 0
+    .endif
 .endproc
 
 ;; Scans the format string at HL for the next field, printing the text before it.
@@ -108,7 +114,7 @@
     JP Z,PrintFirstCharacter
     CP '#'                              ; # starts a numeric field
     JR Z,CountDigit
-    CP '&'                              ; & prints the whole string
+    CP WHOLE_STRING                     ; the whole string
     JP Z,PrintWholeString
     DEC B
     JP Z,EndFormat                      ; the format's last character
@@ -120,7 +126,7 @@
     INC HL
     CP '.'                              ; a period may start a numeric field
     JR Z,ScanPoint
-    CP '\'                              ; a backslash may start a string field
+    CP STRING_FIELD                     ; the sign may start a string field
     JR Z,ScanStringField
     CP [HL]                             ; the rest need a doubled character
     JR NZ,PrintFormatText
@@ -347,7 +353,7 @@
     JP EndPrint                         ; finish the PRINT
 .endproc
 
-;; Handles the & field, which prints a whole string.
+;; Handles the <WHOLE_STRING> field, which prints a whole string: & but for @ in a Japanese ROM.
 ;; Also: VARSTR (GWBAS)
 .proc PrintWholeString
     LD C,0                              ; width 0: the string's own length
@@ -363,7 +369,7 @@
 
 ;; Prints the next value, a string, in a string field of width C, padding it with spaces.
 ;;
-;; Entry: HaveFormat = for ! and &, which have no format pointer saved by <ScanStringField>
+;; Entry: HaveFormat = for ! and <WHOLE_STRING>, which have no format pointer saved by <ScanStringField>
 ;; Also: ISSTRF (GWBAS)
 .proc PrintStringField
     POP AF                              ; drop the position saved by ScanStringField
@@ -387,12 +393,12 @@
     LD A,B
     PUSH AF                             ; save the width
     OR A
-    CALL NZ,LeftFunction::FromDescriptor ; take the width's characters, unless &
+    CALL NZ,LeftFunction::FromDescriptor ; take the width's characters, unless whole
     CALL PrintStringValue               ; print it
     LD HL,[Accumulator+2]
     POP AF
     OR A
-    JP Z,ReadUsingSeparator             ; & pads nothing
+    JP Z,ReadUsingSeparator             ; a whole string pads nothing
     SUB [HL]                            ; B = the padding after the string
     LD B,A
     LD A,' '                            ; pad with spaces

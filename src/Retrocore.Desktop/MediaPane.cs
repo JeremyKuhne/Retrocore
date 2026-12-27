@@ -276,6 +276,16 @@ internal sealed class MediaPane : Border
     internal event EventHandler<string>? AddImagesAsked;
 
     /// <summary>
+    ///  Raised to accept, correct or clear the details selected.
+    /// </summary>
+    internal event EventHandler<ReviewAction>? ReviewAsked;
+
+    /// <summary>
+    ///  Raised with the title whose details are to be edited.
+    /// </summary>
+    internal event EventHandler<LibraryEntry>? EditAsked;
+
+    /// <summary>
     ///  Raised when a file is opened, which the preview shows.
     /// </summary>
     internal event EventHandler? Viewed;
@@ -376,17 +386,36 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
-    ///  Has the titles read again wherever a tab shows them, as the machines started from them changed.
+    ///  Shows other places in tabs whose own are gone. The titles are read again after it, by <see cref="TitlesChanged"/>.
+    /// </summary>
+    /// <param name="kept">Gives the place to show for one, which is itself when it is still there.</param>
+    internal void Replace(Func<MediaLocation, MediaLocation> kept)
+    {
+        foreach (MediaTab tab in _tabs)
+        {
+            MediaLocation now = kept(tab.Location);
+            if (now == tab.Location) { continue; }
+            tab.Refresh(now);
+            tab.Filter = "";
+        }
+
+        BuildTabs();
+    }
+
+    /// <summary>
+    ///  Has the titles read again wherever a tab shows them, as they or the machines started from them changed.
     /// </summary>
     /// <returns>When the tab shown has read them, if it shows any.</returns>
     internal async Task TitlesChanged()
     {
         foreach (MediaTab tab in _tabs)
         {
-            if (tab != Tab && tab.Location is TitlesLocation or TitleLocation) { tab.Refresh(tab.Location); }
+            if (tab != Tab && ShowsTitles(tab.Location)) { tab.Refresh(tab.Location); }
         }
 
-        if (Location is TitlesLocation or TitleLocation) { await ReadAgain(); }
+        if (ShowsTitles(Location)) { await ReadAgain(); }
+
+        static bool ShowsTitles(MediaLocation? location) => location is TitlesLocation or TitleLocation or ReleaseLocation or ReviewLocation;
     }
 
     /// <summary>
@@ -602,6 +631,30 @@ internal sealed class MediaPane : Border
         }
     }
 
+    /// <summary>
+    ///  Selects a row.
+    /// </summary>
+    /// <param name="item">The row.</param>
+    internal void SelectItem(MediaItem item) => _list.SelectedItem = item;
+
+    /// <summary>
+    ///  Selects the row after some that are about to go, or else one before them.
+    /// </summary>
+    /// <param name="going">The keys of those rows.</param>
+    internal void SelectAfter(IEnumerable<string> going)
+    {
+        HashSet<string> keys = [.. going];
+        List<MediaItem> rows = [.. Rows];
+        int last = rows.FindLastIndex(IsGoing);
+        if (last < 0) { return; }
+        if ((rows.Skip(last + 1).FirstOrDefault() ?? rows.LastOrDefault(item => !IsGoing(item))) is { } next)
+        {
+            _list.SelectedItem = next;
+        }
+
+        bool IsGoing(MediaItem item) => item.Review is { } review && keys.Contains(review.Key);
+    }
+
     // Runs what may read a disk off the window's thread, and says what went wrong, giving null.
     private async Task<T?> Attempt<T>(Func<T?> action) where T : class
     {
@@ -635,6 +688,7 @@ internal sealed class MediaPane : Border
             Fill();
             MediaLocation location = tab.Location;
             MediaLocation now = location;
+            string called = location.Title;
             MediaListing listing;
             try
             {
@@ -658,6 +712,9 @@ internal sealed class MediaPane : Border
             if (tab.Location != location) { return; }
             tab.Renew(now);
             tab.Listing = listing;
+
+            // A title can have been given another name.
+            if (tab.Location.Title != called) { BuildTabs(); }
         }
 
         if (Tab == tab && !reading.IsCancellationRequested) { Fill(); }
@@ -772,10 +829,15 @@ internal sealed class MediaPane : Border
             if (select.Length == 0)
             {
                 HashSet<(string, string?)> asked = [.. tab.Select];
+
+                // A title and its details keep their keys as its name changes.
+                HashSet<string> keys = [.. tab.Select.Select(each => each.Key).OfType<string>()];
                 select = [.. Enumerable.Range(0, rows.Count).Where(index => IsAsked(rows[index]))];
 
                 // Several files of an image can have one name, but not one path.
-                bool IsAsked(MediaItem item) => asked.Contains((item.Name, null)) || asked.Contains((item.Name, item.Key));
+                bool IsAsked(MediaItem item) => asked.Contains((item.Name, null))
+                    || asked.Contains((item.Name, item.Key))
+                    || ((item.Described is not null || item.Review is not null) && item.Key is { } key && keys.Contains(key));
             }
 
             if (select.Length == 0) { select = [0]; }
@@ -938,6 +1000,39 @@ internal sealed class MediaPane : Border
             buttons.Children.AddRange([checkOut, insert]);
         }
 
+        if (header.Reviews)
+        {
+            foreach ((ReviewAction action, string text, string tip) in ((ReviewAction, string, string)[])
+            [
+                (ReviewAction.Accept, "Accept", "The details selected are right (Ctrl+Enter)"),
+                (ReviewAction.Edit, "Edit…", "Correct the detail selected (F2)"),
+                (ReviewAction.Clear, "Clear", "Take the details selected out of the library (Delete)")
+            ])
+            {
+                FlatButton button = FlatButton.Text(text, primary: action == ReviewAction.Accept, tip);
+                button.Click += (_, _) =>
+                {
+                    // The button goes as the rows are read again, and the keyboard with it.
+                    FocusList();
+                    ReviewAsked?.Invoke(this, action);
+                };
+
+                buttons.Children.Add(button);
+            }
+        }
+
+        if (header.Edits is { } edits && !LibraryFolders.IsReadOnly(edits.Library.Root))
+        {
+            FlatButton edit = FlatButton.Text("Edit Details…", primary: false, "Change the title's name, publisher, year and what else the library says of it");
+            edit.Click += (_, _) =>
+            {
+                FocusList();
+                EditAsked?.Invoke(this, edits);
+            };
+
+            buttons.Children.Add(edit);
+        }
+
         if (header is { Adds: true, Folder: { } library })
         {
             FlatButton add = FlatButton.Text("Add Images…", primary: false, "Sort images into titles, and copy or move them into the library");
@@ -1087,7 +1182,11 @@ internal sealed class MediaPane : Border
     // Lays the headings and the rows shown out for the pane's width and place; rows made later take the columns then.
     private void FitColumns(double width)
     {
-        string columns = Location is { IsLibrary: true } ? LibraryColumnsFor(width) : ColumnsFor(width);
+        string columns = Location?.ColumnsFor(width) is { } own ? own : Location is
+            {
+            IsLibrary: true
+        } ? LibraryColumnsFor(width) : ColumnsFor(width);
+
         if (columns == _columns) { return; }
         _columns = columns;
         foreach (Grid grid in this.GetVisualDescendants().OfType<Grid>().Where(grid => grid.Classes.Contains(ColumnsClass)).ToList())
@@ -1105,6 +1204,7 @@ internal sealed class MediaPane : Border
             MediaItemKind.Image => "save",
             MediaItemKind.Title => "extensions",
             MediaItemKind.Release => "play",
+            MediaItemKind.Detail => "edit",
             _ => item.Locked ? "lock" : "file"
         };
 
@@ -1165,6 +1265,9 @@ internal sealed class MediaPane : Border
         {
             case Key.Enter when e.KeyModifiers == KeyModifiers.None && Selected is [{ } item]:
                 OpenRow(item);
+                break;
+            case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Review: not null }, ..]:
+                ReviewAsked?.Invoke(this, ReviewAction.Accept);
                 break;
             case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Entry: not null }]:
                 StartSelected();

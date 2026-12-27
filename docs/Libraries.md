@@ -200,12 +200,44 @@ text can't be read, such as the Macintosh. `--roms` names a folder with ROM file
 code is 1 when the machine can't start, or stops, or the script waits for something that does not come. It is 0 when the
 software only shows an error, so read the screen. The machine has copies of the images, so the library is not changed.
 
+## Moving titles, releases and images
+
+**Move To…**, or F6, on what is selected in the media window changes what is part of what in one library. Ctrl+Z takes it back.
+
+- **Titles** become part of another, for disks that were taken for two titles. The other keeps its name and all it says, and
+  takes from them only what it does not say.
+- **Releases** go to another title or a new one. One keeps the publisher and year it had of its title when the other says
+  something else.
+- **Images** go to another release or a new one. A start goes with its images when all of them go, with a number after its
+  name when the release has one of that name, and loses those that go when only some do.
+
+A release that comes to a title with one alike in name, platform, machines, version and language, with nothing else that
+differs and no starts in either, becomes one with it. A release or a title that is left with nothing goes. What it said is
+kept where its last part went, if nothing else is said there, but not a release's name, platform, machines, version or
+language when its images go to another. The files stay where they are in the library's folder. A machine
+started from what was moved is still listed for **Continue** with the title it was started from, while that is there.
+
 ## What an agent fills in
 
 `add`, `set` and `start` take `--from`, which says where a detail was found, such as a web page or a page of the manual. A detail
 given with it waits to be reviewed, as do the ones `add` reads from an image itself. `check` counts them, `show` with an
 entry or `--json` gives each one's source, and `accept` accepts them. A detail that a person sets, without `--from`,
 needs no review, and one an agent changes later waits again.
+
+In Retrocore Desktop's media window, **To Review** under **Libraries** lists every detail that waits, with where it was
+found, and is there while any do. **Review Details…** in a title's menu lists that title's alone. **Filter** takes words of the
+title, the detail, its value, its source or the library, so all that came from one place can be selected together with Ctrl+A.
+
+| Button | Key | What it does |
+| --- | --- | --- |
+| Accept | Ctrl+Enter | The details selected are right, and wait no longer |
+| Edit… | F2 | Corrects the one selected, which is then yours and has no source. What a start does is changed with `retrocore library start` |
+| Clear | Delete | Takes the details selected out of the library. A title's name stays, as it must have one |
+
+**Edit Details…**, or F2, on a title, a release or an image changes everything the library says of it. Only what you change
+becomes yours. In the lists of titles, releases and details, Ctrl+Z
+takes back each of these changes, and Ctrl+Y makes it again, until the window closes. A detail that
+an agent changed in the meantime is left as it is. A read-only library's details can't be changed.
 
 ## The file
 

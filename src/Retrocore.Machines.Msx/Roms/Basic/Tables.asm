@@ -80,7 +80,11 @@ StatementTable:
     Statement OutStatement, TOKEN_OUT
     Statement LprintStatement, TOKEN_LPRINT
     Statement LlistStatement, TOKEN_LLIST
+    .if MODEL < MODEL_FSA1WX
     Statement Bios::ClearScreen, TOKEN_CLS
+    .else
+    Statement ClearScreenStatement, TOKEN_CLS
+    .endif
     Statement WidthStatement, TOKEN_WIDTH
     Statement RemStatement, TOKEN_ELSE            ; the rest of the line is skipped
     Statement TronStatement, TOKEN_TRON

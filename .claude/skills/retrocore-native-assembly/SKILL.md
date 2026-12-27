@@ -127,11 +127,12 @@ byte-identically to the ROMs, as must the Microsoft BASIC modules shared by Appl
 `src/Retrocore.Basic/Roms/Microsoft6502Basic`. Check every variant: `ENHANCED` for the IIe; `REVISION` 12 or 13 for
 Level II; `MODEL` 1 or 3 for `Level1.asm`; `MODEL` and `ROMC` for `Model3.asm`; `VERSION` and `FILL_11BE` for
 `Model2Boot.asm`; `MODEL4P` for `Model3CharacterGenerator.asm`; `MODEL` 100 or 102 for `Model100.asm`; `MODEL` 464, 664
-or 6128 for the CPC's `Firmware.asm` and `Basic.asm`; `VERSION` 1 to 3 for `PcBios.asm`, `CassetteBasic.asm` and
-`AtBios.asm`, and 1 or 2 for `Tandy1000Bios.asm`; `VERSION_220B` 0 or 1 for the SoftCard's `CpmLoader.asm` and
-`CpmBios.asm`; `MODEL` 0 to 2 for `Msx.asm` and `DRIVER` 0 to 3 for the MSX's `DiskRom.asm`; `MODEL` 0 to 3 for
-`Spectrum.asm`, and 1 or 2 for `Spectrum128.asm`; and original and revised PET BASIC 1 and 4. They are maintained by
-hand: change names, comments and structure only in ways that keep the bytes.
+or 6128 for the CPC's `Firmware.asm` and `Basic.asm`; `VERSION` 1 to 3
+for `PcBios.asm`, `CassetteBasic.asm` and `AtBios.asm`, and 1 or 2 for `Tandy1000Bios.asm`; `VERSION_220B` 0 or 1 for
+the SoftCard's `CpmLoader.asm` and `CpmBios.asm`; `MODEL` 0 to 5 for `Msx.asm`, 4 or 5 for the MSX's `KanjiDriver.asm`
+and `FmMusic.asm`, and `DRIVER` 0 to 3 for the MSX's `DiskRom.asm`; `MODEL` 0 to 3 for `Spectrum.asm`, and 1 or 2 for
+`Spectrum128.asm`; and original and revised PET BASIC 1 and 4. They are
+maintained by hand: change names, comments and structure only in ways that keep the bytes.
 
 - **Renaming:** rename a label everywhere it is used, including other variants' `.if` blocks and the sources
   that include the file. A documented name that changes goes in the definition's `Also:` section.

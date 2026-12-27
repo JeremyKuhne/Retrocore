@@ -95,6 +95,7 @@ VERSION = 3
 .include "Clock.asm"
 
 .org $FE000
+.include "../Bios/FontMacros.asm"
 .include "Compatibility.asm"
 
 ; Last, as a name that is defined after its use as a displacement takes a word there, which is the form that the ROMs

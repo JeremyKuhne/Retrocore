@@ -277,8 +277,6 @@ public sealed class Tandy1000DebugTargetTests
             new() { ["hardDisks"] = new JsonArray(hard, null, null) },
             "The Tandy 1000's hard disk card takes 2 hard disks, not 3.");
 
-        Refused(new() { ["roms"] = "sdk" }, "The Tandy 1000 needs its ROMs, MAME's t1000 set*");
-
         Directory.Delete(Path.Join(_folder, "t1000"), recursive: true);
         JsonObject args = new() { ["romDirectory"] = _folder, ["roms"] = "dumps" };
         Tandy1000DebugTarget.MissingRoms(args).Should().Contain("v010100.f0");

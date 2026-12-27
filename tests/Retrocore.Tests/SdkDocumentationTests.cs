@@ -481,26 +481,37 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The MSX's source, its BIOS and BASIC, passes the lint as the editor runs it, as each computer's build.
+    ///  The MSX's sources, its BIOS and BASIC and the Panasonics' Kanji driver, FM music and characters, pass the lint as
+    ///  the editor runs it, as each computer's build.
     /// </summary>
     [TestMethod]
     public void MsxDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Msx");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Msx.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(
+            ["Msx.asm", "KanjiDriver.asm", "FmMusic.asm", "KanjiCharacters.asm"]);
+
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
-        // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
-        const string Usual = "MODEL = 0\n";
-        string msx = Path.Join(folder, "Msx.asm");
-        string text = File.ReadAllText(msx).ReplaceLineEndings("\n");
-        text.Should().Contain(Usual);
-        foreach (int model in new[] { 1, 2 })
+        // The editor takes the computer that a source has as its usual one, so the others get theirs in its place.
+        (string Name, int Usual, int Other)[] builds =
+        [
+            ("Msx.asm", 0, 1),
+            ("Msx.asm", 0, 2),
+            ("KanjiDriver.asm", 4, 5),
+            ("FmMusic.asm", 4, 5)
+        ];
+
+        foreach ((string name, int usual, int model) in builds)
         {
-            string other = text.Replace(Usual, $"MODEL = {model}\n", StringComparison.Ordinal);
-            SourceAnalysis analysis = SourceAnalysis.Assemble(msx, path => path == msx ? other : null);
-            problems.AddRange(Problems(analysis, [analysis], $"MODEL {model}").Order());
+            string root = Path.Join(folder, name);
+            string text = File.ReadAllText(root).ReplaceLineEndings("\n");
+            text.Should().Contain($"MODEL = {usual}\n");
+            string other = text.Replace($"MODEL = {usual}\n", $"MODEL = {model}\n", StringComparison.Ordinal);
+            SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root ? other : null);
+            List<SourceAnalysis> all = [analysis, .. sdk.Where(source => Path.GetFileName(source.Root) != name)];
+            problems.AddRange(Problems(analysis, all, $"{name} MODEL {model}").Order());
         }
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");

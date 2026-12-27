@@ -10,6 +10,10 @@ MODEL_SVI728 = 0
 MODEL_CX5MU = 1
 ;; The Yamaha CX5M, for PAL, with a British keyboard.
 MODEL_CX5M = 2
+;; The Panasonic FS-A1WX, an MSX2+.
+MODEL_FSA1WX = 4
+;; The Panasonic FS-A1ST, an MSX turbo R.
+MODEL_FSA1ST = 5
 
 .if MODEL = MODEL_CX5M
 ;; BASIC's sign for money: the pound, which the British keyboard has a key for.
@@ -25,6 +29,17 @@ CURRENCY = '$'
 VdpData = $98
 ;; The video chip's registers and the address in video RAM when written, and its status when read.
 VdpControl = $99
+;; The palette of the MSX2's video chip, two bytes for each color.
+VdpPalette = $9A
+;; The register of the MSX2's video chip that its register 17 has chosen.
+VdpIndirect = $9B
+
+; Ports of the MSX2's clock chip.
+
+;; Chooses a register of the clock chip.
+ClockRegister = $B4
+;; The register of the clock chip that was chosen, in the low half.
+ClockData = $B5
 
 ; Ports of the sound chip, an AY-3-8910.
 

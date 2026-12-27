@@ -8,15 +8,31 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native source for the MSX BIOS and MSX BASIC 1.0, byte-identical to the ROMs of the Spectravideo SVI-728 and
-///  the Yamaha CX5M and CX5MU.
+///  The SDK's native sources for the MSX's ROMs, byte-identical to them: the BIOS and MSX BASIC 1.0 of the Spectravideo
+///  SVI-728 and the Yamaha CX5M and CX5MU, and the Kanji driver, FM music and characters of the Panasonic FS-A1WX and
+///  FS-A1ST.
 /// </summary>
 internal static class MsxSdkModules
 {
     /// <summary>
-    ///  Gets the source file name, which includes the others.
+    ///  Gets the file name of the source of the BIOS and BASIC, which includes the others.
     /// </summary>
     internal const string Source = "Msx.asm";
+
+    /// <summary>
+    ///  Gets the file name of the source of the Panasonics' Kanji driver.
+    /// </summary>
+    internal const string KanjiDriverSource = "KanjiDriver.asm";
+
+    /// <summary>
+    ///  Gets the file name of the source of the Panasonics' FM music.
+    /// </summary>
+    internal const string MusicSource = "FmMusic.asm";
+
+    /// <summary>
+    ///  Gets the file name of the source of the Panasonics' Kanji characters.
+    /// </summary>
+    internal const string KanjiCharactersSource = "KanjiCharacters.asm";
 
     // The BIOS's byte whose bit 7 is set for 50 Hz.
     private const int VersionByte = 0x2B;
@@ -47,19 +63,42 @@ internal static class MsxSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult Assemble(string path, MsxModel model = MsxModel.Svi728, bool pal = false)
     {
-        string full = Path.GetFullPath(path);
-        AssemblyOptions options = new("Z80", origin: 0, MsxRoms.BiosSize)
+        if (!HasBios(model))
         {
-            SourceResolver = new FileAssemblySourceResolver(),
-            PredefinedSymbols = new Dictionary<string, long> { ["MODEL"] = ModelNumber(model, pal) }
-        };
+            throw new ArgumentOutOfRangeException(nameof(model), model, "The SDK has no source for that model's BIOS.");
+        }
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);
-        return result.Success
-            ? result
-            : throw new InvalidDataException(
-                string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        return AssembleSource(path, "Z80", origin: 0, MsxRoms.BiosSize, ModelNumber(model, pal));
     }
+
+    /// <summary>
+    ///  Assembles the FS-A1WX's or the FS-A1ST's Kanji driver.
+    /// </summary>
+    /// <param name="path">The <see cref="KanjiDriverSource"/>.</param>
+    /// <param name="model">The computer.</param>
+    /// <returns>The 32K assembly at <c>$4000</c>, byte-identical to the computer's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleKanjiDriver(string path, MsxModel model) =>
+        AssembleSource(path, "Z80", origin: 0x4000, MsxRoms.KanjiDriverSize, ModelNumber(model, pal: false));
+
+    /// <summary>
+    ///  Assembles the FS-A1WX's or the FS-A1ST's MSX-MUSIC ROM.
+    /// </summary>
+    /// <param name="path">The <see cref="MusicSource"/>.</param>
+    /// <param name="model">The computer.</param>
+    /// <returns>The 16K assembly at <c>$4000</c>, byte-identical to the computer's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleMusic(string path, MsxModel model) =>
+        AssembleSource(path, "Z80", origin: 0x4000, MsxRoms.MusicSize, ModelNumber(model, pal: false));
+
+    /// <summary>
+    ///  Assembles the Kanji ROM, which the FS-A1WX and the FS-A1ST have in common.
+    /// </summary>
+    /// <param name="path">The <see cref="KanjiCharactersSource"/>.</param>
+    /// <returns>The 256K assembly, byte-identical to the ROM. It is data alone.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleKanjiCharacters(string path) =>
+        AssembleSource(path, "I8086", origin: 0, MsxKanjiRom.Size, model: null);
 
     /// <summary>
     ///  Gets whether the SDK has a source for a computer's BIOS and BASIC.
@@ -84,25 +123,71 @@ internal static class MsxSdkModules
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
-    /// <param name="model">The computer.</param>
-    /// <param name="bios">The ROM the machine runs.</param>
-    internal static void Add(DebugInfo debug, string? directory, MsxModel model, ReadOnlySpan<byte> bios)
+    /// <param name="bus">The machine's bus, with the ROMs it runs.</param>
+    internal static void Add(DebugInfo debug, string? directory, MsxBus bus)
     {
-        if (!HasBios(model)) { return; }
-        string source = Path.Join(SourceDirectory(directory), Source);
-        if (!File.Exists(source)) { return; }
-        AssemblyResult result = Assemble(source, model, pal: (bios[VersionByte] & 0x80) != 0);
-        if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
+        string folder = SourceDirectory(directory);
+        MsxModel model = bus.Model;
+        if (HasBios(model))
         {
-            debug.Add(new SourceMapModule(result, MsxMemoryArea.Rom));
+            bool pal = (bus.Bios[VersionByte] & 0x80) != 0;
+            Add(debug, folder, Source, source => Assemble(source, model, pal), bus.Bios, MsxMemoryArea.Rom);
+        }
+
+        if (model is MsxModel.FsA1wx or MsxModel.FsA1st)
+        {
+            Add(
+                debug,
+                folder,
+                KanjiDriverSource,
+                source => AssembleKanjiDriver(source, model),
+                bus.KanjiDriver,
+                MsxMemoryArea.KanjiDriver);
+
+            Add(debug, folder, MusicSource, source => AssembleMusic(source, model), bus.Music, MsxMemoryArea.Music);
         }
     }
 
-    // The source's MODEL for a computer.
+    // Adds one source when the machine runs what it assembles to.
+    private static void Add(
+        DebugInfo debug,
+        string folder,
+        string name,
+        Func<string, AssemblyResult> assemble,
+        ReadOnlySpan<byte> rom,
+        MsxMemoryArea area)
+    {
+        string source = Path.Join(folder, name);
+        if (!File.Exists(source)) { return; }
+        AssemblyResult result = assemble(source);
+        if (result.Sections[0].Bytes.Span.SequenceEqual(rom)) { debug.Add(new SourceMapModule(result, area)); }
+    }
+
+    private static AssemblyResult AssembleSource(string path, string cpu, int origin, int size, long? model)
+    {
+        string full = Path.GetFullPath(path);
+        Dictionary<string, long> symbols = [];
+        if (model is { } number) { symbols["MODEL"] = number; }
+        AssemblyOptions options = new(cpu, origin, size)
+        {
+            SourceResolver = new FileAssemblySourceResolver(),
+            PredefinedSymbols = symbols
+        };
+
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);
+        return result.Success
+            ? result
+            : throw new InvalidDataException(
+                string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+    }
+
+    // The sources' MODEL for a computer.
     private static long ModelNumber(MsxModel model, bool pal) => model switch
     {
         MsxModel.Svi728 => 0,
         MsxModel.Cx5m => pal ? 2 : 1,
-        _ => throw new ArgumentOutOfRangeException(nameof(model), model, "The SDK has no source for that model's BIOS.")
+        MsxModel.FsA1wx => 4,
+        MsxModel.FsA1st => 5,
+        _ => throw new ArgumentOutOfRangeException(nameof(model), model, "The SDK has no source for that model.")
     };
 }

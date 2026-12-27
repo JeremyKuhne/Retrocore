@@ -183,7 +183,9 @@ public sealed class MsxRomSourceTests
 
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
-        debug.Modules.Should().HaveCount(2);
+
+        // The FS-A1ST's disk interface has MSX-DOS2's three banks too.
+        debug.Modules.Should().HaveCount(model == "fsa1st" ? 5 : 2);
         target.Boot(1);
         while ((target.ProgramCounter & 0xC000) != 0) { target.Machine.StepCycle(); }
         Path.GetFileName(debug.Modules[0].Position(target, 0x01B6)?.Chain[0].Path).Should().Be("Msx2Slots.asm");

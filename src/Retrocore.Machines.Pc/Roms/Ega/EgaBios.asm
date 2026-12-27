@@ -27,9 +27,6 @@
 ;; - `EgaFonts.asm` ($C222F): the characters' shapes, with the set of 14 lines in `TallCharacters.asm`. The set of 8
 ;;   lines is the PC's BIOS's `Font.asm` and the CGA's `ThickCharacters.asm`.
 
-;; Which of the PC's BIOS's versions of <Font> the EGA has: that of October 1982.
-VERSION = 3
-
 .cpu I8086
 .org $C0000
 

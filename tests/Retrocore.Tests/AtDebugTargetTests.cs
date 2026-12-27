@@ -122,7 +122,6 @@ public sealed class AtDebugTargetTests
             new() { ["hardDisks"] = new JsonArray(null, null, "e.img") },
             "The PC AT's adapter takes 2 hard disks, not 3.");
 
-        Refused(new() { ["roms"] = "sdk" }, "The IBM PC AT needs its ROMs, MAME's ibm5170 and cga sets*");
         File.Delete(Path.Join(_folder, "ibm5170a", "62x0821.u47"));
         JsonObject args = new() { ["romDirectory"] = _folder, ["roms"] = "dumps", ["processorMegahertz"] = 8 };
         AtDebugTarget.MissingRoms(args).Should().Contain("62x0821.u47");
@@ -594,8 +593,8 @@ public sealed class AtDebugTargetTests
     [DataRow(8, "mda", AtOptions.MostExtendedKilobytes)]
     public void TheBiosIsReadyForAProgram(int megahertz, string adapter, int extended)
     {
+        // The dumps, or without them the SDK's build.
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
-        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
         using AtDebugTarget target = AtDebugTarget.Launch(
             new()
             {

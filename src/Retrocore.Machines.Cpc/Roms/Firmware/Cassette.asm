@@ -1092,7 +1092,7 @@
 
 ;; Shows a message and waits for a key, unless the messages are off.
 ;; In: B = the message
-;; Out: carry = clear if it was the escape key, or on a 464 control and [, with zero = set
+;; Out: carry = clear if it was the escape key, but on a 464 control and [ instead, with zero = set
 ;; Keeps: C, DE, IX, IY
 .proc AskForRecorder
     LD A,[MessagesOff]

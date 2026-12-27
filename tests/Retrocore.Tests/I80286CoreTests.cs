@@ -754,6 +754,98 @@ public class I80286CoreTests
     }
 
     /// <summary>
+    ///  Mixed instruction streams preserve every clock of execution and bus activity across queue wraps and flushes.
+    /// </summary>
+    [TestMethod]
+    public void MixedProgramsMatchTheOriginalClockTrace()
+    {
+        // Each group below is a complete instruction or short sequence. The seed, instruction mix and scheduled
+        // signals are fixed so the trace can be compared to that of the original processor.
+        byte[][] groups =
+        [
+            [0x90], [0x40], [0x4A], [0x51, 0x59], [0xB8, 0x34, 0x12], [0x69, 0xC0, 0x37, 0xB1],
+            [0x83, 0xC0, 0xF6], [0x26, 0x83, 0x46, 0xFF, 0xF9], [0x0F, 0x01, 0xE0],
+            [0xF6, 0xC0, 0x11], [0xF7, 0xC0, 0x55, 0xAA], [0xF7, 0xE3],
+            [0xA1, 0x23, 0x00], [0xF0, 0x01, 0x06, 0x31, 0x00], [0xFF, 0x06, 0x31, 0x00],
+            [0xB9, 0x03, 0x00, 0xF3, 0xAB], [0xEB, 0x01, 0xF4], [0xFF, 0x16, 0x00, 0x80], [0xCD, 0x20]
+        ];
+
+        Random random = new(286);
+        using MemoryStream trace = new();
+        using BinaryWriter writer = new(trace);
+        for (int programIndex = 0; programIndex < 16; programIndex++)
+        {
+            List<byte> program = [0xFB];
+            for (int index = 0; index < 128; index++)
+            {
+                program.AddRange(groups[random.Next(groups.Length)]);
+            }
+
+            program.Add(0xF4);
+            I80286Processor<I80286TestBus> cpu = Create([.. program]);
+            cpu.Registers = cpu.Registers with { BX = (ushort)random.Next(ushort.MaxValue + 1), BP = 0x0120 };
+            cpu.Bus.WaitClocks = programIndex & 1;
+            cpu.Bus.SetWord(0x2_8000, 0x8000);
+            cpu.Bus.Memory[Program + 0x8000] = 0xC3;
+            SetVector(cpu, 2, 0x5000, 0);
+            SetVector(cpu, 0x20, 0x5000, 0);
+            cpu.Bus.Memory[0x5_0000] = 0xCF;
+
+            int cycles = 0;
+            for (int clock = 0; !cpu.IsHalted && clock < 12_000; clock++)
+            {
+                cpu.Signals = (clock % 251) switch
+                {
+                    20 or 21 or 22 or 23 => I80286Signals.Hold,
+                    41 or 42 => I80286Signals.NotReady,
+                    52 => I80286Signals.NonMaskableInterrupt,
+                    80 => I80286Signals.InterruptRequest,
+                    _ => I80286Signals.None
+                };
+
+                cpu.StepCycle();
+                I80286Registers registers = cpu.Registers;
+                writer.Write(registers.AX);
+                writer.Write(registers.BX);
+                writer.Write(registers.CX);
+                writer.Write(registers.DX);
+                writer.Write(registers.SP);
+                writer.Write(registers.BP);
+                writer.Write(registers.SI);
+                writer.Write(registers.DI);
+                writer.Write(registers.CS);
+                writer.Write(registers.IP);
+                writer.Write((ushort)registers.Flags);
+                writer.Write(cpu.IsInstructionNext);
+                writer.Write(cpu.IsInstructionBoundary);
+                writer.Write(cpu.IsInstructionEnd);
+                writer.Write(cpu.IsTakingInterrupt);
+                writer.Write(cpu.IsLastDataClock);
+                writer.Write(cpu.QueueLength);
+                writer.Write((byte)cpu.BusState);
+                writer.Write((byte)cpu.BusCycle);
+                writer.Write(cpu.BusAddress);
+                writer.Write(cpu.BusData);
+                writer.Write(cpu.Bus.Cycles.Count - cycles);
+                while (cycles < cpu.Bus.Cycles.Count)
+                {
+                    (uint address, I80286BusAccess access, ushort value) = cpu.Bus.Cycles[cycles++];
+                    writer.Write(address);
+                    writer.Write((byte)access.Cycle);
+                    writer.Write(access.IsLocked);
+                    writer.Write(access.IsWord);
+                    writer.Write(value);
+                }
+            }
+
+            cpu.IsHalted.Should().BeTrue($"program {programIndex} must reach HLT");
+        }
+
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(trace.GetBuffer().AsSpan(0, (int)trace.Length)))
+            .Should().Be("8D8C5BD05994AFBB329FEA476880B33EC68D33800971C422FAC1E4033E9098CD");
+    }
+
+    /// <summary>
     ///  A snapshot taken in any clock of a few instructions carries on from there in another processor.
     /// </summary>
     [TestMethod]

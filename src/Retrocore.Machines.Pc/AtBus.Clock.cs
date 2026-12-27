@@ -16,7 +16,9 @@ public sealed partial class AtBus
     // The processor's RESET when it shuts down, which the board holds for 16 of its clocks.
     private const int ShutdownResetClocks = 16;
 
-    private readonly int _clockHertz;
+    private readonly long _channelStep;
+    private readonly long _channelPeriod;
+    private readonly int _crystalPeriod;
 
     // The rest of the 4.77 MHz clock and of the battery's crystal, in parts of the processor's clock.
     private long _channelPhase;
@@ -81,18 +83,17 @@ public sealed partial class AtBus
         if (_inputsAwake) { ClockInputs(); }
 
         // 52.5/11 MHz, a third of the 14.31818 MHz crystal.
-        _channelPhase += (long)PcTiming.Clock.Numerator;
-        long period = (long)PcTiming.Clock.Denominator * _clockHertz;
-        if (_channelPhase >= period)
+        _channelPhase += _channelStep;
+        if (_channelPhase >= _channelPeriod)
         {
-            _channelPhase -= period;
+            _channelPhase -= _channelPeriod;
             ClockChannel();
         }
 
         _crystalPhase += Mc146818.TicksPerSecond;
-        if (_crystalPhase >= _clockHertz)
+        if (_crystalPhase >= _crystalPeriod)
         {
-            _crystalPhase -= _clockHertz;
+            _crystalPhase -= _crystalPeriod;
             Clock.Tick();
             SecondInterrupts.SetRequest(0, Clock.Interrupt);
         }

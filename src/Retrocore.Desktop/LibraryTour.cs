@@ -200,12 +200,34 @@ internal static class LibraryTour
         Expect(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal), "Continue starts the machine and loads its program again");
         session.Stop();
 
+        // Checked out into a new machine, its disk is in that machine's folder.
+        media.Left.CheckOutSelected();
+        for (int wait = 0; media.Overlay.Children.Count == 0 && wait < 100; wait++) { await Task.Delay(50); }
+        await ShotOf("l17-check-out");
+        Pick(media, "new machine");
+        for (int wait = 0; !(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal)) && wait < 300; wait++)
+        {
+            await Task.Delay(100);
+        }
+
+        Expect(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal), "a title checked out into a new machine starts");
+        string emptied = session.Host.DeviceStates().First(state => state.Media is not null).Id;
+        string own = MediaOf(session, emptied) ?? "";
+        Expect(MediaLibrary.Inside(Path.GetDirectoryName(session.MachineFile) ?? "", own) is not null, "its disk is a copy in the machine's folder");
+
+        await Shot("l18-checked-out");
+        session.Device(emptied, "eject", []);
+        media.Left.InsertSelected();
+        for (int wait = 0; MediaOf(session, emptied) is null && wait < 100; wait++) { await Task.Delay(50); }
+        Expect(MediaOf(session, emptied) == own, "Insert puts the title's disk in the machine shown, which has a copy of it");
+        session.Stop();
+
         media.OpenPath(library);
         going = window.GoToAsync(media);
-        await ShotOf("l17-go-to-media");
+        await ShotOf("l19-go-to-media");
         Pick(media, "sample software quest");
         await going;
-        await ShotOf("l18-gone-to");
+        await ShotOf("l20-gone-to");
         Expect(media.Left.Location?.Title == "Sample Quest", "Go To opens a title in the media window");
 
         going = window.GoToAsync(media);

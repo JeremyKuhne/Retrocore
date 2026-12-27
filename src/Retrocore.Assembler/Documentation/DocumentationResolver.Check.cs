@@ -462,6 +462,14 @@ public sealed partial class DocumentationResolver
             bool hex = part[0] == '$' && long.TryParse(part[1..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _);
             if (hex) { continue; }
             if (char.IsDigit(part[0]) || part[0] == '%') { continue; }
+
+            // An 8086's segment and offset, such as ES:BX.
+            int colon = part.IndexOf(':', StringComparison.Ordinal);
+            if (colon > 0 && cpus.Any(cpu => cpu.IsRegister(part[..colon]) && cpu.IsRegister(part[(colon + 1)..])))
+            {
+                continue;
+            }
+
             if (part.Equals("Cn", StringComparison.Ordinal) || part.Equals("n", StringComparison.Ordinal)) { continue; }
             // A flag's letter is a symbol only where the routine's own assembly defines it: another module's (DOS's
             // option bit V) or a pair (CL and CH) is not what a flag's letter means.

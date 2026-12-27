@@ -905,7 +905,7 @@ FIRST_BYTE_LOOKS = 93 << 8
 .endproc
 
 ;; Goes to track 0 and back before every second try.
-;; In: E = the tries left, C = the track
+;; In: E = the tries left and the one that failed, C = the track
 ;; Keeps: BC, DE, HL
 .proc SeekAgain
     BIT 0,E

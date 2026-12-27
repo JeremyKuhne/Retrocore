@@ -9,7 +9,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 80286's protected mode does what Intel's 80286 Programmer's Reference Manual (210498-005) says: descriptors and
-///  their checks, gates, privilege levels, tasks, exceptions and the instructions that serve them.
+///  their checks, gates, privilege levels, tasks, exceptions and the instructions that serve them. Tests that follow a
+///  real 80286 instead say so.
 /// </summary>
 [TestClass]
 public class I80286ProtectedModeTests
@@ -472,6 +473,40 @@ public class I80286ProtectedModeTests
     }
 
     /// <summary>
+    ///  PUSHA writes its words upward, so those below the stack segment's limit are in memory when one past it faults,
+    ///  and SP hasn't moved (SPK286's technical reference, section 10, from an Intel N80286-12).
+    /// </summary>
+    [TestMethod]
+    public void PushAllStopsAtTheLimit()
+    {
+        const uint StackBase = 0x6_0000;
+        M machine = new();
+        machine.SetDescriptor(M.Free, StackBase, 0xFF, 0x93);
+
+        // The stack is no place for the handler's words, so the handler is a task.
+        machine.SetInterruptGate(StackFault, M.SecondTask, 0, 0x85);
+
+        // MOV AX,Free / MOV SS,AX / MOV SP,$0108 / MOV DI,$1111 / MOV SI,$2222 / MOV BP,$3333 /
+        // MOV BX,$4444 / PUSHA
+        machine.Run(
+            0,
+            0xB8, (byte)M.Free, 0x00,
+            0x8E, 0xD0,
+            0xBC, 0x08, 0x01,
+            0xBF, 0x11, 0x11,
+            0xBE, 0x22, 0x22,
+            0xBD, 0x33, 0x33,
+            0xBB, 0x44, 0x44,
+            0x60);
+
+        machine.Cpu.TaskRegister.Selector.Should().Be(M.SecondTask);
+        machine.Stack(0).Should().Be(0);
+        machine.Bus.GetWord(M.FirstTaskBase + 26).Should().Be(0x0108);
+        Enumerable.Range(0, 5).Select(index => machine.Bus.GetWord(StackBase + 0xF8 + 2 * (uint)index)).Should().Equal(
+            0x1111, 0x2222, 0x3333, 0x0108, 0);
+    }
+
+    /// <summary>
     ///  A task that is busy or not present faults in the old task, and one whose state is bad in the new one.
     /// </summary>
     /// <param name="offset">
@@ -699,6 +734,28 @@ public class I80286ProtectedModeTests
         cpu.StepInstruction();
         cpu.Registers.AX.Should().Be((ushort)expected);
         ((cpu.Registers.Flags & I80286Flags.Zero) != 0).Should().Be(selector != expected);
+    }
+
+    /// <summary>
+    ///  ARPL writes only a selector it changes, so one in a read-only segment faults only then.
+    /// </summary>
+    /// <param name="selector">The selector to adjust.</param>
+    /// <param name="faults">Whether that needs a write.</param>
+    [TestMethod]
+    [DataRow(0x13, false)]
+    [DataRow(0x10, true)]
+    public void AdjustingLeavesReadOnlySelectorsAlone(int selector, bool faults)
+    {
+        const uint DataBase = 0x6_0000;
+        M machine = new();
+        machine.SetDescriptor(M.Free, DataBase, 0xFF, 0x91);
+        machine.Bus.SetWord(DataBase, (ushort)selector);
+
+        // MOV AX,Free / MOV DS,AX / MOV CX,3 / ARPL [0],CX / HLT
+        machine.Run(0, 0xB8, (byte)M.Free, 0x00, 0x8E, 0xD8, 0xB9, 0x03, 0x00, 0x63, 0x0E, 0x00, 0x00, Halt);
+        machine.Vector.Should().Be(faults ? GeneralProtection : -1);
+        machine.Bus.GetWord(DataBase).Should().Be((ushort)selector);
+        if (faults) { machine.Stack(0).Should().Be(0); }
     }
 
     /// <summary>
@@ -938,8 +995,9 @@ public class I80286ProtectedModeTests
     }
 
     /// <summary>
-    ///  A task begins at the level its CS asks for, with NT clear after JMP whatever its state says, and traps after an
-    ///  instruction when its state has TF.
+    ///  A task begins at the level its CS asks for and traps after an instruction when its state has TF. After JMP it has
+    ///  its state's NT, though the manual's table 8-2 has it cleared (SPK286's technical reference, section 10, from an
+    ///  Intel N80286-12).
     /// </summary>
     [TestMethod]
     public void TasksBeginAsTheirStateSays()
@@ -956,7 +1014,7 @@ public class I80286ProtectedModeTests
         machine.Begin(0, I80286Flags.None, 0xEA, 0x00, 0x00, (byte)M.SecondTask, 0x00);
         machine.Cpu.StepInstruction();
         machine.Cpu.PrivilegeLevel.Should().Be(3);
-        machine.Cpu.Registers.Flags.Should().Be(I80286Flags.Trap);
+        machine.Cpu.Registers.Flags.Should().Be(I80286Flags.NestedTask | I80286Flags.Trap);
         machine.RunToHalt();
         machine.Vector.Should().Be(1);
         machine.Stack(0).Should().Be(M.TaskStart + 1);

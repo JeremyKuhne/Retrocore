@@ -576,7 +576,7 @@ internal sealed class MachineSession : DisposableBase
 
         List<string> left = [];
         Dictionary<string, string> copies = [with(DesktopMachines.PathComparer)];
-        List<string> plain = [];
+        Dictionary<string, ImageCopy> plain = [with(DesktopMachines.PathComparer)];
 
         // The changed disks go last, as a save cannot be taken back when another image then fails.
         foreach (string path in OutsideMedia().OrderBy(path => Holding(path).Any(HasChanges)))
@@ -597,9 +597,10 @@ internal sealed class MachineSession : DisposableBase
             {
                 string own = Path.Join(folder, OwnMediaFolder(drive, path));
                 Directory.CreateDirectory(own);
-                string copy = MachineHome.FreePath(own, Path.GetFileName(path));
+                string copy;
                 if (changed && drive is not null)
                 {
+                    copy = MachineHome.FreePath(own, Path.GetFileName(path));
                     JsonObject save = new() { ["path"] = copy };
                     if (drive.Generation is { } generation) { save["generation"] = generation; }
                     if (Host.DeviceAction(drive.Id, "save", save)?["outcome"]?.GetValue<string>() != "saved")
@@ -610,17 +611,8 @@ internal sealed class MachineSession : DisposableBase
                 }
                 else
                 {
-                    // Before it is made, so a copy that fails part way goes too.
-                    plain.Add(path);
-                    copies[path] = copy;
-                    File.Copy(path, copy);
-
-                    // An archive's image may be marked read-only; the machine's own is to be written.
-                    FileAttributes attributes = File.GetAttributes(copy);
-                    if (attributes.HasFlag(FileAttributes.ReadOnly))
-                    {
-                        File.SetAttributes(copy, attributes & ~FileAttributes.ReadOnly);
-                    }
+                    plain[path] = ImageCopy.To(own, path);
+                    copy = plain[path].Path;
                 }
 
                 copies[path] = copy;
@@ -628,9 +620,10 @@ internal sealed class MachineSession : DisposableBase
             catch (Exception exception) when (Expected(exception))
             {
                 // The copies made are not used, so they go; a disk saved to its copy is in the drive from there now.
-                foreach (string unused in plain)
+                foreach ((string original, ImageCopy unused) in plain)
                 {
-                    if (copies.Remove(unused, out string? copy)) { TryDelete(copy); }
+                    copies.Remove(original);
+                    unused.Delete();
                 }
 
                 if (copies.Count != 0)
@@ -655,16 +648,56 @@ internal sealed class MachineSession : DisposableBase
         static bool HasChanges(DeviceState device) => device is { Kind: not DeviceKind.Cartridge, Media.Changed: true };
     }
 
-    // Deletes a copy just made that nothing uses; one that cannot be deleted is only a spare file.
-    private static void TryDelete(string path)
+    /// <summary>
+    ///  Gets whether the machine has a folder of its own that copies can be checked out to.
+    /// </summary>
+    internal bool CanCheckOut => _start is { Writes: true, Home: not null } && Host.HasJournal;
+
+    /// <summary>
+    ///  Copies images into the machine's folder, whether it runs or not, without inserting them. The machine keeps which
+    ///  are of an archive's images, so that one of those inserted later is its copy.
+    /// </summary>
+    /// <param name="files">The images.</param>
+    /// <param name="drive">The drive they are for, or null for the first that takes each.</param>
+    /// <returns>
+    ///  The copy of each, which is the one the machine has already of an archive's image it saved before.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">The machine has no folder for them.</exception>
+    /// <exception cref="IOException">An image cannot be copied.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal IReadOnlyList<string> CheckOut(IReadOnlyList<string> files, DeviceState? drive = null)
     {
+        if (!CanCheckOut || _start?.Home is not { } home)
+        {
+            throw new InvalidOperationException($"{Name} has no folder to check images out to.");
+        }
+
+        List<string> copies = [];
         try
         {
-            File.Delete(path);
+            foreach (string file in files)
+            {
+                if (home.CopyOf(file) is { } own)
+                {
+                    copies.Add(own);
+                    continue;
+                }
+
+                string copy = ImageCopy.To(Path.Join(home.Folder, OwnMediaFolder(drive ?? DriveFor(file), file)), file).Path;
+                copies.Add(copy);
+                if (ImageHashes.Of(file) is { } sha256) { home.Add(copy, file, sha256); }
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        finally
         {
+            if (copies.Count != 0) { Keep(); }
         }
+
+        return copies;
+
+        // The kind of drive that takes the image, whose folder it goes in.
+        DeviceState? DriveFor(string file) => Host.DeviceStates().FirstOrDefault(device =>
+            device.Info.Formats.Contains(Path.GetExtension(file).TrimStart('.'), StringComparer.OrdinalIgnoreCase));
     }
 
     // Whether a drive's label, or a file's path with its variables put in, is a full path to a file.

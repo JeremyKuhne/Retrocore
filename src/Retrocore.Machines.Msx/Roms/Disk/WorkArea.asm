@@ -415,7 +415,8 @@ DriveTables = $F355
 ;; Reads the primary slots into A: `IN A,[SlotSelect]` and a return, in RAM.
 ReadPrimarySlots = $F365
 
-; Jumps in high memory. The first three are returns until MSX-DOS runs, since BASIC never needs RAM in place of the ROM.
+; Jumps in high memory. The first three are returns while Disk BASIC runs, since BASIC never needs RAM in place of the
+; ROM.
 
 ;; Puts the disk ROM at $4000.
 SelectDiskRom = $F368

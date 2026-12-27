@@ -293,6 +293,66 @@ public sealed class DesktopLibraryTests
     }
 
     /// <summary>
+    ///  A release's images are found to check out, with why the others are not, and are copied into a folder
+    ///  under names of their own.
+    /// </summary>
+    [TestMethod]
+    public void AReleasesImagesAreCopiedIntoAFolder()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "1.0" });
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "1.0" });
+        TitleEntry title = new TitlesLocation().List(CancellationToken.None).Items.Single().Entry
+            ?? throw new AssertFailedException("The row is no title.");
+
+        title.Label.Should().Be("Maze, Commodore 64, 1.0");
+        LibraryEditor editor = new(title.Library);
+        string release = title.Startable ?? "";
+        (IReadOnlyList<string> files, IReadOnlyList<string> problems) = editor.ImagesOf(release, RetrocorePlaces.Current.LocalData);
+        files.Select(Path.GetFileName).Should().Equal("maze.d64", "maze2.d64");
+        problems.Should().BeEmpty();
+
+        string folder = Path.Join(Path.GetDirectoryName(title.Library.Root), "Checked out");
+        MachinePane.CopyTo(folder, files);
+        MachinePane.CopyTo(folder, [files[0]]);
+        Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal).Should().Equal("maze 2.d64", "maze.d64", "maze2.d64");
+
+        File.Delete(files[1]);
+        (files, problems) = editor.ImagesOf(release, RetrocorePlaces.Current.LocalData);
+        files.Should().ContainSingle();
+        problems.Should().Equal("Maze/maze2.d64 is not in the library.");
+    }
+
+    /// <summary>
+    ///  A disk of KryoFlux streams is copied whole, into a folder of its own, and deleted whole.
+    /// </summary>
+    [TestMethod]
+    public void ADiskOfStreamsIsCopiedWhole()
+    {
+        string disk = Path.Join(_root, "Maze Disk");
+        Directory.CreateDirectory(disk);
+        foreach (string track in (string[])["track00.0.raw", "track01.0.raw"])
+        {
+            File.WriteAllText(Path.Join(disk, track), track);
+        }
+
+        string folder = Path.Join(_root, "Copies");
+        ImageCopy copy = ImageCopy.To(folder, Path.Join(disk, "track00.0.raw"));
+        copy.Path.Should().Be(Path.Join(folder, "Maze Disk", "track00.0.raw"));
+        File.ReadAllText(Path.Join(folder, "Maze Disk", "track01.0.raw")).Should().Be("track01.0.raw");
+        ImageCopy.To(folder, Path.Join(disk, "track00.0.raw")).Path.Should().Contain("Maze Disk 2");
+        copy.Delete();
+        Directory.GetDirectories(folder).Select(Path.GetFileName).Should().Equal("Maze Disk 2");
+
+        // A lone track goes in the folder itself, and is deleted without those it is beside.
+        File.Delete(Path.Join(disk, "track01.0.raw"));
+        File.WriteAllText(Path.Join(folder, "track02.0.raw"), "Another disk's");
+        ImageCopy lone = ImageCopy.To(folder, Path.Join(disk, "track00.0.raw"));
+        lone.Path.Should().Be(Path.Join(folder, "track00.0.raw"));
+        lone.Delete();
+        Directory.GetFiles(folder).Select(Path.GetFileName).Should().Equal("track02.0.raw");
+    }
+
+    /// <summary>
     ///  Go To lists the machines, the titles and the images in no title, each found by any words of it.
     /// </summary>
     [TestMethod]

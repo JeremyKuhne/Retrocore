@@ -45,6 +45,9 @@ public sealed class AdamDiskPins : IM6801Pins
     public bool HasCaptureInput => false;
 
     /// <inheritdoc/>
+    public bool TrySubscribeSerialInput(Action<bool> changed) => _net.SubscribeSerialInput(changed);
+
+    /// <inheritdoc/>
     public byte ReadPort(int port) => port switch
     {
         1 => (byte)((_chip.Disk(0) is null ? 0x01 : 0) | (_chip.DataRequest ? 0x04 : 0) | (_second ? 0x80 : 0)),

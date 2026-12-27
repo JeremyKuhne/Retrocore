@@ -23,6 +23,15 @@ public interface IM6801Pins
     bool HasCaptureInput => true;
 
     /// <summary>
+    ///  Opts in to event-driven SCI sampling when P23 is a passive input with synchronous level-change notifications.
+    ///  On success the pins report its current level before returning, then synchronously report every change
+    ///  to the level <see cref="ReadPort"/> returns for P23.
+    /// </summary>
+    /// <param name="changed">Receives P23's level.</param>
+    /// <returns>Whether these pins can supply the notifications.</returns>
+    bool TrySubscribeSerialInput(Action<bool> changed) => false;
+
+    /// <summary>
     ///  Reads a port's pins.
     /// </summary>
     /// <param name="port">The port, 1 to 4.</param>

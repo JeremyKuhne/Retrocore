@@ -104,6 +104,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     private byte ReadReceiveData()
     {
         byte cleared = (byte)(_serialFlagsArmed & (OverrunFramingError | ReceiveFull));
+        if (cleared != 0 && _events is { } events) { events.Quiet = 0; }
         _serialFlagsArmed &= unchecked((byte)~cleared);
         _serialStatus &= unchecked((byte)~cleared);
         return _receiveData;

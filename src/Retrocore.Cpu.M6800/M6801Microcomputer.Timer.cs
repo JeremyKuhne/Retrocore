@@ -167,6 +167,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     private void ClearArmedTimerFlag(byte flag)
     {
         if ((_timerFlagsArmed & flag) == 0) { return; }
+        if (_events is { } events) { events.Quiet = 0; }
         _timerFlagsArmed &= unchecked((byte)~flag);
         _timerControl &= unchecked((byte)~flag);
     }

@@ -23,6 +23,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
 
     private void ResetPeripherals()
     {
+        if (_events is { } events) { events.Quiet = 0; }
         _signalKey = -1;
         Mode = _pins.ReadPort(2) & 0x07;
         Array.Clear(_direction);
@@ -88,6 +89,13 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
 
     private void WriteRegister(ushort address, byte value)
     {
+        if (_events is { } events)
+        {
+            // These writes change the clock or receiver state; skipped samples belong to the old configuration.
+            if (address is 0x09 or 0x10 or 0x11) { SettleReceive(events); }
+            events.Quiet = 0;
+        }
+
         switch (address)
         {
             case 0x00 or 0x01 or 0x04 or 0x05:
@@ -110,7 +118,10 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
             case 0x08:
                 _timerControl = (byte)((_timerControl & TimerFlags) | (value & ~TimerFlags));
                 break;
-            case 0x09: PresetCounter(value); break;
+            case 0x09:
+                PresetCounter(value);
+                if (_events is { } presetEvents) { presetEvents.SettledCounter = _counter; }
+                break;
             case 0x0A when _isHd6301: WriteCounterLow(value); break;
             case 0x0B or 0x0C: WriteCompare(address == 0x0B, value); break;
             case 0x0F:
@@ -153,6 +164,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     private void ClearPort3FlagIfArmed()
     {
         if (!_port3FlagArmed) { return; }
+        if (_events is { } events) { events.Quiet = 0; }
         _port3FlagArmed = false;
         _port3Control &= unchecked((byte)~Port3InputFlag);
     }

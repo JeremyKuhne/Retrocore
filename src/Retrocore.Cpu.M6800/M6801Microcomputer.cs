@@ -65,6 +65,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     private int _signalKey = -1;
     private M6800Signals _lastCpuSignals;
     private ushort _lastInternalVector;
+    private readonly M6801EventState? _events;
 
     /// <summary>
     ///  Creates a microcomputer with its on-chip parts reset and its mode read from port 2's pins. The processor
@@ -113,6 +114,11 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
         _rom = rom.ToArray();
         _cpu = new(new M6801InternalBus<TBus, TPins>(this), model);
         ResetPeripherals();
+        if (!_isHd6301 && !_hasCaptureInput)
+        {
+            M6801EventState events = new();
+            if (_pins.TrySubscribeSerialInput(events.SerialInputChanged)) { _events = events; }
+        }
     }
 
     /// <summary>
@@ -212,6 +218,15 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     ///  Advances one E cycle: the processor's cycle, then the timer and the SCI.
     /// </summary>
     public void StepCycle()
+    {
+        if (_events is { } events) { StepEventCycle(events); }
+        else { StepClockedCycle(); }
+    }
+
+    /// <summary>
+    ///  Advances a chip known at construction not to use event scheduling.
+    /// </summary>
+    internal void StepClockedCycle()
     {
         bool resetting = (_signals & M6800Signals.Reset) != 0;
         _cpu.StepCycle();

@@ -27,6 +27,9 @@ public sealed class AdamKeyboardPins : IM6801Pins
     public bool HasCaptureInput => false;
 
     /// <inheritdoc/>
+    public bool TrySubscribeSerialInput(Action<bool> changed) => _net.SubscribeSerialInput(changed);
+
+    /// <inheritdoc/>
     public byte ReadPort(int port) => port switch
     {
         1 => Columns(),

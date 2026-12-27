@@ -31,6 +31,7 @@ internal sealed class PcCards
         _printer = printer;
         _game = game;
         _serial = serial;
+        DisplayInterruptLine = _ega is not null ? 2 : _mda is not null ? 7 : -1;
 
         List<IPcCard> cards = [display];
         if (printer is not null) { cards.Add(printer); }
@@ -45,9 +46,14 @@ internal sealed class PcCards
     internal IPcCard[] Slots { get; }
 
     /// <summary>
-    ///  Gets whether only the CGA needs clocks. EGA and MDA can change their request lines while clocking.
+    ///  Gets the display's interrupt line, or -1 if it has none.
     /// </summary>
-    internal bool CanSleep => _cga is not null
+    internal int DisplayInterruptLine { get; }
+
+    /// <summary>
+    ///  Gets whether only the display needs clocks.
+    /// </summary>
+    internal bool CanSleep => (_mda is null || _mda.Printer.Port.IsIdle)
         && (_printer is null || _printer.Printer.Port.IsIdle)
         && _game is not { IsActive: true }
         && _serial is not { IsActive: true };
@@ -58,15 +64,36 @@ internal sealed class PcCards
     /// <param name="wake">The bus's wake callback.</param>
     internal void SetWake(Action wake)
     {
+        if (_mda is { } mda) { mda.Printer.Port.Wake = wake; }
         if (_printer is { } printer) { printer.Printer.Port.Wake = wake; }
         if (_game is { } game) { game.Wake = wake; }
         _serial?.SetWake(wake);
     }
 
     /// <summary>
-    ///  Clocks only the CGA.
+    ///  Clocks only the display and samples its interrupt request.
     /// </summary>
-    internal void ClockCga() => _cga?.Clock();
+    /// <returns>The display's request line, one bit per line.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal int ClockDisplay()
+    {
+        if (_cga is { } cga)
+        {
+            cga.Clock();
+        }
+        else if (_ega is { } ega)
+        {
+            ega.Clock();
+            return ega.InterruptRequests;
+        }
+        else if (_mda is { } mda)
+        {
+            mda.Clock();
+            return mda.InterruptRequests;
+        }
+
+        return 0;
+    }
 
     /// <summary>
     ///  Advances the idle adapters' dividers across skipped clocks.
@@ -84,22 +111,7 @@ internal sealed class PcCards
     /// <returns>The combined request lines, a bit per line.</returns>
     internal int Clock()
     {
-        int requests = 0;
-        if (_cga is { } cga)
-        {
-            cga.Clock();
-        }
-        else if (_ega is { } ega)
-        {
-            ega.Clock();
-            requests = ega.InterruptRequests;
-        }
-        else if (_mda is { } mda)
-        {
-            mda.Clock();
-            requests = mda.InterruptRequests;
-        }
-
+        int requests = ClockDisplay();
         if (_printer is { } printer)
         {
             printer.Printer.Clock();

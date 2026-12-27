@@ -92,7 +92,9 @@ public sealed partial class PcBus
         }
 
         Speaker.Clock();
-        _channel.ClockCga();
+        int requests = _channel.ClockDisplay();
+        int line = _channel.DisplayInterruptLine;
+        if (line >= 0) { Interrupts.SetRequest(line, requests != 0); }
         _asleepClocks++;
     }
 

@@ -75,6 +75,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | SOFT968 | CPC 464/664/6128 Firmware (SOFT 968) | 1986 | Amstrad Consumer Electronics | <https://archive.org/details/SOFT968TheAmstrad6128FirmwareManual> |
+| MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
+| MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
 | EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
@@ -367,3 +369,6 @@ where the check found that the document gives that name for that thing:
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
   handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
   ROM lacks and which aren't cited.
+- **MSXDOS2F** and **MSXDOS2P:** the list of functions of the one and the list of errors of the other. A script made the
+  names and numbers in the SDK's source from the two lists, so they are the documents'. A copy of the two texts was read,
+  not the linked pages themselves.

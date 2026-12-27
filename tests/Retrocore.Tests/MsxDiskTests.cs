@@ -76,7 +76,7 @@ public class MsxDiskTests
     [DataRow("(1983)")]
     public void DosRuns(string version)
     {
-        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterfaceOrSkip();
+        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterface();
         byte[] image = MsxMameTraces.LoadDosOrSkip(version);
         FloppyDisk copy = StDiskFormat.Read(image);
         disks.Chip.Insert(0, StDiskFormat.Read(image));
@@ -101,7 +101,7 @@ public class MsxDiskTests
     [TestMethod]
     public void BasicFormatsAndSaves()
     {
-        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterfaceOrSkip();
+        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterface();
         MsxMachine machine = new(MsxMameTraces.LoadRoms(), diskInterface: disks);
         machine.Run(10UL * MsxTiming.ClockHertz);
         Screen(machine).Should().Contain("Enter date");
@@ -142,7 +142,7 @@ public class MsxDiskTests
     public void NewDiskIsAsFormatted(string kind, int answer)
     {
         byte[] made = NewImage.Create(NewImage.Kinds.Single(candidate => candidate.Id == kind), ".dsk");
-        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterfaceOrSkip();
+        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterface();
         disks.Chip.Insert(0, StDiskFormat.Read(made));
         MsxMachine machine = new(MsxMameTraces.LoadRoms(), diskInterface: disks);
         machine.Run(10UL * MsxTiming.ClockHertz);

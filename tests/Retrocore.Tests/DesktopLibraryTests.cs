@@ -293,6 +293,85 @@ public sealed class DesktopLibraryTests
     }
 
     /// <summary>
+    ///  Titles are chosen by platform, kind and whether they start, all of one release, and Back gives the choice again.
+    /// </summary>
+    [TestMethod]
+    public void TitlesAreChosenByPlatformKindAndStart()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Kind = "game" });
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Nonesuch 1", Kind = "game" });
+        Add("Games", "lost.d64", new ImageOf { Title = "Lost", Platform = "Nonesuch 1", Kind = "game" });
+        Add("Games", "tool.d64", new ImageOf { Title = "Tool", Platform = "Commodore 64", Kind = "system" });
+        foreach (string gone in (string[])["Maze/maze2.d64", "Lost/lost.d64"])
+        {
+            File.Delete(Path.Join(_root, "Data", "Games", gone));
+        }
+
+        MediaTab tab = new(new TitlesLocation());
+        MediaListing listing = tab.Location.List(CancellationToken.None);
+        tab.Listing = listing;
+
+        Shown(TitleFilter.Every).Should().Equal("Lost", "Maze", "Tool");
+        Shown(new("commodore 64", Kind: null, CanStart: false)).Should().Equal("Maze", "Tool");
+        Shown(new("Nonesuch 1", "Game", CanStart: false)).Should().Equal("Lost", "Maze");
+        Shown(new(Platform: null, "System", CanStart: false)).Should().Equal("Tool");
+
+        // Until it is known what starts, nothing does.
+        Shown(new(Platform: null, Kind: null, CanStart: true)).Should().BeEmpty();
+        tab.Startable = Task.FromResult(listing.Startable?.Invoke([]) ?? throw new AssertFailedException("It lists no titles."));
+        Shown(new(Platform: null, Kind: null, CanStart: true)).Should().Equal("Maze", "Tool");
+        Shown(new("Nonesuch 1", Kind: null, CanStart: true)).Should().BeEmpty();
+
+        TitleFilter games = new("Commodore 64", "Game", CanStart: false);
+        tab.Titles = games;
+        tab.Filter = "maz";
+        tab.Go(tab.Rows.Single().Entry?.Open() ?? throw new AssertFailedException("The row is no title."));
+        (tab.Titles, tab.Filter).Should().Be((TitleFilter.Every, ""));
+        tab.Back();
+        (tab.Titles, tab.Filter).Should().Be((games, "maz"));
+
+        // Each visit to a list has its own, and what could start is shown until it is found again.
+        tab.Listing = listing;
+        tab.Startable = Task.FromResult(listing.Startable.Invoke([]));
+        tab.Titles = new(Platform: null, Kind: null, CanStart: true);
+        tab.Go(tab.Rows.First().Entry?.Open() ?? throw new AssertFailedException("The row is no title."));
+        tab.Go(new TitlesLocation());
+        tab.Back();
+        tab.Back();
+        tab.Titles.CanStart.Should().BeTrue();
+        tab.Listing = listing;
+        tab.Rows.Should().ContainSingle();
+
+        IEnumerable<string> Shown(TitleFilter titles)
+        {
+            tab.Titles = titles;
+            return [.. tab.Rows.Select(row => row.Name)];
+        }
+    }
+
+    /// <summary>
+    ///  What a start needs ROMs for is its machine with the drives its disks go in, but not the disks.
+    /// </summary>
+    [TestMethod]
+    public void AStartsMachineIsBuiltWithItsDrivesEmpty()
+    {
+        string folder = Path.Join(_root, "Data");
+        CatalogMachine msx = LibraryStart.MachineNamed("msx");
+        JsonObject configuration = MachineCatalog.Configuration(msx, StartKind.Disk, Path.Join(folder, "a.dsk"));
+        JsonObject other = MachineCatalog.Configuration(msx, StartKind.Disk, Path.Join(folder, "b.dsk"));
+        JsonObject bare = MachineRoms.Bare(new(msx, configuration, Script: null));
+        bare["disks"]?.ToJsonString().Should().Be("[null]");
+        MachineRoms.Bare(new(msx, other, Script: null)).ToJsonString().Should().Be(bare.ToJsonString());
+
+        // The SDK has the machine's own ROMs, but not a disk interface's.
+        bare["roms"] = "sdk";
+        bare["romDirectory"] = folder;
+        MachineRoms.Has(bare, []).Should().BeFalse();
+        bare.Remove("disks");
+        MachineRoms.Has(bare, []).Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A release's images are found to check out, with why the others are not, and are copied into a folder
     ///  under names of their own.
     /// </summary>

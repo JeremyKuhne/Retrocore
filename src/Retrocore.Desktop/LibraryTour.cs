@@ -148,6 +148,18 @@ internal static class LibraryTour
         media.Left.Tab?.Filter = "commodore adventure";
         media.Left.SortBy(MediaSort.None);
         Expect(media.Left.Rows.Select(row => row.Name).SequenceEqual(["Sample Adventure"]), "a filter finds a title by its platform");
+        media.Left.Tab?.Filter = "";
+        media.Left.ShowOnly(new("Apple II", "Game", CanStart: true));
+        for (int wait = 0; !media.Left.Rows.Any() && wait < 40; wait++) { await Settle(); }
+        await ShotOf("l21-filters");
+        Expect(media.Left.Rows.Select(row => row.Name).SequenceEqual(["Sample Adventure", "Sample Quest"]), "the games that start on an Apple II are listed");
+        media.Left.Open(media.Left.Rows.First());
+        await Settle();
+        Expect(media.Left.Tab?.Titles == TitleFilter.Every, "a title's page has no filters");
+        media.Left.Back();
+        await Settle();
+        Expect(media.Left.Tab?.Titles.Platform == "Apple II", "Back gives the filters again");
+        media.Left.ShowOnly(TitleFilter.Every);
         media.OpenLibrary(library);
         await ShotOf("l10-library");
         media.Left.Open(media.Left.Rows.First(row => row.Name == "Sample Adventure"));

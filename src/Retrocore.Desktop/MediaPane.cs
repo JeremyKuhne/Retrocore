@@ -231,6 +231,16 @@ internal sealed class MediaPane : Border
     internal event EventHandler<(TitleEntry Title, StartedMachine Machine)>? ContinueAsked;
 
     /// <summary>
+    ///  Raised with a release whose images are to be checked out.
+    /// </summary>
+    internal event EventHandler<TitleEntry>? CheckOutAsked;
+
+    /// <summary>
+    ///  Raised with a release to insert in the machine shown.
+    /// </summary>
+    internal event EventHandler<TitleEntry>? InsertAsked;
+
+    /// <summary>
     ///  Raised with a library's folder to show.
     /// </summary>
     internal event EventHandler<string>? FolderAsked;
@@ -767,7 +777,7 @@ internal sealed class MediaPane : Border
         TextBlock detail = Label(12, Palette.Dim);
         detail.Text = header.Detail;
         _header.Children.AddRange([title, detail]);
-        StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+        WrapPanel buttons = new() { ItemSpacing = 8, LineSpacing = 6 };
         if (header.Starts)
         {
             // The machine used last takes the place of a new one.
@@ -786,6 +796,15 @@ internal sealed class MediaPane : Border
                 start.Click += (_, _) => StartSelected();
                 buttons.Children.Add(start);
             }
+        }
+
+        if (header.Starts)
+        {
+            FlatButton checkOut = FlatButton.Text("Check Out…", primary: false, "Copy the images of the release selected into a machine or a folder");
+            checkOut.Click += (_, _) => CheckOutSelected();
+            FlatButton insert = FlatButton.Text("Insert…", primary: false, "Insert the release selected in the machine shown");
+            insert.Click += (_, _) => InsertSelected();
+            buttons.Children.AddRange([checkOut, insert]);
         }
 
         if (header.Folder is { } folder)
@@ -853,6 +872,23 @@ internal sealed class MediaPane : Border
         if (!anew && start is null && entry.Machines is [{ } last, ..]) { ContinueAsked?.Invoke(this, (entry, last)); }
         else if (entry.Startable is null) { OpenRow(item); }
         else { StartAsked?.Invoke(this, (entry, start)); }
+    }
+
+    /// <summary>
+    ///  Checks out the images of the release selected. A title with several opens, to choose one of them.
+    /// </summary>
+    internal void CheckOutSelected() => AskOfSelected(CheckOutAsked);
+
+    /// <summary>
+    ///  Inserts the release selected in the machine shown. A title with several opens, to choose one of them.
+    /// </summary>
+    internal void InsertSelected() => AskOfSelected(InsertAsked);
+
+    private void AskOfSelected(EventHandler<TitleEntry>? asked)
+    {
+        if (Selected is not [{ Entry: { } entry } item, ..]) { return; }
+        if (entry.Startable is null) { OpenRow(item); }
+        else { asked?.Invoke(this, entry); }
     }
 
     private Grid Headings()

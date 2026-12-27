@@ -186,6 +186,8 @@ internal sealed partial class MediaWindow : Window
 
             pane.StartAsked += (_, asked) => _ = StartEntry(asked.Entry, asked.Start);
             pane.ContinueAsked += (_, asked) => ContinueAsked?.Invoke(this, asked);
+            pane.CheckOutAsked += (_, entry) => CheckOutAsked?.Invoke(this, entry);
+            pane.InsertAsked += (_, entry) => InsertAsked?.Invoke(this, entry);
             pane.FolderAsked += (_, folder) => OpenPath(folder);
             pane.Menu = RowMenu;
             DragDrop.SetAllowDrop(pane, value: true);
@@ -1773,6 +1775,16 @@ internal sealed partial class MediaWindow : Window
     internal event EventHandler<(TitleEntry Title, StartedMachine Machine)>? ContinueAsked;
 
     /// <summary>
+    ///  Raised with a release whose images are to be checked out.
+    /// </summary>
+    internal event EventHandler<TitleEntry>? CheckOutAsked;
+
+    /// <summary>
+    ///  Raised with a release to insert in the machine shown.
+    /// </summary>
+    internal event EventHandler<TitleEntry>? InsertAsked;
+
+    /// <summary>
     ///  Reads the titles again, as the machines started from them changed.
     /// </summary>
     internal void TitlesStarted()
@@ -2138,6 +2150,12 @@ internal sealed partial class MediaWindow : Window
                     ? new(Icon: null, "Start", () => _active.StartSelected(), new(Key.Enter, KeyModifiers.Control))
                     : new(Icon: null, "Start New", () => _active.StartSelected(anew: true))]
                 : [.. entry.Starts.Select(start => new TreeAction(Icon: null, $"Start: {start}", () => _active.StartSelected(start, anew: true)))]);
+        }
+
+        if (selected is [{ Entry.Startable: not null }])
+        {
+            menu.Add([new(Icon: null, "Check Out…", _active.CheckOutSelected),
+                new(Icon: null, $"Insert in {_session.Name}…", _active.InsertSelected)]);
         }
 
         if (selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])

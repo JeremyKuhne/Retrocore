@@ -76,7 +76,13 @@ public sealed class PcMachine
             Serial = new(options.HasSerialMouse ? new PcSerialMouse() : null);
         }
 
-        Bus = new(roms, options, new(display, printer, Game, Serial));
+        if (options.SoundCard == PcSoundCard.AdLib)
+        {
+            AdLib = new();
+        }
+
+        Bus = new(roms, options, new(display, printer, Game, Serial, AdLib));
+        Bus.Speaker.Card = AdLib;
         CassetteDrive = new(Bus.Cassette);
 
         Processor = new(I8086Model.I8088, Bus);
@@ -126,6 +132,11 @@ public sealed class PcMachine
     ///  Gets the serial port's card, or null when the machine has none.
     /// </summary>
     public PcSerialAdapter? Serial { get; }
+
+    /// <summary>
+    ///  Gets the Ad Lib card, whose sound joins the speaker's, or null when the machine has none.
+    /// </summary>
+    public AdLibCard? AdLib { get; }
 
     /// <summary>
     ///  Gets the cassette recorder as a device.

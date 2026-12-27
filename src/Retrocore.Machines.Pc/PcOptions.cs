@@ -60,6 +60,11 @@ public sealed record PcOptions
     public bool HasSerialMouse { get; init; }
 
     /// <summary>
+    ///  Gets the sound card.
+    /// </summary>
+    public PcSoundCard SoundCard { get; init; }
+
+    /// <summary>
     ///  Gets the display the switches name for a color/graphics adapter. With a monochrome adapter they name that, and
     ///  with an Enhanced Graphics Adapter none, as it has switches of its own.
     /// </summary>

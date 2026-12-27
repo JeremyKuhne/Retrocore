@@ -6,7 +6,7 @@ namespace Retrocore.Machines.Pc;
 
 /// <summary>
 ///  The IBM PC's speaker, which a timer's output and a bit that the program sets move together: it is driven while
-///  both are high.
+///  both are high. An Ad Lib card's sound joins it here, as the two make the machine's.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -17,8 +17,13 @@ public sealed class PcSpeaker
 {
     private const float Volume = 0.25f;
 
+    // Of the card's sound.
+    private const int ClocksPerSample = AdLibCard.DotsPerSample / PcTiming.DotsPerClock;
+
     private readonly PcmIntegrator _pcm;
+    private AdLibCard? _card;
     private int _clocks;
+    private int _untilSample = ClocksPerSample;
     private bool _driven;
 
     /// <summary>
@@ -56,6 +61,18 @@ public sealed class PcSpeaker
     }
 
     /// <summary>
+    ///  Sets the Ad Lib card whose sound joins the speaker's.
+    /// </summary>
+    internal AdLibCard? Card
+    {
+        set
+        {
+            _card = value;
+            value?.CatchUp = Send;
+        }
+    }
+
+    /// <summary>
     ///  Sends buffered samples to the sink.
     /// </summary>
     public void Flush()
@@ -75,7 +92,24 @@ public sealed class PcSpeaker
     private void Send()
     {
         if (_clocks == 0) { return; }
-        _pcm.Advance(_clocks, _driven ? Volume : 0);
+        int clocks = _clocks;
         _clocks = 0;
+        float level = _driven ? Volume : 0;
+        if (_card is { } card)
+        {
+            // The card's timers run whether or not anyone listens.
+            while (clocks >= _untilSample)
+            {
+                _pcm.Advance(_untilSample, level + card.Level);
+                clocks -= _untilSample;
+                _untilSample = ClocksPerSample;
+                card.Sample();
+            }
+
+            _untilSample -= clocks;
+            level += card.Level;
+        }
+
+        _pcm.Advance(clocks, level);
     }
 }

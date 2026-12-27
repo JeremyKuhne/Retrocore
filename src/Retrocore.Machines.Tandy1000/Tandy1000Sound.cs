@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Pc;
 
 namespace Retrocore.Machines.Tandy1000;
 
@@ -40,6 +41,8 @@ public sealed class Tandy1000Sound
 
     private readonly PcmIntegrator _pcm;
     private readonly bool _speakerSwitch;
+    private readonly AdLibCard? _card;
+    private int _untilSample = AdLibCard.DotsPerSample;
     private bool _timer;
     private byte _control;
     private int _dots;
@@ -51,12 +54,16 @@ public sealed class Tandy1000Sound
     ///  Creates the sound circuit.
     /// </summary>
     /// <param name="speakerSwitch">Whether the speaker goes through the switch, as on all but the first 1000.</param>
-    public Tandy1000Sound(bool speakerSwitch)
+    /// <param name="card">An Ad Lib card in a slot, whose sound joins the computer's, or null.</param>
+    public Tandy1000Sound(bool speakerSwitch, AdLibCard? card = null)
     {
         _speakerSwitch = speakerSwitch;
+        _card = card;
+        card?.CatchUp = Send;
 
-        // At 48 kHz phase weights are multiples of 12000. Levels are multiples of 2^-30 and the integral
-        // is under 2^28, so weighted sums (multiples of 2^-25) stay exact in a double.
+        // At 48 kHz phase weights are multiples of 12000. Levels, the card's too, are multiples of 2^-30 and the
+        // integral is under 2^28, so weighted sums (multiples of 2^-25) stay exact in a double.
+        // Only a card near its loudest can take the integral past that, and round a last bit.
         _pcm = new(48000, Tandy1000Timing.Dots);
     }
 
@@ -192,7 +199,23 @@ public sealed class Tandy1000Sound
         if (dots == 0) { return; }
         _sent = _dots;
         _untilFlush -= dots;
-        _pcm.Advance(dots, _pcm.Listening ? Level : 0);
+        float level = _pcm.Listening ? Level : 0;
+        if (_card is { } card)
+        {
+            // The card's timers run whether or not anyone listens.
+            while (dots >= _untilSample)
+            {
+                _pcm.Advance(_untilSample, level + card.Level);
+                dots -= _untilSample;
+                _untilSample = AdLibCard.DotsPerSample;
+                card.Sample();
+            }
+
+            _untilSample -= dots;
+            level += card.Level;
+        }
+
+        _pcm.Advance(dots, level);
         if (_untilFlush == 0) { _untilFlush = _pcm.TicksUntilFlush; }
     }
 }

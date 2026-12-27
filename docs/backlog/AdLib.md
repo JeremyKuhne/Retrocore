@@ -1,8 +1,8 @@
 # Backlog: the Ad Lib Music Synthesizer Card
 
-Status: **started 2026-12-27.** Phase 1, the chip, is built; the card isn't yet. Jeremy asked for a plan for the AdLib
-card on the IBM compatible machines on 2026-12-27; the proposed decisions below go ahead as written unless he changes
-them.
+Status: **started 2026-12-27.** Phases 1 and 2 are built: the chip, and the card in the machines' own options
+(`SoundCard`). No launch or client offers it yet. Jeremy asked for a plan for the AdLib card on the IBM compatible
+machines on 2026-12-27; the proposed decisions below go ahead as written unless he changes them.
 
 Ad Lib's card of 1987 is Yamaha's YM3812 sound chip on a half-size board, with a YM3014B converter, an amplifier, a
 volume control and a jack. It gives a PC nine voices of FM sound, or six and five drums, and it is the sound card that
@@ -126,8 +126,9 @@ the chip does with it.
    and nothing that runs today changes. A name for the slot, not a yes or no, leaves room for a Sound Blaster.
 2. **`sound` keeps its meaning**: `off` silences the card too.
 3. **The card and the speaker are mixed into one output**, although the real ones are separate. The real balance was a
-   knob, so there is no right value. The start is one channel's loudest wave as high, peak to peak, as the speaker's.
-   Nine such channels would pass the output's limit, so phase 2 listens to real songs and lowers both if they clip.
+   knob, so there is no right value. It is one slot's loudest wave as high, peak to peak, as the speaker's. Nine
+   channels at their loudest would pass the output's limit, but real songs don't come near: of three of the Juke Box's,
+   the loudest reaches 65% of it, and Ad Lib's test tune 28%.
 4. **Only `388h`.** That is what Ad Lib's programs use when they aren't told otherwise. The 1990 card has places for
    three other addresses, which can become an option when a program needs one.
 5. **The YM3812 is designed from Yamaha's manual, then checked against ymfm** (BSD-3-Clause), which

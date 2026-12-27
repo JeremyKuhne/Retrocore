@@ -47,6 +47,10 @@ const SAMPLE_STEPS = {
         ["dotnet", [debugDll, "build", "--all", "--allow-missing-media"]],
         ["dotnet", [debugDll, "test", "--allow-missing-media"]]
     ],
+    adlib: [
+        ["dotnet", [debugDll, "build", "--all"]],
+        ["dotnet", [debugDll, "test"]]
+    ],
     "basic-menu": [
         ["dotnet", [debugDll, "build", "--all", "--allow-missing-media"]],
         ["dotnet", [debugDll, "test", "--allow-missing-media"]]

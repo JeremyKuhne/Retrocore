@@ -35,8 +35,9 @@ internal sealed partial class PcDebugTarget
     ///  <c>360</c> with commas between, or <c>auto</c> (the default), two, or as many as the disks, the disks in
     ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>cassette</c>,
     ///  <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
-    ///  what is on the <c>serialPort</c>, <c>file</c> (the default) or <c>mouse</c>, the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game
-    ///  controllers out.
+    ///  what is on the <c>serialPort</c>, <c>file</c> (the default) or <c>mouse</c>, the <c>soundCard</c>, <c>none</c>
+    ///  (the default) or <c>adlib</c>, the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>, and
+    ///  <c>controllers</c> false to leave game controllers out.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -68,6 +69,7 @@ internal sealed partial class PcDebugTarget
             HasGameAdapter = true,
             HasSerialAdapter = true,
             HasSerialMouse = PcLaunch.HasMouse(args),
+            SoundCard = PcLaunch.SoundCardOf(args),
             CgaVersion = PcLaunch.CgaVersionOf(args),
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
             EgaMonitor = PcLaunch.MonitorOf(args)

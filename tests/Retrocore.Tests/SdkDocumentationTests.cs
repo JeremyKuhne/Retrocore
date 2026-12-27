@@ -209,6 +209,7 @@ public class SdkDocumentationTests
     private static readonly Dictionary<string, string> s_sampleMachines = new()
     {
         ["6809"] = "Retrocore.Machines.Coco",
+        ["adlib"] = "Retrocore.Machines.Pc",
         ["adventure"] = "Retrocore.Machines.Apple2",
         ["atari"] = "Retrocore.Machines.Atari",
         ["basic-menu"] = "Retrocore.Machines.Apple2",

@@ -193,6 +193,9 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
     protected override string Name => "IBM PC AT";
 
     /// <inheritdoc/>
+    protected override AdLibCard? SoundCard => _machine.AdLib;
+
+    /// <inheritdoc/>
     protected override int RamSize => _machine.Bus.Ram.Length;
 
     /// <inheritdoc/>

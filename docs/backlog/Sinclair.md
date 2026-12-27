@@ -45,9 +45,9 @@ known parts, *large* a board that needs new chips or a processor too.
 
 | Part | Used by | State |
 | --- | --- | --- |
-| Z80, to the T-state, with WAIT, NMI and the refresh address | All but the QL and PC200 | Done. The ZX81's display needs the refresh address and an NMI in the middle of an instruction, which nothing here has used that way yet |
+| Z80, to the T-state, with WAIT, NMI and the refresh address | All but the QL and PC200 | Done. The ZX81's display takes its dots, and its interrupt, from the refresh address, which no machine here does yet |
 | `SpectrumBus`, `SpectrumUla`, `SpectrumTiming` | Steps 2, 4, 6 and 7 | Done. The timing is a table of clock, line, frame, picture start and interrupt length, so a clone with a ULA like Sinclair's is a row in it. One without waits needs a new kind of row |
-| `.tzx`, with its generalized data block, `.tap` and recordings | All with tapes | Done. Most of MAME's ZX81 tapes are `.tzx`, and need that block |
+| `.tzx`, with its generalized data block, `.tap` and recordings | All with tapes | Done. Most of the files in MAME's ZX81 list are `.tzx` |
 | AY-3-8912 | Steps 4 and 7 | Done |
 | WD1793 family | Step 7, and the SAM Coupé | Done |
 | 68000 | Step 3 | Done, but not the 68008: its bus is 8 bits wide, so a word takes two bus cycles |
@@ -133,7 +133,8 @@ matches MAME's `ql` as far as MAME is right.
 ## Step 4: the Timex Spectrums
 
 More models of `"machine": "spectrum"`, as `SpectrumBus` and the picture are shared. The TS2068 has its maker's
-technical manual [4], which gives the clock and the picture's timing in full:
+technical manual [4], which gives the clock, the lines and the frame, but not which T-states wait or how long after
+the interrupt the picture starts:
 
 - The Z80 runs at 3.528 MHz, a quarter of the 14.112 MHz crystal. Its clock stops when it wants the video's 16 KB at
   the same time as the video does. A line is 15.75 kHz and a frame 262 lines, so 224 T-states to a line.
@@ -181,10 +182,10 @@ moves the rest, so a high count can still be a small change:
 | TK90X, TK95 | Microdigital, Brazil | 1,980 each, and 20 between the two |
 
 So the ROMs aren't the work: the boards' timing is. The Inves is said to have no waits at all, and other makers' ULAs
-have timings that no document in hand gives. A clone comes in only when a document, a measurement of a real one or, if
-Jeremy agrees, a permissive emulator says how it differs. Order: the Inves and the TK90X with the TK95, which had
-their own chips and sold with their maker's name in their country, then the Didaktik M and Gama, then the Romanian
-ones.
+have timings that no document in hand gives. A clone comes in only when a document or a measurement of a real one says
+how it differs. MAME has these machines in a GPL file, so it can be run beside them but not read. Order: the Inves and
+the TK90X with the TK95, which had their own chips and sold with their maker's name in their country, then the
+Didaktik M and Gama, then the Romanian ones.
 
 One more model comes with these: the 60 Hz Spectrum sold in Chile. The Sinclair Wiki has its timing as measured on a
 real one: 3.5275 MHz, 264 lines of 224 T-states, and the first wait at T-state 8959 [2].
@@ -195,14 +196,16 @@ real one: 3.5275 MHz, 264 lines of 224 T-states, and the first wait at T-state 8
 
 1. **The Beta 128 disk interface**, as a card for the 48K and 128: a WD1793, a ROM with TR-DOS, up to four drives, and
    `.trd` and `.scl` images. It is useful without the clones; MAME's `spectrum_betadisc_flop` list has 94 disks.
-2. **The Pentagon 128**, a 128 with the Beta interface built in and no waits. Hobbyists' articles agree on 71,680
-   T-states a frame, 320 lines of 224.
-3. **The Scorpion ZS 256**, with 256 KB and a ROM monitor. Sources differ on its timing, between boards too.
+2. **The Pentagon 128**, a 128 with the Beta interface built in and no waits. An article in the disk magazine
+   [*Oberon* 3](https://zxart.ee/eng/software/pressa/disk-magazine/oberon-03/zhelezo1) gives 71,680 T-states a frame,
+   320 lines of 224.
+3. **The Scorpion ZS 256**, with 256 KB and a ROM monitor. The same article estimates 312 lines of 224; its boards are
+   said to differ.
 
 These boards were built by many hands from passed-on schematics. **No first-hand document for either board was found
-on the sites this project can reach**, only articles and forum posts, so the schematics come first. AGENTS.md asks for
-the owner's word before an emulator is read for a board without documents. MAME's `pentagon.cpp`, `scorpion.cpp` and
-`beta128.cpp` have a BSD-3-Clause license.
+on the sites this project can reach**, only that article and forum posts, both seen only as search results, so the
+schematics come first. AGENTS.md asks for the owner's word before an emulator is read for a board without documents.
+MAME's `pentagon.cpp`, `scorpion.cpp` and `beta128.cpp` have a BSD-3-Clause license.
 
 **Done when** TR-DOS formats, saves and loads, a sample of the disk list starts, and the timing agrees with a program
 known to need a Pentagon.
@@ -230,8 +233,8 @@ What was found, all but Minerva's from what others report rather than from the o
 | ROMs | What is said about them |
 | --- | --- |
 | Spectrum ROMs in clones | Amstrad's permission covers its own code, also modified, in emulators. The clone maker's changes aren't Amstrad's to give |
-| ZX80, ZX81 | Nine Tiles has the rights, and "permits distribution under the GNU GPL" by World of Spectrum's history page |
-| Interface 1 | Sinclair Research kept the rights and has "not stated a position" (the same page) |
+| ZX80, ZX81 | Nine Tiles has the rights, and "permits distribution under the GNU GPL" by World of Spectrum's [*Sinclair BASIC* page](https://worldofspectrum.net/legacy-info/sinclair-basic/) |
+| Interface 1 | Sinclair Research kept the rights and "has not stated its position, but has not sought to prevent distribution" (the same page) |
 | Timex 2000 series | Timex "permits distribution" (the same page) |
 | QL | The QL collection's keeper says that its Sinclair ROMs aren't licensed for use in North America without asking the holder there [9] |
 | Minerva, a later QL ROM | Its source has the GPL, version 2 or later, by its own copyright file [9] |
@@ -243,17 +246,18 @@ to 8.
 
 **What is Jeremy's to decide: SDK sources for ROMs under the GPL.** On 2026-12-26 he asked for SDK sources for all
 ROMs. On the other hand, nothing goes into Retrocore that would need its MIT license to change, and copyleft code is
-never copied or translated. A source that builds to a ZX81 ROM's bytes is a form of that ROM. So if the ZX80's, ZX81's
-or SAM's ROM really is only available under the GPL, the two rules disagree. The proposal: **no SDK source for those
-ROMs**, so those machines need a dump, until Jeremy decides or Nine Tiles gives other terms. The Timex, Interface 1,
-QL and Spectrum clone ROMs aren't in that position and get sources as [ConvertingSources.md](../ConvertingSources.md)
-says, with Minerva left out.
+never copied or translated. A source that builds to a ZX81 ROM's bytes is a form of that ROM. So if a ROM really is
+only available under the GPL, the two rules disagree. That can be the case for the ZX80, the ZX81 and the SAM Coupé,
+for the Z88's later ROMs, and for the TS1000, TS1500 and ZX81 clones, whose ROMs are the ZX81's or changed from it.
+The proposal: **no SDK source for those ROMs**, so those machines need a dump, until Jeremy decides or Nine Tiles
+gives other terms. The Timex 2000 series', Interface 1's, QL's and Spectrum clones' ROMs aren't in that position and
+get sources as [ConvertingSources.md](../ConvertingSources.md) says, with Minerva left out.
 
 **Which emulator sources may be read**, after the design from documents, by each file's first lines on 2026-12-27:
 
 | MAME file | License |
 | --- | --- |
-| `sinclair/ql.cpp`, `zx8301.cpp`, `zx8302.cpp`, `pentagon.cpp`, `scorpion.cpp`; `cantab/jupace.cpp`; `amstrad/pc1512.cpp`; the Interface 1, Beta 128, Microdrive, SAA1099 and MCS-48 devices | BSD-3-Clause |
+| `sinclair/ql.cpp`, `zx8301.cpp`, `zx8302.cpp`, `pentagon.cpp`, `scorpion.cpp`; `cantab/jupace.cpp`; `amstrad/amstr_pc.cpp` (the PC200) and `pc1512.cpp`; the Interface 1, Beta 128, Microdrive, SAA1099 and MCS-48 devices | BSD-3-Clause |
 | `sinclair/zx.cpp` (ZX80, ZX81 and clones), `spectrum.cpp`, `spectrum_v.cpp`, `spec128.cpp`, `timex.cpp`; `samcoupe/samcoupe.cpp`; `sinclair/z88.cpp`; `formats/zx81_p.cpp` | GPL-2.0+: never read, only run |
 
 ## Proposed decisions
@@ -261,10 +265,13 @@ says, with Minerva left out.
 1. **Sinclair Research's own machines first**, then licensed ones, then clones, then relatives, in the steps above.
    The Jupiter Ace is small enough to move forward whenever that suits.
 2. **Models, not machines, where the board is shared:** Timex's Spectrums and the clones are models of `spectrum`; the
-   ZX80, Timex's ZX81s and the ZX81 clones are models of `zx81`. The QL and each relative get a project of their own.
+   ZX80, Timex's ZX81s and the ZX81 clones are models of `zx81`. The QL and each relative get a project of their own,
+   but for the PC200, a model of the IBM PC's.
 3. **A clone needs a reason.** It comes in for software, hardware or a ROM that behaves differently, not only for a
    name. The Romanian models whose ROMs differ from the 48K's by 21 to 51 bytes could be one entry.
-4. **Every clone's difference has a source**, as AGENTS.md asks. A clone whose timing nobody documented waits.
+4. **Every clone's difference has a source**, as AGENTS.md asks. A clone whose timing nobody documented or measured
+   waits. The Timex machines don't: what their manual leaves out is measured by running programs in MAME, as for the
+   48K.
 5. **The QL's 68008 is part of the 68000 core**, not a wrapper, if its speed costs the other machines nothing
    measurable.
 6. **In Start Machine and the Desktop**, all go in the Sinclair group, with their makers' names as search words, as
@@ -277,10 +284,10 @@ says, with Minerva left out.
 
 Before a step starts, not before this plan is accepted:
 
-1. **Step 1:** a schematic or service document for the ZX81 and ZX80. None is in hand: the ROM's disassembly [1] tells
-   what the ROM does, not when the board does it. Kit builders' notes for the ZX81 are on archive.org, and Délio
-   Santos Lima's book [6] lists Sinclair's schematic in its contents. If none gives the line and frame timing, it's
-   measured by running programs in MAME, as the 48K's was.
+1. **Step 1:** a schematic or service document for the ZX81 and ZX80. The ROM's disassembly [1] tells what the ROM
+   does, not when the board does it. Délio Santos Lima's book [6] has a schematic of the ZX80, by its text; whether
+   the scan can be read, and whether it has the ZX81's too, is to be seen. If none gives the line and frame timing,
+   it's measured by running programs in MAME, as the 48K's was.
 2. **Step 1:** a description of `.p` and `.o` files that doesn't come from GPL code.
 3. **Step 1:** whether Nine Tiles' GPL statement can be found in its own words. The post on comp.sys.sinclair that
    seems to have it is on Google Groups, which the network settings don't allow.
@@ -288,8 +295,10 @@ Before a step starts, not before this plan is accepted:
    documents on the ZX8301 [9] tell. MAME may not model it.
 5. **Step 3:** whether the core's 8-bit bus slows the 68000's machines, and which of the QL's several ROM versions is
    the default.
-6. **Step 6:** the timing of the TK90X's and the Inves's chips.
-7. **Step 7:** schematics of a Pentagon and a Scorpion. A good source has to come from outside the allowed sites, or
+6. **Step 4:** which T-states wait on the Timex machines, and the lines and frame of the 50 Hz ones, which the FAQ's
+   Timex reference [4] calls unknown or untested.
+7. **Step 6:** the timing of the TK90X's and the Inves's chips.
+8. **Step 7:** schematics of a Pentagon and a Scorpion. A good source has to come from outside the allowed sites, or
    from Jeremy.
 
 ## Documents and dumps
@@ -300,8 +309,7 @@ sources, as the Spectrum's were. All were found on 2026-12-27; the archive.org n
 
 1. Ian Logan and Frank O'Hara, *The Complete Timex TS1000/Sinclair ZX81 ROM Disassembly* (Melbourne House, 1982):
    `complete-timex-ts1000-sinclair-zx81-rom-disassembly`. For names and facts, as the Spectrum's book was. Also the
-   ZX80's manual, `manualzilla-id-5988181`, and notes for ZX81 kit builders,
-   `gladstone_electronics_informations_for_zx81_kit_builders`.
+   ZX80's manual, `manualzilla-id-5988181`.
 2. The [Sinclair Wiki](https://sinclair.wiki.zxnet.co.uk/wiki/Main_Page): the pages *ZX Interface 1*, *Timex 2000
    series*, *NTSC Spectrum*, *ROM images* (with checksums) and *SAM Coupé*.
 3. *Sinclair QL Service Manual*: `manualzilla-id-7366667`, with a better scan and the software writers' *Technical

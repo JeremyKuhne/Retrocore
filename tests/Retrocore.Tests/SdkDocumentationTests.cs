@@ -524,6 +524,34 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
+    ///  The Amstrad CPC's sources, its firmware and BASIC, pass the lint as the editor runs it, as each computer's build.
+    /// </summary>
+    [TestMethod]
+    public void CpcDocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Cpc");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Basic.asm", "Firmware.asm"]);
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+
+        // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
+        const string Usual = "MODEL = 6128\n";
+        foreach (string root in sdk.Select(analysis => analysis.Root))
+        {
+            string text = File.ReadAllText(root).ReplaceLineEndings("\n");
+            text.Should().Contain(Usual);
+            foreach (int model in new[] { 464, 664 })
+            {
+                string other = text.Replace(Usual, $"MODEL = {model}\n", StringComparison.Ordinal);
+                SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root ? other : null);
+                problems.AddRange(Problems(analysis, [analysis], $"MODEL {model}").Order());
+            }
+        }
+
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
     ///  The Spectrums' sources pass the lint as the editor runs it: 48 BASIC, the 128's ROM 0, and the +3's ROMs 0 to 2.
     ///  The first two do as each model's too.
     /// </summary>

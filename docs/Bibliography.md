@@ -79,6 +79,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXDP | MSX-Datapack, volumes 1 to 3, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MSXDatapackVolume1> |
 | MSXTRH | MSX turbo R Technical Handbook, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
 | MBIOSM | SFG-05 Music BIOS Reference Manual, version 2.0 | 1985 | Nippon Gakki (Yamaha) | <https://archive.org/details/yamahasfg05biosmanual> |
+| SOFT968 | CPC 464/664/6128 Firmware (SOFT 968) | 1986 | Amstrad Consumer Electronics | <https://archive.org/details/SOFT968TheAmstrad6128FirmwareManual> |
+| SOFT157 | Amstrad BASIC: The Complete Technical Specification (SOFT 157) | 1984 | Amsoft | <https://archive.org/details/amstrad-basic-the-complete-technical-specification-1984-soft-157> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
 | MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
 | EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
@@ -352,6 +354,13 @@ where the check found that the document gives that name for that thing:
   jumps and calls to them. An address was used only where the ROM's code has a reference or an instruction there.
 - **SPECP2 and SPECP3:** the tables of the system variables in $5B00-$5CB5, the +3's chapter 8 for +3DOS's calls and its
   errors, and the ports, in the archive's text. The names were compared with what the ROMs do at those addresses.
+
+## How the CPC's document was checked
+
+- **SOFT968:** the names of the entries, in the archive's text, which was read from a scan. The entries were compared with
+  the ROMs' jump blocks by their addresses, and a script found each of the 244 names that the source cites in the
+  manual's text.
+- **SOFT157:** only what BASIC's statements and functions do. The source takes no names from it.
 
 ## How the IBM PC's documents were checked
 

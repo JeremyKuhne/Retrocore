@@ -168,8 +168,8 @@ The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, 
 `RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. Without it the SDK's build runs. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
 or `.sna` snapshot as its `executable`, a `cartridge` on any but the +2A and +3, up to two `disks` on the +3, a `printer` on the +2A and +3, game controllers as the joysticks of its `joystickInterface`, and a
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
-The Amstrad CPC, a 6128 or by `model` `664` or `464`, needs MAME's `cpc6128`, `cpc664` or `cpc464` set, from `romDirectory`, `RETROCORE_CPC_ROMS` or the cache's
-`cpc-roms/extract`. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
+The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `cpc664` or `cpc464` set, from `romDirectory`, `RETROCORE_CPC_ROMS` or the cache's
+`cpc-roms/extract`. Without it the SDK's build runs. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`. Without them it runs the SDK's build of them. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, and for the EGA `monitor` and
@@ -258,8 +258,8 @@ A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE 
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
-and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-CPCs need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
+and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM.
+**Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:

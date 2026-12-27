@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using Retrocore.Hosting;
 using Retrocore.Machines.Cpc;
 
 namespace Retrocore.Tests;
@@ -22,23 +23,40 @@ namespace Retrocore.Tests;
 internal static class CpcMameTraces
 {
     /// <summary>
+    ///  Loads a model's ROMs' dumps, or without them builds the same ROMs from the SDK's sources. A 464 has no disk
+    ///  interface.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The ROMs.</returns>
+    public static CpcRoms LoadRoms(CpcModel model) =>
+        Dumps(model) ?? CpcSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs"), model, disks: model != CpcModel.Cpc464);
+
+    /// <summary>
     ///  Loads a model's ROMs' dumps, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The ROMs.</returns>
     public static CpcRoms LoadRomsOrSkip(CpcModel model = CpcModel.Cpc464)
     {
+        CpcRoms? roms = Dumps(model);
+        if (roms is null)
+        {
+            Assert.Inconclusive($"Set RETROCORE_CPC_ROMS to a folder with MAME's {MameSystem(model)} set unzipped.");
+        }
+
+        return roms;
+    }
+
+    private static CpcRoms? Dumps(CpcModel model)
+    {
         string set = MameSystem(model);
         string? directory = Environment.GetEnvironmentVariable("RETROCORE_CPC_ROMS");
         string system = Path.Join(directory, set, set + ".rom");
         string disk = Path.Join(directory, set, "cpcados.rom");
         bool hasDisk = model != CpcModel.Cpc464;
-        if (directory is null || !File.Exists(system) || (hasDisk && !File.Exists(disk)))
-        {
-            Assert.Inconclusive($"Set RETROCORE_CPC_ROMS to a folder with MAME's {set} set unzipped.");
-        }
-
-        return new(File.ReadAllBytes(system), hasDisk ? File.ReadAllBytes(disk) : []);
+        return directory is null || !File.Exists(system) || (hasDisk && !File.Exists(disk))
+            ? null
+            : new(File.ReadAllBytes(system), hasDisk ? File.ReadAllBytes(disk) : []);
     }
 
     /// <summary>

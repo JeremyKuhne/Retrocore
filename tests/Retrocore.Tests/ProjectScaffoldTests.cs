@@ -253,7 +253,6 @@ public sealed class ProjectScaffoldTests
         string readme = File.ReadAllText(Path.Join(project, "README.md"));
         readme.Should().NotContain(Placeholder, "every placeholder is filled");
         readme.Contains("`dotnet retrocore test --allow-missing-media`").Should().Be(media);
-        readme.Contains("ROMs to run").Should().BeFalse();
         readme.Contains("that the SDK does not carry").Should().Be(media);
         foreach (ProjectTarget target in RetrocoreProject.Load(project).Targets)
         {

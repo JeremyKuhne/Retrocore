@@ -3187,7 +3187,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [plus2Joystick, ...printing, spectrum128Sound]
     },
-    // The Amstrad CPC: MAME's cpc464, cpc664 and cpc6128 sets, which the SDK can't build.
+    // The Amstrad CPC: MAME's cpc464, cpc664 and cpc6128 sets, or the SDK's build of them.
     {
         id: "cpc464",
         label: "Amstrad CPC 464",

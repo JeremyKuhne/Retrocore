@@ -1,0 +1,162 @@
+; retrocore: style=strict
+
+;; The second half of the ROM belongs to Dr. LOGO, which starts under CP/M: LOGO.COM calls the ROM's routines through
+;; these jumps. They are its turtle graphics, its screen and keyboard, and a C library with numbers in floating point.
+;;
+;; Most of it was made by a C compiler. A caller puts the arguments of a C function on the stack, the last one first,
+;; and takes them off again. The result is in HL, for most functions with the zero flag set if it is 0, or in the
+;; accumulator <Doubles::First>. A routine may change all registers but BC and SP, unless it says more.
+
+.scope LogoJumps
+
+;; The jumps for LOGO.COM.
+.proc Table
+    JP LogoDevices::Start
+    JP LogoDevices::End
+    JP LogoDevices::SetTextStart
+    JP LogoDevices::ShowText
+    JP LogoDevices::ReadKey
+    JP LogoDevices::WriteCharacter
+    JP LogoDevices::KeyReady
+    JP LogoDevices::ScrollLines
+    JP LogoDevices::ClearLines
+    JP LogoDevices::SetCursor
+    JP LogoDevices::PlotDot
+    JP LogoDevices::PlotLine
+    JP LogoDevices::BackgroundChanged
+    JP LogoDevices::ClearGraphics
+    JP LogoDevices::Beep
+    JP LogoDevices::GetMemoryEnd
+    JP LogoDevices::WritePrinter
+    JP LogoDevices::PrinterReady
+    JP LogoDevices::GetPaddle
+    JP LogoDevices::IsButtonPressed
+    JP LogoDevices::QueueSound
+    JP LogoDevices::SetToneEnvelope
+    JP LogoDevices::SetVolumeEnvelope
+    JP LogoDevices::ReleaseSound
+    JP LogoDevices::ShowTurtleText
+    JP LogoDevices::SetPalette
+    JP LogoDevices::GetPalette
+    JP Turtle::IsOutside
+    JP Turtle::Initialize
+    JP Turtle::UpdateScreen
+    JP Turtle::NoteScreenKind
+    JP Turtle::ShowGraphics
+    JP Turtle::ShowSplit
+    JP Turtle::ShowText
+    JP Turtle::GetScreenKind
+    JP Turtle::SetSplitLine
+    JP Turtle::GetSplitLine
+    JP Turtle::GetBackground
+    JP Turtle::SetBackground
+    JP Turtle::LowerPen
+    JP Turtle::LiftPen
+    JP Turtle::ErasePen
+    JP Turtle::ReversePen
+    JP Turtle::GetPenState
+    JP Turtle::SetPenColor
+    JP Turtle::GetPenColor
+    JP Turtle::MoveForward
+    JP Turtle::SetPosition
+    JP Turtle::TurnRight
+    JP Turtle::SetHeading
+    JP Turtle::GetHeading
+    JP Turtle::Clean
+    JP Turtle::DrawDotAt
+    JP Turtle::GetX
+    JP Turtle::GetY
+    JP Turtle::ToPoint
+    JP Turtle::UpdatePoint
+    JP Turtle::HideTurtle
+    JP Turtle::ShowTurtle
+    JP Turtle::GetIsShown
+    JP Turtle::SetWindow
+    JP Turtle::SetWrap
+    JP Turtle::SetFence
+    JP Turtle::GetEdgeKind
+    JP Turtle::ToggleTurtle
+    JP Turtle::MoveTo
+    JP Turtle::NormalizeAngle
+    JP CLibrary::RunProgram
+    JP CLibrary::CallBdosForWord
+    JP CLibrary::CallBdos
+    JP CLibrary::CallBiosForByte
+    JP CLibrary::CallBiosForWord
+    JP CLibrary::EndProgram
+    JP CLibrary::CallBdos
+    JP CLibrary::RunMain
+    JP CLibrary::IsEqual
+    JP CLibrary::Enter
+    JP CLibrary::TakeArguments
+    JP CLibrary::ShiftRightUnsigned
+    JP CLibrary::And
+    JP CLibrary::CallHl
+    JP Doubles::Add
+    JP Doubles::Divide
+    JP Doubles::IsEqual
+    JP Doubles::IsHigher
+    JP Doubles::LoadFirst
+    JP Doubles::LoadSecond
+    JP Doubles::LoadSecondNext
+    JP Doubles::IsLower
+    JP Doubles::Multiply
+    JP Doubles::Negate
+    JP Doubles::Pop
+    JP Doubles::Push
+    JP Doubles::Subtract
+    JP Doubles::Store
+    JP Doubles::ToInteger
+    JP CLibrary::IsHlLower
+    JP Doubles::FromInteger
+    JP CLibrary::IsDeLower
+    JP CLibrary::Multiply
+    JP CLibrary::EnterWithLocals
+    JP Doubles::ToUnsigned
+    JP CLibrary::IsZero
+    JP CLibrary::IsDeBelow
+    JP Doubles::IsNotLower
+    JP Doubles::IsNotHigher
+    JP Doubles::IsNotEqual
+    JP CLibrary::IsNotEqual
+    JP CLibrary::Subtract
+    JP Doubles::FromUnsigned
+    JP CLibrary::Divide
+    JP CLibrary::IsDeNotLower
+    JP CLibrary::IsHlNotLower
+    JP CLibrary::ShiftLeft
+    JP CLibrary::Remainder
+    JP CLibrary::IsDeNotBelow
+    JP CLibrary::IsHlBelow
+    JP Doubles::IsNotZero
+    JP CLibrary::LoadLong
+    JP CLibrary::StoreLong
+    JP CLibrary::Negate
+    JP CLibrary::Switch
+    JP CLibrary::Invert
+    JP CLibrary::Or
+    JP CLibrary::IsHlNotBelow
+    JP Doubles::LoadFirstNext
+    JP Doubles::Swap
+    JP CLibrary::ShiftRight
+    JP CLibrary::Xor
+    JP CLibrary::DivideUnsigned
+    JP CLibrary::NotePlace
+    JP CLibrary::JumpToPlace
+    JP CLibrary::DropDouble
+    JP CLibrary::GetWord
+    JP CLibrary::GetSecondWord
+    JP CLibrary::CompareStrings
+    JP CLibrary::AppendString
+    JP CLibrary::CopyString
+    JP CLibrary::GetLength
+    JP CLibrary::IsBlank
+    JP CLibrary::ToUpperCase
+    JP CLibrary::ToLowerCase
+    JP Doubles::FromText
+    JP Doubles::ToText
+    JP Doubles::Cosine
+    JP Doubles::Sine
+.endproc
+
+.endscope

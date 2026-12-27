@@ -524,19 +524,21 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The Amstrad CPC's sources, its firmware and BASIC, pass the lint as the editor runs it, as each computer's build.
+    ///  The Amstrad CPC's sources, its firmware, BASIC and disk interface's ROM, pass the lint as the editor runs it, the
+    ///  first two as each computer's build.
     /// </summary>
     [TestMethod]
     public void CpcDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Cpc");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Basic.asm", "Firmware.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Amsdos.asm", "Basic.asm", "Firmware.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
-        // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
+        // The editor takes the computer that the source has as its usual one, so the others get theirs in its place. The
+        // disk interface's ROM is the same for all.
         const string Usual = "MODEL = 6128\n";
-        foreach (string root in sdk.Select(analysis => analysis.Root))
+        foreach (string root in sdk.Select(analysis => analysis.Root).Where(root => Path.GetFileName(root) != "Amsdos.asm"))
         {
             string text = File.ReadAllText(root).ReplaceLineEndings("\n");
             text.Should().Contain(Usual);

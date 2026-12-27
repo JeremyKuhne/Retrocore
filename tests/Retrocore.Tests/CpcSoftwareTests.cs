@@ -171,13 +171,13 @@ public class CpcSoftwareTests
     private const ulong Second = CpcBus.ClockHertz;
 
     /// <summary>
-    ///  Makes a machine that has started BASIC, or ends the test inconclusive without its ROMs.
+    ///  Makes a machine that has started BASIC, on its ROMs' dumps or the SDK's build.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The machine.</returns>
     internal static CpcMachine Start(CpcModel model)
     {
-        CpcMachine machine = new(model, CpcMameTraces.LoadRomsOrSkip(model));
+        CpcMachine machine = new(model, CpcMameTraces.LoadRoms(model));
         machine.Run(3 * Second);
         return machine;
     }
@@ -205,7 +205,7 @@ public class CpcSoftwareTests
     {
         const int Shapes = 0x3800;
         CpcVideo video = machine.Bus.Video;
-        CpcRoms roms = CpcMameTraces.LoadRomsOrSkip(machine.Model);
+        CpcRoms roms = CpcMameTraces.LoadRoms(machine.Model);
         Dictionary<ulong, char> characters = [];
         for (int code = ' '; code < 0x7F; code++)
         {

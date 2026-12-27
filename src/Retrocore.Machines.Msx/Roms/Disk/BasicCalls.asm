@@ -73,6 +73,9 @@ FloatLine = $46FF
 ;; Also: INTID2 (GWBAS)
 EvaluateIndex = $4756
 
+;; Reports Illegal function call. The addresses for `USR` are this one at the start.
+IllegalFunctionCall = $475A
+
 ;; Sends BASIC's output to the screen again.
 EndPrint = $4AFF
 
@@ -87,6 +90,9 @@ EvaluateExpression = $4C64
 ;; Also: DOCNVF (GWBAS)
 ConvertToType = $517A
 
+;; Works out the expression at HL as an integer, in DE.
+EvaluateInteger = $520F
+
 ;; Works out the expression after the next character as a byte, in A and E.
 SkipAndEvaluateByte = $521B
 
@@ -97,6 +103,9 @@ EvaluateByte = $521C
 ;; Converts the <Accumulator> to a byte, in A and E.
 ;; Also: CONINT (GWBAS)
 ConvertToByte = $521F
+
+;; Converts the <Accumulator> to text, with HL as the text's address.
+NumberToText = $537B
 
 ;; Works out the expression at HL as an address, in DE.
 ;; Also: FRMQNT (GWBAS)
@@ -179,6 +188,9 @@ ScreenCall = $7D2E
 
 ;; Where the start shows its first text.
 Title = $7D31
+
+;; Where the start looks for a BASIC program in a cartridge, and runs it.
+FindRomProgram = $7DE9
 
 ;; Where the start runs a BASIC program in a cartridge.
 RunRomProgram = $7E14

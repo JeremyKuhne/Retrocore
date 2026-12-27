@@ -51,7 +51,9 @@ The FS-A1WX needs MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios
 built-in programs, and `a1wxkfn.rom`, the Kanji's shapes. `a1wxdisk.rom` is for the drive, as above.
 
 The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm.rom`, 4 MB with all of its programs, and
-`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the source of the BIOS and BASIC, and of MSX-DOS 1.
+`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the source of the BIOS and BASIC, and of the disk interface's
+64 KB: MSX-DOS2 in [`MsxDos2.asm`](../src/Retrocore.Machines.Msx/Roms/MsxDos2.asm) ([its log](conversions/MsxDos2.md)), and
+MSX-DOS 1 in `DiskRom.asm`. The debugger shows the lines of the bank that is there, and those of MSX-DOS2's kernel in RAM.
 
 ## Launching
 
@@ -398,8 +400,9 @@ What isn't here is as on the FS-A1WX, whose slots, video, music, Kanji and disk 
 
 ## How it is checked
 
-`MsxRomSourceTests` compare the source's builds with the ROMs: their hashes, and with the dumps at hand every byte. The tests that
-run the ROM take the build when there is no dump.
+`MsxRomSourceTests` and `MsxDos2SourceTests` compare the sources' builds with the ROMs: their hashes, and with the dumps
+at hand every byte. The tests that run the SVI-728's ROM or the FS-CF351's take the build when there is no dump; those
+of the other computers need their dumps, and so do the comparisons with MAME.
 
 `MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first 1.6
 seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a

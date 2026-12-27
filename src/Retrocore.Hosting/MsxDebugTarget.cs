@@ -229,7 +229,7 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has every model's BIOS and BASIC, and the ROM of its disk interface, of which it has MSX-DOS 1's bank for
+    ///   The SDK has every model's BIOS and BASIC, and the ROM of its disk interface, of which it has all four banks for
     ///   the FS-A1ST.
     ///  </para>
     /// </remarks>
@@ -244,6 +244,7 @@ internal sealed partial class MsxDebugTarget
         };
 
         MsxSdkModules.AddDiskRom(debug, directory, _machine.Bus.Model, disk);
+        if (_machine.Bus.DiskInterface is MsxTc8566DiskInterface) { MsxSdkModules.AddDos2(debug, directory, disk); }
     }
 
     /// <inheritdoc/>

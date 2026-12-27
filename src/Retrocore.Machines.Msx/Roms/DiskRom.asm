@@ -12,7 +12,7 @@
 ;; - 1, <DRIVER_NMS8250>: the one in the Philips NMS 8250, an MSX2.
 ;; - 2, <DRIVER_FSA1WX>: the one in the Panasonic FS-A1WX, an MSX2+.
 ;; - 3, <DRIVER_FSA1ST>: the one in the Panasonic FS-A1ST, an MSX turbo R, whose ROM of 64K has this in its last bank.
-;;   The other banks have MSX-DOS2.
+;;   The other banks have MSX-DOS2, whose source is `MsxDos2.asm`.
 ;;
 ;; The shared program is nearly the same in all four. The versions differ in a few repairs, which are under `.if`.
 ;;

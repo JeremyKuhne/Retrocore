@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 
 namespace Retrocore.Desktop;
 
@@ -92,7 +93,8 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
 
         return new([.. items.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)], summary, problems)
         {
-            Header = header
+            Header = header,
+            Startable = folders => Startable(libraries, folders)
         };
     }
 
@@ -124,6 +126,34 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
         }
 
         return (titles, loose);
+    }
+
+    // The keys of the releases that start on a machine whose ROMs are there. A library that cannot be read has none, as
+    // its list says why.
+    private static HashSet<string> Startable(IEnumerable<MediaLibrary> libraries, IReadOnlyList<string> romFolders)
+    {
+        HashSet<string> keys = [];
+        Dictionary<string, bool> has = [];
+        foreach (MediaLibrary library in libraries)
+        {
+            try
+            {
+                foreach ((string id, (LibraryStart? start, _)) in new LibraryEditor(library).EveryStart(RetrocorePlaces.Current.LocalData))
+                {
+                    if (start is null) { continue; }
+                    JsonObject bare = MachineRoms.Bare(start);
+                    string key = bare.ToJsonString();
+                    if (!has.TryGetValue(key, out bool runs)) { has[key] = runs = MachineRoms.Has(bare, romFolders); }
+
+                    if (runs) { keys.Add(TitleEntry.KeyOfRelease(library.Root, id)); }
+                }
+            }
+            catch (Exception exception) when (IsReadFailure(exception))
+            {
+            }
+        }
+
+        return keys;
     }
 
     /// <summary>

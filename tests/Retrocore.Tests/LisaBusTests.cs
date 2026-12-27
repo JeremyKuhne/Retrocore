@@ -303,7 +303,9 @@ public class LisaBusTests
     {
         LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
         M68000BusAccess acknowledge = new(M68000FunctionCode.CpuSpace, M68000DataStrobes.Lower);
-        bus.Read(0xFF_FFF4, acknowledge, out _).Should().Be(BusResponse.Peripheral);
+        BusResponse response = bus.Read(0xFF_FFF4, acknowledge, out _);
+        response.Ending.Should().Be(BusEnding.Peripheral);
+        response.WaitClocks.Should().Be(6, "it ends with the E clock");
     }
 
     /// <summary>
@@ -315,12 +317,13 @@ public class LisaBusTests
     {
         LisaBus bus = MappedIo();
         M68000BusAccess acknowledge = new(M68000FunctionCode.CpuSpace, M68000DataStrobes.Lower);
-        foreach ((ulong clock, int wait) in (ReadOnlySpan<(ulong, int)>)[(0, 0), (1, 3), (2, 2), (3, 1), (4, 0), (7, 1)])
+        foreach ((ulong clock, int wait, int acknowledgeWait) in (ReadOnlySpan<(ulong, int, int)>)[(0, 0, 6), (1, 3, 15), (2, 2, 14), (3, 1, 13), (4, 0, 12), (7, 1, 9)])
         {
             bus.RunTo(clock);
             bus.Read(0xFC_F800, s_supervisorWord, out _).WaitClocks.Should().Be((byte)wait);
             bus.Write(0xFC_E800, s_upperByte, 0x3F00).WaitClocks.Should().Be((byte)wait);
-            bus.Read(0xFF_FFF4, acknowledge, out _).WaitClocks.Should().Be(0);
+            // The acknowledge waits for E alone, to the first fall at least ten clocks on.
+            bus.Read(0xFF_FFF4, acknowledge, out _).WaitClocks.Should().Be((byte)acknowledgeWait);
         }
     }
 

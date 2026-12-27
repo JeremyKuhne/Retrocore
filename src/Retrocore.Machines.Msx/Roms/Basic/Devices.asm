@@ -144,6 +144,7 @@ DeviceTables:
     RET
 .endproc
 
+.if MODEL < MODEL_FSA1ST
 ;; The CSAVE statement: saves the program to the cassette as it is in memory.
 ;;
 ;; In: HL = the text after CSAVE
@@ -285,7 +286,11 @@ DeviceTables:
     LD [VariablesStart],HL
     Finish:
     LD HL,ReadyMessage
+    .if MODEL < MODEL_NMS8250
     CALL PrintText
+    .else
+    CALL ShowPrompt
+    .endif
     LD HL,[ProgramStart]
     PUSH HL
     JP CommandLoop::LineStored
@@ -500,6 +505,9 @@ SkipMessage:
     XOR A
     JP Bios::StopTapeRead
 .endproc
+.else
+.include "PcmRecord.asm"
+.endif
 
 ;; What `GRP:` does for each call of <CallDevice>.
 GraphicsDevice:
@@ -566,6 +574,7 @@ ScreenDevice:
     JP Bios::CharacterOut
 .endproc
 
+.if MODEL < MODEL_FSA1ST
 ;; What `CAS:` does for each call of <CallDevice>.
 CassetteDevice:
     .word OpenCassette
@@ -778,6 +787,22 @@ CassetteDevice:
     AND A
     RET
 .endproc
+.else
+;; What `CAS:` does for each call of <CallDevice> on a machine without a cassette.
+CassetteDevice:
+    .word BadFileNameError
+    .word IllegalFunctionCall
+    .word SequentialOnlyError
+    .word IllegalFunctionCall
+    .word IllegalFunctionCall
+    .word IllegalFunctionCall
+    .word IllegalFunctionCall
+    .word IllegalFunctionCall
+    .word IllegalFunctionCall
+    .word IllegalFunctionCall
+
+.include "PcmPlay.asm"
+.endif
 
 ;; What `LPT:` does for each call of <CallDevice>.
 PrinterDevice:
@@ -1065,6 +1090,7 @@ PrinterDevice:
     JP ReportError
 .endproc
 
+.if MODEL < MODEL_FSA1ST
 ;; The MOTOR statement: turns the cassette's motor on or off, or the other way if neither is asked.
 ;;
 ;; In: HL = the text after MOTOR, A = its character, zero = set at the end of the statement
@@ -1084,3 +1110,15 @@ PrinterDevice:
     LD A,E
     JP Bios::SetMotor
 .endproc
+.else
+;; The MOTOR statement, which a machine without a cassette doesn't have.
+;;
+;; Errors: Syntax error
+.proc MotorStatement
+    JP SyntaxError
+.endproc
+
+;; Unused.
+UnusedMotor:
+    .res 16, $00
+.endif

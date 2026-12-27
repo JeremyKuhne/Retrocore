@@ -76,6 +76,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SPECP2 | ZX Spectrum +2 user manual, by Ivor Spital and Rupert Goodwins | 1986 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus-2-manual> |
 | SPECP3 | ZX Spectrum +3 user manual, by Ivor Spital | 1987 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus3-manual> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
+| MSXTRH | MSX turbo R Technical Handbook | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
 | MBIOSM | SFG-05 Music BIOS Reference Manual, version 2.0 | 1985 | Nippon Gakki (Yamaha) | <https://archive.org/details/yamahasfg05biosmanual> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
 | MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |

@@ -115,27 +115,37 @@
     JP ReturnByte
 .endproc
 
-;; The PAD function: gives the state of a touch pad.
+;; The PAD function: gives the state of a touch pad, and in an MSX2 and after of the light pen or a mouse.
 ;;
-;; In: Accumulator = 0 to 3 for the first pad, 4 to 7 for the second: whether it is touched, X, Y, or its switch
-;; Out: Accumulator = X or Y, 0 to 255, or -1 or 0
+;; In: Accumulator = 0 to 3 for the first pad, 4 to 7 for the second: whether it is touched, X, Y, or its switch; in an
+;;   MSX2 and after also 8 to 11 for the light pen, which gives 0 in a turbo R, and 12 to 19 for the mice
+;; Out: Accumulator = X or Y, 0 to 255, or for a mouse with a sign; or -1 or 0
 ;; Errors: Illegal function call for any other
 .proc PadFunction
     CALL ConvertToByte
+    .if MODEL < MODEL_NMS8250
     CP 8
+    .else
+    CP 20
+    .endif
     JR NC,StrigFunction::Check
     PUSH AF
     CALL Bios::TouchPad
     LD B,A
     POP AF
+    .if MODEL < MODEL_NMS8250
     AND $03
     DEC A
+    .else
+    CALL ClassifyPad
+    .endif
     CP 2
     LD A,B
     JR C,PdlFunction::ByteResult        ; X or Y
     JR StrigFunction::SignedResult
 .endproc
 
+.if MODEL < MODEL_NMS8250
 ;; The COLOR statement: sets the colors of the text, the background and the border.
 ;;
 ;; In: HL = the text after COLOR, A = its character
@@ -258,6 +268,9 @@
     LD [PlainPrinter],A
     RET
 .endproc
+.else
+.include "Msx2Statements.asm"
+.endif
 
 ;; Reads the cassette's speed and sets it.
 ;;
@@ -317,7 +330,11 @@
     PUSH HL
     PUSH AF
     XOR A
+    .if MODEL < MODEL_NMS8250
     CALL Bios::FillVram
+    .else
+    CALL Bios::FillFullVram
+    .endif
     POP AF
     AND A
     LD C,A
@@ -376,12 +393,17 @@
 ;; The PUT SPRITE statement: sets a sprite's place, color and pattern.
 ;;
 ;; In: HL = the text, at SPRITE's token, B = $80 for PUT, 0 for GET
-;; Errors: Syntax error, Illegal function call for GET, screen 0, a sprite over 31, a color over 15 or a pattern that
-;;   isn't there
+;; Errors: Syntax error, Illegal function call for GET, screen 0, a sprite over 31, a color over 15, or over 127 on the
+;;   screens from 4 up, or a pattern that isn't there
 .proc PutSpriteStatement
     DEC B
     JP M,IllegalFunctionCall            ; GET
+    .if MODEL < MODEL_NMS8250
     LD A,[ScreenMode]
+    .else
+    JP CheckSpriteScreen
+    HaveScreen:
+    .endif
     AND A
     JP Z,IllegalFunctionCall
     RST $10                             ; GetNextCharacter
@@ -471,6 +493,7 @@
     RET
 .endproc
 
+.if MODEL < MODEL_NMS8250
 ;; The VDP statement: writes to a register of the video chip.
 ;;
 ;; In: HL = the text, at the "("
@@ -629,6 +652,9 @@ BaseMasks:
     CALL Bios::ReadVram
     JP ReturnByte
 .endproc
+.else
+.include "Msx2Video.asm"
+.endif
 
 ;; Gives the number in the <Accumulator> as an address in video memory.
 ;;
@@ -661,15 +687,20 @@ BaseMasks:
     RET
 .endproc
 
-;; The DSKO$ statement, for a disk's ROM. This and those after it are an Illegal function call without one.
+;; The DSKO$ statement, for a disk's ROM. This and those after it are an Illegal function call without one, but for
+;; <SetStatement> and <CopyStatement> in an MSX2 and after.
 .proc DskoStatement
     CALL HookDskoStatement
     JR RejectCall
 .endproc
 
-;; The SET statement, for a disk's ROM.
+;; The SET statement, for a disk's ROM, or in an MSX2 and after for the extension ROM.
 .proc SetStatement
+    .if MODEL < MODEL_NMS8250
     CALL HookSetStatement
+    .else
+    JP CallSetStatement
+    .endif
     JR RejectCall
 .endproc
 
@@ -691,9 +722,13 @@ BaseMasks:
     JR RejectCall
 .endproc
 
-;; The COPY statement, for a disk's ROM.
+;; The COPY statement, for a disk's ROM, or in an MSX2 and after for the extension ROM too.
 .proc CopyStatement
+    .if MODEL < MODEL_NMS8250
     CALL HookCopyStatement
+    .else
+    JP CallCopyStatement
+    .endif
     JR RejectCall
 .endproc
 

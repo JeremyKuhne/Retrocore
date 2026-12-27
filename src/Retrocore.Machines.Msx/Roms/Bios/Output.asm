@@ -58,9 +58,31 @@
     CALL ConvertCharacter
     RET NC
     JR NZ,PrintOnStack::AsSpace
+    .if MODEL < MODEL_NMS8250
     JP PrintOnStack::Print
+    .elseif MODEL < MODEL_FSA1WX
+    JR PrintOnStack::Print
+    .else
+
+    ; The printer has no hiragana: print the katakana for them.
+    AND A
+    JP P,PrintOnStack::Print
+    CP $86
+    JR C,PrintOnStack::AsSpace
+    CheckHiragana:
+    CP $A0
+    JR NC,CheckMore
+    ADD A,$20
+    JR PrintOnStack::Print
+    CheckMore:
+    CP $E0
+    JR C,PrintOnStack::Print
+    SUB $20
+    .byte $38                           ; JR C,nn takes the next byte, and never jumps, as A was $E0 or more
+    .endif
 .endproc
 
+.if MODEL < MODEL_FSA1WX
 ;; What each key does, for <KeyPressed>: the number after a range's last key, and its routine's low byte.
 KeyRoutines:
     .byte FIRST_PLAIN_KEY, <CharacterKey
@@ -73,6 +95,13 @@ KeyRoutines:
     .byte $41, <PlainKey                ; BS, SELECT, RETURN, the space bar
     .byte $42, <HomeKey
     .byte $FF, <PlainKey                ; INS, DEL, the cursor keys, the keypad
+
+.if MODEL >= MODEL_NMS8250
+;; What is left of a Japanese ROM's code.
+UnusedOutput:
+    .byte $38
+.endif
+.endif
 
 ;; Prints the character on the stack, for <OutputCharacter>.
 .proc PrintOnStack

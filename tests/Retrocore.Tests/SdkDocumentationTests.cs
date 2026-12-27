@@ -494,7 +494,7 @@ public class SdkDocumentationTests
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
-        AddBuilds("Msx.asm", "MODEL", 1, 2);
+        AddBuilds("Msx.asm", "MODEL", 1, 2, 3, 4, 5);
         AddBuilds("DiskRom.asm", "DRIVER", 1, 2, 3);
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");

@@ -14,8 +14,14 @@
 .proc GetStatement
     LD B,0
     CP TOKEN_SPRITE
+    .if MODEL < MODEL_NMS8250
     JP Z,PutSpriteStatement
     LD A,B
+    .else
+    JP GetOrPut
+    Record:
+    LD A,B
+    .endif
     JP GetOrPutRecord
 .endproc
 

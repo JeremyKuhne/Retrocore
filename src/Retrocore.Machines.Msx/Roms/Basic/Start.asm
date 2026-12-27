@@ -50,6 +50,7 @@
     LD [ProgramStart],HL
     CALL EraseProgram
     CALL Bios::InitializeIo
+    .if MODEL < MODEL_NMS8250
     CALL Bios::StartScreen1
     CALL Bios::ClearSprites
     LD HL,10 << 8 | 11
@@ -74,6 +75,57 @@
     JR NZ,Wait
     DJNZ Wait
     CALL StartCartridges
+    .else
+    JR StartWithExtensions
+.endproc
+
+;; The SET statement.
+;;
+;; In: HL = the text after SET, A = its character
+;; Errors: Syntax error, Illegal function call
+.proc CallSetStatement
+    CALL HookSetStatement
+    LD IX,Extension::SetStatement
+    JP Bios::CallExtension
+.endproc
+
+;; Sets the screen up as the clock's memory has it, for <Bios::StartExtensions>.
+.proc StartScreen
+    LD IX,Extension::StartScreen
+    JP Bios::CallExtension
+.endproc
+
+;; Sends PUT SPRITE to the extension ROM on the screens from 4 up.
+;;
+;; In: HL, B = as <PutSpriteStatement> has them
+.proc CheckSpriteScreen
+    LD A,[ScreenMode]
+    CP 4
+    JP C,PutSpriteStatement::HaveScreen
+    LD IX,Extension::PutSpriteStatement
+    JP Bios::CallExtension
+.endproc
+
+;; The COPY statement: copies pixels, or for a hook, files.
+;;
+;; In: HL = the text after COPY, A = its character
+;; Errors: Syntax error, Illegal function call
+.proc CallCopyStatement
+    LD IX,Extension::CopyStatement
+    CALL Bios::CallExtension
+    RET NC
+    CALL HookCopyStatement
+    JP IllegalFunctionCall
+.endproc
+
+;; Unused.
+UnusedStart:
+    .byte 0, 0, 0
+
+;; Starts the extension ROM and the cartridges, and BASIC without a program.
+.proc StartWithExtensions
+    CALL Bios::StartExtensions
+    .endif
 
     ; The cartridges may have taken memory: start again with no program.
     LD HL,[RamStart]
@@ -86,10 +138,12 @@
     JP ReadyForCommand
 .endproc
 
-;; Shows BASIC's title on screen 0, with the function keys and the free memory.
+;; Shows BASIC's title, with the function keys, from the MSX2 on if the clock's memory says so, and, but for the NMS
+;; 8250, the free memory.
 ;;
 ;; In: VariablesStart, StackTop = the free memory's ends
 .proc ShowTitle
+    .if MODEL < MODEL_NMS8250
     LD A,$FF
     LD [FunctionKeysShown],A
     CALL Bios::StartScreen0
@@ -97,8 +151,21 @@
     CALL PrintText
     LD HL,VersionMessage
     CALL PrintText
+    .else
+    JR Show
+    .byte 0, 0, 0, 0                    ; unused, as is what is left of a call
+    .word StartScreen
+    Show:
+    CALL ShowTitleLines
+    LD HL,SlotWork                      ; keep only bit 5 of the first byte, the extension ROM's
+    LD A,[HL]
+    AND $20
+    LD [HL],A
+    .byte 0, 0                          ; two NOPs
+    .endif
     LD HL,CopyrightMessage
     CALL PrintText
+    .if MODEL != MODEL_NMS8250
     LD HL,[VariablesStart]
     EX DE,HL
     LD HL,[StackTop]
@@ -113,6 +180,10 @@
     CALL PrintInteger
     LD HL,FreeMessage
     JP PrintText
+    .else
+    RET
+    .res 25, $00
+    .endif
 .endproc
 
 ;; Finds the lowest address of the RAM that is in one piece down from $EFFF, a page of 256 bytes at a time.
@@ -180,7 +251,11 @@
     LD A,C
     PUSH AF
     POP IY
+    .if MODEL < MODEL_NMS8250
     CALL NZ,Bios::CallSlot              ; if it has a start
+    .else
+    CALL NZ,CallAfterFrame              ; if it has a start
+    .endif
     POP BC
     POP HL
     CALL ReadSlotWord
@@ -437,7 +512,15 @@ SystemMessage:
 
 ;; The version.
 VersionMessage:
+    .if MODEL < MODEL_NMS8250
     .byte "version 1.0", CHAR_RETURN, CHAR_LINE_FEED, 0
+    .elseif MODEL = MODEL_NMS8250
+    .byte "version 2.1", CHAR_RETURN, CHAR_LINE_FEED, 0
+    .elseif MODEL = MODEL_FSA1WX
+    .byte "version 3.0", CHAR_RETURN, CHAR_LINE_FEED, 0
+    .else
+    .byte "version 4.0", CHAR_RETURN, CHAR_LINE_FEED, 0
+    .endif
 
 ;; BASIC's name.
 BasicMessage:
@@ -445,7 +528,15 @@ BasicMessage:
 
 ;; The copyright.
 CopyrightMessage:
+    .if MODEL < MODEL_NMS8250
     .byte "Copyright 1983 by Microsoft", CHAR_RETURN, CHAR_LINE_FEED, 0
+    .elseif MODEL = MODEL_NMS8250
+    .byte "Copyright 1986 by Microsoft", CHAR_RETURN, CHAR_LINE_FEED, 0
+    .elseif MODEL = MODEL_FSA1WX
+    .byte "Copyright 1988 by Microsoft", CHAR_RETURN, CHAR_LINE_FEED, 0
+    .else
+    .byte "Copyright 1990 by Microsoft", CHAR_RETURN, CHAR_LINE_FEED, 0
+    .endif
 
 ;; What follows the number of free bytes.
 FreeMessage:
@@ -479,7 +570,7 @@ WorkAreaDefaults:
     .repeat 10
     .word IllegalFunctionCall ; UserFunctions: USR0 to USR9
     .endrepeat
-    .if MODEL = MODEL_CX5M
+    .if MODEL = MODEL_CX5M || MODEL = MODEL_NMS8250
     .byte 37, 29, 29, 24, 14 ; LineLength40, LineLength32, LineLength, ScreenLines, LastCommaColumn
     .else
     .byte 39, 29, 29, 24, 14 ; LineLength40, LineLength32, LineLength, ScreenLines, LastCommaColumn
@@ -494,7 +585,11 @@ WorkAreaDefaults:
     .byte 1, 1, 1, 0 ; KeyClickEnabled, CursorRow, CursorColumn, FunctionKeysShown
     .byte $00, $E0, 0, 0, 0, 0, 0, 0 ; VdpRegister0 to VdpRegister7
     .byte 0, $FF ; VdpStatus, TriggerState
+    .if MODEL < MODEL_FSA1WX
     .byte 15, 4, 4 ; ForegroundColor, BackgroundColor, BorderColor
+    .else
+    .byte 15, 4, 7 ; ForegroundColor, BackgroundColor, BorderColor
+    .endif
     .byte $C3, 0, 0, $C3, 0, 0 ; LineMajorStep, LineMinorStep: JP 0
     .byte 15 ; DrawColor
     .word Queues ; QueueTables
@@ -519,6 +614,10 @@ WorkAreaDefaults:
     RET
 .endproc
 
+.if MODEL < MODEL_NMS8250
 ;; The rest of the ROM, which isn't used.
 UnusedBytes:
     .res 66, $00
+.else
+.include "Msx2End.asm"
+.endif

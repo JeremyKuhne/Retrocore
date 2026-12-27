@@ -283,7 +283,8 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         int jumpers = 0x20;
         if (options.RamKilobytes > 256) { jumpers |= 0x10; }
         bool isMonochrome = options.Adapter == PcAdapter.Mda
-            || options is { Adapter: PcAdapter.Ega, EgaMonitor: EgaMonitor.Monochrome };
+            || options is { Adapter: PcAdapter.Ega, EgaMonitor: EgaMonitor.Monochrome }
+            || options is { Adapter: PcAdapter.Vga, VgaMonitor: VgaMonitor.Monochrome };
 
         if (isMonochrome) { jumpers |= 0x40; }
         return (byte)jumpers;
@@ -361,12 +362,12 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         }
     }
 
-    // The board has the ports below 100h, and the cards see ten bits of the others.
+    // The board has the ports below 100h. The cards get the whole address of the others, of which most see ten bits, as
+    // the disks do.
     private byte ReadPort(int port)
     {
         if (port >= 0x100)
         {
-            port &= 0x3FF;
             if ((port & 0x3F8) == 0x3F0) { return Diskettes.ReadPort(port); }
             if ((port & 0x3F8) == 0x1F0) { return FixedDisks.ReadPort(port); }
             foreach (IPcCard card in Cards)
@@ -412,11 +413,10 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     {
         if (port >= 0x100)
         {
-            port &= 0x3FF;
             if ((port & 0x3F8) == 0x3F0)
             {
                 Diskettes.WritePort(port, value);
-                if (port == 0x3F6) { FixedDisks.WriteControl(value); }
+                if ((port & 0x3FF) == 0x3F6) { FixedDisks.WriteControl(value); }
                 return;
             }
 

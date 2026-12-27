@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Pc;
 
 /// <summary>
 ///  An IBM Personal Computer (5150, 1981): a 4.77 MHz 8088 with up to 640K of RAM, Cassette BASIC in ROM, a
-///  color/graphics, an enhanced graphics or a monochrome adapter and up to four diskette drives.
+///  color/graphics, an enhanced graphics, a monochrome or a VGA adapter and up to four diskette drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -56,6 +56,11 @@ public sealed class PcMachine
                 display = Mda;
                 Printer = Mda.Printer;
                 break;
+            case PcAdapter.Vga:
+                Vga = new(roms.VgaBios.Span, options.VgaMonitor);
+                Video = Vga;
+                display = Vga;
+                break;
             default:
                 Cga = new(roms.Characters.Span, options.CgaVersion);
                 Video = Cga;
@@ -93,7 +98,8 @@ public sealed class PcMachine
     public I8086Processor<PcBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the picture of the display adapter, <see cref="Cga"/>, <see cref="Ega"/> or <see cref="Mda"/>.
+    ///  Gets the picture of the display adapter, <see cref="Cga"/>, <see cref="Ega"/>, <see cref="Mda"/> or
+    ///  <see cref="Vga"/>.
     /// </summary>
     public IVideoSource Video { get; }
 
@@ -111,6 +117,11 @@ public sealed class PcMachine
     ///  Gets the Monochrome Display and Printer Adapter, or null when the machine has another.
     /// </summary>
     public Mda? Mda { get; }
+
+    /// <summary>
+    ///  Gets the VGA, or null when the machine has another adapter.
+    /// </summary>
+    public Vga? Vga { get; }
 
     /// <summary>
     ///  Gets the printer port that the BIOS calls the first, or null when the machine has none.

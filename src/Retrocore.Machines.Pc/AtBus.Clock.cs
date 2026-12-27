@@ -136,7 +136,7 @@ public sealed partial class AtBus
     private BusResponse Start(int waits, bool isPort, uint address, ushort? word, bool isWord = false)
     {
         _waits = waits;
-        _selected = isPort ? PortCardAt((int)address & 0x3FF) : CardAt(address);
+        _selected = isPort ? PortCardAt((int)address & 0xFFFF) : CardAt(address);
         _secondAddress = isWord && (isPort || _selected is not null) ? address + 1 : null;
         _isSecondPort = isPort;
         if (isPort) { return BusResponse.AcknowledgedAfter(1); }
@@ -156,7 +156,7 @@ public sealed partial class AtBus
             _secondAddress = null;
             if (_isSecondPort)
             {
-                _selected = PortCardAt((int)second & 0x3FF);
+                _selected = PortCardAt((int)second & 0xFFFF);
             }
             else
             {

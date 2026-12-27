@@ -72,6 +72,7 @@ public class VideoSourceFrameTests
         [typeof(Cga)] = () => new Cga(new byte[PcRoms.CharacterSize]),
         [typeof(Ega)] = () => new Ega(new byte[PcRoms.EgaBiosSize]),
         [typeof(Mda)] = () => new Mda(new byte[PcRoms.CharacterSize]),
+        [typeof(Vga)] = () => new Vga(new byte[PcRoms.VgaBiosSize]),
         [typeof(Tandy1000Video)] = () => new Tandy1000Video(new byte[0x1000], extended: true),
         [typeof(PcjrVideo)] = () => new PcjrVideo(new byte[0x10000], new byte[PcjrRoms.CharacterSize]),
         [typeof(Trs80Model2Video)] = () => new Trs80Model2Video(new byte[0x1000]),

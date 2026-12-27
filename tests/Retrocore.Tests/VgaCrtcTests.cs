@@ -80,8 +80,9 @@ public class VgaCrtcTests
 
             if (!crtc.Blank)
             {
+                // The border's left side comes before its line is counted.
                 shown++;
-                shownLines.Add(crtc.Line);
+                if (crtc.Cell <= 80) { shownLines.Add(crtc.Line); }
             }
 
             if (crtc.Cell == 0)

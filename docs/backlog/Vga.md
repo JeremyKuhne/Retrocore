@@ -1,7 +1,7 @@
 # Backlog: the VGA for the IBM PC and PC AT
 
-Status: **started 2026-12-27.** Phase 1's parts are built and tested; no machine has them yet. Jeremy asked for a plan
-for VGA support on the IBM PC compatible machines, and then for the work to start. The
+Status: **started 2026-12-27.** Phases 1 and 2 are done: the PC and the AT run with the card, but nothing launches them
+with one yet. Jeremy asked for a plan for VGA support on the IBM PC compatible machines, and then for the work to start. The
 [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
 IBM sold its Video Graphics Array twice in 1987: on the system boards of the PS/2 models 50, 60 and 80, and on a card
@@ -61,7 +61,7 @@ give the picture with its border:
 | 640×480 | 800 × 525 | 656 × 496 |
 
 The modes of 40 columns, but for mode 13h, have no border, IBM says. Read as the other modes' are, the BIOS's values for
-them give one of a character on each side, so phase 2 has to choose.
+them give one of a character on each side, 756 or 672 dots with the picture. The card here goes by the registers.
 
 **What IBM's manuals leave out.** They describe the VGA on a PS/2's board, and no manual of the card itself is in hand
 ([question 1](#questions-for-phase-0)). Its BIOS and Video Seven's manual of its own VGA chip [8] show some of the rest:
@@ -79,10 +79,9 @@ them give one of a character on each side, so phase 2 has to choose.
   - `3C3h`, the PS/2's enable register, normally does nothing on a card.
   - Bits 0 to 2 of `46E8h` choose a 4 KB bank of Video Seven's 32 KB ROM. IBM's BIOS writes 6 there, but its ROM has
     24 KB, so whether they do anything on IBM's card isn't known. They are left out.
-- Port `46E8h` is `2E8h` in the ten address bits that the PC's older cards look at. The buses here give a card only those
-  ten, so [`IPcCard`](../../src/Retrocore.Machines.Pc/IPcCard.cs) needs the whole address, and its other cards then drop
-  the high bits themselves. `PcBus` offers cards no port below `200h`, so it must also pass on `100h` to `1FFh`, as
-  `AtBus` does.
+- Port `46E8h` is `2E8h` in the ten address bits that the PC's older cards look at. So the buses give a card the whole
+  address ([`IPcCard`](../../src/Retrocore.Machines.Pc/IPcCard.cs)), and the older cards ignore the high bits themselves.
+  `PcBus` passes on `100h` to `1FFh` too, as `AtBus` does.
 - It also writes 0 to `4AE8h`. That fits the `XXAE8`-`9` in the 8514/A's list of ports [9 p. 3-8]. Ferraro names it
   that card's `ADVFUNC_CNTL`, with 3 or 7 in its advanced modes [10 p. 983], so the 0 probably turns them off. Nothing
   answers there.
@@ -125,7 +124,7 @@ Each phase is one pull request, unless it says.
 | --- | --- | --- |
 | 0. Documents | Answer the [questions](#questions-for-phase-0). The documents and the BIOS are in the plans repository already | Each has a cited answer, or an estimate that the code says is one |
 | 1. The parts (done) | `ImsG171`, `VgaMemory` and `VgaCrtc`, with the shared plane arithmetic | Unit tests cover the sequencer's, the graphics controller's, the CRT controller's and the DAC's registers: every write and read mode, chain 4, line compare, protection, reading back, and the DAC's sequences. The timing tests give the table above. The EGA's tests pass untouched, and its machines' speed is the same, measured |
-| 2. The card | `Vga` with the general registers, the attribute controller, its picture and the BIOS, in the PC and the AT, and whole port addresses for cards | Both machines get through the BIOS's test without an error and start PC DOS 3.30, with each of the AT's three BIOSes. Every mode of the BIOS, 0 to 7 and 0Dh to 13h, shows the right picture on both monitors |
+| 2. The card (done) | `Vga` with the general registers, the attribute controller, its picture and the BIOS, in the PC and the AT, and whole port addresses for cards | Both machines get through the BIOS's test without an error and start PC DOS 3.30, with each of the AT's three BIOSes. Every mode of the BIOS, 0 to 7 and 0Dh to 13h, shows the right picture on both monitors |
 | 3. Launch and debugger | The launch options, the hardware row, the text of the screen in 25, 28, 43 and 50 rows, the DAC and planes in the memory view, VS Code, the Desktop, the mouse's scale, and the guides | F5 starts each machine with a VGA; the display resizes cleanly in both clients, with screen effects on and off; `Test-IbmPcDap.mjs` covers it |
 | 4. The BIOS as a source | `Roms/Vga/VgaBios.asm`, by the [EGA BIOS's method](../conversions/EgaBios.md) | It builds to the dump's 24 KB; a VGA machine starts without dumps, so CI runs phase 2's tests |
 | 5. Checked against programs and MAME | Port logs of the start and of each mode set, and pictures, compared with MAME's `ibm_vga`; programs that use the hardware directly | Each difference is explained by a document or fixed. The programs [below](#programs-to-test-with) run |
@@ -150,7 +149,8 @@ document is deleted.
   (`display.ts`) and the Desktop (`ScreenView.cs`) keep sizes for each machine, and take a PC's frame to be the CGA's and
   EGA's or the MDA's. `PcFamilyDebugTarget` makes its pixels once, for one size.
 - Only a PC with a CGA lets its idle devices sleep, so on the PC the VGA's clock is on the path of every processor clock.
-  The AT clocks its cards at 4.77 MHz. The speed of both is measured in phase 2, not after.
+  The AT clocks its cards at 4.77 MHz. In phase 2 the PC ran at
+  about two thirds of its speed with an EGA, and the AT at three quarters.
 
 ### Programs to test with
 

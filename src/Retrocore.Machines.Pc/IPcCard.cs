@@ -73,7 +73,7 @@ public interface IPcCard
     /// <summary>
     ///  Gets whether a port is the card's.
     /// </summary>
-    /// <param name="port">The port, of which the channel's cards see ten bits.</param>
+    /// <param name="port">The port, all 16 bits, of which most of IBM's cards see ten.</param>
     /// <returns>Whether it is.</returns>
     bool HasPort(int port);
 

@@ -185,6 +185,7 @@ From the schematics of the 64/256K board and of the adapters.
 | Diskettes | A µPD765 at `3F4h` and `3F5h` with its drive register at `3F2h` | `Upd765FloppyDrives`, `PcDisketteAdapter` |
 | CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |
 | EGA | Four planes of 16 to 64 KB, its BIOS at `C0000h`, ports `3C0h` to `3CFh` and `3B0h` or `3D0h`, IRQ 2 | `Ega`, `EgaMemory`, `EgaCrtc` |
+| VGA, which no launch option chooses yet | 256 KB in four planes, its 24 KB BIOS at `C0000h`, the EGA's ports with `3C6h` to `3C9h` for the colors, `46E8h` and `102h` to turn it on, IRQ 2 | `Vga`, `VgaMemory`, `VgaCrtc`, `ImsG171` |
 | MDA | A 6845, 4 KB at `B0000h`, ports `3B0h` to `3BFh`, `3BCh` to `3BEh` the printer's | `Mda`, `PcPrinterPort` |
 | Asynchronous Communications Adapter | A serial port at `3F8h` on IRQ 4, which DOS calls COM1, and a mouse on it | `Ins8250`, `PcSerialAdapter`, `PcSerialMouse` |
 | Game Control Adapter | Two joysticks at `201h`: four one-shots of 24 to 1,124 µs, and four buttons | `PcGameAdapter` |
@@ -248,6 +249,26 @@ picture takes two or four: no document gives the sequencer's timing.
 
 The frame keeps one size for each display. A 350-line picture on the enhanced color display is one pixel to a line, with
 dark bands above and below; the 200-line modes have two.
+
+### The video graphics array
+
+The VGA is IBM's PS/2 Display Adapter of 1987, a card for the PC and the AT. The machines' classes take it, but no launch
+option chooses it yet ([the plan](backlog/Vga.md)). IBM's manual of the card itself is missing. The registers are from
+the *Personal System/2 Hardware Interface Technical Reference*, and what the card adds is from its BIOS and from Video
+Seven's manual of a VGA for the same slot.
+
+- The card is off after a reset, until its BIOS turns it on at port `46E8h`. That needs all 16 address bits: in the ten
+  that the older cards see, it is `2E8h`.
+- The frame is what the card doesn't blank, a pixel to a dot and a row to a line, so its size follows the mode, also one
+  that a program made itself. It changes after two whole frames of the same new size. Text is 738×414 with its border,
+  and 640×480 is 656×496.
+- IBM's table gives the modes of 40 columns no border, but the BIOS's own register values make one, a character wide.
+- The BIOS's power-on test tells a color monitor from a monochrome one by a sense bit, and watches the attribute
+  controller's outputs with the screen off. So the screen off bit darkens the converters only.
+- In graphics with blinking on, the pixels follow a table of Video Seven's, as IBM's manual doesn't describe them.
+
+How long the card holds the processor is an estimate: one memory cycle in five while the picture shows, three where the
+dots go at half speed, and all of them otherwise. No document gives IBM's own times.
 
 ### The monochrome display and printer adapter
 

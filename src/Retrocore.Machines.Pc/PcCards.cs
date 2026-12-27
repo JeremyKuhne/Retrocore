@@ -12,6 +12,7 @@ internal sealed class PcCards
     private readonly Cga? _cga;
     private readonly Ega? _ega;
     private readonly Mda? _mda;
+    private readonly Vga? _vga;
     private readonly PcPrinterAdapter? _printer;
     private readonly PcGameAdapter? _game;
     private readonly PcSerialAdapter? _serial;
@@ -28,10 +29,11 @@ internal sealed class PcCards
         _cga = display as Cga;
         _ega = display as Ega;
         _mda = display as Mda;
+        _vga = display as Vga;
         _printer = printer;
         _game = game;
         _serial = serial;
-        DisplayInterruptLine = _ega is not null ? 2 : _mda is not null ? 7 : -1;
+        DisplayInterruptLine = _ega is not null || _vga is not null ? 2 : _mda is not null ? 7 : -1;
 
         List<IPcCard> cards = [display];
         if (printer is not null) { cards.Add(printer); }
@@ -90,6 +92,11 @@ internal sealed class PcCards
         {
             mda.Clock();
             return mda.InterruptRequests;
+        }
+        else if (_vga is { } vga)
+        {
+            vga.Clock();
+            return vga.InterruptRequests;
         }
 
         return 0;

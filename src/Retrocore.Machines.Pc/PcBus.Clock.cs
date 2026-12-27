@@ -55,7 +55,7 @@ public sealed partial class PcBus
     {
         if (state == I8086BusState.T4 && _portWrite >= 0)
         {
-            WritePort(_portWrite & 0x3FF, (byte)(_portWrite >> 16));
+            WritePort(_portWrite & 0xFFFF, (byte)(_portWrite >> 16));
             _portWrite = -1;
         }
 
@@ -155,7 +155,7 @@ public sealed partial class PcBus
             if (cycle is I8086BusCycle.IoRead or I8086BusCycle.IoWrite)
             {
                 _wait = true;
-                _selected = PortCardAt((int)address & 0x3FF);
+                _selected = PortCardAt((int)address & 0xFFFF);
             }
             else
             {

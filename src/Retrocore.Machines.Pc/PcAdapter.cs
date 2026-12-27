@@ -22,5 +22,10 @@ public enum PcAdapter
     /// <summary>
     ///  IBM's Monochrome Display and Printer Adapter.
     /// </summary>
-    Mda
+    Mda,
+
+    /// <summary>
+    ///  IBM's PS/2 Display Adapter, a VGA on a card.
+    /// </summary>
+    Vga
 }

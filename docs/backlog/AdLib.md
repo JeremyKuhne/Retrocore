@@ -28,11 +28,12 @@ DOS 2.00 or later [4, page 5].
 ### The card
 
 The wiring is that of the 1990 card, from Eric Schlaepfer's schematic of a "(nearly) exact clone" [8]. No schematic of
-the 1987 card, or by Ad Lib, was found.
+the 1987 card, or by Ad Lib, was found. Ad Lib's manual of 1987 describes the same two ports and registers that match
+the YM3812's, but names no Yamaha chip [9, pages 37 to 50].
 
 | Part | Facts |
 | --- | --- |
-| Ports | `388h` writes the chip's address register and reads its status, and `389h` writes the register. Ad Lib's driver [5] and its test program [6] use these unless their `p` option names another base port |
+| Ports | `388h` writes the chip's address register and reads its status, and `389h` writes the register. Ad Lib's driver [5] and its test program [6] use these unless their `p` option names another base port. Ad Lib's manual says that only `388h` can be read [9, page 40] |
 | Collisions | None with a card that Retrocore has. IBM lists `380h`-`38Fh` for its SDLC adapter, which isn't built (the AT's technical reference, "I/O Address Map") |
 | Clock | The chip wants 3.58 MHz [2]. The bus has 14.31818 MHz on its OSC pin, and a quarter of that is 3.579545 MHz. Two flip-flops (U1) divide OSC by four [8] |
 | Decoding | `A1`-`A9` and `AEN` are all decoded, and `A0` goes to the chip, so the two ports are there once in the ten bits. `A10`-`A15` aren't connected. A trace selects `388h`; once it is cut, a jumper on P2 selects that or `218h`, `288h` or `318h` [8] |
@@ -53,12 +54,12 @@ second.
 | Connection | FM, or both slots heard side by side (page 19). The first slot can bend itself by π/16 to 4π (table 3-8) |
 | Frequency | A 10-bit number, 3 bits of octave and a multiple (pages 12, 17 and 18) |
 | Envelopes | 96 dB in steps of 0.1875 (page 21), twice as fine as the YM2413's. Attack and decay times are printed for every rate (table 3-6) |
-| Levels | 0.75 dB steps to 47.25 dB, and a key scale of 1.5, 3 or 6 dB an octave (tables 3-3 to 3-5). Here 1 is 3 dB and 2 is 1.5 dB; the YM2413's manual says the same, but that chip does the reverse, so this one is to be checked too |
+| Levels | 0.75 dB steps to 47.25 dB, and a key scale of 1.5, 3 or 6 dB an octave (tables 3-3 to 3-5). Here 1 is 3 dB and 2 is 1.5 dB; Ad Lib's manual agrees [9, page 22]. The YM2413's manual says the same, but that chip does the reverse, so this one is to be checked too |
 | Vibrato, tremolo | 6.4 Hz, 7 or 14 cents; 3.7 Hz, 1 or 4.8 dB, at 3.6 MHz (pages 13 and 20) |
 | Drums | Bass drum, snare, tom-tom, cymbal and hi-hat on channels 7 to 9, with the program's own settings (table 3-9) |
 | Timers | 80 and 320 µs a count at 3.6 MHz (page 10): 288 and 1,152 clocks. Status bit 6 is the first timer's, 5 the second's and 7 either (page 23) |
 | Speech mode | Timer 1 keys every channel on and off (pages 9 and 11) |
-| Waiting | A program must leave 12 clocks after an address and 84 after a value, 3.4 and 23.5 µs, or "data integrity cannot be assured" (table 2-2) |
+| Waiting | A program must leave 12 clocks after an address and 84 after a value, 3.4 and 23.5 µs, or "data integrity cannot be assured" (table 2-2). Ad Lib prints the same waits as 3.3 and 23 "msec" [9, page 40], a misprint for microseconds |
 
 ### Ad Lib's programs
 
@@ -147,7 +148,7 @@ Each of phases 1 to 3 is one pull request.
 
 | Phase | Work | Done when |
 | --- | --- | --- |
-| 0. Documents | Answer the [questions](#questions-for-phase-0). Yamaha's manuals, Ad Lib's guide and its disks are in the plans repository already | Each question has a cited answer, or is recorded as unknown with the choice made |
+| 0. Documents | Answer the [questions](#questions-for-phase-0). Yamaha's manuals, Ad Lib's guide, manual and disks, and the schematic are in the plans repository already | Each question has a cited answer, or is recorded as unknown with the choice made |
 | 1. The chip | `Ym3812`, with tests written from the manual before ymfm is opened | The [chip's tests](#tests) pass; a benchmark in `tests/Retrocore.Perf` gives its cost |
 | 2. The card | `AdLibCard`, the mixing, and the option on `PcMachine`, `AtMachine` and `Tandy1000Machine` | Ad Lib's test finds the card on all four models, and says that it isn't there without it; the Juke Box plays a song; the machines without the card run as fast as before |
 | 3. Clients | `soundCard` in the launches, the machine catalog, VS Code and the Desktop; a row in the hardware view with the voices in use; names for the ports and registers in the SDK's headers for `ibmpc` and `tandy1000`, and a sample that plays a tune; the guides | A project started from VS Code plays its tune; the plan's lasting facts are in the guides and this document is deleted |
@@ -188,15 +189,22 @@ will say that it rests on Yamaha's manual, ymfm and the schematic of a reproduct
 
 ## Questions for phase 0
 
-The schematic answered the questions about the wiring. These are left:
+The schematic answered the questions about the wiring, and Ad Lib's *Programmer's Manual* [9] settled that programs
+have no use for a read of `389h`. These are left, and none of them holds up the work:
 
-1. What does a read of `389h` give? The card passes it to the chip [8], whose manual says not to use it (table 2-1).
-2. What are the status's bits 0 to 4? The manual is silent (page 23).
-3. Was the 1987 card wired as the 1990 one?
+1. What does a read of `389h` give all the same? The card passes it to the chip [8]. Yamaha's manual says not to use
+   it (table 2-1), and Ad Lib's that it can't be read (page 40). The choice is `FFh`.
+2. What are the status's bits 0 to 4? Neither manual says ([1], page 23; [9], pages 40 to 42). The choice is 0 until
+   ymfm is read.
+3. Did the 1987 card have the 1990 one's filter? To a program the two look alike, but Ad Lib's manual says nothing of
+   the output. The choice is yes.
 
-Until answered, the choices are `FFh`, 0 until ymfm is read, and yes.
+Where Ad Lib's manual and Yamaha's differ, Yamaha's counts. Ad Lib's has three slips:
 
-Ad Lib's *Programmer's Manual* for the card may answer them. Web searches name copies, but none has been fetched.
+- Page 47 gives the total level as (63 - TL) × 0.75 dB, which is the wrong way around. Page 22 has it right.
+- Page 40 swaps the start bits of the two timers. Bit 0 starts timer 1, as Ad Lib's own test program shows.
+- Page 49 describes the waves but not the bit of register `01h` that turns them on, and page 41 has programs clear the
+  whole register.
 
 ## Later
 
@@ -221,3 +229,6 @@ In the plans repository's `RetroCore/assets`, with their sources in each folder'
    4.0](https://creativecommons.org/licenses/by/4.0/). Jeremy agreed to its use, with credit, on 2026-12-27. It is
    `Adlib.pdf` of commit `55f137e8`. Phase 2 credits it in THIRD-PARTY-NOTICES and in the card's class remark, for the
    card's wiring and its filter.
+9. `docs/adlib/adlib-programmers-manual-1987.pdf`: Ad Lib's *Music Synthesizer Card, Programmer's Manual*, 1987, from
+   Jeremy. It has the sound driver's functions (pages 15 to 31), the card's registers (37 to 50), and the layouts of
+   the `.INS` and `.ROL` files (63 to 67), which phase 3's sample can use.

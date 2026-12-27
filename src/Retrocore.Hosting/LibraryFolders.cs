@@ -5,40 +5,43 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Adds folders of images to the libraries on this PC and takes them off, as a host's settings do: the folders in
+///  Adds folders of images, and .zip files of one, to the libraries on this PC and takes them off, as a host's settings do: those in
 ///  <c>locations.json</c>, and what each folder's <c>library.retrocore</c> says it is.
 /// </summary>
 internal static class LibraryFolders
 {
     /// <summary>
-    ///  Gets whether a folder already says whether it is an archive or shared: it has a <c>library.retrocore</c>.
+    ///  Gets whether a folder already says whether it is an archive or shared: it has a <c>library.retrocore</c>. A .zip
+    ///  file is always an archive.
     /// </summary>
-    /// <param name="folder">The folder's full path.</param>
+    /// <param name="folder">The folder's full path, or a .zip file's.</param>
     /// <returns>True when it has one, as a pack someone made does.</returns>
-    internal static bool IsLibrary(string folder) => File.Exists(Path.Join(folder, MediaLibrary.FileName));
+    internal static bool IsLibrary(string folder) => LibraryPack.IsPack(folder) || File.Exists(Path.Join(folder, MediaLibrary.FileName));
 
     /// <summary>
-    ///  Lists a folder as a library. One with no <c>library.retrocore</c> gets one, named for the folder, with a number
-    ///  when another library has that name; one that has its own is left as it is.
+    ///  Lists a folder or a .zip file as a library. One with no <c>library.retrocore</c> gets one, named for the folder, with a number
+    ///  when another library has that name; one that has its own is left as it is. A zip is never changed.
     /// </summary>
     /// <param name="places">The user's places.</param>
-    /// <param name="folder">The folder.</param>
+    /// <param name="folder">The folder or the .zip file.</param>
     /// <param name="archive">Whether a folder that is not a library yet becomes an archive.</param>
     /// <returns>The library.</returns>
     /// <exception cref="InvalidOperationException">
     ///  The folder is a library already, its own <c>library.retrocore</c> gives a name another library has, or it has none
     ///  and is in a read-only library, into which nothing is written.
     /// </exception>
-    /// <exception cref="InvalidDataException"><c>locations.json</c> cannot be understood.</exception>
-    /// <exception cref="IOException">The folder is not there, or a file cannot be read or written.</exception>
+    /// <exception cref="InvalidDataException"><c>locations.json</c> or the zip cannot be understood.</exception>
+    /// <exception cref="IOException">The folder or zip is not there, or a file cannot be read or written.</exception>
     /// <exception cref="UnauthorizedAccessException">A file cannot be read or written.</exception>
     internal static MediaLibrary Add(RetrocorePlaces places, string folder, bool archive)
     {
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        if (!Directory.Exists(root)) { throw new DirectoryNotFoundException($"{root} is not there."); }
+        bool pack = LibraryPack.IsPack(root);
+        if (pack && !File.Exists(root)) { throw new FileNotFoundException($"{root} is not there."); }
+        if (!pack && !Directory.Exists(root)) { throw new DirectoryNotFoundException($"{root} is not there."); }
         Locations locations = Locations.Load(places.LocationsFile);
         List<MediaLibrary> known = MediaLibrary.Find(places, []);
-        if (known.FirstOrDefault(library => IsAt(library.Root, root)) is { } same)
+        if (known.FirstOrDefault(library => IsAt(library.Place, root)) is { } same)
         {
             throw new InvalidOperationException($"{root} is already the library {same.Name}.");
         }
@@ -52,18 +55,32 @@ internal static class LibraryFolders
             new LibraryFile(name) { Archive = archive }.Save(Path.Join(root, MediaLibrary.FileName));
         }
 
-        MediaLibrary added = MediaLibrary.Read(root, FolderName(root), IsReadOnly(root), []);
+        List<string> problems = [];
+        if (pack) { LibraryPack.TryAgain(root); }
+        MediaLibrary added = pack
+            ? MediaLibrary.ReadZip(root, places.LocalData, problems, wait: true) ?? throw new InvalidDataException(string.Join(" ", problems))
+            : MediaLibrary.Read(root, FolderName(root), IsReadOnly(root), []);
+
+        if (pack && added.Id is not null && known.FirstOrDefault(library => library.Zip is null && library.Id == added.Id) is { } folderOfIt)
+        {
+            throw new InvalidOperationException($"{folderOfIt.Root} is the same library, {folderOfIt.Name}, in a folder, which is used instead.");
+        }
+
         if (Has(added.Name) is { } other)
         {
             throw new InvalidOperationException(
-                $"{other.Root} is already a library named {added.Name}. Change the name in one's {MediaLibrary.FileName} first.");
+                $"{other.Place} is already a library named {added.Name}. Change the name in one's {MediaLibrary.FileName} first.");
         }
 
+        // Read again, as unpacking a zip can take a while.
+        locations = Locations.Load(places.LocationsFile);
         if (!locations.Libraries.Exists(library => IsAt(library.Path, root)))
         {
             locations.Libraries.Add(new LibraryLocation(root));
             locations.Save(places.LocationsFile);
         }
+
+        LibraryPack.Sweep(places.LocalData, locations);
 
         MediaLibraries.LookAgain();
         return added;
@@ -73,10 +90,11 @@ internal static class LibraryFolders
     }
 
     /// <summary>
-    ///  Takes a folder off the libraries. The folder and everything in it stay where they are.
+    ///  Takes a folder or a .zip file off the libraries. It and everything in it stay where they are. What a zip was
+    ///  unpacked to goes a week later, as a machine can still have a disk of it.
     /// </summary>
     /// <param name="places">The user's places.</param>
-    /// <param name="folder">The folder.</param>
+    /// <param name="folder">The folder or the zip.</param>
     /// <exception cref="InvalidDataException"><c>locations.json</c> cannot be understood.</exception>
     /// <exception cref="IOException"><c>locations.json</c> cannot be read or written.</exception>
     /// <exception cref="UnauthorizedAccessException"><c>locations.json</c> cannot be read or written.</exception>
@@ -85,7 +103,78 @@ internal static class LibraryFolders
         Locations locations = Locations.Load(places.LocationsFile);
         if (locations.Libraries.RemoveAll(library => IsAt(library.Path, folder)) == 0) { return; }
         locations.Save(places.LocationsFile);
+        if (LibraryPack.IsPack(folder)) { LibraryPack.Unlisted(Path.GetFullPath(folder), places.LocalData); }
+        LibraryPack.Sweep(places.LocalData, locations);
         MediaLibraries.LookAgain();
+    }
+
+    /// <summary>
+    ///  Extracts a library that is a .zip file to a folder, which takes its place in the list and can be edited. It is
+    ///  still an archive, so machines go on with the copies they saved. The zip stays as it is.
+    /// </summary>
+    /// <param name="places">The user's places.</param>
+    /// <param name="library">The library.</param>
+    /// <param name="folder">The folder, which is made, or is there and empty.</param>
+    /// <returns>The library in the folder.</returns>
+    /// <exception cref="ArgumentException">The library is a folder already.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The folder is in a read-only library, or another library has the library's name.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The zip or <c>locations.json</c> cannot be understood.</exception>
+    /// <exception cref="IOException">The folder has files in it, or a file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">A file cannot be read or written.</exception>
+    internal static MediaLibrary Extract(RetrocorePlaces places, MediaLibrary library, string folder)
+    {
+        if (library.Zip is not { } zip)
+        {
+            throw new ArgumentException($"{library.Name} is a folder already, {library.Root}.");
+        }
+
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        RefuseReadOnly(root);
+        if (File.Exists(root) || (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any()))
+        {
+            throw new IOException($"{root} is there already, with files in it.");
+        }
+
+        if (MediaLibrary.Find(places, []).FirstOrDefault(other => string.Equals(other.Name, library.Name, StringComparison.OrdinalIgnoreCase)
+            && !IsAt(other.Place, zip)) is { } same)
+        {
+            throw new InvalidOperationException($"{same.Place} is already a library named {same.Name}.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(root) ?? root);
+        string making = $"{root}.{Guid.NewGuid():N}";
+        LibraryPack.Unpack(zip, making);
+        try
+        {
+            // It keeps the name that machines know it by, though its folder has another.
+            string path = Path.Join(making, MediaLibrary.FileName);
+            LibraryFile? file = LibraryFile.Load(path);
+            if (file is not { Name: not null, Archive: true })
+            {
+                file ??= new();
+                file.Name ??= library.Name;
+                file.Archive = true;
+                file.Save(path);
+            }
+
+            if (Directory.Exists(root)) { Directory.Delete(root); }
+            Directory.Move(making, root);
+        }
+        catch
+        {
+            Directory.Delete(making, recursive: true);
+            throw;
+        }
+
+        Locations locations = Locations.Load(places.LocationsFile);
+        int at = locations.Libraries.FindIndex(listed => IsAt(listed.Path, zip));
+        if (at < 0) { locations.Libraries.Add(new(root)); } else { locations.Libraries[at] = new(root); }
+        locations.Save(places.LocationsFile);
+        LibraryPack.Unlisted(zip, places.LocalData);
+        MediaLibraries.LookAgain();
+        return MediaLibrary.Read(root, library.Name, readOnly: false, []);
     }
 
     /// <summary>
@@ -147,7 +236,13 @@ internal static class LibraryFolders
     // A folder's name, or the whole path of a drive's root, which has none, as the libraries name one.
     private static string FolderName(string root) => Path.GetFileName(root) is { Length: > 0 } name ? name : root;
 
-    private static bool IsAt(string path, string folder)
+    /// <summary>
+    ///  Gets whether two paths are of one library.
+    /// </summary>
+    /// <param name="path">A path, as <c>locations.json</c> gives it.</param>
+    /// <param name="folder">Another.</param>
+    /// <returns>True when they are.</returns>
+    internal static bool IsAt(string path, string folder)
     {
         try
         {

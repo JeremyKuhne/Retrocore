@@ -1309,7 +1309,7 @@ internal sealed class MainWindow : Window
     private StackPanel LibrarySettings()
     {
         TextBlock note = Options.Note("");
-        FolderList list = new("Libraries", "Add a folder of disks and tapes, where it is. Nothing is copied from it.")
+        FolderList list = new("Libraries", "Add a folder of disks and tapes, or a .zip file of one, where it is.")
         {
             AddLabel = "Add Library..."
         };
@@ -1318,7 +1318,7 @@ internal sealed class MainWindow : Window
         int asked = 0;
 
         list.Add = () => _ = AddLibraryFolder();
-        list.Open = folder => _ = OpenFolder(folder.Path);
+        list.Open = folder => _ = OpenFolder(LibraryPack.IsPack(folder.Path) ? Path.GetDirectoryName(folder.Path) ?? "" : folder.Path);
         list.Remove = folder => Change(() => LibraryFolders.Remove(RetrocorePlaces.Current, folder.Path));
         list.Choice = folder => changeable.TryGetValue(folder.Path, out MediaLibrary? library)
             ? library.Archive
@@ -1340,7 +1340,7 @@ internal sealed class MainWindow : Window
             changeable = found;
             note.Text = problems.Count != 0
                 ? string.Join(" ", problems)
-                : "Insert on a drive lists the disks and tapes in these folders. An archive's disks never change: a "
+                : "Insert on a drive lists the disks and tapes in these. An archive's disks never change: a "
                     + "machine saves its own copy. A shared library's disks are saved in place.";
 
             list.Show(items);
@@ -1370,21 +1370,21 @@ internal sealed class MainWindow : Window
             {
                 bool fixedKind = LibraryFolders.IsReadOnly(library.Root);
                 if (!fixedKind) { changeable[library.Root] = library; }
-                string kind = library.Archive ? "archive" : fixedKind ? "read-only" : "shared";
+                string kind = library.Zip is not null ? "pack" : library.Archive ? "archive" : fixedKind ? "read-only" : "shared";
                 items.Add(Item(library, kind));
             }
 
             // One whose name another has, or that is not there now, as on a drive that is offline, can still be taken off.
             items.AddRange(unused.Select(library => Item(library, "not used")));
             items.AddRange(locations.Libraries
-                .Where(library => !Directory.Exists(library.Path))
-                .Select(library => new FolderItem(library.Path, Missing: true, Note: "unavailable")));
+                .Where(library => !found.Concat(unused).Any(other => LibraryFolders.IsAt(library.Path, other.Place)))
+                .Select(library => new FolderItem(library.Path, Missing: true, Note: File.Exists(library.Path) ? "can't be used" : "unavailable")));
 
             return (items, changeable, problems);
 
             FolderItem Item(MediaLibrary library, string kind)
             {
-                FolderItem item = new(library.Root, IsDefault: !LibraryFolders.IsListed(locations, library.Root));
+                FolderItem item = new(library.Place, IsDefault: !LibraryFolders.IsListed(locations, library.Place));
                 return item with { Note = library.Name == item.Name ? kind : $"{library.Name}, {kind}" };
             }
         }

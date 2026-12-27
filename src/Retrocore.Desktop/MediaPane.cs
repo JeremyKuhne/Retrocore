@@ -276,6 +276,11 @@ internal sealed class MediaPane : Border
     internal event EventHandler<string>? AddImagesAsked;
 
     /// <summary>
+    ///  Raised with a library that is a .zip file, to extract it to a folder.
+    /// </summary>
+    internal event EventHandler<MediaLibrary>? ExtractAsked;
+
+    /// <summary>
     ///  Raised to accept, correct or clear the details selected.
     /// </summary>
     internal event EventHandler<ReviewAction>? ReviewAsked;
@@ -1038,6 +1043,13 @@ internal sealed class MediaPane : Border
             FlatButton add = FlatButton.Text("Add Images…", primary: false, "Sort images into titles, and copy or move them into the library");
             add.Click += (_, _) => AddImagesAsked?.Invoke(this, library);
             buttons.Children.Add(add);
+        }
+
+        if (header.Extracts is { } pack)
+        {
+            FlatButton extract = FlatButton.Text("Extract to Folder…", primary: false, "Copy it out of the .zip file into a folder, where it can be changed");
+            extract.Click += (_, _) => ExtractAsked?.Invoke(this, pack);
+            buttons.Children.Add(extract);
         }
 
         if (header.Folder is { } folder)

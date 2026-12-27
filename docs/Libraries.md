@@ -36,6 +36,8 @@ characters of one, a title's name or an image's path. `--title` takes a name, or
 | `remove <library> <entry>` | Takes an entry out of the titles. Its images stay in the folder |
 | `check <library>` | Says what is missing, changed, moved or there twice, and which starts can't work, with an exit code of 1 when something is |
 | `pack <library> <zip>` | Zips the library, or with `--details-only` what it says and its images' hashes, without the images |
+| `use <folder or zip>` | Lists a folder that is a library already, or [a .zip file](#packs), where it is |
+| `extract <library> <folder>` | Extracts a library that is a .zip file to a folder, which takes its place in the list |
 
 `list`, `sort`, `find`, `show`, `check`, `test` and `machines` take `--json`.
 
@@ -242,6 +244,23 @@ A title is moved once its copy is in the other library, and then the files of it
 stays where it is when another title there has it, it is in a drive, or a machine that Retrocore lists uses it, and so do the
 other tracks of its disk. Ctrl+Z takes the whole copy or move back, unless a title or a moved image changed since. A file that
 was copied stays if a machine uses it or has written to it.
+
+## Packs
+
+A **pack** is a plain .zip file of a library's folder, which `pack` makes and other zip programs can make too: of the
+folder, or of what is in it. Retrocore uses it as a library where it is, so you need not extract it. In Retrocore
+Desktop, **Add Library...** asks for a folder or a pack. A .zip file of images with no `library.retrocore` can be used as well, and is named for the
+file.
+
+A pack is always an [archive](Devices.md#archives), whatever it says, so machines save to copies of their own, and nothing
+in it is changed. Retrocore unpacks what it holds to its local data (`Packs`) once, and again when the file changed. Until
+that is done, and when the new file is damaged, what it held before is used, and the list of libraries says so. A pack with a name that leads out of
+its folder, with two files of one name, or for which the disk has no room is refused. **Remove from List** leaves the .zip file. What
+was unpacked is deleted once it has been on no list for a week, as a machine can still have a disk of it.
+
+**Extract to Folder…** on a pack in the media window, or `extract`, makes a folder of it that can be changed like any other
+library. The folder takes the pack's place and is an archive too. Machines find their disks and their own copies, as it has the pack's name. When both are
+in the list, the folder is used.
 
 ## What an agent fills in
 

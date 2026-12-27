@@ -780,7 +780,9 @@ internal sealed class LibraryEditor(MediaLibrary library)
     /// <param name="overwrite">Whether a file already there is replaced.</param>
     /// <param name="localData">Local data's folder, where the library's index is kept.</param>
     /// <returns>How many images it has, or for only details, how many it describes.</returns>
-    /// <exception cref="ArgumentException">The zip would be in the library.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The zip would be in the library, or is the one that the library is.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     ///  The zip would be in a read-only library, or only the details are packed and their file is of a newer format.
     /// </exception>
@@ -792,6 +794,11 @@ internal sealed class LibraryEditor(MediaLibrary library)
         if (library.PathOf(zip) is not null)
         {
             throw new ArgumentException("The pack cannot be in the library it is of.");
+        }
+
+        if (library.Zip is { } from && LibraryFile.PathComparer.Equals(from, zip))
+        {
+            throw new ArgumentException($"{zip} is the library itself.");
         }
 
         if (MediaLibraries.WritesIntoReadOnly(zip))

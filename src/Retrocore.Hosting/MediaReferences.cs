@@ -57,8 +57,17 @@ internal sealed class MediaReferences
     /// <param name="folders">The user's folders and variables, which say where the libraries are.</param>
     /// <param name="problems">Where to say what is wrong with the libraries.</param>
     /// <returns>The references.</returns>
-    internal static MediaReferences For(string machineFile, PlaceFolders folders, List<string> problems) =>
-        new(machineFile, MediaLibrary.Find(new RetrocorePlaces(folders), problems));
+    internal static MediaReferences For(string machineFile, PlaceFolders folders, List<string> problems)
+    {
+        RetrocorePlaces places = new(folders);
+        List<MediaLibrary> found = MediaLibrary.Find(places, problems);
+
+        // While what a pack was unpacked to is there, a machine goes on with its disks.
+        IEnumerable<MediaLibrary> kept = LibraryPack.Kept(places.LocalData, found)
+            .Where(library => !found.Exists(other => string.Equals(other.Name, library.Name, StringComparison.OrdinalIgnoreCase)));
+
+        return new(machineFile, [.. found, .. kept]);
+    }
 
     /// <summary>
     ///  Gets the machine's folder, which its relative references are to.
@@ -112,7 +121,11 @@ internal sealed class MediaReferences
             return MediumPlace.Missing($"{path} is not a path inside the library {library.Name}.");
         }
 
-        if (File.Exists(full) || Directory.Exists(full)) { return MediumPlace.At(full); }
+        if (File.Exists(full) || Directory.Exists(full))
+        {
+            if (library.Zip is not null) { LibraryPack.Touch(library.Root); }
+            return MediumPlace.At(full);
+        }
 
         string? sha256 = entry["sha256"] is JsonValue hashValue && hashValue.TryGetValue(out string? hash) ? hash : null;
         if (!search)
@@ -159,6 +172,14 @@ internal sealed class MediaReferences
                     return entry;
                 }
             }
+        }
+
+        // A disk of a zip that is no longer in the list, or not there, is still known by its library's name.
+        if (MediaLibraries.InArchive(path) is { Named: true, Archive.Zip: not null } pack)
+        {
+            JsonObject entry = new() { ["library"] = pack.Archive.Name, ["path"] = pack.Inside };
+            if (ImageHashes.Of(path) is { } sha256) { entry["sha256"] = sha256; }
+            return entry;
         }
 
         if (Repository is not null && MediaLibrary.Inside(Repository, path) is not null)

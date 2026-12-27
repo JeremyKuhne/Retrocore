@@ -33,7 +33,8 @@ namespace Retrocore.Hosting;
 ///   write none. A file marked read-only is no reason for a disk from one to load locked, and the machine's save makes a copy
 ///   of its own (<see cref="MachineHome"/>), which it uses from then on. A person or an agent can still change the
 ///   archive outside a machine, unless it is read-only too. This also holds when the library is not used because
-///   another has its name, and for a file reached through links that lead into one.
+///   another has its name, and for a file reached through links that lead into one. A library that is a .zip file
+///   (<see cref="LibraryPack"/>) is both an archive and read-only.
 ///  </para>
 /// </remarks>
 internal static class MediaLibraries
@@ -110,6 +111,12 @@ internal static class MediaLibraries
         FoundLibraries found = Found();
         return In(full) ?? (RealPath(full) is { } target ? In(target) : null);
 
+        // A zip that is no longer used is known by its name, which the folder it was extracted to has, or the zip when it
+        // is back, unless that is now another library's. One with no id is the same when the image is there too.
+        bool StandsFor(MediaLibrary library, string inside) => library.Zip is not null
+            && !found.Libraries.Exists(other => string.Equals(other.Name, library.Name, StringComparison.OrdinalIgnoreCase)
+                && (library.Id is null ? !File.Exists(other.FullPathOf(inside)) : other.Id != library.Id));
+
         (MediaLibrary Archive, string Inside, bool Named)? In(string file)
         {
             // Of libraries one inside another, the innermost says: the one with the least of the path inside it. A
@@ -130,7 +137,7 @@ internal static class MediaLibraries
             }
 
             return innermost is { Library.Archive: true } archive
-                ? (archive.Library, archive.Inside, found.Libraries.Contains(archive.Library))
+                ? (archive.Library, archive.Inside, found.Libraries.Contains(archive.Library) || StandsFor(archive.Library, archive.Inside))
                 : null;
         }
     }
@@ -272,7 +279,8 @@ internal static class MediaLibraries
     /// </summary>
     /// <param name="parameters">None are needed.</param>
     /// <returns>
-    ///  <c>{ "libraries": [{ "name", "id", "root", "readOnly", "loadLocked", "archive" }], "problems": [...] }</c>.
+    ///  <c>{ "libraries": [{ "name", "id", "root", "readOnly", "loadLocked", "archive", "zip" }], "problems": [...] }</c>,
+    ///  with <c>zip</c> only for one that is a .zip file, whose <c>root</c> is the folder it was unpacked to.
     /// </returns>
     internal static JsonObject List(JsonObject parameters)
     {
@@ -285,7 +293,7 @@ internal static class MediaLibraries
             // Marked so, or inside a read-only library's folder.
             bool readOnly = library.ReadOnly || InReadOnly(library.Root, readOnlyRoots);
 
-            libraries.Add((JsonNode)new JsonObject
+            JsonObject entry = new()
             {
                 ["name"] = library.Name,
                 ["id"] = library.Id,
@@ -293,7 +301,10 @@ internal static class MediaLibraries
                 ["readOnly"] = readOnly,
                 ["loadLocked"] = library.LoadLocked,
                 ["archive"] = library.Archive,
-            });
+            };
+
+            if (library.Zip is not null) { entry["zip"] = library.Zip; }
+            libraries.Add((JsonNode)entry);
         }
 
         return new JsonObject { ["libraries"] = libraries, ["problems"] = problems.ToJsonArray() };
@@ -420,7 +431,9 @@ internal static class MediaLibraries
                 return found;
             }
 
-            List<string> readOnly = [];
+            // What the zips are unpacked to is as they are.
+            List<string> readOnly = [Path.Join(places.LocalData, LibraryPack.Folder)];
+            if (RealPath(readOnly[0]) is { } packs && packs != readOnly[0]) { readOnly.Add(packs); }
             try
             {
                 foreach (LibraryLocation library in Locations.Load(places.LocationsFile).Libraries)
@@ -443,6 +456,9 @@ internal static class MediaLibraries
 
             List<MediaLibrary> unused = [];
             List<MediaLibrary> libraries = MediaLibrary.Find(places, [], unused);
+
+            // A machine can still have a disk of a zip that was taken off the list, extracted, or is on a drive that is gone.
+            unused.AddRange(LibraryPack.Kept(places.LocalData, [.. libraries, .. unused]));
             Dictionary<string, string> realRoots = [with(LibraryFile.PathComparer)];
             foreach (MediaLibrary library in libraries.Concat(unused))
             {

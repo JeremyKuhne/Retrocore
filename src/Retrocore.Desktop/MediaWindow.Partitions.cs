@@ -356,7 +356,11 @@ internal sealed partial class MediaWindow
                 ShowOverwritePrompt = true
             });
 
-            if (file?.TryGetLocalPath() is not { } path) { return; }
+            if (file?.TryGetLocalPath() is not { } path || !CanWriteInto(Path.GetDirectoryName(path) ?? path))
+            {
+                return;
+            }
+
             string? own = _partitioned?.Path;
             await Work(async () =>
             {

@@ -150,15 +150,15 @@ internal sealed partial class MediaWindow
     internal async Task AddToLibrary(IReadOnlyList<string> paths)
     {
         if (_overlay.Children.Count != 0 || IsWorking()) { return; }
-        if (_libraries.Count == 0)
+        if (!_libraries.Exists(library => library.Pack is null))
         {
-            Notify("There is no library yet. Add Library... on the left makes one of a folder.", "info");
+            Notify("There is no library to add to yet. Add Library... on the left makes one of a folder.", "info");
             return;
         }
 
         List<QuickPickItem<string>> items =
         [
-            .. _libraries.Select(library => new QuickPickItem<string>
+            .. _libraries.Where(library => library.Pack is null).Select(library => new QuickPickItem<string>
             {
                 Label = library.Label, Description = library.Path, Icon = library.Icon, Value = library.Path
             })

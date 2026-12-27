@@ -6,7 +6,8 @@
 ;; and the files with `S` too. A stream can come before the name.
 ;;
 ;; <FunctionArguments> has the drive's letter meanwhile, or 0 for the usual one.
-;; Errors: Nonsense in BASIC, Invalid stream, for the tape BREAK - CONT repeats, or an error of +3DOS
+;; Errors: Nonsense in BASIC, Integer out of range, Invalid stream, for the tape BREAK - CONT repeats, or an error of
+;; +3DOS
 .proc CatStatement
     LD HL,MachineFlags
     RES CAT_EXPANDED,[HL]

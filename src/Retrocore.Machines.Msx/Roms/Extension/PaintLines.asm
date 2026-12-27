@@ -1,6 +1,7 @@
 ; retrocore: style=strict
 
-;; `PAINT`'s work along a line: on the bitmap screens the video chip looks for the border and draws.
+;; `PAINT`'s work along a line: on the bitmap screens the video chip looks for the border and draws, but on screen 10
+;; the border is looked for in a copy of the line in RAM.
 
 ;; Sets the border's color for `PAINT`.
 ;; In: A = the color
@@ -24,9 +25,9 @@
 .endproc
 
 ;; Paints to the right up to the border's color or the screen's edge, after passing pixels of the border's color.
-;; In: DE = the pixels that may be passed
-;; Out: HL = the pixels painted, 0 for none, DE = the pixels that may still be passed, C = 0 if all of them had
-;;   <DrawColor> before; <SavedPixelAddress> and SavedPixelMask = the first one
+;; In: DE = one more than the pixels that may be passed
+;; Out: HL = the pixels painted, 0 for none, DE = one more than the pixels that may still be passed, C = 0 if all of
+;;   them had <DrawColor> before; <SavedPixelAddress> and SavedPixelMask = the first one
 .proc PaintRight
     LD HL,0
     LD C,L
@@ -126,7 +127,7 @@
 .endproc
 
 ;; Does <PaintRight>'s work on screen 3.
-;; In: DE = the blocks that may be passed, HL = 0, C = 0
+;; In: DE = one more than the blocks that may be passed, HL = 0, C = 0
 ;;
 ;; It gives what <PaintRight> does.
 .proc PaintRightBlocks

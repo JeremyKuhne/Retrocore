@@ -506,7 +506,7 @@
     JR C,CheckRange
     LD D,A
     Store:
-    LD [SerialQueue],DE
+    LD [DisplayPage],DE
     PUSH HL
     CALL WaitCommand
     CALL SetPage

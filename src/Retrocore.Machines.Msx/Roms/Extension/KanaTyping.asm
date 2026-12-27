@@ -287,7 +287,8 @@
     ADD HL,BC
     LD A,[HL]
     RET
-    ;; Gets the row of the kana that a consonant has: 0 for vowels.
+    ;; Gets the row of the kana that a consonant has: 0 for "Q", which stands for no
+    ;; consonant.
     ;; In: A = the consonant's letter
     ;; Out: A = the row
     ;; Keeps: DE
@@ -347,7 +348,7 @@
     CheckJ:
     CP 'J'
     JR NZ,CheckF
-    LD A,$9C                            ; J is "shi" with a mark and, but for "ji", a small "ya", "yu" or "yo"
+    LD A,$9C                            ; J is "shi" with a mark and, but for "ji", a small kana
     PUSH DE
     CALL PutKana
     CALL PutVoicedMark
@@ -528,8 +529,8 @@ UnusedKind:
     .byte $0A
 
 ;; What each letter from A to Z is: the low half is the row of the kana, for a consonant. <KIND_VOWEL> and the place are
-;; for a vowel, <KIND_VOICED> and the row for a voiced consonant, 1 to 10 for one with a kana of its own, and $80 and up
-;; for a letter that does nothing.
+;; for a vowel, and <KIND_VOICED> and the row for a voiced consonant. The values from $28 on are of the letters that the
+;; code looks for by themselves, such as "Y", or that it has no kana for.
 LetterKinds:
     .byte $15, $25, $28, $23, $18, $40, $21, $05
     .byte $16, $4B, $01, $0A, $06, $04, $19, $28

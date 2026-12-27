@@ -26,8 +26,8 @@ LightPenX8 = $B9
 PictureOut = $F7
 ;; Philips's own switches for the picture and the sound.
 PictureMix = $F8
-;; Turns the built-in devices on, a bit for each: 0 the kanji character ROM, 2 MSX-AUDIO, 3 the television's switches, 4
-;; the MSX interface, 5 the serial interface, 6 the light pen and 7 the clock chip.
+;; Turns the built-in devices on, a bit for each: 0 the kanji character ROM, 1 the one of the rarer kanji, 2 MSX-AUDIO,
+;; 3 the television's switches, 4 the MSX interface, 5 the serial interface, 6 the light pen and 7 the clock chip.
 DeviceEnable = $F5
 ;; MSX-AUDIO's status.
 AudioStatus = $C0

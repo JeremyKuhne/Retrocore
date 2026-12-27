@@ -29,7 +29,7 @@
     RET
 .endproc
 
-;; Unused: copies video RAM to memory.
+;; Copies video RAM to memory, for the search on screen 10. An MSX2 doesn't use it.
 ;; In: HL = the address in video RAM, DE = the address in memory, BC = the count
 .proc CopyFromVram
     CALL SetVramRead

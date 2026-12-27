@@ -43,7 +43,7 @@ Copyright:
     LD [MainSlot],A
 
     .if MODEL >= MODEL_FSA1WX
-    ; Letters typed don't become kana yet, and 128K of video RAM is there.
+    ; 128K of video RAM is there.
     LD HL,ScreenFlags
     RES 1,[HL]
     SET 2,[HL]
@@ -218,7 +218,7 @@ Copyright:
     .if MODEL < MODEL_FSA1WX
     CALL ShowLogo
 
-    ; Wait about two seconds and a half, and clear the first 16K of video RAM.
+    ; Wait about a second.
     LD B,2
     LD HL,0
     Wait:
@@ -243,10 +243,12 @@ Copyright:
     CALL CopyRomsToRam
     .endif
 
-    ; Note that the computer has started, and clear the first 16K of video RAM.
+    ; Note that the computer has started.
     LD A,$80
     CALL WriteResetStatus
     .endif
+
+    ; Clear the first 16K of video RAM.
     CALL ScreenOff
     XOR A
     .if MODEL >= MODEL_FSA1WX
@@ -266,7 +268,7 @@ Copyright:
 
 ;; Writes <ClockDefaults> to the clock chip's memory, and sets the clock up.
 ;;
-;; The clock's block 0 is chosen when it returns.
+;; The clock's block 1 is chosen when it returns.
 .proc SetClockDefaults
     ; Blocks 2 and 3, with the clock stopped.
     LD HL,ClockDefaults
@@ -443,7 +445,7 @@ KanjiSample:
     .byte %00000000, %01000000, %00100000, %00010000, %00001000, %00000100, %00000010, %00000001
 
 ;; Finds the slot in page 0, this ROM's.
-;; Out: A = the slot, as <ReadSlot> takes it, with bit 7 set if slot 0 is expanded
+;; Out: A = the slot, as <ReadSlot> takes it, with bit 7 set if the slot is in an expanded one
 ;; Keeps: BC, HL
 .proc GetOwnSlot
     PUSH BC

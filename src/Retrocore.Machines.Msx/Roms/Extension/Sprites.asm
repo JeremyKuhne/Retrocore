@@ -45,8 +45,10 @@
     LD HL,[SpriteTable]
     LD BC,32 << 8                       ; B = the sprites, C = the pattern
     NextSprite:
+
+    ; A Y under the screen, but not 208, which would end the sprites; from screen 4 on it's 216 that does.
     CALL CheckNewScreen
-    LD A,209                            ; the Y that's just under the screen, or in the newer modes' 212 lines
+    LD A,209
     JR C,HideSprite
     LD A,217
     HideSprite:

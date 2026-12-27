@@ -49,9 +49,12 @@
     RET
 .endproc
 
-;; Reads a register of the clock chip: <ReadClock>. The address is fixed, as the entries' are.
+.assert * = $01F5, "The clock chip's two entries have fixed addresses too."
+
+;; Reads a register of the clock chip: <ReadClock>.
 ;; In: C = the register in bits 0 to 3, and its block in bits 4 and 5
-;; Out: A = the register
+;; Out: A = the value
+;; Also: REDCLK (MSX2TH)
 .proc ReadClockEntry
     EI
     JP ReadClock
@@ -59,6 +62,7 @@
 
 ;; Writes a register of the clock chip: <WriteClock>.
 ;; In: C = the register in bits 0 to 3, and its block in bits 4 and 5, A = the value
+;; Also: WRTCLK (MSX2TH)
 .proc WriteClockEntry
     EI
     JP WriteClock
@@ -131,7 +135,9 @@
     RET
 .endproc
 
-;; Calls a routine in any slot, with the slot's byte and the address after the `RST`.
+;; Calls a routine in page 0 of the main ROM, with a byte for the slot and the address after the `RST`.
+;;
+;; As in <CallSlot>, the slot is not used.
 .proc CallSlotInline
     EX [SP],HL
     PUSH AF

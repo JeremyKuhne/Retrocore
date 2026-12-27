@@ -45,7 +45,7 @@
     JR ScreenOff::WriteRegister1
 .endproc
 
-;; Turns the picture and the video chip's interrupt off, at the start of the vertical blank.
+;; Turns the picture off, at the start of the vertical blank. The video chip's interrupt stays as it is.
 .proc ScreenOff
     CALL WaitFrame
     LD A,[VdpRegister1]
@@ -65,8 +65,8 @@
     .endif
 .endproc
 
-;; Writes a register of the video chip, and keeps what it holds from <VdpRegister0>, <VdpRegister8> or <VdpRegister25>
-;; on.
+;; Writes a register of the video chip, and keeps what it holds from <VdpRegister0> or <VdpRegister8> on, or in an MSX2+
+;; and after from <VdpRegister25> on.
 ;;
 ;; Bit 0 of register 0, the external picture, also sets the synchronizing in register 9 and the television's port.
 ;; In: B = the byte, C = the register
@@ -128,7 +128,7 @@
     PUSH DE
     LD D,B
 
-    ; Keep the byte: registers 0 to 7, 8 to 23, and 25 to 27 of the V9958.
+    ; Keep the byte: registers 0 to 7, 8 to 23, and in an MSX2+ and after 25 to 27.
     LD A,C
     LD B,0
     CP 8

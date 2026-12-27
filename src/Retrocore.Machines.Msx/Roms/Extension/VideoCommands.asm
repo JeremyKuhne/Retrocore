@@ -328,8 +328,7 @@
 
 ;; Finds a color on the current page, at a pixel or to the left of it.
 ;; In: A = the color, HL = X, E = Y
-;; Out: carry = set if it was found, with HL = its X
-;; Keeps: DE
+;; Out: carry = set if it was found, with HL = its X; on screen 10 DE is changed
 .proc FindColorLeft
     LD B,%0100
     JR Find
@@ -339,8 +338,7 @@
     JR Find
     ;; Finds a pixel that doesn't have a color, at a pixel or to the right of it.
     ;; In: A = the color, HL = X, E = Y
-    ;; Out: carry = set if it was found, with HL = its X
-    ;; Keeps: DE
+    ;; Out: carry = set if it was found, with HL = its X; on screen 10 DE is changed
     FindOtherRight:
     LD B,%0010
     JR Find

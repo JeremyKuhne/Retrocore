@@ -237,7 +237,7 @@
     CALL NZ,CheckInside::Count
     LD A,[HL]
     .if MODEL < MODEL_FSA1WX
-    RRCA
+    RRCA                                ; a mistake: the first pixel gets the third's color
     RRCA
     .else
     RLCA
@@ -359,7 +359,8 @@
 .endproc
 
 ;; Copies a disk file to memory.
-;; In: CopyFromX = the address of the name's text, CopyToX = the first byte, CopyToY = the last one
+;; In: HL = the address of CopyFromX, CopyFromX = the address of the name's text, CopyToX = the first byte, CopyToY =
+;;   the last one
 ;; Out: carry = clear
 .proc CopyFileToArray
     PUSH HL
@@ -376,7 +377,8 @@
 .endproc
 
 ;; Copies memory to a disk file.
-;; In: CopyFromX = the first byte, CopyFromY = the last one, CopyToX = the address of the name's text
+;; In: HL = the address of CopyFromX, CopyFromX = the first byte, CopyFromY = the last one, CopyToX = the address of the
+;;   name's text
 ;; Out: carry = clear
 .proc CopyArrayToFile
     PUSH HL
@@ -417,8 +419,8 @@
 .endproc
 
 ;; Copies a rectangle from a disk file to the screen. What would be beyond the screen's side is left out.
-;; In: CopyFromX = the address of the name's text; <CopyToX>, <CopyToY>, <CopyToPage>, <CopyDirections>, CopyOperation =
-;;   where and how
+;; In: HL = the address of CopyFromX, CopyFromX = the address of the name's text; <CopyToX>, <CopyToY>, <CopyToPage>,
+;;   <CopyDirections>, CopyOperation = where and how
 ;; Out: carry = set if the size is 0 or larger than the screen
 .proc CopyFileToScreen
     PUSH HL
@@ -550,7 +552,7 @@
     CALL CheckInside
     LD A,[HL]
     .if MODEL < MODEL_FSA1WX
-    RRCA
+    RRCA                                ; a mistake: the first pixel gets the third's color
     RRCA
     .else
     RLCA
@@ -618,8 +620,8 @@
 .endproc
 
 ;; Copies a rectangle of the screen to a disk file.
-;; In: CopyFromX, CopyFromY, CopyFromPage, CopyWidth, CopyHeight, CopyDirections = the rectangle; <CopyToX> = the
-;;   address of the name's text
+;; In: HL = the address of CopyFromX; CopyFromX, CopyFromY, CopyFromPage, CopyWidth, CopyHeight, CopyDirections = the
+;;   rectangle; <CopyToX> = the address of the name's text
 ;; Out: carry = clear
 .proc CopyScreenToFile
     PUSH HL
@@ -1076,7 +1078,7 @@
 
 ;; Opens a disk file for `COPY`, or makes a new one.
 ;; In: D = the drive, E = 0 to open it, 1 to make a new one, FileName = the name, HL = the size of the blocks, with BC =
-;;   their address, or 0 for whatever memory is free
+;;   their address, or 0 for whatever memory is free; with MSX-DOS2, PathPointer = the path, for D and FileName
 ;; Out: CopyBuffer, CopyBlockSize = the blocks' place and size
 ;; Errors: no disk ROM: illegal function call; no such file: file not found; no room in the directory: too many files
 .proc OpenCopyFile

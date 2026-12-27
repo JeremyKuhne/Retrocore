@@ -58,7 +58,7 @@ MemoryDiskFunctions:
     .word GetMemoryFree
     .word PutBackMemoryByte
 
-;; The RAM's slot, 3 in slot 3's place 2, as <ReadSlot> takes it.
+;; The RAM's slot, 3-2, as <ReadSlot> takes it.
 MemorySlot:
     .byte $8B
 
@@ -241,7 +241,7 @@ MemoryBlocks:
 
 ;; Runs `CALL MFILES`: lists the memory disk's files, and shows the bytes free.
 ;; In: HL = the text
-;; Errors: no files: file not found
+;; Errors: no files: file not found; no memory disk: RAM disk offline
 .proc MfilesStatement
     CALL RequireMemoryDisk
     CALL StartNewLine
@@ -587,7 +587,8 @@ MemoryDeviceName:
     BIT 0,E
     JR NZ,Input
 
-    ; At the end: the place is after the last byte. The last block, if it isn't full, comes back into the buffer.
+    ; At the end: the place is after the last byte. The last block, if there is one, comes back into the
+    ; buffer.
     LD HL,[MemoryFile + MEMORY_FILE_SIZE + 1]
     LD [MemoryFile + MEMORY_FILE_RECORD],HL
     LD HL,MemoryFile + MEMORY_FILE_SIZE

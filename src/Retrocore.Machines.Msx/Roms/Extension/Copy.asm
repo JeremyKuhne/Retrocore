@@ -166,7 +166,7 @@
     LD A,0
     ADD A,A
     LD E,A
-    CALL GetPixelShift
+    CALL GetPixelsPerByte
     DEC B
     JR Z,HaveSize
     DEC B
@@ -319,7 +319,7 @@
 ;; Tells how many pixels a byte has.
 ;; Out: B = 1 for one pixel, on screen 8; 2 for two, and 4 for four, on screen 6
 ;; Keeps: C, DE, HL
-.proc GetPixelShift
+.proc GetPixelsPerByte
     LD B,1
     LD A,[ScreenMode]
     CP 8
@@ -358,7 +358,7 @@
     LD B,A
     CALL GetPixelPlace
     LD C,A
-    ;; Keeps a span whose place is on the stack under the return address, and its mask in C, with the direction in B.
+    ;; Keeps a span whose place is in HL and its mask in C, with the direction in B.
     WithPlace:
     EX [SP],HL
     PUSH BC

@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-; Places in the main ROM's BASIC that the extension ROM calls or goes on at. All MSX computers have them at the same
-; addresses. `Msx.asm` has the routines.
+; Places in the main ROM's BASIC that the extension ROM calls or goes on at. The three computers have them at the
+; same addresses. `Msx.asm` has the routines.
 
 ; The places, all in the ROM in slot 0.
 .scope Basic

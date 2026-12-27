@@ -17,10 +17,10 @@ computer, by the numbers that `Msx.asm` has:
 
 - **MSX2TH**, the MSX2 Technical Handbook: the names of the ROM's entries, with what each takes and gives, the clock chip's
   memory, the video chip's commands and the work area.
-- **MSXTRH**, the MSX turbo R Technical Handbook: the work area's names for the V9958's registers and the BIOS's entries
-  that came after the MSX2.
-- The MSX-Datapack, volume 3, for the turbo R's system timer and slots, and the data sheets of the V9938, the V9958 and
-  the RP5C01, for the registers.
+- **MSXTRH**, the MSX turbo R Technical Handbook: the work area's names for the V9958's registers.
+- **MSXDP3**, the MSX-Datapack's volume 3: the BIOS's two entries that came with the MSX2+, and the turbo R's system timer
+  and slots.
+- The data sheets of the V9938, the V9958 and the RP5C01, for the registers.
 - **MSXDOS2F**, MSX-DOS 2's Function Specification: the functions that the FS-A1ST's `COPY` calls.
 - Our own reading of the code, for everything else: the names of the other routines and labels, and all the comments.
 - Not used: any other disassembly or source of an MSX's ROM.
@@ -32,7 +32,7 @@ from the names and comments. The FS-A1WX's was then compared with it instruction
 What is the same became one text, and the rest `.if`s, or modules of their own. From here all of it is maintained by hand.
 
 `MsxBasicDebuggingTests` runs a BASIC program with these statements on each computer, on the dumps, and the debugger checks
-as each routine returns that it kept what its comment says.
+as each routine returns that it kept the registers that its `Keeps:` lists.
 
 ## Decisions
 
@@ -53,15 +53,17 @@ The IDs are MSXEXT. Those of [the BIOS and BASIC](Msx.md#decisions) hold here to
 - **The FS-A1WX's is the NMS 8250's with much added.** It has the V9958's modes and scrolling, a second ROM of kanji, kana
   typed in Roman letters, and a memory disk of 32K, in the RAM behind the ROMs, where the NMS 8250's takes the memory mapper's
   segments. The logo's picture is gone from this ROM.
-- The FS-A1ST's differs from the FS-A1WX's in what the R800 needs: its waits come from the system timer, not from loops,
+- The FS-A1ST's differs from the FS-A1WX's in what the R800 needs: its timed waits come from the system timer, not from loops,
   it copies this ROM and the Kanji driver to the last two segments of the RAM, `$FE` and `$FF`, and `COPY` with files uses
   MSX-DOS2's handles. It has no light pen.
 - An MSX2's `FillBox` has no return, and goes on into the routine after it, `FindColorLeft`: a search that nothing asked
   for. The later two return.
 - `COPY` from the screen to an array doesn't notice a number of pixels above 65,535, so its check of the array's room can
   pass one that is too small.
+- The NMS 8250's `COPY` from an array or a file gives the first pixel on screen 6 the third's color. The later two repair it.
 - `PUT SPRITE` reads as many bytes of the table of places as there are sprites left, though each has four.
 - On screen 10 a byte's high half is a pixel's brightness, or with bit 3 set its color, and its low three bits are a part
-  of the hue that four pixels share, so the chip's search for a whole byte can't find a color. The later two read the line into RAM to look there.
+  of the hue that four pixels share, so the chip's search for a whole byte can't find a color. The later two read the line
+  into RAM to look there.
 - To show their logo, the two put a jump in the hook of the interrupt that can't be masked, and call that interrupt's
   routine in the first ROM, which calls the hook: a way to reach code in RAM with that ROM in page 0.

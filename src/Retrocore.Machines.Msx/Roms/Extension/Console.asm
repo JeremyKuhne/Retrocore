@@ -33,7 +33,7 @@
     LD A,[LineLength]
     CP 40 + 1
     JR NC,Wide
-    CALL KeyWidth                       ; C has the characters for a key
+    CALL KeyWidth                       ; B has the characters for a key, and C counts the keys
     JR C,Write
     NextKey:
     PUSH BC
@@ -57,7 +57,8 @@
     POP HL
     RET
 
-    ; With more than 40 characters the line goes to the screen in two halves. A' counts the first one's.
+    ; With more than 40 characters the line goes to the screen in two halves. A counts the first one's, and waits in A',
+    ; or in a turbo R on the stack, while a character is put.
     Wide:
     PUSH AF
     CALL KeyWidth
@@ -97,7 +98,8 @@
     EX AF,AF'
     INC DE
     .else
-    ; A key has 16 characters: those that have no room aren't shown, but still count for the line's half.
+    ; A key's text has 16 bytes, two for a graphic character. If it ends first, the columns it has left stay empty, but
+    ; they and the space after the key still count for the line's half.
     BIT 4,C                             ; 16 are done
     JR NZ,PartShown
     DJNZ NextWideCharacter
@@ -158,7 +160,7 @@
 
 ;; Finds how many characters of a function key's text fit in a line of five, with a space between them.
 ;; In: A = the line's length
-;; Out: A, B = the characters, carry = set if there is no room for any
+;; Out: B = the characters, carry = set if there is no room for any; A is changed
 ;; Keeps: C, DE, HL
 .proc KeyWidth
     SUB 4

@@ -3,8 +3,8 @@
 ;; The screen's modes: setting each up, and the video chip's registers for it.
 ;;
 ;; A mode's setup has three parts: what BASIC knows of the screen, the registers, from the tables' addresses, and the
-;; screen's contents. Screens 0 to 3 have their addresses in the work area, where a program may change them; the others'
-;; are fixed.
+;; screen's contents. Screens 0 to 3 have their addresses in the work area, where a program may change them. Screen 4
+;; has screen 2's, but for its sprites' places; that and the bitmap screens' are fixed.
 
 ;; Changes the screen's mode, with the first palette.
 ;; In: A = the mode, 0 to 8
@@ -239,7 +239,7 @@ StartScreenRoutines:
 .proc BeginScreen
     LD [ScreenMode],A
     XOR A
-    LD [SerialQueue],A
+    LD [DisplayPage],A
     LD [ActivePage],A
     LD HL,1 << 8
     LD [AspectWide],HL
@@ -266,7 +266,8 @@ StartScreenRoutines:
     .endif
 .endproc
 
-;; Sets only the video chip to screen 0, with the tables at the addresses from <Screen0Names> on.
+;; Sets only the video chip to screen 0, with the tables at the addresses from <Screen0Names> on. With more than 40
+;; characters to a line, the characters' patterns are at the address in <PatternTable>.
 .proc SetScreen0
     CALL Set192Lines
     LD A,[LineLength]
@@ -279,7 +280,7 @@ StartScreenRoutines:
     CALL SetModeBits
     LD A,[LineLength]
     CP 40 + 1
-    LD A,[SerialQueue]
+    LD A,[DisplayPage]
     JR NC,Wide
 
     ; A page has 4K. <SetPatternRegister> and <SetNameRegister> take the page in the units of their registers.
@@ -292,7 +293,7 @@ StartScreenRoutines:
     CALL SetNameRegister
     JP WriteAllRegisters
     Wide:
-    LD A,[SerialQueue]
+    LD A,[DisplayPage]
     PUSH AF
     ADD A,A                             ; a page has 8K here
     ADD A,A
@@ -300,7 +301,7 @@ StartScreenRoutines:
     LD HL,[PatternTable]
     CALL SetPatternRegister
     ADD A,A
-    LD B,%11                            ; the table is 4K long, so the register's low bits are 1
+    LD B,%11                            ; the table starts at a multiple of 4K: the low bits are 1
     LD HL,[Screen0Names]
     CALL SetNameRegister
     POP AF
@@ -319,7 +320,7 @@ StartScreenRoutines:
     CALL Set192Lines
     LD BC,0
     CALL SetModeBits
-    LD A,[SerialQueue]
+    LD A,[DisplayPage]
     LD C,A
     LD B,0
     LD HL,[Screen1Patterns]
@@ -361,7 +362,7 @@ StartScreenRoutines:
     Common:
     CALL SetModeBits
     CALL Set192Lines
-    LD A,[SerialQueue]
+    LD A,[DisplayPage]
     LD C,A
 
     ; The masks of the pattern and color tables are all ones, for three different thirds.
@@ -400,7 +401,7 @@ StartScreenRoutines:
     CALL Set192Lines
     LD BC,%01000
     CALL SetModeBits
-    LD A,[SerialQueue]
+    LD A,[DisplayPage]
     LD C,A
     LD B,0
     LD HL,[Screen3Patterns]
@@ -430,7 +431,7 @@ StartScreenRoutines:
     CALL SetModeBits
     ;; For screens 5 and 6: a page has 32K.
     Pages32K:
-    LD A,[SerialQueue]
+    LD A,[DisplayPage]
     LD C,A
     LD B,0
     ADD A,A                             ; in units of 2K
@@ -473,7 +474,7 @@ StartScreenRoutines:
     LD [AspectTall],HL
     ;; For screens 7 and 8: a page has 64K.
     Pages64K:
-    LD A,[SerialQueue]
+    LD A,[DisplayPage]
     LD C,A
     LD B,0
     RRCA

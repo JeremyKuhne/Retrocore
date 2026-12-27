@@ -272,7 +272,7 @@
     LD E,A
     CALL SetDestination
 
-    ; The lines end at the screen's bottom.
+    ; The lines end at the bottom of a screen of 212.
     LD A,E
     SUB 212 - 7
     LD L,8

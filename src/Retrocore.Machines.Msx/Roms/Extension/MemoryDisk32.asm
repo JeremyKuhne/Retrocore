@@ -2,10 +2,10 @@
 
 ;; The memory disk of an MSX2+ and after: files in 32K of RAM behind the ROMs, as the device `MEM:`.
 ;;
-;; The RAM is in pages 0 and 1 of a slot, which <MeminiStatement> looks for. It has a word with its end's address; from
-;; $0080 on a byte for each block, the number of the file's next one, $FF after the last or 0 for a free block; from
-;; $0100 on 32 directory entries of 16 bytes, as <RamFile> has them; and from $0300 on the blocks, 256 bytes each, from
-;; 1.
+;; The RAM is in pages 0 and 1 of a slot, which <MeminiStatement> looks for, or in a turbo R always of slot 3-0. It has
+;; a word with its end's address; from $0080 on a byte for each block, the number of the file's next one, $FF after the
+;; last or 0 for a free block; from $0100 on 32 directory entries of 16 bytes, as <RamFile> has them; and from $0300 on
+;; the blocks, 256 bytes each, from 1.
 
 ;; Runs the main ROM's calls for a device it doesn't know, for `MEM:`.
 ;; In: A = $FF to check the name in <StatementName>; otherwise twice the number of one of <MemoryDiskFunctions>, with
@@ -50,8 +50,8 @@ MemoryDiskFunctions:
 
 ;; Runs `CALL MEMINI`: makes an empty memory disk of a size, or of the largest one, and takes it away for a small size.
 ;; In: HL = the text
-;; Errors: too much, no RAM for it, or bit 5 of <MemoryDiskFlags> is set: illegal function call; an open file: file
-;;   still open
+;; Errors: a number below 0, no RAM for it, or bit 5 of <MemoryDiskFlags> is set: illegal function call; a number over
+;;   32767: overflow; an open file: file still open
 .proc MeminiStatement
     DEC HL
     RST $10
@@ -268,7 +268,7 @@ MemoryDiskFunctions:
     LD B,3
     CALL PrintBytes
 
-    ; Three spaces of 12 columns? Go to a new line if another name has no room.
+    ; Go to a new line if another name, of 12 columns, has no room.
     LD A,[LineLength]
     LD B,A
     LD A,[ScreenColumn]
@@ -633,7 +633,7 @@ MemoryDeviceName:
     AND A
     JR NZ,Store
 
-    ; A new block is needed: the first free one, after the last in the table.
+    ; A new block is needed: the first free one, which the file's last then links to.
     PUSH HL
     PUSH BC
     CALL LoadOpenFile

@@ -453,11 +453,11 @@ CallBasic = $0159
 EraseToLineEnd = $0168
 
 ;; Reads whether the computer had started before this reset, in an MSX2+ and after.
-;; Also: RDRES (MSXTRH)
+;; Also: RDRES (MSXDP3)
 ReadResetStatus = $017A
 
 ;; Notes that the computer has started, in an MSX2+ and after.
-;; Also: WRRES (MSXTRH)
+;; Also: WRRES (MSXDP3)
 WriteResetStatus = $017D
 
 .endscope

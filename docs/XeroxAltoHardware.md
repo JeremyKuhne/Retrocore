@@ -51,7 +51,8 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
 - A branch condition goes into the NEXT of the instruction after the one that tests it [1 2.4].
 - DNS stores R whatever BS is, unless IR[12] is set [1 3.4].
 - Left open by [1] and chosen here: ALUF 16B and 17B give the bus, as the ALU PROM's image has it; BS 4's own source in
-  a RAM-related task is nothing, so the bus is the constant; the clock stops of `RDRAM` and `WRTRAM` aren't modeled.
+  a RAM-related task is nothing, so the bus is the constant; a `RDRAM` or `WRTRAM` stops the clock for no cycle more when
+  the next instruction waits for memory anyway [1 8.8].
 - The 2K board's PROM table has U38 and U51 in each other's places; the drawings and dumps have U38 the task counter and
   U51 the bank switch. U3 is the dispatch on IR.
 - The Alto II's U3 sends ACSOURCE's S-group IR[3-7] = 1, 3 and 4 to 16B, not 5, 6 and 7 as [1 3.4] says, whose
@@ -143,7 +144,8 @@ hash. Most are on Bitsavers, in `pdf/xerox/alto`.
 - 20,000 single microinstructions of the emulator task, from random states. ContrAlto rejects ALUF 16B and 17B, and goes
   past the manual for a DNS entered with SKIP set, which the emulator's microcode never does.
 - The boots of six packs on the Alto II and two on the Alto I: the same screens and disk transfers, and the same cycles
-  for the same runs of microinstructions. ContrAlto's Alto I takes a new `MAR<-` in cycle 7 of a reference only.
+  for the same runs of microinstructions, but for the one in which `RDRAM` and `WRTRAM` stop the clock [1 8.8], which
+  ContrAlto leaves out. Its Alto I takes a new `MAR<-` in cycle 7 of a reference only.
 - Fifteen sessions, among them Bravo, Laurel, Smalltalk-72 and 76, Sil and the games: the same screens, point for point.
 - The first 2,600 words of the music.
 

@@ -71,7 +71,11 @@
     POP HL
     DEC HL
     RST $10                             ; GetNextCharacter
+    .if MODEL < MODEL_FSA1ST
     CALL Bios::CallSlot
+    .else
+    CALL CallStatementRoutine
+    .endif
     POP DE
     POP BC
     JR C,NotIt

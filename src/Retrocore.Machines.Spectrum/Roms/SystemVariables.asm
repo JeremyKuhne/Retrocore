@@ -64,6 +64,8 @@ TO_PRINTER = 1
 PRINT_L_MODE = 2
 ;; Bit 3 of <Flags>. Keys are read as in L mode, not K.
 KEY_L_MODE = 3
+;; Bit 4 of <Flags>. 128 BASIC or +3 BASIC is at work, not 48 BASIC: what the other ROMs add is used.
+IN_128_BASIC = 4
 ;; Bit 5 of <Flags>. A key has been pressed.
 NEW_KEY = 5
 ;; Bit 6 of <Flags>. The last value is a number, not a string.

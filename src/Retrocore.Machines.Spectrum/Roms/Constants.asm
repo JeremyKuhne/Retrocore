@@ -58,6 +58,8 @@ FLASH_BIT = $80
 BLUE = 1
 ;; The color red.
 RED = 2
+;; The color green.
+GREEN = 4
 ;; The color cyan.
 CYAN = 5
 ;; The color yellow.
@@ -86,7 +88,7 @@ KEY_UP_TIME = 5
 
 ;; What <KeySlots> has for a key that is down.
 .struct KeySlot
-    KEY .byte       ;; the key's character in <KeyCharacters>, or $FF for a free slot
+    KEY .byte       ;; the key's character in `KeyCharacters`, or $FF for a free slot
     UP_TIME .byte   ;; the interrupts until the slot is free, from <KEY_UP_TIME>
     REPEAT .byte    ;; the interrupts until the key repeats
     CODE .byte      ;; the character
@@ -228,9 +230,13 @@ NOT_PRIORITY = 4
     GRAPHICS       ;; CAPS SHIFT 9
 .endenum
 
-;; The words of BASIC, one byte each. <TokenWords> has their text.
+;; The words of BASIC, one byte each. `TokenWords` has their text.
+;;
+;; 128 BASIC has two more, whose codes are user graphics in 48 BASIC.
 .enum Token
-    RND = $A5     ;; `RND`
+    SPECTRUM = $A3 ;; `SPECTRUM`, in 128 BASIC
+    PLAY          ;; `PLAY`, in 128 BASIC
+    RND           ;; `RND`
     INKEY_STRING  ;; `INKEY$`
     PI            ;; `PI`
     FN            ;; `FN`
@@ -355,7 +361,7 @@ NOT_PRIORITY = 4
     TAPE_LOADING_ERROR   ;; R `Tape loading error`
 .endenum
 
-;; What a statement's syntax has in an operand's place. <OperandOffsets> has their routines.
+;; What a statement's syntax has in an operand's place. `OperandOffsets` has their routines.
 .enum SyntaxClass
     NONE = 0         ;; the end, and the routine's address follows
     VARIABLE         ;; a variable to assign to
@@ -369,6 +375,9 @@ NOT_PRIORITY = 4
     COLORS_AND_POINT ;; the same, after colors
     STRING           ;; a string
     TAPE             ;; what SAVE, LOAD, VERIFY and MERGE take, at the end
+    NONE_HERE            ;; as <SyntaxClass::NONE>, but the routine is in 128 BASIC's ROM
+    NUMBER_OR_ZERO_HERE  ;; as <SyntaxClass::NUMBER_OR_ZERO>, the same
+    SPECIAL_HERE         ;; as <SyntaxClass::SPECIAL>, the same
 .endenum
 
 ;; The calculator's operations. They take x, or x and y, off its stack, and put the result there.
@@ -465,4 +474,15 @@ NOT_PRIORITY = 4
 .macro CalcLoop target
     .byte CalcOp::LOOP
     .byte <(target - *)
+.endmacro
+
+; Text.
+
+;; A word or a message whose last character has bit 7 set.
+;; Parameters: text = the word
+.macro Word text
+    .repeat .strlen(text) - 1, index
+        .byte .strat(text, index)
+    .endrepeat
+    .byte .strat(text, .strlen(text) - 1) | LAST_CHARACTER
 .endmacro

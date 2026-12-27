@@ -271,6 +271,11 @@ internal sealed class MediaPane : Border
     internal event EventHandler<string>? FolderAsked;
 
     /// <summary>
+    ///  Raised with a library's folder when images are to be added to it.
+    /// </summary>
+    internal event EventHandler<string>? AddImagesAsked;
+
+    /// <summary>
     ///  Raised when a file is opened, which the preview shows.
     /// </summary>
     internal event EventHandler? Viewed;
@@ -931,6 +936,13 @@ internal sealed class MediaPane : Border
             FlatButton insert = FlatButton.Text("Insert…", primary: false, "Insert the release selected in the machine shown");
             insert.Click += (_, _) => InsertSelected();
             buttons.Children.AddRange([checkOut, insert]);
+        }
+
+        if (header is { Adds: true, Folder: { } library })
+        {
+            FlatButton add = FlatButton.Text("Add Images…", primary: false, "Sort images into titles, and copy or move them into the library");
+            add.Click += (_, _) => AddImagesAsked?.Invoke(this, library);
+            buttons.Children.Add(add);
         }
 
         if (header.Folder is { } folder)

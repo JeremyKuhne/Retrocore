@@ -413,17 +413,6 @@ GiveSegmentInPage0 = $005F
 ;; The bytes of the stack for interrupts.
 INTERRUPT_STACK = 200
 
-; The registers that say which segment of the memory mapper each page has.
-
-;; The segment of page 0, $0000-$3FFF.
-MapperPage0 = $FC
-;; The segment of page 1, $4000-$7FFF.
-MapperPage1 = $FD
-;; The segment of page 2, $8000-$BFFF.
-MapperPage2 = $FE
-;; The segment of page 3, $C000-$FFFF.
-MapperPage3 = $FF
-
 ; Entries of the BIOS that only an MSX turbo R has.
 
 ;; Changes the processor.

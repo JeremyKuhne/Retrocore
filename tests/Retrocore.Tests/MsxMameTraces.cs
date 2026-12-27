@@ -203,7 +203,22 @@ internal static class MsxMameTraces
     }
 
     /// <summary>
-    ///  Loads a CX5M's ROMs, or ends the test inconclusive without them.
+    ///  Loads a CX5M's ROMs: each dump, or without it the SDK's build.
+    /// </summary>
+    /// <returns>The PAL machine's BIOS and BASIC, and the FM unit with its own.</returns>
+    public static (MsxRoms Roms, MsxFmUnit Unit) LoadCx5m()
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? bios = directory is null ? null : Path.Join(directory, "yis503f", "yis503f.rom");
+        string? unit = directory is null ? null : Path.Join(directory, "msx_cart_sfg05", "sfg05a.rom");
+        string sources = Path.Join(AppContext.BaseDirectory, "Inputs");
+        return (
+            File.Exists(bios) ? new(File.ReadAllBytes(bios)) : MsxSdkModules.Build(sources, MsxModel.Cx5m, pal: true),
+            File.Exists(unit) ? new(File.ReadAllBytes(unit)) : MsxSdkModules.BuildFmUnit(sources));
+    }
+
+    /// <summary>
+    ///  Loads the dumps of a CX5M's ROMs, for a comparison with MAME, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="pal">Whether they are the PAL machine's, which are the YIS503F's, or the CX5MU's.</param>
     /// <returns>The BIOS and BASIC, and the FM unit with its own.</returns>

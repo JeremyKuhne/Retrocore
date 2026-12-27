@@ -465,6 +465,7 @@ EscapeCodes:
 
     ;; Deletes the line L.
     At:
+    .if MODEL < MODEL_NMS8250
     CALL GetTextLines
     SUB L
     RET C
@@ -497,6 +498,11 @@ EscapeCodes:
     DEC A
     JR NZ,NextLine
     JP EraseLine
+    .else
+    PUSH IX
+    LD IX,Extension::DeleteLine
+    JP GoToExtension
+    .endif
 .endproc
 
 ;; Inserts an empty line at the cursor: those below move down.
@@ -506,6 +512,7 @@ EscapeCodes:
 
     ;; Inserts a line at L.
     At:
+    .if MODEL < MODEL_NMS8250
     CALL GetTextLines
     LD H,A
     SUB L
@@ -539,6 +546,11 @@ EscapeCodes:
     DEC A
     JR NZ,NextLine
     JR EraseLine
+    .else
+    PUSH IX
+    LD IX,Extension::InsertLine
+    JP GoToExtension
+    .endif
 .endproc
 
 ;; Moves the cursor back and puts a space there.
@@ -561,8 +573,12 @@ EscapeCodes:
 .proc EraseToLineEnd
     CALL EndLine
     PUSH HL
+    .if MODEL < MODEL_NMS8250
     CALL FindScreenAddress
     CALL SetVramWrite
+    .else
+    CALL SetScreenWrite
+    .endif
     POP HL
     NextCharacter:
     LD A,' '
@@ -612,6 +628,7 @@ EscapeCodes:
 ;; Shows the function keys' texts on the bottom line: the first five, or the others while SHIFT is down.
 .proc ShowFunctionKeys
     CALL HookShowFunctionKeys
+    .if MODEL < MODEL_NMS8250
     LD A,$FF
     CALL SetFunctionKeysShown
     RET NC
@@ -694,6 +711,11 @@ EscapeCodes:
     CALL WriteScreenLine
     POP HL
     RET
+    .else
+    PUSH IX
+    LD IX,Extension::ShowFunctionKeys
+    JP GoToExtension
+    .endif
 .endproc
 
 ;; Notes whether the function keys show, and goes on as <CheckTextScreen>.
@@ -713,7 +735,6 @@ EscapeCodes:
 
 ;; Copies a character's pattern from video RAM to <LineWork>.
 ;; In: HL = its address
-;; Out: BC = 0
 ;; Keeps: HL
 .proc ReadPattern
     PUSH HL
@@ -723,12 +744,15 @@ EscapeCodes:
 
 ;; Copies a line of the screen to <LineWork>.
 ;; In: L = the row
-;; Out: BC = 0
 ;; Keeps: HL
 .proc ReadScreenLine
     PUSH HL
+    .if MODEL < MODEL_NMS8250
     LD H,1
     CALL FindScreenAddress
+    .else
+    CALL FindRowAddress
+    .endif
     LD A,[LineLength]
     LD C,A
     Copy:
@@ -741,7 +765,6 @@ EscapeCodes:
 
 ;; Copies a character's pattern from <LineWork> to video RAM.
 ;; In: HL = its address
-;; Out: BC = 0
 ;; Keeps: HL
 .proc WritePattern
     PUSH HL
@@ -751,12 +774,15 @@ EscapeCodes:
 
 ;; Copies a line of the screen from <LineWork>.
 ;; In: L = the row
-;; Out: BC = 0
 ;; Keeps: HL
 .proc WriteScreenLine
     PUSH HL
+    .if MODEL < MODEL_NMS8250
     LD H,1
     CALL FindScreenAddress
+    .else
+    CALL FindRowAddress
+    .endif
     LD A,[LineLength]
     LD C,A
     Copy:
@@ -775,10 +801,14 @@ EscapeCodes:
 .proc ReadScreen
     PUSH HL
     CALL FindScreenAddress
+    .if MODEL < MODEL_NMS8250
     CALL SetVramRead
     EX [SP],HL
     EX [SP],HL
     IN A,[VdpData]
+    .else
+    CALL ReadVram
+    .endif
     LD C,A
     POP HL
     RET
@@ -790,19 +820,33 @@ EscapeCodes:
 ;; Keeps: BC, HL
 .proc WriteScreen
     PUSH HL
+    .if MODEL < MODEL_NMS8250
     CALL FindScreenAddress
     CALL SetVramWrite
+    .else
+    CALL SetScreenWrite
+    .endif
     LD A,C
     OUT [VdpData],A
     POP HL
     RET
 .endproc
 
+.if MODEL >= MODEL_NMS8250
+;; Finds the address of a row's first character in the name table, as <FindScreenAddress>.
+;; In: L = the row, from 1
+;; Out: HL = the address
+.proc FindRowAddress
+    LD H,1
+.endproc
+.endif
+
 ;; Finds a character's address in the name table. A line shorter than the screen's is in its middle.
 ;; In: H = the column, from 1; L = the row, from 1
 ;; Out: HL = the address
 ;; Keeps: BC
 .proc FindScreenAddress
+    .if MODEL < MODEL_NMS8250
     PUSH BC
 
     ; 32 or 40 characters to each row before.
@@ -810,6 +854,16 @@ EscapeCodes:
     LD H,0
     LD D,H
     DEC L
+    .else
+    PUSH BC
+
+    ; 32, 40 or 80 characters to each row before.
+    DEC H
+    DEC L
+    LD E,H
+    LD H,0
+    LD D,H
+    .endif
     ADD HL,HL
     ADD HL,HL
     ADD HL,HL
@@ -817,18 +871,37 @@ EscapeCodes:
     LD B,H
     ADD HL,HL
     ADD HL,HL
+    .if MODEL < MODEL_NMS8250
     ADD HL,DE
+    .endif
     LD A,[ScreenMode]
     AND A
 
     ; Add half of what the line lacks.
     LD A,[LineLength]
     JR Z,Forty
+    .if MODEL < MODEL_NMS8250
     SUB $22
     JR Margin
     Forty:
     ADD HL,BC
     SUB $2A
+    .else
+    SBC A,$22
+    JR AddColumn
+    Forty:
+    CP 41
+    JR C,NotEighty
+    ADD HL,BC
+    ADD HL,HL
+    SBC A,$52
+    JR AddColumn
+    NotEighty:
+    ADD HL,BC
+    SBC A,$2A
+    AddColumn:
+    ADD HL,DE
+    .endif
     Margin:
     CPL
     AND A
@@ -838,7 +911,9 @@ EscapeCodes:
     EX DE,HL
     LD HL,[NameTable]
     ADD HL,DE
+    .if MODEL < MODEL_NMS8250
     DEC HL
+    .endif
     POP BC
     RET
 .endproc

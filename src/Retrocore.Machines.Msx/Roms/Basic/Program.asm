@@ -45,14 +45,18 @@
     .byte $3E                           ; LD A,n: skips the next byte
 .endproc
 
-;; Checks that an address is at least 120 bytes below the stack.
+;; Checks that an address is at least 120 bytes below the stack, or 160 on the NMS 8250.
 ;;
 ;; In: HL = the address
 ;; Errors: Out of memory
 ;; Keeps: BC, DE, HL
 .proc CheckMemoryRoom
     PUSH HL
+    .if MODEL = MODEL_NMS8250
+    LD A,<-160
+    .else
     LD A,<-120                          ; HL = -120 less the address
+    .endif
     SUB L
     LD L,A
     LD A,>-120
@@ -695,7 +699,12 @@
     Loop:
     ADD HL,BC
     DEC A
+    .if MODEL < MODEL_NMS8250
     JP P,Loop
+    .else
+    JP NextClearFile
+    HaveTop:
+    .endif
     POP BC                              ; BC = the new HighMemory
     DEC HL                              ; HL = the top of the strings
     SetSizes:

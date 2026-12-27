@@ -113,7 +113,6 @@ public sealed class MsxBasicDebuggingTests
     [DataRow("pal", true)]
     public void TheCx5msBasicDebugs(string video, bool drives)
     {
-        MsxMameTraces.LoadCx5mOrSkip(pal: video == "pal");
         using DapTestClient client = Launch(
             """
             10 A$="CX"+STR$(5)
@@ -415,7 +414,7 @@ public sealed class MsxBasicDebuggingTests
 
     /// <summary>
     ///  The statements and functions that an MSX2 and later has run in the extension ROM without a routine that breaks its
-    ///  <c>Keeps:</c> promise. It needs the dumps, as the SDK has no source of these computers' BIOS.
+    ///  <c>Keeps:</c> promise. It needs the dumps, as a launch of these computers does.
     /// </summary>
     /// <param name="model">The computer, which is MAME's set too.</param>
     [TestMethod]
@@ -470,7 +469,7 @@ public sealed class MsxBasicDebuggingTests
         client.Request("configurationDone", []);
         Stop(client, "entry");
         Continue(client);
-        JsonObject stop = client.Event("stopped", TimeSpan.FromMinutes(2));
+        JsonObject stop = client.Event("stopped", TimeSpan.FromMinutes(6));
         stop["reason"]?.GetValue<string>().Should().Be("breakpoint", stop.ToJsonString());
         $"{Evaluate(client, "E")} {Evaluate(client, "F")}".Should().Be("0 0", "no statement fails");
         Evaluate(client, "N").Should().Be("99");

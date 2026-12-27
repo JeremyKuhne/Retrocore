@@ -380,7 +380,11 @@
     CheckRange:
     JP NC,IllegalFunctionCall
     LD HL,ReadyMessage                  ; Ok, before the lines go
+    .if MODEL < MODEL_NMS8250
     CALL PrintText
+    .else
+    CALL ShowPrompt
+    .endif
     POP BC                              ; BC = the first line
     LD HL,CommandLoop::LineStored       ; FinishProgramChange, when done
     EX [SP],HL                          ; HL = the line after the range

@@ -12,6 +12,8 @@
 .proc SaveBlock
     LD HL,TapeDone
     PUSH HL
+    ;; +3 BASIC, in the other ROM, starts here, with a return to its own end on the stack.
+    WithReturn:
     LD HL,HEADER_TONE
     BIT 7,A
     JR Z,Start

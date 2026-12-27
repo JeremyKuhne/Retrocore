@@ -948,7 +948,11 @@ internal sealed class LibraryEditor(MediaLibrary library)
         Give(made, "name", name, to.Title is null ? LibraryTitles.Text(says, "title") is null ? "file name" : "image" : to.FromOf("name"));
         foreach (string key in (string[])["publisher", "developer", "year"])
         {
-            if (says[key] is { } value) { Give(made, key, value.DeepClone(), "image"); }
+            // The image's own publisher and year are passed over when it is exact, as a person can have changed them.
+            if (says[key] is { } value && !(to.IsExact && key != "developer"))
+            {
+                Give(made, key, value.DeepClone(), "image");
+            }
         }
 
         if (made["publisher"] is null) { Give(made, "publisher", to.Publisher, to.FromOf("publisher")); }
@@ -969,7 +973,18 @@ internal sealed class LibraryEditor(MediaLibrary library)
             throw new ArgumentException($"{LibraryTitles.Text(title, "name")} has more than one such release. Say which with its name and platform.");
         }
 
-        if (found.Count == 1) { return found[0]; }
+        if (found.Count == 1)
+        {
+            // What a person says of it is not lost, as what a program found is.
+            if (to.IsExact && to.Publisher is { } publisher && to.FromOf("publisher") is null)
+            {
+                Correct("publisher", publisher);
+            }
+
+            if (to.IsExact && to.Year is { } given && to.FromOf("year") is null) { Correct("year", given); }
+            return found[0];
+        }
+
         JsonObject made = new() { ["id"] = LibraryTitles.NewId() };
         Give(made, "name", to.Release, to.FromOf("release"));
         Give(made, "platform", to.Platform, to.FromOf("platform"));
@@ -993,6 +1008,14 @@ internal sealed class LibraryEditor(MediaLibrary library)
         made["images"] = new JsonArray();
         ListIn(title, "releases").Add((JsonNode)made);
         return made;
+
+        void Correct(string key, JsonNode value)
+        {
+            if ((found[0][key] ?? title[key])?.ToString() != value.ToString())
+            {
+                Give(found[0], key, value, from: null);
+            }
+        }
 
         bool Fits(JsonObject release, string key, string? wanted) => wanted is null
             ? !to.IsExact || LibraryTitles.Text(release, key) is null

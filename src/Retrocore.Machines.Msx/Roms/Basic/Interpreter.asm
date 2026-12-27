@@ -217,7 +217,11 @@
 .proc ReportError
     CALL HookError
     XOR A
+    .if MODEL < MODEL_NMS8250
     LD [LoadFlags],A                    ; end any MERGE
+    .else
+    CALL EndMergeAndDrawing
+    .endif
     LD HL,[ValAddress]                  ; the byte VAL zeroed, if VAL was running
     LD A,H
     OR L
@@ -351,12 +355,18 @@
     LD HL,ErrorMessages
     JR ReportOrTrap::Unprintable
     Ring:
+    .if MODEL < MODEL_NMS8250
     LD A,CHAR_BELL
     RST $18                             ; PrintCharacter
 
     ;; Also: ERRFN1 (GWBAS)
     PrintAndLine:
     CALL PrintText                      ; print the message
+    .else
+    CALL PrintText                      ; print the message
+    LD A,CHAR_BELL
+    RST $18                             ; PrintCharacter
+    .endif
     POP HL                              ; HL = the error's line
     LD A,H
     AND L
@@ -378,9 +388,14 @@
     CALL FinishPrinter                  ; finish any line on the printer
     CALL CloseProgramFile               ; and any file a program is loaded from
     CALL HookReady
+    .if MODEL < MODEL_NMS8250
     CALL StartNewLine                   ; start a new line if needed
     LD HL,ReadyMessage                  ; "Ok"
     CALL PrintText
+    .else
+    CALL ShowPrompt
+    .byte 0, 0, 0, 0, 0, 0
+    .endif
 .endproc
 
 ;; Reads a line from the keyboard, or from the program file being loaded, and runs it or puts it in the program.
@@ -571,7 +586,11 @@
 ;; Relinks the program from the line on the stack, clears the variables and goes back to <CommandLoop>.
 .proc FinishProgramChange
     POP DE
+    .if MODEL < MODEL_NMS8250
     CALL LinkFromLine
+    .else
+    CALL LinkAndSetEnd
+    .endif
     LD HL,[CurrentFile]                 ; keep the file a program is loaded from
     LD [Scratch2],HL
     CALL ResetProgramState              ; clear the variables

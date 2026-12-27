@@ -8,9 +8,9 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the MSX BIOS and MSX BASIC 1.0, byte-identical to the ROMs of the Spectravideo SVI-728 and
-///  the Yamaha CX5M and CX5MU, for the extension ROMs of the MSX2s and after, and for MSX-DOS 1 and Disk BASIC, to the
-///  disk interfaces' ROMs of all the models.
+///  The SDK's native sources for the MSX BIOS and MSX BASIC, byte-identical to the 32K ROMs of all the models, the CX5MU
+///  among them, for the extension ROMs of the MSX2s and after, for the program of the CX5M's FM unit, the SFG-05's, and
+///  for MSX-DOS and Disk BASIC, to the disk interfaces' ROMs of all the models.
 /// </summary>
 internal static class MsxSdkModules
 {
@@ -18,6 +18,11 @@ internal static class MsxSdkModules
     ///  Gets the source file name, which includes the others.
     /// </summary>
     internal const string Source = "Msx.asm";
+
+    /// <summary>
+    ///  Gets the FM unit's source file name, which includes the others.
+    /// </summary>
+    internal const string FmUnitSource = "FmUnit.asm";
 
     /// <summary>
     ///  Gets the disk interface's source file name, which includes the others.
@@ -70,12 +75,21 @@ internal static class MsxSdkModules
     ///  Assembles the BIOS and BASIC.
     /// </summary>
     /// <param name="path">The <c>Msx.asm</c> source.</param>
-    /// <param name="model">The computer: <see cref="HasBios"/> tells which there is a source for.</param>
+    /// <param name="model">The computer.</param>
     /// <param name="pal">Whether a CX5M is the PAL one, not the CX5MU; another model has one ROM for both.</param>
     /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to the computer's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult Assemble(string path, MsxModel model = MsxModel.Svi728, bool pal = false) =>
         AssembleRom(path, origin: 0, MsxRoms.BiosSize, "MODEL", ModelNumber(model, pal));
+
+    /// <summary>
+    ///  Assembles the FM unit's program.
+    /// </summary>
+    /// <param name="path">The <c>FmUnit.asm</c> source.</param>
+    /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to the SFG-05's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleFmUnit(string path) =>
+        AssembleRom(path, origin: 0, MsxFmUnit.LargeRomSize);
 
     /// <summary>
     ///  Assembles the disk interface's ROM.
@@ -101,14 +115,7 @@ internal static class MsxSdkModules
         AssembleRom(path, origin: 0, MsxRoms.SubRomSize, "MODEL", ModelNumber(model, pal: false));
 
     /// <summary>
-    ///  Gets whether the SDK has a source for a computer's BIOS and BASIC.
-    /// </summary>
-    /// <param name="model">The computer.</param>
-    /// <returns>Whether it has.</returns>
-    internal static bool HasBios(MsxModel model) => model is MsxModel.Svi728 or MsxModel.Cx5m;
-
-    /// <summary>
-    ///  Builds the ROM of an MSX from the SDK's source.
+    ///  Builds the ROM of an MSX from the SDK's source: the BIOS and BASIC, which are all the SVI-728 and the CX5M have.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="model">The computer, as for <see cref="Assemble"/>.</param>
@@ -117,6 +124,15 @@ internal static class MsxSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static MsxRoms Build(string? directory, MsxModel model = MsxModel.Svi728, bool pal = false) =>
         new(Assemble(Path.Join(SourceDirectory(directory), Source), model, pal).Sections[0].Bytes.Span);
+
+    /// <summary>
+    ///  Builds the CX5M's FM unit with the ROM from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <returns>The unit.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static MsxFmUnit BuildFmUnit(string? directory) =>
+        new(AssembleFmUnit(Path.Join(SourceDirectory(directory), FmUnitSource)).Sections[0].Bytes.Span);
 
     /// <summary>
     ///  Builds a disk interface's ROM from the SDK's source.
@@ -246,13 +262,29 @@ internal static class MsxSdkModules
     /// <param name="bios">The ROM the machine runs.</param>
     internal static void Add(DebugInfo debug, string? directory, MsxModel model, ReadOnlySpan<byte> bios)
     {
-        if (!HasBios(model)) { return; }
         string source = Path.Join(SourceDirectory(directory), Source);
         if (!File.Exists(source)) { return; }
         AssemblyResult result = Assemble(source, model, pal: (bios[VersionByte] & 0x80) != 0);
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
         {
             debug.Add(new SourceMapModule(result, MsxMemoryArea.Rom));
+        }
+    }
+
+    /// <summary>
+    ///  Adds the FM unit's source to a session's debug information when the unit has the ROM it assembles to.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="unit">The machine's FM unit.</param>
+    internal static void AddFmUnit(DebugInfo debug, string? directory, MsxFmUnit unit)
+    {
+        string source = Path.Join(SourceDirectory(directory), FmUnitSource);
+        if (!File.Exists(source)) { return; }
+        AssemblyResult result = AssembleFmUnit(source);
+        if (result.Sections[0].Bytes.Span.SequenceEqual(unit.Rom))
+        {
+            debug.Add(new SourceMapModule(result, MsxMemoryArea.FmRom));
         }
     }
 
@@ -289,6 +321,6 @@ internal static class MsxSdkModules
         MsxModel.Nms8250 => 3,
         MsxModel.FsA1wx => 4,
         MsxModel.FsA1st => 5,
-        _ => throw new ArgumentOutOfRangeException(nameof(model), model, "The SDK has no source for that model.")
+        _ => throw new ArgumentOutOfRangeException(nameof(model))
     };
 }

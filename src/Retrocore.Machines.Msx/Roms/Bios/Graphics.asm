@@ -4,12 +4,26 @@
 ;;
 ;; The current pixel is kept as the address of its byte in the pattern table and its mask there. Screen 2 has a bit for
 ;; each pixel, and its colors in the color table's byte $2000 further on; screen 3 has four bits for each block.
+;;
+;; An MSX2 and after have most of screen 3's part in the extension ROM. Screen 4 is as screen 2 here, and from screen 5
+;; up the current pixel is kept as its X and Y, in the address's place and the mask's. Of that, <SetPixel> draws here,
+;; and the extension ROM reads and paints, but <MoveRight>, <MoveRightInside>, <MoveLeft>, <MoveDown>, <MoveUp> and
+;; <SetPixels> work only on the screens up to 4: BASIC doesn't use them on the others.
 
 ;; Draws a character on a graphic screen at <GraphicCursorX> and <GraphicCursorY>, and moves them. On screen 3 each of
-;; its pixels is a block. Only the return key's code does anything of the control codes.
+;; its pixels is a block. Only the return key's code does anything of the control codes. The flags stay as they were in
+;; the first MSXs alone.
 ;; In: A = the character
-;; Keeps: AF, BC, DE, HL
+;; Keeps: A, BC, DE, HL
 .proc GraphicCharacterOut
+    .if MODEL >= MODEL_NMS8250
+    CALL CheckBitmapScreen
+    JR C,FirstScreens
+    PUSH IX
+    LD IX,Extension::GraphicCharacterOut
+    JP GoToExtension
+    FirstScreens:
+    .endif
     PUSH HL
     PUSH DE
     PUSH BC
@@ -114,6 +128,18 @@
     JR YClipped
     YPositive:
     LD DE,SCREEN_HEIGHT
+    .if MODEL >= MODEL_NMS8250
+    LD A,[ScreenMode]
+    CP 5
+    .endif
+    .if MODEL >= MODEL_FSA1WX
+    CALL NC,GetScreenLines
+    .byte 0                             ; a NOP
+    .elseif MODEL >= MODEL_NMS8250
+    JR C,HaveHeight
+    LD E,212                            ; screens 5 to 8
+    HaveHeight:
+    .endif
     RST $20
     JR C,YDone
     EX DE,HL
@@ -129,6 +155,14 @@
     JR XClipped
     XPositive:
     LD DE,SCREEN_WIDTH
+    .if MODEL >= MODEL_NMS8250
+    LD A,[ScreenMode]
+    AND $07
+    CP 6
+    JR C,HaveWidth
+    LD D,>512                           ; screens 6 and 7
+    HaveWidth:
+    .endif
     RST $20
     JR C,XDone
     EX DE,HL
@@ -139,8 +173,14 @@
     POP DE
 
     ; A block of screen 3 has 4 by 4 pixels.
+    .if MODEL < MODEL_NMS8250
     CALL CheckScreen2
     JR Z,Result
+    .else
+    LD A,[ScreenMode]
+    CP 3
+    JR NZ,Result
+    .endif
     SRL L
     SRL L
     SRL E
@@ -154,12 +194,18 @@
     RET
 .endproc
 
-;; Asks whether screen 2 is shown.
-;; Out: zero = set for screen 2
+;; Asks whether screen 2 is shown, or 4, which only an MSX2 and after have.
+;; Out: zero = set for them
 ;; Keeps: BC, DE, HL
 .proc CheckScreen2
     LD A,[ScreenMode]
+    .if MODEL < MODEL_NMS8250
     SUB 2
+    .else
+    CP 4
+    RET Z
+    CP 2
+    .endif
     RET
 .endproc
 
@@ -167,9 +213,18 @@
 ;; In: BC = X; DE = Y
 ;; Keeps: BC
 .proc SelectPixel
+    .if MODEL < MODEL_NMS8250
     PUSH BC
     CALL CheckScreen2
     JR NZ,SelectBlock
+    .else
+    LD A,[ScreenMode]
+    CP 5
+    JR NC,SelectBitmapPixel
+    CP 3
+    JR Z,SelectBlock
+    PUSH BC
+    .endif
 
     ; The mask is for X's last three bits.
     LD D,C
@@ -206,6 +261,7 @@
 PixelMasks:
     .byte %10000000, %01000000, %00100000, %00010000, %00001000, %00000100, %00000010, %00000001
 
+.if MODEL < MODEL_NMS8250
 ;; Makes a block of screen 3 the current pixel, for <SelectPixel>.
 ;; In: BC = X, also on the stack; DE = Y
 .proc SelectBlock
@@ -237,6 +293,27 @@ PixelMasks:
     POP BC
     RET
 .endproc
+.else
+;; Makes a point the current pixel on screens 5 to 8, for <SelectPixel>.
+;; In: BC = X; DE = Y
+;; Keeps: BC, DE
+.proc SelectBitmapPixel
+    LD H,B
+    LD L,C
+    LD [PixelAddress],HL
+    LD A,E
+    LD [PixelMask],A
+    RET
+.endproc
+
+;; Has the extension ROM make a block of screen 3 the current pixel, for <SelectPixel>.
+;; In: BC = X; DE = Y
+.proc SelectBlock
+    PUSH IX
+    LD IX,Extension::SelectPixel
+    JP GoToExtension
+.endproc
+.endif
 
 ;; Gets the current pixel's address and mask.
 ;; Out: HL = the address; A = the mask
@@ -260,12 +337,28 @@ PixelMasks:
 ;; Out: A = the color
 ;; Keeps: BC, DE, HL
 .proc ReadPixel
+    .if MODEL < MODEL_NMS8250
     PUSH BC
     PUSH HL
     CALL GetPixelPlace
     LD B,A
     CALL CheckScreen2
     JR NZ,Block
+    .else
+    CALL CheckBitmapScreen
+    JR C,FirstScreens
+    ToExtension:
+    PUSH IX
+    LD IX,Extension::ReadPixel
+    JP GoToExtension
+    FirstScreens:
+    CALL CheckScreen2
+    JR NZ,ToExtension                   ; screen 3
+    PUSH BC
+    PUSH HL
+    CALL GetPixelPlace
+    LD B,A
+    .endif
 
     ; Screen 2: the byte of colors has that of the bits set in its high half.
     CALL ReadVram
@@ -288,6 +381,7 @@ PixelMasks:
     POP HL
     POP BC
     RET
+    .if MODEL < MODEL_NMS8250
 
     ; Screen 3: the left block's color is the high half.
     Block:
@@ -296,23 +390,73 @@ PixelMasks:
     DEC B
     JP P,LowHalf
     JR HighHalf
+    .endif
 .endproc
 
 ;; Sets the color to draw in.
 ;; In: A = the color
-;; Out: carry = set if it is over 15, and then not set
+;; Out: carry = set if the screen doesn't have it, and then it is not set: over 15, but in an MSX2 and after over 31 on
+;;   screen 6, and none on screen 8
 ;; Keeps: BC, DE, HL
 .proc SetDrawColor
+    .if MODEL < MODEL_NMS8250
     CP $10
     CCF
+    .else
+    CALL CheckColor
+    .endif
     RET C
     LD [DrawColor],A
     RET
 .endproc
 
-;; Draws the current pixel in <DrawColor>.
+.if MODEL >= MODEL_NMS8250
+;; Checks a color for the screen, and on screen 6, which has only four, makes it the bits of two pixels.
+;; In: A = the color
+;; Out: A = the color for <DrawColor>: 0 to 15 on screen 6, as it was on others; carry = set if it is out of the range
 ;; Keeps: BC, DE, HL
+.proc CheckColor
+    PUSH AF
+    LD A,[ScreenMode]
+    CP 6
+    JR Z,Screen6
+    CP 8
+    JR Z,Screen8
+    POP AF
+    CP 16
+    CCF
+    RET
+    Screen8:
+    POP AF
+    AND A
+    RET
+
+    ; 16 to 31 give each of the two pixels its color, and 0 to 3 are the same for both.
+    Screen6:
+    POP AF
+    CP 32
+    CCF
+    RET C
+    CP 16
+    JR C,Double
+    AND $0F
+    RET
+    Double:
+    AND $03
+    PUSH BC
+    LD B,A
+    ADD A,A
+    ADD A,A
+    ADD A,B
+    POP BC
+    RET
+.endproc
+.endif
+
+;; Draws the current pixel in <DrawColor>.
+;; Keeps: BC, DE
 .proc SetPixel
+    .if MODEL < MODEL_NMS8250
     PUSH HL
     PUSH BC
     CALL CheckScreen2
@@ -346,15 +490,99 @@ PixelMasks:
     POP BC
     POP HL
     RET
+    .else
+    LD A,[ScreenMode]
+    CP 5
+    JR NC,Bitmap
+    CP 3
+    JR Z,InExtension
+    PUSH HL
+    PUSH BC
+    PUSH DE
+    LD A,[PixelMask]
+    LD HL,[PixelAddress]
+    CALL SetByteBits
+    POP DE
+    POP BC
+    POP HL
+    RET
+    InExtension:
+    PUSH IX
+    LD IX,Extension::SetPixel
+    JP GoToExtension
+
+    ; Screens 5 and up: wait until the video chip has done its command, and give it one for the pixel.
+    Bitmap:
+    .if MODEL < MODEL_FSA1WX
+    LD HL,[PixelAddress]                ; X
+    .else
+    CALL GetPixelAddress
+    .endif
+    LD A,[PixelMask]                    ; Y
+    PUSH AF
+    Wait:
+    DI
+    LD A,2
+    OUT [VdpControl],A
+    LD A,$80 | 15                       ; choose status register 2
+    OUT [VdpControl],A
+    PUSH HL
+    POP HL
+    IN A,[VdpControl]
+    PUSH AF
+    XOR A
+    OUT [VdpControl],A
+    LD A,$80 | 15
+    OUT [VdpControl],A
+    POP AF
+    EI
+    RRCA                                ; bit 0: a command is running
+    JR C,Wait
+    DI
+    LD A,36
+    OUT [VdpControl],A
+    LD A,$80 | 17                       ; the registers from 36 on, through the port for them
+    OUT [VdpControl],A
+    LD A,L
+    OUT [VdpIndirect],A                 ; 36, 37: X
+    LD A,H
+    OUT [VdpIndirect],A
+    POP AF
+    OUT [VdpIndirect],A                 ; 38, 39: Y and the page
+    LD A,[ActivePage]
+    OUT [VdpIndirect],A
+    LD A,44
+    OUT [VdpControl],A
+    LD A,$80 | 17
+    OUT [VdpControl],A
+    LD A,[DrawColor]
+    OUT [VdpIndirect],A                 ; 44: the color
+    XOR A
+    OUT [VdpIndirect],A                 ; 45: in video RAM, as 46 says
+    LD A,$50
+    OUT [VdpIndirect],A                 ; 46: draw a point
+    EI
+    RET
+    .endif
 .endproc
 
 ;; Moves the current pixel right unless it is at the screen's edge.
 ;; Out: carry = set at the edge, where it stays
 ;; Keeps: BC, DE, HL
 .proc MoveRightInside
+    .if MODEL < MODEL_NMS8250
     PUSH HL
     CALL CheckScreen2
     JP NZ,BlockRightInside
+    .else
+    CALL CheckScreen2
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::MoveRightInside
+    JP GoToExtension
+    Screen2:
+    PUSH HL
+    .endif
     CALL GetPixelPlace
     RRCA
     JR NC,MoveLeft::StoreMask
@@ -370,9 +598,19 @@ PixelMasks:
 ;; Out: carry = clear
 ;; Keeps: BC, DE, HL
 .proc MoveRight
+    .if MODEL < MODEL_NMS8250
     PUSH HL
     CALL CheckScreen2
     JP NZ,BlockRight
+    .else
+    CALL CheckScreen2
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::MoveRight
+    JP GoToExtension
+    Screen2:
+    PUSH HL
+    .endif
     CALL GetPixelPlace
     RRCA
     JR NC,MoveLeft::StoreMask
@@ -386,9 +624,19 @@ PixelMasks:
 ;; Out: carry = set at the edge, where it stays
 ;; Keeps: BC, DE, HL
 .proc MoveLeftInside
+    .if MODEL < MODEL_NMS8250
     PUSH HL
     CALL CheckScreen2
     JP NZ,BlockLeftInside
+    .else
+    CALL CheckScreen2
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::MoveLeftInside
+    JP GoToExtension
+    Screen2:
+    PUSH HL
+    .endif
     CALL GetPixelPlace
     RLCA
     JR NC,MoveLeft::StoreMask
@@ -396,16 +644,30 @@ PixelMasks:
     AND $F8
     LD A,1
     JR NZ,MoveLeft::PreviousByte
+    .if MODEL < MODEL_NMS8250
     JR MoveUpInside::AtSideEdge
+    .else
+    JP MoveUpInside::AtSideEdge
+    .endif
 .endproc
 
 ;; Moves the current pixel left. Past the screen's edge it is in the row of 8 lines before.
 ;; Out: carry = clear
 ;; Keeps: BC, DE, HL
 .proc MoveLeft
+    .if MODEL < MODEL_NMS8250
     PUSH HL
     CALL CheckScreen2
     JP NZ,BlockLeft
+    .else
+    CALL CheckScreen2
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::MoveLeft
+    JP GoToExtension
+    Screen2:
+    PUSH HL
+    .endif
     CALL GetPixelPlace
     RLCA
     JR NC,StoreMask
@@ -427,11 +689,23 @@ PixelMasks:
 ;; Out: carry = set at the bottom, where it stays
 ;; Keeps: BC, DE, HL
 .proc MoveDownInside
+    .if MODEL < MODEL_NMS8250
     PUSH HL
     PUSH DE
     LD HL,[PixelAddress]
     CALL CheckScreen2
     JP NZ,BlockDownInside
+    .else
+    CALL CheckScreen2
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::MoveDownInside
+    JP GoToExtension
+    Screen2:
+    PUSH HL
+    PUSH DE
+    LD HL,[PixelAddress]
+    .endif
 
     ; The last row of 8 lines is 23 times 256 bytes on.
     PUSH HL
@@ -453,11 +727,23 @@ PixelMasks:
 ;; Out: carry = clear
 ;; Keeps: BC, DE, HL
 .proc MoveDown
+    .if MODEL < MODEL_NMS8250
     PUSH HL
     PUSH DE
     LD HL,[PixelAddress]
     CALL CheckScreen2
     JP NZ,BlockDown
+    .else
+    CALL CheckScreen2
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::MoveDown
+    JP GoToExtension
+    Screen2:
+    PUSH HL
+    PUSH DE
+    LD HL,[PixelAddress]
+    .endif
     Step:
     INC HL
     LD A,L
@@ -469,11 +755,23 @@ PixelMasks:
 ;; Out: carry = set at the top, where it stays
 ;; Keeps: BC, DE, HL
 .proc MoveUpInside
+    .if MODEL < MODEL_NMS8250
     PUSH HL
     PUSH DE
     LD HL,[PixelAddress]
     CALL CheckScreen2
     JP NZ,BlockUpInside
+    .else
+    CALL CheckScreen2
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::MoveUpInside
+    JP GoToExtension
+    Screen2:
+    PUSH HL
+    PUSH DE
+    LD HL,[PixelAddress]
+    .endif
     PUSH HL
     LD HL,[Screen2Patterns]
     LD DE,256
@@ -497,11 +795,23 @@ PixelMasks:
 ;; Out: carry = clear
 ;; Keeps: BC, DE, HL
 .proc MoveUp
+    .if MODEL < MODEL_NMS8250
     PUSH HL
     PUSH DE
     LD HL,[PixelAddress]
     CALL CheckScreen2
     JP NZ,BlockUp
+    .else
+    CALL CheckScreen2
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::MoveUp
+    JP GoToExtension
+    Screen2:
+    PUSH HL
+    PUSH DE
+    LD HL,[PixelAddress]
+    .endif
     Step:
     LD A,L
     DEC HL
@@ -520,6 +830,7 @@ PixelMasks:
     RET
 .endproc
 
+.if MODEL < MODEL_NMS8250
 ;; Screen 3's part of <MoveRightInside>.
 .proc BlockRightInside
     CALL GetPixelPlace
@@ -640,6 +951,7 @@ PixelMasks:
     POP HL
     RET
 .endproc
+.endif
 
 ;; Draws a row of pixels from the current one to the right.
 ;; In: HL = the count, at least 1
@@ -848,7 +1160,15 @@ LeftMasks:
     LD HL,0
     LD C,L
     CALL CheckScreen2
+    .if MODEL < MODEL_NMS8250
     JR NZ,PassBlocks
+    .else
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::PaintRight
+    JP GoToExtension
+    Screen2:
+    .endif
     LD A,B
     LD [FileName],A                     ; for this and PaintLeft: whether to draw
     XOR A
@@ -907,6 +1227,7 @@ LeftMasks:
     POP DE
     JP PaintLeft::Result
 
+    .if MODEL < MODEL_NMS8250
     ; Screen 3: blocks are drawn one by one.
     PassBlocks:
     CALL PaintBlock
@@ -931,6 +1252,7 @@ LeftMasks:
     CALL PaintBlock
     JR NC,NextBlock
     RET
+    .endif
 .endproc
 
 ;; Paints to the left of the current pixel up to the border's color or the screen's edge, and the pixels <PaintRight>
@@ -940,7 +1262,15 @@ LeftMasks:
     LD HL,0
     LD C,L
     CALL CheckScreen2
+    .if MODEL < MODEL_NMS8250
     JR NZ,PaintBlocksLeft
+    .else
+    JR Z,Screen2
+    PUSH IX
+    LD IX,Extension::PaintLeft
+    JP GoToExtension
+    Screen2:
+    .endif
     XOR A
     LD [FileName+3],A
     LD A,[PaintBorder]
@@ -982,6 +1312,7 @@ LeftMasks:
     RET
 .endproc
 
+.if MODEL < MODEL_NMS8250
 ;; Screen 3's part of <PaintLeft>.
 ;; In: HL = 0; C = 0
 .proc PaintBlocksLeft
@@ -1010,3 +1341,4 @@ LeftMasks:
     AND A
     RET
 .endproc
+.endif

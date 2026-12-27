@@ -77,6 +77,10 @@ public class ImsG171Tests
         dac.Write(WriteAddress, 0x22);
         Write(dac, 6, 7, 8);
         dac.Look(0x22).Should().Be(0x060708);
+
+        dac.Write(ReadAddress, 0x10);
+        dac.Write(WriteAddress, 0x22);
+        Read(dac).Should().Equal([0, 0, 0], "the address for writing starts the color value register afresh");
     }
 
     /// <summary>

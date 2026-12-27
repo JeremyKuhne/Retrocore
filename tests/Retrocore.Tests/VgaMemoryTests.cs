@@ -76,8 +76,7 @@ public class VgaMemoryTests
     }
 
     /// <summary>
-    ///  The processor reads a plane, or the pixels that have a color in the planes that count, as in Video Seven's
-    ///  example of that.
+    ///  The processor reads a plane, or the pixels that have a color in the planes that count.
     /// </summary>
     [TestMethod]
     public void ReadsGiveAPlaneOrACompare()

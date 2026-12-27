@@ -30,9 +30,10 @@ namespace Retrocore.Machines.Pc;
 ///   of the interrupt.
 ///  </para>
 ///  <para>
-///   A split screen's line compare restarts the rows but not the doubling of lines, which goes on in pairs from the
-///   top of the frame. IBM asks for an even line compare when lines are doubled, without saying what another does.
-///   The preset row scan register's byte panning and the refresh cycles aren't modeled.
+///   IBM asks for an even line compare when lines are doubled, for "the double scanning logic", and says no more. Here
+///   the lower part of a split screen then waits for the end of the pair of lines, so both parts have only whole pairs.
+///   An odd line compare is a pair's end itself. The preset row scan register's byte panning and the refresh cycles
+///   aren't modeled.
 ///  </para>
 /// </remarks>
 public sealed class VgaCrtc
@@ -63,6 +64,8 @@ public sealed class VgaCrtc
     private bool _wasBlankCharacter;
     private bool _isRetrace;
     private int _retraces;
+    private bool _isVerticalRetrace;
+    private bool _startsSplit;
     private bool _hasInterrupt;
 
     /// <summary>
@@ -104,7 +107,7 @@ public sealed class VgaCrtc
     /// <summary>
     ///  Gets the vertical retrace.
     /// </summary>
-    public bool VerticalSync { get; private set; }
+    public bool VerticalSync => IsRunning && _isVerticalRetrace;
 
     /// <summary>
     ///  Gets the interrupt line.
@@ -270,7 +273,7 @@ public sealed class VgaCrtc
         Array.Clear(_registers);
         _index = 0;
         _hasInterrupt = false;
-        VerticalSync = false;
+        _isVerticalRetrace = false;
     }
 
     // The counter of a character in the line. It can go on at every second one, or at every fourth.
@@ -303,19 +306,23 @@ public sealed class VgaCrtc
         }
 
         _isHalfLine = (_registers[ModeControl] & 0x04) != 0 && !_isHalfLine;
+        if (!_isHalfLine && _line == LineCompare) { _startsSplit = true; }
+
+        // The row scan counter's clock starts the lower part of a split screen, which with doubled lines is a pair's end.
+        if (_startsSplit && !_isSecondScan)
+        {
+            RowScan = 0;
+            _rowStart = 0;
+            IsSplit = true;
+            _startsSplit = false;
+        }
+
         if (!_isHalfLine) { CountLine(); }
     }
 
     private void CountLine()
     {
-        // The line that ends here starts the lower part of a split screen after it, and starts or ends the blanking.
-        if (_line == LineCompare)
-        {
-            RowScan = 0;
-            _rowStart = 0;
-            IsSplit = true;
-        }
-
+        // The line that ends here starts or ends the blanking.
         if (_line == BlankStart)
         {
             _isBlankLine = true;
@@ -332,6 +339,7 @@ public sealed class VgaCrtc
             _rowStart = _startAddress;
             _isSecondScan = false;
             IsSplit = false;
+            _startsSplit = false;
         }
         else
         {
@@ -342,13 +350,13 @@ public sealed class VgaCrtc
 
         if (IsRunning && _line == RetraceStart)
         {
-            VerticalSync = true;
+            _isVerticalRetrace = true;
             Fields++;
             _startAddress = (_registers[0x0C] << 8) | _registers[0x0D];
         }
         else if ((_line & 0x0F) == (_registers[VerticalRetraceEnd] & 0x0F) || !IsRunning)
         {
-            VerticalSync = false;
+            _isVerticalRetrace = false;
         }
     }
 }

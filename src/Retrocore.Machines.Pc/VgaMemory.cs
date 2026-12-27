@@ -20,9 +20,11 @@ namespace Retrocore.Machines.Pc;
 ///   those in the same place in the doubleword mode that shows such a picture.
 ///  </para>
 ///  <para>
-///   When only bit 0 chooses (odd/even), the miscellaneous output register's page bit takes its place, or bit 16 in the
-///   128K window. IBM says only that a higher bit does. The page bit is Video Seven's and the Enhanced Graphics
-///   Adapter's.
+///   When only bit 0 chooses (odd/even), IBM says that a higher bit takes its place. Here that is bit 16 in the 128K
+///   window, and otherwise the miscellaneous output register's page bit, inverted, as on the Enhanced Graphics Adapter.
+///   The other manuals disagree about that bit: Video Seven's gives it the same sense but says that the graphics
+///   controller's odd/even bit turns it off, and IBM's for the PS/2 Model 80 has a 1 choose the high page. The BIOS
+///   sets both bits in its text modes, whose characters are at the even addresses.
 ///  </para>
 ///  <para>
 ///   Every register reads back. A bit that the documents have no use for reads 0, and a register that they don't have
@@ -63,7 +65,7 @@ public sealed class VgaMemory
 
     /// <summary>
     ///  Gets or sets the miscellaneous output register's page bit, which chooses the odd or the even addresses of the
-    ///  planes for the modes that chain an odd one to an even one.
+    ///  planes, by a 0 or a 1, for the modes that chain an odd one to an even one.
     /// </summary>
     internal bool IsLowPage { get; set; }
 

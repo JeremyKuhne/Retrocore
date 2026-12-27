@@ -97,6 +97,7 @@ public sealed class ImsG171
         {
             case 0:
                 _address = value;
+                _color = 0;
                 _next = 0;
                 IsReading = false;
                 break;

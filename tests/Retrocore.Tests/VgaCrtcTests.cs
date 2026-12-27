@@ -165,6 +165,11 @@ public class VgaCrtcTests
         }
 
         crtc.Fields.Should().Be(fields);
+
+        Write(crtc, 0x17, 0xE3);
+        while (!crtc.VerticalSync) { RunLine(crtc); }
+        Write(crtc, 0x17, 0x63);
+        crtc.VerticalSync.Should().BeFalse("it ends at once");
     }
 
     /// <summary>
@@ -341,6 +346,35 @@ public class VgaCrtcTests
         for (int index = 0; index <= 20; index++) { RunLine(crtc); }
         crtc.RowScan.Should().Be(0);
         crtc.AddressAt(0).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  With doubled lines a split waits for the end of the pair, and its rows are whole pairs.
+    /// </summary>
+    /// <param name="compare">The line compare.</param>
+    [TestMethod]
+    [DataRow(20)]
+    [DataRow(21)]
+    public void SplitKeepsDoubledLinesInPairs(int compare)
+    {
+        VgaCrtc crtc = Create("0E");
+        SetStart(crtc, 0x1000);
+        Write(crtc, 0x18, (byte)compare);
+        Write(crtc, 0x07, 0x0F);
+        Write(crtc, 0x09, 0x80);
+        RunFrame(crtc);
+        for (int line = 0; line < 20; line++) { RunLine(crtc); }
+        List<int> addresses = [];
+        for (int line = 20; line < 26; line++)
+        {
+            addresses.Add(crtc.AddressAt(0));
+            crtc.IsSplit.Should().Be(line >= 22);
+            RunLine(crtc);
+        }
+
+        addresses.Should().Equal(0x1320, 0x1320, 0, 0, 80, 80);
+        RunFrame(crtc);
+        crtc.IsSplit.Should().BeFalse();
     }
 
     /// <summary>

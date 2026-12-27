@@ -4,7 +4,7 @@
 ;;
 ;; Ports, variables and hooks of the MSX2, the disk system and the kanji driver itself, and the layouts of the driver's
 ;; own data. The names used elsewhere are those of the MSX2 Technical Handbook (MSX2TH), the MSX-Datapack (MSXDP) and
-;; the MSX turbo R Technical Handbook (MSXTRTH).
+;; the MSX turbo R Technical Handbook (MSXTRH).
 
 ; Ports.
 
@@ -108,7 +108,7 @@ VdpRegister9 = $FFE8
 ;; Also: RG23SA (MSX2TH)
 VdpRegister23 = $FFF6
 ;; Register 25 of the MSX2+'s video chip as last written.
-;; Also: RG25SA (MSXTRTH)
+;; Also: RG25SA (MSXTRH)
 VdpRegister25 = $FFFA
 
 ; The driver's variables that share memory with BASIC's.

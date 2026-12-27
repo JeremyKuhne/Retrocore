@@ -75,7 +75,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | MSXDP | MSX-Datapack, volumes 1 to 3, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MSXDatapackVolume1> |
-| MSXTRTH | MSX turbo R Technical Handbook, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
+| MSXTRH | MSX turbo R Technical Handbook, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
 | MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
 | EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
@@ -368,7 +368,7 @@ where the check found that the document gives that name for that thing:
   and of volume 3, for the MSX turbo R: the Kanji driver and its extended BIOS, the FM BIOS's entries, its song data and
   `PLAY`'s commands, the statements of both, and the turbo R's BIOS entries. The names cited were compared with what the
   code does.
-- **MSXTRTH:** the V9958's registers in the work area.
+- **MSXTRH:** the V9958's registers in the work area.
 - **MSXDOS2F** and **MSXDOS2P:** the list of functions of the one and the list of errors of the other. A script made the
   names and numbers in the SDK's source from the two lists, so they are the documents'. A copy of the two texts was read,
   not the linked pages themselves.

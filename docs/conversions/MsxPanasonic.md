@@ -17,7 +17,7 @@ in `src/Retrocore.Machines.Msx/Roms/` beside [the BIOS's and BASIC's](Msx.md), a
 
 - **MSXDP**, the MSX-Datapack: the statements of the Kanji driver and of the FM music, the Kanji driver's functions in the
   extended BIOS, the FM BIOS's entries, the data of its songs, and the turbo R's entries in the BIOS.
-- **MSX2TH** and **MSXTDB**, for the BIOS, the work area and the hooks, and **MSXTRTH** for the V9958's registers.
+- **MSX2TH** and **MSXTDB**, for the BIOS, the work area and the hooks, and **MSXTRH** for the V9958's registers.
 - The character codes: JIS X 0208 and shift JIS.
 - The YM2413's application manual, and the machines' service manuals for the ports and the slots.
 - Our own reading of the code for everything else: nearly all of the names, and all of the comments.

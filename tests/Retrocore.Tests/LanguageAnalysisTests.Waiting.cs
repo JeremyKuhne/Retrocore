@@ -47,7 +47,7 @@ public sealed partial class LanguageAnalysisTests
 
         workspace = new(client);
         workspace.Update(path, ".cpu W65C816\n    nop\n");
-        await workspace.SdkIndexing;
+        await workspace.StartSdkIndexing();
         await workspace.IdleAsync(path, CancellationToken.None);
         SourceAnalysis earlier = workspace.AnalysisOf(path) ?? throw new AssertFailedException("The file has no analysis.");
         workspace.SetUnlinkedWords([], []);
@@ -491,7 +491,28 @@ public sealed partial class LanguageAnalysisTests
     }
 
     /// <summary>
-    ///  Workspaces in one process share the SDK's index rather than each assembling every ROM source again.
+    ///  BASIC and Pascal do not start the SDK index; opening an assembly source does.
+    /// </summary>
+    [TestMethod]
+    public void OnlyAssemblyDocumentsStartSdkIndexing()
+    {
+        RecordingLanguageClient client = new();
+        LanguageWorkspace workspace = new(client);
+        DocumentSyncHandler sync = new(workspace, new BasicDocuments(client), new PascalDocuments(client));
+        Open("IndexProbe.bas", LanguageHost.AppleSoftId, "10 PRINT 1\n");
+        Open("IndexProbe.text", LanguageHost.PascalId, "program probe; begin end.\n");
+        workspace.HasStartedSdkIndexing.Should().BeFalse();
+
+        Open("IndexProbe.asm", "retrocore-asm", "nop\n");
+        workspace.HasStartedSdkIndexing.Should().BeTrue();
+
+        void Open(string file, string language, string text) => sync.Open(new(
+            new TextDocumentItem(DocumentUri.FromFileSystemPath(Path.GetFullPath(file)), language, text),
+            new Position(0, 0), new ReferenceContext(IncludeDeclaration: false), "", []));
+    }
+
+    /// <summary>
+    ///  A workspace symbol request starts SDK lookup without an open document, and shares the same index with other workspaces.
     /// </summary>
     /// <returns>The test.</returns>
     [TestMethod]
@@ -499,7 +520,11 @@ public sealed partial class LanguageAnalysisTests
     {
         LanguageWorkspace first = new(new RecordingLanguageClient());
         LanguageWorkspace second = new(new RecordingLanguageClient());
-        await SdkIndex.For(SdkModules.RomDirectory).Completion;
+        WorkspaceSymbolHandler symbols = new(first);
+        await symbols.Handle(LspParams.From(new JsonObject { ["query"] = "ReadLowResCoordinates" }));
+        first.HasStartedSdkIndexing.Should().BeTrue();
+        second.HasStartedSdkIndexing.Should().BeFalse();
+        await first.StartSdkIndexing();
 
         List<SourceAnalysis> sdk = [.. first.SdkAnalyses()];
         sdk.Should().NotBeEmpty();

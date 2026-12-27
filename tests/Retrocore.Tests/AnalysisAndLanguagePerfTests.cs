@@ -322,7 +322,7 @@ public sealed class AnalysisAndLanguagePerfTests
             // operation (macro) and operand (symbol) completion requests, and SdkIndex.Analyses() is zero-alloc.
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
-            await workspace.SdkIndexing;
+            await workspace.StartSdkIndexing();
 
             SdkIndex sdk = SdkIndex.For(SdkModules.RomDirectory);
             await sdk.Completion;

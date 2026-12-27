@@ -23,11 +23,15 @@ internal sealed class WorkspaceSymbolHandler
     ///  Answers <c>workspace/symbol</c>.
     /// </summary>
     /// <param name="request">The request's params.</param>
+    /// <param name="cancellation">The request's cancellation, which does not cancel the shared index.</param>
     /// <returns>The symbols whose names hold the query, the closest first.</returns>
-    public Task<IEnumerable<WorkspaceSymbol>> Handle(LspParams request)
+    public async Task<IEnumerable<WorkspaceSymbol>> Handle(LspParams request, CancellationToken cancellation = default)
     {
+        cancellation.ThrowIfCancellationRequested();
+        await _workspace.StartSdkIndexing().WaitAsync(cancellation).ConfigureAwait(continueOnCapturedContext: false);
+        cancellation.ThrowIfCancellationRequested();
         string query = request.Query;
-        IEnumerable<WorkspaceSymbol> symbols = _workspace.AllAnalyses()
+        return _workspace.AllAnalyses()
             .SelectMany(analysis => analysis.Definitions.Select(site => (Site: site, Name: Matched(analysis, site, query))))
             .Where(found => found.Name is not null)
             .DistinctBy(found => (found.Site.Name, found.Site.Path, found.Site.Line))
@@ -50,8 +54,6 @@ internal sealed class WorkspaceSymbolHandler
                         found.Site.Column + (found.Site.SourceLength ?? found.Site.Name.Length))
                 }
             });
-
-        return Task.FromResult(symbols);
     }
 
     // The name the query matched: the definition's own, else one of its historical names; null when neither.

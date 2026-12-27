@@ -1,7 +1,8 @@
 # Backlog: language server SDK index speed
 
-Status: **the first round is done (2026-11-24 and 25); the candidates below are left.** The language server indexes
-every SDK ROM source when it starts, for links to other modules and workspace search (`SdkIndex`, 69 roots then).
+Status: **the first round is done (2026-11-24 and 25).** When that round began, the language server indexed
+every SDK ROM source at startup, for links to other modules and workspace search (`SdkIndex`, 69 roots then).
+It now starts the shared index at the first assembly analysis or SDK lookup.
 Thirteen steps took it from 1,162 ms and 1,389 MB allocated to 815 ms and 641 MB; AppleSoft's root alone went from 50.1
 ms and 67.7 MB to 27.2 ms and 26.5 MB. This page keeps how that is measured, where the time and memory go now and the
 candidates, so a later round starts from evidence.
@@ -10,7 +11,7 @@ candidates, so a later round starts from evidence.
 
 - **Benchmark:** `SdkIndexBenchmarks` in `tests/Retrocore.Perf`. `Index` builds the index as `SdkIndex` does, every
   root or AppleSoft's alone; `Assemble` is the assembly and analysis without parsing the documentation. Its cleanup
-  checks each root's success, bytes, symbol count and topic count against setup.
+  checks each root's success, resolved symbols and topic count against setup.
 
   ```powershell
   dotnet run -c Release --project tests/Retrocore.Perf -- --filter *SdkIndexBenchmarks* --affinity 80

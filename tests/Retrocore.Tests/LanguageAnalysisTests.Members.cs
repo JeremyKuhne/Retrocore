@@ -345,7 +345,7 @@ public sealed partial class LanguageAnalysisTests
     {
         const string Text = ".cpu Mos6502\n.org $0300\n    lda #PLOTFNS\n";
         LanguageWorkspace workspace = new(new RecordingLanguageClient());
-        await workspace.SdkIndexing;
+        await workspace.StartSdkIndexing();
 
         Hints("Probe.asm").Select(diagnostic => diagnostic.Message).Should()
             .Equal("PLOTFNS is a historical name of ReadLowResCoordinates.");

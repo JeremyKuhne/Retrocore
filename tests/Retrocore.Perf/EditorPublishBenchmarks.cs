@@ -49,7 +49,7 @@ public class EditorPublishBenchmarks : ILanguageClient
     public void Setup()
     {
         _workspace = new(this);
-        _workspace.SdkIndexing.GetAwaiter().GetResult();
+        _workspace.StartSdkIndexing().GetAwaiter().GetResult();
         SourceAnalysis[] sdk = [.. _workspace.SdkAnalyses()];
         if (!_workspace.IsSdkIndexed || sdk.Length <= 1)
         {

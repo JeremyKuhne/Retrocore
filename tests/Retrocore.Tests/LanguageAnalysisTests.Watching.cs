@@ -174,7 +174,7 @@ public sealed partial class LanguageAnalysisTests
             await SdkIndex.For(SdkModules.RomDirectory).Completion;
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
-            await workspace.SdkIndexing;
+            await workspace.StartSdkIndexing();
             DocumentUri uri = DocumentUri.FromFileSystemPath(root);
             workspace.Update(root, text);
 

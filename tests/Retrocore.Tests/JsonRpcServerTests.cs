@@ -65,6 +65,38 @@ public sealed class JsonRpcServerTests
     }
 
     /// <summary>
+    ///  Cancelling a request stops its wait and replies with the LSP cancellation error for that request.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task CancelsAWaitingRequest()
+    {
+        using Process host = StartStdioServer();
+        Stream input = host.StandardInput.BaseStream;
+        var wire = new MessageFraming(host.StandardOutput.BaseStream, Stream.Null);
+        try
+        {
+            input.Write(Request(1, "initialize", new JsonObject { ["capabilities"] = new JsonObject() }));
+            input.Flush();
+            (await ReadStdioReply(wire, 1).WaitAsync(TimeSpan.FromSeconds(30)))["error"].Should().BeNull();
+            input.Write(Request(2, "workspace/symbol", new JsonObject { ["query"] = "ReadLowResCoordinates" }));
+            input.Write(Notification("$/cancelRequest", new JsonObject { ["id"] = 2 }));
+            input.Flush();
+
+            JsonObject response = await ReadStdioReply(wire, 2).WaitAsync(TimeSpan.FromSeconds(5));
+            response.Object("error").Int("code").Should().Be(-32800);
+            input.Write(Notification("exit", parameters: null));
+            input.Flush();
+            await host.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            host.ExitCode.Should().Be(0);
+        }
+        finally
+        {
+            if (!host.HasExited) { host.Kill(); }
+        }
+    }
+
+    /// <summary>
     ///  Notifications run in the order they arrive, and diagnostics go out as LSP's notification.
     /// </summary>
     /// <returns>A task.</returns>
@@ -115,24 +147,104 @@ public sealed class JsonRpcServerTests
     }
 
     /// <summary>
+    ///  The first workspace symbol request in a BASIC-only session finds SDK definitions in a cold server.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task FirstWorkspaceSymbolRequestWaitsForSdkDefinitions()
+    {
+        using Process host = StartStdioServer();
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(90));
+        Task<string> errors = host.StandardError.ReadToEndAsync(timeout.Token);
+        MessageFraming wire = new(host.StandardOutput.BaseStream, Stream.Null);
+        try
+        {
+            string uri = DocumentUri.FromFileSystemPath(Path.Join(AppContext.BaseDirectory, "WorkspaceSymbols.bas")).Text;
+            Stream input = host.StandardInput.BaseStream;
+            input.Write(Request(1, "initialize", new JsonObject { ["capabilities"] = new JsonObject() }));
+            input.Write(Notification("initialized", []));
+            input.Write(Notification("textDocument/didOpen", new JsonObject
+            {
+                ["textDocument"] = new JsonObject
+                {
+                    ["uri"] = uri,
+                    ["languageId"] = LanguageHost.AppleSoftId,
+                    ["version"] = 1,
+                    ["text"] = "10 PRINT 1\n"
+                }
+            }));
+
+            input.Write(Request(2, "workspace/symbol", new JsonObject { ["query"] = "ReadLowResCoordinates" }));
+            input.Flush();
+            JsonObject response = await ReadStdioReply(wire, 2).WaitAsync(timeout.Token);
+            response["error"].Should().BeNull();
+            (response.Array("result") ?? []).Select(symbol => symbol.String("name"))
+                .Should().Equal("ReadLowResCoordinates");
+
+            input.Write(Notification("exit", parameters: null));
+            input.Flush();
+            await host.WaitForExitAsync(timeout.Token);
+            (await errors).Should().BeEmpty();
+        }
+        finally
+        {
+            if (!host.HasExited) { host.Kill(); }
+        }
+    }
+
+    /// <summary>
+    ///  A cold workspace search is cancelled on exit or end of input instead of holding the server open.
+    /// </summary>
+    /// <param name="notifyExit">Whether to send an exit notification rather than close stdin.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public async Task ServerExitCancelsAColdWorkspaceSearch(bool notifyExit)
+    {
+        using Process host = StartStdioServer();
+        Stream input = host.StandardInput.BaseStream;
+        var wire = new MessageFraming(host.StandardOutput.BaseStream, Stream.Null);
+        try
+        {
+            input.Write(Request(1, "initialize", new JsonObject { ["capabilities"] = new JsonObject() }));
+            input.Flush();
+            (await ReadStdioReply(wire, 1).WaitAsync(TimeSpan.FromSeconds(30)))["error"].Should().BeNull();
+            input.Write(Request(2, "workspace/symbol", new JsonObject { ["query"] = "ReadLowResCoordinates" }));
+            input.Write(Request(3, "shutdown", parameters: null));
+            input.Flush();
+            (await ReadStdioReply(wire, 3).WaitAsync(TimeSpan.FromSeconds(30)))["error"].Should().BeNull();
+            if (notifyExit)
+            {
+                input.Write(Notification("exit", parameters: null));
+                input.Flush();
+            }
+            else
+            {
+                host.StandardInput.Close();
+            }
+
+            using CancellationTokenSource deadline = new(TimeSpan.FromSeconds(5));
+            await host.WaitForExitAsync(deadline.Token);
+            host.ExitCode.Should().Be(0);
+            JsonObject search = await ReadStdioReply(wire, 2).WaitAsync(deadline.Token);
+            search.Object("error").Int("code").Should().Be(-32800);
+        }
+        finally
+        {
+            if (!host.HasExited) { host.Kill(); }
+        }
+    }
+
+    /// <summary>
     ///  The actual stdio server completes W65C816 instructions and uses assembled bytes, not 6502 help, in hover.
     /// </summary>
     /// <returns>The test task.</returns>
     [TestMethod]
     public async Task W65C816StdioCompletesAndHoversInItsOwnCpu()
     {
-        ProcessStartInfo start = new("dotnet")
-        {
-            ArgumentList = { typeof(LanguageHost).Assembly.Location, "--language-server" },
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-
         TimeSpan timeout = TimeSpan.FromSeconds(30);
-        using Process host = Process.Start(start) ?? throw new AssertFailedException("Could not start the language server.");
+        using Process host = StartStdioServer();
         Stream input = host.StandardInput.BaseStream;
         Task<string> errors = host.StandardError.ReadToEndAsync();
         MessageFraming wire = new(host.StandardOutput.BaseStream, Stream.Null);
@@ -235,6 +347,26 @@ public sealed class JsonRpcServerTests
             throw new AssertFailedException("The language server closed stdout before replying.");
         }).WaitAsync(timeout);
     }
+
+    private static Process StartStdioServer() => Process.Start(new ProcessStartInfo("dotnet")
+    {
+        ArgumentList = { typeof(LanguageHost).Assembly.Location, "--language-server" },
+        RedirectStandardInput = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        UseShellExecute = false,
+        CreateNoWindow = true
+    }) ?? throw new AssertFailedException("Could not start the language server.");
+
+    private static Task<JsonObject> ReadStdioReply(MessageFraming wire, int id) => Task.Run(() =>
+    {
+        while (wire.Read() is { } message)
+        {
+            if (message.Int("id") == id) { return message; }
+        }
+
+        throw new AssertFailedException($"The language server closed stdout without answering request {id}.");
+    });
 
     private static async Task<List<JsonObject>> Serve(Action<JsonRpcServer> register, params byte[][] messages)
     {

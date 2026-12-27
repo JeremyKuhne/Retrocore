@@ -134,7 +134,7 @@ public sealed partial class LanguageAnalysisTests
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
             // With the SDK's sources there, whose P-Code card has a macro named LDA.
-            await workspace.SdkIndexing;
+            await workspace.StartSdkIndexing();
             workspace.Update(path, text);
             (await workspace.AnalysisOfAsync(path, CancellationToken.None)).Should().NotBeNull();
             HoverHandler handler = new(workspace, new BasicDocuments(client));
@@ -2141,7 +2141,7 @@ public sealed partial class LanguageAnalysisTests
             DocumentUri uri = DocumentUri.FromFileSystemPath(main);
 
             workspace.Update(main, text);
-            await workspace.SdkIndexing;
+            await workspace.StartSdkIndexing();
             await workspace.IdleAsync(main, CancellationToken.None);
             SourceAnalysis initial = workspace.AnalysisOf(main)
                 ?? throw new AssertFailedException("Expected analysis.");

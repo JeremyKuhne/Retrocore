@@ -58,7 +58,7 @@ COLOR_BYTES = 3
     rc_exit
 .endproc
 
-;; Looks for a VGA whose display is in use.
+;; Looks for a VGA that has its color modes and whose display is in use. With a monochrome monitor it hasn't.
 ;; Out: carry = set if there is none
 ;; Changes: AX, BX
 .proc FindVga
@@ -256,7 +256,7 @@ COLOR_BYTES = 3
 Title:
     .byte "Press a key for the rings, and another to end them.", RC_NEWLINE, 0
 
-;; Says that the machine has no VGA, or that its other display is in use.
+;; Says that the machine has no VGA, or one with a monochrome monitor, or that its other display is in use.
 NoVga:
     .byte "This program needs a VGA with its color modes.", RC_NEWLINE, 0
 

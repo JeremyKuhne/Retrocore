@@ -10,7 +10,7 @@
 ;; and `rc.inc` include it.
 RC_MACHINE_INC = 1
 
-.assert .defined(RC_MACHINE_IBMPC), "machine.inc for the IBM PC is for targets whose machine is an IBM PC."
+.assert .defined(RC_MACHINE_IBMPC), "machine.inc for the IBM PC is for targets whose machine is an IBM PC or PC AT."
 
 .include <machines/ibmpc/bios.inc>
 

@@ -8,7 +8,8 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What an 8088 machine's <see cref="ISegmentedProgramLoader"/> does, whichever machine it is.
+///  What an 8088 machine's <see cref="ISegmentedProgramLoader"/> does, whichever machine it is, and the
+///  registers for the PC AT's too.
 /// </summary>
 internal static class I8086ProgramStart
 {

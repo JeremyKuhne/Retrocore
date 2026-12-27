@@ -5,7 +5,8 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Starts a program that runs in one 64K segment, whose addresses are offsets in it, on a machine with an 8088.
+///  Starts a program that runs in one 64K segment, whose addresses are offsets in it, on a machine with an
+///  8088 or an 80286.
 /// </summary>
 internal interface ISegmentedProgramLoader
 {

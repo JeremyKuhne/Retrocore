@@ -24,7 +24,8 @@ RC_VGA_INC = 1
 ; The video modes that <VIDEO_SET_MODE> sets besides the PC's.
 
 ;; Text, 80 by 25, in the monochrome adapter's attributes, at $B000. The BIOS sets it only while bits 4 and 5 of
-;; <EquipmentFlags> are 1, for a monochrome display, as they start with such a monitor. Else it sets <MODE_MONO_40>.
+;; <EquipmentFlags> are 1, for a monochrome display, as they start with such a monitor. With a VGA at the color ports it
+;; sets <MODE_MONO_40> instead.
 MODE_VGA_TEXT_MONO = $07
 
 ;; Graphics, 320 by 200 dots in 16 colors, 40 bytes to a line. The EGA has it too.
@@ -245,11 +246,13 @@ VGA_BIT_MASK = $08
 
 ; The CRT controller's registers.
 
-;; Bits 0 to 4 are how many lines the picture's first row is drawn up by, and bits 5 and 6 how many bytes left it is.
+;; Bits 0 to 4 are how many lines up the picture's first row is, counted as <VGA_SPLIT>'s are. Bits 5 and 6 move the
+;; picture left: by bytes in the modes with 16 colors, by characters in text, and by fours of dots in
+;; <MODE_VGA_320_200>. IBM's manual has them 0 in every mode of the BIOS.
 VGA_PRESET_ROW = $08
 
-;; The high byte of where in the memory the picture starts: in bytes in the modes with 16 colors, in words in text, and
-;; in fours of bytes in <MODE_VGA_320_200>.
+;; The high byte of where in the memory the picture starts: in bytes in the modes with 16 colors, in words in text and
+;; the CGA's modes, and in fours of bytes in <MODE_VGA_320_200>.
 VGA_START_HIGH = $0C
 
 ;; The low byte of <VGA_START_HIGH>'s number.
@@ -259,8 +262,8 @@ VGA_START_LOW = $0D
 ;; eighth in <MODE_VGA_320_200>.
 VGA_LINE_OFFSET = $13
 
-;; The low eight bits of the line after which the picture goes on from address 0. Bit 8 is bit 4 of register $07, and
-;; bit 9 bit 6 of register $09.
+;; The low eight bits of the line after which the picture goes on from address 0. The modes of 200 lines draw each one
+;; twice, and both count. Bit 8 is bit 4 of register $07, and bit 9 bit 6 of register $09.
 VGA_SPLIT = $18
 
 ; The attribute controller's registers from the 16 of the palette on.

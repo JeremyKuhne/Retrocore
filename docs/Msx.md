@@ -57,6 +57,14 @@ The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm
 64 KB: MSX-DOS2 in [`MsxDos2.asm`](../src/Retrocore.Machines.Msx/Roms/MsxDos2.asm) ([its log](conversions/MsxDos2.md)), and
 MSX-DOS 1 in `DiskRom.asm`. The debugger shows the lines of the bank that is there, and those of MSX-DOS2's kernel in RAM.
 
+Besides the BIOS and the disk interfaces, three of the ROMs of the FS-A1WX and the FS-A1ST have sources in the SDK, which
+assemble to the same bytes:
+[`KanjiDriver.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiDriver.asm),
+[`FmMusic.asm`](../src/Retrocore.Machines.Msx/Roms/FmMusic.asm) and
+[`KanjiCharacters.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiCharacters.asm). The machines still start on the dumps, but
+the debugger shows the first two where they run, so you can break in `CALL KANJI` or `PLAY #2`; [their
+log](conversions/MsxPanasonic.md) says where the names come from.
+
 ## Launching
 
 `"machine": "msx"` starts the SVI-728, with `"model": "cx5m"` the CX5M, with `"model": "nms8250"` the NMS 8250, with `"model": "fsa1wx"` the FS-A1WX

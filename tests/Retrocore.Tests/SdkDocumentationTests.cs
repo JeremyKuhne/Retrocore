@@ -481,28 +481,34 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The MSX's sources, its BIOS and BASIC, its disk interface's ROM, MSX-DOS2 and the CX5M's FM unit's, pass the lint
-    ///  as the editor runs it, as each computer's build.
+    ///  The MSX's sources, its BIOS and BASIC, its disk interface's ROM, MSX-DOS2, the CX5M's FM unit's and the Panasonics'
+    ///  Kanji driver, FM music and characters, pass the lint as the editor runs it, as each computer's build.
     /// </summary>
     [TestMethod]
     public void MsxDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Msx");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        string[] roots = ["DiskRom.asm", "FmUnit.asm", "Msx.asm", "MsxDos2.asm"];
+        string[] roots =
+        [
+            "DiskRom.asm", "FmMusic.asm", "FmUnit.asm", "KanjiCharacters.asm", "KanjiDriver.asm", "Msx.asm", "MsxDos2.asm"
+        ];
+
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(roots);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
-        AddBuilds("Msx.asm", "MODEL", 1, 2, 3, 4, 5);
-        AddBuilds("DiskRom.asm", "DRIVER", 1, 2, 3);
+        AddBuilds("Msx.asm", "MODEL", 0, 1, 2, 3, 4, 5);
+        AddBuilds("DiskRom.asm", "DRIVER", 0, 1, 2, 3);
+        AddBuilds("KanjiDriver.asm", "MODEL", 4, 5);
+        AddBuilds("FmMusic.asm", "MODEL", 4, 5);
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
 
-        void AddBuilds(string name, string symbol, params int[] values)
+        void AddBuilds(string name, string symbol, int usualValue, params int[] values)
         {
             string root = Path.Join(folder, name);
-            string usual = $"{symbol} = 0\n";
+            string usual = $"{symbol} = {usualValue}\n";
             string text = File.ReadAllText(root).ReplaceLineEndings("\n");
             text.Should().Contain(usual);
             SourceAnalysis[] others = [.. sdk.Where(analysis => Path.GetFileName(analysis.Root) != name)];
@@ -510,7 +516,7 @@ public class SdkDocumentationTests
             {
                 string other = text.Replace(usual, $"{symbol} = {value}\n", StringComparison.Ordinal);
                 SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root ? other : null);
-                problems.AddRange(Problems(analysis, [analysis, .. others], $"{symbol} {value}").Order());
+                problems.AddRange(Problems(analysis, [analysis, .. others], $"{name} {symbol} {value}").Order());
             }
         }
     }

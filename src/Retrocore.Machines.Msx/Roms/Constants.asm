@@ -46,8 +46,17 @@ WHOLE_STRING = '@'
 VdpData = $98
 ;; The video chip's registers and the address in video RAM when written, and its status when read.
 VdpControl = $99
-;; The V9938's register that register 17 chose, when written.
+;; The palette of the MSX2's video chip, two bytes for each color.
+VdpPalette = $9A
+;; The register of the MSX2's video chip that its register 17 has chosen.
 VdpIndirect = $9B
+
+; Ports of the MSX2's clock chip.
+
+;; Chooses a register of the clock chip.
+ClockSelect = $B4
+;; Reads or writes the register of the clock chip that <ClockSelect> chose, in the low four bits.
+ClockData = $B5
 
 ; Ports of the sound chip, an AY-3-8910.
 

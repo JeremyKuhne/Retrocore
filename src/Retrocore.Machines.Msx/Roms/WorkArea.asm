@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; The work area at the top of RAM, $F380 to $FFFF: what the BIOS and BASIC keep, and the hooks, which they call for
-;; cartridges to change what they do.
+;; cartridges to change what they do. One of the disk's names from below it, <FunctionsJump>, is here too.
 
 ; The disk's.
 
@@ -810,7 +810,7 @@ ActivePage = $FAF6
 ;; Also: AVCSAV (MSX2TH)
 PictureControl = $FAF7
 
-;; The slot of the extension ROM, as <Bios::ReadSlot> takes it.
+;; The slot of the extension ROM, as <Bios::ReadSlot> takes it, or 0 on a computer without one.
 ;; Also: EXBRSA (MSX2TH)
 ExtensionSlot = $FAF8
 
@@ -846,6 +846,7 @@ LightPenY = $FB00
 LogicalOperation = $FB02
 
 ;; What the extended BIOS has set up: bit 0 is set once its hook, <HookExtended>, can be called.
+;; Also: HOKVLD (MSXDP)
 HooksReady = $FB20
 
 ;; How many of PLAY's strings have ended, and bit 7 after the first pass.
@@ -1525,7 +1526,7 @@ HookFormulaOperand = $FF70
 ;; Also: H_OKNO (MSXTDB)
 HookMathFunction = $FF75
 
-;; Called before a function's routine is found in <FunctionTable>.
+;; Called before a function's routine is found in BASIC's table of them.
 ;; Also: H_FING (MSXTDB)
 HookFunctionCall = $FF7A
 
@@ -1589,9 +1590,9 @@ HookScreenStatement = $FFC0
 ;; Also: H_PLAY (MSXTDB)
 HookPlayStatement = $FFC5
 
-;; The entry of the extended BIOS, by which programs reach a cartridge's services: five bytes, as for the hooks after
-;; it.
-;; Also: FCALL (MSX2TH)
+;; The entry of the extended BIOS, by which programs reach a cartridge's services, with a device in D and a function in
+;; E: five bytes, as for the hooks after it.
+;; Also: FCALL (MSX2TH), EXTBIO (MSXDP)
 HookExtended = $FFCA
 
 ;; What the V9938's registers 8 to 23 hold.

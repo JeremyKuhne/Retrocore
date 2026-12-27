@@ -76,7 +76,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SPECP2 | ZX Spectrum +2 user manual, by Ivor Spital and Rupert Goodwins | 1986 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus-2-manual> |
 | SPECP3 | ZX Spectrum +3 user manual, by Ivor Spital | 1987 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus3-manual> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
-| MSXTRH | MSX turbo R Technical Handbook | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
+| MSXDP | MSX-Datapack, volumes 1 to 3, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MSXDatapackVolume1> |
+| MSXTRH | MSX turbo R Technical Handbook, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
 | MBIOSM | SFG-05 Music BIOS Reference Manual, version 2.0 | 1985 | Nippon Gakki (Yamaha) | <https://archive.org/details/yamahasfg05biosmanual> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
 | MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
@@ -372,8 +373,13 @@ where the check found that the document gives that name for that thing:
   the names cited for the work area were compared with the listing's by a script, and agree.
 - **MSX2TH:** appendix 1 (the BIOS's entries), appendix 2 (the Math-Pack) and appendix 4 (the work area). The addresses of
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
-  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
-  ROM lacks and which aren't cited.
+  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which the first
+  MSX's ROM lacks. They are cited in the later computers' builds and in `ExtensionCalls.asm`.
+- **MSXDP:** the archive's text of volumes 1 and 2 (<https://archive.org/details/MSXDatapackVolume2>), read from a scan,
+  and of volume 3, for the MSX turbo R: the Kanji driver and its extended BIOS, the FM BIOS's entries, its song data and
+  `PLAY`'s commands, the statements of both, and the turbo R's BIOS entries. The names cited were compared with what the
+  code does.
+- **MSXTRH:** the entries of the MSX2+ and the turbo R in the BIOS, and the V9958's registers in the work area.
 - **MBIOSM:** the tables of the entries, the calls, the events and the work area's structures, in the archive's text,
   which was read from a scan. An entry or a field was named by it only where the ROM's code uses that address or offset as
   the manual says.

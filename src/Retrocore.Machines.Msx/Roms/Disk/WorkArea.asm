@@ -440,6 +440,7 @@ LoadBinaryJump = $F377
 
 ;; Saves memory in a binary file, for `BSAVE`: see <RamSaveBinary>.
 SaveBinaryJump = $F37A
+
 ;; Up to four disk interfaces: the number of drives and the slot of each.
 Interfaces = $FB21
 

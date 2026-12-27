@@ -157,7 +157,7 @@
 
 ;; Takes a `#` and its stream's number, and selects the stream.
 ;; Out: carry = set if there is no `#`
-;; Errors: Invalid stream
+;; Errors: Integer out of range, Invalid stream
 ;; Also: STR_ALTER (SPECROM)
 .proc SelectStream
     CP '#'

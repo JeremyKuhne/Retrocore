@@ -85,7 +85,8 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The IBM PC's BIOS, in three versions, and its display adapters' characters (`src/Retrocore.Machines.Pc/Roms/`) | Written in the style | [PcBios.md](PcBios.md) |
 | The BIOS of the IBM PC's Enhanced Graphics Adapter (`src/Retrocore.Machines.Pc/Roms/Ega/`) | Written in the style | [EgaBios.md](EgaBios.md) |
 | The ZX Spectrums' ROMs, 48K to +3 (`src/Retrocore.Machines.Spectrum/Roms/`) | Written in the style | [Spectrum.md](Spectrum.md) |
-| The MSX's ROM, the BIOS and MSX BASIC 1.0 of the Spectravideo SVI-728 and the Yamaha CX5M (`src/Retrocore.Machines.Msx/Roms/`) | Written in the style | [Msx.md](Msx.md) |
+| The MSX's ROM, the BIOS and MSX BASIC 1.0 of the Spectravideo SVI-728 and the Yamaha CX5M (`src/Retrocore.Machines.Msx/Roms/Msx.asm`) | Written in the style | [Msx.md](Msx.md) |
+| The ROMs of four MSX disk interfaces, with MSX-DOS 1 and Disk BASIC (`src/Retrocore.Machines.Msx/Roms/DiskRom.asm`) | Written in the style | [MsxDisk.md](MsxDisk.md) |
 | The Altair 8800's boot PROMs (`src/Retrocore.Machines.Altair/Roms/Dbl.asm`, `Mdbl.asm`, `Dbl33.asm`, `Mbl.asm`, `Hdbl.asm`) | Converted | [AltairProms.md](AltairProms.md) |
 | The boot PROM of North Star's MDS-A disk controller (`src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm`) | Written in the style | [NorthStarBoot.md](NorthStarBoot.md) |
 | The Sol-20's SOLOS 1.3 ROM (`src/Retrocore.Machines.Sol/Roms/Solos.asm`) | Written in the style | [Solos.md](Solos.md) |

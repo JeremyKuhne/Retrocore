@@ -184,7 +184,12 @@ public sealed class MsxDebugTargetTests
             Refused("The NMS 8250 is a PAL machine*", model, ("video", "ntsc"));
             Refused("batteryRam keeps what an MSX2's battery does*", ("batteryRam", memory));
             File.Delete(Path.Join(folder, "nms8250", "v1.08.ic117"));
-            Refused("*v1.08.ic117 of MAME's nms8250 set*", model);
+            Refused("*v1.08.ic117 of MAME's nms8250 set*", model, ("roms", "dumps"));
+            using (MsxDebugTarget built = Launch(folder, model))
+            {
+                ((MsxDiskInterface?)built.Machine.Bus.DiskInterface)?.Rom[0].Should().Be((byte)'A', "the SDK's build");
+            }
+
             using MsxDebugTarget driveless = Launch(folder, model, ("diskController", false));
             driveless.Machine.Bus.DiskInterface.Should().BeNull();
         }
@@ -214,7 +219,7 @@ public sealed class MsxDebugTargetTests
             Action missing = () => Launch(folder, model);
             missing.Should().Throw<MissingRomsException>().WithMessage("*romDirectory needs MAME's fsa1wx set*");
             Action sdk = () => Launch(folder, model, ("roms", "sdk"));
-            sdk.Should().Throw<MissingRomsException>().WithMessage("The FS-A1WX needs its ROMs*a1wxkfn.rom and a1wxdisk.rom*");
+            sdk.Should().Throw<MissingRomsException>().WithMessage("The FS-A1WX needs its ROMs*a1wxmusp.rom, a1wxfirm.rom, a1wxkfn.rom, or*");
             WriteWxRoms(folder);
             string memory = Path.Join(folder, "battery.ram");
             (string, JsonNode)[] options = [model, ("batteryRam", memory), ("time", "1988-10-21T00:00:09")];
@@ -271,7 +276,12 @@ public sealed class MsxDebugTargetTests
             Refused("programSwitch is the switch on the front of models fsa1wx and fsa1st.", ("programSwitch", false));
             Refused("The disk interface has 1 drive.", model, ("disks", new JsonArray("a.dsk", "b.dsk")));
             File.Delete(Path.Join(folder, "fsa1wx", "a1wxdisk.rom"));
-            Refused("*a1wxdisk.rom of MAME's fsa1wx set*", model);
+            Refused("*a1wxdisk.rom of MAME's fsa1wx set*", model, ("roms", "dumps"));
+            using (MsxDebugTarget built = Launch(folder, model))
+            {
+                ((MsxTc8566DiskInterface?)built.Machine.Bus.DiskInterface)?.Rom[0].Should().Be((byte)'A', "the SDK's build");
+            }
+
             using MsxDebugTarget driveless = Launch(folder, model, ("diskController", false), ("video", "ntsc"));
             driveless.Machine.Bus.DiskInterface.Should().BeNull();
         }
@@ -355,7 +365,6 @@ public sealed class MsxDebugTargetTests
                 american.ScreenState()["musicKeyboard"]?.GetValue<bool>().Should().BeFalse();
             }
 
-            Refused("The MSX's disk drives need*", model, ("diskController", true));
             WriteDiskRom(folder);
             using (MsxDebugTarget drives = Launch(folder, model, ("diskController", true)))
             {
@@ -784,9 +793,16 @@ public sealed class MsxDebugTargetTests
                 ["controllers"] = false
             };
 
+            args["roms"] = "dumps";
             MsxDebugTarget.MissingRoms(args).Should().Contain("fs_cf351.rom");
             Action missing = () => MsxDebugTarget.Launch(args);
-            missing.Should().Throw<MissingRomsException>().WithMessage("The MSX's disk drives need a disk interface's ROM*");
+            missing.Should().Throw<MissingRomsException>().WithMessage("*none of the disk interface's ROM*");
+            args.Remove("roms");
+            MsxDebugTarget.MissingRoms(args).Should().BeNull("the SDK has a build");
+            using (MsxDebugTarget built = MsxDebugTarget.Launch(args))
+            {
+                ((MsxDiskInterface?)built.Machine.Bus.DiskInterface)?.Rom[0].Should().Be((byte)'A');
+            }
 
             string set = Directory.CreateDirectory(Path.Join(folder, "fscf351")).FullName;
             File.WriteAllBytes(Path.Join(set, "fs_cf351.rom"), new byte[100]);

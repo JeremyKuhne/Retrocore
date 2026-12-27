@@ -178,6 +178,84 @@ internal static class LibraryFolders
     }
 
     /// <summary>
+    ///  Reads the .zip file that is to take another's place as a newer version of its library.
+    /// </summary>
+    /// <param name="places">The user's places.</param>
+    /// <param name="library">The library, a .zip file.</param>
+    /// <param name="zip">The other .zip file.</param>
+    /// <returns>The library in it.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The library is a folder, or the zip is the one that it is, or is of another library.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">Another library has the name that it has in the zip.</exception>
+    /// <exception cref="InvalidDataException">The zip cannot be used.</exception>
+    /// <exception cref="FileNotFoundException">The zip is not there.</exception>
+    internal static MediaLibrary NewerVersion(RetrocorePlaces places, MediaLibrary library, string zip)
+    {
+        string full = Path.GetFullPath(zip);
+        if (library.Zip is null)
+        {
+            throw new ArgumentException($"{library.Name} is a folder, {library.Root}, which can have changes of yours. Only a .zip file is replaced.");
+        }
+
+        if (!File.Exists(full)) { throw new FileNotFoundException($"{full} is not there."); }
+        if (IsAt(library.Zip, full)) { throw new ArgumentException($"{full} is what {library.Name} is now."); }
+        List<string> problems = [];
+        LibraryPack.TryAgain(full);
+        MediaLibrary? read = LibraryPack.IsPack(full) ? MediaLibrary.ReadZip(full, places.LocalData, problems, wait: true) : null;
+
+        // One that was unpacked before and is damaged now gives what it held then, with a problem.
+        if (read is not { } newer || problems.Count != 0)
+        {
+            throw new InvalidDataException(problems.Count == 0 ? $"{full} is not a .zip file." : string.Join(" ", problems));
+        }
+
+        if (newer.Id is null || newer.Id != library.Id)
+        {
+            throw new ArgumentException($"{full} is another library, {newer.Name}, and not a version of {library.Name}. Add it as a library of its own.");
+        }
+
+        if (MediaLibrary.Find(places, []).FirstOrDefault(other => string.Equals(other.Name, newer.Name, StringComparison.OrdinalIgnoreCase)
+            && !IsAt(other.Place, library.Zip)
+            && !IsAt(other.Place, full)) is { } same)
+        {
+            throw new InvalidOperationException($"{same.Place} is already a library named {same.Name}.");
+        }
+
+        return newer;
+    }
+
+    /// <summary>
+    ///  Lists a .zip file in the place of another, as a newer version of its library. Both files stay.
+    /// </summary>
+    /// <param name="places">The user's places.</param>
+    /// <param name="library">The library.</param>
+    /// <param name="zip">The other .zip file.</param>
+    /// <returns>The library as it is now.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The library is not a .zip file in the list, or the zip is no other version of it (<see cref="NewerVersion"/>).
+    /// </exception>
+    /// <exception cref="InvalidOperationException">Another library has the name that it has in the zip.</exception>
+    /// <exception cref="InvalidDataException">The zip or <c>locations.json</c> cannot be understood.</exception>
+    /// <exception cref="IOException">
+    ///  The zip is not there, or <c>locations.json</c> cannot be read or written.
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException"><c>locations.json</c> cannot be read or written.</exception>
+    internal static MediaLibrary Replace(RetrocorePlaces places, MediaLibrary library, string zip)
+    {
+        MediaLibrary newer = NewerVersion(places, library, zip);
+        Locations locations = Locations.Load(places.LocationsFile);
+        locations.Libraries.RemoveAll(listed => IsAt(listed.Path, newer.Place));
+        int at = locations.Libraries.FindIndex(listed => IsAt(listed.Path, library.Place));
+        if (at < 0) { throw new ArgumentException($"{library.Place} is not in the list of libraries."); }
+        locations.Libraries[at] = new(newer.Place);
+        locations.Save(places.LocationsFile);
+        LibraryPack.Unlisted(library.Place, places.LocalData);
+        MediaLibraries.LookAgain();
+        return newer;
+    }
+
+    /// <summary>
     ///  Gets whether <c>locations.json</c> lists a folder, so that it can be taken off, as a data folder's
     ///  <c>Software</c> cannot.
     /// </summary>

@@ -773,23 +773,60 @@ internal sealed class LibraryEditor(MediaLibrary library)
     }
 
     /// <summary>
-    ///  Packs the library as a zip of its folder, with its images or only its details and their hashes.
+    ///  Gets what a pack of the library would have in it.
+    /// </summary>
+    /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <returns>What it would have.</returns>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The library's file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The library's file cannot be read.</exception>
+    internal PackContents Contents(string localData)
+    {
+        LibraryFile file = Read();
+        LibraryIndex index = LibraryIndex.Refresh(library, localData);
+        List<KeyValuePair<string, IndexedImage>> own = Own(index);
+        return new(
+            file.Titles.Count,
+            own.Count,
+            new MissingImages(library, localData).Missing().Count,
+            own.Sum(image => image.Value.Length),
+            Everything(file).SelectMany(Unreviewed).Count(),
+            LibraryTitles.Text(file.Details, "version"));
+    }
+
+    /// <summary>
+    ///  Packs the library as a zip of its folder, with its images or only its details and their hashes. A library that has
+    ///  no id yet and can be written gets one first, so that a later pack is known as a version of the same library.
     /// </summary>
     /// <param name="zip">The zip's full path, outside the library.</param>
     /// <param name="detailsOnly">Whether the images are left out.</param>
     /// <param name="overwrite">Whether a file already there is replaced.</param>
     /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <param name="name">The name that the library has in the pack, or null for its own.</param>
+    /// <param name="version">Its version there, an empty text for none, or null for its own.</param>
+    /// <param name="cancellation">Stops it, with no pack written.</param>
+    /// <param name="progress">Says how many of the images are packed, or null.</param>
     /// <returns>How many images it has, or for only details, how many it describes.</returns>
+    /// <exception cref="OperationCanceledException">It was stopped.</exception>
     /// <exception cref="ArgumentException">
     ///  The zip would be in the library, or is the one that the library is.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///  The zip would be in a read-only library, or only the details are packed and their file is of a newer format.
+    ///  The zip would be in a read-only library, or only the details are packed, or another name or version, and the
+    ///  library's file is of a newer format.
     /// </exception>
     /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
     /// <exception cref="IOException">A file cannot be read or written, or the zip is there already.</exception>
     /// <exception cref="UnauthorizedAccessException">A file cannot be read or written.</exception>
-    internal int Pack(string zip, bool detailsOnly, bool overwrite, string localData)
+    internal int Pack(
+        string zip,
+        bool detailsOnly,
+        bool overwrite,
+        string localData,
+        string? name = null,
+        string? version = null,
+        CancellationToken cancellation = default,
+        Action<int, int>? progress = null)
     {
         if (library.PathOf(zip) is not null)
         {
@@ -807,18 +844,52 @@ internal sealed class LibraryEditor(MediaLibrary library)
         }
 
         if (!overwrite && Path.Exists(zip)) { throw new IOException($"{zip} is there already."); }
+        if (Exists && new FileInfo(FilePath).LinkTarget is not null)
+        {
+            throw new IOException($"{FilePath} is a link to another file, which is not packed.");
+        }
+
         LibraryFile file = Read();
+        cancellation.ThrowIfCancellationRequested();
+        if ((!Exists || file.Id is null) && !file.IsNewer && !LibraryFolders.IsReadOnly(library.Root))
+        {
+            try
+            {
+                file = Change(current =>
+                {
+                    current.GiveId();
+                    return current;
+                });
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // It can be packed from a disc or a share that cannot be written.
+            }
+        }
+
         LibraryIndex index = LibraryIndex.Refresh(library, localData);
-
         List<KeyValuePair<string, IndexedImage>> own = Own(index);
+        bool changed = detailsOnly || !Exists;
+        if (name is not null && name != file.Name)
+        {
+            file.Name = name;
+            changed = true;
+        }
 
+        if (version is not null && version != (LibraryTitles.Text(file.Details, "version") ?? ""))
+        {
+            Give(file.Details, "version", version.Length == 0 ? null : version, from: null);
+            changed = true;
+        }
+
+        cancellation.ThrowIfCancellationRequested();
         int packed = detailsOnly ? DescribeImages(file, index, own) : own.Count;
         string making = $"{zip}.{Guid.NewGuid():N}.saving";
         try
         {
             using (ZipArchive archive = new(new FileStream(making, FileMode.CreateNew), ZipArchiveMode.Create))
             {
-                if (detailsOnly || !File.Exists(FilePath))
+                if (changed)
                 {
                     string described = Path.GetTempFileName();
                     try
@@ -838,13 +909,24 @@ internal sealed class LibraryEditor(MediaLibrary library)
 
                 if (!detailsOnly)
                 {
+                    int done = 0;
                     foreach (string path in own.Select(image => image.Key).Order(StringComparer.Ordinal))
                     {
-                        archive.CreateEntryFromFile(Path.Join(library.Root, path), path);
+                        cancellation.ThrowIfCancellationRequested();
+                        progress?.Invoke(done++, own.Count);
+
+                        // A link in someone else's library could lead to any file of the user's.
+                        if (library.FullPathOf(path) is not { } full || new FileInfo(full).LinkTarget is not null)
+                        {
+                            throw new IOException($"{path} is a link, or in a folder that is one. A library with one is not packed.");
+                        }
+
+                        archive.CreateEntryFromFile(full, path);
                     }
                 }
             }
 
+            cancellation.ThrowIfCancellationRequested();
             File.Move(making, zip, overwrite);
         }
         catch

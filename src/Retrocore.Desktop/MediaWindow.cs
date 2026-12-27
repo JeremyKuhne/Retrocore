@@ -142,7 +142,7 @@ internal sealed partial class MediaWindow : Window
     private bool _finding;
     private bool _findAgain;
     private List<(string Label, string Path, string Icon)> _local = [];
-    private List<(string Label, string Path, string Icon, MediaLibrary? Pack)> _libraries = [];
+    private List<(string Label, string Path, string Icon, MediaLibrary Library)> _libraries = [];
 
     // While files are copied or an image is changed or saved, which are done one at a time, and before the window closes.
     private bool _working;
@@ -191,6 +191,9 @@ internal sealed partial class MediaWindow : Window
             pane.FolderAsked += (_, folder) => OpenPath(folder);
             pane.ReviewAsked += (_, action) => _ = Review(action);
             pane.EditAsked += (_, title) => _ = EditDetails(title);
+            pane.MakePackAsked += (_, library) => _ = MakePack(library);
+            pane.FindMissingAsked += (_, library) => _ = FindMissing(library);
+            pane.ReplaceAsked += (_, library) => _ = ReplacePack(library);
             pane.ExtractAsked += (_, library) => _ = Extract(library);
             pane.AddImagesAsked += (_, library) => _ = PickImages(library);
             pane.Menu = RowMenu;
@@ -1771,10 +1774,19 @@ internal sealed partial class MediaWindow : Window
                 Id = $"library/{place.Path}",
                 Label = place.Label,
                 Icon = place.Icon,
-                Tooltip = Tip.Escape(place.Pack?.Zip ?? place.Path),
+                Tooltip = Tip.Escape(place.Library.Place),
                 Command = () => OpenLibrary(place.Path),
-                Inline = place.Pack is null ? [new("add", "Add Images…", () => _ = PickImages(place.Path))] : [],
-                Menu = place.Pack is { } pack ? [[new(Icon: null, "Extract to Folder…", () => _ = Extract(pack))]] : []
+                Inline = place.Library.Zip is null ? [new("add", "Add Images…", () => _ = PickImages(place.Path))] : [],
+                Menu =
+                [
+                    place.Library.Zip is null
+                        ? [new(Icon: null, "Make Pack…", () => _ = MakePack(place.Library))]
+                        :
+                        [
+                            new(Icon: null, "Extract to Folder…", () => _ = Extract(place.Library)),
+                            new(Icon: null, "Replace with Newer Version…", () => _ = ReplacePack(place.Library))
+                        ]
+                ]
             })
         ];
     }
@@ -1952,12 +1964,12 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal IEnumerable<string> LibraryNames => _libraries.Select(library => library.Label);
 
-    private static (List<(string Label, string Path, string Icon, MediaLibrary? Pack)> Places, int ToReview) Libraries()
+    private static (List<(string Label, string Path, string Icon, MediaLibrary Library)> Places, int ToReview) Libraries()
     {
         try
         {
             List<MediaLibrary> found = MediaLibrary.Find(RetrocorePlaces.Current, []);
-            return ([.. found.Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library", library.Zip is null ? null : library))], ReviewLocation.Count(found));
+            return ([.. found.Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library", library))], ReviewLocation.Count(found));
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {

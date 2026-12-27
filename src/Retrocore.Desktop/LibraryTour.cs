@@ -493,7 +493,14 @@ internal static class LibraryTour
         }
 
         string zip = Path.Join(places, "sample-pack.zip");
-        editor.Pack(zip, detailsOnly: false, overwrite: false, RetrocorePlaces.Current.LocalData);
+        Task making = media.MakePack(MediaLibrary.Read(made, "Sample Pack", readOnly: false, []), zip);
+        for (int wait = 0; media.MakingPack is null && wait < 200; wait++) { await Task.Delay(50); }
+        MakePackView view = media.MakingPack ?? throw new TourCheckException("Expected the page that makes a pack.");
+        view.Choose(new(DetailsOnly: false, "Sample Pack", "1.0"));
+        await shotOf("l40-make-pack");
+        view.Save();
+        await making;
+        Expect(File.Exists(zip) && LibraryTitles.Text(LibraryFile.Load(Path.Join(made, MediaLibrary.FileName))?.Details ?? [], "version") == "1.0", "the pack is made, and the library keeps its version");
         MediaLibrary pack = LibraryFolders.Add(RetrocorePlaces.Current, zip, archive: true);
         media.FindPlaces();
         for (int wait = 0; !media.LibraryNames.Contains("Sample Pack") && wait < 20; wait++) { await Settle(); }
@@ -502,6 +509,16 @@ internal static class LibraryTour
         await Settle();
         await media.Right.Settled;
         await shotOf("l38-pack");
+        string newer = await NewerPack(made, places);
+        Task replacing = media.ReplacePack(pack, newer);
+        for (int wait = 0; media.Overlay.Children.Count == 0 && wait < 100; wait++) { await Task.Delay(50); }
+        await Settle();
+        await shotOf("l41-replace-pack");
+        media.GetLogicalDescendants().OfType<FlatButton>().Last(button => AutomationProperties.GetName(button) == "Replace").Press();
+        await replacing;
+        pack = MediaLibrary.Find(RetrocorePlaces.Current, []).First(library => library.Name == "Sample Pack");
+        await media.Right.Settled;
+        Expect(pack.Zip == newer && media.Right.Rows.Count() == 2, "the newer pack took the place of the first");
         Expect(media.Right.Rows.Count() == 2 && MediaLibraries.IsReadOnly(pack.Root), "a .zip file is a library that nothing is written into");
         await media.Extract(pack, Path.Join(places, "mine"));
         await Settle();
@@ -509,7 +526,40 @@ internal static class LibraryTour
         await shotOf("l39-extracted");
         Expect(media.Right.Rows.Count() == 2
             && media.Right.Location is TitlesLocation { Root: { } root }
-            && root == Path.Join(places, "mine", "sample-pack"), "the library is now in a folder");
+            && root == Path.Join(places, "mine", "sample-pack-1.1"), "the library is now in a folder");
+
+        string mine = Path.Join(places, "mine", "sample-pack-1.1");
+        LibraryFile file = LibraryFile.Load(Path.Join(mine, MediaLibrary.FileName)) ?? throw new TourCheckException("Expected a library in the folder.");
+        string taken = Path.Join(mine, LibraryTitles.Text(LibraryTitles.All(file.Titles).First().Image, "path"));
+        string kept = Path.Join(places, "old disks", "DISK7.DSK");
+        Directory.CreateDirectory(Path.GetDirectoryName(kept) ?? places);
+        File.Move(taken, kept);
+        await media.Right.TitlesChanged();
+        await media.Right.Settled;
+        await shotOf("l42-missing");
+        await media.FindMissing(MediaLibrary.Read(mine, "Sample Pack", readOnly: false, []), [Path.GetDirectoryName(kept) ?? places]);
+        await media.Right.Settled;
+        await shotOf("l43-found");
+        Expect(File.Exists(taken) && File.Exists(kept), "the missing image is copied back from another folder, by another name");
+    }
+
+    // A newer version of the pack that was made, with one detail corrected.
+    private static async Task<string> NewerPack(string made, string places)
+    {
+        MediaLibrary library = MediaLibrary.Read(made, "Sample Pack", readOnly: false, []);
+        string newer = Path.Join(places, "sample-pack-1.1.zip");
+        await Task.Run(() =>
+        {
+            LibraryEditor editor = new(library);
+            editor.Set("Sample Maze", new Dictionary<string, JsonNode?>
+            {
+                ["year"] = "1985"
+            }, from: null);
+
+            editor.Pack(newer, detailsOnly: false, overwrite: false, RetrocorePlaces.Current.LocalData, name: null, version: "1.1");
+        });
+
+        return newer;
     }
 
     // Titles for the system disks, and two games, one on a disk that a Commodore 64 loads.

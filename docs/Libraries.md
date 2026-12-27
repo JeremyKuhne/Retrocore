@@ -35,9 +35,12 @@ characters of one, a title's name or an image's path. `--title` takes a name, or
 | `accept <library> [<entry>]` | Accepts the details an agent filled in |
 | `remove <library> <entry>` | Takes an entry out of the titles. Its images stay in the folder |
 | `check <library>` | Says what is missing, changed, moved or there twice, and which starts can't work, with an exit code of 1 when something is |
-| `pack <library> <zip>` | Zips the library, or with `--details-only` what it says and its images' hashes, without the images |
+| `pack <library> <zip>` | Zips the library, or with `--details-only` what it says and its images' hashes, without the images. `--name` and `--version` are what the pack says, and leave the library as it is. A library with no `id` yet gets one, by which `replace` knows its later packs |
 | `use <folder or zip>` | Lists a folder that is a library already, or [a .zip file](#packs), where it is |
 | `extract <library> <folder>` | Extracts a library that is a .zip file to a folder, which takes its place in the list |
+| `compare <library> <zip>` | Says how another version of a library that is a .zip file differs from it |
+| `replace <library> <zip>` | Uses that version instead, and says the same |
+| `fill <library> <path>...` | Looks for the library's [missing images](#missing-images) in files, folders and zips of yours, and copies them in |
 
 `list`, `sort`, `find`, `show`, `check`, `test` and `machines` take `--json`.
 
@@ -258,9 +261,24 @@ that is done, and when the new file is damaged, what it held before is used, and
 its folder, with two files of one name, or for which the disk has no room is refused. **Remove from List** leaves the .zip file. What
 was unpacked is deleted once it has been on no list for a week, as a machine can still have a disk of it.
 
+**Make Pack…** on a library in the media window asks whether the pack has the images or only the details, by which someone who has the
+images can find them, and for its name and version. It says how many images are missing and how many details nobody has
+[reviewed](#what-an-agent-fills-in), which stay marked so in the pack. The library keeps the version for the next pack.
+
 **Extract to Folder…** on a pack in the media window, or `extract`, makes a folder of it that can be changed like any other
 library. The folder takes the pack's place and is an archive too. Machines find their disks and their own copies, as it has the pack's name. When both are
 in the list, the folder is used.
+
+**Replace with Newer Version…** on a pack asks for another .zip file of the same library, and says what differs before it
+takes the first one's place in the list: the version, the library's own details, the titles that are new, changed (and which details) or gone, how many images are, and whether your machines use one that changed or is
+gone. Both files stay, so you can go back the same way. A library in a folder is never replaced, as it can have changes of
+yours.
+
+### Missing images
+
+A pack of only details, or a library whose images were moved or deleted, says how many are missing. **Find Missing Images…** looks for them in folders of
+yours and the .zip files in them, and copies those it finds to where the library says they are. It knows an image by its SHA-256, whatever its
+file is called, so only the very same image is found. In the media window, a pack is extracted to a folder first; `fill` refuses one. Your own files stay as they are.
 
 ## What an agent fills in
 

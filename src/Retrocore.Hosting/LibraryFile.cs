@@ -84,7 +84,7 @@ internal sealed class LibraryFile
     /// <summary>
     ///  Gets the library's id, made when the file is, or null when the file gives none.
     /// </summary>
-    internal string? Id { get; private init; }
+    internal string? Id { get; private set; }
 
     /// <summary>
     ///  Gets or sets whether the library is an archive, whose images no machine writes: a machine that saves one gets a
@@ -196,6 +196,11 @@ internal sealed class LibraryFile
 
         return file;
     }
+
+    /// <summary>
+    ///  Gives the library an id when it has none, by which its packs are known as versions of one library.
+    /// </summary>
+    internal void GiveId() => Id ??= Guid.NewGuid().ToString("N");
 
     /// <summary>
     ///  Writes the file atomically: to a file of its own beside it, then moved over it, so a write that fails leaves the

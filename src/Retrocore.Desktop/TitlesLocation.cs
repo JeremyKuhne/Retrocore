@@ -85,13 +85,17 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
         int loose = images.Count;
         string titles = $"{items.Count:N0} {(items.Count == 1 ? "title" : "titles")}";
         string summary = loose == 0 ? titles : $"{titles}, and {loose:N0} {(loose == 1 ? "image" : "images")} in no title";
+        int missing = root is not null && libraries is [{ } only] ? MissingOf(only) : 0;
+        if (missing != 0) { summary += $", {missing:N0} {(missing == 1 ? "image" : "images")} missing"; }
         PlaceHeader? header = root is not null && libraries is [{ } one]
             ? new(one.Name, one.Zip is not null ? "A pack, in a .zip file. Machines save to copies of their own."
                 : one.Archive ? "An archive. Machines save to copies of their own."
                     : LibraryFolders.IsReadOnly(one.Root) ? "A shared library that is read-only. Machines can't save to its images."
                         : "A shared library. Machines save to its images.", one.Root, Adds: !LibraryFolders.IsReadOnly(one.Root))
             {
-                Extracts = one.Zip is null ? null : one
+                Extracts = one.Zip is null ? null : one,
+                Packs = one.Zip is null ? one : null,
+                Lacks = missing != 0 && (one.Zip is not null || !LibraryFolders.IsReadOnly(one.Root)) ? one : null
             }
 
             : null;
@@ -195,5 +199,19 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
             Words = LibrarySearch.Words(entry.Title),
             Open = entry.Open
         };
+    }
+
+    // How many images a library describes, in its titles or not, and does not have.
+    private static int MissingOf(MediaLibrary library)
+    {
+        try
+        {
+            return new MissingImages(library, RetrocorePlaces.Current.LocalData).Missing().Count;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            // The list says what is wrong with it.
+            return 0;
+        }
     }
 }

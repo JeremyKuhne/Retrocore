@@ -27,7 +27,17 @@ internal sealed record PlaceHeader(string Title, string Detail, string? Folder =
     internal LibraryEntry? Edits { get; init; }
 
     /// <summary>
-    ///  Gets the library that is a .zip file, which an Extract button extracts, or null for no such button.
+    ///  Gets the library that Make Pack makes a pack of, or null for no such button.
+    /// </summary>
+    internal MediaLibrary? Packs { get; init; }
+
+    /// <summary>
+    ///  Gets the library whose missing images Find Missing Images looks for, or null for no such button.
+    /// </summary>
+    internal MediaLibrary? Lacks { get; init; }
+
+    /// <summary>
+    ///  Gets the library that is a .zip file, which an Extract button extracts and another replaces, or null for no such button.
     /// </summary>
     internal MediaLibrary? Extracts { get; init; }
 }

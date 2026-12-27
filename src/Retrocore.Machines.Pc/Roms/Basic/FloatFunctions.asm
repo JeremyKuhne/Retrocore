@@ -1246,7 +1246,7 @@ UnusedNormalizeBytes:
     ; When the field has more places than the digits need, this gives too many zeros: .001 with 12 places is written as
     ; .000001.
     mov al, dh
-    sub al, ch                          ; the zeros after the point, if the digits fill the field
+    sub al, ch                          ; the zeros after the point, right if the digits fill it
     jmp FinishSmallField
 .else
 

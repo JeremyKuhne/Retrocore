@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Pc;
 using Retrocore.Media.Floppy;
 
@@ -16,10 +17,15 @@ namespace Retrocore.Tests;
 ///   repository's <c>RetroCore/assets/pcjr-roms/extract</c>), and <c>RETROCORE_PCJR_MEDIA</c> one with the cartridges
 ///   and diskettes (<c>RetroCore/assets/pcjr-media</c>).
 ///  </para>
+///  <para>
+///   Without the ROMs the machine runs the SDK's build of them, and the tests of BASIC are skipped, as it hasn't
+///   Cassette BASIC.
+///  </para>
 /// </remarks>
 [TestClass]
 public class PcjrBootTests
 {
+    private const string Roms = "RETROCORE_PCJR_ROMS";
     private const string Media = "RETROCORE_PCJR_MEDIA";
 
     private static byte[] LoadOrSkip(string variable, params ReadOnlySpan<string> parts)
@@ -34,10 +40,11 @@ public class PcjrBootTests
         return File.ReadAllBytes(path);
     }
 
+    // The dumps, else the SDK's build of the same ROMs, which has no Cassette BASIC.
     private static PcjrMachine Create(PcjrOptions options) => new(
-        new(
-            LoadOrSkip("RETROCORE_PCJR_ROMS", "ibmpcjr", "bios.rom"),
-            LoadOrSkip("RETROCORE_PCJR_ROMS", "ibmpcjr", "cga.chr")),
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Roms))
+            ? PcSdkModules.BuildPcjr(directory: null)
+            : new(LoadOrSkip(Roms, "ibmpcjr", "bios.rom"), LoadOrSkip(Roms, "ibmpcjr", "cga.chr")),
         options);
 
     // The 40 columns of text, a line to each.
@@ -86,6 +93,7 @@ public class PcjrBootTests
     [DataRow(128, "62940 Bytes free")]
     public void CassetteBasicRuns(int kilobytes, string free)
     {
+        _ = LoadOrSkip(Roms, "ibmpcjr", "bios.rom");
         PcjrMachine machine = Create(new() { RamKilobytes = kilobytes, HasDisketteDrive = false });
         WaitFor(machine, "\nOk", seconds: 15);
         Screen(machine).Should().Contain("Version C1.20").And.Contain(free);
@@ -112,6 +120,7 @@ public class PcjrBootTests
     [TestMethod]
     public void CartridgeBasicDraws()
     {
+        _ = LoadOrSkip(Roms, "ibmpcjr", "bios.rom");
         PcjrMachine machine = Create(new() { HasDisketteDrive = false });
         machine.SetCartridge(0, new(LoadOrSkip(Media, "cartridges", "basic.bin")));
         WaitFor(machine, "\nOk", seconds: 15);

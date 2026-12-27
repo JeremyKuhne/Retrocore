@@ -52,12 +52,15 @@ internal sealed partial class Tandy1000DebugTarget
     ///   The ROMs are the BIOS and the character generator of MAME's <c>t1000</c> or <c>t1000sx</c> set, in
     ///   <c>romDirectory</c>, <c>RETROCORE_TANDY1000_ROMS</c> or the cache's <c>tandy1000-roms/extract</c> folder, or in
     ///   the set's folder of it. The hard disk card's is <c>wdbios.rom</c>, there or in the <c>wd1002s-wx2</c> folder.
-    ///   The SDK has no source for them.
+    ///   Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same ROMs, from <c>sdkRoms</c>,
+    ///   else beside the host.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The target, at power-on and not yet run.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
+    /// <exception cref="ArgumentException">
+    ///  An argument is wrong, or a dump is missing that <c>roms</c> calls for.
+    /// </exception>
     internal static Tandy1000DebugTarget Launch(JsonObject args)
     {
         Tandy1000Model model = ModelOf(args);
@@ -188,10 +191,7 @@ internal sealed partial class Tandy1000DebugTarget
                     Chip(directory, characters),
                     hasCard ? Chip(directory, CardBios) : []),
                 $"MAME's {set} set unzipped, in its folder or alone{cardNeeds}"),
-            () => throw new MissingRomsException(
-                $"The {ModelNameOf(model)} needs its ROMs, MAME's {set} set, as the SDK has no build of them: set "
-                    + $"romDirectory or {RomVariable} to a folder with {bios} and {characters}, or with a folder {set} "
-                    + $"that has them{cardNeeds}."));
+            () => Tandy1000SdkModules.Build(args.FullPath("sdkRoms"), model, hasCard));
 
         return roms;
 

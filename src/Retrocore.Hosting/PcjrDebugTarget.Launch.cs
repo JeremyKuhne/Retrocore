@@ -46,12 +46,15 @@ internal sealed partial class PcjrDebugTarget
     ///  <para>
     ///   The ROMs are MAME's <c>ibmpcjr</c> set's, the BIOS with Cassette BASIC and the character generator, in
     ///   <c>romDirectory</c>, <c>RETROCORE_PCJR_ROMS</c> or the cache's <c>pcjr-roms/extract</c> folder, or in the set's
-    ///   folder of it. The SDK has no source for them.
+    ///   folder of it. Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same BIOS and
+    ///   characters, from <c>sdkRoms</c>, else beside the host, without Cassette BASIC.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The target, at power-on and not yet run.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
+    /// <exception cref="ArgumentException">
+    ///  An argument is wrong, or a dump is missing that <c>roms</c> calls for.
+    /// </exception>
     internal static PcjrDebugTarget Launch(JsonObject args)
     {
         if (args.String("model") is { Length: > 0 } model)
@@ -142,10 +145,7 @@ internal sealed partial class PcjrDebugTarget
                     File.ReadAllBytes(PcLaunch.Chip(directory, RomSet, BiosName)),
                     File.ReadAllBytes(PcLaunch.Chip(directory, RomSet, CharactersName))),
                 $"MAME's {RomSet} set unzipped, in its folder or alone"),
-            () => throw new MissingRomsException(
-                $"The PCjr needs its ROMs, MAME's {RomSet} set, as the SDK has no build of them: set romDirectory or "
-                    + $"{RomVariable} to a folder with {BiosName} and {CharactersName}, or with a folder {RomSet} that has "
-                    + "them."));
+            () => PcSdkModules.BuildPcjr(args.FullPath("sdkRoms")));
 
         return roms;
     }

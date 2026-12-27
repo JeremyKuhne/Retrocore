@@ -10,8 +10,8 @@
 // `retrocore build --all --allow-missing-media` builds for every target. Then each target, launched as F5 launches it,
 // boots its environment from the disk, tape or hex the build wrote, or its ROM alone on a bare machine, runs the program
 // to its environment's Exit, and shows the greeting on the machine's screen: in capitals where the machine has no
-// lowercase, and in lowercase where it has. A target whose boot disk or ROMs are the user's own (ProDOS, LDOS, CP/M and DOS;
-// the PCjr and the Tandy 1000) is skipped without them, and said to be.
+// lowercase, and in lowercase where it has. A target whose boot disk is the user's own (ProDOS, LDOS, CP/M and DOS)
+// is skipped without it, and said to be.
 //
 //   node tools/Test-NewProjectDap.mjs              # every target
 //   node tools/Test-NewProjectDap.mjs apple3-sos   # one, or several
@@ -92,10 +92,8 @@ const needs = {
     "kaypro-cpm": "the Kaypro II's CP/M disk",
     "apple2-cpm": "the SoftCard's CP/M disk",
     "ibmpc-dos": "PC DOS's disk",
-    "pcjr-bare": "the PCjr's ROMs",
-    "pcjr-dos": "the PCjr's ROMs and PC DOS's disk",
-    "tandy1000-bare": "the Tandy 1000's ROMs",
-    "tandy1000-dos": "the Tandy 1000's ROMs and MS-DOS's disk"
+    "pcjr-dos": "PC DOS's disk",
+    "tandy1000-dos": "MS-DOS's disk"
 };
 // Exit's name where the machine's own CPU does not run the program: the SoftCard's Z80, whose addresses a bare name
 // would give the 6502.

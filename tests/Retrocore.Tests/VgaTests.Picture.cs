@@ -146,7 +146,8 @@ public partial class VgaTests
     }
 
     /// <summary>
-    ///  The monochrome attributes underline at the CRT controller's line, whatever the brightness.
+    ///  The monochrome attributes underline at the CRT controller's line, whatever the brightness, and the ninth dot
+    ///  only for a line's character.
     /// </summary>
     [TestMethod]
     public void MonochromeAttributesUnderline()
@@ -154,9 +155,14 @@ public partial class VgaTests
         Vga video = Create("07+", VgaMonitor.Monochrome);
         byte[] attributes = [0x01, 0x09, 0x07, 0x70, 0x11];
         for (int index = 0; index < attributes.Length; index++) { SetText(video, index, ' ', attributes[index]); }
+        SetText(video, attributes.Length, 0xC4, 0x01);
         int[] pixels = Show(video);
-        int[] last = [.. Row(pixels, video, 9, 7 + 15, 45).Select(static color => color & 0x3F)];
-        last.Chunk(9).Select(static cell => cell.Distinct().Single()).Should().Equal(0x08, 0x18, 0x00, 0x08, 0x08);
+        int[] last = [.. Row(pixels, video, 9, 7 + 15, 54).Select(static color => color & 0x3F)];
+        last.Chunk(9).Select(static cell => cell[..8].Distinct().Single()).Should().Equal(
+            0x08, 0x18, 0x00, 0x08, 0x08, 0x08);
+
+        // The background of the fourth and the fifth is as bright as the line.
+        last.Chunk(9).Select(static cell => cell[8]).Should().Equal(0x00, 0x00, 0x00, 0x08, 0x08, 0x08);
         Row(pixels, video, 9, 7 + 12, 18).Should().OnlyContain(static color => color == 0);
         byte[] bitmap = video.RenderBitmap();
         int dot = (((7 + 15) * video.Width) + 9) * 4;
@@ -274,7 +280,7 @@ public partial class VgaTests
 
     /// <summary>
     ///  The color select register gives the converters' two highest bits, and with the mode control register's bit 7
-    ///  the two below them too. The overscan color has all eight of its own.
+    ///  the two below them too.
     /// </summary>
     [TestMethod]
     public void ColorSelectMakesEightBits()
@@ -300,6 +306,7 @@ public partial class VgaTests
     [DataRow("12", 7, 7)]
     [DataRow("13", 2, 2)]
     [DataRow("13", 6, 6)]
+    [DataRow("13", 3, 2)]
     [DataRow("03+", 8, 0)]
     [DataRow("03+", 0, 1)]
     [DataRow("03+", 7, 8)]
@@ -364,7 +371,7 @@ public partial class VgaTests
     {
         Vga video = Create("12");
         WriteAttribute(video, 0x11, 0x3F);
-        WriteAttribute(video, 0x00, 0x05);
+        WriteAttribute(video, 0x00, 0x3D);
         Show(video).Should().Contain(0x3F);
         WriteIndexed(video, 0x3C4, 1, 0x21);
         Show(video).Should().OnlyContain(static color => color == 0);
@@ -387,15 +394,12 @@ public partial class VgaTests
     [DataRow(3, 6, 7)]
     public void StatusShowsTheOutputs(int select, int low, int high)
     {
-        Vga video = Create("13");
+        Vga video = Create("12");
         WriteAttribute(video, 0x12, (byte)((select << 4) | 0x0F));
         for (int output = 0; output < 8; output++)
         {
-            for (uint address = 0; address < 0x10000; address++)
-            {
-                video.WriteMemory(Graphics + address, (byte)(1 << output));
-            }
-
+            WriteAttribute(video, 0x00, (byte)((1 << output) & 0x3F));
+            WriteAttribute(video, 0x14, (byte)(((1 << output) >> 4) & 0x0C));
             WaitForPicture(video);
             int expected = (output == low ? 0x10 : 0) | (output == high ? 0x20 : 0);
             (video.ReadPort(0x3DA) & 0x39).Should().Be(expected);

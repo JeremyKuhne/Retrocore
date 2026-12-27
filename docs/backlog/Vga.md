@@ -148,9 +148,9 @@ document is deleted.
 - `displayAdapter` is listed in the Desktop's catalog and in the extension, and tests compare the two. The display panel
   (`display.ts`) and the Desktop (`ScreenView.cs`) keep sizes for each machine, and take a PC's frame to be the CGA's and
   EGA's or the MDA's. `PcFamilyDebugTarget` makes its pixels once, for one size.
-- Only a PC with a CGA lets its idle devices sleep, so on the PC the VGA's clock is on the path of every processor clock.
-  The AT clocks its cards at 4.77 MHz. In phase 2 the PC ran at
-  about two thirds of its speed with an EGA, and the AT at three quarters.
+- The display's clock is on the path of every processor clock on the PC. The AT clocks its cards at 4.77 MHz. With the
+  BIOS waiting for a disk, a PC with phase 2's VGA ran 3.8 times real time where one with an EGA ran 5.7, and an AT 2.4
+  times where one with an EGA ran 3.2.
 
 ### Programs to test with
 

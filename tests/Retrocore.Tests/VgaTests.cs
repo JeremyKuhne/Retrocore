@@ -102,6 +102,8 @@ public partial class VgaTests
         video.ReadPort(0x3C8).Should().Be(0xFF);
         video.WritePort(EnablePort, 0x0E);
         video.ReadPort(0x3C8).Should().Be(0x00);
+        video.WritePort(EnablePort, 0x1E);
+        video.WritePort(0x102, 0);
         video.Reset();
         video.IsEnabled.Should().BeFalse();
         video.WritePort(EnablePort, 0x0E);

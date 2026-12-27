@@ -239,7 +239,7 @@ public sealed partial class Vga
         return pixels[0];
     }
 
-    // Draws a character of the BIOS's text and graphics modes, but for the CGA's, straight into the frame.
+    // Draws a character of the BIOS's text and graphics modes, but for those of 40 columns and four colors, straight into the frame.
     private byte DrawPlain(Span<int> target, VgaCrtc crtc)
     {
         uint planes = Memory.Fetch(crtc.AddressAt(crtc.Cell));
@@ -324,10 +324,13 @@ public sealed partial class Vga
     // The panning moves the picture to the left, so that the next character's first pixels come in at the right.
     private void DrawCells(Span<byte> pixels, VgaCrtc crtc)
     {
-        // With 9 dots 8 is none, and 0 is one.
+        // With 9 dots 8 is none, and 0 is one. With 8 dots IBM leaves 8 and above undefined, and here they are as 0 to
+        // 7. In 256 colors it leaves the odd values undefined, which are as the even ones before them, as Video Seven has
+        // it.
         int panning = PanningAt(crtc);
         int count = pixels.Length;
-        int shift = count == 9 ? (panning >= 8 ? 0 : panning + 1) : panning & 7;
+        bool isWide = (_attributes[AttributeMode] & WidePixel) != 0;
+        int shift = count == 9 ? (panning >= 8 ? 0 : panning + 1) : panning & (isWide ? 6 : 7);
         DrawCell(pixels, crtc, crtc.Cell);
         if (shift == 0) { return; }
         Span<byte> next = stackalloc byte[MaximumPixels];
@@ -353,7 +356,7 @@ public sealed partial class Vga
         }
         else
         {
-            DrawPixels(pixels, planes >> (later * 8));
+            DrawPixels(pixels, planes >> (later * 8), crtc);
         }
     }
 
@@ -369,8 +372,9 @@ public sealed partial class Vga
         bool isLine = (_attributes[AttributeMode] & LineGraphics) != 0 && (character & 0xE0) == 0xC0;
         if (isLine) { shape |= (shape >> 1) & 1; }
 
-        // Bits 3 and 7 don't matter for the underline. The color modes put it at a line that their characters lack.
-        if ((attribute & 0x77) == 1 && crtc.IsUnderline) { shape = 0x1FF; }
+        // Bits 3 and 7 don't matter for the underline. The color modes put it at a line that their characters lack. With
+        // nine dots IBM's is dashed, as it leaves the ninth out but for a line's character.
+        if ((attribute & 0x77) == 1 && crtc.IsUnderline) { shape = isLine ? 0x1FF : 0x1FE; }
         int background = attribute >> 4;
         if ((_attributes[AttributeMode] & Blink) != 0)
         {
@@ -384,7 +388,7 @@ public sealed partial class Vga
         return (shape, _outputs[attribute & enable], _outputs[background & enable]);
     }
 
-    private void DrawPixels(Span<byte> pixels, uint planes)
+    private void DrawPixels(Span<byte> pixels, uint planes, VgaCrtc crtc)
     {
         int mode = Memory.Graphics[5];
         int enable = _attributes[PlaneEnable] & 0x0F;
@@ -395,13 +399,14 @@ public sealed partial class Vga
                 ? HalfColor(planes, pixel)
                 : (mode & Interleave) != 0 ? InterleavedColor(planes, pixel) : PlaneColor(planes >> (7 - pixel));
 
-            colors[pixel] = Blinked(color & enable);
+            colors[pixel] = Blinked(color & enable, crtc);
         }
 
-        colors[8] = Blinked(0);
+        colors[8] = Blinked(0, crtc);
         if ((_attributes[AttributeMode] & WidePixel) != 0)
         {
-            // Two halves of a pixel, the high one first, make all eight outputs.
+            // Two halves of a pixel, the high one first, make all eight outputs. They go through the palette, which IBM
+            // wants left alone in this mode; Video Seven's chip goes past it.
             for (int pixel = 0; pixel < 8; pixel += 2)
             {
                 int color = ((_outputs[colors[pixel]] & 0x0F) << 4) | (_outputs[colors[pixel + 1]] & 0x0F);
@@ -417,11 +422,11 @@ public sealed partial class Vga
 
     // In graphics the blinking is bit 3's: with the monochrome bit it changes every pixel, and otherwise it is on, but
     // for the pixels that have it, which blink. IBM's manual doesn't say, and this is Video Seven's table.
-    private int Blinked(int color)
+    private int Blinked(int color, VgaCrtc crtc)
     {
         int mode = _attributes[AttributeMode];
         if ((mode & (Blink | GraphicsAttribute)) != (Blink | GraphicsAttribute)) { return color; }
-        int blink = IsBlinkOff(Crtc) ? 8 : 0;
+        int blink = IsBlinkOff(crtc) ? 8 : 0;
         return (mode & MonochromeAttribute) != 0 || (color & 8) != 0 ? color ^ blink : color | 8;
     }
 

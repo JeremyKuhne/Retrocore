@@ -257,8 +257,8 @@ option chooses it yet ([the plan](backlog/Vga.md)). IBM's manual of the card its
 the *Personal System/2 Hardware Interface Technical Reference*, and what the card adds is from its BIOS and from Video
 Seven's manual of a VGA for the same slot.
 
-- The card is off after a reset, until its BIOS turns it on at port `46E8h`. That needs all 16 address bits: in the ten
-  that the older cards see, it is `2E8h`.
+- The card is off after a reset, until its BIOS turns it on at port `46E8h`. That needs more address bits than the ten
+  that the older cards see, in which it is `2E8h`. Here it looks at all 16.
 - The frame is what the card doesn't blank, a pixel to a dot and a row to a line, so its size follows the mode, also one
   that a program made itself. It changes after two whole frames of the same new size. Text is 738×414 with its border,
   and 640×480 is 656×496.

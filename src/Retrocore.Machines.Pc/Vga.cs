@@ -387,7 +387,8 @@ public sealed partial class Vga : IPcCard, IVideoSource
 
     // Bit 0 no picture, bit 3 the vertical retrace, and bits 4 and 5 two of the attribute controller's outputs, chosen
     // by the color plane enable register. IBM leaves those two undefined, though its BIOS tests them; which outputs
-    // they are, and the 1 for the light pen's switch in bit 2, are Video Seven's.
+    // they are, and the 1 for the light pen's switch in bit 2, are Video Seven's. In 256 colors its chip shows the two
+    // halves of a pixel on their way, and here it is the whole pixel.
     private byte Status1
     {
         get

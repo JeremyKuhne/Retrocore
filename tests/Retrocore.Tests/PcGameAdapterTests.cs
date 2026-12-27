@@ -25,7 +25,7 @@ public sealed class PcGameAdapterTests
     {
         PcGameAdapter card = new();
         Enumerable.Range(0, 0x400).Where(card.HasPort).Should().Equal(0x201);
-        card.HasPort(0x8201).Should().BeTrue("the channel's cards see ten bits");
+        card.HasPort(0x8201).Should().BeTrue("the card sees ten bits");
     }
 
     /// <summary>

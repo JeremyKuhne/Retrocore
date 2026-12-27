@@ -32,6 +32,7 @@ internal sealed class MediaImage
     ];
 
     private readonly Func<MediaImage> _again;
+    private bool? _isRecording;
 
     /// <summary>
     ///  Reads an image.
@@ -74,7 +75,7 @@ internal sealed class MediaImage
     /// <summary>
     ///  Gets whether it is a recording of sound.
     /// </summary>
-    internal bool IsRecording => WaveSignal.Read(Bytes, parts: 1) is not null;
+    internal bool IsRecording => _isRecording ??= WaveSignal.Read(Bytes, parts: 1) is not null;
 
     /// <summary>
     ///  Gets the disk when it is one in a machine's drive, or null for a file.

@@ -822,7 +822,7 @@ internal sealed partial class MediaWindow : Window
         bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
         bool onTape = _active.Location is ImageLocation on && (on.Volume is ITapeVolume || (on.Volume is null && on.Image.IsRecording));
         bool isAsked = !_panes.IsVisible || (focused && editor.Target is SectorTarget);
-        bool onMap = _isMap && !onTape && isAsked && _map.On is not null;
+        bool onMap = (_isMap || IsBare) && !onTape && isAsked && _map.On is not null;
         editor.Stop();
         _editor = null;
         if (onMap)

@@ -438,6 +438,20 @@ internal static class MediaTour
         await shot("m12b-unreadable");
         Expect(window.Map is { IsRaw: true }, "the disk's sectors show once its volume is gone");
         Expect(window.Left.Location is ImageLocation { Volume: null }, "and the pane says that it has none");
+
+        // They show without Map or Sectors chosen too, and a sector looked at goes back to them.
+        window.ShowAs(kind: null);
+        await Settle(window);
+        map.View.Focus();
+        map.View.Select(0);
+        Press(window, Key.Enter);
+        await Settle(window);
+        Expect(window.Editor is HexFileEditor, "a sector of a disk with no volume opens in whatever form files show");
+        Press(window, Key.Escape);
+        await Settle(window);
+        Expect(window.Editor is null && map.IsRaw && map.View.IsFocused, "and Escape goes back to the disk's sectors");
+        window.ShowMap();
+        await Settle(window);
         await window.Undo();
         await Settle(window);
         Expect(window.Map is { IsRaw: false }, "the volume's map is back");

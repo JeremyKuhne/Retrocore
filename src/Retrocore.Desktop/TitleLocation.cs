@@ -69,6 +69,7 @@ internal sealed class TitleLocation(string root, string library, string id, stri
             items.Add(new(MediaItemKind.Release, TitleEntry.Edition(release), $"{images:N0} {(images == 1 ? "image" : "images")}")
             {
                 Entry = entry,
+                Described = new(from, release, LibraryTitles.ReleaseKeys, $"{LibraryTitles.Text(title, "name")}, {TitleEntry.Edition(release)}"),
                 Describe = entry.Describe,
                 Detail = start is null ? "Can't start" : start.Machine.Label,
                 Problem = start is null ? problem ?? "It is not in the library any more." : null,
@@ -84,7 +85,7 @@ internal sealed class TitleLocation(string root, string library, string id, stri
                 ? "Starting uses the library's image, which is read-only, so saving to it is refused."
                 : "Starting uses the library's image, and saving writes to it.");
 
-        header = header with { Title = name, Entry = whole };
+        header = header with { Title = name, Entry = whole, Edits = new(from, title, LibraryTitles.TitleKeys, name) };
         return new(items, $"{items.Count:N0} {(items.Count == 1 ? "release" : "releases")}", problems)
         {
             Header = header
@@ -105,6 +106,8 @@ internal sealed class TitleLocation(string root, string library, string id, stri
             .FirstOrDefault(each => LibraryTitles.Text(each, "id") == id)
             ?? throw new IOException($"{name} is not in {library} any more.");
 
+        // It can have been given another name since.
+        name = LibraryTitles.Text(title, "name") ?? name;
         return (libraries[0], title);
     }
 }

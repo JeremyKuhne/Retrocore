@@ -304,6 +304,8 @@ internal sealed partial class MediaWindow
             await pane.TitlesChanged();
         }
 
+        FindPlaces();
+
         if (_active.Location is not TitlesLocation titles || (titles.Root is { } other && !string.Equals(other, root, LaunchMedia.PathComparison)))
         {
             OpenLibrary(root);

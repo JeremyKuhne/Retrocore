@@ -275,7 +275,7 @@
     RET
 .endproc
 
-;; Unused: writes a byte in video RAM's first 16K.
+;; Unused: writes a byte in the first 16K of the page <ActivePage>.
 ;; In: HL = the address, A = the byte
 .proc WriteFirst16K
     CALL MaskAddress
@@ -292,7 +292,7 @@
     RET
 .endproc
 
-;; Reads a byte in video RAM's first 16K, for screen 3's pixels.
+;; Reads a byte in the first 16K of the page <ActivePage>, for screen 3's pixels.
 ;; In: HL = the address
 ;; Out: A = the byte, HL = the address in the 16K
 ;; Keeps: BC, DE
@@ -482,7 +482,7 @@ PageAddRoutines:
     JR SetBorderColor::FromA
 .endproc
 
-;; Sets the border of a bitmap screen. All but screen 8 have only 16 colors.
+;; Sets the border of a bitmap screen. All but screen 8 have at most 16 colors.
 ;; In: A = the mode
 .proc SetBitmapColors
     CP 8

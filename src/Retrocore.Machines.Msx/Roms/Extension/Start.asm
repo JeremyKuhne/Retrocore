@@ -70,7 +70,7 @@ Copyright:
     LD [LightPenY+1],A
     .endif
 
-    LD A,$D3                            ; the television's picture and both sounds
+    LD A,$D3                            ; the computer's picture, no sound from outside, the AV control line on
     OUT [PictureOut],A
     .if MODEL < MODEL_FSA1WX
     CALL SetPictureOut
@@ -78,9 +78,9 @@ Copyright:
     LD [PictureControl],A
     .endif
 
-    ; Look for a device of each kind in a cartridge, with the built-in one off. C gets a 0 bit for each that is there,
-    ; which keeps the built-in one off. The first is the character ROM for kanji: what it has for character $80 is
-    ; known.
+    ; Look for a device of each kind in a cartridge, with the built-in one off, as an MSX2 is after a reset. C gets a 0
+    ; bit for each that is there, which keeps the built-in one off. The first is the character ROM for kanji: what it
+    ; has for character $80 is known.
     XOR A
     .if MODEL < MODEL_FSA1WX
     LD C,$FF
@@ -427,14 +427,15 @@ Copyright:
     POP DE
     JP SetWidth
     .if MODEL < MODEL_FSA1WX
-    .byte 10, 0, 0, 1, 13, 1, 15, 4, 7, 3, $FF    ; unused: settings of the clock's memory, in an older form
+    .byte 10, 0, 0, 1, 13, 1, 15, 4, 7, 3, $FF    ; unused: the later two computers' `ClockDefaults`
     .elseif MODEL >= MODEL_FSA1ST
     .byte $C9                           ; a RET that nothing reaches
     .endif
 .endproc
 
 .if MODEL >= MODEL_FSA1WX
-;; The registers 0 to 12 of the clock's block 2 for a clock whose contents aren't valid. $FF makes all of block 3 zero.
+;; The registers 0 to 9 of the clock's block 2 for a clock whose contents aren't valid. $FF makes the rest of it, and
+;; all of block 3, zero.
 ClockDefaults:
     .byte $0A, $00, $00, $01, $0D, $01, $0F, $04
     .byte $07, $03, $FF

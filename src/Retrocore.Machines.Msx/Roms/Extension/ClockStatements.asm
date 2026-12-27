@@ -482,7 +482,7 @@ SetWords:
     JR NZ,StartClock::WithBits
 .endproc
 
-;; Lets the clock run, with block 0 selected.
+;; Lets the clock run. The block that is selected stays.
 ;; Keeps: DE, HL
 .proc StartClock
     LD B,CLOCK_RUNS
@@ -708,8 +708,8 @@ SetWords:
     LD A,C
     OR A
     LD A,KEY_ONLY
-    JR Z,StoreKey
-    INC A                               ; {KEY_OR_PASSWORD}: no password but the key alone
+    JR Z,StoreKey                       ; an empty password: the key alone
+    INC A                               ; <KEY_OR_PASSWORD>
     StoreKey:
     CALL WriteNextClock
     PUSH BC

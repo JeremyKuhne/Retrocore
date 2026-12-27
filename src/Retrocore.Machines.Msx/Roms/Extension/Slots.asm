@@ -8,7 +8,7 @@
 ;; Selecting slot 0-0 takes this ROM away at once. What follows in the main ROM, at the same addresses, is its own
 ;; <Bios::CallSlot>'s copy of these instructions, so the program goes on in that one, and comes back here when the slots
 ;; are put back.
-;; In: IX = the routine, B = <SlotSelect>, D = the pages that stay: $FC or $F0
+;; In: IX = the routine, B = <SlotSelect>, D = the pages that stay: $FC or $F0, AF', BC', DE', HL' = for the routine
 .proc CallPage0
     ; The register of slot 0's slots is in page 3 while that shows slot 0.
     LD A,B

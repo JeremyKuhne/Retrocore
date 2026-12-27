@@ -287,8 +287,7 @@
     ADD HL,BC
     LD A,[HL]
     RET
-    ;; Gets the row of the kana that a consonant has: 0 for "Q", which stands for no
-    ;; consonant.
+    ;; Gets the row of the kana that a consonant has: 0 for "Q", which stands for no consonant.
     ;; In: A = the consonant's letter
     ;; Out: A = the row
     ;; Keeps: DE
@@ -322,7 +321,7 @@
     CP 10 + 1
     JR NC,Voiced
 
-    ; Rows 1 to 10 have a kana each.
+    ; Rows 1 to 10, without Y's and W's, have a kana for each vowel.
     LD A,D
     JR PutRow
 

@@ -105,7 +105,7 @@
     LD A,E
     LD [CopyFromY],A
 
-    ; The second point stays in <GraphicX> and <GraphicY>; the first comes back clipped.
+    ; Clip the second point too, in <GraphicX> and <GraphicY>. The first comes back as it was.
     CALL ClipAndExchange::ExchangePoints
     CALL ClipPoint
     CALL ClipAndExchange::ExchangePoints
@@ -155,7 +155,8 @@
     LD HL,CopyScreenToFile
     JP KeepScreenRoutine
 
-    ; Does the array have room for the size and the pixels? The products of more than 16 bits aren't noticed.
+    ; Does the array have room for the size and the pixels? It needs a byte more than they take. The products of more
+    ; than 16 bits aren't noticed.
     ScreenToArray:
     PUSH HL
     PUSH BC

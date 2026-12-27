@@ -197,7 +197,8 @@
     JR FloatToInteger::Go
 .endproc
 
-;; Closes the current file.
+;; Closes a file.
+;; In: A = the file's number
 .proc CloseFile
     LD IX,Basic::CloseFile
     JR FloatToInteger::Go
@@ -310,7 +311,7 @@
 .endproc
 
 ;; Calls a routine of the main ROM. Interrupts are on when it returns.
-;; In: IX = the routine
+;; In: IX = the routine, AF, BC, DE, HL = for the routine
 .proc CallMain
     CALL CallSlot
     EI

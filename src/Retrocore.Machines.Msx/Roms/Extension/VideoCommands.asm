@@ -7,7 +7,7 @@
 
 ;; Sets the logical operation for the commands, by its token.
 ;; In: A = the token, 0 for none, D = <LOGICAL_TRANSPARENT>, or 0
-;; Out: carry = set if there is no such operation, or the screen isn't a bitmap, A = the operation
+;; Out: carry = set if there is no such operation, or for any but 0 on a screen that isn't a bitmap, A = the operation
 ;; Keeps: BC, DE, HL
 .proc SetLogicalOperation
     AND A
@@ -75,7 +75,7 @@
     EX DE,HL
     CALL DrawLine
 
-    ; The sides, between them.
+    ; The sides, between them; but a box of two lines has its corners drawn again.
     POP HL
     DEC HL
     INC DE
@@ -215,7 +215,8 @@
     CALL CheckScreen10
     RET NZ
 
-    ; The colors and the operation are kept, each with flags: zero and carry are clear for an operation.
+    ; The colors and the operation are kept, with flags: carry is clear, and zero, but for the background's, is clear
+    ; for an operation.
     POP IX
     LD A,[LogicalOperation]
     AND A
@@ -500,7 +501,7 @@
 
 ;; Reads a pixel of a bitmap screen, on the current page.
 ;; In: HL = X, A = Y
-;; Out: A = its color
+;; Out: A = its color; on screen 10, $FF for a pixel whose color isn't one of the palette's
 ;; Keeps: BC, DE, HL
 .proc ReadBitmapPoint
     PUSH DE

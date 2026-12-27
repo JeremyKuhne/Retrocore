@@ -3,8 +3,8 @@
 ;; The start screen's memory size, and its title or password, which the clock's memory has.
 
 .if MODEL >= MODEL_FSA1WX
-;; Shows the machine's logo, and the size of the RAM. After a pause the title or the question for the password follows,
-;; as the clock's memory has it.
+;; Shows the machine's logo, the size of the RAM, and the title or the question for the password, as the clock's memory
+;; has it. Then it pauses.
 ;;
 ;; The logo's program is at $7A00 in this ROM's slot, after the kanji driver, or in the FS-A1ST at $7900 in slot 0-2,
 ;; after the FM music's BASIC. To call it, the main ROM must be in page 0: its interrupt that can't be masked calls a

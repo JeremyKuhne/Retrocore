@@ -172,9 +172,9 @@
     .byte $01                           ; LD BC,nn: skips the next two bytes
     Frame:
     LD E,%10                            ; any half will do
-    DEC HL                              ; all colors
+    DEC HL
     RST $10
-    LD A,$FF
+    LD A,$FF                            ; all colors, if no mask follows
     JR Z,HaveMask
     PUSH DE
     RST $08

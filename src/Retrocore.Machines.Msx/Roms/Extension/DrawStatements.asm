@@ -27,7 +27,7 @@
 ;; Errors: a text screen, or a color that the mode doesn't have: illegal function call
 .proc EvaluateDrawColor
     LD A,[ForegroundColor]
-    ;; In: A = the color if none is given
+    ;; In: HL = the text, A = the color if none is given
     WithDefault:
     PUSH BC
     PUSH DE
@@ -58,7 +58,8 @@
 ;; In: HL = the text
 ;; Out: HL = the text after it, A = the operation
 ;; Keeps: BC, DE
-;; Errors: no such operation, or a screen that isn't a bitmap: syntax error
+;; Errors: no such operation, or one on a screen that isn't a bitmap: syntax error; nothing after the comma: missing
+;;   operand
 .proc EvaluateLogicalOperation
     LD A,0
     PUSH DE
@@ -215,7 +216,7 @@
     RST $08
     .byte 'F'
     ;; Draws a filled box.
-    ;; In: HL = the text, BC, DE = the first point, GraphicX/GraphicY = the second
+    ;; In: HL = the text, BC, DE = the first point, GraphicX/GraphicY = the second, DrawColor = the color
     FilledBox:
     CALL EvaluateLogicalOperation
     PUSH HL
@@ -229,14 +230,14 @@
     POP HL
     RET
     ;; Draws a line.
-    ;; In: HL = the text, BC, DE = the first point, GraphicX/GraphicY = the second
+    ;; In: HL = the text, BC, DE = the first point, GraphicX/GraphicY = the second, DrawColor = the color
     Line:
     CALL EvaluateLogicalOperation
     PUSH HL
     CALL DrawBox::DrawLine
     JR Finish
     ;; Draws a box.
-    ;; In: HL = the text, BC, DE = the first point, GraphicX/GraphicY = the second
+    ;; In: HL = the text, BC, DE = the first point, GraphicX/GraphicY = the second, DrawColor = the color
     Box:
     CALL EvaluateLogicalOperation
     PUSH HL

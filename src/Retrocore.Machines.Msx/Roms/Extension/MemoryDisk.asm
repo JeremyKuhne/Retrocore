@@ -399,6 +399,9 @@ MemoryBlocks:
 .endproc
 
 ;; Checks if a file of the memory disk is at its end.
+;;
+;; A last block that is full has the size 0 here. So its file ends after the first byte of that block, or at once if it
+;; is the only one; and an empty file doesn't end.
 ;; In: HL = the file's block
 ;; Out: carry = set at the end, IY = the file's block
 ;; Keeps: BC, DE, HL
@@ -587,8 +590,7 @@ MemoryDeviceName:
     BIT 0,E
     JR NZ,Input
 
-    ; At the end: the place is after the last byte. The last block, if there is one, comes back into the
-    ; buffer.
+    ; At the end: the place is after the last byte. The last block, if there is one, comes back into the buffer.
     LD HL,[MemoryFile + MEMORY_FILE_SIZE + 1]
     LD [MemoryFile + MEMORY_FILE_RECORD],HL
     LD HL,MemoryFile + MEMORY_FILE_SIZE
@@ -1129,7 +1131,7 @@ MemoryDeviceName:
 ;; Evaluates the greatest address on the disk, and works out the size.
 ;; In: HL = the text
 ;; Out: A = its 16K segments, DE = the bytes past them, HL = the text after it
-;; Errors: a string, or more than 255 segments: illegal function call
+;; Errors: a string, or more than 255 segments: illegal function call; more than 32767: overflow
 .proc EvaluateMemorySize
     CALL EvaluateExpression
     LD A,[ValueType]
@@ -1245,7 +1247,7 @@ MemoryDeviceName:
     BIT 6,A
     RET NZ
     LD E,ERROR_DISK_OFFLINE
-    ;; Closes the file, and reports an error.
+    ;; Closes file 0, which `LOAD` and `SAVE` use, and reports an error.
     ;; In: E = the error
     CloseAndReport:
     XOR A
@@ -1256,9 +1258,9 @@ MemoryDeviceName:
     JP ReportError
 .endproc
 
-;; Finds the text of a memory disk's error. BASIC comes here for the errors it doesn't know, through <HookShowError>.
+;; Finds the text of a memory disk's error. BASIC comes here through <HookShowError> with every error that it shows.
 ;; In: E = the error
-;; Out: for one of these, E = 1 and HL = <LineBuffer>, which has the text after a 0
+;; Out: for one of these, E = 1 and HL = <LineBuffer>, which has the text after a 0; for another both stay
 .proc FindMemoryDiskError
     LD BC,MemoryDiskErrors
     NextError:

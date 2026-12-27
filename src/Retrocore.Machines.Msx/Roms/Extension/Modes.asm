@@ -3,8 +3,9 @@
 ;; The screen's modes: setting each up, and the video chip's registers for it.
 ;;
 ;; A mode's setup has three parts: what BASIC knows of the screen, the registers, from the tables' addresses, and the
-;; screen's contents. Screens 0 to 3 have their addresses in the work area, where a program may change them. Screen 4
-;; has screen 2's, but for its sprites' places; that and the bitmap screens' are fixed.
+;; screen's contents. Screens 0 to 3 have their addresses in the work area, where a program may change them, but for
+;; screen 0's colors, and its patterns with 80 characters to a line. Screen 4 has screen 2's, but its sprites' places
+;; are fixed, as all of the bitmap screens' addresses are.
 
 ;; Changes the screen's mode, with the first palette.
 ;; In: A = the mode, 0 to 8
@@ -248,7 +249,7 @@ StartScreenRoutines:
     CALL ScreenOff
 
     ; Register 23 is the line at the top. A V9958 scrolls to the side by 26 and 27 too, and 25 keeps only the choices of
-    ; its pins and commands.
+    ; its waits, pins and commands.
     LD B,0
     LD C,23
     .if MODEL < MODEL_FSA1WX
@@ -451,7 +452,7 @@ StartScreenRoutines:
     JP WriteAllRegisters
 .endproc
 
-;; Sets only the video chip to screen 6, whose circles are twice as wide in pixels.
+;; Sets the video chip to screen 6, and for `CIRCLE` that circles are twice as wide in pixels.
 .proc SetScreen6
     CALL Set212Lines
     LD BC,%1000 << 8
@@ -463,7 +464,7 @@ StartScreenRoutines:
     JR SetScreen5::Pages32K
 .endproc
 
-;; Sets only the video chip to screen 7, whose circles are twice as wide in pixels.
+;; Sets the video chip to screen 7, and for `CIRCLE` that circles are twice as wide in pixels.
 .proc SetScreen7
     CALL Set212Lines
     LD BC,%1010 << 8

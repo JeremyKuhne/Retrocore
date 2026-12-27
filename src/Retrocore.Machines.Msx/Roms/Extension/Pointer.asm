@@ -283,7 +283,7 @@
 .endproc
 
 ;; Waits, and reads four bits of the mouse.
-;; In: D = in the FS-A1ST, the time that <WaitPointer> takes
+;; In: BC = as <ReadPointer> has it, D = in the FS-A1ST, the time that <WaitPointer> takes
 ;; Out: A = the bits
 ;; Keeps: BC, DE, HL
 .proc WaitLongAndRead
@@ -306,7 +306,7 @@
 ;; Keeps: BC, DE, HL
 .proc ReadPortSettings
     LD A,E
-    ;; In: A = the register
+    ;; In: A = the register, C = the bits to keep, B = the ones to set
     ReadSound:
     OUT [PsgSelect],A
     IN A,[PsgRead]

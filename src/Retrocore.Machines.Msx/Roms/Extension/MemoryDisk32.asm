@@ -633,7 +633,7 @@ MemoryDeviceName:
     AND A
     JR NZ,Store
 
-    ; A new block is needed: the first free one, which the file's last then links to.
+    ; A new block is needed: the first free one, which the file's last, if it has one, then links to.
     PUSH HL
     PUSH BC
     CALL LoadOpenFile
@@ -699,7 +699,7 @@ MemoryDeviceName:
     CCF
     RET C
 
-    ; A byte that was put back comes first.
+    ; A byte that was put back comes before the buffer's.
     LD A,[IY + FILE_PUT_BACK]
     AND A
     LD [IY + FILE_PUT_BACK],0
@@ -1042,7 +1042,7 @@ MemoryDeviceName:
     BIT 6,A                             ; <MEMORY_DISK_READY>
     RET NZ
     LD E,ERROR_DISK_OFFLINE
-    ;; Closes the file, and reports an error.
+    ;; Closes file 0, which `LOAD` and `SAVE` use, and reports an error.
     ;; In: E = the error
     CloseAndReport:
     XOR A
@@ -1053,9 +1053,9 @@ MemoryDeviceName:
     JP ReportError
 .endproc
 
-;; Finds the text of a memory disk's error. BASIC comes here for the errors it doesn't know, through <HookShowError>.
+;; Finds the text of a memory disk's error. BASIC comes here through <HookShowError> with every error that it shows.
 ;; In: E = the error
-;; Out: for one of these, E = 1 and HL = <LineBuffer>, which has the text after a 0
+;; Out: for one of these, E = 1 and HL = <LineBuffer>, which has the text after a 0; for another both stay
 .proc FindMemoryDiskError
     LD BC,MemoryDiskErrors
     NextError:

@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-; Places in the main ROM's BASIC that the extension ROM calls or goes on at. The three computers have them at the
-; same addresses. `Msx.asm` has the routines.
+; Places in the main ROM's BASIC that the extension ROM calls or goes on at. The three computers have them at the same
+; addresses, but for <CallExtended>. `Msx.asm` has the routines.
 
 ; The places, all in the ROM in slot 0.
 .scope Basic
@@ -81,13 +81,14 @@ ReturnByte = $4FCF
 ;; Evaluates an integer.
 EvaluateInteger = $520F
 
-;; Goes on in <EvaluateInteger> after the expression: DE gets the integer, and zero tells if it is a byte.
+;; Goes on in <EvaluateInteger> after the expression: DE gets the integer, and zero tells if it is a byte. This is a
+;; byte too early, the end of a `CALL`, which runs as `LD C,H`.
 IntegerFromAccumulator = $5211
 
 ;; Evaluates a number from 0 to 255.
 EvaluateByte = $521C
 
-;; Copies bytes with a slot in page 0, for this ROM's memory disk: in an MSX2+ and after.
+;; Copies bytes with a slot in page 0, for the memory disk of an MSX2+ and after. An MSX2 has it too.
 CopyInPage0 = $51D7
 
 ;; Evaluates an address.
@@ -144,12 +145,12 @@ PrintNewLine = $7328
 ;; The version of BASIC, for the title.
 VersionMessage = $7EE4
 
-;; BASIC's name and copyright.
+;; BASIC's name.
 BasicMessage = $7EF2
 
 ; The main ROM's end, for this ROM. An MSX of the first generation has none of it.
 
-;; Calls the extended BIOS.
+;; Calls the extended BIOS, in an MSX2+ and after.
 CallExtended = $7FFA
 
 ;; Calls a function of MSX-DOS, in C.

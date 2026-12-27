@@ -195,7 +195,7 @@
 .endproc
 
 ;; Reads the current pixel.
-;; Out: A = its color
+;; Out: A = its color; on screen 10, $FF for a pixel whose color isn't one of the palette's
 ;; Keeps: BC, DE, HL
 .proc ReadPixel
     CALL CheckBitmapScreen
@@ -220,7 +220,7 @@
 .endproc
 
 ;; Reads the current pixel of a bitmap screen, for <ReadPixel>.
-;; Out: A = its color
+;; Out: A = its color; on screen 10, $FF for a pixel whose color isn't one of the palette's
 ;; Keeps: BC, DE, HL
 .proc ReadBitmapPixel
     PUSH HL

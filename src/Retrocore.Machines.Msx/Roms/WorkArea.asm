@@ -55,7 +55,8 @@ LastCommaColumn = $F3B2
 ;; Also: TXTNAM (MSXTDB)
 Screen0Names = $F3B3
 
-;; Unused: screen 0 has no color table.
+;; Screen 0's color table, for blinking, which an MSX2 and after has with 80 characters to a line. The first MSX has
+;; none.
 ;; Also: TXTCOL (MSXTDB)
 Screen0Colors = $F3B5
 
@@ -833,11 +834,12 @@ ScreenFlags = $FAFC
 ;; Also: NORUSE (MSX2TH)
 Unused2 = $FAFD
 
-;; Where the light pen is across, in 9 bits, with bit 15 set when it asked for the interrupt.
+;; Where the light pen is across, in the low byte. The high byte has the offset to subtract, and in bit 7 whether the
+;; pen asked for the interrupt.
 ;; Also: XSAVE (MSX2TH)
 LightPenX = $FAFE
 
-;; Where the light pen is down.
+;; Where the light pen is down, in the low byte. The high byte has the offset to subtract.
 ;; Also: YSAVE (MSX2TH)
 LightPenY = $FB00
 

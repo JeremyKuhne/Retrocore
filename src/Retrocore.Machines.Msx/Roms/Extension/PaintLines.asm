@@ -26,8 +26,8 @@
 
 ;; Paints to the right up to the border's color or the screen's edge, after passing pixels of the border's color.
 ;; In: DE = one more than the pixels that may be passed
-;; Out: HL = the pixels painted, 0 for none, DE = one more than the pixels that may still be passed, C = 0 if all of
-;;   them had <DrawColor> before; <SavedPixelAddress> and SavedPixelMask = the first one
+;; Out: HL = the pixels painted, 0 for none, DE = one more than the pixels that may still be passed, or 0 if none are
+;;   painted, C = 0 if all of them had <DrawColor> before; <SavedPixelAddress> and SavedPixelMask = the first one
 .proc PaintRight
     LD HL,0
     LD C,L

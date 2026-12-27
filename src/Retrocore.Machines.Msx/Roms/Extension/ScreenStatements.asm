@@ -111,7 +111,7 @@
 .endproc
 
 ;; Runs `COLOR=(N,R,G,B)`. What is left out stays.
-;; In: HL = the text before "("
+;; In: HL = the text at "("
 .proc SetPaletteStatement
     RST $10
     LD A,15
@@ -1135,7 +1135,7 @@ BaseMasks:
     JR NC,NewScreens
     PUSH HL
 
-    ; With 80 columns, screen 0's colors are the blink table.
+    ; With more than 40 characters to a line, screen 0's patterns are at $1000, whatever the work area has.
     FromWorkArea:
     CP 2
     JR NZ,ReadAddress
@@ -1202,7 +1202,7 @@ BitmapBases:
     EX [SP],HL
     CALL WriteVram
 
-    ; Set the high bits of the chip's address back to 0.
+    ; Put the chip's address back at the start of the active page.
     LD HL,0
     CALL ReadVram
     POP HL

@@ -2,7 +2,7 @@
 
 ;; The sprites: their patterns, their places and their colors in video RAM.
 
-;; Clears all the sprites and their patterns.
+;; Clears all the sprites and their patterns, but in an MSX2+ and after not on screen 0.
 .proc ClearSprites
     CALL ClearPatterns
 

@@ -18,11 +18,11 @@ ClockSelect = $B4
 ClockData = $B5
 ;; The light pen's Y, in its low 8 bits.
 LightPenY8 = $B8
-;; The light pen's X, in its low 8 bits after the lowest.
+;; The light pen's X, its low 7 bits, in bits 1 to 7. Bit 0 is bit 8 of its Y.
 LightPenX8 = $B9
-;; Switches for the picture and the sound of a television or a video recorder. Bits 0 and 1 mix the right and the left
-;; sound in; 2 chooses the picture's input; 4 is the television's AV control line, 5 the brightness, and 6 and 7 are the
-;; opposites of the video chip's bits for synchronizing from outside.
+;; Switches for the picture and the sound of a television or a video recorder. Bits 0 and 1 are 0 to mix the right and
+;; the left sound in; 2 chooses the picture's input; 4 is the television's AV control line, 5 the brightness, and 6 and
+;; 7 are the opposites of the video chip's bits for synchronizing from outside.
 PictureOut = $F7
 ;; Philips's own switches for the picture and the sound.
 PictureMix = $F8
@@ -64,8 +64,8 @@ CLOCK_1_HZ_OFF = 8
 
 ; The clock chip's memory. Block 2 has in the registers from 0 on: <CLOCK_SETTINGS_VALID>; the picture's place, X and Y;
 ; the mode, with interlace in bit 1; the width, in two; the foreground's, background's and border's color; the switches
-; that <SetScreen> stores; the sound and volume of `BEEP`; the title's color combination and the memory's size; and the
-; country's number. Block 3 has a text: in register 0 what it is for, and then its characters.
+; that <SetScreen> stores; the sound and volume of `BEEP`; and the title's color combination. Block 3 has a text: in
+; register 0 what it is for, and then its characters.
 
 ;; What the first register of block 2 has when the settings are valid.
 CLOCK_SETTINGS_VALID = 10
@@ -73,9 +73,9 @@ CLOCK_SETTINGS_VALID = 10
 CLOCK_TEXT_PASSWORD = 1
 ;; Block 3 has a prompt. For a title it is 0.
 CLOCK_TEXT_PROMPT = 2
-;; There is a password, but only the key cartridge opens the computer.
+;; The password is empty, so the key cartridge opens the computer and no text does.
 KEY_ONLY = 1
-;; The key cartridge opens the computer too.
+;; The key cartridge opens the computer, and the password too.
 KEY_OR_PASSWORD = 2
 
 ; The video chip's commands, for register 46. A logical operation goes in the low half of the first ones.
@@ -174,7 +174,7 @@ CopyBlockSize = $F573
 CopyBytesRead = $F575
 ;; The file's control block.
 CopyFileControl = $F577
-;; The pixels of a row that are on the screen.
+;; The pixels from the place to the screen's side: of a clipped row, those on the screen.
 CopyInside = $F5A0
 ;; How many of them are still to come in this row.
 CopyInsideLeft = $F5A2
@@ -235,14 +235,14 @@ MEMORY_DISK_FIRST_BLOCK = 25
 MEMORY_LAST_BLOCK = $FFFF
 ;; Where the memory shows.
 MemoryWindow = $4000
-;; What the search for the memory says, with the bits <MEMORY_DISK_ASKED>, <MEMORY_DISK_REFUSED> and
-;; <MEMORY_DISK_READY>.
+;; The slot of the memory disk's RAM, as <ReadSlot> takes it, or 0 for none, with the bits <MEMORY_DISK_ASKED>,
+;; <MEMORY_DISK_REFUSED> and <MEMORY_DISK_READY>.
 MemoryDiskFlags = SlotWork
 ;; The directory entry in use: 32 bytes. The name comes first, 11 characters.
 MemoryFile = LineWork
 ;; In a directory entry: the block in use, a word.
 MEMORY_FILE_CURRENT = 12
-;; In a directory entry: the number of the next block to read or write, a word.
+;; In a directory entry: how many blocks have been read or written in full, a word.
 MEMORY_FILE_RECORD = 14
 ;; In a directory entry: not 0 while the file is open.
 MEMORY_FILE_OPEN = 16
@@ -318,7 +318,7 @@ RAM_DISK_FILES = 32
 RAM_DISK_BLOCKS = 125
 ;; In the table, a file's last block.
 RAM_LAST_BLOCK = $FF
-;; In a file's block of the 32K memory disk, how many of the file's blocks are full.
+;; In a file's block of the 32K memory disk, how many whole blocks are before the place in the file.
 FILE_BLOCKS = 5
 ;; In it, the place in the current block.
 FILE_OFFSET = 6
@@ -356,7 +356,7 @@ DOS2_READ = $48
 DOS2_WRITE = $49
 ;; MSX-DOS2's function that gives its version, in B.
 DOS2_VERSION = $6F
-;; MSX-DOS2's error for a function that doesn't exist, the first that BASIC has an error for.
+;; MSX-DOS2's error for a sub-function that doesn't exist, the first in <Dos2Errors>.
 FIRST_DOS2_ERROR = $B8
 ;; A drive that there isn't.
 ERROR_BAD_DRIVE_NAME = $3E

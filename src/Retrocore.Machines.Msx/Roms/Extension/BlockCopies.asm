@@ -1078,7 +1078,8 @@
 
 ;; Opens a disk file for `COPY`, or makes a new one.
 ;; In: D = the drive, E = 0 to open it, 1 to make a new one, FileName = the name, HL = the size of the blocks, with BC =
-;;   their address, or 0 for whatever memory is free; with MSX-DOS2, PathPointer = the path, for D and FileName
+;;   their address, or 0 for whatever memory is free; with MSX-DOS2, PathPointer = the path, and D and FileName aren't
+;;   used
 ;; Out: CopyBuffer, CopyBlockSize = the blocks' place and size
 ;; Errors: no disk ROM: illegal function call; no such file: file not found; no room in the directory: too many files
 .proc OpenCopyFile
@@ -1226,8 +1227,8 @@
     LD DE,CopyFileControl
     LD C,DISK_CLOSE_FILE
     ;; Calls a function of the disk ROM, through the place that the main ROM has for it.
-    ;; In: C = the function, DE, HL = what it takes
-    ;; Out: A, HL = what it gives
+    ;; In: C = the function, A, B, DE, HL = what it takes
+    ;; Out: A, B, HL = what it gives
     CallDisk:
     LD IX,Basic::CallDos
     JP CallSlot

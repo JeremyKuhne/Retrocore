@@ -7,7 +7,8 @@
 ;; <ExtensionSlot>. The ROM is then in page 0 in place of the main one, whose routines <CallMain> reaches.
 
 ;; The entries. Those with a <Bios> entry's work have its old name in MSX2TH too: CHGMOD, INITXT, INIT32, INIGRP,
-;; INIMLT, SETTXT, SETT32, SETGRP, SETMLT, CLRSPR, CALATR, GSPSIZ, WRTVRM, RDVRM, CHGCLR, DSPFNK, WRTVDP and BEEP.
+;; INIMLT, SETTXT, SETT32, SETGRP, SETMLT, CLRSPR, CALPAT, CALATR, GSPSIZ, WRTVRM, RDVRM, CHGCLR, DSPFNK, WRTVDP and
+;; BEEP.
 .scope Extension
 
 ;; Marks an extension ROM.
@@ -15,7 +16,7 @@ Mark:
     .byte "CD"
 
 ;; The addresses of the routines that a cartridge's ROM has: what runs at the start, its `CALL` statements, and its
-;; device. The rest is unused.
+;; device. The restarts are in the place of the rest.
 Header:
     .word Initialize
     .word CallStatement
@@ -390,8 +391,7 @@ ReadVdpStatus:
     EI
     JP ::ReadVdpStatus
 
-;; Changes to the next alphabet of the keyboard, for the letters that `TypeKana` doesn't take: `::StartKana`. The
-;; Philips has neither, and returns.
+;; Changes to the next alphabet of the keyboard, for the kana key: `::StartKana`. The Philips has none, and returns.
 StartKana:
     .if MODEL < MODEL_FSA1WX
     RET

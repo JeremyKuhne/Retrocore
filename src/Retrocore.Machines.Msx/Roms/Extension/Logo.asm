@@ -21,7 +21,7 @@
     CALL WriteRegister
     LD DE,45 << 8
     CALL WriteRegister
-    LD D,42                             ; the height's high byte; and what comes next, the width's
+    LD D,42                             ; the height, both bytes: 0
     CALL WriteRegister
     INC D
     CALL WriteRegister

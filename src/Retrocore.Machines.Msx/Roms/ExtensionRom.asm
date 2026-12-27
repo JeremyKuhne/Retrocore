@@ -13,12 +13,12 @@
 ;; - 4, <MODEL_FSA1WX>: the Panasonic FS-A1WX, an MSX2+. It has the V9958's scrolling and colors, a second ROM of kanji,
 ;;   kana typed in Roman letters, and a memory disk that uses the 32K of RAM under BASIC.
 ;; - 5, <MODEL_FSA1ST>: the Panasonic FS-A1ST, an MSX turbo R. It reads and writes files through MSX-DOS2 in `COPY`,
-;;   takes its times from the system timer, has no light pen, and copies the ROMs to RAM for the R800.
+;;   takes most of its times from the system timer, has no light pen, and copies the ROMs to RAM for the R800.
 ;;
 ;; How the parts work together:
 ;;
-;; - The main ROM's start calls <Initialize>, by the address in <Extension::Header>. It looks for devices, sets the
-;;   screen up as the clock chip's memory says, and shows the logo.
+;; - The main ROM's start calls <Initialize>, by the address in <Extension::Header>. It looks for devices, moves the
+;;   picture as the clock chip's memory says, and shows the logo. <ShowTitle> sets the screen up later.
 ;; - The main ROM calls an entry of the table in <Extension>, by its fixed address, with this ROM in page 0 in its
 ;;   place. Programs may too.
 ;; - While it is there, the restarts of page 0 are this ROM's, and so the code here fetches BASIC's text by itself

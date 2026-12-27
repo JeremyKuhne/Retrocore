@@ -1018,9 +1018,10 @@ NO_CHANNEL = $10
 ;; in backquotes are the manual's (MBIOSM).
 .struct Midb
     ;; Clock A's value, higher for a shorter time between interrupts: the high byte is the second. The manual has the
-    ;; low two bits in bits 6 and 7 of the first, but the code takes bits 2 and 3. `m.clka`.
+    ;; low two bits in bits 6 and 7 of the first, but <LoadClockA> takes bits 2 and 3, and <CountClockA> those of
+    ;; the second, `m.clka`.
     CLOCK_A .res 2
-    CLOCK_B .res 2                  ;; Clock B's in the second byte, `m.clkb`.
+    CLOCK_B .res 2                  ;; Clock B's value, in the second byte, `m.clkb`.
     TRANSPOSITION .word             ;; What is added to every note's pitch, in 256ths of a semitone, `m.trns`.
     .res 10
     LFO_RATE .byte                  ;; The low frequency oscillator's frequency, `m.lfo`.
@@ -1359,7 +1360,7 @@ SpeechPitch = $F9AE
 DiskBusy = $F9B0
 ;; The bytes moved.
 TransferSize = $F9B1
-;; The clocks that interrupted before the file driver stopped that, bit 0 for A and bit 1 for B.
+;; The clocks that interrupted before the file driver stopped their interrupts, bit 0 for A and bit 1 for B.
 SavedClocks = $F9B3
 ;; The slots of pages 0, 1 and 2 before the file driver changed them.
 PageSlots = $F9B4

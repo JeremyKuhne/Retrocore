@@ -8,8 +8,8 @@
 .proc GetVoice
     CALL FindVoiceAndInstrument
 
-    ; Clear the voice and the 16 bytes after it. Carry isn't checked first, so without the instrument or the voice it
-    ; clears 64 bytes at another address.
+    ; Clear the voice and the 16 bytes after it. Carry isn't checked first, so without the instrument it clears
+    ; 64 bytes from its place in the table of instruments on.
     PUSH AF
     PUSH BC
     PUSH DE

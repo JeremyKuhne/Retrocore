@@ -178,8 +178,6 @@ public sealed class PcDebugTargetTests
             new() { ["floppyDrives"] = "360", ["disks"] = new JsonArray(null, "b.img") },
             "There are 2 disks for 1 floppy drives.");
 
-        Refused(new() { ["roms"] = "sdk" }, "The IBM PC needs its ROMs, MAME's ibm5150 and cga sets*");
-
         Directory.Delete(Path.Join(_folder, "ega"), recursive: true);
         JsonObject args = new() { ["romDirectory"] = _folder, ["roms"] = "dumps", ["displayAdapter"] = "ega" };
         PcDebugTarget.MissingRoms(args).Should().Contain("6277356.u44");
@@ -837,12 +835,10 @@ public sealed class PcDebugTargetTests
     [DataRow("ega", "monochrome", 7)]
     public void TheBiosIsReadyForAProgram(string adapter, string? monitor, int mode)
     {
-        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
-        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
         using PcDebugTarget target = PcDebugTarget.Launch(
             new()
             {
-                ["romDirectory"] = folder,
+                ["romDirectory"] = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS"),
                 ["displayAdapter"] = adapter,
                 ["monitor"] = monitor
             });

@@ -446,7 +446,7 @@ SpritePatterns:
     .byte %00011100
     .byte %00000000
     .byte %00000000
-    ; 3: the split.
+    ; 3: the cursor in the file's name.
     .byte %00000000
     .byte %00010000
     .byte %00111000

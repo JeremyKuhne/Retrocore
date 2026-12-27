@@ -169,9 +169,20 @@ internal static class MediaLibraries
     /// <exception cref="ArgumentException">The folder is, or is in, a read-only library or an archive.</exception>
     internal static void RefuseServed(string folder)
     {
-        const string Instead = "use a copy of the folder, as the drive writes into it";
-        RefuseNew(Path.Join(folder, "file"), Instead);
-        if (RealPath(folder) is { } real) { RefuseNew(Path.Join(real, "file"), Instead); }
+        RefuseNewIn(folder, "use a copy of the folder, as the drive writes into it");
+    }
+
+    /// <summary>
+    ///  Refuses a folder that new files are to go in, as <see cref="RefuseNew"/> does a file, wherever the folder's own
+    ///  links lead.
+    /// </summary>
+    /// <param name="folder">The folder's full path.</param>
+    /// <param name="instead">What to do instead, such as <c>choose another folder</c>.</param>
+    /// <exception cref="ArgumentException">The folder is, or is in, a read-only library or an archive.</exception>
+    internal static void RefuseNewIn(string folder, string instead)
+    {
+        RefuseNew(Path.Join(folder, "file"), instead);
+        if (RealPath(folder) is { } real) { RefuseNew(Path.Join(real, "file"), instead); }
     }
 
     /// <summary>

@@ -172,7 +172,7 @@ The Amstrad CPC, a 6128 or by `model` `664` or `464`, needs MAME's `cpc6128`, `c
 `cpc-roms/extract`. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
-`ibmpc-roms/extract`, which it needs too. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, and for the EGA `monitor` and
+`ibmpc-roms/extract`. Without them it runs the SDK's build of the BIOS and the display adapter's ROM, without Cassette BASIC. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, and for the EGA `monitor` and
 `egaKilobytes` its display and memory. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
@@ -259,7 +259,7 @@ and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
 and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums from the 128 on, the CPCs, the IBM PC, PC AT and PCjr and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
+NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums from the 128 on, the CPCs, the PC AT, the PCjr and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:

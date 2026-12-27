@@ -38,8 +38,8 @@
     BIT 0,[IX+Midb::KEYBOARD_MODE]
     CALL NZ,ClearChord
 
-    ; A rhythm that waits should now wait for a key or for a chord as the keyboard is, but the test takes A, which is 0
-    ; after the calls above, for B.
+    ; A rhythm that waits should now wait for a key or for a chord as the keyboard is, but the test takes A,
+    ; which has no such bits here, for B.
     LD B,[IX+Midb::RHYTHM_STATE]
     AND RHYTHM_WAITS
     JR Z,Done
@@ -70,7 +70,7 @@
     RET
 .endproc
 
-;; Ends the accompaniment's chord, and leaves C as its note.
+;; Ends the accompaniment's chord, and leaves the note C in <Midb::CHORD>.
 .proc ClearChord
     LD C,0
     CALL SetChord
@@ -162,7 +162,7 @@
     AND A
     JR Z,CheckChord
 
-    ; Send them. The first bit is the highest key's.
+    ; Send them. The first bit is above the highest key's.
     LD HL,[WorkPointer]
     LD DE,Work::KEYS_RELEASED
     ADD HL,DE

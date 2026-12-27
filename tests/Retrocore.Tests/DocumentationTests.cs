@@ -678,6 +678,24 @@ public class DocumentationTests
     }
 
     /// <summary>
+    ///  On the 8086 an entry may name a segment and an offset together, which both have to be registers.
+    /// </summary>
+    [TestMethod]
+    public void I8086AddressesNameTwoRegisters()
+    {
+        DocumentationSet set = Set("""
+            .cpu I8086
+            ;; Copies a line.
+            ;; In: DS:SI = the line, ES:DI = where it goes, DS:QI = nothing
+            ROUTINE:
+                ret
+            """);
+
+        new DocumentationResolver(set).Check().Select(diagnostic => diagnostic.Message).Should().BeEquivalentTo(
+            "In: 'DS:QI' is not a register, flag or symbol.");
+    }
+
+    /// <summary>
     ///  On the 6502, the Z80's words and registers are unknown.
     /// </summary>
     [TestMethod]

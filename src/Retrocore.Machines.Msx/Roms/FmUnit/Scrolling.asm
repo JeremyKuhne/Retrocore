@@ -280,7 +280,7 @@ SpritePlaces:
     .repeat 8
     .byte $10, $B9                  ; a key
     .endrepeat
-    .byte $3C, $20                      ; the split
+    .byte $3C, $20                      ; the cursor in the file's name
 
 ;; Shows a sprite in its color.
 ;; In: A = the sprite
@@ -340,7 +340,7 @@ SpriteLooks:
     .repeat 8
     .byte $0D, 2                    ; a key
     .endrepeat
-    .byte $0B, 3                        ; the split
+    .byte $0B, 3                        ; the cursor in the file's name
 
 ;; Shows the pointer, and starts its blinking.
 ;; Keeps: AF, BC, DE, HL

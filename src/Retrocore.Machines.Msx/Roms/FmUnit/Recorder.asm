@@ -421,8 +421,8 @@
     BIT RECORDER_WROTE_BIT,A
     JR NZ,WriteEnds
 
-    ; Nothing was recorded, so go back to the old tracks. That works if they start at the same addresses: the word put
-    ; back is the new start, so otherwise an old track has lost what was there.
+    ; Nothing was recorded, so go back to the old tracks. That works if each new track starts where an old one
+    ; did: the word put back is the new start, so one that starts inside an old track has overwritten two of its bytes.
     LD HL,[SecondTrack]
     LD A,L
     OR H

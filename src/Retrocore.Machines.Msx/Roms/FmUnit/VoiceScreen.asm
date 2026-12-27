@@ -447,7 +447,7 @@ VoiceKeys:
     CP 17
     JR C,NextLine
 
-    ; Mark a voice as changed, for which <ShowChoices> shows both.
+    ; Mark the voices as changed; on the solo screen the first is enough for <ShowChoices> to show both.
     LD A,[Modes]
     RRCA
     JR NC,Poly

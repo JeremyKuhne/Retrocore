@@ -650,11 +650,11 @@ UbSuffix:
     je FoundWord
     call ReadUppercase
     cmp al, '.'                         ; a dot continues a name
-    je NotReserved
+    je CheckWordEnd
     call IsLetterOrDigit                ; carry clear for a letter or digit
 
     ;; Also: ISVARS (GWBAS)
-    NotReserved:
+    CheckWordEnd:
     mov al, 0
     jb FoundWord                        ; nothing that goes on a name
     jmp CopyName                        ; only the start of a name
@@ -974,11 +974,11 @@ LineNumberTokens:
     call ConvertToUppercase             ; to uppercase
     cmp al, 'H'                         ; &H; anything else is octal
     mov al, OCTAL_CONSTANT
-    jne StoreAmpersand
+    jne StoreRadixToken
     mov al, HEX_CONSTANT
 
     ;; Also: WUZOCT (GWBAS)
-    StoreAmpersand:
+    StoreRadixToken:
     call StoreCrunchByte
     push dx
     push cx

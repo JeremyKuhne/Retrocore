@@ -179,7 +179,7 @@ CursorPatterns:
 
 ;; Runs `PEN ON` and `PEN OFF`, which set and clear <PenEnabled>.
 ;;
-;; In: BX = the text, at the last byte of PEN's token
+;; In: BX = the text, just after PEN's token, at a byte that is skipped unseen, normally a space
 ;; Out: BX = the text after ON or OFF
 ;; Errors: Syntax error for anything else
 ;; Also: PENS (GWBAS)
@@ -431,7 +431,7 @@ PenFunctions:
 
 ;; Runs `STRIG ON` and `STRIG OFF`, which set and clear <TriggersEnabled>.
 ;;
-;; In: BX = the text, at the last byte of STRIG's token
+;; In: BX = the text, just after STRIG's token, at a byte that is skipped unseen, normally a space
 ;; Out: BX = the text after ON or OFF
 ;; Errors: Syntax error for anything else
 ;; Also: STRIGS (GWBAS)

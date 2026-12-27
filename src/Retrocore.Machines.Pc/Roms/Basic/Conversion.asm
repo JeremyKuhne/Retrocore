@@ -1534,7 +1534,7 @@ UnusedReturnByte:
 
 ;; Writes a number's digits after its sign, in free format.
 ;;
-;; <StartNumberText> comes here with a line number, which may be up to 65529.
+;; <StartNumberText> comes here with the number that <PrintInteger> prints, which may be up to 65535.
 ;;
 ;; In: BX = <NumberBuffer>+2, FAC = the number without its sign, ValueType = its type, NumberBuffer+1 = the sign
 ;; Out: BX = the text, its sign first, ending in a zero byte

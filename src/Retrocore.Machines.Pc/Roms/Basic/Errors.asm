@@ -284,13 +284,13 @@
     mov al, bh
     and al, bl
     inc al                              ; zero in direct mode, line $FFFF
-    je HasHandler
+    je TestForHandler
     mov [ContinueLine], bx              ; the line for CONT
     xchg bx, dx                         ; BX = the statement again
     mov [ContinueText], bx              ; and its statement
 
     ;; Also: NTMDCN (GWBAS)
-    HasHandler:
+    TestForHandler:
     mov bx, [ErrorTrap]                 ; the ON ERROR GOTO line's address, 0 if none
     or bx, bx
     xchg bx, dx                         ; DX = the handler's line
@@ -425,7 +425,7 @@
 .proc ReadyForCommand
     int $8A                             ; a hook for Disk and Advanced BASIC
     xor al, al
-    mov [ListingOnScreen], al           ; print again
+    mov [ListingOnScreen], al           ; no listing now: a Return leaves the rest of its line
     call CloseProgramFile               ; finish any file output
     call StartNewLine                   ; start a new line if needed
     mov bx, OkText-ROM_BASE

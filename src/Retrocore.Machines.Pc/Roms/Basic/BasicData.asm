@@ -4,8 +4,8 @@
 
 ROM_BASE = $F6000
 
-;; Not a variable. <ClipPoint> tests this byte by mistake, where it wants the constant 1. It is 0, copied from the ROM
-;; at startup.
+;; Not a variable. <ClipPoint> tests this byte by mistake, probably for the constant 1, which would not be right
+;; either. It is 0, copied from the ROM at startup.
 MisreadModeMask = $0001
 
 ;; The two bytes of text that <GetNextCharacter> leaves the text pointer at after a constant: <CONSTANT_REREAD>, which
@@ -16,7 +16,7 @@ ConstantStandIn = $0004
 FakeLineEnd = $0006
 
 ;; The low 16 bits of the last random number's 24-bit mantissa. The high byte, <LastRandomHigh>, follows. <RndFunction>
-;; makes the next number from them, and there is no exponent byte.
+;; makes the next number from them. Its exponent, $80, is in the byte after that, which nothing reads.
 ;; Also: RNDX (GWBAS)
 LastRandomNumber = $000B
 
@@ -172,8 +172,9 @@ LastTextLine = $005D
 ;; $FF once Control-Break has been pressed, until <ReadKey> returns it as Control-C. <OnBreak> sets it.
 BreakPressed = $005E
 
-;; Nonzero once `SAVE`, in any form, has started, until a program or memory has been written to the cassette or an error
-;; is reported. <OpenCassette> marks a file for output that is opened meanwhile as type $40, a program as text.
+;; Nonzero once `SAVE`, in any form, has started, until <WriteTapeImage> has written a program or memory to the
+;; cassette or an error is reported. `SAVE` with the option A leaves it set. <OpenCassette> marks a file for output
+;; that is opened meanwhile as type $40, a program as text.
 SavingAsText = $005F
 
 ;; What a block of memory on tape is: 0 for a program, 1 for `BLOAD` to the address in the file, $FF for `BSAVE`, or
@@ -183,8 +184,8 @@ MemoryTransfer = $0060
 ;; How the cassette is in use: 0 when it is free, 1 for a file open for input, and $FF for a file open for output.
 CassetteUse = $0061
 
-;; The printer's width, 80 at first. `WIDTH "LPT1:"` sets it, and $FF means that BASIC never ends a line itself.
-;; Opening the printer copies it to the file's block.
+;; The printer's width, 80 at first. `WIDTH "LPT1:"` sets it, and $FF means that BASIC never ends a line itself,
+;; except in C1.00, which ends it after 255 columns. Opening the printer copies it to the file's block.
 PrinterWidth = $0062
 
 ;; The printer's column, from 0. `LPOS` returns it plus one.
@@ -282,8 +283,8 @@ Dimensioning = $02FA
 ;; Also: VALTYP (GWBAS)
 ValueType = $02FB
 
-;; Nonzero while <Tokenize> copies a `DATA` statement's words unchanged. The same byte holds the operator
-;; number just before it is applied.
+;; Nonzero while <Tokenize> copies a `DATA` statement's words unchanged. <ExpandLine> uses it too: bit 0 is set in a
+;; string, bit 1 in `DATA` and bit 2 in a remark. The same byte holds the operator number just before it is applied.
 ;; Also: DORES (GWBAS), OPRTYP (GWBAS)
 TokenizeState = $02FC
 
@@ -334,20 +335,22 @@ DescriptorText = $032D
 ;; collection moves it up again.
 StringsBottom = $032F
 
-;; A work word: <EvaluateExpression>, <FormatNumber>, user functions, arrays and garbage collection.
+;; A work word: <EvaluateExpression>, <StartNumberText>, user functions and arrays.
 ;; Also: TEMP3 (GWBAS)
 Work3 = $0331
 
 ;; The end of the string array whose elements garbage collection is checking.
 GarbageArrayEnd = $0333
 
-;; The text after a `FOR` or `WHILE` statement, which tells two loops on the same variable apart.
+;; The text after the `FOR` statement being run, which tells two loops on the same variable apart, or the text after
+;; the word `WHILE`, its condition.
 LoopText = $0335
 
 ;; The line of the `DATA` statement that `READ` has reached, for a syntax error in its values.
 DataLine = $0337
 
-;; Nonzero when <FindVariable> is not to take a subscript: `FOR` and user functions.
+;; How <FindVariable> takes a subscript: 0 as usual, 1 to look for an array as a whole, for `ERASE`, and any other
+;; value not at all, for `FOR`, `CALL`, user functions and the first pass of `INPUT`.
 ;; Also: SUBFLG (GWBAS)
 SubscriptMode = $0339
 
@@ -356,7 +359,7 @@ SubscriptMode = $0339
 ReadingData = $033A
 
 ;; A work word: the address of the variable `LET` or `FOR` assigns, or the text pointer that `NEXT`, `CLEAR`, `CALL`
-;; and the file statements keep while they work.
+;; and `LIST` keep while they work.
 ;; Also: TEMP (GWBAS)
 Work = $033B
 
@@ -445,7 +448,7 @@ ParameterLength = $037C
 ;; searches them before the simple variables.
 ActiveParameters = $037E
 
-;; The previous parameter block, <PreviousParameters> at first, for garbage collection.
+;; The address of <PreviousParameters>, always: the start of the chain of parameter blocks, for garbage collection.
 ;; Also: PRMPRV (GWBAS)
 ParameterChain = $03E2
 
@@ -461,13 +464,13 @@ NewParameters = $03E6
 SearchingParameters = $044A
 
 ;; Where <FindVariable>'s search of simple variables stops: <ArraysStart>, or the end of <ActiveParameters>.
-;; Garbage collection keeps a pointer here too. Its high byte is read at <SearchLimit>+1.
+;; Garbage collection keeps a pointer here too.
 ;; Also: ARYTA2 (GWBAS)
 SearchLimit = $044B
 
-;; Zero when no user function is active, so <FindVariable> need not search <ActiveParameters>.
+;; Nonzero while a user function is active. When it is zero, <FindVariable> need not search <ActiveParameters>.
 ;; Also: NOFUNS (GWBAS)
-NoFunctions = $044D
+FunctionsActive = $044D
 
 ;; The user function parameter block that garbage collection checks next. It follows the chain that starts at
 ;; <ParameterChain>.
@@ -480,7 +483,7 @@ ActiveFunctions = $0450
 ;; Also: INPPAS (GWBAS)
 InputPass = $0452
 
-;; The text pointer at the start of a `NEXT`.
+;; The text after the word `NEXT`, or at a later variable of its list, by which <StepLoop> knows the loop's own `NEXT`.
 ;; Also: NXTTXT (GWBAS)
 NextText = $0453
 
@@ -488,7 +491,8 @@ NextText = $0453
 ;; Also: NXTFLG (GWBAS)
 SteppingLoop = $0455
 
-;; `FOR`'s start value, single precision, kept until the limit and the step have been evaluated.
+;; `FOR`'s start value, an integer or a single as its variable is, kept until the limit and the step have been
+;; evaluated.
 ;; Also: FVALSV (GWBAS)
 ForStart = $0456
 
@@ -609,7 +613,8 @@ Fac = $04A6
 ;; division by zero leaves.
 ResultSign = $04A7
 
-;; How an overflow prints: 0 always, 1 once (for `INPUT`), then 2.
+;; How an overflow prints: 0 always, 1 once, while a number is read or a function or power worked out, and then it
+;; becomes 2.
 ;; Also: FLGOVC (GWBAS)
 OverflowPrint = $04A8
 
@@ -1265,11 +1270,13 @@ FUNCTION_LOC = $A4
 ;; The function number of `LOF`, the byte after <TOKEN_FUNCTION>.
 FUNCTION_LOF = $A5
 
-;; What the character reader returns at a constant's end, to step past it.
+;; What <GetNextCharacter> reads in <ConstantStandIn> after a constant. It then goes on with the text after the
+;; constant.
 ;; Also: CONCN2 (GWBAS)
 CONSTANT_SCANNED = $10
 
-;; What the character reader returns for a constant it has already read.
+;; What <CurrentCharacter> reads in <ConstantStandIn> for a constant it has already read. It returns the constant's
+;; token again.
 ;; Also: CONCON (GWBAS)
 CONSTANT_REREAD = $1E
 

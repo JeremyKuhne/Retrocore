@@ -268,7 +268,7 @@
 
     ;; Also: NOTSCI (GWBAS)
     NoExponent:
-    xchg bx, dx                         ; BX = the position after the field
+    xchg bx, dx                         ; BX = past the character that follows the field
     pop dx                              ; restore the field's flags and digits
     ; Falls into <PlaceSign>.
 .endproc
@@ -309,7 +309,8 @@
 ;; Evaluates the next value and prints it in the numeric field just scanned.
 ;;
 ;; In: CH = the characters left, CL, DL, DH = the field, the stack as the module describes
-;; Errors: `Illegal function call` for more than 24 digits, `Type mismatch` for a string
+;; Errors: `Illegal function call` for a field of more than 24 characters, with the point but without the carets and a
+;;     sign after it, `Type mismatch` for a string, from C1.10 on
 ;; Also: ENDNUM (GWBAS)
 .proc PrintNumberField
     pop bx                              ; BX = the text pointer
@@ -327,7 +328,7 @@
     add al, cl                          ; the digits and the point
     cmp al, $19
     jb Format
-    jmp IllegalFunctionCall             ; more than 24
+    jmp IllegalFunctionCall             ; more than 24 characters
     Format:
     mov al, dh
     or al, $80                          ; format as a field

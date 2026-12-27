@@ -413,7 +413,7 @@
     cmp al, CONSTANT_REREAD             ; the stand-in text: give the last constant again
     jne ReadConstant
     mov al, [ConstantToken]
-    or al, al                           ; neither zero nor carry
+    or al, al                           ; no carry, and zero only if TakeConstant cleared the token
     ret
 .endproc
 

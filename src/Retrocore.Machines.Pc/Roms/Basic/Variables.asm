@@ -313,7 +313,8 @@
 
 ;; Searches for the simple variable whose name and type have been read, creating it if it does not exist.
 ;;
-;; While a user function is evaluated (<NoFunctions> nonzero), its parameters in <ActiveParameters> are searched first.
+;; While a user function is evaluated (<FunctionsActive> nonzero), its parameters in <ActiveParameters> are searched
+;; first.
 ;;
 ;; In: BX = the text after the name, CL, CH = the name's first two characters, NameLength = the count of the others,
 ;;     with them after it, ValueType = the type
@@ -324,7 +325,7 @@
     xor al, al                          ; subscripts are allowed again
     mov [SubscriptMode], al
     push bx                             ; keep the text pointer
-    mov al, [NoFunctions]
+    mov al, [FunctionsActive]
     or al, al
     mov [SearchingParameters], al       ; nonzero while the parameters are searched
     je SearchVariables

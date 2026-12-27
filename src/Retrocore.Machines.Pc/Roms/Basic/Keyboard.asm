@@ -442,7 +442,7 @@ UnusedPrinterBytes:
 ;; Prints a character on the printer LPT1, with a line feed after a Return. It keeps the flags.
 ;;
 ;; In: AL = the character
-;; Errors: `Out of Paper`, `Device Fault` and `Device Timeout`
+;; Errors: `Out of Paper` and `Device Timeout`, but never `Device Fault`, since the test for it is of the wrong bit
 ;; Keeps: AX, BX, DX
 .proc WriteToPrinter
     pushf
@@ -624,7 +624,7 @@ UnusedPrinterBytes:
     ret
 .endproc
 
-;; Tests whether the screen is in a graphics mode: 4, 5 or 6.
+;; Tests whether the screen is in a graphics mode: 4 or above, except 7.
 ;;
 ;; Out: zero = set in a text mode
 ;; Keeps: AX, BX, CX, DX
@@ -1186,7 +1186,8 @@ UnusedPrinterBytes:
     ret
 .endproc
 
-;; Runs `LOCATE line, column, cursor, start, stop`. Each value may be left out, and keeps what it was.
+;; Runs `LOCATE line, column, cursor, start, stop`. A value that is left out keeps what it was, with two exceptions:
+;; the start can't be left out before a stop, and a start without a cursor value shows a hidden cursor again.
 ;;
 ;; The cursor value is 0 to hide the cursor and another number to show it, and the start and the stop are the cursor's
 ;; scan lines. Without a stop, it is the same as the start.

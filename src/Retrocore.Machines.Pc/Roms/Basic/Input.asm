@@ -398,11 +398,11 @@ RedoMessage:
     je NextVariable
 
     ; The list ends here, and the reply must too.
-    pop bx                              ; BX = the data for the second pass
+    pop bx                              ; BX = the data after the last value
     dec bx
     call GetNextCharacter
     or al, al
-    pop bx
+    pop bx                              ; BX = the data for the second pass, with zero kept
     je StartAssigning
     jmp AskAgain
 .endproc
@@ -567,7 +567,7 @@ RedoMessage:
     call GetNextCharacter
     pop ax
     push ax
-    cmp al, 5                           ; carry = clear for a double
+    cmp al, 5                           ; carry = set only for a single; an integer, $FF, is read as a double too
     mov cx, AssignScannedValue-ROM_BASE
     push cx
     jae DoubleNumber

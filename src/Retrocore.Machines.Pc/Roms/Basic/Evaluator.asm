@@ -34,8 +34,8 @@
 ;; Evaluates an operand and the operators after it that bind tighter than the precedence in DH.
 ;;
 ;; In: BX = the text, just before the operand, DH = the precedence
-;; Out: BX = the text at the first character it does not take, CH = the precedence, AccumulatorLow = the value,
-;;     ValueType = its type
+;; Out: Work2 = the text at the first character it does not take, which BX has too if the precedence was 0, CH = the
+;;     precedence, AccumulatorLow = the value, ValueType = its type
 ;; Errors: Out of memory when the stack is full, and the errors of <EvaluateExpression>
 ;; Also: LPOPER (GWBAS)
 .proc NextOperand
@@ -66,7 +66,8 @@
 ;;
 ;; In: Work2 = the text after the operand, the precedence of the waiting operator in the high byte of the word on the
 ;;     stack
-;; Out: BX, Work3 = the text at the first character it does not take, CH = the precedence
+;; Out: Work2 = the text at the first character it does not take, which BX has too if the waiting precedence is 0,
+;;     CH = that precedence
 ;; Also: RETAOP (GWBAS)
 .proc ApplyNextOperator
     mov bx, [Work2]
@@ -559,7 +560,7 @@
 ;;
 ;; In: AL = the token, BX = the text at it
 ;; Out: BX = the text after the operand, AccumulatorLow = the address, an integer
-;; Errors: Illegal function call for a variable that does not exist, Bad file number, Syntax error
+;; Errors: Illegal function call for a simple variable that does not exist, Bad file number, Syntax error
 ;; Also: NTERL (GWBAS)
 .proc EvaluateVarptr
     cmp al, TOKEN_VARPTR
@@ -576,7 +577,7 @@
     pop bx
     jmp ReturnAddress
     OfVariable:
-    call FindExistingVariable           ; DX = the address, 0 if there is no such variable
+    call FindExistingVariable           ; DX = the address, 0 if there is no such simple variable
 
     ;; Also: VARRET (GWBAS)
     ReturnAddress:
@@ -707,7 +708,6 @@
 .endproc
 
 ;; Returns AL as it is, for <ConvertToUppercase>. <LoadFoundVariable> ends here too.
-;; Also: NOTLC (GWBAS)
 .proc NotLowercase
     ret
 .endproc
@@ -804,7 +804,8 @@
 
 ;; Adds a hexadecimal digit to the value.
 ;;
-;; In: AL = the digit, 0 to 15, BX = the value so far, DX = the text, CH = the number of digits still allowed
+;; In: AL = the digit, 0 to 15, BX = the value so far, DX = the text, CH = the number of digits still allowed with this
+;;     one, plus one
 ;; Also: NXTHEX (GWBAS)
 .proc AddHexDigit
     ; Make room for four bits.
@@ -1602,7 +1603,7 @@
     mov [ActiveFunctions], bx
     mov al, bh
     or al, bl
-    mov [NoFunctions], al
+    mov [FunctionsActive], al
     mov bx, [Work3]
     call EvaluateAfterEqual             ; the formula
 
@@ -1656,7 +1657,7 @@
     mov [ActiveFunctions], bx
     mov al, bh
     or al, bl
-    mov [NoFunctions], al
+    mov [FunctionsActive], al
     pop bx                              ; the text after the call
     pop ax                              ; the function's type
     ; Falls into <ConvertToType>.
@@ -1762,7 +1763,6 @@
     cmp al, FUNCTION_PEN
     jne CheckStrig
     jmp PenStatement
-    ;; Also: NTAPNF (GWBAS)
     CheckStrig:
     cmp al, FUNCTION_STRIG
     jne NotAStatement
@@ -1874,8 +1874,8 @@
 ;;
 ;; In: BX = the text after `WIDTH`, AL = its first character
 ;; Out: BX = the text after the statement
-;; Errors: Illegal function call for a disk file or for a screen width other than 40 and 80, Syntax error, Bad file
-;;     number
+;; Errors: Illegal function call for a screen width other than 40 and 80, Internal error for a disk file, Syntax error,
+;;     Bad file number
 .proc WidthStatement
     cmp al, '#'
     je WidthOfFile
@@ -1885,7 +1885,7 @@
     call ParseFileName                  ; DH = the number of the device, $FC to $FF
     mov al, dh
     mov dh, 0
-    not al                              ; its index, 0 to 3; negative without a device
+    not al                              ; its index, 0 to 3, and 3, CAS1:, without a device
     or al, al
     jns IsDevice
     jmp IllegalFunctionCall

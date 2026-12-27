@@ -147,7 +147,7 @@
     mov bh, al
     mov bl, al
     mov [ParameterLength], bx           ; no function's parameters in use
-    mov [NoFunctions], al               ; no user function active
+    mov [FunctionsActive], al               ; no user function active
     mov [NewParameterLength], bx        ; no parameters being collected
     mov [ActiveFunctions], bx
     mov [PreviousParameters], bx        ; no parameters on the stack
@@ -452,7 +452,7 @@ EchoControlO:
 .proc EraseStatement
     mov al, 1
     mov [SubscriptMode], al             ; have <FindVariable> look for an array as a whole
-    call FindVariable                   ; CX = the array's dimension count, DX = the number of bytes from there
+    call FindVariable                   ; CX = the address of the array's dimension count, DX = the bytes from there
     jne ToIllegalFunctionCall           ; no such array
     push bx
     mov [SubscriptMode], al             ; AL = 0: subscripts again

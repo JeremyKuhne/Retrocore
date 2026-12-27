@@ -470,8 +470,8 @@
 ;; Errors: Illegal function call for a device that can't be written to, Bad file mode for a cassette file open for input
 .proc PrintToFile
     pop bx
-    pop ax                              ; AL = the character
-    xchg al, ah
+    pop ax
+    xchg al, ah                         ; AL = the character
     sahf
     push bx
     push dx
@@ -510,8 +510,8 @@
     jmp ReturnForDisk
 
     OnDevice:
-    pop ax                              ; AL = the operation
-    xchg al, ah
+    pop ax
+    xchg al, ah                         ; AL = the operation
     sahf
     pop si                              ; drop the return address, and keep BX
     xchg bx, si

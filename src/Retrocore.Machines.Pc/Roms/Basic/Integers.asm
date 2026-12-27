@@ -27,7 +27,8 @@
     jmp AddBxDx
 .endproc
 
-;; Prints the character in AL and goes on with <PrintText>. A carriage return also starts a new line.
+;; Prints the character in AL and goes on with <PrintText>. After a carriage return it calls
+;; <ResetColumn>, which does nothing on the PC.
 ;;
 ;; In: AL = the character, BX = the address of the next one in the ROM
 ;; Also: STOULP (GWBAS)
@@ -43,7 +44,7 @@
 ;;
 ;; In: BX = the text's address
 ;; Out: AL = 0, BX = the address after the zero byte
-;; Also: STROUT (GWBAS), EOSCHK (GWBAS)
+;; Also: STROUT (GWBAS)
 .proc PrintText
     cs
     mov al, [bx]
@@ -500,8 +501,9 @@
 
 ;; Compares the single precision accumulator with the number in BX and DX.
 ;;
-;; When the exponents differ by more than half their range, the sign flag may be clear although the accumulator is
-;; smaller. Carry is always right. The later versions look at zeros first, since the other bytes of a zero mean nothing.
+;; When the exponents, or the low words of numbers that are otherwise equal, differ by more than half their range, the
+;; sign flag may be clear although the accumulator is smaller. Carry is always right. The later versions look at zeros
+;; first, since the other bytes of a zero mean nothing.
 ;;
 ;; In: BX = the high mantissa byte and the exponent, DX = the low mantissa word
 ;; Out: AL = 1, 0 or $FF as the accumulator is larger, equal or smaller, zero = set if equal, carry = set if smaller

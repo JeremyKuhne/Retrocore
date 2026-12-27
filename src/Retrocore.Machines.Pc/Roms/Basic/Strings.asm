@@ -1360,11 +1360,11 @@
     add bx, cx                          ; from the offset
     mov ch, al                          ; CH = how many may change
     pop dx
-    xchg bx, dx                         ; DX = the replacement's text
+    xchg bx, dx                         ; BX = the replacement's descriptor, DX = the variable's text
     mov cl, [bx]                        ; CL = the replacement's length
     inc bx
     mov bx, [bx]
-    xchg bx, dx
+    xchg bx, dx                         ; DX = the replacement's text, BX = the variable's
     mov al, cl
     or al, al
     jne NextCharacter

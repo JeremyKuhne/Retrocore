@@ -8,6 +8,10 @@
 ;; Zones are 14 columns wide. The last one starts at the width less its remainder by 14, less 14: 56 for 80 columns,
 ;; and 14 for 40.
 ;;
+;; <WidthStatement> comes here with only AL right, a mistake. DL is 0 when it has changed the width with the function
+;; keys' line off. That gives 230 or 232, so a comma never starts a new line. `WIDTH 40` on the monochrome display has
+;; DL = 40 and AL = 80, which gives 16.
+;;
 ;; In: AL, DL = the width of the screen
 ;; Out: AL = the column
 ;; Keeps: BX, CX, DX
@@ -40,7 +44,7 @@
 ;; In: BX = the text, at the expression
 ;; Out: DX = the integer, BX = the text after it, AL = DH, zero = set if it is 0 to 255, sign = set if it is negative
 ;; Errors: Overflow for a number that is not from -32768 to 32767, and the errors of <EvaluateExpression>
-;; Also: GETIN2 (GWBAS), ADRGET (GWBAS)
+;; Also: GETIN2 (GWBAS)
 .proc EvaluateInteger
     call EvaluateExpression
     ; Falls into <ConvertToInteger>.

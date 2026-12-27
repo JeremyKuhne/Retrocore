@@ -716,8 +716,9 @@
 ;; Tells whether a point is on the screen, and moves it to the nearest point that is.
 ;;
 ;; The right limit is meant to be 640 pixels in high resolution and 320 in medium resolution, but it is always 640. The
-;; test should be for bit 0 of <BitsPerPixel>, but it uses the byte at <MisreadModeMask>, which is 0. In medium
-;; resolution, points 320 to 639 therefore count as on the screen, and show up two rows lower, 320 pixels to the left.
+;; test uses the byte at <MisreadModeMask>, which is 0. The right one is for bit 1 of <BitsPerPixel>: the constant 1,
+;; which was probably meant, would give the two limits the wrong way round. In medium resolution, points 320 to 639
+;; therefore count as on the screen, and show up two rows lower, 320 pixels to the left.
 ;;
 ;; In: CX = x, DX = y, both signed
 ;; Out: CX = x from 0 to 639, DX = y from 0 to 199, carry = set when the point is on the screen

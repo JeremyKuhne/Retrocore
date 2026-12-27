@@ -183,13 +183,16 @@
     jmp ReportError
 .endproc
 
-;; Runs `AUTO`: makes <CommandLoop> offer line numbers, from a start line and by an increment, both 10 when not given.
+;; Runs `AUTO`: makes <CommandLoop> offer line numbers, from a start line and by an increment.
+;;
+;; `AUTO` alone uses 10 for both, and a start line alone the increment 10. With a comma, a start line left out is 0,
+;; and an increment left out is the one used last.
 ;;
 ;; In: BX = the text after `AUTO`, zero = set when nothing follows
 ;; Errors: Syntax error, Illegal function call for an increment of 0
 ;; Also: AUTO (GWBAS)
 .proc AutoStatement
-    mov dx, $0A                         ; 10, the default for both
+    mov dx, $0A                         ; 10, for both when nothing follows
     push dx                             ; the start line
     je SetAuto
     call ReadLineOrDot                  ; DX = the start line

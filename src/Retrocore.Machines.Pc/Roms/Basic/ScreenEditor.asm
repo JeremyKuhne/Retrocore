@@ -408,7 +408,7 @@ CursorActions:
 ;; Lets the user type and edit on the screen until Enter or Ctrl+Break, and returns the line.
 ;;
 ;; C1.10 changed what counts as the typed line when the cursor leaves the screen line where it started: then that
-;; screen line belongs to it as a whole. C1.00 went by the columns the cursor had reached there.
+;; screen line belongs to it from the start to the last column. C1.00 went by the columns the cursor had reached there.
 ;;
 ;; In: AL = the first value of <InputEndColumn>, InputStartLine = the cursor's line and column
 ;; Out: BX = <InputComma>, the byte before the line, carry = set if Ctrl+Break was pressed
@@ -652,7 +652,7 @@ OldControlTest:
 ;; Does what an editing key asks for, or leaves the character to be printed.
 ;;
 ;; It goes on in the key's routine from <EditActions>, which gets the cursor's line in BL and its column in BH.
-;; Control characters that neither edit nor move the cursor are dropped. C1.10 prints them.
+;; Control characters that neither edit nor move the cursor are dropped, except the bell. C1.10 prints them.
 ;;
 ;; In: AL = the key
 ;; Out: carry = set for Enter and Ctrl+Break, with AL = the key; otherwise zero = clear if AL is to be printed, or set
@@ -709,7 +709,7 @@ OldControlTest:
     ControlCharacter:
     cmp al, 7                           ; the bell
     je Print
-    cmp al, 9                           ; a tab, though the table above has it already
+    cmp al, 9                           ; a tab, though EditKeys has it already
     je Print
     cmp al, $0B                         ; Home
     je Print
@@ -814,7 +814,7 @@ EditActions:
     ret
 .endproc
 
-;; Handles Ctrl+Enter: moves on to the next screen line, within the same line of text.
+;; Handles Ctrl+Enter: goes on in the next screen line, within the same line of text. In insert mode the cursor stays.
 ;;
 ;; In insert mode it opens a new screen line below and fills the rest of this one with blanks, which pushes the text
 ;; from the cursor on into the new line. Otherwise the line feed is printed, and that moves the cursor.
@@ -1095,6 +1095,9 @@ EditActions:
 .endproc
 
 ;; Handles Del: deletes the character at the cursor, by a backspace from the place after it.
+;;
+;; In the last column of a screen line where the text ends, it deletes the first character of the line below instead, a
+;; mistake: <BackspaceKey> does not go back from there to another text.
 ;;
 ;; In: BL = the cursor's line, BH = its column
 ;; Out: AL = 0, zero = set, carry = clear
@@ -1405,7 +1408,8 @@ EditActions:
 
 ;; Moves the cursor right, or to the start of the next line from the last column.
 ;;
-;; Out: BL = the cursor's line, BH = its column, zero = set, and the cursor not moved, at the end of the screen
+;; Out: zero = clear, BL = the cursor's line, BH = its column, or zero = set at the end of the screen, where the cursor
+;;     stays and BH is not its column
 .proc MoveForward
     mov bx, [CursorLine]
     call StepRight
@@ -1416,7 +1420,8 @@ EditActions:
 
 ;; Moves the cursor left, or to the last column of the line above from the first.
 ;;
-;; Out: BL = the cursor's line, BH = its column, zero = set, and the cursor not moved, at the top left corner
+;; Out: zero = clear, BL = the cursor's line, BH = its column, or zero = set at the top left corner, where the cursor
+;;     stays and BH is not its column
 .proc MoveBackward
     mov bx, [CursorLine]
     call StepLeft
@@ -1697,7 +1702,7 @@ EditActions:
 ;; Reads a character from the screen, through <ReadCharacterAt>.
 ;;
 ;; In: BL = the line, BH = the column
-;; Out: AL = the character, AH = its attribute
+;; Out: AL = the character, AH = its attribute in a text mode
 .proc GetScreenCharacter
     jmp ReadCharacterAt
 .endproc

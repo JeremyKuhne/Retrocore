@@ -140,7 +140,7 @@ SmallPowers:
     cmp dx, 39
     jb LastPower
 
-    ; 1E39 or more is too large for any digits.
+    ; 1E39 or more is too large for any digits but 0, and 0E39 overflows here too.
     popf
     jae Overflow
     call DoubleToSingle
@@ -511,7 +511,7 @@ NumberCharacters:
     .byte ".eE%#!Dd,0"
 
 ;; The value of each decimal place of a double precision number, as whole numbers of seven bytes. <PutDigits>
-;; subtracts them to find the digits. The last seven digits come from <SinglePlaces>.
+;; subtracts them to find the first nine digits. The last seven come from <SinglePlaces> and <IntegerPlaces>.
 DoublePlaces:
     .byte $00, $80, $C6, $A4, $7E, $8D, $03 ; 1E15
     .byte $00, $40, $7A, $10, $F3, $5A, $00 ; 1E14
@@ -1612,7 +1612,7 @@ HexDigits:
     mov byte [bx], $20                  ; the place of the sign
     or al, [bx]
     inc bx
-    mov byte [bx], $30                  ; a zero, which is the whole text of the number 0
+    mov byte [bx], $30                  ; a first zero, as PutSign writes; the digits overwrite it
     jmp FormatMagnitude
 .endproc
 

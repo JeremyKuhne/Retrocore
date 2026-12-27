@@ -57,7 +57,7 @@ HEADER_SIZE = $11
 ;; in the active file's block.
 ;;
 ;; C1.00 counts control characters as columns, and does not take the width $FF as no limit. The later versions do not
-;; count characters below a space.
+;; count characters below a space, and with the width $FF they leave the column in the block alone, except at a Return.
 ;;
 ;; In: AL = the character
 ;; Errors: the printer's, from <WriteToPrinter>
@@ -348,6 +348,8 @@ HEADER_SIZE = $11
 .endproc
 
 ;; Gets the file's next character: the one that was given back, if there is one, or the next from the tape.
+;;
+;; At the file's end it does not look for one that was given back, so the last character is lost if it was.
 ;;
 ;; Out: AL = the character, carry = set at the end of the file, when there is none
 ;; Errors: `Device Timeout` and `Device I/O Error`

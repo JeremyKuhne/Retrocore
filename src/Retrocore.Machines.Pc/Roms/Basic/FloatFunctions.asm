@@ -288,8 +288,8 @@ UnusedPowerByte:
 
 ;; Finishes <PowerOfSingle> for a whole power, by repeated squaring.
 ;;
-;; The power's bits are taken from the lowest up. For each, the number on the stack is squared, and it is multiplied
-;; into the result when the bit is 1.
+;; The power's bits are taken from the lowest up. For each, the number on the stack is multiplied into the result when
+;; the bit is 1, and then it is squared if any bits are left.
 ;;
 ;; In: BX:DX = the number, FAC = the power, whole, positive and below 32768
 ;; Out: FAC = the result
@@ -654,10 +654,11 @@ UnusedPowerByte:
 
 ;; Steps the loop of the variable named at BX, or the innermost loop if none is named.
 ;;
-;; A `FOR` entry on the stack is, from its lowest address: the loop variable's address, the address of its NEXT's text,
-;; the sign of the step, the type of the loop ($FF for integer), the step, the limit, the FOR's line number and the
-;; text after the FOR statement. The step and the limit are single-precision numbers. In an integer loop they are
-;; words, with four filler bytes before them. The entry must be for this same `NEXT`.
+;; A `FOR` entry on the stack is, from its lowest address: a word with <TOKEN_FOR> in its high byte, the loop
+;; variable's address, the address of its NEXT's text, the sign of the step, the type of the loop ($FF for integer),
+;; the step, the limit, the FOR's line number and the text after the FOR statement. The step and the limit are
+;; single-precision numbers. In an integer loop they are words, with four filler bytes before them. The entry must be
+;; for this same `NEXT`.
 ;;
 ;; In: BX = the text, zero = set if no variable follows, DX = 0 for any loop then
 ;; Errors: `NEXT without FOR`, and `Overflow` when an integer variable leaves the integer range
@@ -1241,8 +1242,10 @@ UnusedNormalizeBytes:
     mov [Work2], bx                     ; the point's address, for FitField
     inc bx
     xor cl, cl
+
+    ; When no digit was dropped this gives too many zeros: .001 in a field with 12 places is written as .000001.
     mov al, dh
-    sub al, ch                          ; the zeros after the point
+    sub al, ch                          ; the zeros after the point, if digits were dropped
     jmp FinishSmallField
 .else
 
@@ -1286,7 +1289,7 @@ UnusedNormalizeBytes:
     mov al, [FieldDigits]               ; 0 only if the point was written last
     pop word [FieldDecimals]
     or al, al
-    pop ax                              ; AL = the field's places after the point
+    pop ax                              ; AL = the field's places after the point, plus one for the point
     pop dx
     jne FillPlaces
     mov bx, [Work2]

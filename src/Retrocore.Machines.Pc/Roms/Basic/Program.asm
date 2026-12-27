@@ -470,8 +470,8 @@ UndefinedLineText:
 ;; Runs `RANDOMIZE`, which sets the seed of the random numbers.
 ;;
 ;; With no argument, it prints <SeedPrompt> and reads a number from the keyboard. It asks again until the line holds
-;; only a number. The seed becomes an integer, which replaces the high two of the three mantissa bytes of the last
-;; random number, and a new random number is made from that.
+;; only a number, or nothing, which counts as 0. The seed becomes an integer, which replaces the high two of the three
+;; mantissa bytes of the last random number, and a new random number is made from that.
 ;;
 ;; In: BX = the text after `RANDOMIZE`, zero = set at the end of the statement
 ;; Out: BX = the text after the statement
@@ -554,8 +554,8 @@ SeedPrompt:
 ;;
 ;; In: CL = the error for a missing end: <ERROR_FOR_WITHOUT_NEXT> or <ERROR_WHILE_WITHOUT_WEND>, BX = the text to
 ;;     scan from
-;; Out: BX = the text at the `NEXT` or `WEND`, or at the comma before the matching variable of a `NEXT`, LoopEndLine
-;;     = the number of its line
+;; Out: BX = the text at the `NEXT` or `WEND`, or just before the matching variable of a `NEXT` that names several,
+;;     LoopEndLine = the number of its line
 ;; Errors: the one in CL when the program ends first, and the errors of <FindVariable>
 ;; Also: SCNCNT (GWBAS)
 .proc FindLoopEnd

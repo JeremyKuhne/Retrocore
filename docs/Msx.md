@@ -40,20 +40,22 @@ The CX5M's BIOS and BASIC are the same source with another `MODEL`, which the ma
 `cx5mu` set's `ym2301-23907.tmm23256p-2011`. Its FM unit has no source, and needs `sfg05a.rom` of the `msx_cart_sfg05` set,
 there or in a `msx_cart_sfg05` folder, unless `fmUnit` is `false`.
 
-The NMS 8250's BIOS has no source, so it needs MAME's `nms8250` set, in the same places or an `nms8250` folder there:
-`d23c256eac.ic119`, the BIOS and BASIC, and `d23128ec.ic118`, their extension. `v1.08.ic117`, for the drives, has a source,
-whose build stands in for it.
+The NMS 8250's BIOS and BASIC, the FS-A1WX's and the FS-A1ST's are the same source too, which the debugger shows. They
+use ROMs that have no source, though, so these computers need their dumps.
 
-The FS-A1WX needs the dumps too, MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios.rom`, the BIOS and BASIC,
+The NMS 8250 needs MAME's `nms8250` set, in the same places or an `nms8250` folder there: `d23c256eac.ic119`, the BIOS and
+BASIC, and `d23128ec.ic118`, their extension. `v1.08.ic117` is for the drives, and its source's build stands in for it.
+
+The FS-A1WX needs MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios.rom`, the BIOS and BASIC,
 `a1wxext.rom`, their extension, `a1wxkdr.rom`, the Kanji driver, `a1wxmusp.rom`, FM music's statements, `a1wxfirm.rom`, the
-built-in programs, and `a1wxkfn.rom`, the Kanji's shapes. `a1wxdisk.rom`, for the drive, has a source.
+built-in programs, and `a1wxkfn.rom`, the Kanji's shapes. `a1wxdisk.rom` is for the drive, as above.
 
 The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm.rom`, 4 MB with all of its programs, and
-`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the sources of MSX-DOS 1, the
-Kanji driver and FM music, which the debugger shows.
+`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the sources of the BIOS and BASIC, MSX-DOS 1, the Kanji driver
+and FM music, which the debugger shows.
 
-Besides the disk interfaces', three of these two machines' ROMs have sources in the SDK, which assemble to the same
-bytes:
+Besides the BIOS and the disk interfaces, three of the ROMs of the FS-A1WX and the FS-A1ST have sources in the SDK, which
+assemble to the same bytes:
 [`KanjiDriver.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiDriver.asm),
 [`FmMusic.asm`](../src/Retrocore.Machines.Msx/Roms/FmMusic.asm) and
 [`KanjiCharacters.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiCharacters.asm). The machines still start on the dumps, but

@@ -56,8 +56,8 @@
     CP $18
     RET NZ
 
-    ; Bit 5 of <VideoFlags> is set in SCREEN 11.
-    LD A,[VideoFlags]
+    ; Bit 5 of <ScreenFlags> is set in SCREEN 11.
+    LD A,[ScreenFlags]
     AND $20
     RET
 .endproc
@@ -479,7 +479,7 @@
     NotNarrow:
     BIT 3,[IX + DRIVER_MODE]
     JR NC,HasKanjiRom
-    LD A,[VideoFlags]
+    LD A,[ScreenFlags]
     AND $40
     HasKanjiRom:
     JP NZ,FromKanjiRom

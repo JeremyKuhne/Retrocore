@@ -69,47 +69,21 @@ DiskSwitchRoutine = $F36B
 
 ; The MSX2's variables.
 
-;; The active page of the screen.
-;; Also: ACPAGE (MSX2TH)
-ActivePage = $FAF6
-;; The slot of the sub-ROM, or 0 on an MSX1.
-;; Also: EXBRSA (MSX2TH)
-SubRomSlot = $FAF8
-;; The number of Roman letters waiting to become a kana.
-;; Also: CHRCNT (MSX2TH)
-RomajiCount = $FAF9
-;; What the video chip is and does: bit 7 is set for katakana from Roman letters, bit 6 with a kanji ROM of level 2, bit
-;; 5 for SCREEN 11, bit 3 to keep SCREEN 0 to 3 in the first 16K; bits 2 and 1 are the size of video RAM, 0 for 16K, 1
-;; for 64K and 2 for 128K; and bit 0 is set to change Roman letters into kana.
-;; Also: MODE (MSX2TH)
-VideoFlags = $FAFC
 ;; The kanji driver's flags. Bits 0 to 3 are the logical operation characters are drawn with. Bit 5 is set while a
 ;; converter takes the keys as they come, bit 6 lets the cursor keys with SHIFT list the program, and bit 7 gives
-;; graphics screens the text cursor and the interlaced picture, and keeps the BIOS from going back to text.
-;; Also: NORUSE (MSX2TH)
+;; graphics screens the text cursor and the interlaced picture, and keeps the BIOS from going back to text. In an MSX2
+;; it is <Unused2>.
 KanjiFlags = $FAFD
-;; Bit 0 is set if <ExtendedBios> has a routine.
-;; Also: HOKVLD (MSXDP)
-ExtendedBiosFlag = $FB20
-;; What was in <ExtendedBios> before the kanji driver took it: a byte, and two more after it.
+;; What was in <HookExtended> before the kanji driver took it: a byte, and two more after it.
 SavedExtendedBios = $FD0A
 ;; What was in <HookTimer> before the kanji driver took it: a byte, and two more after it.
 SavedTimerHook = $FD0D
-;; The entry of the extended BIOS, which a program calls with a device in D and a function in E.
-;; Also: EXTBIO (MSXDP)
-ExtendedBios = $FFCA
-;; Register 8 of the video chip as last written.
-;; Also: RG8SAV (MSX2TH)
-VdpRegister8 = $FFE7
 ;; Register 9 of the video chip as last written.
 ;; Also: RG9SAV (MSX2TH)
 VdpRegister9 = $FFE8
 ;; Register 23 of the video chip as last written.
 ;; Also: RG23SA (MSX2TH)
 VdpRegister23 = $FFF6
-;; Register 25 of the MSX2+'s video chip as last written.
-;; Also: RG25SA (MSXTRH)
-VdpRegister25 = $FFFA
 
 ; The driver's variables that share memory with BASIC's.
 

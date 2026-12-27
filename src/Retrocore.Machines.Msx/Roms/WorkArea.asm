@@ -3,6 +3,11 @@
 ;; The work area at the top of RAM, $F380 to $FFFF: what the BIOS and BASIC keep, and the hooks, which they call for
 ;; cartridges to change what they do.
 
+; The disk's.
+
+;; Calls the function of MSX-DOS whose number is C, from Disk BASIC.
+FunctionsJump = $F37D
+
 ; Slots.
 
 ;; Reads a byte in the slots A selects, a routine the start copies here from <WorkAreaDefaults>, as it switches the
@@ -648,11 +653,11 @@ SpriteTable = $F928
 
 ; Graphics.
 
-;; The video RAM address of the current pixel.
+;; The video RAM address of the current pixel, or on the screens from 5 up its X.
 ;; Also: CLOC (MSXTDB)
 PixelAddress = $F92A
 
-;; The current pixel's bits in its byte.
+;; The current pixel's bits in its byte, or on the screens from 5 up its Y.
 ;; Also: CMASK (MSXTDB)
 PixelMask = $F92C
 
@@ -790,6 +795,59 @@ VoiceQueueC = $FA75
 ;; Room for a serial interface's queue.
 ;; Also: RS2IQ (MSXTDB)
 SerialQueue = $FAF5
+
+; The MSX2's own variables, in the same place.
+
+;; The page of video RAM on the screen.
+;; Also: DPPAGE (MSX2TH)
+DisplayPage = $FAF5
+
+;; The page of video RAM that BASIC draws on.
+;; Also: ACPAGE (MSX2TH)
+ActivePage = $FAF6
+
+;; What the picture's control port holds.
+;; Also: AVCSAV (MSX2TH)
+PictureControl = $FAF7
+
+;; The slot of the extension ROM, as <Bios::ReadSlot> takes it.
+;; Also: EXBRSA (MSX2TH)
+ExtensionSlot = $FAF8
+
+;; The letters typed so far of a kana written in Roman letters, 0 to 2, in the Japanese ROMs.
+;; Also: CHRCNT (MSX2TH)
+RomanCount = $FAF9
+
+;; The letters.
+;; Also: ROMA (MSX2TH)
+RomanLetters = $FAFA
+
+;; Bits 1 and 2 are the size of video RAM: 0 for 16K, 1 for 64K and 2 for 128K. While bit 3 is clear, <CopyFromVram> and
+;; <CopyToVram> keep to its first 16K on screens 0 to 3; the turbo R's handbook has that the other way around. In an
+;; MSX2+ and after, bit 0 is set while letters typed become kana, bit 4 for a screen of 256 lines, bit 5 for screen 11,
+;; clear for 10, bit 6 when the rarer kanji are there, and bit 7 for katakana, not hiragana.
+;; Also: MODE (MSX2TH)
+ScreenFlags = $FAFC
+
+;; Unused in an MSX2.
+;; Also: NORUSE (MSX2TH)
+Unused2 = $FAFD
+
+;; Where the light pen is across, in 9 bits, with bit 15 set when it asked for the interrupt.
+;; Also: XSAVE (MSX2TH)
+LightPenX = $FAFE
+
+;; Where the light pen is down.
+;; Also: YSAVE (MSX2TH)
+LightPenY = $FB00
+
+;; How the video chip combines the color it draws with what is there.
+;; Also: LOGOPR (MSX2TH)
+LogicalOperation = $FB02
+
+;; What the extended BIOS has set up: bit 0 is set once its hook, <HookExtended>, can be called.
+;; Also: HOKVLD (MSXDP)
+HooksReady = $FB20
 
 ;; How many of PLAY's strings have ended, and bit 7 after the first pass.
 ;; Also: PRSCNT (MSXTDB)
@@ -996,7 +1054,8 @@ KeyboardLayout = $FCAD
 ;; Also: FLBMEM (MSXTDB)
 ProgramLoadFlag = $FCAE
 
-;; The screen's mode, 0 to 3.
+;; The screen's mode: 0 to 3 in the first MSXs, and 0 to 8 in an MSX2 and after. Screens 10 to 12 of an MSX2+ are 8 here
+;; too.
 ;; Also: SCRMOD (MSXTDB)
 ScreenMode = $FCAF
 
@@ -1007,6 +1066,10 @@ TextMode = $FCB0
 ;; A character returned to the cassette's file, or 0.
 ;; Also: CASPRV (MSXTDB)
 CassetteReturned = $FCB1
+
+;; What the turbo R keeps of <PauseControl>, in the place of <CassetteReturned>, which a machine without a cassette
+;; doesn't need: bit 7 for the R800's light.
+PauseSettings = $FCB1
 
 ;; The color of the border `PAINT` stops at.
 ;; Also: BRDATR (MSXTDB)
@@ -1526,3 +1589,19 @@ HookScreenStatement = $FFC0
 ;; Called by PLAY.
 ;; Also: H_PLAY (MSXTDB)
 HookPlayStatement = $FFC5
+
+;; The entry of the extended BIOS, by which programs reach a cartridge's services, with a device in D and a function in
+;; E: five bytes, as for the hooks after it.
+;; Also: FCALL (MSX2TH), EXTBIO (MSXDP)
+HookExtended = $FFCA
+
+;; What the V9938's registers 8 to 23 hold.
+;; Also: RG8SAV (MSX2TH)
+VdpRegister8 = $FFE7
+
+;; What the V9958's register 25 holds.
+;; Also: RG25SA (MSXTRH)
+VdpRegister25 = $FFFA
+
+;; Where the turbo R's change of the processor keeps the stack pointer.
+SavedProcessorStack = $FFFD

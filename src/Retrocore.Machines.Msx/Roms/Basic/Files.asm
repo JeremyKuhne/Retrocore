@@ -1080,7 +1080,8 @@
 ;; The BSAVE statement: saves memory to a file, with the address to run it at.
 ;;
 ;; In: HL = the text after BSAVE
-;; Errors: <ParseFileName>'s, Bad file name for a device other than the cassette without a disk's ROM
+;; Errors: <ParseFileName>'s, Bad file name without a disk's ROM for a device other than the cassette, and in a turbo R
+;;   for that too
 .proc BsaveStatement
     CALL ParseFileName
     PUSH DE
@@ -1122,7 +1123,8 @@
 ;; An offset moves where it goes, but not the address to run it at.
 ;;
 ;; In: HL = the text after BLOAD
-;; Errors: <ParseFileName>'s, Bad file name for a device other than the cassette without a disk's ROM
+;; Errors: <ParseFileName>'s, Bad file name without a disk's ROM for a device other than the cassette, and in a turbo R
+;;   for that too
 .proc BloadStatement
     CALL ParseFileName
     PUSH DE

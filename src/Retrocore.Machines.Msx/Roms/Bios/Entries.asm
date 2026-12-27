@@ -13,7 +13,11 @@
 ;; Also: CHKRAM (MSX2TH)
 CheckRam:
     DI
+    .if MODEL < MODEL_FSA1ST
     JP ::Start
+    .else
+    JP ::StartProcessors
+    .endif
 
 ;; The address of the character font, <Font>.
 FontTable:
@@ -61,7 +65,11 @@ OutputCharacter:
 ;; Calls a routine in any slot: <::CallSlot>.
 ;; Also: CALSLT (MSX2TH)
 CallSlot:
+    .if MODEL < MODEL_NMS8250
     JP ::CallSlot
+    .else
+    JP ::ReadSlot::ToCallSlot
+    .endif
     .byte $00
 
 ;; Compares HL and DE: <::CompareWords>.
@@ -81,17 +89,24 @@ SelectSlot:
 GetValueType:
     JP ::GetValueType
 
-;; What kind of MSX this is. The first byte has the character set in bits 0 to 3 (1 is the international one), the
-;; order of a date in bits 4 to 6 (1 is month, day, year, and 2 day, month, year), and bit 7 set for a frame of 50 Hz.
-;; The second has the keyboard in bits 0 to 3 (1 is the international one, and 3 the British) and BASIC's version in the
-;; rest. The third is the MSX's generation, 0 for the first.
+;; What kind of MSX this is. The first byte has the character set in bits 0 to 3 (1 is the international one), the order
+;; of a date in bits 4 to 6 (1 is month, day, year, and 2 day, month, year), and bit 7 set for a frame of 50 Hz. The
+;; second has the keyboard in bits 0 to 3 (1 is the international one, and 3 the British) and BASIC's version in the
+;; rest. The third is the MSX's generation: 0 for the first, 1 for the MSX2, 2 for the MSX2+ and 3 for the turbo R.
+;; Japan is 0 in all of the first two bytes' fields.
 Version:
     .if MODEL = MODEL_CX5M
-    .byte $A1, $13
+    .byte $A1, $13, 0
+    .elseif MODEL = MODEL_NMS8250
+    .byte $91, $11, 1
+    .elseif MODEL = MODEL_FSA1WX
+    .byte $00, $00, 2
+    .elseif MODEL = MODEL_FSA1ST
+    .byte $00, $00, 3
     .else
-    .byte $11, $11
+    .byte $11, $11, 0
     .endif
-    .byte 0, 0, 0
+    .byte 0, 0
 
 ;; Calls a routine in any slot, both named after the `RST`: <::CallSlotInline>.
 ;; Also: CALLF (MSX2TH)
@@ -155,7 +170,11 @@ SetVramWrite:
 ;; Fills video RAM with a byte: <::FillVram>.
 ;; Also: FILVRM (MSX2TH)
 FillVram:
+    .if MODEL < MODEL_NMS8250
     JP ::FillVram
+    .else
+    JP ::FillVram::First16K
+    .endif
 
 ;; Copies video RAM to memory: <::CopyFromVram>.
 ;; Also: LDIRMV (MSX2TH)
@@ -188,7 +207,7 @@ Nmi:
 ClearSprites:
     JP ::ClearSprites
 
-;; Sets screen 0 up, 40 characters to a line: <::StartScreen0>.
+;; Sets screen 0 up, 40 characters to a line, or 80 in an MSX2 and after: <::StartScreen0>.
 ;; Also: INITXT (MSX2TH)
 StartScreen0:
     JP ::StartScreen0
@@ -383,37 +402,61 @@ TouchPad:
 Paddle:
     JP ::Paddle
 
-;; Starts the cassette and finds a header: <::StartTapeRead>.
+;; Starts the cassette and finds a header. A turbo R, without a cassette, fails.
 ;; Also: TAPION (MSX2TH)
 StartTapeRead:
+    .if MODEL < MODEL_FSA1ST
     JP ::StartTapeRead
+    .else
+    JP ::NoCassette
+    .endif
 
-;; Reads a byte from tape: <::ReadTape>.
+;; Reads a byte from tape. A turbo R, without a cassette, fails.
 ;; Also: TAPIN (MSX2TH)
 ReadTape:
+    .if MODEL < MODEL_FSA1ST
     JP ::ReadTape
+    .else
+    JP ::NoCassette
+    .endif
 
-;; Stops the cassette after reading: <::StopTapeRead>.
+;; Stops the cassette after reading. A turbo R, without a cassette, fails.
 ;; Also: TAPIOF (MSX2TH)
 StopTapeRead:
+    .if MODEL < MODEL_FSA1ST
     JP ::StopTapeRead
+    .else
+    JP ::NoCassette
+    .endif
 
-;; Starts the cassette and writes a header: <::StartTapeWrite>.
+;; Starts the cassette and writes a header. A turbo R, without a cassette, fails.
 ;; Also: TAPOON (MSX2TH)
 StartTapeWrite:
+    .if MODEL < MODEL_FSA1ST
     JP ::StartTapeWrite
+    .else
+    JP ::NoCassette
+    .endif
 
-;; Writes a byte to tape: <::WriteTape>.
+;; Writes a byte to tape. A turbo R, without a cassette, fails.
 ;; Also: TAPOUT (MSX2TH)
 WriteTape:
+    .if MODEL < MODEL_FSA1ST
     JP ::WriteTape
+    .else
+    JP ::NoCassette
+    .endif
 
-;; Stops the cassette after writing: <::StopTapeWrite>.
+;; Stops the cassette after writing. A turbo R, without a cassette, fails.
 ;; Also: TAPOOF (MSX2TH)
 StopTapeWrite:
+    .if MODEL < MODEL_FSA1ST
     JP ::StopTapeWrite
+    .else
+    JP ::NoCassette
+    .endif
 
-;; Starts or stops the cassette's motor: <::SetMotor>.
+;; Starts or stops the cassette's motor, but does nothing in a turbo R: <::SetMotor>.
 ;; Also: STMOTR (MSX2TH)
 SetMotor:
     JP ::SetMotor
@@ -588,8 +631,102 @@ ClearKeyBuffer:
 CallBasic:
     JP ::CallBasic
 
+.if MODEL < MODEL_NMS8250
 ;; Unused: later MSXs have more entries here.
 UnusedEntries:
     .res 90
+.else
+;; Calls a routine of the extension ROM, for one that is called with IX on the stack: <::GoToExtension>.
+;; Also: SUBROM (MSX2TH)
+GoToExtension:
+    JP ::GoToExtension
+
+;; Calls a routine of the extension ROM: <::CallExtension>.
+;; Also: EXTROM (MSX2TH)
+CallExtension:
+    JP ::CallExtension
+
+;; Starts the extension ROMs, and then the cartridges: <::StartExtensions>.
+StartExtensions:
+    JP ::StartExtensions
+
+;; Asks whether the screen's mode is a bitmap one of the MSX2's: <::CheckBitmapScreen>.
+CheckBitmapScreen:
+    JP ::CheckBitmapScreen
+
+;; Erases from the cursor to its line's end: <::EraseToLineEnd>.
+;; Also: EOL (MSX2TH)
+EraseToLineEnd:
+    JP ::EraseToLineEnd
+
+;; Fills video RAM, all of it: <::FillVram>.
+;; Also: BIGFIL (MSX2TH)
+FillFullVram:
+    JP ::FillVram
+
+;; Readies the video chip for reading from anywhere in video RAM: <::SetFullVramRead>.
+;; Also: NSETRD (MSX2TH)
+SetFullVramRead:
+    JP ::SetFullVramRead
+
+;; Readies the video chip for writing anywhere in video RAM: <::SetFullVramWrite>.
+;; Also: NSTWRT (MSX2TH)
+SetFullVramWrite:
+    JP ::SetFullVramWrite
+
+;; Reads a byte anywhere in video RAM: <::ReadFullVram>.
+;; Also: NRDVRM (MSX2TH)
+ReadFullVram:
+    JP ::ReadFullVram
+
+;; Writes a byte anywhere in video RAM: <::WriteFullVram>.
+;; Also: NWRVRM (MSX2TH)
+WriteFullVram:
+    JP ::WriteFullVram
+
+.if MODEL >= MODEL_FSA1WX
+;; Reads whether the computer had started before this reset: <::ReadResetStatus>.
+;; Also: RDRES (MSXTRH)
+ReadResetStatus:
+    JP ::ReadResetStatus
+
+;; Notes that the computer has started: <::WriteResetStatus>.
+;; Also: WRRES (MSXTRH)
+WriteResetStatus:
+    JP ::WriteResetStatus
+.endif
+
+.if MODEL >= MODEL_FSA1ST
+;; Changes the processor: <::ChangeProcessor>.
+;; Also: CHGCPU (MSXTRH)
+ChangeProcessor:
+    JP ::ChangeProcessor
+
+;; Asks which processor runs: <::GetProcessor>.
+;; Also: GETCPU (MSXTRH)
+GetProcessor:
+    JP ::GetProcessor
+
+;; Plays PCM sound from memory: <::PlayPcm>.
+;; Also: PCMPLY (MSXTRH)
+PlayPcm:
+    JP ::PlayPcm
+
+;; Records PCM sound in memory: <::RecordPcm>.
+;; Also: PCMREC (MSXTRH)
+RecordPcm:
+    JP ::RecordPcm
+.endif
+
+;; Unused.
+UnusedEntries:
+    .if MODEL >= MODEL_FSA1ST
+    .res 42, $00
+    .elseif MODEL >= MODEL_FSA1WX
+    .res 54, $00
+    .else
+    .res 60, $00
+    .endif
+.endif
 
 .endscope

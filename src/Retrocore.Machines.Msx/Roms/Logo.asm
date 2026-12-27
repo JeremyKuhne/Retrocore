@@ -130,7 +130,7 @@ LOGO_LINES = 85
 .proc UseZ80
     XOR A
     ChangeCpu:
-    CALL Bios::ChangeCpu
+    CALL Bios::ChangeProcessor
     RET
 .endproc
 

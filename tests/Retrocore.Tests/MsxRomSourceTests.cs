@@ -11,9 +11,8 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's MSX sources assemble to the ROMs of the SVI-728 and the CX5M, to the Kanji driver, FM music and characters
-///  of the FS-A1WX and the FS-A1ST, and to every model's disk interface, and the debugger shows them where the machine
-///  runs one of them.
+///  The SDK's MSX sources assemble to every model's BIOS and BASIC and to its disk interface's ROM, and to the Kanji driver,
+///  FM music and characters of the FS-A1WX and the FS-A1ST, and the debugger shows them where the machine runs one of them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -33,7 +32,7 @@ public sealed class MsxRomSourceTests
         MsxSdkModules.AssembleDiskRom(Path.Join(Inputs, MsxSdkModules.DiskSource), model);
 
     /// <summary>
-    ///  The source assembles to each ROM's 32K: the SVI-728's, the CX5MU's and the CX5M's.
+    ///  The source assembles to each computer's 32K, the CX5MU's and the CX5M's among them.
     /// </summary>
     /// <param name="model">The computer.</param>
     /// <param name="pal">Whether it is the PAL one.</param>
@@ -42,6 +41,9 @@ public sealed class MsxRomSourceTests
     [DataRow(MsxModel.Svi728, false, "5F3A500F92C2A13FF7CE17F893B110065BD0CABF11AC283C9ACB63E06E2BD008")]
     [DataRow(MsxModel.Cx5m, false, "1C2F4719ADD50AEC8D9173AE638D1D3854671D91FD06514C4B9F7E04FE1043D8")]
     [DataRow(MsxModel.Cx5m, true, "EFB1547EB341B36526243F506D57E651F06C91F45778CC0C0C189A31EAA8BA85")]
+    [DataRow(MsxModel.Nms8250, true, "4BC4AE85CA5F28246CD3E7B7E017D298DDD375603657F84EF2C7954BC2D9B919")]
+    [DataRow(MsxModel.FsA1wx, false, "CA45B50D49A8199A2B8F74300556367A776DF1BB28BF8AF24D33E65F0FE37A99")]
+    [DataRow(MsxModel.FsA1st, false, "D25EC11A437AEC55CCD763CA1BEC83884456ED88B2C1FF0C4D67C8A54239576F")]
     public void SourceMatchesTheRom(MsxModel model, bool pal, string hash)
     {
         AssemblySection section = Assemble(model, pal).Sections[0];
@@ -132,11 +134,15 @@ public sealed class MsxRomSourceTests
     /// <param name="pal">Whether it is the PAL one.</param>
     /// <param name="set">MAME's set.</param>
     /// <param name="file">The ROM's file in it.</param>
+    /// <param name="offset">Where the 32K is in the file.</param>
     [TestMethod]
-    [DataRow(MsxModel.Svi728, false, "svi728", "728bios.rom")]
-    [DataRow(MsxModel.Cx5m, false, "cx5mu", "ym2301-23907.tmm23256p-2011")]
-    [DataRow(MsxModel.Cx5m, true, "yis503f", "yis503f.rom")]
-    public void SourceMatchesTheDump(MsxModel model, bool pal, string set, string file)
+    [DataRow(MsxModel.Svi728, false, "svi728", "728bios.rom", 0)]
+    [DataRow(MsxModel.Cx5m, false, "cx5mu", "ym2301-23907.tmm23256p-2011", 0)]
+    [DataRow(MsxModel.Cx5m, true, "yis503f", "yis503f.rom", 0)]
+    [DataRow(MsxModel.Nms8250, true, "nms8250", "d23c256eac.ic119", 0)]
+    [DataRow(MsxModel.FsA1wx, false, "fsa1wx", "a1wxbios.rom", 0)]
+    [DataRow(MsxModel.FsA1st, false, "fsa1st", "a1stfirm.rom", 0x5_0000)]
+    public void SourceMatchesTheDump(MsxModel model, bool pal, string set, string file, int offset)
     {
         string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
         string? path = directory is null ? null : Path.Join(directory, set, file);
@@ -145,7 +151,7 @@ public sealed class MsxRomSourceTests
             Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {set} set unzipped.");
         }
 
-        byte[] dump = File.ReadAllBytes(path);
+        ReadOnlySpan<byte> dump = File.ReadAllBytes(path).AsSpan(offset, MsxRoms.BiosSize);
         Assemble(model, pal).Sections[0].Bytes.Span.CommonPrefixLength(dump).Should().Be(
             dump.Length,
             "the source is the ROM's");
@@ -298,6 +304,38 @@ public sealed class MsxRomSourceTests
 
     private static AssemblyResult Music(MsxModel model) =>
         MsxSdkModules.AssembleMusic(Path.Join(Inputs, MsxSdkModules.MusicSource), model);
+
+    /// <summary>
+    ///  With the dumps present, the debugger shows the source in the BIOS and BASIC that the MSX2 and later run.
+    /// </summary>
+    /// <param name="model">The launch's <c>model</c>, and MAME's set.</param>
+    [TestMethod]
+    [DataRow("nms8250")]
+    [DataRow("fsa1wx")]
+    [DataRow("fsa1st")]
+    public void TheDebuggerShowsTheLaterComputersSource(string model)
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        if (directory is null || !Directory.Exists(Path.Join(directory, model)))
+        {
+            Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {model} set unzipped.");
+        }
+
+        using MsxDebugTarget target = MsxDebugTarget.Launch(new()
+        {
+            ["model"] = model,
+            ["romDirectory"] = directory,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(model == "nms8250" ? 2 : 4);
+        target.Boot(1);
+        while ((target.ProgramCounter & 0xC000) != 0) { target.Machine.StepCycle(); }
+        Path.GetFileName(debug.Modules[0].Position(target, 0x01B6)?.Chain[0].Path).Should().Be("Msx2Slots.asm");
+    }
 
     /// <summary>
     ///  The CX5M runs the source's build of its own ROM, which the debugger shows, and starts BASIC on it, with 37

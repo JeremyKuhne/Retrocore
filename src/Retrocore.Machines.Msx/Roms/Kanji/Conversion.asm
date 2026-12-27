@@ -906,7 +906,7 @@
 .proc LookUp
     PUSH BC
     PUSH DE
-    LD A,[VideoFlags]
+    LD A,[ScreenFlags]
     AND $40                             ; there is a kanji ROM of level 2
     JR NZ,WithLevel2
     BIT 6,[IX + DRIVER_MODE]            ; 12-dot characters

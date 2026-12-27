@@ -1065,7 +1065,7 @@ ResumeProgram:
 ;; Out:   HL = the text after the statement
 ;; Errors: Syntax error, Overflow, Type mismatch, Illegal function call
 .proc PcmplayStatement
-    LD DE,Bios::PlaySamples
+    LD DE,Bios::PlayPcm
     JR PcmrecStatement::Common
 .endproc
 
@@ -1078,7 +1078,7 @@ ResumeProgram:
 ;; Out:   HL = the text after the statement
 ;; Errors: Syntax error, Overflow, Type mismatch, Illegal function call
 .proc PcmrecStatement
-    LD DE,Bios::RecordSamples
+    LD DE,Bios::RecordPcm
     Common:
     LD [LineBuffer],DE                  ; the routine of the BIOS
     XOR A
@@ -1313,7 +1313,7 @@ SizeOf64K:
 ;; Errors: Syntax error, Overflow, Illegal function call
 .proc ReadRecordOptions
     PUSH HL
-    LD BC,Bios::RecordSamples
+    LD BC,Bios::RecordPcm
     LD HL,[LineBuffer]
     OR A
     SBC HL,BC

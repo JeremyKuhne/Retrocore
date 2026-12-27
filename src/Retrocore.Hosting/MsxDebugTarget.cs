@@ -229,8 +229,8 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the SVI-728's and the CX5M's BIOS and BASIC, of the FS-A1WX's and the FS-A1ST's ROMs the Kanji driver
-    ///   and the FM music, and the ROM of every model's disk interface, of which it has MSX-DOS 1's bank for the FS-A1ST.
+    ///   The SDK has every model's BIOS and BASIC, the FS-A1WX's and the FS-A1ST's Kanji driver and FM music, and the ROM of
+    ///   every model's disk interface, of which it has MSX-DOS 1's bank for the FS-A1ST.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)

@@ -235,7 +235,7 @@ StatementTable:
     DJNZ AddKanjiByte
     CP $95
     JR NZ,NoLevel2
-    LD HL,VideoFlags
+    LD HL,ScreenFlags
     SET 6,[HL]
 
     ; Tells the disk system which bytes begin a character of two.
@@ -524,7 +524,7 @@ KanjiRomMark:
 ;; In:    A = the value, C = the register
 .proc WriteVdpOfMsx2
     LD B,A
-    LD A,[SubRomSlot]
+    LD A,[ExtensionSlot]
     AND A
     RET Z
     LD IX,Bios::WriteVdp

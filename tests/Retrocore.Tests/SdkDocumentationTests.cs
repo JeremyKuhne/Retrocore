@@ -494,7 +494,7 @@ public class SdkDocumentationTests
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
-        AddBuilds("Msx.asm", "MODEL", 0, 1, 2);
+        AddBuilds("Msx.asm", "MODEL", 0, 1, 2, 3, 4, 5);
         AddBuilds("DiskRom.asm", "DRIVER", 0, 1, 2, 3);
         AddBuilds("KanjiDriver.asm", "MODEL", 4, 5);
         AddBuilds("FmMusic.asm", "MODEL", 4, 5);

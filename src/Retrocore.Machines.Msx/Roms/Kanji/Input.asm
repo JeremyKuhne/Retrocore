@@ -16,7 +16,7 @@
 ;; here as well; the FS-A1ST does that when it is turned on.
 ;; Out:   carry = set if there is none, or no room on the stack to look for one
 .proc FindJe
-    LD A,[ExtendedBiosFlag]
+    LD A,[HooksReady]
     RRCA
     CCF
     RET C
@@ -62,7 +62,7 @@
     LD DE,JE_DEVICE * $100
     POP HL
     PUSH HL
-    CALL ExtendedBios
+    CALL HookExtended
     POP DE
 
     ; The size of the table, and the number of entries in it.

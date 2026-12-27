@@ -640,7 +640,7 @@ JisKanaKeysShifted:
 
 ;; The kana key: turns kana on or off, and its light. With SHIFT, on an MSX2, the letters make kana from Roman letters.
 .proc KanaKey
-    LD HL,VideoFlags
+    LD HL,ScreenFlags
     BIT 0,[HL]
     JR Z,NoRomaji
     XOR A
@@ -657,7 +657,7 @@ JisKanaKeysShifted:
     RRCA
     JR C,KanaOn
     XOR A
-    LD [RomajiCount],A
+    LD [RomanCount],A
     INC A
     SET 0,[HL]
     JR SetLight
@@ -720,7 +720,7 @@ JisKanaKeysShifted:
 ;; In:    A = the character; zero set for one of a function key's text
 .proc AddKey
     PUSH AF
-    LD A,[VideoFlags]
+    LD A,[ScreenFlags]
     AND 1
     JR Z,NoRomaji
     POP AF

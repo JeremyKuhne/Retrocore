@@ -750,7 +750,7 @@ NotePeriods:
 
 ;; The interrupts in a whole note at a tempo of 1: 14400, or 12000 where there are 50 a second.
 TimeUnits:
-    .if MODEL = MODEL_CX5M
+    .if MODEL = MODEL_CX5M || MODEL = MODEL_NMS8250
     .byte $00, $00, $45, $12
     .else
     .byte $40, $00, $45, $14

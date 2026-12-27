@@ -8,9 +8,9 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the MSX's ROMs, byte-identical to them: the BIOS and MSX BASIC 1.0 of the Spectravideo
-///  SVI-728 and the Yamaha CX5M and CX5MU, the Kanji driver, FM music and characters of the Panasonic FS-A1WX and
-///  FS-A1ST, and MSX-DOS 1 and Disk BASIC of the disk interfaces of all the models.
+///  The SDK's native sources for the MSX's ROMs, byte-identical to them: the BIOS and MSX BASIC of all the models, the
+///  CX5MU among them, the Kanji driver, FM music and characters of the Panasonic FS-A1WX and FS-A1ST, and MSX-DOS 1 and
+///  Disk BASIC of the disk interfaces of all the models.
 /// </summary>
 internal static class MsxSdkModules
 {
@@ -65,19 +65,12 @@ internal static class MsxSdkModules
     ///  Assembles the BIOS and BASIC.
     /// </summary>
     /// <param name="path">The <c>Msx.asm</c> source.</param>
-    /// <param name="model">The computer: <see cref="HasBios"/> tells which there is a source for.</param>
+    /// <param name="model">The computer.</param>
     /// <param name="pal">Whether a CX5M is the PAL one, not the CX5MU; another model has one ROM for both.</param>
     /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to the computer's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult Assemble(string path, MsxModel model = MsxModel.Svi728, bool pal = false)
-    {
-        if (!HasBios(model))
-        {
-            throw new ArgumentOutOfRangeException(nameof(model), model, "The SDK has no source for that model's BIOS.");
-        }
-
-        return AssembleSource(path, "Z80", origin: 0, MsxRoms.BiosSize, "MODEL", ModelNumber(model, pal));
-    }
+    internal static AssemblyResult Assemble(string path, MsxModel model = MsxModel.Svi728, bool pal = false) =>
+        AssembleSource(path, "Z80", origin: 0, MsxRoms.BiosSize, "MODEL", ModelNumber(model, pal));
 
     /// <summary>
     ///  Assembles the disk interface's ROM.
@@ -122,14 +115,7 @@ internal static class MsxSdkModules
         AssembleSource(path, "I8086", origin: 0, MsxKanjiRom.Size);
 
     /// <summary>
-    ///  Gets whether the SDK has a source for a computer's BIOS and BASIC.
-    /// </summary>
-    /// <param name="model">The computer.</param>
-    /// <returns>Whether it has.</returns>
-    internal static bool HasBios(MsxModel model) => model is MsxModel.Svi728 or MsxModel.Cx5m;
-
-    /// <summary>
-    ///  Builds the ROM of an MSX from the SDK's source.
+    ///  Builds the ROM of an MSX from the SDK's source: the BIOS and BASIC, which are all the SVI-728 and the CX5M have.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="model">The computer, as for <see cref="Assemble"/>.</param>
@@ -177,11 +163,8 @@ internal static class MsxSdkModules
     {
         string folder = SourceDirectory(directory);
         MsxModel model = bus.Model;
-        if (HasBios(model))
-        {
-            bool pal = (bus.Bios[VersionByte] & 0x80) != 0;
-            Add(debug, folder, Source, source => Assemble(source, model, pal), bus.Bios, MsxMemoryArea.Rom);
-        }
+        bool pal = (bus.Bios[VersionByte] & 0x80) != 0;
+        Add(debug, folder, Source, source => Assemble(source, model, pal), bus.Bios, MsxMemoryArea.Rom);
 
         if (model is MsxModel.FsA1wx or MsxModel.FsA1st)
         {
@@ -250,8 +233,9 @@ internal static class MsxSdkModules
     {
         MsxModel.Svi728 => 0,
         MsxModel.Cx5m => pal ? 2 : 1,
+        MsxModel.Nms8250 => 3,
         MsxModel.FsA1wx => 4,
         MsxModel.FsA1st => 5,
-        _ => throw new ArgumentOutOfRangeException(nameof(model), model, "The SDK has no source for that model.")
+        _ => throw new ArgumentOutOfRangeException(nameof(model))
     };
 }

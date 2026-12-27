@@ -2,6 +2,94 @@
 
 ; The start: finding memory, and the work area's slots.
 
+.if MODEL = MODEL_FSA1ST
+.include "TurboRStart.asm"
+.else
+.if MODEL >= MODEL_NMS8250
+;; Looks in all slots for ROMs that extend the BIOS, with "CD" at $0000, and starts them, before the cartridges.
+;;
+;; After the "CD" come the addresses of the start, and of the routines for statements and devices, or 0, as in a
+;; cartridge: see <StartCartridges>. <SlotAttributes> gets the two last.
+.proc StartExtensions
+    DI
+    LD C,0
+    LD DE,ExpandedSlots
+    LD HL,SlotAttributes
+    NextPrimary:
+    LD A,[DE]                           ; bit 7: an expanded slot
+    OR C
+    LD C,A
+    PUSH DE
+    NextSecondary:
+    PUSH HL
+    LD HL,$0000
+    CALL ReadSlotWord
+    PUSH HL
+    LD HL,'C' | 'D' << 8
+    RST $20                             ; CompareWords
+    POP HL
+    LD B,0
+    JR NZ,StoreAttributes
+    CALL ReadSlotWord
+
+    ; Start it, with its slot in IY and the address in IX.
+    PUSH HL
+    PUSH BC
+    PUSH DE
+    POP IX
+    LD A,C
+    PUSH AF
+    POP IY
+    CALL NZ,ReadSlot::ToCallSlot        ; if it has a start
+    POP BC
+    POP HL
+    CALL ReadSlotWord
+    ADD A,$FF                           ; carry = set if it isn't 0
+    RR B
+    CALL ReadSlotWord
+    ADD A,$FF
+    RR B
+    SRL B                               ; it has no BASIC program
+    LD DE,-8 & $FFFF
+    ADD HL,DE
+    StoreAttributes:
+    EX [SP],HL
+    LD [HL],B
+    EX [SP],HL
+
+    ; The next slot is four pages on.
+    POP HL
+    INC HL
+    INC HL
+    INC HL
+    INC HL
+    LD A,C
+    AND A
+    LD DE,12                            ; the three slots inside that are not there
+    JP P,NotExpanded
+    ADD A,4
+    LD C,A
+    CP $90
+    JR C,NextSecondary
+    AND $03
+    LD C,A
+    .byte $3E                           ; LD A,n: skips the next byte
+    NotExpanded:
+    ADD HL,DE
+    POP DE
+    INC DE
+    INC C
+    LD A,C
+    CP 4
+    JR C,NextPrimary
+    .if MODEL < MODEL_FSA1WX
+    JP StartCartridges
+    .else
+    JP StartCartridgesAfterExtensions
+    .endif
+.endproc
+.endif
+
 ;; Starts the computer: finds the slots with the most RAM and leaves them in pages 2 and 3.
 ;;
 ;; There is no RAM to use yet, so the best slots so far are kept in the stack pointer and the start of their RAM in DE.
@@ -10,12 +98,31 @@
 ;;
 ;; It goes on to BASIC's start, which sets the stack up.
 .proc Start
+    .if MODEL >= MODEL_NMS8250
+    ; The memory mapper's first four segments, in the order of 3 for page 0 to 0 for page 3.
+    XOR A
+    OUT [MapperPage3],A
+    INC A
+    OUT [MapperPage2],A
+    INC A
+    OUT [MapperPage1],A
+    INC A
+    OUT [MapperPage0],A
+    LD A,$08
+    OUT [LightPenControl],A
+    .endif
     LD A,PPI_SETUP                      ; the 8255's ports A and C out, B in
     OUT [PpiControl],A
     XOR A
     OUT [SlotSelect],A
+    .if MODEL = MODEL_NMS8250
+    JP SetPalFrame
+    .byte 0                             ; unused
+    FindMemory:
+    .else
     LD A,$50                            ; the motor and the CAPS LOCK light off, key row 0
     OUT [KeyboardRow],A
+    .endif
 
     ; Look for RAM in page 2, from $BFFF down to $8000.
     LD DE,$FFFF
@@ -159,6 +266,9 @@
     JR NC,NextSlot3
 
     ; Select the best slots for page 3, and clear the work area.
+    .if MODEL >= MODEL_NMS8250
+    JP InitializeWorkArea
+    .else
     LD HL,0
     ADD HL,SP
     LD A,H
@@ -214,7 +324,9 @@
     LD [SecondarySlots+2],HL
     IM 1
     JP StartBasic
+    .endif
 .endproc
+.endif
 
 ;; Acts on STOP and CTRL+STOP, unless the program is a cartridge's: STOP waits for the next STOP, and CTRL+STOP ends the
 ;; program, or goes to ON STOP GOSUB's line.
@@ -230,9 +342,14 @@
     LD HL,BreakFlag
     DI
     LD A,[HL]
+    .if MODEL >= MODEL_NMS8250
+    EI
+    .endif
     LD [HL],0
     POP HL
+    .if MODEL < MODEL_NMS8250
     EI
+    .endif
     AND A
     RET Z
     CP 3
@@ -247,8 +364,13 @@
     Wait:
     DI
     LD A,[HL]
-    LD [HL],0
+    .if MODEL >= MODEL_NMS8250
     EI
+    .endif
+    LD [HL],0
+    .if MODEL < MODEL_NMS8250
+    EI
+    .endif
     AND A
     JR Z,Wait
     PUSH AF
@@ -338,7 +460,7 @@
     LD A,[OldKeys+7]
     AND $EF                             ; STOP is down, so that the interrupt doesn't take it for a new key
     LD [OldKeys+7],A
-    LD A,$0D
+    LD A,FIRST_KEY_REPEAT
     LD [KeyRepeatCount],A
     SCF
     RET

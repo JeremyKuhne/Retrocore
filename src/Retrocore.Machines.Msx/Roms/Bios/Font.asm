@@ -20,7 +20,8 @@
 .endmacro
 
 ;; The character font: 256 characters of 8 bytes, a line each from the top. Text shows the 6 pixels at the left on
-;; screen 0, and all 8 on screen 1.
+;; screen 0, and all 8 on screen 1. The Japanese one has suits, circles and hiragana from $80, and katakana from $A0,
+;; which leaves the hiragana from ta on for $E0 and after.
 Font:
     GLYPH $00
     ROW "........"
@@ -32,6 +33,7 @@ Font:
     ROW "........"
     ROW "........"
 
+    .if MODEL < MODEL_FSA1WX
     GLYPH $01
     ROW "..####.."
     ROW ".#....#."
@@ -191,6 +193,167 @@ Font:
     ROW "...#...."
     ROW "...#...."
     ROW "...#...."
+    .else
+    GLYPH $01
+    ROW ".######."
+    ROW ".#....#."
+    ROW ".######."
+    ROW ".#....#."
+    ROW ".######."
+    ROW ".#....#."
+    ROW "#.....#."
+    ROW "........"
+
+    GLYPH $02
+    ROW "...#...."
+    ROW "#..#..#."
+    ROW ".#.#.#.."
+    ROW "...#...."
+    ROW "..#.#..."
+    ROW ".#...#.."
+    ROW "#.....#."
+    ROW "........"
+
+    GLYPH $03
+    ROW "...#..#."
+    ROW "...#.#.."
+    ROW "#####..."
+    ROW "...#.#.."
+    ROW "..##.#.."
+    ROW ".#.#..#."
+    ROW "#..#..#."
+    ROW "........"
+
+    GLYPH $04
+    ROW "...#...."
+    ROW "...#...."
+    ROW "#######."
+    ROW "...#...."
+    ROW "..###..."
+    ROW ".#.#.#.."
+    ROW "#..#..#."
+    ROW "........"
+
+    GLYPH $05
+    ROW "...#...."
+    ROW "..#.#..."
+    ROW ".#####.."
+    ROW "#..#..#."
+    ROW "..###..."
+    ROW ".#.#.#.."
+    ROW "#######."
+    ROW "........"
+
+    GLYPH $06
+    ROW "...#...."
+    ROW "...#...."
+    ROW "...#...."
+    ROW ".#####.."
+    ROW "...#...."
+    ROW "...#...."
+    ROW "#######."
+    ROW "........"
+
+    GLYPH $07
+    ROW ".######."
+    ROW ".#....#."
+    ROW ".#....#."
+    ROW ".######."
+    ROW ".#....#."
+    ROW ".#....#."
+    ROW ".######."
+    ROW "........"
+
+    GLYPH $08
+    ROW ".#......"
+    ROW ".######."
+    ROW ".#..#..."
+    ROW "..####.."
+    ROW "..#.#..."
+    ROW ".######."
+    ROW "....#..."
+    ROW "........"
+
+    GLYPH $09
+    ROW "#######."
+    ROW "#..#..#."
+    ROW "#..#..#."
+    ROW "#######."
+    ROW "#.....#."
+    ROW "#.....#."
+    ROW "#....##."
+    ROW "........"
+
+    GLYPH $0A
+    ROW ".....#.."
+    ROW "###.###."
+    ROW "#.#..#.."
+    ROW "###.####"
+    ROW "#.#...#."
+    ROW "###.#.#."
+    ROW ".....##."
+    ROW "........"
+
+    GLYPH $0B
+    ROW "..#.#..."
+    ROW ".#...#.."
+    ROW "#.....#."
+    ROW "..####.."
+    ROW "...#.#.."
+    ROW "..#..#.."
+    ROW ".#..##.."
+    ROW "........"
+
+    GLYPH $0C
+    ROW "..#.#..."
+    ROW "##..#..."
+    ROW ".#.###.."
+    ROW "###.#.#."
+    ROW ".##.##.."
+    ROW "##..#..."
+    ROW ".#.#...."
+    ROW "........"
+
+    GLYPH $0D
+    ROW ".#####.."
+    ROW "..#....."
+    ROW ".#####.."
+    ROW ".#...#.."
+    ROW ".#####.."
+    ROW ".#...#.."
+    ROW ".#####.."
+    ROW "........"
+
+    GLYPH $0E
+    ROW "....##.."
+    ROW ".###...."
+    ROW "...#...."
+    ROW "#######."
+    ROW "...#...."
+    ROW "...#...."
+    ROW "...#...."
+    ROW "........"
+
+    GLYPH $0F
+    ROW ".######."
+    ROW "...#...."
+    ROW "...####."
+    ROW "...#..#."
+    ROW "..#...#."
+    ROW ".#...#.."
+    ROW "....#..."
+    ROW "........"
+
+    GLYPH $10
+    ROW "........"
+    ROW ".#####.."
+    ROW "..#.#..."
+    ROW "..#.#..."
+    ROW "..#.#..."
+    ROW ".#..###."
+    ROW "........"
+    ROW "........"
+    .endif
 
     GLYPH $11
     ROW "...#...."
@@ -312,6 +475,7 @@ Font:
     ROW ".#....#."
     ROW "#......#"
 
+    .if MODEL < MODEL_FSA1WX
     GLYPH $1D
     ROW ".......#"
     ROW "......#."
@@ -341,6 +505,37 @@ Font:
     ROW "...#...."
     ROW "........"
     ROW "........"
+    .else
+    GLYPH $1D
+    ROW "...#...."
+    ROW ".#####.."
+    ROW "...#...."
+    ROW "...#...."
+    ROW "..#.#..."
+    ROW ".#...#.."
+    ROW "#.....#."
+    ROW "........"
+
+    GLYPH $1E
+    ROW "...#...."
+    ROW "...#...."
+    ROW "#######."
+    ROW "#..#..#."
+    ROW "#######."
+    ROW "...#...."
+    ROW "...#...."
+    ROW "........"
+
+    GLYPH $1F
+    ROW "...#...."
+    ROW "...#...."
+    ROW ".#.#.#.."
+    ROW ".#.#.#.."
+    ROW "#..#..#."
+    ROW "...#...."
+    ROW "..##...."
+    ROW "........"
+    .endif
 
     GLYPH $20
     ROW "........"
@@ -942,6 +1137,7 @@ Font:
     ROW ".###...."
     ROW "........"
 
+    .if MODEL < MODEL_FSA1WX
     GLYPH $5C
     ROW "........"
     ROW "........"
@@ -951,6 +1147,17 @@ Font:
     ROW "...#...."
     ROW "....#..."
     ROW "........"
+    .else
+    GLYPH $5C
+    ROW "#...#..."
+    ROW ".#.#...."
+    ROW "..#....."
+    ROW ".###...."
+    ROW "..#....."
+    ROW ".###...."
+    ROW "..#....."
+    ROW "........"
+    .endif
 
     GLYPH $5D
     ROW ".###...."
@@ -1292,6 +1499,7 @@ Font:
     ROW "........"
     ROW "........"
 
+    .if MODEL < MODEL_FSA1WX
     GLYPH $7F
     ROW "........"
     ROW "........"
@@ -2571,6 +2779,9 @@ Font:
     ROW "..###..."
     ROW "..###..."
     ROW "........"
+    .else
+    .include "JapaneseFont.asm"
+    .endif
 
     GLYPH $FF
     ROW "........"

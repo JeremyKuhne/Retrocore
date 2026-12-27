@@ -190,8 +190,8 @@
     LD B,5
     JR C,SetTextMode
 
-    ; <VideoFlags> has the size of video RAM in bits 1 and 2.
-    LD A,[VideoFlags]
+    ; <ScreenFlags> has the size of video RAM in bits 1 and 2.
+    LD A,[ScreenFlags]
     AND 6
     CP 4
     LD B,7

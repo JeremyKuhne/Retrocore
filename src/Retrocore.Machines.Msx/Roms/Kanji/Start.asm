@@ -145,36 +145,36 @@ HookTable:
     RET
 .endproc
 
-;; Makes <ExtendedBios> call this ROM, and saves what was there in <SavedExtendedBios>. If there was no extended BIOS
-;; yet, <ExtendedBiosFlag> is set, and <ExtendedBios> and the 14 bytes after it are filled with `RET` first.
+;; Makes <HookExtended> call this ROM, and saves what was there in <SavedExtendedBios>. If there was no extended BIOS
+;; yet, <HooksReady> is set, and <HookExtended> and the 14 bytes after it are filled with `RET` first.
 .proc HookExtendedBios
-    LD A,[ExtendedBiosFlag]
+    LD A,[HooksReady]
     BIT 0,A
     JR NZ,SaveOther
     OR 1
-    LD [ExtendedBiosFlag],A
-    LD HL,ExtendedBios
-    LD DE,ExtendedBios + 1
+    LD [HooksReady],A
+    LD HL,HookExtended
+    LD DE,HookExtended + 1
     LD BC,14
     LD [HL],$C9
     LDIR
 
     ; The second byte is the slot, if the hook is a call with `RST $30`.
     SaveOther:
-    LD A,[ExtendedBios + 1]
+    LD A,[HookExtended + 1]
     LD [SavedExtendedBios],A
-    LD HL,[ExtendedBios + 2]
+    LD HL,[HookExtended + 2]
     LD [SavedExtendedBios + 1],HL
     CALL GetThisSlot
     LD H,A
     LD L,$F7                            ; the code of `RST $30`
-    LD [ExtendedBios],HL
+    LD [HookExtended],HL
     LD HL,ExtendedBiosHandler
-    LD [ExtendedBios + 2],HL
+    LD [HookExtended + 2],HL
     RET
 .endproc
 
-;; What <ExtendedBios> calls. It does the driver's functions, and goes on to the extended BIOS that was there before.
+;; What <HookExtended> calls. It does the driver's functions, and goes on to the extended BIOS that was there before.
 ;; In:    D = the device, <KANJI_DEVICE> for the driver, E = the function, A = its parameter
 ;; Out:   A = as <RunDriverFunction> leaves it, or what the extended BIOS that was there before gives
 .proc ExtendedBiosHandler

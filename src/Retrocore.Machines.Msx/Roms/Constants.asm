@@ -10,20 +10,37 @@ MODEL_SVI728 = 0
 MODEL_CX5MU = 1
 ;; The Yamaha CX5M, for PAL, with a British keyboard.
 MODEL_CX5M = 2
-;; The Panasonic FS-A1WX, an MSX2+.
+;; The Philips NMS 8250, an MSX2, for PAL.
+MODEL_NMS8250 = 3
+;; The Panasonic FS-A1WX, an MSX2+, for Japan.
 MODEL_FSA1WX = 4
-;; The Panasonic FS-A1ST, an MSX turbo R.
+;; The Panasonic FS-A1ST, an MSX turbo R, for Japan.
 MODEL_FSA1ST = 5
 
 .if MODEL = MODEL_CX5M
 ;; BASIC's sign for money: the pound, which the British keyboard has a key for.
 CURRENCY = $9C
+.elseif MODEL >= MODEL_FSA1WX
+;; BASIC's sign for money: the yen, which Japanese characters have in the backslash's place.
+CURRENCY = $5C
 .else
 ;; BASIC's sign for money.
 CURRENCY = '$'
 .endif
 
-; Ports of the video chip, a TMS9918A.
+.if MODEL < MODEL_FSA1WX
+;; PRINT USING's sign at both ends of a string's field.
+STRING_FIELD = '\'
+;; PRINT USING's sign for a whole string.
+WHOLE_STRING = '&'
+.else
+;; PRINT USING's sign at both ends of a string's field, since the yen has the backslash's place.
+STRING_FIELD = '&'
+;; PRINT USING's sign for a whole string.
+WHOLE_STRING = '@'
+.endif
+
+; Ports of the video chip: a TMS9918A, a V9938 in an MSX2 or a V9958 in an MSX2+ and after.
 
 ;; Video RAM's bytes, one after the other from the address set.
 VdpData = $98
@@ -62,6 +79,42 @@ KeyboardRow = $AA
 ;; The 8255's control register. A byte with bit 7 clear sets one bit of <KeyboardRow>: the bit's number is in bits 1 to
 ;; 3 and its new value in bit 0.
 PpiControl = $AB
+
+; Ports of the MSX2 and after.
+
+;; The light pen's interface. Bit 4 of what it reads is 0 when the pen asked for the interrupt.
+LightPenStatus = $BA
+;; Resets the light pen's interrupt: bit 3 is the interface's own reset, and 5 the pen's.
+LightPenControl = $BB
+;; The 16K segment of the memory mapper in page 0. The ports of pages 1 to 3 follow it.
+MapperPage0 = $FC
+;; The mapper's segment in page 1.
+MapperPage1 = $FD
+;; The mapper's segment in page 2.
+MapperPage2 = $FE
+;; The mapper's segment in page 3.
+MapperPage3 = $FF
+;; Whether the computer had started before a reset. The bits read back as they were written, or turned over: an MSX2+'s
+;; `Bios::ReadResetStatus` and `Bios::WriteResetStatus` hide which.
+ResetStatus = $F4
+;; The video chip's mode, for a cartridge that shows a picture of its own over the screen's: written along with the
+;; chip's registers in an MSX2+.
+VdpModeMirror = $F3
+
+; Ports of the turbo R.
+
+;; The PCM sound's level, when written. Read, bits 0 and 1 count at 15.75 kHz.
+PcmLevel = $A4
+;; The PCM sound's control: bit 0 for the buffer, 1 for the sound of the whole machine, 2 for the filter's input, 3 for
+;; the microphone, 4 to hold the sample. Bit 7 reads whether the level is below the sample's.
+PcmControl = $A5
+;; The PAUSE key, 1 in bit 0 while it has the machine paused. Written, bit 0 is its light, bit 1 lets it stop the Z80,
+;; and bit 7 is the R800's light.
+PauseControl = $A7
+;; Chooses the register of the system chip, the S1990, that <SystemData> reads and writes.
+SystemSelect = $E4
+;; The S1990's register.
+SystemData = $E5
 
 ; Ports of the printer.
 
@@ -369,6 +422,16 @@ VOICE_ENVELOPE = 19
 ;; The last byte of the stack kept.
 VOICE_STACK_END = 36
 
+; The keyboard of the Japanese ROMs.
+
+;; The first of the keys between the digits and the letters.
+FIRST_SIGN_KEY = 10
+
+; The slots of a turbo R.
+
+;; The slot of the extension ROM, 3-1, as <Bios::ReadSlot> takes it.
+EXTENSION_SLOT = $87
+
 ; Traps, by their place in <KeyTraps>.
 
 ;; The STOP key's.
@@ -384,3 +447,40 @@ TRAP_INTERVAL = 17
 HOOK_BYTES = 112 * 5
 ;; The bytes of <WorkAreaDefaults>.
 WORK_AREA_DEFAULTS = 144
+
+; Devices of the extended BIOS, in D for <HookExtended>.
+
+;; The kanji driver. Its function 0, in E, asks for the kanji mode with 0 in A, and 0 for the answer means characters of
+;; one byte.
+EXTENDED_KANJI = 17
+
+; How often the interrupt reads the keyboard, and has a key held down come again: counts of interrupts, and of readings.
+
+.if MODEL = MODEL_NMS8250
+;; The interrupts from one reading of the keyboard to the next.
+KEY_SCAN_PERIOD = 1
+;; The readings until a key held down first comes again.
+KEY_REPEAT_START = 32
+;; The readings from one time to the next.
+KEY_REPEAT = 2
+;; The same as <KEY_REPEAT_START>, after CTRL+STOP was read outside the interrupt.
+FIRST_KEY_REPEAT = 20
+.elseif MODEL > MODEL_NMS8250
+;; The interrupts from one reading of the keyboard to the next.
+KEY_SCAN_PERIOD = 2
+;; The readings until a key held down first comes again.
+KEY_REPEAT_START = 20
+;; The readings from one time to the next.
+KEY_REPEAT = 1
+;; The same as <KEY_REPEAT_START>, after CTRL+STOP was read outside the interrupt.
+FIRST_KEY_REPEAT = 20
+.else
+;; The interrupts from one reading of the keyboard to the next.
+KEY_SCAN_PERIOD = 3
+;; The readings until a key held down first comes again.
+KEY_REPEAT_START = 13
+;; The readings from one time to the next.
+KEY_REPEAT = 1
+;; The same as <KEY_REPEAT_START>, after CTRL+STOP was read outside the interrupt.
+FIRST_KEY_REPEAT = 13
+.endif

@@ -68,6 +68,7 @@ export const ALL_SAMPLES = [
     "portable-6809",
     "portable-tms9900",
     "portable-8088",
+    "adlib",
     "basic-menu",
     "basic-menu-commodore",
     "basic-menu-trs80",
@@ -237,7 +238,7 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Tandy1000": {
         prefixes: ["Tandy1000"],
         dap: ["tools/Test-Tandy1000Dap.mjs"],
-        samples: ["portable-8088"]
+        samples: ["portable-8088", "adlib"]
     },
     "Retrocore.Machines.Osi": {
         prefixes: ["Osi"],
@@ -247,7 +248,7 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Pc": {
         prefixes: ["Pc", "Cga", "Ega", "Mda", "Vga"],
         dap: ["tools/Test-IbmPcDap.mjs", "tools/Test-PcjrDap.mjs"],
-        samples: ["portable-8088"]
+        samples: ["portable-8088", "adlib"]
     },
     "Retrocore.Machines.S100": {
         prefixes: ["S100", "Altair", "Imsai", "Solos"],

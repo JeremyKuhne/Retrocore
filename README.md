@@ -190,6 +190,7 @@ Panasonics' built-in programs need the dumps.
   [SDK headers, memory maps, and environments](sdk/1/README.md) · [Native assembly](docs/NativeAssembly.md) ·
   [Doc comments (`;;`)](docs/DocComments.md) · [Breakpoints](docs/Breakpoints.md) · [Memory views](docs/Memory.md) ·
   [Devices and media](docs/Devices.md) · [Printers](docs/Printers.md) · [KoalaPad](docs/KoalaPad.md) ·
+  [Ad Lib card](docs/AdLib.md) ·
   [Cycles and bus arbitration](docs/MachineTiming.md) · [Disk images](docs/DiskImages.md) · [Apple DOS](docs/Dos.md) · [Disk II](docs/DiskII.md) · [Apple Pascal](docs/Pascal.md) ·
   [Debug Adapter automation](docs/DebugAdapter.md)
 - **Source conversion and style:** [Converting sources](docs/ConvertingSources.md) ·

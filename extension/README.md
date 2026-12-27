@@ -173,11 +173,11 @@ The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `c
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`. Without them it runs the SDK's build of them. `displayAdapter` picks the CGA, the EGA, the VGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, for the EGA `monitor` and
-`egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. The VGA needs MAME's `ibm_vga` set in the same places, as the SDK doesn't build its BIOS yet. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), game controllers as its two joysticks, and a program or an 8086 source file,
+`egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. The VGA needs MAME's `ibm_vga` set in the same places, as the SDK doesn't build its BIOS yet. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](../docs/AdLib.md) (`soundCard` `adlib`), game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
-places, or without them on the SDK's build as the PC is; a VGA needs its BIOS's dump. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse as the PC does, game controllers, and an 80286 or 8086 source file
+places, or without them on the SDK's build as the PC is; a VGA needs its BIOS's dump. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse and an Ad Lib card as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)).
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
 or without it on the SDK's build of the same ROMs. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a
@@ -185,7 +185,7 @@ or without it on the SDK's build of the same ROMs. It takes a `cartridge` and a 
 otherwise ([the guide](../docs/Pcjr.md)). A [project](#projects) targets it as `pcjr`, in the `bare` or, with your own PC DOS 2.10 disk, `msdos` environment.
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
 `RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, or without it on the SDK's build of the same ROMs.
-They take up to two `disks`, whose drives `floppyDrives` can name, `hardDisks` on a hard disk card (`hardDiskCard`), `ramKilobytes`, a `printer`, a mouse as the PC does, game controllers as the two
+They take up to two `disks`, whose drives `floppyDrives` can name, `hardDisks` on a hard disk card (`hardDiskCard`), `ramKilobytes`, a `printer`, a mouse and an Ad Lib card as the PC does, game controllers as the two
 joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](../docs/Tandy1000.md)). A
 [project](#projects) targets them as `tandy1000` and `tandy1000sx`, in the `bare` or, with your own MS-DOS 3.20 disk, `msdos` environment.
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's

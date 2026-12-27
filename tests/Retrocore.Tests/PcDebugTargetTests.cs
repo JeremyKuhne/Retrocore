@@ -176,6 +176,7 @@ public sealed class PcDebugTargetTests
         Refused(new() { ["displayAdapter"] = "svga" }, "displayAdapter must be cga, ega, vga or mda, not svga.");
         Refused(new() { ["vgaMonitor"] = "8514" }, "vgaMonitor must be color or monochrome, not 8514.");
         Refused(new() { ["serialPort"] = "modem" }, "serialPort must be file or mouse, not modem.");
+        Refused(new() { ["soundCard"] = "sb" }, "soundCard must be none or adlib, not sb.");
         Refused(new() { ["cgaVersion"] = "1984" }, "cgaVersion must be old or new, not 1984.");
         Refused(new() { ["egaKilobytes"] = 512 }, "egaKilobytes is 64, 128 or 256, not 512.");
         Refused(new() { ["monitor"] = "rgb" }, "monitor must be enhanced, color or monochrome, not rgb.");

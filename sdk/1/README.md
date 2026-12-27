@@ -68,6 +68,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/ibmpc/machine.inc` | `ibmpc` | `machines/ibmpc/bios.inc`: the BIOS's services, their functions, its data by address from 0, the CGA, and the ports of the interrupts, the timer, the keyboard and the speaker |
 | `machines/pcjr/machine.inc` | `pcjr` | the same but the CGA's own mode and color ports, and the modes with 16 colors, the BIOS's added functions, the sound chip and the video gate array |
 | `machines/tandy1000/machine.inc` | `tandy1000`, `tandy1000sx` | what the IBM PC's has, and the modes with 16 colors, the sound chip and the video array |
+| `machines/ibmpc/adlib.inc` | `ibmpc`, `tandy1000`, `tandy1000sx`, where a program includes it | the Ad Lib card's ports, registers and bits, for a target whose `soundCard` option is `adlib` |
 
 Each `machine.inc` and `environment.inc` is assembled once a build however many sources include it (`<rc.inc>`
 may include them too), and each header asserts the define of the targets it is for, so a header included for another
@@ -106,6 +107,7 @@ each 6502 target, [`sample/portable-z80`](../../sample/portable-z80) one for eac
 [`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target,
 [`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A and 99/4QI, and
 [`sample/portable-8088`](../../sample/portable-8088) one for each 8088 target, and each plays its transcripts on them.
+[`sample/adlib`](../../sample/adlib) plays a tune on the Ad Lib card with `<machines/ibmpc/adlib.inc>`.
 Where the environment starts the program at its first byte, as `cpm`, `msdos` and `sos` do, the program puts a jump to
 its entry in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable-8088`'s `src/platform/msdos/start.s`,
 `portable`'s `src/platform/sos/start.s`), which comes before the routines in CODE. Each sample's `long.transcript` types

@@ -260,6 +260,7 @@ public sealed class Tandy1000DebugTargetTests
             "There are 2 disks for 1 floppy drives.");
 
         Refused(new() { ["serialPort"] = "modem" }, "serialPort must be file or mouse, not modem.");
+        Refused(new() { ["soundCard"] = "sb" }, "soundCard must be none or adlib, not sb.");
         Refused(
             new() { ["hardDiskCard"] = true },
             "*wdbios.rom, the hard disk card's BIOS*");

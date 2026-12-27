@@ -179,8 +179,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     };
 
     /// <summary>
-    ///  Gets the hardware rows of the drives, the cassette recorder, the printer and serial ports, the display adapter, the speaker and the
-    ///  joysticks.
+    ///  Gets the hardware rows of the drives, the cassette recorder, the printer and serial ports, the display adapter, the speaker, the
+    ///  sound card and the joysticks.
     /// </summary>
     protected IReadOnlyList<HardwareRow> DeviceRows =>
     [
@@ -209,6 +209,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         .. _serial is { } serial ? (HardwareRow[])[PcLaunch.SerialRow(serial, SerialPortText)] : [],
         VideoRow,
         SoundRow,
+        .. SoundCard is { } card ? (HardwareRow[])[PcLaunch.SoundCardRow(card)] : [],
         .. _game is null
             ? (HardwareRow[])[]
             :
@@ -268,6 +269,11 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     ///  Gets the hardware rows of the cartridge slots.
     /// </summary>
     protected virtual IReadOnlyList<HardwareRow> CartridgeRows => [];
+
+    /// <summary>
+    ///  Gets the Ad Lib card, or null.
+    /// </summary>
+    protected virtual AdLibCard? SoundCard => null;
 
     /// <summary>
     ///  Gets the hardware row of the sound.

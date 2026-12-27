@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
 using System.Text.Json.Nodes;
 
@@ -70,6 +71,41 @@ internal static class PcLaunch
         "mouse" => true,
         string other => throw new ArgumentException($"serialPort must be file or mouse, not {other}.")
     };
+
+    /// <summary>
+    ///  Gets the sound card that a launch asks for.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The card, none unless said.</returns>
+    /// <exception cref="ArgumentException">There is no such card.</exception>
+    internal static PcSoundCard SoundCardOf(JsonObject args) => args.String("soundCard") switch
+    {
+        null or "" or "none" => PcSoundCard.None,
+        "adlib" => PcSoundCard.AdLib,
+        string other => throw new ArgumentException($"soundCard must be none or adlib, not {other}.")
+    };
+
+    /// <summary>
+    ///  Gets the hardware row of an Ad Lib card.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The row.</returns>
+    internal static HardwareRow SoundCardRow(AdLibCard card)
+    {
+        // The rhythm sounds take the last three voices.
+        int rhythm = card.Chip.Register(0xBD);
+        bool hasRhythm = (rhythm & 0x20) != 0;
+        int voices = Enumerable.Range(0, hasRhythm ? 6 : Ym3812.Channels)
+            .Count(channel => (card.Chip.Register(0xB0 + channel) & 0x20) != 0);
+
+        string drums = hasRhythm ? $" and {int.PopCount(rhythm & 0x1F)} of 5 drums" : "";
+        return new(
+            "soundCard",
+            "Sound card",
+            $"Ad Lib, {voices} of {(hasRhythm ? 6 : Ym3812.Channels)} voices{drums} playing",
+            "Ad Lib's Music Synthesizer Card, a YM3812 at ports 388h and 389h, heard with the machine's own sound. The "
+                + "launch's soundCard option: none or adlib.");
+    }
 
     /// <summary>
     ///  Gets the hardware row of a serial port.

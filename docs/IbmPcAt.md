@@ -25,8 +25,8 @@ The BIOS is in two chips:
 ## Launching
 
 `"machine": "ibmpc"` with `"model": "5170"` starts it, as Start Machine and the Desktop's machine list do.
-`displayAdapter`, `cgaVersion`, `monitor`, `egaKilobytes`, `vgaMonitor`, `screen`, `printer`, `serialPort`, `sound` and `controllers` are
-[the PC's](IbmPc.md#launching), and these are its own:
+`displayAdapter`, `cgaVersion`, `monitor`, `egaKilobytes`, `vgaMonitor`, `screen`, `printer`, `serialPort`, `soundCard`,
+`sound` and `controllers` are [the PC's](IbmPc.md#launching), and these are its own:
 
 | Option | What it does |
 | --- | --- |

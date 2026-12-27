@@ -1,0 +1,218 @@
+# Backlog: the Acorn Archimedes
+
+Status: **proposed, 2026-12-27.** Nothing is built. Jeremy asked for an assessment and a plan. The [proposed
+decisions](#proposed-decisions) go ahead as written unless he changes them.
+
+The Archimedes (1987) was the first computer sold with an ARM processor: a 32-bit RISC with a 26-bit address, three
+support chips that Acorn designed with it, and an operating system, Arthur and then RISC OS, in ROM. This plan is for
+the machines with a 26-bit ARM and those chips: the A305, A310, A400 series, A3000, A540, A5000, A3010, A3020 and
+A4000. The Risc PC and later have other chips and are out of scope.
+
+## Assessment
+
+**It is viable, and worth doing.** The hardware is small, regular and unusually well documented, and the machine is
+close to what Retrocore already does well. Four things decide the cost:
+
+| Question | Finding | Verdict |
+| --- | --- | --- |
+| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, five machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11] | Good |
+| Is there something to compare with? | Yes. MAME 0.264 starts Arthur 1.20, RISC OS 2.00 and RISC OS 3.11 on its A310 to the desktop (tried 2026-12-27), though it calls its driver preliminary | Good |
+| Will it be fast enough? | An 8 MHz ARM2, probably, if designed for it. An ARM3 is in doubt: see [Speed](#speed) | The main technical risk |
+| Can its ROMs be SDK sources, as every machine's should be? | The ROMs are 512K, then 2 MB: far more than any so far. See [ROM sources](#rom-sources) | The largest cost, larger than the machine |
+
+Two smaller risks:
+
+- **No permissive code to fall back on for the chips.** MAME's MEMC, VIDC and IOC and its machine driver are LGPL, so
+  they may never be read, only run. Where the documents leave something open, black-box comparison is the only help.
+- **No test suite for the ARM2 was found** of the kind that the 68000 and Z80 have. The core's tests have to come from
+  the data manual's tables, and from comparing with MAME a step at a time.
+
+### What there is already
+
+| Part | In Retrocore | What it needs |
+| --- | --- | --- |
+| Floppy controller (to the A3000 and A540) | The WD1772, for the Atari ST | The board's drive select latch |
+| Floppy, serial and printer (A5000, A3010 and later) | The µPD765, 8250 and printer ports of the IBM PCs | An 82C710/82C711 around them |
+| Serial port (to the A540) | The 6551, for the Apple IIc | The board's wiring |
+| IDE hard disk (A5000, A3020, A4000) | The AT's fixed disk adapter, whose registers IDE kept | An IDE drive's own commands |
+| ST506 hard disk (A400 series) | An ST506 drive, for other controllers | The Hitachi HD63463 |
+| ADFS disks | 160K, 320K and 640K, with their files | The 800K D and E and the 1.6 MB F formats, and hard disks |
+| BBC BASIC | The BASIC II dialect, editor and debugger | BASIC V's keywords, tokens and storage, on an ARM |
+| Mouse, windowed desktop, 32-bit addresses | From the ST and the Macintosh | Three buttons |
+| Assembler, debugger, extension, Desktop | Shared by every machine | An ARM instruction set, fixed-width and conditional |
+
+New from nothing: the ARM, the MEMC, VIDC and IOC, the keyboard, and the PCF8583 clock and settings memory on its
+two-wire bus. Neither an ARM nor an 8051, which is the keyboard's processor, is among Retrocore's cores.
+
+### Speed
+
+At full speed on a Ryzen 7 9700X, the Desktop runs the Atari ST at 36 MHz and the IBM PC at 24.5 MHz, 4.5 and 5.1
+times real time ([measurements](CoreOptimization.md#where-the-branch-stands-against-main)). An Archimedes asks for
+more:
+
+- **The ARM2 can use memory on every clock.** A sequential access takes one 125 ns clock [1 6.2.3], where the ST's
+  68000 takes at least four for any. A step for each clock at the IBM PC's cost of 41 ns would run at about 3 times
+  real time.
+- **An ARM3 or ARM250 is worse.** The ARM250 runs at 12 MHz [8], and an ARM3 runs from its cache at a higher clock
+  still. At 25 MHz, the clock usually given for the A5000 (no document in hand states it), the same cost is about real
+  time, with nothing to spare for a slower PC.
+
+These are estimates from other machines, not measurements. So the design has to avoid work on every clock from the
+start: the processor runs an instruction at a time and counts its clocks, and the devices catch up only at an access
+to them, a DMA or an interrupt that is due, as the TI-99/4A's do. Phase 1 measures the bare core, and phase 3 the
+whole machine, before anything is built on them.
+
+### How much work
+
+By comparison with machines already built: the machine, from core to Desktop (phases 1 to 5), is of the Atari ST's
+order, with a new processor in place of the ST's many board chips. Phases 6 and 7 add about as much as the Mega ST,
+STE and Mega STE did. The ROM sources are more than all of that together.
+
+## The hardware
+
+From the documents named; [n] is in [the list](#documents-and-dumps). Most of the text in hand is OCR, so phase 0
+checks the numbers against the scans.
+
+| Part | What it is |
+| --- | --- |
+| ARM2 (VL86C010) | 32-bit data, 26-bit address. 16 registers in view, with banked ones for the FIQ, IRQ and supervisor modes. R15 holds the program counter with the flags, interrupt masks and mode in one word. Every instruction is conditional. Three-stage pipeline, so R15 reads 8 ahead. The manual gives every instruction's cycles, one by one [4 section 2] |
+| ARM3 (VL86C020) | The same instructions and `SWP`, with a 4K cache for both instructions and data, controlled through coprocessor 15 [4 section 3] |
+| ARM250 | A static ARM2 with the MEMC, VIDC and IOC on one chip, at 12 MHz [8] |
+| MEMC | Address decoding, 128 physical pages of 4K to 32K mapped into 32 MB of logical memory, three protection levels, ROM speeds, and the DMA addresses for the screen, pointer and sound. It has no data bus: writes carry their data in the address [1 5.3.6]. ROM shows at address 0 from reset until the first access above 32 MB [1 5.4] |
+| Timing | 24 MHz in. An access takes 250 ns, or 125 ns if sequential, with at most three sequential ones in a row; internal cycles 125 ns; ROM 200 to 450 ns [1 6.2.3, 6.7.4]. DMA takes four words at a time, 625 ns, and waits for the processor's burst to end [1 6.7.5] |
+| VIDC | 1, 2, 4 or 8 bits a pixel at 8, 12, 16 or 24 MHz, 16 palette entries of 4096 colours, a border, and a pointer 32 pixels wide of any height in three colours. Every edge of the picture is programmable. Up to eight sound channels, each with a stereo position, through an exponential converter [2] |
+| IOC | Four 16-bit counters at 2 MHz (two timers, the serial and keyboard rates), IRQ and FIQ status, request and mask, six control pins, the keyboard's serial link, and four speeds of peripheral cycle [3] |
+| Keyboard and mouse | An 8051-family microcontroller on the serial link. The protocol, with its acknowledges and reset, is written out in full [8 1-13 to 1-17] |
+| Clock and settings | A PCF8583, on two of the IOC's control pins |
+| Expansion cards ("podules") | Up to four, by the model, each with an identity byte, and often a ROM that the system reads its drivers from [6] |
+
+**The I/O map** of the first machines [6]:
+
+| Address | Speed | Device |
+| --- | --- | --- |
+| `&3200000` | | The IOC's own registers |
+| `&3310000` | Fast | WD1772 |
+| `&33A0000` | Synchronous | 6854, Econet (optional) |
+| `&33B0000` | Synchronous | 6551 |
+| `&32D0000` | Medium | HD63463 (A400 series) |
+| `&3350010` | Fast | Printer data |
+| `&3350018` | Fast | Latch B: density, floppy controller reset, printer strobe |
+| `&3350040` | Fast | Latch A: drive select, side, motor |
+| `&3240000` and its other speeds | All four | Expansion cards |
+
+**The models:**
+
+| Group | Models | What differs |
+| --- | --- | --- |
+| A. First board | A305, A310, A400 series, A3000 | ARM2 at 8 MHz. Memory from 512K (A305) to 4 MB; the A400 series adds the HD63463; the A3000 is one board with its keyboard |
+| B. ARM3 | A540 (group A's chips), A5000 (82C710, IDE, high-density floppy) | The cache and a second clock; more than one MEMC in an A540 with more than 4 MB |
+| C. ARM250 | A3010, A3020, A4000 | ARM250, 82C711; IDE except on the A3010, which has joystick ports instead [8] |
+
+## ROM sources
+
+The sizes, by reading each ROM's chain of modules:
+
+| ROM | Size | Modules | |
+| --- | --- | --- | --- |
+| Arthur 1.20 (1987) | 512K | 23 | Of it 101K is the desktop |
+| RISC OS 2.00 (1988) | 512K | 38 | Of it 95K the kernel's `UtilityModule`, 63K BASIC V, 56K the window manager and 53K FileCore |
+| RISC OS 3.11 (1992) | 2 MB | 88 | Of it 250K fonts, 208K messages, 187K the C library, and `!Draw`, `!Paint` and `!Edit` |
+| The keyboard | 4K | | Needs an 8051 core and assembler |
+
+The largest ROMs converted so far, such as the Macintosh SE's and TOS 2.06, are 256K. RISC OS 2.00 is twice that, and
+RISC OS 3.11 eight times. But a ROM here is a chain of separate modules, each with its own name, entry points and command tables,
+so it divides into pull requests naturally, and a build can mix source modules with a dump's until it is complete.
+
+RISC OS 5, which descends from RISC OS 3, was released under the Apache 2.0 license in 2018 by its owners. That
+license is on [AGENTS.md](../../AGENTS.md#reference-material-first-and-license-exposure)'s list, so its names, and
+where the code is unchanged its text, might be used with its notices. Whether it helps with the 26-bit versions is
+[question 1](#questions-for-phase-0). It is not a license for the RISC OS 2 and 3 ROMs, for which none was found.
+
+## Proposed decisions
+
+1. **The A310 first**, with 1 MB as sold and 512K to 4 MB as a setting. It runs every version from Arthur to RISC OS
+   3.11, its chips are the A3000's and A400's too, and MAME's starts. Then the A3000 and the A400 series, which differ
+   mostly by data.
+2. **RISC OS 3.11 is the default, RISC OS 2.00 and Arthur 1.20 are choices**, as TOS versions are on the ST. Most
+   software that needs a version needs 3.
+3. **A project for the core and one for the machine.** `Retrocore.Cpu.Arm`, with the ARM2, the static ARM2 and the
+   ARM3 as variants, and `Retrocore.Machines.Archimedes`. The BBC Micro's `Retrocore.Machines.Acorn` shares no chip
+   with it but the maker. The MEMC, VIDC and IOC go in the machine's project, since nothing else has them.
+4. **The core runs an instruction at a time**, reporting each access as sequential, non-sequential or internal, so the
+   MEMC can price it. There is no step inside an instruction in the debugger. Accuracy is to the clock at each access.
+5. **The ARM2 as it was, faults included.** The *Programmer's Reference Manual* has an appendix on instructions that
+   don't do what they should [10 volume 4, appendix B], such as a load relative to the program counter with writeback.
+   Tests come from it.
+6. **The keyboard by its protocol first.** Its 8051 and ROM come with the ROM sources, if at all.
+7. **Disks at the level of files and sectors, and protected disks by the formats there are**, HFE, IPF and flux
+   captures, if their readers take these disks.
+8. **`.cpu ARM` in the native assembler**, with Acorn's register and condition names, since the manuals use them.
+   BASIC V's built-in assembler has nearly the same.
+9. **ROM sources start with RISC OS 2.00.** RISC OS 3.11 waits for Jeremy's decision, after 2.00 shows what a module
+   costs. Until then an Archimedes runs only on dumps.
+10. **Designed from documents**, as AGENTS.md says. Of MAME, the ARM core (`cpu/arm7`), the PCF8583 and the expansion
+    cards are BSD-3-Clause by their own first lines (2026-12-27), and may be read after a part is designed and tested.
+    `acorn_memc`, `acorn_vidc`, `acorn_ioc` and `aa310.cpp` are LGPL-2.1+ and are never read. Nor is ArcEm, which is
+    GPL. Arculator's license wasn't checked, so it isn't read either.
+
+## Phases
+
+Each phase ends with something that works, and a review.
+
+| Phase | Work | Done when |
+| --- | --- | --- |
+| 0. Questions | Check the OCR's tables against the scans; answer the [questions](#questions-for-phase-0) | Each has a cited answer or is Jeremy's to decide |
+| 1. The ARM2 | The core, its instruction set description, disassembler and assembler; the register banks, exceptions, aborts and coprocessor handshake | Every instruction takes the data manual's cycles [4 tables 5 to 20]; random programs give MAME's registers and memory, or the documents say why not; a benchmark shows at least 100 million clocks a second from flat memory |
+| 2. The chips | MEMC, VIDC and IOC, each tested alone from its data sheet; clock prices for memory, ROM and I/O; DMA | Each register and timing rule in the data sheets has a test |
+| 3. The A310 | The board, keyboard, mouse, PCF8583, sound and the 1772 with 640K and 800K disks | Arthur 1.20, RISC OS 2.00 and 3.11 reach their desktops with MAME's screens; an application runs from a floppy; the ARM2 runs at 3 times real time or more on the PC used above, or the design is changed before going on |
+| 4. Disks | ADFS D, E and F with files, new blank disks, and saving | RISC OS and Retrocore read each other's disks, after files are added, changed and deleted |
+| 5. Launch and debugger | The debug target, with SWI names, module names and the page map; the extension, Start Machine, Desktop and `docs/Archimedes.md` | F5 starts each version, and stops at a breakpoint in a module |
+| 6. The rest of group A, and projects | A305, A3000, A400 series with the HD63463 and hard disks; projects that build a program or module to an 800K disk; the BASIC V dialect and BASIC debugging | A hard disk made by RISC OS's formatter starts the machine; a project runs from F5; a BASIC V program stops at a breakpoint |
+| 7. Later models | The ARM250 with the 82C711, IDE and joysticks, as the A3010, A3020 and A4000; then the ARM3's cache with the A5000 and A540 | Each starts RISC OS 3.11 from its own ROMs, and runs at least at real time, measured first with the ARM3 core alone |
+| 8. ROM sources | RISC OS 2.00 a few modules at a time, the kernel last; the keyboard's 8051 | The ROM builds to its dump's bytes, and a launch without a dump runs it |
+
+Phases 1 to 5 are the least that is worth having. The order of 6, 7 and 8 can change.
+
+**Afterwards, if wanted:** SCSI and other expansion cards, Econet, the floating-point hardware, the R140 with RISC iX
+(Acorn's Unix), several MEMCs, and the A4 portable.
+
+## Questions for phase 0
+
+1. Which releases of RISC OS the Apache-licensed sources and their history reach back to, and what of them matches
+   RISC OS 2 or 3.11. riscosopen.org couldn't be reached for this assessment.
+2. When the VIDC takes a register write that comes while it draws. The data sheet gives the FIFOs, their request
+   points and the limits, but games that change the palette during a line depend on the exact pixel. Test programs in
+   MAME can show it, if MAME is right.
+3. What reads from addresses with nothing there give. The MEMC data sheet says that an I/O access nobody answers stops
+   the processor until reset [1 5.3.3].
+4. The A540's and A5000's processor clocks, and how the ARM3's and the MEMC's clocks are brought together.
+5. The sound's filter and output level, from the machines' drawings.
+6. Whether the disk readers for HFE, IPF and flux take 1024-byte sectors, and which protected disks exist for this
+   machine.
+7. Whether MAME's ARM2 can be stepped and read by a script fast enough for random programs, as the other cores'
+   oracles are.
+
+## Documents and dumps
+
+In the plans repository's `RetroCore/assets`, with sources in each `README.txt`. All are from archive.org, 2026-12-27.
+
+1. `docs/archimedes/memc-datasheet-1986`: *MEMC Datasheet*, Acorn 0460,019, issue 1.0, 30 September 1986.
+2. `vidc-datasheet-1986`: *VIDC Datasheet*, 0460,020, the same date.
+3. `ioc-datasheet-1986`: *IOC Datasheet*, 0460,018, the same date.
+4. `arm-family-data-manual-1990`: VLSI Technology, *Acorn RISC Machine (ARM) Family Data Manual*, 1990: the ARM2,
+   ARM3, MEMC, VIDC and IOC.
+5. `a300-service-manual` and `a400-1-r140-service-manual-1989`, with `a400-1-schematic-sheet`.
+6. `a3000-technical-reference-manual`: the clearest description of the first board's I/O.
+7. `a500-r200-technical-reference-manual-1990`: the A540 and R260, with the ARM3.
+8. `a3010-a3020-a4000-technical-reference-manual-1993`, with the A3010's three drawings: the ARM250, the 82C711 and
+   the keyboard's protocol.
+9. `a5000-service-manual-1991`. The A5000's technical reference manual, and Acorn's expansion card specification
+   (0472,200), weren't found on archive.org.
+10. `riscos3-programmers-reference-manual-1` to `-4`: RISC OS 3's calls, modules, the disk formats (volume 2) and
+    warnings about the ARM (volume 4). Text only.
+11. `arthur-programmers-reference-manual-1` and `-2`: the same for Arthur. Text only.
+12. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
+    and the keyboard's 8051. Acorn's copyright, never shipped.
+
+For software to test with, MAME's software lists name 461 floppy titles, and archive.org has TOSEC's set of 2012.
+Neither is in the plans repository yet.

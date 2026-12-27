@@ -1,10 +1,10 @@
 # The IBM PC
 
 The IBM Personal Computer, the 5150 of 1981: a 4.77 MHz 8088 with up to 640 KB of memory, Cassette BASIC in ROM, a
-cassette port, up to four diskette drives, a printer, and a color/graphics (CGA), an enhanced graphics (EGA) or a monochrome display and
-printer adapter (MDA).
-[`PcMachine`](../src/Retrocore.Machines.Pc/PcMachine.cs) runs it. It starts Cassette BASIC, and PC DOS 1.0 to 3.3 from
-a diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
+cassette port, up to four diskette drives, a printer, and a color/graphics (CGA), an enhanced graphics (EGA), a video
+graphics array (VGA) or a monochrome display and printer adapter (MDA).
+[`PcMachine`](../src/Retrocore.Machines.Pc/PcMachine.cs) runs it. It starts Cassette BASIC, and PC DOS 1.0 to 3.3 from a
+diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
 
 ## The ROMs
 
@@ -23,9 +23,13 @@ or in the set's folder:
 | Cassette BASIC C1.10, which can be left out | `ibm5150` | `5000019.u29`, `5000021.u30`, `5000022.u31`, `5000023.u32` |
 | The characters, for a CGA or an MDA, which have the same part | `cga` | `5788005.u33` |
 | The EGA's BIOS, for an EGA | `ega` | `6277356.u44` |
+| The VGA's BIOS, for a VGA, which the SDK doesn't build yet | `ibm_vga` | `ibm-vga.bin` |
 
 The two older BIOSes, of April and October 1981, are not looked for. They run on the board, but they don't look for an
-adapter's ROM, which the EGA has.
+adapter's ROM, which the EGA and the VGA have.
+
+A VGA needs the dump of its BIOS in one of the same places, also when the other ROMs are the SDK's. Without it the launch
+says what is missing.
 
 ## Launching
 
@@ -34,10 +38,11 @@ adapter's ROM, which the EGA has.
 | Option | What it does |
 | --- | --- |
 | `ramKilobytes` | 16, 32, 48, or 64 to 640 (the default) in steps of 32 |
-| `displayAdapter` | `cga` (the default), `ega` or `mda` |
+| `displayAdapter` | `cga` (the default), `ega`, `vga` or `mda` |
 | `cgaVersion` | The CGA's: `old` (the default) or `new`, which only the screens `composite` and `tv` tell apart ([composite color](#composite-color)) |
 | `monitor` | The EGA's: `enhanced` (the default), IBM's 5154; `color`, the 5153; or `monochrome`, the 5151 |
 | `egaKilobytes` | The EGA's memory: 64, 128 or 256 (the default). With 64, 640×350 has 4 colors |
+| `vgaMonitor` | The VGA's: `color` (the default), such as IBM's 8513, or `monochrome`, such as the 8503, which shows 64 grays |
 | `screen` | With a CGA, `color` is an RGB monitor, `composite` a composite one and `tv` a television. Every display can be `white`, `green` or `amber` |
 | `printer` | [The printer](Printers.md) on the parallel port, such as `mx80`, or `none` (the default) |
 | `floppyDrives` | `none`, or one to four drives, such as `360,360`. `auto`, the default, is two, or as many as the disks |
@@ -49,7 +54,7 @@ adapter's ROM, which the EGA has.
 | `soundCard` | `none` (the default) or `adlib`, [the Ad Lib card](AdLib.md) |
 | `serialPort` | What is on [COM1](#the-serial-port): `file` (the default), a device that is always ready, or `mouse` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
-| `bootSeconds` | How long the BIOS runs before a program loads: 5 seconds, 8 with an EGA, or 0 with no program |
+| `bootSeconds` | How long the BIOS runs before a program loads: 5 seconds, 8 with an EGA, 6 with a VGA, or 0 with no program |
 
 The BIOS tests all of the memory first. Cassette BASIC comes up 63 seconds after the power with 640 KB, and 19 seconds
 with 64 KB; an EGA's own test takes 7 seconds more. Before a program loads, the launch has the BIOS leave the memory
@@ -187,7 +192,7 @@ From the schematics of the 64/256K board and of the adapters.
 | Diskettes | A µPD765 at `3F4h` and `3F5h` with its drive register at `3F2h` | `Upd765FloppyDrives`, `PcDisketteAdapter` |
 | CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |
 | EGA | Four planes of 16 to 64 KB, its BIOS at `C0000h`, ports `3C0h` to `3CFh` and `3B0h` or `3D0h`, IRQ 2 | `Ega`, `EgaMemory`, `EgaCrtc` |
-| VGA, which no launch option chooses yet | 256 KB in four planes, its 24 KB BIOS at `C0000h`, the EGA's ports with `3C6h` to `3C9h` for the colors, `46E8h` and `102h` to turn it on, IRQ 2 | `Vga`, `VgaMemory`, `VgaCrtc`, `ImsG171` |
+| VGA | 256 KB in four planes, its 24 KB BIOS at `C0000h`, the EGA's ports with `3C6h` to `3C9h` for the colors, `46E8h` and `102h` to turn it on, IRQ 2 | `Vga`, `VgaMemory`, `VgaCrtc`, `ImsG171` |
 | MDA | A 6845, 4 KB at `B0000h`, ports `3B0h` to `3BFh`, `3BCh` to `3BEh` the printer's | `Mda`, `PcPrinterPort` |
 | Asynchronous Communications Adapter | A serial port at `3F8h` on IRQ 4, which DOS calls COM1, and a mouse on it | `Ins8250`, `PcSerialAdapter`, `PcSerialMouse` |
 | Game Control Adapter | Two joysticks at `201h`: four one-shots of 24 to 1,124 µs, and four buttons | `PcGameAdapter` |
@@ -254,8 +259,8 @@ dark bands above and below; the 200-line modes have two.
 
 ### The video graphics array
 
-The VGA is IBM's PS/2 Display Adapter of 1987, a card for the PC and the AT. The machines' classes take it, but no launch
-option chooses it yet ([the plan](backlog/Vga.md)). IBM's manual of the card itself is missing. The registers are from
+The VGA is IBM's PS/2 Display Adapter of 1987, a card for the PC and the AT, with `displayAdapter` `vga`. What is left to
+do is in [the plan](backlog/Vga.md). IBM's manual of the card itself is missing. The registers are from
 the *Personal System/2 Hardware Interface Technical Reference*, and what the card adds is from its BIOS and from Video
 Seven's manual of a VGA for the same slot.
 
@@ -263,7 +268,9 @@ Seven's manual of a VGA for the same slot.
   that the older cards see, in which it is `2E8h`. Here it looks at all 16.
 - The frame is what the card doesn't blank, a pixel to a dot and a row to a line, so its size follows the mode, also one
   that a program made itself. It changes after two whole frames of the same new size. Text is 738×414 with its border,
-  and 640×480 is 656×496.
+  and 640×480 is 656×496. At the Sharp scale the display panel and the desktop app give each dot a whole number of
+  pixels, whose shape is as near to a 4:3 screen as fits. The other scales are 4:3.
+- The memory view shows what the processor reads at `A0000h`, which is one plane at a time in the modes with planes.
 - IBM's table gives the modes of 40 columns no border, but the BIOS's own register values make one, a character wide.
 - The BIOS's power-on test tells a color monitor from a monochrome one by a sense bit, and watches the attribute
   controller's outputs with the screen off. So the screen off bit darkens the converters only.

@@ -223,7 +223,7 @@ const addedHardwareOptions = [
     "cassetteBitRate", "linePrinter", "scsiCards", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
     "printer", "printerSpeed", "printerLayout", "printerPaper", "printerDensity", "superSerialCards", "printerUnit", "startProm",
-    "printerLineFeeds", "cartridgeBoard", "floppyDrives", "displayAdapter", "cgaVersion", "egaKilobytes", "cartridge2",
+    "printerLineFeeds", "cartridgeBoard", "floppyDrives", "displayAdapter", "cgaVersion", "egaKilobytes", "vgaMonitor", "cartridge2",
     "cartridge2Board", "processorMegahertz", "extendedKilobytes", "serialPort", "romVersion", "memoryCard",
     "uniDisks", "uniDiskImages", "hardDiskCard", "accelerator", "soundCard"
 ] as const;

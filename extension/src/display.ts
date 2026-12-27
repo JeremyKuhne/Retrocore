@@ -670,6 +670,9 @@ window.addEventListener('message',event=>{
         ||(event.data?.machine==='spectrum'&&lastFrame?.joysticks!==event.data.joysticks)
         ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data))
         ||(event.data?.machine==='imsai'&&lastFrame?.video?.width!==event.data.video?.width);
+    // A program that sets a VGA's mode changes the frame's size, and nothing about the keys.
+    const resized=event.data?.machine==='ibmpc'
+        &&(lastFrame?.video?.width!==event.data.video?.width||lastFrame?.video?.height!==event.data.video?.height);
     lastFrame=event.data;draw(lastFrame);
     // A frame without it, as the Apple III's or the Color Computer's, is a machine with no Mockingboard.
     mockingboard=lastFrame?.mockingboard===true;
@@ -677,6 +680,7 @@ window.addEventListener('message',event=>{
     syncScreen(lastFrame);
     showMouse();
     if(changed)showKeys();
+    else if(resized)layout();
     drawPanel(lastFrame);
 });
 // The monitor: the panel's choice, kept with its state, wins over the launch's, and is sent again to each new session
@@ -1060,6 +1064,18 @@ const ctrl=document.getElementById('ctrl');
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
 const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'cpc':[768,544],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
+// An IBM PC's VGA has a frame of its mode's size, a dot to a pixel and a line to a row; the other adapters' are 704 dots
+// by 480 lines, or 752 by 382 with a monochrome display. Each dot is a whole number of pixels across, as many as fit, and the whole
+// number down that is nearest to a 4:3 screen. Where that number is rounded up and too tall, the one below serves when it
+// is less than a third off.
+function vgaSize(w,h,width,height,ratio){
+    for(let across=Math.floor(width/w);across>=1;across--){
+        const shape=across*w*3/(h*4);
+        for(const down of [Math.round(shape),Math.floor(shape)])
+            if(down*3>shape*2&&down*h<=height)return {width:w*across/ratio,height:h*down/ratio,scale:across};
+    }
+    return null;
+}
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='imsai'&&lastFrame?.video?.width===560?'imsaivio'
@@ -1068,6 +1084,10 @@ function sharpSize(machine,width,height,ratio){
     // 382 lines, each dot 2 wide by 3 tall on its 4:3 screen. The MSX2's 284 dots by 294 lines are a PAL TV's, 3 wide by 2
     // tall as the VIC-20's are; its frame has each twice, for the screens with 512 dots and interlace.
     // An NTSC MSX2+'s 284 dots by 243 lines are square, as the MSX's are.
+    const frame=lastFrame?.video;
+    if(machine==='ibmpc'&&lastFrame?.machine===machine&&frame?.width>0
+        &&!(frame.width===704&&frame.height===480)&&!(frame.width===752&&frame.height===382))
+        return vgaSize(frame.width,frame.height,width*ratio,height*ratio,ratio);
     const [w,h]=machine==='atarist'?[lastFrame?.video?.width??832,lastFrame?.video?.height??552]
         :machine==='ibmpc'&&lastFrame?.video?.width===752?[1504,1146]
         :machine==='msx'&&lastFrame?.video?.width===568?(lastFrame.video.height===588?[852,588]:[568,lastFrame.video.height])

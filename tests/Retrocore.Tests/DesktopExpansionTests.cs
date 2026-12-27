@@ -330,6 +330,36 @@ public sealed class DesktopExpansionTests
             session.Host.Hardware().Single(row => row.Id == "slot1").Settings?.Select(setting => setting.Value);
     }
 
+    /// <summary>
+    ///  A VGA whose monochrome monitor is changed for a color one is in color, and not on the white screen it had.
+    /// </summary>
+    [TestMethod]
+    public void AnotherVgaMonitorHasItsOwnScreen()
+    {
+        string folder = PcDebugTargetTests.RomFolder();
+        try
+        {
+            DesktopUser user = DesktopUser.In(Path.Join(s_root, Guid.NewGuid().ToString("N")));
+            using MachineSession session = new(user.Settings, user.Machines, named: new()
+            {
+                ["machine"] = "ibmpc",
+                ["displayAdapter"] = "vga",
+                ["vgaMonitor"] = "monochrome",
+                ["romDirectory"] = folder
+            });
+
+            session.Host.SoundOn = false;
+            session.Host.Screen.Should().Be("white");
+            MachineChoice monitor = (session.CatalogMachine?.Choices ?? []).Single(choice => choice.Option == "vgaMonitor");
+            session.SetSetting(monitor, "color");
+            session.Host.Screen.Should().Be("color");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     private static IReadOnlyList<Expansion> For(MachineSession session) => ExpansionCatalog.For(
         session.Host.KeyMapName,
         session.CatalogMachine?.Choices ?? [],

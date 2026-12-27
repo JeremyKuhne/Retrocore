@@ -643,12 +643,15 @@ public sealed class AtDebugTargetTests
     [DataRow(6, "cga", AtOptions.MostExtendedKilobytes)]
     [DataRow(6, "ega", AtOptions.MostExtendedKilobytes)]
     [DataRow(6, "mda", AtOptions.MostExtendedKilobytes)]
+    [DataRow(6, "vga", AtOptions.MostExtendedKilobytes)]
     [DataRow(8, "cga", AtOptions.MostExtendedKilobytes)]
     [DataRow(8, "ega", AtOptions.MostExtendedKilobytes)]
     [DataRow(8, "mda", AtOptions.MostExtendedKilobytes)]
+    [DataRow(8, "vga", AtOptions.MostExtendedKilobytes)]
     public void TheBiosIsReadyForAProgram(int megahertz, string adapter, int extended)
     {
-        // The dumps, or without them the SDK's build.
+        // The dumps, or without them the SDK's build, which has no VGA's BIOS.
+        if (adapter == "vga") { PcDebugTargetTests.NeedVgaBios(); }
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
         using AtDebugTarget target = AtDebugTarget.Launch(
             new()

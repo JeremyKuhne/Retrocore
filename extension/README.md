@@ -172,12 +172,12 @@ The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `c
 `cpc-roms/extract`. Without it the SDK's build runs. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
-`ibmpc-roms/extract`. Without them it runs the SDK's build of them. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, and for the EGA `monitor` and
-`egaKilobytes` its display and memory. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](../docs/AdLib.md) (`soundCard` `adlib`), game controllers as its two joysticks, and a program or an 8086 source file,
+`ibmpc-roms/extract`. Without them it runs the SDK's build of them. `displayAdapter` picks the CGA, the EGA, the VGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, for the EGA `monitor` and
+`egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. The VGA needs MAME's `ibm_vga` set in the same places, as the SDK doesn't build its BIOS yet. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](../docs/AdLib.md) (`soundCard` `adlib`), game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
-places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse and an Ad Lib card as the PC does, game controllers, and an 80286 or 8086 source file
+places, or without them on the SDK's build as the PC is; a VGA needs its BIOS's dump. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse and an Ad Lib card as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)).
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
 or without it on the SDK's build of the same ROMs. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a

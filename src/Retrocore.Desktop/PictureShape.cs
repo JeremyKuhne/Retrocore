@@ -123,4 +123,30 @@ internal static class PictureShape
 
         return new PixelSize(Math.Max(1, (int)Math.Floor(width + 0.001)), Math.Max(1, (int)Math.Floor(height)));
     }
+
+    /// <summary>
+    ///  Gets the largest size at which each of a frame's dots is a whole number of pixels across, and each of its lines
+    ///  the whole number down that is nearest to a 4:3 screen. Where that number is rounded up and too tall, the one
+    ///  below serves when it is less than a third off.
+    /// </summary>
+    /// <param name="space">The space for it, in screen pixels.</param>
+    /// <param name="frame">The frame, a pixel to a dot and a row to a line.</param>
+    /// <returns>The size, in screen pixels, which is the frame's own when there is less space.</returns>
+    internal static PixelSize WholeDots(Size space, PixelSize frame)
+    {
+        // The space can come out a hair under a whole number of pixels where the display is scaled.
+        for (int across = (int)((space.Width + 0.001) / frame.Width); across >= 1; across--)
+        {
+            double shape = across * frame.Width * 3.0 / (frame.Height * 4);
+            foreach (int down in (ReadOnlySpan<int>)[(int)Math.Floor(shape + 0.5), (int)shape])
+            {
+                if (down * 3 > shape * 2 && down * frame.Height <= space.Height + 0.001)
+                {
+                    return new(frame.Width * across, frame.Height * down);
+                }
+            }
+        }
+
+        return frame;
+    }
 }

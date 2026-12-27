@@ -399,7 +399,12 @@ public partial class VgaTests
         return video;
     }
 
-    private static void SetMode(Vga video, string name)
+    /// <summary>
+    ///  Sets a mode of IBM's table: its registers, and not its colors or its characters.
+    /// </summary>
+    /// <param name="video">The adapter, switched on.</param>
+    /// <param name="name">The mode, as IBM writes it.</param>
+    internal static void SetMode(Vga video, string name)
     {
         byte[][] values = [.. s_modes[name].Split('|').Select(Convert.FromHexString)];
         int port = (values[1][0] & 1) != 0 ? 0x3D0 : 0x3B0;

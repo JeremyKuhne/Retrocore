@@ -426,11 +426,11 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(catalogMachine({ machine: "cpc", model: "664" })?.id, "cpc664");
     const pc = machineById("ibmpc");
     assert.deepEqual(pc?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
-    assert.deepEqual(pc?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(pc?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "ibmpc", model: "5150" })?.id, "ibmpc", "the 5150, named");
     const at = machineById("ibmpcat");
     assert.deepEqual(at?.diskFormats, pc?.diskFormats);
-    assert.deepEqual(at?.choices.map(choice => [choice.option, choice.default]), [["processorMegahertz", 6], ["ramKilobytes", 640], ["extendedKilobytes", 0], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(at?.choices.map(choice => [choice.option, choice.default]), [["processorMegahertz", 6], ["ramKilobytes", 640], ["extendedKilobytes", 0], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "ibmpc", model: "5170" })?.id, "ibmpcat");
     const pcjr = machineById("pcjr");
     assert.deepEqual(pcjr?.diskFormats, pc?.diskFormats);

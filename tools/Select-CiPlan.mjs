@@ -246,7 +246,7 @@ const DOMAIN_MAP = {
         samples: []
     },
     "Retrocore.Machines.Pc": {
-        prefixes: ["Pc", "Cga", "Ega"],
+        prefixes: ["Pc", "Cga", "Ega", "Mda", "Vga"],
         dap: ["tools/Test-IbmPcDap.mjs", "tools/Test-PcjrDap.mjs"],
         samples: ["portable-8088", "adlib"]
     },

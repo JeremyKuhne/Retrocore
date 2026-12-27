@@ -582,14 +582,26 @@ internal sealed class ScreenView : Control
     private Size SharpSize(PixelSize pixels)
     {
         Size area = SizingArea ?? Bounds.Size;
+        if (IsVga(pixels))
+        {
+            PixelSize size = PictureShape.WholeDots(area * Device, pixels);
+            return new Size(size.Width / Device, size.Height / Device);
+        }
+
         Size unit = SharpUnit(pixels);
         double times = Math.Max(1, Math.Floor(Math.Min(area.Width / unit.Width, area.Height / unit.Height)));
         return new Size(unit.Width * times, unit.Height * times);
     }
 
+    // An IBM PC's VGA has a frame of its mode's size, a dot to a pixel and a line to a row. The other adapters' are 704
+    // dots by 480 lines, or 752 by 382 with a monochrome display.
+    private bool IsVga(PixelSize pixels) =>
+        _host.KeyMapName == "ibmpc" && pixels is not ({ Width: 704, Height: 480 } or { Width: 752, Height: 382 });
+
     private Size SharpUnit(PixelSize pixels)
     {
         double device = Device;
+        if (IsVga(pixels)) { return new Size(pixels.Width / device, pixels.Height / device); }
         (double across, double down) = SharpBase(_host.KeyMapName, _host.ShownDisplay != 0, pixels.Width, pixels.Height);
         return new Size(across / device, down / device);
     }

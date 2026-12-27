@@ -13,6 +13,7 @@ November 15, 1985 at 8, both with Cassette BASIC C1.10
 ([`CassetteBasic.asm`](../src/Retrocore.Machines.Pc/Roms/Basic/CassetteBasic.asm)), the same as the PC's, which starts when
 there is no disk. The build matches IBM's ROMs byte for byte. The debugger shows the BIOS's source, Cassette BASIC's and
 the EGA's, for the dumps too, and for any of the three versions of the AT's BIOS. The launch looks for the dumps where it looks for [the PC's](IbmPc.md#the-roms), and for the same files for the display adapter.
+A VGA always needs its BIOS's dump there, as the SDK doesn't build that.
 The BIOS is in two chips:
 
 | BIOS | Clock | MAME's set | Files |
@@ -24,8 +25,8 @@ The BIOS is in two chips:
 ## Launching
 
 `"machine": "ibmpc"` with `"model": "5170"` starts it, as Start Machine and the Desktop's machine list do.
-`displayAdapter`, `cgaVersion`, `monitor`, `egaKilobytes`, `screen`, `printer`, `serialPort`, `soundCard`, `sound` and
-`controllers` are [the PC's](IbmPc.md#launching), and these are its own:
+`displayAdapter`, `cgaVersion`, `monitor`, `egaKilobytes`, `vgaMonitor`, `screen`, `printer`, `serialPort`, `soundCard`,
+`sound` and `controllers` are [the PC's](IbmPc.md#launching), and these are its own:
 
 | Option | What it does |
 | --- | --- |
@@ -36,7 +37,7 @@ The BIOS is in two chips:
 | `disks` | Images for drives A and B |
 | `hardDisks` | Images for fixed disks 0 and 1 |
 | `fastDisk` | Runs as fast as it can while a disk controller works; `false` runs the disks at their own speed |
-| `bootSeconds` | How long the BIOS runs before a program loads: 13 seconds, 15 with an EGA, and 0.8 more for each megabyte of extended memory, or 0 with no program |
+| `bootSeconds` | How long the BIOS runs before a program loads: 13 seconds, 15 with an EGA, 14 with a VGA, and 0.8 more for each megabyte of extended memory, or 0 with no program |
 
 Each launch writes the battery's memory as IBM's Setup program would, for the drives, memory and display that the
 machine has, and sets its clock to the computer's time. What a program changes there is lost at the end.

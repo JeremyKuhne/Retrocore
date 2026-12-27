@@ -1,7 +1,7 @@
 # Backlog: the VGA for the IBM PC and PC AT
 
-Status: **started 2026-12-27.** Phases 1 and 2 are done: the PC and the AT run with the card, but nothing launches them
-with one yet. Jeremy asked for a plan for VGA support on the IBM PC compatible machines, and then for the work to start. The
+Status: **started 2026-12-27.** Phases 1 to 3 are done: the PC and the AT start with the card in VS Code and the
+Desktop, from a dump of its BIOS. Jeremy asked for a plan for VGA support on the IBM PC compatible machines, and then for the work to start. The
 [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
 IBM sold its Video Graphics Array twice in 1987: on the system boards of the PS/2 models 50, 60 and 80, and on a card
@@ -125,7 +125,7 @@ Each phase is one pull request, unless it says.
 | 0. Documents | Answer the [questions](#questions-for-phase-0). The documents and the BIOS are in the plans repository already | Each has a cited answer, or an estimate that the code says is one |
 | 1. The parts (done) | `ImsG171`, `VgaMemory` and `VgaCrtc`, with the shared plane arithmetic | Unit tests cover the sequencer's, the graphics controller's, the CRT controller's and the DAC's registers: every write and read mode, chain 4, line compare, protection, reading back, and the DAC's sequences. The timing tests give the table above. The EGA's tests pass untouched, and its machines' speed is the same, measured |
 | 2. The card (done) | `Vga` with the general registers, the attribute controller, its picture and the BIOS, in the PC and the AT, and whole port addresses for cards | Both machines get through the BIOS's test without an error and start PC DOS 3.30, with each of the AT's three BIOSes. Every mode of the BIOS, 0 to 7 and 0Dh to 13h, shows the right picture on both monitors |
-| 3. Launch and debugger | The launch options, the hardware row, the text of the screen in 25, 28, 43 and 50 rows, the DAC and planes in the memory view, VS Code, the Desktop, the mouse's scale, and the guides | F5 starts each machine with a VGA; the display resizes cleanly in both clients, with screen effects on and off; `Test-IbmPcDap.mjs` covers it |
+| 3. Launch and debugger (done, but for the DAC and planes in the memory view) | The launch options, the hardware row, the text of the screen in 25, 28, 43 and 50 rows, the DAC and planes in the memory view, VS Code, the Desktop, the mouse's scale, and the guides | F5 starts each machine with a VGA; the display resizes cleanly in both clients, with screen effects on and off; `Test-IbmPcDap.mjs` covers it |
 | 4. The BIOS as a source | `Roms/Vga/VgaBios.asm`, by the [EGA BIOS's method](../conversions/EgaBios.md) | It builds to the dump's 24 KB; a VGA machine starts without dumps, so CI runs phase 2's tests |
 | 5. Checked against programs and MAME | Port logs of the start and of each mode set, and pictures, compared with MAME's `ibm_vga`; programs that use the hardware directly | Each difference is explained by a document or fixed. The programs [below](#programs-to-test-with) run |
 | 6. Projects | The VGA's ports, modes and services in the SDK's `<machine.inc>`, `rc_cls` with 50 rows, and a sample in mode 13h | The sample builds and runs on both machines |
@@ -147,7 +147,9 @@ document is deleted.
   jumper for a monochrome display must follow `vgaMonitor`.
 - `displayAdapter` is listed in the Desktop's catalog and in the extension, and tests compare the two. The display panel
   (`display.ts`) and the Desktop (`ScreenView.cs`) keep sizes for each machine, and take a PC's frame to be the CGA's and
-  EGA's or the MDA's. `PcFamilyDebugTarget` makes its pixels once, for one size.
+  EGA's or the MDA's. Phase 3 changed them, and `PcFamilyDebugTarget`, to take a VGA's frame of any size.
+- The memory view shows only addresses that the processor has. The DAC and the planes have none of their own, so showing
+  them needs a way for a debug target to offer other memories, which would serve the MSX's video memory too.
 - The display's clock is on the path of every processor clock on the PC. The AT clocks its cards at 4.77 MHz. With the
   BIOS waiting for a disk, a PC with phase 2's VGA ran 3.8 times real time where one with an EGA ran 5.7, and an AT 2.4
   times where one with an EGA ran 3.2.

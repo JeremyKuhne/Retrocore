@@ -1843,7 +1843,7 @@ internal sealed class MachineSession : DisposableBase
         after.Speed = before.Speed;
         after.Volume = before.Volume;
         if (!after.HasSoundOption) { after.SoundOn = _soundOn; }
-        if (!another && changed is not ("monitor" or "displayAdapter") && after.Screens.Contains(before.Screen))
+        if (!another && changed is not ("monitor" or "vgaMonitor" or "displayAdapter") && after.Screens.Contains(before.Screen))
         {
             after.Screen = before.Screen;
         }

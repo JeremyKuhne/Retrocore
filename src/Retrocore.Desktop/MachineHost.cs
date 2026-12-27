@@ -100,6 +100,9 @@ internal sealed class MachineHost : DisposableBase
     private volatile PicturePersistence _persistence;
     private readonly PictureAfterglow _afterglow = new();
     private volatile bool _afterglowStale;
+
+    // The scan lines of the last frame that lingers, whose size can differ from the one there is now.
+    private int _afterglowLines;
     private double _frameDue;
 
     // The machine's recovery journal, when it keeps one: held from building the machine to disposing it, taken for a
@@ -2364,6 +2367,7 @@ internal sealed class MachineHost : DisposableBase
         (int width, int height) = display.Size;
         if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) { return; }
         _afterglow.Take(MemoryMarshal.Cast<byte, uint>(pixels[..(width * height * 4)]), width, height, _persistence, Stopwatch.GetTimestamp(), next);
+        _afterglowLines = display.ScanLines;
     }
 
     // Renders the video into the frame the window takes. A picture that lingers is drawn from the frames taken one by one
@@ -2391,7 +2395,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 (_frameWidth, _frameHeight) = (_afterglow.Width, _afterglow.Height);
                 _frameColor = IsColor(display.Monitor);
-                _frameLines = display.ScanLines;
+                _frameLines = _afterglowLines;
                 int length = _frameWidth * _frameHeight * 4;
                 if (_frame.Length != length) { _frame = new byte[length]; }
                 _afterglow.Show(MemoryMarshal.Cast<byte, uint>(_frame), Stopwatch.GetTimestamp());

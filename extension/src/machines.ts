@@ -1296,6 +1296,7 @@ const pcAdapter: MachineChoice = {
     values: [
         { label: "CGA", detail: "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output", value: "cga" },
         { label: "EGA", detail: "Enhanced Graphics Adapter: 16 colors at 640x350", value: "ega" },
+        { label: "VGA", detail: "PS/2 Display Adapter: 256 colors at 320x200 and 16 at 640x480; needs its BIOS's dump", value: "vga" },
         { label: "MDA", detail: "Monochrome Display and Printer Adapter: sharp green text", value: "mda" }
     ],
     default: "cga"
@@ -1331,6 +1332,16 @@ const pcEgaMemory: MachineChoice = {
         { label: "64 KB", detail: "As it shipped: 4 colors at 640x350", value: 64 }
     ],
     default: 256
+};
+
+const pcVgaMonitor: MachineChoice = {
+    option: "vgaMonitor",
+    label: "VGA's monitor",
+    values: [
+        { label: "Color", detail: "IBM's 8513", value: "color" },
+        { label: "Monochrome", detail: "IBM's 8503, with 64 grays", value: "monochrome" }
+    ],
+    default: "color"
 };
 
 const pcDrives: MachineChoice = {
@@ -3231,32 +3242,33 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, cpcSound]
     },
-    // The IBM PC: MAME's ibm5150, cga and ega sets, or without them the SDK's build. It starts PC DOS from a disk, and
-    // without one Cassette BASIC, which loads from a tape.
+    // The IBM PC: MAME's ibm5150, cga and ega sets, or without them the SDK's build, and for a VGA its ibm_vga set, which
+    // the SDK doesn't build. It starts PC DOS from a disk, and without one Cassette BASIC, which loads from a tape.
     {
         id: "ibmpc",
         label: "IBM PC",
-        detail: "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
+        detail: "8088 at 4.77 MHz, 640 KB, a CGA, an EGA, a VGA or an MDA, Cassette BASIC and PC DOS",
         configuration: { machine: "ibmpc" },
         diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
         tapeFormats: ["wav"],
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
+        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
     },
-    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, or without them the SDK's build.
+    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, or without them the SDK's build, and
+    // ibm_vga for a VGA.
     {
         id: "ibmpcat",
         label: "IBM PC AT",
-        detail: "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
+        detail: "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA, a VGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
         configuration: { machine: "ibmpc", model: "5170" },
         diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
         tapeFormats: [],
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.

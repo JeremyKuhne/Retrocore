@@ -249,6 +249,7 @@ internal static class LibraryTour
         await media.Left.Settled;
         await Settle();
         Expect(media.Left.Location is TitlesLocation && !media.Left.Rows.Any(), "Go To filters All Titles by what was typed");
+        await AddImages(media, folder, library, ShotOf);
 
         async Task ShotOf(string name)
         {
@@ -263,6 +264,70 @@ internal static class LibraryTour
             await Settle();
             Save(window, Path.Join(folder, name + ".png"));
         }
+    }
+
+    // A folder of images named as collections name them, and as people do, added to the library.
+    private static async Task AddImages(MediaWindow media, string folder, string library, Func<string, Task> shotOf)
+    {
+        string found = Path.Join(folder, "places", "Found");
+        foreach (string name in (string[])
+        [
+            "Maze Runner, The (1983)(Example Software)(Disk 1 of 2)",
+            "Maze Runner, The (1983)(Example Software)(Disk 2 of 2)",
+            "Star Trader v1.1 (1981)(Sample Games)",
+            "Tower of Numbers (1984)(Example Software)",
+            "Sample Quest (1983)(Example Software)[a]",
+            "castlea", "castleb", "letters", "letters backup", "disk0047"
+        ])
+        {
+            Image(found, name + ".dsk");
+        }
+
+        File.Copy(Path.Join(library, "DOS 3.3", "Sample Master.dsk"), Path.Join(found, "dos33.dsk"));
+        File.Copy(Path.Join(found, "letters.dsk"), Path.Join(found, "letters copy.dsk"));
+        File.WriteAllText(Path.Join(found, "readme.txt"), "Sample\n");
+        media.OpenLibrary(library);
+        await Settle();
+        Task adding = media.AddImages(library, [found]);
+        for (int wait = 0; media.AddingImages is not { IsBusy: false } && wait < 200; wait++) { await Task.Delay(50); }
+        AddImagesView view = media.AddingImages is
+            {
+            IsBusy: false
+        } shown ? shown : throw new TourCheckException("Expected the images to be sorted.");
+
+        Expect(view.Titles.Any(title => title.Title is
+            {
+            Name: "castle", Images.Count: 2
+        }), "two sides are one title to look at");
+
+        view.Select("castle");
+        await shotOf("l22-needs-a-look");
+        view.Select("letters", "letters backup");
+        await shotOf("l23-several");
+        view.Group();
+        Expect(view.Titles.Any(title => title.Title is
+            {
+            Name: "letters", Images.Count: 2
+        }), "two titles are grouped as one");
+
+        await shotOf("l24-grouped");
+        view.Select("disk0047");
+        view.Toggle();
+        view.ShowTab(AddImagesTab.Twice);
+        await shotOf("l25-twice");
+        view.ShowTab(AddImagesTab.Ready);
+        view.Select("The Maze Runner");
+        await shotOf("l26-ready");
+        view.Close();
+        for (int wait = 0; media.Overlay.Children.Count < 2 && wait < 50; wait++) { await Task.Delay(50); }
+        Expect(media.Overlay.Children.Count == 2, "closing asks first, as titles were changed");
+        media.GetLogicalDescendants().OfType<FlatButton>().Last(button => AutomationProperties.GetName(button) == "Cancel").Press();
+        await Settle();
+        view.Add(move: true);
+        await adding;
+        Expect(!File.Exists(Path.Join(found, "castlea.dsk")) && File.Exists(Path.Join(found, "disk0047.dsk")), "the files of the titles added were moved, and no others");
+        await shotOf("l27-added");
+        Expect(media.Left.Rows.Any(row => row.Name == "The Maze Runner"), "the library lists the titles added");
     }
 
     // Titles for the system disks, and two games, one on a disk that a Commodore 64 loads.

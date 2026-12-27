@@ -88,7 +88,7 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
         PlaceHeader? header = root is not null && libraries is [{ } one]
             ? new(one.Name, one.Archive ? "An archive. Machines save to copies of their own."
                 : LibraryFolders.IsReadOnly(one.Root) ? "A shared library that is read-only. Machines can't save to its images."
-                    : "A shared library. Machines save to its images.", one.Root)
+                    : "A shared library. Machines save to its images.", one.Root, Adds: !LibraryFolders.IsReadOnly(one.Root))
             : null;
 
         return new([.. items.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)], summary, problems)

@@ -363,8 +363,17 @@ public sealed class DesktopLibraryTests
         bare["disks"]?.ToJsonString().Should().Be("[null]");
         MachineRoms.Bare(new(msx, other, Script: null)).ToJsonString().Should().Be(bare.ToJsonString());
 
-        // The SDK has the machine's own ROMs, but not a disk interface's.
+        // These sources have the machine's own ROM, but not the disk interface's.
+        string sources = Path.Join(_root, "Sources");
+        foreach (string source in Directory.EnumerateFiles(MsxSdkModules.RomDirectory, "*.asm", SearchOption.AllDirectories))
+        {
+            string copy = Path.Join(sources, Path.GetRelativePath(MsxSdkModules.RomDirectory, source));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy) ?? sources);
+            if (Path.GetFileName(source) != MsxSdkModules.DiskSource) { File.Copy(source, copy); }
+        }
+
         bare["roms"] = "sdk";
+        bare["sdkRoms"] = sources;
         bare["romDirectory"] = folder;
         MachineRoms.Has(bare, []).Should().BeFalse();
         bare.Remove("disks");

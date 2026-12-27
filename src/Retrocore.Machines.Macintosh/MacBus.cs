@@ -86,8 +86,8 @@ namespace Retrocore.Machines.Macintosh;
 ///  <para>
 ///   An undriven bus reads as 1s here, as does the clock's data line while the clock is disabled; what they read as on
 ///   the board isn't documented. The clock's one-second line, the VIA's CA2, falls as the second is counted and rises
-///   half a second later; the documents give only the second's length. The 68000's <c>RESET</c> instruction doesn't
-///   reach the chips, whose reset line it pulls on the board.
+///   half a second later; the documents give only the second's length. The 68000's <c>RESET</c> instruction pulls the
+///   chips' reset line, as the reset switch does (see <see cref="Reset"/>).
 ///  </para>
 ///  <para>
 ///   References: [1] schematic 050-0073-C (Apple, 1983); [2] the equations of the board's PALs, decoded from the fuse
@@ -441,6 +441,24 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public int InterruptLevel =>
         (InterruptSwitch ? 4 : 0) | (Scc.InterruptRequest ? 2 : Via.InterruptRequested || ScsiInterrupts ? 1 : 0);
 
+    /// <summary>
+    ///  Gets the clock that a change of <see cref="InterruptLevel"/>, found once the board has run to the end of a step, is
+    ///  taken to be from: the last of E's falls for the VIA's timers and shift register, the vertical sync's edge or the
+    ///  serial controller's last event if the step had one, and otherwise the step's end.
+    /// </summary>
+    /// <param name="start">The clock the step started at.</param>
+    /// <returns>The clock.</returns>
+    internal ulong InterruptClock(ulong start)
+    {
+        if (InterruptSwitch) { return _clock; }
+        ulong clock = _clock;
+        if (Scc.InterruptRequest) { clock = Scc.LastEvent; }
+        else if (Via.PinInterruptRequested) { clock = Video.LastSyncEdge; }
+        else if (Via.InterruptRequested && !ScsiInterrupts) { clock -= clock % ClocksPerViaCycle; }
+
+        return clock > start ? clock : _clock;
+    }
+
     private ulong IwmClock => _isSE ? 2 * _clock : _clock;
 
     private bool ScsiInterrupts => _scsiInterrupts && Scsi is { InterruptRequest: true };
@@ -527,7 +545,7 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Resets the VIA, the serial, disk and SCSI controllers and the Apple Desktop Bus transceiver, as the reset
-    ///  switch does. Memory, the video's timing, the clock, the keyboard and the mouse keep on.
+    ///  switch and the 68000's <c>RESET</c> instruction do. Memory, the video's timing, the clock, the keyboard and the mouse keep on.
     /// </summary>
     public void Reset()
     {

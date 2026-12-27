@@ -154,6 +154,11 @@ where the manual's scanned figures are unreadable. The boot ROM and other softwa
 
 - **Memory cycles** start on a 4-clock boundary, as MAME has them. Memory above the installed size reads 0 with no bus
   error, as the boot ROM's memory sizing expects.
+- **The VIAs' cycles and the interrupts' acknowledges** end with the 68000's E clock (the manual's section 3): with the
+  first of its falls at least ten clocks on, so in 10 to 19 clocks (Motorola's *M68000 User's Manual*, revision 8,
+  appendix B), where MAME's take 4. Where the falls are from power-up isn't documented; here one is at clock 0.
+- **The `RESET` instruction** pulls RESET/, which "makes all peripheral devices return to their power-on state" (section
+  3), so it resets the boards and the floppy disk controller as the reset switch does.
 - **The retrace interrupt.** The boot ROM's video test disables and enables it a few microseconds after the retrace bit
   reads clear, and needs the bit to read set again. So disabling ends the request, and enabling again in the same
   retrace does not repeat it. How long a request nothing disables lasts is open: until the latch disables it in MAME,
@@ -196,8 +201,8 @@ No software seen needs these:
   fault, bus errors, trace or interrupts; core tests check those against the manual's sequences and clocks.
   [`Fetch-M68000Tests.ps1`](../tools/Fetch-M68000Tests.ps1) fetches the files at a pinned commit, outside the
   repository, and the suites are inconclusive without them.
-- **The boot ROM.** `LisaBootRomOracleTests` follows MAME's 68000 instruction by instruction and clock by clock from
-  reset to the ROM's first command to the COP. `LisaMachineTests` runs its self tests to the end without an error, where
+- **The boot ROM.** `LisaBootRomOracleTests` follows MAME's 68000 instruction by instruction from reset to the ROM's
+  first command to the COP, and clock by clock to its first access of a VIA. `LisaMachineTests` runs its self tests to the end without an error, where
   MAME's Lisa 2 stops at I/O board error 57, and boots LisaTest and the Office System 3.0 startup diskette. The screens
   were checked by eye.
 - **The COPs and the floppy controller** follow MAME's in `Cop421OracleTests`, `LisaCopsOracleTests` and

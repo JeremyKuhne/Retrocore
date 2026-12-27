@@ -107,6 +107,7 @@ internal static class PartitionTables
     {
         PartitionScheme.Apple => "Apple partition map",
         PartitionScheme.AppleOld => "Apple partition map, older form",
+        PartitionScheme.Pc => "IBM PC partition table",
         _ => "Atari hard disk"
     };
 

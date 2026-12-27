@@ -246,9 +246,9 @@ internal sealed partial class MediaWindow
 
         async Task RenamePartition()
         {
-            if (disk.Scheme == PartitionScheme.Atari)
+            if (!disk.HasNames)
             {
-                Notify("An Atari ST's partitions have no names.", "info");
+                Notify("The disk's partitions have no names.", "info");
                 return;
             }
 
@@ -275,7 +275,7 @@ internal sealed partial class MediaWindow
             if (canEdit && view.Selected.Partition is { Role: PartitionRole.Volume } partition)
             {
                 Add("Start From It", "The machine starts from this partition.", () => Change("Start From Partition", (now, number) => now.StartFrom(number)));
-                if (disk.Scheme != PartitionScheme.Atari)
+                if (disk.HasNames)
                 {
                     Add("Rename…", "Its name in the partition map.", RenamePartition);
                 }

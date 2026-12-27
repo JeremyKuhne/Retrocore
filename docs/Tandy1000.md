@@ -85,7 +85,8 @@ A new disk has nothing on it. Tandy's MS-DOS 3.20 makes it one that starts the m
 after the restart that asks for `FORMAT C: /S`. A partition of less than the whole disk also has to be made the active
 one, `FDISK`'s second choice. `FORMAT` reads every track, which takes four minutes of the machine's time for 20 MB.
 `HSECT`, the low-level format, works too but isn't needed, as an image has no marks between its sectors. A disk that is
-inserted while the machine runs is there for MS-DOS after the next start.
+inserted while the machine runs is there for MS-DOS after the next start. The media window and `media ls` read its DOS
+partition's files, as [a hard disk's partitions](DiskImages.md#a-hard-disks-partitions) says.
 
 ## The keyboard and joysticks
 

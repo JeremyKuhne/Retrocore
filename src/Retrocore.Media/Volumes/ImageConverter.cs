@@ -180,7 +180,7 @@ public static class ImageConverter
             "WAV" => Recording(image, reading),
             "Trident T-80" or "Trident T-300" => [],
             "Altair 8-inch" or "Altair Minidisk" or "Diablo 31" or "Diablo 44" or "PDD1" or "PDD2" or "ADAM" or "DDP" or "TI99" or "D80" or "D82" => [],
-            Ti99HardVolume.FileSystemName or FatVolumes.HardDisk or AdfsVolumes.HardDisk => [],
+            Ti99HardVolume.FileSystemName or FatVolumes.HardDisk or FatVolumes.PcHardDisk or AdfsVolumes.HardDisk => [],
             _ => Unread(image, Normalize(extension), reading.Format)
         };
 

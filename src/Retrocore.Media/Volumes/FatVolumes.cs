@@ -10,7 +10,7 @@ namespace Retrocore.Media.Volumes;
 
 /// <summary>
 ///  The volumes with file allocation tables that an image holds: an Atari ST's, MSX's or IBM PC's floppy disk, or an Atari
-///  ST's hard disk.
+///  ST's or IBM PC's hard disk.
 /// </summary>
 internal static class FatVolumes
 {
@@ -18,6 +18,11 @@ internal static class FatVolumes
     ///  The format of a hard disk's sectors, as a reading names it.
     /// </summary>
     internal const string HardDisk = "Atari hard disk";
+
+    /// <summary>
+    ///  The format of an IBM PC's fixed disk's sectors, as a reading names it.
+    /// </summary>
+    internal const string PcHardDisk = "IBM PC fixed disk";
 
     /// <summary>
     ///  Reads an image of sectors, with no header.
@@ -51,6 +56,7 @@ internal static class FatVolumes
 
         // A small hard disk can have a floppy's length.
         if (PartitionedDisk.ReadAtari(image, container: null) is { } disk) { return Reading(disk, HardDisk); }
+        if (PartitionedDisk.ReadPc(image, container: null) is { } pc) { return Reading(pc, PcHardDisk); }
         return found is null && FatVolume.Read(image, FatMedium.Other) is { } whole ? new("Sectors", [whole], []) : null;
     }
 
@@ -61,10 +67,12 @@ internal static class FatVolumes
     /// <param name="format">The image's format.</param>
     /// <param name="container">Makes the image with its sectors changed.</param>
     /// <returns>The reading, or null when it holds no such volume.</returns>
-    internal static MediaReading? Contained(byte[] sectors, string format, Func<byte[], byte[]> container) =>
-        PartitionedDisk.ReadAtari(sectors, container) is { } disk
-            ? Reading(disk, format)
-            : FatVolume.Read(sectors, FatMedium.Other, container) is { } whole ? new(format, [whole], []) : null;
+    internal static MediaReading? Contained(byte[] sectors, string format, Func<byte[], byte[]> container)
+    {
+        PartitionedDisk? disk = PartitionedDisk.ReadAtari(sectors, container) ?? PartitionedDisk.ReadPc(sectors, container);
+        if (disk is not null) { return Reading(disk, format); }
+        return FatVolume.Read(sectors, FatMedium.Other, container) is { } whole ? new(format, [whole], []) : null;
+    }
 
     private static MediaReading Reading(PartitionedDisk disk, string format) => new(format, disk.Volumes, disk.Notes)
     {

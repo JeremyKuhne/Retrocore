@@ -80,3 +80,5 @@ PrinterPorts = $0008
 ;; Also: CURSOR_POSN (PCTR83)
 CursorPositions = $0050
 .endif
+
+; retrocore: sdk-image=$FE000, $2000

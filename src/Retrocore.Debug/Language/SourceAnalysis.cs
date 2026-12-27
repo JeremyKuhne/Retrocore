@@ -9,6 +9,7 @@ using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using Retrocore.Isa;
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
@@ -519,6 +520,14 @@ internal sealed partial class SourceAnalysis
         string? configurationText = openText(configuration) ?? (File.Exists(configuration) ? File.ReadAllText(configuration) : null);
         WorkspaceSourceResolver resolver = new(openText, files);
         (string assemblyText, RomMetadata? rom, AssemblyDiagnostic? romError) = RomSource(text, root);
+        ((int Origin, int Size)? sdkImage, AssemblyDiagnostic? sdkError) = rom is null && romError is null
+            ? SdkRomImage(text, root)
+            : (null, null);
+
+        (int origin, int size) = rom is { } image
+            ? (image.Origin, image.ImageSize)
+            : sdkImage ?? (0, AddressSpaceSize);
+
         AssemblySource? linkerConfiguration = configurationText is not null
             ? new(configurationText, configuration)
             : null;
@@ -526,9 +535,9 @@ internal sealed partial class SourceAnalysis
         AssemblyOptions options = Options(linkerConfiguration);
         AssemblySource source = new(assemblyText, root);
         AssemblyParseResult parsed = Assembler.Assembler.Parse(source, options);
-        if (romError is not null)
+        if ((romError ?? sdkError) is { } imageError)
         {
-            parsed = new(parsed.Project, [romError, .. parsed.Diagnostics]);
+            parsed = new(parsed.Project, [imageError, .. parsed.Diagnostics]);
         }
 
         if (rom is { } metadata
@@ -552,7 +561,7 @@ internal sealed partial class SourceAnalysis
             TextOf(openText),
             path => openText(path) is { } open ? SourceText.Lines(open) : files.ReadLinesIfExists(path));
 
-        AssemblyOptions Options(AssemblySource? linker) => new(ProcessorVariant.Mos6502, rom?.Origin ?? 0, rom?.ImageSize ?? AddressSpaceSize)
+        AssemblyOptions Options(AssemblySource? linker) => new(nameof(ProcessorVariant.Mos6502), origin, size)
         {
             SourceResolver = resolver,
             SdkPaths = [SdkModules.SdkDirectory],
@@ -562,6 +571,39 @@ internal sealed partial class SourceAnalysis
                 ? System.Collections.Immutable.ImmutableDictionary<string, long>.Empty
                 : new Dictionary<string, long> { [headerMarker] = 1 }
         };
+    }
+
+    private static ((int Origin, int Size)? Image, AssemblyDiagnostic? Error) SdkRomImage(string text, string path)
+    {
+        const string Declaration = "; retrocore: sdk-image=";
+        int start = text.IndexOf(Declaration, StringComparison.Ordinal);
+        if (start < 0
+            || (start != 0 && text[start - 1] != '\n')
+            || !AssemblySourcePaths.IsWithin(SdkModules.RomDirectory, path))
+        {
+            return (null, null);
+        }
+
+        ReadOnlySpan<char> values = text.AsSpan(start + Declaration.Length);
+        int end = values.IndexOfAny('\r', '\n');
+        if (end >= 0) { values = values[..end]; }
+        int separator = values.IndexOf(',');
+        if (separator >= 0
+            && Hex(values[..separator].Trim(), out int origin)
+            && Hex(values[(separator + 1)..].Trim(), out int size)
+            && origin >= 0
+            && size > 0
+            && origin <= InstructionEncoding.MaximumAddressSpaceSize - size)
+        {
+            return ((origin, size), null);
+        }
+
+        return (null, new("Expected SDK image origin and size in hex, within the address space.",
+            new(path, text.AsSpan(0, start).Count('\n'))));
+
+        static bool Hex(ReadOnlySpan<char> value, out int number) =>
+            int.TryParse(value.StartsWith('$') ? value[1..] : default, NumberStyles.AllowHexSpecifier,
+                CultureInfo.InvariantCulture, out number);
     }
 
     // A project's target, assembled as retrocore build assembles it: its platform folders' and sources' files as one

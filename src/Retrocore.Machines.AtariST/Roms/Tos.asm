@@ -10,7 +10,7 @@
 ;;   this one and TOS 1.00, whose GEMDOS, AES and Desktop differ most from the later ones.
 ;; - $104, TOS 1.04 from April 1989, for the ST, the Mega ST and the STacy, in 192 KB of ROM.
 ;; - $106, TOS 1.06 from July 1989, for the STE, in 256 KB: its hardware (the palette's 16 levels, the screen's address
-;;   to the word, the sound from memory), the cookies (<CookieJar>), and processors after the 68000.
+;;   to the word, the sound from memory), the cookies (`CookieJar`), and processors after the 68000.
 ;; - $162, TOS 1.62 from January 1990, which took the place of it, with a new way to load programs (<Execute>) and
 ;;   corrected memory calls. This is the British edition.
 ;; - $205, TOS 2.05 from December 1990, for the Mega STE: its cache, its serial ports, high-density floppy disks and
@@ -585,3 +585,5 @@ ROM_END = $FF0000
 .include "Tos.DesktopDialogTrees.asm"
 .endif
 .endif
+
+; retrocore: sdk-image=$FC0000, $30000

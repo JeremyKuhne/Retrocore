@@ -373,6 +373,61 @@ public class SdkDocumentationTests
 
     private static string RootOf(string path) => s_roots.GetOrAdd(path, SourceIncludes.RootOf);
 
+    /// <summary>
+    ///  Every source the language server indexes fits the image it uses.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task EverySdkRootIndexesWithoutAssemblyErrors()
+    {
+        SdkIndex index = SdkIndex.For(SdkModules.RomDirectory);
+        await index.Completion;
+        SourceAnalysis[] analyses = index.Analyses();
+        analyses.Should().NotBeEmpty();
+        analyses.Select(analysis => analysis.Root).Should().Contain(SourceIncludes.Roots(SdkModules.RomDirectory));
+        string[] failures = [.. analyses.Where(analysis => !analysis.Result.Success)
+            .Select(analysis => $"{Path.GetRelativePath(SdkModules.RomDirectory, analysis.Root)}: "
+                + $"{analysis.Result.Diagnostics.Count} diagnostics; {analysis.Result.Diagnostics[0].Message}")];
+
+        int errors = analyses.Sum(analysis => analysis.Result.Diagnostics.Count);
+        Console.WriteLine($"SDK index: {analyses.Length} roots, {errors} errors.");
+        failures.Should().BeEmpty(
+            $"roots that need other bounds must declare them with '; retrocore: sdk-image=$origin, $size'.{Environment.NewLine}"
+                + string.Join(Environment.NewLine, failures));
+    }
+
+    /// <summary>
+    ///  Opening the SDK's TOS source uses its declared ROM layout.
+    /// </summary>
+    [TestMethod]
+    public void SdkTosHasRomAddresses()
+    {
+        string path = Path.Join(SdkModules.RomDirectory, "AtariST", "Tos.asm");
+        SourceAnalysis analysis = SourceAnalysis.Assemble(path, _ => null);
+        analysis.Result.Success.Should().BeTrue();
+        analysis.Documentation.Symbols["ROM_START"].Should().Be(0xFC_0000);
+    }
+
+    /// <summary>
+    ///  A user source named like an SDK ROM keeps its own CPU and layout, even in a similarly named directory.
+    /// </summary>
+    /// <param name="folder">The user's folder name.</param>
+    /// <param name="file">The user's file name.</param>
+    /// <param name="text">The source in the editor.</param>
+    /// <param name="address">The address of its label.</param>
+    [TestMethod]
+    [DataRow("AtariST", "BootRom.asm", ".cpu M68000\n.org $1000\nStart:\n    nop\n", 0x1000)]
+    [DataRow("AtariST", "Tos.asm", "Start:\n    nop\n", 0)]
+    [DataRow("Macintosh", "PlusRom.asm", ".cpu M68000\nStart:\n    nop\n", 0)]
+    [DataRow("Macintosh", "PlusRom.asm", ".cpu M68000\nStart:\n    nop\n; retrocore: sdk-image=$400000, $20000\n", 0)]
+    public void UserSourcesNamedLikeSdkRomsKeepTheirLayout(string folder, string file, string text, int address)
+    {
+        string path = Path.Join(SdkModules.RomDirectory + "-user", folder, file);
+        SourceAnalysis analysis = SourceAnalysis.Assemble(path, candidate => candidate == path ? text : null);
+        analysis.Result.Success.Should().BeTrue();
+        analysis.Result.Symbols["Start"].Should().Be(address);
+    }
+
     // An exclusion of the analyses' or the assembler's rules on a line conditional assembly left out, which the editor
     // does not report unused, as nothing there was checked.
     private static bool SkippedAnalysisExclusion(DocumentationDiagnostic problem, AssemblyResult result)

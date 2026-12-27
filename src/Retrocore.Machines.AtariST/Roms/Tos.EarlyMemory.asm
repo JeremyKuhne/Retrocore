@@ -111,7 +111,7 @@ CartridgeTitle = At::CartridgeTitle
 DeepestFolder = At::DeepestFolder
 
 ;; The address of the memory for 400 <ListedFile> records: a long. In TOS 1.00 it is the same place as <DesktopWindows>,
-;; and has the windows' records; the files are in <DesktopData::FILES>.
+;; and has the windows' records; the files are in `DesktopData::FILES`.
 ListedFiles = At::ListedFiles
 
 .if TOS_VERSION < $102

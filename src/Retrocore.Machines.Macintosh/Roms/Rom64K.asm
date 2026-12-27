@@ -95,3 +95,5 @@ SE_ROM = 0
 .include "Rom64K.Desk.asm"
 .include "Rom64K.TextEdit.asm"
 .include "Rom64K.Packages.asm"
+
+; retrocore: sdk-image=$400000, $10000

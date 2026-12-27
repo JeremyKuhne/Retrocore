@@ -2547,7 +2547,7 @@ WINDOW_GROWTH = 0
     ;; The <FolderRecord> that it shows: a long.
     FOLDER = $18
     ;; Its title: a space, the path without the pattern, and a space. For the cartridge it is the text at
-    ;; <DesktopData::CARTRIDGE_NAME>, or before TOS 1.04 at `CartridgeName`.
+    ;; `DesktopData::CARTRIDGE_NAME`, or before TOS 1.04 at `CartridgeName`.
     TITLE = $1C
     ;; Its information line.
     INFO = $95

@@ -102,3 +102,5 @@ VERSION = 3
 ; Last, as a name that is defined after its use as a displacement takes a word there, which is the form that the ROMs
 ; have.
 .include "BiosData.asm"
+
+; retrocore: sdk-image=$F0000, $10000

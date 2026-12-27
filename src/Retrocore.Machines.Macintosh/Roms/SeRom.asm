@@ -193,3 +193,5 @@ CLASSIC_ODD_SUM = $008626D0
 .include "SeRom.BurnIn.asm"
 .include "SeRom.ClassicStart.asm"
 .endif
+
+; retrocore: sdk-image=$400000, $40000

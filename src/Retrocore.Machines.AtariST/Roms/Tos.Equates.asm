@@ -159,7 +159,7 @@ GEM_MAGIC = $87654321
 ;; The vectors of the character devices, from <xconstat> on.
 CHARACTER_VECTORS = 32
 
-;; The bytes of <KeyboardReset>.
+;; The bytes of `KeyboardReset`.
 RESET_COMMAND_BYTES = 2
 
 ;; The bit of <Application::INITIALIZE> for a call before the screen is set up.
@@ -1324,7 +1324,7 @@ BELL = 7
 ;; The bytes of a device's name with its 0, as `CON:`.
 DEVICE_NAME_BYTES = 5
 
-;; One more than the largest word: from here on <DivideLongs> divides bit by bit.
+;; One more than the largest word: from here on `DivideLongs` divides bit by bit.
 WORD_LIMIT = $10000
 
 ;; The bits of a random number, and the largest serial number for a disk.
@@ -2157,7 +2157,7 @@ MOST_BAD_SECTORS = 16
 ;; The mark for a bad cluster in a table with 12 bits for each.
 BAD_CLUSTER = $FF7
 
-;; The details of a bar of <DesktopDialog::FORMAT>, with a pattern.
+;; The details of a bar of `DesktopDialog::FORMAT`, with a pattern.
 FULL_BAR = $FF1121
 
 ;; Its details without one.

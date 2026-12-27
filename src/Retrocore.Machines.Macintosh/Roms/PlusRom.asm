@@ -132,3 +132,5 @@ CLASSIC_ROM = 0
 .include "PlusRom.FloatingPointPackage.asm"
 .include "PlusRom.FontAndCursors.asm"
 .include "PlusRom.InitScsi.asm"
+
+; retrocore: sdk-image=$400000, $20000

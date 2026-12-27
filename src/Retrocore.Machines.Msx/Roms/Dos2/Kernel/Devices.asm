@@ -228,7 +228,7 @@
 .proc GetScreenSize
     LD A,[LineLength]
     LD E,A
-    LD A,[ScreenLines]                  ; without the one for the function keys
+    LD A,[ScreenLines]                  ; with the one for the function keys
     LD HL,FunctionKeysShown
     ADD A,[HL]                          ; $FF, that is one less, when they are shown
     LD D,A
@@ -296,6 +296,7 @@
 ;; Keeps a character for the screen, to print it together with others.
 ;;
 ;; They are printed when a line ends, for an escape sequence, when 100 have come together, and else after a while.
+;; Nothing calls it: <BiosCharacterOut> prints each at once, so that <PrintBuffer> stays empty.
 ;; In: A = the character
 .proc KeepForScreen
     LD E,A

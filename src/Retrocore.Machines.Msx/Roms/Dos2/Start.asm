@@ -79,7 +79,7 @@
     LD A,C
     OR B
     JR NZ,ClearNext
-    LD [AutoLine],BC                    ; for now the largest sector's size: see <PutDrives>
+    LD [AutoLine],BC                    ; for now the largest sector's size: see <AddDrives>
     LD B,4 * 2 + 4 * 3
     LD HL,Interfaces
     ClearInterfaces:

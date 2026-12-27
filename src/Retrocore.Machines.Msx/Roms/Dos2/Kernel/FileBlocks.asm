@@ -497,8 +497,8 @@
 ;; Finds or makes the file of a <FileBlock>, and fills <OwnFileInfo> in.
 ;; In: DE = the address of the <FileBlock>, A = the attributes, C = 1 to look also in the directory that the
 ;; environment's item APPEND names, else 0, <SearchFlags> are set
-;; Out: A = 0 or the error, zero = set for 0, HL = the address of the <DriveUnit>, DE = the address of the entry, IX =
-;; <OwnFileInfo>
+;; Out: A = 0 or the error, zero = set for 0, HL = the address of the <DriveUnit> or of a device's
+;;   <DeviceBlock::DRIVER>, DE = the address of the entry, IX = <OwnFileInfo>
 .proc FindBlock
     PUSH AF
     XOR A
@@ -921,7 +921,7 @@ AppendName:
 ;; In: A = the low byte of the record's number, C = the middle one, B = the high one
 .proc SetPosition
     LD HL,OwnFileInfo + OpenFile::POSITION
-    LD [HL],0                           ; 128 bytes for each: 256 and half of it
+    LD [HL],0                           ; 128 bytes for each: 256 times the number, halved
     SRL B
     RR C
     RRA

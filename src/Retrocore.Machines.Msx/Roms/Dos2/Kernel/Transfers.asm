@@ -248,7 +248,7 @@
     LD HL,[BytesLeft]
     LD DE,[BytesPastEnd]
     OR A
-    SBC HL,DE                           ; how many bytes are left that the file had before
+    SBC HL,DE                           ; how many bytes are left that the file had before, minus 1
     POP DE
     JR C,PastEnd
     LD A,B
@@ -312,8 +312,8 @@
     LD C,L
     LD B,H
     HaveCount:
-    POP HL                              ; the flags
-    EX [SP],HL
+    POP HL
+    EX [SP],HL                          ; the flags
     BIT TRANSFER_READ_BIT,H
     EX [SP],HL
     PUSH BC
@@ -792,7 +792,7 @@
     LD [ClusterIndex],DE
     LD [SectorInCluster],A
     LD [SectorOffset],BC
-    POP HL                              ; now the place of the last byte, in HL and DE
+    POP HL                              ; now the place of the last byte, in DE and BC
     LD DE,[BytesLeft]
     DEC DE
     ADD HL,DE
@@ -868,7 +868,7 @@
     BIT TRANSFER_SIZE_BIT,[IY+TransferFlags-KernelState]
     JR Z,SetSize
     CALL FollowClusters
-    JR NZ,Failed1
+    JR NZ,Failed1                       ; a slip: two words are on the stack, as for <Failed2>
     PUSH DE
     CALL ReadFatEntry
     BIT 7,D

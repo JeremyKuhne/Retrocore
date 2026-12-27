@@ -70,7 +70,7 @@
     JP GiveSegment
     .res 30, $00
 
-    ; What the first bank's MSX-DOS1 functions call for the console, and nothing in the kernel.
+    ; The first bank's entries for the console call the first three of these, and nothing in this ROM the others.
     CharacterIn:
     JP BiosCharacterIn
     CharacterOut:

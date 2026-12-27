@@ -13,10 +13,10 @@
 ;; in this one last
 ;; Out: A = the segment, B = its slot, carry = set if none is free
 .proc TakeSystemSegment
-    OR A                                ; the process
-    LD A,[ProcessNumber]
+    OR A
+    LD A,[ProcessNumber]                ; the program's process
     JR Z,HaveOwner
-    LD A,$FF
+    LD A,$FF                            ; the system
     HaveOwner:
     EX AF,AF'
     LD C,B

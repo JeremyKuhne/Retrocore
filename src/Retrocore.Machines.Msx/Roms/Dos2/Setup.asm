@@ -55,7 +55,7 @@
     LD A,[KernelSegment]
     CALL PutPage0
 
-    ; Four bytes of code on the stack, for <KernelCopied>.
+    ; Four bytes of code on the stack, for <CopyKernel>.
     LD HL,$C9F1                         ; `POP AF` and `RET`
     PUSH HL
     LD HL,$B0ED                         ; `LDIR`
@@ -159,7 +159,7 @@
     JR C,Finish
     CP $C0
     JR NC,Finish
-    LD C,[HL]                           ; <CapitalsTable> less 128
+    LD C,[HL]                           ; the address of the table for $80 to $BF, less 128
     INC HL
     LD H,[HL]
     LD L,C
@@ -232,7 +232,7 @@ InternationalCapitals:
     LD [FunctionStack],HL
     EX DE,HL
     LD HL,ResidentCode
-    PUSH DE                             ; DE is the address of the code from here on
+    PUSH DE                             ; the address of the code
     LD BC,ResidentJumpOffsets - ResidentCode
     LDIR
 
@@ -263,7 +263,7 @@ InternationalCapitals:
     INC BC
     JR NextJump
     JumpsMade:
-    POP DE
+    POP DE                              ; DE is the address of the code from here on
     LD HL,ResidentAddresses
     NextAddress:
     LD C,[HL]
@@ -488,7 +488,8 @@ InternationalCapitals:
     RET
 .endproc
 
-;; Jumps that MSX-DOS1 has too: where each is, and what it jumps to, an address in <ResidentCode> or in page 3.
+;; Jumps where MSX-DOS1 has its own, though those of <CallInKernel> and <CallKernel> are for `BLOAD` and `BSAVE` there:
+;; where each is, and what it jumps to, an address in <ResidentCode> or in page 3.
 FixedJumps:
     .word SelectDiskRom, SelectDiskRomCode
     .word SelectRam, SelectRamCode

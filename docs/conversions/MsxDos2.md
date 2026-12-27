@@ -45,14 +45,18 @@ The IDs are MSX-DOS2.
   bank.
 - MSX-DOS2-5. The names of functions and errors are in `Also:`, or are the documents' own with `DOS_` and `DOSERR_` in
   front.
-- MSX-DOS2-6. An instruction that a program changes in RAM has a label, and those that MSX-DOS2 changes when it moves
-  its code to the top of memory are the labels that start with `Moved`.
+- MSX-DOS2-6. An instruction that a program changes in RAM has a label. `ResidentAddresses` lists those that MSX-DOS2
+  changes when it moves its code to the top of memory; where such an instruction had no other name, its label is `Moved`,
+  with a number after the first.
 
 ## What was found
 
 - **Leftovers.** The kernel's bank ends, from `$7F37` to `$7FB2`, with bytes of the first bank's end, and the second half
   of the second bank is the first bank's: as if the ROM was built in a buffer that wasn't cleared.
-- **Code that nothing calls.** `GetSlotOfPage0`, and `ShowError` at `$535D`.
+- **Code that nothing calls.** `GetSlotOfPage0`, `ShowError` at `$535D`, `WriteRamSecondary`, and in the kernel
+  `RemoveAllItems` and `KeepForScreen`, which would print characters together: the kernel prints each at once.
+- **Two slips.** `SelectRamCode` tests the interrupts' state the wrong way round, so it turns them on if they were off. And
+  `PrepareTransfer` returns to a wrong address when a file is cut off whose clusters are fewer than its size needs.
 - **The kernel's `RST $28`** jumps to `$C206`, where no part of the system has code.
 - **MSX-DOS1's entries** are at their old addresses in the first bank, among bytes of `RET`, for programs that call the
   disk ROM itself. The header has a pointer at `$4038` to the text with the kernel's version.

@@ -492,7 +492,7 @@
 
 ;; Gives or sets an open file's attributes. Function <DOS_HATTR>.
 ;; In: B = the handle, A = 0 to get them or 1 to set them, L = the attributes
-;; Out: A = 0 or the error, L = the attributes
+;; Out: A = 0 or the error, L = the attributes, but nothing after setting a device's, which does nothing
 .proc ControlHandleAttributes
     EX AF,AF'
     LD C,L
@@ -550,7 +550,7 @@
 
 ;; Gives or sets an open file's time and date. Function <DOS_HFTIME>.
 ;; In: B = the handle, A = 0 to get them or 1 to set them, IX = the time, HL = the date
-;; Out: A = 0 or the error, DE = the time, HL = the date
+;; Out: A = 0 or the error, DE = the time, HL = the date, but nothing after setting a device's, which does nothing
 .proc ControlHandleTime
     EX AF,AF'
     PUSH IX
@@ -1046,7 +1046,8 @@ NullName:
 
 ;; Finds an open file's entry, and brings it up to date if the file was written to.
 ;; In: IX = the address of the <OpenFile>
-;; Out: A = 0 or the error, HL = the address of the <DriveUnit>, DE = the address of the entry
+;; Out: A = 0 or the error, HL = the address of the <DriveUnit>, DE = the address of the entry, but not if the file was
+;;   written to
 .proc UpdateEntry
     BIT FILE_DELETED_BIT,[IX+OpenFile::MODE]
     LD A,DOSERR_HDEAD
@@ -1266,7 +1267,8 @@ NullName:
     POP HL
 .endproc
 
-;; Marks a changed entry's file for the archive, or for a directory has the drive's current one looked for again.
+;; Marks a changed entry's file for the archive. For a directory, the drive's current directory must
+;; be looked for again.
 ;; In: DE = the address of the entry, HL = the address of the <DriveUnit>
 ;; Out: A = 0, zero = set
 .proc FinishEntry

@@ -40,7 +40,7 @@
     POP AF
     Restore:
     JP PE,Finish
-    EI                                  ; <Bios::SelectSlot> turned them off
+    EI                                  ; only if they were off before: `JP PO` would give them back as they were
     Finish:
     POP AF
     RET
@@ -77,8 +77,8 @@
 .endproc
 
 ;; Copies bytes between RAM and page 1 of a slot, and leaves the disk ROM in page 1: <CopyFromSlot>.
-;; In: B = the slot, HL = the address in RAM, DE = the number of bytes, SlotAddress = the address in the slot, F' =
-;; carry to read the slot, and no carry to write it
+;; In: B = the slot, HL = the address in it, DE = the number of bytes, SlotAddress = the address in the program's
+;;   memory, F' = carry to write to the slot, and no carry to read it
 .proc CopyFromSlotCode
     PUSH DE
     PUSH HL
@@ -86,12 +86,12 @@
     LD H,$40
     CALL Bios::SelectSlot
     EI
-    POP DE                              ; the address in RAM
+    POP DE                              ; the address in the slot
     POP BC                              ; the number of bytes
     LD HL,[SlotAddress]
     EX AF,AF'
     JR C,Copy
-    EX DE,HL                            ; write
+    EX DE,HL                            ; read the slot
     Copy:
     EX AF,AF'
     LDIR
@@ -210,7 +210,7 @@
 .proc SwapHook
     LD HL,HookAskForDisk
     Moved:
-    LD DE,$00F5
+    LD DE,OtherHook
     LD B,3
     NextByte:
     LD C,[HL]
@@ -221,7 +221,6 @@
     INC HL
     INC DE
     DJNZ NextByte
-    Moved2:
     RET
 .endproc
 

@@ -9,7 +9,7 @@ PrintTextJump = $F1CC
 
 ; Jumps to the routines in RAM that change the slots and segments of memory, in every page but this one.
 
-;; <ResidentCode>'s address, where the kernel has put it, is in these jumps.
+;; <InstallResident> makes these jumps, to the routines of <ResidentCode> at the place in high memory where it put them.
 ResidentJumps = $F1D3
 ;; Copies bytes between a program's memory and a slot.
 CopyFromSlot = $F1D3
@@ -140,9 +140,9 @@ ErrorTextRoutine = $F2DA
 AskForDiskAddress = $F2DC
 ;; The address of the routine in the ROM that <FunctionsJump> calls.
 FunctionsAddress = $F2DE
-;; The secondary slots of a slot while page 0 changes.
+;; The secondary slots that a slot had, while those of a page change.
 SavedSecondary = $F2E0
-;; The address in the other slot for <CopyFromSlot>.
+;; The address in the program's memory for <CopyFromSlot>.
 SlotAddress = $F2E1
 ;; The sector where the RAM disk's transfer goes on.
 RamDiskSector = $F2E3
@@ -162,8 +162,8 @@ DiskCheckOff = $F2EC
 LoadBinaryJump = $F2F1
 ;; The address of what runs `BSAVE` for a disk: see <RamSaveBinary>.
 SaveBinaryJump = $F2F3
-;; The address of a buffer for a function's text or record, of 100 bytes, since the kernel can't reach the program's
-;; memory below $8000: see <CallFunction>.
+;; The address of a buffer for a function's text or record, of 100 bytes, since the kernel can't reach the caller's
+;; memory below $C000: see <BdosEntry>.
 StringBuffer = $F2F5
 ;; The address of a buffer for a <FileInfo>.
 FileInfoBuffer = $F2F7
@@ -196,9 +196,11 @@ FirstSegments = $F314
 DiskErrorEntry = $F323
 ;; The address of the address of a program's routine for its end by control C or an error.
 BreakEntry = $F325
-;; The hook of the BIOS that reads a character from the auxiliary device, for <AuxiliaryIn>.
+;; Reads a character from the auxiliary device, for <AuxiliaryIn>: five bytes for a cartridge to change, at first an end
+;; of file.
 HookAuxiliaryIn = $F327
-;; The hook of the BIOS that writes a character to the auxiliary device, for <AuxiliaryOut>.
+;; Writes a character to the auxiliary device, for <AuxiliaryOut>: five bytes for a cartridge to change, at first a
+;; return.
 HookAuxiliaryOut = $F32C
 ;; The address of <BdosEntry>, the functions for a call in the ROM's own slot. Programs for MSX-DOS1 look here for it.
 OldFunctionsAddress = $F333
@@ -284,7 +286,7 @@ CopyTarget = $F5E9
 CopyTime = $F5EA
 ;; The date of it.
 CopyDate = $F5EC
-;; Two instructions that run after BASIC's ROM is back in page 1, in BASIC's <LineBuffer> as the next ones are.
+;; Two instructions that run after BASIC's ROM is back in page 1, in BASIC's <LineBuffer>, as <StartLine> is.
 StartReturn = $F568
 ;; The command that Disk BASIC runs at its start.
 StartLine = $F56A

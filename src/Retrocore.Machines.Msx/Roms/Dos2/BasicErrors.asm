@@ -353,7 +353,7 @@ ErrorCodes:
 ;; <SaveBinaryJump> or <LoadBinaryJump>.
 ;; In: HL = the text of the name, E = its length
 ;; Out: for a file on a disk, A = the drive from 1, or 0 for the current one, HL = the text after the drive's name and E
-;; = its length, or 0 with a path
+;;   = its length, or with a path HL = the same as before and E = 0
 ;; Errors: Bad drive name, Bad file name
 .proc DeviceNameHook
     EI

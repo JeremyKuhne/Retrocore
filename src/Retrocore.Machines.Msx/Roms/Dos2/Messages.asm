@@ -91,7 +91,8 @@ Messages:
 
     ; The list in Japanese.
     .word JapaneseErrorTexts
-;; The texts of the errors, for <CopyText>: DOSERR_ names of `Functions.asm`, and two for finding MSXDOS2.SYS.
+;; The texts of the errors, for <CopyText>: DOSERR_ names of `Functions.asm`, and two that nothing here uses, to ask for
+;; the MSX-DOS2 disk.
 ErrorTexts:
     .byte DOSERR_NCOMP, 18, "Incompatible disk", 0
     .byte DOSERR_WRERR, 12, "Write error", 0
@@ -166,7 +167,7 @@ ErrorTexts:
     .byte DOSERR_BADEST, 31, "Cannot create destination file", 0
     .byte DOSERR_COPY, 34, "File cannot be copied onto itself", 0
     .byte DOSERR_OVDEST, 43, "Cannot overwrite previous destination file", 0
-    .byte $7F, 33, "Insert MSX-DOS2 disk in drive ", 7, ":", 0       ; 7 is the bell
+    .byte $7F, 33, "Insert MSX-DOS2 disk in drive ", 7, ":", 0       ; 7 is where the drive's letter belongs
     .byte $7E, 30, "Press any key to continue... ", 0
     .byte 0
 

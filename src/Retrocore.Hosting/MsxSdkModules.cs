@@ -172,8 +172,9 @@ internal static class MsxSdkModules
                 condition: Shows,
                 bank: new(bank * BankSize, BankSize, scope, others)));
 
-            // The last byte of a bank's first page is its number, and the kernel runs from a segment of RAM in page 0. The
-            // code that MSX-DOS2 copies to the top of RAM is the bank's wherever its bytes are.
+            // The last byte of a bank's first page is its number, and the kernel runs from a segment of RAM in page 0. Above
+            // page 1 there are only the boot sectors' programs, which are the bank's wherever their bytes are. The code that
+            // MSX-DOS2 moves to the top of RAM is assembled as offsets from 0, so it isn't shown there.
             bool Shows(IDebugMemory memory, uint address)
             {
                 if (address >= BankStart)

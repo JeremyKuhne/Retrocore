@@ -856,7 +856,7 @@ AnyName:
     RET
 .endproc
 
-;; Copies the characters of a name or an extension that aren't spaces.
+;; Copies the characters of a name or an extension, without its spaces unless it is a disk's name.
 ;; In: A = the first character, DE = its address, HL = the address for the text, B = the number of characters, C =
 ;; NO_CAPITAL_ and VOLUME_NAME_ bits
 ;; Out: C = bit 7 set if there were any, A = the character after them, DE = its address, HL = the address after the text

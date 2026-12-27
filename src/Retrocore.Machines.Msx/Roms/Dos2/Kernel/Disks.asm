@@ -413,7 +413,8 @@ VolumeBootCodeEnd:
 
 ;; Asks a drive's driver whether the disk was changed.
 ;; In: HL = the address of the <DriveUnit>
-;; Out: zero = set if it is the same, else carry = set if the driver can't tell
+;; Out: carry = set if the driver can't tell, zero = set if it is the same, or if the driver can't tell and the user
+;;   turned the check off
 ;; Keeps: BC, DE, HL
 .proc AskDriver
     PUSH BC

@@ -349,7 +349,7 @@
 .endproc
 
 ;; Gives `DSKI$(drive,sector)`, for <HookDskiFunction>: reads a sector to <DirectoryBuffer>, and gives an empty string.
-;; Errors: Bad sector number, Syntax error
+;; Errors: Bad drive name, Syntax error
 .proc ReadSectorHook
     CALL SkipBasic
     CALL GetCharacter::Next
@@ -368,7 +368,7 @@
 .endproc
 
 ;; Runs `DSKO$ drive,sector`, for <HookDskoStatement>: writes a sector from <DirectoryBuffer>.
-;; Errors: Bad sector number
+;; Errors: Bad drive name, Syntax error
 .proc WriteSectorHook
     CALL SkipBasic
     CALL DriveAndSector
@@ -624,8 +624,8 @@
     OR A
     JR Z,Empty                          ; the variable is empty
 
-    ; A string in a file's buffer or in the strings' space is written where it is. One in the program gets a copy
-    ; first.
+    ; A string in a file's buffer or in the strings' space is written where it is. The variable of one in the
+    ; program gets a new place first.
     LD HL,[File0Buffer]
     DEC HL
     RST $20
@@ -634,7 +634,7 @@
     RST $20
     JR C,HasPlace
 
-    ; Is there room for the copy?
+    ; Is there room for the new place?
     LD E,C
     LD D,0
     LD HL,[StackTop]
@@ -645,7 +645,7 @@
     JR C,MakeRoom
     POP AF
 
-    ; Make room, and have BASIC move the string from its descriptor again.
+    ; Make room, and have BASIC give the other string's descriptor again. The variable's gets the new place.
     Reserve:
     LD A,C
     LD IX,Basic::ReserveSpace
@@ -777,7 +777,7 @@
     LD A,TYPE_STRING
     LD [ValueType],A
     CALL Basic::CopyNumber
-    LD DE,NewDescriptor+3               ; the end of the temporary descriptors: there was no place left
+    LD DE,NewDescriptor+3               ; past <NewDescriptor>, which follows the temporary ones: none was free
     RST $20
     LD [TemporaryPointer],HL
     JP Z,StringFormulaError

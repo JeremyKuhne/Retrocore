@@ -32,7 +32,7 @@ DiskSector = $B6D4
 MovedEntry = $B8D4
 ;; The name in a file control block as text.
 BlockName = $B8F4
-;; A name's text, of up to 12 characters and a 0.
+;; An item for <WholePath>: <PATH_SEPARATOR>, a name's text of up to 12 characters, and a 0.
 NameText = $B901
 ;; A name taken from the path of the current directory, of 11 characters.
 DirectoryName = $B910
@@ -101,7 +101,8 @@ OwnFileInfo = $B9DA
     VOLUME .res 4
     ;; The media descriptor.
     MEDIA .byte
-    ;; The first cluster of the current directory, $FFFF for the root, or 0 if it must be looked for by its path.
+    ;; The first cluster of the current directory, a number with bit 15 set for the root, or 0 if it must be
+    ;; looked for by its path.
     DIRECTORY .word
     ;; The path of the current directory.
     PATH .res 64
@@ -119,9 +120,9 @@ OwnFileInfo = $B9DA
     SECTORS .byte
     ;; The sector.
     SECTOR .word
-    ;; The next cluster, or $FFFF.
+    ;; The next cluster, or a number with bit 15 set if there is none.
     NEXT .word
-    ;; The cluster, or $FFFF in the root directory.
+    ;; The cluster, or a number with bit 15 set in the root directory.
     CLUSTER .word
     ;; The directory's first cluster, or $FFFF for the root.
     DIRECTORY .word
@@ -152,7 +153,8 @@ OwnFileInfo = $B9DA
 ;; For each drive as programs see it, from 1 to 8, the drive it means. The byte before the first is 0, for
 ;; numbers that are no drive's.
 DriveAssignments = $BA1A
-;; For each drive from A to H the address of its <DriveUnit>, or 0. The word before the first is unused.
+;; For each drive from A to H the address of its <DriveUnit>, or 0. The word before the first is 0,
+;; for numbers that are no drive's.
 DriveUnits = $BA23
 ;; Drive H's entry of <DriveUnits>, for the RAM disk.
 RamDiskEntry = $BA33

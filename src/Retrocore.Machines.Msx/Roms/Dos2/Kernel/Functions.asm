@@ -486,7 +486,7 @@ FunctionTableEnd:
     INC DE
     JR Z,SetLength
     DJNZ CopyBack
-    INC C                               ; it was too long
+    INC C                               ; it fills the line, or was too long
     SetLength:
     POP DE
     INC DE

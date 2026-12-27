@@ -399,7 +399,8 @@ What isn't here is as on the FS-A1WX, whose slots, video, music, Kanji and disk 
 ## How it is checked
 
 `MsxRomSourceTests` and `MsxDos2SourceTests` compare the sources' builds with the ROMs: their hashes, and with
-the dumps at hand every byte. The tests that run a ROM take the build when there is no dump.
+the dumps at hand every byte. The tests that run the SVI-728's ROM or a disk
+interface's take the build when there is no dump; the BIOSes of the MSX2 and later computers need theirs.
 
 `MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first 1.6
 seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a

@@ -133,7 +133,7 @@
 ;; Opens a file, for <HookOpenFile>.
 ;; In: carry = clear for a device that isn't a disk drive, E = the mode, D = the drive, FileName = the name,
 ;;   HL = the file's block, BASIC's stack = the file's number
-;; Errors: File already open, Bad file number, File not found, Too many files
+;; Errors: File already open, File not found, Too many files
 .proc OpenFileHook
     EI
     RET NC

@@ -177,7 +177,7 @@ The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirector
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
-places, or without them on the SDK's build as the PC is, but for a VGA's BIOS. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse as the PC does, game controllers, and an 80286 or 8086 source file
+places, or without them on the SDK's build as the PC is; a VGA needs its BIOS's dump. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)).
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
 or without it on the SDK's build of the same ROMs. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a

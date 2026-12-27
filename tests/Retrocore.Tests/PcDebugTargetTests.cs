@@ -931,7 +931,7 @@ public sealed class PcDebugTargetTests
         PcLaunch.VgaBiosOf(kept)[0].Should().Be(0x55);
 
         File.Delete(dump);
-        launch.Should().Throw<MissingRomsException>().WithMessage("ibm-vga.bin is missing;*ibm_vga set*");
+        launch.Should().Throw<MissingRomsException>().WithMessage("ibm-vga.bin is missing, or*ibm_vga set*");
         PcDebugTarget.MissingRoms(args).Should().StartWith("ibm-vga.bin is missing");
         args["model"] = "5170";
         AtDebugTarget.MissingRoms(args).Should().StartWith("ibm-vga.bin is missing");

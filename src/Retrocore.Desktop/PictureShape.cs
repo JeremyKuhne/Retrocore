@@ -126,7 +126,8 @@ internal static class PictureShape
 
     /// <summary>
     ///  Gets the largest size at which each of a frame's dots is a whole number of pixels across, and each of its lines
-    ///  the whole number down that is nearest to a 4:3 screen, or the one below it when that is less than a third off.
+    ///  the whole number down that is nearest to a 4:3 screen. Where that number is rounded up and too tall, the one
+    ///  below serves when it is less than a third off.
     /// </summary>
     /// <param name="space">The space for it, in screen pixels.</param>
     /// <param name="frame">The frame, a pixel to a dot and a row to a line.</param>

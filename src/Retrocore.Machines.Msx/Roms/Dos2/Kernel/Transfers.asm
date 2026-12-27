@@ -248,7 +248,7 @@
     LD HL,[BytesLeft]
     LD DE,[BytesPastEnd]
     OR A
-    SBC HL,DE                           ; how many bytes are left that the file had before, minus 1
+    SBC HL,DE                           ; the bytes left that the file had, minus 1, or all if it goes on
     POP DE
     JR C,PastEnd
     LD A,B

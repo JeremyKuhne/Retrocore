@@ -473,7 +473,7 @@
     Next:
     PUSH BC
     JR NZ,Get
-    CALL MakeFirst                      ; the buffer is used again, from the last sector to the first
+    CALL MakeFirst                      ; the buffer of the sector just cleared is used again
     Get:
     LD B,0
     CALL GetSector

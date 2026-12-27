@@ -3,8 +3,9 @@
 ;; The part of MSX-DOS2 that is always in RAM, in page 3: it changes the slots and the segments of the other pages.
 ;;
 ;; <InstallResident> copies <ResidentCode> to the highest free place, so the source gives offsets from its start. It
-;; adds the start to every address in <ResidentAddresses>: those are the instructions with a label `Moved` and a number,
-;; and a few others. It also puts the numbers of the computer's slots into the instructions that have 0 for them here.
+;; adds the start to every address in <ResidentAddresses>: those are the instructions with a label `Moved`, with a
+;; number after the first in a routine, and a few others. It also puts the numbers of the computer's slots into the
+;; instructions that have 0 for them here.
 ;;
 ;; Slots are in two levels. The register <SlotSelect> has two bits for each page of 16K, page 0 in the lowest ones, and
 ;; a primary slot may have four secondary slots, with a register like that at <SecondarySlotRegister> in the slot

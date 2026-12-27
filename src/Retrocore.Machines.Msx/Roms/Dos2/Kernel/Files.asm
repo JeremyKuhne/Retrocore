@@ -1000,7 +1000,8 @@ NullName:
 
 ;; Goes to the directory's entry of an open file, by its name.
 ;; In: IX = the address of the <OpenFile>
-;; Out: A = 0 with zero = set or the error, HL = the address of the <DriveUnit>, DE = the address of the entry
+;; Out: A = 0 with zero = set or the error, HL = the address of the <DriveUnit> or of a device's <DeviceBlock::DRIVER>,
+;;   DE = the address of the entry
 ;; Keeps: IX
 .proc FindOpenFile
     BIT DEVICE_BIT,[IX+FileInfo::DEVICE_FLAGS]
@@ -1046,8 +1047,8 @@ NullName:
 
 ;; Finds an open file's entry, and brings it up to date if the file was written to.
 ;; In: IX = the address of the <OpenFile>
-;; Out: A = 0 or the error, HL = the address of the <DriveUnit>, DE = the address of the entry, but not if the file was
-;;   written to
+;; Out: A = 0 or the error, HL = the address of the <DriveUnit> or of a device's <DeviceBlock::DRIVER>, DE = the address
+;;   of the entry, but not if the file was written to
 .proc UpdateEntry
     BIT FILE_DELETED_BIT,[IX+OpenFile::MODE]
     LD A,DOSERR_HDEAD

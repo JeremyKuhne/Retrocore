@@ -305,7 +305,7 @@ public sealed class StKeyboard
     {
         if ((_mouseX | _mouseY) != 0 && ++_mouseCycles >= CyclesPerStep) { StepMouse(); }
         if (_held is not null || _typed.Count > 0 || _typingCycles > 0) { StepTyping(); }
-        Processor.StepCycle();
+        Processor.StepClockedCycle();
     }
 
     private void StepMouse()

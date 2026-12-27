@@ -49,6 +49,9 @@ public sealed class AdamPrinterPins : IM6801Pins
     public bool HasCaptureInput => false;
 
     /// <inheritdoc/>
+    public bool TrySubscribeSerialInput(Action<bool> changed) => _net.SubscribeSerialInput(changed);
+
+    /// <inheritdoc/>
     public byte ReadPort(int port) => port switch
     {
         2 => (byte)(0x07 | (_net.Level ? 0x08 : 0)),

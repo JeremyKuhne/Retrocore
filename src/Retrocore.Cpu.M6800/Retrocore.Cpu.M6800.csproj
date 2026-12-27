@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Retrocore.Machines.AtariST" />
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
     <AdditionalFiles Include="M6800Isa.txt" RetrocoreIsaClass="Retrocore.Cpu.M6800.M6800Isa" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />

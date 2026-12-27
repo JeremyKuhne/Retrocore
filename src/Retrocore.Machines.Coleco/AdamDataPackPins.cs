@@ -44,6 +44,9 @@ public sealed class AdamDataPackPins : IM6801Pins
     public bool HasCaptureInput => false;
 
     /// <inheritdoc/>
+    public bool TrySubscribeSerialInput(Action<bool> changed) => _net.SubscribeSerialInput(changed);
+
+    /// <inheritdoc/>
     public byte ReadPort(int port) => port switch
     {
         2 => Resetting ? (byte)6 : (byte)((_drives[1].Pack is not null ? 0x02 : 0) | (_net.Level ? 0x08 : 0)),

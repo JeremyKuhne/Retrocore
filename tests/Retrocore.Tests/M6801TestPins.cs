@@ -11,8 +11,39 @@ namespace Retrocore.Tests;
 /// </summary>
 internal sealed class M6801TestPins : IM6801Pins
 {
+    private Action<bool>? _serialInputChanged;
+
     /// <inheritdoc/>
     public bool HasCaptureInput { get; init; } = true;
+
+    /// <summary>
+    ///  Gets whether the pins can notify the MCU of P23 changes.
+    /// </summary>
+    public bool ReportSerialInputChanges { get; init; }
+
+    /// <summary>
+    ///  Subscribes to changes of P23 if the test requested notifications.
+    /// </summary>
+    /// <param name="changed">Receives P23's current level and later changes.</param>
+    /// <returns>Whether the pins support notification.</returns>
+    public bool TrySubscribeSerialInput(Action<bool> changed)
+    {
+        if (!ReportSerialInputChanges) { return false; }
+        _serialInputChanged = changed;
+        changed((Inputs[2] & 8) != 0);
+        return true;
+    }
+
+    /// <summary>
+    ///  Changes P23 and reports the edge to a subscribed MCU.
+    /// </summary>
+    /// <param name="high">The new input level.</param>
+    public void SetSerialInput(bool high)
+    {
+        byte previous = Inputs[2];
+        Inputs[2] = (byte)((previous & ~8) | (high ? 8 : 0));
+        if (previous != Inputs[2]) { _serialInputChanged?.Invoke(high); }
+    }
 
     /// <summary>
     ///  Gets the pin levels by port number.

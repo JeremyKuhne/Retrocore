@@ -414,7 +414,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     /// <inheritdoc/>
     public bool ReadCru(ushort bitAddress)
     {
-        Synchronize(bitAddress);
+        Synchronize(bitAddress, isWrite: false);
         int select = bitAddress & PsiSelectMask;
         if (bitAddress < PsiBits)
         {
@@ -431,7 +431,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     /// <inheritdoc/>
     public void WriteCru(ushort bitAddress, bool value)
     {
-        Synchronize(bitAddress);
+        Synchronize(bitAddress, isWrite: true);
         int select = bitAddress & PsiSelectMask;
         if (bitAddress < PsiBits)
         {
@@ -559,12 +559,13 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     // The even byte's cycle is the second, which ends as the processor takes the word, so its device is reached there.
     private void Synchronize() => Console?.Synchronize(MultiplexedWaitClocks);
 
-    // A scan of the keyboard, the CRU's commonest use, meets nothing the time changes: its bits are the rows (3-10) and
-    // the column (18-21), and the rows' are the 9901's clock only in its clock mode.
-    private void Synchronize(ushort bitAddress)
+    // A scan of the keyboard, the CRU's commonest use, meets nothing the time changes: it reads the rows (bits 3-10) and
+    // writes the column (18-21), and the rows' bits are the 9901's clock only in its clock mode. A write to bit 3 isn't
+    // one: it clears the timer's interrupt.
+    private void Synchronize(ushort bitAddress, bool isWrite)
     {
-        const uint KeyboardBits = 0x003C07F8;
-        if (bitAddress < PsiBits && !Psi.IsClockMode && ((KeyboardBits >> (bitAddress & PsiSelectMask)) & 1) != 0)
+        uint keyboardBits = isWrite ? 0x003C_0000u : 0x0000_07F8u;
+        if (bitAddress < PsiBits && !Psi.IsClockMode && ((keyboardBits >> (bitAddress & PsiSelectMask)) & 1) != 0)
         {
             return;
         }
@@ -577,8 +578,8 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     {
         if (address is >= 0x6000 and < 0x8000) { return Cartridge?.Read(address) ?? OpenBus; }
 
-        // The cards' registers are at the top of the DSR space's 4 KB halves; the rest of a read's is ROM or RAM, which
-        // time doesn't change.
+        // The cards' registers are at the top of the DSR space's 4 KB halves. The rest is ROM or RAM, which only the HFDC's
+        // DMA changes with time: a program waits for the controller's end before it reads that.
         if ((address & 0xEF00) == 0x4F00) { Synchronize(); }
         return IoPort?.ReadMemory(address) ?? OpenBus;
     }

@@ -30,7 +30,7 @@ public static class Osi400Timing
     public const int TickHertz = 2 * ClockHertz;
 
     /// <summary>
-    ///  The CPU cycles in one of the terminal's 60 Hz frames.
+    ///  The microseconds, CPU cycles that aren't stretched, in one of the terminal's 60 Hz frames.
     /// </summary>
     public const int CyclesPerFrame = ClockHertz / 60;
 
@@ -41,7 +41,7 @@ public static class Osi400Timing
     public const int BitsPerCharacter = 11;
 
     /// <summary>
-    ///  Gets the CPU cycles one character takes on the line.
+    ///  Gets the microseconds, CPU cycles that aren't stretched, one character takes on the line.
     /// </summary>
     /// <param name="baud">The baud rate.</param>
     /// <returns>The cycles.</returns>

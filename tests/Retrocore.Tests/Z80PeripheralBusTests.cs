@@ -235,6 +235,40 @@ public sealed class Z80PeripheralBusTests
     }
 
     /// <summary>
+    ///  The DMA asks for no bus while the CPU services its interrupt, though the program enables the next block (UM008101-0601,
+    ///  the DMA's bus requests: the Interrupt Under Service latch prevents them).
+    /// </summary>
+    [TestMethod]
+    public void DmaAsksForNoBusWhileItsInterruptIsServiced()
+    {
+        int written = 0;
+        Z80Dma dma = new(_ => 0, (_, _) => written++, _ => 0x42, (_, _) => { });
+
+        // B, I/O, to A, memory, two bytes, in burst mode, RDY active high, interrupting at the end of the block with vector
+        // $A8, and WR3 enabling interrupts.
+        foreach (byte value in (byte[])[
+            0xC3, 0x79, 0x00, 0x20, 0x01, 0x00, 0x14, 0x28, 0xA0, 0xDD, 0xE7, 0x00, 0x12, 0xA8, 0x9A, 0xCF, 0x87])
+        {
+            dma.Write(value);
+        }
+
+        dma.Ready = true;
+        for (int clock = 0; clock < 100; clock++) { dma.Tick(dma.BusRequest); }
+        written.Should().Be(2);
+        IZ80DaisyDevice device = dma;
+        device.PollInterrupt().Should().BeGreaterThanOrEqualTo(0, "the block ended");
+        device.Acknowledge();
+
+        dma.Write(0xCF);
+        dma.Write(0x87);
+        for (int clock = 0; clock < 20; clock++) { dma.Tick(busAcknowledged: false); }
+        dma.BusRequest.Should().BeFalse("the interrupt is under service");
+        device.ReturnFromInterrupt();
+        for (int clock = 0; clock < 2; clock++) { dma.Tick(busAcknowledged: false); }
+        dma.BusRequest.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  Giving up the bus ends force ready, so in byte mode it moves one byte (UM008101-0601, Force Ready).
     /// </summary>
     [TestMethod]

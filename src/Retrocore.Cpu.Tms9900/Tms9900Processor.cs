@@ -23,8 +23,8 @@ namespace Retrocore.Cpu.Tms9900;
 ///   the machine cycles, two clocks each and a memory cycle's waits, come in the order of the <i>9900 Family Systems
 ///   Design and Data Book</i> (1978), "Complete Listing of Machine Cycles", pp. 4-89 to 4-105, cited as [MC]. So
 ///   <see cref="Clocks"/>, read from the bus, is the clock a memory cycle starts at or a CRU bit moves in: its cycle's
-///   second (§2.9.3). Where the listing's total differs from Table 3's (<c>LIMI</c>, <c>NEG</c> and <c>DIV</c>'s
-///   overflow, each one cycle), the table decides and the extra cycle's place is this core's choice.
+///   second (§2.9.3). Where the listing's total differs from Table 3's (<c>LIMI</c>, <c>NEG</c>, <c>DIV</c>'s overflow and
+///   most counts of <c>STCR</c>, by a cycle or two), the table decides and the extra cycle's place is this core's choice.
 ///  </para>
 ///  <para>
 ///   HOLD (§2.9.2) is taken between steps rather than at the next non-memory cycle within an instruction, so an
@@ -263,8 +263,9 @@ public sealed partial class Tms9900Processor<TBus>
 
             if (_idle)
             {
+                _clocks += IdleClocks - 1;
                 _bus.External(Tms9900ExternalInstruction.Idle);
-                _clocks += IdleClocks;
+                _clocks++;
                 return StepStop.Waiting;
             }
         }

@@ -4,6 +4,7 @@
 
 using Retrocore.Isa;
 using Retrocore.Machines.Apple1;
+using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -135,6 +136,14 @@ internal sealed partial class Apple1DebugTarget
         return target;
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The RAM's refresh cycles are machine ticks but not the CPU's cycles, at the same rate.
+    ///  </para>
+    /// </remarks>
+    public override bool HasOwnMachineClock => true;
+
     /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the Monitor sets up the PIA for the program's
     ///  calls to ECHO.
@@ -142,7 +151,7 @@ internal sealed partial class Apple1DebugTarget
     /// <param name="seconds">The emulated seconds.</param>
     internal void Boot(double seconds)
     {
-        _machine.Run((ulong)(seconds * Apple1Timing.ClockHertz));
+        _machine.RunFor(TimeSpan.FromSeconds(seconds));
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
     }
 

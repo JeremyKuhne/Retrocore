@@ -288,8 +288,9 @@ public sealed partial class Tms9900Processor<TBus>
             SetParity((byte)value);
         }
 
-        // The shifts that right-justify a byte or a word, which Table 3's clocks make one for a full one, between the
-        // two cycles before and the three after.
+        // The shifts that right-justify a byte or a word, one for each bit short of it, between the two cycles before and
+        // the three after. [MC] has one less for a byte and none for a word; Table 3's clocks give these, with one for a
+        // full byte or word.
         int shifts = Math.Max(1, (isByte ? 8 : 16) - bits);
         Internal(5 + shifts);
         WriteWord(address, Merge(word, address, value, isByte), access);

@@ -169,8 +169,8 @@ public sealed class Ti99Console
     }
 
     /// <summary>
-    ///  Runs one processor step, then the clocks it took on the 9901, the video display processor, the sound chip
-    ///  and the I/O port's peripherals, in short runs, and on the cassette's tapes.
+    ///  Runs one processor step, and the 9901, the video display processor, the sound chip, the I/O port's peripherals and
+    ///  the cassette's tapes to its end.
     /// </summary>
     /// <returns>What the processor's step reached.</returns>
     public StepStop Step()

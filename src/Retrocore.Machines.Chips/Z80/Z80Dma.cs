@@ -43,11 +43,11 @@ namespace Retrocore.Machines.Chips;
 ///   and an I/O cycle four, or the two, three or four that the port's timing byte gives (WR1 and WR2). RDY counts as it
 ///   is before a byte's last clock: in burst mode the DMA then goes on or gives up the bus, and in continuous mode it
 ///   waits with the bus until RDY is active again. In byte mode it gives up the bus after each byte. BUSREQ ends in the
-///   byte's last clock in byte mode, and in the one after in the others, and the DMA asks again once BUSACK has ended
-///   (UM008101-0601: Bus Requests, Figure 65; Bus Release, Figures 66 to 69; Sequential Transfers, Figures 61 and 62).
-///   The time from BUSACK to the first cycle is Figure 65's and its text's, three clocks; Table 17 gives four. Each
-///   cycle moves its byte in its clock before the last. The CE/WAIT pin as WAIT (WR5 bit 4), the pulse output, and the
-///   lines that the timing bytes end half a clock early aren't modeled.
+///   byte's last clock in byte mode, and in the one after in the others, and the DMA asks again once BUSACK has ended,
+///   but not while the CPU services its interrupt (UM008101-0601: Bus Requests, Figure 65; Bus Release, Figures 66 to 69;
+///   Sequential Transfers, Figures 61 and 62). The time from BUSACK to the first cycle is Figure 65's and its text's,
+///   three clocks; Table 17 gives four. Each cycle moves its byte in its clock before the last. The CE/WAIT pin as WAIT
+///   (WR5 bit 4), the pulse output, and the lines that the timing bytes end half a clock early aren't modeled.
 ///  </para>
 /// </remarks>
 public sealed class Z80Dma : IZ80DaisyDevice
@@ -228,7 +228,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
         switch (_phase)
         {
             case Z80DmaPhase.Idle:
-                if (Enabled && IsReady) { _phase = Z80DmaPhase.Ready; }
+                if (Enabled && IsReady && !_inService) { _phase = Z80DmaPhase.Ready; }
                 break;
             case Z80DmaPhase.Ready:
                 BusRequest = Enabled;
@@ -453,7 +453,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
             _portBStep = step;
         }
 
-        // Without a timing byte the cycles are the Z80's own. A timing byte follows, and on port B the timing byte's bit 5 adds a prescaler.
+        // Without a timing byte, which follows when bit 6 is set, the cycles are the Z80's own. On port B the timing byte's
+        // bit 5 adds a prescaler.
         if (portA) { _portACycle = 0; }
         else { _portBCycle = 0; }
 

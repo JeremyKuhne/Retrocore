@@ -188,7 +188,7 @@ public class UnsavedImagesTests
         try
         {
             // The new list is written whole beside the old one before it replaces it.
-            SpinWait.SpinUntil(() => keeping.IsCompleted || Directory.EnumerateFiles(folder, "images.json.*").Any(), 10_000)
+            SpinWait.SpinUntil(() => keeping.IsCompleted || Directory.EnumerateFiles(folder, "images.json.*.saving").Any(), 10_000)
                 .Should().BeTrue();
 
             await Task.WhenAny(keeping, Task.Delay(100));

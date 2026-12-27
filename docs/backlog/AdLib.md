@@ -1,7 +1,8 @@
 # Backlog: the Ad Lib Music Synthesizer Card
 
-Status: **proposed 2026-12-27.** Nothing here is built. Jeremy asked for a plan for the AdLib card on the IBM
-compatible machines on 2026-12-27; the proposed decisions below go ahead as written unless he changes them.
+Status: **started 2026-12-27.** Phase 1, the chip, is built; the card isn't yet. Jeremy asked for a plan for the AdLib
+card on the IBM compatible machines on 2026-12-27; the proposed decisions below go ahead as written unless he changes
+them.
 
 Ad Lib's card of 1987 is Yamaha's YM3812 sound chip on a half-size board, with a YM3014B converter, an amplifier, a
 volume control and a jack. It gives a PC nine voices of FM sound, or six and five drums, and it is the sound card that
@@ -194,8 +195,8 @@ have no use for a read of `389h`. These are left, and none of them holds up the 
 
 1. What does a read of `389h` give all the same? The card passes it to the chip [8]. Yamaha's manual says not to use
    it (table 2-1), and Ad Lib's that it can't be read (page 40). The choice is `FFh`.
-2. What are the status's bits 0 to 4? Neither manual says ([1], page 23; [9], pages 40 to 42). The choice is 0 until
-   ymfm is read.
+2. What are the status's bits 0 to 4? Neither manual says ([1], page 23; [9], pages 40 to 42). ymfm has 1 in bits 1 and
+   2, and the chip follows it.
 3. Did the 1987 card have the 1990 one's filter? To a program the two look alike, but Ad Lib's manual says nothing of
    the output. The choice is yes.
 

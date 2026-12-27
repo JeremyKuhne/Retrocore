@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Numerics;
-
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -304,14 +302,6 @@ public sealed partial class Ym2151
         return steps;
     }
 
-    private static int ToConverter(int sum)
-    {
-        // The chip sends the YM3012 10 bits, with the sign, and 3 bits of shift (section 2.1.8), here up to 6.
-        int limited = Math.Clamp(sum, short.MinValue, short.MaxValue);
-        int shift = Math.Max(23 - BitOperations.LeadingZeroCount((uint)(limited ^ (limited >> 31))), 0);
-        return limited >> shift << shift;
-    }
-
     // Timer A counts samples, and B every sixteenth sample, whenever it starts. A timer starts from its value when its
     // bit becomes 1.
     private void SetTimers(byte value)
@@ -429,8 +419,8 @@ public sealed partial class Ym2151
             if ((control & 0x80) != 0) { right += output; }
         }
 
-        Left = ToConverter(left) / 32768f;
-        Right = ToConverter(right) / 32768f;
+        Left = FmConverter.Convert(left) / 32768f;
+        Right = FmConverter.Convert(right) / 32768f;
     }
 
     // The channel's pitch in parts of an octave. The key codes skip every fourth value.

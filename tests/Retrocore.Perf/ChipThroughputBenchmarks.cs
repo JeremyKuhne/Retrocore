@@ -11,7 +11,8 @@ namespace Retrocore.Perf;
 
 /// <summary>
 ///  Measures per-cycle throughput of <see cref="KayproMachine"/> and <see cref="Trs80Model2Machine"/> (Z80 daisy
-///  chain, <see cref="Z80Ctc"/>, <see cref="Z80Pio"/>), <see cref="Sid"/>, and <see cref="Pokey"/>.
+///  chain, <see cref="Z80Ctc"/>, <see cref="Z80Pio"/>), <see cref="Sid"/>, and <see cref="Pokey"/>, and per-sample
+///  throughput of <see cref="Ym3812"/>.
 /// </summary>
 [MemoryDiagnoser]
 public class ChipThroughputBenchmarks
@@ -26,6 +27,8 @@ public class ChipThroughputBenchmarks
     private Pokey? _pokeyIdle;
     private Pokey? _pokeyAtariBasic;
     private Pokey? _pokeyActive;
+    private Ym3812? _ym3812Idle;
+    private Ym3812? _ym3812Active;
     private ulong _initialKayproTicks;
     private ulong _initialModel2Ticks;
     private ulong _kayproCalls;
@@ -37,7 +40,7 @@ public class ChipThroughputBenchmarks
 
     /// <summary>
     ///  Initializes Z80 daisy-chain machine loops, idle and 3-voice active SID chips, and idle and 4-channel active
-    ///  POKEY chips, including the Atari BASIC prompt configuration.
+    ///  POKEY chips, including the Atari BASIC prompt configuration, and a silent YM3812 and one with nine channels.
     /// </summary>
     [GlobalSetup]
     public void Setup()
@@ -142,6 +145,29 @@ public class ChipThroughputBenchmarks
         _pokeyActive.Write(7, 0x26);
         _pokeyActive.Write(9, 0);
         for (int i = 0; i < 1_000; i++) { _pokeyActive.Tick(); }
+
+        _ym3812Idle = new();
+        _ym3812Active = new();
+        for (int register = 0x20; register < 0x36; register++)
+        {
+            Write(register, 0x21);
+            Write(register + 0x20, 0x10);
+            Write(register + 0x40, 0xF0);
+            Write(register + 0x60, 0x0F);
+        }
+
+        for (int channel = 0; channel < Ym3812.Channels; channel++)
+        {
+            Write(0xA0 + channel, (byte)(0x40 + (channel * 20)));
+            Write(0xC0 + channel, 0x04);
+            Write(0xB0 + channel, 0x32);
+        }
+
+        void Write(int register, byte value)
+        {
+            _ym3812Active.Write(0, (byte)register);
+            _ym3812Active.Write(1, value);
+        }
     }
 
     /// <summary>
@@ -280,5 +306,26 @@ public class ChipThroughputBenchmarks
         _ranPokeyActive = true;
         _lastPokeyOutput = pokey.Output;
         return pokey.Read(10);
+    }
+
+    /// <summary>
+    ///  Runs a silent <see cref="Ym3812"/> (reports per-sample latency, 49,716 of which make a second).
+    /// </summary>
+    /// <returns>The last sample.</returns>
+    [Benchmark(OperationsPerInvoke = CyclesPerOperation)]
+    public float Ym3812IdleSample() => RunYm3812(_ym3812Idle);
+
+    /// <summary>
+    ///  Runs a <see cref="Ym3812"/> with nine sounding channels with feedback (reports per-sample latency).
+    /// </summary>
+    /// <returns>The last sample.</returns>
+    [Benchmark(OperationsPerInvoke = CyclesPerOperation)]
+    public float Ym3812ActiveSample() => RunYm3812(_ym3812Active);
+
+    private static float RunYm3812(Ym3812? chip)
+    {
+        if (chip is null) { throw new InvalidOperationException("Setup was not run."); }
+        for (int i = 0; i < CyclesPerOperation; i++) { chip.Sample(); }
+        return chip.Output;
     }
 }

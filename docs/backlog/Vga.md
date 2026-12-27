@@ -4,9 +4,9 @@ Status: **proposed 2026-12-27.** Nothing here is built. Jeremy asked for a plan 
 compatible machines. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
 IBM sold its Video Graphics Array twice in 1987: on the system boards of the PS/2 models 50, 60 and 80, and on a card
-for the machines Retrocore has, the *PS/2 Display Adapter*, an 8-bit card with 256 KB and a BIOS of its own [6]. The card
-is what this plan builds. It adds 256 colors at 320×200, 16 at 640×480, text of 720×400, and a palette of 262,144
-colors, and it keeps the CGA's, the MDA's and the EGA's modes [1 p. 8].
+for the machines Retrocore has, the *PS/2 Display Adapter*, an 8-bit card with a BIOS of its own [7]. IBM calls the two
+functionally equivalent [6]. The card is what this plan builds. It adds 256 colors at 320×200, 16 at 640×480, text of
+720×400, and a palette of 262,144 colors, and it keeps the CGA's, the MDA's and the EGA's modes [1 p. 8].
 
 The goal is the level of support the [EGA](../IbmPc.md#the-enhanced-graphics-adapter) has: the card with its real BIOS
 on both machines, the picture as the beam draws it, the debugger, VS Code, the Desktop, and the BIOS as an SDK source, so
@@ -80,8 +80,9 @@ The modes of 40 columns, but for mode 13h, have no border.
    are IBM's documented ones. Tseng's or Paradise's cards would be a chip each, with their own documents and modes beyond
    the VGA's; they can come later as models.
 2. **`displayAdapter` `vga`, beside `cga`, `ega` and `mda`.** The CGA stays the default, on the AT too.
+   IBM allows an MDA or a CGA next to the card, for a second display [6]; that is left out, as it is for the EGA.
 3. **`vgaMonitor` is `color` (the default) or `monochrome`**, IBM's 8513 and 8503. `monitor` stays the EGA's.
-   There is no memory option: the card always has 256 KB.
+   There is no memory option: the VGA always has 256 KB [1 p. 1].
 4. **Classes of its own**: `Vga`, `VgaCrtc`, `VgaMemory` and `VgaFrame` in `Retrocore.Machines.Pc`, and the DAC as
    `ImsG171` in `Retrocore.Machines.Chips`, where other cards can use it. The arithmetic on four planes at once moves out
    of `EgaMemory` into a helper that both use. The EGA gets no VGA branches, so its behavior and speed stay as they are.
@@ -148,14 +149,17 @@ from general knowledge, to be checked as it runs.
 
 ## Questions for phase 0
 
-1. **IBM's manual of the card.** The VGA Museum's page on the card [6] was found to list a technical reference, but this
-   plan's cloud session couldn't reach the site, and bitsavers and archive.org were found to have none. It should settle
-   questions 2 and 3, and ports `46E8h` and `102h`.
+1. **IBM's manual of the card.** It exists: the *Personal System/2 Display Adapter Technical Reference Manual*, S68X-2251,
+   part 68X2251 [6]. (The letter's price list prints "8514A" beside that number, but it gives the 8514/A's manual as
+   S68X-2248 in both of its lists.) No copy was found on bitsavers, archive.org, minuszerodegrees.net or the Ardent Tool, nor by a web
+   search for its number. The VGA Museum's page on the card may have one, but the site lets only browsers in. It should
+   settle questions 2 and 3, and ports `46E8h` and `102h`.
 2. **How long does the card hold the processor?** The manual says that access is faster outside the active
    picture [1 p. 1], and fastest with the screen-off bit set [1 p. 44], with no times.
    Decision 7 is what happens without an answer.
 3. **Does the card's vertical interrupt reach the slot, and is it IRQ 2?** On a PS/2 it is IRQ 2 [1 p. 61]. Without an
-   answer for the card, it is wired as the EGA's is.
+   answer for the card, it is wired as the EGA's is. IBM says only that programs that use this interrupt may need a
+   change [6].
 4. **Does the card work in a Tandy 1000 SX?** In MAME, with no diskette, the one screen captured was black after a minute.
    That can be the SX's own display, turned off, so it says nothing yet. It is phase 7's to find out.
 5. **What is wrong with the dump?** MAME marks it bad, without a reason in its listing. Its header says 24 KB, those bytes
@@ -173,8 +177,9 @@ In the plans repository, `RetroCore/assets/docs`; its READMEs say where each cam
 - [4] INMOS, *Graphics Databook*, second edition, 1990, pages 13 to 36: the IMS G171, which the databook's overview calls
   the device that IBM uses in all PS/2 machines (`pc-chips`)
 - [5] IBM, *Enhanced Graphics Adapter*, August 1984, in *Options and Adapters* volume 2 (`ibmpc`): what the VGA started from
-- [6] VGA Museum, [*IBM PS/2 Display
-  Adapter*](https://www.vgamuseum.info/index.php/cpu/item/1014-ibm-ps2-display-adapter), seen only in search results: the
-  card's bus, memory and date
+- [6] IBM, Announcement Letter 187-054, April 2, 1987 (`ibmpc`): the card's machines (the PC, the XT, the XT Model 286,
+  the AT and the PS/2 Model 30), its modes, its limits and its manuals' numbers
+- [7] A photograph of the card (`ibmpc`), with its BIOS chip and its two oscillators, from minuszerodegrees.net, whose
+  [list of VGA cards for the 5150](https://www.minuszerodegrees.net/5150/vga/5150_vga.htm) calls it an 8-bit card
 
 The BIOS, dated October 27, 1986, is `RetroCore/assets/ibmpc-roms/extract/ibm_vga/ibm-vga.bin`.

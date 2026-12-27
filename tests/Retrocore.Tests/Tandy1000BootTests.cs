@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.I8086;
+using Retrocore.Hosting;
 using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
 using Retrocore.Media.Floppy;
@@ -16,7 +17,7 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   <c>RETROCORE_TANDY1000_ROMS</c> names a folder with MAME's sets unzipped, each in its own folder (the plans
 ///   repository's <c>RetroCore/assets/tandy1000-roms/extract</c>), and <c>RETROCORE_TANDY1000_MEDIA</c> one with the
-///   disk images (<c>RetroCore/assets/tandy1000-media</c>).
+///   disk images (<c>RetroCore/assets/tandy1000-media</c>). Without the ROMs the machines run the SDK's build of them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -45,20 +46,30 @@ public class Tandy1000BootTests
         Tandy1000Serial serial = Tandy1000Serial.None,
         bool hasHardDiskCard = false)
     {
-        const string Roms = "RETROCORE_TANDY1000_ROMS";
-        byte[] characters = LoadOrSkip(Roms, "t1000", "video-array.chr");
-        byte[] bios = model == Tandy1000Model.Tandy1000
-            ? LoadOrSkip(Roms, "t1000", "v010100.f0")
-            : LoadOrSkip(Roms, "t1000sx", "8040328.u41");
-
-        byte[] card = hasHardDiskCard ? LoadOrSkip(Roms, "wd1002s-wx2", "wdbios.rom") : [];
-        Tandy1000Machine machine = new(new(bios, characters, card), model, Memory256K, serial);
+        Tandy1000Machine machine = new(Roms(model, hasHardDiskCard), model, Memory256K, serial);
         if (disk is not null)
         {
             machine.Bus.Floppy.Insert(0, StDiskFormat.Read(LoadOrSkip("RETROCORE_TANDY1000_MEDIA", disk)));
         }
 
         return machine;
+    }
+
+    // The dumps, else the SDK's build of the same ROMs.
+    private static Tandy1000Roms Roms(Tandy1000Model model, bool hasHardDiskCard)
+    {
+        const string Folder = "RETROCORE_TANDY1000_ROMS";
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Folder)))
+        {
+            return Tandy1000SdkModules.Build(directory: null, model, hasHardDiskCard);
+        }
+
+        return new(
+            model == Tandy1000Model.Tandy1000
+                ? LoadOrSkip(Folder, "t1000", "v010100.f0")
+                : LoadOrSkip(Folder, "t1000sx", "8040328.u41"),
+            LoadOrSkip(Folder, "t1000", "video-array.chr"),
+            hasHardDiskCard ? LoadOrSkip(Folder, "wd1002s-wx2", "wdbios.rom") : []);
     }
 
     private static string Screen(Tandy1000Machine machine)

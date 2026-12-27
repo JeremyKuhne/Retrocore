@@ -25,6 +25,10 @@ namespace Retrocore.Hosting;
 internal sealed partial class Tandy1000DebugTarget
     : MachineDebugTarget<I8086Stepper<Tandy1000DebugTarget.Core>>, IControllerTarget, ISegmentedProgramLoader
 {
+    // Where the BIOS is, at the end of its space, and the hard disk card's.
+    private const uint BiosAddress = 0xF_C000;
+    private const uint HardDiskAddress = 0xC_8000;
+
     // The mode register's bits: 80 columns, graphics, and the video enabled.
     private const int WideBit = 0x01;
     private const int GraphicsBit = 0x02;
@@ -84,7 +88,7 @@ internal sealed partial class Tandy1000DebugTarget
             new("Video window", 0xB_8000, 0x8000, "ram"),
             .. machine.Bus.FixedDisks is null
                 ? (DebugRegion[])[]
-                : [new("Hard disk card ROM", 0xC_8000, XtFixedDiskAdapter.RomSize, "rom")],
+                : [new("Hard disk card ROM", (int)HardDiskAddress, XtFixedDiskAdapter.RomSize, "rom")],
             new("BIOS ROM", 0xF_0000, Tandy1000Roms.BiosSpace, "rom")
         ];
     }
@@ -264,11 +268,25 @@ internal sealed partial class Tandy1000DebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has no source for the Tandy's BIOS.
+    ///   The BIOS's source, whichever of its two versions the machine runs, and the hard disk card's.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        Tandy1000SdkModules.Add(debug, directory, Read(BiosAddress, Tandy1000SdkModules.BiosSize));
+        if (_machine.Bus.FixedDisks is null) { return; }
+        PcSdkModules.AddHardDisk(
+            debug,
+            directory,
+            Read(HardDiskAddress, XtFixedDiskAdapter.RomSize),
+            Tandy1000MemoryArea.AdapterRom);
+
+        byte[] Read(uint address, int size)
+        {
+            byte[] bytes = new byte[size];
+            for (int index = 0; index < size; index++) { bytes[index] = Peek(address + (uint)index); }
+            return bytes;
+        }
     }
 
     /// <inheritdoc/>
@@ -315,7 +333,8 @@ internal sealed partial class Tandy1000DebugTarget
             "rom",
             "ROM",
             IsSx ? "BIOS 01.02.00" : "BIOS 01.01.00",
-            "MAME's dumps from romDirectory, RETROCORE_TANDY1000_ROMS or the cache's tandy1000-roms/extract folder."),
+            "MAME's dumps from romDirectory, RETROCORE_TANDY1000_ROMS or the cache's tandy1000-roms/extract folder, or the "
+                + "SDK's build of the same BIOS."),
         new(
             "memory",
             "Memory",

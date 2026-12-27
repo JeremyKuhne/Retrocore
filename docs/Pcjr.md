@@ -6,9 +6,16 @@ system's own RAM, a sound chip with three tones and noise, two cartridge slots a
 
 ## The ROMs
 
-The machine needs its ROMs, which the SDK has no source for: MAME's `ibmpcjr` set, unzipped, with `bios.rom` (the BIOS
-and Cassette BASIC, 64 KB) and `cga.chr` (the characters). The launch looks in `romDirectory`, else
-`RETROCORE_PCJR_ROMS`, else the cache's `pcjr-roms/extract`, there or in a folder `ibmpcjr`.
+The launch looks for MAME's `ibmpcjr` set, unzipped, with `bios.rom` (the BIOS and Cassette BASIC, 64 KB) and `cga.chr`
+(the characters), in `romDirectory`, else `RETROCORE_PCJR_ROMS`, else the cache's `pcjr-roms/extract`, there or in a folder
+`ibmpcjr`.
+
+When there are no dumps, or `roms` is `sdk`, the machine runs the SDK's build of the BIOS
+([`PcjrBios.asm`](../src/Retrocore.Machines.Pc/Roms/Pcjr/PcjrBios.asm)) and of the characters, which are the
+color/graphics adapter's ([`ThickCharacters.asm`](../src/Retrocore.Machines.Pc/Roms/Characters/ThickCharacters.asm)). They
+match IBM's byte for byte. The debugger shows the BIOS's source, with IBM's dump of it too. The SDK has no source for
+Cassette BASIC yet, so on its build the machine needs a disk or a cartridge to start, and Cartridge BASIC, which uses
+Cassette BASIC, doesn't run.
 
 ## Launching
 

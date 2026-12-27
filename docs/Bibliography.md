@@ -357,6 +357,8 @@ where the check found that the document gives that name for that thing:
   read from scans. A script went through each listing beside its ROM, instruction by instruction, so each label has its
   address, and a name that was misread in one place was settled by the others. PCTR81 is cited for the names of the
   version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
+- **PCJR83:** the names, in the text of the listing at <https://archive.org/details/pcjr-bios-transcription>, which was typed
+  in from the manual and assembles to the ROM. A script went through it beside the ROM as it did for the PC's.
 - **EGATR84:** the names, in the text of the document's scan. A script went through the listing beside the ROM in the same
   way. It is of the same version, so its addresses are the ROM's.
 

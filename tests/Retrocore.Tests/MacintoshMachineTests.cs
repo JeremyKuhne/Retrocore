@@ -99,6 +99,94 @@ public class MacintoshMachineTests
     }
 
     /// <summary>
+    ///  An interrupt less than two clocks before the end of an instruction's last bus cycle waits for the next
+    ///  instruction, as the 68000 samples it there. The VIA's timer raises it as the VIA's cycle ends, every ten clocks,
+    ///  among <c>NOP</c>s of four clocks.
+    /// </summary>
+    /// <param name="count">What the timer counts from, which moves the interrupt among the <c>NOP</c>s.</param>
+    [TestMethod]
+    [DataRow(0x40)]
+    [DataRow(0x41)]
+    [DataRow(0x42)]
+    [DataRow(0x43)]
+    public void ALateInterruptWaitsForAnInstruction(int count)
+    {
+        MacintoshMachine machine = new(MacModel.Mac512K, MacBusTests.Rom($"""
+                    .cpu M68000
+                    .org 0
+                    .dbyt $0060, $8000
+                    .dbyt $0040, Start
+                    .org $64                     ; the level 1 autovector
+                    .dbyt $0040, Done
+                    .org $100
+            Start:  MOVE.B #$C0,[$EFFDFE].L      ; the VIA's timer 1 interrupt
+                    MOVE.B #{count},[$EFE9FE].L
+                    MOVE.B #0,[$EFEBFE].L
+                    ANDI #$F8FF,SR
+                    .repeat 500
+                    NOP
+                    .endrepeat
+            Done:   BRA Done
+            """));
+
+        for (int i = 0; i < 5; i++) { machine.StepInstruction(); }
+        while (machine.Bus.InterruptLevel == 0)
+        {
+            machine.StepInstruction().Cycles.Should().Be(4, "a NOP in the ROM");
+            machine.Bus.RunTo(machine.Clock);
+        }
+
+        ulong raised = machine.Clock - (machine.Clock % MacBus.ClocksPerViaCycle);
+        if (machine.Clock - raised < 2) { machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired); }
+        machine.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
+    }
+
+    /// <summary>
+    ///  The vertical sync's interrupt is from its fall, at clock 9 of a frame, whatever clock the step ends at.
+    /// </summary>
+    /// <param name="end">The clock of the frame that the step ends at.</param>
+    /// <param name="edge">The clock of the frame that the request is from.</param>
+    [TestMethod]
+    [DataRow(12, 9)]
+    [DataRow(10, 9)]
+    public void TheVerticalSyncInterruptsFromItsEdge(int end, int edge)
+    {
+        MacBus bus = new(MacModel.Mac512K, new byte[MacModel.Mac512K.RomSize]);
+        bus.RunTo(100);
+        bus.Via.Write(14, 0x82);
+        bus.Via.Read(1);
+        bus.RunTo((ulong)(MacVideo.ClocksPerFrame + end - 4));
+        bus.InterruptLevel.Should().Be(0);
+        bus.RunTo((ulong)(MacVideo.ClocksPerFrame + end));
+        bus.InterruptLevel.Should().Be(1);
+        bus.InterruptClock((ulong)(MacVideo.ClocksPerFrame + end - 4)).Should().Be((ulong)(MacVideo.ClocksPerFrame + edge));
+    }
+
+    /// <summary>
+    ///  The <c>RESET</c> instruction resets the VIA, and its overlay output is an input again, so the ROM is at 0.
+    /// </summary>
+    [TestMethod]
+    public void TheResetInstructionResetsTheBoard()
+    {
+        MacintoshMachine machine = new(MacModel.Mac128K, MacBusTests.Rom("""
+                    .cpu M68000
+                    .org 0
+                    .dbyt $0000, $8000
+                    .dbyt $0040, Start
+            Start:  MOVE.B #$10,[$EFE7FE].L      ; PA4 an output, 0
+                    MOVE.B #$00,[$EFFFFE].L
+                    RESET
+            Done:   BRA Done
+            """));
+
+        for (int i = 0; i < 3; i++) { machine.StepInstruction(); }
+        machine.Bus.IsOverlaid.Should().BeFalse();
+        machine.StepInstruction();
+        machine.Bus.IsOverlaid.Should().BeTrue();
+        machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired, "the 68000 goes on");
+    }
+
+    /// <summary>
     ///  A double bus fault, from a stack pointer left odd, halts the 68000 while the board goes on, until the reset
     ///  switch.
     /// </summary>

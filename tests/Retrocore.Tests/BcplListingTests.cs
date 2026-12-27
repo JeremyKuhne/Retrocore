@@ -749,7 +749,7 @@ public class BcplListingTests
             (17, 14, true));
 
         // Either branch can have the listed line, and what follows both tells.
-        const string Either = """
+        string either = """
             let Main() be
              55001|LAB     1|sta X   1,P|   (TEMP1) of last frame is the return address
               Init()
@@ -757,7 +757,7 @@ public class BcplListingTests
               Run()
              64517|        7|JSRII  .+117 |   @(Run ) 0 args
               6366|       11|jsr    @366,Z|   (RETURN)
-            """;
+            """.ReplaceLineEndings("\n");
 
         const string First = """
             let Main() be
@@ -807,9 +807,9 @@ public class BcplListingTests
             ]
             """;
 
-        Places(Either, First).Should().Equal((1, 1, true), (5, 4, true), (7, 9, true), (9, 10, true));
-        Places(Either, Second).Should().Equal((1, 1, true), (5, 11, true), (7, 13, true), (9, 14, true));
-        Places(Either.Replace("  Init()\n", "  compileif alto then [\n  Init()\n"), Neither).Should().Equal(
+        Places(either, First).Should().Equal((1, 1, true), (5, 4, true), (7, 9, true), (9, 10, true));
+        Places(either, Second).Should().Equal((1, 1, true), (5, 11, true), (7, 13, true), (9, 14, true));
+        Places(either.Replace("  Init()\n", "  compileif alto then [\n  Init()\n"), Neither).Should().Equal(
             (1, 1, true),
             (5, 13, true),
             (7, 14, true),
@@ -827,7 +827,7 @@ public class BcplListingTests
             ]
             """;
 
-        Places(Either.Replace("  Init()\n", "  test n eq 0 then Init() or Run()\n"), Tests).Should().Equal(
+        Places(either.Replace("  Init()\n", "  test n eq 0 then Init() or Run()\n"), Tests).Should().Equal(
             (1, 1, true),
             (5, 6, true),
             (7, 7, true),
@@ -850,7 +850,7 @@ public class BcplListingTests
             ]
             """;
 
-        Places(Either, OneLine).Should().Equal((1, 1, true), (5, 4, true), (7, 9, true), (9, 14, true));
+        Places(either, OneLine).Should().Equal((1, 1, true), (5, 4, true), (7, 9, true), (9, 14, true));
 
         const string OrOnLine = """
             let Main() be
@@ -867,7 +867,7 @@ public class BcplListingTests
             ]
             """;
 
-        Places(Either.Replace("  Run()\n", "  ] or [ Run() ]\n"), OrOnLine).Should().Equal(
+        Places(either.Replace("  Run()\n", "  ] or [ Run() ]\n"), OrOnLine).Should().Equal(
             (1, 1, true),
             (5, 6, true),
             (7, 11, true),
@@ -886,7 +886,7 @@ public class BcplListingTests
             ]
             """;
 
-        Places(Either.Replace("  Init()\n", "  if n then [ Init() ] ]\n"), TwoClose).Should().Equal(
+        Places(either.Replace("  Init()\n", "  if n then [ Init() ] ]\n"), TwoClose).Should().Equal(
             (1, 1, true),
             (5, 8, true),
             (7, 9, true),

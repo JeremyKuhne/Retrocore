@@ -416,7 +416,7 @@ public partial class Ti99RomTests
         try
         {
             string program = Path.Join(folder, "program.bas");
-            File.WriteAllText(program, SubprogramText + "\n");
+            File.WriteAllText(program, SubprogramText.ReplaceLineEndings("\n") + "\n");
             using DapTestClient client = new();
             LaunchExtended(client, program, stopOnEntry: false, model);
 

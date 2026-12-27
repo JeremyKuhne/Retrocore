@@ -156,7 +156,7 @@ The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `
 `msx-roms/extract`, or, when no folder is named and the cache has none, on the SDK's build of the same ROM. `video` `pal` gives it the TMS9929A at 50 Hz. It
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
 a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
-empty, need MAME's `fscf351` set too ([the guide](../docs/Msx.md)). With `model` `cx5m` it is Yamaha's CX5M music
+empty, run MAME's `fscf351` set or the SDK's build of it ([the guide](../docs/Msx.md)). With `model` `cx5m` it is Yamaha's CX5M music
 computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out, on MAME's `yis503f` or `cx5mu` set with `msx_cart_sfg05` for the FM unit, or the SDK's builds of them; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
 `nms8250` set from the same places; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
 first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.

@@ -37,8 +37,8 @@ internal sealed partial class MsxDebugTarget
                     + "(.dsk, IMD, DMK, HFE or flux captures). The machine starts the MSX-DOS disk in drive A, or else Disk "
                     + "BASIC."
                 : $"The disk interface at $4000 of slot {(_machine.Bus.Model == MsxModel.Cx5m ? 2 : 3)}, from the launch's diskController option or its disks (.dsk, IMD, "
-                    + "DMK, HFE or flux captures), with MAME's fscf351 ROM in romDirectory or its fscf351 folder. The "
-                    + "machine starts the MSX-DOS disk in drive A, or else Disk BASIC.",
+                    + "DMK, HFE or flux captures), with MAME's fscf351 ROM in romDirectory or its fscf351 folder, or the "
+                    + "SDK's build of it. The machine starts the MSX-DOS disk in drive A, or else Disk BASIC.",
             [.. _machine.Bus.DiskInterface?.Drives.Select(drive => drive.Id) ?? []]),
         .. CassetteRows(),
         LaunchPrinter.Row(_machine.Bus.PrinterPort, "the printer port"),

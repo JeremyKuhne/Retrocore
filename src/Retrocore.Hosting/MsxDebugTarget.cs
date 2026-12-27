@@ -234,13 +234,22 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the SVI-728's and the CX5M's BIOS and BASIC, and the program of the CX5M's FM unit.
+    ///   The SDK has the SVI-728's and the CX5M's BIOS and BASIC, the program of the CX5M's FM unit, and the ROM of every
+    ///   model's disk interface, of which it has MSX-DOS 1's bank for the FS-A1ST.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         MsxSdkModules.Add(debug, directory, _machine.Bus.Model, _machine.Bus.Bios);
         if (_machine.Bus.FmUnit is { } unit) { MsxSdkModules.AddFmUnit(debug, directory, unit); }
+        ReadOnlySpan<byte> disk = _machine.Bus.DiskInterface switch
+        {
+            MsxDiskInterface western => western.Rom,
+            MsxTc8566DiskInterface panasonic => panasonic.Rom,
+            _ => []
+        };
+
+        MsxSdkModules.AddDiskRom(debug, directory, _machine.Bus.Model, disk);
     }
 
     /// <inheritdoc/>

@@ -32,7 +32,7 @@ public class Cx5mRomTests
     public void DiskBasicStarts()
     {
         (MsxRoms roms, MsxFmUnit unit) = MsxMameTraces.LoadCx5m();
-        MsxMachine machine = MsxMachine.CreateCx5m(roms, unit, diskInterface: MsxMameTraces.LoadDiskInterfaceOrSkip());
+        MsxMachine machine = MsxMachine.CreateCx5m(roms, unit, diskInterface: MsxMameTraces.LoadDiskInterface());
         machine.Run(12UL * MsxTiming.ClockHertz);
         Type(machine, "\r", seconds: 3);
         Screen(machine).Should().Contain("Disk BASIC").And.Contain("Ok");

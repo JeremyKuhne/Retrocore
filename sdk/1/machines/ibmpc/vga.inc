@@ -246,13 +246,13 @@ VGA_BIT_MASK = $08
 
 ; The CRT controller's registers.
 
-;; Bits 0 to 4 are how many lines up the picture's first row is, counted as <VGA_SPLIT>'s are. Bits 5 and 6 move the
-;; picture left: by bytes in the modes with 16 colors, by characters in text, and by fours of dots in
-;; <MODE_VGA_320_200>. IBM's manual has them 0 in every mode of the BIOS.
+;; Bits 0 to 4 are the line of its characters that the picture's first row starts at, which moves the picture up. In
+;; <MODE_VGA_320_200> a dot is two such lines high. Bits 5 and 6 move the picture left, for modes that the BIOS hasn't,
+;; and are 0 in the BIOS's.
 VGA_PRESET_ROW = $08
 
 ;; The high byte of where in the memory the picture starts: in bytes in the modes with 16 colors, in words in text and
-;; the CGA's modes, and in fours of bytes in <MODE_VGA_320_200>.
+;; the CGA's modes with 4 colors, and in fours of bytes in <MODE_VGA_320_200>.
 VGA_START_HIGH = $0C
 
 ;; The low byte of <VGA_START_HIGH>'s number.

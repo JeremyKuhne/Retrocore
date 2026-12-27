@@ -74,6 +74,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
+| MSXTRH | MSX turbo R Technical Handbook | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
 | MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
 | EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |

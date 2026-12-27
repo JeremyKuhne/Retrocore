@@ -2,12 +2,22 @@
 
 ;; THE MSX'S BIOS AND BASIC ($0000-$7FFF)
 ;;
-;; The 32K ROM of the Spectravideo SVI-728 (1984), an MSX: the BIOS, which every MSX has at the same entries, and
-;; Microsoft's MSX BASIC 1.0. This file assembles all of it from the modules below, in the order of their addresses.
+;; The 32K ROMs of six MSX computers: the BIOS, which every MSX has at the same entries, and Microsoft's MSX BASIC. This
+;; file assembles all of one from the modules below, in the order of their addresses.
 ;;
-;; `MODEL` chooses the computer. The ROM of the Yamaha CX5MU, for NTSC, differs only in the keypad's keys that it knows.
-;; The CX5M's, for PAL, also has a British keyboard, the pound for the dollar in `PRINT USING`, and 50 interrupts a
-;; second.
+;; `MODEL` chooses the computer:
+;;
+;; - 0, <MODEL_SVI728>: the Spectravideo SVI-728 (1984), with BASIC 1.0. The addresses below are its.
+;; - 1, <MODEL_CX5MU>: the Yamaha CX5MU, for NTSC, which differs only in the keypad's keys that it knows.
+;; - 2, <MODEL_CX5M>: the Yamaha CX5M, for PAL, also with a British keyboard, the pound for the dollar in `PRINT USING`,
+;;   and 50 interrupts a second.
+;; - 3, <MODEL_NMS8250>: the Philips NMS 8250, an MSX2 with BASIC 2.1.
+;; - 4, <MODEL_FSA1WX>: the Panasonic FS-A1WX, a Japanese MSX2+ with BASIC 3.0.
+;; - 5, <MODEL_FSA1ST>: the Panasonic FS-A1ST, a Japanese MSX turbo R with BASIC 4.0.
+;;
+;; From the MSX2 on, a second ROM, the extension ROM, has the work of the new screens and the clock, and of the
+;; statements that need more than there is room for here. The BIOS goes to it through `CallExtension`, with the entries
+;; of `ExtensionCalls.asm`.
 ;;
 ;; A program calls the BIOS through the table at the bottom of memory (<Bios::CheckRam> and what follows it), whose
 ;; addresses are the same on all MSX computers. The BIOS's and BASIC's variables are at the top of RAM, and so are the
@@ -42,6 +52,15 @@
 ;; and
 ;;   `Start.asm` ($7C76), which starts BASIC.
 ;;
+;; The later computers' own modules, which those include or stand beside:
+;;
+;; - `Bios/Msx2Screen.asm`, in place of `Bios/Screen.asm`, `Msx2Slots.asm` and `Helpers.asm`.
+;; - `Bios/KanaKey.asm`, `JapaneseKeys.asm`, `JapaneseCharacters.asm` and `JapaneseFont.asm`.
+;; - `Bios/Msx2PlusServices.asm`; and for the turbo R, `StartProcessors.asm`, `TurboRStart.asm` and `TurboRTape.asm`, in
+;;   place of `Tape.asm`.
+;; - `Basic/Msx2Statements.asm`, `Msx2Video.asm` and `Msx2End.asm`; and for the turbo R, `PcmPlay.asm` and
+;;   `PcmRecord.asm`.
+;;
 ;; The names of the BIOS's entries, the variables and the hooks are in the MSX Technical Data Book (MSXTDB) and the MSX2
 ;; Technical Handbook (MSX2TH), and those of many routines of BASIC in GW-BASIC (GWBAS). The names here are ours, and
 ;; say what each does; the old ones are under `Also:`.
@@ -54,22 +73,35 @@ MODEL = 0
 .org $0000
 
 .include "Constants.asm"
-.assert MODEL >= MODEL_SVI728 && MODEL <= MODEL_CX5M, "MODEL is 0, 1 or 2, for the MODEL_ names."
+.assert MODEL >= MODEL_SVI728 && MODEL <= MODEL_FSA1ST, "MODEL is 0 to 5, for the MODEL_ names."
 .include "WorkArea.asm"
+.include "ExtensionCalls.asm"
 .include "Basic/Tokens.asm"
 .include "Bios/Entries.asm"
 .include "Bios/Slots.asm"
 .include "Bios/Start.asm"
+.if MODEL < MODEL_NMS8250
 .include "Bios/Screen.asm"
+.else
+.include "Bios/Msx2Screen.asm"
+.endif
 .include "Bios/Printer.asm"
 .include "Bios/Console.asm"
+.if MODEL >= MODEL_NMS8250
+.include "Bios/Helpers.asm"
+.include "Bios/KanaKey.asm"
+.endif
 .include "Bios/Interrupt.asm"
 .include "Bios/Keyboard.asm"
 .include "Bios/Sound.asm"
 .include "Bios/Joystick.asm"
 .include "Bios/Services.asm"
 .include "Bios/Graphics.asm"
+.if MODEL < MODEL_FSA1ST
 .include "Bios/Tape.asm"
+.else
+.include "Bios/TurboRTape.asm"
+.endif
 .include "Bios/Output.asm"
 .include "Bios/Font.asm"
 .include "Bios/Editor.asm"

@@ -22,9 +22,19 @@
     PUSH IY
     PUSH IX
     CALL HookInterrupt
+    .if MODEL < MODEL_NMS8250
     IN A,[VdpControl]
     AND A
     JP P,Restore
+    .else
+    .if MODEL < MODEL_FSA1ST
+    CALL ReadInterruptStatus
+    .else
+    JP ReadInterruptStatus
+    StatusRead:
+    .endif
+    JP P,Restore
+    .endif
     CALL HookTimer
 
     ; Sprites touched?
@@ -70,7 +80,7 @@
     LD HL,KeyScanCount
     DEC [HL]
     JR NZ,Restore
-    LD [HL],3
+    LD [HL],KEY_SCAN_PERIOD
 
     ; Read the buttons: bits 7 to 4 of C are the joysticks' four, and bit 0 the space bar; 0 is pressed.
     XOR A
@@ -123,7 +133,7 @@
     LD HL,KeyRepeatCount
     DEC [HL]
     JR NZ,Restore
-    LD [HL],1
+    LD [HL],KEY_REPEAT
     LD HL,OldKeys
     LD DE,OldKeys+1
     LD BC,10

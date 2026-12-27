@@ -11,8 +11,13 @@
     OUT [PsgSelect],A
     PUSH AF
     LD A,E
-    OUT [PsgWrite],A
+    .if MODEL >= MODEL_NMS8250
     EI
+    .endif
+    OUT [PsgWrite],A
+    .if MODEL < MODEL_NMS8250
+    EI
+    .endif
     POP AF
     RET
 .endproc
@@ -34,6 +39,7 @@
     RET
 .endproc
 
+.if MODEL < MODEL_NMS8250
 ;; Beeps: a tone on voice A for about 0.04 seconds. The music stops.
 .proc Beep
     XOR A                               ; the tone's period
@@ -67,6 +73,37 @@
     JR NZ,Delay
     RET
 .endproc
+.else
+;; Beeps, with the sound that `SET BEEP` chose.
+;; Keeps: IX
+.proc Beep
+    PUSH IX
+    LD IX,Extension::Beep
+    JP GoToExtension
+.endproc
+
+;; Turns the kana light, which is bit 7 of the sound chip's port B, on or off.
+;; In: A = 0 to turn it off
+;; Out: zero = set if A was 0
+;; Keeps: C, DE, HL
+.proc SetKanaLight
+    PUSH AF
+    LD A,PSG_PORT_B
+    OUT [PsgSelect],A
+    IN A,[PsgRead]
+    AND $7F
+    LD B,A
+    POP AF
+    OR A
+    LD A,$80
+    JR Z,Off
+    XOR A
+    Off:
+    OR B
+    OUT [PsgWrite],A
+    RET
+.endproc
+.endif
 
 ;; Counts a voice's note down, and starts its next.
 ;;

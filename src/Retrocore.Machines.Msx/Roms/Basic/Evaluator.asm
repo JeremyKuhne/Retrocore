@@ -1410,6 +1410,7 @@
     CALL EvaluateByte
     CALL HookWidthStatement
     AND A
+    .if MODEL < MODEL_NMS8250
     JR Z,CheckResult
     LD A,[TextMode]
     AND A
@@ -1436,6 +1437,44 @@
     JR SetZones
     Columns40:
     LD [LineLength40],A
+    .else
+    LD IX,Extension::WidthStatement
+    JP Bios::CallExtension
+
+    ;; Copies a block to or from page 0 of a slot in an expanded one, for the extension ROM.
+    ;; In: HL = $FFFF; A = <SlotSelect> with that slot in page 3; D = the secondary slot for page 0; E = <SlotSelect>
+    ;;   with that slot in pages 0 and 3 instead; B = <SlotSelect> to restore; BC', DE', HL' = as LDIR takes them
+    CopyInPage0:
+    OUT [SlotSelect],A
+    LD A,[HL]
+    CPL
+    LD C,A
+    AND $FC
+    OR D
+    LD [HL],A
+    LD A,E
+    AND $3F
+    LD D,A
+    LD A,B
+    AND $C0
+    OR D
+    OUT [SlotSelect],A
+    EXX
+    LDIR
+    EXX
+    LD A,E
+    OUT [SlotSelect],A
+    LD A,C
+    LD [HL],A
+    LD A,B
+    OUT [SlotSelect],A
+    RET
+
+    ; What is left of the first MSXs' code, which nothing reaches.
+    .byte $F3
+    JR SetZones
+    LD [LineLength40],A
+    .endif
     SetZones:
     LD A,CHAR_CLEAR_SCREEN
     RST $18                             ; PrintCharacter

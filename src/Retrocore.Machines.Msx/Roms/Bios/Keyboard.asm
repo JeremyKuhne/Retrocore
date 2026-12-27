@@ -43,7 +43,7 @@
 
     ; A change starts the count to the repeat again.
     Changed:
-    LD A,$0D
+    LD A,KEY_REPEAT_START
     LD [KeyRepeatCount],A
 .endproc
 
@@ -131,6 +131,9 @@
     JP CharacterOut::RestoreRegisters
 .endproc
 
+.if MODEL >= MODEL_FSA1WX
+.include "JapaneseKeys.asm"
+.else
 ;; The characters of the first 48 keys, those of rows 0 to 5: six tables, for SHIFT, GRAPH and CODE. 0 is no character
 ;; and 255 the dead key.
 KeyCharacters:
@@ -189,6 +192,7 @@ KeyCharacters:
     .byte $00, $00, $00, $99, $9A, $B0, $00, $92
     .byte $B2, $B4, $00, $A5, $00, $E3, $00, $00
     .byte $00, $00, $90, $00, $00, $00, $00, $00
+.endif
 
 ;; Types a function key's text, or raises its event if <FunctionKeyTraps> says so and a program runs.
 ;; In: C = the key's number, from $35, plus 5 with SHIFT
@@ -214,6 +218,7 @@ KeyCharacters:
     AND A
     RET Z
     CALL TypeCharacter
+    AfterCharacter:
     INC DE
     JR NextCharacter
     Trapped:
@@ -272,6 +277,23 @@ KeyCharacters:
     JR TypeCharacter
 .endproc
 
+.if MODEL >= MODEL_FSA1WX
+;; The kana key: turns kana typing off, or on as <StartKana> chooses.
+.proc KanaKeyPressed
+    LD HL,ScreenFlags
+    BIT 0,[HL]
+    JR Z,NotRoman
+    XOR A
+    RES 0,[HL]
+    ToLight:
+    JP SetKanaLight
+    NotRoman:
+    LD A,[DeadKey]
+    INC A
+    JP Z,StartKana::Store
+    JP StartKana
+.endproc
+.else
 ;; The dead key: an accent for the next letter, 1 for a grave one, 2 with SHIFT for an acute one, 3 with CODE for a
 ;; circumflex and 4 with both for a diaeresis.
 .proc DeadKeyPressed
@@ -290,9 +312,15 @@ KeyCharacters:
 
 ;; Unused.
 .proc UnusedKey
+    .if MODEL < MODEL_NMS8250
     .byte 0, 0, 0
     RET
+    .else
+    .byte $0C                           ; what is left of a Japanese keyboard's kana key
+    JP StartKana
+    .endif
 .endproc
+.endif
 
 ;; CAPS LOCK: turns it on or off.
 .proc CapsLockKey
@@ -333,6 +361,7 @@ KeyCharacters:
 ;; In: A = the character
 ;; Keeps: BC, DE
 .proc TypeCharacter
+    .if MODEL < MODEL_FSA1WX
     LD HL,[KeyBufferIn]
     LD [HL],A
     CALL AfterKeyTyped
@@ -340,6 +369,15 @@ KeyCharacters:
     CP L
     RET Z
     LD [KeyBufferIn],HL
+    .else
+    POP HL                              ; the return address: a function key's text stays as it is
+    PUSH HL
+    LD BC,FunctionKey::AfterCharacter
+    OR A
+    SBC HL,BC                           ; zero = set for a function key
+    LD IX,Extension::TypeKana
+    JP CallExtension
+    .endif
 .endproc
 
 ;; Clicks, once in an interrupt, if <KeyClickEnabled> says so.
@@ -373,6 +411,9 @@ KeyCharacters:
     RET
 .endproc
 
+.if MODEL >= MODEL_FSA1WX
+.include "JapaneseCharacters.asm"
+.else
 ;; A key of rows 0 to 5: its character is in <KeyCharacters>, whose table SHIFT, GRAPH and CODE choose.
 ;; In: C = the key's number
 .proc CharacterKey
@@ -494,11 +535,19 @@ KeyCharacters:
 
     ; Letters past Z have their own capitals.
     Capital:
+    .if MODEL < MODEL_NMS8250
     LD C,32
     LD HL,Capitals-1
     CPDR
     JR NZ,CharacterKey::Type
     LD C,32
+    .else
+    LD C,31
+    LD HL,Capitals-1
+    CPDR
+    JR NZ,CharacterKey::Type
+    LD C,31
+    .endif
     INC HL
     ADD HL,BC
     LD A,[HL]
@@ -535,6 +584,9 @@ PlainKeyCodes:
     .if MODEL = MODEL_SVI728
     .byte "+-*/", 0, 0, 0, 0                              ; row 9: the keypad's four
     .byte 0, 0, 0, 0, 0, 0, 0, 0                          ; row 10
+    .elseif MODEL >= MODEL_NMS8250
+    .byte "*+/01234"                                      ; row 9: the keypad's
+    .byte "56789-,."                                      ; row 10
     .else
     .byte 0, 0, 0, "01234"                                ; row 9: a keypad's
     .byte "56789-,."                                      ; row 10
@@ -559,6 +611,7 @@ AccentedLetters:
     .byte $83, $88, $8C, $93, $96, "y"
     .byte $84, $89, $8B, $94, $81, $98
 
+.if MODEL < MODEL_NMS8250
 ;; The letters past Z that have capitals.
 SmallLetters:
     .byte $81, $82, $84, $86, $87, $91, $94, $A4, $B1, $B3, $B5, $B7, $B9, $83, $85, $88
@@ -568,6 +621,24 @@ SmallLetters:
 Capitals:
     .byte $9A, $90, $8E, $8F, $80, $92, $99, $A5, $B0, $B2, $B4, $B6, $B8, "AAEEEIIIOOUUYAIOUEY"
     .byte 0, 0, 0
+.else
+;; The letters past Z that have capitals, and y.
+SmallLetters:
+    .byte $83, $88, $8C, $93, $96, $84, $89, $8B, $94, $81, $98
+    .byte $A0, $82, $A1, $A2, $A3, $85, $8A, $8D, $95, $97
+    .byte $B1, $B3, $B5, $B7, $A4, $86, $87, $91, $B9, "y"
+
+;; Their capitals, some without the accent.
+Capitals:
+    .byte "AEIOU", $8E, "EI", $99, $9A, "Y"
+    .byte "A", $90, "IOUAEIOU"
+    .byte $B0, $B2, $B4, $B6, $A5, $8F, $80, $92, $B8, "Y"
+
+;; What is left of a Japanese ROM's `GraphicCharacters`.
+UnusedCapitals:
+    .byte $51, $00, $5C, $48, $00
+.endif
+.endif
 
 ;; Goes to the next place in <KeyBuffer>, whose end is followed by its start.
 ;; In: HL = the place

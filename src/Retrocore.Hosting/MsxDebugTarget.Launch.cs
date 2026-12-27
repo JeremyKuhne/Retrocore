@@ -240,7 +240,7 @@ internal sealed partial class MsxDebugTarget
             RomFolder,
             LoadNmsRoms,
             () => throw new MissingRomsException(
-                $"The NMS 8250 needs its ROMs, MAME's {NmsSetName} set, as the SDK has no build of them: set romDirectory "
+                $"The NMS 8250 needs its ROMs, MAME's {NmsSetName} set, as the SDK has no build of them all: set romDirectory "
                     + $"or {RomVariable} to a folder with {NmsBiosName} and {NmsSubRomName}, or with a "
                     + $"folder {NmsSetName} that has them.")),
         MsxModel.FsA1wx => LaunchRoms.Choose(
@@ -249,7 +249,7 @@ internal sealed partial class MsxDebugTarget
             RomFolder,
             LoadWxRoms,
             () => throw new MissingRomsException(
-                $"The FS-A1WX needs its ROMs, MAME's {WxSetName} set, as the SDK has no build of them: set romDirectory or "
+                $"The FS-A1WX needs its ROMs, MAME's {WxSetName} set, as the SDK has no build of them all: set romDirectory or "
                     + $"{RomVariable} to a folder with {string.Join(", ", s_wxRomNames)}, or with a "
                     + $"folder {WxSetName} that has them.")),
         MsxModel.FsA1st => LaunchRoms.Choose(
@@ -258,7 +258,7 @@ internal sealed partial class MsxDebugTarget
             RomFolder,
             LoadStRoms,
             () => throw new MissingRomsException(
-                $"The FS-A1ST needs its ROMs, MAME's {StSetName} set, as the SDK has no build of them: set romDirectory or "
+                $"The FS-A1ST needs its ROMs, MAME's {StSetName} set, as the SDK has no build of them all: set romDirectory or "
                     + $"{RomVariable} to a folder with {StFirmwareName} and {StKanjiName}, or with a folder {StSetName} that "
                     + "has them.")),
         _ => LaunchRoms.Choose(

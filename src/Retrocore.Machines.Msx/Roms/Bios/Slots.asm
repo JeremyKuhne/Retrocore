@@ -1,5 +1,6 @@
 ; retrocore: style=strict
 
+.if MODEL < MODEL_NMS8250
 ;; Reads a byte in any slot.
 ;;
 ;; An expanded slot's secondary slot is selected first, through its register at $FFFF.
@@ -75,6 +76,9 @@
     LD IY,[ExpandedSlots-1]             ; the slot in its high byte is <ExpandedSlots>' first
     JR CallSlot
 .endproc
+.else
+.include "Msx2Slots.asm"
+.endif
 
 ;; Calls a routine in any slot, as <CallSlot>: the slot's byte and the address's two follow the `RST`.
 .proc CallSlotInline
@@ -119,6 +123,16 @@
 
     ; Select the secondary slot, and note it for the interrupt handlers of other cartridges.
     Expanded:
+    .if MODEL >= MODEL_NMS8250
+    PUSH AF
+    AND $03
+    JR NZ,NotPage0
+    LD A,H
+    AND $C0
+    JP Z,CallPage0                      ; page 0 of a slot inside slot 0 replaces this ROM
+    NotPage0:
+    POP AF
+    .endif
     CALL SelectSecondary
     PUSH AF
     POP IY
@@ -137,7 +151,11 @@
     PUSH HL
     EX AF,AF'
     EXX
+    .if MODEL < MODEL_NMS8250
     CALL CallSlot
+    .else
+    CALL ReadSlot::ToCallSlot
+    .endif
 
     ; Put the secondary slot back.
     EXX
@@ -145,6 +163,10 @@
     POP HL
     POP BC
     POP DE
+    .if MODEL >= MODEL_NMS8250
+    LD A,I                              ; parity = set while interrupts are on
+    PUSH AF
+    .endif
     LD A,B
     AND $3F
     OR C
@@ -155,6 +177,12 @@
     LD A,B
     OUT [SlotSelect],A
     LD [HL],E
+    .if MODEL >= MODEL_NMS8250
+    POP AF
+    JP PO,InterruptsOff
+    EI
+    InterruptsOff:
+    .endif
     EX AF,AF'
     EXX
     RET

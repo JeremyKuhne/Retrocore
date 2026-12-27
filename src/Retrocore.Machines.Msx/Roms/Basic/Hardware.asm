@@ -122,20 +122,29 @@
 ;; Errors: Illegal function call for any other
 .proc PadFunction
     CALL ConvertToByte
+    .if MODEL < MODEL_NMS8250
     CP 8
+    .else
+    CP 20
+    .endif
     JR NC,StrigFunction::Check
     PUSH AF
     CALL Bios::TouchPad
     LD B,A
     POP AF
+    .if MODEL < MODEL_NMS8250
     AND $03
     DEC A
+    .else
+    CALL ClassifyPad
+    .endif
     CP 2
     LD A,B
     JR C,PdlFunction::ByteResult        ; X or Y
     JR StrigFunction::SignedResult
 .endproc
 
+.if MODEL < MODEL_NMS8250
 ;; The COLOR statement: sets the colors of the text, the background and the border.
 ;;
 ;; In: HL = the text after COLOR, A = its character
@@ -258,6 +267,9 @@
     LD [PlainPrinter],A
     RET
 .endproc
+.else
+.include "Msx2Statements.asm"
+.endif
 
 ;; Reads the cassette's speed and sets it.
 ;;
@@ -317,7 +329,11 @@
     PUSH HL
     PUSH AF
     XOR A
+    .if MODEL < MODEL_NMS8250
     CALL Bios::FillVram
+    .else
+    CALL Bios::FillFullVram
+    .endif
     POP AF
     AND A
     LD C,A
@@ -381,7 +397,12 @@
 .proc PutSpriteStatement
     DEC B
     JP M,IllegalFunctionCall            ; GET
+    .if MODEL < MODEL_NMS8250
     LD A,[ScreenMode]
+    .else
+    JP CheckSpriteScreen
+    HaveScreen:
+    .endif
     AND A
     JP Z,IllegalFunctionCall
     RST $10                             ; GetNextCharacter
@@ -471,6 +492,7 @@
     RET
 .endproc
 
+.if MODEL < MODEL_NMS8250
 ;; The VDP statement: writes to a register of the video chip.
 ;;
 ;; In: HL = the text, at the "("
@@ -629,6 +651,9 @@ BaseMasks:
     CALL Bios::ReadVram
     JP ReturnByte
 .endproc
+.else
+.include "Msx2Video.asm"
+.endif
 
 ;; Gives the number in the <Accumulator> as an address in video memory.
 ;;
@@ -669,7 +694,11 @@ BaseMasks:
 
 ;; The SET statement, for a disk's ROM.
 .proc SetStatement
+    .if MODEL < MODEL_NMS8250
     CALL HookSetStatement
+    .else
+    JP CallSetStatement
+    .endif
     JR RejectCall
 .endproc
 
@@ -693,7 +722,11 @@ BaseMasks:
 
 ;; The COPY statement, for a disk's ROM.
 .proc CopyStatement
+    .if MODEL < MODEL_NMS8250
     CALL HookCopyStatement
+    .else
+    JP CallCopyStatement
+    .endif
     JR RejectCall
 .endproc
 

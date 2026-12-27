@@ -72,8 +72,14 @@
 .proc PsetStatement
     LD A,[ForegroundColor]
     WithColor:
+    .if MODEL < MODEL_NMS8250
     PUSH AF
     CALL ReadPoint
+    .else
+    JP BeginPset
+    .byte $57                           ; unused
+    HavePoint:
+    .endif
     POP AF
     CALL ReadDrawColor::WithDefault
     PUSH HL
@@ -241,7 +247,12 @@
 ;;
 ;; In: HL = the text after LINE
 .proc DrawLineStatement
+    .if MODEL < MODEL_NMS8250
     CALL ReadFirstPoint
+    .else
+    JP BeginLine
+    HaveFirstPoint:
+    .endif
     PUSH BC
     PUSH DE
     RST $08                             ; CheckNextCharacter
@@ -354,7 +365,12 @@
 ;; Out: BC, DE, HL = changed
 .proc DrawLine
     CALL HookDrawLine
+    .if MODEL < MODEL_NMS8250
     CALL Bios::ClipPoint
+    .else
+    JP BeginDrawLine
+    FirstClipped:
+    .endif
     CALL ExchangePoints
     CALL Bios::ClipPoint
     CALL GetYDistance
@@ -453,7 +469,12 @@
 ;; mask of a span's first pixel, the direction to look in, with $40 for down and $C0 for up, and its length. A direction
 ;; of 0 ends it.
 .proc PaintStatement
+    .if MODEL < MODEL_NMS8250
     CALL ReadFirstPoint
+    .else
+    JP BeginPaint
+    HaveFirstPoint:
+    .endif
     PUSH BC
     PUSH DE
     CALL ReadDrawColor

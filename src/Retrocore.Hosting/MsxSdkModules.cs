@@ -8,8 +8,8 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native source for the MSX BIOS and MSX BASIC 1.0, byte-identical to the ROMs of the Spectravideo SVI-728 and
-///  the Yamaha CX5M and CX5MU.
+///  The SDK's native sources for the MSX BIOS and MSX BASIC 1.0, byte-identical to the ROMs of the Spectravideo SVI-728 and
+///  the Yamaha CX5M and CX5MU, and for MSX-DOS 1 and Disk BASIC, to the disk interfaces' ROMs of all the models.
 /// </summary>
 internal static class MsxSdkModules
 {
@@ -18,8 +18,16 @@ internal static class MsxSdkModules
     /// </summary>
     internal const string Source = "Msx.asm";
 
+    /// <summary>
+    ///  Gets the disk interface's source file name, which includes the others.
+    /// </summary>
+    internal const string DiskSource = "DiskRom.asm";
+
     // The BIOS's byte whose bit 7 is set for 50 Hz.
     private const int VersionByte = 0x2B;
+
+    // Where a disk interface's ROM is.
+    private const int DiskRomAddress = 0x4000;
 
     /// <summary>
     ///  Gets the SDK's MSX ROM source directory beside the host.
@@ -45,21 +53,21 @@ internal static class MsxSdkModules
     /// <param name="pal">Whether a CX5M is the PAL one, not the CX5MU; another model has one ROM for both.</param>
     /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to the computer's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult Assemble(string path, MsxModel model = MsxModel.Svi728, bool pal = false)
-    {
-        string full = Path.GetFullPath(path);
-        AssemblyOptions options = new("Z80", origin: 0, MsxRoms.BiosSize)
-        {
-            SourceResolver = new FileAssemblySourceResolver(),
-            PredefinedSymbols = new Dictionary<string, long> { ["MODEL"] = ModelNumber(model, pal) }
-        };
+    internal static AssemblyResult Assemble(string path, MsxModel model = MsxModel.Svi728, bool pal = false) =>
+        AssembleRom(path, origin: 0, MsxRoms.BiosSize, "MODEL", ModelNumber(model, pal));
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);
-        return result.Success
-            ? result
-            : throw new InvalidDataException(
-                string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
-    }
+    /// <summary>
+    ///  Assembles the disk interface's ROM.
+    /// </summary>
+    /// <param name="path">The <c>DiskRom.asm</c> source.</param>
+    /// <param name="model">
+    ///  The computer: the SVI-728 and the CX5M have National's FS-CF351, and the FS-A1ST's is the last of its ROM's four
+    ///  banks, which has MSX-DOS 1.
+    /// </param>
+    /// <returns>The 16K assembly at <c>$4000</c>, byte-identical to the interface's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleDiskRom(string path, MsxModel model) =>
+        AssembleRom(path, DiskRomAddress, MsxDiskInterface.RomSize, "DRIVER", DriverNumber(model));
 
     /// <summary>
     ///  Gets whether the SDK has a source for a computer's BIOS and BASIC.
@@ -80,6 +88,34 @@ internal static class MsxSdkModules
         new(Assemble(Path.Join(SourceDirectory(directory), Source), model, pal).Sections[0].Bytes.Span);
 
     /// <summary>
+    ///  Builds a disk interface's ROM from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="model">The computer, as for <see cref="AssembleDiskRom"/>, but for the FS-A1ST.</param>
+    /// <returns>The 16K ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildDiskRom(string? directory, MsxModel model) =>
+        AssembleDiskRom(Path.Join(SourceDirectory(directory), DiskSource), model).Sections[0].Bytes.ToArray();
+
+    /// <summary>
+    ///  Adds the disk interface's source to a session's debug information when its ROM is the one it assembles to.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="model">The computer.</param>
+    /// <param name="rom">The interface's ROM, of which the FS-A1ST's is 64K.</param>
+    internal static void AddDiskRom(DebugInfo debug, string? directory, MsxModel model, ReadOnlySpan<byte> rom)
+    {
+        string source = Path.Join(SourceDirectory(directory), DiskSource);
+        if (rom.Length < MsxDiskInterface.RomSize || !File.Exists(source)) { return; }
+        AssemblyResult result = AssembleDiskRom(source, model);
+        if (result.Sections[0].Bytes.Span.SequenceEqual(rom[^MsxDiskInterface.RomSize..]))
+        {
+            debug.Add(new SourceMapModule(result, MsxMemoryArea.DiskInterface));
+        }
+    }
+
+    /// <summary>
     ///  Adds the source to a session's debug information when the machine runs the ROM it assembles to.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
@@ -97,6 +133,31 @@ internal static class MsxSdkModules
             debug.Add(new SourceMapModule(result, MsxMemoryArea.Rom));
         }
     }
+
+    private static AssemblyResult AssembleRom(string path, int origin, int size, string symbol, long value)
+    {
+        string full = Path.GetFullPath(path);
+        AssemblyOptions options = new("Z80", origin, size)
+        {
+            SourceResolver = new FileAssemblySourceResolver(),
+            PredefinedSymbols = new Dictionary<string, long> { [symbol] = value }
+        };
+
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);
+        return result.Success
+            ? result
+            : throw new InvalidDataException(
+                string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+    }
+
+    // The disk interface's source's DRIVER for a computer.
+    private static long DriverNumber(MsxModel model) => model switch
+    {
+        MsxModel.Nms8250 => 1,
+        MsxModel.FsA1wx => 2,
+        MsxModel.FsA1st => 3,
+        _ => 0
+    };
 
     // The source's MODEL for a computer.
     private static long ModelNumber(MsxModel model, bool pal) => model switch

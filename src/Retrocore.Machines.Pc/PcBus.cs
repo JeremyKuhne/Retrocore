@@ -157,7 +157,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         value = access.Cycle switch
         {
             I8086BusCycle.InterruptAcknowledge => Interrupts.Acknowledge(),
-            I8086BusCycle.IoRead => ReadPort((int)address & 0x3FF),
+            I8086BusCycle.IoRead => ReadPort((int)address & 0xFFFF),
             _ => ReadMemory(address)
         };
 
@@ -170,7 +170,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         switch (access.Cycle)
         {
             case I8086BusCycle.IoWrite:
-                _portWrite = ((int)address & 0x3FF) | (value << 16);
+                _portWrite = ((int)address & 0xFFFF) | ((byte)value << 16);
                 break;
             case I8086BusCycle.MemoryWrite:
                 WriteMemory(address, (byte)value);
@@ -180,10 +180,13 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         return default;
     }
 
+    // The board decodes ten bits. The cards get the whole address, of which most see ten bits too.
+    private static bool IsBoardPort(int port) => (port & 0x300) == 0;
+
     // The card that holds a cycle at one of its ports.
     private IPcCard? PortCardAt(int port)
     {
-        if (port < 0x200) { return null; }
+        if (IsBoardPort(port)) { return null; }
         foreach (IPcCard card in Cards)
         {
             if (card.HasPort(port) && card.SelectPort(port)) { return card; }
@@ -223,7 +226,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
 
     private byte ReadPort(int port)
     {
-        if (port >= 0x200)
+        if (!IsBoardPort(port))
         {
             if ((port & 0x3F8) == 0x3F0) { return Diskettes.ReadPort(port); }
             foreach (IPcCard card in Cards)
@@ -236,7 +239,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
             return 0xFF;
         }
 
-        switch (port >> 5)
+        switch ((port & 0xFF) >> 5)
         {
             case 0:
                 return Dma.Read(port & 0x0F);
@@ -255,7 +258,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
 
     private void WritePort(int port, byte value)
     {
-        if (port >= 0x200)
+        if (!IsBoardPort(port))
         {
             if ((port & 0x3F8) == 0x3F0)
             {
@@ -275,7 +278,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
             return;
         }
 
-        switch (port >> 5)
+        switch ((port & 0xFF) >> 5)
         {
             case 0:
                 Dma.Write(port & 0x0F, value);

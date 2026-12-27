@@ -55,6 +55,11 @@ public sealed record AtOptions
     public EgaMonitor EgaMonitor { get; init; }
 
     /// <summary>
+    ///  Gets the monitor on a VGA.
+    /// </summary>
+    public VgaMonitor VgaMonitor { get; init; }
+
+    /// <summary>
     ///  Gets whether a slot has IBM's Printer Adapter. The monochrome adapter has a printer port of its own.
     /// </summary>
     public bool HasPrinterAdapter { get; init; }

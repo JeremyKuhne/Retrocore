@@ -15,8 +15,9 @@ namespace Retrocore.Machines.Pc;
 ///   signal ends.
 ///  </para>
 ///  <para>
-///   The vertical blanking starts and ends a line after its registers, which IBM says of the start alone. Each of the
-///   three timing diagrams then comes out with the BIOS's values, with a border of the same height above and below. The
+///   The vertical blanking starts and ends a line after its registers, which IBM says of the start alone. Here that is
+///   in the horizontal blanking that ends that line, so that the border's lines are whole ones. Each of the three
+///   timing diagrams then comes out with the BIOS's values, with a border of the same height above and below. The
 ///   horizontal blanking is taken to come a character late too, though the text doesn't say so: the BIOS's modes of 80
 ///   columns have the diagram's width either way, and this puts a border of one character on each side of the picture
 ///   instead of two on its left. By the same reading the modes of 40 columns have a border that IBM says they don't.
@@ -48,7 +49,7 @@ public sealed class VgaCrtc
     private const int Underline = 0x14;
     private const int ModeControl = 0x17;
 
-    private readonly byte[] _registers = new byte[0x19];
+    private byte[] _registers = new byte[0x19];
     private int _index;
 
     // The character of the line, the line of the frame, and whether the second of two lines is next where the vertical
@@ -149,6 +150,17 @@ public sealed class VgaCrtc
     private int LineCompare => WithOverflow(0x18, 4) | ((_registers[MaximumScanLine] & 0x40) << 3);
 
     /// <summary>
+    ///  Copies the controller, to draw a whole frame with.
+    /// </summary>
+    /// <returns>The copy.</returns>
+    internal VgaCrtc Clone()
+    {
+        VgaCrtc copy = (VgaCrtc)MemberwiseClone();
+        copy._registers = [.. _registers];
+        return copy;
+    }
+
+    /// <summary>
     ///  Gets the memory address of a character of the line, as the part's address pins have it.
     /// </summary>
     /// <param name="cell">The character.</param>
@@ -241,6 +253,11 @@ public sealed class VgaCrtc
         }
 
         // Each signal starts at its register's character and ends at the first after it with the end's low bits.
+        if (_isBlankCharacter && !_wasBlankCharacter && _isHalfLine == ((_registers[ModeControl] & 0x04) != 0))
+        {
+            BlankLine();
+        }
+
         _wasBlankCharacter = _isBlankCharacter;
         int blankEnd = (_registers[EndHorizontalBlank] & 0x1F) | ((_registers[EndHorizontalRetrace] & 0x80) >> 2);
         if (_character == _registers[0x02])
@@ -320,9 +337,9 @@ public sealed class VgaCrtc
         if (!_isHalfLine) { CountLine(); }
     }
 
-    private void CountLine()
+    // The line whose picture has ended starts or ends the vertical blanking.
+    private void BlankLine()
     {
-        // The line that ends here starts or ends the blanking.
         if (_line == BlankStart)
         {
             _isBlankLine = true;
@@ -331,7 +348,12 @@ public sealed class VgaCrtc
         {
             _isBlankLine = false;
         }
+    }
 
+    private void CountLine()
+    {
+        // This has happened already, but for a line that has no horizontal blanking.
+        BlankLine();
         if (_line >= WithOverflow(0x06, 0, 5) + 1)
         {
             _line = 0;

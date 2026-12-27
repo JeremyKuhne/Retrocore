@@ -28,12 +28,14 @@ public sealed class AtRoms
     ///  The 8K character generator of a color/graphics or monochrome adapter, copied, or nothing.
     /// </param>
     /// <param name="egaBios">The 16K BIOS of the Enhanced Graphics Adapter, copied, or nothing.</param>
+    /// <param name="vgaBios">The BIOS of IBM's VGA card, copied, as <see cref="PcRoms"/> takes it, or nothing.</param>
     /// <exception cref="ArgumentException">A ROM has another size.</exception>
     public AtRoms(
         ReadOnlySpan<byte> even,
         ReadOnlySpan<byte> odd,
         ReadOnlySpan<byte> characters,
-        ReadOnlySpan<byte> egaBios = default)
+        ReadOnlySpan<byte> egaBios = default,
+        ReadOnlySpan<byte> vgaBios = default)
     {
         Check(even, HalfSize, isOptional: false, nameof(even));
         Check(odd, HalfSize, isOptional: false, nameof(odd));
@@ -49,6 +51,7 @@ public sealed class AtRoms
         System = system;
         Characters = characters.ToArray();
         EgaBios = egaBios.ToArray();
+        VgaBios = PcRoms.CopyVgaBios(vgaBios);
     }
 
     /// <summary>
@@ -65,6 +68,11 @@ public sealed class AtRoms
     ///  Gets the Enhanced Graphics Adapter's BIOS, or nothing.
     /// </summary>
     public ReadOnlyMemory<byte> EgaBios { get; }
+
+    /// <summary>
+    ///  Gets the VGA's BIOS, or nothing.
+    /// </summary>
+    public ReadOnlyMemory<byte> VgaBios { get; }
 
     private static void Check(ReadOnlySpan<byte> rom, int size, bool isOptional, string name)
     {

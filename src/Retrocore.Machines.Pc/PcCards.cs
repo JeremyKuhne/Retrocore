@@ -39,7 +39,7 @@ internal sealed class PcCards
         _printer = printer;
         _game = game;
         _serial = serial;
-        DisplayInterruptLine = _ega is not null || _vga is not null ? 2 : _mda is not null ? 7 : -1;
+        DisplayInterruptLine = _ega is not null || _vga is not null ? 2 : -1;
 
         List<IPcCard> cards = [display];
         if (printer is not null) { cards.Add(printer); }
@@ -80,11 +80,12 @@ internal sealed class PcCards
     }
 
     /// <summary>
-    ///  Clocks only the display and samples its interrupt request.
+    ///  Clocks the display and samples its interrupt request.
     /// </summary>
+    /// <param name="clockPrinter">Whether to clock the MDA's printer port and sample its interrupt too.</param>
     /// <returns>The display's request line, one bit per line.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal int ClockDisplay()
+    internal int ClockDisplay(bool clockPrinter = false)
     {
         if (_cga is { } cga)
         {
@@ -97,8 +98,13 @@ internal sealed class PcCards
         }
         else if (_mda is { } mda)
         {
-            mda.Clock();
-            return mda.InterruptRequests;
+            if (clockPrinter)
+            {
+                mda.Clock();
+                return mda.InterruptRequests;
+            }
+
+            mda.ClockPicture();
         }
         else if (_vga is { } vga)
         {
@@ -115,6 +121,7 @@ internal sealed class PcCards
     /// <param name="clocks">The skipped clocks.</param>
     internal void CatchUpIdle(ulong clocks)
     {
+        _mda?.Printer.CatchUpIdle(clocks);
         _printer?.Printer.CatchUpIdle(clocks);
         _serial?.CatchUpIdle(clocks);
     }
@@ -125,7 +132,7 @@ internal sealed class PcCards
     /// <returns>The combined request lines, a bit per line.</returns>
     internal int Clock()
     {
-        int requests = ClockDisplay();
+        int requests = ClockDisplay(clockPrinter: true);
         if (_printer is { } printer)
         {
             printer.Printer.Clock();

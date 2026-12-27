@@ -298,7 +298,6 @@ public sealed partial class AtBus
             int requests = _channel.ClockDisplay();
             int line = _channel.DisplayInterruptLine;
             if (line == 2) { SecondInterrupts.SetRequest(1, requests != 0); }
-            else if (line == 7) { Interrupts.SetRequest(7, requests != 0); }
             _asleepClocks++;
         }
 

@@ -431,7 +431,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
                 if (!card.HasPort(port)) { continue; }
 
                 // A guest strobe resets the printer's divider; first account for clocks before the write.
-                if (card is PcPrinterAdapter) { CatchUpAdapters(); }
+                if (card is PcPrinterAdapter or Mda) { CatchUpAdapters(); }
                 card.WritePort(port, value);
             }
 

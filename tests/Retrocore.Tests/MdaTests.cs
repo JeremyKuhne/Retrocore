@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.I80286;
+using Retrocore.Cpu.I8086;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
 
 namespace Retrocore.Tests;
@@ -337,6 +340,58 @@ public class MdaTests
     }
 
     /// <summary>
+    ///  The MDA's printer port has the same divider phase whether the channel sleeps or clocks it directly.
+    /// </summary>
+    /// <param name="at">Whether the card is on the AT channel.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PrinterDividerMatchesTheContinuouslyClockedCard(bool at)
+    {
+        Mda video = Create();
+        Mda reference = Create();
+        (Pic8259 interrupts, Action<byte?> clock) = CreateChannel(at, new(video, printer: null, game: null, serial: null));
+        Random random = new(0x3BC);
+        int nextStrobe = 87;
+        int clearStrobe = 0;
+        for (int cycle = 0; cycle < 2_000; cycle++)
+        {
+            byte? control = cycle == clearStrobe ? (byte)0x10 : null;
+            if (cycle == nextStrobe)
+            {
+                nextStrobe += random.Next(31, 79);
+                if ((cycle & 1) != 0)
+                {
+                    // This host strobe leaves the divider untouched.
+                    video.Printer.Port.Strobe(0x57);
+                    reference.Printer.Port.Strobe(0x57);
+                }
+                else
+                {
+                    control = 0x11;
+                    clearStrobe = cycle + 1;
+                }
+            }
+
+            if (cycle == 1_603)
+            {
+                SlowPrinter printer = new(37);
+                SlowPrinter referencePrinter = new(37);
+                printer.Strobe(0x58);
+                referencePrinter.Strobe(0x58);
+                video.Printer.Port.Connect(printer);
+                reference.Printer.Port.Connect(referencePrinter);
+            }
+
+            clock(control);
+            if (control is { } value) { reference.WritePort(0x3BE, value); }
+            reference.Clock();
+            Assert.AreEqual(reference.ReadPort(0x3BD), video.ReadPort(0x3BD), $"Channel clock {cycle}");
+            Assert.AreEqual(reference.InterruptRequests, interrupts.Requests & 0x80, $"Channel clock {cycle}");
+        }
+    }
+
+    /// <summary>
     ///  The Printer Adapter has the same port at 378h, and again four ports higher, as it doesn't see A2.
     /// </summary>
     [TestMethod]
@@ -377,6 +432,49 @@ public class MdaTests
         }
 
         return video;
+    }
+
+    private static (Pic8259 Interrupts, Action<byte?> Clock) CreateChannel(bool at, PcCards cards)
+    {
+        if (at)
+        {
+            AtRoms roms = new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], new byte[PcRoms.CharacterSize]);
+            AtBus bus = new(roms, new() { Adapter = PcAdapter.Mda }, cards);
+            int phase = 0;
+            return (bus.Interrupts, control =>
+            {
+                if (control is { } value)
+                {
+                    ((ISignaledBus<uint, ushort, I80286BusAccess>)bus)
+                        .Write(0x3BE, new(I80286BusCycle.IoWrite, IsWord: false, IsLocked: false), value);
+                }
+
+                do
+                {
+                    bus.StepClock(isHoldAcknowledged: false, isShutDown: false);
+                    phase += 35;
+                }
+                while (phase < 44);
+
+                phase -= 44;
+            });
+        }
+
+        PcBus pc = new(PcMachineTests.EmptyRoms, new() { Adapter = PcAdapter.Mda }, cards);
+        pc.Keyboard.HoldClock = false;
+        return (pc.Interrupts, control =>
+        {
+            if (control is { } value)
+            {
+                I8086BusAccess access = new() { Cycle = I8086BusCycle.IoWrite };
+                ((ISignaledBus<uint, ushort, I8086BusAccess>)pc).Write(0x3BE, access, value);
+                pc.Clock(I8086BusState.T4, I8086BusCycle.IoWrite, address: 0x3BE, data: value, isLocked: false);
+            }
+            else
+            {
+                pc.Clock(I8086BusState.Idle, I8086BusCycle.None, address: 0, data: 0, isLocked: false);
+            }
+        });
     }
 
     private static void SetCursor(Mda video, byte address)

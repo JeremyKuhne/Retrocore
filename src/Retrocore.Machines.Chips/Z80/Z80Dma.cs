@@ -33,13 +33,21 @@ namespace Retrocore.Machines.Chips;
 ///   bit 0 interrupts on a match in the block when the operation stops, on the match or at the end of the block; a
 ///   vector that status affects takes its cause from the block, though the status byte keeps an earlier block's match
 ///   (UM008101-0601: the search class, page 59; the transfer and search of one byte, page 62; Write Register 3, Figure
-///   43; Write Register 4's interrupt control byte, Figure 44; the status byte, Figure 47). Force ready stays forced
-///   when the DMA stops, where Zilog's ends it.
+///   43; Write Register 4's interrupt control byte, Figure 44; the status byte, Figure 47). Force ready ends
+///   when the DMA gives up the bus, so in byte mode it moves one byte (WR6's Force Ready).
 ///  </para>
 ///  <para>
-///   It models what moves, not the bus: each tick, at most one in four clocks, reads a byte and writes it at once,
-///   while the CPU keeps the bus. There is no BUSREQ or BUSACK, the mode is kept but does not decide when the DMA
-///   would hold the bus, and the read and write cycles have no programmable timing.
+///   Each <see cref="Tick"/> is a clock. RDY active in one drives <see cref="BusRequest"/> in the next. The DMA starts
+///   its first cycle on the third clock after the one in which the CPU answers with BUSACK. It reads the source in a
+///   cycle of its own and then writes the destination in another; a search only reads. A memory cycle takes three clocks
+///   and an I/O cycle four, or the two, three or four that the port's timing byte gives (WR1 and WR2). RDY counts as it
+///   is before a byte's last clock: in burst mode the DMA then goes on or gives up the bus, and in continuous mode it
+///   waits with the bus until RDY is active again. In byte mode it gives up the bus after each byte. BUSREQ ends in the
+///   byte's last clock in byte mode, and in the one after in the others, and the DMA asks again once BUSACK has ended
+///   (UM008101-0601: Bus Requests, Figure 65; Bus Release, Figures 66 to 69; Sequential Transfers, Figures 61 and 62).
+///   The time from BUSACK to the first cycle is Figure 65's and its text's, three clocks; Table 17 gives four. Each
+///   cycle moves its byte in its clock before the last. The CE/WAIT pin as WAIT (WR5 bit 4), the pulse output, and the
+///   lines that the timing bytes end half a clock early aren't modeled.
 ///  </para>
 /// </remarks>
 public sealed class Z80Dma : IZ80DaisyDevice
@@ -47,6 +55,10 @@ public sealed class Z80Dma : IZ80DaisyDevice
     // WR0's operation bits: a transfer writes the destination and a search compares, each or both.
     private const int Transfer = 0x01;
     private const int Search = 0x02;
+
+    // WR4's modes besides byte mode.
+    private const int Continuous = 1;
+    private const int Burst = 2;
 
     private readonly Func<ushort, byte> _readMemory;
     private readonly Action<ushort, byte> _writeMemory;
@@ -86,7 +98,11 @@ public sealed class Z80Dma : IZ80DaisyDevice
     private int _cause;
     private bool _matched;
     private bool _inService;
-    private int _cooldown;
+    private int _portACycle;
+    private int _portBCycle;
+    private Z80DmaPhase _phase;
+    private int _clocks;
+    private byte _data;
 
     /// <summary>
     ///  Creates the DMA.
@@ -192,13 +208,103 @@ public sealed class Z80Dma : IZ80DaisyDevice
     }
 
     /// <summary>
-    ///  Moves a byte when enabled and ready, at most one every four clocks.
+    ///  Gets whether the DMA asks for the bus, or has it: its BUSREQ output, as the CPU's next clock sees it.
     /// </summary>
-    public void Tick()
+    public bool BusRequest { get; private set; }
+
+    /// <summary>
+    ///  Gets whether <see cref="Tick"/> has anything to do: the DMA is enabled, or not done with the bus.
+    /// </summary>
+    public bool IsActive => Enabled || _phase != Z80DmaPhase.Idle;
+
+    /// <summary>
+    ///  Advances a clock, after the CPU's. A clock in which it isn't <see cref="IsActive"/> can be left out.
+    /// </summary>
+    /// <param name="busAcknowledged">
+    ///  Whether the CPU has given up the bus, from the last clock of the machine cycle that it does so after.
+    /// </param>
+    public void Tick(bool busAcknowledged)
     {
-        if (_cooldown > 0) { _cooldown--; }
-        if (!Enabled || _cooldown > 0 || !(_forceReady || Ready == _readyHigh)) { return; }
-        _cooldown = 4;
+        switch (_phase)
+        {
+            case Z80DmaPhase.Idle:
+                if (Enabled && IsReady) { _phase = Z80DmaPhase.Ready; }
+                break;
+            case Z80DmaPhase.Ready:
+                BusRequest = Enabled;
+                _phase = Enabled ? Z80DmaPhase.Requesting : Z80DmaPhase.Idle;
+                _clocks = 0;
+                break;
+            case Z80DmaPhase.Requesting:
+                if (!Enabled) { Release(); }
+                else if (busAcknowledged && ++_clocks == 4)
+                {
+                    // The clock before BUSACK and three from it.
+                    if (_mode == Continuous && !IsReady) { _phase = Z80DmaPhase.Suspended; }
+                    else { StartByte(); }
+                }
+
+                break;
+            case Z80DmaPhase.Reading:
+                if (--_clocks == 1) { _data = ReadSource(); }
+                if (_clocks > 0) { break; }
+                if ((_operation & Transfer) != 0)
+                {
+                    _phase = Z80DmaPhase.Writing;
+                    int clocks = _aToB ? _portBCycle : _portACycle;
+                    _clocks = clocks > 0 ? clocks : (_aToB ? _portBIo : _portAIo) ? 4 : 3;
+                }
+                else
+                {
+                    FinishByte();
+                }
+
+                break;
+            case Z80DmaPhase.Writing:
+                if (--_clocks == 1) { WriteDestination(_data); }
+                if (_clocks == 0) { FinishByte(); }
+                break;
+            case Z80DmaPhase.Suspended:
+                if (IsReady) { StartByte(); }
+                break;
+            case Z80DmaPhase.Finished:
+                Release();
+                break;
+            case Z80DmaPhase.Releasing:
+                if (!busAcknowledged) { _phase = Z80DmaPhase.Idle; }
+                break;
+        }
+    }
+
+    private bool IsReady => _forceReady || Ready == _readyHigh;
+
+    private void StartByte()
+    {
+        _phase = Z80DmaPhase.Reading;
+        int clocks = _aToB ? _portACycle : _portBCycle;
+        _clocks = clocks > 0 ? clocks : (_aToB ? _portAIo : _portBIo) ? 4 : 3;
+    }
+
+    // Ends BUSREQ, which unforces RDY.
+    private void Release()
+    {
+        BusRequest = false;
+        _forceReady = false;
+        _phase = Z80DmaPhase.Releasing;
+    }
+
+    // The last clock of a byte: counts it, and goes on or gives up the bus.
+    private void FinishByte()
+    {
+        bool ready = IsReady;
+        CountByte();
+        if (_mode is not (Burst or Continuous)) { Release(); }
+        else if (Enabled && ready) { StartByte(); }
+        else { _phase = Enabled && _mode == Continuous ? Z80DmaPhase.Suspended : Z80DmaPhase.Finished; }
+    }
+
+    private byte ReadSource()
+    {
         byte value;
         if (_aToB)
         {
@@ -211,10 +317,13 @@ public sealed class Z80Dma : IZ80DaisyDevice
             _addressB = (ushort)(_addressB + _portBStep);
         }
 
-        if ((_operation & Transfer) != 0) { WriteDestination(value); }
+        return value;
+    }
 
+    private void CountByte()
+    {
         // A search compares the byte, ignoring the bits the mask sets.
-        bool matched = (_operation & Search) != 0 && (value | _mask) == (_match | _mask);
+        bool matched = (_operation & Search) != 0 && (_data | _mask) == (_match | _mask);
         if (matched)
         {
             _matched = true;
@@ -281,7 +390,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
     private void Stop(bool endOfBlock)
     {
         Enabled = false;
-        bool ready = _forceReady || Ready == _readyHigh;
+        bool ready = IsReady;
 
         // With auto restart the end of a block does not clear bit 5 (UM008101-0601, the Interrupts section on Auto
         // Restart).
@@ -344,11 +453,19 @@ public sealed class Z80Dma : IZ80DaisyDevice
             _portBStep = step;
         }
 
-        // A timing byte follows, and on port B the timing byte's bit 5 adds a prescaler.
+        // Without a timing byte the cycles are the Z80's own. A timing byte follows, and on port B the timing byte's bit 5 adds a prescaler.
+        if (portA) { _portACycle = 0; }
+        else { _portBCycle = 0; }
+
         if ((value & 0x40) != 0)
         {
             _follow.Enqueue(timing =>
             {
+                // Bits 0-1: 00 four clocks, 01 three, 10 two.
+                int clocks = 4 - Math.Min(timing & 0x03, 2);
+                if (portA) { _portACycle = clocks; }
+                else { _portBCycle = clocks; }
+
                 if (!portA && (timing & 0x20) != 0) { _follow.Enqueue(_ => { }); }
             });
         }
@@ -369,6 +486,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 Enabled = false;
                 _forceReady = false;
                 _autoRestart = false;
+                _portACycle = _portBCycle = 0;
                 _pending = false;
                 _inService = false;
                 _interruptsEnabled = false;
@@ -380,9 +498,16 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 _matched = false;
                 _destinationStarted = false;
                 break;
+            case 0xC7:
+                _portACycle = 0;
+                break;
+            case 0xCB:
+                _portBCycle = 0;
+                break;
             case 0xCF:
                 // Load clears bit 0 and sets bit 5, keeping whether a byte matched (Read Register 0).
                 Load();
+                _forceReady = false;
                 _status = (byte)((_status & ~0x01) | 0x20);
                 break;
             case 0xD3:
@@ -398,6 +523,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 _interruptsEnabled = true;
                 break;
             case 0xA3:
+                _forceReady = false;
                 _interruptsEnabled = false;
                 _pending = false;
                 _inService = false;

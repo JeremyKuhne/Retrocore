@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  What the Model II's and Kaypro's peripherals see of the Z80's bus: RETI in its opcode fetches, and the Model II's
-///  DMA copying beside it. These pin the machines' models, which docs/Trs80Model3And2.md compares with the chips'
+///  DMA taking the bus. These pin the machines' models, which docs/Trs80Model3And2.md compares with the chips'
 ///  manuals; where the manuals are silent, they are not evidence of what the chips do.
 /// </summary>
 [TestClass]
@@ -145,54 +145,118 @@ public sealed class Z80PeripheralBusTests
     }
 
     /// <summary>
-    ///  The Model II's DMA copies a byte on a T-state in which the CPU fetches an opcode, and the next four T-states
-    ///  later, whatever its mode: it models what moves, not the bus, so it never takes the bus from the CPU with
-    ///  BUSREQ, and its byte, continuous and burst modes act alike.
+    ///  The Model II's DMA takes the bus at the end of the Z80's machine cycle, starts its first cycle on the third
+    ///  T-state after the one in which BUSACK answers, reads and writes in cycles of three T-states and gives the bus back: in
+    ///  byte mode after each byte, with a machine cycle of the Z80's between, and in continuous and burst mode after the
+    ///  block (Zilog's Z80 CPU Peripherals User Manual, UM008101-0601, Figures 61 and 65 to 67). BUSREQ ends in the last
+    ///  T-state of a byte in byte mode, and in the one after the block in the others.
     /// </summary>
     /// <param name="wr4">WR4 in byte ($8D), continuous ($AD) or burst ($CD) mode; port B's address follows.</param>
+    /// <param name="second">The T-state the second byte is written in.</param>
+    /// <param name="fetches">The T-states of the Z80's opcode reads, the last the first after the block.</param>
     [TestMethod]
-    [DataRow(0x8D)]
-    [DataRow(0xAD)]
-    [DataRow(0xCD)]
-    public void DmaCopiesWhileTheCpuFetches(int wr4)
+    [DataRow(0x8D, 28, new int[] { 3, 18, 33 })]
+    [DataRow(0xAD, 19, new int[] { 3, 25 })]
+    [DataRow(0xCD, 19, new int[] { 3, 25 })]
+    public void DmaTakesTheBus(int wr4, int second, int[] fetches)
     {
         Trs80Model2Machine machine = Model2();
-        machine.Bus.Write(0x2100, 0xA5);
-        machine.Bus.Write(0x2101, 0x5A);
+        Trs80Model2Bus bus = machine.Bus;
+        bus.Write(0x2100, 0xA5);
+        bus.Write(0x2101, 0x5A);
 
         // Reset; A to B, port A $2100, length 1 (two bytes); A and B memory, incrementing; the mode, port B $3000;
-        // RDY active low, stopping at the end; load; force ready.
+        // RDY active low, stopping at the end; load; enable. The disk controller has no request, so RDY is low.
         foreach (byte value in (byte[])[
-            0xC3, 0x7D, 0x00, 0x21, 0x01, 0x00, 0x14, 0x10, (byte)wr4, 0x00, 0x30, 0x92, 0xCF, 0xB3])
+            0xC3, 0x7D, 0x00, 0x21, 0x01, 0x00, 0x14, 0x10, (byte)wr4, 0x00, 0x30, 0x92, 0xCF, 0x87])
+        {
+            bus.Out(0xF8, value);
+        }
+
+        List<int> reads = [];
+        for (int state = 1; state <= fetches[^1]; state++)
+        {
+            machine.StepCycle();
+            if (machine.LastCycle is { IsOpcodeFetch: true, Operation: BusOperation.Read }) { reads.Add(state); }
+            bus.Read(0x3000).Should().Be(state >= 13 ? (byte)0xA5 : (byte)0, "at T-state {0}", state);
+            bus.Read(0x3001).Should().Be(state >= second ? (byte)0x5A : (byte)0, "at T-state {0}", state);
+        }
+
+        reads.Should().Equal(fetches, "each fetch reads in its third T-state, after the board's wait state");
+        bus.Dma.Enabled.Should().BeFalse("the block ended");
+        machine.Processor.CycleCount.Should().Be((ulong)fetches[^1]);
+    }
+
+    /// <summary>
+    ///  RDY is looked at in each byte's last clock: when it is inactive, burst mode gives up the bus and continuous mode
+    ///  waits with it (UM008101-0601, Figures 69, 71 and 72). A cycle has as many clocks as its port's timing byte gives,
+    ///  or a memory cycle three and an I/O cycle four.
+    /// </summary>
+    /// <param name="wr4">WR4 in continuous ($AD) or burst ($CD) mode; port B's address follows.</param>
+    /// <param name="timing">Both ports' timing byte, or -1 for none.</param>
+    /// <param name="clocks">The clocks of a byte from port B, I/O, to port A, memory.</param>
+    [TestMethod]
+    [DataRow(0xAD, -1, 7)]
+    [DataRow(0xCD, -1, 7)]
+    [DataRow(0xCD, 0xCC, 8)]
+    [DataRow(0xCD, 0xCD, 6)]
+    [DataRow(0xCD, 0xCE, 4)]
+    public void DmaFollowsReadyAndItsTiming(int wr4, int timing, int clocks)
+    {
+        int written = 0;
+        Z80Dma dma = new(_ => 0, (_, _) => written++, _ => 0x42, (_, _) => { });
+        List<byte> program = [0xC3, 0x79, 0x00, 0x20, 0x07, 0x00];
+        program.AddRange(timing < 0 ? [0x14, 0x28] : [0x54, (byte)timing, 0x68, (byte)timing]);
+        program.AddRange([(byte)wr4, 0xE7, 0x00, 0x9A, 0xCF, 0x87]);
+        foreach (byte value in program) { dma.Write(value); }
+
+        dma.Tick(busAcknowledged: false);
+        dma.BusRequest.Should().BeFalse("RDY is inactive");
+        dma.Ready = true;
+        dma.Tick(busAcknowledged: false);
+        dma.BusRequest.Should().BeFalse("BUSREQ follows RDY a clock later");
+        dma.Tick(busAcknowledged: false);
+        dma.BusRequest.Should().BeTrue();
+
+        // BUSACK, and three clocks; then two bytes, RDY going inactive in the second.
+        for (int clock = 0; clock < 4; clock++) { dma.Tick(busAcknowledged: true); }
+        for (int clock = 0; clock < (2 * clocks) - 1; clock++) { dma.Tick(busAcknowledged: true); }
+        written.Should().Be(2, "a byte is written in the clock before its cycle's last");
+        dma.Ready = false;
+        dma.Tick(busAcknowledged: true);
+        dma.BusRequest.Should().BeTrue();
+        dma.Tick(busAcknowledged: true);
+        bool continuous = wr4 == 0xAD;
+        dma.BusRequest.Should().Be(continuous, "only continuous mode keeps the bus");
+        for (int clock = 0; clock < 20; clock++) { dma.Tick(continuous); }
+        written.Should().Be(2);
+        dma.BusRequest.Should().Be(continuous);
+        dma.Counter.Should().Be(2);
+    }
+
+    /// <summary>
+    ///  Giving up the bus ends force ready, so in byte mode it moves one byte (UM008101-0601, Force Ready).
+    /// </summary>
+    [TestMethod]
+    public void DmaForceReadyMovesOneByteInByteMode()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+
+        // A to B, port A $1000, length 5, both memory, incrementing, byte mode, port B $3000; RDY active high, which the
+        // disk controller doesn't give; load; force ready; enable.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7D, 0x00, 0x10, 0x05, 0x00, 0x14, 0x10, 0x8D, 0x00, 0x30, 0x9A, 0xCF, 0xB3, 0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
 
-        // The CPU's first T-state, then the board's wait state; its opcode read comes on the next.
-        machine.StepCycle();
-        machine.StepCycle();
-        machine.LastCycle.IsStalled.Should().BeTrue("the board adds a wait state to each opcode fetch");
-        machine.Bus.Out(0xF8, 0x87);
-        machine.Bus.Dma.Enabled.Should().BeTrue();
-        machine.Bus.Dma.Counter.Should().Be(0, "enabling the DMA copies nothing until it ticks");
-        machine.Bus.Read(0x3000).Should().Be(0);
-
-        machine.StepCycle();
-        machine.LastCycle.IsOpcodeFetch.Should().BeTrue();
-        machine.LastCycle.Operation.Should().Be(BusOperation.Read);
-        machine.Bus.Dma.Counter.Should().Be(1);
-        machine.Bus.Read(0x3000).Should().Be(0xA5);
-
-        for (int cycle = 1; cycle < 4; cycle++)
-        {
-            machine.StepCycle();
-            machine.Bus.Dma.Counter.Should().Be(1, "the second byte waits four T-states");
-        }
-
-        machine.StepCycle();
-        machine.Bus.Dma.Counter.Should().Be(1, "the last byte, one more than the length, does not count");
-        machine.Bus.Read(0x3001).Should().Be(0x5A);
-        machine.Bus.Dma.Enabled.Should().BeFalse("the block ended");
+        for (int tick = 0; tick < 100; tick++) { machine.Bus.Tick(); }
+        dma.Counter.Should().Be(1);
+        dma.Enabled.Should().BeTrue();
+        machine.Bus.Out(0xF8, 0xB3);
+        for (int tick = 0; tick < 100; tick++) { machine.Bus.Tick(); }
+        dma.Counter.Should().Be(2);
     }
 
     /// <summary>
@@ -212,17 +276,17 @@ public sealed class Z80PeripheralBusTests
         Trs80Model2Machine machine = Model2();
         Z80Dma dma = machine.Bus.Dma;
 
-        // Reset; A to B, port A $1000, the length; A memory, incrementing; B memory, fixed; byte mode, port B $0800;
+        // Reset; A to B, port A $1000, the length; A memory, incrementing; B memory, fixed; burst mode, port B $0800;
         // RDY active low, stopping at the end; load; force ready; enable.
         foreach (byte value in (byte[])[
-            0xC3, 0x7D, 0x00, 0x10, (byte)length, (byte)(length >> 8), 0x14, 0x20, 0x8D, 0x00, 0x08, 0x92, 0xCF, 0xB3,
+            0xC3, 0x7D, 0x00, 0x10, (byte)length, (byte)(length >> 8), 0x14, 0x20, 0xCD, 0x00, 0x08, 0x92, 0xCF, 0xB3,
             0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
 
         int ticks = 0;
-        while (dma.Enabled && ticks < 0x50000)
+        while (dma.Enabled && ticks < 0x70000)
         {
             machine.Bus.Tick();
             ticks++;
@@ -232,7 +296,7 @@ public sealed class Z80PeripheralBusTests
         dma.Counter.Should().Be(length);
         dma.AddressA.Should().Be((ushort)(0x1000 + moved), "the source counts every byte it read");
         dma.AddressB.Should().Be(0x0800, "the destination is fixed");
-        ((ticks + 3) / 4).Should().Be(moved, "a byte moves every four ticks");
+        ticks.Should().Be(6 + (6 * moved), "BUSREQ and BUSACK take six clocks, and a byte's read and write three each");
 
         // Read back the status, the byte counter and port A's address.
         machine.Bus.Out(0xF8, 0xBB);
@@ -260,12 +324,12 @@ public sealed class Z80PeripheralBusTests
 
         // A to B, port A $1000, length 2 (three bytes), both incrementing, port B $3000.
         foreach (byte value in (byte[])[
-            0xC3, 0x7D, 0x00, 0x10, 0x02, 0x00, 0x14, 0x10, 0x8D, 0x00, 0x30, 0x92, 0xCF, 0xB3, 0x87])
+            0xC3, 0x7D, 0x00, 0x10, 0x02, 0x00, 0x14, 0x10, 0xCD, 0x00, 0x30, 0x92, 0xCF, 0xB3, 0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
 
-        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 500 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         dma.Enabled.Should().BeFalse();
         dma.AddressA.Should().Be(0x1003);
@@ -275,7 +339,7 @@ public sealed class Z80PeripheralBusTests
         // Continue clears the byte counter and keeps the addresses; the next byte goes after the last one written.
         machine.Bus.Out(0xF8, 0xD3);
         machine.Bus.Out(0xF8, 0x87);
-        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 500 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         for (int index = 0; index < 6; index++)
         {
@@ -299,14 +363,14 @@ public sealed class Z80PeripheralBusTests
             machine.Bus.Write((ushort)(0x3000 - index), (byte)(0x11 * (index + 1)));
         }
 
-        // B to A, port A $2000, length 2 (three bytes); A and B memory, decrementing; byte mode, port B $3000.
+        // B to A, port A $2000, length 2 (three bytes); A and B memory, decrementing; burst mode, port B $3000.
         foreach (byte value in (byte[])[
-            0xC3, 0x79, 0x00, 0x20, 0x02, 0x00, 0x04, 0x00, 0x8D, 0x00, 0x30, 0x92, 0xCF, 0xB3, 0x87])
+            0xC3, 0x79, 0x00, 0x20, 0x02, 0x00, 0x04, 0x00, 0xCD, 0x00, 0x30, 0x92, 0xCF, 0xB3, 0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
 
-        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 500 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         dma.Enabled.Should().BeFalse();
         dma.AddressB.Should().Be(0x2FFD, "the source steps after each of its three reads");
@@ -324,7 +388,7 @@ public sealed class Z80PeripheralBusTests
         machine.Bus.Out(0xF8, 0xD3);
         dma.Counter.Should().Be(0, "Continue clears the byte counter");
         machine.Bus.Out(0xF8, 0x87);
-        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 500 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         for (int index = 0; index < 6; index++)
         {
@@ -354,16 +418,16 @@ public sealed class Z80PeripheralBusTests
         }
 
         // Search only, B to A, port A $2000, length 3 (four bytes); A memory, incrementing; B memory, incrementing;
-        // mask $FF and match $FF, as TRSDOS gives them; byte mode, port B $3000; RDY active low; load; force ready;
+        // mask $FF and match $FF, as TRSDOS gives them; burst mode, port B $3000; RDY active low; load; force ready;
         // enable.
         foreach (byte value in (byte[])[
-            0xC3, 0x7A, 0x00, 0x20, 0x03, 0x00, 0x14, 0x10, 0x98, 0xFF, 0xFF, 0x8D, 0x00, 0x30, 0x92, 0xCF, 0xB3,
+            0xC3, 0x7A, 0x00, 0x20, 0x03, 0x00, 0x14, 0x10, 0x98, 0xFF, 0xFF, 0xCD, 0x00, 0x30, 0x92, 0xCF, 0xB3,
             0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
 
-        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 500 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         dma.Enabled.Should().BeFalse("the block ended");
         dma.Counter.Should().Be(3);
@@ -405,17 +469,17 @@ public sealed class Z80PeripheralBusTests
         }
 
         // Search and transfer, A to B, port A $1000, length 5 (six bytes); both memory, incrementing; stop on match,
-        // mask $0F and match $35, which $30 matches in its high bits; byte mode, port B $3000, interrupting on a match
+        // mask $0F and match $35, which $30 matches in its high bits; burst mode, port B $3000, interrupting on a match
         // and at the end of a block with vector $A8, status affecting it; RDY active low; load; force ready; enable
         // interrupts; enable.
         foreach (byte value in (byte[])[
-            0xC3, 0x7F, 0x00, 0x10, 0x05, 0x00, 0x14, 0x10, 0x9C, 0x0F, 0x35, 0x9D, 0x00, 0x30, 0x33, 0xA8, 0x92, 0xCF,
+            0xC3, 0x7F, 0x00, 0x10, 0x05, 0x00, 0x14, 0x10, 0x9C, 0x0F, 0x35, 0xDD, 0x00, 0x30, 0x33, 0xA8, 0x92, 0xCF,
             0xB3, 0xAB, 0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
 
-        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 500 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         dma.Enabled.Should().BeFalse("the match stopped it");
         dma.AddressA.Should().Be(0x1003, "it read three bytes");
@@ -442,24 +506,20 @@ public sealed class Z80PeripheralBusTests
         machine.Bus.Write(0x1001, 0x5A);
 
         // Search only, A to B, port A $1000, length 3 (four bytes); A memory, incrementing; B memory, fixed; match
-        // $5A, comparing every bit, with WR3's bit 5 enabling interrupts; byte mode, port B $3000, interrupting on a
+        // $5A, comparing every bit, with WR3's bit 5 enabling interrupts; burst mode, port B $3000, interrupting on a
         // match with vector $A8, status affecting it; RDY active low; load; force ready; enable.
         foreach (byte value in (byte[])[
-            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0xB8, 0x00, 0x5A, 0x9D, 0x00, 0x30, 0x31, 0xA8, 0x92, 0xCF,
+            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0xB8, 0x00, 0x5A, 0xDD, 0x00, 0x30, 0x31, 0xA8, 0x92, 0xCF,
             0xB3, 0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
 
-        machine.Bus.Tick();
-        machine.Bus.Tick();
-        machine.Bus.Tick();
-        machine.Bus.Tick();
-        machine.Bus.Tick();
+        for (int tick = 0; tick < 12; tick++) { machine.Bus.Tick(); }
         dma.AddressA.Should().Be(0x1002, "the second byte, which matched, was read");
         dma.PendingVector.Should().BeNull("the match did not stop the search");
 
-        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 500 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         dma.Enabled.Should().BeFalse("the block ended");
         dma.Counter.Should().Be(3);
@@ -485,13 +545,13 @@ public sealed class Z80PeripheralBusTests
         // port B $3000, interrupting on a match and at the end of a block with vector $A8, status affecting it; RDY
         // active low; load; force ready; enable, with interrupts off.
         foreach (byte value in (byte[])[
-            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0x9C, 0x00, 0x5A, 0x9D, 0x00, 0x30, 0x33, 0xA8, 0x92, 0xCF,
+            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0x9C, 0x00, 0x5A, 0xDD, 0x00, 0x30, 0x33, 0xA8, 0x92, 0xCF,
             0xB3, 0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
 
-        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 500 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         dma.AddressA.Should().Be(0x1002, "the match stopped it");
         dma.Counter.Should().Be(2, "a search only counts the byte that matched (Table 12)");
@@ -503,7 +563,7 @@ public sealed class Z80PeripheralBusTests
             machine.Bus.Out(0xF8, value);
         }
 
-        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 500 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         dma.Enabled.Should().BeFalse("the block ended");
         dma.PendingVector.Should().Be(0xAC, "bits 1-2 are 10: the block ended, and no byte matched since");
@@ -522,12 +582,12 @@ public sealed class Z80PeripheralBusTests
         // A to B, port A $1000, length 1 (two bytes), both memory, incrementing, port B $3000; RDY active low with
         // auto restart; load; force ready; enable.
         foreach (byte value in (byte[])[
-            0xC3, 0x7D, 0x00, 0x10, 0x01, 0x00, 0x14, 0x10, 0x8D, 0x00, 0x30, 0xB2, 0xCF, 0xB3, 0x87])
+            0xC3, 0x7D, 0x00, 0x10, 0x01, 0x00, 0x14, 0x10, 0xCD, 0x00, 0x30, 0xB2, 0xCF, 0xB3, 0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
 
-        for (int tick = 0; tick < 5; tick++) { machine.Bus.Tick(); }
+        for (int tick = 0; tick < 18; tick++) { machine.Bus.Tick(); }
 
         dma.Enabled.Should().BeTrue("the block restarted");
         dma.AddressA.Should().Be(0x1000, "the restart loaded port A's address again");

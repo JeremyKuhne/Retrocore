@@ -23,6 +23,10 @@ namespace Retrocore.Machines.Trs80;
 ///   and write while the boot ROM is enabled (Radio Shack's Model II Technical Reference Manual, 1980, Wait State
 ///   Generation Logic, page 20). An interrupt acknowledge, M1 without MREQ, gets only the Z80's own two.
 ///  </para>
+///  <para>
+///   The DMA takes the bus with BUSREQ at the end of a machine cycle, and the Z80 stands still until it gives it back
+///   (see <see cref="Z80Dma"/> and <see cref="Z80Processor{TBus}.IsBusReleased"/>).
+///  </para>
 /// </remarks>
 public sealed class Trs80Model2Machine
     : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IKeyMatrix, IMemoryInspection
@@ -148,7 +152,16 @@ public sealed class Trs80Model2Machine
             Bus.DaisyChain.ObserveFetch(Processor.AcknowledgedInterrupt, Processor.LastBusValue);
         }
 
-        Bus.Tick();
+        if (Bus.Dma.IsActive) { TickDma(); }
+        Bus.TickDevices();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickDma()
+    {
+        Bus.Dma.Tick(Processor.IsBusReleased);
+        Z80Signals signals = Processor.Signals & ~Z80Signals.BusRequest;
+        Processor.Signals = Bus.Dma.BusRequest ? signals | Z80Signals.BusRequest : signals;
     }
 
     /// <inheritdoc/>
@@ -186,7 +199,9 @@ public sealed class Trs80Model2Machine
         bool tookInterrupt = Processor.IsTakingInterrupt;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsWaiting && Processor.IsInstructionBoundary)
+            // A T-state without the bus, the one that takes it back included, doesn't reach a boundary.
+            bool released = Processor.IsBusReleased;
+            if (Processor.IsWaiting && Processor.IsInstructionBoundary && !released)
             {
                 // A clock NMI can remain latched after its acknowledgement clears the line.
                 UpdateSignals();
@@ -202,7 +217,7 @@ public sealed class Trs80Model2Machine
                 StepCycle();
             }
 
-            if (Processor.IsInstructionBoundary)
+            if (Processor.IsInstructionBoundary && !released)
             {
                 return new()
                 {

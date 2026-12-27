@@ -393,14 +393,41 @@ internal sealed partial class DebugSession
     private StartupRun? _startup;
     private ulong _startupDue;
 
+    // The image that the script loads, until it was seen that a drive has it.
+    private string? _startupImage;
+
     private void RunStartup()
     {
         if (_startup is not { } startup || Target.MachineTicks < _startupDue) { return; }
+        if (_startupImage is { } image)
+        {
+            _startupImage = null;
+            if (!HasImage(image))
+            {
+                _startup = null;
+                return;
+            }
+        }
+
         _startupDue = Target.MachineTicks + (ulong)(Target.MachineHertz * StartupRun.Pace);
         if (startup.Next(Target, ReadDisplay, typing: _typing.Count != 0) is { } text) { TypeText(text); }
         if (!startup.Done) { return; }
         _startup = null;
         if (startup.Failure is { } failure) { Say(failure); }
+    }
+
+    // Whether a drive has an image, or the machine's own copy of it, which can be known only by its name.
+    private bool HasImage(string image)
+    {
+        string? copy = _machineFile?.Home?.CopyOf(image);
+        string? folder = Path.GetDirectoryName(_machineFile?.Path);
+        return Target.Devices.Installed.Select(device => device.Media?.Label).Any(label => label is not null
+            && Path.IsPathFullyQualified(label)
+            && (string.Equals(label, image, LaunchMedia.PathComparison)
+                || string.Equals(label, copy, LaunchMedia.PathComparison)
+                || (folder is not null
+                    && MediaLibrary.Inside(folder, label) is not null
+                    && string.Equals(Path.GetFileName(label), Path.GetFileName(image), LaunchMedia.PathComparison))));
     }
 
     private void CancelPhysicalInput()

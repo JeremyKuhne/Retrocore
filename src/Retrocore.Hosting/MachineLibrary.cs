@@ -713,7 +713,8 @@ internal sealed class MachineLibrary
 
     /// <summary>
     ///  Gets a machine's name as a file or folder name: characters some system's file names do not take become
-    ///  <c>_</c>, the ends Windows drops go, and a name Windows keeps for a device gains a <c>_</c>.
+    ///  <c>_</c>, as does the <c>{</c> of a variable, the ends Windows drops go, and a name Windows keeps for a device
+    ///  gains a <c>_</c>.
     /// </summary>
     /// <param name="name">The machine's name.</param>
     /// <returns>The file name, without the extension.</returns>
@@ -721,7 +722,9 @@ internal sealed class MachineLibrary
     {
         char[] invalid = [.. Path.GetInvalidFileNameChars(), '<', '>', ':', '"', '/', '\\', '|', '?', '*'];
         string safe = new([.. name.Trim().Select(character => invalid.Contains(character) || char.IsControl(character) ? '_' : character)]);
-        safe = safe.TrimEnd('.', ' ');
+
+        // VS Code takes a ${ in a launch's path as a variable's.
+        safe = safe.Replace("${", "$_", StringComparison.Ordinal).TrimEnd('.', ' ');
         if (safe.Length == 0) { return "Machine"; }
 
         // Windows keeps these names for devices whatever follows the first dot, so the _ goes before it.

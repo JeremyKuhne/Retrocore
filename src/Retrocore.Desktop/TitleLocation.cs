@@ -69,10 +69,10 @@ internal sealed class TitleLocation(string root, string library, string id, stri
                 Start = start
             };
 
-            items.Add(new(MediaItemKind.Release, TitleEntry.Edition(release), $"{images:N0} {(images == 1 ? "image" : "images")}")
+            items.Add(new(MediaItemKind.Release, LibraryTitles.Edition(release), $"{images:N0} {(images == 1 ? "image" : "images")}")
             {
                 Entry = entry,
-                Described = new(from, release, LibraryTitles.ReleaseKeys, $"{LibraryTitles.Text(title, "name")}, {TitleEntry.Edition(release)}"),
+                Described = new(from, release, LibraryTitles.ReleaseKeys, $"{LibraryTitles.Text(title, "name")}, {LibraryTitles.Edition(release)}"),
                 Describe = entry.Describe,
                 Detail = start is null ? "Can't start" : start.Machine.Label,
                 Problem = start is null ? problem ?? "It is not in the library any more." : null,
@@ -81,7 +81,7 @@ internal sealed class TitleLocation(string root, string library, string id, stri
             });
         }
 
-        string by = TitleEntry.By(title);
+        string by = LibraryTitles.By(title);
         PlaceHeader header = new(name, $"{(by.Length == 0 ? "" : $"{by}. ")}From {from.Name}.", from.Root, Starts: true, from.Archive
             ? "Starting uses the library's image, which never changes. The first save makes the machine a copy of its own."
             : LibraryFolders.IsReadOnly(from.Root)

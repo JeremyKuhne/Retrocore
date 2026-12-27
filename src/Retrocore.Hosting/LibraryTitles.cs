@@ -280,4 +280,32 @@ internal static class LibraryTitles
         JsonArray list => [.. list.Select(each => each as JsonObject ?? throw new InvalidDataException($"Its {key} must be objects."))],
         _ => throw new InvalidDataException($"Its {key} must be a list."),
     };
+
+    /// <summary>
+    ///  Gets a release's name as a person knows it, such as <c>Commodore 64, 1.1</c>.
+    /// </summary>
+    /// <param name="release">The release.</param>
+    /// <returns>Its platform and its own name, of which it can lack either.</returns>
+    internal static string Edition(JsonObject release)
+    {
+        string edition = string.Join(", ", new[]
+        {
+            Text(release, "platform"), Text(release, "name")
+        }
+
+            .Where(part => !string.IsNullOrEmpty(part)));
+
+        return edition.Length == 0 ? "Release" : edition;
+    }
+
+    /// <summary>
+    ///  Gets who published a title and when, such as <c>Infocom, 1980</c>.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <returns>What is known of the two; empty for neither.</returns>
+    internal static string By(JsonObject title) => string.Join(", ", new[]
+    {
+        Text(title, "publisher") ?? Text(title, "developer"),
+        title["year"]?.ToString()
+    }.Where(part => !string.IsNullOrEmpty(part)));
 }

@@ -4,7 +4,7 @@
 
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { keepResolved, portable, resolveVariables } from "../launchVariables";
+import { hasOddVariable, keepResolved, portable, resolveVariables } from "../launchVariables";
 import { setupConfiguration, setupFromConfiguration } from "../startFlow";
 
 test("a launch configuration becomes the setup Start Machine would make", () => {
@@ -78,4 +78,11 @@ test("a launch entry read again keeps what only a launch resolves, and takes eve
     });
     assert.equal(keepResolved({ source: "${file}" }, {}).source, "${file}", "with nothing resolved before, it stays as written");
     assert.equal(keepResolved({ source: "${file}" }, { source: "${file}" }).source, "${file}");
+});
+
+test("a launch is saved or started only with variables that a path is written with", () => {
+    assert.equal(hasOddVariable({ disks: ["${workspaceFolder}/a.dsk", "${userHome}/b.dsk", "${env:DISKS}/c.dsk"], ramKilobytes: 48 }), false);
+    assert.equal(hasOddVariable({ disks: ["/library/a ${command:workbench.action.quit}.dsk"] }), true);
+    assert.equal(hasOddVariable("/library/${env:X${command:workbench.action.quit}}.dsk"), true);
+    assert.equal(hasOddVariable("/library/Cash $5 {1}.dsk"), false);
 });

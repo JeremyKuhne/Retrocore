@@ -23,6 +23,7 @@ import { sizeText } from "./memoryModel";
 import { hasEnded } from "./endedSessions";
 import { languageRequest } from "./languageClient";
 import { MediaHistorySettings, minimumHistorySize, type HistorySettings } from "./historySettings";
+import { plain } from "./mediaImages";
 import { libraryPicks, openFilePick, type LibraryImage, type LibraryPick } from "./libraryImages";
 import { fallbackMediaFolder, inMediaFolder, machineFileOf, mediaFolder, saveTarget } from "./machineMedia";
 import {
@@ -1462,17 +1463,17 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // Insert offers the libraries' images the drive takes and a catalog machine runs, found by title, tag or folder,
     // beside the open dialog. The pick shows at once, with Open File... in it, while the libraries are read; the open
     // dialog opens instead when no library has an image, or there is no language server to ask.
-    const insert = async (node?: Node): Promise<void> => {
-        if (node === undefined || !("device" in node)) return;
+    const insert = async (node?: Node, given?: string): Promise<boolean> => {
+        if (node === undefined || !("device" in node)) return false;
         const on = targetNow();
-        if (on === undefined) return;
+        if (on === undefined) return false;
         const device = node.device;
         // The drive's row belongs to the machine the views show now, which the insert goes to.
         const session = vscode.debug.activeDebugSession;
         const owner = session?.type === "retrocore" ? session : off.target;
         if (owner === undefined || !("owner" in node) || node.owner !== owner) {
             void vscode.window.showWarningMessage(`Retrocore: ${device.name} changed. Try Insert again.`);
-            return;
+            return false;
         }
 
         const generation = mountGeneration(device);
@@ -1480,23 +1481,26 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const formats = insertFormats(device, configuration?.machine);
         const machine = configuration === undefined ? undefined : catalogMachine(configuration)?.id;
         const title = device.media ? `Replace media in ${device.name}` : `Insert in ${device.name}`;
-        const picked = await pickFromLibraries(title, libraryPicksFor(formats, machine));
-        if (picked === undefined) return;
-        const file = picked.file ?? (await vscode.window.showOpenDialog({
+        const picked = given === undefined ? await pickFromLibraries(title, libraryPicksFor(formats, machine)) : undefined;
+        if (picked === undefined && given === undefined) return false;
+        const file = given ?? picked?.file ?? (await vscode.window.showOpenDialog({
             title, canSelectMany: false, filters: { [`${device.name} images`]: formats }
         }))?.[0]?.fsPath;
-        if (file === undefined) return;
+        if (file === undefined) return false;
         // The machine the pick began on gets it, or nothing does once that machine is no longer shown; the host
         // refuses a cartridge whose mount changed since the pick began, by its generation.
         if (!on.still()) {
             void vscode.window.showWarningMessage(`Retrocore: The machine changed while you chose an image, so nothing was inserted in ${device.name}.`);
-            return;
+            return false;
         }
 
         if (device.kind === "cartridge") {
             const sha256 = await cartridgeHash(file);
-            if (sha256 !== undefined) await sendTo(on, "device", { id: device.id, action: "insert", path: file, generation, sha256 });
-        } else if (await sendTo(on, "device", { id: device.id, action: "insert", path: file })) await saidCopy(on, device.id, file);
+            return sha256 !== undefined && await sendTo(on, "device", { id: device.id, action: "insert", path: file, generation, sha256 });
+        }
+        if (!await sendTo(on, "device", { id: device.id, action: "insert", path: file })) return false;
+        void saidCopy(on, device.id, file);
+        return true;
     };
     // Says when the drive took the machine's own copy of an archive's image in place of it, and offers the original.
     const saidCopy = async (on: Target, id: string, file: string): Promise<void> => {
@@ -1506,13 +1510,36 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             || path.relative(path.dirname(on.machineFile), copy).startsWith("..")) return;
         const generation = mountGeneration(device);
         const choice = await vscode.window.showInformationMessage(
-            `Retrocore: ${device.name} has this machine's own copy of ${path.basename(file)}, with what you saved on it.`, "Use Original");
+            plain(`Retrocore: ${device.name} has this machine's own copy of ${path.basename(file)}, with what you saved on it.`), "Use Original");
         if (choice !== undefined && on.still()) {
             await sendTo(on, "device", { id, action: "insert", path: file, original: true, mountGeneration: generation });
         }
     };
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", insert));
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.replace", insert));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", (node?: Node) => insert(node)));
+    // An image from the Libraries view, in the drive of the machine shown that takes it; of several, the one chosen.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insertImage", async (file: string): Promise<boolean> => {
+        const on = targetNow();
+        const session = vscode.debug.activeDebugSession;
+        const owner = session?.type === "retrocore" ? session : off.target;
+        if (on === undefined || owner === undefined) {
+            void vscode.window.showInformationMessage("Retrocore: Start or select a machine first, then insert the image.");
+            return false;
+        }
+        const machine = (tree.session === undefined ? tree.off : sessionConfiguration(tree.session))?.machine;
+        const extension = path.extname(file).slice(1).toLowerCase();
+        const drives = on.devices().filter(device => device.launchOnly !== true && device.operations.includes("insert")
+            && insertFormats(device, machine).some(format => format.toLowerCase() === extension));
+        if (drives.length === 0) {
+            void vscode.window.showInformationMessage(plain(`Retrocore: No drive of this machine takes ${path.basename(file)}.`));
+            return false;
+        }
+        const device = drives.length === 1 ? drives[0] : (await vscode.window.showQuickPick(
+            drives.map(drive => ({ label: drive.name, description: drive.media?.label, drive })),
+            { title: `Insert ${path.basename(file)}`, placeHolder: "Select a drive" }))?.drive;
+        if (device === undefined || !on.still()) return false;
+        return await insert({ device, owner }, file);
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.replace", (node?: Node) => insert(node)));
     // A blank medium of a kind the drive makes (its blanks), written to a new image and inserted.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.newBlank", async (node?: Node) => {
         if (node === undefined || !("device" in node) || !node.device.blanks?.length) return;

@@ -389,12 +389,12 @@ public sealed partial class DesktopStartMediaTests
         foreach ((string id, string model, string path) in (ValueTuple<string, string, string>[])
             [("trs80-model100", "100", "/disks/work.pdd1"), ("tandy102", "102", "/disks/work.pdd2")])
         {
-            JsonObject setup = DesktopSetup.Of(MachineCatalog.Configuration(Machine(id), StartKind.Disk, path));
+            JsonObject setup = LaunchSetup.Of(MachineCatalog.Configuration(Machine(id), StartKind.Disk, path));
             ((string?)setup["run"]?["kind"]).Should().Be("disk");
             ((string?)setup["run"]?["path"]).Should().Be(path);
             (setup["options"] as JsonObject).Should().BeEmpty();
 
-            JsonObject fromLaunch = DesktopSetup.Of(new JsonObject
+            JsonObject fromLaunch = LaunchSetup.Of(new JsonObject
             {
                 ["machine"] = "trs80-model100",
                 ["model"] = model,
@@ -407,13 +407,13 @@ public sealed partial class DesktopStartMediaTests
             (fromLaunch["options"] as JsonObject).Should().BeEmpty("tpdd is the run, not a machine option");
         }
 
-        JsonObject coco = DesktopSetup.Of(MachineCatalog.Configuration(Machine("coco2"), StartKind.Cartridge, "/carts/game.ccc"));
+        JsonObject coco = LaunchSetup.Of(MachineCatalog.Configuration(Machine("coco2"), StartKind.Cartridge, "/carts/game.ccc"));
         ((string?)coco["run"]?["kind"]).Should().Be("cartridge");
         (coco["options"] as JsonObject).Should().BeEmpty();
         JsonObject stale = MachineCatalog.Configuration(Machine("coco2"), StartKind.Cartridge, "/carts/game.ccc");
         stale["basicCartridge"] = "none";
-        (DesktopSetup.Of(stale)["options"] as JsonObject).Should().BeEmpty("the CoCo has no BASIC cartridge to take out");
-        JsonObject atari = DesktopSetup.Of(MachineCatalog.Configuration(Machine("atari800"), StartKind.Cartridge, "/carts/game.rom"));
+        (LaunchSetup.Of(stale)["options"] as JsonObject).Should().BeEmpty("the CoCo has no BASIC cartridge to take out");
+        JsonObject atari = LaunchSetup.Of(MachineCatalog.Configuration(Machine("atari800"), StartKind.Cartridge, "/carts/game.rom"));
         ((string?)atari["run"]?["kind"]).Should().Be("cartridge");
         (atari["options"] as JsonObject).Should().BeEmpty("the Atari run adds BASIC's removal itself");
     }

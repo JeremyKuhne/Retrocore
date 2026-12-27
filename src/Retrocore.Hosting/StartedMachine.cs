@@ -3,9 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
-using Retrocore.Hosting;
 
-namespace Retrocore.Desktop;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A machine that was started from a library's title, which <b>Continue</b> goes back to.
@@ -28,7 +27,7 @@ internal sealed record StartedMachine(string Path, string Id, string Name, Machi
         {
             list = library.List([]);
         }
-        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             // The Machines view says why. The titles are still there to start.
             list = [];

@@ -664,7 +664,8 @@ image says. The language server answers `retrocore/libraries/list` with the libr
 images a drive takes (`formats`, the extensions without their dot) that a catalog machine runs (`machine`: an image that
 names machines must name it), from every library or one (`library`), with each image given once, in its innermost
 library: each with its `library`, `path`, `file`, `title` (its file's name without its extension when nothing gives
-one), the metadata's keys, `sha256` once read, and `inCloud`.
+one), the metadata's keys, `sha256` once read, and `inCloud`. The other `retrocore/libraries/` requests are for the
+extension's Libraries view: the titles, starting one, and adding a library ([TitleRequests.cs](../src/Retrocore.Hosting/TitleRequests.cs)).
 
 #### Titles
 

@@ -34,7 +34,7 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
     /// <summary>
     ///  Gets the title's name with its release's, for one release or a title with one.
     /// </summary>
-    internal string Label => One is { } release ? $"{Name}, {Edition(release)}" : Name;
+    internal string Label => One is { } release ? $"{Name}, {LibraryTitles.Edition(release)}" : Name;
 
     /// <summary>
     ///  Gets the platforms of the title's releases, each once.
@@ -121,34 +121,6 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
     internal static string KeyOfRelease(string root, string? id) => $"release/{root}/{id}";
 
     /// <summary>
-    ///  Gets a release's name as a person knows it, such as <c>Commodore 64, 1.1</c>.
-    /// </summary>
-    /// <param name="release">The release.</param>
-    /// <returns>Its platform and its own name, of which it can lack either.</returns>
-    internal static string Edition(JsonObject release)
-    {
-        string edition = string.Join(", ", new[]
-        {
-            LibraryTitles.Text(release, "platform"), LibraryTitles.Text(release, "name")
-        }
-
-            .Where(part => !string.IsNullOrEmpty(part)));
-
-        return edition.Length == 0 ? "Release" : edition;
-    }
-
-    /// <summary>
-    ///  Gets who published a title and when, such as <c>Infocom, 1980</c>.
-    /// </summary>
-    /// <param name="title">The title.</param>
-    /// <returns>What is known of the two; empty for neither.</returns>
-    internal static string By(JsonObject title) => string.Join(", ", new[]
-    {
-        LibraryTitles.Text(title, "publisher") ?? LibraryTitles.Text(title, "developer"),
-        title["year"]?.ToString()
-    }.Where(part => !string.IsNullOrEmpty(part)));
-
-    /// <summary>
     ///  Says all that the library does, for the preview.
     /// </summary>
     /// <returns>The details, a line each.</returns>
@@ -160,7 +132,7 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
         foreach (JsonObject release in Release is null ? LibraryTitles.Releases(Title) : [Release])
         {
             lines.Add("");
-            lines.Add(Edition(release));
+            lines.Add(LibraryTitles.Edition(release));
             Add(lines, release, "  ");
             foreach (JsonObject image in LibraryTitles.Images(release))
             {

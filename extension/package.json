@@ -26,7 +26,7 @@
     "generate:grammar": "node scripts/generate-grammar.mjs && node scripts/generate-basic-grammar.mjs",
     "compile": "npm run generate:grammar && node scripts/copy-schema.mjs && tsc -p .",
     "check:grammar": "node scripts/generate-grammar.mjs --check && node scripts/generate-basic-grammar.mjs --check",
-    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/bcplGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/launchVariables.test.js out/test/machineEntry.test.js out/test/memory.test.js out/test/drives.test.js out/test/serialText.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js out/test/heldKeys.test.js out/test/displayFollow.test.js out/test/adapterError.test.js out/test/machineMedia.test.js out/test/libraryImages.test.js out/test/basicDisk.test.js out/test/mediaImages.test.js",
+    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/bcplGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/launchVariables.test.js out/test/machineEntry.test.js out/test/memory.test.js out/test/drives.test.js out/test/serialText.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js out/test/heldKeys.test.js out/test/displayFollow.test.js out/test/adapterError.test.js out/test/machineMedia.test.js out/test/libraryImages.test.js out/test/libraryTitles.test.js out/test/basicDisk.test.js out/test/mediaImages.test.js",
     "test:language": "node out/test/runTest.js --language-only",
     "test:memory-integration": "node out/test/runTest.js --memory-only",
     "test:cartridge": "node out/test/runTest.js --cartridge-only",
@@ -848,6 +848,11 @@
           "name": "Machines"
         },
         {
+          "id": "retrocore.libraries",
+          "name": "Libraries",
+          "visibility": "collapsed"
+        },
+        {
           "id": "retrocore.images",
           "name": "Disk Images",
           "visibility": "collapsed"
@@ -866,6 +871,10 @@
       {
         "view": "retrocore.machines",
         "contents": "No saved or recent machines.\n[New Machine](command:retrocore.machines.new)\n[Save Current Machine](command:retrocore.machines.saveAs)"
+      },
+      {
+        "view": "retrocore.libraries",
+        "contents": "Libraries of disks and tapes that machines start from appear here.\n[Add Library](command:retrocore.libraries.add)"
       },
       {
         "view": "retrocore.images",
@@ -1007,6 +1016,21 @@
           "group": "navigation@-1"
         },
         {
+          "command": "retrocore.libraries.search",
+          "when": "view == retrocore.libraries",
+          "group": "navigation@1"
+        },
+        {
+          "command": "retrocore.libraries.add",
+          "when": "view == retrocore.libraries",
+          "group": "navigation@2"
+        },
+        {
+          "command": "retrocore.libraries.refresh",
+          "when": "view == retrocore.libraries",
+          "group": "navigation@3"
+        },
+        {
           "command": "retrocore.images.open",
           "when": "view == retrocore.images",
           "group": "navigation@1"
@@ -1023,6 +1047,56 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "retrocore.libraries.start",
+          "when": "view == retrocore.libraries && viewItem =~ /\\bstartable\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.libraries.continue",
+          "when": "view == retrocore.libraries && viewItem =~ /\\btitleMachine\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.libraries.insert",
+          "when": "view == retrocore.libraries && viewItem == libraryImage",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.libraries.start",
+          "when": "view == retrocore.libraries && viewItem =~ /\\bstartable\\b/",
+          "group": "1_start@1"
+        },
+        {
+          "command": "retrocore.libraries.startWith",
+          "when": "view == retrocore.libraries && viewItem =~ /\\bchoosable\\b/",
+          "group": "1_start@2"
+        },
+        {
+          "command": "retrocore.libraries.continue",
+          "when": "view == retrocore.libraries && viewItem =~ /\\btitleMachine\\b/",
+          "group": "1_start@1"
+        },
+        {
+          "command": "retrocore.libraries.insert",
+          "when": "view == retrocore.libraries && viewItem == libraryImage",
+          "group": "1_use@1"
+        },
+        {
+          "command": "retrocore.libraries.openImage",
+          "when": "view == retrocore.libraries && viewItem == libraryImage",
+          "group": "1_use@2"
+        },
+        {
+          "command": "retrocore.libraries.openExtra",
+          "when": "view == retrocore.libraries && viewItem =~ /\\btitleExtra\\b/",
+          "group": "1_use@1"
+        },
+        {
+          "command": "retrocore.libraries.reveal",
+          "when": "view == retrocore.libraries && viewItem =~ /^(library|libraryImage)$/",
+          "group": "3_file@1"
+        },
         {
           "command": "retrocore.device.history",
           "when": "view == retrocore.drives && viewItem =~ /\\bhasHistory\\b/",
@@ -1562,6 +1636,42 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "retrocore.libraries.refresh",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.libraries.start",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.libraries.startWith",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.libraries.continue",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.libraries.insert",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.libraries.openImage",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.libraries.openExtra",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.libraries.reveal",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.libraries.rows",
+          "when": "false"
+        },
         {
           "command": "retrocore.serial.openTerminal",
           "when": "debugType == retrocore"
@@ -2532,6 +2642,58 @@
       {
         "command": "retrocore.machines.mark",
         "title": "Retrocore: Machine Star"
+      },
+      {
+        "command": "retrocore.libraries.search",
+        "title": "Search Titles...",
+        "category": "Retrocore",
+        "icon": "$(search)"
+      },
+      {
+        "command": "retrocore.libraries.add",
+        "title": "Add Library...",
+        "category": "Retrocore",
+        "icon": "$(add)"
+      },
+      {
+        "command": "retrocore.libraries.refresh",
+        "title": "Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "retrocore.libraries.start",
+        "title": "Start",
+        "icon": "$(play)"
+      },
+      {
+        "command": "retrocore.libraries.startWith",
+        "title": "Start With..."
+      },
+      {
+        "command": "retrocore.libraries.continue",
+        "title": "Continue",
+        "icon": "$(debug-continue)"
+      },
+      {
+        "command": "retrocore.libraries.insert",
+        "title": "Insert in Drive",
+        "icon": "$(insert)"
+      },
+      {
+        "command": "retrocore.libraries.openImage",
+        "title": "Open in Disk Images"
+      },
+      {
+        "command": "retrocore.libraries.openExtra",
+        "title": "Open"
+      },
+      {
+        "command": "retrocore.libraries.reveal",
+        "title": "Show in File Manager"
+      },
+      {
+        "command": "retrocore.libraries.rows",
+        "title": "Retrocore: Library Rows"
       },
       {
         "command": "retrocore.images.open",

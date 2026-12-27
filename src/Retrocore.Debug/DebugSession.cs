@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Debug.Project;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Hosting.Project;
 using Retrocore.Isa;
 using Retrocore.Machines.Devices;
@@ -1375,7 +1376,15 @@ internal sealed partial class DebugSession
         args = LaunchMedia.WithSaved(args, args["machineState"]);
         var mediaSpeed = MediaSpeedPolicy.LaunchModes(args);
         bool fastPaste = MediaSpeedPolicy.LaunchPasteSpeed(args) ?? false;
+
         StartupScript? startup = StartupScript.Read(args);
+        string? startupImage = null;
+        if (startup is null && built is null && _machineFile?.File.Title is not null && !MachineFileStart.GivesProgram(args))
+        {
+            // A machine started from a library's title has what loads its image typed, while that is in a drive.
+            (startup, startupImage) = LoadScript.Of(args) is { } load ? (load.Script, load.Path) : default;
+        }
+
         if (args["throttle"] is not null)
         {
             throw new ArgumentException("throttle is now speed: 1, 2, 4 or 8 times the machine's clock, or \"max\".");
@@ -1477,6 +1486,7 @@ internal sealed partial class DebugSession
 
         _textOnly = textOnly;
         _startup = startup is null ? null : new StartupRun(startup);
+        _startupImage = startupImage;
         _startupDue = 0;
         _launchId++;
         ConfigureInteraction(args);

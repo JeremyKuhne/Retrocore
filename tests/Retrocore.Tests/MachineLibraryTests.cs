@@ -566,6 +566,7 @@ public sealed class MachineLibraryTests
     [DataRow("Work", "Work")]
     [DataRow("A/B: C?", "A_B_ C_")]
     [DataRow("Trailing. ", "Trailing")]
+    [DataRow("Maze ${file} $5 {x}", "Maze $_file} $5 {x}")]
     [DataRow("con", "con_")]
     [DataRow("COM1.disk", "COM1_.disk")]
     [DataRow("lpt²", "lpt²_")]

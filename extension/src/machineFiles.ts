@@ -12,7 +12,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { languageRequest } from "./languageClient";
-import { entryName, entrySetup, lastMachineKey, readEntry, setupFields, withFileMachine, type DataFolder, type MachineEntry, type MachineList } from "./machineEntry";
+import { hasOddVariable } from "./launchVariables";
+import { entryName, entrySetup, lastMachineKey, launchName, readEntry, setupFields, withFileMachine, type DataFolder, type MachineEntry, type MachineList } from "./machineEntry";
 import { groupedMachines, machineById, type Machine } from "./machines";
 import { fileTarget, folder, folderOf, recoveryTargetPrefix, type OffMachine, type OffTarget } from "./offMachine";
 import { withProjectMachine } from "./project";
@@ -340,13 +341,17 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 
     // Starts a machine file, as Start Machine and the off machine's Start do: a quick start comes first among the
     // recent ones.
-    const start = async (file: string, name: string): Promise<boolean> => {
+    const start = async (file: string, name: string, origin = "machines"): Promise<boolean> => {
+        if (hasOddVariable(file)) {
+            error(`Could not start ${name}: its path, ${file}, has a \${…} that VS Code would replace. Rename the file or its folder first.`);
+            return false;
+        }
         try {
             await languageRequest("retrocore/machines/used", { path: file });
         } catch {
             // Its place among the recent ones is not worth not starting it for.
         }
-        const configuration = { type: "retrocore", request: "launch", name, machineFile: file, [startOrigin]: "machines" };
+        const configuration = { type: "retrocore", request: "launch", name: launchName(name), machineFile: file, [startOrigin]: origin };
         return await vscode.debug.startDebugging(folder(), configuration as vscode.DebugConfiguration);
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machines.start", async (given?: unknown) => {
@@ -372,8 +377,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             return false;
         }
         void refresh();
-        const configuration = { type: "retrocore", request: "launch", name, machineFile: entry.path, [startOrigin]: "startMachine" };
-        return await vscode.debug.startDebugging(folder(), configuration as vscode.DebugConfiguration);
+        return await start(entry.path, name, "startMachine");
     }));
 
     // New Machine...: a catalog machine in the default data folder, under a name; the tests give both.

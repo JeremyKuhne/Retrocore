@@ -68,6 +68,15 @@ function hasVariable(value: unknown): boolean {
 }
 
 /**
+ * Whether a launch's value has a variable other than those that a person writes a path with (the workspace's folder or its
+ * name, the home folder, the environment's), such as one that runs a command: a file's name can come from anyone, as a library's do.
+ */
+export function hasOddVariable(value: unknown): boolean {
+    if (typeof value === "string") return value.replace(/\$\{(?:workspaceFolder|workspaceFolderBasename|userHome|env:[^${}]*)\}/g, "/").includes("${");
+    return typeof value === "object" && value !== null && Object.values(value).some(hasOddVariable);
+}
+
+/**
  * A launch.json entry read again, as resolved as it can be here, keeping for each option that still holds a variable
  * only a launch resolves (such as ${file}) the value it was last resolved to.
  */

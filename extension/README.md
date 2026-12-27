@@ -2285,8 +2285,8 @@ images, and Color BASIC's tapes.
 
 ## Machine and Drives
 
-Retrocore has its own icon in the activity bar, a small computer, with four views:
-**Machine**, **Drives**, **Machines** and [**Disk Images**](#disk-images).
+Retrocore has its own icon in the activity bar, a small computer, with five views:
+**Machine**, **Drives**, **Machines**, [**Libraries**](#libraries) and [**Disk Images**](#disk-images).
 
 With no session running, the first two show a machine that is off: the last one started, or the
 one **Switch Machine** (the ⇄ button) or the Machines view picks from your machines, your launch configurations and
@@ -2441,9 +2441,32 @@ PET tape, a `.tap` or `.wav`).
 [Devices.md](../docs/Devices.md) describes the device model and the
 `retro/devices` and `retro/device` requests behind the views.
 
+## Libraries
+
+The **Libraries** view lists the [libraries](../docs/Libraries.md) of disks and tapes on this PC, the same ones Retrocore
+Desktop has, with their titles. **Add Library...** (the + button) lists a folder of images as one, or a pack, a library in a
+.zip file. **Search Titles...** (the magnifier, or the Command Palette) finds a title in any library by its name, publisher,
+year, platform, kind, tags or images, and shows it in the view. A folder that is no library yet becomes an archive, whose
+images machines never change, or a shared one, whose images they save to, as you choose.
+
+Under a title are:
+
+- its releases, each with the machine it starts on, or with why it can't start in its tooltip;
+- the [cheat sheets, manuals and pictures](../docs/Libraries.md#cheat-sheets-manuals-and-pictures) that go with it. A cheat
+  sheet opens beside the machine's screen, a picture in an editor, and a PDF in your PDF viewer;
+- the machines started from it before. Clicking **Continue** goes back to one, with its own disks and saves.
+
+**Start** (the play button) on a title or a release makes a new machine with its disks in, starts it, and types what loads
+the software. The machine is then among the recent ones in the Machines view. A title with several releases asks which, and
+**Start With...** is there for a release with several ways to start.
+
+Under a release are its images. **Insert in Drive** puts one in a drive of the machine shown, which is asked for when several
+take it, and **Open in Disk Images** shows the files on it. Images in no title are at the end of each library. To add titles
+and say what they are, use Retrocore Desktop, or [`retrocore library`](../docs/Libraries.md), which an agent can use too.
+
 ## Disk Images
 
-The **Disk Images** view, under the Machines view, shows what is on disk and tape images, whatever computer they are of,
+The **Disk Images** view, under the Libraries view, shows what is on disk and tape images, whatever computer they are of,
 with no machine running. **Open Disk Images...** (the + button, or the Command Palette) opens some; so does the menu of an
 image in the Explorer. An image's row says its file system and the room left, and one with several volumes, such as a
 hard disk's partitions, has a row for each. The images stay in the view, for the workspace, until you close them, and

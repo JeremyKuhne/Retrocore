@@ -58,6 +58,10 @@ alone (see [AssemblyStyle.md](AssemblyStyle.md#turning-a-rule-off)). An `.includ
 includes (see [Includes](#includes)). In VS Code, a file whose language is `retrocore-asm` is native unless its
 first line says otherwise.
 
+For a ROM source in the configured SDK directory, `; retrocore: sdk-image=$FE000, $2000` gives the editor the
+image origin and size in bytes without affecting assembly outside the editor. See
+[Checking a source](AssemblyStyle.md#checking-a-source).
+
 ## Lines, labels and comments
 
 A line holds at most one statement: an optional label, then an instruction, a directive or a macro call, then

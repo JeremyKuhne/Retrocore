@@ -28,3 +28,5 @@
 .include "Format.asm"
 .include "FormatInput.asm"
 .include "FormatTexts.asm"
+
+; retrocore: sdk-image=$C8000, $2000

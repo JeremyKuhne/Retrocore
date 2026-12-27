@@ -39,3 +39,5 @@
 .include "BootRom.Pointer.asm"
 .include "BootRom.Keyboard.asm"
 .include "BootRom.Colors.asm"
+
+; retrocore: sdk-image=$FC0000, $4000

@@ -47,3 +47,5 @@
 .include "EgaStrings.asm"
 .include "EgaPrintScreen.asm"
 .include "EgaFonts.asm"
+
+; retrocore: sdk-image=$C0000, $4000

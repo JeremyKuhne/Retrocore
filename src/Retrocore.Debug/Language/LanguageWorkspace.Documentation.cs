@@ -139,7 +139,7 @@ internal sealed partial class LanguageWorkspace
     /// <returns>The resolver.</returns>
     internal DocumentationResolver ResolverFor(SourceAnalysis analysis)
     {
-        DocumentationNames? knownNames = _sdk.KnownNames;
+        DocumentationNames? knownNames = _sdk.Value.Index.KnownNames;
         return new(
             analysis.Documentation,
             analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
@@ -314,7 +314,7 @@ internal sealed partial class LanguageWorkspace
 
     // Code that uses a deprecated definition, here or in the SDK, gets a warning at each use.
     private IEnumerable<DocumentationDiagnostic> Deprecated(SourceAnalysis analysis) => DeprecatedUses.FindPrepared(
-        _sdk.NameDiagnostics.Deprecated.Concat(DeprecatedUses.Definitions(analysis.Documentation.Topics)),
+        _sdk.Value.Index.NameDiagnostics.Deprecated.Concat(DeprecatedUses.Definitions(analysis.Documentation.Topics)),
         analysis.Members,
         analysis.LinesOf,
         analysis.Result.SkippedLines,
@@ -333,7 +333,7 @@ internal sealed partial class LanguageWorkspace
     {
         List<DocumentationDiagnostic> diagnostics = [];
         Dictionary<string, (string? Replacement, bool Given)> current = [with(StringComparer.Ordinal)];
-        SdkNameDiagnostics sdk = _sdk.NameDiagnostics;
+        SdkNameDiagnostics sdk = _sdk.Value.Index.NameDiagnostics;
 
         // The old names a MACRO-10 source may use: those its build gives, or, while it has errors and the assembler
         // has no table of them, those its build's documentation gives.

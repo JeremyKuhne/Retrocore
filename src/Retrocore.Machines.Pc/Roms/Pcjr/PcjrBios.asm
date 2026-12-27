@@ -90,3 +90,5 @@ PrinterTimeouts = $0078
 ;; How long to wait for each of four serial ports, a byte each.
 ;; Also: RS232_TIM_OUT (PCJR83)
 SerialTimeouts = $007C
+
+; retrocore: sdk-image=$F0000, $10000

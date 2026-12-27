@@ -187,7 +187,7 @@ public class AnalysisAndLanguageBenchmarks : ILanguageClient
 
         // Open BusinessBasic root and its completion member in LanguageWorkspace.
         LanguageWorkspace workspace = new(this);
-        workspace.SdkIndexing.GetAwaiter().GetResult();
+        workspace.StartSdkIndexing().GetAwaiter().GetResult();
         workspace.Update(businessPath, File.ReadAllText(businessPath));
         workspace.IdleAsync(businessPath, CancellationToken.None).GetAwaiter().GetResult();
         workspace.Update(completionMember, File.ReadAllText(completionMember));

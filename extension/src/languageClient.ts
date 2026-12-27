@@ -281,6 +281,12 @@ function bibliographyPreviewHover(hover: vscode.Hover | null | undefined): typeo
     return new vscode.Hover(preview, hover?.range);
 }
 
+export function languageServerEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    // Indexing keeps loading cold code, which otherwise delays optimized JIT code for its hot loops.
+    // Scope this to the server child: the same host also runs the debugger and the CLI.
+    return { ...env, DOTNET_TC_CallCountingDelayMs: env.DOTNET_TC_CallCountingDelayMs ?? "0" };
+}
+
 async function startFrom(context: vscode.ExtensionContext, host: string, watchers: vscode.FileSystemWatcher[]): Promise<void> {
     let server = host;
     try {
@@ -295,6 +301,7 @@ async function startFrom(context: vscode.ExtensionContext, host: string, watcher
         command: "dotnet",
         // The SDK sources are indexed from the original host's directory, not the copy, so navigation opens them there.
         args: [server, "--language-server", "--sdk-roms", path.join(path.dirname(host), "Sdk", "Roms")],
+        options: { env: languageServerEnvironment(process.env) },
         transport: TransportKind.stdio
     };
     const clientOptions: LanguageClientOptions = {

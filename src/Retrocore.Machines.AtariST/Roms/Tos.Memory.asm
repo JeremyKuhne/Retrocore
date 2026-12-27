@@ -499,7 +499,7 @@ TableSectorIsOld = At::TableSectorIsOld
 ;; GEMDOS's own memory: 80 pieces, or 3000 words in TOS 1.00 and 8000 in TOS 1.02.
 OwnMemory = At::OwnMemory
 
-;; <DivideLongs>'s remainder: a long.
+;; `DivideLongs`'s remainder: a long.
 Remainder = At::Remainder
 
 ;; How often <AskGemdos> has started the call: a word.
@@ -1403,7 +1403,7 @@ DispatcherStack = At::DispatcherStack
 ;; The return address of a routine that adds a call's number to its caller's arguments: a long.
 CallReturn = At::CallReturn
 
-;; The return address of <TrapGemdos>: a long.
+;; The return address of `TrapGemdos`: a long.
 GemdosReturn2 = At::GemdosReturn2
 
 ;; GEMDOS's routine for critical errors from before the AES: a long.
@@ -1989,13 +1989,13 @@ AreaOwner = At::AreaOwner
 ;; Not 0 while the mouse pointer is shown: a word.
 MouseIsShown = At::MouseIsShown
 
-;; <MouseIsShown> from before <TakePointer>: a word.
+;; <MouseIsShown> from before `TakePointer`: a word.
 WasMouseShown = At::WasMouseShown
 
 ;; How often the mouse pointer was hidden without being shown again: a word.
 MouseHides = At::MouseHides
 
-;; <MouseHides> from before <TakePointer>: a word.
+;; <MouseHides> from before `TakePointer`: a word.
 MouseHidesBefore = At::MouseHidesBefore
 
 ;; How many times <TakeMouse> was called without giving it back: a word.
@@ -2041,8 +2041,8 @@ CoveringPiece = At::CoveringPiece
 ;; The place in <CoveringPiece>: the window's rectangle with its shadow.
 CoveringArea = At::CoveringArea
 
-;; Not 0 while <KeepMouseShape> has the mouse pointer's shape: where it is in the VDI's memory, a long. The AES's
-;; `graf_mouse` ends <TakePointer> for its change, and sets the first byte alone meanwhile, or from TOS 2.05 on the long
+;; Not 0 while `KeepMouseShape` has the mouse pointer's shape: where it is in the VDI's memory, a long. The AES's
+;; `graf_mouse` ends `TakePointer` for its change, and sets the first byte alone meanwhile, or from TOS 2.05 on the long
 ;; to 1, to know that it has to take the pointer again.
 KeptMouseShape = At::KeptMouseShape
 
@@ -2113,7 +2113,7 @@ OldMouseRoutine = At::OldMouseRoutine
 ;; What <VdiTrap> is given: the addresses of the arrays.
 VdiArrays = At::VdiArrays
 
-;; The shape that <KeepMouseShape> has kept: 37 words.
+;; The shape that `KeepMouseShape` has kept: 37 words.
 KeptShape = At::KeptShape
 
 ;; The program's stack pointer during <ButtonInterrupt> and <MoveInterrupt>: a long.
@@ -2143,7 +2143,7 @@ HeaderRoom = At::HeaderRoom
 ;; The message of <SendRedraw>.
 RedrawMessage = At::RedrawMessage
 
-;; How many pixels the bar of <DesktopDialog::FORMAT> gets longer for a track: a word.
+;; How many pixels the bar of `DesktopDialog::FORMAT` gets longer for a track: a word.
 BarStep = At::BarStep
 
 ;; The width of the whole bar: a word.

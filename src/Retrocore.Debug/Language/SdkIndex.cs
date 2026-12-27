@@ -94,8 +94,7 @@ internal sealed class SdkIndex
     {
         SourceAnalysis analysis = SourceAnalysis.Assemble(root, _ => null, files);
 
-        // Parse its documentation now, so the first hover or completion that reaches the SDK isn't slowed.
-        _ = analysis.Documentation;
+        analysis.KeepSdkLookupData();
         return analysis;
     }
 

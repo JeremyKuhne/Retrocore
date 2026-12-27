@@ -9,6 +9,7 @@ using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using Retrocore.Isa;
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
@@ -22,7 +23,8 @@ internal sealed partial class SourceAnalysis
     private const int AddressSpaceSize = 0x10000;
 
     private readonly Dictionary<string, List<SymbolSite>> _definitions = [with(StringComparer.OrdinalIgnoreCase)];
-    private readonly List<(AssemblyLocation? Location, InstructionSet Cpu)> _cpuDirectives = [];
+    private List<(AssemblyLocation? Location, InstructionSet Cpu)> _cpuDirectives = [];
+    private Dictionary<string, HashSet<int>>? _emittedLines;
     private readonly List<(int Line, InstructionSet Cpu)> _rootCpus = [];
     private readonly Dictionary<string, Dictionary<AssemblyLocation, List<(int Line, InstructionSet Cpu)>>> _includeCpus =
         [with(StringComparer.OrdinalIgnoreCase)];
@@ -30,10 +32,10 @@ internal sealed partial class SourceAnalysis
     private readonly HashSet<string>? _sourcesWithoutWidthAssertions;
     private readonly Dictionary<string, string[]> _lines = [with(StringComparer.OrdinalIgnoreCase)];
 
-    // Full paths by the path as the assembly gave it, filled while the constructor runs.
+    // Full paths by the path as the assembly gave it, cached during construction and SDK compaction.
     private readonly Dictionary<string, string> _fullPaths = [with(StringComparer.Ordinal)];
 
-    // Full paths upper-cased for the keys of _usingOrder and the assembled lines, filled while the constructor runs.
+    // Full paths upper-cased for the keys of _usingOrder and the assembled lines.
     private readonly Dictionary<string, string> _upperPaths = [with(StringComparer.Ordinal)];
     private readonly Func<string, string?> _text;
     private readonly string _module;
@@ -358,7 +360,7 @@ internal sealed partial class SourceAnalysis
     /// <summary>
     ///  Gets the assembly.
     /// </summary>
-    internal AssemblyResult Result { get; }
+    internal AssemblyResult Result { get; private set; }
 
     /// <summary>
     ///  Gets whether the analysis is a project target's (<see cref="ProjectSources"/>).
@@ -519,6 +521,14 @@ internal sealed partial class SourceAnalysis
         string? configurationText = openText(configuration) ?? (File.Exists(configuration) ? File.ReadAllText(configuration) : null);
         WorkspaceSourceResolver resolver = new(openText, files);
         (string assemblyText, RomMetadata? rom, AssemblyDiagnostic? romError) = RomSource(text, root);
+        ((int Origin, int Size)? sdkImage, AssemblyDiagnostic? sdkError) = rom is null && romError is null
+            ? SdkRomImage(text, root)
+            : (null, null);
+
+        (int origin, int size) = rom is { } image
+            ? (image.Origin, image.ImageSize)
+            : sdkImage ?? (0, AddressSpaceSize);
+
         AssemblySource? linkerConfiguration = configurationText is not null
             ? new(configurationText, configuration)
             : null;
@@ -526,9 +536,9 @@ internal sealed partial class SourceAnalysis
         AssemblyOptions options = Options(linkerConfiguration);
         AssemblySource source = new(assemblyText, root);
         AssemblyParseResult parsed = Assembler.Assembler.Parse(source, options);
-        if (romError is not null)
+        if ((romError ?? sdkError) is { } imageError)
         {
-            parsed = new(parsed.Project, [romError, .. parsed.Diagnostics]);
+            parsed = new(parsed.Project, [imageError, .. parsed.Diagnostics]);
         }
 
         if (rom is { } metadata
@@ -552,7 +562,7 @@ internal sealed partial class SourceAnalysis
             TextOf(openText),
             path => openText(path) is { } open ? SourceText.Lines(open) : files.ReadLinesIfExists(path));
 
-        AssemblyOptions Options(AssemblySource? linker) => new(ProcessorVariant.Mos6502, rom?.Origin ?? 0, rom?.ImageSize ?? AddressSpaceSize)
+        AssemblyOptions Options(AssemblySource? linker) => new(nameof(ProcessorVariant.Mos6502), origin, size)
         {
             SourceResolver = resolver,
             SdkPaths = [SdkModules.SdkDirectory],
@@ -562,6 +572,39 @@ internal sealed partial class SourceAnalysis
                 ? System.Collections.Immutable.ImmutableDictionary<string, long>.Empty
                 : new Dictionary<string, long> { [headerMarker] = 1 }
         };
+    }
+
+    private static ((int Origin, int Size)? Image, AssemblyDiagnostic? Error) SdkRomImage(string text, string path)
+    {
+        const string Declaration = "; retrocore: sdk-image=";
+        int start = text.IndexOf(Declaration, StringComparison.Ordinal);
+        if (start < 0
+            || (start != 0 && text[start - 1] != '\n')
+            || !AssemblySourcePaths.IsWithin(SdkModules.RomDirectory, path))
+        {
+            return (null, null);
+        }
+
+        ReadOnlySpan<char> values = text.AsSpan(start + Declaration.Length);
+        int end = values.IndexOfAny('\r', '\n');
+        if (end >= 0) { values = values[..end]; }
+        int separator = values.IndexOf(',');
+        if (separator >= 0
+            && Hex(values[..separator].Trim(), out int origin)
+            && Hex(values[(separator + 1)..].Trim(), out int size)
+            && origin >= 0
+            && size > 0
+            && origin <= InstructionEncoding.MaximumAddressSpaceSize - size)
+        {
+            return ((origin, size), null);
+        }
+
+        return (null, new("Expected SDK image origin and size in hex, within the address space.",
+            new(path, text.AsSpan(0, start).Count('\n'))));
+
+        static bool Hex(ReadOnlySpan<char> value, out int number) =>
+            int.TryParse(value.StartsWith('$') ? value[1..] : default, NumberStyles.AllowHexSpecifier,
+                CultureInfo.InvariantCulture, out number);
     }
 
     // A project's target, assembled as retrocore build assembles it: its platform folders' and sources' files as one
@@ -1061,16 +1104,15 @@ internal sealed partial class SourceAnalysis
             ? scope => _scopeOpened.TryGetValue(scope, out int open) && open < at
             : null;
 
-    // A statement's, symbol's or include's path made full. The assembly names a few files many times over, so each
-    // path is made full once; only the constructor calls this, so the cache needs no lock.
+    // A statement's, symbol's or include's path made full once. Construction and SDK compaction both run before
+    // the analysis is published, so the cache needs no lock.
     private string FullPath(string path)
     {
         if (!_fullPaths.TryGetValue(path, out string? full)) { _fullPaths[path] = full = Path.GetFullPath(path); }
         return full;
     }
 
-    // A full path upper-cased, as the keys that compare paths without case hold it, once per path; only the
-    // constructor calls this, so the cache needs no lock.
+    // A full path upper-cased once for the case-insensitive lookup keys built before publication.
     private string UpperPath(string path)
     {
         if (!_upperPaths.TryGetValue(path, out string? upper)) { _upperPaths[path] = upper = path.ToUpperInvariant(); }
@@ -1203,6 +1245,40 @@ internal sealed partial class SourceAnalysis
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///  Tests whether a line emitted bytes, either directly or through expansion.
+    /// </summary>
+    /// <param name="path">The full path.</param>
+    /// <param name="line">The zero-based line.</param>
+    /// <returns>Whether there is output for the line.</returns>
+    internal bool HasEmitted(string path, int line) => _emittedLines is { } emitted
+        ? emitted.TryGetValue(path, out HashSet<int>? lines) && lines.Contains(line)
+        : Emitted(path, line).Any();
+
+    /// <summary>
+    ///  Prepares an SDK analysis for publication to readers that need lookup but not the assembly image.
+    /// </summary>
+    internal void KeepSdkLookupData()
+    {
+        _ = Documentation;
+        Dictionary<string, HashSet<int>> emitted = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach (AssemblySourceMapEntry entry in Result.SourceMap)
+        {
+            if (entry.Size == 0) { continue; }
+            for (AssemblyLocation? location = entry.Location; location is not null; location = location.ExpandedFrom)
+            {
+                if (location.Path.Length == 0) { continue; }
+                string path = FullPath(location.Path);
+                if (!emitted.TryGetValue(path, out HashSet<int>? lines)) { emitted.Add(path, lines = []); }
+                lines.Add(location.Line);
+            }
+        }
+
+        _emittedLines = emitted;
+        _cpuDirectives = [];
+        Result = Result.ForSdkLookup();
     }
 
     /// <summary>

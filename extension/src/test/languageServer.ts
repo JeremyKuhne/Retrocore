@@ -6,7 +6,7 @@ import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { basicLanguages, documentSelector } from "../languageClient";
+import { basicLanguages, documentSelector, languageServerEnvironment } from "../languageClient";
 
 async function until<T>(what: string, probe: () => Promise<T | undefined> | T | undefined, timeout = 30000): Promise<T> {
     const end = Date.now() + timeout;
@@ -23,6 +23,10 @@ const text = (hover: vscode.Hover): string =>
 
 /** Drives the retrocore language server through VS Code's own provider commands. */
 export async function testLanguageServer(root: string): Promise<void> {
+    const env = { DOTNET_TC_CallCountingDelayMs: "100", DOTNET_TieredPGO: "0" };
+    assert.deepEqual(languageServerEnvironment(env), env, "The server keeps explicit runtime settings.");
+    assert.equal(languageServerEnvironment({}).DOTNET_TC_CallCountingDelayMs, "0");
+
     for (const languageId of ["retrocore-asm", "retrocore-macro10", "retrocore-pascal", ...basicLanguages]) {
         for (const scheme of ["file", "chat-editing-text-model", "chat-editing-snapshot-text-model", "retrocore-basic", "retrocore-basic-file", "untitled"]) {
             const document = { uri: vscode.Uri.from({ scheme, path: "/main.asm" }), languageId } as vscode.TextDocument;

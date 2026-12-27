@@ -80,3 +80,5 @@ PrinterTimeouts = $0078
 
 ;; How long to wait for each of four serial adapters, a byte each.
 SerialTimeouts = $007C
+
+; retrocore: sdk-image=$FC000, $4000

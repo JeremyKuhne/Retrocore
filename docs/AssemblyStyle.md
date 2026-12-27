@@ -16,6 +16,11 @@ guide is how to use them.
 
 ## Checking a source
 
+A ROM root in the SDK whose default build needs a different image from the editor's 64 KiB image at zero declares
+its load address and byte count in a plain comment, for example `; retrocore: sdk-image=$FE000, $2000`. Use the
+machine ROM build's bounds for the default variant and keep the directive at the end of the root source. The
+declaration applies only in the configured SDK ROM directory and does not change the source's CPU or ROM bytes.
+
 A source opts in to the style checks with a pragma on its first line:
 
 ```text

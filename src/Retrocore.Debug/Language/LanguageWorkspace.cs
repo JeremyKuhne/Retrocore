@@ -34,7 +34,7 @@ internal sealed partial class LanguageWorkspace
     // Each root's diagnostics from its last static analyses, by file, which its next publish carries until they run.
     private readonly ConcurrentDictionary<string, (Dictionary<string, List<Diagnostic>> Found, Dictionary<string, int> Lines)> _analysisPublished =
         new(StringComparer.OrdinalIgnoreCase);
-    private readonly SdkIndex _sdk;
+    private readonly Lazy<(SdkIndex Index, Task Completion)> _sdk;
     private volatile (string Folder, HashSet<string> Words)[] _unlinkedWords = [];
 
     // Set once the SDK's ROM sources are indexed; links to other modules resolve only after that.
@@ -53,16 +53,21 @@ internal sealed partial class LanguageWorkspace
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _assembled = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///  Creates the workspace and starts indexing the SDK's ROM sources, unless another workspace already has.
+    ///  Creates the workspace. Its first assembly analysis or SDK lookup starts indexing the SDK's ROM sources.
     /// </summary>
     /// <param name="server">The connection, for publishing diagnostics.</param>
     public LanguageWorkspace(ILanguageClient server)
     {
         _server = server;
-        _sdk = SdkIndex.For(SdkModules.RomDirectory);
+        _sdk = new(AttachSdkIndex);
+    }
+
+    private (SdkIndex Index, Task Completion) AttachSdkIndex()
+    {
+        SdkIndex index = SdkIndex.For(SdkModules.RomDirectory);
         // A failed index leaves the documentation checks off, because missing modules would make every link to them
         // look broken. The failure is reported here, so it is observed.
-        SdkIndexing = _sdk.Completion.ContinueWith(
+        Task completion = index.Completion.ContinueWith(
             indexing =>
             {
                 if (indexing.Exception is { } failure)
@@ -76,6 +81,8 @@ internal sealed partial class LanguageWorkspace
             CancellationToken.None,
             TaskContinuationOptions.None,
             TaskScheduler.Default);
+
+        return (index, completion);
     }
 
     /// <summary>
@@ -84,9 +91,15 @@ internal sealed partial class LanguageWorkspace
     internal bool IsSdkIndexed => _sdkIndexed;
 
     /// <summary>
-    ///  Gets a task that completes once the SDK's ROM sources have been indexed and any pre-index analyses rescheduled.
+    ///  Gets whether the workspace has needed the SDK index yet.
     /// </summary>
-    internal Task SdkIndexing { get; }
+    internal bool HasStartedSdkIndexing => _sdk.IsValueCreated;
+
+    /// <summary>
+    ///  Starts SDK indexing if needed, without waiting for any modules to be available.
+    /// </summary>
+    /// <returns>A task that completes after indexing and rescheduling any pre-index analyses.</returns>
+    internal Task StartSdkIndexing() => _sdk.Value.Completion;
 
     /// <summary>
     ///  Gets the text of an open document.
@@ -119,6 +132,7 @@ internal sealed partial class LanguageWorkspace
                 return;
             }
 
+            _ = StartSdkIndexing();
             Schedule(RootOf(path));
         }
     }
@@ -483,13 +497,13 @@ internal sealed partial class LanguageWorkspace
     ///  Gets every analysis, including the SDK's ROM sources, for workspace-wide search.
     /// </summary>
     /// <returns>The analyses.</returns>
-    internal IEnumerable<SourceAnalysis> AllAnalyses() => [.. _analyses.Values, .. _sdk.Analyses()];
+    internal IEnumerable<SourceAnalysis> AllAnalyses() => [.. _analyses.Values, .. SdkAnalyses()];
 
     /// <summary>
     ///  Gets the analyses of the SDK's ROM sources.
     /// </summary>
     /// <returns>The analyses.</returns>
-    internal IEnumerable<SourceAnalysis> SdkAnalyses() => _sdk.Analyses();
+    internal IEnumerable<SourceAnalysis> SdkAnalyses() => _sdk.Value.Index.Analyses();
 
     /// <summary>
     ///  Gets a file's lines: the open text, or disk.
@@ -563,6 +577,7 @@ internal sealed partial class LanguageWorkspace
     {
         bool target = root.EndsWith(ProjectSources.Extension, StringComparison.OrdinalIgnoreCase);
         if (!target && OpenText(root) is null && !File.Exists(root)) { return; }
+        _ = StartSdkIndexing();
         string? headerMarker = SdkHeaderMarker(root);
         bool standaloneHeader = headerMarker is not null;
         SourceAnalysis analysis = SourceAnalysis.Assemble(root, OpenText, headerMarker: headerMarker);

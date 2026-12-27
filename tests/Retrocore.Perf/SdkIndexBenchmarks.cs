@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Diagnostics;
 using System.Security.Cryptography;
 using BenchmarkDotNet.Attributes;
 using Retrocore.Assembler;
@@ -20,6 +21,34 @@ public class SdkIndexBenchmarks
     private string[] _roots = [];
     private string _expected = "";
     private SourceAnalysis[] _last = [];
+
+    /// <summary>
+    ///  Measures the complete SDK index in a process that has not indexed any sources yet.
+    /// </summary>
+    /// <returns>The index measurement.</returns>
+    internal static async Task ColdIndex()
+    {
+        using Process process = Process.GetCurrentProcess();
+        long allocated = GC.GetTotalAllocatedBytes(precise: true);
+        TimeSpan cpu = process.TotalProcessorTime;
+        Stopwatch timer = Stopwatch.StartNew();
+        SdkIndex index = SdkIndex.For(SdkModules.RomDirectory);
+        await index.Completion;
+        timer.Stop();
+        cpu = process.TotalProcessorTime - cpu;
+        allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
+        SourceAnalysis[] analyses = index.Analyses();
+        if (analyses.Length == 0) { throw new InvalidOperationException("No SDK sources were indexed."); }
+
+        int errors = analyses.Sum(analysis => analysis.Result.Diagnostics.Count);
+        int topics = analyses.Sum(analysis => analysis.Documentation.Topics.Count);
+        long peak = process.PeakWorkingSet64;
+        long live = GC.GetTotalMemory(forceFullCollection: true);
+        Console.WriteLine(FormattableString.Invariant(
+            $"SDK index: {analyses.Length} roots, {topics} topics, {errors} errors; {timer.Elapsed.TotalMilliseconds:F0} ms wall, {cpu.TotalMilliseconds:F0} ms CPU, {allocated} allocated bytes, {live} live bytes, {peak} peak working-set bytes"));
+
+        GC.KeepAlive(index);
+    }
 
     /// <summary>
     ///  Gets or sets which roots are indexed: every root of the SDK, or AppleSoft's alone.
@@ -100,14 +129,17 @@ public class SdkIndexBenchmarks
         }
     }
 
-    // Each root's success, bytes, symbols and documentation topics, hashed together.
+    // Each root's success, symbols and documentation topic counts, hashed together.
     private static string Signature(SourceAnalysis[] analyses)
     {
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (SourceAnalysis analysis in analyses)
         {
             hash.AppendData(System.Text.Encoding.UTF8.GetBytes($"{analysis.Root}|{analysis.Result.Success}|{analysis.Result.Symbols.Count}|{analysis.Documentation.Topics.Count}|"));
-            foreach (AssemblySection section in analysis.Result.Sections) { hash.AppendData(section.Bytes.Span); }
+            foreach ((string name, long value) in analysis.Result.Symbols)
+            {
+                hash.AppendData(System.Text.Encoding.UTF8.GetBytes($"{name}={value}|"));
+            }
         }
 
         return Convert.ToHexString(hash.GetHashAndReset());

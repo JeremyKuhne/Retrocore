@@ -58,3 +58,5 @@ VERSION = 2
 .include "FloatFunctions.asm"
 .include "Integers.asm"
 .include "Initialize.asm"
+
+; retrocore: sdk-image=$F6000, $8000

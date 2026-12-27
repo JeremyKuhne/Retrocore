@@ -247,7 +247,8 @@ internal static partial class LanguageHost
 
         server.OnRequest(
             "workspace/symbol",
-            parameters => Answer(workspaceSymbols.Handle, parameters, symbols => Array(symbols, symbol => symbol.ToJson())));
+            (parameters, cancellation) => Answer(
+                request => workspaceSymbols.Handle(request, cancellation), parameters, symbols => Array(symbols, symbol => symbol.ToJson())));
 
         server.OnRequest("textDocument/codeAction", codeActions.Handle);
         server.OnRequest("retrocore/basic/renumber", parameters => BasicFiles.Renumber(parameters ?? []));

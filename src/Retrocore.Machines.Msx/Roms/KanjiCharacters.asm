@@ -30,3 +30,5 @@ CHARACTER_SIZE = 32
 .include "Characters/Level2A.asm"
 .include "Characters/Level2B.asm"
 .include "Characters/Level2C.asm"
+
+; retrocore: sdk-image=$0, $40000

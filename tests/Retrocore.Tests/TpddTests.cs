@@ -750,7 +750,15 @@ public sealed class TpddTests
             drive.Request(0x00, Reference(TpddNames.FromText("NEW.DO"), 0));
             drive.Request(0x01, [1]).Should().Equal(Normal(0));
             drive.Request(0x04, [.. "SAVED"u8]).Should().Equal(Normal(0));
-            File.ReadAllBytes(Path.Join(folder, "NEW.DO")).Should().Equal("SAVED"u8.ToArray(), "a write is in the folder at once");
+
+            // The drive still has the file open to write, which Windows lets only a reader that shares writing see.
+            using (FileStream saved = new(Path.Join(folder, "NEW.DO"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                byte[] written = new byte[saved.Length];
+                saved.ReadExactly(written);
+                written.Should().Equal("SAVED"u8.ToArray(), "a write is in the folder at once");
+            }
+
             drive.Request(0x02, []).Should().Equal(Normal(0));
 
             drive.Request(0x00, Reference(TpddNames.FromText("BAD:NAME"), 0));

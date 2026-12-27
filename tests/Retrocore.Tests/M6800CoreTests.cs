@@ -698,6 +698,56 @@ public class M6800CoreTests
     }
 
     /// <summary>
+    ///  Every cycle has the address Motorola's Table 8 gives (<i>MC6800 Microcomputer System Design Data</i>, 1976, pages 35
+    ///  to 38), and uses the bus where VMA is high. The program is at 0, X is $12F0 and the stack pointer $2000.
+    /// </summary>
+    /// <param name="program">The instruction's bytes, in hexadecimal.</param>
+    /// <param name="expected">Each cycle's address, after a minus sign where VMA is low.</param>
+    [TestMethod]
+    [DataRow("9740", "0000 0001 -0040 0040", DisplayName = "STAA direct")]
+    [DataRow("DF40", "0000 0001 -0040 0040 0041", DisplayName = "STX direct")]
+    [DataRow("6E20", "0000 0001 -12F0 -1210", DisplayName = "JMP indexed")]
+    [DataRow("A620", "0000 0001 -12F0 -1210 1310", DisplayName = "LDAA indexed")]
+    [DataRow("EE20", "0000 0001 -12F0 -1210 1310 1311", DisplayName = "LDX indexed")]
+    [DataRow("A720", "0000 0001 -12F0 -1210 -1310 1310", DisplayName = "STAA indexed")]
+    [DataRow("6C20", "0000 0001 -12F0 -1210 1310 -1310 1310", DisplayName = "INC indexed")]
+    [DataRow("6D20", "0000 0001 -12F0 -1210 1310 -1310 -1310", DisplayName = "TST indexed")]
+    [DataRow("EF20", "0000 0001 -12F0 -1210 -1310 1310 1311", DisplayName = "STX indexed")]
+    [DataRow("AD20", "0000 0001 -12F0 2000 1FFF -1FFE -12F0 -1210", DisplayName = "JSR indexed")]
+    [DataRow("B73456", "0000 0001 0002 -3456 3456", DisplayName = "STAA extended")]
+    [DataRow("7C3456", "0000 0001 0002 3456 -3456 3456", DisplayName = "INC extended")]
+    [DataRow("FF3456", "0000 0001 0002 -3456 3456 3457", DisplayName = "STX extended")]
+    [DataRow("BD3456", "0000 0001 0002 3456 2000 1FFF -1FFE -0002 0002", DisplayName = "JSR extended")]
+    [DataRow("08", "0000 0001 -12F0 -12F1", DisplayName = "INX")]
+    [DataRow("34", "0000 0001 -2000 -1FFF", DisplayName = "DES")]
+    [DataRow("36", "0000 0001 2000 -1FFF", DisplayName = "PSHA")]
+    [DataRow("32", "0000 0001 -2000 2001", DisplayName = "PULA")]
+    [DataRow("30", "0000 0001 -2000 -2001", DisplayName = "TSX")]
+    [DataRow("35", "0000 0001 -12F0 -12EF", DisplayName = "TXS")]
+    [DataRow("39", "0000 0001 -2000 2001 2002", DisplayName = "RTS")]
+    [DataRow("3B", "0000 0001 -2000 2001 2002 2003 2004 2005 2006 2007", DisplayName = "RTI")]
+    [DataRow("3F", "0000 0001 2000 1FFF 1FFE 1FFD 1FFC 1FFB 1FFA -1FF9 FFFA FFFB", DisplayName = "SWI")]
+    [DataRow("2020", "0000 0001 -0002 -0022", DisplayName = "BRA")]
+    [DataRow("2720", "0000 0001 -0002 -0022", DisplayName = "BEQ, not taken")]
+    [DataRow("8D20", "0000 0001 -0002 2000 1FFF -1FFE -0002 -0022", DisplayName = "BSR")]
+    public void EachCycleHasTheAddressInMotorolasTable(string program, string expected)
+    {
+        RecordingBus<ushort, byte> bus = new();
+        Convert.FromHexString(program).CopyTo(bus.Memory, 0);
+        M6800Processor<RecordingBus<ushort, byte>> cpu = new(bus) { Registers = new() { X = 0x12F0, S = 0x2000 } };
+        List<string> found = [];
+        do
+        {
+            int before = bus.Accesses.Count;
+            cpu.StepCycle();
+            found.Add($"{(bus.Accesses.Count == before ? "-" : "")}{cpu.BusAddress:X4}");
+        }
+        while (!cpu.IsInstructionBoundary);
+
+        string.Join(' ', found).Should().Be(expected);
+    }
+
+    /// <summary>
     ///  VMA-valid dummy reads and stack writes occur on the cycles documented for each instruction family.
     /// </summary>
     [TestMethod]

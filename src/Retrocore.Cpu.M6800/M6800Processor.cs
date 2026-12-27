@@ -12,8 +12,10 @@ namespace Retrocore.Cpu.M6800;
 /// <remarks>
 ///  <para>
 ///   Instruction lengths and total cycle counts follow Motorola's documented MC6800. Each clock performs at
-///   most one bus access. The MC6800's placement of internal cycles has not been verified against hardware bus
-///   traces. Undefined opcodes are rejected rather than assigned undocumented behavior.
+///   most one bus access. Each of the MC6800's instructions uses the bus in the cycles Table 8 of the <i>MC6800
+///   Microcomputer System Design Data</i> (Motorola, 1976, pages 35 to 38) gives, and in the others has the table's address
+///   with VMA low, which this core shows as <see cref="BusAddress"/> with no bus access. Undefined opcodes are rejected
+///   rather than assigned undocumented behavior.
 ///  </para>
 ///  <para>
 ///   The MC6801 model follows the MC6801 Reference Manual (second edition, 1983): its instructions from Figure 4-2
@@ -205,7 +207,7 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     {
         Number = _state.CycleCount,
         Operation = _state.Activity,
-        Address = _state.BusAddress,
+        Address = BusAddress,
         Value = _state.Activity == BusOperation.None ? (byte)0 : _state.BusValue,
         IsOpcodeFetch = _state.OpcodeFetch
     };
@@ -216,9 +218,11 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     public bool FetchedOpcode => _state.OpcodeFetch;
 
     /// <summary>
-    ///  Gets the address on the bus in the most recently completed clock, without building <see cref="LastCycle"/>.
+    ///  Gets the address on the bus in the most recently completed clock, without building <see cref="LastCycle"/>. An
+    ///  MC6800 has one in an instruction's internal cycles too.
     /// </summary>
-    public ushort BusAddress => _state.BusAddress;
+    public ushort BusAddress =>
+        _state.Activity != BusOperation.None || Model != M6800Model.Mc6800 ? _state.BusAddress : InternalAddress();
 
     /// <summary>
     ///  Starts reset, abandoning the current instruction or wait.

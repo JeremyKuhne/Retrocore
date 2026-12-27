@@ -48,7 +48,11 @@ namespace Retrocore.Cpu.Alto;
 ///   any RAM-related task.
 ///  </para>
 ///  <para>
-///   Not modelled yet: the clock stop of <c>RDRAM</c> and <c>WRTRAM</c> (8.8), and parity.
+///   The instruction after a <c>RDRAM</c> or <c>WRTRAM</c> takes a cycle more, as those stop the processor's clock for one
+///   (8.8). Here it runs in its first cycle and the second does nothing, which the memory counts too unless the
+///   instruction loaded MAR. When the instruction waits for the memory as well, which the manual says "may yield
+///   unspecified results", the stop is the first cycle of that wait: the control board's PROM input for the stop
+///   (<see cref="AltoControlProms"/>'s NxtClkInh) is high for a cycle only. Parity isn't modeled.
 ///  </para>
 /// </remarks>
 /// <typeparam name="THost">What the processor connects to.</typeparam>
@@ -116,6 +120,10 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     private bool _readRamPending;
     private ushort _readRamData;
     private bool _writeRamPending;
+
+    // Whether the clock is stopped for the next cycle (8.8), and whether a wait for memory has already had that cycle.
+    private bool _clockStopped;
+    private bool _stopWaited;
     private ushort _writeRamAddress;
     private ushort _writeRamHigh;
     private ushort _resetMode = 0xFFFF;
@@ -216,7 +224,8 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     public ulong Cycles { get; private set; }
 
     /// <summary>
-    ///  Gets whether the last cycle was suspended waiting for memory.
+    ///  Gets whether the last cycle was suspended, waiting for memory or with the clock stopped after a <c>RDRAM</c> or
+    ///  <c>WRTRAM</c>.
     /// </summary>
     public bool Suspended { get; private set; }
 
@@ -421,6 +430,8 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         _memoryCycle = MemoryIdle;
         _readRamPending = false;
         _writeRamPending = false;
+        _clockStopped = false;
+        _stopWaited = false;
 
         // The emulator's reset location is the first instruction run.
         _task = AltoTasks.Emulator;
@@ -433,7 +444,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
 
     /// <summary>
     ///  Runs one microinstruction cycle: executes <see cref="Instruction"/> and fetches the next, or, if memory is not
-    ///  ready for it, suspends.
+    ///  ready for it or the clock is stopped, suspends.
     /// </summary>
     public void Step()
     {
@@ -453,6 +464,14 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     private void StepCore()
     {
         Cycles++;
+        if (_clockStopped)
+        {
+            _clockStopped = false;
+            Suspended = true;
+            if (_memoryCycle is > 1 and < MemoryIdle) { _memoryCycle++; }
+            return;
+        }
+
         if (_memoryCycle < MemoryIdle)
         {
             _memoryCycle++;
@@ -475,6 +494,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         if (waits)
         {
             Suspended = true;
+            _stopWaited = _readRamPending || _writeRamPending;
             return;
         }
 
@@ -488,6 +508,13 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
             _resetPending = false;
             Reset();
         }
+    }
+
+    // Stops the clock for the cycle after the instruction that a RDRAM's data or a WRTRAM's low half comes with.
+    private void StopClock()
+    {
+        _clockStopped = !_stopWaited;
+        _stopWaited = false;
     }
 
     /// <summary>
@@ -577,6 +604,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         {
             bus &= _readRamData;
             _readRamPending = false;
+            StopClock();
         }
 
         if (functions.Any)
@@ -677,6 +705,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
             // WRTRAM's low half is this instruction's ALU output (8.2).
             WriteControlRam(_writeRamAddress, _writeRamHigh, alu);
             _writeRamPending = false;
+            StopClock();
         }
 
         if (loadsMar)

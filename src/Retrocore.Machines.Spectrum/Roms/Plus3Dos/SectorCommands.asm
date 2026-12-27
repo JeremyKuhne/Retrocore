@@ -257,7 +257,7 @@
 .endproc
 
 ;; Has the controller do something, with the motor on.
-;; In: HL = the routine, C = the unit, D = the drive's track, IX = the <DriveBlock>
+;; In: HL = the routine, C = the unit and the head in bit 2, D = the drive's track, IX = the <DriveBlock>
 ;; Out: carry = set if it worked; or else A = the error
 .proc DoCommand
     CALL MotorOn

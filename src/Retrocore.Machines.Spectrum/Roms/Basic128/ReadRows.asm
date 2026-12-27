@@ -161,7 +161,7 @@ LowerLastRow:
     .byte 1
     .byte 1
 
-;; Sets the number of the rows for the upper screen.
+;; Sets the number of the last row for the upper screen.
 .proc SetUpperRows
     LD HL,ScreenFlags
     RES LOWER_SCREEN,[HL]
@@ -170,7 +170,7 @@ LowerLastRow:
     JP CopyCounted
 .endproc
 
-;; Sets the number of the rows for the lower screen.
+;; Sets the number of the last row for the lower screen.
 .proc SetLowerRows
     LD HL,ScreenFlags
     SET LOWER_SCREEN,[HL]

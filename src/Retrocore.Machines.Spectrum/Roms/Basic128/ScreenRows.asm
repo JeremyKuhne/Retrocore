@@ -88,7 +88,7 @@
     BIT LINE_REACHED,[HL]
     JR Z,RowDone
 
-    ; This is the line, or its cursor's row was found before. Counts the characters up to the cursor.
+    ; This row is the line's, and the cursor's row wasn't found before it. Counts the characters up to the cursor.
     LD B,0
     NextCharacter:
     LD HL,[CharactersToCursor]
@@ -236,7 +236,7 @@
 .endproc
 
 ;; Scrolls the screen down by a row, with one from above.
-;; Out: carry = clear if there is none
+;; Out: carry = clear if there is none, or no room below for the last row
 .proc ScrollDown
     LD B,0
     CALL TakeRowAbove

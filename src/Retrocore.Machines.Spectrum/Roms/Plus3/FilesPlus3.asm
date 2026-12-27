@@ -21,7 +21,7 @@
 ;; Reads a file's data, from the disk or the tape, or compares the tape's.
 ;; In: A = <DATA_BLOCK>; IX = where to; DE = its length; carry = set to read, clear to compare
 ;; Out: carry = set if all is well
-;; Errors: for a disk End of file found, or an error of +3DOS
+;; Errors: for a disk End of file found, or an error of +3DOS; for the tape BREAK - CONT repeats
 .proc LoadFileBlock
     PUSH AF
     LD A,[PassedError]
@@ -70,6 +70,7 @@
 ;; Reads a block from the tape, or compares it.
 ;; In: A = the block's first byte; IX = where to; DE = its length; carry = set to read, clear to compare
 ;; Out: carry = set if all is well
+;; Errors: BREAK - CONT repeats
 .proc LoadTapeBlock
     CallBasic Basic48::LoadBlock
     RET
@@ -83,7 +84,8 @@
 ;; `LOAD "*"` starts the program on the disk's first sector. `SAVE "a:"` and `LOAD "a:"` change <SaveDrive> and
 ;; <LoadDrive>.
 ;; Errors: Nonsense in BASIC, Invalid file name, Variable not found, Invalid drive, Disk is not bootable, Wrong file
-;; type, or an error of +3DOS
+;; type, Code length error, End of file found, Tape loading error, Out of memory, BREAK - CONT repeats, or an error of
+;; +3DOS
 .proc FileStatement
     POP AF                              ; the return to <ReadOperands>
     LD A,[SyntaxPointer]

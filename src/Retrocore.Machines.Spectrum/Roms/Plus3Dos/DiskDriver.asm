@@ -240,9 +240,12 @@ DriveTimes:
 .endproc
 
 ;; Moves a drive's head to a track, if it isn't there.
+;;
+;; If the head doesn't get to track 0, but does get to the last track, carry is set too, though the head isn't on the
+;; track that was asked for.
 ;; In: C = the unit, D = the drive's track, IX = the <DriveBlock>
 ;; Out: carry = set if it worked; or else A = the error, zero = set
-;; Keeps: BC, DE, HL, IX
+;; Keeps: C, DE, HL, IX
 ;; Errors: <DosError::SEEK_FAIL>, <DosError::NOT_READY>
 .proc SeekTrack
     PUSH HL
@@ -253,6 +256,9 @@ DriveTimes:
 .endproc
 
 ;; Moves a drive's head to a track, with up to <RetryCount> tries.
+;;
+;; If the head doesn't get to track 0, but does get to the last track, carry is set too, though the head isn't on the
+;; track that was asked for.
 ;; In: C = the unit, D = the drive's track, HL = the unit's bytes at <UnitStates>, IX = the <DriveBlock>
 ;; Out: carry = set if it worked; or else A = the error, zero = set
 .proc TrySeek

@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-;; The statements that this ROM does itself, but for those of files, which are in `Files128.asm` and `RamDisk.asm`, and
-;; PLAY and COPY.
+;; Statements that this ROM does itself: IF, FOR, READ, DATA, RUN, CLEAR, GO SUB, RETURN, DEF FN and the 128's MOVE. The
+;; others are in modules of their own, such as `Statements128More.asm` and `ListStatements.asm`.
 
 ;; The statement IF.
 .proc IfStatement

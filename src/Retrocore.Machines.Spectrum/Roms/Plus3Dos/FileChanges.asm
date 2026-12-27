@@ -1,8 +1,12 @@
 ; retrocore: style=strict
 
-;; What is done to files that aren't open, and the drive and the user area for names without one.
+;; What is done to whole files: their access, attributes and names, and deleting them. Also a disk's free room, and the
+;; drive and the user area for names without one.
 
 ;; Changes what an open file is for. If it can't be, it stays as it was.
+;;
+;; <TestReadOnly> gets the address of <FileBlock::ACCESS> here, not the entry's. So bit 7 of <FileBlock::RECORD> counts,
+;; and not the attribute `P`.
 ;; In: B = the file's number, C = the new <FileBlock::ACCESS>
 ;; Out: carry = set if it worked; or else A = the error
 .proc SetAccess
@@ -149,8 +153,8 @@
 ;; Renames a file.
 ;; In: DE = the new name, HL = the old name
 ;; Out: carry = set if it worked; or else A = the error
-;; Errors: <DosError::OTHER_DRIVE>, <DosError::FILE_EXISTS>, <DosError::NO_FILE>, <DosError::BAD_NAME>, or a disk's
-;; error
+;; Errors: <DosError::OTHER_DRIVE>, <DosError::FILE_EXISTS>, <DosError::NO_FILE>, <DosError::BAD_NAME>,
+;; <DosError::FILE_IN_USE>, <DosError::READ_ONLY_FILE>, or a disk's error
 .proc RenameFile
     PUSH DE
     LD BC,OldNameBlock

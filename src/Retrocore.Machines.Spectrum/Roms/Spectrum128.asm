@@ -2,7 +2,7 @@
 
 ;; THE ZX SPECTRUM 128'S EDITOR ROM ($0000-$3FFF)
 ;;
-;; ROM 0 of the ZX Spectrum 128 (1985) and, with <MODEL> 2, of Amstrad's +2 (1986): the menu, the screen editor, and
+;; ROM 0 of the ZX Spectrum 128 (1986) and, with <MODEL> 2, of Amstrad's +2 (1986): the menu, the screen editor, and
 ;; what 128 BASIC has beyond 48 BASIC. The machine starts in it. ROM 1 has 48 BASIC and is `Spectrum.asm` with the same
 ;; <MODEL>. Both are at $0000, and a bit of <BankPort> chooses.
 ;;

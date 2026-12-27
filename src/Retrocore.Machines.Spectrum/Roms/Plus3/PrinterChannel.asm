@@ -31,7 +31,7 @@
     LD [PlusSwitch],A
     OUT [C],A
     JP SyntaxRomEntry
-    ;; Where ROM 1 comes back to, with this ROM in place again.
+    ;; Where ROM 1 comes back to, still in place. This puts ROM 3 there again.
     Back:
     EX AF,AF'
     POP AF

@@ -111,7 +111,7 @@ HeaderStart:
     JR NZ,NextByte
     CALL ReadNextByte
     JR NC,TestShort
-    CP HEADER_VERSION+1                 ; a file of a later version isn't read
+    CP HEADER_VERSION+1                 ; a header of a later version doesn't count
     JR NC,NoHeader
     LD HL,FileBlock::END
     ADD HL,BC
@@ -152,8 +152,8 @@ HeaderStart:
 
 ;; Works out a file's end from its entries in the directory: the end of its last record.
 ;;
-;; The low byte of <HighestRecord> isn't cleared, though, but the one above it twice. So a file of fewer than 256
-;; records can get the length of a longer one from before.
+;; The low byte of <HighestRecord> isn't cleared, though, but the highest one twice. So a file of fewer than 256
+;; records can get too great a length: the low byte of the number from before counts as records.
 ;; In: BC = the <FileBlock>, IX = the <DriveBlock>
 ;; Out: carry = set if it worked, with <FileBlock::END> = the end; or else A = the error
 ;; Errors: <DosError::FILE_TOO_BIG>, or a disk's error

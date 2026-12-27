@@ -81,6 +81,8 @@
 .endproc
 
 ;; Sends a character to the printer when it isn't busy. Q asks how it went, and ends <TestPrinter>.
+;;
+;; If Q is down as the ENTER after a line is to go out, the stack has a word more, and it doesn't get back.
 ;; In: A = the character
 ;; Keeps: DE, HL, IX
 .proc PrintOrQuit
@@ -109,7 +111,7 @@
     EI
     RET
     Quit:
-    POP AF                              ; leaves three routines
+    POP AF                              ; leaves three routines: at the ENTER there is one AF more, and RET goes wrong
     POP AF
     POP AF
     POP AF

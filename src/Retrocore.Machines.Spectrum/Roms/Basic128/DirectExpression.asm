@@ -162,9 +162,9 @@ Operators:
     RET
 .endproc
 
-;; Tests for a variable's letter, or a number that an operator follows.
+;; Tests for a variable's letter, a number with a point or an exponent, or a whole number that an operator follows.
 ;;
-;; So a number alone, or with text after it, is a line for the program.
+;; So a whole number alone, or with other text after it, is a line for the program.
 ;; In: A = the line's first character
 ;; Out: zero = set if it is one
 .proc IsNumberFirst
@@ -234,7 +234,7 @@ Operators:
     LD A,B
     CP MAX_STRINGS+1
     JR C,CountRight
-    CALL RaiseError                     ; the text after the last report
+    CALL RaiseError                     ; the one after the report o
     .byte $2B
     CountRight:
     CALL EndOfStatement

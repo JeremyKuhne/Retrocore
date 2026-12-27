@@ -6,7 +6,7 @@
 ;; and the files with `S` too. A stream can come before the name.
 ;;
 ;; <FunctionArguments> has the drive's letter meanwhile, or 0 for the usual one.
-;; Errors: Nonsense in BASIC, or an error of +3DOS
+;; Errors: Nonsense in BASIC, Invalid stream, or an error of +3DOS
 .proc CatStatement
     LD HL,MachineFlags
     RES CAT_EXPANDED,[HL]

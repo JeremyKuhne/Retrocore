@@ -11,7 +11,7 @@
     PUSH HL
     PUSH DE
 
-    ; Is the sector before the last one with a sum?
+    ; Is the sector before the first one without a sum?
     EX DE,HL
     LD E,[IX+DriveBlock::CHECKSUM_SIZE]
     LD A,[IX+DriveBlock::CHECKSUM_SIZE+1]
@@ -439,7 +439,7 @@
     RET
 .endproc
 
-;; Looks for an entry's times, which are in the last of its sector's four entries on some disks of CP/M.
+;; Looks for an entry's times, which are in the last of its record's four entries on some disks of CP/M.
 ;;
 ;; It looks from the entry on, but only the entry itself is at <EntryBuffer>, not those after it. So it finds none.
 ;; In: DE = the entry's number, HL = <EntryBuffer>

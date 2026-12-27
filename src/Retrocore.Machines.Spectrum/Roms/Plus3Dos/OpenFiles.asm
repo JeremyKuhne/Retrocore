@@ -389,7 +389,7 @@
 ;; Makes the first entry of a new file.
 ;; In: BC = the <FileBlock>, IX = the <DriveBlock>
 ;; Out: carry = set if it worked; or else A = the error
-;; Errors: <DosError::FILE_IN_USE> if it isn't open for writing, or a disk's error
+;; Errors: <DosError::FILE_IN_USE> if it isn't open for writing, <DosError::DIRECTORY_FULL>, or a disk's error
 .proc CreateFile
     LD HL,FileBlock::ACCESS
     ADD HL,BC
@@ -408,10 +408,13 @@
     RET
 .endproc
 
-;; Reads the first entry of a file, and tests that the file and the disk can be written if it is open for that.
+;; Reads the first entry of a file, and tests that the disk can be written if the file is open for that.
+;;
+;; The file's attribute `P` should count too, but <TestReadOnly> gets the address of <FileBlock::ACCESS> here, not the
+;; entry's. So it looks at <FileBlock::RECORD>, which is 0, and a read-only file can be opened for writing.
 ;; In: BC = the <FileBlock>, IX = the <DriveBlock>
 ;; Out: carry = set if it worked; or else A = the error
-;; Errors: <DosError::NO_FILE>, <DosError::READ_ONLY_FILE>, or a disk's error
+;; Errors: <DosError::NO_FILE>, or a disk's error
 .proc FindFirstEntry
     CALL FindEntry
     JR NC,NotFound
@@ -460,7 +463,7 @@
     RET
 .endproc
 
-;; Opens a drive as one file, which has all its sectors.
+;; Opens a drive as one file, which has its sectors from the first one to the end of the last block.
 ;; In: A = the drive's letter, B = the file's number, C = <FileBlock::ACCESS>
 ;; Out: carry = set if it worked; or else A = the error
 .proc OpenDrive

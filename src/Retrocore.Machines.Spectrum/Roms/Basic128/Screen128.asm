@@ -164,7 +164,7 @@
 .endproc
 
 ;; Does the keys for CAPS LOCK and the modes.
-;; In: A = the key
+;; In: A = the key; zero = set if it is <Key::CAPS_LOCK>
 ;; Out: carry = set for another key
 .proc DoModeKey
     CallBasic Basic48::ReadKeyCapsLockOrMode
@@ -276,7 +276,7 @@
     RET
 .endproc
 
-;; Prints characters up to <TEXT_END>. A machine without a disk drive is a +2A: there `+3` is printed as `+2A`.
+;; Prints characters up to <TEXT_END>. In the +2A's and +3's ROM, `+3` is printed as `+2A` if there is no disk drive.
 ;; In: HL = the characters
 ;; Out: HL = after the end
 .proc PrintUntilEnd
@@ -548,7 +548,7 @@ Stripes:
     RET
 .endproc
 
-;; Shows the banner of 128 BASIC, below the screen.
+;; Shows the banner of 128 BASIC, or of +3 BASIC on the +2A and +3, below the screen.
 .proc ShowBasicBanner
     LD HL,BasicText
     JR ShowBanner

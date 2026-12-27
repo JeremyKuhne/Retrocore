@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; The disk drives' motor, in ROMs 1 and 3.
+;; The disk drives' motor, in ROMs 1, 2 and 3.
 
 ;; Counts <MotorTimer> down at every second interrupt, and stops the drives' motor when it comes to 0.
 ;;

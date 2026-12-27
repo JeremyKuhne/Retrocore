@@ -53,7 +53,7 @@
 ;; Sets the buffers of the cache and of drive M. If M's change, its files are gone.
 ;; In: D = the cache's first buffer, E = how many it has, H = drive M's first buffer, L = how many it has
 ;; Out: carry = set if it worked, A = the error if it didn't
-;; Errors: <DosError::DRIVE_IN_USE>
+;; Errors: <DosError::DRIVE_IN_USE>, or a disk's error
 .proc SetMemoryUse
     PUSH DE
     EX DE,HL

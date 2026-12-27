@@ -45,7 +45,7 @@
 ;; The way into this ROM for the other one. Its BASIC uses those that end a report or a statement, and the next. The
 ;; others are for machine code, or not used.
 EditorEntries:
-    JP CheckSyntax                      ; checks and runs the edited line
+    JP CheckSyntax                      ; checks the edited line's syntax
     JP RunLine                          ; runs it
     JP CopyToPage7                      ; copies from the memory to page 7
     JP CopyFromPage7                    ; copies back

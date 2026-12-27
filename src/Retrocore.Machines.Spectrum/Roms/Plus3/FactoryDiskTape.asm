@@ -113,8 +113,8 @@ JoystickNames:
     RET
 .endproc
 
-;; Shows the tape's signal as a bar, for the head's azimuth screw. ENTER or SPACE says how it went, but the test goes on
-;; until then.
+;; Shows how often the tape's signal changes, as a mark on a bar, for the head's azimuth screw, until ENTER or SPACE
+;; says how it went.
 .proc TestTapeInput
     CALL ClearForTest
     LD HL,TapeInputText
@@ -132,7 +132,7 @@ JoystickNames:
     ADD HL,DE
     DJNZ NextMark
 
-    ; Counts how often the signal changes in 4,095 readings.
+    ; Counts how often the signal changes in 4,095 readings. The first one always counts as a change.
     Measure:
     LD HL,0
     LD DE,$1000

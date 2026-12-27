@@ -2,7 +2,9 @@
 
 ;; `CAT "T:"`, which lists the files on a tape.
 
-;; Shows the name of every file on the tape, its kind, and where it goes, until SPACE and CAPS SHIFT are down.
+;; Shows the name of every file on the tape, its kind, and where it goes, until BREAK. SPACE alone stops it with an
+;; error while it reads the tape; between two blocks SPACE with CAPS SHIFT ends it without one.
+;; Errors: BREAK - CONT repeats
 .proc CatalogTape
     LD BC,.sizeof(TapeHeader)
     CallBasic Basic48::Restart30

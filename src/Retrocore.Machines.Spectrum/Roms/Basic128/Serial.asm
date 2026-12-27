@@ -1,11 +1,11 @@
 ; retrocore: style=strict
 
-;; The RS232 port, which channel P prints through, and FORMAT, which sets its speed. The port's lines are those of the
-;; sound chip's own port: bit 2 tells the other side to wait, bit 3 is what is sent, bit 6 tells that the other side
-;; isn't ready, and bit 7 is what comes in.
+;; The RS232 port, which channel P prints through, on the +2A and +3 only if `PRINT_SERIAL` is set, and FORMAT, which
+;; sets its speed. The port's lines are those of the sound chip's own port: bit 2 tells the other side to wait, bit 3 is
+;; what is sent, bit 6 tells that the other side isn't ready, and bit 7 is what comes in.
 
 ;; The statement FORMAT "P";n: sets the RS232 port's speed.
-;; Errors: Invalid baud rate, Invalid device, Nonsense in BASIC
+;; Errors: Integer out of range, Invalid baud rate, Invalid device, Nonsense in BASIC
 .proc FormatStatement
     CallBasic Basic48::Restart18
     CallBasic Basic48::GetString
@@ -62,7 +62,7 @@
     EX DE,HL
     LD A,H
     CP $25
-    JR NC,Found                         ; no rate is that high: it takes the last
+    JR NC,Found                         ; it is 9600, the last: any higher rate gets it too
     AND A
     SBC HL,BC
     JR NC,Found                         ; HL is not below the rate that was given
@@ -94,7 +94,7 @@ BaudRates:
 ;;
 ;; The other side may send one more before it sees that it has to wait. That goes to <SecondByte>.
 ;; Out: carry = set if there is a byte in A; zero = set if there is none
-;; Errors: BREAK into program
+;; Errors: BREAK into program; on the +2A and +3 Invalid I/O device, if the printer is on the parallel port
 .proc ReadSerial
     .if MODEL = MODEL_PLUS3
     LD HL,MachineFlags
@@ -286,7 +286,8 @@ BaudRates:
 ;; every byte goes out as it is.
 ;;
 ;; Words are written out, the user's graphics are `?`, and of the control characters only ENTER, COMMA, AT and TAB do
-;; something: AT goes to its column, and the colors are left out, with their operands.
+;; something: AT goes to its column. The colors print nothing, but the return for them has carry and zero clear, which
+;; <CallSerialRoutine> takes for the error End of file.
 ;; In: A = the character
 .proc PrintSerial
     .if MODEL = MODEL_PLUS3
@@ -411,7 +412,7 @@ BaudRates:
     JR Z,InWidth
     CP Control::TAB
     CCF
-    RET NZ                              ; a color: nothing to do
+    RET NZ                              ; a color: nothing is printed. Carry and zero are clear: End of file
     LD A,[ControlCode+1]                ; TAB's low byte
     LD D,A
     InWidth:

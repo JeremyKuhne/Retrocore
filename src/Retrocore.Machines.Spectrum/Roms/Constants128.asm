@@ -115,7 +115,8 @@ KEYPAD_SHIFTED = 18
     DELETE_WORD            ;; takes out the word before
 .endenum
 
-; The other ROM's entries that this one goes to, in 128 BASIC.
+; The other ROM's entries that this one goes to, in 128 BASIC. They are those of the 128's and +2's `EditorEntries`. The
+; +2A's and +3's ROM 0 has other code at these addresses, and +3 BASIC in ROM 1 does this work itself.
 
 ;; Ends a report, with the comma and the line.
 OtherReportEnd = $010F

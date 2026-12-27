@@ -2,7 +2,8 @@
 
 ;; The variables and buffers of 128 BASIC's editor, in page 7, which is at $C000 while the editor is at work.
 ;;
-;; The page also has the second screen, from $C000 on, and below $EC00 the RAM disk's directory.
+;; The page also has the second screen, from $C000 on, and below $EC00 the RAM disk's directory, or on
+;; the +2A and +3 the variables of +3DOS.
 
 ; The place in the text.
 
@@ -16,7 +17,7 @@ ReadingRow = $EC02
 ;; A copy of the three, from the start of the line.
 ReadingStart = $EC03
 
-;; The characters of the line before the cursor.
+;; How many characters of the line are before the cursor. `ReadLineCharacter` counts the one at the cursor too.
 CharactersToCursor = $EC06
 
 ;; The line that was entered last, or 0.
@@ -191,5 +192,6 @@ EnterStack = RowFlags + $21
 
 ;; Where the rows of `PrintOldRows` are.
 OldRows = $FF24
-;; A copy of `SwapForDots`, `CopyDotsToRam` and the rest of `PrintOldRows`.
+;; What `CopyDotsToRam` makes: a copy of `SwapForDots`, with the part of `PrintOldRows` that copies the dots in its
+;; middle.
 OldDotsInRam = $FF28

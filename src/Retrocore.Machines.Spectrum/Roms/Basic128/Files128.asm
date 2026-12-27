@@ -254,7 +254,7 @@
 .endproc
 
 ;; Reads the file's data, after its header.
-;; In: DE = how many bytes; HL = where they go
+;; In: DE = how many bytes; HL = where they go; IX = the file's entry, from <OpenDiskFile>
 .proc ReadDiskData
     LD A,D
     OR E

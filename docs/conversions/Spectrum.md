@@ -95,10 +95,18 @@ Most of these are in the book too. They are in the code as it is, and the commen
   that they make of the ROMs takes ROM 2 twice and never ROM 3.
 - `COPY RANDOMIZE` shows a picture in +3 BASIC, which the manual doesn't mention, and ROM 0 has the names of those who
   made the machine twice, in a code.
-- **`CAT` never shows more than 63 files**: its test for a full list expects one more than +3DOS's count, so it never reads on.
+- **`CAT` never shows more than 63 files**: its test for a full list expects one more than +3DOS's count, so it never
+  reads on.
 - **An error in writing a directory entry gets lost**: +3DOS sets carry, for success, after it whatever happened.
 - **+3DOS's search for time stamps never finds any**: it looks behind the entry that it has read.
 - **Clearing a new file's block clears one byte too many**, the next block's first.
-- **A file without a header can get the wrong length**: when +3DOS works it out from the directory, it doesn't clear the low
-  byte of `HighestRecord`, but the one above it twice.
-- The factory's test of the disk drive means to check every sector of a track, but checks sector 0 nine times.
+- **A file without a header can get the wrong length**: when +3DOS works it out from the directory, it doesn't clear
+  the low byte of `HighestRecord`, but the highest of its three bytes twice.
+- The factory's test of the disk drive means to check every sector of a track, but has no loop for them, and checks
+  only the first one, once.
+- **A file with the attribute `P` can be opened for writing**: +3DOS tests the attribute at the wrong address, in the
+  block of the open file instead of its entry in the directory.
+- **`LPRINT PAPER 1` ends in `End of file`**: the printer's routine drops the colors, but returns with the flags that
+  mean the end of the input.
+- **`INPUT` from the printer's channel can't get back on the +2A and +3**: the way back was made for the 128's port,
+  and leaves ROM 1 in place.

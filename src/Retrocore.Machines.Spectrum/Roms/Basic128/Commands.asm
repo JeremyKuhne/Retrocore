@@ -195,7 +195,7 @@
     ReportOf48:
     LD DE,BASIC_REPORTS
     CallBasic Basic48::PrintMessage
-    ;; Ends a report, after its text. The other ROM comes here too.
+    ;; Ends a report, after its text. On the 128 and +2 the other ROM comes here too.
     EndReport:
     XOR A
     LD DE,BASIC_REPORT_COMMA

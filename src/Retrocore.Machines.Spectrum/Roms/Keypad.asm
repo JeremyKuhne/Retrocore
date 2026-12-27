@@ -330,7 +330,7 @@
     INC HL
     DJNZ NextByte
 
-    ; The last byte's bits 2 and 3 are no keys, so those above are 2 less.
+    ; The last byte's bit 2 is no key, and bit 3 is the shift key, so the numbers above them are 2 less.
     BIT 7,E
     JR NZ,Shift                         ; there is no key
     LD A,E

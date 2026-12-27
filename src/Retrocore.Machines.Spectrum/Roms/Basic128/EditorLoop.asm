@@ -470,7 +470,7 @@ CancelText:
 
 .if MODEL = MODEL_PLUS3
 
-;; The item 48 BASIC: runs the statement SPECTRUM.
+;; The item 48 BASIC: starts ROM 3 as a 48K Spectrum does.
 .proc Start48
     CALL UseBasicStack
     CallSyntax SyntaxRom::Start48Basic

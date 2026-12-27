@@ -6,7 +6,7 @@
 ToneText:
     .byte "Press [ENTER] if you heard the  tone, else press [SPACE]",TEXT_END
 
-;; The failed tests, in the order of the results: the colors.
+;; The failed tests, which <FailedTexts> puts in the order of the results. The colors.
 ColorsFailedText:
     .byte "colour test failed",Control::ENTER
     .byte TEXT_END

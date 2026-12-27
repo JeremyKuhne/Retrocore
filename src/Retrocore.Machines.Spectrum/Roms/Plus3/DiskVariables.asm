@@ -70,7 +70,7 @@ DosStackCopy = $E7FF
 
 ;; The end of a name for +3DOS.
 DOS_NAME_END = $FF
-;; The most characters of a name with its drive and user area.
+;; The most bytes of a name with its drive and user area: 16 characters, and the <DOS_NAME_END> after them.
 MAX_NAME = 17
 ;; How long an entry of +3DOS's catalog is: the name in eight and three characters, whose attributes are in the last
 ;; three's top bits, and the size in K.

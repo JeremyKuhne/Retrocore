@@ -201,8 +201,8 @@
     RET
 .endproc
 
-;; The texts: one for each error up to 9, and then those of <DosText> that are parts of others. <TEXT_NUMBER> marks the
-;; number of a text that is put in.
+;; The texts: one for each error up to 9, the one that asks for another disk, and then those of <DosText> that are parts
+;; of others. <TEXT_NUMBER> marks the number of a text that is put in.
 DosTexts:
     .byte TEXT_NUMBER|DosText::DRIVE,"not ready",TEXT_NUMBER|DosText::QUESTION,TEXT_END
     .byte TEXT_NUMBER|DosText::DISK,"write protected",TEXT_NUMBER|DosText::QUESTION,TEXT_END

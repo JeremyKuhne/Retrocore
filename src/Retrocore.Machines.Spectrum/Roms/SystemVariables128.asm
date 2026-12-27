@@ -229,7 +229,7 @@ PlusSwitch = $5B67
 
 ;; Bit 0 of <MachineFlags>. The keypad gives digits and signs, not the editor's keys: these machines have no keypad.
 KEYPAD_DIGITS = 0
-;; Bit 1 of <MachineFlags>. A program was loaded that starts by itself.
+;; Bit 1 of <MachineFlags>. On the 128, a program was loaded that starts by itself. Nothing uses it here.
 STARTS_ITSELF = 1
 ;; Bit 2 of <MachineFlags>. The printer gets the words of tokens, not their bytes.
 PRINT_WORDS = 2
@@ -280,11 +280,12 @@ LoadDrive = $5B79
 ;; Also: SAVDRV (SPECP3)
 SaveDrive = $5B7A
 
-;; How far the printer's paper goes for a line of the screen that COPY EXP prints, in 216ths of an inch.
+;; How far the printer's paper goes for each line that COPY EXP prints, which is two columns of the screen's dots, in
+;; 216ths of an inch.
 ;; Also: DUMPLF (SPECP3)
 CopyLineFeed = $5B7B
 
-;; The two characters for the colored stripes. The disk routines have names here.
+;; The two characters for the colored stripes. The stack below <EditorStack> can grow over them.
 ;; Also: STRIP1 (SPECP3), STRIP2 (SPECP3)
 PartBuffer = $5B7C
 

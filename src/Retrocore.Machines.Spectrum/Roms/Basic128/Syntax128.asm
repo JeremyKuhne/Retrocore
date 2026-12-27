@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 
 ;; The syntax of the statements, as in the other ROM: for each keyword the kinds of operands, as <SyntaxClass> has them,
-;; and the characters between them, and the routine that runs it. Most are still those of the other ROM, but what gives
-;; an error, moves the stack, or works with the program goes to one here.
+;; and the characters between them, and the routine that runs it. Fifteen are still those of the other ROM. The rest are
+;; here: those that read operands themselves, change the stack, or are 128 BASIC's own.
 
 ;; The keywords' entries in the table that follows, from <Token::DEF_FN> on, each as the distance to it from here.
 SyntaxOffsets:

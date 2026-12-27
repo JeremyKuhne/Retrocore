@@ -86,11 +86,11 @@ SetPosition = $0136
 ;; Also: DOS_GET_EOF (SPECP3)
 GetEnd = $0139
 
-;; Gives the pages for the cache and drive M.
+;; Gives the buffers of the cache and drive M in pages 1, 3, 4 and 6.
 ;; Also: DOS_GET_1346 (SPECP3)
 GetMemoryUse = $013C
 
-;; Sets the pages for the cache and drive M.
+;; Sets the buffers of the cache and drive M in pages 1, 3, 4 and 6.
 ;; Also: DOS_SET_1346 (SPECP3)
 SetMemoryUse = $013F
 

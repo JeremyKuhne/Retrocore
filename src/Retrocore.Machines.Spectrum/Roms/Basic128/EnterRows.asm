@@ -6,7 +6,7 @@
 ;; that isn't known goes in too, with the word after it. If the two aren't known either, the first is only text.
 
 ;; Goes through the rows as <EnterRows> does, but only counts up to <ErrorPosition>.
-;; Out: BC = how many characters of the rows are before the error; carry = set
+;; Out: BC = how many characters of the rows there are up to the error, with the one that is there; carry = set
 .proc FindErrorPlace
     LD A,1
     JR EnterRows::Start
@@ -67,7 +67,7 @@
     POP BC
     LD A,STATE_TEXT
     LD [EnterState],A
-    ;; Writes the rest of the letters and digits as they are.
+    ;; Writes the rest of the word as it is: letters, `#` and `$`.
     RestOfWord:
     LD A,C
     AND ENDS_WORD

@@ -20,7 +20,7 @@ DiskFormats:
 ;; The number of a sector tells a CPC's disks. The others have the specification in the first sector, or its first bytes
 ;; are all the same for the +3's own.
 ;; In: C = the unit, IX = the <DriveBlock>
-;; Out: carry = set if it worked, with A = the format's number, DE = twice the length of a map with one bit for a block,
+;; Out: carry = set if it worked, with A = the format's number, DE = 1 more than a map with two bits for a block takes,
 ;; HL = 4 bytes for each entry of the directory; or else A = the error
 ;; Errors: <DosError::UNKNOWN_FORMAT>, <DosError::UNSUITABLE_MEDIA>, or a disk's error
 .proc LogIn
@@ -112,7 +112,7 @@ DiskFormats:
 
 ;; Fills a <DriveBlock> from the specification of a format, but not what +3DOS adds to it.
 ;; In: HL = the specification, IX = the <DriveBlock>
-;; Out: carry = set, A = the format's number, DE = twice the length of a map with one bit for a block, HL = 4 bytes for
+;; Out: carry = set, A = the format's number, DE = 1 more than a map with two bits for a block takes, HL = 4 bytes for
 ;; each entry of the directory
 ;; Keeps: BC, IX
 .proc MakeDriveBlock
@@ -139,7 +139,7 @@ DiskFormats:
     LD [IX+DriveBlock::SECTORS],A
     INC HL
     LD B,[HL]
-    INC HL                              ; the gaps come after the next four
+    INC HL                              ; the gaps come after the next three
     INC HL
     INC HL
     INC HL
@@ -159,7 +159,7 @@ DiskFormats:
 
 ;; Fills the part of a <DriveBlock> that CP/M has too, from the specification of a format.
 ;; In: HL = the specification, IX = the <DriveBlock>
-;; Out: carry = set, A = the format's number, DE = twice the length of a map with one bit for a block, HL = 4 bytes for
+;; Out: carry = set, A = the format's number, DE = 1 more than a map with two bits for a block takes, HL = 4 bytes for
 ;; each entry of the directory
 ;; Keeps: BC, IX
 .proc MakeShortDriveBlock

@@ -104,7 +104,8 @@ DriveMFormatStart:
 ;;
 ;; It has RAM everywhere: the pages 4, 7, 6 and 3. Interrupts are off, and the stack is below $FE00.
 ;; Out: only if it didn't work: carry = clear, A = the error
-;; Errors: <DosError::NOT_BOOTABLE>, or a disk's error
+;; Errors: <DosError::NOT_BOOTABLE>, <DosError::DRIVE_IN_USE> if a file on it is open, <DosError::NO_DRIVE>, or a
+;; disk's error
 .proc StartDisk
     LD A,'A'
     CALL CheckDrive

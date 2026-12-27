@@ -297,7 +297,7 @@ OperandCharacters:
     .if MODEL = MODEL_48K
     CALL ScanKeys
     .else
-    JP ReadInkey                        ; it does the same, and looks at the keypad too
+    JP ReadInkey                        ; it does the same, and on the 128 and +2 looks at the keypad too
     .endif
     LD C,0                              ; an empty string
     JR NZ,Push

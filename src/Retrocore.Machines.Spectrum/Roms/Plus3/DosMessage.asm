@@ -4,8 +4,8 @@
 
 ;; Shows a text on the lower screen, waits for a key, and clears it again. +3DOS comes here through <DosMessageEntry>.
 ;;
-;; The text is broken into lines of up to 32 characters: the last space of a line that is too long becomes an ENTER in
-;; the text.
+;; The text is broken into lines of up to 31 characters, and up to 30 after the first: if the text doesn't end within 32
+;; bytes, the last space among them becomes an ENTER in the text.
 ;; In: zero = set if DE has a list of keys, else any key does; DE = the list, with <TEXT_END> after it; HL = the text,
 ;; the same
 ;; Out: A = the key if there is a list, else 0

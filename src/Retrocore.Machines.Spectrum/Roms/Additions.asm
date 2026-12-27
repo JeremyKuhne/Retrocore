@@ -4,7 +4,8 @@
 ;;
 ;; This ROM is paged in for 48 BASIC and for most of what 128 BASIC does too. <IN_128_BASIC> of <Flags> tells the two
 ;; apart. In 128 BASIC, the routines here go on in the other ROM where a report ends, a statement ends and the next one
-;; starts, and the 128's two new words are printed.
+;; starts, and the 128's two new words are printed. On the +2A and +3 those ways into the other ROM are left from the
+;; 128: ROM 0 has no such entries.
 
 .if MODEL = MODEL_48K
 

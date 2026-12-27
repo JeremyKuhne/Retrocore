@@ -32,7 +32,7 @@
 .endproc
 
 ;; The statement CAT, for the RAM disk only.
-;; Errors: Nonsense in BASIC
+;; Errors: BREAK into program, Nonsense in BASIC
 .proc CatStatement
     CallBasic Basic48::Restart18
     CP '!'
@@ -337,7 +337,7 @@ DiskPages:
     AllBelow:
     POP HL
     POP HL
-    LD DE,0                         ; none are left
+    LD DE,0                             ; none are left
     PUSH DE
     PUSH DE
     JR WritePart
@@ -414,15 +414,15 @@ DiskPages:
     SBC HL,BC
     JR NC,AllBelow
 
-    ; Up to $C000 now, and the rest after it. The stack has how many are left, where they go, and how many are to
-    ; be copied from the buffer.
+    ; Up to $C000 now, and the rest after it. The stack has how many are left, how many are to be copied from the
+    ; buffer, and on top where they go.
     LD H,B
     LD L,C
     POP BC
     OR A
     SBC HL,BC
     EX [SP],HL
-    LD DE,0                         ; none from the buffer
+    LD DE,0                             ; none from the buffer
     PUSH DE
     LD DE,PAGED_MEMORY
     PUSH DE
@@ -431,7 +431,7 @@ DiskPages:
     AllBelow:
     POP HL
     POP HL
-    LD DE,0                         ; none are left
+    LD DE,0                             ; none are left
     PUSH DE
     PUSH DE
     PUSH DE

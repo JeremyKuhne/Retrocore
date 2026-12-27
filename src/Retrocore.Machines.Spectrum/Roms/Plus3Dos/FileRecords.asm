@@ -84,7 +84,7 @@
 ;; In: BC = the <FileBlock>
 ;; Out: carry = set if it worked, with <FileBlock::ADDRESS> and <FileBlock::PAGE> = where it is; or else A = the error
 ;; Keeps: BC
-;; Errors: <DosError::END_OF_FILE>, <DosError::FILE_TOO_BIG>, or a disk's error
+;; Errors: <DosError::END_OF_FILE>, <DosError::FILE_TOO_BIG>, <DosError::MISSING_EXTENT>, or a disk's error
 .proc GetRecordToRead
     LD A,[BC]
     CP WHOLE_DRIVE

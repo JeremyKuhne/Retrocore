@@ -76,7 +76,7 @@
     JP SwapRom
 .endproc
 
-;; <SwapRom>, before it is copied. All up to `GoToErrorRoutine` goes to $5B00.
+;; <SwapRom>, before it is copied. All up to <Start> goes to $5B00.
 ;;
 ;; Both bits of the ROM's number change, the low one first. <SwapSyntaxRom> starts at the second.
 .proc SwapRomCode
@@ -211,7 +211,7 @@
     XOR A                               ; the factory's test has `R` in A' instead
     EX AF,AF'
     LD SP,$6000
-    ;; `TestStart` comes here for a machine that is set up, and comes back before the screen is cleared.
+    ;; <SetUpForTests> comes here for a machine that is set up, and comes back before the screen is cleared.
     ForTest:
     LD B,D
     LD A,SoundRegister::MIXER

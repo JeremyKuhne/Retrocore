@@ -118,7 +118,7 @@ EncodeRoutine = $E419
 UnitStates = $E420
 ;; How long the motor takes to run, in tenths of a second.
 MotorOnTime = $E428
-;; How long the motor goes on, in tenths of a second.
+;; How long the motor goes on, in units of two interrupts, a 25th of a second. The manual says tenths of a second.
 MotorOffTime = $E429
 ;; How long the head goes on after it has written, in hundredths of a millisecond.
 WriteOffTime = $E42A

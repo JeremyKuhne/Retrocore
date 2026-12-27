@@ -455,7 +455,7 @@
 .endproc
 
 ;; Goes to the character before.
-;; In: C = the row; B = the column
+;; In: C = the row; B = the column; A = the column to give back if there is no place
 ;; Out: C, B = the same for the new place; A = the column; carry = clear if there is none
 .proc GoLeft
     LD D,A
@@ -572,7 +572,8 @@
 
 ;; Goes to the start of this word or the one before.
 ;; In: C = the row; B = the column
-;; Out: C, B = the same for the new place; carry = clear if there is none
+;; Out: C, B = the same for the new place; carry = clear if there is none, or if nothing is before that
+;; word
 ;; Keeps: DE, HL
 .proc GoToPreviousWord
     PUSH DE
@@ -782,7 +783,7 @@
     LD A,[DE]
     LD [HL],A
     CALL FindErrorPlace
-    JR C,HaveError                      ; BC = the characters before the error
+    JR C,HaveError                      ; BC = the characters up to the error, with the one there
     LD BC,[CharactersToCursor]
     HaveError:
     LD HL,[CharactersToCursor]

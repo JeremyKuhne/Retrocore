@@ -77,7 +77,7 @@
 
 ;; Puts a character in the line. What goes out of a row at its end goes in the next one.
 ;; In: A = the character; C = the row; B = the column
-;; Out: carry = clear if the line is full
+;; Out: carry = set if it is in, and nothing went to the rows below the screen; clear if it did, or if there is no room
 ;; Keeps: BC
 .proc InsertInLine
     LD HL,EditorFlags

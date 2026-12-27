@@ -84,7 +84,7 @@
 ;; Gets the entry for a record that is there.
 ;; In: BC = the <FileBlock>, DE = the record's number, IX = the <DriveBlock>
 ;; Out: carry = set if it worked; or else A = the error
-;; Errors: <DosError::END_OF_FILE>, or a disk's error
+;; Errors: <DosError::END_OF_FILE>, <DosError::MISSING_EXTENT>, or a disk's error
 .proc SelectEntry
     CALL GetExtent
     RET C
@@ -125,7 +125,7 @@
 ;; Gets the entry for a record that is to be written, or a new one.
 ;; In: BC = the <FileBlock>, DE = the record's number, IX = the <DriveBlock>
 ;; Out: carry = set if it worked; or else A = the error
-;; Errors: <DosError::DIRECTORY_FULL>, or a disk's error
+;; Errors: <DosError::DIRECTORY_FULL>, <DosError::MISSING_EXTENT>, or a disk's error
 .proc SelectEntryToWrite
     CALL GetExtent
     JR NC,Other
@@ -389,8 +389,8 @@
 ;; The routine gets the entry at HL, <EntryBuffer>, its number in DE, the <DriveBlock> in IX, and in BC what it had
 ;; there the time before. It returns carry = set and zero = clear to go on. What it returns otherwise ends the scan.
 ;; In: HL = the routine, BC = what it gets, IX = the <DriveBlock>
-;; Out: carry = set and zero = clear at the directory's end, or what the routine returned; HL = <EntryBuffer>, DE = the
-;; entry's number, A = the error if carry = clear; BC = what the routine had
+;; Out: carry = set and zero = clear at the directory's end, or what the routine returned, with HL = <EntryBuffer>; or
+;; carry = clear and A = the error if a sector can't be read; DE = the entry's number, BC = what the routine had
 .proc ScanDirectory
     LD [EntryRoutine],HL
     CALL DropOldDirectory

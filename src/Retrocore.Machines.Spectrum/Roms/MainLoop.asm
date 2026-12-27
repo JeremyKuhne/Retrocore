@@ -90,7 +90,7 @@
     LD DE,ReportComma
     .else
     CALL FinishReport                   ; in 128 BASIC it doesn't return
-    NOP                                 ; not used
+    NOP                                 ; only fills the place of the 48K's longer code
     .endif
     CALL PrintMessage
     LD BC,[LineNumber]

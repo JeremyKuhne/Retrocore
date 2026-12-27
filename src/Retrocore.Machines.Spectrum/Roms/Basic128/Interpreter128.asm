@@ -91,8 +91,8 @@
     JR C,EndStatement                   ; always: <TestBreak> makes the error itself
     CALL RaiseError
     .byte ErrorCode::BREAK_INTO_PROGRAM
-    ;; Ends a statement: goes on after it, or where <NewLineNumber> and <NewStatement> say. The other ROM comes here
-    ;; too.
+    ;; Ends a statement: goes on after it, or where <NewLineNumber> and <NewStatement> say. On the 128 and +2 the
+    ;; other ROM comes here too.
     EndStatement:
     BIT NO_JUMP,[IY+NewStatement-ErrorNumber]
     JP NZ,EndOfStatement::NextOne
@@ -185,7 +185,7 @@
     RET NZ
     POP BC                              ; the returns to the statement's routine, and to <StatementDone>
     POP BC
-    ;; Goes on after a statement's operands. The other ROM comes here too.
+    ;; Goes on after a statement's operands. On the 128 and +2 the other ROM comes here too.
     NextOne:
     RST $18
     CP Control::ENTER

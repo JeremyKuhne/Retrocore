@@ -97,7 +97,7 @@
     BIT NO_JUMP,[IY+NewStatement-ErrorNumber]
     .else
     CALL FinishStatement                ; in 128 BASIC it doesn't return
-    NOP                                 ; not used
+    NOP                                 ; only fills the place of the 48K's longer code
     .endif
     JR NZ,AfterStatement                ; there is no jump
     LD HL,[NewLineNumber]

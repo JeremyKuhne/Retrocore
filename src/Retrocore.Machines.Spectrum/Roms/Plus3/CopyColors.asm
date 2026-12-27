@@ -2,12 +2,12 @@
 
 ;; COPY EXP: the screen on a printer that knows Epson's commands, with a pattern of dots for each color.
 ;;
-;; The picture comes out on its side. A line of the print is two of the screen's columns of dots, from the bottom of the
-;; paper's view: it starts at the screen's right edge, and goes down the screen from left to right on the paper. Each of
-;; the screen's dots becomes four columns of three pins.
+;; The picture comes out on its side. A line of the print is two of the screen's columns of dots. The first one, at the
+;; paper's top, is the screen's right edge, and each goes down the screen from left to right on the paper. Each of the
+;; screen's dots becomes four columns of three pins.
 
 ;; COPY EXP: prints the screen with colors as patterns, and with INVERSE dark for light.
-;; Errors: BREAK into program
+;; Errors: BREAK into program, Nonsense in BASIC
 .proc CopyColors
     XOR A
     CALL UseEditorStack

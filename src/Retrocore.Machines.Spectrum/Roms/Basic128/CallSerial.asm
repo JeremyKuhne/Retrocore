@@ -62,8 +62,11 @@
     JR NextCharacter
     LineDone:
     POP HL
+
+    ; INPUT is in the other ROM. That is right for the 128 and +2 only: on the +2A and +3 the value goes to the port of
+    ; `PlusSwitch`, where this bit is the printer's strobe, and ROM 1 stays.
     LD A,[BankSwitch]
-    OR ROM_LOW                          ; INPUT is in the other ROM
+    OR ROM_LOW
     PUSH AF
     .if MODEL = MODEL_PLUS3
     JP BASIC_PRINTER_DONE

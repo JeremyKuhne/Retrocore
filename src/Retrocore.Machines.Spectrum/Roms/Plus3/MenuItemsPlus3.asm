@@ -21,8 +21,8 @@
     CallDos Dos::SetMessage
     CALL LeaveDosStack
     PUSH HL                             ; the routine that asked before
-    CALL UseDosStack                    ; it comes back only if the disk can't start
-    CallDos Dos::StartDisk
+    CALL UseDosStack
+    CallDos Dos::StartDisk              ; it comes back only if the disk can't start
     CALL LeaveDosStack
     CALL UseBasicStack
     CallBasic Basic48::ClearAfterProgram

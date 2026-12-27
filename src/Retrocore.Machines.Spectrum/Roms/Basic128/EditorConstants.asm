@@ -115,11 +115,11 @@ BASIC_FONT = $3D00
 PAGED_MEMORY = $C000
 ;; How long a page is.
 PAGE_SIZE = $4000
-;; The page with the editor's variables, the second screen, and the end of the RAM disk.
+;; The page with the editor's variables, the second screen, and the end of the 128's RAM disk or the variables of +3DOS.
 EDITOR_PAGE = 7
 ;; How much room is kept between the calculator's stack and the machine's.
 ROOM_LEFT = 130
-;; The first of the words that this ROM has itself, as `CopyWord` and `FindWord` count them.
+;; The number of the first of the words that this ROM has itself, as `FindWord` counts them.
 FIRST_OWN_WORD = $F9
 ;; The first character code that needs page 0 at $C000: the user's graphics.
 FIRST_USER_CHARACTER = $90
@@ -159,7 +159,7 @@ FIRST_DISK_ENTRY = $EC00 - .sizeof(DiskEntry)
 DISK_SIZE = 4*PAGE_SIZE + FIRST_DISK_ENTRY - PAGED_MEMORY
 ;; How many bytes of a file go through <PartBuffer> at a time.
 PART_BUFFER_SIZE = 32
-;; The entry in which <EraseDiskFile> keeps the places that it copies.
+;; The entry that `CopyToPage7` and `CopyFromPage7` make for their place in page 7. It isn't in the directory.
 CopyEntry = $5B6A
 
 .endif
@@ -317,7 +317,7 @@ TAPE_ITEM_MODE = 7
 
 ;; The number to look for the program's last line: 9999.
 LAST_LINE_NUMBER = 9999
-;; What `GetListedCharacter`'s end puts in an empty row.
+;; What `MakeRows` takes for a character when there is no line: the row stays empty.
 NO_TEXT = 1
 
 ;; `ReadingFrom` for the rows above the screen.

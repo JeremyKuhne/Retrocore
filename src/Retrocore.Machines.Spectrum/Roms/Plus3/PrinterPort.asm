@@ -2,8 +2,8 @@
 
 ;; The +2A's and +3's parallel printer port.
 
-;; Sends a byte to the parallel printer, when it can take one. The strobe goes to the other side and back, so the
-;; printer takes the byte as it goes to 1.
+;; Sends a byte to the parallel printer, when it can take one. The strobe changes until it is 1: it goes
+;; to 0 and back, or only to 1 if it was 0, as after the start or an error. The printer takes the byte as it goes to 1.
 ;; In: A = the byte
 ;; Out: carry = set
 ;; Errors: BREAK into program

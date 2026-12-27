@@ -23,7 +23,10 @@
     RET
 .endproc
 
-;; Puts stripes of the eight papers on the screen, two columns each, and plays the third tone of <ChordRegisters>.
+;; Puts stripes of the eight papers, and then of the bright ones, on the screen's first line, two columns each, and
+;; plays the third tone of <ChordRegisters>.
+;;
+;; The other lines were to get them too, but the copy goes from the second line to itself, so they keep their colors.
 .proc ShowStripes
     XOR A
     LD HL,Colors

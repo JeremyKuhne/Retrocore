@@ -387,7 +387,7 @@
 ;; Finds a line of the program.
 ;; In: HL = its number, or 0 for the first one
 ;; Out: HL = its address, or that of the first one with a higher number; DE = that of the line before it, or 0; carry =
-;; clear if there is neither; zero = set if it has the number, or for 0
+;; clear if there is neither; zero = set if it has the number, so for 0 only if there is a line 0
 .proc FindLineOrFirst
     PUSH HL
     POP BC
@@ -530,6 +530,7 @@ RowStart:
 .endproc
 
 ;; ENTER: ends a line's last row.
+;; In: DE = the row; B = the column after its last character
 ;; Out: carry = set
 .proc EndRows
     CALL ClearRowEnd
@@ -543,6 +544,7 @@ RowStart:
 .endproc
 
 ;; Ends the row where there is no line.
+;; In: DE = the row; B = the column after its last character
 ;; Out: carry = set
 .proc EndEmptyRow
     CALL ClearRowEnd

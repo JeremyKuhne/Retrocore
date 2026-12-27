@@ -606,9 +606,9 @@
     RET
 .endproc
 
-;; Sets <NameIsWild> for a name with a `?` or a `*`.
+;; Sets <NameIsWild> for a name with a `?` or a `*`. It is meant to stop with an error after <MAX_NAME> bytes, but it
+;; starts the count again for each one.
 ;; In: HL = the name
-;; Errors: Bad filename
 .proc TestWildName
     LD B,MAX_NAME
     LD A,[HL]
@@ -690,7 +690,7 @@
     RET
 .endproc
 
-;; Copies a name, up to its <DOS_NAME_END>. It is meant to stop after <MAX_NAME> characters, but it starts the count
+;; Copies a name, up to its <DOS_NAME_END>. It is meant to stop after <MAX_NAME> bytes, but it starts the count
 ;; again for each one.
 ;; In: HL = the name; DE = where to
 ;; Out: HL = the byte after it; DE = the byte after the copy

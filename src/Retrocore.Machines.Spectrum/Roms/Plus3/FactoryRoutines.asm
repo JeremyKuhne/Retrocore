@@ -94,7 +94,7 @@ PlainColorsText:
 .endproc
 
 ;; Waits until one or two keys are down.
-;; Out: E, D = what <ScanKeys> gives
+;; Out: A, E, D = what <ScanKeys> gives
 .proc WaitForKeys
     CALL ScanKeys
     RET
@@ -102,7 +102,7 @@ PlainColorsText:
 
 ;; Reads which keys are down, as 48 BASIC's own routine does, but again and again until there is one. With three keys
 ;; it starts again too.
-;; Out: E = the key's number, $00 to $27; D = $FF, or a second key's number
+;; Out: A, E = the key's number, $00 to $27; D = $FF, or a second key's number
 .proc ScanKeys
     LD L,$2F
     LD DE,$FFFF

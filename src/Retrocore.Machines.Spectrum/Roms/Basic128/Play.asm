@@ -376,7 +376,7 @@ CommandLetters:
 .endproc
 
 ;; The command `O`: sets the octave, from 0 to 8.
-;; Errors: Out of range
+;; Errors: Number too big, Out of range
 .proc SetOctave
     CALL GetPlayNumber
     LD A,C
@@ -484,7 +484,7 @@ CommandLetters:
 .endproc
 
 ;; The command `T`: sets the tempo, from 60 to 240 crotchets a minute. It counts in the first string only.
-;; Errors: Out of range
+;; Errors: Number too big, Out of range
 .proc SetTempo
     CALL GetPlayNumber
     LD A,B
@@ -544,7 +544,7 @@ CommandLetters:
 .endproc
 
 ;; The command `M`: sets which channels have tones and noise: 1, 2 and 4 are the tones', 8, 16 and 32 the noise's.
-;; Errors: Out of range
+;; Errors: Number too big, Out of range
 .proc SetMixer
     CALL GetPlayNumber
     LD A,C
@@ -561,7 +561,7 @@ CommandLetters:
 ;;
 ;; It doesn't look whether the string has a channel of the sound chip: from the fourth string on, it sets the envelope's
 ;; registers, and those of the port.
-;; Errors: Out of range
+;; Errors: Number too big, Out of range
 .proc SetVolume
     CALL GetPlayNumber
     LD A,C
@@ -589,7 +589,7 @@ CommandLetters:
 .endproc
 
 ;; The command `W`: sets the envelope's shape, from 0 to 7.
-;; Errors: Out of range
+;; Errors: Number too big, Out of range
 .proc SetEnvelope
     CALL GetPlayNumber
     LD A,C
@@ -604,6 +604,7 @@ CommandLetters:
 .endproc
 
 ;; The command `X`: sets the envelope's period.
+;; Errors: Number too big
 .proc SetEnvelopePeriod
     CALL GetPlayNumber
     LD D,SoundRegister::ENVELOPE_PERIOD
@@ -616,7 +617,7 @@ CommandLetters:
 .endproc
 
 ;; The command `Y`: sets the MIDI channel, from 1 to 16.
-;; Errors: Out of range
+;; Errors: Number too big, Out of range
 .proc SetMidiChannel
     CALL GetPlayNumber
     LD A,C
@@ -629,6 +630,7 @@ CommandLetters:
 .endproc
 
 ;; The command `Z`: sends a number to the MIDI device.
+;; Errors: Number too big
 .proc SendMidiCode
     CALL GetPlayNumber
     LD A,C
@@ -646,7 +648,7 @@ CommandLetters:
 ;;
 ;; <PlayChannel::LENGTHS> gets the lengths of the notes that follow at once: one, or three for a triplet. `_` between
 ;; two numbers adds the second one to the last of them.
-;; Errors: Out of range, Too many tied notes
+;; Errors: Number too big, Out of range, Too many tied notes
 .proc ReadLength
     CALL IsDigit
     JP C,ReadNote
@@ -839,7 +841,7 @@ NoteSemitones:
     .byte 9, 11, 0, 2, 4, 5, 7
 
 ;; Gets a note's length.
-;; In: C = its number, from 1 to 12
+;; In: C = its number, from 1 to 12, or 0
 ;; Out: DE = the length, in 96ths of a whole note
 .proc GetLength
     PUSH HL
@@ -854,7 +856,7 @@ NoteSemitones:
 
 ;; The lengths, in 96ths of a whole note. Those from 10 on are a triplet's.
 NoteLengths:
-    .byte 128                           ; not used
+    .byte 128                           ; for a `_` without a number, or with 0, which isn't tested for
     .byte 6, 9, 12, 18, 24, 36, 48, 72, 96 ; from a semiquaver to a semibreve; every other one has a dot
     .byte 4, 8, 16
 

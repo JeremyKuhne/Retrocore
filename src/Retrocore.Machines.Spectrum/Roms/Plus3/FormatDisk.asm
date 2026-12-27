@@ -5,8 +5,10 @@
 ;; The statement FORMAT: makes a disk ready for +3DOS, sets the printer with LPRINT, or the port's speed with LINE.
 ;;
 ;; A disk that has the +3's own format already is made again only if the user wants it, and one with another format
-;; without a question. Every track gets nine sectors of 512 bytes, with the numbers 1 to 9.
-;; Errors: Invalid drive, Drive B: is not present, +2A does not support format, or an error of +3DOS
+;; that +3DOS knows without a question. One with a format that it doesn't know gives an error. Every track gets nine
+;; sectors of 512 bytes, with the numbers 1 to 9.
+;; Errors: Nonsense in BASIC, Invalid drive, Invalid baud rate, Drive B: is not present, +2A does not support format, or
+;; an error of +3DOS
 .proc DiskFormatStatement
     CallBasic Basic48::Restart18
     CP Token::LPRINT

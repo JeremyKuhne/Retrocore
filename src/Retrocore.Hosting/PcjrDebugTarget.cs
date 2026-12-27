@@ -113,7 +113,7 @@ internal sealed partial class PcjrDebugTarget
     ///  </para>
     /// </remarks>
     public override bool Accelerated =>
-        (FastDisk && _machine.Bus.Diskette is { Drives.IsBusy: true })
+        (FastDisk && _machine.Bus.Diskette is { IsBusy: true })
             || (FastCassette && _machine.CassetteDrive.Activity != DeviceActivity.Idle);
 
     /// <summary>

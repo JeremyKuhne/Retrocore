@@ -36,7 +36,13 @@ public sealed partial class AtBus
     private bool _refreshToggle;
     private int _refreshing;
     private bool _dmaWait;
+    private bool _dmaAwake = true;
+    private bool _dmaExposed;
+    private bool _disketteDmaRequest;
     private int _resetting;
+    private bool _inputsAwake = true;
+    private bool _adaptersAwake = true;
+    private ulong _asleepClocks;
 
     /// <summary>
     ///  Gets the processor's input lines for its next clock.
@@ -48,7 +54,7 @@ public sealed partial class AtBus
             I80286Signals signals = I80286Signals.None;
             if (Interrupts.Interrupt) { signals |= I80286Signals.InterruptRequest; }
             if (_waits > 0) { signals |= I80286Signals.NotReady; }
-            if (SecondDma.HoldRequest || _refreshRequest || _refreshing != 0) { signals |= I80286Signals.Hold; }
+            if (_secondDma.HoldRequest || _refreshRequest || _refreshing != 0) { signals |= I80286Signals.Hold; }
             if (_resetting != 0 || Keyboard.IsResetting) { signals |= I80286Signals.Reset; }
             return signals;
         }
@@ -72,9 +78,7 @@ public sealed partial class AtBus
 
         if (_waits > 0) { Wait(); }
         ClockHold(isHoldAcknowledged);
-        Typing.Clock();
-        Keyboard.Clock();
-        Interrupts.SetRequest(1, Keyboard.Interrupt);
+        if (_inputsAwake) { ClockInputs(); }
 
         // 52.5/11 MHz, a third of the 14.31818 MHz crystal.
         _channelPhase += (long)PcTiming.Clock.Numerator;
@@ -94,6 +98,17 @@ public sealed partial class AtBus
         }
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ClockInputs()
+    {
+        Typing.Clock();
+        Keyboard.Clock();
+        Interrupts.SetRequest(1, Keyboard.Interrupt);
+        _inputsAwake = Keyboard.IsActive || Typing.Pending != 0;
+    }
+
+    private void WakeInputs() => _inputsAwake = true;
+
     /// <summary>
     ///  Takes the power supply's RESET. The memory, the page registers, the interrupt controllers and the timer keep
     ///  what they hold, as those chips have no reset, and the battery's clock only loses its interrupts and square
@@ -105,8 +120,8 @@ public sealed partial class AtBus
         _secondAddress = null;
         _waits = _refreshing = _resetting = 0;
         _refreshRequest = _dmaWait = false;
-        Dma.Reset();
-        SecondDma.Reset();
+        _dma.Reset();
+        _secondDma.Reset();
         Clock.Reset();
         Keyboard.Reset();
         WritePortB(value: 0);
@@ -157,7 +172,7 @@ public sealed partial class AtBus
         {
             _refreshing--;
         }
-        else if (_refreshRequest && isHoldAcknowledged && !SecondDma.HoldAcknowledge)
+        else if (_refreshRequest && isHoldAcknowledged && !_secondDma.HoldAcknowledge)
         {
             _refreshRequest = false;
             _refreshToggle = !_refreshToggle;
@@ -166,21 +181,36 @@ public sealed partial class AtBus
 
         _dmaPhase = !_dmaPhase;
         if (_dmaPhase) { return; }
-        SecondDma.HoldAcknowledge = isHoldAcknowledged
-            && SecondDma.HoldRequest
-            && (SecondDma.HoldAcknowledge || _refreshing == 0);
+        if (_dmaAwake)
+        {
+            ClockDma(isHoldAcknowledged);
+        }
+        else
+        {
+            // READY is still driven by the board and may be inspected as soon as the chip is exposed.
+            _dma.Ready = _selected is not { IsReady: false };
+        }
+    }
 
-        SecondDma.SetRequest(0, Dma.HoldRequest);
-        SecondDma.Clock();
-        Dma.HoldAcknowledge = SecondDma is { State: Dma8237State.Cascade, AcknowledgedChannel: 0 };
-        Dma.Ready = !_dmaWait && _selected is not { IsReady: false };
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ClockDma(bool isHoldAcknowledged)
+    {
+        _secondDma.HoldAcknowledge = isHoldAcknowledged
+            && _secondDma.HoldRequest
+            && (_secondDma.HoldAcknowledge || _refreshing == 0);
+
+        bool cascade = _dma.HoldRequest;
+        _secondDma.SetRequest(0, cascade);
+        _secondDma.Clock();
+        _dma.HoldAcknowledge = _secondDma is { State: Dma8237State.Cascade, AcknowledgedChannel: 0 };
+        _dma.Ready = !_dmaWait && _selected is not { IsReady: false };
         _dmaWait = false;
-        Dma.Clock();
-        switch (Dma.State)
+        _dma.Clock();
+        switch (_dma.State)
         {
             case Dma8237State.S2:
                 _dmaWait = true;
-                if (Dma.Transfer is Dma8237Transfer.MemoryToDevice or Dma8237Transfer.DeviceToMemory)
+                if (_dma.Transfer is Dma8237Transfer.MemoryToDevice or Dma8237Transfer.DeviceToMemory)
                 {
                     _selected = CardAt(DmaAddress);
                     _selected?.SelectMemory(DmaAddress, value: null);
@@ -192,6 +222,15 @@ public sealed partial class AtBus
                 _selected = null;
                 break;
         }
+
+        // The second chip can still have a sampled request after the first gives up HOLD.
+        _dmaAwake = _dmaExposed
+            || cascade
+            || _dmaWait
+            || _dma.HoldAcknowledge
+            || _secondDma.HoldAcknowledge
+            || !_dma.IsIdle
+            || !_secondDma.IsIdle;
     }
 
     // The page registers: channel 0's is 87h, 1's 83h, 2's 81h and 3's 82h.
@@ -199,7 +238,7 @@ public sealed partial class AtBus
     {
         get
         {
-            int page = Dma.AcknowledgedChannel switch
+            int page = _dma.AcknowledgedChannel switch
             {
                 0 => 7,
                 1 => 3,
@@ -207,7 +246,7 @@ public sealed partial class AtBus
                 _ => 2
             };
 
-            return ((uint)_pages[page] << 16) | Dma.Address;
+            return ((uint)_pages[page] << 16) | _dma.Address;
         }
     }
 
@@ -215,8 +254,8 @@ public sealed partial class AtBus
     private void Transfer()
     {
         Upd765 controller = Diskettes.Drives.Controller;
-        bool isDiskette = Dma.AcknowledgedChannel == 2;
-        switch (Dma.Transfer)
+        bool isDiskette = _dma.AcknowledgedChannel == 2;
+        switch (_dma.Transfer)
         {
             case Dma8237Transfer.DeviceToMemory:
                 WriteMemory(DmaAddress, isDiskette ? controller.AcknowledgeRead() : (byte)0xFF);
@@ -231,31 +270,77 @@ public sealed partial class AtBus
         }
 
         if (!isDiskette) { return; }
-        if (Dma.EndOfProcess) { controller.TerminalCount(); }
-        Dma.SetRequest(2, Diskettes.DataRequest);
+        if (_dma.EndOfProcess) { controller.TerminalCount(); }
+        SetDisketteDmaRequest();
+    }
+
+    private void SetDisketteDmaRequest()
+    {
+        bool request = Diskettes.DataRequest;
+        if (request != _disketteDmaRequest)
+        {
+            _disketteDmaRequest = request;
+            _dmaAwake = true;
+        }
+
+        _dma.SetRequest(2, request);
     }
 
     private void ClockChannel()
     {
+        if (_adaptersAwake)
+        {
+            ClockAwakeAdapters();
+        }
+        else
+        {
+            // The channel's IRQ 2 is interrupt 9 here.
+            int requests = _channel.ClockDisplay();
+            int line = _channel.DisplayInterruptLine;
+            if (line == 2) { SecondInterrupts.SetRequest(1, requests != 0); }
+            else if (line == 7) { Interrupts.SetRequest(7, requests != 0); }
+            _asleepClocks++;
+        }
+
+        Speaker.Clock();
+        if (++_timerPhase < PcTiming.ClocksPerTimerClock) { return; }
+        _timerPhase = 0;
+        if (Timer.Clock())
+        {
+            Interrupts.SetRequest(0, Timer.Output(0));
+            bool refresh = Timer.Output(1);
+            _refreshRequest |= refresh && !_refreshOutput;
+            _refreshOutput = refresh;
+            Speaker.IsDriven = (_portB & 0x02) != 0 && Timer.Output(2);
+        }
+
+        Diskettes.Drives.Controller.Advance(PcTiming.ClocksPerTimerClock);
+        Interrupts.SetRequest(6, Diskettes.Interrupt);
+        FixedDisks.Advance(PcTiming.ClocksPerTimerClock);
+        SecondInterrupts.SetRequest(6, FixedDisks.Interrupt);
+        SetDisketteDmaRequest();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ClockAwakeAdapters()
+    {
+        CatchUpAdapters();
+        _adaptersAwake = false;
         int requests = _channel.Clock();
 
         // The channel's IRQ 2 is interrupt 9 here.
         SecondInterrupts.SetRequest(1, (requests & 0x04) != 0);
         Interrupts.SetRequest(4, (requests & 0x10) != 0);
         Interrupts.SetRequest(7, (requests & 0x80) != 0);
-        Speaker.Clock();
-        if (++_timerPhase < PcTiming.ClocksPerTimerClock) { return; }
-        _timerPhase = 0;
-        for (int counter = 0; counter < Pit8253.CounterCount; counter++) { Timer.Clock(counter); }
-        Interrupts.SetRequest(0, Timer.Output(0));
-        bool refresh = Timer.Output(1);
-        _refreshRequest |= refresh && !_refreshOutput;
-        _refreshOutput = refresh;
-        Speaker.IsDriven = (_portB & 0x02) != 0 && Timer.Output(2);
-        Diskettes.Drives.Controller.Advance(PcTiming.ClocksPerTimerClock);
-        Interrupts.SetRequest(6, Diskettes.Interrupt);
-        FixedDisks.Advance(PcTiming.ClocksPerTimerClock);
-        SecondInterrupts.SetRequest(6, FixedDisks.Interrupt);
-        Dma.SetRequest(2, Diskettes.DataRequest);
+        _adaptersAwake |= !_channel.CanSleep;
+    }
+
+    private void WakeAdapters() => _adaptersAwake = true;
+
+    private void CatchUpAdapters()
+    {
+        if (_asleepClocks == 0) { return; }
+        _channel.CatchUpIdle(_asleepClocks);
+        _asleepClocks = 0;
     }
 }

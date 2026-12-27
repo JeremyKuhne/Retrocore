@@ -25,17 +25,25 @@ public class PcMachineTests
     internal static PcRoms EmptyRoms => new(new byte[PcRoms.BiosSize], [], new byte[PcRoms.CharacterSize]);
 
     /// <summary>
-    ///  Matches the clock trace of c83cf23bf, which clocks all adapters even when idle.
+    ///  Matches the CGA traces of c83cf23bf and the EGA and MDA traces of ae79aef19, before they could sleep.
     /// </summary>
     /// <param name="mouse">Whether the mouse replaces the serial line.</param>
+    /// <param name="adapter">The installed display adapter.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(false, "93254C0DF4AD1AF4")]
-    [DataRow(true, "4E4FA845E895CCA3")]
-    public void IdleDevicesMatchTheOriginalClockTrace(bool mouse, string expected)
+    [DataRow(false, PcAdapter.Cga, "93254C0DF4AD1AF4")]
+    [DataRow(true, PcAdapter.Cga, "4E4FA845E895CCA3")]
+    [DataRow(false, PcAdapter.Ega, "6E572BA8F211B204")]
+    [DataRow(false, PcAdapter.Mda, "86D7DA3DDF80B341")]
+    public void IdleDevicesMatchTheOriginalClockTrace(bool mouse, PcAdapter adapter, string expected)
     {
-        PcMachine machine = new(EmptyRoms, new()
+        PcRoms roms = adapter == PcAdapter.Ega
+            ? new(new byte[PcRoms.BiosSize], [], [], new byte[PcRoms.EgaBiosSize])
+            : EmptyRoms;
+
+        PcMachine machine = new(roms, new()
         {
+            Adapter = adapter,
             HasGameAdapter = true,
             HasPrinterAdapter = true,
             HasSerialAdapter = true,
@@ -56,6 +64,26 @@ public class PcMachineTests
         Write(machine, 0x3FB, 0x03);
         Write(machine, 0x3F9, mouse ? (byte)0x01 : (byte)0x09);
         Write(machine, 0x3FC, mouse ? (byte)0x0B : (byte)0x08);
+        if (machine.Ega is { } ega)
+        {
+            EgaTests.SetMode(ega, "03");
+            SetRetraceInterrupt(0x04);
+            SetRetraceInterrupt(0x14);
+        }
+
+        if (machine.Mda is { } mda)
+        {
+            ReadOnlySpan<byte> timing = [0x61, 0x50, 0x52, 0x0F, 0x19, 0x06, 0x19, 0x19, 0x02, 0x0D];
+            for (int index = 0; index < timing.Length; index++)
+            {
+                mda.WritePort(0x3B4, (byte)index);
+                mda.WritePort(0x3B5, timing[index]);
+            }
+
+            Write(machine, 0x3B8, 0x09);
+            Write(machine, 0x3BE, 0x10);
+        }
+
         ulong trace = 0;
         for (int clock = 0; clock < 661_000; clock++)
         {
@@ -71,10 +99,13 @@ public class PcMachineTests
                 case 120_023: Write(machine, 0x37A, 0x10); break;
                 case 131_209: printer.Port.Strobe(0x57); break;
                 case 142_027: Write(machine, 0x37A, 0x11); break;
+                case 142_037 when adapter == PcAdapter.Mda: Write(machine, 0x3BE, 0x11); break;
                 case 151_207: Write(machine, 0x61, 0x40); break;
                 case 160_081: bus.Cassette.Play(tape); break;
                 case 166_119: bus.Cassette.Stop(); break;
                 case 175_213: bus.Typing.Type('b'); break;
+                case 209_003: SetRetraceInterrupt(0x04); break;
+                case 211_029: SetRetraceInterrupt(0x14); break;
                 case 241_889 when !mouse: serial.Sender.Send([0x33, 0x61]); break;
                 case 244_031: Write(machine, 0x3F8, 0xAC); break;
                 case 283_103: serial.Uart.Receive(0x72); break;
@@ -99,6 +130,7 @@ public class PcMachineTests
             trace = (trace * 1_099_511_628_211) ^ (ulong)bus.Cassette.Position;
             trace = (trace * 1_099_511_628_211) ^ (uint)printer.Port.Lines;
             trace = (trace * 1_099_511_628_211) ^ (serial.Uart.IsTransmitting ? 1UL : 0);
+            if (machine.Mda is { } mono) { trace = (trace * 1_099_511_628_211) ^ mono.ReadPort(0x3BA); }
             if (bus.Keyboard.Interrupt && clock % 317 == 0)
             {
                 Write(machine, 0x61, 0xC8);
@@ -113,6 +145,13 @@ public class PcMachineTests
         }
 
         Assert.AreEqual(expected, trace.ToString("X16"));
+
+        void SetRetraceInterrupt(byte value)
+        {
+            if (machine.Ega is not { } video) { return; }
+            video.WritePort(0x3D4, 0x11);
+            video.WritePort(0x3D5, value);
+        }
     }
 
     /// <summary>

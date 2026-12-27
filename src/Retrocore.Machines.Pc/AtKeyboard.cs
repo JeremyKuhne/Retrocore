@@ -98,6 +98,16 @@ public sealed class AtKeyboard
     /// </summary>
     internal bool HasKeys => _codes.Count != 0;
 
+    /// <summary>
+    ///  Gets whether the keyboard is timing a self-test or a repeat.
+    /// </summary>
+    internal bool IsTiming => _testing != 0 || _repeat is not null;
+
+    /// <summary>
+    ///  Gets or sets the callback when a key gives the keyboard work.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
     // A command that waits for its parameter stops the scanning.
     private bool IsScanning => _isScanning && _parameterOf == 0;
 
@@ -129,6 +139,7 @@ public sealed class AtKeyboard
 
         if (!down) { Add(BreakPrefix); }
         Add(code);
+        Wake?.Invoke();
     }
 
     /// <summary>

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Security.Cryptography;
 using Retrocore.Machines.Pc;
 
 namespace Retrocore.Tests;
@@ -61,6 +62,48 @@ public partial class PcjrVideoTests
     {
         video.Advance(FrameDots * 3);
         return video.RenderBitmap();
+    }
+
+    /// <summary>
+    ///  The scanned and memory-rendered frames of all seven modes match 51755fcba.
+    /// </summary>
+    /// <param name="monitor">The connection to the display.</param>
+    /// <param name="expected">The original frame hash.</param>
+    [TestMethod]
+    [DataRow(CgaMonitor.Rgb, "4EA4FD3E08A61241160F2C4423151C26C74F06137BEE7FD088B6E8F0CBCE7748")]
+    [DataRow(CgaMonitor.Composite, "3F45B28DF13E8624F21514A2272C78CE19CC0BD98163715FDA1DF811FAF22487")]
+    [DataRow(CgaMonitor.Television, "CBBD59CCC85481514BC89A1CBFA8382E143BFF5DBD955525C31F0E17E9376BB3")]
+    public void FramesMatchTheOriginalDrawing(CgaMonitor monitor, string expected)
+    {
+        byte[] memory = new byte[0x20000];
+        byte[] characters = new byte[PcjrRoms.CharacterSize];
+        Random random = new(0x6845);
+        random.NextBytes(memory);
+        random.NextBytes(characters);
+        byte[] drawn = new byte[PcjrVideo.FrameWidth * PcjrVideo.FrameHeight * 4];
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach ((byte[] table, byte mode, byte control, byte pages) in
+            ((byte[], byte, byte, byte)[])
+            [
+                (s_text40, 0x08, 0x02, 0x3F),
+                (s_text80, 0x09, 0x00, 0x3F),
+                (s_graphics, 0x1A, 0x00, 0x7F),
+                (s_wide, 0x1B, 0x00, 0xF6),
+                (s_graphics, 0x0A, 0x00, 0x7F),
+                (s_wide, 0x0B, 0x00, 0xF6),
+                (s_graphics, 0x0E, 0x08, 0x7F)
+            ])
+        {
+            PcjrVideo video = Create(memory, table, mode, control, pages, characters);
+            video.Monitor = monitor;
+            SetGate(video, 1, 0x0D);
+            SetGate(video, 2, 0x07);
+            hash.AppendData(Frame(video));
+            video.Render(drawn, scanned: false);
+            hash.AppendData(drawn);
+        }
+
+        Assert.AreEqual(expected, Convert.ToHexString(hash.GetHashAndReset()));
     }
 
     // The picture starts 192 to 224 dots and 38 lines after the syncs; the frame starts at 176 and 20.

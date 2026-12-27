@@ -92,7 +92,9 @@ public sealed partial class PcBus
         }
 
         Speaker.Clock();
-        _channel.ClockCga();
+        int requests = _channel.ClockDisplay();
+        int line = _channel.DisplayInterruptLine;
+        if (line >= 0) { Interrupts.SetRequest(line, requests != 0); }
         _asleepClocks++;
     }
 
@@ -178,7 +180,7 @@ public sealed partial class PcBus
     {
         Dma.HoldAcknowledge = _holdAcknowledge;
         Dma.Ready = !_wait && !_waitSeen;
-        if (Dma.IsIdle) { return; }
+        if (Dma.IsIdleForPc()) { return; }
         Dma.Clock();
         switch (Dma.State)
         {

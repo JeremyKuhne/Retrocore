@@ -144,7 +144,8 @@ public sealed class AtMachine
     /// </summary>
     public void StepCycle()
     {
-        Processor.Signals = Bus.Signals;
+        I80286Signals signals = Bus.Signals;
+        if (signals != Processor.Signals) { Processor.Signals = signals; }
         Processor.StepCycle();
         Bus.StepClock(Processor.IsHoldAcknowledged, Processor.IsShutDown);
     }

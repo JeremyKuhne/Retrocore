@@ -50,6 +50,8 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     private readonly byte[] _rom;
     private readonly PcCards _channel;
     private IPcCard[] Cards => _channel.Slots;
+    private readonly Dma8237 _dma = new();
+    private readonly Dma8237 _secondDma = new();
     private readonly byte[] _pages = new byte[16];
     private byte _portB;
     private int _clockAddress;
@@ -88,6 +90,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         _extended = new byte[options.ExtendedKilobytes * 1024];
         _rom = roms.System.ToArray();
         _channel = cards;
+        cards.SetWake(WakeAdapters);
         Diskettes = new([.. options.Drives]);
         FixedDisks = new(WriteFixedDiskTypes);
         Keyboard = new(options.ClockHertz)
@@ -98,6 +101,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         // The typist waits for a keyboard that tests itself, or that a program has turned off.
         AtKeyboard keyboard = Keyboard.Keyboard;
         Typing = new(options.ClockHertz, () => keyboard.TakesKeys ? keyboard.Pending : 1, keyboard.SetKey, Peek);
+        Typing.Wake = Keyboard.Wake = keyboard.Wake = WakeInputs;
         Interrupts.Attach(2, SecondInterrupts);
         AtConfiguration.Write(Clock, options);
         Clock.SetTime(options.StartTime ?? DateTime.Now);
@@ -117,12 +121,12 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     /// <summary>
     ///  Gets the first 8237, of channels 0 to 3, which move bytes.
     /// </summary>
-    public Dma8237 Dma { get; } = new();
+    public Dma8237 Dma => ExposeDma(_dma);
 
     /// <summary>
     ///  Gets the second 8237, of channels 4 to 7: the first one's, and three that move words.
     /// </summary>
-    public Dma8237 SecondDma { get; } = new();
+    public Dma8237 SecondDma => ExposeDma(_secondDma);
 
     /// <summary>
     ///  Gets the first 8259, of interrupts 0 to 7.
@@ -264,6 +268,14 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         return Start(WaitsOf(address, access), access.IsPort, address, value, access.IsWord);
     }
 
+    private Dma8237 ExposeDma(Dma8237 controller)
+    {
+        // A caller can keep the chip and later change its pins without going through the bus.
+        _dmaExposed = true;
+        _dmaAwake = true;
+        return controller;
+    }
+
     // The keyboard controller's inputs: 10h for 512K on the board, 20h for no manufacturing jumper, and 40h for a
     // monochrome display.
     private static byte JumpersOf(AtOptions options)
@@ -368,7 +380,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         switch (port >> 4)
         {
             case 0x0 or 0x1:
-                return Dma.Read(port & 0x0F);
+                return _dma.Read(port & 0x0F);
             case 0x2 or 0x3:
                 return Interrupts.Read(port & 1);
             case 0x4 or 0x5:
@@ -382,7 +394,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
             case 0xA or 0xB:
                 return SecondInterrupts.Read(port & 1);
             case 0xC or 0xD:
-                return SecondDma.Read((port >> 1) & 0x0F);
+                return _secondDma.Read((port >> 1) & 0x0F);
             default:
                 return 0xFF;
         }
@@ -416,7 +428,11 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
 
             foreach (IPcCard card in Cards)
             {
-                if (card.HasPort(port)) { card.WritePort(port, value); }
+                if (!card.HasPort(port)) { continue; }
+
+                // A guest strobe resets the printer's divider; first account for clocks before the write.
+                if (card is PcPrinterAdapter) { CatchUpAdapters(); }
+                card.WritePort(port, value);
             }
 
             return;
@@ -425,7 +441,8 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         switch (port >> 4)
         {
             case 0x0 or 0x1:
-                Dma.Write(port & 0x0F, value);
+                _dmaAwake = true;
+                _dma.Write(port & 0x0F, value);
                 break;
             case 0x2 or 0x3:
                 Interrupts.Write(port & 1, value);
@@ -454,7 +471,8 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
                 SecondInterrupts.Write(port & 1, value);
                 break;
             case 0xC or 0xD:
-                SecondDma.Write((port >> 1) & 0x0F, value);
+                _dmaAwake = true;
+                _secondDma.Write((port >> 1) & 0x0F, value);
                 break;
         }
     }

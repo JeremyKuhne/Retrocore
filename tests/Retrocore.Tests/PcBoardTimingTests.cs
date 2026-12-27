@@ -31,6 +31,50 @@ public class PcBoardTimingTests
         results.Should().Contain("", string.Join(Environment.NewLine, results));
     }
 
+    /// <summary>
+    ///  Board signals match the original clock trace with refresh, video waits, and I/O in progress.
+    /// </summary>
+    [TestMethod]
+    public void MixedBusCyclesMatchTheOriginalTrace()
+    {
+        byte[] bios = new byte[PcRoms.BiosSize];
+        // MOV AX,B800h; MOV DS,AX; then repeatedly read and write video memory and read ports 40h and 61h.
+        byte[] program =
+        [
+            0xB8, 0x00, 0xB8, 0x8E, 0xD8, 0xA0, 0x00, 0x00, 0xA2, 0x01, 0x00,
+            0xE4, 0x40, 0xE4, 0x61, 0xEB, 0xF4
+        ];
+
+        program.CopyTo(bios.AsSpan(bios.Length - 16 - program.Length));
+        bios[^16] = 0xEB;
+        bios[^15] = (byte)(254 - program.Length);
+        PcMachine machine = new(new PcRoms(bios, [], new byte[PcRoms.CharacterSize]));
+        PcMachineTests.Write(machine, 0x43, 0x54);
+        PcMachineTests.Write(machine, 0x41, 18);
+        PcMachineTests.Write(machine, 0x0B, 0x58);
+        PcMachineTests.Write(machine, 0x01, 0xFF);
+        PcMachineTests.Write(machine, 0x01, 0xFF);
+        PcMachineTests.Write(machine, 0x0A, 0x00);
+        PcMachineTests.Write(machine, 0x3D8, 0x29);
+        PcBus bus = machine.Bus;
+        ulong trace = 14695981039346656037;
+        for (int clock = 0; clock < 25_000; clock++)
+        {
+            machine.StepCycle();
+            Mix((int)machine.Processor.BusState);
+            Mix((int)machine.Processor.BusCycle);
+            Mix((int)bus.Signals);
+            Mix((int)bus.Dma.State);
+            Mix(bus.Dma.Ready ? 1 : 0);
+            Mix(bus.Dma.HoldRequest ? 1 : 0);
+            Mix(bus.Dma.HoldAcknowledge ? 1 : 0);
+            Mix(bus.Dma.Address);
+        }
+
+        trace.Should().Be(12562456082709866008UL);
+        void Mix(int value) => trace = (trace ^ (uint)value) * 1099511628211;
+    }
+
     private static string Run(I8086SingleStepTest test, int phase)
     {
         PcMachine machine = new(PcMachineTests.EmptyRoms);

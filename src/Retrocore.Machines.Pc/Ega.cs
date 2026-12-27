@@ -57,6 +57,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
     private int _attributeIndex;
     private bool _isAttributeData;
     private bool _lightPen;
+    private bool _isRunning;
 
     // The dots until the next character, the fraction of a dot left over, and where the memory's turns are.
     private int _dotsLeft;
@@ -126,9 +127,6 @@ public sealed partial class Ega : IPcCard, IVideoSource
     /// <inheritdoc/>
     public int InterruptRequests => Crtc.Interrupt ? 1 << 2 : 0;
 
-    // The sequencer runs with both of its resets off, and with a clock: the feature connector gives none.
-    private bool IsRunning => (Memory.Sequencer[0] & 3) == 3 && (Miscellaneous & 0x08) == 0;
-
     // The CRT controller, the input status register 1 and the light pen's ports are where the monochrome adapter or the
     // color/graphics adapter has them.
     private int PortBase => (Miscellaneous & ColorPorts) != 0 ? 0x3D0 : 0x3B0;
@@ -144,7 +142,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
     /// <inheritdoc/>
     public void SelectMemory(uint address, byte? value)
     {
-        if (address >= BiosAddress || !IsRunning) { return; }
+        if (address >= BiosAddress || !_isRunning) { return; }
         // The next of three turns, or of one, in the 16 dots.
         int turns = (Memory.Sequencer[1] & LowBandwidth) != 0 ? 3 : 1;
         int next = (_turn * turns / TurnDots) + 1;
@@ -223,7 +221,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
         }
 
         if (_readyDots > 0) { _readyDots -= dots; }
-        if (!IsRunning) { return; }
+        if (!_isRunning) { return; }
         _turn = (_turn + dots) % TurnDots;
         _dotsLeft -= dots;
         if (_dotsLeft > 0) { return; }
@@ -240,6 +238,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
         Miscellaneous = 0;
         Memory.IsLowPage = false;
         Memory.WriteSequencer(0, 0);
+        _isRunning = false;
         _isAttributeData = false;
         Crtc.Reset();
     }
@@ -256,12 +255,14 @@ public sealed partial class Ega : IPcCard, IVideoSource
             case 0x2:
                 Miscellaneous = value;
                 Memory.IsLowPage = (value & PageBit) != 0;
+                UpdateIsRunning();
                 break;
             case 0x4:
                 _sequencerIndex = value & 0x0F;
                 break;
             case 0x5:
                 Memory.WriteSequencer(_sequencerIndex, value);
+                if (_sequencerIndex == 0) { UpdateIsRunning(); }
                 break;
             case 0xE:
                 _graphicsIndex = value & 0x0F;
@@ -271,6 +272,9 @@ public sealed partial class Ega : IPcCard, IVideoSource
                 break;
         }
     }
+
+    // The sequencer runs with both of its resets off, and with a clock: the feature connector gives none.
+    private void UpdateIsRunning() => _isRunning = (Memory.Sequencer[0] & 3) == 3 && (Miscellaneous & 0x08) == 0;
 
     // Bits 5 and 6 come from the feature connector, where nothing is, so they float high, as the bits that nothing
     // drives do. The clock select picks the switch, the last one with 0.

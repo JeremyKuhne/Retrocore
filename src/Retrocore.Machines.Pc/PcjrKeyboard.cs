@@ -77,6 +77,16 @@ public sealed class PcjrKeyboard
     public int Pending => _codes.Count + (_halvesLeft != 0 ? 1 : 0);
 
     /// <summary>
+    ///  Gets whether the keyboard has work to clock.
+    /// </summary>
+    internal bool IsActive => _repeat is not null || Pending != 0;
+
+    /// <summary>
+    ///  Gets or sets the callback when a code is queued.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Gets whether a key of the keyboard is down.
     /// </summary>
     /// <param name="key">The key.</param>
@@ -211,5 +221,7 @@ public sealed class PcjrKeyboard
         {
             _codes.Enqueue(BufferFull);
         }
+
+        Wake?.Invoke();
     }
 }

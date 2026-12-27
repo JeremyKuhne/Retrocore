@@ -62,6 +62,7 @@ public sealed class Dma8237
 
     // The DREQ pins' levels, and the registers with a bit for each channel.
     private int _requestPins;
+    private int _idlePins;
     private int _softwareRequests;
     private int _blockModes;
     private int _masks = 0x0F;
@@ -90,6 +91,21 @@ public sealed class Dma8237
     ///  Gets whether the next clock would leave the idle state and all outputs unchanged.
     /// </summary>
     public bool IsIdle => State == Dma8237State.SI && _next == Dma8237State.SI && !_isRequestSampled && Requests == 0;
+
+    /// <summary>
+    ///  Gets whether the PC board can skip this clock, remembering the pins the last idle check saw.
+    /// </summary>
+    /// <returns>Whether a clock leaves the controller unchanged.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool IsIdleForPc()
+    {
+        // Pin changes alone cannot make the cached answer wrong once the pins return to the same levels.
+        // A clock that advances the chip or a command write invalidates it even if the pins did not change.
+        if (_idlePins == _requestPins) { return true; }
+        if (!IsIdle) { return false; }
+        _idlePins = _requestPins;
+        return true;
+    }
 
     /// <summary>
     ///  Gets whether the chip asks for the bus (HRQ).
@@ -186,6 +202,7 @@ public sealed class Dma8237
         EndOfProcess = false;
         Transfer = Dma8237Transfer.None;
         AcknowledgedChannel = -1;
+        _idlePins = _requestPins;
     }
 
     /// <summary>
@@ -250,6 +267,7 @@ public sealed class Dma8237
             return;
         }
 
+        _idlePins = -1;
         int channel = value & 3;
         switch (register)
         {
@@ -287,6 +305,7 @@ public sealed class Dma8237
     public void Clock()
     {
         if (IsIdle) { return; }
+        _idlePins = -1;
         State = _next;
         EndOfProcess = false;
         _isEnding |= ExternalEndOfProcess && AddressEnable;

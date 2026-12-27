@@ -1127,7 +1127,7 @@ in this repository.
 
 35. ymfm, Yamaha FM sound cores (https://github.com/aaronsgiles/ymfm)
 
-   src/Retrocore.Machines.Chips/Ym2413.cs, with FmWave.cs, takes from ymfm's ymfm_opl.cpp and ymfm_fm.ipp what Yamaha's application
+   src/Retrocore.Machines.Chips/Ym2413.cs, with FmWave.cs and FmOpl.cs, takes from ymfm's ymfm_opl.cpp and ymfm_fm.ipp what Yamaha's application
    manual for the YM2413 leaves out: the sine's and the levels' precision, how strongly a modulator bends its carrier
    and itself, when a note damps the one before it, that a modulator holds its level after the key goes up, how the
    hi-hat and the tom-tom fade, the noise, the phases that make the rhythm sounds, the shapes and depths of the vibrato
@@ -1138,6 +1138,12 @@ in this repository.
    the first detune stops growing, how strongly a slot bends another and itself, which samples the envelopes step at and by
    how much, that a rate of 0 holds whatever the key scale, how the oscillator runs and its depth moves a note, the noise's
    shift register, its level and how it is sampled, and that timer B counts every sixteenth sample whenever it starts.
+
+   src/Retrocore.Machines.Chips/Ym3812.cs, with FmWave.cs and FmOpl.cs, takes from ymfm's ymfm_opl.cpp and ymfm_fm.ipp what
+   Yamaha's application manual for the YM3812 leaves out: that a carrier hears its modulator a sample late, that the bass
+   drum's modulator is never heard itself, where the vibrato and the tremolo start and turn, how finely the vibrato moves
+   a note, that an attack under way doesn't end when its rate becomes the fastest, the status's fixed bits, which way
+   around NOTE SEL works, the sine's and the levels' precision, the noise, and the phases that make the rhythm sounds.
 
    BSD 3-Clause License
 

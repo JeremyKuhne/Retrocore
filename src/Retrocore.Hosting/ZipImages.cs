@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Retrocore.Media.Floppy;
 
-namespace Retrocore.Desktop;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The disk, tape, cartridge and program images in a .zip file, and a copy of one to use.
@@ -21,13 +21,14 @@ namespace Retrocore.Desktop;
 /// </remarks>
 internal static class ZipImages
 {
-    // More than any image a machine here takes, so that a damaged or hostile archive can't fill the disk.
+    // More than any image a machine here takes, so that a damaged or hostile image in an archive can't fill the disk.
     private const long Longest = 512 * 1024 * 1024;
 
     /// <summary>
     ///  Gets the images in an archive that a machine takes.
     /// </summary>
     /// <param name="path">The archive.</param>
+    /// <param name="tooLarge">Where to put the names of images too large to take out, or null.</param>
     /// <returns>
     ///  Their names in it, folders included, in its order. A KryoFlux capture has a file for each track, of which one is
     ///  its disk's.
@@ -35,9 +36,10 @@ internal static class ZipImages
     /// <exception cref="InvalidDataException">It is not a .zip file.</exception>
     /// <exception cref="IOException">It cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal static IReadOnlyList<string> List(string path)
+    internal static IReadOnlyList<string> List(string path, List<string>? tooLarge = null)
     {
         using ZipArchive archive = ZipFile.OpenRead(path);
+        tooLarge?.AddRange(archive.Entries.Where(entry => entry.Length > Longest && IsImage(entry.FullName)).Select(entry => entry.FullName));
         return [.. KryoFluxImage.OnePerDisk(archive.Entries
             .Where(entry => entry.Length is > 0 and <= Longest && IsImage(entry.FullName))
             .Select(entry => entry.FullName))];
@@ -123,8 +125,14 @@ internal static class ZipImages
     /// <returns>The file name.</returns>
     internal static string FileName(string name) => name[(name.LastIndexOfAny(['/', '\\']) + 1)..];
 
-    // A Macintosh's archives have a second, hidden file for each, which only holds its Finder information.
-    private static bool IsImage(string name) => !name.StartsWith("__MACOSX/", StringComparison.Ordinal)
+    /// <summary>
+    ///  Gets whether a file in an archive or a folder is an image that a machine takes, by its name.
+    /// </summary>
+    /// <param name="name">Its name, folders included.</param>
+    /// <returns>
+    ///  Whether it is: not for the second, hidden file that a Macintosh makes for each, with its Finder information.
+    /// </returns>
+    internal static bool IsImage(string name) => !name.StartsWith("__MACOSX/", StringComparison.Ordinal)
         && !FileName(name).StartsWith("._", StringComparison.Ordinal)
         && StartFile.Choices(FileName(name)).Count != 0
         && (StartFile.Extension(name) != "raw" || KryoFluxImage.IsTrack(name));

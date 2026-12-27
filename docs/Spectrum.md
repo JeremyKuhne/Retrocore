@@ -15,9 +15,9 @@ the +3, a disk drive. Retrocore has six of its models:
 | `plus3` | ZX Spectrum +3 | What the +2A has, and [disk drives](#disks) in place of the recorder, which plugs in |
 
 [`SpectrumMachine`](../src/Retrocore.Machines.Spectrum/SpectrumMachine.cs) runs them all. They are the British
-ones, at 50 Hz: the Spanish 128, the Timex machines and the clones aren't here. Nor is the Interface 1 with its
-Microdrives, as Amstrad's permission for the ROMs doesn't cover its ROM. [The hardware](#the-hardware) and
-[how it is checked](#how-it-is-checked) are at the end.
+ones, at 50 Hz: the Spanish 128, the Timex machines and the clones aren't here ([plan](backlog/Sinclair.md)). Nor is the
+Interface 1 with its Microdrives, as Amstrad's permission for the ROMs doesn't cover its ROM. [The hardware](#the-hardware)
+and [how it is checked](#how-it-is-checked) are at the end.
 
 ## The ROMs
 

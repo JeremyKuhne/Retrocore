@@ -1338,3 +1338,14 @@ in this repository.
    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    SOFTWARE.
+
+-------------------------------------------------------------------------------
+
+41. Reproduction AdLib Sound Card (https://github.com/schlae/adlib)
+
+   src/Retrocore.Machines.Pc/AdLibCard.cs is made from the schematic of Eric Schlaepfer's reproduction of the 1990 Ad
+   Lib card, at commit 55f137e89970cc3b0118096f6bc96938546fb4df: its ports, its clock, its reset, what isn't connected,
+   and the output filter, whose loss was worked out from the parts and turned into two digital steps.
+
+   Copyright (c) Eric Schlaepfer. Licensed under the Creative Commons Attribution 4.0 International License
+   (https://creativecommons.org/licenses/by/4.0/).

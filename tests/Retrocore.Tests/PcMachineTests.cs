@@ -836,7 +836,13 @@ public class PcMachineTests
         }
     }
 
-    private static byte Read(PcMachine machine, uint port)
+    /// <summary>
+    ///  Reads a port as the processor does.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="port">The port.</param>
+    /// <returns>The byte.</returns>
+    internal static byte Read(PcMachine machine, uint port)
     {
         I8086BusAccess access = new() { Cycle = I8086BusCycle.IoRead };
         ((ISignaledBus<uint, ushort, I8086BusAccess>)machine.Bus).Read(port, access, out ushort value);

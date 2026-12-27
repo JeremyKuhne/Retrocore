@@ -1,8 +1,8 @@
 # Backlog: the Ad Lib Music Synthesizer Card
 
-Status: **started 2026-12-27.** Phase 1, the chip, is built; the card isn't yet. Jeremy asked for a plan for the AdLib
-card on the IBM compatible machines on 2026-12-27; the proposed decisions below go ahead as written unless he changes
-them.
+Status: **started 2026-12-27.** Phases 1 and 2 are built: the chip, and the card in the machines' own options
+(`SoundCard`). No launch or client offers it yet. Jeremy asked for a plan for the AdLib card on the IBM compatible
+machines on 2026-12-27; the proposed decisions below go ahead as written unless he changes them.
 
 Ad Lib's card of 1987 is Yamaha's YM3812 sound chip on a half-size board, with a YM3014B converter, an amplifier, a
 volume control and a jack. It gives a PC nine voices of FM sound, or six and five drums, and it is the sound card that
@@ -115,7 +115,7 @@ While every envelope is silent and no key is down, the chip only moves its count
 ### Port timing
 
 The bus's own wait states make the driver's waits come out right, and the card adds none. A test measures the driver's
-6 and 35 reads against the 12 and 84 clocks on each machine: the 8 MHz AT is the close one, where the bus cycles of 35
+6 and 35 reads against the 12 and 84 clocks on the 8 MHz AT. That is the close one, where the bus cycles of 35
 reads take at least 26 µs and 23.5 are needed. An 8088's `IN` takes nine clocks with its wait, so even on the SX at
 7.16 MHz they take 44 µs. A write that comes too soon still takes effect, as in `Ym2413`, since no document says what
 the chip does with it.
@@ -126,8 +126,9 @@ the chip does with it.
    and nothing that runs today changes. A name for the slot, not a yes or no, leaves room for a Sound Blaster.
 2. **`sound` keeps its meaning**: `off` silences the card too.
 3. **The card and the speaker are mixed into one output**, although the real ones are separate. The real balance was a
-   knob, so there is no right value. The start is one channel's loudest wave as high, peak to peak, as the speaker's.
-   Nine such channels would pass the output's limit, so phase 2 listens to real songs and lowers both if they clip.
+   knob, so there is no right value. It is one slot's loudest wave as high, peak to peak, as the speaker's. Nine
+   channels at their loudest would pass the output's limit, but real songs don't come near: of three of the Juke Box's,
+   the loudest reaches 65% of it, and Ad Lib's test tune 28%.
 4. **Only `388h`.** That is what Ad Lib's programs use when they aren't told otherwise. The 1990 card has places for
    three other addresses, which can become an option when a program needs one.
 5. **The YM3812 is designed from Yamaha's manual, then checked against ymfm** (BSD-3-Clause), which
@@ -138,9 +139,9 @@ the chip does with it.
    later option could work out when the next interrupt comes and still run the chip in batches.
 7. **The filter is modeled**, in the card and not in the chip: two second-order steps a sample, with coefficients
    fitted to the loss of the circuit's four poles. The usual bilinear ones, matched at the cut, won't do, as the cut
-   is too near half the sample rate: they lose 27 dB at 20 kHz, where the circuit loses 10. Once the chip is silent
-   and what is left in the filter is less than half a step of 16 bits, it is cleared and both steps are skipped. The
-   chip's counters go on.
+   is too near half the sample rate: they lose 27 dB at 20 kHz, where the circuit loses 10. Once the chip has been
+   silent for 32 samples, nothing that 16 bits could show is left in the filter: it is cleared and both steps are
+   skipped. The chip's counters go on.
 8. **No Sound Blaster, OPL3, AdLib Gold or Micro Channel card here.** They can reuse the chip.
 
 ## Phases
@@ -175,11 +176,13 @@ Phase 3 touches lists that are easy to miss, most of which other tests check:
   both timers to the sample, with their masks and reset, also with `sound` off; and the speech mode.
 - **From the schematic, for the card:** the ports at `388h` and `389h` and at none of the other 1,022; the reset; and
   the loss at the filter's own output, within 1 dB of the four poles' up to 15.4 kHz and within 3 dB at 20 kHz.
-- **Ad Lib's own programs, for the card:** `TEST.EXE` with and without the card, on the 5150, the AT at both speeds,
-  and both Tandys. Then `SOUND.COM` with `TEST1.COM`, and the Juke Box. Each records the registers written and checks
-  that the sound isn't silent.
-- **Against MAME**, whose `adlib` card fits its `ibm5150`, `ibm5170` and `t1000sx`: the same port accesses from the
-  test program, and the same notes in a recording. MAME runs only as a program.
+- **Ad Lib's own programs, for the card:** `TEST.EXE` on the 5150, the AT at both speeds, and both Tandys, and
+  without the card on the 5150 and the SX. Then `SOUND.COM` with `TEST1.COM`. The tests check the
+  tune's first notes, their beat and how loud it is. The Juke Box was played by hand on the 5150, the 6 MHz AT and
+  both Tandys.
+- **Against MAME**, whose `adlib` card fits its `ibm5150`, `ibm5170` and `t1000sx`: the same notes in a recording of
+  the test program. The 5150's matched: the same notes, and each octave's share of the sound within 0.4 dB
+  to 9.6 kHz. MAME runs only as a program.
 - **Speed:** the Desktop's `--benchmark` on the PC, the AT and the Tandy 1000 SX, before and after without the card,
   and then with it silent and with nine voices. `tests/Retrocore.Perf` has no case for these machines, so phase 1 adds
   one for the chip alone. The Desktop's PGO corpus doesn't include them either, so no training is expected, and the

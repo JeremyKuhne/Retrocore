@@ -592,6 +592,7 @@ public class Tandy1000MachineTests
             Tandy1000Model.Tandy1000Sx,
             Memory256K,
             Tandy1000Serial.None,
+            PcSoundCard.None,
             new Upd765DriveKind(LastCylinder: 41),
             new Upd765DriveKind(LastCylinder: 81));
 

@@ -92,7 +92,7 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
     /// </summary>
     internal string Key => Release is null
         ? KeyOf(Library.Root, LibraryTitles.Text(Title, "id"))
-        : $"release/{Library.Root}/{LibraryTitles.Text(Release, "id")}";
+        : KeyOfRelease(Library.Root, LibraryTitles.Text(Release, "id"));
 
     private JsonObject? One => Release ?? (LibraryTitles.Releases(Title).ToList() is [{ } only] ? only : null);
 
@@ -111,6 +111,14 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
     /// <param name="id">Its id.</param>
     /// <returns>The key.</returns>
     internal static string KeyOf(string root, string? id) => $"title/{root}/{id}";
+
+    /// <summary>
+    ///  Gets a release's <see cref="Key"/>.
+    /// </summary>
+    /// <param name="root">Its library's folder.</param>
+    /// <param name="id">Its id.</param>
+    /// <returns>The key.</returns>
+    internal static string KeyOfRelease(string root, string? id) => $"release/{root}/{id}";
 
     /// <summary>
     ///  Gets a release's name as a person knows it, such as <c>Commodore 64, 1.1</c>.

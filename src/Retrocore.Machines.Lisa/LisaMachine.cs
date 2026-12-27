@@ -27,7 +27,8 @@ namespace Retrocore.Machines.Lisa;
 ///   long word at that odd address. The reset pulse's length is not documented; here the 68000 restarts at the next
 ///   memory cycle, and a 68000 that faults again in its reset exception is reset again. When the COP turns the power
 ///   on, the 6504 is not reset, as in MAME, where it runs from power-up. The reset switch on the back
-///   (<see cref="PressReset"/>) resets the system the same way.
+///   (<see cref="PressReset"/>) resets the system the same way, and the 68000's <c>RESET</c> instruction everything but
+///   the 68000.
 ///  </para>
 ///  <para>
 ///   As a machine (<see cref="IMachine"/>), its clock and its cycles are the 68000's clocks: <see cref="Run"/> and
@@ -55,6 +56,9 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     private ulong _steps;
     private IDevice[]? _devices;
     private ulong _start;
+
+    // The clock the last step started at.
+    private ulong _stepClock;
     private bool _running;
     private bool _resetSystem;
 
@@ -80,7 +84,7 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         int ramSize = 0x10_0000)
     {
         Bus = new LisaBus(bootRom, videoProm, copRom, floppyRom, floppyStateProm, ramSize);
-        Processor = new M68000Processor<LisaBus>(Bus);
+        Processor = new M68000Processor<LisaBus>(Bus) { DevicesReset = ResetBoards };
         Keyboard = new LisaKeyboard(Bus.Cops);
         Mouse = new LisaMouse(Bus.Cops);
     }
@@ -108,7 +112,8 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     /// <summary>
     ///  Gets the clock, in 68000 clocks since power-up, the next step starts at. The boards run to it at the start of
     ///  that step, or at the end of <see cref="RunTo"/>; during a step in which the floppy disk controller holds the
-    ///  68000's cycle (DIS), they run on past the step's start, to no further than the clock the step ends at.
+    ///  68000's cycle (DIS), or a cycle of a VIA's waits for the E clock, they run on past the step's start, to no further
+    ///  than the clock the step ends at.
     /// </summary>
     public ulong Clock => _clock;
 
@@ -144,11 +149,14 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
             // The 68000 leaves reset in step with the memory cycles (see LisaBus).
             _clock += (LisaBus.MemoryCycleClocks - (_clock % LisaBus.MemoryCycleClocks)) % LisaBus.MemoryCycleClocks;
             Bus.RunTo(_clock);
-            Bus.Reset();
             if (_resetSystem)
             {
-                Bus.Floppy.Reset();
+                ResetBoards();
                 _resetSystem = false;
+            }
+            else
+            {
+                Bus.Reset();
             }
 
             Processor.Reset();
@@ -156,7 +164,13 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
             _running = true;
         }
 
-        Processor.InterruptLevel = Bus.InterruptLevel;
+        int interrupt = Bus.InterruptLevel;
+        if (interrupt != Processor.InterruptLevel)
+        {
+            Processor.SetInterruptLevel(interrupt, Math.Max(Bus.InterruptClock(_stepClock), _start) - _start);
+        }
+
+        _stepClock = _clock;
         Processor.Step();
         _clock = _start + Processor.Clocks;
         if (Processor.IsHalted)
@@ -165,6 +179,14 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
             _running = false;
             _resetSystem = true;
         }
+    }
+
+    // What RESET/ reaches on the boards, which the 68000's RESET instruction pulls too: "all peripheral devices return to
+    // their power-on state" (the manual's section 3).
+    private void ResetBoards()
+    {
+        Bus.Reset();
+        Bus.Floppy.Reset();
     }
 
     /// <summary>

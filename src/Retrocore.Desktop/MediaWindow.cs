@@ -190,6 +190,7 @@ internal sealed partial class MediaWindow : Window
             pane.InsertAsked += (_, entry) => InsertAsked?.Invoke(this, entry);
             pane.FolderAsked += (_, folder) => OpenPath(folder);
             pane.Menu = RowMenu;
+            pane.RomFolders = () => session.RomFolders;
             DragDrop.SetAllowDrop(pane, value: true);
             pane.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = !CanDrop(pane, e.DataTransfer)
                 ? DragDropEffects.None
@@ -258,7 +259,13 @@ internal sealed partial class MediaWindow : Window
         };
 
         // The folders and libraries, as they are each time the window comes to the front.
-        Activated += (_, _) => FindPlaces();
+        Activated += (_, _) =>
+        {
+            FindPlaces();
+            _left.LookForRoms();
+            _right.LookForRoms();
+        };
+
         Closed += (_, _) =>
         {
             _refresh.Stop();
@@ -1739,7 +1746,9 @@ internal sealed partial class MediaWindow : Window
     {
         MediaPane pane = _active;
         await OpenAsync(() => new TitlesLocation(), path: null, pane);
-        if (pane.Location is TitlesLocation) { pane.FilterBy(words); }
+        if (pane.Location is not TitlesLocation) { return; }
+        pane.ShowOnly(TitleFilter.Every);
+        pane.FilterBy(words);
     }
 
     /// <summary>

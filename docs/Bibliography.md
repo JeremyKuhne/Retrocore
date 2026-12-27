@@ -76,7 +76,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | SOFT968 | CPC 464/664/6128 Firmware (SOFT 968) | 1986 | Amstrad Consumer Electronics | <https://archive.org/details/SOFT968TheAmstrad6128FirmwareManual> |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
-| PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS | April 1983 | IBM | |
+| PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
+| PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS of October 27, 1982 | April 1983 | IBM | |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
 | AS82 | Applesoft source listing, May 26, 1982 (Roger Wagner Publishing's reference copy) | 1982 | Apple Computer | <https://archive.org/details/roger_wagner_applesoft_source> |
@@ -346,6 +347,13 @@ where the check found that the document gives that name for that thing:
 - **SOFT968:** the names of the entries, in the archive's text, which was read from a scan. The entries were compared with
   the ROMs' jump blocks by their addresses, and a script found each of the 244 names that the source cites in the
   manual's text.
+
+## How the IBM PC's documents were checked
+
+- **PCTR83** and **PCTR81:** the names, in the texts of the listings at <https://github.com/gawlas/IBM-PC-BIOS>, which were
+  read from scans. A script went through each listing beside its ROM, instruction by instruction, so each label has its
+  address, and a name that was misread in one place was settled by the others. PCTR81 is cited for the names of the
+  version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
 
 ## How the MSX documents were checked
 

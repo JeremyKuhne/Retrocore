@@ -1480,7 +1480,7 @@ Radian:
     LD A,[IY+Real::EXPONENT]
     OR A
     JR Z,Zero
-    DEC A                               ; <AddExponents> adds the 1 again, for a quotient
+    DEC A                               ; <AddExponents> wants it less 1 for a product
     CALL AddExponents
     JR Z,Zero
     JR NC,TooLarge
@@ -1860,7 +1860,7 @@ One:
     LD A,[IY+Real::EXPONENT]
     OR A
     JR Z,Zero
-    DEC A                               ; <AddExponents> adds the 1 again, for a quotient
+    DEC A                               ; <AddExponents> wants it less 1 for a product
     CALL AddExponents
     JR Z,Zero
     JR NC,TooLarge

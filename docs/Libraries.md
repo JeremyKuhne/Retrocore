@@ -89,9 +89,19 @@ opens as its folder, and **Show Folder** opens the folder of one that has them, 
 as `retrocore library find` does: `infocom commodore`.
 
 A title opens to its releases, each with the machine it starts on, or a warning sign whose tip says why it cannot start.
-The preview shows how the library describes it and what is typed. **Start** (Ctrl+Enter) makes a machine named for the
+The preview shows how the library describes it and what is typed. **Start** makes a machine named for the
 title, such as "Zork I on Commodore 64", which the Machines view lists like one that a disk was opened in. A row's menu
-names the starts when the release has more than one. A release opens to its images, and those open like any image.
+names the starts when the release has more than one.
+
+**Continue** takes the place of Start once a title has a machine: it goes back to the one used last, with what was saved
+in it, starts it when it is off, and types what loads the software again if the library still has that release. **Start
+New** makes another. With more than one, the title's page lists them, the last used first, each with its own
+**Continue**. Ctrl+Enter does the same for the row selected: a title continues or starts, and on a title's page a release
+does, with the machines started from it. The machine file keeps the title's id, so this works after the machine is
+renamed or saved with **Save as Machine**, and the library renamed or moved. Machines started before this was added are
+not known.
+
+A release opens to its images, and those open like any image.
 
 ### Go To
 
@@ -102,7 +112,7 @@ II.
 
 - **Enter** shows a machine, a title's releases or an image.
 - **Ctrl+Enter** starts it: a machine, a title with one release, or an image in the machine it is most likely for. A
-  title with several releases opens to choose one, and a disk or tape in a drive opens.
+  title that has a machine continues it. One with none and several releases opens to choose one, and a disk or tape in a drive opens.
 - **Show All Titles With**, the last row, lists the titles that have the words in the media window.
 
 ## Testing a start

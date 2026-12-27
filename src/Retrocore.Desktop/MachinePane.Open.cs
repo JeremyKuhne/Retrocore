@@ -344,7 +344,7 @@ internal sealed partial class MachinePane
         bool started = false;
         await Release("starting another machine", () =>
         {
-            _session.Switch(configuration);
+            _session.Switch(configuration, start.Title);
             _session.Start();
             started = true;
         }, keeping: _session.KeepsMachines);
@@ -359,6 +359,54 @@ internal sealed partial class MachinePane
 
         _window.UseJoystick();
         _window.ShowScreen();
+    }
+
+    /// <summary>
+    ///  Goes back to a machine started from a title before: shows it and starts it when it is off, with what loads its
+    ///  image typed again.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <param name="machine">The machine.</param>
+    /// <returns>A task that completes once it is done or refused.</returns>
+    internal async Task ContinueTitle(TitleEntry title, StartedMachine machine)
+    {
+        // What to type is worked out first, so that it never comes after what the user types.
+        LibraryStart? start = null;
+        StartedMachine? found = await Task.Run(Found);
+        try
+        {
+            start = await Task.Run(() => title.ReleaseOf(machine.Title.Release)?.Starting(machine.Title.Start));
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            // The machine has its disks, and only what to type is not known.
+        }
+
+        if (found is null)
+        {
+            _window.Notify($"{machine.Name} is no longer there.", "info");
+            _window.TitlesStarted();
+            return;
+        }
+
+        if (!await OpenMachine(found.Path, start: true)) { return; }
+        _window.UseJoystick();
+
+        // A machine with a script of its own types it each time it starts.
+        if (_session.Configuration[StartupScript.Option] is not null
+            || start?.Script is not { } command
+            || !HasDisk(_session.Host, start.Files[0]))
+        {
+            return;
+        }
+
+        _opened = (_session.Id, start.Files[0], command);
+        _loading = (_session.Host, new StartupRun(command));
+
+        // Saving or renaming it moved its file.
+        StartedMachine? Found() => File.Exists(machine.Path)
+            ? machine
+            : StartedMachine.Find()[machine.Title.Id].FirstOrDefault(other => other.Id == machine.Id);
     }
 
     private async Task OpenInAnother(string path)

@@ -18,7 +18,7 @@
 ;; number of steps set, its other bits are a shape for the sound chip's own envelope, and the two bytes its period.
 ;;
 ;; A tone envelope has sections of three bytes too, and bit 7 of their number is set to repeat it. 0 steps are the same
-;; as 1. A number of steps from $F0 on is the high part of a new period, with the size as its low part.
+;; as 1. From $F0 on the number of steps, less $F0, is the high part of a new period, with the size as its low part.
 ;;
 ;; <Sound::CountPauses> counts the pauses in the interrupt. When one is up it kicks <Sound::SoundEvent>, whose
 ;; <Sound::ContinueSounds> does the next step. A channel has a <Channel> of variables.

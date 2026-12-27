@@ -1006,6 +1006,7 @@ internal sealed class MachineSession : DisposableBase
 
         // The machine's session has the journal now; what the last one kept is its own unsaved state.
         Crashed = null;
+        MarkUsed();
         OnChanged();
     }
 
@@ -1058,10 +1059,11 @@ internal sealed class MachineSession : DisposableBase
     ///  place instead, its changed disks asked about first.
     /// </summary>
     /// <param name="configuration">The machine's launch configuration.</param>
+    /// <param name="title">The library's title it is of, for its file to keep, or null.</param>
     /// <exception cref="ArgumentException">The configuration is not a machine the catalog has.</exception>
     /// <exception cref="IOException">The quick start cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal void Switch(JsonObject configuration)
+    internal void Switch(JsonObject configuration, MachineTitle? title = null)
     {
         if (_machines is null)
         {
@@ -1070,7 +1072,7 @@ internal sealed class MachineSession : DisposableBase
             return;
         }
 
-        Show(NewQuickStart(configuration));
+        Show(NewQuickStart(configuration, title));
     }
 
     /// <summary>
@@ -1632,10 +1634,11 @@ internal sealed class MachineSession : DisposableBase
         configuration["name"] is JsonValue name && name.TryGetValue(out string? text) ? text : MachineCatalog.Find(configuration)?.Label;
 
     // A new recent quick start of a launch configuration, made in local data's Recent.
-    private string NewQuickStart(JsonObject configuration)
+    private string NewQuickStart(JsonObject configuration, MachineTitle? title = null)
     {
         JsonObject args = DesktopSetup.Of(configuration);
         args["recent"] = true;
+        args[MachineTitle.Key] = title?.ToJson();
         JsonObject made = (_machines ?? throw new InvalidOperationException("No machines are kept.")).Library.Create(args);
         return Path.GetFullPath(made["path"]?.GetValue<string>() ?? throw new IOException("The quick start was not made."));
     }
@@ -1667,13 +1670,19 @@ internal sealed class MachineSession : DisposableBase
 
         _machines.MachineFile = file;
         SaveMachines();
+        MarkUsed();
+    }
+
+    private void MarkUsed()
+    {
+        if (_machines?.MachineFile is not { } file) { return; }
         try
         {
             _machines.Library.Used(new JsonObject { ["path"] = file });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Its place among the recent ones is not worth not showing it for.
+            // Its place among the recent ones is not worth not showing or starting it for.
         }
     }
 

@@ -11,8 +11,8 @@
 ;; the R register, which the processor adds 1 to at every instruction fetch.
 ;;
 ;; A routine that fails returns carry = clear. Then zero = set says that the escape key was pressed, except in
-;; <CloseInput>. The errors are
-;; <CHECKSUM_ERROR> and so on in A; on the 464 most routines don't tell which error it was.
+;; <Cassette::CloseInput>. The errors are <CHECKSUM_ERROR> and so on in A; on the 464 most routines don't tell which
+;; error it was.
 
 .scope Cassette continued
 

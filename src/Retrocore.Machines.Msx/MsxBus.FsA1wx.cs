@@ -58,6 +58,16 @@ public sealed partial class MsxBus
     public MsxFirmware? Firmware { get; }
 
     /// <summary>
+    ///  Gets the FS-A1WX's or FS-A1ST's Kanji driver, empty for another model.
+    /// </summary>
+    public ReadOnlySpan<byte> KanjiDriver => _kanjiDriver;
+
+    /// <summary>
+    ///  Gets the FS-A1WX's or FS-A1ST's MSX-MUSIC ROM, empty for another model.
+    /// </summary>
+    public ReadOnlySpan<byte> Music => _musicRom;
+
+    /// <summary>
     ///  Gets the FS-A1WX's or FS-A1ST's Kanji ROM, or null for another model.
     /// </summary>
     public MsxKanjiRom? Kanji { get; }

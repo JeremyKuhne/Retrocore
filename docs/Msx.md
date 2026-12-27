@@ -54,13 +54,21 @@ The FS-A1WX needs MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios
 built-in programs, and `a1wxkfn.rom`, the Kanji's shapes. `a1wxdisk.rom` is for the drive, as above.
 
 The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm.rom`, 4 MB with all of its programs, and
-`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the source of the BIOS and BASIC, of their extension, as
-below, and of the disk interface's 64 KB: MSX-DOS2 in
+`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the source of the BIOS and BASIC, of their extension, the
+Kanji driver and FM music, as below, and of the disk interface's 64 KB: MSX-DOS2 in
 [`MsxDos2.asm`](../src/Retrocore.Machines.Msx/Roms/MsxDos2.asm) ([its log](conversions/MsxDos2.md)), and MSX-DOS 1 in
 `DiskRom.asm`. The debugger shows the lines of the bank that is there, and those of MSX-DOS2's kernel in RAM.
 
 The extension ROMs of the three have a source, `ExtensionRom.asm` ([conversion log](conversions/MsxExtension.md)), which
 the debugger shows; a launch takes the dump, not a build of it.
+
+Besides those, three of the ROMs of the FS-A1WX and the FS-A1ST have sources in the SDK, which
+assemble to the same bytes:
+[`KanjiDriver.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiDriver.asm),
+[`FmMusic.asm`](../src/Retrocore.Machines.Msx/Roms/FmMusic.asm) and
+[`KanjiCharacters.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiCharacters.asm). The machines still start on the dumps, but
+the debugger shows the first two where they run, so you can break in `CALL KANJI` or `PLAY #2`; [their
+log](conversions/MsxPanasonic.md) says where the names come from.
 
 ## Launching
 

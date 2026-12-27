@@ -3,19 +3,12 @@
 ; Constants of the extension ROM of an MSX2 and later: ports, what the clock chip's memory has, the video chip's
 ; commands, and the places in the work area that only this ROM uses.
 
-; Ports.
+; Ports. The clock chip's and the video chip's are in the shared `Constants.asm`.
 
-;; The video chip's port for the palette's colors: two bytes each, the first with red in its high half and blue in the
-;; low one, the second with green.
-VdpPalette = $9A
 ;; The low 6 bits of a character's number in the kanji character ROM.
 KanjiColumn = $D8
 ;; Writes the high bits of a character's number in the kanji character ROM, and reads its next byte.
 KanjiRow = $D9
-;; The clock chip's port for the register's number.
-ClockSelect = $B4
-;; The clock chip's register, 4 bits.
-ClockData = $B5
 ;; The light pen's Y, in its low 8 bits.
 LightPenY8 = $B8
 ;; The light pen's X, its low 7 bits, in bits 1 to 7. Bit 0 is bit 8 of its Y.

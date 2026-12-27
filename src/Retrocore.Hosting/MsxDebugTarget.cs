@@ -235,13 +235,13 @@ internal sealed partial class MsxDebugTarget
     /// <remarks>
     ///  <para>
     ///   The SDK has every model's BIOS and BASIC, the extension ROM of the models that have one, the program of the
-    ///   CX5M's FM unit, and the ROM of every model's disk interface, of which it has all four banks for the FS-A1ST.
+    ///   CX5M's FM unit, the FS-A1WX's and the FS-A1ST's Kanji driver and FM music, and the ROM of every model's disk
+    ///   interface, of which it has all four banks for the FS-A1ST.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        MsxSdkModules.Add(debug, directory, _machine.Bus.Model, _machine.Bus.Bios);
-        MsxSdkModules.AddExtensionRom(debug, directory, _machine.Bus.Model, _machine.Bus.SubRom);
+        MsxSdkModules.Add(debug, directory, _machine.Bus);
         if (_machine.Bus.FmUnit is { } unit) { MsxSdkModules.AddFmUnit(debug, directory, unit); }
         ReadOnlySpan<byte> disk = _machine.Bus.DiskInterface switch
         {

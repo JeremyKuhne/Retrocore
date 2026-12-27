@@ -18,7 +18,7 @@ chooses the computer, by the numbers that `Msx.asm` has:
 - **MSX2TH**, the MSX2 Technical Handbook: the names of the ROM's entries, with what each takes and gives, the clock
   chip's memory, the video chip's commands and the work area.
 - **MSXTRH**, the MSX turbo R Technical Handbook: the work area's names for the V9958's registers.
-- **MSXDP3**, the MSX-Datapack's volume 3: the names of the BIOS's two entries for the reset's status, and the turbo R's
+- **MSXDP**, the MSX-Datapack's volume 3: the names of the BIOS's two entries for the reset's status, and the turbo R's
   system timer and slots.
 - The data sheets of the V9938, the V9958 and the RP5C01, for the registers.
 - **MSXDOS2F**, MSX-DOS 2's Function Specification: the functions that the FS-A1ST's `COPY` calls.

@@ -453,11 +453,26 @@ CallBasic = $0159
 EraseToLineEnd = $0168
 
 ;; Reads whether the computer had started before this reset, in an MSX2+ and after.
-;; Also: RDRES (MSXDP3)
+;; Also: RDRES (MSXDP)
 ReadResetStatus = $017A
 
 ;; Notes that the computer has started, in an MSX2+ and after.
-;; Also: WRRES (MSXDP3)
+;; Also: WRRES (MSXDP)
 WriteResetStatus = $017D
+; The MSX turbo R's own.
+
+;; Turns the Z80 or the R800 on.
+;; In:    A = 0 for the Z80, 1 for the R800 with the ROMs, or 2 for the R800 with their copies in RAM, plus bit 7 to
+;;   show it on the light
+;; Also: CHGCPU (MSXDP, MSXTRH)
+ChangeProcessor = $0180
+
+;; Plays samples from memory.
+;; Also: PCMPLY (MSXDP, MSXTRH)
+PlayPcm = $0186
+
+;; Records samples to memory.
+;; Also: PCMREC (MSXDP, MSXTRH)
+RecordPcm = $0189
 
 .endscope

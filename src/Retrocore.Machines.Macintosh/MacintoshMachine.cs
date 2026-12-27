@@ -45,6 +45,9 @@ public sealed class MacintoshMachine
     private ulong _steps;
     private ulong _start;
 
+    // The clock the last step started at.
+    private ulong _stepClock;
+
     /// <summary>
     ///  Creates the machine at power-up, its 68000 about to take its reset.
     /// </summary>
@@ -66,7 +69,7 @@ public sealed class MacintoshMachine
     {
         Model = model;
         Bus = new MacBus(model, rom, ramSize, transceiver);
-        Processor = new M68000Processor<MacBus>(Bus);
+        Processor = new M68000Processor<MacBus>(Bus) { DevicesReset = Bus.Reset };
         Processor.Reset();
     }
 
@@ -105,7 +108,13 @@ public sealed class MacintoshMachine
             return;
         }
 
-        Processor.InterruptLevel = Bus.InterruptLevel;
+        int interrupt = Bus.InterruptLevel;
+        if (interrupt != Processor.InterruptLevel)
+        {
+            Processor.SetInterruptLevel(interrupt, Math.Max(Bus.InterruptClock(_stepClock), _start) - _start);
+        }
+
+        _stepClock = _clock;
         Processor.Step();
         _clock = _start + Processor.Clocks;
         if (Bus.HeldClocks != 0) { Hold(Bus.HeldClocks); }

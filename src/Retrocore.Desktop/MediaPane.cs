@@ -77,6 +77,19 @@ internal sealed class MediaPane : Border
         Margin = new Thickness(12, 8, 12, 12), Spacing = 6, IsVisible = false
     };
 
+    // Which titles a list of them shows, under what the place is.
+    private readonly WrapPanel _titles = new()
+    {
+        Margin = new Thickness(12, 0, 12, 10), ItemSpacing = 8, LineSpacing = 6, IsVisible = false
+    };
+
+    private readonly ComboBox _platform = Options.Choice([], -1);
+    private readonly ComboBox _kind = Options.Choice([], -1);
+    private readonly CheckBox _canStart = new() { Content = "Can Start", FontSize = 12, MinHeight = 0, Height = 26 };
+
+    // While the choices are set to the tab's.
+    private bool _choosing;
+
     private CancellationTokenSource? _reading;
 
     // How many of a title's machines its page names, so that its releases stay in sight.
@@ -128,6 +141,17 @@ internal sealed class MediaPane : Border
         };
 
         _filter.KeyDown += OnFilterKey;
+
+        // The three fit a row of a pane that shares the window with another.
+        _platform.Width = 140;
+        _kind.Width = 110;
+        AutomationProperties.SetName(_platform, "Platform");
+        AutomationProperties.SetName(_kind, "Kind");
+        ToolTip.SetTip(_canStart, "Only titles that start on a machine whose ROMs you have");
+        _titles.Children.AddRange([_platform, _kind, _canStart]);
+        _platform.SelectionChanged += (_, _) => ChooseTitles();
+        _kind.SelectionChanged += (_, _) => ChooseTitles();
+        _canStart.IsCheckedChanged += (_, _) => ChooseTitles();
         StackPanel buttons = new()
         {
             Orientation = Orientation.Horizontal, Children = { _back, _forward, _up, _again }
@@ -186,11 +210,12 @@ internal sealed class MediaPane : Border
         DockPanel.SetDock(strip, Dock.Top);
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(_header, Dock.Top);
+        DockPanel.SetDock(_titles, Dock.Top);
         DockPanel.SetDock(headings, Dock.Top);
         DockPanel.SetDock(under, Dock.Bottom);
         Child = new DockPanel
         {
-            Children = { strip, bar, _header, headings, under, new Panel { Children = { _list, _empty } } }
+            Children = { strip, bar, _header, _titles, headings, under, new Panel { Children = { _list, _empty } } }
         };
 
         this.Themed(BackgroundProperty, Palette.Editor);
@@ -725,6 +750,7 @@ internal sealed class MediaPane : Border
 
         FitColumns(Bounds.Width);
         ShowHeader(tab.Listing?.Header);
+        ShowChoices(tab);
         IReadOnlyList<MediaItem> rows = tab.Rows;
         _filling = true;
         _list.ItemsSource = rows;
@@ -732,7 +758,7 @@ internal sealed class MediaPane : Border
         string problems = listing is { Problems.Count: > 0 } ? $"⚠ {string.Join(" ", listing.Problems)}" : "";
         _summary.Text = listing is null ? "Reading…" : problems.Length == 0 ? listing.Summary : $"{listing.Summary}  {problems}".Trim();
         ToolTip.SetTip(_summary, _summary.Text);
-        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : tab.Filter.Length != 0 ? tab.Location.IsLibrary ? "Nothing here has those words." : "Nothing has that in its name." : "Nothing here.";
+        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : FindsStartable(tab) ? "Looking for what can start…" : tab.Titles != TitleFilter.Every ? "No title here fits." : tab.Filter.Length != 0 ? tab.Location.IsLibrary ? "Nothing here has those words." : "Nothing has that in its name." : "Nothing here.";
         _empty.IsVisible = rows.Count == 0;
         if (rows.Count != 0)
         {
@@ -764,6 +790,106 @@ internal sealed class MediaPane : Border
         // New rows take the keyboard back once they are laid out.
         if (focused) { Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Loaded); }
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    ///  Gets or sets what gives the folders the user keeps ROM files in.
+    /// </summary>
+    internal Func<IReadOnlyList<string>> RomFolders { get; set; } = () => [];
+
+    // Whether the rows wait for which releases can start.
+    private static bool FindsStartable(MediaTab tab) => tab is
+        {
+        Titles.CanStart: true, Listing.Startable: not null, Startable: null
+            or
+        {
+            IsCompleted: false
+        }
+    };
+
+    // Sets the choices of titles to the tab's, with every platform and kind that its titles have.
+    private void ShowChoices(MediaTab tab)
+    {
+        _titles.IsVisible = tab.Location is TitlesLocation;
+        if (!_titles.IsVisible) { return; }
+
+        // While the list is read too, so that they are not the last tab's.
+        _choosing = true;
+        List<TitleEntry> titles = [.. (tab.Listing?.Items ?? []).Select(item => item.Entry).OfType<TitleEntry>()];
+        Set(_platform, "All Platforms", titles.SelectMany(title => title.Platforms), tab.Titles.Platform);
+        Set(_kind, "All Kinds", titles.Select(title => Capital(LibraryTitles.Text(title.Title, "kind"))), tab.Titles.Kind);
+        _canStart.IsChecked = tab.Titles.CanStart;
+        _choosing = false;
+        if (FindsStartable(tab) && tab.Startable is null && tab.Listing is { } listing)
+        {
+            _ = FindStartable(tab, listing);
+        }
+
+        static void Set(ComboBox choice, string all, IEnumerable<string> values, string? chosen)
+        {
+            // One chosen stays, though no title has it any more, so that it shows why there are none.
+            string[] items =
+            [
+                all,
+                .. values.Concat(chosen is null ? [] : [chosen])
+                    .Where(value => value.Length != 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Order(StringComparer.CurrentCultureIgnoreCase)
+            ];
+
+            if (choice.ItemsSource is not string[] now || !now.SequenceEqual(items)) { choice.ItemsSource = items; }
+            choice.SelectedIndex = chosen is null ? 0 : Array.FindIndex(items, item => string.Equals(item, chosen, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private static string Capital(string? text) =>
+        string.IsNullOrEmpty(text) ? "" : string.Concat(text[..1].ToUpper(CultureInfo.CurrentCulture), text.AsSpan(1));
+
+    private void ChooseTitles()
+    {
+        if (_choosing || Tab is not { } tab) { return; }
+        ShowOnly(new(
+            _platform.SelectedIndex > 0 ? _platform.SelectedItem as string : null,
+            _kind.SelectedIndex > 0 ? _kind.SelectedItem as string : null,
+            _canStart.IsChecked == true));
+    }
+
+    /// <summary>
+    ///  Shows only some of the titles in the tab shown, as choosing them over the list does.
+    /// </summary>
+    /// <param name="titles">Which.</param>
+    internal void ShowOnly(TitleFilter titles)
+    {
+        if (Tab is not { } tab || tab.Titles == titles) { return; }
+
+        // Asked for anew, it is found anew, as the user can have added ROM files since.
+        if (titles.CanStart && !tab.Titles.CanStart) { tab.FindStartableAgain(); }
+        tab.Titles = titles;
+        Fill();
+    }
+
+    /// <summary>
+    ///  Finds what can start again where the folders of ROM files are no longer those it was found with.
+    /// </summary>
+    internal void LookForRoms()
+    {
+        IReadOnlyList<string> folders = RomFolders();
+        foreach (MediaTab tab in _tabs.Where(tab => tab.Startable is not null && !tab.StartableRoms.SequenceEqual(folders)))
+        {
+            tab.FindStartableAgain();
+        }
+
+        if (Tab is { Startable: null, Titles.CanStart: true }) { Fill(); }
+    }
+
+    // Finds what can start, once for each time the place is read, and shows the rows then.
+    private async Task FindStartable(MediaTab tab, MediaListing listing)
+    {
+        if (listing.Startable is not { } find) { return; }
+        IReadOnlyList<string> folders = tab.StartableRoms = [.. RomFolders()];
+        Task<IReadOnlySet<string>> finding = tab.Startable = Task.Run(() => find(folders));
+        await finding;
+        if (Tab == tab && tab.Startable == finding) { Fill(); }
     }
 
     // Shows what the place is over its list. The buttons act on the row selected as they are clicked.

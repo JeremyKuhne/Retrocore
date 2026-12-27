@@ -16,4 +16,10 @@ internal sealed record MediaListing(IReadOnlyList<MediaItem> Items, string Summa
     ///  Gets what is shown over the list, or null for nothing.
     /// </summary>
     internal PlaceHeader? Header { get; init; }
+
+    /// <summary>
+    ///  Gets what finds the releases that can start, by their keys, from the folders of the user's ROM files; or null
+    ///  for a place that lists no titles. It reads images and builds machines, so not on the UI thread.
+    /// </summary>
+    internal Func<IReadOnlyList<string>, IReadOnlySet<string>>? Startable { get; init; }
 }

@@ -107,7 +107,7 @@ Text:   .byte "HELLO", RETURN, LINE_FEED, STRING_END
 
 `"options": { "displayAdapter": "vga" }` gives a target the VGA, and `<machines/ibmpc/vga.inc>` names its modes, its
 BIOS's services, its ports and its registers. [`sample/vga`](../sample/vga) draws in 256 colors with them, moves the
-colors in the vertical retrace, and then writes in 50 rows, on the PC and on [the AT](IbmPcAt.md#projects).
+colors between two pictures, and then writes in 50 rows, on the PC and on [the AT](IbmPcAt.md#projects).
 
 ## Disks
 

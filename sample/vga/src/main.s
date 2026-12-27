@@ -20,7 +20,7 @@ COLOR_COUNT = 64
 ;; The number of the first of them. Color 0 is the border's, and stays black.
 FIRST_COLOR = 1
 
-;; The colors that one vertical retrace has the time to change on the PC, half of them.
+;; The colors that the PC has the time to change from a vertical retrace's start to the next picture's, half of them.
 COLORS_AT_ONCE = COLOR_COUNT / 2
 
 ;; The bytes of a color: its red, its green and its blue.
@@ -78,7 +78,7 @@ COLOR_BYTES = 3
 
 ;; Fills <Colors>: the red, the green and the blue each go up and down once in the 64 colors, a third of them apart. The
 ;; same 64 follow, so that they can start at any one.
-;; Changes: AX, CX, DI
+;; Changes: AX, CX, DI, ES
 .proc MakeColors
     push ds
     pop  es
@@ -152,7 +152,7 @@ COLOR_BYTES = 3
     ret
 .endproc
 
-;; Moves the colors, half of them in each vertical retrace, until a key is pressed.
+;; Moves the colors, half of them from the start of each vertical retrace, until a key is pressed.
 ;; Changes: AX, BX, CX, DX, SI
 .proc MoveColors
     ; BX is the place in <Colors> of the first color.
@@ -178,7 +178,7 @@ COLOR_BYTES = 3
     ret
 .endproc
 
-;; Waits for the next vertical retrace, and sets half of the colors in it.
+;; Waits for the start of the next vertical retrace, and sets half of the colors, before the picture starts again.
 ;; In: AL = the number of the first one, SI = its bytes
 ;; Out: SI = after the last one's bytes
 ;; Changes: AX, CX, DX

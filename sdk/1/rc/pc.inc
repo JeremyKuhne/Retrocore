@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The portable macros' routines on the IBM PC, the PCjr and the Tandy 1000: DOS's console, or the BIOS's
+;; The portable macros' routines on the IBM PC, the PC AT, the PCjr and the Tandy 1000: DOS's console, or the BIOS's
 ;;
 ;; `rc/8088.inc` includes it inside <Rc> on those machines. An `msdos` program writes and reads through DOS, which
 ;; edits a line as it edits a command: Backspace rubs out, Escape gives the line up for a new one, and keys past the
@@ -299,7 +299,9 @@ READ_ROWS = $1130
     pop  ax
     mov  dh,dl
 
-    ; The rows are cleared to the attribute in text and to the background, 0, in graphics.
+    ; The rows are cleared to the attribute in text and to the background, 0, in graphics. The EGA's BIOS and the VGA's
+    ; give bit 7 with a mode that was set without clearing the memory.
+    and  al,$7F
     mov  bh,TEXT_ATTRIBUTE
     cmp  al,MODE_GRAPHICS_320
     jb   Fill

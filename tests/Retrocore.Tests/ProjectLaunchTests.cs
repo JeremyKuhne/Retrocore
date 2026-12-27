@@ -2337,15 +2337,18 @@ public sealed class ProjectLaunchTests
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="adapter">The display adapter.</param>
-    /// <param name="font">The service that sets the characters, and so the rows.</param>
+    /// <param name="service">
+    ///  The service to call first: one that sets the characters, and so the rows, or a mode that keeps the memory.
+    /// </param>
     /// <param name="rows">The rows.</param>
     [TestMethod]
     [DataRow("ibmpc", "cga", "$0F00", 25)]
     [DataRow("ibmpc", "vga", "$1112", 50)]
+    [DataRow("ibmpc", "vga", "$0083", 25)]
     [DataRow("ibmpc", "ega", "$1112", 43)]
     [DataRow("ibmpcat", "cga", "$0F00", 25)]
     [DataRow("ibmpcat", "vga", "$1111", 28)]
-    public void PortableClearClearsEveryRow(string machine, string adapter, string font, int rows)
+    public void PortableClearClearsEveryRow(string machine, string adapter, string service, int rows)
     {
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "clear", "cpu": "8088", "sources": ["main.s"], "entry": "Main",
@@ -2357,7 +2360,7 @@ public sealed class ProjectLaunchTests
             .include <rc.inc>
             .section CODE
             Main:
-                mov  ax,{{font}}
+                mov  ax,{{service}}
                 mov  bl,0
                 int  INT_VIDEO
                 mov  ax,CGA_SEGMENT

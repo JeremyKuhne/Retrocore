@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; The IBM PC's BIOS services, its data and its chips
 ;;
-;; A project includes it as <machine.inc> on the IBM PC. Everything in it is from the header it includes, which the PC
-;; shares with its compatibles.
+;; A project includes it as <machine.inc> on the IBM PC and the PC AT. Everything in it is from the header it includes,
+;; which they share with their compatibles.
 
 .ifndef RC_MACHINE_INC
 

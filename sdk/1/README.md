@@ -474,7 +474,7 @@ and writes the copy as DMK. Without it the build and the launch fail naming the 
 
 An `msdos` target's DOS disk is the user's own as well. The IBM PC's is the first found of PC DOS 2.10's first disk,
 `pcdos210-disk1.img`, and PC DOS 3.30's, `pcdos330-disk1.img`, from MAME's `ibm5150` software list, which the IBM PC's
-tests read from `RETROCORE_IBMPC_MEDIA`; the PCjr's is PC DOS 2.10's, found the same way; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
+tests read from `RETROCORE_IBMPC_MEDIA`; the PC AT's is PC DOS 3.30's, and the PCjr's PC DOS 2.10's, found the same way; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
 `msdos320-disk1.img`, from the Internet Archive's item `ms-dos-for-tandy-1000`, which the Tandy's tests read from
 `RETROCORE_TANDY1000_MEDIA`. The build looks for it by size and hash in the target's `bootImage`, that variable's folder
 and `RETROCORE_CACHE`. Without it the build and the launch fail naming the disk, its hash and where they looked;

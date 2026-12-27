@@ -35,8 +35,8 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
-///  address for the machine, such as <c>$6000</c> on the Apple II. On the IBM PC, the PCjr and the Tandy 1000 it is an offset in
-///  the segment that the memory map gives.
+///  address for the machine, such as <c>$6000</c> on the Apple II. On the IBM PC, the PC AT, the PCjr and the
+///  Tandy 1000 it is an offset in the segment that the memory map gives.
 /// </param>
 /// <param name="RamKilobytes">
 ///  The machine's RAM in kilobytes when its target gives no <c>ramKilobytes</c>: the launch's own default, counted as
@@ -204,8 +204,8 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari
-    ///  ST, the MSX, the ZX Spectrum, the Amstrad CPC, the IBM PC, the PCjr, the Tandy 1000 and the Apple IIc and
-    ///  IIc Plus do when the launch asks for them.
+    ///  ST, the MSX, the ZX Spectrum, the Amstrad CPC, the IBM PC, the PC AT, the PCjr, the Tandy 1000 and the
+    ///  Apple IIc and IIc Plus do when the launch asks for them.
     /// </summary>
     internal bool NeedsDumps => (Machine == DebugMachines.Apple2 && Model is "iic" or "iic-plus") || Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

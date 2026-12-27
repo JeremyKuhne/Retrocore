@@ -156,6 +156,58 @@ public class UnsavedImagesTests
     }
 
     /// <summary>
+    ///  The newest change is kept although another window has the list open as it is written.
+    /// </summary>
+    /// <returns>When the change is kept and found.</returns>
+    [TestMethod]
+    public async Task AListThatIsBeingReadIsStillReplaced()
+    {
+        ImageEdit edit = Changed("a.dsk", [1], [2]);
+        UnsavedImages window = new();
+        window.Keep([edit.Unsaved]);
+        string folder = Directory.EnumerateDirectories(Path.Join(LocalData.Root, "Unsaved Images"))
+            .Single(folder => File.Exists(Path.Join(folder, "1.image")));
+
+        string list = Path.Join(folder, "images.json");
+        edit.Apply("More", [3]);
+        UnsavedImage newest = edit.Unsaved;
+
+        // Only Windows refuses to replace an open file. Elsewhere a folder in its place is refused, until it is gone.
+        FileStream? reader = null;
+        if (OperatingSystem.IsWindows())
+        {
+            reader = new(list, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        }
+        else
+        {
+            File.Delete(list);
+            Directory.CreateDirectory(list);
+        }
+
+        Task keeping = Task.Run(() => window.Keep([newest]));
+        try
+        {
+            // The new list is written whole beside the old one before it replaces it.
+            SpinWait.SpinUntil(() => keeping.IsCompleted || Directory.EnumerateFiles(folder, "images.json.*").Any(), 10_000)
+                .Should().BeTrue();
+
+            await Task.WhenAny(keeping, Task.Delay(100));
+            keeping.IsCompleted.Should().BeFalse("the list cannot be replaced yet");
+        }
+        finally
+        {
+            if (reader is null) { Directory.Delete(list); }
+            else { await reader.DisposeAsync(); }
+        }
+
+        await keeping;
+        window.Dispose();
+        UnsavedImages left = UnsavedImages.Left().Should().ContainSingle().Subject;
+        left.Images.Should().ContainSingle().Which.Bytes.Should().Equal(3);
+        left.Discard();
+    }
+
+    /// <summary>
     ///  A file moved to a machine's disk is kept in its image until it is in the drive.
     /// </summary>
     [TestMethod]

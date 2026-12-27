@@ -248,7 +248,7 @@ internal sealed partial class MediaWindow : Window
         ApplyZoom();
         Content = new Panel { Children = { _zoom, _overlayZoom } };
 
-        // The zoom is the main window's too, so it is asked to change both, over a dialog as well.
+        // The zoom is the main window's too, so it is asked to change every window, over a dialog as well.
         AddHandler(
             KeyDownEvent,
             (_, e) =>
@@ -338,7 +338,7 @@ internal sealed partial class MediaWindow : Window
     internal event EventHandler<string>? ImageWritten;
 
     /// <summary>
-    ///  Raised with a zoom asked for here, in percent, by Ctrl with =, -, 0 or the mouse wheel, for both windows.
+    ///  Raised with a zoom asked for here, in percent, by Ctrl with =, -, 0 or the mouse wheel, for every window.
     /// </summary>
     internal event EventHandler<int>? ZoomAsked;
 
@@ -489,6 +489,11 @@ internal sealed partial class MediaWindow : Window
         MediaPane from = _active;
         IReadOnlyList<MediaItem> items = from.Selected;
         if (items.Count == 0 || IsWorking()) { return; }
+        if (!IsExplorer)
+        {
+            Notify("Select titles to copy to another library. Files are copied in the image explorer.", "info");
+            return;
+        }
 
         // The place as it is now, as the pane can show another before the copy is done.
         ImageLocation? source = move ? from.Location as ImageLocation : null;
@@ -1827,7 +1832,7 @@ internal sealed partial class MediaWindow : Window
         if (IsExplorer)
         {
             Title = _active.Location is { } shown ? $"{shown.Title} · {ExplorerTitle}" : ExplorerTitle;
-            List<TreeNode> unsaved = [.. ImageEdits.Unsaved.Where(edit => !_left.HasImage(edit.Path) && !_right.HasImage(edit.Path)).Select(UnsavedNode)];
+            List<TreeNode> unsaved = [.. ImageEdits.Unsaved.Where(edit => !Shows(_left, edit) && !Shows(_right, edit)).Select(UnsavedNode)];
             ShowSide(unsaved.Count != 0);
             _places.Show(unsaved.Count == 0 ? [] : [Section("unsaved", "Unsaved", unsaved)]);
             return;
@@ -1843,6 +1848,8 @@ internal sealed partial class MediaWindow : Window
             ShowsActions = true,
         }]);
     }
+
+    private static bool Shows(MediaPane pane, ImageEdit edit) => pane.IsVisible && pane.HasImage(edit.Path);
 
     private void ShowSide(bool show)
     {
@@ -2465,14 +2472,30 @@ internal sealed partial class MediaWindow : Window
         return menu;
     }
 
-    // A local folder takes files dragged from an image in the other pane, and an image takes any; either pane opens
-    // images and folders dropped from the system, but for an image's files, which they are copied among, and a library,
-    // which they are added to, as are those of a folder in the other pane.
-    private bool CanDrop(MediaPane pane, IDataTransfer data) => data.TryGetValue(MediaPane.Dragged) is { } from
-        ? from != pane && ((IsFiles(pane) && !IsInTitles(from))
+    /// <summary>
+    ///  Gets whether a pane takes what is dragged over it.
+    /// </summary>
+    /// <param name="pane">The pane, one of this window's.</param>
+    /// <param name="data">What is dragged.</param>
+    /// <returns>Whether it can be dropped there.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A local folder takes files dragged from an image in the other pane, and an image takes any; either pane opens
+    ///   images and folders dropped from the system, but for an image's files, which they are copied among, and a library,
+    ///   which they are added to, as are those of a folder in the other pane. From the other window's panes only local
+    ///   files are taken, as this window's commands are for its own.
+    ///  </para>
+    /// </remarks>
+    internal bool CanDrop(MediaPane pane, IDataTransfer data)
+    {
+        if (data.TryGetValue(MediaPane.Dragged) is not { } from) { return data.Contains(DataFormat.File); }
+        if (!IsOwn(from)) { return LocalPaths(from).Length != 0 && (IsFiles(pane) || LibraryOf(pane) is not null); }
+        return from != pane && ((IsFiles(pane) && !IsInTitles(from))
             || (pane.Location is LocalLocation && from.Selected.All(item => item.File is not null))
-            || (LibraryOf(pane) is { } library && (LocalPaths(from).Length != 0 || HasTitles(from, library))))
-        : data.Contains(DataFormat.File);
+            || (LibraryOf(pane) is { } library && (LocalPaths(from).Length != 0 || HasTitles(from, library))));
+    }
+
+    private bool IsOwn(MediaPane pane) => pane == _left || pane == _right;
 
     private static bool IsFiles(MediaPane pane) => pane.Location is ImageLocation { CanChange: true };
 
@@ -2485,8 +2508,9 @@ internal sealed partial class MediaWindow : Window
         && !titles.Exists(title => string.Equals(title.Library.Root, library, LaunchMedia.PathComparison));
 
     // Files dragged from an image with Shift are moved, as are titles.
-    private static bool IsMove(DragEventArgs e) => e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+    private bool IsMove(DragEventArgs e) => e.KeyModifiers.HasFlag(KeyModifiers.Shift)
         && e.DataTransfer.TryGetValue(MediaPane.Dragged) is { } from
+        && IsOwn(from)
         && (from.Location is ImageLocation { CanChange: true } || IsInTitles(from));
 
     private void Drop(MediaPane pane, IDataTransfer data, bool move)
@@ -2498,6 +2522,13 @@ internal sealed partial class MediaWindow : Window
             {
                 Activate(pane);
                 _ = AddImages(to, files);
+                return;
+            }
+
+            if (!IsOwn(from))
+            {
+                Activate(pane);
+                if (pane.Location is ImageLocation image) { _ = CopyIn([], LocalPaths(from), image, source: null); }
                 return;
             }
 
@@ -2528,7 +2559,7 @@ internal sealed partial class MediaWindow : Window
     {
         if (IsWorking()) { return null; }
         if (_active.Location is ImageLocation on && on.Number is not null) { return on; }
-        Notify($"{what} on an image here. Open one first.", "info");
+        Notify(IsExplorer ? $"{what} on an image here. Open one first." : $"{what} on an image, in the image explorer.", "info");
         return null;
     }
 
@@ -2702,7 +2733,7 @@ internal sealed partial class MediaWindow : Window
             if (!_notKept) { still = changed; }
             if (changed.Count != images.Count)
             {
-                Notify($"The changes to {NamesOf(images.Except(changed))} are back, not saved yet. The images are under Unsaved.", "info");
+                Notify($"The changes to {NamesOf(images.Except(changed))} are back, not saved yet. A dot marks the tabs that show them, and the others are under Unsaved.", "info");
             }
 
             if (changed.Count != 0)

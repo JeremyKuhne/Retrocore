@@ -126,7 +126,7 @@ be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file na
 `volume name`, or `Retrocore` for a platform it guessed from the image's contents and extension. With `--json`, an agent
 can read the whole list. KryoFlux captures, which have a file for each track, are left out.
 
-In Retrocore Desktop, **Add Images…** in the media library's toolbar or a library's menu sorts files, a folder, the library's own images in no
+In Retrocore Desktop, **Add Images…** in the media library's toolbar or on a library's row sorts files, a folder, the library's own images in no
 title, or the disk in a drive. So does dropping files or folders on the library, and **Add to a Library…** on files in a folder.
 It lists the titles before any is added: those that are ready, those that need a look and why, and the files that are
 skipped. There a title can be renamed, given another release, platform, publisher, year or labels, grouped with others as one, split

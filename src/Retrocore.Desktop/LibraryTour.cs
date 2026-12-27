@@ -140,7 +140,7 @@ internal static class LibraryTour
         for (int wait = 0; !media.LibraryNames.Any() && wait < 20; wait++) { await Settle(); }
         Expect(media.LibraryNames.Contains("Apple II System Disks"), "the media library has the library");
         await Settle();
-        Save(media, Path.Join(folder, "l08-media-window.png"));
+        Save(media, Path.Join(folder, "l08-media-library.png"));
 
         AddTitles(library, folder);
         media.ShowTitles();
@@ -177,6 +177,18 @@ internal static class LibraryTour
         Expect(media.Left.Location is ReleaseLocation, "the media library stays at the release as its image is explored");
         Expect(explorer.Left.Location is ImageLocation && explorer.Left.Rows.Any(), "an image's files show in the image explorer");
         Save(explorer, Path.Join(folder, "l11a-explored.png"));
+
+        // The library's commands act on its own panes, so files on an image are not dropped from the explorer's.
+        media.Left.OpenTab(new LocalLocation(library));
+        await Settle();
+        await media.Left.Settled;
+        using (DataTransfer dragged = new())
+        {
+            dragged.Add(DataTransferItem.Create(MediaPane.Dragged, explorer.Left));
+            Expect(explorer.Left.Selected.Any(item => item.File is not null) && !media.CanDrop(media.Left, dragged), "the media library takes no files dragged off an image");
+        }
+
+        media.Left.CloseTab();
         explorer.Close();
         media.Left.Back();
         await Settle();

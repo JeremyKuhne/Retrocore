@@ -162,7 +162,7 @@ internal sealed partial class MediaWindow
         }
 
         // The window may have opened for this, and not have found them yet.
-        await FindLibraries();
+        if (_libraries.Count == 0) { await FindLibraries(); }
         if (_overlay.Children.Count != 0 || IsWorking()) { return; }
         if (!_libraries.Exists(library => library.Library.Zip is null))
         {
@@ -188,6 +188,8 @@ internal sealed partial class MediaWindow
     // The library that the active pane shows, the only one there is, or the one picked; null when there is none.
     private async Task<MediaLibrary?> TheLibrary(string title)
     {
+        // The window may have just opened, and not have found them yet.
+        if (_libraries.Count == 0) { await FindLibraries(); }
         if (_overlay.Children.Count != 0 || IsWorking()) { return null; }
         List<MediaLibrary> libraries = [.. _libraries.Select(library => library.Library).Where(library => library.Zip is null)];
         if (libraries.Count == 0)

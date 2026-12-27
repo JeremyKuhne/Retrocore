@@ -860,8 +860,10 @@ on that drive's disk or tape, **Explore Files** on an image in the [media librar
 on that image, and `retrocore-desktop --media <image or folder>` opens it on a path. [Go To](Libraries.md#go-to)
 (Ctrl+Shift+P) finds images too, those opened lately among them.
 
-- **It opens with the image's files alone.** Selecting one shows its preview below, and F9 adds a second pane, at the
-  folder that the image is in, to copy files to and from. Each pane shows folders, images and drives in tabs.
+- **It opens with the image's files alone.** Selecting one shows its preview below; an image with no volume that Retrocore
+  reads has its sectors or its sound there at once. F9 adds a second pane, which starts at the folder shown or the one
+  that the image is in, to copy files to and from. Each pane shows folders, images and drives in tabs. Backspace goes up from an image to
+  its folder, and on to any other.
 - **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
@@ -933,7 +935,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | F5, F6 | Copies or moves the selected files to the other pane. In a library, F5 [copies titles to another](Libraries.md#copying-titles-between-libraries), and F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |
 | F7 | Makes a directory |
 | F8, Delete | Deletes the selected files from their image |
-| F9 | One pane, with a tree of its folders, or two |
+| F9 | A second pane, or one again |
 | Ctrl+T, Ctrl+W, Ctrl+Tab | A new tab, close it, the next one |
 | Ctrl+Z, Ctrl+Y | Undoes the last change to the image; makes it again |
 | Ctrl+S | Saves the image |

@@ -65,7 +65,7 @@ internal sealed class MachineControls : StackPanel
     // The machine last shown and what it could be heard through.
     private MachineHost? _shownHost;
     private IReadOnlyList<string> _shownModes = [];
-    private float _volume = 1;
+    private float _volume = DesktopSettings.DefaultVolume / 100f;
 
     /// <summary>
     ///  Creates the controls.

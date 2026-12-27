@@ -1095,7 +1095,7 @@ internal sealed partial class MainWindow : Window
     }
 
     // A view of the side pane: its title in capitals, 35 pixels tall as VS Code's side bar title is, over its sections.
-    // The machine's has none, as the machine's name is at its top.
+    // The machine's has none, as the machine's name is at its top. A button can be at the title's right.
     private static Control SideView(string? title, Control content, Control? action = null)
     {
         if (title is null) { return content; }

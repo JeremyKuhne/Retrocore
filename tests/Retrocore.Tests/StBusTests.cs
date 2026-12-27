@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Security.Cryptography;
 using Retrocore.Cpu.M68000;
+using Retrocore.Hosting;
 using Retrocore.Machines.AtariST;
+using Retrocore.Machines.Chips;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
@@ -18,6 +21,9 @@ public class StBusTests
     private const uint DmaData = 0xFF_8604;
     private const uint DmaMode = 0xFF_8606;
     private const uint Buffer = 0x2000;
+    private const string IdleFrame = "8DEBD72EA0D86BD9F74A77A2182C8E6FB4F1522F719EBCA7E586FBD7BDFEE26C";
+    private const string DiskFrame = "15896F509D6EC14F1E7EFF734BA64B2BC8A7D9D33600B6B0DFD3FFF4FCD4DEC8";
+    private const string ResetFrame = "9F9CC6B0BAE485BA264224BE664AC0CF60D479AA2B71A01845697EE729924DB4";
 
     private static readonly M68000BusAccess s_supervisor =
         new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Word);
@@ -309,6 +315,147 @@ public class StBusTests
             while ((bus.ReadByte(status) & full) == 0 && bus.Glue.NextSlot < end) { bus.RunTo(bus.Glue.NextSlot); }
             return bus.ReadByte(data);
         }
+    }
+
+    /// <summary>
+    ///  One input at a time after a quiet interval, sampled before any I/O read can refresh the MFP's lines.
+    /// </summary>
+    /// <param name="input">The only input given after the board settles.</param>
+    /// <param name="expected">Trace, PCM and scanned frame hashes from the eager board at 51755fcba.</param>
+    [TestMethod]
+    [DataRow("serial", "23F03822FEA70570/3C019244AE7A1211/" + IdleFrame)]
+    [DataRow("midi", "579A0835D0FBD295/3C019244AE7A1211/" + IdleFrame)]
+    [DataRow("printer", "176548E7CB0D4DC6/4E1C943E3D312E49/" + IdleFrame)]
+    [DataRow("acia", "E767FB5F6A78B805/3C019244AE7A1211/" + IdleFrame)]
+    [DataRow("key", "3BC0429E67AA0B13/3C019244AE7A1211/" + IdleFrame)]
+    [DataRow("mouse", "9B57B9D7A59B3A5B/3C019244AE7A1211/" + IdleFrame)]
+    [DataRow("joystick", "5CAEF29E6D1AC33E/3C019244AE7A1211/" + IdleFrame)]
+    [DataRow("floppy", "41398B1EA9159F7C/B60611247AD18C67/" + DiskFrame)]
+    [DataRow("hard disk", "7F7D207CE6A7F184/3C019244AE7A1211/" + DiskFrame)]
+    [DataRow("reset", "71E36D4EB1F9C7E1/76C4DF92EB190AD5/" + ResetFrame)]
+    public void IsolatedInputTrace(string input, string expected)
+    {
+        StBus bus = new(StModel.St, StBoard.Rom(), StSdkModules.BuildKeyboard(directory: null));
+        bus.WriteByte(0xFF_8001, 0x05);
+        bus.WriteByte(0xFF_820A, 2);
+        bus.WriteWord(0xFF_8240, 0x0421);
+        SetSoundRegister(bus, 0, 31);
+        SetSoundRegister(bus, 8, 15);
+        SetSoundRegister(bus, 7, 0xFE);
+        SetSoundRegister(bus, 14, 0x25);
+        bus.WriteByte(Mfp + 0x25, 2);
+        bus.WriteByte(Mfp + 0x1D, 1);
+        bus.WriteByte(Mfp + 0x29, 0x88);
+        bus.WriteByte(Mfp + 0x2B, 1);
+        bus.WriteByte(Mfp + 0x07, 0x18);
+        bus.WriteByte(Mfp + 0x09, 0x40);
+        bus.WriteByte(Mfp + 0x13, 0x18);
+        bus.WriteByte(Mfp + 0x15, 0x40);
+        bus.WriteByte(0xFF_FC00, 0x96);
+        bus.WriteByte(0xFF_FC04, 0x95);
+        if (input == "joystick") { bus.WriteByte(0xFF_FC02, 0x14); }
+        if (input == "floppy")
+        {
+            StartDma(bus, write: false);
+            bus.WriteWord(DmaMode, 0x080);
+            bus.WriteWord(DmaData, 0x80);
+        }
+
+        if (input == "hard disk")
+        {
+            bus.HardDisks[0].Insert(new(StBoard.FormattedImage(), isReadOnly: false));
+            StartDma(bus, write: false);
+        }
+
+        ulong clock = 0;
+        while (clock < 800_257)
+        {
+            bus.RunTo(clock += 257);
+            if ((bus.KeyboardAcia.Status & 1) != 0) { bus.ReadByte(0xFF_FC02); }
+        }
+
+        switch (input)
+        {
+            case "serial":
+                bus.Ports.SerialSender.Send("Hi"u8);
+                break;
+            case "midi":
+                bus.Ports.MidiSender.Send([0xFE, 0xF8]);
+                break;
+            case "printer":
+                Centronics779Printer printer = new(bus.Ports.PrinterPort.TicksPerSecond, "Test");
+                printer.Strobe((byte)'\n');
+                bus.Ports.PrinterPort.Connect(printer);
+                break;
+            case "acia":
+                bus.WriteByte(0xFF_FC02, 0x16);
+                break;
+            case "key":
+                bus.Keyboard.SetKey(StKey.Space, down: true);
+                break;
+            case "mouse":
+                bus.Keyboard.MoveMouse(5, -3);
+                break;
+            case "joystick":
+                bus.Keyboard.Joystick1 = StJoystick.Right | StJoystick.Fire;
+                break;
+            case "floppy":
+                bus.FloppyController.Insert(0, StBoard.Disk(StBoard.FormattedImage()));
+                break;
+            case "hard disk":
+                bus.WriteWord(DmaMode, 0x88);
+                byte[] command = [8, 0, 0, 0, 1, 0];
+                for (int i = 0; i < command.Length; i++)
+                {
+                    bus.WriteWord(DmaData, command[i]);
+                    bus.WriteWord(DmaMode, i == 5 ? 0 : 0x8A);
+                }
+
+                break;
+            case "reset":
+                bus.Reset();
+                break;
+        }
+
+        HashingAudioSink audio = new();
+        bus.Audio.Sink = audio;
+        ulong hash = HashingAudioSink.Offset;
+        int step = input == "floppy" ? 127 : 7;
+        ulong duration = input == "floppy" ? 12_000_000UL : input == "printer" ? 600_000UL : 200_000UL;
+        ulong end = clock + duration;
+        while (clock < end)
+        {
+            bus.RunTo(clock += (uint)step);
+            Mix(bus.Mfp.Inputs);
+            Mix((uint)bus.InterruptLevel);
+            Mix(bus.Dma.Status);
+            Mix(bus.MemoryController.DmaAddress);
+            Mix((uint)bus.BusHeldUntil);
+            Mix(bus.KeyboardAcia.Status);
+            Mix(bus.MidiAcia.Status);
+            if ((bus.KeyboardAcia.Status & 1) != 0) { Mix((uint)bus.ReadByte(0xFF_FC02)); }
+            if ((bus.MidiAcia.Status & 1) != 0) { Mix((uint)bus.ReadByte(0xFF_FC06)); }
+            if ((bus.Peek(Mfp + 0x2B) & 0x80) != 0) { Mix((uint)bus.ReadByte(Mfp + 0x2F)); }
+        }
+
+        foreach (byte value in bus.MemoryController.Ram.Slice((int)Buffer, 512)) { Mix(value); }
+        bus.Audio.Flush();
+        string actual = $"{hash:X16}/{audio.Hash:X16}/{FrameHash(bus)}";
+        Assert.AreEqual(expected, actual, $"Trace for {input}");
+
+        void Mix(uint value) => hash = (hash ^ value) * 0x0000_0100_0000_01B3;
+    }
+
+    /// <summary>
+    ///  Computes the hash of the last scanned frame.
+    /// </summary>
+    /// <param name="bus">The board that scanned the frame.</param>
+    /// <returns>The frame's hash.</returns>
+    internal static string FrameHash(StBus bus)
+    {
+        byte[] frame = new byte[bus.Shifter.Width * bus.Shifter.Height * 4];
+        bus.Shifter.Render(frame, scanned: true);
+        return Convert.ToHexString(SHA256.HashData(frame));
     }
 
     /// <summary>

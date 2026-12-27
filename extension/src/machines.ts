@@ -3070,7 +3070,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [cx5mVideo, cx5mFmUnit, msxDisk, ...printing, cx5mSound]
     },
-    // The first MSX2: MAME's nms8250 set, which the SDK can't build.
+    // The first MSX2: MAME's nms8250 set, which the SDK can only build in part.
     {
         id: "nms8250",
         label: "Philips NMS 8250 (MSX2)",
@@ -3249,7 +3249,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSerialPort, pcSound]
     },
-    // The PCjr: MAME's ibmpcjr set, which the SDK can't build. It starts a cartridge, PC DOS from a disk, or Cassette BASIC.
+    // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the BIOS and the characters. It starts a cartridge, PC DOS
+    // from a disk, or with the dumps Cassette BASIC.
     {
         id: "pcjr",
         label: "IBM PCjr",
@@ -3262,7 +3263,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pcjrRam, pcjrDrive, ...printing, pcjrSound]
     },
-    // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
+    // The Tandy 1000s: MAME's t1000 and t1000sx sets, or without them the SDK's build of the same ROMs. They start MS-DOS from a disk.
     {
         id: "tandy1000",
         label: "Tandy 1000",

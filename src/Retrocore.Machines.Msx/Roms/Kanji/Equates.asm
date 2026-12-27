@@ -2,9 +2,8 @@
 
 ;; WHAT THE KANJI DRIVER NEEDS THAT THE FIRST MSX DOESN'T HAVE
 ;;
-;; Ports, variables and hooks of the MSX2, the disk system and the kanji driver itself, and the layouts of the driver's
-;; own data. The names used elsewhere are those of the MSX2 Technical Handbook (MSX2TH), the MSX-Datapack (MSXDP) and
-;; the MSX turbo R Technical Handbook (MSXTRH).
+;; Ports and variables of the MSX2, the disk system and the kanji driver itself, and the layouts of the driver's own
+;; data. The names used elsewhere are those of the MSX2 Technical Handbook (MSX2TH).
 
 ; Ports.
 
@@ -40,8 +39,6 @@ FONT_ADDRESS = $0004
 CallSubRom = $015F
 ;; The sub-ROM's entry that changes Roman letters typed into kana, for a key.
 SUB_ROM_KANA_KEY = $0139
-;; The kanji driver's number among the devices of the extended BIOS.
-KANJI_DEVICE = $11
 ;; The number of an MSX-JE among the devices of the extended BIOS.
 JE_DEVICE = $10
 

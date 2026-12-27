@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; The work area at the top of RAM, $F380 to $FFFF: what the BIOS and BASIC keep, and the hooks, which they call for
-;; cartridges to change what they do.
+;; cartridges to change what they do. One entry of the disk's is just below it.
 
 ; The disk's.
 
@@ -810,7 +810,7 @@ ActivePage = $FAF6
 ;; Also: AVCSAV (MSX2TH)
 PictureControl = $FAF7
 
-;; The slot of the extension ROM, as <Bios::ReadSlot> takes it.
+;; The slot of the extension ROM, as <Bios::ReadSlot> takes it, or 0 on a computer without one.
 ;; Also: EXBRSA (MSX2TH)
 ExtensionSlot = $FAF8
 

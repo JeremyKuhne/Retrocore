@@ -175,7 +175,7 @@ HookTable:
 .endproc
 
 ;; What <HookExtended> calls. It does the driver's functions, and goes on to the extended BIOS that was there before.
-;; In:    D = the device, <KANJI_DEVICE> for the driver, E = the function, A = its parameter
+;; In:    D = the device, <EXTENDED_KANJI> for the driver, E = the function, A = its parameter
 ;; Out:   A = as <RunDriverFunction> leaves it, or what the extended BIOS that was there before gives
 .proc ExtendedBiosHandler
     CALL RunDriverFunction
@@ -197,12 +197,12 @@ HookTable:
 
 ;; Does a function of the kanji driver, if the call is for it. Function 0 gives the mode of the screen: 0 for ANK, and 1
 ;; to 4 for `KANJI0` to `KANJI3`. Function 1 sets it, once a `CALL KANJI` has been done.
-;; In:    D = the device, <KANJI_DEVICE> for the driver, E = the function, A = the mode to set, for function 1
+;; In:    D = the device, <EXTENDED_KANJI> for the driver, E = the function, A = the mode to set, for function 1
 ;; Out:   A = the mode, after function 0; otherwise A is unchanged
 .proc RunDriverFunction
     PUSH AF
     LD A,D
-    CP KANJI_DEVICE
+    CP EXTENDED_KANJI
     JR NZ,Ignore
     CALL GetDriverWork
     LD A,E

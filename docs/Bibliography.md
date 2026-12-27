@@ -352,6 +352,8 @@ where the check found that the document gives that name for that thing:
   read from scans. A script went through each listing beside its ROM, instruction by instruction, so each label has its
   address, and a name that was misread in one place was settled by the others. PCTR81 is cited for the names of the
   version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
+- **PCJR83:** the names, in the text of the listing at <https://archive.org/details/pcjr-bios-transcription>, which was typed
+  in from the manual and assembles to the ROM. A script went through it beside the ROM as it did for the PC's.
 - **EGATR84:** the names, in the text of the document's scan. A script went through the listing beside the ROM in the same
   way. It is of the same version, so its addresses are the ROM's.
 
@@ -362,13 +364,13 @@ where the check found that the document gives that name for that thing:
   the names cited for the work area were compared with the listing's by a script, and agree.
 - **MSX2TH:** appendix 1 (the BIOS's entries), appendix 2 (the Math-Pack) and appendix 4 (the work area). The addresses of
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
-  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). Of the MSX2's entries, which that ROM lacks, those
-  that the Panasonics' ROMs call are cited.
+  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which the first
+  MSX's ROM lacks. They are cited in the later computers' builds and in `ExtensionCalls.asm`.
 - **MSXDP:** the archive's text of volumes 1 and 2 (<https://archive.org/details/MSXDatapackVolume2>), read from a scan,
   and of volume 3, for the MSX turbo R: the Kanji driver and its extended BIOS, the FM BIOS's entries, its song data and
   `PLAY`'s commands, the statements of both, and the turbo R's BIOS entries. The names cited were compared with what the
   code does.
-- **MSXTRH:** the V9958's registers in the work area.
+- **MSXTRH:** the entries of the MSX2+ and the turbo R in the BIOS, and the V9958's registers in the work area.
 - **MSXDOS2F** and **MSXDOS2P:** the list of functions of the one and the list of errors of the other. A script made the
   names and numbers in the SDK's source from the two lists, so they are the documents'. A copy of the two texts was read,
   not the linked pages themselves.

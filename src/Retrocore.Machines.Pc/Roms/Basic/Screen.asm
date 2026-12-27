@@ -119,7 +119,7 @@
     dec bx
     call GetNextCharacter
 
-    ; DL = the mode: $80 = a tokenized program, $10 = protected, 2 = output.
+    ; DL = the mode: $80 = a tokenized program, $92 = a protected one, 2 = output.
     mov dl, $80
     stc
     jne CheckOption

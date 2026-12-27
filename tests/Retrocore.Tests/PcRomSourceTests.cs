@@ -155,6 +155,7 @@ public sealed class PcRomSourceTests
     public void CassetteBasicsRoutinesKeepWhatTheySay()
     {
         const string Program = """
+            5 REM
             10 DEFINT I:DIM A(2,2),S$(3):D#=1#/3:FOR I=0 TO 2:A(I,1)=I/7:S$(I)=CHR$(65+I)+"X":NEXT
             20 PRINT D#*D#;D#/7;D#-1;SQR(2);SIN(1);LOG(2)^3;ATN(1);EXP(1);RND(-1);7\2;7 MOD 3;NOT 5 AND 3;INT(-1.5)
             30 PRINT USING "##,###.## !";12345.6;S$(1):PRINT MID$(S$(1)+S$(2),2,2);VAL("&HFF");HEX$(255);INSTR("AB","B")

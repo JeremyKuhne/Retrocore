@@ -47,7 +47,7 @@ The IDs are PCBASIC.
   start their routines at different places, and otherwise only the lines that differ.
 - PCBASIC-4. An instruction that hides the next one in its operand, as BASIC's `CMP` and `MOV` do to skip it, is written as a
   `.byte` with a comment, so that the hidden one can be read.
-- PCBASIC-5. Interrupts `$86` to `$F0` are calls that Disk and Advanced BASIC can take over. BASIC points them all at an
+- PCBASIC-5. Interrupts `$86` to `$FF` are calls that Disk and Advanced BASIC can take over. BASIC points them all at an
   `IRET` when it starts. Each place says that it is such a hook.
 
 ## What was found
@@ -64,4 +64,6 @@ The comments at their places say these too. Those marked with a star were also s
   exact, and has its patches in the room of the others.
 - The right edge for clipping lines is that of 640 dots in the 320 dot mode too, as the code tests a variable where it
   means a number.
-- The PCjr's version looks for Cartridge BASIC's mark in the cartridge at `$E8000`, but nothing in this ROM calls that code.
+- `WEND` in C1.00 does not find its `WHILE` if the program has left a `FOR` loop between them before its `NEXT` ended it.
+- The PCjr's version looks for Cartridge BASIC's mark in the cartridge, at `$E800:$001A`, but nothing in this ROM calls that
+  code.

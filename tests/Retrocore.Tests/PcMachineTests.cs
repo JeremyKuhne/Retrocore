@@ -510,7 +510,7 @@ public class PcMachineTests
             HasPrinterAdapter = adapter != PcAdapter.Mda
         };
 
-        PcMachine machine = Start(Roms(), options);
+        PcMachine machine = Start(DiskRoms(), options);
         RunUntil(machine, "The IBM Personal Computer Basic");
         machine.Bus.Peek(0x449).Should().Be((byte)mode);
         (machine.Bus.Peek(0x408) | (machine.Bus.Peek(0x409) << 8)).Should().Be(port);
@@ -531,7 +531,10 @@ public class PcMachineTests
     [TestMethod]
     public void BasicReadsTheJoysticks()
     {
-        PcMachine machine = Start(Roms(), new PcOptions() { RamKilobytes = 64, DriveCount = 0, HasGameAdapter = true });
+        PcMachine machine = Start(
+            DiskRoms(),
+            new PcOptions() { RamKilobytes = 64, DriveCount = 0, HasGameAdapter = true });
+
         if (machine.Game is not { } game) { throw new AssertFailedException("There is no adapter."); }
         RunUntil(machine, "The IBM Personal Computer Basic");
         (machine.Bus.Peek(0x411) & 0x10).Should().Be(0x10, "the equipment word's bit 12 is the adapter");
@@ -556,7 +559,7 @@ public class PcMachineTests
     [TestMethod]
     public void BasicUsesTheSerialPort()
     {
-        PcMachine machine = Start(Roms(), new PcOptions() { RamKilobytes = 128, HasSerialAdapter = true });
+        PcMachine machine = Start(DiskRoms(), new PcOptions() { RamKilobytes = 128, HasSerialAdapter = true });
         if (machine.Serial is not { } serial) { throw new AssertFailedException("There is no port."); }
         machine.Devices.Should().Contain(serial.Device);
         Insert(machine, 0, "pcdos210-disk1.img");

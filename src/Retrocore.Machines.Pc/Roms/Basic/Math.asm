@@ -115,7 +115,7 @@
 
     ; Extend the numbers to 32 bits as <DivideToInteger> does. The divisor's high word is not used.
 
-    ;; Also: IMD15 (GWBAS), IMD10 (GWBAS)
+    ;; Also: IMD15 (GWBAS)
     Divide:
     mov ax, dx
     mov [AccumulatorLow], bx
@@ -176,7 +176,7 @@
     add si, ax
 
     ;; Also: NOTIT2 (GWBAS)
-    FindInVariables:
+    CheckEnd:
     cmp si, bp
     jne CheckVariable
     mov dx, si
@@ -227,7 +227,7 @@
     mov si, bx
     mov bp, [SearchLimit]
     cld
-    jmps CheckVariable::FindInVariables
+    jmps CheckVariable::CheckEnd
 .endproc
 
 ;; Looks for an array from BX up to <ArraysEnd>.
@@ -244,7 +244,7 @@
     mov si, bx
     mov bp, [ArraysEnd]
     cld
-    jmp FindInVariables
+    jmp CheckEnd
 
     ;; Also: LOPFD0 (GWBAS)
     CheckArray:
@@ -268,7 +268,7 @@
     add si, ax
 
     ;; Also: LOPFDI (GWBAS)
-    FindInVariables:
+    CheckEnd:
     cmp bp, si
     jne CheckArray
     mov bx, si
@@ -937,8 +937,9 @@
 ;; Reads the number at BX and chooses its type.
 ;;
 ;; The number is an integer while it fits, a single up to seven digits, and otherwise a double. A decimal point or an
-;; exponent with E makes an integer a single, an exponent with D makes a double, and %, ! or # after the number settles
-;; its type. A number that starts with & is octal or hexadecimal.
+;; exponent with E makes an integer a single, an exponent with D makes a double, and ! or # after the number settles its
+;; type. A % does not change it: C1.00 gives a syntax error for a number that is not an integer, and later versions only
+;; skip the %. A number that starts with & is octal or hexadecimal.
 ;;
 ;; In: BX = the text pointer, at the number's first character
 ;; Out: AccumulatorLow, Fac = the number, ValueType = its type, OverflowSaved = 2 if it overflowed, BX = the
@@ -992,17 +993,17 @@
     TestSign:
     cmp al, '-'
     pushf                               ; zero = set for a minus sign, until <ParseNumberText::ApplySign>
-    je NextOctalDigit
+    je NextDigit
     cmp al, '+'
-    je NextOctalDigit
+    je NextDigit
     dec bx                              ; no sign: read this character again
 
     ;; Also: FN50 (GWBAS)
-    NextOctalDigit:
+    NextDigit:
     call GetNextNumberCharacter
     jae FindCharacter
     call AddNumberDigit
-    jmp NextOctalDigit
+    jmp NextDigit
 
     ; Not a digit: look for it among the first eight <NumberCharacters>, the last one first.
 
@@ -1058,7 +1059,7 @@
     inc cx
     jne ApplyExponent                   ; a second point ends the number
     call TestType
-    jns NextOctalDigit
+    jns NextDigit
     push cx
     push bx
     push di
@@ -1066,7 +1067,7 @@
     pop di
     pop bx
     pop cx
-    jmp NextOctalDigit
+    jmp NextDigit
 
     ;; Also: FN200 (GWBAS)
     SingleExponent:

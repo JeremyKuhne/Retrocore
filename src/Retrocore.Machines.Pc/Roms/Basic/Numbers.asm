@@ -1418,7 +1418,7 @@ HexDigits:
     ; MOV leaves the sign flag as the test set it.
 
     ;; Also: ISI15 (GWBAS)
-    WarnDivisionByZero:
+    ReturnSign:
     mov al, 1
     jns Return
     mov al, $FF
@@ -1437,7 +1437,7 @@ HexDigits:
 .proc GetIntegerSign
     xor ax, ax
     or bx, bx
-    jne GetSign::WarnDivisionByZero
+    jne GetSign::ReturnSign
     ret
 .endproc
 

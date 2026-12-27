@@ -19,12 +19,12 @@
 
 ;; Steps the next variable of a `NEXT` that names several, after the comma.
 ;;
-;; C1.00 went to <StepLoop> without setting <CheckingLoop>. When `FOR` had just found that its loop does not run at
+;; C1.00 went to <StepLoop> without setting <SteppingLoop>. When `FOR` had just found that its loop does not run at
 ;; all, the next variable of the list then got that loop's start value in place of its own next value.
 ;;
 ;; In: BX = the text at the comma
 .proc StepNextVariable
-    mov byte [CheckingLoop], $FF        ; add the step: only the first variable can be new
+    mov byte [SteppingLoop], $FF        ; add the step: only the first variable can be new
     call GetNextCharacter
     mov dx, sp                          ; if no name follows: an address that no loop variable has
     jmp StepLoop
@@ -201,11 +201,11 @@ UnusedJumpByte:
 .proc ParseExponent
     lahf
     cmp byte [ValueType], 8
-    jne ConvertToUppercase
+    jne ConvertNumber
     sahf
     jmp ReadSign
     ;; Also: EXA (GWBAS)
-    ConvertToUppercase:
+    ConvertNumber:
     sahf                                ; the caller's zero flag chooses the type
     push bx
     push di
@@ -221,14 +221,14 @@ UnusedJumpByte:
     cmp al, '-'
     jne CheckPlus
     not si
-    jmps NextOctalDigit
+    jmps NextDigit
     ;; Also: FX00 (GWBAS)
     CheckPlus:
     cmp al, '+'
-    je NextOctalDigit
+    je NextDigit
     ret
     ;; Also: FX10 (GWBAS)
-    NextOctalDigit:
+    NextDigit:
     call GetNextNumberCharacter
     jb AddDigit
     ret
@@ -237,7 +237,7 @@ UnusedJumpByte:
     cmp dx, 3276
     jb Accumulate
     mov dx, $7FFF                       ; too many digits: any large value will overflow
-    jmps NextOctalDigit
+    jmps NextDigit
     ;; Also: FX30 (GWBAS)
     Accumulate:
     push ax                             ; DX = DX * 10 + the digit
@@ -247,7 +247,7 @@ UnusedJumpByte:
     sub dl, '0'
     xor dh, dh
     add dx, ax
-    jmps NextOctalDigit
+    jmps NextDigit
 .endproc
 
 ;; Ends a number that has the suffix #, which makes it double precision.
@@ -534,9 +534,9 @@ UnusedJumpByte:
 
 ;; Multiplies the double-precision accumulator by the double at <ArgumentLow>.
 ;;
-;; The accumulator's mantissa is copied to <OperandBuffer>, below which a zero byte makes four words of it. Each word is
-;; multiplied by each word of the argument, and the partial products are added up in the 16 bytes from <ProductLow>.
-;; The upper half of these is the accumulator itself.
+;; The accumulator's mantissa is copied to the byte after <OperandBuffer>, where a zero byte makes four words of it.
+;; Each word is multiplied by each word of the argument, and the partial products are added up in the 16 bytes from
+;; <ProductLow>. The upper half of these is the accumulator itself.
 ;;
 ;; In: FAC = one number, ArgumentLow = the other
 ;; Out: FAC = the product
@@ -890,8 +890,8 @@ UnusedReturnByte:
 
 ;; Writes the decimal point and the zeros after it for a number below 1, and otherwise counts as <PutPointOrComma>.
 ;;
-;; In: BX = where the text goes, CH = one more than the digits before the point, or less than 1 when zeros follow the
-;;     point, CL = 0
+;; In: BX = where the text goes, CH = two more than the digits before the point, 1 to write the point now, or less than
+;;     1 to write 1 - CH zeros after it too, CL = 0
 ;; Out: BX = the text after what was written, zero = set when the point was written, CX = the counts that are left
 .proc PutPointAndZeros
     dec ch
@@ -1013,7 +1013,7 @@ UnusedReturnByte:
     mov dx, [AccumulatorLow]
     push si
     ;; Also: FTH20 (GWBAS)
-    NextOctalDigit:
+    NextDigit:
     mov al, dh
     xor ah, ah
     shl ax, cl                          ; the top bits of DX go to AH
@@ -1024,7 +1024,7 @@ UnusedReturnByte:
     shl dx, cl
     mov cl, ch
     dec si
-    jne NextOctalDigit
+    jne NextDigit
     mov byte [di], 0
 
     ; Skip the leading zeros, but never the last digit.
@@ -1108,7 +1108,7 @@ UnusedReturnByte:
 .endif
 
     ; C1.00: a number rounded up to 10^16 gives a first digit of ten. Later versions scale the number so that this
-    ; cannot happen, and jump over the four instructions.
+    ; cannot happen, and jump over the next five instructions.
     jne StoreDigit
     mov byte [bx], '1'
     inc bx
@@ -1162,7 +1162,7 @@ UnusedReturnByte:
     mov al, 3
     mov dx, SinglePlaces-ROM_BASE
     ;; Also: FCV60 (GWBAS)
-    NextOctalDigit:
+    NextDigit:
     call PutPointOrComma
     push ax
     push bx
@@ -1193,7 +1193,7 @@ UnusedReturnByte:
     inc bx
     pop ax
     dec al
-    jne NextOctalDigit
+    jne NextDigit
     inc dx                              ; skip 10000, the first of the powers in words
     inc dx
     mov bp, dx
@@ -1386,19 +1386,19 @@ UnusedReturnByte:
     mov [bx], cl
     call GetNextNumberCharacter
     je PutZero                          ; the end: the number is all zeros
-    mov bp, LogDenominator+$1E-ROM_BASE ; the last of ten characters, .eE%#!Dd,0
+    mov bp, NumberCharacters+9-ROM_BASE ; the last of ten characters, .eE%#!Dd,0
     ;; Also: FZ20 (GWBAS)
     NextSpecial:
     cs
     cmp al, [bp+$0000]
-    je DispatchOperator
-    cmp bp, LogDenominator+$15-ROM_BASE ; the first of them
+    je JumpByCharacter
+    cmp bp, NumberCharacters-ROM_BASE ; the first of them
     je PutDollar
     dec bp
     jmps NextSpecial
     ;; Also: FZ30 (GWBAS)
-    DispatchOperator:
-    sub bp, LogDenominator+$15-ROM_BASE
+    JumpByCharacter:
+    sub bp, NumberCharacters-ROM_BASE
     shl bp, 1
     cs
     jmp word [bp+ByCharacter-ROM_BASE]

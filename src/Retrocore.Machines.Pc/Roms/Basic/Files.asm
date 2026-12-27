@@ -119,7 +119,8 @@
     cmp al, cl
     jne CheckWhile
 
-    ; The rest of a FOR entry, which is two bytes longer from C1.10 on.
+    ; The rest of a FOR entry, 18 bytes. C1.00 steps over only 16, a mistake: it takes the entry's last word for the
+    ; next entry's token, so it does not find a WHILE entry beyond a FOR entry.
 .if VERSION >= 2
     mov cx, $12
 .else

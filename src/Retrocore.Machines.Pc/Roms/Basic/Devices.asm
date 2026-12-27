@@ -14,7 +14,7 @@ TIMER_CONTROL_PORT = $43
 ;;
 ;; In: BX = the text
 ;; Out: BX = the text after the duration
-;; Errors: Illegal function call for a frequency under 37 Hz
+;; Errors: Illegal function call for a frequency from 0 to 36 Hz (a negative one counts as 32768 to 65535)
 ;; Also: SOUNDS (GWBAS)
 .proc SoundStatement
     call EvaluateInteger
@@ -289,7 +289,7 @@ CassetteFunctions:
 ;; Checks whether the cassette header just read is that of the file to open, and tells the user in direct mode.
 ;;
 ;; The file must have the name in <TapeHeader>, which when blank stands for any name, and suit the type there. Its own
-;; type goes into byte 49 of the current file's block. The five routines from here to <ReturnTapeMatch> are one.
+;; type goes into byte 49 of the current file's block. The six routines from here to <ReturnTapeMatch> are one.
 ;;
 ;; In: CassetteBuffer = the header read, TapeHeader = the name and type wanted
 ;; Out: carry = clear if it is the file, set if not

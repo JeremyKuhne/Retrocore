@@ -110,7 +110,7 @@ CursorControls:
     cs
     cmp al, [bx]
     jne NextControl
-    shl cl, 1                           ; CL = 7 for the first control to 0 for the last
+    shl cl, 1                           ; CX = the offset: 14 for the first control to 0 for the last
     mov bx, cx
     mov cx, Done-ROM_BASE
     push cx
@@ -1278,7 +1278,7 @@ UnusedPrinterBytes:
     SetShape:
     pop cx
     push cx
-    and ch, $0F                         ; keep the lines without the hiding bit
+    and ch, $0F                         ; the hiding bit goes, and bit 4 of the first line with it
     mov [CursorLines], cx
     pop cx
     mov ah, 1

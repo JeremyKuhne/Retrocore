@@ -601,11 +601,11 @@
     HaveMarker:
     mov al, [bx]
     cmp al, ' '                         ; skip FormatNumber's leading space
-    jne NextOctalDigit
+    jne NextCharacter
     call IncrementBx
 
     ;; Also: NUMSL2 (GWBAS)
-    NextOctalDigit:
+    NextCharacter:
     mov al, [bx]
     inc bx
     or al, al
@@ -617,7 +617,7 @@
     je IsLetterOrDigit::Done            ; the buffer is full
     mov al, [ConstantType]
     cmp al, 4                           ; zero: single precision
-    jb NextOctalDigit                   ; an integer: just copy
+    jb NextCharacter                    ; an integer: just copy
     lahf
     dec cx                              ; AL = the character just stored
     sahf
@@ -635,12 +635,12 @@
     cmp al, 'D'
     je NoMarker
     cmp al, 'E'
-    jne NextOctalDigit
+    jne NextCharacter
 
     ;; Also: ZERE (GWBAS)
     NoMarker:
     mov dl, 0                           ; no marker needed
-    jmps NextOctalDigit
+    jmps NextCharacter
 
     ;; Also: NUMDN (GWBAS)
     AddMarker:

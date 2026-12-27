@@ -232,9 +232,9 @@
     ;; Also: ALLLST (GWBAS)
     ToLastLine:
     mov dx, $FFFA                       ; 65530: to the end
-    je FindInVariables
+    je CheckRangeEnd
     call ReadLineOrDot                  ; DX = the last line number
-    FindInVariables:
+    CheckRangeEnd:
     je SingleLine
     cmp al, ','
     je SingleLine

@@ -154,11 +154,11 @@ HEADER_SIZE = $11
     mov cl, 1                           ; a memory image
     CheckText:
     or cl, cl
-    jne ChooseSearch
+    jne SetUpFile
     test byte [SavingAsText], $FF
-    je ChooseSearch
+    je SetUpFile
     mov cl, $40                         ; a program as text
-    ChooseSearch:
+    SetUpFile:
     mov [CassetteFileType], cl
     mov ch, $FF                         ; no width
     mov al, $68                         ; the modes that are not allowed

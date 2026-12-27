@@ -30,7 +30,8 @@ LastRandomHigh = $000D
 ;; none.
 UserRoutines = $12
 
-;; 1 at first, and 0 once <PromptAndReadLine> has printed its question mark. Nothing in this ROM reads it.
+;; <PromptAndReadLine> makes it 0 when it has printed its question mark, which it is from the start. Nothing in this ROM
+;; reads it.
 InputPromptFlag = $0027
 
 ;; The last error's code, which `EDIT` uses after a syntax error.
@@ -171,7 +172,8 @@ LastTextLine = $005D
 ;; $FF once Control-Break has been pressed, until <ReadKey> returns it as Control-C. <OnBreak> sets it.
 BreakPressed = $005E
 
-;; Nonzero while `SAVE` with the option A writes the program as text. <OpenCassette> marks the file as type $40 for it.
+;; Nonzero once `SAVE`, in any form, has started, until a program or memory has been written to the cassette or an error
+;; is reported. <OpenCassette> marks a file for output that is opened meanwhile as type $40, a program as text.
 SavingAsText = $005F
 
 ;; What a block of memory on tape is: 0 for a program, 1 for `BLOAD` to the address in the file, $FF for `BSAVE`, or
@@ -482,9 +484,9 @@ InputPass = $0452
 ;; Also: NXTTXT (GWBAS)
 NextText = $0453
 
-;; Zero while `FOR` uses `NEXT`'s code to check for a loop to skip.
+;; Nonzero while `NEXT` steps its loop, and zero while `FOR` uses `NEXT`'s code to check for a loop to skip.
 ;; Also: NXTFLG (GWBAS)
-CheckingLoop = $0455
+SteppingLoop = $0455
 
 ;; `FOR`'s start value, single precision, kept until the limit and the step have been evaluated.
 ;; Also: FVALSV (GWBAS)

@@ -440,10 +440,10 @@ CursorActions:
     cmp bl, [InputStartLine]
     jne StoreEnd                        ; in another line: the start line counts to its last column
     cmp bh, [InputStartColumn]
-    jae FindInVariables
+    jae CheckEndColumn
     mov [InputStartColumn], bh          ; before the start: the line starts here now
 
-    FindInVariables:
+    CheckEndColumn:
     cmp bh, [InputEndColumn]
     jbe DoKey
     mov ah, bh                          ; farther right than before
@@ -504,10 +504,10 @@ OldKeyLoop:
     jne DoKey                           ; in another line
     mov al, bh
     cmp al, dh
-    jae FindInVariables
+    jae CheckEndColumn
     mov [InputStartLine], bx            ; before the start: the line starts here now
 
-    FindInVariables:
+    CheckEndColumn:
     mov al, [InputEndColumn]
     cmp al, bh
     jae DoKey

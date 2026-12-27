@@ -365,7 +365,7 @@
 ;; Finds a variable as <FindVariable> does, but returns DX = 0 for a simple variable that does not exist, instead of
 ;; creating it. A new array is created.
 ;;
-;; <CreateVariable> knows this caller by the return address, <FindExistingVariable::LoadFoundVariable>.
+;; <CreateVariable> knows this caller by the return address, <FindExistingVariable::Found>.
 ;;
 ;; In: BX = the text, at the name
 ;; Out: DX = the value's address, or 0 with AL = 0 if there is no such variable, BX = the text after the name
@@ -374,7 +374,7 @@
     call FindVariable
 
     ;; Also: PTRGTR (GWBAS)
-    LoadFoundVariable:
+    Found:
     ret
 .endproc
 
@@ -410,7 +410,7 @@
     xchg bx, si
     push si                             ; stack it, with BX = the return address
     push dx
-    mov dx, FindExistingVariable::LoadFoundVariable-ROM_BASE
+    mov dx, FindExistingVariable::Found-ROM_BASE
     cmp bx, dx
     je ReturnNoVariable                 ; from <FindExistingVariable>
     mov dx, LoadFoundVariable-ROM_BASE
@@ -663,10 +663,10 @@
     xchg al, ah
     sahf                                ; AL = the number of subscripts
     mov cx, bx
-    jne CopyUpward
+    jne CheckDimensions
     jmp PopBxAndReturn                  ; for `ERASE`: BX = the text pointer
 
-    CopyUpward:
+    CheckDimensions:
     sub al, [bx]
     jne SubscriptOutOfRangeError
     jmp FindElement                     ; AL = 0

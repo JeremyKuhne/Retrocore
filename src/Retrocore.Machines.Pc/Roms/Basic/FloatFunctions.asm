@@ -476,7 +476,7 @@ UnusedPowerByte:
 ;;
 ;; In: FAC = the number, CL = the bits to shift, carry = set to normalize the result
 ;; Out: FAC = the whole number when carry was set; otherwise BL:DX = it as a signed 24-bit integer
-;; Also: QINTNZ (GWBAS), QINTX (GWBAS)
+;; Also: QINTX (GWBAS)
 .proc ShiftSingleToInteger
 .if VERSION = 3
     mov dx, [AccumulatorLow]
@@ -644,7 +644,7 @@ UnusedPowerByte:
     xor al, al
     ;; Also: NEXTS1 (GWBAS)
     SetMode:
-    mov [CheckingLoop], al
+    mov [SteppingLoop], al
     pop ax
     xchg al, ah
     sahf
@@ -691,7 +691,7 @@ UnusedPowerByte:
     pop bx
     push si
     push bx
-    test byte [CheckingLoop], $FF
+    test byte [SteppingLoop], $FF
     jne AddStep
     mov si, ForStart
     sub di, 4
@@ -732,7 +732,7 @@ UnusedPowerByte:
     inc bx
     pop si
     mov dx, [si]
-    test byte [CheckingLoop], $FF
+    test byte [SteppingLoop], $FF
     jne AddStep
     mov dx, [ForStart]                  ; from FOR: the first value
     jmps StoreValue
@@ -918,8 +918,8 @@ UnusedNormalizeBytes:
 .else
 ;; Shifts a single-precision mantissa left until its top bit is 1, then rounds it and stores the number.
 ;;
-;; When the exponent runs out, or the first three bytes are zero, the number is zero. Bit 5 of AH stands for bits that
-;; were lost, so it is set again when it moves up.
+;; When the exponent runs out, or the first three bytes and bit 5 of AH are zero, the number is zero. Bit 5 of AH stands
+;; for bits that were lost, so it is set again when it moves up.
 ;;
 ;; In: BL:DX = the mantissa, AH = the byte below it, Fac = the exponent, ResultSign = the sign
 ;; Out: FAC = the number
@@ -1960,7 +1960,7 @@ UnusedRandomBytes:
     call StoreNumberWords
     pop cx
     ;; Also: SI30 (GWBAS)
-    NextOctalDigit:
+    NextZero:
     push cx
     mov di, ZerosPrevious
     mov bx, ZerosNumber
@@ -1982,7 +1982,7 @@ UnusedRandomBytes:
     pop cx
     jne Done
     inc cl
-    jmps NextOctalDigit
+    jmps NextZero
     ;; Also: SI40 (GWBAS)
     Done:
     mov bp, cx

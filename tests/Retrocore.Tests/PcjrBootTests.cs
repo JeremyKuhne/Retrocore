@@ -157,7 +157,7 @@ public class PcjrBootTests
         PcjrDisketteAdapter diskette = machine.Bus.Diskette
             ?? throw new InvalidOperationException("The machine has a drive.");
 
-        diskette.Drives.Insert(0, PcDiskFormat.Read(LoadOrSkip(Media, "disks", "pcdos210-1.img")));
+        diskette.Slot.Insert(PcDiskFormat.Read(LoadOrSkip(Media, "disks", "pcdos210-1.img")), "PC DOS 2.10", "IMG");
         WaitFor(machine, "Enter new date", seconds: 30);
         Type(machine, "\r");
         WaitFor(machine, "Enter new time", seconds: 5);

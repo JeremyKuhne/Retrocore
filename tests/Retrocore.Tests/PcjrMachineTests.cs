@@ -2,9 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Retrocore.Cpu.I8086;
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
+using Retrocore.Media;
 
 namespace Retrocore.Tests;
 
@@ -233,6 +237,292 @@ public class PcjrMachineTests
     private static void Run(PcjrBus bus, int clocks)
     {
         for (int clock = 0; clock < clocks; clock++) { bus.Clock(I8086BusState.Idle); }
+    }
+
+    /// <summary>
+    ///  Matches the board trace from 51755fcba, with one input after each fresh board has had time to sleep.
+    /// </summary>
+    /// <param name="input">The input to apply by itself.</param>
+    /// <param name="expected">The trace from the board that clocks every device.</param>
+    [TestMethod]
+    [DataRow("key", "2FD5E1690A03C129")]
+    [DataRow("release key", "41A03129413672D5")]
+    [DataRow("type", "B26A8D449F837494")]
+    [DataRow("infrared", "301D566C7B67E942")]
+    [DataRow("stick", "6F48CBB357338A61")]
+    [DataRow("game port", "6F48CBB357338A61")]
+    [DataRow("tape", "7D6348A194EB3B73")]
+    [DataRow("stop tape", "0315F8157DA5EDC0")]
+    [DataRow("motor", "7D6348A194EB3B73")]
+    [DataRow("serial sender", "9D3F7B58A50B3FAA")]
+    [DataRow("serial receiver", "A8C4EA3F8B373160")]
+    [DataRow("modem", "A8C4EA3F8B373160")]
+    [DataRow("serial port", "A76C0FFDA8FE71A4")]
+    [DataRow("serial read", "839BEE53FB11ABC0")]
+    [DataRow("printer strobe", "839BEE53FB11ABC0")]
+    [DataRow("printer connect", "7CB0D11E59121F15")]
+    [DataRow("printer port", "94D80689BDF1B40E")]
+    [DataRow("cartridge", "50F512174FA63CC0")]
+    public void IdleDevicesMatchTheOriginalClockTrace(string input, string expected)
+    {
+        PcjrMachine machine = Create(new() { HasPrinterAttachment = true });
+        PcjrBus bus = machine.Bus;
+        PcPrinterPort printer = bus.Printer ?? throw new AssertFailedException("No printer port.");
+        PcSerialAdapter serial = bus.Serial;
+        LevelTape tape = new();
+        tape.Append(17, high: true);
+        tape.Append(31, high: false);
+        tape.Append(43, high: true);
+
+        bus.WritePort(0x20, 0x1B);
+        bus.WritePort(0x21, 0x08);
+        bus.WritePort(0x21, 0x01);
+        bus.WritePort(0x21, 0);
+        bus.WritePort(0x63, 0x89);
+        bus.WritePort(0x61, 0x20);
+        bus.WritePort(0xA0, 0x80);
+        bus.WritePort(0x2FB, 0x83);
+        bus.WritePort(0x2F8, 1);
+        bus.WritePort(0x2FB, 0x03);
+        bus.WritePort(0x2F9, input == "cartridge" ? (byte)0x02 : (byte)0x09);
+        bus.WritePort(0x37A, 0x10);
+        ReadOnlySpan<byte> video = [0x38, 0x28, 0x2C, 0x06, 0x1F, 0x06, 0x19, 0x1C, 0x02];
+        for (int register = 0; register < video.Length; register++)
+        {
+            bus.WritePort(0x3D4, (byte)register);
+            bus.WritePort(0x3D5, video[register]);
+        }
+
+        switch (input)
+        {
+            case "release key":
+                bus.Keyboard.SetKey(PcKey.A, down: true);
+                bus.Keyboard.SetKey(PcKey.B, down: true);
+                bus.Keyboard.SetKey(PcKey.B, down: false);
+                break;
+            case "infrared":
+                bus.WritePort(0x43, 0xB6);
+                bus.WritePort(0x42, 0x71);
+                bus.WritePort(0x42, 0);
+                bus.WritePort(0x61, 0x21);
+                break;
+            case "stick":
+                bus.WritePort(0x201, 0);
+                break;
+            case "game port":
+                bus.Joysticks.Set(0, 0.31f, 0.69f, button1: true, button2: false);
+                break;
+            case "motor":
+                bus.WritePort(0x61, 0x28);
+                bus.Cassette.Play(tape);
+                break;
+            case "stop tape":
+                bus.Cassette.Play(tape);
+                Run(bus, 257);
+                bus.WritePort(0x61, 0x28);
+                break;
+            case "serial read":
+                serial.Uart.Receive(0x73);
+                break;
+        }
+
+        Run(bus, input == "release key" ? 177_003 : 77_003);
+        switch (input)
+        {
+            case "key": bus.Keyboard.SetKey(PcKey.A, down: true); break;
+            case "release key": bus.Keyboard.SetKey(PcKey.A, down: false); break;
+            case "type": bus.Typing.Type('b'); break;
+            case "infrared": bus.WritePort(0xA7, 0xC0); break;
+            case "stick": bus.Joysticks.Set(0, 0.31f, 0.69f, button1: true, button2: false); break;
+            case "game port": bus.WritePort(0x201, 0); break;
+            case "tape": bus.Cassette.Play(tape); break;
+            case "stop tape": bus.Cassette.Stop(); break;
+            case "motor": bus.WritePort(0x65, 0x20); break;
+            case "serial sender": serial.Sender.Send([0x33, 0x61]); break;
+            case "serial receiver": serial.Uart.Receive(0x72); break;
+            case "modem":
+                serial.Uart.SetModemLines(clearToSend: false, dataSetReady: true, ring: false, carrier: true);
+                break;
+            case "serial port": bus.WritePort(0x2F8, 0xAC); break;
+            case "serial read": Assert.AreEqual(0x73, bus.ReadPort(0x2F8)); break;
+            case "printer strobe": printer.Port.Strobe(0x57); break;
+            case "printer connect":
+                SlowPrinter connected = new(37);
+                connected.Strobe(0x58);
+                printer.Port.Connect(connected);
+                break;
+            case "printer port": bus.WritePort(0x37A, 0x11); break;
+            case "cartridge": machine.SetCartridge(0, new(Cartridge(0x2000, 0x2000, 0x11))); break;
+            default: Assert.Fail($"Unexpected input: {input}."); break;
+        }
+
+        ulong trace = 0;
+        int length = input == "key" ? (PcTiming.ClockHertz / 2) + 60_000 : 100_000;
+        for (int clock = 0; clock < length; clock++)
+        {
+            bus.Clock(I8086BusState.Idle);
+            trace = (trace * 1_099_511_628_211) ^ bus.Interrupts.Requests;
+            trace = (trace * 1_099_511_628_211) ^ (uint)bus.Signals;
+            trace = (trace * 1_099_511_628_211) ^ bus.ReadPort(0x62);
+            trace = (trace * 1_099_511_628_211) ^ (uint)bus.Keyboard.Pending;
+            trace = (trace * 1_099_511_628_211) ^ (ulong)bus.Cassette.Position;
+            trace = (trace * 1_099_511_628_211) ^ (bus.Sound.Output > 0 ? 1UL : 0);
+            trace = (trace * 1_099_511_628_211) ^ (uint)printer.Port.Lines;
+            trace = (trace * 1_099_511_628_211) ^ bus.ReadPort(0x201);
+            trace = (trace * 1_099_511_628_211) ^ (serial.Uart.IsTransmitting ? 1UL : 0);
+            if (clock % 317 == 0) { bus.ReadPort(0xA0); }
+        }
+
+        Assert.AreEqual(expected, trace.ToString("X16"));
+    }
+
+    /// <summary>
+    ///  A tape stopped by the synchronous sound sink changes the mixer on the next board clock.
+    /// </summary>
+    [TestMethod]
+    public void AStopAfterTheCassetteClockWaitsForTheNextClock()
+    {
+        PcjrBus bus = Create().Bus;
+        bus.WritePort(0x63, 0x89);
+        bus.WritePort(0x61, 0x20);
+        LevelTape tape = new();
+        tape.Append(17, high: true);
+        bus.Cassette.Play(tape);
+        Run(bus, 257);
+        bus.WritePort(0x61, 0x28);
+        Run(bus, 17);
+        bus.Sound.Sink = new CallbackAudioSink(bus.Cassette.Stop);
+        for (int clock = 0; clock < 30_000 && bus.Cassette.Tape is not null; clock++)
+        {
+            bus.Clock(I8086BusState.Idle);
+        }
+
+        Assert.IsNull(bus.Cassette.Tape);
+        Assert.AreEqual(0.25f, bus.Sound.Output);
+        bus.Clock(I8086BusState.Idle);
+        Assert.AreEqual(0f, bus.Sound.Output);
+    }
+
+    /// <summary>
+    ///  The polled controller's status and result bytes match 51755fcba across a seek and the board reset.
+    /// </summary>
+    [TestMethod]
+    public void DisketteMatchesTheOriginalClockTrace()
+    {
+        PcjrBus bus = Create().Bus;
+        PcjrDisketteAdapter diskette = bus.Diskette ?? throw new AssertFailedException("No diskette adapter.");
+        FloppyDrive slot = diskette.Slot;
+        Run(bus, 77_003);
+        bus.WritePort(0xF2, 0xA1);
+        ulong trace = 0;
+        for (int clock = 0; clock < 301_000; clock++)
+        {
+            switch (clock)
+            {
+                case 503: bus.WritePort(0xF5, 0x0F); break;
+                case 703: bus.WritePort(0xF5, 0); break;
+                case 903: bus.WritePort(0xF5, 3); break;
+                case 290_121: bus.WritePort(0xF5, 0x08); break;
+                case 290_239 or 290_271: trace = (trace * 1_099_511_628_211) ^ bus.ReadPort(0xF5); break;
+                case 300_003: bus.Reset(); break;
+            }
+
+            bus.Clock(I8086BusState.Idle);
+            trace = (trace * 1_099_511_628_211) ^ (uint)slot.Head.Track;
+            if (clock % 23 == 0)
+            {
+                trace = (trace * 1_099_511_628_211) ^ bus.ReadPort(0xF4);
+                trace = (trace * 1_099_511_628_211) ^ bus.Interrupts.Requests;
+            }
+        }
+
+        Upd765 controller = diskette.Drives.Controller;
+        Assert.AreEqual(378_003L, controller.Time);
+        Run(bus, 23);
+        Assert.AreEqual(378_026L, controller.Time);
+        Assert.AreEqual("CDE33BC4FB249CB4", trace.ToString("X16"));
+    }
+
+    /// <summary>
+    ///  Audio samples and delivery clocks match 51755fcba through changes of source, timer, tape and sink.
+    /// </summary>
+    [TestMethod]
+    public void SoundMatchesTheOriginalClockTrace()
+    {
+        PcjrBus bus = Create().Bus;
+        RecordingAudioTests sink = new();
+        bus.Sound.Sink = sink;
+        bus.WritePort(0x63, 0x89);
+        LevelTape tape = new();
+        tape.Append(67, high: true);
+        tape.Append(157, high: false);
+        tape.Append(2001, high: true);
+        bus.Cassette.Play(tape);
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Random random = new(0x4860);
+        int samples = 0;
+        Span<int> at = stackalloc int[1];
+        for (int clock = 0; clock < 480_000; clock++)
+        {
+            if (clock % 997 == 0) { bus.WritePort(0x61, (byte)(random.Next(8) * 16 | 3)); }
+            if (clock % 313 == 0) { bus.WritePort(0xC0, (byte)random.Next(256)); }
+            if (clock % 2293 == 0)
+            {
+                bus.WritePort(0x43, 0xB6);
+                bus.WritePort(0x42, (byte)random.Next(4, 97));
+                bus.WritePort(0x42, 0);
+            }
+
+            if (clock is 161_191 or 311_977 or 479_999) { bus.Sound.Flush(); }
+            if (clock == 211_207) { bus.Sound.Sink = null; }
+            if (clock == 271_223) { bus.Sound.Sink = sink; }
+            if (clock == 290_057) { bus.Cassette.Stop(); }
+            bus.Clock(I8086BusState.Idle);
+            if (sink.Samples.Length == samples) { continue; }
+            at[0] = clock;
+            hash.AppendData(MemoryMarshal.AsBytes(at));
+            hash.AppendData(MemoryMarshal.AsBytes(sink.Samples[samples..]));
+            samples = sink.Samples.Length;
+        }
+
+        Assert.AreEqual("0181551C10FA89A75D6E34268A5ECF83BB7574D507F047008C42AA0DBE7FAC13", Convert.ToHexString(hash.GetHashAndReset()));
+    }
+
+    /// <summary>
+    ///  Latches, gates and interrupt levels match 51755fcba when counter 1 switches clock sources.
+    /// </summary>
+    [TestMethod]
+    public void TimerRoutingMatchesTheOriginalClockTrace()
+    {
+        PcjrBus bus = Create().Bus;
+        bus.WritePort(0x63, 0x89);
+        Random random = new(8253);
+        ulong trace = 0;
+        for (int clock = 0; clock < 50_000; clock++)
+        {
+            if (clock % 977 == 0) { bus.WritePort(0xA0, (byte)(((clock / 977) & 1) << 5)); }
+            if (clock % 269 == 0) { bus.WritePort(0x61, (byte)(2 | random.Next(2))); }
+            if (clock % 373 == 0)
+            {
+                int counter = random.Next(3);
+                bus.WritePort(0x43, (byte)((counter << 6) | 0x30 | (random.Next(6) << 1)));
+                bus.WritePort(0x40 + counter, (byte)random.Next(4, 255));
+                bus.WritePort(0x40 + counter, 0);
+            }
+
+            bus.Clock(I8086BusState.Idle);
+            trace = (trace * 1_099_511_628_211) ^ bus.Interrupts.Requests;
+            trace = (trace * 1_099_511_628_211) ^ bus.ReadPort(0x62);
+            if (clock % 31 == 0)
+            {
+                int counter = random.Next(3);
+                bus.WritePort(0x43, (byte)(counter << 6));
+                trace = (trace * 1_099_511_628_211) ^ bus.ReadPort(0x40 + counter);
+                trace = (trace * 1_099_511_628_211) ^ bus.ReadPort(0x40 + counter);
+            }
+        }
+
+        Assert.AreEqual("26CF0F3826CDE058", trace.ToString("X16"));
     }
 
     /// <summary>

@@ -39,15 +39,21 @@ public sealed class PcjrDisketteAdapter
     private const int WatchdogStrobe = 0x40;
     private const int NotReset = 0x80;
 
-    private int _watchdog;
+    private readonly Upd765FloppyDrives _drives;
+    private readonly FloppyDrive _slot;
+    private long _clock;
+    private long _controllerClock;
+    private long _nextControllerClock;
+    private long _watchdogEnd;
+    private bool _clockEveryTick;
 
     /// <summary>
     ///  Creates the adapter, with its drive empty.
     /// </summary>
     public PcjrDisketteAdapter()
     {
-        Drives = new(PcTiming.ClockHertz, new Upd765DriveKind(LastCylinder: 41));
-        Slot = new(Drives, 0, new DeviceInfo
+        _drives = new(PcTiming.ClockHertz, new Upd765DriveKind(LastCylinder: 41));
+        _slot = new(_drives, 0, new DeviceInfo
         {
             Name = "Drive A",
             ShortName = "A:",
@@ -64,18 +70,35 @@ public sealed class PcjrDisketteAdapter
             Sides = 2
         });
 
-        Write(value: 0);
+        Reset();
     }
 
     /// <summary>
     ///  Gets the controller and the drive.
     /// </summary>
-    public Upd765FloppyDrives Drives { get; }
+    public Upd765FloppyDrives Drives
+    {
+        get
+        {
+            // A caller can retain the controller, observe its Time and change its schedule directly.
+            SettleController(_clock);
+            _clockEveryTick = true;
+            ScheduleController();
+            return _drives;
+        }
+    }
 
     /// <summary>
     ///  Gets the drive as the host sees it.
     /// </summary>
-    public FloppyDrive Slot { get; }
+    public FloppyDrive Slot
+    {
+        get
+        {
+            SettleController(_clock);
+            return _slot;
+        }
+    }
 
     /// <summary>
     ///  Gets the digital output register, port <c>F2h</c>, which can't be read.
@@ -85,19 +108,29 @@ public sealed class PcjrDisketteAdapter
     /// <summary>
     ///  Gets interrupt 6, the watchdog's.
     /// </summary>
-    public bool Interrupt => (Control & (WatchdogEnable | WatchdogStrobe)) == WatchdogEnable && _watchdog == 0;
+    public bool Interrupt =>
+        (Control & (WatchdogEnable | WatchdogStrobe)) == WatchdogEnable && _clock >= _watchdogEnd;
 
     /// <summary>
     ///  Reads one of the ports <c>F0h</c> to <c>FFh</c>.
     /// </summary>
     /// <param name="port">The port; its low three bits count.</param>
     /// <returns>The value; <c>FFh</c> for a port that can't be read.</returns>
-    internal byte ReadPort(int port) => (port & 3) switch
+    internal byte ReadPort(int port)
     {
-        0 => Drives.Controller.ReadStatus(),
-        1 => Drives.Controller.ReadData(),
-        _ => 0xFF
-    };
+        SettleController(_clock);
+        switch (port & 3)
+        {
+            case 0:
+                return _drives.Controller.ReadStatus();
+            case 1:
+                byte data = _drives.Controller.ReadData();
+                ScheduleController();
+                return data;
+            default:
+                return 0xFF;
+        }
+    }
 
     /// <summary>
     ///  Writes one of the ports <c>F0h</c> to <c>FFh</c>.
@@ -106,8 +139,10 @@ public sealed class PcjrDisketteAdapter
     /// <param name="value">The value.</param>
     internal void WritePort(int port, byte value)
     {
+        SettleController(_clock);
         if ((port & 4) == 0) { Write(value); }
-        if ((port & 3) == 1) { Drives.Controller.WriteData(value); }
+        if ((port & 3) == 1) { _drives.Controller.WriteData(value); }
+        ScheduleController();
     }
 
     /// <summary>
@@ -115,14 +150,32 @@ public sealed class PcjrDisketteAdapter
     /// </summary>
     internal void Clock()
     {
-        Drives.Controller.Advance(1);
-        if (_watchdog > 0) { _watchdog--; }
+        long clock = _clock + 1;
+        if (clock >= _nextControllerClock) { SettleController(clock); }
+        _clock = clock;
     }
 
     /// <summary>
     ///  Takes the board's reset line, which clears the register.
     /// </summary>
-    internal void Reset() => Write(value: 0);
+    internal void Reset()
+    {
+        SettleController(_clock);
+        Write(value: 0);
+        ScheduleController();
+    }
+
+    private void SettleController(long clock)
+    {
+        long owed = clock - _controllerClock;
+        if (owed == 0) { return; }
+        _drives.Controller.Advance(owed);
+        _controllerClock = clock;
+        ScheduleController();
+    }
+
+    private void ScheduleController() =>
+        _nextControllerClock = _clockEveryTick ? _controllerClock + 1 : _drives.Controller.NextEvent;
 
     private void Write(byte value)
     {
@@ -131,16 +184,16 @@ public sealed class PcjrDisketteAdapter
         bool isStrobed = (value & Trigger) == Trigger && (Control & Trigger) != Trigger;
         Control = value;
         bool isDriven = (value & DriveEnable) != 0;
-        Drives.SetMotor(0, isDriven);
-        Drives.Select(isDriven ? 0 : -1);
-        Drives.Controller.ResetLine = (value & NotReset) == 0;
+        _drives.SetMotor(0, isDriven);
+        _drives.Select(isDriven ? 0 : -1);
+        _drives.Controller.ResetLine = (value & NotReset) == 0;
         if ((value & WatchdogEnable) == 0)
         {
-            _watchdog = 0;
+            _watchdogEnd = 0;
         }
-        else if (isStrobed && _watchdog == 0)
+        else if (isStrobed && _clock >= _watchdogEnd)
         {
-            _watchdog = WatchdogClocks;
+            _watchdogEnd = _clock + WatchdogClocks;
         }
     }
 }

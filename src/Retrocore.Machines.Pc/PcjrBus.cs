@@ -77,6 +77,8 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
     private bool _keyboardLatch;
     private bool _timer2Output;
     private int _carrier;
+    private bool _adaptersAwake = true;
+    private ulong _asleepClocks;
 
     /// <summary>
     ///  Creates the board.
@@ -102,6 +104,11 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
             (key, down) => Keyboard.SetKey(key, down),
             Peek,
             KeyOf);
+
+        Action wake = WakeAdapters;
+        Keyboard.Wake = Typing.Wake = Joysticks.Wake = Cassette.Wake = wake;
+        Serial.SetWake(wake);
+        if (_printer is { } printer) { printer.Printer.Port.Wake = wake; }
 
         Timer.SetGate(0, level: true);
         Timer.SetGate(1, level: true);
@@ -383,6 +390,7 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
                 break;
             case 0xA0 >> 3:
                 _nmiControl = value;
+                if ((value & InfraredTest) != 0) { WakeAdapters(); }
                 break;
             case 0xC0 >> 3:
                 Sound.Chip.Write(value);
@@ -394,9 +402,11 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
                 Joysticks.WritePort(port, value);
                 break;
             case 0x2F8 >> 3:
+                CatchUpAdapters();
                 Serial.WritePort(port, value);
                 break;
             case 0x378 >> 3 when _printer is not null:
+                CatchUpAdapters();
                 _printer.WritePort(port, value);
                 break;
             case 0x3D0 >> 3 or 0x3D8 >> 3:
@@ -426,26 +436,75 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
         }
 
         Video.Advance(Dots);
+        if (_adaptersAwake) { ClockCassette(); }
+        Sound.Advance(Dots);
+
+        // The synchronous sound sink can wake a device before it takes its clock.
+        if (_adaptersAwake)
+        {
+            ClockAwake();
+            return;
+        }
+
+        // An infrared test started on the next clock compares with this clock's output.
+        _timer2Output = Timer.Output(2);
+        ClockVideoAndDiskette();
+        _asleepClocks++;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ClockCassette()
+    {
         Cassette.Clock(Timer.Output(2));
         Sound.Cassette = Cassette.Input;
-        Sound.Advance(Dots);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ClockAwake()
+    {
+        CatchUpAdapters();
+        _adaptersAwake = false;
         Joysticks.Clock();
         Typing.Clock();
         ClockKeyboard();
         Serial.Clock();
         Interrupts.SetRequest(SerialLine, Serial.InterruptRequests != 0);
+        ClockVideoAndDiskette();
+        if (_printer is { } printer)
+        {
+            printer.Clock();
+            Interrupts.SetRequest(PrinterLine, printer.InterruptRequests != 0);
+        }
+
+        _adaptersAwake |= Keyboard.IsActive
+            || _carrier > 0
+            || (_nmiControl & InfraredTest) != 0
+            || Typing.Pending != 0
+            || Joysticks.IsActive
+            || (Cassette.Motor && Cassette.Tape is not null)
+            || Sound.Cassette != Cassette.Input
+            || Serial.IsActive
+            || _printer?.Printer.Port.IsIdle == false;
+    }
+
+    private void ClockVideoAndDiskette()
+    {
         Interrupts.SetRequest(VerticalSyncLine, Video.Crtc.VerticalSync);
         if (Diskette is { } diskette)
         {
             diskette.Clock();
             Interrupts.SetRequest(DisketteLine, diskette.Interrupt);
         }
+    }
 
-        if (_printer is { } printer)
-        {
-            printer.Clock();
-            Interrupts.SetRequest(PrinterLine, printer.InterruptRequests != 0);
-        }
+    private void WakeAdapters() => _adaptersAwake = true;
+
+    private void CatchUpAdapters()
+    {
+        if (_asleepClocks == 0) { return; }
+        Serial.CatchUpIdle(_asleepClocks);
+        _printer?.Printer.CatchUpIdle(_asleepClocks);
+        _asleepClocks = 0;
     }
 
     /// <summary>
@@ -453,6 +512,7 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
     /// </summary>
     internal void Reset()
     {
+        CatchUpAdapters();
         _portWrite = -1;
         _nmiControl = 0;
         Parallel.Reset();
@@ -491,6 +551,7 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
         byte control = Parallel.PortB;
         Timer.SetGate(2, (control & 0x01) != 0);
         Cassette.Motor = (control & 0x18) == 0;
+        if (Cassette.Motor && Cassette.Tape is not null) { WakeAdapters(); }
         Sound.Control = control;
         Sound.Timer = (control & 0x02) != 0 && Timer.Output(2);
     }

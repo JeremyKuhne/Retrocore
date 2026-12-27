@@ -45,6 +45,9 @@ public sealed partial class MsxBus
     private readonly byte[] _kanjiDriver = [];
     private readonly byte[] _musicRom = [];
 
+    // The 8255 pins choose the active entry for each page, even when changed outside the processor's port writes.
+    private readonly WxPage[] _wxPages = [];
+
     // Slot 0's register at $FFFF.
     private byte _firstSubslots;
 
@@ -77,9 +80,10 @@ public sealed partial class MsxBus
     /// </summary>
     public MsxPanasonicPorts? PanasonicPorts { get; }
 
-    private MsxMemoryArea WxAreaAt(ushort address)
+    private MsxMemoryArea WxAreaAt(ushort address) => WxAreaAt(address, SlotAt(address));
+
+    private MsxMemoryArea WxAreaAt(ushort address, int slot)
     {
-        int slot = SlotAt(address);
         if (slot is NmsCartridgeSlot or NmsSecondCartridgeSlot) { return NmsAreaAt(address); }
         if (address == SlotRegister) { return MsxMemoryArea.SlotRegister; }
         int page = address >> 14;
@@ -101,8 +105,60 @@ public sealed partial class MsxBus
 
     private byte WxRead(ushort address)
     {
-        MsxMemoryArea area = WxAreaAt(address);
-        return RamSource(address, area) is { } index ? _ram[index] : WxRead(address, area);
+        int slot = SlotAt(address);
+        ref readonly WxPage page = ref _wxPages[(slot << 2) | (address >> 14)];
+        int offset = address & 0x3FFF;
+        if (address != SlotRegister && page.Bytes is { } bytes) { return bytes[page.Offset + offset]; }
+        if (page.Area == MsxMemoryArea.DiskInterface && offset < 0x3FF0 && DiskInterface is MsxTc8566DiskInterface disks)
+        {
+            return disks.RomByte(address);
+        }
+
+        return WxRead(address, WxAreaAt(address, slot));
+    }
+
+    /// <summary>
+    ///  Gets the R800's wait for memory, using the same physical mapping as a read.
+    /// </summary>
+    /// <param name="address">The address reached by the processor.</param>
+    /// <param name="previousRamPage">The last 256-byte DRAM page reached, updated on a page break.</param>
+    /// <returns>The additional clocks, not including refresh.</returns>
+    internal int WxMemoryWaits(ushort address, ref int previousRamPage)
+    {
+        int slot = SlotAt(address);
+        if (slot is NmsCartridgeSlot or NmsSecondCartridgeSlot) { return MsxR800Waits.ExternalWaits; }
+        if (address == SlotRegister) { return 0; }
+        ref readonly WxPage page = ref _wxPages[(slot << 2) | (address >> 14)];
+        if (page.Bytes != _ram) { return MsxR800Waits.RomWaits; }
+        int ramPage = (page.Offset + (address & 0x3FFF)) >> 8;
+        if (ramPage == previousRamPage) { return 0; }
+        previousRamPage = ramPage;
+        return MsxR800Waits.PageBreakWaits;
+    }
+
+    private void RebuildWxPages()
+    {
+        for (int page = 0; page < 4; page++)
+        {
+            RebuildWxPage(0, page);
+            RebuildWxPage(ExpandedSlot, page);
+        }
+    }
+
+    private void RebuildWxPage(int slot, int page)
+    {
+        ushort first = (ushort)(page << 14);
+        MsxMemoryArea area = WxAreaAt(first, slot);
+        _wxPages[(slot << 2) | page] = RamSource(first, area) is { } index
+            ? new(_ram, index, area)
+            : area switch
+            {
+                MsxMemoryArea.Rom => new(_bios, first, area),
+                MsxMemoryArea.Music => new(_musicRom, 0, area),
+                MsxMemoryArea.SubRom => new(_subRom, 0, area),
+                MsxMemoryArea.KanjiDriver => new(_kanjiDriver, first - 0x4000, area),
+                _ => new(Bytes: null, Offset: 0, Area: area)
+            };
     }
 
     private byte WxRead(ushort address, MsxMemoryArea area) => area switch
@@ -128,9 +184,11 @@ public sealed partial class MsxBus
                 break;
             case MsxMemoryArea.SlotRegister when SlotAt(address) == 0:
                 _firstSubslots = value;
+                RebuildWxPages();
                 break;
             case MsxMemoryArea.SlotRegister:
                 _subslots = value;
+                RebuildWxPages();
                 break;
             case MsxMemoryArea.DiskInterface:
                 DiskInterface?.Write(address, value);
@@ -174,8 +232,10 @@ public sealed partial class MsxBus
 
     private void WxOut(int port, byte value)
     {
+        bool wasDram = SystemIc?.IsRomInRam == true;
         if (SystemIc is { } system && system.Write(port, value, _boardClock))
         {
+            if (wasDram != system.IsRomInRam) { RebuildWxPages(); }
             if (port == 0xA4)
             {
                 _nextPcmClock = system.NextSample(_boardClock);
@@ -208,6 +268,7 @@ public sealed partial class MsxBus
                 break;
             case >= 0xFC:
                 _segments[port & 3] = (byte)(value & 0x7F);
+                RebuildWxPage(ExpandedSlot, port & 3);
                 break;
             default:
                 NmsOut(port, value);
@@ -228,5 +289,6 @@ public sealed partial class MsxBus
         SetBoardDeadline();
         _resetStatus = ResetStatus;
         _kanjiEnabled = 0;
+        RebuildWxPages();
     }
 }

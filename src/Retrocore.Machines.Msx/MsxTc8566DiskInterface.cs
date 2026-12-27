@@ -215,7 +215,12 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
         return register is >= 0 and < 4 ? register : -1;
     }
 
-    private byte RomByte(ushort address) => (address & 0xC000) == 0x4000
+    /// <summary>
+    ///  Reads only the disk ROM, without decoding the registers at the end of the page.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The ROM byte or open bus outside its page.</returns>
+    internal byte RomByte(ushort address) => (address & 0xC000) == 0x4000
         ? _rom[(_bank * MsxDiskInterface.RomSize) | (address & (MsxDiskInterface.RomSize - 1))]
         : (byte)0xFF;
 

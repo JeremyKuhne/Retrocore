@@ -174,6 +174,8 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             _v9938 = new V9958(palMonitor: false, MsxTiming.V9938ClocksPerCycle);
             Clock = new();
             Video = _v9938;
+            _wxPages = new WxPage[16];
+            RebuildWxPages();
         }
         else
         {

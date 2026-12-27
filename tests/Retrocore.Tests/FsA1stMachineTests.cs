@@ -278,6 +278,66 @@ public class FsA1stMachineTests
     }
 
     /// <summary>
+    ///  The processor sees each slot, segment and mode change before the next read, including at the page edges.
+    /// </summary>
+    [TestMethod]
+    public void ReadsFollowMappingChanges()
+    {
+        Random random = new(0x1990);
+        byte[] firmware = Firmware();
+        random.NextBytes(firmware);
+        MsxMachine machine = Machine(firmware);
+        MsxBus bus = machine.Bus;
+        random.NextBytes(bus.Ram);
+        const int Changes = 4096;
+        byte[] reads = new byte[Changes * 4 * 5];
+        int index = 0;
+        for (int step = 0; step < Changes; step++)
+        {
+            byte value = (byte)random.Next(256);
+            switch (step % 8)
+            {
+                case 0:
+                    Select(bus, value);
+                    break;
+                case 1:
+                    bus.Write(0xFFFF, value);
+                    break;
+                case 2:
+                    bus.Out((ushort)(0xFC + random.Next(4)), value);
+                    break;
+                case 3:
+                    SetMode(bus, value);
+                    break;
+                case 4:
+                    bus.Out(0xAB, value);
+                    break;
+                case 5:
+                    bus.Ppi.PortAInput = value;
+                    break;
+                case 6:
+                    bus.Ppi.Write(0, value);
+                    break;
+                case 7 when (step & 0xFF) == 7:
+                    machine.Reset();
+                    break;
+            }
+
+            for (int page = 0; page < 4; page++)
+            {
+                foreach (int offset in (ReadOnlySpan<int>)[0, 0x0100, 0x3FEF, 0x3FF0, 0x3FFF])
+                {
+                    ushort address = (ushort)((page << 14) + offset);
+                    reads[index++] = bus.Read(address);
+                }
+            }
+        }
+
+        // Recorded with the original slot decoder at 51755fcba.
+        Convert.ToHexString(SHA256.HashData(reads)).Should().Be("9EA23F088D6946FBDEA10E0AAC3521F65A75AE51C7E0289C48A4FF8AE9C5930B");
+    }
+
+    /// <summary>
     ///  A processor that chooses the other stops there, and goes on from there when it is chosen again; the R800's first
     ///  turn starts at 0, as after a reset.
     /// </summary>

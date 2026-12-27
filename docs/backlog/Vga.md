@@ -1,6 +1,6 @@
 # Backlog: the VGA for the IBM PC and PC AT
 
-Status: **started 2026-12-27.** Phases 1 to 4 are done: the PC and the AT start with the card in VS Code and the
+Status: **started 2026-12-27.** Phases 1 to 5 are done: the PC and the AT start with the card in VS Code and the
 Desktop, on the SDK's build of its BIOS or a dump. Jeremy asked for a plan for VGA support on the IBM PC compatible machines, and then for the work to start. The
 [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
@@ -126,7 +126,7 @@ Each phase is one pull request, unless it says.
 | 2. The card (done) | `Vga` with the general registers, the attribute controller, its picture and the BIOS, in the PC and the AT, and whole port addresses for cards | Both machines get through the BIOS's test without an error and start PC DOS 3.30, with each of the AT's three BIOSes. Every mode of the BIOS, 0 to 7 and 0Dh to 13h, shows the right picture on both monitors |
 | 3. Launch and debugger (done, but for the DAC and planes in the memory view) | The launch options, the hardware row, the text of the screen in 25, 28, 43 and 50 rows, the DAC and planes in the memory view, VS Code, the Desktop, the mouse's scale, and the guides | F5 starts each machine with a VGA; the display resizes cleanly in both clients, with screen effects on and off; `Test-IbmPcDap.mjs` covers it |
 | 4. The BIOS as a source (done) | `Roms/Vga/VgaBios.asm`, by the [EGA BIOS's method](../conversions/EgaBios.md) ([log](../conversions/VgaBios.md)) | It builds to the dump's 24 KB; a VGA machine starts without dumps, so CI runs phase 2's tests |
-| 5. Checked against programs and MAME | Port logs of the start and of each mode set, and pictures, compared with MAME's `ibm_vga`; programs that use the hardware directly | Each difference is explained by a document or fixed. The programs [below](#programs-to-test-with) run |
+| 5. Checked against programs and MAME ([done](../IbmPc.md#the-video-graphics-array)) | Port logs of the start and of each mode set, and pictures, compared with MAME's `ibm_vga`; programs that use the hardware directly | Each difference is explained by a document or fixed. The programs [below](#programs-to-test-with) run |
 | 6. Projects | The VGA's ports, modes and services in the SDK's `<machine.inc>`, `rc_cls` with 50 rows, and a sample in mode 13h | The sample builds and runs on both machines |
 | 7. Tandy 1000 SX | A slot for a display card on its bus, with its own video off | The SX's BIOS starts the card's and MS-DOS 3.20 comes up on it. If the card can't work there, the guide says why |
 
@@ -155,12 +155,11 @@ document is deleted.
 
 ### Programs to test with
 
-From MAME's software lists `ibm5150` and `ibm5170`, to be fetched into the plans repository in phase 5. What each uses is
-from general knowledge, to be checked as it runs.
+They are in the plans repository, `RetroCore/assets/ibmpc-media`, whose README says where each came from. All of them run.
 
 | Program | Set | What it tests |
 | --- | --- | --- |
-| PC DOS 4.00 | `pcdos4a` | `MODE CON LINES=50` and 25, the BIOS's fonts |
+| PC DOS 4.01 | `pcdos4` | `MODE CON LINES` of 50, 43 and 25, the BIOS's fonts |
 | MS-DOS 5.00's QBasic | `msdos5` | `SCREEN` 12 and 13 from a program, on the PC too |
 | Prince of Persia 1.3 | `ppersia` | 256 colors on an 8088 |
 | Wolfenstein 3-D, shareware | `wolf3dsw` | Planes in 256 colors and page flipping, on the AT |
@@ -184,7 +183,7 @@ from general knowledge, to be checked as it runs.
 5. **What is wrong with the dump?** MAME marks it bad, without a reason in its listing. Its header says 24 KB, those bytes
    have the right checksum, the other 8 KB of the file are zeros, and it runs. A copy from the VGA Museum has the same
    24 KB, though it may come from the same dump, and the part number in it, 8222554, is on the chip in the photograph [7].
-   So it is probably good. Phase 4 reads all of its code, which would show a damaged byte.
+   Phase 4 read all of its code and found no damaged byte, so it is good as far as can be told.
 
 ## Documents
 

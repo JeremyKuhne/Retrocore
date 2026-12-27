@@ -272,10 +272,30 @@ Seven's manual of a VGA for the same slot.
 - IBM's table gives the modes of 40 columns no border, but the BIOS's own register values make one, a character wide.
 - The BIOS's power-on test tells a color monitor from a monochrome one by a sense bit, and watches the attribute
   controller's outputs with the screen off. So the screen off bit darkens the converters only.
+- The line that matches the line compare register is the last of a split screen's upper part, as Michael Abrash's
+  *Graphics Programming Black Book* says; IBM's manual leaves it open.
+- The byte panning moves the picture by whole characters in every mode. IBM describes it for the modes whose serializers
+  take two or four bytes at a time, and Video Seven has the same use for it, but its table of the shifts names no mode.
 - In graphics with blinking on, the pixels follow a table of Video Seven's, as IBM's manual doesn't describe them.
 
 How long the card holds the processor is an estimate: one memory cycle in five while the picture shows, three where the
 dots go at half speed, and all of them otherwise. No document gives IBM's own times.
+
+It was compared with MAME's `ibm_vga` by a disk of 31 screens: every mode of the BIOS but 8 with its registers, 28, 43
+and 50 rows of text, 320×240 and 360×480, split and panned screens, and every write mode. All results of the memory's
+write modes are the same, and so are 23 of the pictures. Seven of the other eight differ where MAME leaves out something
+that the manuals describe: panning in text, a panning that stops at the split, the underline, the blinking in graphics,
+the color plane enable register in graphics and the highest bit of the attribute mode control register. In the eighth,
+and in one of those seven, the lower part of a split screen starts a line later here, as above. The registers read the
+same but for the highest bit of the end vertical blanking register and the two highest of the attribute mode control
+register, which MAME doesn't keep, and a reserved bit of the sequencer's memory mode register. The VGA's BIOS writes the
+same to the card's ports, but for two of its power-on tests that stop early in MAME, the ones of the attribute
+controller's outputs and of the monitor's load, and for a message of four characters that the PC's BIOS prints only
+there, most likely its keyboard error 301.
+
+These programs run: PC DOS 4.01 with `MODE CON LINES` of 43 and 50 on the AT; MS-DOS 5.00's QBasic with `SCREEN` 12 and
+13 on both machines, and its 50 rows and Gorillas on the AT; Prince of Persia 1.3 in 256 colors on both; and
+Wolfenstein 3-D 1.1 on the AT, up to its demo.
 
 ### The monochrome display and printer adapter
 

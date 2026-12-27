@@ -10,7 +10,7 @@
 ;;
 ;; It moves the frames of the call between slots, 6 bytes, or 14 when the ROM's slot is expanded, up past those bytes.
 ;; The call will return to IX in place of BASIC's routine.
-;; In: IX = where to return, B in IY = the number of bytes, a high byte
+;; In: IX = where to return, IY = the number of bytes in its high byte
 ;; Keeps: AF, BC, DE, HL
 .proc TakeBasicStack
     EI

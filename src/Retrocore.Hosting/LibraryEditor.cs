@@ -498,14 +498,30 @@ internal sealed class LibraryEditor(MediaLibrary library)
     /// <exception cref="UnauthorizedAccessException">The library cannot be read.</exception>
     internal Dictionary<string, (LibraryStart? Start, string? Problem)> StartsOf(string title, string localData)
     {
-        LibraryIndex index = LibraryIndex.Refresh(library, localData);
+        return StartsOf(LibraryTitles.Releases(Find(Read(), title).Entry), LibraryIndex.Refresh(library, localData), cloud: true);
+    }
+
+    /// <summary>
+    ///  Works out how every release in the library starts, without those whose images are in the cloud only, as reading
+    ///  them would download them all.
+    /// </summary>
+    /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <returns>By each release's id, how it starts, or why it cannot.</returns>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The library cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The library cannot be read.</exception>
+    internal Dictionary<string, (LibraryStart? Start, string? Problem)> EveryStart(string localData) =>
+        StartsOf(Read().Titles.SelectMany(LibraryTitles.Releases), LibraryIndex.Refresh(library, localData), cloud: false);
+
+    private Dictionary<string, (LibraryStart? Start, string? Problem)> StartsOf(IEnumerable<JsonObject> releases, LibraryIndex index, bool cloud)
+    {
         Dictionary<string, (LibraryStart? Start, string? Problem)> starts = [];
-        foreach (JsonObject release in LibraryTitles.Releases(Find(Read(), title).Entry))
+        foreach (JsonObject release in releases)
         {
             string id = LibraryTitles.Text(release, "id") ?? "";
             try
             {
-                starts[id] = (LibraryStart.Of(release, LibraryTitles.Starts(release).FirstOrDefault(), first: null, image => FileOf(image, index)), null);
+                starts[id] = (LibraryStart.Of(release, LibraryTitles.Starts(release).FirstOrDefault(), first: null, image => FileOf(image, index, cloud)), null);
             }
             catch (Exception exception) when (exception is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -550,7 +566,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
     }
 
     // An image's file, wherever in the library it is now.
-    private string FileOf(JsonObject image, LibraryIndex index)
+    private string FileOf(JsonObject image, LibraryIndex index, bool cloud = true)
     {
         string? path = LibraryTitles.Text(image, "path");
         if (path is null || !index.Images.ContainsKey(path))
@@ -564,6 +580,8 @@ internal sealed class LibraryEditor(MediaLibrary library)
         {
             throw new FileNotFoundException($"{LibraryTitles.Text(image, "path")} is not in the library.");
         }
+
+        if (!cloud && index.Images[path].InCloud) { throw new IOException($"{path} is in the cloud only."); }
 
         // A link in someone else's library could lead to any file of the user's.
         return KryoFluxImage.Files(full).All(file => file.LinkTarget is null)

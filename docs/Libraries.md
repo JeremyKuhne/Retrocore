@@ -88,6 +88,12 @@ opens as its folder, and **Show Folder** opens the folder of one that has them, 
 **Filter** takes words in any order from what describes a title, such as its names, publisher, year, platforms and tags,
 as `retrocore library find` does: `infocom commodore`.
 
+Over the list, titles are also chosen by **platform** and by **kind**, such as game or system, from those that the listed
+titles have. **Can Start** leaves only titles with a release that starts on a machine whose ROMs you have, or that has
+the SDK's own; with a platform chosen, a release for that platform. Finding them reads
+images and builds each different machine once, which can take a few seconds; images that are in the cloud only are not
+downloaded for it, so their titles are left out. Back returns to a list with the words and choices it had.
+
 A title opens to its releases, each with the machine it starts on, or a warning sign whose tip says why it cannot start.
 The preview shows how the library describes it and what is typed. **Start** makes a machine named for the
 title, such as "Zork I on Commodore 64", which the Machines view lists like one that a disk was opened in. A row's menu

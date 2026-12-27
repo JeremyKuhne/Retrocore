@@ -5,6 +5,7 @@
 using Retrocore.Cpu.I80286;
 using Retrocore.Hosting;
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
 using Retrocore.Media.Floppy;
 
@@ -301,6 +302,118 @@ public class AtMachineTests
         Clock(machine, 0x0F).Should().Be(0x42);
         machine.Bus.IsNmiEnabled.Should().BeTrue();
         Read(machine, 0x3FFF).Should().Be(0xFF);
+    }
+
+    /// <summary>
+    ///  Matches the original AT's HOLD, cascade and diskette DMA timing at both board speeds.
+    /// </summary>
+    /// <param name="hertz">The processor's clock rate.</param>
+    /// <param name="expected">The original trace hash.</param>
+    [TestMethod]
+    [DataRow(6_000_000, "3EE63E11B4E68B12")]
+    [DataRow(8_000_000, "32B99ED87FDEFA12")]
+    public void DmaMatchesTheOriginalClockTrace(int hertz, string expected)
+    {
+        AtMachine machine = new(EmptyRoms, Options with { ClockHertz = hertz, Drives = [AtDriveKind.DoubleSided] });
+        AtBus bus = machine.Bus;
+        byte[] image = new byte[512];
+        for (int i = 0; i < image.Length; i++) { image[i] = (byte)(13 * i + 7); }
+        Insert(machine, image);
+        ulong trace = 0;
+        int clock = 0;
+
+        Write(machine, 0x0B, 0x85);
+        Write(machine, 0x0A, 0x01);
+        Write(machine, 0xD6, 0xC0);
+        Write(machine, 0xD4, 0);
+        Tick(109);
+        Write(machine, 0x09, 0x05);
+        Tick(10);
+        Write(machine, 0x0D, 0);
+        Tick(109);
+        Write(machine, 0xD6, 0x81);
+        Write(machine, 0xD4, 0x01);
+        Tick(109);
+        Write(machine, 0xD2, 0x05);
+        Tick(109);
+        Write(machine, 0xDA, 0);
+        Tick(107);
+
+        Write(machine, 0xD6, 0xC0);
+        Write(machine, 0xD4, 0);
+        Write(machine, 0x0C, 0);
+        Write(machine, 0x04, 0);
+        Write(machine, 0x04, 0x30);
+        Write(machine, 0x05, 0xFF);
+        Write(machine, 0x05, 0x01);
+        Write(machine, 0x0B, 0x46);
+        Write(machine, 0x0A, 0x02);
+        Write(machine, 0x3F7, 0x02);
+        Write(machine, 0x3F2, 0x1C);
+        Tick(hertz / 4 + 13);
+        foreach (byte value in new byte[] { 0x03, 0xDF, 0x02, 0x46, 0, 0, 0, 1, 2, 1, 0x2A, 0xFF })
+        {
+            Read(machine, 0x3F4).Should().Match(status => (status & 0xC0) == 0x80);
+            Write(machine, 0x3F5, value);
+            Tick(211);
+        }
+
+        Tick(hertz / 4);
+        bus.Ram.Slice(0x3000, image.Length).ToArray().Should().Equal(image);
+        Assert.AreEqual(expected, trace.ToString("X16"));
+
+        void Tick(int count)
+        {
+            while (count-- != 0)
+            {
+                I80286Signals signals = bus.Signals;
+                bus.StepClock(isHoldAcknowledged: (signals & I80286Signals.Hold) != 0, isShutDown: false);
+                trace = (trace * 1_099_511_628_211) ^ (uint)signals;
+                trace = (trace * 1_099_511_628_211) ^ bus.Interrupts.Requests;
+                if (++clock % 997 == 0 || clock < 1_000)
+                {
+                    trace = (trace * 1_099_511_628_211) ^ Read(machine, 0x08);
+                    trace = (trace * 1_099_511_628_211) ^ Read(machine, 0xD0);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Both DMA controller handles remain live after the board has gone idle.
+    /// </summary>
+    /// <param name="second">Whether to request the bus from the second controller.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void RetainedDmaControllersCanStartWork(bool second)
+    {
+        AtMachine machine = new(EmptyRoms, Options);
+        AtBus bus = machine.Bus;
+        Dma8237 controller = second ? bus.SecondDma : bus.Dma;
+        Write(machine, 0xD6, 0xC0);
+        Write(machine, 0xD4, 0);
+        controller.Write(0x0B, 0x81);
+        controller.Write(0x0A, 0x01);
+        for (int clock = 0; clock < 109; clock++) { bus.StepClock(isHoldAcknowledged: false, isShutDown: false); }
+
+        controller.Write(0x09, 0x05);
+        for (int clock = 0; clock < 30; clock++) { bus.StepClock(isHoldAcknowledged: false, isShutDown: false); }
+        bus.Signals.Should().HaveFlag(I80286Signals.Hold);
+    }
+
+    /// <summary>
+    ///  The DMA READY pin follows the channel's wait states even before a controller is exposed.
+    /// </summary>
+    [TestMethod]
+    public void DmaReadyFollowsTheIdleBoard()
+    {
+        AtMachine machine = new(EmptyRoms, Options with { Adapter = PcAdapter.Mda });
+        AtBus bus = machine.Bus;
+        for (int clock = 0; clock < 109; clock++) { bus.StepClock(isHoldAcknowledged: false, isShutDown: false); }
+        Write(machine, 0x3B4, 0);
+        bus.StepClock(isHoldAcknowledged: false, isShutDown: false);
+        bus.Dma.Ready.Should().BeFalse();
     }
 
     /// <summary>

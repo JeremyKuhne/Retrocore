@@ -72,7 +72,8 @@ Emulators' sources are not documents to cite; when one may be read at all, and h
   Since 2026-12-26 this holds for every ROM a machine here runs: "We should have SDK sources for all ROMs" (the owner).
   Since 2026-12-27 that includes ROMs reported to be under the GPL, such as the ZX81's: "Yes, write sources for them
   too" (the owner). [Sinclair.md](backlog/Sinclair.md#roms-and-licenses) proposes how those are kept apart and what
-  is settled first, an exception in AGENTS.md among it. The decision changes nothing about reading: GPL source files are still never read.
+  is settled first, an exception in AGENTS.md among it. The decision changes nothing about reading: GPL source files
+  are still never read.
 
 ### 3. The rename table
 

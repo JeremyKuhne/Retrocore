@@ -42,33 +42,30 @@ The CX5M's BIOS and BASIC are the same source with another `MODEL`, which the ma
 `msx_cart_sfg05` set, there or in a `msx_cart_sfg05` folder, by the same rule: a folder you set must have it, unless
 `fmUnit` is `false`.
 
-The NMS 8250's BIOS and BASIC, the FS-A1WX's and the FS-A1ST's are the same source too, which the debugger shows. A
-launch of these computers needs the dumps, though, of all their ROMs but the disk interface's of the NMS 8250 and the
-FS-A1WX.
+The NMS 8250's BIOS and BASIC, the FS-A1WX's and the FS-A1ST's are the same source too, and the rest of their ROMs have
+theirs, so these computers also run on the source's builds, by the same rule. Only the Panasonics' built-in programs, the
+word processor and the others that `programSwitch` starts, have no source: on the build the place of those is empty, the
+computers start BASIC, and `programSwitch` needs the dumps. The debugger shows the sources where they run, whether it is
+the build that runs or the dump, so you can break in `PALETTE`, `CALL KANJI` or `PLAY #2`.
 
-The NMS 8250 needs MAME's `nms8250` set, in the same places or an `nms8250` folder there: `d23c256eac.ic119`, the BIOS and
-BASIC, and `d23128ec.ic118`, their extension. `v1.08.ic117` is for the drives, and its source's build stands in for it.
+| Source | What | In |
+| --- | --- | --- |
+| [`ExtensionRom.asm`](../src/Retrocore.Machines.Msx/Roms/ExtensionRom.asm) ([log](conversions/MsxExtension.md)) | The BIOS's and BASIC's extension, 16 KB | All three |
+| [`KanjiDriver.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiDriver.asm) ([log](conversions/MsxPanasonic.md)) | The Kanji driver, 32 KB | The Panasonics |
+| [`FmMusic.asm`](../src/Retrocore.Machines.Msx/Roms/FmMusic.asm) (the same log) | FM music's statements, 16 KB | The Panasonics |
+| [`KanjiCharacters.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiCharacters.asm) (the same log) | The Kanji's shapes, 256 KB, which take a few seconds to build at a launch | The Panasonics |
+| `DiskRom.asm`, as above | MSX-DOS 1 and Disk BASIC, 16 KB | All three |
+| [`MsxDos2.asm`](../src/Retrocore.Machines.Msx/Roms/MsxDos2.asm) ([log](conversions/MsxDos2.md)) | MSX-DOS2, 48 KB in three banks, of which the debugger shows the one that is there, and its kernel's lines in RAM | The FS-A1ST |
 
-The FS-A1WX needs MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios.rom`, the BIOS and BASIC,
-`a1wxext.rom`, their extension, `a1wxkdr.rom`, the Kanji driver, `a1wxmusp.rom`, FM music's statements, `a1wxfirm.rom`, the
-built-in programs, and `a1wxkfn.rom`, the Kanji's shapes. `a1wxdisk.rom` is for the drive, as above.
+Their dumps are in the same places, there or in a folder with the set's name:
 
-The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm.rom`, 4 MB with all of its programs, and
-`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the source of the BIOS and BASIC, of their extension, the
-Kanji driver and FM music, as below, and of the disk interface's 64 KB: MSX-DOS2 in
-[`MsxDos2.asm`](../src/Retrocore.Machines.Msx/Roms/MsxDos2.asm) ([its log](conversions/MsxDos2.md)), and MSX-DOS 1 in
-`DiskRom.asm`. The debugger shows the lines of the bank that is there, and those of MSX-DOS2's kernel in RAM.
-
-The extension ROMs of the three have a source, `ExtensionRom.asm` ([conversion log](conversions/MsxExtension.md)), which
-the debugger shows; a launch takes the dump, not a build of it.
-
-Besides those, three of the ROMs of the FS-A1WX and the FS-A1ST have sources in the SDK, which
-assemble to the same bytes:
-[`KanjiDriver.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiDriver.asm),
-[`FmMusic.asm`](../src/Retrocore.Machines.Msx/Roms/FmMusic.asm) and
-[`KanjiCharacters.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiCharacters.asm). The machines still start on the dumps, but
-the debugger shows the first two where they run, so you can break in `CALL KANJI` or `PLAY #2`; [their
-log](conversions/MsxPanasonic.md) says where the names come from.
+- **NMS 8250**, MAME's `nms8250` set: `d23c256eac.ic119`, the BIOS and BASIC, `d23128ec.ic118`, their extension, and
+  `v1.08.ic117` for the drives, for which the build stands in when it alone is missing.
+- **FS-A1WX**, `fsa1wx`: `a1wxbios.rom`, the BIOS and BASIC, `a1wxext.rom`, their extension, `a1wxkdr.rom`, the Kanji
+  driver, `a1wxmusp.rom`, FM music's statements, `a1wxfirm.rom`, the built-in programs, `a1wxkfn.rom`, the Kanji's shapes,
+  and `a1wxdisk.rom` for the drive, as the NMS 8250's.
+- **FS-A1ST**, `fsa1st`: `a1stfirm.rom`, 4 MB with all of its programs, the BIOS, BASIC and the disk interface's 64 KB
+  among them, and `a1stkfn.rom`, the Kanji's shapes.
 
 ## Launching
 
@@ -89,7 +86,7 @@ and with `"model": "fsa1st"` the FS-A1ST. Start Machine and the Desktop's machin
 | `diskController` | `true` fits the disk interface with no disk in it, as the models with a drive built in always have it; `false` leaves it out and refuses `disks` |
 | `time` | The time an MSX2's or later machine's clock starts at, such as `1986-09-15T09:30:00`; the PC's by default |
 | `batteryRam` | A file that keeps an MSX2's or later machine's [clock's memory](#the-msx2) between sessions, as its battery does, and on the FS-A1WX and FS-A1ST the 16 KB of RAM that the built-in programs use |
-| `programSwitch` | `true` turns on the switch on the front of the FS-A1WX or FS-A1ST, which starts its [built-in programs](#the-msx2-1) |
+| `programSwitch` | `true` turns on the switch on the front of the FS-A1WX or FS-A1ST, which starts its [built-in programs](#the-msx2-1); it needs the [dumps](#the-rom) |
 | `cassette` | A `.cas` tape or a `.wav` recording; the FS-A1ST takes none |
 | `fastCassette` | Runs as fast as it can while the tape's motor is on; `false` plays it at its own speed |
 | `printer` | One of the [printers](Printers.md) on the parallel port |
@@ -420,8 +417,8 @@ What isn't here is as on the FS-A1WX, whose slots, video, music, Kanji and disk 
 ## How it is checked
 
 `MsxRomSourceTests` and `MsxDos2SourceTests` compare the sources' builds with the ROMs: their hashes, and with the dumps
-at hand every byte. The tests that run the SVI-728's ROM, the FS-CF351's or the CX5M's, with its FM unit's, take the
-build when there is no dump; those of the other computers need their dumps, and so do the comparisons with MAME.
+at hand every byte. The tests that run the ROMs take the build when there is no dump, but for those of the Panasonics'
+built-in programs and the comparisons with MAME, which need the dumps.
 
 `MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first 1.6
 seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a

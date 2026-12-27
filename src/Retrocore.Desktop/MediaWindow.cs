@@ -984,7 +984,7 @@ internal sealed partial class MediaWindow : Window
         save.Click += (_, _) => _ = Save();
         undo.Click += (_, _) => _ = Undo();
         redo.Click += (_, _) => _ = Undo(redo: true);
-        copy.Click += (_, _) => _ = Copy();
+        copy.Click += (_, _) => _ = IsInTitles(_active) ? CopyTitles() : Copy();
         panes.Click += (_, _) => ToggleSinglePane();
         view.Click += (_, _) => TogglePreview();
         AutomationProperties.SetName(_search, "Search images");
@@ -1091,7 +1091,11 @@ internal sealed partial class MediaWindow : Window
         _sectorsForm.Down = _isRaw;
     }
 
-    private void Activate(MediaPane pane)
+    /// <summary>
+    ///  Makes a pane the one that commands act on.
+    /// </summary>
+    /// <param name="pane">The pane.</param>
+    internal void Activate(MediaPane pane)
     {
         if (_active == pane) { return; }
         _active = pane;
@@ -2230,9 +2234,15 @@ internal sealed partial class MediaWindow : Window
             menu.Add(details);
         }
 
-        if (Movable(_active) is not null)
+        if (Movable(_active) is { } entries)
         {
-            menu.Add([new(Icon: null, "Move To…", () => _ = MoveEntries(), new(Key.F6))]);
+            menu.Add(
+            [
+                .. entries[0].Keys == LibraryTitles.TitleKeys
+                    ? (TreeAction[])[new(Icon: null, "Copy to Another Library…", () => _ = CopyTitles(), new(Key.F5))]
+                    : [],
+                new(Icon: null, "Move To…", () => _ = MoveEntries(), new(Key.F6))
+            ]);
         }
 
         if (LocalPaths(_active) is
@@ -2375,16 +2385,25 @@ internal sealed partial class MediaWindow : Window
     // images and folders dropped from the system, but for an image's files, which they are copied among, and a library,
     // which they are added to, as are those of a folder in the other pane.
     private bool CanDrop(MediaPane pane, IDataTransfer data) => data.TryGetValue(MediaPane.Dragged) is { } from
-        ? from != pane && (IsFiles(pane)
+        ? from != pane && ((IsFiles(pane) && !IsInTitles(from))
             || (pane.Location is LocalLocation && from.Selected.All(item => item.File is not null))
-            || (LibraryOf(pane) is not null && LocalPaths(from).Length != 0))
+            || (LibraryOf(pane) is { } library && (LocalPaths(from).Length != 0 || HasTitles(from, library))))
         : data.Contains(DataFormat.File);
 
     private static bool IsFiles(MediaPane pane) => pane.Location is ImageLocation { CanChange: true };
 
-    // Files dragged from an image with Shift are moved.
+    // Whether a pane has titles or releases selected, which only another library takes. A release's image is a file too.
+    private static bool IsInTitles(MediaPane pane) => Movable(pane) is { } entries && entries[0].Keys != LibraryTitles.ImageKeys;
+
+    // Whether a pane has titles selected that are another library's.
+    private static bool HasTitles(MediaPane pane, string library) => Movable(pane) is { } titles
+        && titles[0].Keys == LibraryTitles.TitleKeys
+        && !titles.Exists(title => string.Equals(title.Library.Root, library, LaunchMedia.PathComparison));
+
+    // Files dragged from an image with Shift are moved, as are titles.
     private static bool IsMove(DragEventArgs e) => e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-        && e.DataTransfer.TryGetValue(MediaPane.Dragged)?.Location is ImageLocation { CanChange: true };
+        && e.DataTransfer.TryGetValue(MediaPane.Dragged) is { } from
+        && (from.Location is ImageLocation { CanChange: true } || IsInTitles(from));
 
     private void Drop(MediaPane pane, IDataTransfer data, bool move)
     {
@@ -2399,7 +2418,7 @@ internal sealed partial class MediaWindow : Window
             }
 
             Activate(from);
-            _ = Copy(move: move);
+            _ = IsInTitles(from) ? CopyTitles(move) : Copy(move: move);
             return;
         }
 
@@ -2923,6 +2942,9 @@ internal sealed partial class MediaWindow : Window
                 break;
             case (Key.Escape, KeyModifiers.None) when !_panes.IsVisible:
                 TogglePreview();
+                break;
+            case (Key.F5, KeyModifiers.None) when IsInTitles(_active):
+                _ = CopyTitles();
                 break;
             case (Key.F5, KeyModifiers.None):
                 _ = Copy();

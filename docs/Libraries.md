@@ -217,6 +217,32 @@ kept where its last part went, if nothing else is said there, but not a release'
 language when its images go to another. The files stay where they are in the library's folder. A machine
 started from what was moved is still listed for **Continue** with the title it was started from, while that is there.
 
+## Copying titles between libraries
+
+**Copy to Another Library…**, or F5, on titles selected in the media window copies them to the library that the other pane
+shows, or to one picked from a list. They go with their releases, images, starts and details. Dragging them onto the other
+pane does the same, and moves them with Shift. **Move To…**, or F6, lists the other libraries too. Titles are not moved from a read-only library.
+
+A page says first how many are new and how many the library has already: a title that was copied there before, or one of the
+same name that is not another publisher's. For those it has, one choice is for all, or **Choose for Each…** lists them one by one:
+
+- **Add What's Missing** adds the releases, images and details that the library's title lacks. A release is there already when
+  it was copied before, or the library's title has one with all of its images that is not for another platform. How it starts
+  stays as the library says, if it says.
+- **Leave as It Is** does not copy or move the title.
+- **Add as a New Title** puts it beside the one there.
+- Where the two say something else, such as the year, **Keep Mine** leaves the library's own and **Take Theirs** takes the
+  one copied.
+
+An image that the library has already is kept once. An image whose file is missing is copied as its details only, and gets its
+file when the title is copied again from a library that has it. A title with an image that can't be read is left out, and the
+others are copied. **Stop** copies none.
+
+A title is moved once its copy is in the other library, and then the files of its images are deleted from the first. A file
+stays where it is when another title there has it, it is in a drive, or a machine that Retrocore lists uses it, and so do the
+other tracks of its disk. Ctrl+Z takes the whole copy or move back, unless a title or a moved image changed since. A file that
+was copied stays if a machine uses it or has written to it.
+
 ## What an agent fills in
 
 `add`, `set` and `start` take `--from`, which says where a detail was found, such as a web page or a page of the manual. A detail

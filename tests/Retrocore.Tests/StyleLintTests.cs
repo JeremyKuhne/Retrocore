@@ -460,6 +460,63 @@ public sealed class StyleLintTests
     }
 
     /// <summary>
+    ///  A comment before a routine's end may be indented like the directive that ends a condition above it, or like the
+    ///  code that the condition chooses.
+    /// </summary>
+    [TestMethod]
+    public void CommentsAfterConditionalCodeAreIndentedLikeItOrItsDirective()
+    {
+        string text = Pragma + """
+            .cpu Mos6502
+            .org $0300
+            MODEL = 1
+
+            ;; Like the code.
+            .proc First
+                lda #0
+            .if MODEL = 1
+                ldx #0
+            .endif
+                ; Falls into Second.
+            .endproc
+
+            ;; Like the directive.
+            .proc Second
+                lda #0
+            .if MODEL = 1
+                ldx #0
+            .endif
+            ; Falls into Third.
+            .endproc
+
+            ;; Like neither.
+            .proc Third
+                lda #0
+            .if MODEL = 1
+                rts
+            .endif
+              ; The end.
+            .endproc
+
+            ;; Conditions in conditions.
+            .proc Nested
+            .if MODEL = 1
+              .if MODEL = 1
+                    .if MODEL = 1
+                    .if MODEL = 1
+                rts
+                          .endif
+                    .endif
+              .endif
+            .endif
+            ; The end.
+            .endproc
+            """;
+
+        Problems(text).Should().BeEquivalentTo("30: Indent this comment like the code it describes (0 or 4 columns).");
+    }
+
+    /// <summary>
     ///  A macro defined inside a routine has its body one level in from its <c>.macro</c> line, which is at the
     ///  routine's level; and a file that closes a routine another file opened (one <c>.proc</c> spanning an include)
     ///  indents that routine's lines, up to its <c>.endproc</c>, as inside it.

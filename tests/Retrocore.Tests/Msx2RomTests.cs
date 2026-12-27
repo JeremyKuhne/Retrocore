@@ -70,7 +70,7 @@ public class Msx2RomTests
 
     private static (MsxMachine Machine, MsxDiskInterface Disks) Basic()
     {
-        (MsxRoms roms, MsxDiskInterface disks) = MsxMameTraces.LoadNmsOrSkip();
+        (MsxRoms roms, MsxDiskInterface disks) = MsxMameTraces.LoadNms();
         MsxMachine machine = MsxMachine.CreateNms8250(roms, disks);
         machine.Run(12UL * MsxTiming.ClockHertz);
         Screen(machine).Should().Contain("MSX BASIC version 2.1").And.Contain("Disk BASIC version 1.0\nOk");

@@ -28,7 +28,7 @@
     LD IY,2 * $100
     CALL TakeBasicStack
     POP AF
-    JP Z,BadFileModeError               ; the file must have been opened for reading
+    JP Z,BadFileModeError               ; `MERGE` can't take a program in tokens
     LD IX,Basic::CloseAllFiles
     CALL CallBasicIx
 
@@ -66,16 +66,16 @@
     LD IX,Basic::LinkProgram
     CALL CallBasicIx
 
-    ; That is all for `LOAD`, but for `RUN` a `CLEAR` empties the variables and the program goes on.
+    ; That is all for `RUN`, which goes on in <Basic::EndLoad>.
     LD A,[FileName]
     AND A
     RET NZ
 
-    ; `RUN` with a name goes on with a `CLEAR`, which empties the variables, and the program.
+    ; `LOAD` goes on with a `CLEAR`, which empties the variables.
     LD [LoadFlags],A
-    LD HL,RunLine
+    LD HL,ClearStatement
     LD DE,StatementBlock
-    LD BC,RUN_LINE_BYTES
+    LD BC,CLEAR_STATEMENT_BYTES
     PUSH DE
     LDIR
     POP HL
@@ -84,8 +84,8 @@
 .endproc
 
 ;; `:CLEAR` in tokens.
-RunLine:
+ClearStatement:
     .byte ':', TOKEN_CLEAR, 0, 0, 0
 
 ;; The bytes of that.
-RUN_LINE_BYTES = * - RunLine
+CLEAR_STATEMENT_BYTES = * - ClearStatement

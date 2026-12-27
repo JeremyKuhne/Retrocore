@@ -5,7 +5,7 @@
 ;; Reads or writes sectors for a program that calls the BIOS, for <HookDiskSectors>.
 ;; In: A = the drive, from 0, B = the number of sectors, C = the media's code, DE = the first sector, HL = the address,
 ;; F = carry to write
-;; Out: F = carry for an error, A = its code, B = the sectors done
+;; Out: F = carry for an error, A = its code, B = the sectors done, unchanged when no interface has the drive
 .proc SectorsHook
     EI
     PUSH HL

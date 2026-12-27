@@ -20,7 +20,7 @@
 ;; In: C = the handle's mode
 ;; Out: B = the character, A = 0 or an error
 .proc ConsoleRead
-    BIT 5,C                             ; as binary?
+    BIT 5,C                             ; as text?
     JR NZ,FromLine
     CALL BiosCharacterIn
     LD B,A
@@ -34,7 +34,7 @@
     LD DE,ConsoleLine
     LD A,$FF                            ; characters at most
     LD [DE],A
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     CALL EditLine
     LD A,10
     CALL ShowForDevice
@@ -266,7 +266,7 @@
     CALL CallBiosKeeping
     CALL CheckStop
     POP IX
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     RET NZ
     LD A,101
     LD [BreakCheckCount],A

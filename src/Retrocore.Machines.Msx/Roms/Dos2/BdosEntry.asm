@@ -364,7 +364,7 @@ FunctionTable:
 .endproc
 
 ;; Copies a file control block to <StringBuffer>, calls the function, and copies it back.
-;; In: C = the function, and in the other registers HL = the block and BC = its bytes
+;; In: HL = the block, BC = its bytes, and in the other registers C = the function
 ;; Out: A = the result, L = the same, B = H
 .proc CallWithBlock
     PUSH HL

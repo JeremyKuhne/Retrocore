@@ -93,7 +93,7 @@ MonthOffsets:
     LD C,A
     RET
     Bad:
-    LD C,DOSERR_NCOMP
+    LD C,$FF
     LD A,DOSERR_IDATE
     RET
 .endproc
@@ -139,7 +139,7 @@ LeapMonthLength:
     LD C,A
     RET
     Bad:
-    LD C,DOSERR_NCOMP
+    LD C,$FF
     LD A,DOSERR_ITIME
     RET
 .endproc

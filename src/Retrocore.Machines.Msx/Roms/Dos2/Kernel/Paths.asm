@@ -391,7 +391,7 @@ AnyName:
 ;; Checks the disk, and goes to the root or the current directory.
 ;;
 ;; If the disk was changed the current directory's cluster isn't known any more. Then the directories of its path are
-;; looked for, as far as there are any.
+;; looked for, and if one is missing, the root becomes the current directory.
 ;; Out: A = 0 or the error, HL = the address of the <DriveUnit>
 ;; Keeps: BC
 .proc StartPath
@@ -593,7 +593,7 @@ AnyName:
     JR NZ,Store
     LD A,D
     Store:
-    LD [IX+FileInfo::MARK],A
+    LD [IX+0],A
     POP DE
     INC DE
     INC HL
@@ -847,7 +847,7 @@ AnyName:
     CALL PartToText
     BIT 7,C                             ; there is an extension
     JR NZ,Done
-    BIT 0,C                             ; no points at the end of anything else
+    BIT 0,C                             ; a disk's name has no point to remove
     JR NZ,Done
     DEC HL
     LD [HL],0
@@ -880,7 +880,8 @@ AnyName:
 .endproc
 
 ;; Reads the next character of a path.
-;; Out: A = the character as a capital, or 0 at the end, zero = set for 0
+;; Out: A = the character, as a capital unless <CharacterFlags> say not to or it is part of a Kanji, or 0 at the end,
+;;   zero = set for 0
 ;; Keeps: BC, DE, HL
 .proc NextPathCharacter
     PUSH HL

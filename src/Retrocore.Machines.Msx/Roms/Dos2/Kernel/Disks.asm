@@ -1008,7 +1008,7 @@ DriverCalls:
 .proc DriverTableCall
     EX AF,AF'
     LD HL,TABLE_ENTRY
-    EXX                                 ; the driver doesn't change B before
+    EXX                                 ; B still has the media descriptor
     LD C,[IX+DriveUnit::MEDIA]
     LD L,[IX+DriveUnit::TABLE]
     LD H,[IX+DriveUnit::TABLE+1]
@@ -1080,7 +1080,7 @@ DriverErrors:
     .byte DOSERR_WPROT, DOSERR_NRDY, DOSERR_DATA, DOSERR_SEEK, DOSERR_RNF, DOSERR_WRERR, DOSERR_DISK, DOSERR_DISK
     .byte DOSERR_DISK, DOSERR_NDOS, DOSERR_NCOMP, DOSERR_UFORM, DOSERR_NOUPB
 
-;; The same for formatting, where three of the codes mean something else.
+;; The same for formatting, where two of the codes mean something else, and the table is shorter.
 FormatErrors:
     .byte 10
     .byte DOSERR_WPROT, DOSERR_NRDY, DOSERR_DATA, DOSERR_SEEK, DOSERR_RNF, DOSERR_WRERR, DOSERR_IPARM, DOSERR_NORAM

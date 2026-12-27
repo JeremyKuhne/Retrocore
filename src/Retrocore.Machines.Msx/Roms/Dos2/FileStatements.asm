@@ -493,7 +493,7 @@
     JP NZ,CallOrStopCopy::Stop
     EX DE,HL
     POP HL
-    ADD HL,DE                           ; the bytes that came, HL, move the address up
+    ADD HL,DE                           ; the bytes that came, DE, move the address up
     EX [SP],HL
     SBC HL,DE                           ; and make the rest of the buffer smaller
     LD A,E
@@ -509,7 +509,7 @@
     INC A
     JR NZ,Write
 
-    ; Make the target, with the source's information as a pattern for a name with `*` or `?`.
+    ; Make the target, with the source's name for the characters that `*` or `?` leave open.
     PUSH HL
     LD HL,FoundFile + FileInfo::NAME
     LD DE,TargetFile + FileInfo::NAME
@@ -565,16 +565,16 @@
     RET
 .endproc
 
-;; Keeps the first and last address for a transfer of the screen's memory, and finds a buffer.
+;; Keeps the size and first address for a transfer of the screen's memory, and finds a buffer.
 ;; The results are those of <FindBuffer>.
-;; In: HL = the first address, BC = the last less it, and 1
+;; In: HL = the number of bytes, BC = the first address
 .proc StartScreenTransfer
     LD [SaveEntry],HL
     LD [SaveEnd],BC
 .endproc
 
 ;; Finds memory for a buffer: all that is free but 512 bytes, or file 0's buffer if that is less than 256 bytes.
-;; Out: HL = its size, TransferAddress = its address
+;; Out: HL = its size, BC = its address
 .proc FindBuffer
     LD HL,$10000 - 512
     ADD HL,SP

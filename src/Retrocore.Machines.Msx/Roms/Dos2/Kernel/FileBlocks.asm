@@ -160,7 +160,7 @@
 
 ;; Reads the next record of a file. Function <DOS_RDSEQ>.
 ;; In: DE = the address of the <FileBlock>
-;; Out: A = 0 or the error, HL = 0 or 1
+;; Out: A = 0, 1 if no record could be read, or the error, HL = 0 or 1
 .proc ReadNextRecord
     CALL LoadBlock
     JR NZ,Failed
@@ -299,7 +299,7 @@
     CALL FindNextBlock
     Check:
     JR NZ,FinishAll
-    LD BC,$B975
+    LD BC,SearchAnswer
     CALL RenameEntry
     OR A
     JR Z,Renamed

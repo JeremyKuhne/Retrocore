@@ -64,11 +64,11 @@
     POP DE
     POP HL
     LDIR
-    PUSH HL                             ; the slot that was there
+    PUSH HL
     PUSH DE
     PUSH BC
     LD H,$40
-    CALL Bios::SelectSlot
+    CALL Bios::SelectSlot               ; the slot that was there
     POP BC
     POP DE
     POP HL
@@ -341,7 +341,7 @@
     Moved:
     CALL SelectBios
     KeepSecondary:
-    NOP                                 ; `PUSH AF` if RAM and the BIOS are in different slots with secondary ones
+    NOP                                 ; `PUSH AF` if the BIOS is in a secondary slot, and RAM in another primary slot
     Moved2:
     CALL GetPage2Code
     PUSH AF
@@ -384,7 +384,7 @@
 .proc PrintCharactersCode
     CALL SelectBios
     KeepSecondary:
-    NOP                                 ; `PUSH AF` if RAM and the BIOS are in different slots with secondary ones
+    NOP                                 ; `PUSH AF` if the BIOS is in a secondary slot, and RAM in another primary slot
     LD A,[ProgramSegments]
     Moved:
     CALL PutPage0Code
@@ -456,7 +456,7 @@
 .proc RunInterrupt
     CALL SelectBios
     KeepSecondary:
-    NOP                                 ; `PUSH AF` if RAM and the BIOS are in different slots with secondary ones
+    NOP                                 ; `PUSH AF` if the BIOS is in a secondary slot, and RAM in another primary slot
     Moved:
     CALL GetPage0Code
     KernelSegment:
@@ -493,7 +493,7 @@
     InProgram:
     CALL Bios::Interrupt
     End:
-    JP SelectRamPage0Code               ; `CALL` if RAM and the BIOS are in different slots with secondary ones
+    JP SelectRamPage0Code               ; `CALL` if the BIOS is in a secondary slot, and RAM in another primary slot
     POP AF                              ; the secondary slots that were there
 .endproc
 
@@ -542,7 +542,7 @@
 .endproc
 
 ;; Puts RAM into page 0, and turns interrupts off.
-;; Out: A = <SavedSecondary>, the secondary slots that the BIOS's slot had
+;; Out: A = <SavedSecondary>: with RAM in a secondary slot, the secondary slots that RAM's slot had
 ;; Keeps: BC, DE, HL
 .proc SelectRamPage0Code
     DI
@@ -850,9 +850,9 @@
     PUSH AF
     Moved5:
     CALL AccessPrimary
-    LD C,A
-    POP AF                              ; what was read
-    POP DE                              ; A and F of <SelectSecondary>
+    LD C,A                              ; what was read
+    POP AF                              ; A and F of <SelectSecondary>
+    POP DE                              ; its BC
     LD B,D                              ; the parameter of <RestoreSecondaryInPage0>
     EX [SP],HL                          ; the place in <SecondarySlots>
     JR NZ,Restore

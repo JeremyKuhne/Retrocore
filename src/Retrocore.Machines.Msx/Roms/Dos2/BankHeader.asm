@@ -109,7 +109,7 @@ DiskHeader:
 
 ;; Calls a routine in another bank from the first one.
 ;; The results are the routine's.
-;; In: IX = the routine, A' = its bank, and the registers but for A' and F' for it
+;; In: IX = the routine, A = its bank, A' and F' = A and F for the routine, and the other registers for it
 .proc CallBank
     CALL SelectBank
     EX AF,AF'

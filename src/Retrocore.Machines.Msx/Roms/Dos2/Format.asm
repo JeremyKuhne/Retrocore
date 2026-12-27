@@ -7,7 +7,7 @@
     OR A
 .endproc
 
-;; Asks for a drive and a kind of disk, and formats the disk. Programs call it through <FormatEntry>.
+;; Asks for a drive and a kind of disk, and formats the disk. Programs call it through <FormatDiskEntry>.
 ;; In: F = carry for memory of the caller's, HL = its address, BC = its size, or no carry for BASIC's free memory
 .proc FormatDisk
     EI
@@ -20,8 +20,8 @@
     LD C,L
     LD B,H
     EX DE,HL
-    JR NC,HaveMemory                    ; there is none
-    LD C,A
+    JR NC,HaveMemory
+    LD C,A                              ; there is none
     LD B,A
 
     ; Which drives can format? Bit 0 of L is for drive A.

@@ -27,7 +27,7 @@ routine by routine. A script wrote the first text from the names and comments; f
 
 The comments' `Keeps:` were checked in two ways. A script followed each routine's paths and listed those where a register
 that it says it keeps could not be shown to be the same. And the machine ran the ROM with the debugger's `checkContracts`,
-on programs that use the statements of Disk BASIC and that call the kernel's functions. Together they found nine that were
+on programs that use the statements of Disk BASIC and that call the kernel's functions. Together they found ten that were
 wrong.
 
 ## Decisions
@@ -37,7 +37,8 @@ The IDs are MSX-DOS2.
 - MSX-DOS2-1. The three banks are one assembly, each of them assembled for `$4000`. The first bank's names are in no
   scope, the second's are in `SecondBank` and the third's in `KernelBank`. The debugger shows each bank's source only
   while that bank is in the page.
-- MSX-DOS2-2. What the banks have in common is one file that each includes: the header, the end, and `Dos2/Memory.asm`.
+- MSX-DOS2-2. What the banks have in common is one file that they include: the header and the end in all three, and
+  `Dos2/Memory.asm` in the first two.
 - MSX-DOS2-3. The second bank ends with a copy of the first one's code from `$5CF4` on. It is the same files again, as
   the copy has the same addresses, and `BANK` leaves out what comes before its first byte.
 - MSX-DOS2-4. The kernel runs in RAM at `$0000`, and its labels are addresses there. `KERNEL_IMAGE` is its place in the
@@ -50,7 +51,7 @@ The IDs are MSX-DOS2.
 ## What was found
 
 - **Leftovers.** The kernel's bank ends, from `$7F37` to `$7FB2`, with bytes of the first bank's end, and the second half
-  of the second bank is the first bank's: the ROM was built in a buffer that wasn't cleared.
+  of the second bank is the first bank's: as if the ROM was built in a buffer that wasn't cleared.
 - **Code that nothing calls.** `GetSlotOfPage0`, and `ShowError` at `$535D`.
 - **The kernel's `RST $28`** jumps to `$C206`, where no part of the system has code.
 - **MSX-DOS1's entries** are at their old addresses in the first bank, among bytes of `RET`, for programs that call the

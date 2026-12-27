@@ -149,7 +149,8 @@ OwnFileInfo = $B9DA
     DATA .res 512
 .endstruct
 
-;; For each drive as programs see it, from 1 to 8, the drive it means. The byte before the first is for the current one.
+;; For each drive as programs see it, from 1 to 8, the drive it means. The byte before the first is 0, for
+;; numbers that are no drive's.
 DriveAssignments = $BA1A
 ;; For each drive from A to H the address of its <DriveUnit>, or 0. The word before the first is unused.
 DriveUnits = $BA23
@@ -316,7 +317,7 @@ ProcessNumber = $BBFE
 ;; Whether a transfer may not go past $FFFF, in bit 0.
 ChecksWrap = $BBFF
 
-;; The RAM disk's boot sector, FAT and directory.
+;; The RAM disk's boot sector.
 RamDiskSystem = $BC00
 ;; The number of the RAM disk's segments, and from two bytes further their numbers and slots.
 RamDiskSegments = $BE00

@@ -229,9 +229,9 @@ ErrorCodes:
     PUSH DE
     LD IX,Basic::CloseFile
     CALL CallBasicIx
-    POP DE
+    POP DE                              ; now E is the error again
     Report:
-    .byte $01                           ; now E is the error again
+    .byte $01                           ; `ld bc`, which skips the next instruction
 .endproc
 
 ;; Reports String formula too complex.
@@ -501,7 +501,7 @@ ErrorCodes:
     RET
 .endproc
 
-;; Copies a part of a file's name in capitals, without the spaces after it.
+;; Copies a part of a file's name, without the spaces after it.
 ;; In: HL = the text, B = the most characters, C = the length of the text, IX = where the part goes
 ;; Out: HL and C = the rest of the text, IX = past the part, D = the flags of <DOS_CHKCHR>, F = Z at the text's end
 .proc CopyNamePart

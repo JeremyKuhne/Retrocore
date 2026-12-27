@@ -88,7 +88,7 @@
 .endproc
 
 ;; Starts the kernel: makes the drives and devices, five sector buffers and the first process.
-;; Out: A = 0, or carry = set when there isn't enough memory
+;; Out: carry = clear, or set when there isn't enough memory
 .proc StartKernel
     LD IY,KernelState
     LD DE,RamDiskTable
@@ -125,7 +125,7 @@
     CALL AssignDrive                    ; every letter means its own drive
 
     ; The devices.
-    LD HL,300
+    LD HL,DeviceTable
     NextDevice:
     LD A,[HL]
     OR A
@@ -147,7 +147,7 @@
     LDI
     LDI
     EX DE,HL
-    LD BC,6                             ; on to the name
+    LD BC,6                             ; on to the flags, which the name follows
     ADD HL,BC
     EX DE,HL
     LD BC,12
@@ -176,7 +176,7 @@
     LDIR
     LD A,1
     LD [BreakCheckCount],A
-    LD [IY+RecordsDrive-KernelState],$FF ; standard error isn't used
+    LD [IY+RecordsDrive-KernelState],$FF ; the record buffer has nothing
     CALL StartClock
     OR A
     RET

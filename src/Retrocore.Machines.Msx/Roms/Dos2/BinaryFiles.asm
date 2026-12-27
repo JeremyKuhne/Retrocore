@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; `BSAVE` and `BLOAD` for a disk, and the bytes and addresses that they read and write. The second bank repeats the ROM
-;; from here on, but for the first four bytes.
+;; from here on, but for the first two bytes.
 
 ;; Runs `BSAVE` for a disk, called through <SaveBinaryJump>.
 ;; In: HL = the text after the name, D = the drive, FileName = the name
@@ -433,7 +433,7 @@
     LD IX,Basic::EvaluateExpression
     CALL CallBasicIx
 
-    ; The control block counts records from 0.
+    ; Records count from 1, but the place in the file from 0.
     PUSH HL
     CALL ConvertRecordNumber            ; HL and BC are its number
     LD A,C
@@ -571,8 +571,6 @@
     LD HL,[FieldLimit]
     RST $20
     JP C,FieldOverflowError
-
-    ; The variable's string is there now.
 
     ; Its descriptor gets the length and the place in the buffer.
     POP DE
@@ -779,7 +777,7 @@
     LD A,TYPE_STRING
     LD [ValueType],A
     CALL Basic::CopyNumber
-    LD DE,NewDescriptor+3               ; there is no place left but that for new ones
+    LD DE,NewDescriptor+3               ; the end of the temporary descriptors: there was no place left
     RST $20
     LD [TemporaryPointer],HL
     JP Z,StringFormulaError
@@ -835,7 +833,7 @@
     LD DE,StartReturn
     LD BC,TYPE_DOUBLE
     LDIR
-    LD HL,BytesInWord
+    LD HL,Double65536
     LD DE,Argument
     LD C,TYPE_DOUBLE
     LDIR
@@ -880,5 +878,5 @@
 .endproc
 
 ;; 65536 as a double-precision number.
-BytesInWord:
+Double65536:
     .byte $45, $65, $53, $60, 0, 0, 0, 0

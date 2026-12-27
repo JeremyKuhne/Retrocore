@@ -104,7 +104,7 @@
     LD IX,OwnFileInfo
     CALL CheckDisk
     OR A
-    LD C,DOSERR_NCOMP
+    LD C,$FF
     RET NZ
     PUSH HL
     POP IX
@@ -283,7 +283,7 @@
     LD A,[VerifyWrites]
     OR A
     JR Z,HaveIt
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     HaveIt:
     LD B,A
     XOR A
@@ -366,7 +366,7 @@
 ;; In: A = the number, HL = the address
 ;; Out: HL = the address after it
 .proc WriteNumber
-    LD C,DOSERR_NCOMP
+    LD C,$FF
     CountTens:
     INC C
     SUB $0A
@@ -416,8 +416,8 @@
     CALL ForgetUnit
     PUSH HL
 
-    ; The driver gets the memory in page 2, so what lies in one page must do: the first piece that is as large as
-    ; the rest is taken.
+    ; The driver gets the memory in page 2, so what lies in one page must do: the first piece that is larger than
+    ; what comes after it is taken.
     NextPiece:
     PUSH DE
     PUSH IX
@@ -551,7 +551,7 @@
     RET
 .endproc
 
-;; Clears the boot sector, FAT and directory of the RAM disk, and its list of segments.
+;; Clears the RAM disk's boot sector and its list of segments.
 ;; Out: A = 0
 .proc ClearRamDisk
     LD HL,RamDiskSystem
@@ -661,7 +661,7 @@
     LD A,B
     OR A
     JR Z,Set
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     Set:
     LD [DiskCheckOff],A
     Tell:
@@ -748,7 +748,7 @@
     RET Z
     EX AF,AF'
     EX DE,HL
-    LD A,DOSERR_NCOMP                   ; a value
+    LD A,$FF                            ; a value
     CALL CheckText
     RET NZ
     LD A,B
@@ -779,7 +779,7 @@
     XOR A
     CALL CopyTextIn
     EX [SP],HL
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     CALL CopyTextIn
     POP HL
     LD DE,[EnvironmentItems]
@@ -849,7 +849,7 @@ EmptyText:
 
 ;; Looks for an environment item.
 ;; In: DE = the address of the link to start from, HL = the address of the name
-;; Out: carry = set if it is found, with BC = the address of its value and HL = that of the item
+;; Out: carry = set if it is found, with BC = the address of its value and DE = that of the item
 .proc FindItem
     EX DE,HL
     LD A,[HL]

@@ -266,7 +266,7 @@ CallIx = $F398
 MapperList = $F43F
 ;; What a statement of Disk BASIC knows of the file it works on, a <FileInfo>. `CALL SYSTEM` keeps its command here.
 FoundFile = $F568
-;; Where `RUN` leaves the end of its statement: see <RunLine>.
+;; Where `LOAD` puts the `CLEAR` that it goes on with: see <ClearStatement>.
 StatementBlock = $F568
 ;; The bytes of a record in `FIELD`.
 FieldLimit = $F568
@@ -292,7 +292,7 @@ StartLine = $F56A
 HooksReady = $FB20
 ;; For up to four disk interfaces the number of drives and the slot.
 Interfaces = $FB21
-;; What was at <HookTimer> before each interface set it: a slot and an address, 0 for none.
+;; The routine for the timer of each interface's driver: a slot and an address, 0 for none.
 TimerCalls = $FB29
 ;; The hook of the disk drivers before a transfer, when they turn interrupts off.
 HookStopInterrupts = $FFCF

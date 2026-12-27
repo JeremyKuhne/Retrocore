@@ -348,7 +348,7 @@ StatementTable:
     LD [FoundFile],A                    ; no information about it yet
     LD HL,[FileTable]
     LD A,[LastFile]
-    ;; Looks at the block of each file from <LastFile> down to 0.
+    ;; Looks at the block of each file from 0 up to <LastFile>.
     NextFile:
     PUSH AF
     LD E,[HL]

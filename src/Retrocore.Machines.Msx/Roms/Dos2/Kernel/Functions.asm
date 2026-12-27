@@ -144,7 +144,7 @@ FunctionTableEnd:
 ;; Out: A = 0, L = the character, H = 0
 .proc ReadWithoutEcho
     BIT 0,[IY+Redirection-KernelState]
-    LD C,DOSERR_NCOMP                   ; with checks, as text
+    LD C,$FF                            ; with checks, as text
     JR NZ,ReadStandardInput
     CALL WaitForKey
     LD L,A
@@ -244,7 +244,7 @@ FunctionTableEnd:
 ;; Out: A = 0, L = the character, H = 0
 .proc ReadAuxiliary
     LD B,3
-    LD C,DOSERR_NCOMP
+    LD C,$FF
     CALL ReadHandleByte
     OR A
     LD L,B
@@ -273,7 +273,7 @@ FunctionTableEnd:
 .proc WritePrinter
     LD B,4
     AsText:
-    LD C,DOSERR_NCOMP
+    LD C,$FF
     LD A,E
     ToHandle:
     CALL WriteHandleByte
@@ -311,7 +311,7 @@ FunctionTableEnd:
     NextCharacter:
     PUSH HL
     PUSH BC
-    LD C,DOSERR_NCOMP
+    LD C,$FF
     CALL ReadStandardInput
     LD A,L
     POP BC
@@ -412,7 +412,7 @@ FunctionTableEnd:
     Differs:
     POP BC
     POP DE
-    JR Z,PlaceOnScreen
+    JR Z,SetPlace
     Keep:
     LD HL,[RingEnd]
     CopyIt:
@@ -425,7 +425,7 @@ FunctionTableEnd:
     LD [HL],13
     CALL NextRingByte
     LD [RingEnd],HL
-    PlaceOnScreen:
+    SetPlace:
     LD [RingPlace],HL
 
     ; The bytes up to the next line's end belong to a line that is now partly gone.
@@ -539,7 +539,7 @@ FunctionTableEnd:
 
 ;; Reads a line from the keyboard, which the keys change on the way.
 ;;
-;; The line starts with <RecalledLength> characters of an old one, which the cursor is in front of.
+;; The line starts with <RecalledLength> characters of an old one, after which the cursor is.
 ;; In: DE = the address of the line, as for <ReadLine>
 ;; Out: A = 0 for the return key, 1 for the line before, 2 for the line after
 .proc TypeLine
@@ -564,7 +564,8 @@ FunctionTableEnd:
     XOR A
     CALL SetInsert
 
-    ; A key's routine returns to here, with the cursor's place in HL and B. C has the most characters.
+    ; A key's routine returns to here, with the address before the cursor's character in HL and its place in B. C has
+    ; the most characters.
     NextKey:
     LD DE,NextKey                       ; the routines for keys return to it
     PUSH DE
@@ -634,7 +635,7 @@ FunctionTableEnd:
     LD A,[HL]
     CALL IsKanjiFirst
     INC HL
-    CALL NC,BlankSecondHalf             ; a Kanji under the cursor loses its first half
+    CALL NC,BlankSecondHalf             ; a Kanji after a single character there loses its first half
     DEC HL
     JR StoreKanji
     Over:
@@ -811,7 +812,7 @@ FunctionTableEnd:
 ;;
 ;; It counts the columns up to there, and sends as many back spaces as there are from the cursor to it.
 ;; In: B = the number of the character
-;; Out: B = the number of the character, HL = its address
+;; Out: B = the number of the character, HL = the address before it
 .proc SetCursor
     LD HL,[LineText]
     LD DE,[LineColumn]
@@ -1160,7 +1161,6 @@ FunctionTableEnd:
 
 ;; Writes a character to standard output, and counts its column.
 ;; In: A = the character
-;; Out: A = the character
 .proc ShowOne
     LD HL,[Column]
     CALL MoveColumn

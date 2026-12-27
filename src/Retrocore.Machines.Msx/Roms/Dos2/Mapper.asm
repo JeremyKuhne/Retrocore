@@ -281,9 +281,9 @@
     INC SP                              ; one byte each
     LD [HL],$AA
     INC B
+    JR NZ,NextKept
 
     ; Count those that still have it, and change each, since a small mapper repeats.
-    JR NZ,NextKept
     NextCount:
     LD A,B
     OUT [MapperPage2],A
@@ -344,7 +344,7 @@
     INC A
     OUT [MapperPage0],A
     POP AF
-    LD HL,0                             ; page 3
+    LD HL,0                             ; HL = the stack pointer
     ADD HL,SP
     LD SP,$C000                         ; the stack in page 2, while page 3 changes
     PUSH AF
@@ -472,8 +472,7 @@
     PUSH DE
     RET
 
-    ; Function 2 gives the jumps in HL, the slot in B, the segments in A and the free ones in C. Function 2 gives
-    ; the jumps in HL, the slot in B, the segments in A and the free ones in C.
+    ; Function 2 gives the jumps in HL, the slot in B, the segments in A and the free ones in C.
     GetJumps:
     POP DE
     POP AF

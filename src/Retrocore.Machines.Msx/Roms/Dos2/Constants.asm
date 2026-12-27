@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; In a <DirectoryEntry>, the first character of a deleted file's name, for bringing it back.
+;; The field in which the <DirectoryEntry> of a deleted file keeps the first character of its name.
 ENTRY_FIRST_LETTER = DirectoryEntry::UNUSED
 
 ; Bits of the attributes, besides <ATTRIBUTE_HIDDEN> and <ATTRIBUTE_SYSTEM>.
@@ -400,7 +400,7 @@ HANDLES = 63
 
 ;; Calls a function of the kernel.
 FunctionEntryInPage0 = $0005
-;; Writes a secondary slot: `KernelBase::WritePrimary`.
+;; Writes a primary slot, and its secondary slots: `KernelBase::WritePrimary`.
 WritePrimaryInPage0 = $0046
 ;; Writes back the secondary slots: `KernelBase::RestoreSecondary`.
 RestoreSecondaryInPage0 = $004B

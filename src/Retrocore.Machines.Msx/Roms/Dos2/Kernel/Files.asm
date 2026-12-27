@@ -8,7 +8,7 @@
 
 ;; Writes a character to a file handle.
 ;; In: B = the handle, A = the character
-;; Out: A = 0 or the error, zero = set for 0
+;; Out: A = 0 or the error
 .proc WriteHandleByte
     EX AF,AF'
     CALL GetHandle
@@ -29,14 +29,14 @@
     LD DE,HandleByte
     LD [DE],A
     LD BC,1
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     CALL WriteFile
     RET
 .endproc
 
 ;; Reads a character from a file handle.
 ;; In: B = the handle
-;; Out: B = the character, A = 0 or the error, zero = set for 0
+;; Out: B = the character, A = 0 or the error
 .proc ReadHandleByte
     CALL GetHandle
     RET NC
@@ -51,7 +51,7 @@
     POP DE
     CP DOSERR_EOL
     JR Z,Good
-    BIT DEVICE_ASCII_BIT,E              ; the flag that the device gave back
+    BIT DEVICE_ASCII_BIT,E              ; was the character asked for as text?
     RET NZ
     CP DOSERR_EOF
     RET NZ
@@ -62,14 +62,14 @@
     PUSH BC
     LD DE,HandleByte
     LD BC,1
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     CALL ReadFile
     LD HL,HandleByte
     LD B,[HL]
     POP DE
     OR A
-    RET NZ                              ; only a 0 can be in a file that ends here
-    OR E                                ; for a file that isn't text, 0 has no meaning
+    RET NZ                              ; an error, such as the file's end
+    OR E                                ; as binary, control Z has no meaning
     RET Z
     LD A,B
     CP 'Z' - $40
@@ -374,7 +374,7 @@
 .proc DeleteFile
     CALL FindTheFile
     RET NZ
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     CALL DeleteEntry
     RET
 .endproc
@@ -393,7 +393,7 @@
     OR A
     RET NZ
     CALL ReadEntry
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     CALL DeleteEntry
     RET
 .endproc
@@ -713,7 +713,7 @@
     LD A,B
     LD [ProcessNumber],A
 
-    ; Write what is in memory of the files that stay open.
+    ; Bring the entries of the files that the ended processes had up to date.
     NextTable:
     POP HL
     LD A,H
@@ -741,7 +741,7 @@
     DJNZ NextFile
     JR NextTable
     FilesDone:
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     CALL FlushDrive
     LD A,[ProcessNumber]
     OR A
@@ -1206,7 +1206,7 @@ NullName:
 ;; Deletes the file or directory at hand.
 ;; In: DE = the address of the entry, HL = the address of the <DriveUnit>, IX = the address of the <FileInfo>, A = 0 so
 ;; that the file can't be undeleted, else any other value
-;; Out: A = 0 or the error, zero = set for 0
+;; Out: A = 0 or the error
 .proc DeleteEntry
     LD C,A
     XOR A
@@ -1249,8 +1249,8 @@ NullName:
     LD B,[HL]
     POP HL
     OR A
-    CALL NZ,BeginUndelete
-    LD D,B                              ; the clusters stay on record in the FAT for <UndeleteFile>
+    CALL NZ,BeginUndelete               ; the last FAT keeps the chain, so that the file can be brought back
+    LD D,B
     LD E,C
     LD A,D
     OR E
@@ -1266,7 +1266,7 @@ NullName:
     POP HL
 .endproc
 
-;; Marks a changed entry's file for the archive, and writes the disk's buffers.
+;; Marks a changed entry's file for the archive, or for a directory has the drive's current one looked for again.
 ;; In: DE = the address of the entry, HL = the address of the <DriveUnit>
 ;; Out: A = 0, zero = set
 .proc FinishEntry
@@ -1279,7 +1279,7 @@ NullName:
 ;; Gives the file at hand another name.
 ;; In: DE = the address of the entry, HL = the address of the <DriveUnit>, BC = the address of the new name, IX = the
 ;; address of the <FileInfo>
-;; Out: A = 0 or the error, zero = set for 0
+;; Out: A = 0 or the error
 .proc RenameEntry
     XOR A
     BIT DEVICE_BIT,[IX+FileInfo::DEVICE_FLAGS]
@@ -1303,7 +1303,7 @@ NullName:
     POP HL
     LD DE,PatternName
     LD [WantedName],DE
-    LD A,DOSERR_NCOMP
+    LD A,$FF
     CALL CheckNewName
     RET NZ
     CALL IsDotEntry
@@ -1337,7 +1337,7 @@ NullName:
 ;; Moves the file at hand to another directory.
 ;; In: DE = the address of the entry, HL = the address of the <DriveUnit>, BC = the address of the directory's path, IX
 ;; = the address of the <FileInfo>
-;; Out: A = 0 or the error, zero = set for 0
+;; Out: A = 0 or the error
 .proc MoveEntry
     XOR A
     BIT DEVICE_BIT,[IX+FileInfo::DEVICE_FLAGS]
@@ -1462,7 +1462,7 @@ NullName:
 ;; Sets the attributes of the file at hand. HL stays the same.
 ;; In: DE = the address of the entry, HL = the address of the <DriveUnit>, C = the attributes, IX = the address of the
 ;; <FileInfo>
-;; Out: A = 0 or the error, zero = set for 0
+;; Out: A = 0 or the error
 .proc SetAttributes
     XOR A
     BIT DEVICE_BIT,[IX+FileInfo::DEVICE_FLAGS]
@@ -1492,7 +1492,7 @@ NullName:
 
 ;; Sets the time and date of the file at hand.
 ;; In: DE = the time, BC = the date, HL = the address of the <DriveUnit>, IX = the address of the <FileInfo>
-;; Out: A = 0 or the error, zero = set for 0
+;; Out: A = 0 or the error
 .proc SetEntryTimeTo
     XOR A
     BIT DEVICE_BIT,[IX+FileInfo::DEVICE_FLAGS]

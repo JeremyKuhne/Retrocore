@@ -5,7 +5,7 @@
 ;; A memory mapper divides its RAM into segments of 16K, of which each page of memory can have any. <SlotSegments> has
 ;; two addresses for each slot with one: that of the number of its segments in <MapperTable>, which the numbers of free
 ;; segments, the system's and the programs' follow, and that of a byte for each segment. The byte is 0 for a free one,
-;; $FF for the system's, and else the number of the process that has it, plus 1.
+;; $FF for the system's, and else the number of the process that has it.
 
 ;; Takes a segment for a program or for the system. Programs call it through <MapperJumps>.
 ;; In: A = 0 for a segment that goes back when the program ends, else for the system's, B = the slot, 0 for the one with

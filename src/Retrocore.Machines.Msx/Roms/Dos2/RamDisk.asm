@@ -21,7 +21,7 @@
 
 ;; Reads or writes sectors of the RAM disk, for <RamDiskTransferEntry>.
 ;; In: B = the number of sectors, DE = the first one, HL = the address, F = carry to write
-;; Out: F = carry for an error, A = its code, B = 0
+;; Out: F = carry for an error, A = its code, B = 0 after a transfer
 .proc RamDiskTransfer
     EI
     LD [RamDiskSector],DE

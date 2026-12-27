@@ -8,7 +8,7 @@
 
 ;; Reads sectors of a disk. Function <DOS_RDABS>.
 ;; In: L = the drive from 0, H = the number of sectors, DE = the first one
-;; Out: A = 0 or the error, zero = set for 0
+;; Out: A = 0 or the error
 .proc ReadDiskSectors
     LD A,1 << TRANSFER_READ_BIT
     .byte $FE                          ; `cp`, which skips the next instruction
@@ -16,7 +16,7 @@
 
 ;; Writes sectors of a disk. Function <DOS_WRABS>.
 ;; In: L = the drive from 0, H = the number of sectors, DE = the first one
-;; Out: A = 0 or the error, zero = set for 0
+;; Out: A = 0 or the error
 .proc WriteDiskSectors
     XOR A
     LD [TransferFlags],A
@@ -809,8 +809,8 @@
     ADC HL,DE
     EX DE,HL
     BIT 7,D
-    JR NZ,FreeAll
-    POP HL                              ; nothing is left of the file
+    JR NZ,FreeAll                       ; nothing is left of the file
+    POP HL
     PUSH DE
     PUSH BC
     CALL SplitPosition

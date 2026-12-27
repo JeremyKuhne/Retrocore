@@ -303,7 +303,7 @@ EmptyPath:
 
 ;; Finds the file for a function that takes a path or a <FileInfo>.
 ;; In: DE = the address of the path or <FileInfo>
-;; Out: A = 0 with zero = set or the error, then A = the attributes, HL = the address of the <DriveUnit>, DE = the
+;; Out: zero = set with A = the attributes, or clear with A = the error, HL = the address of the <DriveUnit>, DE = the
 ;; address of the entry, IX = the address of the <FileInfo>
 .proc FindTheFile
     LD [IY+SearchFlags-KernelState],1 << SEARCH_ONLY_BIT
@@ -878,7 +878,7 @@ DotName:
 .endproc
 
 ;; Goes to the first entry of a directory's cluster. It returns what <NextEntry> does.
-;; In: DE = the cluster, HL = the address of the <DriveUnit>, on the stack BC
+;; In: DE = the cluster, HL = the address of the <DriveUnit>
 .proc FirstOfCluster
     PUSH BC
     PUSH DE

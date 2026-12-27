@@ -29,7 +29,7 @@ internal static class MsxSdkModules
     private const int Dos2Banks = 3;
     private const int KernelBank = 2;
 
-    // Each bank starts with 256 bytes that are nearly the same in all, and after them the kernel's code.
+    // Each bank starts with 256 bytes that are nearly the same in all. The bank's own code follows, in the third the kernel's.
     private const int BankHeader = 0x100;
 
     // How much of the start of the kernel tells that it is in page 0.

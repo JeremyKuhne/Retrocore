@@ -143,7 +143,7 @@
     CALL CheckNotOpen
     LD [CurrentFile],HL
 
-    ; No handle, no record size, nothing put back, the drive, and an empty buffer.
+    ; No record size, nothing put back, the drive, and an empty buffer.
     INC HL
     INC HL
     XOR A
@@ -222,8 +222,6 @@
     LD [HL],A
     INC A
     JR NZ,Finish
-
-    ; It is a program saved in tokens.
 
     ; It is a program in tokens.
     INC HL
@@ -346,7 +344,7 @@
     HaveBytes:
     LD C,L
     LD B,H
-    DEC H                               ; 1 for 256 bytes, or 0
+    DEC H                               ; 0 for 256 bytes
     LD A,L
     OR H
     POP HL
@@ -449,7 +447,7 @@
     CALL WriteFileByte
     CALL NZ,WriteBuffer
 
-    ; Close the file, and clear its mode and its handle.
+    ; Close the file, and clear its mode and its flags.
     Close:
     XOR A
     CP [HL]

@@ -162,7 +162,7 @@
     LD A,C
     CALL DriverCountDrives
     ADD A,L
-    CP 9                                ; the drives of all interfaces so far, and 1
+    CP 9                                ; at most eight drives in all
     JR C,PutCount
     LD A,DRIVE_LIMIT - 1
     PutCount:
@@ -495,7 +495,7 @@
     CALL ReadBootSector
     RET Z
 
-    ; The boot sector runs first as for a disk without MSX-DOS.
+    ; The boot sector runs first without MSX-DOS there.
     CALL RunFirstBoot
     LD HL,[RamStart]
     LD DE,$8000                         ; MSX-DOS2 needs RAM in all four pages
@@ -608,7 +608,7 @@ StartErrorEntry:
 .endproc
 
 ;; Copies the name to BASIC's command: a part of <StartDiskBasic>.
-;; In: HL = the name, B = its length, with the 0 after it
+;; In: HL = the name, B = its length
 .proc CopyName
     XOR A
     LD C,B
@@ -786,7 +786,7 @@ StartErrorEntry:
     RET
 .endproc
 
-;; Takes the hook out again, and lets the disk ROM's memory end at <HighMemory>, where the cartridge has put it.
+;; Takes the hook out again, and lets the disk ROM's memory start at <HighMemory>, where the cartridge has put it.
 .proc SetFileSpace
     LD A,$C9                            ; `RET`
     LD [HookDefaultTypes],A

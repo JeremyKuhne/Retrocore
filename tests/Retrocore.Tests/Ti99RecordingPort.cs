@@ -48,7 +48,11 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
     public byte? PeekMemory(ushort address) => Memory.TryGetValue(address, out byte value) ? value : null;
 
     /// <inheritdoc/>
-    public void WriteMemory(ushort address, byte value) => Cycles.Add($"W {address:X4} {value:X2}");
+    public void WriteMemory(ushort address, byte value)
+    {
+        Cycles.Add($"W {address:X4} {value:X2}");
+        AccessClocks.Add(Advanced);
+    }
 
     /// <inheritdoc/>
     public byte? ReadSpeech()
@@ -68,7 +72,16 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
     }
 
     /// <inheritdoc/>
-    public void WriteCru(ushort bitAddress, bool value) => Cycles.Add($"C {bitAddress:X3} {(value ? 1 : 0)}");
+    public void WriteCru(ushort bitAddress, bool value)
+    {
+        Cycles.Add($"C {bitAddress:X3} {(value ? 1 : 0)}");
+        AccessClocks.Add(Advanced);
+    }
+
+    /// <summary>
+    ///  Gets <see cref="Advanced"/> at each CRU write and memory write, in order.
+    /// </summary>
+    public List<long> AccessClocks { get; } = [];
 
     /// <inheritdoc/>
     public void Advance(long clocks) => Advanced += clocks;

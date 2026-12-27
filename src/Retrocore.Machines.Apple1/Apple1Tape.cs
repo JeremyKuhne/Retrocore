@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Apple1;
 
 /// <summary>
 ///  A cassette recording as the Apple Cassette Interface sees it: the time between each change of the tape's
-///  level, in 6502 cycles.
+///  level, in the board's clocks: the 6502's cycles, and those the RAM's refresh takes from it.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -25,21 +25,23 @@ namespace Retrocore.Machines.Apple1;
 public sealed class Apple1Tape : IMedium
 {
     /// <summary>
-    ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot, whose image is each half cycle's length in cycles,
+    ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot, whose image is each half cycle's length in clocks,
     ///  four bytes, low first.
     /// </summary>
     public const string SnapshotKind = "apple1-half-cycles";
 
     private bool _writeProtected;
 
-    // The half cycles the ACI's W command writes, in cycles: the leader's (about 860 Hz), the short one that ends
-    // it, and the halves of a 1 bit (about 1080 Hz) and a 0 bit (about 2150 Hz).
-    private const int LeaderHalf = 592;
-    private const int SyncHalf = 180;
-    private const int OneHalf = 473;
-    private const int ZeroHalf = 238;
+    // The half cycles the ACI's W command writes, in clocks: the leader's (about 810 Hz), the short one that ends it, and
+    // the halves of a 1 bit (about 1015 Hz) and a 0 bit (about 2013 Hz). The command's loops take 592, 180, 473 and 238 of
+    // the 6502's cycles, which gets 61 of each 65 clocks; the RAM's refresh has the others.
+    private const int LeaderHalf = 631;
+    private const int SyncHalf = 192;
+    private const int OneHalf = 504;
+    private const int ZeroHalf = 254;
 
-    // Seconds of leader before the data: the R command lets about two pass before it looks for the end.
+    // Seconds of leader before the data: the R command lets about three and a half pass (22 times 256 of its
+    // half cycles) before it looks for the end.
     private const int LeaderSeconds = 4;
 
     private readonly List<int> _halves;
@@ -52,7 +54,7 @@ public sealed class Apple1Tape : IMedium
     /// <summary>
     ///  Creates a tape from its half cycles.
     /// </summary>
-    /// <param name="halfCycles">The length of each half cycle, in 6502 cycles.</param>
+    /// <param name="halfCycles">The length of each half cycle, in clocks.</param>
     public Apple1Tape(IEnumerable<int> halfCycles)
     {
         ArgumentNullException.ThrowIfNull(halfCycles);
@@ -64,12 +66,12 @@ public sealed class Apple1Tape : IMedium
     }
 
     /// <summary>
-    ///  Gets the length of each half cycle, in 6502 cycles.
+    ///  Gets the length of each half cycle, in clocks.
     /// </summary>
     public IReadOnlyList<int> HalfCycles => _halves;
 
     /// <summary>
-    ///  Gets the recording's length in 6502 cycles.
+    ///  Gets the recording's length in clocks.
     /// </summary>
     public long Cycles
     {

@@ -73,15 +73,20 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
+| SPECP2 | ZX Spectrum +2 user manual, by Ivor Spital and Rupert Goodwins | 1986 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus-2-manual> |
+| SPECP3 | ZX Spectrum +3 user manual, by Ivor Spital | 1987 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus3-manual> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | MSXDP | MSX-Datapack, volumes 1 to 3, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MSXDatapackVolume1> |
 | MSXTRH | MSX turbo R Technical Handbook, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
+| MBIOSM | SFG-05 Music BIOS Reference Manual, version 2.0 | 1985 | Nippon Gakki (Yamaha) | <https://archive.org/details/yamahasfg05biosmanual> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
 | MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
 | EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS of October 27, 1982 | April 1983 | IBM | |
+| PCAT84 | IBM Personal Computer AT Technical Reference (1502494), which lists the BIOS of January 10, 1984 | March 1984 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/at/> |
+| PCAT86 | IBM Personal Computer AT Technical Reference (6183355), which lists the BIOS of November 15, 1985 | March 1986 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/at/> |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
 | AS82 | Applesoft source listing, May 26, 1982 (Roger Wagner Publishing's reference copy) | 1982 | Apple Computer | <https://archive.org/details/roger_wagner_applesoft_source> |
@@ -345,6 +350,8 @@ where the check found that the document gives that name for that thing:
 - **SPECROM:** the names, in the archive's text, which was read from a scan. A script took each name with the address
   beside it, and names it had wrong (`REPORT-O` for `REPORT-0`), or put at a wrong address, were settled by the listing's
   jumps and calls to them. An address was used only where the ROM's code has a reference or an instruction there.
+- **SPECP2 and SPECP3:** the tables of the system variables in $5B00-$5CB5, the +3's chapter 8 for +3DOS's calls and its
+  errors, and the ports, in the archive's text. The names were compared with what the ROMs do at those addresses.
 
 ## How the IBM PC's documents were checked
 
@@ -352,6 +359,8 @@ where the check found that the document gives that name for that thing:
   read from scans. A script went through each listing beside its ROM, instruction by instruction, so each label has its
   address, and a name that was misread in one place was settled by the others. PCTR81 is cited for the names of the
   version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
+- **PCAT86** and **PCAT84:** the names, in the same way. PCAT84 is cited for the names that only the version of January 10,
+  1984 has.
 - **PCJR83:** the names, in the text of the listing at <https://archive.org/details/pcjr-bios-transcription>, which was typed
   in from the manual and assembles to the ROM. A script went through it beside the ROM as it did for the PC's.
 - **EGATR84:** the names, in the text of the document's scan. A script went through the listing beside the ROM in the same
@@ -371,6 +380,9 @@ where the check found that the document gives that name for that thing:
   `PLAY`'s commands, the statements of both, and the turbo R's BIOS entries. The names cited were compared with what the
   code does.
 - **MSXTRH:** the entries of the MSX2+ and the turbo R in the BIOS, and the V9958's registers in the work area.
+- **MBIOSM:** the tables of the entries, the calls, the events and the work area's structures, in the archive's text,
+  which was read from a scan. An entry or a field was named by it only where the ROM's code uses that address or offset as
+  the manual says.
 - **MSXDOS2F** and **MSXDOS2P:** the list of functions of the one and the list of errors of the other. A script made the
   names and numbers in the SDK's source from the two lists, so they are the documents'. A copy of the two texts was read,
   not the linked pages themselves.

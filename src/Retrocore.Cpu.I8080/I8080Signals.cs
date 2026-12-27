@@ -32,7 +32,8 @@ public enum I8080Signals : ushort
     Wait = 4,
 
     /// <summary>
-    ///  TRAP (8085): a non-maskable interrupt to <c>$0024</c>, taken once for each assertion.
+    ///  TRAP (8085): a non-maskable interrupt to <c>$0024</c>, taken once for each assertion, and only if it is still
+    ///  asserted at the instruction's end.
     /// </summary>
     Trap = 8,
 

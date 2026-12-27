@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -81,7 +82,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
                 string folder = to.Folder ?? FolderFor(LibraryTitles.Text(title, "name") ?? name);
                 List<JsonObject> images = [];
                 List<string> already = [];
-                foreach (string source in files)
+                foreach ((int at, string source) in files.Index())
                 {
                     string sha256 = ImageHashes.Of(source) ?? throw new IOException($"{source} cannot be read.");
                     List<JsonObject> there = [.. LibraryTitles.Images(release)];
@@ -102,7 +103,8 @@ internal sealed class LibraryEditor(MediaLibrary library)
                     }
 
                     JsonObject image = new() { ["id"] = LibraryTitles.NewId(), ["path"] = path, ["sha256"] = sha256 };
-                    Give(image, "label", to.Label, to.From);
+                    (string? label, string? labelFrom) = to.Labels.Count == 0 ? (to.Label, to.From) : to.Labels[at];
+                    Give(image, "label", label, labelFrom);
                     Give(image, "side", to.Side, to.From);
                     Give(image, "use", to.Use, to.From);
                     Give(image, "origin", to.Origin, to.From);
@@ -943,11 +945,18 @@ internal sealed class LibraryEditor(MediaLibrary library)
         }
 
         JsonObject made = new() { ["id"] = LibraryTitles.NewId() };
-        Give(made, "name", name, to.Title is null ? LibraryTitles.Text(says, "title") is null ? "file name" : "image" : to.From);
+        Give(made, "name", name, to.Title is null ? LibraryTitles.Text(says, "title") is null ? "file name" : "image" : to.FromOf("name"));
         foreach (string key in (string[])["publisher", "developer", "year"])
         {
-            if (says[key] is { } value) { Give(made, key, value.DeepClone(), "image"); }
+            // The image's own publisher and year are passed over when it is exact, as a person can have changed them.
+            if (says[key] is { } value && !(to.IsExact && key != "developer"))
+            {
+                Give(made, key, value.DeepClone(), "image");
+            }
         }
+
+        if (made["publisher"] is null) { Give(made, "publisher", to.Publisher, to.FromOf("publisher")); }
+        if (made["year"] is null) { Give(made, "year", to.Year, to.FromOf("year")); }
 
         Give(made, "kind", to.Kind, to.From);
         made["releases"] = new JsonArray();
@@ -964,10 +973,33 @@ internal sealed class LibraryEditor(MediaLibrary library)
             throw new ArgumentException($"{LibraryTitles.Text(title, "name")} has more than one such release. Say which with its name and platform.");
         }
 
-        if (found.Count == 1) { return found[0]; }
+        if (found.Count == 1)
+        {
+            // What a person says of it is not lost, as what a program found is.
+            if (to.IsExact && to.Publisher is { } publisher && to.FromOf("publisher") is null)
+            {
+                Correct("publisher", publisher);
+            }
+
+            if (to.IsExact && to.Year is { } given && to.FromOf("year") is null) { Correct("year", given); }
+            return found[0];
+        }
+
         JsonObject made = new() { ["id"] = LibraryTitles.NewId() };
-        Give(made, "name", to.Release, to.From);
-        Give(made, "platform", to.Platform, to.From);
+        Give(made, "name", to.Release, to.FromOf("release"));
+        Give(made, "platform", to.Platform, to.FromOf("platform"));
+
+        // A release for another platform is often another publisher's.
+        if (to.Publisher is not null && !string.Equals(LibraryTitles.Text(title, "publisher"), to.Publisher, StringComparison.OrdinalIgnoreCase))
+        {
+            Give(made, "publisher", to.Publisher, to.FromOf("publisher"));
+        }
+
+        if (to.Year is { } year && title["year"]?.ToString() != year.ToString(CultureInfo.InvariantCulture))
+        {
+            Give(made, "year", year, to.FromOf("year"));
+        }
+
         if ((says["hardware"] as JsonObject)?["machines"] is JsonArray { Count: > 0 } machines)
         {
             Give(made, "machines", machines.DeepClone(), "image");
@@ -977,8 +1009,17 @@ internal sealed class LibraryEditor(MediaLibrary library)
         ListIn(title, "releases").Add((JsonNode)made);
         return made;
 
-        static bool Fits(JsonObject release, string key, string? wanted) =>
-            wanted is null || string.Equals(LibraryTitles.Text(release, key), wanted, StringComparison.OrdinalIgnoreCase);
+        void Correct(string key, JsonNode value)
+        {
+            if ((found[0][key] ?? title[key])?.ToString() != value.ToString())
+            {
+                Give(found[0], key, value, from: null);
+            }
+        }
+
+        bool Fits(JsonObject release, string key, string? wanted) => wanted is null
+            ? !to.IsExact || LibraryTitles.Text(release, key) is null
+            : string.Equals(LibraryTitles.Text(release, key), wanted, StringComparison.OrdinalIgnoreCase);
     }
 
     // Sets a detail and where it is from, or takes both out.
@@ -1051,8 +1092,14 @@ internal sealed class LibraryEditor(MediaLibrary library)
         return described;
     }
 
-    // What an image outside the library says of itself. One as large as a hard disk says nothing.
-    private static JsonObject Describe(string path) => new FileInfo(path).Length > LibraryIndex.MostRead
+    /// <summary>
+    ///  Reads what an image says of itself. One as large as a hard disk says nothing.
+    /// </summary>
+    /// <param name="path">The image's full path.</param>
+    /// <returns>Its details, as <see cref="ImageMetadata.Read"/> gives them.</returns>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static JsonObject Describe(string path) => new FileInfo(path).Length > LibraryIndex.MostRead
         ? []
         : ImageMetadata.Read(Path.GetExtension(path), File.ReadAllBytes(path));
 

@@ -13,4 +13,7 @@ namespace Retrocore.Desktop;
 /// <param name="Starts">Whether the selected row can be started, with a Start button.</param>
 /// <param name="Note">What to know before starting it, or null.</param>
 /// <param name="Entry">The title, whose machines Continue goes back to, or null.</param>
-internal sealed record PlaceHeader(string Title, string Detail, string? Folder = null, bool Starts = false, string? Note = null, TitleEntry? Entry = null);
+/// <param name="Adds">
+///  Whether <paramref name="Folder"/> is a library that images can be added to, with an Add Images button.
+/// </param>
+internal sealed record PlaceHeader(string Title, string Detail, string? Folder = null, bool Starts = false, string? Note = null, TitleEntry? Entry = null, bool Adds = false);

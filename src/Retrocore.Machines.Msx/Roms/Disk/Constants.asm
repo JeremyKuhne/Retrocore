@@ -114,7 +114,7 @@ ATTRIBUTES_SPECIAL = $1E
     ATTRIBUTES .byte
     ;; Not used.
     UNUSED .res 10
-    ;; The time of the last change, as <PackDate> makes it: hours, minutes and seconds by 2 in 5, 6 and 5 bits.
+    ;; The time of the last change, as `PackDate` makes it: hours, minutes and seconds by 2 in 5, 6 and 5 bits.
     TIME .word
     ;; The date of the last change: years since 1980, month and day in 7, 4 and 5 bits.
     DATE .word

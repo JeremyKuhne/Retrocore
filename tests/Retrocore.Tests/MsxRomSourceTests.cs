@@ -11,8 +11,9 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's MSX sources assemble to every model's BIOS and BASIC and to its disk interface's ROM, and to the Kanji driver,
-///  FM music and characters of the FS-A1WX and the FS-A1ST, and the debugger shows them where the machine runs one of them.
+///  The SDK's MSX sources assemble to every model's BIOS and BASIC, to the ROM of the CX5M's FM unit, to every model's disk
+///  interface's ROM, and to the Kanji driver, FM music and characters of the FS-A1WX and the FS-A1ST, and the debugger shows
+///  them where the machine runs one of them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -331,10 +332,71 @@ public sealed class MsxRomSourceTests
 
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
-        debug.Modules.Should().HaveCount(model == "nms8250" ? 2 : 4);
+
+        // The Panasonics have the Kanji driver and the FM music too, and the FS-A1ST's disk interface MSX-DOS2's three banks.
+        debug.Modules.Should().HaveCount(model switch { "fsa1st" => 7, "fsa1wx" => 4, _ => 2 });
         target.Boot(1);
         while ((target.ProgramCounter & 0xC000) != 0) { target.Machine.StepCycle(); }
         Path.GetFileName(debug.Modules[0].Position(target, 0x01B6)?.Chain[0].Path).Should().Be("Msx2Slots.asm");
+    }
+
+    /// <summary>
+    ///  The FM unit's source assembles to the SFG-05's 32K, by its hash, and with the dump present byte for byte.
+    /// </summary>
+    [TestMethod]
+    public void TheFmUnitsSourceMatchesItsRom()
+    {
+        AssemblySection section = MsxSdkModules.AssembleFmUnit(Path.Join(Inputs, MsxSdkModules.FmUnitSource)).Sections[0];
+        section.Origin.Should().Be(0);
+        section.Bytes.Length.Should().Be(MsxFmUnit.LargeRomSize);
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? path = directory is null ? null : Path.Join(directory, "msx_cart_sfg05", "sfg05a.rom");
+        if (File.Exists(path))
+        {
+            byte[] dump = File.ReadAllBytes(path);
+            section.Bytes.Span.CommonPrefixLength(dump).Should().Be(dump.Length, "the source is the ROM's");
+        }
+
+        Convert.ToHexString(SHA256.HashData(section.Bytes.Span)).Should()
+            .Be("105CA92803E6AF70483D5A205B3880FC663449C802C0401885423D01999207CB");
+    }
+
+    /// <summary>
+    ///  The debugger shows the FM unit's source while its ROM is in a page, and <c>CALL MUSIC</c> runs it.
+    /// </summary>
+    [TestMethod]
+    public void TheDebuggerShowsTheFmUnitsSource()
+    {
+        using MsxDebugTarget target = MsxDebugTarget.Launch(new()
+        {
+            ["model"] = "cx5m",
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(2);
+        IDebugModule unit = debug.Modules[1];
+        target.Boot(6);
+        unit.Position(target, 0x4100).Should().BeNull("BASIC's ROM is there");
+
+        MsxMachine machine = target.Machine;
+        foreach (char character in "call music\r") { machine.Bus.Typing.Type(character).Should().BeTrue(); }
+        machine.Run(4UL * MsxTiming.ClockHertz);
+        HashSet<string> files = [];
+        for (int i = 0; i < 20_000; i++)
+        {
+            machine.Run(20);
+            if (unit.Position(target, machine.Processor.Registers.PC) is { Chain: [var statement, ..] })
+            {
+                files.Add(Path.GetFileName(Path.GetDirectoryName(statement.Path)) ?? "");
+            }
+        }
+
+        files.Should().Equal("FmUnit");
     }
 
     /// <summary>

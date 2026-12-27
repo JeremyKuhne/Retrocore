@@ -409,7 +409,3 @@
     .byte CalcOp::END
     RET
 .endproc
-
-;; The bytes from here to the font aren't used.
-Unused:
-    .res $3D00 - *, $FF

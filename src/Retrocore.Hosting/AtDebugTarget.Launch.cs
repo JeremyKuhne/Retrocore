@@ -22,11 +22,11 @@ internal sealed partial class AtDebugTarget
     // one's.
     private static readonly AtRomPair[] s_slow =
     [
-        new("ibm5170", "6480090.u27", "6480091.u47", "06/10/85"),
-        new("ibm5170", "6181028.u27", "6181029.u47", "01/10/84")
+        new("ibm5170", "6480090.u27", "6480091.u47", "06/10/85", 2),
+        new("ibm5170", "6181028.u27", "6181029.u47", "01/10/84", 1)
     ];
 
-    private static readonly AtRomPair[] s_fast = [new("ibm5170a", "62x0820.u27", "62x0821.u47", "11/15/85")];
+    private static readonly AtRomPair[] s_fast = [new("ibm5170a", "62x0820.u27", "62x0821.u47", "11/15/85", 3)];
 
     /// <summary>
     ///  Builds a PC AT from a launch's arguments: the <c>processorMegahertz</c>, <c>6</c> (the default) or <c>8</c>,
@@ -41,7 +41,8 @@ internal sealed partial class AtDebugTarget
     /// <remarks>
     ///  <para>
     ///   The ROMs are the BIOS of MAME's <c>ibm5170</c> set, or of its <c>ibm5170a</c> set at 8 MHz, and the display
-    ///   adapter's, found as <see cref="PcDebugTarget.Launch"/> finds the PC's.
+    ///   adapter's, found as <see cref="PcDebugTarget.Launch"/> finds the PC's. Without them, or with <c>roms: sdk</c>, the
+    ///   machine runs the SDK's build of the same ROMs.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -190,10 +191,7 @@ internal sealed partial class AtDebugTarget
                     return (roms, pair.Date);
                 },
                 $"MAME's {set} and {cardSet} sets unzipped, each in its folder or both alone"),
-            () => throw new MissingRomsException(
-                $"The IBM PC AT needs its ROMs, MAME's {set} and {cardSet} sets, as the SDK has no build of its BIOS: set "
-                    + $"romDirectory or {PcLaunch.RomVariable} to a folder with {pairs[0].Even}, {pairs[0].Odd} and "
-                    + $"{cardName}, or with folders {set} and {cardSet} that have them."));
+            () => (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version, adapter), pairs[0].Date));
 
         return found;
     }

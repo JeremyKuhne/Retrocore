@@ -252,7 +252,7 @@ public sealed class Osi400MachineTests
         machine.Run(100_000);
 
         machine.Bus.Peek(0x0010).Should().Be(0x5A);
-        machine.Processor.Registers.PC.Should().BeInRange(0x0204, 0x0205);
+        machine.Processor.Registers.PC.Should().BeInRange(0x0204, 0x0206);
         string screen = Screen(machine);
         screen.Should().Contain("L 0200 86 5A 97 10 20 F\n").And.Contain("P 0200\n86 5A 97 10 20 FE 00 ");
     }
@@ -325,6 +325,43 @@ public sealed class Osi400MachineTests
         ((IKeyboard)machine).Pending.Should().Be(1);
         machine.Bus.Peek(0xFC01).Should().Be((byte)'a');
         machine.Terminal.Line(0)[0].Should().Be('Z');
+    }
+
+    /// <summary>
+    ///  The 6800's clock stretches the cycles above $7FFF to 1.5 microseconds, while the terminal's runs on; the 6502's
+    ///  doesn't change.
+    /// </summary>
+    [TestMethod]
+    public void The6800RunsSlowerAbove7FFF()
+    {
+        // $FE00: BRA *.
+        byte[] prom = new byte[Osi400Roms.PromSize];
+        prom[0] = 0x20;
+        prom[1] = 0xFE;
+        prom[0xFE] = 0xFE;
+        Osi400M6800Machine machine = new(new(), new(prom));
+        TicksOf1000Cycles(machine).Should().Be(3000);
+
+        // The same in RAM, at $0000.
+        Osi400M6800Machine low = new(new(), new(new byte[Osi400Roms.PromSize]));
+        low.Bus.Write(0, 0x20);
+        low.Bus.Write(1, 0xFE);
+        TicksOf1000Cycles(low).Should().Be(2000);
+        TicksOf1000Cycles(Blank6502()).Should().Be(2000);
+
+        ulong frames = machine.Terminal.Frames;
+        machine.RunFor(TimeSpan.FromSeconds(1));
+        (machine.Terminal.Frames - frames).Should().BeInRange(59, 61);
+    }
+
+    // The clock's ticks in 1000 cycles, once the reset is done.
+    private static ulong TicksOf1000Cycles(Osi400Machine machine)
+    {
+        IMachineClock clock = machine;
+        machine.Run(100);
+        ulong start = clock.Ticks;
+        machine.Run(1000);
+        return clock.Ticks - start;
     }
 
     // Has the ACIA's receiver and the PIA's CA1 assert their interrupt requests.

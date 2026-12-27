@@ -71,6 +71,8 @@
     ;; Also: PLOT_SUB (SPECROM)
     Plot:
     LD [PlotPosition],BC
+    ;; 128 BASIC, in the other ROM, starts here.
+    PlotUnrecorded:
     CALL GetDotAddress
     LD B,A
     INC B
@@ -138,6 +140,8 @@
     RST $20
     CALL GetNumber
     CALL EndOfStatement
+    ;; 128 BASIC, in the other ROM, starts here.
+    Draw:
     RST $28
     .byte CalcOp::ABS                   ; x, y, r
     .byte CalcOp::FULL_FORM
@@ -223,6 +227,8 @@
     RST $20
     CALL GetNumber
     CALL EndOfStatement
+    ;; 128 BASIC, in the other ROM, starts here.
+    DrawArc:
     RST $28
     .byte CalcOp::STORE+5               ; memory 5 = the angle, a
     .byte CalcOp::HALF

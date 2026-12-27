@@ -19,9 +19,11 @@ public sealed class AtRoms
     /// </summary>
     /// <param name="even">
     ///  The 32K ROM of the even addresses, copied: MAME's <c>ibm5170</c> set's <c>6181028.u27</c> or
-    ///  <c>6480090.u27</c>.
+    ///  <c>6480090.u27</c>, or its <c>ibm5170a</c> set's <c>62x0820.u27</c>.
     /// </param>
-    /// <param name="odd">The 32K ROM of the odd addresses, copied: <c>6181029.u47</c> or <c>6480091.u47</c>.</param>
+    /// <param name="odd">
+    ///  The 32K ROM of the odd addresses, copied: <c>6181029.u47</c>, <c>6480091.u47</c> or <c>62x0821.u47</c>.
+    /// </param>
     /// <param name="characters">
     ///  The 8K character generator of a color/graphics or monochrome adapter, copied, or nothing.
     /// </param>

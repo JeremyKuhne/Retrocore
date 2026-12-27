@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Retrocore.Assembler;
@@ -11,8 +12,8 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's sources for the IBM PC, the PCjr and the hard disk card assemble to their ROMs, and the debugger shows a
-///  BIOS's where the machine runs it.
+///  The SDK's sources for the IBM PC, the PC AT, the PCjr and the hard disk card assemble to their ROMs, and the debugger
+///  shows a BIOS's and Cassette BASIC's where the machine runs them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -39,6 +40,30 @@ public sealed class PcRomSourceTests
         AssemblySection section = PcSdkModules.AssembleBios(Inputs, version).Sections[0];
         section.Origin.Should().Be(0xF_E000);
         Check(section, PcRoms.BiosSize, hash);
+    }
+
+    /// <summary>
+    ///  Each version of the PC AT's BIOS assembles to its ROM's 64K, but for Cassette BASIC's 32K.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <param name="hash">The SHA-256 of the ROM's first 24K and last 8K.</param>
+    [TestMethod]
+    [DataRow(1, "8B8D60A531ECF12BF40E385D4623613C6B4A351B997003BB89CC9603869AED82")]
+    [DataRow(2, "FEE93C9BFD12D84848BC934B0CC7D67446EFCEFB82C58DD8068995257AD26613")]
+    [DataRow(3, "19382D0A4929901BD90536B65D5D3FF42B44D7D281D7934FEDF170FF02A795AA")]
+    public void TheAtsBiosMatchesItsRom(int version, string hash)
+    {
+        AssemblySection section = PcSdkModules.AssembleAtBios(Inputs, version).Sections[0];
+        section.Origin.Should().Be(0xF_0000);
+        section.Bytes.Length.Should().Be(AtRoms.HalfSize * 2);
+        Convert.ToHexString(SHA256.HashData(WithoutBasic(section.Bytes.Span))).Should().Be(hash);
+
+        // The build that a machine runs has Cassette BASIC in its place, with which the BIOS's last byte makes the sum 0.
+        ReadOnlySpan<byte> built = PcSdkModules.BuildAt(Inputs, version).System.Span;
+        WithoutBasic(built).Should().Equal(WithoutBasic(section.Bytes.Span));
+        byte sum = 0;
+        foreach (byte value in built) { sum += value; }
+        sum.Should().Be(0);
     }
 
     /// <summary>
@@ -125,6 +150,39 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
+    ///  Each version of Cassette BASIC, C1.00, C1.10 and the PCjr's, assembles to its ROMs' 32K.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <param name="hash">The ROMs' SHA-256, together.</param>
+    [TestMethod]
+    [DataRow(1, "2452B03B4B724B5B81E8CC367809C521144F5FE4E0425CAEE42AC71240B9B102")]
+    [DataRow(2, "3033D1A54C99D7E2AA1FC7C8C2E51A56AE1B61BF4E70E8AA580F43C43E37A63E")]
+    [DataRow(3, "01125823844D9877564D3365FBE212EFFAA3204004832293335C222672798F02")]
+    public void CassetteBasicMatchesItsRoms(int version, string hash)
+    {
+        AssemblySection section = PcSdkModules.AssembleBasic(Inputs, version).Sections[0];
+        section.Origin.Should().Be(0xF_6000);
+        Check(section, PcRoms.BasicSize, hash);
+    }
+
+    /// <summary>
+    ///  With the dumps present, Cassette BASIC's source is byte for byte its four ROMs.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <param name="names">The dumps.</param>
+    [TestMethod]
+    [DataRow(1, new[] { "5700019.u29", "5700027.u30", "5700035.u31", "5700043.u32" })]
+    [DataRow(2, new[] { "5000019.u29", "5000021.u30", "5000022.u31", "5000023.u32" })]
+    public void CassetteBasicMatchesTheDumps(int version, string[] names)
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
+        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        byte[] dump = [.. names.SelectMany(name => File.ReadAllBytes(Path.Join(folder, "ibm5150", name)))];
+        PcSdkModules.AssembleBasic(Inputs, version).Sections[0].Bytes.Span.CommonPrefixLength(dump)
+            .Should().Be(dump.Length, "the source is the ROMs'");
+    }
+
+    /// <summary>
     ///  The Enhanced Graphics Adapter's BIOS assembles to its ROM's 16K, whose bytes add up to 0 as the PC's BIOS wants.
     /// </summary>
     [TestMethod]
@@ -165,6 +223,58 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
+    ///  With the dumps present, each PC AT's build is byte for byte its two ROMs, Cassette BASIC with the BIOS.
+    /// </summary>
+    /// <param name="version">The BIOS's version.</param>
+    /// <param name="even">The dump of the even addresses.</param>
+    /// <param name="odd">The dump of the odd addresses.</param>
+    [TestMethod]
+    [DataRow(1, "ibm5170/6181028.u27", "ibm5170/6181029.u47")]
+    [DataRow(2, "ibm5170/6480090.u27", "ibm5170/6480091.u47")]
+    [DataRow(3, "ibm5170a/62x0820.u27", "ibm5170a/62x0821.u47")]
+    public void TheAtsSourceMatchesTheDumps(int version, string even, string odd)
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
+        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        AtRoms roms = new(File.ReadAllBytes(Path.Join(folder, even)), File.ReadAllBytes(Path.Join(folder, odd)), []);
+        ReadOnlySpan<byte> dump = roms.System.Span;
+        PcSdkModules.BuildAt(Inputs, version).System.Span.CommonPrefixLength(dump)
+            .Should().Be(dump.Length, "the sources are the ROMs'");
+    }
+
+    /// <summary>
+    ///  A PC AT's launch with <c>roms: sdk</c> runs the version of its clock, whose lines the debugger maps.
+    /// </summary>
+    /// <param name="megahertz">The processor's clock.</param>
+    /// <param name="adapter">The display adapter: an EGA brings the source of its own BIOS.</param>
+    /// <param name="date">The BIOS's date.</param>
+    /// <param name="address">Where the keyboard's services are.</param>
+    /// <param name="file">The file that has them.</param>
+    [TestMethod]
+    [DataRow(6, "cga", "06/10/85", 0xF_3172, "KeyboardEarly.asm")]
+    [DataRow(8, "ega", "11/15/85", 0xF_3366, "Keyboard.asm")]
+    public void TheDebuggerShowsTheAtsSource(int megahertz, string adapter, string date, int address, string file)
+    {
+        using AtDebugTarget target = AtDebugTarget.Launch(new()
+        {
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs,
+            ["processorMegahertz"] = megahertz,
+            ["displayAdapter"] = adapter,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        target.Hardware().Single(row => row.Id == "rom").Value.Should().Be($"BIOS {date}");
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(adapter == "ega" ? 3 : 2);
+        DebugPosition? statement = debug.Modules[0].Position(target, (uint)address);
+        Path.GetFileName(statement?.Chain[0].Path).Should().Be(file);
+        Path.GetFileName(debug.Modules[1].Position(target, 0xF_DE92)?.Chain[0].Path).Should().Be("Initialize.asm");
+    }
+
+    /// <summary>
     ///  A launch with <c>roms: sdk</c> runs the source's build, whose lines the debugger maps in the ROM; a machine with
     ///  another BIOS doesn't get the source.
     /// </summary>
@@ -183,10 +293,11 @@ public sealed class PcRomSourceTests
         {
             DebugInfo debug = new();
             target.AddSdkModules(debug, Inputs);
-            debug.Modules.Should().ContainSingle();
+            debug.Modules.Should().HaveCount(2);
             DebugPosition? statement = debug.Modules[0].Position(target, 0xF_E82E);
             Path.GetFileName(statement?.Chain[0].Path).Should().Be("Keyboard.asm");
             debug.Modules[0].Position(target, 0x0_E82E).Should().BeNull("that is RAM");
+            Path.GetFileName(debug.Modules[1].Position(target, 0xF_DE92)?.Chain[0].Path).Should().Be("Initialize.asm");
         }
 
         string folder = PcDebugTargetTests.RomFolder();
@@ -208,6 +319,67 @@ public sealed class PcRomSourceTests
         }
     }
 
+    private static byte[] WithoutBasic(ReadOnlySpan<byte> system) => [.. system[..0x6000], .. system[0xE000..]];
+
+    /// <summary>
+    ///  Cassette BASIC's routines keep the registers that their comments say they keep, while a program and commands run
+    ///  through its statements, its functions and its screens.
+    /// </summary>
+    [TestMethod]
+    public void CassetteBasicsRoutinesKeepWhatTheySay()
+    {
+        const string Program = """
+            5 REM
+            10 DEFINT I:DIM A(2,2),S$(3):D#=1#/3:FOR I=0 TO 2:A(I,1)=I/7:S$(I)=CHR$(65+I)+"X":NEXT
+            20 PRINT D#*D#;D#/7;D#-1;SQR(2);SIN(1);LOG(2)^3;ATN(1);EXP(1);RND(-1);7\2;7 MOD 3;NOT 5 AND 3;INT(-1.5)
+            30 PRINT USING "##,###.## !";12345.6;S$(1):PRINT MID$(S$(1)+S$(2),2,2);VAL("&HFF");HEX$(255);INSTR("AB","B")
+            40 ON ERROR GOTO 90:X=1/0:ERROR 200
+            50 READ A,B$:WHILE I>0:I=I-1:WEND:GOSUB 80:SWAP S$(0),S$(1):DEF FNA(X)=X*2:PRINT FNA(4);FRE("")
+            60 SCREEN 1:LINE(0,0)-(50,50),2,BF:PSET(9,9),1:PRINT POINT(9,9):SCREEN 0:WIDTH 80:LOCATE 5,5:COLOR 7,0
+            70 OPEN "SCRN:" FOR OUTPUT AS #1:PRINT #1,"FILE";1:CLOSE:PRINT "DO";"NE":END
+            80 DATA 5,HELLO
+            85 RETURN
+            90 RESUME NEXT
+            LIST 10-20
+            RENUM 100
+            DELETE 100
+            RUN
+
+            """;
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new()
+        {
+            ["machine"] = "ibmpc",
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs,
+            ["ramKilobytes"] = 64,
+            ["floppyDrives"] = "none",
+            ["sound"] = "off",
+            ["speed"] = "max",
+            ["stopOnEntry"] = false,
+            ["checkContracts"] = "stop"
+        });
+
+        client.Request("configurationDone", []);
+        WaitFor("Ok");
+        client.Request("retro/type", new() { ["text"] = Program.ReplaceLineEndings("\n") });
+        WaitFor("DONE");
+
+        void WaitFor(string text)
+        {
+            Stopwatch time = Stopwatch.StartNew();
+            while (!Shown().Contains(text, StringComparison.Ordinal))
+            {
+                time.Elapsed.Should().BeLessThan(TimeSpan.FromMinutes(2), Shown());
+                client.NoStop(TimeSpan.FromMilliseconds(100), "every routine keeps what its comment says");
+            }
+        }
+
+        string Shown() => client.Request("retro/text", []).ToJsonString();
+    }
+
     /// <summary>
     ///  With an Enhanced Graphics Adapter, a launch with <c>roms: sdk</c> has its BIOS's source beside the PC's.
     /// </summary>
@@ -225,10 +397,10 @@ public sealed class PcRomSourceTests
 
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
-        debug.Modules.Should().HaveCount(2);
-        DebugPosition? statement = debug.Modules[1].Position(target, 0xC_0CD7);
+        debug.Modules.Should().HaveCount(3);
+        DebugPosition? statement = debug.Modules[2].Position(target, 0xC_0CD7);
         Path.GetFileName(statement?.Chain[0].Path).Should().Be("EgaServices.asm");
-        debug.Modules[1].Position(target, 0x0_0CD7).Should().BeNull("that is RAM");
+        debug.Modules[2].Position(target, 0x0_0CD7).Should().BeNull("that is RAM");
     }
 
     private static void Check(AssemblySection section, int size, string hash)

@@ -36,6 +36,11 @@
 VERSION = 3
 .endif
 
+.if VERSION = 1
+;; Asks `Font.asm` for the first machines' characters.
+FIRST_FONT = 1
+.endif
+
 .cpu I8086
 .org $FE000
 

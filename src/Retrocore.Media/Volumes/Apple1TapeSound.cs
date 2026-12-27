@@ -10,19 +10,20 @@ namespace Retrocore.Media.Volumes;
 /// </summary>
 internal static class Apple1TapeSound
 {
-    // The Apple-1's clock, 14.31818 MHz divided by 14, in cycles a microsecond.
-    private const double Clock = 14.31818 / 14;
+    // The Apple-1's 6502 cycles a microsecond: 14.31818 MHz divided by 14, less the 4 of each 65 that refresh the RAM.
+    private const double Clock = 14.31818 / 14 * 61 / 65;
 
-    // What the W command's loops make, in cycles.
+    // What the W command's loops make, in 6502 cycles; the leader's half is 617 microseconds.
     private const double LeaderHalf = 592 / Clock;
     private const double SyncHalf = 180 / Clock;
     private const double OneHalf = 473 / Clock;
     private const double ZeroHalf = 238 / Clock;
     private const int LeaderHalves = 0x40 * 256;
 
-    // A recorder can run a little fast or slow, but an Apple II's leader has half cycles of 650 microseconds.
+    // A recorder can run a little fast or slow, but an Apple II's leader has half cycles of 650 microseconds, so
+    // the longest is halfway to it.
     private const double ShortestLeader = 500;
-    private const double LongestLeader = 620;
+    private const double LongestLeader = 634;
     private const int LeastLeader = 1000;
 
     /// <summary>

@@ -404,7 +404,8 @@
 ;; Has a reading typed, and shows it with its kanji after each key.
 ;; In:    A = the first key, D/E = the gap between two candidates and the number in a row, from <FitCandidates>; IX =
 ;;   the driver's work, IY = the converter's work
-;; Out:   A = the key that ended it, a control code or a space; or ESC if the last character was deleted, HL = the list
+;; Out:   A = the key that ended it, a control code or a space; or `ESC` if the last character was deleted, HL = the
+;;   list
 .proc EditReading
     PUSH IY
     LD IY,SwapValue

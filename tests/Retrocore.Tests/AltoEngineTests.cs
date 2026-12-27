@@ -843,12 +843,85 @@ public class AltoEngineTests
         Run(alto, 3);
         alto.Ram(0)[O("40")].Should().Be(I(O("325"), bs: AltoBusSource.ReadMemoryData, f1: AltoFunction1.Task, l: true));
 
-        Run(alto, 2);
+        // The clock stops for the first cycle of each of these runs.
+        Run(alto, 3);
         alto.L.Should().Be((ushort)O("132"));
 
-        Run(alto, 2);
+        Run(alto, 3);
         uint rom6 = alto.Rom0[6] ^ AltoMicroinstruction.ControlRamComplementedBits;
         alto.L.Should().Be((ushort)rom6, "the ROM's word at 6, the address fetched as RDRAM ran, low half");
+    }
+
+    /// <summary>
+    ///  RDRAM and WRTRAM stop the clock for a cycle in the instruction after them (section 8.8). The memory's cycles go on,
+    ///  and an instruction that waits for them anyway waits no longer; one that loads MAR starts them after the stop.
+    /// </summary>
+    /// <param name="function">The function of the instruction before the one the clock stops in.</param>
+    /// <param name="next">Whether that one loads MAR, or fetches from a reference the first one started.</param>
+    /// <param name="suspended">The cycles, from 1, in which nothing runs.</param>
+    [TestMethod]
+    [DataRow(AltoFunction1.WriteRam, "none", new[] { 4 })]
+    [DataRow(AltoFunction1.ReadRam, "none", new[] { 4 })]
+    [DataRow(AltoFunction1.None, "none", new int[0])]
+    [DataRow(AltoFunction1.ReadRam, "fetch", new[] { 3, 4 })]
+    [DataRow(AltoFunction1.None, "fetch", new[] { 3, 4 })]
+    [DataRow(AltoFunction1.ReadRam, "load", new[] { 4, 5, 6, 7 })]
+    [DataRow(AltoFunction1.None, "load", new[] { 4, 5, 6 })]
+    public void ControlRamFunctionsStopTheClock(int function, string next, int[] suspended)
+    {
+        int first = next == "fetch" ? AltoFunction1.LoadMar : AltoFunction1.None;
+        int third = next == "load" ? AltoFunction1.LoadMar : AltoFunction1.None;
+        int source = next == "fetch" ? AltoBusSource.ReadMemoryData : AltoBusSource.ReadR;
+        AltoEngine<AltoTestHost> alto = Engine(
+            (0, I(1, bs: AltoBusSource.ReadR, r: 1, f1: first)),
+            (1, I(2, bs: AltoBusSource.ReadR, r: 1, f1: function)),
+            (2, I(3, bs: source, r: 1, l: true, f1: third)),
+            (3, I(4, bs: next == "load" ? AltoBusSource.ReadMemoryData : AltoBusSource.ReadR, r: 1)),
+            (4, I(4)));
+
+        List<int> found = [];
+        for (int cycle = 1; cycle <= 12; cycle++)
+        {
+            alto.Step();
+            if (alto.Suspended) { found.Add(cycle); }
+        }
+
+        found.Should().Equal(suspended);
+    }
+
+    /// <summary>
+    ///  Two functions in a row stop the clock once each, and an instruction with TASK ends, so looks at the wakeups, in the
+    ///  cycle in which the clock is stopped (sections 2.4 and 8.8). A reset ends a stop.
+    /// </summary>
+    [TestMethod]
+    public void TheStoppedInstructionEndsWithTheStop()
+    {
+        AltoEngine<AltoTestHost> alto = Engine(
+            (0, I(1, bs: AltoBusSource.ReadR, r: 1, f1: AltoFunction1.WriteRam)),
+            (1, I(2, bs: AltoBusSource.ReadR, r: 1, f1: AltoFunction1.ReadRam)),
+            (2, I(3, bs: AltoBusSource.ReadR, r: 1, f1: AltoFunction1.Task)),
+            (3, I(3)));
+
+        List<bool> suspended = [];
+        for (int cycle = 0; cycle < 4; cycle++)
+        {
+            alto.Step();
+            suspended.Add(alto.Suspended);
+        }
+
+        suspended.Should().Equal(false, false, true, false);
+        alto.IsClockStopped.Should().BeTrue();
+        alto.CurrentTask.Should().Be(AltoTasks.Emulator);
+        alto.Host.WakeupRequests = 1 << AltoTasks.DiskWord;
+        alto.Step();
+        alto.Suspended.Should().BeTrue();
+        alto.CurrentTask.Should().Be(AltoTasks.DiskWord);
+
+        alto.Reset();
+        Run(alto, 2);
+        alto.IsClockStopped.Should().BeTrue();
+        alto.Reset();
+        alto.IsClockStopped.Should().BeFalse();
     }
 
     /// <summary>

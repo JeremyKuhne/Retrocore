@@ -45,10 +45,22 @@
 .cpu Z80
 .org $0000
 
+.ifndef MODEL
+;; The machine whose ROM this is, one of the `MODEL_` numbers of `Models.asm`: 0, the 16K and 48K's, if nothing else
+;; gives it.
+MODEL = 0
+.endif
+
+.include "Models.asm"
 .include "Constants.asm"
 .include "SystemVariables.asm"
+.if MODEL != MODEL_48K
+.include "Constants128.asm"
+.include "SystemVariables128.asm"
+.endif
 .include "Restarts.asm"
 .include "Tokens.asm"
+.include "KeyTables.asm"
 .include "Keyboard.asm"
 .include "Sound.asm"
 .include "Tape.asm"
@@ -78,4 +90,5 @@
 .include "Arithmetic.asm"
 .include "Calculator.asm"
 .include "Functions.asm"
+.include "Additions.asm"
 .include "Font.asm"

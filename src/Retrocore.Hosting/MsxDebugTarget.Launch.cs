@@ -81,10 +81,10 @@ internal sealed partial class MsxDebugTarget
     ///   sources for only some of the NMS 8250's others, <c>d23c256eac.ic119</c> and <c>d23128ec.ic118</c>, there or in the
     ///   <c>nms8250</c> folder, the FS-A1WX's six others, whose names start with <c>a1wx</c>, there or in the
     ///   <c>fsa1wx</c> folder, and the FS-A1ST's two, <c>a1stfirm.rom</c> and <c>a1stkfn.rom</c>, there or in the
-    ///   <c>fsa1st</c> folder, so the launch needs the dumps. It has none for the CX5M's FM unit, <c>sfg05a.rom</c>,
-    ///   there or in the <c>msx_cart_sfg05</c> folder. The CX5M's BIOS and BASIC are <c>yis503f.rom</c>, or on NTSC
-    ///   <c>ym2301-23907.tmm23256p-2011</c>, there or in the <c>yis503f</c> or <c>cx5mu</c> folder, or the SDK's build,
-    ///   as the SVI-728's.
+    ///   <c>fsa1st</c> folder, so the launch needs the dumps. The CX5M's BIOS and
+    ///   BASIC are <c>yis503f.rom</c>, or on NTSC <c>ym2301-23907.tmm23256p-2011</c>, there or in the <c>yis503f</c> or
+    ///   <c>cx5mu</c> folder, and its FM unit's program is <c>sfg05a.rom</c>, there or in the <c>msx_cart_sfg05</c>
+    ///   folder, or each is the SDK's build, as the SVI-728's.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -121,10 +121,11 @@ internal sealed partial class MsxDebugTarget
         (MsxRoms roms, string? directory) = Roms(args, model, pal);
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
         IMsxDiskInterface? diskInterface = DiskInterface(args, model, disks);
+        (MsxFmUnit? unit, string? unitDirectory) = model == MsxModel.Cx5m ? FmUnit(args) : (null, null);
         Tms9918Model video = pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A;
         MsxMachine machine = model switch
         {
-            MsxModel.Cx5m => MsxMachine.CreateCx5m(roms, FmUnit(args), video, (MsxDiskInterface?)diskInterface),
+            MsxModel.Cx5m => MsxMachine.CreateCx5m(roms, unit, video, (MsxDiskInterface?)diskInterface),
             MsxModel.Nms8250 => MsxMachine.CreateNms8250(roms, (MsxDiskInterface?)diskInterface),
             MsxModel.FsA1wx => MsxMachine.CreateFsA1wx(roms, (MsxTc8566DiskInterface?)diskInterface),
             MsxModel.FsA1st => MsxMachine.CreateFsA1st(roms, HasDiskInterface(args, model, disks)),
@@ -134,7 +135,8 @@ internal sealed partial class MsxDebugTarget
         MsxDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,
-            SdkRoms = directory is null
+            SdkRoms = directory is null,
+            SdkFmUnit = unit is not null && unitDirectory is null
         };
 
         if (machine.Bus.Clock is { } clock)
@@ -372,34 +374,20 @@ internal sealed partial class MsxDebugTarget
         () => new MsxRoms(File.ReadAllBytes(Chip(directory, Cx5muSetName, Cx5muBiosName))),
         $"MAME's {Cx5muSetName} set unzipped, in its folder or alone");
 
-    // The CX5M's FM unit, or null when the launch leaves it out.
-    private static MsxFmUnit? FmUnit(JsonObject args)
-    {
-        if (args.Bool("fmUnit") == false) { return null; }
-        foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
-        {
-            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
-            if (LaunchRoms.LoadFrom(folder, named, LoadFmUnit) is { } found) { return found; }
-        }
+    // The CX5M's FM unit and the folder of its ROM's dump, or null for the SDK's build. There is no unit when the launch
+    // leaves it out.
+    private static (MsxFmUnit? Unit, string? Directory) FmUnit(JsonObject args) => args.Bool("fmUnit") == false
+        ? (null, null)
+        : LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            LoadFmUnit,
+            () => MsxSdkModules.BuildFmUnit(args.FullPath("sdkRoms")));
 
-        throw new MissingRomsException(
-            $"The CX5M's FM unit needs its ROM, {FmUnitRomName} of MAME's {FmUnitSetName} set, in romDirectory's folder or "
-                + $"{RomVariable}'s, or in a folder {FmUnitSetName} there; fmUnit false leaves the unit out.");
-    }
-
-    private static MsxFmUnit? LoadFmUnit(string directory)
-    {
-        string path = Chip(directory, FmUnitSetName, FmUnitRomName);
-        if (!File.Exists(path)) { return null; }
-        try
-        {
-            return new(File.ReadAllBytes(path));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            throw new ArgumentException($"The FM unit's ROM {path} cannot be read: {exception.Message}", exception);
-        }
-    }
+    private static MsxFmUnit LoadFmUnit(string directory) => LaunchRoms.Load(
+        () => new MsxFmUnit(File.ReadAllBytes(Chip(directory, FmUnitSetName, FmUnitRomName))),
+        $"MAME's {FmUnitSetName} set for the CX5M's FM unit, unzipped, in its folder or alone (fmUnit false leaves the unit out)");
 
     private static MsxRoms LoadNmsRoms(string directory) => LaunchRoms.Load(
         () => new MsxRoms(

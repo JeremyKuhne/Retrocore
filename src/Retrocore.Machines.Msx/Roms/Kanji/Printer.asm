@@ -2,8 +2,8 @@
 
 ;; THE PRINTER ($6BCF-$6CAC)
 ;;
-;; A Japanese printer has a kanji mode: ESC K starts it, and each character is then two bytes, its JIS code. ESC H ends
-;; it. The driver starts the mode at the first character of a line and ends it before a carriage return. In it, a
+;; A Japanese printer has a kanji mode: `ESC K` starts it, and each character is then two bytes, its JIS code. `ESC H`
+;; ends it. The driver starts the mode at the first character of a line and ends it before a carriage return. In it, a
 ;; character of one byte is sent after a 0.
 
 ;; What <HookPrinterOut> calls: prints a character. The first byte of a kanji waits in <DRIVER_PRINTER_LEAD> for the
@@ -80,7 +80,7 @@
 .endproc
 
 ; retrocore: ignore=keeps:A -- `AND A` leaves A as it was
-;; Sends ESC K, if the printer isn't in kanji mode.
+;; Sends `ESC K`, if the printer isn't in kanji mode.
 ;; In:    IX = the driver's work
 ;; Out:   carry = set if the printing was stopped
 ;; Keeps: A, BC
@@ -102,7 +102,7 @@
 .endproc
 
 ; retrocore: ignore=keeps:A -- `AND A` leaves A as it was
-;; Sends ESC H, if the printer is in kanji mode.
+;; Sends `ESC H`, if the printer is in kanji mode.
 ;; In:    IX = the driver's work
 ;; Out:   carry = set if the printing was stopped
 ;; Keeps: A, BC

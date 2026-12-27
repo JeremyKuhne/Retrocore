@@ -1526,7 +1526,7 @@ HookFormulaOperand = $FF70
 ;; Also: H_OKNO (MSXTDB)
 HookMathFunction = $FF75
 
-;; Called before a function's routine is found in <FunctionTable>.
+;; Called before a function's routine is found in BASIC's table of them.
 ;; Also: H_FING (MSXTDB)
 HookFunctionCall = $FF7A
 

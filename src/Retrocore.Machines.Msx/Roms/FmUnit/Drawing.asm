@@ -321,7 +321,7 @@
 ;; Draws a line to the right.
 ;; In: A = the color; B = its Y; C = the first X; E = the last
 ;; Keeps: AF, HL
-.proc DrawLine
+.proc DrawLineRight
     PUSH AF
     PUSH HL
     LD [DrawingColor],A
@@ -461,7 +461,7 @@
 .proc DrawFrame
     PUSH DE
     PUSH BC
-    CALL DrawLine
+    CALL DrawLineRight
     POP BC
     POP DE
     PUSH BC
@@ -476,7 +476,7 @@
     POP DE
     POP BC
     LD B,D
-    JP DrawLine
+    JP DrawLineRight
 .endproc
 
 ;; Changes the background's color in a box, whose sides are at the edges of the places.

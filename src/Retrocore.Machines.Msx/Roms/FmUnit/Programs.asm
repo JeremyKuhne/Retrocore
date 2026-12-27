@@ -104,7 +104,7 @@ DrawingRoutines:
     INC HL
     LD E,[HL]
     PUSH HL
-    CALL DrawLine
+    CALL DrawLineRight
     POP DE
     JP RunClear::SkipByte
 .endproc
@@ -192,7 +192,7 @@ DrawingRoutines:
     NextLine:
     PUSH DE
     PUSH BC
-    CALL DrawLine
+    CALL DrawLineRight
     POP BC
     LD L,A
     LD A,B
@@ -276,7 +276,7 @@ DrawingRoutines:
     NextLine:
     PUSH DE
     PUSH BC
-    CALL DrawLine
+    CALL DrawLineRight
     POP BC
     POP DE
     LD L,A

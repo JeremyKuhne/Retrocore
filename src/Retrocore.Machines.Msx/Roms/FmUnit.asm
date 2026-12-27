@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; YAMAHA'S PROGRAM FOR THE CX5M'S FM UNIT ($0000-$7FFF)
+;; THE SFG-05'S ROM ON THE CX5M'S FM UNIT ($0000-$7FFF)
 ;;
 ;; The 32K ROM of Yamaha's SFG-05, the CX5M's music unit, copyright 1984 and version M5.00.013, for a unit with the
 ;; sound chip YM2151. It has two halves, a driver and the program that BASIC's `CALL MUSIC` starts. This file

@@ -11,7 +11,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The IBM Personal Computer AT: its board's memory, ports and clocks, and its BIOS and DOS when there are dumps.
+///  The IBM Personal Computer AT: its board's memory, ports and clocks, its BIOS, from the dumps or the SDK's
+///  build, and DOS when there are its disks.
 /// </summary>
 [TestClass]
 public class AtMachineTests
@@ -449,8 +450,8 @@ public class AtMachineTests
             Options with { ClockHertz = hertz, Adapter = adapter, RamKilobytes = 512, ExtendedKilobytes = 512 });
 
         // The version of 1984 takes the memory above the first megabyte for the next after 512K or 640K, and finds an error
-        // where there is less. The boot sector writes the memory above the first megabyte, from INT 15h with AH 88h, to 600h: MOV AH,88h;
-        // INT 15h; MOV [600h],AX; MOV BYTE PTR [609h],5Ah; JMP $.
+        // where there is less, so the machine has 512K. The boot sector writes the memory above the first megabyte, from
+        // INT 15h with AH 88h, to 600h: MOV AH,88h; INT 15h; MOV [600h],AX; MOV BYTE PTR [609h],5Ah; JMP $.
         byte[] image = new byte[360 * 1024];
         ReadOnlySpan<byte> program =
         [

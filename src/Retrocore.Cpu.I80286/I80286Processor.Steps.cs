@@ -38,17 +38,15 @@ public sealed partial class I80286Processor<TBus>
 
     private void RunExecution()
     {
-        if (_state.ClockCount < _state.ResumeClock) { return; }
-        if (_state.Wait == I80286Wait.Request && _state.Request.Cycle != I80286BusCycle.None) { return; }
-        if (_state.Wait == I80286Wait.Data && _state.DataStep <= _state.WaitStep) { return; }
         _state.Wait = I80286Wait.None;
         if (_state.Operation is I80286Operation.Instruction or I80286Operation.Interrupt)
         {
             _state.Registers = _state.Checkpoint;
         }
-        else if (!BeginOperation())
+        else
         {
-            return;
+            if (_state.Source == I80286InterruptSource.None && !InstructionReady(_state.ClockCount)) { return; }
+            BeginOperation();
         }
 
         _step = 0;
@@ -88,8 +86,13 @@ public sealed partial class I80286Processor<TBus>
         }
     }
 
-    // Starts the interrupt chosen, or takes the next decoded instruction if there is one yet.
-    private bool BeginOperation()
+    private bool InstructionReady(ulong clock) =>
+        _state.Operation == I80286Operation.None
+            && _state.DecodedCount != 0
+            && _state.Decoded[_state.DecodedHead].ReadyClock <= clock;
+
+    // Starts the chosen interrupt or takes the ready instruction.
+    private void BeginOperation()
     {
         if (_state.Source != I80286InterruptSource.None)
         {
@@ -114,13 +117,6 @@ public sealed partial class I80286Processor<TBus>
         }
         else
         {
-            if (_state.Operation != I80286Operation.None
-                || _state.DecodedCount == 0
-                || _state.Decoded[_state.DecodedHead].ReadyClock > _state.ClockCount)
-            {
-                return false;
-            }
-
             _state.Instruction = _state.Decoded[_state.DecodedHead];
             _state.DecodedHead = (byte)((_state.DecodedHead + 1) & I80286InstructionQueue.Mask);
             _state.DecodedCount--;
@@ -133,7 +129,6 @@ public sealed partial class I80286Processor<TBus>
         _state.InhibitMaskable = false;
         _state.Stage = 0;
         Commit(0);
-        return true;
     }
 
     private void EndOperation()

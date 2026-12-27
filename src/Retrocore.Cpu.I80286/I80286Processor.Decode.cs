@@ -23,7 +23,6 @@ public sealed partial class I80286Processor<TBus>
     // Decodes for a clock: takes a byte from the prefetch queue, or extends a sign.
     private void RunDecoder()
     {
-        if (_state.DecodeStopped) { return; }
         int tail = DecodedTail;
         if (_state.DecodedCount != 0 && _state.Decoded[(tail - 1) & I80286InstructionQueue.Mask].Overruns)
         {

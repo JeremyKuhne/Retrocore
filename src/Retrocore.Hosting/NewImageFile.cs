@@ -60,7 +60,8 @@ internal static class NewImageFile
         {
             "mac-hd" => PartitionScheme.Apple,
             "atarist-hd" => PartitionScheme.Atari,
-            _ => throw new ArgumentException($"A new {kind.Title} has no partitions to choose. Those of mac-hd and atarist-hd can be.", nameof(partitions))
+            "msdos-hd" => PartitionScheme.Pc,
+            _ => throw new ArgumentException($"A new {kind.Title} has no partitions to choose. Those of mac-hd, atarist-hd and msdos-hd can be.", nameof(partitions))
         };
 
         image = PartitionedDisk.CreateOn(image, extension, scheme, replace: true);
@@ -68,6 +69,12 @@ internal static class NewImageFile
         for (int index = 0; index < partitions.Count; index++)
         {
             image = Open().Add(partitions[index], name: index == 0 && kind.LongestName != 0 ? name ?? NewImage.UsualName : null);
+        }
+
+        // An IBM PC's starts from its primary DOS partition once SYS has put DOS there, as one that FDISK made.
+        if (scheme == PartitionScheme.Pc && Open() is { Partitions: [{ } first, ..] } disk)
+        {
+            image = disk.StartFrom(first.Number);
         }
 
         return image;

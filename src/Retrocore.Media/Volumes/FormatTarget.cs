@@ -5,6 +5,7 @@
 using Retrocore.Media.Chd;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Partitions;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Media.Volumes;
@@ -21,7 +22,9 @@ namespace Retrocore.Media.Volumes;
 ///  size it is without any.
 /// </param>
 /// <param name="Systems">The file systems on it now.</param>
-/// <param name="IsPc">Whether it is an IBM PC's disk and not an Atari ST's (<see cref="PcDiskFormat.IsPc"/>).</param>
+/// <param name="IsPc">
+///  Whether it is an IBM PC's disk and not an Atari ST's (<see cref="PcDiskFormat.IsPc"/>), or an IBM PC's fixed disk.
+/// </param>
 /// <param name="Names">Its name, in each way that it reads. A partition's is not the disk's.</param>
 internal sealed record FormatTarget(
     string Extension,
@@ -61,7 +64,7 @@ internal sealed record FormatTarget(
             s_containers.Contains(format) ? format : "",
             disk.Sectors.Count == 0 && !RecordedDisk35.IsImage(image) ? null : disk,
             [.. volumes.Select(volume => volume.FileSystem)],
-            IsPcDisk(disk),
+            IsPcDisk(disk) || readings.Any(reading => reading.Partitions?.Scheme == PartitionScheme.Pc),
             [.. readings.Where(reading => reading.Volumes.Count != 0).Select(reading => reading.Volumes[0].Name)]);
     }
 

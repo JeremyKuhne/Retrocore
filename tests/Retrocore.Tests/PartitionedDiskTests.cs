@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Machines.Pc;
 using Retrocore.Media;
 using Retrocore.Media.Macintosh;
 using Retrocore.Media.Partitions;
@@ -11,7 +12,8 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the edits of hard disks' partitions: Apple's partition map and Atari's root sector.
+///  Verifies the edits of hard disks' partitions: Apple's partition map, Atari's root sector and an IBM PC's master boot
+///  record.
 /// </summary>
 [TestClass]
 public sealed class PartitionedDiskTests
@@ -723,8 +725,7 @@ public sealed class PartitionedDiskTests
         disk.Damage.Should().BeEmpty();
         disk.HasNames.Should().BeFalse();
         disk.Advice.Should().ContainSingle().Which.Should().Contain("before 3.30");
-        disk.EditProblem.Should().Contain("does not change");
-        Throws<InvalidDataException>(() => disk.Delete(1), "*does not change*");
+        disk.EditProblem.Should().BeNull();
 
         // A file goes in the first logical drive, and nothing outside it changes.
         MediaReading reading = MediaRecognizer.Read(image, "hda").Single();
@@ -769,12 +770,12 @@ public sealed class PartitionedDiskTests
         changed[Table + 16] = 0x80;
         Open(changed).Damage.Should().ContainSingle().Which.Should().Contain("More than one");
 
-        // A table with nothing in it, as FDISK leaves when the last partition goes.
+        // A table with nothing in it, as FDISK leaves when the last partition goes, keeps the first track for itself.
         changed = [.. image];
         changed.AsSpan(Table, 64).Clear();
         disk = Open(changed);
         disk.Partitions.Should().BeEmpty();
-        disk.Free.Should().Equal(new BlockRun(1, (100 * 68) - 1));
+        disk.Free.Should().Equal(new BlockRun(17, (100 * 68) - 17));
 
         // A volume of the whole disk, with the signature at the end of its boot sector, is no table.
         byte[] whole = new byte[100 * 68 * BlockSize];
@@ -801,6 +802,177 @@ public sealed class PartitionedDiskTests
         }
     }
 
+    /// <summary>
+    ///  A partition that Retrocore makes on an AT's type 14 disk has the entry that FDISK from MS-DOS 3.30 wrote for one of
+    ///  the same size there, and its volume the boot sector's numbers that FORMAT wrote, from such a disk that the two
+    ///  made in Retrocore's PC AT.
+    /// </summary>
+    [TestMethod]
+    public void PcPartitionsAreAsDosMakesThem()
+    {
+        byte[] image = PartitionedDisk.CreateOn(new byte[733 * 7 * 17 * BlockSize], "hda", PartitionScheme.Pc);
+        image = Open(image, "hda").Add(65433);
+        image = Open(image, "hda").StartFrom(1);
+        image.AsSpan(0x1BE, 16).ToArray().Should().Equal(0x80, 0x01, 0x01, 0x00, 0x04, 0x06, 0x91, 0x25, 0x11, 0x00, 0x00, 0x00, 0x99, 0xFF, 0x00, 0x00);
+        image.AsSpan(0x1CE, 48).ContainsAnyExcept((byte)0).Should().BeFalse();
+        image.AsSpan((17 * BlockSize) + 0x0B, 0x15).ToArray().Should().Equal(
+            0x00, 0x02, 0x04, 0x01, 0x00, 0x02, 0x00, 0x02, 0x99, 0xFF, 0xF8, 0x40, 0x00, 0x11, 0x00, 0x07, 0x00, 0x11, 0x00, 0x00, 0x00);
+
+        PartitionedDisk disk = Open(image, "hda");
+        disk.Partitions.Should().ContainSingle().Which.Starts.Should().BeTrue();
+        disk.Free.Should().Equal(new BlockRun(65450, 87227 - 65450));
+    }
+
+    /// <summary>
+    ///  An IBM PC's partitions are made of whole cylinders, the first the primary DOS partition and the rest logical
+    ///  drives, and deleted, formatted, given types and made to start, with their files kept.
+    /// </summary>
+    [TestMethod]
+    public void PcPartitionsAreEdited()
+    {
+        // An AT's type 2 drive: 615 cylinders of 4 heads, 68 sectors each.
+        const int Cylinder = 68;
+        byte[] image = PartitionedDisk.CreateOn(new byte[615 * Cylinder * BlockSize], "hda", PartitionScheme.Pc);
+        PartitionedDisk disk = Open(image, "hda");
+        disk.Partitions.Should().BeEmpty();
+        disk.Free.Should().Equal(new BlockRun(17, (615 * Cylinder) - 17));
+        disk.CanSetSize.Should().BeFalse();
+
+        image = disk.Add(10 * Megabyte);
+        image = Open(image, "hda").Add(5 * Megabyte);
+        image = Open(image, "hda").Add(length: null);
+        disk = Open(image, "hda");
+        disk.Partitions.Select(partition => partition.Drive).Should().Equal("C", "D", "E");
+        disk.Partitions.Select(partition => partition.Type).Should().Equal("01", "01", "01");
+        disk.Partitions.Select(partition => partition.Blocks).Should().Equal(
+            new BlockRun(17, (302 * Cylinder) - 17),
+            new BlockRun((302 * Cylinder) + 17, (151 * Cylinder) - 17),
+            new BlockRun((453 * Cylinder) + 17, (162 * Cylinder) - 17));
+
+        disk.Free.Should().BeEmpty();
+        disk.Partitions.Select(partition => partition.Volume?.FileSystem).Should().Equal("FAT12", "FAT12", "FAT12");
+
+        // Each logical drive's volume has the sectors before it from its own boot record, and the chain's second link
+        // leads from the extended partition's start, with no length.
+        int second = 453 * Cylinder;
+        BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan((second + 17) * BlockSize + 0x1C)).Should().Be(17);
+        image[(302 * Cylinder * BlockSize) + 0x1CE + 4].Should().Be(0x05);
+        BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan((302 * Cylinder * BlockSize) + 0x1CE + 8)).Should().Be(151 * Cylinder);
+        BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan((302 * Cylinder * BlockSize) + 0x1CE + 12)).Should().Be(0);
+
+        // The last drive keeps its file when the one before goes, and takes its letter; a new one goes in the gap.
+        image = ((IEditableVolume)Volume(disk, 3)).Write("LAST.TXT", "Last"u8);
+        image = Open(image, "hda").Delete(2);
+        disk = Open(image, "hda");
+        disk.Partitions.Select(partition => partition.Drive).Should().Equal("C", "D");
+        Volume(disk, 2).Read("LAST.TXT").Should().Equal("Last"u8.ToArray());
+        disk.Free.Should().Equal(new BlockRun(302 * Cylinder, 151 * Cylinder));
+        image = disk.Add(length: null);
+        disk = Open(image, "hda");
+        disk.Partitions.Select(partition => partition.Drive).Should().Equal("C", "D", "E");
+        Volume(disk, 3).Read("LAST.TXT").Should().Equal("Last"u8.ToArray());
+        disk.Damage.Should().BeEmpty();
+
+        // The extended partition stays when its last drive goes, and only logical drives go in it.
+        PartitionedDisk empty = Open(Open(disk.Delete(3)).Delete(2));
+        empty.Partitions.Should().ContainSingle();
+        empty.Free.Should().Equal(new BlockRun(302 * Cylinder, 313 * Cylinder));
+        Open(empty.Add(length: null)).Partitions[^1].Drive.Should().Be("D");
+
+        Throws<InvalidDataException>(() => disk.StartFrom(2), "*logical drive*");
+        disk = Open(disk.StartFrom(1));
+        disk.Partitions.Select(partition => partition.Starts).Should().Equal(true, false, false);
+        Throws<ArgumentException>(() => disk.SetType(1, "04"), "*12-bit*");
+        Throws<ArgumentException>(() => disk.SetType(2, "63"), "*logical drive*");
+        Throws<ArgumentException>(() => disk.SetType(1, "05"), "*extended*");
+        Throws<ArgumentException>(() => disk.SetType(1, "4"), "*two hexadecimal digits*");
+        PartitionedDisk other = Open(disk.SetType(1, "63"));
+        other.Partitions[0].Volume.Should().BeNull();
+        other.Partitions[0].Drive.Should().BeNull();
+        Throws<ArgumentException>(() => other.Format(1), "*type 63*");
+        Throws<IOException>(() => disk.Move(1, Cylinder), "*whole cylinders*");
+        Throws<NotSupportedException>(() => disk.SetSize(20 * Megabyte), "*BIOS*");
+        Throws<ArgumentException>(() => disk.Format(2, name: "WORK"), "*LABEL*");
+
+        // A volume formatted again is empty, and keeps its size.
+        disk = Open(disk.Format(3));
+        Volume(disk, 3).List().Should().BeEmpty();
+        disk.Lengths(3).Should().Be((disk.Partitions[2].Blocks.Length, disk.Partitions[2].Blocks.Length));
+        VolumeCheck.Check(Volume(disk, 3)).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A disk larger than its BIOS's drive has partitions only on the cylinders that the BIOS reaches, when its table is
+    ///  read again, and a primary partition that moves has its volume say where it is.
+    /// </summary>
+    [TestMethod]
+    public void PcPartitionsStayWhereTheBiosReaches()
+    {
+        // 30,000K is more than an AT's type 2 drive, of 615 cylinders of 4 heads, and less than the next.
+        const int Reach = 615 * 68;
+        byte[] made = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-hd"), ".hda", kilobytes: 30000);
+        PartitionedDisk disk = Open(made, "hda");
+        disk.Partitions.Should().ContainSingle().Which.Blocks.End.Should().Be(Reach);
+        disk.Free.Should().BeEmpty();
+
+        // The same with a table that FDISK made, whose entries say 4 heads.
+        byte[] fdisk = [.. PcDisk(615, 4, 300), .. new byte[2000 * BlockSize]];
+        Open(fdisk).Add(length: null).Should().NotBeNull();
+        Open(Open(fdisk).Add(length: null)).Partitions[^1].Blocks.End.Should().Be(Reach);
+
+        // A primary partition from the second cylinder moves to another, and its boot sector follows.
+        byte[] image = PartitionedDisk.CreateOn(new byte[Reach * BlockSize], "hda", PartitionScheme.Pc);
+        image = Open(image).Add(5 * Megabyte, start: 68);
+        image = Open(image).Move(1, 680);
+        disk = Open(image);
+        disk.Partitions[0].Blocks.Start.Should().Be(680);
+        BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan((680 * BlockSize) + 0x1C)).Should().Be(680);
+        VolumeCheck.Check(Volume(disk, 1)).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A table made for an IBM PC XT's or a Tandy 1000's drive has its cylinders and heads, which another than the AT's
+    ///  can have for the same size, and keeps them for the partitions that are made later.
+    /// </summary>
+    [TestMethod]
+    public void PcTablesFollowTheirDrives()
+    {
+        // 612 cylinders of 4 heads on the XT's adapter, and 306 of 8 on the AT.
+        byte[] blank = new byte[612 * 4 * 17 * BlockSize];
+        foreach ((PcDriveTable drives, int heads) in ((PcDriveTable, int)[])[(PcDriveTable.Xt, 4), (PcDriveTable.At, 8)])
+        {
+            byte[] image = PartitionedDisk.CreateOn(blank, "img", PartitionScheme.Pc, drives: drives);
+            image = Open(image).Add(5 * Megabyte);
+            image = Open(image).Add(5 * Megabyte);
+            image[0x1BE + 5].Should().Be((byte)(heads - 1), $"the {drives}'s");
+            Open(image).Partitions[1].Blocks.Start.Should().Be((((10240 + 17 + (heads * 17) - 1) / (heads * 17)) * heads * 17) + 17);
+        }
+    }
+
+    /// <summary>
+    ///  The cylinders and heads that a new table follows are those that the machines' BIOSes give a disk of each size.
+    /// </summary>
+    [TestMethod]
+    public void PcGeometryIsTheBiosOwn()
+    {
+        AtFixedDisk at = new AtFixedDiskAdapter(() => { }).Drives[0];
+        XtFixedDisk xt = new XtFixedDiskAdapter(XtFixedDiskTests.Rom(), 14_318_182).Drives[0];
+        IEnumerable<int> sizes = PcDiskGeometry.AtTypes.Concat(PcDiskGeometry.XtTypes)
+            .SelectMany(type => (int[])[type.Cylinders * type.Heads * 17, (type.Cylinders * type.Heads * 17) + 1000])
+            .Append(2048);
+
+        foreach (int blocks in sizes.Distinct())
+        {
+            foreach ((PcFixedDisk drive, PcDriveTable table) in ((PcFixedDisk, PcDriveTable)[])[(at, PcDriveTable.At), (xt, PcDriveTable.Xt)])
+            {
+                drive.Mount(new MemoryBlockDevice(new byte[blocks * BlockSize], isReadOnly: false), "disk.img", "img");
+                PcDiskGeometry geometry = PcDiskGeometry.For(blocks, table);
+                (geometry.Cylinders, geometry.Heads).Should().Be((drive.Cylinders, drive.Heads), $"{blocks} blocks on the {table}");
+                drive.Unmount();
+            }
+        }
+    }
+
     // An IBM PC's fixed disk of 17 sectors a track, as FDISK and FORMAT from DOS 3.30 make it: a primary DOS partition
     // that starts the machine, and an extended one with logical drives, of the cylinders given. A partition of fewer than
     // 20,740 sectors has a 12-bit table and clusters of 8 sectors, and a larger one a 16-bit table and clusters of 4.
@@ -810,6 +982,10 @@ public sealed class PartitionedDiskTests
         int cylinder = heads * Track;
         byte[] image = new byte[cylinders * cylinder * BlockSize];
         int extended = primary * cylinder;
+
+        // DOS's master boot record has code before its table, of which INT 18H stands for the rest here.
+        image[0] = 0xCD;
+        image[1] = 0x18;
         Record(image, 0, 0, 0x80, Track, (primary * cylinder) - Track);
         if (logicals.Length != 0)
         {

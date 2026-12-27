@@ -43,13 +43,13 @@ internal static class PartitionTables
 
     /// <summary>
     ///  Gets the machines that a blank disk can have a table for: only one that is its blocks alone can be an
-    ///  Atari's.
+    ///  Atari's or an IBM PC's.
     /// </summary>
     /// <param name="extension">The image's extension, with its dot.</param>
     /// <returns>The machines.</returns>
     internal static IReadOnlyList<PartitionMachine> Machines(string extension) =>
         extension.ToLowerInvariant() is ".img" or ".hda"
-            ? [PartitionMachine.Macintosh, PartitionMachine.AppleII, PartitionMachine.AtariST]
+            ? [PartitionMachine.Macintosh, PartitionMachine.AppleII, PartitionMachine.AtariST, PartitionMachine.IbmPcAt, PartitionMachine.IbmPcXt]
             : [PartitionMachine.Macintosh, PartitionMachine.AppleII];
 
     /// <summary>
@@ -61,6 +61,8 @@ internal static class PartitionTables
     {
         PartitionMachine.Macintosh => ("Macintosh", "Apple's partition map, with the driver that starts a Macintosh from a SCSI disk."),
         PartitionMachine.AppleII => ("Apple II or IIGS", "Apple's partition map, for the Apple II SCSI Card, which needs no driver."),
+        PartitionMachine.IbmPcAt => ("IBM PC AT", "A master boot record, as FDISK makes it, for the cylinders and heads of the AT BIOS's drive of the disk's size."),
+        PartitionMachine.IbmPcXt => ("IBM PC XT or Tandy 1000", "A master boot record, as FDISK makes it, for the cylinders and heads of the fixed disk adapter's drive of the disk's size."),
         _ => ("Atari ST", "A root sector, as Atari's own programs make it.")
     };
 
@@ -76,8 +78,15 @@ internal static class PartitionTables
     /// <exception cref="IOException">The disk has something, or the image is locked.</exception>
     internal static byte[] Make(byte[] image, string extension, PartitionMachine machine)
     {
-        PartitionScheme scheme = machine == PartitionMachine.AtariST ? PartitionScheme.Atari : PartitionScheme.Apple;
-        byte[] made = PartitionedDisk.CreateOn(image, extension, scheme);
+        PartitionScheme scheme = machine switch
+        {
+            PartitionMachine.AtariST => PartitionScheme.Atari,
+            PartitionMachine.IbmPcAt or PartitionMachine.IbmPcXt => PartitionScheme.Pc,
+            _ => PartitionScheme.Apple
+        };
+
+        PcDriveTable drives = machine == PartitionMachine.IbmPcXt ? PcDriveTable.Xt : PcDriveTable.At;
+        byte[] made = PartitionedDisk.CreateOn(image, extension, scheme, drives: drives);
         return machine == PartitionMachine.Macintosh ? MacScsiDriver.Complete(made, extension) : made;
     }
 
@@ -122,6 +131,7 @@ internal static class PartitionTables
         {
             "hfs" => "mac-hd",
             "prodos" => "prodos",
+            "dos" => "msdos-hd",
             _ => "atarist-hd"
         };
 
@@ -133,7 +143,7 @@ internal static class PartitionTables
     /// </summary>
     /// <param name="kind">The kind of disk.</param>
     /// <returns>Whether they can.</returns>
-    internal static bool HasPartitions(NewImageKind kind) => kind.Id is "mac-hd" or "atarist-hd";
+    internal static bool HasPartitions(NewImageKind kind) => kind.Id is "mac-hd" or "atarist-hd" or "msdos-hd";
 
     /// <summary>
     ///  Gets where a partition can be moved, but for where it is alone.

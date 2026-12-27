@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Pc;
+using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -539,6 +540,60 @@ public sealed class AtDebugTargetTests
         drive.Type.Should().Be(0);
         Action none = () => media(new() { ["action"] = "eject", ["device"] = "hardDisk", ["drive"] = 2 });
         none.Should().Throw<ArgumentException>().WithMessage("There is no drive 2.");
+    }
+
+    /// <summary>
+    ///  The master boot record that Retrocore puts on a new fixed disk starts the partition marked to start from, as the
+    ///  SDK's BIOS gives it control with no diskette: the partition's boot sector says that it has no system. One without
+    ///  the signature is missing, and two marked make the table invalid.
+    /// </summary>
+    [TestMethod]
+    public void ANewFixedDiskStarts()
+    {
+        const int Table = 0x1BE;
+        NewImageKind kind = NewImage.Kinds.Single(each => each.Id == "msdos-hd");
+        byte[] disk = NewImage.Create(kind, ".hda");
+        Screen(Start(disk)).Should().Contain("This disk has no system.");
+
+        byte[] missing = [.. disk];
+        missing[(17 * 512) + 0x1FE] = 0;
+        Screen(Start(missing)).Should().Contain("Missing operating system");
+
+        // The largest of the BIOS's drives has a logical drive too, whose extended partition is in the second entry.
+        byte[] large = NewImage.Create(kind, ".hda", kilobytes: 900 * 15 * 17 / 2);
+        large[Table + 16 + 4].Should().Be(0x05);
+        large[Table + 16] = 0x80;
+        Screen(Start(large)).Should().Contain("Invalid partition table");
+
+        AtDebugTarget Start(byte[] image)
+        {
+            string path = Path.Join(_folder, $"{Guid.NewGuid():N}.hda");
+            File.WriteAllBytes(path, image);
+            AtDebugTarget target = AtDebugTarget.Launch(
+                new()
+                {
+                    ["roms"] = "sdk",
+                    ["hardDisks"] = new JsonArray(path)
+                });
+
+            target.Boot(target.ReadySeconds + 10);
+            return target;
+        }
+
+        static string Screen(AtDebugTarget target)
+        {
+            using (target)
+            {
+                char[] text = new char[80 * 25];
+                for (int cell = 0; cell < text.Length; cell++)
+                {
+                    byte code = target.Peek((uint)(0xB8000 + (cell * 2)));
+                    text[cell] = code is >= 0x20 and < 0x7F ? (char)code : ' ';
+                }
+
+                return new(text);
+            }
+        }
     }
 
     /// <summary>

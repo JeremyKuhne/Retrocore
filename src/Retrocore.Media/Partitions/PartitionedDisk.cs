@@ -128,7 +128,7 @@ public sealed class PartitionedDisk
     /// <summary>
     ///  Gets whether the disk's size can be changed, which it cannot in an image of another format around the disk.
     /// </summary>
-    public bool CanSetSize => _isBare;
+    public bool CanSetSize => _isBare && Scheme != PartitionScheme.Pc;
 
     /// <summary>
     ///  Gets what of the table and the volumes did not read.
@@ -174,13 +174,19 @@ public sealed class PartitionedDisk
     /// <param name="extension">The image's extension, with or without its dot, or null.</param>
     /// <param name="scheme">The scheme.</param>
     /// <param name="replace">Whether the disk can have a volume or a table, which it then has no more.</param>
+    /// <param name="drives">The table of drives whose cylinders and heads an IBM PC's disk has.</param>
     /// <returns>The new image.</returns>
     /// <exception cref="ArgumentException">
     ///  The image is of another format, or its size suits no table, or the scheme is only read.
     /// </exception>
     /// <exception cref="InvalidDataException">The image is damaged.</exception>
     /// <exception cref="IOException">The disk has something, or the image is locked.</exception>
-    public static byte[] CreateOn(byte[] image, string? extension, PartitionScheme scheme, bool replace = false)
+    public static byte[] CreateOn(
+        byte[] image,
+        string? extension,
+        PartitionScheme scheme,
+        bool replace = false,
+        PcDriveTable drives = PcDriveTable.At)
     {
         ArgumentNullException.ThrowIfNull(image);
         IReadOnlyList<MediaReading> readings = MediaRecognizer.Read(image, extension);
@@ -194,13 +200,14 @@ public sealed class PartitionedDisk
         {
             string kind = (extension ?? "").TrimStart('.').ToUpperInvariant();
             return kind is "IMG" or "HDA" or "HDV" or "PO" or "" && !Chd.ChdImage.IsChd(image)
-                ? Create(image, scheme)
+                ? Create(image, scheme, drives)
                 : throw new ArgumentException("The image is not of a hard disk's blocks alone. Such a one is .img, .hda, .hdv or .po.", nameof(image));
         }
 
-        if (scheme == PartitionScheme.Atari)
+        if (scheme is PartitionScheme.Atari or PartitionScheme.Pc)
         {
-            throw new ArgumentException("An Atari ST's hard disk is an image of its blocks alone, and this is a 2MG.", nameof(image));
+            string machine = scheme == PartitionScheme.Atari ? "An Atari ST's" : "An IBM PC's";
+            throw new ArgumentException($"{machine} hard disk is an image of its blocks alone, and this is a 2MG.", nameof(image));
         }
 
         return TwoImgContainer.IsLocked(image)
@@ -213,9 +220,10 @@ public sealed class PartitionedDisk
     /// </summary>
     /// <param name="disk">The disk's blocks, which are not changed.</param>
     /// <param name="scheme">The scheme.</param>
+    /// <param name="drives">The table of drives whose cylinders and heads an IBM PC's disk has.</param>
     /// <returns>The disk.</returns>
     /// <exception cref="ArgumentException">The disk's size suits no table, or the scheme is only read.</exception>
-    public static byte[] Create(ReadOnlySpan<byte> disk, PartitionScheme scheme)
+    public static byte[] Create(ReadOnlySpan<byte> disk, PartitionScheme scheme, PcDriveTable drives = PcDriveTable.At)
     {
         if (disk.Length % BlockSize != 0 || disk.Length / BlockSize < LeastBlocks)
         {
@@ -229,7 +237,8 @@ public sealed class PartitionedDisk
         {
             PartitionScheme.Apple => ApplePartitionTable.Create(made.Length / BlockSize),
             PartitionScheme.Atari => AhdiPartitionTable.Create(made),
-            _ => throw new ArgumentException($"Retrocore does not make {(scheme == PartitionScheme.Pc ? "an IBM PC's partition table" : "the older form of Apple's partition map")}.", nameof(scheme))
+            PartitionScheme.Pc => PcPartitionTable.Create(made, drives),
+            _ => throw new ArgumentException("The older form of Apple's partition map is only read.", nameof(scheme))
         };
 
         table.Write(made);
@@ -260,13 +269,13 @@ public sealed class PartitionedDisk
         (byte[] disk, PartitionTable table) = Work();
         if (name is not null && table.LongestName == 0)
         {
-            throw new ArgumentException("Retrocore gives an Atari ST's partition no name.", nameof(name));
+            throw new ArgumentException("The disk's partitions have no name, and Retrocore gives their new volumes none.", nameof(name));
         }
 
         PartitionEntry entry = table.Add(length, start, kind, within);
         if (name is not null) { entry.Name = NameOf(name); }
         Span<byte> blocks = Slice(disk, entry.Start, entry.Length);
-        if (formatted) { table.Format(kind, name, (int)entry.Length, VolumeNames(except: null)).CopyTo(blocks); }
+        if (formatted) { table.Format(entry, kind, name, VolumeNames(except: null)).CopyTo(blocks); }
         else { blocks[..Math.Min(blocks.Length, ClearedBlocks * BlockSize)].Clear(); }
         return Finish(disk, table);
     }
@@ -370,7 +379,7 @@ public sealed class PartitionedDisk
             if (old.Length != 0 && table.Takes(kind, old, others)) { name = old; }
         }
 
-        byte[] volume = table.Format(kind, name, (int)entry.Length, others);
+        byte[] volume = table.Format(entry, kind, name, others);
         volume.CopyTo(Slice(disk, entry.Start, entry.Length));
         table.SetKind(entry, kind);
         return Finish(disk, table);
@@ -510,7 +519,7 @@ public sealed class PartitionedDisk
         (byte[] disk, PartitionTable table, PartitionEntry entry) = Work(number, "renamed");
         if (table.LongestName == 0)
         {
-            throw new NotSupportedException("An Atari ST's partitions have no names.");
+            throw new NotSupportedException("The disk's partitions have no names.");
         }
 
         CheckText(name, table.LongestName, nameof(name));
@@ -622,12 +631,20 @@ public sealed class PartitionedDisk
     /// <exception cref="ArgumentOutOfRangeException">No hard disk has the size.</exception>
     /// <exception cref="InvalidDataException">The table is not edited.</exception>
     /// <exception cref="IOException">A partition is in the part to go.</exception>
-    /// <exception cref="NotSupportedException">The disk is in an image of another format.</exception>
+    /// <exception cref="NotSupportedException">
+    ///  The disk is in an image of another format, or is an IBM PC's, whose BIOS knows its cylinders by its size.
+    /// </exception>
     public byte[] SetSize(int blocks)
     {
         if (!_isBare)
         {
             throw new NotSupportedException("Only a disk whose image is its blocks alone can have another size. Convert this one first.");
+        }
+
+        if (Scheme == PartitionScheme.Pc)
+        {
+            throw new NotSupportedException(
+                "An IBM PC's BIOS knows a disk by its size, so another would move its cylinders. Make a new disk of the size and copy the files to it.");
         }
 
         if (blocks is < LeastBlocks or > MostBlocks)

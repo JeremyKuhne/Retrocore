@@ -127,6 +127,18 @@ internal abstract class PartitionTable
     internal abstract byte[] Format(string kind, string? name, int blocks, IReadOnlyCollection<string> others);
 
     /// <summary>
+    ///  Makes an empty volume for a partition.
+    /// </summary>
+    /// <param name="entry">The partition, whose place a volume can need.</param>
+    /// <param name="kind">One of <see cref="Kinds"/>.</param>
+    /// <param name="name">Its name, or null for one that says nothing.</param>
+    /// <param name="others">The names of the disk's other volumes.</param>
+    /// <returns>Its bytes.</returns>
+    /// <exception cref="ArgumentException">The kind has no such name or size.</exception>
+    internal virtual byte[] Format(PartitionEntry entry, string kind, string? name, IReadOnlyCollection<string> others) =>
+        Format(kind, name, (int)entry.Length, others);
+
+    /// <summary>
     ///  Gives a partition the type that goes with what is in it.
     /// </summary>
     /// <param name="entry">The partition.</param>

@@ -21,13 +21,19 @@ namespace Retrocore.Media.Partitions;
 ///   first. <c>01H</c> is a DOS partition with a 12-bit file allocation table, <c>04H</c> one with a 16-bit table, and
 ///   <c>05H</c> the extended DOS partition: a chain of extended boot records, each with the signature, an entry for its
 ///   logical drive whose place is from that boot record, and one of type <c>05H</c> for the next, whose place is from
-///   the start of the extended partition. Microsoft's <em>MS-DOS Partitioning Summary</em> (Q69912) has the types of
-///   later versions: <c>06H</c>, a 16-bit volume of more than 32 MB from MS-DOS 4.0, and <c>0FH</c>, Windows 95's
-///   extended partition.
+///   the start of the extended partition and whose length is zeros. Microsoft's <em>MS-DOS Partitioning Summary</em>
+///   (Q69912) has the types of later versions: <c>06H</c>, a 16-bit volume of more than 32 MB from MS-DOS 4.0, and
+///   <c>0FH</c>, Windows 95's extended partition, which is read and not changed.
 ///  </para>
 ///  <para>
 ///   DOS gives the letter C to the primary DOS partition, and D on to the logical drives in the chain's order.
-///   Retrocore reads the table and the volumes in it, whose files can change; it does not change the table.
+///  </para>
+///  <para>
+///   Partitions are whole cylinders, as the reference says: each starts at a cylinder's first head, but for the one at
+///   the disk's start, which starts at its second, after the master boot record's track, and a logical drive starts a
+///   track after its boot record. The first DOS partition that is made is the primary one, and the rest are logical
+///   drives in the extended partition, as FDISK makes them. An extended partition stays when its last logical drive
+///   goes, as FDISK leaves it.
 ///  </para>
 ///  <para>
 ///   DOS tells a 12-bit table from a 16-bit one by its number of clusters (the Technical Reference's chapter 5). The
@@ -49,23 +55,32 @@ internal sealed class PcPartitionTable : PartitionTable
     private const byte Extended = 0x05;
     private const byte Big = 0x06;
     private const byte ExtendedLba = 0x0F;
-    private const string FatKind = "fat";
+    private const string FatKind = "dos";
+    private const string NarrowKind = "fat12";
+    private const string WideKind = "fat16";
 
     // The letters C to Z.
     private const int MostDrives = 24;
 
-    // The most sectors that DOS 3.30's volume has, whose count has 16 bits.
-    private const int MostSectors = ushort.MaxValue;
+    // The fewest sectors whose volume FORMAT gives a 16-bit table, from the Technical Reference's chapter 5.
+    private const int WidePartition = 20740;
 
-    private const string NotChanged = "Retrocore reads an IBM PC's partition table but does not change it.";
+    // Where a volume's boot sector has the sectors before it.
+    private const int HiddenAt = 0x1C;
 
-    // The blocks before the first partition, which DOS leaves to the master boot record: the first track.
-    private int _reserved = 1;
+    private PcDiskGeometry _geometry;
 
-    private PcPartitionTable(int blocks)
-        : base(blocks)
-    {
-    }
+    // The extended partition's place in the master boot record, which its logical drives can have only some of.
+    private (long First, long End)? _extended;
+
+    // The first sector's code and signature, which an edit keeps.
+    private byte[] _master = new byte[BlockSize];
+
+    // The partitions that were moved, whose volumes' boot sectors say where they are from the master boot record.
+    private readonly List<PartitionEntry> _moved = [];
+
+    private PcPartitionTable(int blocks, PcDiskGeometry geometry)
+        : base(blocks) => _geometry = geometry;
 
     /// <inheritdoc/>
     internal override PartitionScheme Scheme => PartitionScheme.Pc;
@@ -80,7 +95,30 @@ internal sealed class PcPartitionTable : PartitionTable
     internal override int LongestType => 2;
 
     /// <inheritdoc/>
-    internal override IEnumerable<BlockRun> Reserved => [new(0, _reserved)];
+    /// <remarks>
+    ///  <para>
+    ///   The first track is the master boot record's, and what is past the last whole cylinder that the BIOS reaches is no
+    ///   partition's.
+    ///  </para>
+    /// </remarks>
+    internal override IEnumerable<BlockRun> Reserved
+    {
+        get
+        {
+            long first = Entries.Where(entry => entry.Length != 0).Select(entry => entry.First).DefaultIfEmpty(Blocks).Min();
+            long last = Entries.Select(entry => entry.End).Append(_extended?.End ?? 0).Append(Reach).Max();
+            List<BlockRun> reserved = [new(0, (int)Math.Max(1, Math.Min(_geometry.SectorsPerTrack, first)))];
+            if (last < Blocks) { reserved.Add(new((int)last, (int)(Blocks - last))); }
+            return reserved;
+        }
+    }
+
+    // The last whole cylinder's end that the disk has.
+    private long Reach => Math.Min(_geometry.Sectors, Blocks / _geometry.CylinderSectors * _geometry.CylinderSectors);
+
+    private int Cylinder => _geometry.CylinderSectors;
+
+    private int Track => _geometry.SectorsPerTrack;
 
     /// <summary>
     ///  Reads a disk's master boot record and the chain of its extended DOS partition.
@@ -99,14 +137,21 @@ internal sealed class PcPartitionTable : PartitionTable
         bool isEmpty = !master.Slice(TableAt, Slots * EntrySize).ContainsAnyExcept((byte)0);
         if (!isEmpty && (slots.Count == 0 || !slots.TrueForAll(IsSound))) { return null; }
 
-        PcPartitionTable table = new(disk.Length / BlockSize);
-        if (!isEmpty && !slots.Exists(slot => slot.Start < table.Blocks)) { return null; }
-        int track = slots.Select(slot => slot.SectorsPerTrack).DefaultIfEmpty().Max();
+        int blocks = disk.Length / BlockSize;
+        if (!isEmpty && !slots.Exists(slot => slot.Start < blocks)) { return null; }
+        PcPartitionTable table = new(blocks, geometry: default) { _master = master.ToArray() };
+        List<PcPartitionSlot> all = [.. slots];
         foreach (PcPartitionSlot slot in slots)
         {
             if (IsExtended(slot.Type))
             {
-                track = Math.Max(track, table.Follow(disk, slot.Start, slot.Length));
+                table._extended ??= (slot.Start, slot.Start + slot.Length);
+                if (slot.Type == ExtendedLba)
+                {
+                    table.OnlyRead ??= "The extended partition is of the type 0F, Windows 95's, so Retrocore does not change the table.";
+                }
+
+                table.Follow(disk, slot.Start, slot.Length, all);
                 continue;
             }
 
@@ -127,18 +172,47 @@ internal sealed class PcPartitionTable : PartitionTable
             table.Damage.Add("The disk has two extended DOS partitions.");
         }
 
-        long first = table.Entries.Where(entry => entry.Length != 0).Select(entry => entry.First).DefaultIfEmpty(table.Blocks).Min();
-        table._reserved = (int)Math.Max(1, Math.Min(Math.Max(track, 1), first));
-        table.OnlyRead = NotChanged;
+        List<PartitionEntry> chain = table.Entries.FindAll(entry => entry.Root is not null);
+        for (int index = 1; index < chain.Count; index++)
+        {
+            if (chain[index].Root <= chain[index - 1].Root)
+            {
+                table.OnlyRead ??= "The logical drives are not in the order of their places, so Retrocore does not change the table.";
+            }
+        }
+
+        table._geometry = GeometryOf(master, all, blocks);
         table.FindMisplaced();
         return table;
     }
 
-    // Follows the extended DOS partition's chain, and gives the most sectors to a track that its entries say.
-    private int Follow(ReadOnlySpan<byte> disk, long extended, long length)
+    /// <summary>
+    ///  Makes the master boot record of a disk with no partitions, with Retrocore's program to start one.
+    /// </summary>
+    /// <param name="disk">The disk, whose first sector is zeros.</param>
+    /// <param name="drives">The table of drives whose cylinders and heads the disk has.</param>
+    /// <returns>The table.</returns>
+    internal static PcPartitionTable Create(Span<byte> disk, PcDriveTable drives)
+    {
+        PcDiskGeometry geometry = PcDiskGeometry.For(disk.Length / BlockSize, drives);
+        PcMasterBoot.Write(disk[..BlockSize], geometry, drives);
+        return new(disk.Length / BlockSize, geometry) { _master = disk[..BlockSize].ToArray() };
+    }
+
+    // The drive of the table that Retrocore's master boot record names, or else the one whose heads and sectors the
+    // entries' places give, or else the AT's drive of the disk's size.
+    private static PcDiskGeometry GeometryOf(ReadOnlySpan<byte> master, List<PcPartitionSlot> slots, int blocks)
+    {
+        if (PcMasterBoot.DrivesOf(master) is { } drives) { return PcDiskGeometry.For(blocks, drives); }
+        int heads = slots.Select(slot => slot.Heads).DefaultIfEmpty().Max();
+        int track = slots.Select(slot => slot.SectorsPerTrack).DefaultIfEmpty().Max();
+        return heads == 0 || track == 0 ? PcDiskGeometry.For(blocks, PcDriveTable.At) : PcDiskGeometry.Of(blocks, heads, track);
+    }
+
+    // Follows the extended DOS partition's chain.
+    private void Follow(ReadOnlySpan<byte> disk, long extended, long length, List<PcPartitionSlot> all)
     {
         long end = extended + length;
-        int track = 0;
         HashSet<long> seen = [];
         long? next = extended;
         while (next is { } root)
@@ -147,7 +221,7 @@ internal sealed class PcPartitionTable : PartitionTable
             {
                 string why = root >= Blocks ? "past the disk's end" : "in it already";
                 Problem($"The extended DOS partition leads to sector {root}, which is {why}.");
-                return track;
+                return;
             }
 
             next = null;
@@ -155,13 +229,13 @@ internal sealed class PcPartitionTable : PartitionTable
             if (!IsSigned(sector))
             {
                 Problem($"The extended DOS partition's boot record at sector {root} has no signature.");
-                return track;
+                return;
             }
 
             bool isTaken = false;
             foreach (PcPartitionSlot slot in SlotsOf(sector))
             {
-                track = Math.Max(track, slot.SectorsPerTrack);
+                all.Add(slot);
                 if (IsExtended(slot.Type))
                 {
                     if (next is not null)
@@ -197,8 +271,6 @@ internal sealed class PcPartitionTable : PartitionTable
                 }
             }
         }
-
-        return track;
 
         void Problem(string problem)
         {
@@ -254,7 +326,8 @@ internal sealed class PcPartitionTable : PartitionTable
                 entry[4],
                 BinaryPrimitives.ReadUInt32LittleEndian(entry[8..]),
                 BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]),
-                Math.Max(entry[2] & 0x3F, entry[6] & 0x3F)));
+                Math.Max(entry[2] & 0x3F, entry[6] & 0x3F),
+                Math.Max(entry[1], entry[5]) + 1));
         }
 
         return slots;
@@ -300,40 +373,244 @@ internal sealed class PcPartitionTable : PartitionTable
     }
 
     /// <inheritdoc/>
-    internal override string? KindOf(ReadOnlySpan<byte> blocks) =>
-        FatShape.Read(blocks, FatMedium.Other) is null ? null : FatKind;
+    internal override string? KindOf(ReadOnlySpan<byte> blocks) => FatShape.Read(blocks, FatMedium.Other) switch
+    {
+        null => null,
+        { IsWide: true } => WideKind,
+        _ => NarrowKind
+    };
 
     /// <inheritdoc/>
     internal override bool Takes(string kind, string name, IReadOnlyCollection<string> others) => false;
 
     /// <inheritdoc/>
     internal override byte[] Format(string kind, string? name, int blocks, IReadOnlyCollection<string> others) =>
-        throw new NotSupportedException(NotChanged);
+        Format(new PartitionEntry { Length = blocks }, kind, name, others);
 
     /// <inheritdoc/>
-    internal override void SetKind(PartitionEntry entry, string kind) => throw new NotSupportedException(NotChanged);
+    /// <remarks>
+    ///  <para>
+    ///   A volume's hidden sectors are those before it from its boot record: the master boot record's for a primary
+    ///   partition, and its own for a logical drive, which DOS takes for a disk of its own.
+    ///  </para>
+    /// </remarks>
+    internal override byte[] Format(PartitionEntry entry, string kind, string? name, IReadOnlyCollection<string> others) => name is null
+        ? PcFormatter.Partition((int)Math.Min(entry.Length, int.MaxValue), entry.Start - (entry.Root ?? 0), _geometry.Heads, Track)
+        : throw new ArgumentException("Retrocore gives a new DOS volume no label. DOS's LABEL gives it one.", nameof(name));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A 12-bit volume is of the type <c>01</c>, and a 16-bit one <c>04</c>, or <c>06</c> when it has more sectors than
+    ///   DOS 3.30's 32 MB. A new volume's is by its partition's size, as FDISK gives it.
+    ///  </para>
+    /// </remarks>
+    internal override void SetKind(PartitionEntry entry, string kind) => entry.Type = kind switch
+    {
+        NarrowKind => "01",
+        _ when entry.Length > PcFormatter.MostPartition => "06",
+        WideKind => "04",
+        _ => entry.Length < WidePartition ? "01" : "04"
+    };
 
     /// <inheritdoc/>
     internal override bool IsOwnType(PartitionEntry entry) => IsVolume(entry);
 
     /// <inheritdoc/>
-    internal override string? TypeProblem(PartitionEntry entry, string type, string? kind) => NotChanged;
+    internal override string? TypeProblem(PartitionEntry entry, string type, string? kind)
+    {
+        if (type.Length != 2 || !type.All(character => char.IsAsciiDigit(character) || character is >= 'A' and <= 'F'))
+        {
+            return $"An IBM PC's partition has a type of two hexadecimal digits in capitals, as 04, not '{type}'.";
+        }
+
+        if (type == "00") { return "The type 00 says that an entry is empty."; }
+        if (type is "05" or "0F") { return "An extended partition is made when a logical drive needs it."; }
+        if (entry.Root is not null && type is not ("01" or "04" or "06"))
+        {
+            return "A logical drive is of the type 01, 04 or 06.";
+        }
+
+        return (kind, type) switch
+        {
+            (NarrowKind, "04" or "06") => "The volume has a 12-bit table, whose type is 01.",
+            (WideKind, "01") => "The volume has a 16-bit table, whose type is 04, or 06 from DOS 4.0.",
+            _ => null
+        };
+    }
 
     /// <inheritdoc/>
-    internal override PartitionEntry Add(int? length, int? start, string kind, BlockRun? within) =>
-        throw new NotSupportedException(NotChanged);
+    internal override PartitionEntry Add(int? length, int? start, string kind, BlockRun? within)
+    {
+        List<BlockRun> free = Free();
+        (long First, long End)? extended = Span();
+        int primaries = Entries.Count(entry => entry.Root is null);
+        bool hasDos = Entries.Exists(entry => entry.Root is null && IsVolume(entry));
+        bool hasPlace = primaries + (extended is null ? 0 : 1) < Slots;
+        IEnumerable<BlockRun> runs = length is null && start is null ? free.OrderByDescending(run => run.Length) : free;
+        foreach (BlockRun run in runs.Where(run => within is not { } wanted || run == wanted))
+        {
+            bool isInside = extended is { } span && run.Start >= span.First && run.End <= span.End;
+            bool touches = extended is { } edge && (run.Start == edge.End || run.End == edge.First);
+
+            // The first DOS partition is the primary one, and the rest are logical drives, as FDISK makes them.
+            if (!isInside && !hasDos && hasPlace && Fit(run, length, start, isLogical: false) is { } own && !IsInExtended(own))
+            {
+                return Insert(own, isLogical: false);
+            }
+
+            bool canChain = isInside || (extended is null ? hasPlace && hasDos : touches);
+            if (canChain && Fit(run, length, start, isLogical: true) is { } logical && ReachesOver(logical) is null)
+            {
+                return Insert(logical, isLogical: true);
+            }
+        }
+
+        throw free.Exists(run => Fit(run, length, start, isLogical: true) is not null)
+            ? new IOException("The master boot record's four places are taken, or the extended partition would have a primary one inside it.")
+            : NoRoom(length, start);
+    }
+
+    // Where a partition of whole cylinders fits in a free run: its first sector, after the master boot record's track or
+    // its own boot record's, and its length; a volume of as much as DOS 3.30 takes when the length is not given.
+    private BlockRun? Fit(BlockRun run, int? length, int? start, bool isLogical)
+    {
+        long cylinder;
+        if (start is { } wanted)
+        {
+            cylinder = wanted / Cylinder * Cylinder;
+            if (wanted != cylinder + Offset(cylinder, isLogical)) { return null; }
+        }
+        else
+        {
+            cylinder = run.Start / Cylinder * Cylinder;
+            if (Taken(cylinder) < run.Start) { cylinder += Cylinder; }
+        }
+
+        // A logical drive's boot record is never the master boot record.
+        if ((isLogical && cylinder == 0) || Taken(cylinder) < run.Start) { return null; }
+        long blocks = cylinder + Offset(cylinder, isLogical);
+        long last = Math.Min(run.End, Reach) / Cylinder * Cylinder;
+        long end = length is { } size
+            ? (blocks + size + Cylinder - 1) / Cylinder * Cylinder
+            : Math.Min(last, Math.Max(cylinder + Cylinder, (blocks + PcFormatter.MostPartition) / Cylinder * Cylinder));
+
+        return end <= last && end > blocks ? new((int)blocks, (int)(end - blocks)) : null;
+
+        // The first sector that the partition takes: its boot record's, or its own.
+        long Taken(long at) => isLogical ? at : at + Offset(at, isLogical);
+    }
+
+    // How far into its first cylinder a partition starts: a track at the disk's start, after the master boot record, and a
+    // track for a logical drive, after its own boot record.
+    private long Offset(long cylinder, bool isLogical) => cylinder == 0 || isLogical ? Track : 0;
+
+    // Whether a place is in the extended partition, where only logical drives go.
+    private bool IsInExtended(BlockRun place) => Span() is { } span && place.Start < span.End && span.First < place.End;
+
+    // The primary partition that the extended one would have inside it, if it had this logical drive too.
+    private PartitionEntry? ReachesOver(BlockRun place)
+    {
+        (long First, long End) span = Span() is { } now
+            ? (Math.Min(now.First, place.Start - Track), Math.Max(now.End, place.End))
+            : (place.Start - Track, place.End);
+
+        return Entries.Find(entry => entry.Root is null && entry.First < span.End && span.First < entry.End);
+    }
+
+    // The extended partition's place: what the master boot record gave, and as far as its logical drives go.
+    private (long First, long End)? Span()
+    {
+        List<PartitionEntry> chain = Entries.FindAll(entry => entry.Root is not null);
+        if (chain.Count == 0) { return _extended; }
+        long first = chain.Min(entry => entry.First);
+        long end = chain.Max(entry => entry.End);
+        return _extended is { } given ? (Math.Min(first, given.First), Math.Max(end, given.End)) : (first, end);
+    }
+
+    private PartitionEntry Insert(BlockRun place, bool isLogical)
+    {
+        PartitionEntry entry = new()
+        {
+            Start = place.Start,
+            Length = place.Length,
+            Root = isLogical ? place.Start - Track : null
+        };
+
+        SetKind(entry, FatKind);
+        Place(entry);
+        return entry;
+    }
+
+    // The primary partitions are before the logical drives, and those are in the order of their places.
+    private void Place(PartitionEntry entry)
+    {
+        int index = entry.Root is { } root
+            ? Entries.FindIndex(other => other.Root is { } next && next > root)
+            : Entries.FindIndex(other => other.Root is not null);
+
+        Entries.Insert(index >= 0 ? index : Entries.Count, entry);
+    }
+
+    /// <inheritdoc/>
+    internal override bool CanBeAt(PartitionEntry entry, BlockRun blocks)
+    {
+        if (entry.Root is null) { return !IsInExtended(blocks); }
+        List<PartitionEntry> others = Entries.FindAll(other => other.Root is not null && other != entry);
+        long first = others.Select(other => other.First).Append(blocks.Start).Min();
+        long end = others.Select(other => other.End).Append(blocks.End).Max();
+        return !Entries.Exists(other => other.Root is null && other.First < end && first < other.End);
+    }
+
+    /// <inheritdoc/>
+    internal override void Moved(PartitionEntry entry)
+    {
+        bool isLogical = entry.Root is not null;
+        long cylinder = entry.Start / Cylinder * Cylinder;
+        bool isAligned = entry.Start == cylinder + Offset(cylinder, isLogical)
+            && (!isLogical || (cylinder != 0 && entry.Root == cylinder))
+            && entry.End % Cylinder == 0;
+
+        if (!isAligned)
+        {
+            throw new IOException(
+                $"A partition is whole cylinders of {Cylinder} sectors. It starts {Track} sectors into one when it is at the disk's start, or is a logical drive, and at one's start otherwise.");
+        }
+
+        _moved.Add(entry);
+        Entries.Remove(entry);
+        Place(entry);
+    }
 
     /// <inheritdoc/>
     internal override bool Starts(PartitionEntry entry, IMediaVolume? volume, ReadOnlySpan<byte> disk) =>
-        entry.Root is null
-            && (entry.Flags & Bootable) != 0
-            && volume is not null
-            && (entry.Start + 1) * BlockSize <= disk.Length
-            && IsSigned(disk.Slice((int)(entry.Start * BlockSize), BlockSize));
+        (entry.Flags & Bootable) != 0 && StartProblem(entry, volume, disk) is null;
 
     /// <inheritdoc/>
-    internal override void StartFrom(PartitionEntry entry, IMediaVolume? volume, ReadOnlySpan<byte> disk) =>
-        throw new NotSupportedException(NotChanged);
+    internal override void StartFrom(PartitionEntry entry, IMediaVolume? volume, ReadOnlySpan<byte> disk)
+    {
+        if (StartProblem(entry, volume, disk) is { } problem) { throw new InvalidDataException(problem); }
+        foreach (PartitionEntry other in Entries) { other.Flags = (byte)(other.Flags & ~Bootable); }
+        entry.Flags |= Bootable;
+    }
+
+    private static string? StartProblem(PartitionEntry entry, IMediaVolume? volume, ReadOnlySpan<byte> disk)
+    {
+        if (entry.Root is not null)
+        {
+            return "The master boot record starts a primary partition, and not a logical drive.";
+        }
+
+        if (volume is null) { return "The partition has no volume to start from."; }
+        if (!PcMasterBoot.HasCode(disk[..BlockSize]))
+        {
+            return "The master boot record has no program to start a partition. FDISK puts DOS's there, and Retrocore its own on a table that it makes.";
+        }
+
+        return (entry.Start + 1) * BlockSize <= disk.Length && IsSigned(disk.Slice((int)(entry.Start * BlockSize), BlockSize))
+            ? null
+            : "The partition's first sector has no signature. DOS's FORMAT puts one there.";
+    }
 
     /// <inheritdoc/>
     internal override IEnumerable<string> Advice(IReadOnlyDictionary<PartitionEntry, IMediaVolume?> volumes)
@@ -349,7 +626,7 @@ internal sealed class PcPartitionTable : PartitionTable
             yield return "DOS before 3.30 has no extended DOS partition, and reads only drive C.";
         }
 
-        if (Entries.Exists(entry => IsVolume(entry) && (entry.Type == "06" || entry.Length > MostSectors)))
+        if (Entries.Exists(entry => IsVolume(entry) && (entry.Type == "06" || entry.Length > PcFormatter.MostPartition)))
         {
             yield return "DOS before 4.0 takes volumes of up to 32 MB, and no partition of the type 06.";
         }
@@ -362,5 +639,95 @@ internal sealed class PcPartitionTable : PartitionTable
     }
 
     /// <inheritdoc/>
-    internal override void Write(Span<byte> disk) => throw new NotSupportedException(NotChanged);
+    internal override void CheckLayout()
+    {
+        base.CheckLayout();
+        if (Span() is { } span && Entries.Find(entry => entry.Root is null && entry.First < span.End && span.First < entry.End) is { } inside)
+        {
+            throw new IOException($"The partition at sector {inside.Start} would be inside the extended one.");
+        }
+
+        if (Entries.Count(entry => entry.Root is null) + (Span() is null ? 0 : 1) > Slots)
+        {
+            throw new IOException("The master boot record's four places are taken.");
+        }
+    }
+
+    /// <inheritdoc/>
+    internal override void Write(Span<byte> disk)
+    {
+        Span<byte> master = disk[..BlockSize];
+        _master.CopyTo(master);
+        master.Slice(TableAt, Slots * EntrySize).Clear();
+        Sign(master);
+        int place = 0;
+        foreach (PartitionEntry entry in Entries.Where(entry => entry.Root is null))
+        {
+            Describe(master, place++, entry.Flags, entry.Type, entry.Start, entry.Length, entry.Start, entry.End);
+        }
+
+        // A primary partition's volume counts the sectors before it from the disk's start, which DOS's boot sector adds to
+        // find its files; a logical drive's from its own boot record, which moves with it.
+        foreach (PartitionEntry entry in _moved.Where(entry => entry.Root is null && Entries.Contains(entry)))
+        {
+            Span<byte> volume = disk.Slice((int)(entry.Start * BlockSize), (int)(entry.Length * BlockSize));
+            if (KindOf(volume) is not null)
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(volume[HiddenAt..], (uint)entry.Start);
+            }
+        }
+
+        if (Span() is not { } span) { return; }
+        Describe(master, place, 0, Hex(Extended), span.First, span.End - span.First, span.First, span.End);
+
+        // The chain starts at the extended partition's start, with a boot record of no logical drive when the first
+        // starts later.
+        List<PartitionEntry> chain = [.. Entries.Where(entry => entry.Root is not null).OrderBy(entry => entry.Root)];
+        long root = span.First;
+        if (chain.Count == 0 || chain[0].Root != span.First)
+        {
+            Span<byte> head = Record(disk, root, sector: null);
+            if (chain.Count != 0) { Link(head, chain[0]); }
+        }
+
+        for (int index = 0; index < chain.Count; index++)
+        {
+            PartitionEntry entry = chain[index];
+            Span<byte> sector = Record(disk, entry.First, entry.Sector);
+            Describe(sector, 0, 0, entry.Type, entry.Start - entry.First, entry.Length, entry.Start, entry.End);
+            if (index + 1 < chain.Count) { Link(sector, chain[index + 1]); }
+        }
+
+        void Link(Span<byte> sector, PartitionEntry next) =>
+            Describe(sector, 1, 0, Hex(Extended), next.First - span.First, 0, next.First, next.End);
+    }
+
+    // A boot record of the chain, with the code that it had, an empty table and the signature.
+    private static Span<byte> Record(Span<byte> disk, long at, byte[]? sector)
+    {
+        Span<byte> record = disk.Slice((int)(at * BlockSize), BlockSize);
+        if (sector is null) { record.Clear(); }
+        else { sector.CopyTo(record); }
+        record.Slice(TableAt, Slots * EntrySize).Clear();
+        Sign(record);
+        return record;
+    }
+
+    private static void Sign(Span<byte> record)
+    {
+        record[SignatureAt] = 0x55;
+        record[SignatureAt + 1] = 0xAA;
+    }
+
+    // An entry, whose heads, sectors and cylinders are where the partition is on the disk.
+    private void Describe(Span<byte> record, int index, byte flags, string type, long start, long length, long first, long end)
+    {
+        Span<byte> entry = record.Slice(TableAt + (index * EntrySize), EntrySize);
+        entry[0] = flags;
+        (entry[1], entry[2], entry[3]) = _geometry.Place(first);
+        entry[4] = Convert.ToByte(type, 16);
+        (entry[5], entry[6], entry[7]) = _geometry.Place(end - 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(entry[8..], (uint)start);
+        BinaryPrimitives.WriteUInt32LittleEndian(entry[12..], (uint)length);
+    }
 }

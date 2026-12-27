@@ -14,4 +14,5 @@ namespace Retrocore.Media.Partitions;
 /// </param>
 /// <param name="Length">The number of sectors.</param>
 /// <param name="SectorsPerTrack">The larger of the sectors' numbers where it starts and ends, from 1, or 0.</param>
-internal readonly record struct PcPartitionSlot(byte Flags, byte Type, long Start, long Length, int SectorsPerTrack);
+/// <param name="Heads">One more than the larger of the heads where it starts and ends.</param>
+internal readonly record struct PcPartitionSlot(byte Flags, byte Type, long Start, long Length, int SectorsPerTrack, int Heads);

@@ -505,6 +505,7 @@ format. `media new` alone lists the kinds:
 | `msx`, `msx-360` | MSX, 720K, or 360K on one side | DSK, DMK, IMD, HFE | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
 | `msdos`, `msdos-160`, `msdos-180`, `msdos-320`, `msdos-720`, `msdos-1200`, `msdos-1440` | MS-DOS on the IBM PC and its compatibles: 360K, or the K in the name, of which the last two are high density | IMG, IMA, DMK, IMD, HFE | | |
+| `msdos-hd` | IBM PC AT fixed disk, 10,404K to 114,750K, with DOS partitions | HDA, IMG | | |
 
 - `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
   disk's 32,767. Only PO, 2MG and HDV hold more than 140K, and WOZ, of 400K and 800K. For an Atari ST's hard disk it is
@@ -512,6 +513,11 @@ format. `media new` alone lists the kinds:
   of 32K that hold as much.
 - An Atari ST's hard disk has the fewest partitions that are each under 16 MB, up to four, and four larger ones past
   64 MB, which take version 3 or later of Atari's driver. TOS sees them once [the driver runs](AtariST.md#hard-disks).
+- An IBM PC AT's fixed disk has the cylinders and heads of the BIOS's drive type of its size, 20,910K (type 2) unless
+  `--size` says, and partitions as FDISK and FORMAT from DOS 3.30 make them: a primary DOS partition of up to 32 MB, `C`,
+  that the machine starts from, and logical drives of up to 32 MB each in the extended DOS partition for the rest. Its
+  master boot record is Retrocore's own, which starts the primary partition as DOS's does, and DOS's `SYS C:` makes that
+  one start DOS.
 - A new T-300 pack has its two large file systems, of 383 cylinders each. The last 49 cylinders are left for the Alto's
   `TFU`, as `tfu drive 1000 | erase` makes a third one there.
 - A volume that has a name is `BLANK` when none is given.
@@ -534,8 +540,8 @@ format. `media new` alone lists the kinds:
   [Hard Disk 20](Macintosh.md#hard-disk-20) is made as a blank one, and the Finder initializes it.
 - `mac-hd` is a disk for the [SCSI port](Macintosh.md#scsi-hard-disks), with one volume and Apple's driver, version
   7.3.5, which is built from [the SDK's source of it](conversions/MacScsiDriver.md).
-- `--partitions 10M,5M,rest` gives a `mac-hd` or `atarist-hd` disk [partitions](#a-hard-disks-partitions) of those sizes.
-  The first takes the name.
+- `--partitions 10M,5M,rest` gives a `mac-hd`, `atarist-hd` or `msdos-hd` disk [partitions](#a-hard-disks-partitions)
+  of those sizes. The first takes the name.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
 A blank tape has no files. It has no name of its own, and `--system` is refused:
@@ -610,29 +616,29 @@ The [window](#the-media-window)'s and [VS Code](../extension/README.md#disk-imag
 `media partitions <image>` lists them where they are on the disk, with the free space between, and `--json` gives the
 same to a program. It reads three tables: Apple's partition map, of a Macintosh's SCSI disk and an Apple II's, that of
 an Atari ST's hard disk, with its extended partitions, and an IBM PC's fixed disk's, with the extended DOS partition of
-FDISK from DOS 3.30, whose table it does not change. Each edit ends with the list as it now is, as a partition's
-number, or an Atari's drive letter, can be another one after it. The image that it was is kept as the backup, and an
-edit that is refused changes nothing.
+FDISK from DOS 3.30. Each edit ends with the list as it now is, as a partition's number, or an Atari's or a PC's drive
+letter, can be another one after it. The image that it was is kept as the backup, and an edit that is refused changes
+nothing.
 
 | `media partition …` | What it does |
 | --- | --- |
-| `create <image> apple` or `atari` | Puts an empty table on a disk. One with a table or a volume takes `--overwrite`. |
+| `create <image> apple`, `atari`, `pc` or `pc-xt` | Puts an empty table on a disk: `pc` for an IBM PC AT's drive, and `pc-xt` for an IBM PC XT's or a Tandy 1000's. One with a table or a volume takes `--overwrite`. |
 | `add <image> <size> [kind] [name]` | Makes a partition in the first free space with room, the longest for `rest`, or where `--at <block>` says, with an empty volume. `--unformatted` leaves it to the machine. |
 | `rm <image> <number>` | Deletes one. Its space is free; the others stay where they are. |
-| `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS. It gets a new name, and so does a Macintosh volume whose name Retrocore doesn't give, such as one with a slash. An Atari's has no name. |
+| `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS. It gets a new name, and so does a Macintosh volume whose name Retrocore doesn't give, such as one with a slash. An Atari's has no name, and a PC's none until DOS's `LABEL` gives it one. |
 | `resize <image> <number> <size>` | Makes one larger or smaller with its files. |
 | `move <image> <number> <block>` | Moves one, with all that it has, to where it starts then. The two places can overlap. |
-| `rename <image> <number> <name>` | Changes the name in Apple's map. The volume keeps its own. An Atari's have none. |
-| `type <image> <number> <type>` | Changes the type, such as `Apple_HFS`, or `GEM`. What is in the partition stays. |
+| `rename <image> <number> <name>` | Changes the name in Apple's map. The volume keeps its own. An Atari's and a PC's have none. |
+| `type <image> <number> <type>` | Changes the type, such as `Apple_HFS`, `GEM` or `04`. What is in the partition stays. |
 | `start <image> <number>` | Picks the one that the machine starts from. |
 | `get <image> <number> <file>` | Copies one to a file, as a volume alone. |
 | `put <image> <number> <file>` | Copies such a file, of its size or smaller, into one. |
 | `driver <image>` | Puts Apple's driver 7.3.5 on a Macintosh's disk, in the place of the one that it has. Where there is none, or it is too small, the driver takes 16K of free space, or 9.5K at the least. |
-| `disk-size <image> <size>` | Adds free space at the disk's end, or takes it away. |
+| `disk-size <image> <size>` | Adds free space at the disk's end, or takes it away. A PC's disk keeps its size, as its BIOS knows its cylinders by it. |
 
 - **A size** is in K, or in MB as `10M`, or in blocks of 512 bytes as `800B`. `rest` is all of the longest free space, as far
   as a volume of the kind can have it, or for `resize` as large as the partition can get.
-- **Kinds** are `hfs` and `prodos` on Apple's disks, and `fat` on an Atari's.
+- **Kinds** are `hfs` and `prodos` on Apple's disks, `fat` on an Atari's, and `dos` on an IBM PC's.
 - **Resizing** works on HFS and on the Atari's hard disk volumes, with their 16-bit tables. A volume
   grows into the free space right after it, as far as its allocation units allow: one made in a 10 MB partition takes up to
   32 MB as HFS, and a new one can have more. It gets smaller down to its last file, wherever that is, as no file is
@@ -647,9 +653,13 @@ edit that is refused changes nothing.
   which is made, or deleted, as they need it. One of 16 MB or more takes version 3 or later of Atari's driver. A disk that
   starts still does after an edit.
 - **An IBM PC** has the primary DOS partition, `C`, and the logical drives of the extended DOS partition, `D` on, each
-  after a boot record of its own, as FDISK from DOS 3.30 makes them. Their volumes are FAT12 (type `01`) and FAT16 (type
-  `04`), and their files change as any others' do. The table is only read: use `FDISK` in the machine to change it. DOS
-  before 3.30 reads only drive `C`, and before 4.0 only volumes of up to 32 MB.
+  after a boot record of its own, as FDISK from DOS 3.30 makes them. The first DOS partition that is added is the
+  primary one, and the rest are logical drives; each is whole cylinders, the size asked for or more, and up to DOS 3.30's
+  32 MB for `rest`. A volume of fewer than 20,740 sectors is FAT12 (type `01`), and a larger one FAT16 (type `04`), as
+  DOS 3.30's FORMAT makes them; they keep their size. The machine starts from a primary partition, and a table that
+  Retrocore makes has its own master boot record to start it, as DOS's does. A table that a later system made with
+  Windows 95's extended partition (`0F`), or whose logical drives aren't in order, is only read. DOS before 3.30 reads
+  only drive `C`, and before 4.0 only volumes of up to 32 MB.
 - **A damaged table** is listed as far as it reads, with what is wrong with it, and is not edited. `media check` says
   what is wrong too, and `media repair` corrects what can be known, such as how many entries an Apple map has.
 - **Files that aren't blocks alone** are edited in their own format, but keep their size. A CHD is only read. The disk
